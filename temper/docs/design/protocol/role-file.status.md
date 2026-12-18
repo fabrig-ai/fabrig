@@ -1,5 +1,0 @@
-# role-file: status
-
-2026-12-07. Where temper's code lags or departs from [role-file.md](role-file.md).
-
-No gap.

@@ -7,7 +7,7 @@ base into a change and the merge conflicts. It settles the conflicts this reposi
 know, with no model: a counted baseline recounted, a generated file made again, a file only
 the journeys' writer writes taken from the base, the one-process world's settled image rebuilt.
 Every other conflict it leaves to the resolution, with a record of what each side did to the
-file. temper's side of the job is `temper/docs/design/protocol/tooling.md`; the hook's command
+file. temper's side of the job is `temper/docs/design/protocol/temper-dir/tooling.md`; the hook's command
 line, request and result are [`cli.md`](cli.md).
 
 ## Ideas

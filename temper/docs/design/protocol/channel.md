@@ -1,13 +1,15 @@
+Contract: temper's parts on jig's channel between its engine and a worker, their payload version, limits and a git identity's value; workers of other builds depend on it. Their form is [`worker-wire-v1.schema`](../../../crates/temper-protocol-worker-wire/schema/worker-wire-v1.schema).
+
 # temper's parts on jig's channel
 
-Provisional, 2026-10-03, revised 2026-11-04. What temper carries on the
+What temper carries on the
 channel between its engine and a worker: its parts inside jig's records,
 under its wire's version (`wires.md`), and a git identity's value inside a credential
 grant. The channel is jig's (jig's `protocol/channel/README.md`), and this
 document does not repeat it. It covers where temper's parts cross, the
 payload version, each part field by field, a git identity's value, the
 translation between the parts and the roots, the limits, and how they are
-tested. What is open is listed in section 10.
+tested. What is open is listed in [`unbuilt.md`](unbuilt.md).
 
 ## 1. In one page
 
@@ -140,8 +142,8 @@ record Writable    { push: bytes  expected: option fixed 32  landing: option byt
 |---|---|---|
 | `tag` | `tag`, the deployment's tag: the forge's number and the repository's id, packed (`../domain/forge/adoption.md`) | `tag`, echoed in what landed |
 | `name` | `name` | `name`: the directory, one path component, unique in the workspace |
-| `remote` | made: the `git` base of the forge whose number is `provider.forge`, its record's (forge/engine.md, 1), `/`, `owner`, `/`, `name`, `.git` | `remote`, never interpreted by the domain; the git component's URL (git.md, section 3) |
-| `git` | made by the routing: the git program of the forge whose number is `provider.forge`, its record's, or for the playground's fake forge the machine's fake `git` (configuration/engine.md), resolved to an absolute path; none for a forge with none | `git`, never interpreted by the domain; the program the git component runs for every operation on the repository, and `workers[].git` for none (git.md, section 3) |
+| `remote` | made: the `git` base of the forge whose number is `provider.forge`, its record's (forge/engine.md, 1), `/`, `owner`, `/`, `name`, `.git` | `remote`, never interpreted by the domain; the git component's URL |
+| `git` | made by the routing: the git program of the forge whose number is `provider.forge`, its record's, or for the playground's fake forge the machine's fake `git` (configuration/engine.md), resolved to an absolute path; none for a forge with none | `git`, never interpreted by the domain; the program the git component runs for every operation on the repository, and `workers[].git` for none |
 | `start` | `ForgeStart::Base`, `Branch`, `Saved`, `Merge { branch, base }`, `Merged { branch, heads }`; the engine never asks for a commit | `Start`, all six; `Merged`'s heads in their order, one to 64 (a task's dependencies), each a full object id (`../domain/worker/hosted-runs.md`, 1.1) |
 | `access` | `push: Some(branch)` is `writable { push: branch, expected: none, landing, delivered, pin }`; `landing` is the change's landing branch only for an inherited writable producer starting on its push branch or from a merge in progress; `delivered` is `ForgeRepository.delivered`, the task's own delivery (below); `pin` is `ForgeRepository.pin`, a landing's repair's base (below); `None` push is `read_only` | `Access`; landing is bounded by the branch-name limit; `delivered` is the checkout's `Repository.delivered`; `pin` the checkout's `Repository.pin` |
 | `identity` | `identity`: the number of the forge's git identity, the credential jig grants the attempt (credentials-git-identities.md, section 1) | `identity`, the grant's number in the application's table |
@@ -149,7 +151,7 @@ record Writable    { push: bytes  expected: option fixed 32  landing: option byt
 | `save` | this repository's `save`, when `run.policy.resume` requests saving | `wire::Repository.save`, its optional saved-work destination, bounded by the same name limit as a branch |
 
 - **Ids** are the full object id in 32 bytes: a SHA-256 id as it is, a
-  SHA-1 id followed by twelve zero bytes (git.md, section 3).
+  SHA-1 id followed by twelve zero bytes.
 - **Existing producer work.** `landing` is independent of `expected`. On a
   branch start the worker fetches its tip once per hold, and an unchanged
   head not contained in it is delivered through an actual guarded push
@@ -174,7 +176,7 @@ record Writable    { push: bytes  expected: option fixed 32  landing: option byt
   one that names a head is refused at the engine as untranslated, and
   waits for a worker that reads it (`wires.md`, section 5). Only an assignment
   carries it, never a message to a running attempt, so the change is not
-  breaking (`../draft/archive/redeploys.md`, 4.3).
+  breaking.
 - **A named pin.** `pin` is the commit prepare points
   `refs/temper/landing` at in place of the head the delivery replaces
   (`../domain/worker/checkouts.md`, *A named pin*). The engine's item
@@ -188,7 +190,7 @@ record Writable    { push: bytes  expected: option fixed 32  landing: option byt
   goes down as it was, and one that names a commit is refused at the
   engine as untranslated, and waits for a worker that reads it
   (`wires.md`, section 5). Only an assignment carries it, so the change
-  is not breaking (`../draft/archive/redeploys.md`, 4.3).
+  is not breaking.
 - **Admission asked.** `admit`, on `Repository`, asks the worker to
   have each push to the repository admitted by the engine first
   (`../domain/worker/checkouts-push.md`, 1). The engine's item sets it
@@ -214,8 +216,7 @@ record Writable    { push: bytes  expected: option fixed 32  landing: option byt
 - **A forge's git program is local.** It is a path on the engine's
   machine, so a forge that names one serves workers on that machine
   alone, as a fake forge's listener is loopback's (setup/playground.md):
-  standalone's worker, and the cluster's workers alone (`cluster.md`,
-  2). A worker on another host takes its own machine's git for every
+  standalone's worker, and the cluster's workers alone. A worker on another host takes its own machine's git for every
   repository (configuration/worker.md, section 1).
 - **Checked at the worker's entrance:** names, remotes, programs and
   branches within its limits, a program that is not an absolute path,
@@ -339,12 +340,12 @@ record Entry    { account: u64  account_login: text  token: secret }
   two newest generations of each, so that a push in flight across a
   change ends on the value it began with. With each operation that names
   the identity, the routing hands the git component one token, its login
-  and the author (git.md, sections 2 and 5): Forgejo's token, or on
+  and the author: Forgejo's token, or on
   GitHub the entry whose `account` is the repository's item's `account`
   (section 4). With no such entry the operation fails `Refused` without
   running git, named "temper's App is not installed on the account
   owning <name>", `<name>` the item's (section 4); a base's
-  operation (git-bases.md) names no item, and says "this repository". A
+  operation names no item, and says "this repository". A
   value that does not decode, or breaks a field's rule, is dropped and
   counted; an operation that needs it fails `Broken`.
 - **Shown nowhere.** The record's `Debug` shows each token's length only
@@ -483,48 +484,3 @@ the routing in the step that routes the record:
 - **Memory:** the routing holds a part only while it encodes or decodes
   it, within the codec's worst case; the identities' tables hold one
   value per identity and generation, at most two generations on a worker.
-
-## 9. Testing
-
-Within the suites' budgets (`../testing/tiers.md`, section 1):
-
-- **Review delivery in the one-process world:** a fresh goal reaches a
-  blocking review gate, and a small change does so after two restarts.
-  Scripted model turns make their delegations. A review charter fits
-  smith's encoding but exceeds the worker wire's bound: the review gets
-  a terminal refusal, its reservation is released, change cancellation
-  and chat closure finish, and another run uses the host. The byte
-  handoff is jig's protocol world's rule; these stories hold temper's
-  composition to it.
-
-- **Codec tests,** as skein's `data/codec/golden.md`, section 1: records
-  drift, built-value round trips and
-  bounds, with no family golden files or generated tests. skein's `every`
-  pins the bytes. `Identity`'s `Debug` holds no byte of its tokens, of
-  either kind. `channel.md`, section 3's version rule holds for an encoding change.
-- **Step tests of the translation** in `temper-service`: each function
-  both ways for every variant; an engine's workspace through `Items` to
-  the worker's, field for field, with its remote made from the base, the
-  owner and the name; the heads a run landed reaching `Parts.pushed`; a
-  save naming each repository with saved work after it (the two cases
-  `composed/link.rs`'s own tests hold); each preparation reaching
-  `Parts.preparation`; a part that does not decode, on each side.
-- **Fuzz targets,** in the fuzzy suite: each record's decoder, on
-  arbitrary bytes and on mutations of fixed-rule values built from the schema.
-- **Through bytes,** the one-process world carries every part on jig's
-  channel joined in process: each story that prepares a workspace,
-  pushes, saves or fails to prepare (`../testing/tiers.md`, 1.5). jig's channel
-  worlds carry them as opaque bytes, and need nothing of temper's.
-- **Without bytes,** the composed system world runs the same functions
-  (section 7).
-
-## 10. Open questions
-
-- **Where a delivery's evidence is made.** The worker decodes it from a
-  resumed run's answered calls; which side encodes it as the core
-  commits a delivery follows jig's settled calls. Default: the side that
-  hands the core the delivery encodes smith's record, with smith's codec,
-  under the payload version.
-- **Large workspaces.** Items cross in one part, within one assignment's
-  frame. If workspaces grow to many repositories, the items could cross
-  as records of their own after the assignment. Default: one part.

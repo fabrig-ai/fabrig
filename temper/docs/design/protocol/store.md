@@ -1,12 +1,14 @@
+Contract: temper's families in jig's store, their keys and what each row means; every build that opens a deployment's store depends on it. The records' form is [`store-v25.schema`](../../../crates/temper-protocol-store-codec/schema/store-v25.schema).
+
 # temper's store
 
-Provisional, 2026-10-05, revised 2026-11-02. What temper keeps in jig's
+What temper keeps in jig's
 store: its families (the forge's records under the application's tag),
 keys, records, store version and restart ranges. jig's store
 (jig's `protocol/store/README.md`), `jig-protocol-store`, is skein's key-value
 store in the engine's process, with transcripts as files and secrets in
 a second store. temper's engine-only crate is `temper-protocol-store`
-(`components.md`). Open questions: `store.md`, section 7.
+(`components.md`). Open questions: [`unbuilt.md`](unbuilt.md).
 
 ## 1. In one page
 
@@ -30,17 +32,15 @@ a second store. temper's engine-only crate is `temper-protocol-store`
 - **All live, but the landing history.** The forge's restart step
   restores every family of temper's below byte 128 as one interval, the
   root's `Range::Forge`; the landing history's families, bytes 128 and
-  above, are loaded on demand alone (`store-restart.md`, section 1;
-  `../domain/landing-history.md`, 4).
+  above, are loaded on demand alone (`../domain/landing-history.md`, 4).
 - **The core's ranges are jig's, filtered.** The root's core ranges are
   asked as jig's coarser ones and filtered, and its census is jig's walk,
-  taken as it comes (`store-restart.md`, section 1).
+  taken as it comes.
 - **Sized from limits.** The largest key and record follow from the
   forge's limits, and jig's component checks them with its own at start
   (`store-versions.md`, section 1).
 - **The real store in temper's worlds,** over skein-kv's in-memory mode,
-  and on the simulator's crashing disk in the one-process world
-  (section 6).
+  and on the simulator's crashing disk in the one-process world.
 - **jig's, cited, not restated:**
   - transcripts: one file per task, written before their commit (jig's
     `protocol/store/transcripts.md`);
@@ -60,7 +60,7 @@ a second store. temper's engine-only crate is `temper-protocol-store`
 
 One per `temper_engine_domain_forge::Stored` variant
 (`crates/temper-engine-domain-forge/src/boundary.rs`), in variant and `Key`
-order. Each is restored whole at the forge's restart step (`store-restart.md`, section 1)
+order. Each is restored whole at the forge's restart step
 and bounded by the forge's limits (`temper_engine_domain_forge::Limits`,
 configuration/limits.md).
 
@@ -227,7 +227,7 @@ configuration/limits.md).
 - **A change's two parts,** after them, at the next two free bytes when
   they land (47 and 48 where no other family has taken them since): a
   change's record kept as a part an act changes and a part that changes
-  on most saves (`../draft/store-shape.md`, section 7; jig's
+  on most saves (jig's
   `protocol/store/parts.md`, 1):
 
   | Byte | Family | Key | What a row holds | Bounded by |
@@ -246,7 +246,7 @@ configuration/limits.md).
     change's erase erases both. The codec's split and join name every
     field of the record, with no rest pattern.
   - **The restart** restores both families and joins each change at
-    `Restored` (`store-restart.md`, section 1); one part without the other stops the
+    `Restored`; one part without the other stops the
     restart as a row this build cannot read does, naming the present
     part's family.
   - **A change opened from a pushed branch** (`../domain/forge/change/opened.md`,
@@ -368,8 +368,7 @@ configuration/limits.md).
   Bounded by `forge.history_events` per project, a project's row by
   `forge.judge_projects`.
 - **Loaded:** every family below byte 128 at the forge's restart step,
-  and never otherwise; the families from byte 128 on, on demand alone
-  (`store-restart.md`, section 1). No party reads a row: what a party sees of them comes in
+  and never otherwise; the families from byte 128 on, on demand alone. No party reads a row: what a party sees of them comes in
   the forge's documents (`../client/forge/family.md`).
 - **Written** in the root's decisions, as the forge asks: its `Save` and
   `Erase` become the root's `Write::Save(Record::Forge { row })` and
@@ -444,51 +443,3 @@ configuration/limits.md).
   record's key encodes to the row's key, and a row where they differ is
   one that does not decode, which stops the engine (jig's
   `protocol/store/loads.md`, 1).
-
-## 6. Testing
-
-Within the suites' budgets (`../testing/tiers.md`, section 1):
-
-- **Step tests** in `temper-protocol-store`: each family's key encoder
-  against the derived order, and its decoder against its encoder; the
-  interval of `Range::Forge` against `Range::contains` over generated
-  keys; each codec both ways, with built values; each translation both
-  ways, a domain value equal to itself after a round trip; the schema's
-  bounds at their limit and one past; the sizes against the forge's
-  limits.
-- **Fuzz targets** for each family's decoder and for the key decoder.
-- **The real store in the domain worlds,** as jig's `protocol/store/testing.md`,
-  section 1 has it: temper's engine worlds run jig's component over
-  skein-kv's in-memory mode; `temper-protocol-store` encodes temper's
-  families. Every story runs real keys, codecs and interval with faults:
-  commits held, delayed, one failed to stop the engine, and a crash
-  keeping what reached the store.
-- **The one-process world** (`tests/one-process`, `../testing/tiers.md`, 1.5):
-  the store on skein's crashing disk, the process killed and restarted
-  at drawn moments; after each restart the forge's records are those of
-  the last acknowledged commit, or of that and one whole uncertain one,
-  never part of one.
-- **The store's own world** is jig's (jig's `protocol/store/testing.md`, section
-  1); temper adds none.
-
-## 7. Open questions
-
-- **`Landed` grows with history.** A merge temper made is kept for
-  own-change news, and no row is erased; once the forge's `landings`
-  limit is reached, later merges are not recorded, and news of them reads
-  as another's landing. Default: bounded by the forge's limits, no
-  retention. A row could go once no live goal's subscription could hear
-  of its merge.
-- **A party's dismissals outlive it.** jig erases no party: a member
-  taken out of the configuration stays a party, and a role lost leaves
-  the party's rows. So `Dismissed`, `Looked`, `Dial` and a party's
-  `Decided` rows are erased with their project alone, and a row can outlive its member's use for it, within
-  the family's bound:
-  a person given the role back finds it still dismissed. Default:
-  nothing, until jig erases a party, when its connector would
-  need telling, a change of jig's (jig's `domain/connectors.md`, section
-  2).
-- **Indexes for the forge's client parts,** once panels are served
-  (`../client/forge/family.md`): a family of small rows per view, as jig's
-  indexes are (jig's `protocol/store/loads.md`, 4). Default: none until
-  they are served.

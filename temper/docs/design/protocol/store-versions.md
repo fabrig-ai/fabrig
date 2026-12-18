@@ -1,3 +1,5 @@
+Contract: temper's stored records and how they change between builds; every later build that opens an older store depends on it. The records' form is [`store-v25.schema`](../../../crates/temper-protocol-store-codec/schema/store-v25.schema).
+
 # The store's records and versions
 
 This document holds the store's records and version changes, split from [`store.md`](store.md).
@@ -127,8 +129,7 @@ This document holds the store's records and version changes, split from [`store.
     unchanged at the binary's layout.
   - **Once dev.fabrig.ai has run them,** their code goes (`floor.md`, 8).
 - **The job `deleted-repository-forge-rows`** drops what a project's
-  deletion left naming a repository whose `Repository` row is gone
-  (`../draft/archive/deleted-repository-rows.md`), so that the restart's link
+  deletion left naming a repository whose `Repository` row is gone, so that the restart's link
   check (`../domain/root-restart.md`, 1.1) meets none of it; the check stays
   strict for everything else. It judges by the store alone, never by
   the deployment's configuration:
@@ -175,7 +176,7 @@ This document holds the store's records and version changes, split from [`store.
     `PullState`, `Ci`, `Client`, `Receipt`, `Tier`, `Verification`,
     `LandingLog`, `Application` and `Names`: the rows each answer erased of that
     family, `Names` the resources removed, and `dropped` their sum
-    (`binaries.md`, 2, prints them).
+    (`upgrade` prints them).
 - **The job `landed-drafts`** erases every row of family 41,
   `LandedDraft` (`store.md`, section 2), which no request writes and
   nothing reads since landed drafts retired
@@ -316,7 +317,7 @@ This document holds the store's records and version changes, split from [`store.
   erases) or `Key` (a commit's forge record has a key that does not
   encode). For `Erase` and `Key`, `number` is the commit refused: it
   never reached the store, and a commit is the one request whose refusal
-  stops the engine (service-routing.md, 1). The host prints, with its
+  stops the engine. The host prints, with its
   normal newline:
 
   ```text
@@ -432,7 +433,3 @@ kept before it (`../domain/forge/adoption.md`, 12).
 A named call's comparison answer is names and counts (skein's `forge/vocabulary.md`, 1.3): `CompareAnswer` holds `before`, `after`, `ahead`, `behind`, `files`, a list of at most `forge.client.rows` paths, and `changed`.
 
 A listing's page of items says whether it was cut at the answer's bytes (skein's `forge/forgejo.md`, 1.3): `ItemsAnswer` holds `items`, `more`, `now` and `cut`, so a stored answer read after a restart pages on from its last kept row as an answered one does (skein's `forge/client.md`, 4, "Paging") (2026-11-11).
-
-## 2. Open questions
-
-None.

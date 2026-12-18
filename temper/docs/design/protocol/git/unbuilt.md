@@ -1,0 +1,15 @@
+# The checkout's git: unbuilt
+
+- A transcript of real git for a conflicted merge's comparison of each side's history: the machine world scripts its exit 0 with no output and the fake git answers it so, with nothing captured to check them against; what is known of it rests on one run by hand of git 2.47.3. (git.md, its status)
+- Transcripts of real git for `Pack`'s `count-objects` and `repack`: the step tests script git 2.47.3's output and the fake git answers both, with no capture to check them against. (git.md, its status)
+- Transcripts captured again with each invocation run at the worker's root and naming its directories, as the component now runs them; today's were recorded in each repository's directory. (git.md, its status)
+- A pin fetch that writes `refs/temper/landing` for a writable item naming no landing branch; today only a landing branch's fetch writes it. (git-operations.md, its status)
+- `Rewrite`, the lease-guarded move of a prepare job's candidate onto its branch, the one forced push: neither the checkout domain's `git::Op` nor the git component has it. (git-operations.md, its status)
+- A test running real git on a dirty workspace, showing that the worker chooses the commands that clear staged files and a merge in progress; what is said of them rests on one run by hand of git 2.47.3. (git-operations.md, its status)
+- A base's update run against real git in the process tier, and its readings (`ls-tree`, `update-index --refresh`, `diff-index`) recorded as transcripts; today step tests alone check them. (git-bases.md, its status and open questions)
+- The sweep starting a pass when an operation other than `Make` moves an entry into `trash`, so that the ignored test `what_a_store_sets_aside_is_swept_without_a_make` runs. (git-sweep.md, its status)
+- Question: whether the engine hears of a worker's trash it can't empty and shows it to the deployment's people; today a report is a line of the worker's alone. (git-sweep.md)
+- Question: a setting under `git_component.` for the minute between sweep passes, fixed today. (git-sweep.md)
+- Question: a worker's operation that brings named contents to a run's git, which today reads only what its checkout fetched, if runs show the need. (git-later.md)
+- Question: a repack's own deadline, or a store's upkeep left off once it timed out, should a deployment show a repack cut short each time. (git-later.md)
+- Question: how a store's and a base's objects are collected over a worker's life; nothing collects them today. (git-later.md)

@@ -1,3 +1,5 @@
+Contract: a deployment's OpenID provider for its own Forgejo: its routes, authorization, claims, sign-out and configuration; Forgejo's sign-in through temper and the deployment's security depend on it.
+
 # temper as Forgejo's OpenID provider
 
 A Forgejo of the deployment's signs its people in through temper: its
@@ -242,48 +244,6 @@ section 1), and temper's `application.sign_in.forges`:
   began.
   With a provider and no `sign_in.forges`, nothing of temper's names
   the provider's clients.
-
-## 8. Testing
-
-- **An attacker review of the box's sign-in** (9): another process on
-  the machine and another browser tab, account linking by name and address,
-  excluded identities, public-client redemption and PKCE, the printed link,
-  cookies, key files, source failure and restored source facts. Every finding
-  is fixed or recorded with its remaining exposure.
-- **A box's owned Forgejo** (9): the step tests of its claims, its refused
-  logins, its address's encoding and the issuer's refusals; the box world, its
-  source step failing with the box running and the set-up done; the process
-  tier, its one click on a real Forgejo against temper's own issuer.
-- **The sign-in world** (`sign-in.md`, section 8) gains the provider: Google's
-  sign-in, then the page's `Authorize`, the token by Basic and by the
-  body, and the userinfo, with the same `sub` and `preferred_username`;
-  the discovery document and the key set at their routes; `405`; not
-  found with no provider; a token's body past its bound. jig's own
-  refusals are its world's, not repeated.
-- **The view's tests:** the `Authorize` place's pages for each answer,
-  "to continue to", the signed-out note, and "Open Forgejo ↗" with its
-  line. **The client's domain:** the address read as `Authorize`, each
-  of jig's answers.
-- **Step tests:** `sign_in.forges`' checks, at start and once the
-  forge's records load, an entry for a forge not kept, not a Forgejo,
-  of another origin or past the bundle's room named and left out; the
-  metas' bytes;
-  `temper-box forge sign-in`'s printed bytes and the files it makes.
-- **One process-tier story** (`../testing/process-tier.md`): an owned
-  Forgejo, the temper source added by the printed command, a scripted
-  client with a cookie jar that signs in to temper by the printed link
-  and then to Forgejo through temper, and Forgejo's API naming the
-  member's account by their login, their address and the `sub` it
-  keeps. It proves the claims and
-  Forgejo's settings, which no fake can. The printed link, not the fake
-  Google: with `sign_in` configured it signs in the member of Google's
-  provider (`sign-in.md`, 2.3), so Forgejo gets the same claims; Google's leg is the
-  service world's; and skein's fake issuer peer cannot yet give its
-  account a verified address.
-- **The browser tier, one story** (`../client/web/testing.md`):
-  jig's strict cookie absent from a navigation that started on another
-  site and present on the page's own exchanges, so the `Authorize` place
-  answers *go*.
 
 ## 9. A box's owned Forgejo
 

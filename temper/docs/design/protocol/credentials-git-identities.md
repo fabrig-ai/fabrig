@@ -1,3 +1,5 @@
+Contract: git identities' values, grants and generations, and how they reach git; every deployment's trust in its pushes depends on it.
+
 # Git identity credentials
 
 This document holds git identity credentials, split from [`credentials.md`](credentials.md).
@@ -92,7 +94,7 @@ This document holds git identity credentials, split from [`credentials.md`](cred
   layer hands the git component the identity's value with each operation
   that names it, for git's HTTPS transport, and the component
   holds it only while that operation is in flight; it never reads the
-  table itself (git.md, sections 2 and 5). On GitHub the worker picks the
+  table itself. On GitHub the worker picks the
   entry whose account id is the item's; with none, the
   push is refused, named "temper's App is not installed on the account
   owning <name>" (channel.md, section 6).
@@ -103,7 +105,7 @@ This document holds git identity credentials, split from [`credentials.md`](cred
 - **In git,** the environment only: an `http.extraHeader` of HTTP basic
   authentication from the login and the token, and the author's
   variables; never an argument, a URL, a repository's configuration or a
-  file (git.md, section 5).
+  file.
 - **Agents never get one.** jig's hub never forwards an application's
   credential to an agent: an agent process's environment holds no
   credential (jig's `protocol/service.md`, section 6), and the hub hands
@@ -124,29 +126,4 @@ This document holds git identity credentials, split from [`credentials.md`](cred
   sound only because no worker outlives the engine: in standalone the
   worker is in the engine's process, and the cluster restarts whole,
   its workers stopped before its engine and never left under a new one
-  (`cluster.md`, 4; `credentials.md`, section 8).
-
-## 2. Open questions
-
-- **Git's environment, readable by agents.** An agent run as the same
-  user could read a git process's environment. Default: accepted in
-  standalone, where every process is the person's; between hosts,
-  contained process trees give agents a process namespace of their own,
-  which closes it (jig's `protocol/needs.md`, section 1). Without
-  them, the token would reach git through a pipe and a credential helper
-  instead. An owned runner's jobs run as the same user too; their
-  isolation, CI's, is setup/README.md's (`setup/README.md`, section 9).
-- **Generations across starts.** Generation 1 at every start names a new
-  value once a record is replaced or a token minted, which is sound only
-  while no worker outlives the engine; a GitHub forge's identity moves
-  about one generation an hour per installation. Default: standalone,
-  and the cluster restarted whole (`cluster.md`, 4); a fleet whose workers
-  outlive the engine waits for generations kept across starts, with
-  hosts apart (`README.md`, section 11).
-- **A GitHub entry chosen by the owner's id.** The routing matches a
-  repository to an entry by its owner's login, since an adopted
-  repository keeps no owner's id, so an account renamed after adoption
-  matches no entry, and its pushes are refused as not installed.
-  Default: the login; keeping the owner's id at adoption (the store's
-  `Adopted`, from the forge's read) would let the routing match the
-  entry's `account` directly.
+  (`credentials.md`, section 8).

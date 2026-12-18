@@ -1,3 +1,5 @@
+Contract: LLM accounts and a program's sign-in on a worker, and who holds each; every deployment's trust in its LLM access depends on it.
+
 # LLM account credentials
 
 This document holds LLM accounts and program sign-in, split from [`credentials.md`](credentials.md).
@@ -190,13 +192,3 @@ sources in its holder's order. temper configures the LLM providers
   terminal of its own, keep a record or a key in its own store or a
   file of its own (a moved record's file is the person's, above),
   refresh an account, or read a program's login.
-
-## 2. Open questions
-
-- **A login command that finds its box.** Typed by hand, `temper-box
-  program-login NAME` reads the directories its environment gives, not a box's
-  own. The pages print the box's whole command (`../client/forge/records.md`), and
-  the command stays as it stands. Default: so.
-- **A second program.** `temper-box program-login` signs in the agent's
-  one program, Claude Code. Default: it takes `--program ADAPTER` once
-  smith's agent adapts a second (smith's `protocol/programs.md`).

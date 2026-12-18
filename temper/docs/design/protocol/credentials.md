@@ -1,8 +1,8 @@
+Contract: the secrets temper's processes hold, where each comes from, who may use it and what it reaches; every deployment's trust depends on it. The forges' records' form is [`secrets-v1.schema`](../../../crates/temper-protocol-records/schema/secrets-v1.schema).
+
 # Credentials
 
-Provisional, 2026-10-03, revised 2026-11-02. temper's credentials: which
-secrets temper's processes hold, where each comes from, who may use it,
-and how it reaches the process that does. LLM accounts, workers' secrets
+LLM accounts, workers' secrets
 and people's sign-ins are jig's (jig's `protocol/README.md`, section 8;
 jig's `domain/accounts.md`; jig's `protocol/llm.md`, sections 5 and 6),
 and temper adds `temper-box program-login` (`credentials-llm-accounts.md`, section 1); temper's own are its
@@ -12,8 +12,8 @@ them. A forge's credentials come from the client, in a request carrying
 a value (jig's `protocol/client/README.md`, section 3), or from the engine's
 setup host, never from configuration (configuration/README.md, section 5); a
 git identity's value on the channel is channel.md's (`channel.md`, section 6); git's
-use of it is git.md's (`git.md`, section 5); the forge's setup's own secrets are
-setup/README.md's (`setup/README.md`, section 5). What is open is listed in `credentials.md`, section 8.
+use of it is the git component's ([its map](git/README.md)); the forge's setup's own secrets are
+setup/README.md's (`setup/README.md`, section 5). What is open is listed in [`unbuilt.md`](unbuilt.md).
 
 ## 1. In one page
 
@@ -145,7 +145,7 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in `cre
   App's bot user. `Origin` is temper's own, written at each connect.
 - **The value:** a versioned `Stored` record of the family
   `temper-secrets` (`temper-protocol-records`,
-  `schema/secrets-v1.schema`; README.md, section 7), its item one of the
+  `schema/secrets-v1.schema`; [`versions.md`](versions.md)), its item one of the
   table's:
   - the tokens (`AdminToken`, `ApiToken`, `GitToken`, `WebhookSecret`):
     a secret, at most `token_bytes`;
@@ -202,7 +202,7 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in `cre
   start (forge/engine.md, 3). The setup host forgets the forge first, and
   each erase follows any write its run had in flight.
 - **Rows of a forge with no record** are left as they are, and named
-  once in the log at start (section 8).
+  once in the log at start ([`unbuilt.md`](unbuilt.md)).
 - **A mode is no row of this store.** It is the forge's record's, in
   temper's main store (forge/engine.md, 1): owned, fake, managed or
   connected, as the act that made the forge gave it. A GitHub App made
@@ -294,7 +294,7 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in `cre
   (loaded from 2^63), and the forge of a connect that was running reads
   as its records say: not connected when its paste wrote nothing, and
   nothing tells the person the connect was cut. Saying "interrupted;
-  paste again" waits for a stored connect (section 8).
+  paste again" waits for a stored connect ([`unbuilt.md`](unbuilt.md)).
 
 One pasted item alone holds at most 4,085 value bytes, the carried value's
 4,096 bytes less the codec's version, one-item list count, variant and
@@ -391,88 +391,3 @@ a multi-item tokens bundle must also fit the aggregate carried-value bound
   (`../client/sign-in.md`, section 1). Every other way of signing in is open
   (`credentials.md`, section 8).
 - **No TLS key** in standalone: nothing temper serves leaves the machine.
-
-## 7. Testing
-
-- **No value across a domain boundary:** the one-process world and the
-  forge's protocol world search every root's events and requests, every
-  fact and every record of the main store for the values their fakes
-  issued (LLM access tokens and keys, forges' tokens, Apps' keys,
-  installations' tokens, admins' tokens, webhooks' secrets), and fail on
-  any (`../testing/tiers.md`, 1.5). After each real-loop story, no
-  secret is in a root, a fact, a record but the secrets' store's, a
-  request or an answer.
-- **No live forge:** every forge these tests reach is skein's fake, and
-  every credential a placeholder its fake issued; no test calls
-  github.com or uses a real credential. Live calls are skein's opt-in
-  conformance's alone.
-- **The codecs,** with records drift, built-value round
-  trips and fuzzing (skein's `data/codec/golden.md`, 1): the
-  records' numbers and each item's value, the pasted bundle, and the git
-  identity's value of each kind; an unknown version refused, and each
-  item's bytes that skein's decoder refuses (an id of 0, `Accepted` out
-  of order, repeated or past its bound) leaving the forge not connected.
-- **The identities' table:** step tests of its filling at start, a value
-  filled into a grant and taken out on the worker, two generations, a
-  push across a change ending on the value it began with, and on GitHub
-  the entry picked by the owner's account id, a push with none refused.
-- **Git's environment:** step tests of its builder: the header's bytes,
-  the author's variables, and no credential in an argument or a URL
-  (git.md, section 9).
-- **The routing,** in `temper-service`'s own tests (forge/README.md, section
-  9): start's load, where a
-  forge's unreadable row, records made for another forge, or an
-  incomplete set leave it not connected, named, and the other forges
-  running; a connect whose carried value is read by its run and erased
-  at its end; carried rows erased at a restart; installations' tokens
-  renewed, each a new generation; a credential of another user, or one
-  refused, stopping that forge alone, named, while the engine and the
-  other forges run on; calls waiting until the user check is answered,
-  and an unanswered check made again; a removal erasing each of the
-  forge's rows in order, each durable before the next, its identity's
-  values gone from the table and its grant lapsed, and a removal cut by
-  a restart erasing again.
-- **Startup:** a secret file readable by another user, or reached
-  through a link, refuses the start, naming it.
-- **`temper-box program-login`,** step tests: each refusal (a name out of
-  its bounds, no program configured, a directory not private or reached
-  through a link), each before anything is made; the directory made
-  `0o700`; and the exec's program, arguments and environment: the
-  caller's kept, `CLAUDE_CONFIG_DIR` the source's directory, the
-  program's credential variables removed. The process tier execs smith's
-  fake `claude` (smith's `protocol/programs.md`, section 8) and finds its
-  login in the source's directory (`../testing/process-tier.md`).
-- **LLM accounts' stories** in the real loop (`../testing/real-loop.md`): a
-  key added, a sign-in against skein's fake issuer with a redirect the
-  test drives, and a program's source over smith's fake `claude`; after
-  each, no value in temper's store, a fact, a request, an answer or the
-  client's small store.
-- **The live tier** runs on a program's login on its machine, which
-  temper never reads, or on a sign-in or a key added per run
-  (`../testing/live-tier.md`).
-
-## 8. Open questions
-
-- **A connect cut by a restart.** Default: nothing kept; the carried
-  row is erased at start and the forge reads as its records say, so a
-  person whose connect a restart cut sees the forge not connected, with
-  no line, and pastes again. Saying "interrupted; paste again" would
-  take the connect's own record (its forge, number and digest) in the
-  small store, a stored format (the store's version), read at start
-  and erased once said; a carried row alone names no forge.
-- **Rows of a forge with no record.** Default: left as they are and
-  named once in the log at start; a kept forge's are erased by its
-  removal (2.1).
-- **Backups of the secrets' store.** Default: none; a deployment moved
-  elsewhere takes its secrets' directory with its store, since its
-  forges' records are there, or sets up and connects its forges
-  again.
-- **The forge as people's sign-in provider,** for a deployment with more
-  than one person: routes of temper's on its clients' listener run the
-  forge's OAuth flow, read who the person is, and ask jig's clients'
-  component to mint a credential for that identity, with a `Mint` from
-  temper's server code alone (jig's `protocol/client/sign-in.md`;
-  jig's `protocol/service.md`, section 2; `../client/README.md`, section 5).
-  The forge's OAuth client and its secret are then temper's records, in
-  jig's secrets' store. Default: the printed link signs in the
-  deployment's one owner.
