@@ -11,6 +11,7 @@ fn a_chats_land_offer_lands_its_copy() {
     let mut d = deploy();
     let chat = d.work(&CHAT, Ask::words("Fix a typo in the docs").file("chat.txt", "Checked edit"));
     d.next(Who::Charter("chat"), Act::Offer { way: "land", title: "The chat's edit" });
+    d.next(Who::Charter("chat"), Act::Rest); // the landing wakes the chat
     d.run_until_quiet();
     assert_eq!(d.file(b"main", b"chat.txt"), None, "the offer lands nothing by itself");
     let landing = d.accept_offer(chat, 1);

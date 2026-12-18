@@ -99,7 +99,7 @@ impl D {
         let copy_branch = item.copy.as_ref().expect("a copy checkout").offer.clone();
         let expected = world.fake.branch(&repository, &copy_branch).expect("the offer's ref");
         let facts = wire::OfferFacts {
-            wake: false,
+            wake: true,
             goals: wire::DeliveryGoals::NotRead,
             way: Some(way.as_bytes().into()),
             hook: None,

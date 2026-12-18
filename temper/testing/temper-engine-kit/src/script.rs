@@ -51,7 +51,7 @@ pub enum Act {
     /// resolution. Only for `Who::Task(change)`.
     Leave,
     /// A chat's run delivers its copy by the exit `way`, titled `title`: it commits the files the chat was asked
-    /// (`Ask::file`, or `Act::Deliver` before it), offers them, and parks.
+    /// (`Ask::file`, or `Act::Deliver` before it), offers them, asking to be woken when the work ends, and parks.
     Offer { way: &'static str, title: &'static str },
     /// The standing triager names a repair of these findings, by their numbers ("1", "2"), and parks.
     Repair(&'static [&'static str]),
@@ -160,7 +160,7 @@ impl D {
         match act {
             Act::Rest => self.rest(run),
             Act::Ask(words) => self.ask(run, words),
-            Act::Decide { kind, question, options } => self.decide(run, kind, question, options),
+            Act::Decide { kind, question, options } => self.decide(run, name == b"chat", kind, question, options),
             Act::Deliver(files) if !matches!(run.requester, tasks::Party::Task(_)) => {
                 // A chat's run keeps the files for its offer and reports as it does by default.
                 self.chat_files(run.task, files);
@@ -225,7 +225,10 @@ impl D {
     ///
     /// `decided`'s own `answers` only serves a copy chat, so a goal's question goes to its person the way the
     /// stock goal charter has it: a person delegate, and the question deferred until it ends.
-    fn decide(&mut self, run: &engine::Assignment, kind: &str, question: &str, options: &[&str]) {
+    ///
+    /// A copy chat's `decided` names the question it judges: the judgement answers its builder where the table
+    /// decides (the first option), and makes the card itself where the table asks.
+    fn decide(&mut self, run: &engine::Assignment, chat: bool, kind: &str, question: &str, options: &[&str]) {
         let heard = run
             .messages
             .iter()
@@ -233,6 +236,32 @@ impl D {
             .unwrap_or_else(|| panic!("task {}'s run heard no question to decide", run.task));
         let tasks::Party::Task(asker) = heard.from else { panic!("the question comes from a task") };
         let kind = temper_protocol_reaches::Kind::named(kind.as_bytes()).unwrap_or_else(|| panic!("no kind {kind}"));
+        if chat {
+            let number = self.call_number();
+            let answer = self.world.scripted_call(
+                run,
+                number,
+                engine::Tool::Decided(forge_top::DecidedCall {
+                    question: question.as_bytes().into(),
+                    options: options.iter().map(|option| option.as_bytes().into()).collect(),
+                    took: 0,
+                    why: b"The choice is the person's.".as_slice().into(),
+                    kind,
+                    paths: Box::new([]),
+                    under: 0,
+                    answers: Some(heard.number),
+                }),
+            );
+            let engine::CallAnswer::Decided {
+                feedback: Some(forge_top::DecidedFeedback::Answered { .. } | forge_top::DecidedFeedback::Carded { .. }),
+                ..
+            } = answer
+            else {
+                panic!("the chat's judgement neither answers nor makes a card: {answer:?}")
+            };
+            self.park(run);
+            return;
+        }
         let number = self.call_number();
         let answer = self.world.scripted_call(
             run,
