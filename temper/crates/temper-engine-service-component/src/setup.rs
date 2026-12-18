@@ -755,6 +755,15 @@ fn read_item(
         {
             return Some(key.clone());
         }
+        if item == skein_forge_setup::item::Item::AdminToken {
+            // A caller's admin read is served by its carry alone, never by records or adoptions.
+            for (code, value) in &carry.tokens {
+                if *code == Item::AdminToken.code() {
+                    return Some(value.clone());
+                }
+            }
+            return None;
+        }
         if !carry.tokens.is_empty()
             && let Some(record) = item_record(item)
         {
@@ -771,19 +780,6 @@ fn read_item(
                 },
                 None => None,
             };
-        }
-        if item == skein_forge_setup::item::Item::AdminToken {
-            return None; // A caller's admin read never falls back to records or adoptions.
-        }
-    }
-    if let Some(public::Caller::Connect { pasted, .. }) = engine.setup.public.get(&run) {
-        if let Some(public::Pasted::Admin(value)) = pasted
-            && item == skein_forge_setup::item::Item::AdminToken
-        {
-            return Some(value.clone());
-        }
-        if item == skein_forge_setup::item::Item::AdminToken {
-            return None; // A caller's admin read never falls back to records or adoptions.
         }
     }
     if item == skein_forge_setup::item::Item::Copying {

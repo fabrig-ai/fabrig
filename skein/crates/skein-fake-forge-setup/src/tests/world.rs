@@ -136,6 +136,8 @@ pub(crate) struct World {
     pub(crate) host: FakeHost,
     pub(crate) domain: fake::Domain,
     pub(crate) env: Env<host::Limits>,
+    /// The domain's configuration, for the repositories a world makes.
+    pub(crate) config: fake::Config,
     pub(crate) up: Queue<Event>,
     /// The owner's records, by item.
     pub(crate) items: List<(Item, Box<[u8]>)>,
@@ -176,7 +178,7 @@ impl World {
     fn with_forge(forge: Forge) -> Self {
         let limits = limits();
         let config = fake::Config {
-            limits: fake::Limits { repositories: 4, users: 8, ..fake::Limits::TEST },
+            limits: fake::Limits { repositories: 8, users: 8, ..fake::Limits::TEST },
             ..fake::Config::test()
         };
         let mut domain = fake::Domain::new(&config, 1);
@@ -202,6 +204,7 @@ impl World {
             host: FakeHost::new(&limits, 7),
             domain,
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+            config,
             up: Queue::uncapped(),
             items: List::uncapped(),
             needs: List::uncapped(),

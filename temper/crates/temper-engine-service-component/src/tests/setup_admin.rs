@@ -218,7 +218,7 @@ fn create(service: &mut crate::Service, label: &[u8]) -> Token {
         content: temper_forge_setup::starter_workflow(label).unwrap(),
     };
     assert_eq!(files.as_ref(), &[starter]);
-    assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().get(&run).unwrap().kind, Kind::AdminCreate);
+    assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().get(&run).unwrap().kind, Kind::LocalCreate);
     assert_eq!(Plays::read(service, run, I::AdminToken).unwrap().expose(), ADMIN);
     assert!(Plays::read(service, run, I::Pasted).is_none());
     assert_ne!(admin_record(service), Some(ADMIN), "Create alone cannot keep the admin token");
@@ -454,7 +454,7 @@ fn both_admin_plans_read_the_paste_even_with_different_records_and_adoptions() {
     };
     public::admin_connect(engine, 1, Token::new(90), Some(first(b"docker")), carried);
     let run = *engine.setup.core.runs().first().unwrap().0;
-    for kind in [Kind::AdminReconcile, Kind::AdminCreate] {
+    for kind in [Kind::Reconcile, Kind::LocalCreate] {
         engine.setup.core.runs_mut().get_mut(&run).unwrap().kind = kind;
         let value = read_item(engine, run, 1, skein_forge_setup::item::Item::AdminToken).unwrap();
         assert_eq!(value.expose(), ADMIN);
@@ -507,7 +507,7 @@ fn pending(service: &mut crate::Service) -> Token {
         let engine = service.engine.as_mut().unwrap();
         scan(engine);
         crate::engine::iterate(engine, Time::ZERO, Wall::EPOCH);
-        if let Some((run, _)) = engine.setup.public.first() {
+        if let Some((run, _)) = engine.setup.core.runs().first() {
             return *run;
         }
     }

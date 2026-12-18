@@ -10,15 +10,15 @@ use temper_engine_domain_forge_vocabulary as vocabulary;
 use temper_engine_domain_forge_vocabulary::{ConnectAnswer, ForgeRefusal};
 use temper_protocol_records::{Item, encode_pasted};
 
-const FORGE: u16 = 3;
+pub(super) const FORGE: u16 = 3;
 const NOW: Time = Time::ZERO;
-const BOT: &str = "temper-bot";
+pub(super) const BOT: &str = "temper-bot";
 
-fn bytes(text: &str) -> Box<[u8]> {
+pub(super) fn bytes(text: &str) -> Box<[u8]> {
     Box::from(text.as_bytes())
 }
 
-fn setup() -> Setup {
+pub(super) fn setup() -> Setup {
     Setup::new(&Limits {
         runs: 4,
         states: 4,
@@ -32,7 +32,7 @@ fn setup() -> Setup {
 }
 
 /// A served, reachable Forgejo whose records name a bot.
-fn forge(bot: &str) -> Forge {
+pub(super) fn forge(bot: &str) -> Forge {
     Forge {
         github: false,
         bot: Some(bytes(bot)),
@@ -47,13 +47,13 @@ fn forge(bot: &str) -> Forge {
     }
 }
 
-fn facts(forge: Forge) -> Facts {
+pub(super) fn facts(forge: Forge) -> Facts {
     let mut table = Map::with_capacity(4);
     table.insert(FORGE, forge).expect("room for the forge");
     Facts { open: true, advancing: true, figure: 4, forges: table }
 }
 
-fn step(setup: &mut Setup, facts: &Facts, event: Event) -> Box<[Request]> {
+pub(super) fn step(setup: &mut Setup, facts: &Facts, event: Event) -> Box<[Request]> {
     let mut out = Queue::uncapped();
     setup.step(NOW, facts, event, &mut out);
     out.into_boxed()
@@ -65,7 +65,7 @@ fn tokens(setup: &mut Setup, facts: &Facts, request: u64, items: &[Item]) -> Box
 }
 
 /// What each request is, in short: the tests assert its order, then read what they care about.
-fn names(out: &[Request]) -> Box<[&'static str]> {
+pub(super) fn names(out: &[Request]) -> Box<[&'static str]> {
     let mut names = Queue::with_capacity(8);
     for request in out {
         names.push(name(request));
@@ -80,6 +80,7 @@ fn name(request: &Request) -> &'static str {
         Request::Admit { .. } => "admit",
         Request::Keep { .. } => "keep",
         Request::KeepPasted { .. } => "keep pasted",
+        Request::ConnectLocal { .. } => "connect local",
         Request::Note(_) => "note",
         Request::Forge(event) => match event.as_ref() {
             vocabulary::Event::ConnectAnswered { answer: ConnectAnswer::Connecting, .. } => "connecting",
@@ -87,6 +88,8 @@ fn name(request: &Request) -> &'static str {
             vocabulary::Event::ConnectEnded { connected: true, .. } => "connected",
             vocabulary::Event::ConnectEnded { connected: false, .. } => "connect ended",
             vocabulary::Event::BotLogin { .. } => "bot login",
+            vocabulary::Event::FirstMade { .. } => "first made",
+            vocabulary::Event::FirstFailed { .. } => "first failed",
             _ => "other",
         },
         _ => "other",
@@ -116,12 +119,12 @@ fn keeping(out: &[Request]) -> (u64, Item) {
     }
 }
 
-fn kept(setup: &mut Setup, facts: &Facts, keep: u64) -> Box<[Request]> {
+pub(super) fn kept(setup: &mut Setup, facts: &Facts, keep: u64) -> Box<[Request]> {
     step(setup, facts, Event::Kept { keep })
 }
 
 /// How the caller's connect ended: connected, and the words it gave.
-fn connect_ended(out: &[Request]) -> (bool, Option<Box<[u8]>>) {
+pub(super) fn connect_ended(out: &[Request]) -> (bool, Option<Box<[u8]>>) {
     for request in out {
         if let Request::Forge(event) = request
             && let vocabulary::Event::ConnectEnded { connected, why, .. } = event.as_ref()

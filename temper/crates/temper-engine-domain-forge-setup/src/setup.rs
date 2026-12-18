@@ -19,8 +19,8 @@ use skein_lib::{Decimal, Duration, Map, Queue, Secret, Time, Token, Writer};
 use temper_engine_domain_boundary::{SetupEnd, SetupOutcome};
 use temper_engine_domain_forge_vocabulary as forge;
 use temper_engine_domain_forge_vocabulary::{
-    AcceptAnswer, AdoptionRefusal, ConnectAnswer, Connection, ForgeFull, ForgeRefusal, ForgeTable, InstallAnswer,
-    ReachableAnswer,
+    AcceptAnswer, AdminStop, AdoptionRefusal, ConnectAnswer, Connection, ForgeFull, ForgeRefusal, ForgeTable,
+    InstallAnswer, ReachableAnswer,
 };
 use temper_protocol_records::Item;
 
@@ -150,6 +150,16 @@ pub enum Event {
         request: Token,
         items: Result<Box<[Item]>, &'static [u8]>,
     },
+    /// A person connects a managed Forgejo with an admin's token, and perhaps asks for a first repository. The
+    /// routing has read the carried row, whose value stays with it: `pasted` says whether it is a token. `create`
+    /// is the first repository's `Plan::Create`, built and checked, or the words it was refused with; it is acted on
+    /// once the origin is kept.
+    Admin {
+        forge: u16,
+        request: Token,
+        pasted: Result<(), &'static [u8]>,
+        create: Option<Result<host::Plan, &'static [u8]>>,
+    },
     Reachable {
         forge: u16,
         request: Token,
@@ -215,6 +225,8 @@ pub enum Note {
     ForgeLacking { number: u16, names: Box<[Lacking]> },
     /// A link's end the person sees.
     BoxLink { line: Box<[u8]> },
+    /// A first repository's Create stopped at the stage.
+    ForgeSetupStopped { number: u16, stage: Stage, why: Why },
 }
 
 /// What the routing does, in the order given.
@@ -249,6 +261,10 @@ pub enum Request {
     Connect {
         forge: u16,
     },
+    /// Connect a managed Forgejo from the records its admin's Connect kept.
+    ConnectLocal {
+        forge: u16,
+    },
     /// Hand the accepted set down to the connection.
     Installations {
         forge: u16,
@@ -276,14 +292,57 @@ pub enum Request {
 /// Who asked, and what the answer is.
 #[derive(Debug)]
 enum Caller {
-    Manifest { forge: u16, request: Token, back: Option<Box<[u8]>> },
-    Connect { forge: u16, request: Token, items: Box<[Item]> },
-    Install { forge: u16, request: Token, back: Option<Box<[u8]>> },
-    AcceptAsked { forge: u16, request: Token, installation: u64, stop: AdoptionRefusal },
-    Reachable { forge: u16, request: Token, welcome: Option<u64> },
-    Redirect { forge: u16, call: Token, back: Option<Box<[u8]>>, held: Option<Box<[u8]>> },
-    Accept { forge: u16, call: Token, back: Option<Box<[u8]>>, held: Option<Box<[u8]>> },
+    Manifest {
+        forge: u16,
+        request: Token,
+        back: Option<Box<[u8]>>,
+    },
+    Connect {
+        forge: u16,
+        request: Token,
+        items: Box<[Item]>,
+    },
+    /// An admin's Connect: `stop` is what the failure maps to, `create` the first repository not yet started and
+    /// `making` the names of the one that is.
+    Admin {
+        forge: u16,
+        request: Token,
+        stop: AdminStop,
+        create: Option<Result<host::Plan, &'static [u8]>>,
+        making: Option<Names>,
+    },
+    Install {
+        forge: u16,
+        request: Token,
+        back: Option<Box<[u8]>>,
+    },
+    AcceptAsked {
+        forge: u16,
+        request: Token,
+        installation: u64,
+        stop: AdoptionRefusal,
+    },
+    Reachable {
+        forge: u16,
+        request: Token,
+        welcome: Option<u64>,
+    },
+    Redirect {
+        forge: u16,
+        call: Token,
+        back: Option<Box<[u8]>>,
+        held: Option<Box<[u8]>>,
+    },
+    Accept {
+        forge: u16,
+        call: Token,
+        back: Option<Box<[u8]>>,
+        held: Option<Box<[u8]>>,
+    },
 }
+
+/// The org and repository an admin's Create makes.
+type Names = (Box<[u8]>, Box<[u8]>);
 
 /// A keep the routing has yet to answer.
 #[derive(Debug)]
@@ -305,6 +364,16 @@ enum Keep {
         forge: u16,
         run: Token,
         login: Box<[u8]>,
+    },
+    /// The origin of an admin's Connect, kept after its Reconcile.
+    AdminOrigin {
+        forge: u16,
+        run: Token,
+    },
+    /// The admin's token, the last of an admin's keeps.
+    AdminToken {
+        forge: u16,
+        run: Token,
     },
     Deleted {
         forge: u16,
@@ -334,6 +403,8 @@ const ENDED: &[u8] = b"forge ended";
 const BUSY: &[u8] = b"setup host: busy";
 const HOLDS_APP: &[u8] = b"forge holds App records; Forget before making a new App";
 const NOT_RUNNING: &[u8] = b"setup host is not running";
+/// The longest words a stop gives.
+const STOP_BYTES: usize = 256;
 
 impl Setup {
     /// # Panics
@@ -441,6 +512,7 @@ impl Setup {
             Event::Accept { forge, request, installation } => self.accept(facts, forge, request, installation, out),
             Event::Paste { forge, request, app } => self.paste(facts, forge, request, app, out),
             Event::Tokens { forge, request, items } => self.tokens(facts, forge, request, items, out),
+            Event::Admin { forge, request, pasted, create } => self.admin(facts, forge, request, pasted, create, out),
             Event::Reachable { forge, request, installation, page } => {
                 let page = NonZeroU32::new(page).expect("admitted nonzero page");
                 let plan = host::Plan::Reachable { forge, installation, page };
@@ -713,6 +785,107 @@ impl Setup {
         }
     }
 
+    fn admin(
+        &mut self,
+        facts: &Facts,
+        forge: u16,
+        request: Token,
+        pasted: Result<(), &'static [u8]>,
+        create: Option<Result<host::Plan, &'static [u8]>>,
+        out: &mut Queue<Request>,
+    ) {
+        if let Some(why) = self.refusal(facts, forge) {
+            out.push(connect_answered(forge, request, ConnectAnswer::Refused(why)));
+            return;
+        }
+        let run = self.name();
+        out.push(connect_answered(forge, request, ConnectAnswer::Connecting));
+        // Local refusals stop as Other; a run's failure replaces it.
+        self.caller(run, Caller::Admin { forge, request, stop: AdminStop::Other, create, making: None });
+        match pasted {
+            Ok(()) => self.request_plan(facts, run, host::Plan::Reconcile { forge, adopted: Box::new([]) }, out),
+            Err(reason) => self.ended(run, SetupEnd::Stopped { forge, reason: Box::from(reason) }, None, out),
+        }
+    }
+
+    /// An admin's run is done: Reconcile keeps the origin, Create tells the root the repository is made, then the
+    /// admin's token is kept.
+    fn admin_done(&mut self, token: Token, number: u16, outcome: Outcome, out: &mut Queue<Request>) {
+        let run = self.runs.get(&token).expect("admin run lives");
+        if run.kind == Kind::Reconcile {
+            let keep = self.keep(Keep::AdminOrigin { forge: number, run: token });
+            let bytes = Secret::new(Box::new([]));
+            out.push(Request::Keep { keep, forge: number, item: Item::Origin, bytes });
+            return;
+        }
+        let Outcome::Created { id, .. } = outcome else { unreachable!("Create returns its repository") };
+        out.push(Request::Forge(Box::new(forge::Event::FirstMade { forge: number, id: id.get() })));
+        self.keep_admin_token(token, number, out);
+    }
+
+    fn admin_run(&self, token: Token) -> bool {
+        match self.callers.get(&token) {
+            Some(Caller::Admin { .. }) => true,
+            Some(_) | None => false,
+        }
+    }
+
+    fn keep_admin_token(&mut self, run: Token, forge: u16, out: &mut Queue<Request>) {
+        let keep = self.keep(Keep::AdminToken { forge, run });
+        out.push(Request::KeepPasted { keep, forge, run, item: Item::AdminToken });
+    }
+
+    /// The origin of an admin's Connect is kept: the first repository is made, if one is asked, else the token is.
+    fn admin_origin_kept(&mut self, facts: &Facts, forge: u16, run: Token, out: &mut Queue<Request>) {
+        let Some(Caller::Admin { create, making, .. }) = self.callers.get_mut(&run) else {
+            unreachable!("an admin run has its caller")
+        };
+        match create.take() {
+            None => self.keep_admin_token(run, forge, out),
+            Some(Err(reason)) => self.refused(facts, run, forge, Box::from(reason), out),
+            Some(Ok(plan)) => {
+                if let host::Plan::Create { org, repository, .. } = &plan {
+                    *making = Some((org.clone(), repository.clone()));
+                }
+                self.runs.get_mut(&run).expect("admin run lives").kind = runs::kind(&plan);
+                out.push(Request::Run { run, plan });
+            }
+        }
+    }
+
+    /// An admin's failed run: the root hears how it was refused; a Create's stop also tells the first repository
+    /// failed, and says where.
+    #[expect(clippy::disallowed_macros, reason = "closed credential-free Create diagnostic")]
+    fn admin_stopped(&mut self, facts: &Facts, token: Token, failure: &Failure, out: &mut Queue<Request>) {
+        let making = match self.callers.get_mut(&token) {
+            Some(Caller::Admin { stop, making, .. }) => {
+                *stop = forgejo::admin_stop(failure);
+                making.take()
+            }
+            Some(_) | None => return,
+        };
+        let Some((org, repository)) = making else {
+            let reason = failure_text(failure);
+            self.finish(facts, token, SetupEnd::Stopped { forge: failure.forge, reason }, out);
+            return;
+        };
+        let forge = failure.forge;
+        let step = match failure.step {
+            Stage::Admin => forge::CreateStep::Admin,
+            Stage::Org => forge::CreateStep::Org,
+            Stage::Repository => forge::CreateStep::Repository,
+            Stage::File => forge::CreateStep::File,
+            Stage::Bot | Stage::Token | Stage::App | Stage::Installation | Stage::Person | Stage::State => {
+                unreachable!("host Create stopped outside its stages")
+            }
+        };
+        let suffix = alloc::format!(": {:?} ({:?})", failure.step, failure.why);
+        let why = join(&[b"making ", &org, b"/", &repository, suffix.as_bytes()]);
+        out.push(Request::Forge(Box::new(forge::Event::FirstFailed { forge, step })));
+        out.push(Request::Note(Note::ForgeSetupStopped { number: forge, stage: failure.step, why: failure.why }));
+        self.finish(facts, token, SetupEnd::Stopped { forge, reason: bounded_reason(&why) }, out);
+    }
+
     fn install(
         &mut self,
         facts: &Facts,
@@ -829,6 +1002,10 @@ impl Setup {
                 return;
             }
         };
+        if self.admin_run(token) {
+            self.admin_done(token, number, outcome, out);
+            return;
+        }
         if kind == Kind::Reachable {
             self.reached(token, outcome, out);
             return;
@@ -929,10 +1106,17 @@ impl Setup {
                 *stop = reason;
             }
         }
+        if let Some(Caller::Admin { stop, .. }) = self.callers.get_mut(&token) {
+            *stop = forgejo::admin_stop(&failure);
+        }
         let Some(run) = self.runs.get(&token) else { return };
         let (number, kind) = (run.forge, run.kind);
         if flag(facts.forges.get(&number), |fact| fact.ended) {
             self.refused(facts, token, number, Box::from(ENDED), out);
+            return;
+        }
+        if self.admin_run(token) {
+            self.admin_stopped(facts, token, &failure, out);
             return;
         }
         if kind == Kind::Reachable {
@@ -1097,6 +1281,11 @@ impl Setup {
                 let connected = done(&end);
                 out.push(event(forge::Event::ConnectEnded { forge, request, connected, why: stopped, stop: None }));
             }
+            Caller::Admin { forge, request, stop, .. } => {
+                let connected = done(&end);
+                let stop = if connected { None } else { Some(stop) };
+                out.push(event(forge::Event::ConnectEnded { forge, request, connected, why: stopped, stop }));
+            }
             Caller::Install { forge, request, back } => {
                 let answer = match end {
                     SetupEnd::Stopped { .. } if let Some(full) = full => {
@@ -1214,6 +1403,17 @@ impl Setup {
             Keep::Checked { forge, run, login } => {
                 if self.check_may_go_on(facts, run, forge, out) {
                     out.push(Request::Forge(Box::new(forge::Event::BotLogin { forge, login })));
+                    self.finish(facts, run, SetupEnd::Done { forge, outcome: SetupOutcome::Done }, out);
+                }
+            }
+            Keep::AdminOrigin { forge, run } => {
+                if self.check_may_go_on(facts, run, forge, out) {
+                    self.admin_origin_kept(facts, forge, run, out);
+                }
+            }
+            Keep::AdminToken { forge, run } => {
+                if self.check_may_go_on(facts, run, forge, out) {
+                    out.push(Request::ConnectLocal { forge });
                     self.finish(facts, run, SetupEnd::Done { forge, outcome: SetupOutcome::Done }, out);
                 }
             }
@@ -1343,6 +1543,7 @@ impl Caller {
         match self {
             Self::Manifest { forge, .. }
             | Self::Connect { forge, .. }
+            | Self::Admin { forge, .. }
             | Self::Install { forge, .. }
             | Self::AcceptAsked { forge, .. }
             | Self::Reachable { forge, .. }
@@ -1358,6 +1559,8 @@ impl Keep {
             Self::Origin { forge, .. }
             | Self::Pasted { forge, .. }
             | Self::Checked { forge, .. }
+            | Self::AdminOrigin { forge, .. }
+            | Self::AdminToken { forge, .. }
             | Self::Deleted { forge } => *forge,
         }
     }
@@ -1451,6 +1654,11 @@ fn join(parts: &[&[u8]]) -> Box<[u8]> {
         writer.put(part).expect("measured words");
     }
     writer.finish()
+}
+
+/// The words of a stop, cut to 256 bytes at a character boundary.
+fn bounded_reason(text: &[u8]) -> Box<[u8]> {
+    Box::from(skein_lib::bytes::utf8_prefix(text, STOP_BYTES))
 }
 
 /// The diagnostic of a stopped run: its stage, subject and why, never a credential.

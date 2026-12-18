@@ -21,7 +21,7 @@ fn world() -> Harness {
 
 fn section(image: &[u8]) -> Option<usize> {
     for start in 0..image.len() {
-        if image.get(start..start.checked_add(8).expect("an offset")) == Some(b"FJUSERS2".as_slice()) {
+        if image.get(start..start.checked_add(8).expect("an offset")) == Some(b"FJUSERS3".as_slice()) {
             return Some(start);
         }
     }
@@ -181,4 +181,69 @@ fn an_image_keeps_the_details_ids_and_orgs() {
     assert_eq!(org(&mut restored, b"more", 1), Err(Error::Full), "the limits are kept");
     token(&mut restored, 1, b"api", b"secret-c").unwrap();
     assert_eq!(restored.tokens_of(1)[1].0, 3, "the counter is kept");
+}
+
+fn hook_events() -> Box<[Box<[u8]>]> {
+    Box::new([copy_of(b"push"), copy_of(b"issues")])
+}
+
+#[test]
+fn a_repositorys_hooks_are_kept_by_digest_and_deleted_by_id() {
+    use crate::users::{RepoHook, delete_repository_hook, repository_hook};
+    let mut h = world();
+    let id = h.domain.repository_id(&repository()).expect("the repository's id");
+    assert_eq!(h.domain.repository_name(id), Some(repository().as_ref()));
+    assert_eq!(h.domain.repository_name(id.checked_add(10).unwrap()), None);
+    assert_eq!(
+        repository_hook(&mut h.domain, id.checked_add(10).unwrap(), b"u", b"s", &[], true),
+        Err(Error::Missing(What::Repository))
+    );
+    assert_eq!(repository_hook(&mut h.domain, id, b"http://a/1", b"secret-h", &hook_events(), true), Ok(1));
+    assert_eq!(repository_hook(&mut h.domain, id, b"http://a/2", b"secret-i", &[], false), Ok(2));
+    let kept = h.domain.repository_hooks(id);
+    assert_eq!(
+        kept[0],
+        RepoHook {
+            id: 1,
+            repository: id,
+            url: copy_of(b"http://a/1"),
+            secret: skein_lib::sha256::digest(b"secret-h"),
+            events: hook_events(),
+            active: true
+        }
+    );
+    assert!(!kept[1].active);
+    assert_eq!(
+        repository_hook(&mut h.domain, id, b"http://a/3", b"s", &[], true),
+        Err(Error::Full),
+        "the room is the tokens'"
+    );
+    assert_eq!(repository_hook(&mut h.domain, id, &[b'x'; 2000], b"s", &[], true), Err(Error::TooLarge));
+    assert_eq!(
+        delete_repository_hook(&mut h.domain, id.checked_add(10).unwrap(), 1),
+        Err(Error::Missing(What::Repository))
+    );
+    assert_eq!(delete_repository_hook(&mut h.domain, id, 1), Ok(()));
+    assert_eq!(delete_repository_hook(&mut h.domain, id, 1), Err(Error::Missing(What::Repository)));
+    assert_eq!(h.domain.repository_hooks(id).len(), 1);
+    assert_eq!(repository_hook(&mut h.domain, id, b"http://a/4", b"s", &[], true), Ok(3), "an id is not reused");
+}
+
+#[test]
+fn an_image_keeps_hooks_without_their_secrets() {
+    use crate::users::repository_hook;
+    let mut h = world();
+    let id = h.domain.repository_id(&repository()).expect("the repository's id");
+    repository_hook(&mut h.domain, id, b"http://a/1", b"secret-h", &hook_events(), true).unwrap();
+    let image = h.domain.image().unwrap();
+    for window in image.windows(8) {
+        assert_ne!(window, b"secret-h".as_slice(), "no secret in the image");
+    }
+    let restored = Domain::from_image(&calm(), &image).unwrap();
+    assert_eq!(restored.image().unwrap(), image);
+    assert_eq!(restored.repository_hooks(id), h.domain.repository_hooks(id));
+    let start = section(&image).expect("a section of users");
+    for end in start.checked_add(1).expect("an offset")..image.len() {
+        assert!(Domain::from_image(&calm(), &image[..end]).err().is_some(), "cut at {end}");
+    }
 }

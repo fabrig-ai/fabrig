@@ -1,9 +1,10 @@
-//! What a connected Forgejo's pasted tokens are, and the words Check stops with.
+//! What a connected Forgejo's pasted tokens are, the words Check stops with, and how an admin's failure maps.
 //!
 //! The routing reads the carried bytes and hands the pasted items to the coordinator; the values stay with it.
 use alloc::boxed::Box;
-use skein_forge_setup::reconcile::{Failure, Why};
+use skein_forge_setup::reconcile::{Failure, Stage, Why};
 use skein_lib::{List, Secret, Writer};
+use temper_engine_domain_forge_vocabulary::{AdminStop, SetupStage};
 use temper_protocol_records::Item;
 
 /// The longest words a stop gives, the bot's login cut to fit.
@@ -79,4 +80,40 @@ pub fn stop_words(bot: Option<&[u8]>, failure: &Failure) -> Option<Box<[u8]>> {
         _ => return None,
     };
     Some(Box::from(words))
+}
+
+/// What an admin's failed Connect tells the root: the failures the person can mend, the others as `Other`.
+#[must_use]
+pub const fn admin_stop(failure: &Failure) -> AdminStop {
+    match failure.why {
+        Why::NotAdmin => AdminStop::NotAdmin,
+        Why::Refused(status) => AdminStop::Refused {
+            status,
+            stage: match failure.step {
+                Stage::Admin | Stage::Person => SetupStage::Admin,
+                Stage::Bot => SetupStage::Bot,
+                Stage::Token => SetupStage::Token,
+                Stage::Org => SetupStage::Org,
+                Stage::Repository => SetupStage::Repository,
+                Stage::File => SetupStage::File,
+                Stage::App => SetupStage::App,
+                Stage::Installation => SetupStage::Installation,
+                Stage::State => SetupStage::State,
+            },
+        },
+        Why::Unmarked => AdminStop::Unmarked,
+        Why::Missing
+        | Why::BotIsAdmin
+        | Why::OtherUser
+        | Why::OtherApp
+        | Why::Unknown
+        | Why::Busy
+        | Why::Crowded
+        | Why::Down
+        | Why::Unexpected
+        | Why::Taken
+        | Why::Empty
+        | Why::TimedOut
+        | Why::KeyForm => AdminStop::Other,
+    }
 }

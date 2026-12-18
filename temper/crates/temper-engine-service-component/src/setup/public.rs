@@ -13,8 +13,6 @@ use temper_engine_domain_forge_setup::setup::Event as CoreEvent;
 
 #[derive(Debug)]
 pub(super) enum Caller {
-    // Admin runs start with Other for local failures; skein failures replace it.
-    Connect { forge: u16, request: Token, number: u64, pasted: Option<Pasted>, stop: Option<domain::AdminStop> },
     Access { forge: u16, request: Token },
     Reachable { forge: u16, request: Token, welcome: Option<u64> },
 }
@@ -27,10 +25,8 @@ pub(super) struct Carry {
     pub(super) run: Option<Token>,
     /// A Forgejo's pasted tokens, by item code.
     pub(super) tokens: Box<[(u16, Secret)]>,
-}
-#[derive(Debug)]
-pub(super) enum Pasted {
-    Admin(Secret),
+    /// An admin's Connect: its one token is kept through the coordinator, and the row is dropped at the end.
+    pub(super) admin: bool,
 }
 fn event(engine: &mut Engine, event: domain::Event) {
     engine.events.push(root::Event::Forge(Box::new(event)));
@@ -50,6 +46,7 @@ fn stage(engine: &mut Engine, run: Token, plan: host::Plan) {
     engine.setup.staged.insert(run, plan).expect("public run room checked");
     super::request(engine, run);
 }
+/// A managed Forgejo's admin connects: the coordinator decides, the admin's token stays in the carry.
 pub(crate) fn admin_connect(
     engine: &mut Engine,
     forge: u16,
@@ -57,68 +54,52 @@ pub(crate) fn admin_connect(
     first: Option<domain::FirstAsk>,
     carried: Carried,
 ) {
-    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
+    let facts = super::coordinator::facts(engine);
+    let (pasted, create) = if engine.setup.core.refusal(&facts, forge).is_some() {
+        // The coordinator refuses before it reads anything of the paste.
         erase(engine, carried.number);
-        event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
-        return;
-    }
-    let run = engine.setup.core.name();
-    event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Connecting });
-    let value = engine.store.secrets(run, Secrets::Get { owner: SecretOwner::Application, number: carried.number });
-    let parsed = match value {
-        Some(Event::Secret { value: Some(SecretValue::Carried { kind: CarriedKind::Value, value }), .. })
-            if skein_lib::sha256::digest(value.expose()) == carried.digest =>
-        {
-            pasted(value.expose(), 1, b"the pasted value is not a token")
-        }
-        Some(_) | None => Err(b"the pasted value changed".as_slice()),
-    };
-    let (pasted, failure) = match parsed {
-        Ok(value) => (Some(Pasted::Admin(value)), None),
-        Err(reason) => (None, Some(reason)),
-    };
-    engine
-        .setup
-        .public
-        .insert(
-            run,
-            Caller::Connect { forge, request, number: carried.number, pasted, stop: Some(domain::AdminStop::Other) },
-        )
-        .expect("public room checked");
-    let first = match first {
-        Some(first) => Some(super::lifecycle::Intent {
-            playground: false,
-            sample: false,
-            org: first.org,
-            repository: first.repository,
-            label: first.label,
-        }),
-        None => None,
-    };
-    engine
-        .setup
-        .core
-        .runs_mut()
-        .insert(
-            run,
-            super::lifecycle::Run {
-                forge,
-                kind: super::lifecycle::Kind::AdminReconcile,
-                internal: false,
-                extra: super::lifecycle::RunExtra {
-                    making: None,
-                    words: None,
-                    first,
-                    previous: engine.domain.forge_connection(forge),
-                },
-            },
-        )
-        .expect("public run room checked");
-    if let Some(reason) = failure {
-        super::lifecycle::refused(engine, run, forge, Box::from(reason));
+        (Err(b"".as_slice()), None)
     } else {
-        super::run_plan(engine, run, host::Plan::Reconcile { forge, adopted: Box::new([]) });
-    }
+        let parsed = match read_carried(engine, &carried) {
+            Ok(value) => pasted(value.expose(), 1, b"the pasted value is not a token"),
+            Err(reason) => Err(reason),
+        };
+        match parsed {
+            Ok(value) => {
+                let tokens = Box::new([(temper_protocol_records::Item::AdminToken.code(), value)]);
+                let carry = Carry { forge, number: carried.number, key: None, run: None, tokens, admin: true };
+                engine.setup.carries.insert(request, carry).expect("one carry per request");
+                engine.setup.stashed = Some(request);
+                let create = match first {
+                    Some(first) => Some(first_repository(engine, forge, &first)),
+                    None => None,
+                };
+                (Ok(()), create)
+            }
+            Err(reason) => (Err(reason), None),
+        }
+    };
+    let event = CoreEvent::Admin { forge, request, pasted, create };
+    super::coordinator::step_on(engine, &facts, event, Queue::uncapped());
+    engine.setup.stashed = None;
+}
+/// The first repository's Create, built and checked before the admin's Reconcile runs, or the words it is refused with.
+fn first_repository(engine: &Engine, forge: u16, first: &domain::FirstAsk) -> Result<host::Plan, &'static [u8]> {
+    let Some(content) = temper_forge_setup::starter_workflow(&first.label) else {
+        return Err(b"the runner label is invalid");
+    };
+    let plan = host::Plan::Create {
+        forge,
+        org: first.org.clone(),
+        repository: first.repository.clone(),
+        files: Box::new([host::File { path: temper_forge_setup::STARTER_PATH.into(), content }]),
+    };
+    let local = engine.setup.lifecycle.local(forge).expect("managed configuration");
+    assert!(
+        skein_forge_setup::given::check_create(&local.limits, engine.setup.env.limits.string_bytes, &plan).is_ok(),
+        "Connect admission and starter profile prove Create inputs"
+    );
+    Ok(plan)
 }
 /// A person asks for the manifest page of a new App: the coordinator's.
 pub(crate) fn manifest(engine: &mut Engine, forge: u16, request: Token, back: Option<Box<[u8]>>) {
@@ -171,7 +152,7 @@ fn paste(engine: &mut Engine, forge: u16, request: Token, carried: Carried, app:
         }
     };
     if engine.setup.core.refusal(&facts, forge).is_none() {
-        let carry = Carry { forge, number: carried.number, key, run: None, tokens: Box::new([]) };
+        let carry = Carry { forge, number: carried.number, key, run: None, tokens: Box::new([]), admin: false };
         engine.setup.carries.insert(request, carry).expect("one carry per request");
         engine.setup.stashed = Some(request);
     }
@@ -217,7 +198,7 @@ fn tokens(engine: &mut Engine, forge: u16, request: Token, carried: Carried, rep
         }
     };
     if !refused {
-        let carry = Carry { forge, number: carried.number, key: None, run: None, tokens: values };
+        let carry = Carry { forge, number: carried.number, key: None, run: None, tokens: values, admin: false };
         engine.setup.carries.insert(request, carry).expect("one carry per request");
         engine.setup.stashed = Some(request);
     }
@@ -244,34 +225,12 @@ fn pasted(bytes: &[u8], item: u16, invalid: &'static [u8]) -> Result<Secret, &'s
         _ => Err(invalid),
     }
 }
-fn done(end: &root::SetupEnd) -> bool {
-    match end {
-        root::SetupEnd::Done { .. } => true,
-        root::SetupEnd::Stopped { .. } => false,
-    }
-}
 pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full: Option<domain::ForgeFull>) -> bool {
     let Some(caller) = engine.setup.public.remove(&run) else { return false };
     if let root::SetupEnd::Stopped { reason, .. } = end {
         engine.notes.push(crate::Note::BoxLink { line: reason.clone() });
     }
-    let stopped = match end {
-        root::SetupEnd::Stopped { reason, .. } => Some(reason.clone()),
-        root::SetupEnd::Done { .. } => None,
-    };
     match caller {
-        Caller::Connect { forge, request, stop, .. } => {
-            event(
-                engine,
-                domain::Event::ConnectEnded {
-                    forge,
-                    request,
-                    connected: done(end),
-                    why: stopped,
-                    stop: if done(end) { None } else { stop },
-                },
-            );
-        }
         Caller::Access { forge, request } => {
             let why = match end {
                 root::SetupEnd::Stopped { reason, .. } if full.is_some() || reason.as_ref() == b"setup host: busy" => {
@@ -371,44 +330,6 @@ pub(super) fn reached(engine: &mut Engine, run: Token, answer: domain::Reachable
         unreachable!("Reachable has its public caller")
     };
     event(engine, domain::Event::ReachableAnswered { forge, request, answer });
-}
-
-/// Preserve structured failures before the diagnostic is formatted or bounded.
-pub(super) fn stopped(engine: &mut Engine, run: Token, failure: &skein_forge_setup::reconcile::Failure) {
-    use skein_forge_setup::reconcile::{Stage, Why};
-    if let Some(Caller::Connect { stop: Some(stop), .. }) = engine.setup.public.get_mut(&run) {
-        *stop = match failure.why {
-            Why::NotAdmin => domain::AdminStop::NotAdmin,
-            Why::Refused(status) => domain::AdminStop::Refused {
-                status,
-                stage: match failure.step {
-                    Stage::Admin | Stage::Person => domain::SetupStage::Admin,
-                    Stage::Bot => domain::SetupStage::Bot,
-                    Stage::Token => domain::SetupStage::Token,
-                    Stage::Org => domain::SetupStage::Org,
-                    Stage::Repository => domain::SetupStage::Repository,
-                    Stage::File => domain::SetupStage::File,
-                    Stage::App => domain::SetupStage::App,
-                    Stage::Installation => domain::SetupStage::Installation,
-                    Stage::State => domain::SetupStage::State,
-                },
-            },
-            Why::Unmarked => domain::AdminStop::Unmarked,
-            Why::Missing
-            | Why::BotIsAdmin
-            | Why::OtherUser
-            | Why::OtherApp
-            | Why::Unknown
-            | Why::Busy
-            | Why::Crowded
-            | Why::Down
-            | Why::Unexpected
-            | Why::Taken
-            | Why::Empty
-            | Why::TimedOut
-            | Why::KeyForm => domain::AdminStop::Other,
-        };
-    }
 }
 
 /// A person's adoption asks on its path before the bot can locate it (protocol/setup/reconcile.md, 4).

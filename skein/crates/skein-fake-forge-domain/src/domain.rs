@@ -487,6 +487,24 @@ impl Domain {
         Ok(Metadata { name: copy_of(&stored.name), default_branch: copy_of(&stored.default) })
     }
 
+    /// The name of the repository with this forge id.
+    #[must_use]
+    pub fn repository_name(&self, id: u32) -> Option<&[u8]> {
+        for (name, slot) in &self.names {
+            if self.repositories.get(*slot).expect("live repository name").id == id {
+                return Some(name);
+            }
+        }
+        None
+    }
+
+    /// The forge id of the repository with this name.
+    #[must_use]
+    pub fn repository_id(&self, repository: &[u8]) -> Option<u32> {
+        let slot = self.names.get(repository)?;
+        Some(self.repositories.get(*slot).expect("live repository name").id)
+    }
+
     /// A stored user's permission, with no rate, fault or observation effect.
     pub fn permission(&self, repository: &[u8], user: u64) -> Result<Permission, Error> {
         let Some(&id) = self.names.get(repository) else {

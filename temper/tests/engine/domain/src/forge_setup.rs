@@ -314,7 +314,7 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             world.setup.records.insert((forge, item.code()), value.expose().to_vec());
             todo.push_back(Event::Kept { keep });
         }
-        Request::TokenRemoved { .. } | Request::Note(_) => {}
+        Request::ConnectLocal { .. } | Request::TokenRemoved { .. } | Request::Note(_) => {}
     }
 }
 
