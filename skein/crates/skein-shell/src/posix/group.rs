@@ -1,4 +1,4 @@
-//! Signals to process groups and process liveness (runtime/readiness.md, 5).
+//! Signals to process groups and process liveness.
 //!
 //! # The `unsafe`, and why it is sound
 //!
@@ -6,7 +6,7 @@
 //! it borrows no memory and retains no pointer. Tests observe an unreaped child
 //! with waitid into local initialized storage, borrowed only until return.
 
-#![expect(unsafe_code, reason = "kill takes checked integers only (runtime/readiness.md, 5)")]
+#![expect(unsafe_code, reason = "kill takes checked integers only")]
 
 use super::process::map_error;
 use crate::system::last_errno;

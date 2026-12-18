@@ -1,4 +1,4 @@
-//! Linux's process observations and tree keeper calls (runtime/readiness.md, 5).
+//! Linux's process observations and tree keeper calls.
 
 use crate::posix::group::negative_group;
 pub(crate) use crate::posix::group::{group_live, process_live, signal_group};

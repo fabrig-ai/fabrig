@@ -1,4 +1,4 @@
-//! skein's playground kit: a simulated world run whole in a browser's worker (playground.md).
+//! skein's playground kit: a simulated world run whole in a browser's worker.
 #![forbid(unsafe_code)]
 
 extern crate alloc;

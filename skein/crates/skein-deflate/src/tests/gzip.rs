@@ -1,4 +1,4 @@
-//! The gzip encoder (skein/docs/design/data/gzip.md, 3): every member read back by a small
+//! The gzip encoder: every member read back by a small
 //! inflater of the tests' own (RFC 1951 and 1952), which checks the CRC
 //! and ISIZE as it goes and that every code is complete; the empty body,
 //! one byte, runs of the longest match, a match at both ends of the window,

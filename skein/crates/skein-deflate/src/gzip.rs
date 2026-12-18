@@ -1,4 +1,4 @@
-//! One gzip member with no optional fields (skein/docs/design/data/gzip.md, 2; RFC 1952).
+//! One gzip member with no optional fields (RFC 1952).
 //! The caller supplies the encoder's room and the decoder's output capacity.
 
 use skein_lib::List;

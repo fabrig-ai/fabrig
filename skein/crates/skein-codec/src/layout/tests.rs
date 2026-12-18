@@ -1,4 +1,4 @@
-//! Hand-written wire examples, not a value decoder (data/codec/layouts.md, 6).
+//! Hand-written wire examples, not a value decoder.
 #![expect(clippy::disallowed_macros, reason = "small schema fixtures are formatted inline")]
 use super::{Misconverted, Mode, Plan, Refused, Underived, Why, Workspace};
 use crate::schema::{self, Root, Schema};

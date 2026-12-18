@@ -1,4 +1,4 @@
-//! Level-by-level comparison cases (skein/docs/design/data/codec/layouts.md, 2).
+//! Level-by-level comparison cases.
 
 #![expect(clippy::disallowed_macros, reason = "table rows assemble schema fixtures")]
 

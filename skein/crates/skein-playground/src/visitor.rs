@@ -1,4 +1,4 @@
-//! The browser's same-origin HTTP host (skein/docs/design/playground.md, 4).
+//! The browser's same-origin HTTP host.
 mod connection;
 mod jar;
 
@@ -10,7 +10,7 @@ use skein_lib::{Env, Queue, Time, Token, Wall, len_u64, usize_of};
 use skein_shell::Host;
 use skein_ui_web::{bridge, fetch, transport::StreamDuty};
 
-/// What the application gives its visitor (skein/docs/design/playground.md, 4).
+/// What the application gives its visitor.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
     pub listener: core::net::SocketAddr,
@@ -68,7 +68,7 @@ impl Visitor {
             connections: BTreeMap::new(),
         }
     }
-    /// An input between steps; it acts on it at its next turn (skein/docs/design/testing/world.md, 5).
+    /// An input between steps; it acts on it at its next turn.
     pub fn enter(&mut self, input: bridge::Input) {
         self.inputs.push_back(input);
     }

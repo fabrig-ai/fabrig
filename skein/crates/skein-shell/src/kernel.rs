@@ -1,4 +1,4 @@
-//! The public kernel and its startup choice (runtime/readiness.md, 1).
+//! The public kernel and its startup choice.
 
 use std::{fmt, io};
 
@@ -13,7 +13,7 @@ use crate::{readiness, system};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Config {
     /// The most operations in flight at once, cancels included, as io's
-    /// operation slab counts them (runtime/kernel.md, 5). The ring's
+    /// operation slab counts them. The ring's
     /// completion queue holds them all; its submission queue only stages a
     /// batch of up to 64. [`crate::Kernel::submit`] takes no record past the
     /// in-flight bound.
@@ -21,7 +21,7 @@ pub struct Config {
 }
 
 /// Bytes pinned by the Linux ring for this operation bound, using 4096-byte
-/// pages (runtime/shell.md, 3). Returns zero on macOS, which has no ring.
+/// pages. Returns zero on macOS, which has no ring.
 #[must_use]
 pub fn ring_bytes(operations: u32) -> u64 {
     #[cfg(target_os = "linux")]
@@ -55,15 +55,14 @@ pub enum Wait {
     /// Submit and return: work is pending above.
     No,
     /// Block until a completion arrives or the native monotonic deadline passes:
-    /// the earliest deadline over every layer, translated by [`crate::Clock::until`]
-    /// (skein/docs/design/runtime/shell.md, 5).
+    /// the earliest deadline over every layer, translated by [`crate::Clock::until`].
     Until(Time),
     /// Block until a completion arrives: no deadline is armed. Asserts that
     /// something is in flight or ready, since otherwise it never returns.
     Forever,
 }
 
-/// Why [`crate::Kernel::open`] refused: the shell does not start (runtime/shell.md, 4).
+/// Why [`crate::Kernel::open`] refused: the shell does not start.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum OpenError {
     /// A config of no operations, which could never submit one.
@@ -76,7 +75,7 @@ pub enum OpenError {
     Setup(i32),
     /// The kernel is below the floor, 6.12: its ring lacks this operation.
     Missing(&'static str),
-    /// The kernel's release is below this system's floor (runtime/shell.md, 4, and runtime/readiness.md, 6).
+    /// The kernel's release is below this system's floor.
     BelowFloor,
     /// This system has no completion ring.
     Unsupported,
@@ -146,7 +145,7 @@ impl fmt::Display for Chosen {
     }
 }
 
-/// io's kernel, opened once on one thread (runtime/shell.md, 3 and runtime/readiness.md).
+/// io's kernel, opened once on one thread.
 #[derive(Debug)]
 pub struct Kernel {
     running: Running,
@@ -158,7 +157,7 @@ pub struct Kernel {
     target_os = "linux",
     expect(
         clippy::large_enum_variant,
-        reason = "the startup choice holds the ring inline so its path adds no allocation or indirection (runtime/readiness.md, 1)"
+        reason = "the startup choice holds the ring inline so its path adds no allocation or indirection"
     )
 )]
 enum Running {
@@ -167,7 +166,7 @@ enum Running {
     Readiness(readiness::Readiness),
 }
 
-/// The ring's refusal that falls back to readiness (runtime/readiness.md, 1):
+/// The ring's refusal that falls back to readiness:
 /// `Setup(ENOSYS)` or `Setup(EPERM)`, its errno; anything else, None.
 #[cfg(any(target_os = "linux", test))]
 fn falls_back(refused: &OpenError) -> Option<i32> {
@@ -181,15 +180,15 @@ fn falls_back(refused: &OpenError) -> Option<i32> {
 }
 
 impl Kernel {
-    /// Makes the backend's process-wide storage before metered startup calls
-    /// (runtime/readiness.md, 5). Repeated calls allocate nothing; Linux has
+    /// Makes the backend's process-wide storage before metered startup calls.
+    /// Repeated calls allocate nothing; Linux has
     /// no such tables.
     pub fn warm() {
         #[cfg(target_os = "macos")]
         crate::darwin::process::warm_tables();
     }
 
-    /// The host's backend (runtime/readiness.md, 1).
+    /// The host's backend.
     #[cfg(target_os = "linux")]
     pub fn open(config: Config) -> Result<Self, OpenError> {
         match ring::Ring::open(config) {
@@ -204,7 +203,7 @@ impl Kernel {
         }
     }
 
-    /// The host's readiness backend (runtime/readiness.md, 1).
+    /// The host's readiness backend.
     #[cfg(target_os = "macos")]
     pub fn open(config: Config) -> Result<Self, OpenError> {
         Self::open_on(config, Backend::Readiness)
@@ -222,7 +221,7 @@ impl Kernel {
         Ok(Self { running, ring_refused: None })
     }
 
-    /// Names the executable whose main dispatches the helper first (runtime/kernel-cgroups.md, 1).
+    /// Names the executable whose main dispatches the helper first.
     /// Defaults to `/proc/self/exe` on Linux.
     pub fn set_helper(&mut self, executable: Box<[u8]>) {
         self.helper().executable = executable;

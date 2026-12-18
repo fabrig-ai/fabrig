@@ -1,7 +1,7 @@
 use super::{Host, Machine, World};
 use skein_sim::Pid;
 
-/// The state digests a run ended with, for replay (testing/service-tiers.md, 1).
+/// The state digests a run ended with, for replay.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct StateDigests {
     /// Each surviving process's, in admission order, as `Finished::procs`.

@@ -1,4 +1,4 @@
-//! Byte grammar and line ends (skein/docs/design/data/toml.md, 2 and 5).
+//! Byte grammar and line ends.
 
 use crate::{Refusal, Why};
 

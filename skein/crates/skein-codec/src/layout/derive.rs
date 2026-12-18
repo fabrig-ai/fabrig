@@ -1,4 +1,4 @@
-//! Reach worklists and retained level conversions (data/codec/layouts.md, 2).
+//! Reach worklists and retained level conversions.
 use super::compare::{
     Comparison, compare as compare_types, held as compare_held, leaf as compare_leaf, payload as payload_matches,
     width as integer_width,
@@ -494,10 +494,7 @@ impl Builder {
         }
         Ok(dropped)
     }
-    #[expect(
-        clippy::too_many_lines,
-        reason = "pairs fields and variants in discovery order (data/codec/layouts.md, 2)"
-    )]
+    #[expect(clippy::too_many_lines, reason = "pairs fields and variants in discovery order")]
     fn declaration(
         &mut self,
         olds: &[&Schema],

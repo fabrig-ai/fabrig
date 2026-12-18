@@ -1,4 +1,4 @@
-//! Basic and literal strings, including quoted keys (skein/docs/design/data/toml.md, 2).
+//! Basic and literal strings, including quoted keys.
 
 use skein_lib::{List, bytes};
 

@@ -1,5 +1,4 @@
-//! Keeper calls against a descendant outside the test's direct wait ownership
-//! (skein/docs/design/runtime/readiness.md, 5).
+//! Keeper calls against a descendant outside the test's direct wait ownership.
 //!
 //! The stop wait names the test's own child; it passes no borrowed memory
 //! when status is null and cannot reap the child while it is stopping.

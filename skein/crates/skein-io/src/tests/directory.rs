@@ -1,4 +1,4 @@
-//! Directory requests retain the owner's two roots (runtime/io/files.md).
+//! Directory requests retain the owner's two roots.
 use super::file::{complete, file_env};
 use crate::{
     file::{Event, Request},

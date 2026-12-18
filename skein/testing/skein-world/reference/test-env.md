@@ -1,6 +1,6 @@
 # skein: test environment
 
-Generated from the tree's test table (`skein/docs/design/runtime/shell-table.md`, 1.3): a test checks it byte for byte, and the tree's rewrite switch rewrites it.
+Generated from the tree's test table: a test checks it byte for byte, and the tree's rewrite switch rewrites it.
 
 ## Test
 

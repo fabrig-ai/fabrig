@@ -1,4 +1,4 @@
-//! The stream (runtime/io/sockets.md, 3): a socket connecting or accepted, then open, with
+//! The stream: a socket connecting or accepted, then open, with
 //! one receive and one send in flight under its caps, then closing,
 //! gracefully or at once, settling what it has in flight before its close.
 
@@ -80,7 +80,7 @@ struct Open {
     intake: Intake,
     demand: Demand,
     /// The room the owner holds: what the last `Room` granted, less what it
-    /// sent since. Each `Send` fits within it (runtime/lib-streams.md, 1).
+    /// sent since. Each `Send` fits within it.
     granted: u32,
     classic_grant: bool,
     independent: Reservation,
@@ -89,7 +89,7 @@ struct Open {
     output: Output,
 }
 
-/// What the owner's state needs (runtime/lib-streams.md, 1): a read and output room, answered
+/// What the owner's state needs: a read and output room, answered
 /// once, by the bytes or the room, which ends both.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Demand {
@@ -179,7 +179,7 @@ struct Broken {
     write: Option<Writing>,
 }
 
-/// A close that flushes and half-closes (runtime/io/sockets.md, 3). A draining
+/// A close that flushes and half-closes. A draining
 /// close also discards input until the peer ends, under the close deadline.
 #[derive(Debug)]
 struct Closing {
@@ -430,7 +430,7 @@ fn state_answer(
     listener
 }
 
-/// A request in the stream vocabulary (runtime/lib-streams.md, 1). Whatever it makes due up
+/// A request in the stream vocabulary. Whatever it makes due up
 /// is told by `resume`, from the ready list.
 fn state_request(
     stream: &mut State,
@@ -648,7 +648,7 @@ fn tidy(stream: &State, id: Id<Entity>, tables: &mut Tables) {
 }
 
 /// A side found no buffer: it is tried again once the retry deadline passes,
-/// rather than at once (runtime/io/sockets.md, 3).
+/// rather than at once.
 fn stall(id: Id<Entity>, env: &Env<Limits>, tables: &mut Tables) {
     let at = env.now.saturating_add(env.limits.retry);
     tables.deadlines.arm((id, Timer::Retry), at).expect("a retry deadline for every socket");
@@ -814,7 +814,7 @@ fn counted(result: Result<Done, kernel::Error>) -> Result<u32, kernel::Error> {
     }
 }
 
-/// The transition table of runtime/io/sockets.md, 3, for completions.
+/// The stream's transition table, for completions.
 fn step(
     state: State,
     id: Id<Entity>,
@@ -957,9 +957,9 @@ fn open(
 }
 
 /// The owner's demand answered, if the stream can: by the bytes it reads,
-/// or else by the room it asks for, and either answer ends it (runtime/lib-streams.md, 1).
+/// or else by the room it asks for, and either answer ends it.
 /// Then the end, once nothing held can meet a demand; and a receive armed
-/// again once the intake has room (runtime/io/sockets.md, 3).
+/// again once the intake has room.
 fn deliver(
     open: &mut Open,
     id: Id<Entity>,
@@ -990,7 +990,7 @@ fn deliver(
     };
 }
 
-/// Demand delivery shared by kernel streams and joined ends (runtime/io/sockets.md, 5).
+/// Demand delivery shared by kernel streams and joined ends.
 pub(crate) fn delivered(
     owner: Token,
     intake: &mut Intake,
@@ -1033,7 +1033,7 @@ pub(crate) fn delivered(
 }
 
 /// A `Demand`: stated once the last is answered, never in place of it, or
-/// withdrawing it (runtime/lib-streams.md, 1); met, if it can be, from the ready list.
+/// withdrawing it; met, if it can be, from the ready list.
 fn demand(open: &mut Open, read: Read, room: u32, id: Id<Entity>, env: &Env<Limits>, tables: &mut Tables) {
     let cap = env.limits.intake;
     let withdrawal = match read {
@@ -1067,7 +1067,7 @@ fn demand(open: &mut Open, read: Read, room: u32, id: Id<Entity>, env: &Env<Limi
     };
     assert!(
         withdrawal || !outstanding,
-        "a demand is stated once the last is answered, never in place of it, or it withdraws it (runtime/lib-streams.md, 1)"
+        "a demand is stated once the last is answered, never in place of it, or it withdraws it"
     );
     assert!(room == 0 || open.independent.idle(), "classic room cannot overlap independent output");
     assert!(room <= env.limits.output, "room past the output cap could never be granted (Limits::largest_room)");
@@ -1094,7 +1094,7 @@ fn queue(
         return;
     }
     let len = u32::try_from(bytes.len()).expect("a Send within the room granted, under a u32 cap");
-    // Room granted is spent by what is sent within it (runtime/lib-streams.md, 1).
+    // Room granted is spent by what is sent within it.
     open.granted = open.granted.checked_sub(len).expect("a Send within the room granted: no more than the last Room");
     let queued = open.output.bytes.checked_add(len).expect("a Send within the room granted, under a u32 cap");
     assert!(queued <= env.limits.output, "a Send within the room granted: no more than the output cap");
@@ -1159,7 +1159,7 @@ fn open_received(
         Err(error) => return broken(open, records::stream_fault(error), up),
     }
     // Freed before the next receive's is made, when the stream is delivered:
-    // one buffer per stream at once (runtime/io/sockets.md, 4).
+    // one buffer per stream at once.
     drop(buf);
     State::Open(open)
 }
@@ -1344,8 +1344,7 @@ fn closing_received(
         }
         Drain::Stalled | Drain::Done | Drain::Skip(None) => unreachable!("a receive completes while one is in flight"),
     }
-    // Freed before the next receive's is made: one buffer per stream at once
-    // (runtime/io/sockets.md, 4).
+    // Freed before the next receive's is made: one buffer per stream at once.
     drop(buf);
     let drain = match result {
         Ok(0) => Drain::Done,
@@ -1505,7 +1504,7 @@ fn settling_landed(
             }
         }
         // Made or not, a connect io stopped is followed by a close only; one
-        // that reached its peer ends there when it does (runtime/kernel.md, 5).
+        // that reached its peer ends there when it does.
         Happened::Connected { flight, result: _ } => {
             assert!(settling.connect == Some(flight), "the connect that completed is the one in flight");
             settling.connect = None;
@@ -1525,7 +1524,7 @@ fn settling_landed(
         Happened::Cancelled { target, result } => {
             settling.cancels = settling.cancels.checked_sub(1).expect("a cancel in flight completed");
             // Not submitted: its target runs on, so it is asked again while
-            // the target still waits (runtime/kernel.md, 5).
+            // the target still waits.
             let waiting = settling.connect == Some(target)
                 || settling.recv == Some(target)
                 || sending(settling.write) == Some(target);

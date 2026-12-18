@@ -1,4 +1,4 @@
-//! Canonical layout fingerprints (data/codec/fingerprints.md, section 1).
+//! Canonical layout fingerprints.
 
 use super::{DeclIx, FieldIx, Held, Schema, Shape, Type, TypeIx, VariantIx, add};
 use skein_lib::{List, sha256::Sha256};
@@ -6,7 +6,7 @@ use skein_lib::{List, sha256::Sha256};
 mod value;
 pub use value::{LayoutError, MAX_HELD, Root};
 
-/// A layout's SHA-256 (data/codec/fingerprints.md, section 1).
+/// A layout's SHA-256.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fingerprint([u8; 32]);
 
@@ -40,7 +40,7 @@ impl Fingerprints {
 }
 
 impl Schema {
-    /// The family's fingerprint, kept with a prepared schema (data/codec/run-time.md, 1.4).
+    /// The family's fingerprint, kept with a prepared schema.
     #[must_use]
     pub fn family_fingerprint(&self) -> Fingerprint {
         match self.prepared_family {
@@ -49,7 +49,7 @@ impl Schema {
         }
     }
 
-    /// Hashes the canonical encoding of each layout and the family (data/codec/fingerprints.md, 1.1).
+    /// Hashes the canonical encoding of each layout and the family.
     #[must_use]
     pub fn fingerprints(&self) -> Fingerprints {
         let mut declarations = List::with_capacity(self.declarations());

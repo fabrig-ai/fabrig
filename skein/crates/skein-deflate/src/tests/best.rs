@@ -1,4 +1,4 @@
-//! Best-level round trips, deterministic bytes and compression ratio (data/deflate.md, 4).
+//! Best-level round trips, deterministic bytes and compression ratio.
 
 use skein_lib::Rng;
 

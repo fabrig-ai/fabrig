@@ -1,12 +1,11 @@
-//! The table's own words before a binary runs its commands (runtime/shell-table.md, 1.5).
+//! The table's own words before a binary runs its commands.
 
 use super::{Command, Reach, Table, help::usage_section};
 
 #[cfg(test)]
 mod tests;
 
-/// What a binary's arguments ask of its table before its own commands
-/// (runtime/shell-table.md, 1.5).
+/// What a binary's arguments ask of its table before its own commands.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Front<'a> {
     /// Written to stdout; the binary exits 0.

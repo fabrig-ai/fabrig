@@ -1,4 +1,4 @@
-//! The best level's bounded hash chains and lazy parse (skein/docs/design/data/deflate.md, 2).
+//! The best level's bounded hash chains and lazy parse.
 
 use super::{
     Block, EMPTY, END, Encoder, LONGEST, Match, SHORTEST, WINDOW, align, block_at, blocks, bound, extent, fixed, hash,

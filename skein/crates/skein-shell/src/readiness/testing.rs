@@ -1,4 +1,4 @@
-//! Readiness observations for the real-loop tests (runtime/readiness.md, 4 and 5).
+//! Readiness observations for the real-loop tests.
 
 use super::{Config, Fd, Op, Queue, Submit, Token, Wait};
 use crate::OpenError;

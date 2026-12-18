@@ -1,4 +1,4 @@
-//! Interrupted calls at the readiness backend's seam (runtime/readiness.md, 4), each
+//! Interrupted calls at the readiness backend's seam, each
 //! answered as the kernel would, without interrupting a real call.
 
 use super::{Done, Error, Family, Fd, Op, OpenHow, Queue, Readiness, Submit, Token};

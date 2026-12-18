@@ -1,4 +1,4 @@
-//! RFC 4648 vectors and canonical refusals (runtime/lib-bytes.md, 1.1).
+//! RFC 4648 vectors and canonical refusals.
 use crate::{
     Overflow, Writer,
     base64::{self, Alphabet, Decoder, Error},

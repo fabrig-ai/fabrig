@@ -1,4 +1,4 @@
-//! Counted loss at a capped queue (skein/docs/design/runtime/lib-containers.md, 1).
+//! Counted loss at a capped queue.
 
 use crate::Lossy;
 

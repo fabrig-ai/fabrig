@@ -1,10 +1,10 @@
-//! A process's fixed start and deadline-driven clock (skein/docs/design/runtime/lib.md, 8).
+//! A process's fixed start and deadline-driven clock.
 
 use alloc::boxed::Box;
 
 use crate::{CryptoRng, Secret, Time, Wall, bytes};
 
-/// The wall time and seed of a fixed run (skein/docs/design/runtime/lib.md, 8).
+/// The wall time and seed of a fixed run.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FixedStart {
     pub wall: Wall,
@@ -46,8 +46,7 @@ fn number(text: &[u8]) -> Option<u64> {
     bytes::decimal(text)
 }
 
-/// A clock that moves only to requested deadlines once native time reaches them
-/// (skein/docs/design/runtime/lib.md, 8).
+/// A clock that moves only to requested deadlines once native time reaches them.
 #[derive(Clone, Copy, Debug)]
 pub struct FixedClock {
     wall: Wall,

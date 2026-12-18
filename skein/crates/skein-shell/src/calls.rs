@@ -1,4 +1,4 @@
-//! Shared operation errors, path checks and bounds (runtime/readiness.md, 5).
+//! Shared operation errors, path checks and bounds.
 
 use skein_io::kernel::{Error, Fd, Op};
 
@@ -278,7 +278,7 @@ pub(crate) fn file_error(kind: &Op, errno: i32) -> Error {
     named.unwrap_or(Error::Other(errno))
 }
 
-/// Path-only entries from `OpenHow` take only Stat and Close (runtime/kernel-files.md, 1).
+/// Path-only entries from `OpenHow` take only Stat and Close.
 pub(crate) fn check_path_access(operation: &Op) {
     for descriptor in path_descriptors(operation).into_iter().flatten() {
         assert!(

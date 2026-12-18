@@ -1,4 +1,4 @@
-//! The bridge in memory, for a native test (playground.md, 5).
+//! The bridge in memory, for a native test.
 
 use alloc::rc::Rc;
 
@@ -20,7 +20,7 @@ use skein_ui_web::{
 use crate::slices::{Slices, Wake};
 
 /// A platform carrying the transport's duties to the slices in the same thread,
-/// raising their reports as the worker's platform does (playground.md, 5).
+/// raising their reports as the worker's platform does.
 pub struct Memory<P, M, R> {
     page: Page,
     slices: Slices<P, M>,
