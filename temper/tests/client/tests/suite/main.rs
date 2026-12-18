@@ -53,10 +53,8 @@ mod tasks_census;
 mod tasks_thinking;
 mod team;
 mod terminal;
-mod to_begin;
 mod tui;
 mod watch_room;
-mod welcome;
 mod work;
 mod fuzzy {
     mod client;
@@ -83,9 +81,7 @@ mod model_check;
 mod question;
 mod task_pages;
 mod welcome_edges;
-mod welcome_m3;
 mod welcome_m3_owned;
-mod welcome_m4;
 
 mod reloads;
 

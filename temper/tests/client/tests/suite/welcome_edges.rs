@@ -1,5 +1,5 @@
-//! Welcome scenarios from client/pages/README.md, client/forge/family.md, 7, client/view.md, 1, client/pages/welcome.md, 2,
-//! and client/web/addresses.md, 1, and client/web/sign-in.md, 1. Only the world's public surface is used.
+//! Welcome scenarios that wait on world features the Joint lacks; each names what it needs. The rest are carried by
+//! the view's and the domain's own tests.
 use jig_client_kit::harness::{ClientId, Until, World};
 use skein_fake_person::{Find, Step as PersonStep};
 use skein_ui::Role;
@@ -38,107 +38,11 @@ fn open_from_chats(world: &mut Pages, step: Step) -> ClientId {
 }
 
 #[test]
-fn unknown_and_unrelated_fields_drop_from_welcome() {
-    for (path, step, printed) in [
-        ("/welcome?at=done", Step::Welcome, "/welcome"),
-        ("/welcome?at=", Step::Welcome, "/welcome"),
-        ("/welcome?at=Welcome", Step::Welcome, "/welcome"),
-        ("/welcome?at=FORGE", Step::Welcome, "/welcome"),
-        ("/welcome?project=1&kind=question", Step::Welcome, "/welcome"),
-        ("/welcome?other=ready&at=model&goal=9", Step::Model { way: None }, "/welcome?at=model"),
-        ("/welcome?at&at=ready&&x=1", Step::Ready, "/welcome?at=ready"),
-        ("/welcome?at=model=ready", Step::Welcome, "/welcome"),
-    ] {
-        let place = address::parse(path.as_bytes());
-        assert_eq!(place, Place::Address(welcome(step)), "{path}");
-        assert_eq!(
-            address::print(&welcome(step), None).expect("fixed page path").as_ref(),
-            printed.as_bytes(),
-            "{path}"
-        );
-    }
-}
-
-#[test]
-fn repeated_step_keeps_first_readable_value() {
-    // client/web/addresses.md, 1: as the inbox query, repeats after the first that read are dropped.
-    for (path, step) in [
-        ("/welcome?at=forge&at=model", Step::Forge { forge: None }),
-        ("/welcome?at=model&at=ready", Step::Model { way: None }),
-        ("/welcome?at=ready&at=done", Step::Ready),
-        ("/welcome?at=done&at=forge", Step::Forge { forge: None }),
-        ("/welcome?at=&at=ready", Step::Ready),
-    ] {
-        assert_eq!(address::parse(path.as_bytes()), Place::Address(welcome(step)), "{path}");
-    }
-}
-
-#[test]
-fn an_account_alone_keeps_the_playground_on_forge_and_model() {
-    for (step, heading) in [
-        (Step::Forge { forge: None }, b"Connect a forge".as_slice()),
-        (Step::Model { way: None }, b"Connect a model"),
-        (Step::Ready, b"Almost ready"),
-    ] {
-        let mut world = f::accounts_world(f::SEED);
-        let client = open_from_chats(&mut world, step);
-        follow(&mut world, client, vec![see(Role::Heading { level: 1 }, heading)]);
-        for role in [Role::Link, Role::Button] {
-            follow(&mut world, client, vec![gone(role, b"Later")]);
-        }
-        follow(&mut world, client, vec![see(Role::Link, "‹ Back".as_bytes())]);
-        follow(
-            &mut world,
-            client,
-            vec![
-                gone(Role::Link, b"Try the playground instead"),
-                see(Role::Button, b"Try the playground instead"),
-                gone(Role::Region, b"Playground"),
-            ],
-        );
-    }
-}
-
-#[test]
-fn non_deployment_owner_without_account_can_set_up() {
-    // The ordinary world has project membership but no deployment role.
-    // Its legacy model configuration does not establish a usable accounts row.
-    let mut world = f::world(f::SEED);
-    let client = open_from_chats(&mut world, Step::Welcome);
-    follow(
-        &mut world,
-        client,
-        vec![see(Role::Heading { level: 1 }, b"Connect a forge"), gone(Role::Region, b"Playground")],
-    );
-}
-
-#[test]
-fn later_welcome_steps_do_not_redirect_on_their_own() {
-    for (step, heading) in [
-        (Step::Forge { forge: None }, b"Connect a forge".as_slice()),
-        (Step::Model { way: None }, b"Connect a model"),
-        (Step::Ready, b"Almost ready"),
-    ] {
-        let mut world = f::world(f::SEED);
-        let client = open_from_chats(&mut world, step);
-        follow(&mut world, client, vec![see(Role::Heading { level: 1 }, heading)]);
-        follow(&mut world, client, vec![see(Role::Link, "‹ Back".as_bytes())]);
-    }
-}
-
-#[test]
 #[ignore = "needs: non-deployment-owner identity with a usable accounts document; Joint binds only its configured owner identity"]
 fn non_deployment_owner_with_account_ignores_forge_requirement() {
     let mut world = f::world(f::SEED);
     let client = open_from_chats(&mut world, Step::Welcome);
     follow(&mut world, client, vec![see(Role::Heading { level: 1 }, b"Talk to an agent.")]);
-}
-
-#[test]
-fn printed_link_home_opens_welcome_with_link_state() {
-    let mut world = f::accounts_world(f::SEED);
-    let client = world.client(f::PARTY, welcome(Step::Welcome));
-    follow(&mut world, client, vec![see(Role::Heading { level: 1 }, b"Welcome to temper"), see(Role::Status, b"Live")]);
 }
 
 #[test]

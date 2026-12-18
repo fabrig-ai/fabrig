@@ -54,6 +54,7 @@ mod views;
 mod waits;
 mod welcome;
 mod welcome_copy;
+mod welcome_settled;
 mod words;
 mod work;
 
