@@ -1,7 +1,7 @@
 //! The fake host: `skein-forge-setup`'s `host::Request` and `host::Event`, without transport.
 use crate::{
     key,
-    replies::{Codes, Peer},
+    replies::{self, Codes, Peer},
     run::{self, Machine, Owner, Run},
     states::{Purpose, States},
 };
@@ -9,6 +9,7 @@ use alloc::boxed::Box;
 use skein_fake_forge_domain::{self as fake, apps};
 use skein_forge::github::setup::{self, Access};
 use skein_forge_setup::{
+    check::Check,
     github::{
         accept::Accept, convert::Convert, given::Given, install::Install, limits::STATE_LIFE_MAX, manifest::Manifest,
         paste::Paste, reachable::Reachable, reconcile::Reconcile,
@@ -193,21 +194,17 @@ impl FakeHost {
             return;
         };
         let Some(given) = forge.github() else {
-            // A Forgejo forge's plans are not played here yet.
+            // A Forgejo forge plays its Check; its other plans are not played here yet.
             let subject = match forge.forgejo() {
                 Some(given) => given.admin_name.clone(),
                 None => name.into(),
             };
-            let failure = Failure { forge: number, step: Stage::Admin, subject, why: Why::Unexpected };
-            up.push(Event::Stop { run: token, failure });
+            self.start_forgejo(env, domain, token, plan, subject, up);
             return;
         };
         let given = given.clone();
         let writes = run::writes(&plan);
-        let mut busy = self.runs.len() == self.runs.capacity();
-        for (_, live) in &self.runs {
-            busy |= live.forge == number && live.writes == writes;
-        }
+        let busy = self.busy(number, writes);
         let refusal = if !supported(&plan) {
             Some(Why::Unexpected)
         } else if busy {
@@ -234,6 +231,45 @@ impl FakeHost {
             }
             Err(failure) => up.push(Event::Stop { run: token, failure }),
         }
+    }
+
+    /// Whether no run slot is free, or a run of the forge already reads, or writes, as the plan does.
+    fn busy(&self, forge: u16, writes: bool) -> bool {
+        let mut busy = self.runs.len() == self.runs.capacity();
+        for (_, live) in &self.runs {
+            busy |= live.forge == forge && live.writes == writes;
+        }
+        busy
+    }
+
+    /// A Forgejo forge's plan: its Check is played; any other stops `Unexpected` at its admin.
+    fn start_forgejo(
+        &mut self,
+        env: &Env<host::Limits>,
+        domain: &mut fake::Domain,
+        token: Token,
+        plan: Plan,
+        subject: Box<[u8]>,
+        up: &mut Queue<Event>,
+    ) {
+        let number = plan_forge(&plan);
+        let name = run::name(&plan);
+        let Plan::Check { forge } = plan else {
+            let failure = Failure { forge: number, step: Stage::Admin, subject, why: Why::Unexpected };
+            up.push(Event::Stop { run: token, failure });
+            return;
+        };
+        let writes = run::writes(&plan);
+        if self.busy(number, writes) {
+            let failure = Failure { forge: number, step: Stage::Admin, subject, why: Why::Busy };
+            up.push(Event::Stop { run: token, failure });
+            return;
+        }
+        let bounds = Bounds { token_bytes: env.limits.token_bytes, name_bytes: 0, key_bytes: 0, installations: 0 };
+        let machine = Machine::Check(Check::new(forge));
+        let run = Run { forge: number, writes, name, machine, owner: None, bounds, welcome: false, drawn: None };
+        self.runs.insert(token, run).expect("a free run slot");
+        self.advance(env, domain, token, plan::Event::Begin, up);
     }
 
     /// The plan's machine, with the state it drew and whether it proves Welcome.
@@ -394,7 +430,7 @@ impl FakeHost {
                             let mut peer = Peer { domain, codes: &mut self.codes, now: env.now, wall: env.wall };
                             peer.answer(request, &auth, live.welcome)
                         }
-                        skein_forge_setup::call::Call::Forgejo(_) => plan::Reply::Status(404),
+                        skein_forge_setup::call::Call::Forgejo(request) => replies::forgejo(domain, &request, &auth),
                     };
                     event = plan::Event::Reply(reply);
                 }

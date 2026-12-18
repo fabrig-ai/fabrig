@@ -91,11 +91,8 @@ fn get_names(input: &mut Reader<'_>, limits: &Limits, what: &'static str) -> Res
     Ok(list.into_boxed())
 }
 
+/// Reads the section after its tag.
 pub(super) fn get(input: &mut Reader<'_>, domain: &mut Domain) -> Result<(), Refusal> {
-    if input.is_empty() {
-        return Ok(());
-    }
-    require(input.bytes(8) == Some(SECTION.as_slice()), "trailing bytes")?;
     let limits = Limits {
         accounts: u32(input)?,
         apps: u32(input)?,

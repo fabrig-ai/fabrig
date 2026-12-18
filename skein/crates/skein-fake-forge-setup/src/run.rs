@@ -1,6 +1,7 @@
 //! One plan's real machine, and the need it waits on.
 use alloc::boxed::Box;
 use skein_forge_setup::{
+    check::{self as forgejo_check, Check},
     github::{
         accept::{self, Accept},
         convert::{self, Convert},
@@ -16,7 +17,7 @@ use skein_forge_setup::{
 };
 use skein_lib::Queue;
 
-/// The machine of one GitHub plan.
+/// The machine of one plan.
 #[derive(Debug)]
 pub(crate) enum Machine {
     Manifest(Manifest),
@@ -26,6 +27,8 @@ pub(crate) enum Machine {
     Accept(Accept),
     Reconcile(Box<Reconcile>),
     Reachable(Reachable),
+    /// A Forgejo's Check.
+    Check(Check),
 }
 impl Machine {
     pub(crate) fn step(&mut self, event: Event, out: &mut Queue<Need>) {
@@ -37,6 +40,7 @@ impl Machine {
             Self::Accept(machine) => accept::step(machine, event, out),
             Self::Reconcile(machine) => reconcile::step(machine, event, out),
             Self::Reachable(machine) => reachable::step(machine, event, out),
+            Self::Check(machine) => forgejo_check::step(machine, event, out),
         }
     }
 }

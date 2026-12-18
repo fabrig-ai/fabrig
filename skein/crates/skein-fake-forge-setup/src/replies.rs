@@ -2,6 +2,7 @@
 use crate::key;
 use alloc::boxed::Box;
 use skein_fake_forge_domain::{self as fake, apps};
+use skein_forge::forgejo::{document as forgejo_document, request as forgejo_request};
 use skein_forge::github::{
     document::{self, Access, Account, AppOwner, Document, Hook, Level, Levels, Minted, Reachable, Row},
     pin::PAGE_CAP,
@@ -294,4 +295,23 @@ pub(crate) fn app_document(domain: &fake::Domain, app: &apps::App) -> document::
         permissions: permissions.into_boxed(),
         events: app.events.clone(),
     }
+}
+
+/// What a Forgejo answers a send, read from the domain's users and tokens: the user a token
+/// belongs to; an unknown or revoked token, or none, is refused; any other request has no route yet.
+#[expect(clippy::wildcard_enum_match_arm, reason = "Check sends the user; every other request has no route yet")]
+pub(crate) fn forgejo(domain: &fake::Domain, request: &forgejo_request::Request, auth: &Auth) -> Reply {
+    match request {
+        forgejo_request::Request::User => (),
+        _ => return Reply::Status(404),
+    }
+    let Auth::Token(secret) = auth else { return Reply::Status(401) };
+    let Some(id) = domain.token_user(secret.expose()) else { return Reply::Status(401) };
+    let Some(user) = domain.user(id) else { return Reply::Status(401) };
+    Reply::Document(Box::new(forgejo_document::Document::User(forgejo_document::User {
+        id: user.id,
+        login: user.login.clone(),
+        is_admin: user.admin,
+        full_name: Box::default(),
+    })))
 }

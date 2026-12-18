@@ -7,8 +7,10 @@ use skein_fake_forge_domain::{
 };
 use skein_forge_setup::{
     github::{given::Given, limits::Limits as Github},
+    given::Given as Forgejo,
     host::{self, Answer, Event, Forge, Kind, Need, Plan, Request, Transport},
     item::Item,
+    limits::Limits as ForgejoLimits,
     plan::{Failure, Outcome, Stage, Why},
 };
 use skein_lib::{Duration, Env, List, Queue, Secret, Time, Token, Wall};
@@ -61,8 +63,41 @@ pub(crate) fn given(number: u16) -> Given {
 }
 
 pub(crate) fn forge(given: Given) -> Forge {
+    forge_of(Kind::GitHub(given))
+}
+
+/// A Forgejo's given: the number, and the small limits its Check needs none of.
+pub(crate) fn forgejo_given(number: u16) -> Forgejo {
+    Forgejo {
+        forge: number,
+        bot_login: b"kit".as_slice().into(),
+        bot_email: b"kit@example.invalid".as_slice().into(),
+        admin_name: b"kit-admin".as_slice().into(),
+        api_name: b"kit-api".as_slice().into(),
+        git_name: b"kit-git".as_slice().into(),
+        orgs: Box::new([]),
+        org_owner: None,
+        person: None,
+        adopted: Box::new([]),
+        listener: None,
+        word: b"kit".as_slice().into(),
+        limits: ForgejoLimits {
+            orgs: 8,
+            repositories: 8,
+            reachable: 4,
+            files: 1,
+            file_bytes: 4096,
+            deadline: Duration::from_secs(120),
+            copy_deadline: Duration::from_secs(1800),
+            backoff: Duration::from_millis(100),
+            backoff_max: Duration::from_secs(5),
+        },
+    }
+}
+
+fn forge_of(kind: Kind) -> Forge {
     Forge {
-        kind: Kind::GitHub(given),
+        kind,
         address: skein_io::Addr::Ip(([127, 0, 0, 1], 3001).into()),
         transport: Transport::Plaintext { name: None },
     }
@@ -115,6 +150,24 @@ impl World {
         Self::with(given(FORGE))
     }
     pub(crate) fn with(given: Given) -> Self {
+        Self::with_forge(forge(given))
+    }
+    /// The world with a Forgejo as forge 4, and the users `ann` (1), `root` (2, an administrator)
+    /// and `bob` (3), each with the tokens of their name and an `-api` or `-git` ending.
+    pub(crate) fn forgejo() -> Self {
+        let mut world = Self::with_forge(forge_of(Kind::Forgejo(forgejo_given(FORGE))));
+        fake::users::enable(&mut world.domain, fake::users::Limits { users: 4, tokens: 8, name_bytes: 32 })
+            .expect("users");
+        for (login, admin) in [(b"ann".as_slice(), false), (b"root", true), (b"bob", false)] {
+            let id = fake::users::user(&mut world.domain, login, admin).expect("a user");
+            for kind in [b"api".as_slice(), b"git"] {
+                let secret = skein_lib::bytes::concat(&[login, b"-", kind]);
+                fake::users::token(&mut world.domain, id, kind, &secret).expect("a token");
+            }
+        }
+        world
+    }
+    fn with_forge(forge: Forge) -> Self {
         let limits = limits();
         let config = fake::Config {
             limits: fake::Limits { repositories: 4, users: 8, ..fake::Limits::TEST },
@@ -148,7 +201,7 @@ impl World {
             needs: List::uncapped(),
             next: 0,
         };
-        world.request(Request::Add(forge(given)));
+        world.request(Request::Add(forge));
         world
     }
     pub(crate) fn request(&mut self, request: Request) {
