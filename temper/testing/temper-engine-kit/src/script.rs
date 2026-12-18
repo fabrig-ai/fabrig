@@ -75,6 +75,13 @@ pub enum Act {
     Escalate { findings: &'static [&'static str], question: &'static str, choices: &'static [&'static str] },
     /// The standing triager names a repair of these findings on the person's answer to its last question.
     RepairAnswered(&'static [&'static str]),
+    /// A standing role's run starts work by its `start` tool, in this way or its first granted way, and parks
+    /// (`D::called`).
+    Start { way: Option<&'static str>, words: &'static str },
+    /// A standing role's run proposes a goal in this way by its `goal` tool, and parks (`D::called`).
+    Propose { way: &'static str, words: &'static str },
+    /// A standing role's run answers the questions it heard, in these words, and parks.
+    Answer(&'static str),
     /// A goal's run hands the finding routed to it back to its owner, in these words, and parks.
     Return { finding: u32, why: &'static str },
 }
@@ -170,7 +177,7 @@ impl D {
         let heard = run.messages.iter().any(|word| word.kind == tasks::MessageKind::Question);
         let at = self.script.iter().position(|(who, act)| {
             // A decision is for the run that heard a question; the runs before it have nothing to decide.
-            (heard || !matches!(act, Act::Decide { .. }))
+            (heard || !matches!(act, Act::Decide { .. } | Act::Answer(_)))
                 && !matches!(act, Act::Leave)
                 && match who {
                     Who::Task(task) => self.within(run.task, *task),
@@ -239,6 +246,9 @@ impl D {
                 }
             }
             Act::Return { finding, why } => self.name_return(run, finding, why),
+            Act::Answer(words) => self.answer_heard(run, words),
+            Act::Start { way, words } => self.call_start(run, way, words),
+            Act::Propose { way, words } => self.call_propose(run, way, words),
             Act::Leave => unreachable!("a merge job's act is never taken by a run"),
         }
         true

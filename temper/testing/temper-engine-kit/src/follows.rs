@@ -27,6 +27,9 @@ pub const TARGET: &str = "org/vsr-rs";
 const TARGET_REPOSITORY: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 3 };
 /// The settings kind of a follow.
 const KIND: u32 = 12;
+/// The stock charter a standing role acts by, and what it may spend over its life.
+const STANDING: u32 = 14;
+const ROLE_BUDGET: u64 = 95_000;
 /// The source's paths a follow hears.
 const PATHS: &[&[u8]] = &[b"src"];
 
@@ -232,6 +235,22 @@ impl D {
     /// changes start by `start`. The source is the home repository's main, the paths under `src`; the target is
     /// `org/vsr-rs`'s main, checked by its `test.yml`. Returns the follow's number.
     pub fn offer_follow(&mut self, owner: Person, start: FollowStart) -> u32 {
+        self.offer_follow_owned(settings::FollowOwner::Person(owner.party), start)
+    }
+
+    /// Like `offer_follow`, but the follow's owner is the standing role `role` (`seat_follow_role`): its changes are
+    /// funded from the role's budget, and the role is asked what their producers ask.
+    pub fn offer_role_follow(&mut self, role: u64, start: FollowStart) -> u32 {
+        self.offer_follow_owned(settings::FollowOwner::Task(role), start)
+    }
+
+    /// Like `offer_follow`, but its changes start in the target's way `way`, as the follow's settings name it.
+    pub fn offer_follow_in(&mut self, owner: Person, start: FollowStart, way: &str) -> u32 {
+        self.follow_way = Some(way.as_bytes().into());
+        self.offer_follow_owned(settings::FollowOwner::Person(owner.party), start)
+    }
+
+    fn offer_follow_owned(&mut self, owner: settings::FollowOwner, start: FollowStart) -> u32 {
         let follow = settings::Follow {
             source: settings::FollowSource {
                 repository: forge_world::REPO,
@@ -239,9 +258,9 @@ impl D {
                 paths: PATHS.iter().map(|path| Box::from(*path)).collect(),
             },
             target: settings::FollowTarget { repository: TARGET_REPOSITORY, branch: b"main".as_slice().into() },
-            owner: settings::FollowOwner::Person(owner.party),
+            owner,
             start,
-            way: None,
+            way: self.follow_way.take(),
             check: settings::FollowCheck {
                 workflow: b"test.yml".as_slice().into(),
                 artifact: b"results".as_slice().into(),
@@ -250,6 +269,71 @@ impl D {
         };
         self.change_follow(Some(follow));
         1
+    }
+
+    /// The owner makes a standing role in the following project, as its roles page does, and it parks: it may
+    /// own a follow. Returns its task.
+    pub fn seat_follow_role(&mut self) -> u64 {
+        let ask = self.world.standing(FOLLOWING, STANDING, ROLE_BUDGET, b"Watch the source and answer its ports");
+        let Some(Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            ask.ops.into_boxed().into_iter().next()
+        else {
+            panic!("the standing role's creation")
+        };
+        let owner = self.owner();
+        let op = Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) };
+        self.following_act(owner, op).expect("the standing role was made");
+        let role = self
+            .world
+            .store
+            .rows
+            .values()
+            .filter_map(|record| match record {
+                Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(row)))
+                    if row.executor() == jig_domain_tasks::Executor::Agent { charter: STANDING } =>
+                {
+                    Some(row.number)
+                }
+                _ => None,
+            })
+            .max()
+            .expect("the standing role was made");
+        self.projects.insert(role, FOLLOWING);
+        role
+    }
+
+    /// Commit files under `.temper/` on the target's main, as its owner does, and wait for the following project's
+    /// read of them: the target's ways, its charters, its offers. The deployment restarts, as `add_way`'s does, and
+    /// the owner signs in again: ask `owner()` afresh.
+    pub fn add_target_way(&mut self, files: &[(&str, &[u8])]) {
+        let world = &mut self.world;
+        let name = TARGET.as_bytes();
+        let parent = world.fake.branch(name, b"main").expect("the target's main");
+        for (_, body) in files {
+            let room = u32::try_from(body.len()).expect("a bounded file");
+            let limits = &mut world.fake_env.limits.limits;
+            limits.content_bytes = limits.content_bytes.max(room);
+        }
+        let files = files
+            .iter()
+            .map(|(path, content)| raw::File { path: path.as_bytes().into(), content: (*content).into() })
+            .collect();
+        let commit =
+            fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(parent), None, files, b"Offer ways")
+                .expect("the ways fit the target");
+        world.external_at(
+            name,
+            1,
+            raw::Op::Git(raw::Git::Push { branch: b"main".as_slice().into(), commit, expected: Some(parent) }),
+        );
+        world.crash_restart(commit);
+        world.sign_in();
+        let read = forge_world::translate::commit(commit);
+        self.run_until("the target's ways were read", |d| {
+            d.world.root.project_temper_revision(FOLLOWING).is_some_and(|row| row.commit == Some(read))
+        });
+        crate::hello(&mut self.world, self.spend, self.closing);
+        self.run_until_quiet();
     }
 
     /// The owner of the deployment takes follow 1 away, as the settings page does.

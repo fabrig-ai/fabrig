@@ -27,7 +27,7 @@ fn a_follows_question_goes_only_to_the_target_owner() {
         assert!(d.needs().is_empty(), "the source's project is asked nothing");
         match answer {
             Some(words) => d.answer(&card, words),
-            None => d.cancel_card(&card, "No answer"),
+            None => d.cancel(card.task),
         }
         d.run_until_quiet();
         let told = d.told(Who::Charter("implementer"));

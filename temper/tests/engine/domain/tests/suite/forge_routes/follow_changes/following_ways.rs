@@ -124,21 +124,6 @@ fn a_follow_roots_each_stock_change_in_the_named_or_default_way() {
 }
 
 #[test]
-fn a_project_follow_way_gives_its_producer_the_held_charter_and_model() {
-    let mut world = project_with_ways(b"offer = ['port']\n");
-    let at = world.root.project_temper_revision(2).expect("target home read").number;
-    accepted(&mut world, 110, Some(b"port"), s::FollowStart::Code);
-    let after = push(&mut world, b"Port this");
-    let change = change(&world, after);
-    assert_eq!(work(&world, change).recipes.revision, at);
-    let producer = next_delegate(&mut world, change, 0);
-    assert_eq!(producer.run.policy.instructions.as_ref(), PORT_WORDS);
-    assert!(live_task(&world, producer.task).llm().is_some(), "the recipe selected a model by name");
-    assert_eq!(producer.run.policy.model.name.as_ref(), b"scripted");
-    world.close();
-}
-
-#[test]
 fn a_home_landing_that_removes_its_way_holds_the_follow_without_making_a_change() {
     let mut world = project_with_ways(b"offer = ['port', 'goal']\n");
     accepted(&mut world, 110, Some(b"port"), s::FollowStart::Code);

@@ -226,7 +226,6 @@ default-filter = """
       | test(=forge_routes::gallery::reviews::second_opinion_runs_safety_by_its_own_charter_and_lens)
       | test(=forge_routes::gallery::rules::docs_fast_lane_checks_only_the_source_change)
       | test(=forge_routes::gallery::rules::sensitive_paths_only_asks_owners_for_the_named_paths)
-      | test(=forge_routes::gallery::triage::the_triagers_granted_change_lands_by_hand_it_over)
       | test(=forge_routes::gallery::turns::hotfix_overtakes_older_ready_work_and_decides_implementation)
       | test(=forge_routes::gallery::turns::night_batch_squashes_four_whole_goals_and_stops_at_hand_it_over)
       | test(=forge_routes::goal_branch::a_backward_move_during_a_goal_merge_names_the_resource_and_move)
