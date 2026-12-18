@@ -27,6 +27,7 @@ mod ci;
 mod conflict;
 mod forgejo;
 mod github;
+mod goals;
 mod link;
 mod local;
 mod making;

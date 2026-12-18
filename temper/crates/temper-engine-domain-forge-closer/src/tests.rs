@@ -214,6 +214,21 @@ fn a_left_section_runs_from_its_heading_to_the_next_heading() {
 }
 
 #[test]
+fn a_first_line_ends_at_its_newline_or_its_carriage_return_and_keeps_its_spaces() {
+    for (words, line) in [
+        (b"Land the reference goal\nWhat it built: ...".as_slice(), b"Land the reference goal".as_slice()),
+        (b"Land the reference goal\r\nWhat it built: ...", b"Land the reference goal"),
+        (b"  Land v1.2. Keep punctuation!  \nWhat it built: ...", b"  Land v1.2. Keep punctuation!  "),
+        (b"Land the reference goal", b"Land the reference goal"),
+        (b"\nWhat it built.", b""),
+        (b"\r\nWhat it built.", b""),
+        (b"", b""),
+    ] {
+        assert_eq!(first_line(words), line, "{words:?}");
+    }
+}
+
+#[test]
 fn a_selection_line_is_the_logs_first_line() {
     assert_eq!(LOG_START_BYTES, 4096);
     assert_eq!(SELECTION_PREFIX, b"selection: ");
