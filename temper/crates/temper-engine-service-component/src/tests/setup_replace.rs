@@ -14,8 +14,6 @@ const FORGE: u16 = 1;
 const REQUEST: Token = Token::new(90);
 // Replace keeps the three pasted tokens/secret items and Origin.
 const TOKEN_WRITES: u32 = 4;
-// Paste keeps AppId, AppSlug, AppKey, User and Origin.
-const APP_WRITES: u64 = 5;
 
 fn carried(service: &mut crate::Service, value: Secret) -> jig_domain_core::Carried {
     let digest = skein_lib::sha256::digest(value.expose());
@@ -235,52 +233,6 @@ fn finish_paste(service: &mut crate::Service, pem: &Secret, success: bool) -> Op
     }
     assert_eq!(ended, 1);
     why
-}
-#[test]
-fn github_replacement_keeps_key_connects_again_then_reconciles_once() {
-    let (mut service, mut connection, first_reconcile) = connected_github();
-    let (pem, bundle) = app_bundle();
-    let before = service.engine.as_ref().unwrap().setup.next_write;
-    let number = replace(&mut service, bundle);
-    let engine = service.engine.as_ref().unwrap();
-    let run = *engine.setup.core.runs().first().unwrap().0;
-    assert_eq!(engine.setup.core.runs().get(&run).unwrap().kind, Kind::Paste);
-    let mut face = Face::new();
-    for body in [
-        br#"{"id":7,"slug":"app-fixture","permissions":{},"events":[]}"#.as_slice(),
-        br#"{"id":9,"login":"app-fixture[bot]"}"#,
-        br#"{"url":"https://app-fixture.invalid/","content_type":"json","insecure_ssl":"0"}"#,
-    ] {
-        face.sent(&mut service);
-        face.reply(&mut service, body);
-        no_key_in_diagnostics(&service, &pem);
-    }
-    assert!(finish_paste(&mut service, &pem, true).is_none());
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(engine.setup.next_write.checked_sub(before).unwrap(), APP_WRITES);
-    assert!(
-        engine.forge_records.rows.forge(FORGE).unwrap().get(Item::AppKey).unwrap()
-            == skein_fake_forge_github::keys::KEYS[1]
-    );
-    assert_eq!(engine.forge.starts.len(), 1, "Connect waits for carried erase");
-    public::erase(service.engine.as_mut().unwrap(), number);
-    crate::engine::answer(service.engine.as_mut().unwrap());
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(engine.forge.starts.len(), 2);
-    let (_, access) = engine.forge.starts.iter().last().unwrap();
-    let skein_forge::credential::Credential::App { id, key } = &access.credential else { panic!("App access") };
-    assert_eq!(*id, 7);
-    assert!(key.expose() == skein_fake_forge_github::keys::KEYS[1]);
-    connection.connected(&mut service);
-    connection.answer(&mut service, b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n[]");
-    let second_reconcile = reconcile_app(&mut service);
-    assert_ne!(first_reconcile, second_reconcile);
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(
-        engine.domain.forge_connection(FORGE),
-        domain::Connection::Connected { id: 9, login: b"app-fixture[bot]".as_slice().into() }
-    );
-    assert!(engine.setup.pastes.is_empty() && engine.setup.erases.is_empty());
 }
 #[test]
 fn another_apps_key_stops_before_writes_and_preserves_connection() {

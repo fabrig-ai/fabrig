@@ -82,10 +82,11 @@ fn host_limits() -> host::Limits {
     }
 }
 
-fn given(number: u16) -> Given {
+fn given(number: u16, read_only: bool) -> Given {
     Given {
         forge: number,
-        repair_hook: true,
+        // A read-only App's hook is left as GitHub has it.
+        repair_hook: !read_only,
         uninstall_strays: false,
         word: b"temper".as_slice().into(),
         web: b"https://github.test".as_slice().into(),
@@ -378,7 +379,7 @@ pub fn request(world: &mut World, request: engine::Request) {
         engine::Request::ForgeKept(record) => {
             if record.kind == forge_top::Kind::GitHub && world.github.forges.insert(record.number) {
                 let forge = host::Forge {
-                    kind: host::Kind::GitHub(given(record.number)),
+                    kind: host::Kind::GitHub(given(record.number, record.read_only)),
                     address: skein_io::Addr::Ip(([127, 0, 0, 1], 3001).into()),
                     transport: Transport::Plaintext { name: None },
                 };
@@ -537,6 +538,36 @@ impl World {
             generation: 1,
             valid: skein_lib::Duration::from_secs(3600),
         });
+    }
+
+    /// The App's webhook URL, as the fake GitHub holds it.
+    #[must_use]
+    pub fn github_hook(&self, app: u64) -> Option<Box<[u8]>> {
+        self.fake.app(app).and_then(|app| app.hook.clone())
+    }
+
+    /// Point the App's webhook at `url`, as its owner may on GitHub.
+    pub fn github_set_hook(&mut self, app: u64, url: &[u8]) {
+        fake::set_hook(&mut self.fake, app, Some(url.into())).expect("a known App");
+    }
+
+    /// Revoke the App's key on GitHub: the forges connected as it stop, as the connection ends on a refused key.
+    pub fn github_revoke_key(&mut self, app: u64) {
+        apps::revoke_key(&mut self.fake, app).expect("a known App");
+        let stopped: Vec<u16> = self
+            .github
+            .forges
+            .iter()
+            .copied()
+            .filter(|forge| {
+                self.github.app_of(*forge) == Some(app)
+                    && matches!(self.root.forge_connection(*forge), forge_top::Connection::Connected { .. })
+            })
+            .collect();
+        for forge in stopped {
+            let state = forge_top::Connection::Stopped { reason: b"KeyRefused".as_slice().into() };
+            self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Connection { forge, state })));
+        }
     }
 
     pub fn github_uninstall(&mut self, installation: u64) {

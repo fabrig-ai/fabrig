@@ -218,6 +218,22 @@ fn a_setup_visit_with_a_state_goes_back_or_closes_its_tab_once_accepted() {
 }
 
 #[test]
+fn independent_install_states_each_accept_the_same_installation_and_go_back_to_their_own_page() {
+    let (mut setup, facts) = (setup(), facts(4, &[(FORGE, forge(&[]))]));
+    setup.links_mut().hold(NOW, FORGE, bytes("first"), Some(bytes("/first")));
+    setup.links_mut().hold(NOW, FORGE, bytes("second"), Some(bytes("/second")));
+    for (state, back) in [("second", "/second"), ("first", "/first")] {
+        let out = visit(&mut setup, NOW, &facts, FORGE, setup_visit(Some(state), false));
+        let (run, plan) = run_of(&out);
+        let Plan::Accept { forge: FORGE, installation, state: Some(held) } = plan else { panic!("accept: {plan:?}") };
+        assert_eq!((installation.get(), held.as_ref()), (22, state.as_bytes()));
+        let out = step(&mut setup, NOW, &facts, Event::Done { run, outcome: Outcome::Nothing });
+        assert_eq!(browser(&out), &location(303, back));
+    }
+    assert_eq!(setup.links().counts().returns, 0, "both states are spent");
+}
+
+#[test]
 fn a_stopped_accept_ends_its_visit_and_its_way() {
     let (mut setup, facts) = (setup(), facts(4, &[(FORGE, forge(&[]))]));
     setup.links_mut().hold(NOW, FORGE, bytes("state"), None);

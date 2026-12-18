@@ -21,8 +21,8 @@
   the client wire has no not-installed reason, so ctl offers repository access
   and Forgejo collaborator-admin recovery rather than installation recovery.
   This gap is pinned by
-  `temper-service/src/tests/setup_github.rs`,
-  `unaccepted_and_other_account_adoptions_keep_the_wire_reason_gap`;
+  `temper-engine-service-vocabulary/src/tests/family.rs`,
+  `not_installed_projects_to_no_access_until_temper_07_adds_its_wire_reason`;
   no reason is recorded.
 
 - **Design departs:** 4, from `look-round-14`'s request for Copy public's

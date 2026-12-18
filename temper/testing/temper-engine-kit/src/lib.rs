@@ -30,7 +30,7 @@ pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::Pull;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
-pub use temper_engine_domain_forge::{AdoptionRefusal, ApplicationOutcome, Connection};
+pub use temper_engine_domain_forge::{AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, ReachableAnswer};
 
 /// The home repository of the seed project.
 const HOME_REPOSITORY: &str = "org/repo";
