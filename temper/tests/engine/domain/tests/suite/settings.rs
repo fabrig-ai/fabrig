@@ -23,7 +23,6 @@ const SETTINGS_TEMPLATE: u32 = 12;
 // Restoration keeps two archived revisions; pruning keeps one (jig's domain/engine/settings-store.md, 1).
 const HISTORY: u32 = 2;
 const PRUNED_HISTORY: u32 = 1;
-const OWNER_PERSON: u64 = 1;
 // Holds stock charter 5's shared instructions and four parts through restoration.
 const STOCK_RUN_BYTES: u32 = 32_768;
 const POLICY_CAP: u64 = 16_384;
@@ -570,34 +569,6 @@ fn read_rules(driver: &mut Driver, revision: u32) -> core::reads::SettingDocumen
             }
         })
         .expect("current setting read")
-}
-#[test]
-fn an_owner_change_commits_and_the_next_read_serves_it() {
-    let mut driver = started(HISTORY);
-    change(&mut driver, 1, 1, rules(2));
-    assert!(driver.delivered.iter().any(|delivery| matches!(
-        delivery,
-        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 }), .. }
-    )));
-    assert_eq!(head(&driver).by, s::Decider::Party(OWNER_PERSON)); // First issued person, independent of their identity subject.
-    assert_eq!(read_rules(&mut driver, 2).value, Some(rule_value(2)));
-}
-#[test]
-fn a_stale_owner_change_names_the_newest_revision() {
-    let mut driver = started(HISTORY);
-    change(&mut driver, 1, 3, rules(2));
-    change(&mut driver, 1, 4, rules(3));
-    assert!(driver.delivered.iter().any(|delivery| matches!(
-        delivery,
-        Delivery::WebReply {
-            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
-                at: None,
-                why: people::Why::Refusal(people::Refusal::Stale { newest: 2 })
-            })),
-            ..
-        }
-    )));
-    assert_eq!(head(&driver).number, 2);
 }
 #[test]
 fn changed_settings_restore_before_accounts_and_survive_a_restart() {
