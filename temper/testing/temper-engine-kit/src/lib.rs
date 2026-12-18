@@ -20,13 +20,16 @@ use temper_engine_service_vocabulary::limits::land_bound;
 
 mod agents;
 mod ci;
+mod github;
 mod palette;
 mod script;
 
+pub use github::{App, ForgeView};
 pub use jig_domain_contract::settings::Budgets;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::Pull;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
+pub use temper_engine_domain_forge::Connection;
 
 /// Ticks a deployment may take to go quiet before the kit gives up.
 const TICKS: u32 = 2_000;
@@ -100,6 +103,19 @@ fn timing() -> StoryLimits {
         forge_commits: Some(512),
         forge_files: Some(128),
         forge_statuses: Some(64),
+        forge_peer_repositories: Some(8),
+        machine: Some(temper_engine_domain_forge::Machine {
+            github: temper_engine_domain_forge::Place {
+                api: temper_engine_domain_forge::Address {
+                    host: Box::from(b"api.github.test".as_slice()),
+                    port: 443,
+                    tls: None,
+                },
+                git: Box::from(b"github.test".as_slice()),
+                web: Some(Box::from(b"https://github.test".as_slice())),
+            },
+            github_git_program: None,
+        }),
         ..StoryLimits::default()
     }
 }

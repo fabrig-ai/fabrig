@@ -69,6 +69,12 @@ temper-engine-domain-forge-tiers.workspace = true
 skein-forge-client.workspace = true
 temper-engine-forge-world = { path = "../forge" }
 skein-fake-forge-domain.workspace = true
+skein-fake-forge-setup.workspace = true
+skein-forge-setup.workspace = true
+skein-io.workspace = true
+skein-tls.workspace = true
+temper-engine-domain-forge-setup.workspace = true
+temper-protocol-records.workspace = true
 smith-domain.workspace = true
 smith-domain-run.workspace = true
 smith-charter.workspace = true

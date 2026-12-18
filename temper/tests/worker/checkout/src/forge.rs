@@ -613,7 +613,17 @@ fn fault(error: Error) -> Fault {
             unreachable!("in-process git permits workflow edits")
         }
         Error::Missing(
-            What::Item | What::Pull | What::Comment | What::Label | What::File | What::Page | What::Review | What::Job,
+            What::Item
+            | What::Pull
+            | What::Comment
+            | What::Label
+            | What::File
+            | What::Page
+            | What::Review
+            | What::Job
+            | What::App
+            | What::Installation
+            | What::Account,
         )
         | Error::AlreadyQueued(_)
         | Error::Unavailable

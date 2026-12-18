@@ -290,7 +290,10 @@ pub(crate) fn fault(error: api::Error) -> Fault {
             | api::What::File
             | api::What::Page
             | api::What::Review
-            | api::What::Job,
+            | api::What::Job
+            | api::What::App
+            | api::What::Installation
+            | api::What::Account,
         )
         | api::Error::TooLarge
         | api::Error::Full

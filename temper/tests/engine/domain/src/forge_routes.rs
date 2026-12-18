@@ -209,6 +209,8 @@ pub struct World {
     pub changed_tasks: Vec<Key>,
     pub fake: fake::Domain,
     pub fake_env: Env<fake::Config>,
+    /// The GitHub forges' setup, over the fake forge's Apps (`github_setup`).
+    pub github: crate::github_setup::GitHub,
     fake_out: Queue<fake::Request>,
     branch_hooks: bool,
     primary_pull_news: bool,
@@ -410,6 +412,8 @@ pub struct StoryLimits {
     pub branch_hooks: bool,
     /// Gather startup edits before constructing either the store or the root.
     pub second_project: bool,
+    /// The machine's places, where a story makes GitHub forges (`Making::New`).
+    pub machine: Option<forge_top::Machine>,
     pub forge_entries: Option<u32>,
     pub forge_holds: Option<u32>,
     pub task_holdings: Option<u32>,
@@ -1756,6 +1760,9 @@ impl World {
             if timing.second_project {
                 second_project(&mut config, &mut limits);
             }
+            if let Some(machine) = &timing.machine {
+                config.machine = Some(machine.clone());
+            }
             for (project, rules) in &landing_rules.projects {
                 files.entry(*project).or_default().rules.clone_from(rules);
             }
@@ -2379,6 +2386,7 @@ impl World {
             checks_on,
             ends,
             landing_files,
+            github: crate::github_setup::GitHub::new(),
             idle_revision: None,
             checked_quiet: None,
             oracle_documents: Vec::new(),
@@ -4196,6 +4204,16 @@ impl World {
                     {
                         answers.push((to.into_token(), answer));
                     }
+                    Delivery::Application {
+                        to,
+                        outcome:
+                            Some(
+                                answer @ (engine::ApplicationAnswer::Connect(_)
+                                | engine::ApplicationAnswer::Install(_)
+                                | engine::ApplicationAnswer::Accept(_)
+                                | engine::ApplicationAnswer::Reachable(_)),
+                            ),
+                    } => self.github.answers.push((to.into_token(), answer)),
                     Delivery::Application { to, outcome: Some(engine::ApplicationAnswer::LinkAccount(answer)) } => {
                         self.link_answers.push((to.into_token(), answer));
                     }
@@ -4212,6 +4230,14 @@ impl World {
                     },
                     _ => {}
                 },
+                request @ (engine::Request::ForgeKept(_)
+                | engine::Request::Connect { .. }
+                | engine::Request::Replace { .. }
+                | engine::Request::WelcomeRepository { .. }
+                | engine::Request::Reachable { .. }
+                | engine::Request::Install { .. }
+                | engine::Request::Accept { .. }
+                | engine::Request::EraseCarried { .. }) => crate::github_setup::request(self, request),
                 engine::Request::AdoptAccess { forge, request, .. } => {
                     self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::AccessAnswered {
                         forge,
@@ -4227,21 +4253,13 @@ impl World {
                 }
                 engine::Request::Worker(engine::WorkerRequest::Settings(_))
                 | engine::Request::Account(_)
-                | engine::Request::ForgeKept(_)
                 | engine::Request::ForgeGone { .. }
                 | engine::Request::ChoosePlace { .. }
                 | engine::Request::BoxGroup { .. }
                 | engine::Request::PlaygroundActs { .. }
                 | engine::Request::ResetAct { .. }
                 | engine::Request::BoxRemove { .. }
-                | engine::Request::Connect { .. }
-                | engine::Request::Replace { .. }
                 | engine::Request::Manifest { .. }
-                | engine::Request::WelcomeRepository { .. }
-                | engine::Request::Reachable { .. }
-                | engine::Request::Install { .. }
-                | engine::Request::Accept { .. }
-                | engine::Request::EraseCarried { .. }
                 | engine::Request::MakingCopied { .. }
                 | engine::Request::SetUp { .. }
                 | engine::Request::Bound { .. }
@@ -4839,6 +4857,8 @@ impl World {
         let lost = self.visit_bounds(next, target, resume);
         self.env.now = next;
         self.sync_clock();
+        // What the fake forge's Apps tell and the setup coordinator's timers move the root before it idles.
+        crate::github_setup::tick(self);
         self.checks.step(self.env.now, self.iteration).unwrap_or_else(|finding| panic!("{finding}"));
         // An idle shell has no input, output or owner continuation to run.
         // Keep the tick's observation instant, including both timer boundaries.
