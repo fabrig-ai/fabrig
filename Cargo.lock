@@ -7910,6 +7910,7 @@ dependencies = [
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-setup",
+ "temper-engine-domain-forge-tiers",
  "temper-engine-domain-world",
  "temper-engine-forge-world",
  "temper-engine-service-vocabulary",

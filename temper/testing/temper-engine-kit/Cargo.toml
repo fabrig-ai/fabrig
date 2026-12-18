@@ -31,6 +31,7 @@ jig-domain-notes.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-forge-setup.workspace = true
 temper-engine-domain-forge-change.workspace = true
+temper-engine-domain-forge-tiers.workspace = true
 temper-engine-domain-boundary.workspace = true
 temper-protocol-worker-wire.workspace = true
 temper-protocol-reaches.workspace = true
