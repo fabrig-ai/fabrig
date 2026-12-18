@@ -145,7 +145,7 @@ above, under compiler-cache keys that no other build asks for
   platform. The one pair is rustls's: `rustls`, without `std`, for
   `wasm32-unknown-unknown`, whose clock that `std` needs; and
   `rustls-std`, with it, for the native targets
-  (`skein/docs/design/net/tls.md`, 4). Cargo refuses one package under
+  (`skein/docs/design/net/tls.md`). Cargo refuses one package under
   two names in one crate, whatever their conditions, so a crate built
   for both platforms names the wasm32 entry in its wasm32 table and, in
   its native one, a bridge crate of ours that names the native entry
