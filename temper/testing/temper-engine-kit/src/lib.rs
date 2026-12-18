@@ -32,6 +32,8 @@ pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
 pub use temper_engine_domain_forge::{AdoptionRefusal, ApplicationOutcome, Connection};
 
+/// The home repository of the seed project.
+const HOME_REPOSITORY: &str = "org/repo";
 /// Ticks a deployment may take to go quiet before the kit gives up.
 const TICKS: u32 = 2_000;
 /// Times a quiet deployment may skip to its next timer before the kit gives up.
@@ -47,6 +49,12 @@ pub struct D {
     agents: agents::Agents,
     /// The files asked of each task's producers.
     files: BTreeMap<u64, Vec<palette::File>>,
+    /// The project each task was started in, where it is not the home project.
+    projects: BTreeMap<u64, u32>,
+    /// The projects the adoptions made, by the repository adopted ("owner/name").
+    adopted: BTreeMap<String, u32>,
+    /// The adopted repositories CI judges beside the home one, by name ("owner/name").
+    repositories: Vec<(String, skein_forge::api::Repository)>,
     /// The branch heads CI has looked at.
     judged: BTreeSet<u64>,
     key: u8,
@@ -210,6 +218,9 @@ impl D {
             world,
             agents: agents::Agents::default(),
             files: BTreeMap::new(),
+            projects: BTreeMap::new(),
+            adopted: BTreeMap::new(),
+            repositories: Vec::new(),
             judged: BTreeSet::new(),
             key: 100,
             spend: 0,
@@ -409,18 +420,34 @@ impl D {
     /// A file of a branch of the home repository, as the tip has it.
     #[must_use]
     pub fn file(&self, branch: &[u8], path: &[u8]) -> Option<Box<[u8]>> {
-        let tip = self.tip(branch)?;
+        self.file_in(HOME_REPOSITORY, branch, path)
+    }
+
+    /// A file of a branch of the repository `repository` ("owner/name"), as the tip has it.
+    #[must_use]
+    pub fn file_in(&self, repository: &str, branch: &[u8], path: &[u8]) -> Option<Box<[u8]>> {
+        let tip = self.tip_in(repository, branch)?;
         self.world.fake.object(tip)?.tree.get(path).cloned()
     }
 
-    /// The home repository's pulls, in the order they were opened. Issues share their numbers, so the scan
-    /// goes on past a number that is no pull, and stops after a run of eight.
+    /// The home repository's pulls, in the order they were opened.
     #[must_use]
     pub fn pulls(&self) -> Vec<Pull> {
+        self.pulls_in(HOME_REPOSITORY)
+    }
+
+    /// The pulls of the repository `repository` ("owner/name"), in the order they were opened. Issues share their
+    /// numbers, so the scan goes on past a number that is no pull, and stops after a run of eight.
+    #[must_use]
+    pub fn pulls_in(&self, repository: &str) -> Vec<Pull> {
         let mut pulls = Vec::new();
         let mut missing = 0;
         for number in 1.. {
-            match self.world.fake.inspect(&self.world.fake_env.limits, b"org/repo", &raw::Read::Pull { number }) {
+            match self.world.fake.inspect(
+                &self.world.fake_env.limits,
+                repository.as_bytes(),
+                &raw::Read::Pull { number },
+            ) {
                 Ok(raw::Answer::Pull(pull)) => {
                     pulls.push(pull);
                     missing = 0;
@@ -440,7 +467,13 @@ impl D {
     /// The commit a branch of the home repository (`org/repo`) points at.
     #[must_use]
     pub fn tip(&self, branch: &[u8]) -> Option<u64> {
-        self.world.fake.branch(b"org/repo", branch)
+        self.tip_in(HOME_REPOSITORY, branch)
+    }
+
+    /// The commit a branch of the repository `repository` ("owner/name") points at.
+    #[must_use]
+    pub fn tip_in(&self, repository: &str, branch: &[u8]) -> Option<u64> {
+        self.world.fake.branch(repository.as_bytes(), branch)
     }
 
     /// A task, read through the root as its page shows it.
@@ -506,7 +539,7 @@ impl D {
     /// parent is the task, in task order.
     pub fn children(&mut self, task: u64) -> Vec<u64> {
         let query = TaskQuery {
-            project: Some(1),
+            project: Some(self.projects.get(&task).copied().unwrap_or(palette::HOME)),
             requester: None,
             root: None,
             parent: Some(task),

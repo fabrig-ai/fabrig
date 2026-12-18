@@ -529,11 +529,25 @@ impl World {
         gate(self, forge, name).and_then(Result::err)
     }
 
+    /// The git credential the GitHub forge's accepted installation gives its workers: the forge's application
+    /// credential, as the forge's git identity names it, valid for an hour.
+    pub fn github_credential(&mut self, forge: u16) {
+        self.send(engine::Event::Credential {
+            number: u32::from(forge),
+            generation: 1,
+            valid: skein_lib::Duration::from_secs(3600),
+        });
+    }
+
     pub fn github_uninstall(&mut self, installation: u64) {
         fake::uninstall(&mut self.fake, installation).expect("a known installation");
     }
 
     pub fn github_suspend(&mut self, installation: u64) {
         fake::suspend(&mut self.fake, installation, true).expect("a known installation");
+    }
+
+    pub fn github_unsuspend(&mut self, installation: u64) {
+        fake::suspend(&mut self.fake, installation, false).expect("a known installation");
     }
 }

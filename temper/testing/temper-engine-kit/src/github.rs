@@ -2,7 +2,9 @@
 //! (`temper_engine_domain_world::github_setup`), without HTTP. A person pastes an App's key, accepts an installation
 //! and reads the repositories it reaches, as the web pages' requests do.
 use crate::D;
+use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_people as people;
+use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_fake_forge_setup::FakeHost;
 use skein_lib::{ReplyTo, Token};
 use std::num::NonZeroU64;
@@ -55,6 +57,12 @@ impl D {
     /// Suspend the installation, and let its App's forges hear of it.
     pub fn suspend(&mut self, installation: u64) {
         self.world.github_suspend(installation);
+        self.run_until_quiet();
+    }
+
+    /// Lift the suspension of the installation, and let its App's forges hear of it.
+    pub fn unsuspend(&mut self, installation: u64) {
+        self.world.github_unsuspend(installation);
         self.run_until_quiet();
     }
 
@@ -118,13 +126,15 @@ impl D {
         names
     }
 
-    /// The person adopts the repository `full` ("owner/name") of the GitHub forge into project 1, as a repository
-    /// the project contributes to: the adoption's outcome, once the deployment is quiet.
+    /// The person adopts the repository `full` ("owner/name") of the GitHub forge as the home of a new project of its
+    /// own, as the first home of a project: the adoption's outcome, once the deployment is quiet. The project's
+    /// number is `adopted_project`'s.
     pub fn adopt(&mut self, forge: u16, full: &str) -> forge_top::ApplicationOutcome {
         let (owner, name) = full.split_once('/').expect("an owner/name");
+        let project = self.make_project(&format!("{owner}-{name}"));
         let request = forge_top::Adoption {
-            project: 1,
-            home: false,
+            project,
+            home: true,
             forge,
             host: Box::from(&b"github.test"[..]),
             owner: owner.as_bytes().into(),
@@ -138,7 +148,7 @@ impl D {
         let key = self.next_key();
         self.world.adopted.clear();
         self.world.send(engine::Event::Party(engine::PartyInput::Application {
-            scope: people::ApplicationScope::Project(1),
+            scope: people::ApplicationScope::Project(project),
             reply_to: ReplyTo::new(Token::new(u64::from(key))),
             sign_in: self.world.signed_in.expect("deployment owner signed in"),
             key: [key; 16],
@@ -147,7 +157,52 @@ impl D {
             request: engine::Application::Forge(forge_top::Ask::Adopt(request)),
         }));
         self.run_until_quiet();
-        self.world.adopted.last().cloned().expect("an outcome of the adoption")
+        let outcome = self.world.adopted.last().cloned().expect("an outcome of the adoption");
+        if let forge_top::ApplicationOutcome::Adopted(row) = &outcome {
+            self.world.github_credential(forge);
+            self.adopted.insert(full.to_string(), project);
+            self.repositories.push((full.to_string(), row.repository));
+            // The person who pushes and the worker, as on the home repository; the installation gates only what the
+            // engine calls.
+            for (user, permission) in [(1, raw::Permission::Admin), (2, raw::Permission::Write)] {
+                fake::grant(&mut self.world.fake, full.as_bytes(), user, permission);
+            }
+        }
+        outcome
+    }
+
+    /// The project the adoption of the repository `full` ("owner/name") made for it.
+    pub fn adopted_project(&self, full: &str) -> u32 {
+        *self.adopted.get(full).unwrap_or_else(|| panic!("{full} is not adopted"))
+    }
+
+    /// A project of its own `name`, made by the owner: its number.
+    fn make_project(&mut self, name: &str) -> u32 {
+        let key = self.next_key();
+        let before = self.world.web_replies.len();
+        let op = Op::MakeProject { name: name.into(), policy: 1, maker: None };
+        self.world.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(Act::one(
+                Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: self.world.signed_in.expect("deployment owner signed in"),
+                    key: [key; 16],
+                },
+                people::ApplicationScope::Deployment,
+                op,
+            )),
+            carrying: None,
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }));
+        for _ in 0..crate::TICKS {
+            match self.world.web_replies.get(before) {
+                Some(people::Reply::Outcome(people::Outcome::ProjectMade { project })) => return *project,
+                Some(reply) => panic!("the project was not made: {reply:?}"),
+                None => self.world.tick(),
+            }
+        }
+        panic!("no project was made");
     }
 
     /// Whether the forge's row lists the repository `full` ("owner/name") as adopted.

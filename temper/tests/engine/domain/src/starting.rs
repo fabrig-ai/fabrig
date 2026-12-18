@@ -170,8 +170,14 @@ pub fn send_application(world: &mut World, key: u8, reply: u64, request: Applica
     } else {
         [key; 32]
     };
+    // Work starts in the project it names; any other request goes to the seed project.
+    let project = match &request {
+        Application::StartWork(call) => call.project,
+        Application::StartChat(call) => call.project,
+        _ => PROJECT,
+    };
     world.send(engine::Event::Party(engine::PartyInput::Application {
-        scope: people::ApplicationScope::Project(PROJECT),
+        scope: people::ApplicationScope::Project(project),
         reply_to: ReplyTo::new(Token::new(reply)),
         sign_in: world.signed_in.expect("signed-in owner"),
         key: [key; 16],
