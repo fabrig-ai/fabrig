@@ -24,7 +24,7 @@ mod github;
 mod palette;
 mod script;
 
-pub use github::{App, ForgeView};
+pub use github::{App, Browser, ForgeView};
 pub use jig_domain_contract::settings::Budgets;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::Pull;

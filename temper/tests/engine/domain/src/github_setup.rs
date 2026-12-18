@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_forge_setup::installations::Change;
-use temper_engine_domain_forge_setup::setup::{Event, Facts, Forge as Fact, Limits, Request, Setup};
+use temper_engine_domain_forge_setup::setup::{Browser, Event, Facts, Forge as Fact, Limits, Request, Setup, Visit};
 use temper_protocol_records::Item;
 
 /// The kind of key a person pastes: the pasted bundle's PEM item.
@@ -50,6 +50,9 @@ pub struct GitHub {
     pub answers: Vec<(Token, engine::ApplicationAnswer)>,
     /// The accepted set last handed down, by forge.
     pub handed: BTreeMap<u16, Box<[u64]>>,
+    /// What the browser was answered, by visit.
+    browsed: BTreeMap<Token, Browser>,
+    next_visit: u64,
     /// The accounts made on the fake forge, by login.
     accounts: BTreeMap<Vec<u8>, u64>,
     apps: u64,
@@ -139,6 +142,8 @@ impl GitHub {
             pasted: BTreeMap::new(),
             answers: Vec::new(),
             handed: BTreeMap::new(),
+            browsed: BTreeMap::new(),
+            next_visit: 1,
             accounts: BTreeMap::new(),
             apps: 0,
             repositories: 0,
@@ -239,7 +244,10 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             world.events.push_back(engine::Event::Forge(event));
         }
         Request::Setup { run, end } => world.events.push_back(engine::Event::Setup { run, end }),
-        Request::TokenRemoved { .. } | Request::Note(_) | Request::Browser { .. } => {}
+        Request::Browser { call, answer } => {
+            world.github.browsed.insert(call, answer);
+        }
+        Request::TokenRemoved { .. } | Request::Note(_) => {}
     }
 }
 
@@ -280,7 +288,14 @@ fn down(world: &mut World, request: host::Request, todo: &mut VecDeque<Event>) {
                     let answer = answer(&mut world.github, run, need);
                     downs.push_back(host::Request::Answer { run, answer });
                 }
-                HostEvent::Done { run, outcome } => todo.push_back(Event::Done { run, outcome }),
+                HostEvent::Done { run, outcome } => {
+                    // The page is the routing's, held before the coordinator hears the run is done; here a stand-in.
+                    if let skein_forge_setup::plan::Outcome::Manifest { state, .. } = &outcome {
+                        let (now, forge) = (world.env.now, world.github.run_forge(run));
+                        world.github.setup.links_mut().hold_page(now, forge, state.clone(), Box::from(&b"<form>"[..]));
+                    }
+                    todo.push_back(Event::Done { run, outcome });
+                }
                 HostEvent::Stop { run, failure } => todo.push_back(Event::Stop { run, failure }),
                 HostEvent::Said { .. } | HostEvent::Closed => {}
             }
@@ -399,6 +414,9 @@ pub fn request(world: &mut World, request: engine::Request) {
         engine::Request::Accept { forge, request, installation } if world.github.forges.contains(&forge) => {
             drive(world, vec![Event::Accept { forge, request, installation }]);
         }
+        engine::Request::Manifest { forge, request, back } if world.github.forges.contains(&forge) => {
+            drive(world, vec![Event::Manifest { forge, request, back }]);
+        }
         engine::Request::Install { forge, request, back } if world.github.forges.contains(&forge) => {
             drive(world, vec![Event::Install { forge, request, back }]);
         }
@@ -496,14 +514,36 @@ impl World {
 
     /// An App `slug` of the account `owner`, acting as a bot of its own: its id.
     pub fn github_app(&mut self, owner: u64, slug: &[u8]) -> u64 {
+        self.github_make_app(owner, slug).0
+    }
+
+    /// The same, with the one-time code the manifest's redirect carries.
+    pub fn github_make_app(&mut self, owner: u64, slug: &[u8]) -> (u64, Secret) {
         self.github.apps += 1;
         let bot = 1_000 + self.github.apps;
         let github = &mut self.github;
         github.env.now = self.env.now;
         github.env.wall = self.env.wall;
-        let (id, _code) =
-            github.host.make_app(&github.env, &mut self.fake, owner, slug, bot).expect("an App of the fake forge");
-        id
+        github.host.make_app(&github.env, &mut self.fake, owner, slug, bot).expect("an App of the fake forge")
+    }
+
+    /// A browser visits one of the GitHub forge's setup links, as the routing parses it: the visit's call.
+    pub fn github_visit(&mut self, forge: u16, visit: Visit) -> Token {
+        let call = Token::new(self.github.next_visit);
+        self.github.next_visit += 1;
+        drive(self, vec![Event::Visit { forge, call, visit }]);
+        call
+    }
+
+    /// What the browser was answered for the visit, once the coordinator has played out what it started.
+    pub fn github_browsed(&mut self, call: Token) -> Option<Browser> {
+        self.github.browsed.remove(&call)
+    }
+
+    /// The App the GitHub forge's records hold.
+    #[must_use]
+    pub fn github_forge_app(&self, forge: u16) -> Option<u64> {
+        self.github.app_of(forge)
     }
 
     /// A repository `name` of the account `login`: its forge id.

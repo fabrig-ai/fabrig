@@ -64,6 +64,10 @@ fn facts(forges: &[(u16, Forge)]) -> Facts {
     Facts { open: true, advancing: true, figure: 4, forges: table }
 }
 
+fn step_of(setup: &mut Setup, facts: &Facts, event: Event) -> Box<[Request]> {
+    step(setup, NOW, facts, event)
+}
+
 fn step(setup: &mut Setup, now: Time, facts: &Facts, event: Event) -> Box<[Request]> {
     let mut out = Queue::uncapped();
     setup.step(now, facts, event, &mut out);
@@ -279,6 +283,119 @@ fn a_stopped_accept_is_classified_by_its_failure() {
 }
 
 #[test]
+fn a_stopped_accept_answers_the_refusal_its_failure_means_and_keeps_the_old_set() {
+    // The accepted set is as full as its bound: 8.
+    let full = [1, 2, 3, 4, 5, 6, 7, 8];
+    let refusal = |accepted: &[u64], step, why| {
+        let (mut setup, mut facts) = (setup(), facts(&[(FORGE, forge())]));
+        facts.forges.get_mut(&FORGE).expect("forge").accepted = accepted.into();
+        let ask = Event::Accept { forge: FORGE, request: Token::new(93), installation: nonzero(22) };
+        let (run, _) = started(&step_of(&mut setup, &facts, ask));
+        let failure = Failure { forge: FORGE, step, subject: bytes("22"), why };
+        let out = self::step(&mut setup, NOW, &facts, Event::Stop { run, failure });
+        // Nothing is handed down: the set the records keep stays as it was.
+        assert_eq!(names(&out).as_ref(), ["box link", "accept stopped"], "{why:?}");
+        let vocabulary::Event::AcceptAnswered { answer: AcceptAnswer::ForgeRefused(refusal), .. } =
+            forge_event(&out, 1)
+        else {
+            panic!("the owner is refused: {out:?}")
+        };
+        *refusal
+    };
+    let at = Stage::Installation;
+    assert_eq!(refusal(&[11], at, Why::Refused(401)), AdoptionRefusal::NoAccess);
+    assert_eq!(refusal(&[11], at, Why::Refused(403)), AdoptionRefusal::NoAccess);
+    assert_eq!(refusal(&[11], Stage::State, Why::KeyForm), AdoptionRefusal::NoAccess);
+    assert_eq!(refusal(&[11], at, Why::Down), AdoptionRefusal::Unreachable);
+    assert_eq!(refusal(&[11], at, Why::Unexpected), AdoptionRefusal::InvalidAnswer);
+    assert_eq!(refusal(&full, at, Why::Unexpected), AdoptionRefusal::TooLarge);
+    assert_eq!(refusal(&full, Stage::State, Why::Unexpected), AdoptionRefusal::InvalidAnswer);
+    let known = [1, 2, 3, 4, 5, 6, 7, 22];
+    assert_eq!(
+        refusal(&known, at, Why::Unexpected),
+        AdoptionRefusal::InvalidAnswer,
+        "a set already holding it is not full"
+    );
+}
+
+#[test]
+fn a_deletion_during_an_accept_waits_then_rewrites_from_the_newly_kept_set() {
+    let (mut setup, mut facts) = (setup(), facts(&[(FORGE, forge())]));
+    facts.forges.get_mut(&FORGE).expect("forge").accepted = Box::new([11]);
+    let request = Token::new(93);
+    let out = step(&mut setup, NOW, &facts, Event::Accept { forge: FORGE, request, installation: nonzero(22) });
+    let (run, _) = started(&out);
+    let out = step(
+        &mut setup,
+        NOW,
+        &facts,
+        Event::Installation { forge: FORGE, id: 11, account: None, change: Change::Deleted },
+    );
+    assert_eq!(names(&out).as_ref(), ["token removed", "installation"]);
+    assert!(step(&mut setup, NOW, &facts, Event::Tick).is_empty(), "the deletion waits for the accept");
+    // The accept's keep makes [11, 22] the set; the deletion then rewrites from it.
+    facts.forges.get_mut(&FORGE).expect("forge").accepted = Box::new([11, 22]);
+    let out = step(&mut setup, NOW, &facts, Event::Done { run, outcome: Outcome::Nothing });
+    assert_eq!(names(&out).as_ref(), ["installations", "accepted"]);
+    let Some(Request::Installations { accepted, .. }) = out.first() else {
+        panic!("the accept hands its set down: {out:?}")
+    };
+    assert_eq!(accepted.as_ref(), [11, 22]);
+    let out = step(&mut setup, NOW, &facts, Event::Tick);
+    assert_eq!(names(&out).as_ref(), ["keep"]);
+    let (keep, item) = kept(&out);
+    assert_eq!(item, Item::Accepted);
+    let Some(Request::Keep { bytes, .. }) = out.first() else { panic!("{out:?}") };
+    assert_eq!(bytes.expose(), accepted_item(&[22]).expose(), "neither the accept nor the deletion is lost");
+    facts.forges.get_mut(&FORGE).expect("forge").accepted = Box::new([22]);
+    let out = step(&mut setup, NOW, &facts, Event::Kept { keep });
+    let Some(Request::Installations { accepted, .. }) = out.first() else { panic!("{out:?}") };
+    assert_eq!(accepted.as_ref(), [22]);
+}
+
+#[test]
+fn a_stopped_reconcile_names_its_stop_and_neither_connects_nor_changes_the_connection() {
+    let (mut setup, mut facts) = (setup(), facts(&[(FORGE, forge())]));
+    facts.forges.get_mut(&FORGE).expect("forge").connected = true;
+    let out = step(&mut setup, NOW, &facts, Event::Connected { forge: FORGE });
+    assert!(out.is_empty());
+    let (run, plan) = {
+        let out = step(&mut setup, NOW, &facts, Event::Tick);
+        let (run, plan) = started(&out);
+        (run, plan.clone())
+    };
+    assert_eq!(plan, Plan::Reconcile { forge: FORGE, adopted: Box::new([]) });
+    let failure = Failure { forge: FORGE, step: Stage::App, subject: bytes("app"), why: Why::Refused(401) };
+    let out = step(&mut setup, NOW, &facts, Event::Stop { run, failure });
+    // The end alone: no connect, no connection told.
+    assert_eq!(names(&out).as_ref(), ["setup"]);
+    let Some(Request::Setup { end: SetupEnd::Stopped { reason, .. }, .. }) = out.first() else {
+        panic!("the engine's own run ends stopped: {out:?}")
+    };
+    assert!(skein_lib::bytes::find(reason, b"Refused(401)").is_some(), "{reason:?}");
+}
+
+#[test]
+fn a_manifest_admitted_before_the_apps_records_finishes_and_a_later_one_is_refused_without_a_run() {
+    let (mut setup, mut facts) = (setup(), facts(&[(FORGE, forge())]));
+    let out = step(&mut setup, NOW, &facts, Event::Manifest { forge: FORGE, request: Token::new(94), back: None });
+    let (run, _) = started(&out);
+    // The App's records arrive while the manifest waits.
+    facts.forges.get_mut(&FORGE).expect("forge").holds_app = true;
+    let outcome = Outcome::Manifest { state: bytes("s"), target: bytes("t"), manifest: bytes("m") };
+    let out = step(&mut setup, NOW, &facts, Event::Done { run, outcome });
+    assert_eq!(names(&out).as_ref(), ["link"]);
+    // A connected or a stopped forge keeps its state: the new App is refused with its words, and no run starts and
+    // no connection is told.
+    for connected in [true, false] {
+        facts.forges.get_mut(&FORGE).expect("forge").connected = connected;
+        let out = step(&mut setup, NOW, &facts, Event::Manifest { forge: FORGE, request: Token::new(95), back: None });
+        assert_eq!(names(&out).as_ref(), ["box link", "connect ended", "connecting"]);
+        assert!(setup.runs().is_empty());
+    }
+}
+
+#[test]
 fn connected_starts_one_reconcile_which_hands_the_set_down() {
     let (mut setup, mut facts) = (setup(), facts(&[(FORGE, forge())]));
     facts.forges.get_mut(&FORGE).expect("forge").accepted = Box::new([7, 8]);
@@ -300,6 +417,26 @@ fn connected_starts_one_reconcile_which_hands_the_set_down() {
     assert_eq!(accepted.as_ref(), [7, 8]);
     assert!(setup.runs().is_empty(), "the engine's own run ends without its caller");
     assert!(step(&mut setup, NOW, &facts, Event::Tick).is_empty());
+}
+
+#[test]
+fn connected_holds_its_one_reconcile_until_the_writing_run_ends() {
+    let (mut setup, mut facts) = (setup(), facts(&[(FORGE, forge())]));
+    facts.forges.get_mut(&FORGE).expect("forge").connected = true;
+    let out = step(&mut setup, NOW, &facts, Event::Install { forge: FORGE, request: Token::new(92), back: None });
+    let (install, _) = started(&out);
+    for _ in 0_u32..2 {
+        assert!(step(&mut setup, NOW, &facts, Event::Connected { forge: FORGE }).is_empty());
+    }
+    assert!(step(&mut setup, NOW, &facts, Event::Tick).is_empty(), "the install still holds the forge");
+    assert_eq!(setup.runs().len(), 1);
+    let outcome = Outcome::Install { state: bytes("s"), url: bytes("u") };
+    step(&mut setup, NOW, &facts, Event::Done { run: install, outcome });
+    let out = step(&mut setup, NOW, &facts, Event::Tick);
+    let (run, plan) = started(&out);
+    assert_eq!(plan, &Plan::Reconcile { forge: FORGE, adopted: Box::new([]) });
+    assert!(setup.runs().get(&run).expect("the run lives").internal);
+    assert!(step(&mut setup, NOW, &facts, Event::Tick).is_empty(), "one reconcile for the two Connecteds");
 }
 
 #[test]

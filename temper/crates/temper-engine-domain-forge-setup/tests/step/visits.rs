@@ -87,6 +87,7 @@ fn answers(out: &[Request]) -> Box<[&'static str]> {
             }
             Request::Run { .. } => "run",
             Request::Admit { .. } => "admit",
+            Request::Connect { .. } => "connect",
             Request::Note(_) => "note",
             Request::Forge(event) => match event.as_ref() {
                 vocabulary::Event::WayEnded { .. } => "way ended",
@@ -248,6 +249,86 @@ fn a_stopped_accept_ends_its_visit_and_its_way() {
     let out = step(&mut setup, NOW, &facts, Event::Stop { run, failure });
     assert_eq!(browser(&out), &ended(None));
     assert_eq!(way_ended(&out), Some(b"setup Installation accept: Missing".as_slice()));
+}
+
+#[test]
+fn an_unknown_or_spent_state_is_refused_by_the_host_and_leaves_the_rows_end_alone() {
+    let (mut setup, facts) = (setup(), facts(4, &[(FORGE, forge(&[]))]));
+    setup.links_mut().hold(NOW, FORGE, bytes("spent"), None);
+    let out = visit(&mut setup, NOW, &facts, FORGE, setup_visit(Some("spent"), false));
+    let (run, _) = run_of(&out);
+    step(&mut setup, NOW, &facts, Event::Done { run, outcome: Outcome::Nothing });
+    // The state is spent; GitHub's return with it, or with one never held, goes to the host, which refuses it.
+    for state in ["spent", "unknown"] {
+        let out = visit(&mut setup, NOW, &facts, FORGE, setup_visit(Some(state), false));
+        let (run, _) = run_of(&out);
+        let failure = skein_forge_setup::plan::Failure {
+            forge: FORGE,
+            step: skein_forge_setup::plan::Stage::State,
+            subject: bytes("setup"),
+            why: skein_forge_setup::plan::Why::Unknown,
+        };
+        let out = step(&mut setup, NOW, &facts, Event::Stop { run, failure });
+        assert_eq!(browser(&out), &ended(None), "{state}");
+        assert_eq!(way_ended(&out), None, "{state}: the row's end is left alone");
+    }
+}
+
+#[test]
+fn a_state_held_past_its_life_is_refused_by_the_host_like_an_unknown_one() {
+    let (mut setup, facts) = (setup(), facts(4, &[(FORGE, forge(&[]))]));
+    setup.links_mut().hold(NOW, FORGE, bytes("state"), Some(bytes("/back")));
+    let late = NOW.saturating_add(Duration::from_secs(60));
+    let out = visit(&mut setup, late, &facts, FORGE, setup_visit(Some("state"), false));
+    let Plan::Accept { state: Some(held), .. } = run_of(&out).1 else { panic!("the host decides: {out:?}") };
+    assert_eq!(held.as_ref(), b"state");
+}
+
+#[test]
+fn a_redirects_conversion_stop_ends_its_visit_and_its_way_and_a_repeat_is_ended() {
+    let (mut setup, facts) = (setup(), facts(4, &[(FORGE, forge(&[]))]));
+    setup.links_mut().hold_page(NOW, FORGE, bytes("state"), bytes("<form>"));
+    setup.links_mut().hold(NOW, FORGE, bytes("state"), None);
+    let redirect = || Visit::Redirect { state: bytes("state"), code: Secret::new(bytes("code")) };
+    let out = visit(&mut setup, NOW, &facts, FORGE, redirect());
+    let (run, _) = run_of(&out);
+    let failure = skein_forge_setup::plan::Failure {
+        forge: FORGE,
+        step: skein_forge_setup::plan::Stage::App,
+        subject: bytes("convert"),
+        why: skein_forge_setup::plan::Why::Refused(404),
+    };
+    let out = step(&mut setup, NOW, &facts, Event::Stop { run, failure });
+    assert_eq!(browser(&out), &ended(None));
+    assert_eq!(
+        way_ended(&out),
+        Some(b"setup conversion refused (404): the App may exist on GitHub without temper holding its key".as_slice())
+    );
+    assert!(!answers(&out).contains(&"connect"), "no App is connected");
+    let out = visit(&mut setup, NOW, &facts, FORGE, redirect());
+    assert_eq!((browser(&out), answers(&out).len()), (&ended(None), 1), "a repeat starts nothing");
+}
+
+#[test]
+fn a_redirects_install_stop_ends_its_visit_and_its_way_with_the_app_kept_and_connecting() {
+    let (mut setup, facts) = (setup(), facts(4, &[(FORGE, forge(&[]))]));
+    setup.links_mut().hold_page(NOW, FORGE, bytes("state"), bytes("<form>"));
+    setup.links_mut().hold(NOW, FORGE, bytes("state"), None);
+    let redirect = Visit::Redirect { state: bytes("state"), code: Secret::new(bytes("code")) };
+    let (run, _) = run_of(&visit(&mut setup, NOW, &facts, FORGE, redirect));
+    let out = step(&mut setup, NOW, &facts, Event::Done { run, outcome: Outcome::Made { owner: None } });
+    let (keep, _) = kept(&out);
+    assert_eq!(run_of(&step(&mut setup, NOW, &facts, Event::Kept { keep })).0, run, "the install follows the keep");
+    let failure = skein_forge_setup::plan::Failure {
+        forge: FORGE,
+        step: skein_forge_setup::plan::Stage::State,
+        subject: bytes("install"),
+        why: skein_forge_setup::plan::Why::Crowded,
+    };
+    let out = step(&mut setup, NOW, &facts, Event::Stop { run, failure });
+    assert_eq!(browser(&out), &ended(None));
+    assert_eq!(way_ended(&out), Some(b"setup State install: Crowded".as_slice()));
+    assert!(answers(&out).contains(&"connect"), "the kept App still connects");
 }
 
 #[test]

@@ -436,9 +436,6 @@ fn writing_account(app: &[u8]) -> (crate::Service, Face) {
     (service, face)
 }
 const USER_APP: &[u8] = br#"{"id":7,"slug":"app-fixture","owner":{"id":122,"login":"owner-fixture","type":"User"}}"#;
-fn conversion_replies(service: &mut crate::Service) -> Face {
-    conversion_account(service, USER_APP)
-}
 fn conversion_account(service: &mut crate::Service, app: &[u8]) -> Face {
     let mut face = Face::new();
     face.sent(service);

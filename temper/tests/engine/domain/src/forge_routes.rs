@@ -4247,6 +4247,7 @@ impl World {
                 | engine::Request::WelcomeRepository { .. }
                 | engine::Request::Reachable { .. }
                 | engine::Request::Install { .. }
+                | engine::Request::Manifest { .. }
                 | engine::Request::Accept { .. }
                 | engine::Request::EraseCarried { .. }) => crate::github_setup::request(self, request),
                 engine::Request::AdoptAccess { forge, request, .. } => {
@@ -4270,7 +4271,6 @@ impl World {
                 | engine::Request::PlaygroundActs { .. }
                 | engine::Request::ResetAct { .. }
                 | engine::Request::BoxRemove { .. }
-                | engine::Request::Manifest { .. }
                 | engine::Request::MakingCopied { .. }
                 | engine::Request::SetUp { .. }
                 | engine::Request::Bound { .. }

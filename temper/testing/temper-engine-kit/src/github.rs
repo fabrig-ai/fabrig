@@ -10,6 +10,8 @@ use skein_lib::{ReplyTo, Token};
 use std::num::NonZeroU64;
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
+pub use temper_engine_domain_forge_setup::setup::Browser;
+use temper_engine_domain_forge_setup::setup::Visit;
 
 /// An App made on the fake GitHub.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -149,6 +151,61 @@ impl D {
         let made: Vec<u16> = self.forge_numbers().into_iter().filter(|forge| !before.contains(forge)).collect();
         let [forge] = made.as_slice() else { panic!("one forge was made by the paste: {made:?}") };
         *forge
+    }
+
+    /// A person asks for the manifest page of a new GitHub forge and submits its form; GitHub makes the App `slug` of
+    /// the account `owner` and redirects the browser back with its code, which converts into the App's records. The
+    /// forge it made, once the deployment is quiet.
+    pub fn make_app_by_manifest(&mut self, owner: u64, slug: &str) -> u16 {
+        let before = self.forge_numbers();
+        let how = forge_top::How::GitHubManifest { back: None };
+        let ask = forge_top::Ask::Connect { forge: forge_top::Making::New(forge_top::ForgeAsk::GitHub), how };
+        let engine::ApplicationAnswer::Connect(forge_top::ConnectAnswer::Link(link)) =
+            self.apply(engine::Application::Forge(ask), None)
+        else {
+            panic!("the manifest's page link answers")
+        };
+        let made: Vec<u16> = self.forge_numbers().into_iter().filter(|forge| !before.contains(forge)).collect();
+        let [forge] = made.as_slice() else { panic!("one forge was made by the manifest: {made:?}") };
+        let state = state_of(&link);
+        let page = self.browse(*forge, Visit::Page { state: state.clone() });
+        assert!(matches!(page, Browser::Manifest(_)), "the page holds the manifest: {page:?}");
+        let (_, code) = self.world.github_make_app(owner, slug.as_bytes());
+        let back = self.browse(*forge, Visit::Redirect { state, code });
+        assert!(
+            matches!(&back, Browser::Location { status: 302, to } if skein_lib::bytes::find(to, b"/installations/new").is_some()),
+            "GitHub's redirect goes on to the App's install page: {back:?}"
+        );
+        *forge
+    }
+
+    /// The App the forge is connected as.
+    pub fn forge_app(&mut self, forge: u16) -> App {
+        App { id: self.world.github_forge_app(forge).unwrap_or_else(|| panic!("forge {forge} holds no App")) }
+    }
+
+    /// A person asks the forge for the link to install its App, leaving the browser to return to `back`: the link's
+    /// state, which GitHub's setup URL carries back.
+    pub fn install_link(&mut self, forge: u16, back: Option<&str>) -> Box<[u8]> {
+        let ask = forge_top::Ask::Install { forge, back: back.map(|back| back.as_bytes().into()) };
+        match self.apply(engine::Application::Forge(ask), None) {
+            engine::ApplicationAnswer::Install(forge_top::InstallAnswer::Link(link)) => state_of(&link),
+            other => panic!("install's answer: {other:?}"),
+        }
+    }
+
+    /// GitHub sends the browser back to the forge's setup URL after the person installed the App as
+    /// `installation`, with the state of the link they followed: what the browser is answered.
+    pub fn visit_setup(&mut self, forge: u16, installation: u64, state: &[u8]) -> Browser {
+        let installation = NonZeroU64::new(installation).expect("an installation id");
+        let visit = Visit::Setup { installation: Some(installation), state: Some(state.into()), request: false };
+        self.browse(forge, visit)
+    }
+
+    fn browse(&mut self, forge: u16, visit: Visit) -> Browser {
+        let call = self.world.github_visit(forge, visit);
+        self.run_until_quiet();
+        self.world.github_browsed(call).expect("the browser was answered")
     }
 
     /// The owner accepts the installation on the forge: the answer.
@@ -332,4 +389,10 @@ impl D {
             None => panic!("no answer to request {key}"),
         }
     }
+}
+
+/// What follows `state=` in a link.
+fn state_of(link: &[u8]) -> Box<[u8]> {
+    let at = skein_lib::bytes::find(link, b"state=").expect("a link with a state") + b"state=".len();
+    link[at..].into()
 }
