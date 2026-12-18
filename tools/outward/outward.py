@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The build-free outward scan (tools/outward/design.md, 2–4)."""
+"""The build-free outward scan."""
 import os
 from pathlib import Path
 import re

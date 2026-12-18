@@ -489,7 +489,7 @@ sequences.
 - **Off the gate:** the gate's clippy compiles every target, so none rots,
   and none runs in the gate or the delivery check, whose tests do the same
   work at every run (section 1). `tools/fuzz/run` runs them by hand
-  (`tools/fuzz/design.md`).
+  (`tools/fuzz/README.md`).
 - **A finding is pinned** in the lowest tier that shows it (section 9): an
   HTTP finding as a hostile transcript with its expectation or as a step
   test, an issuer's as a step test. The nearest sweep is widened where its

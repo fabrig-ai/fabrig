@@ -1,4 +1,4 @@
-# tools/outward/design.md, 2: names and their left and right marks.
+# Names and their left and right marks.
 - w fabrig-ai/agents
 w w agents repository
 w w agents repositories

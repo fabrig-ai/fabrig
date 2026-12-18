@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fuzz the worlds' targets past their seeds and report what they find (tools/fuzz/design.md)."""
+"""Fuzz the worlds' targets past their seeds and report what they find."""
 
 import argparse
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -46,7 +46,7 @@ CPU = [0.0]
 
 
 class Refused(Exception):
-    """One line saying why the run is refused (design 2)."""
+    """One line saying why the run is refused."""
 
 
 class Interrupted(Exception):
@@ -179,7 +179,7 @@ def kill(pid):
         pass
 
 
-# The table (design 3).
+# The table.
 
 def relative_path(value):
     if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9._/-]+', value):
@@ -289,7 +289,7 @@ def load_targets(root, table_path, commit):
     return targets
 
 
-# Reading libFuzzer's and llvm-cov's output (design 5).
+# Reading libFuzzer's and llvm-cov's output.
 
 STATUS = re.compile(r'^#(\d+)\s+(\w+)\s+cov: (\d+) ft: (\d+)')
 PANIC = re.compile(r"^thread '.*' panicked at ")
@@ -318,7 +318,7 @@ def counts(text):
 
 
 def failure(text, returncode):
-    """A failure's kind and first line (design 5)."""
+    """A failure's kind and first line."""
     lines = text.splitlines()
 
     def error_line(mark):
@@ -350,12 +350,12 @@ def failure(text, returncode):
 
 
 def signature(line):
-    """The campaign's rule: each run of ASCII digits read as one N (tools/tiers/campaign.md, 5)."""
+    """The campaign's rule: each run of ASCII digits read as one N."""
     return re.sub(r'[0-9]+', 'N', line)
 
 
 def escape(data):
-    """Design 6's text of an input, or None past 512 bytes."""
+    """A finding's text of an input, or None past 512 bytes."""
     if len(data) > TEXT_BYTES:
         return None
     out = []
@@ -415,7 +415,7 @@ class CoverageError(Exception):
 
 
 def coverage(export_path, root, sources):
-    """The totals over the files under `sources`, and its gaps (design 5)."""
+    """The totals over the files under `sources`, and its gaps."""
     sources = (root / sources).resolve()
     totals = {metric: {'covered': 0, 'total': 0} for metric in METRICS}
     gaps = {}
@@ -462,7 +462,7 @@ def coverage(export_path, root, sources):
     return totals, listed
 
 
-# A run (design 4).
+# A run.
 
 def sha1(data):
     return hashlib.sha1(data).hexdigest()
@@ -719,7 +719,7 @@ def steps(run, target, row, at):
     row['gaps'] = gaps
 
 
-# Its files and exit (design 7).
+# Its files and exit.
 
 def write_whole(out, filename, text):
     fd, name = tempfile.mkstemp(dir=out, prefix=f'.{filename}.')
@@ -833,7 +833,7 @@ def exit_status(data):
     return 0
 
 
-# The command (design 2).
+# The command.
 
 class Parser(argparse.ArgumentParser):
     def error(self, message):
@@ -872,7 +872,7 @@ def captured(argv, root, env, what):
 
 
 def toolchain(root, env):
-    """The pinned nightly, the host, cargo-fuzz's version and llvm-tools (design 2)."""
+    """The pinned nightly, the host, cargo-fuzz's version and llvm-tools."""
     try:
         nightly = tomllib.loads((root / 'rust-toolchain.toml').read_text())['toolchain']['channel']
         if not re.fullmatch(r'nightly-\d{4}-\d{2}-\d{2}', nightly):

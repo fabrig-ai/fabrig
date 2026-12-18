@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/fuzz/run offline (tools/fuzz/design.md, 8): fakes for cargo, rustc, the targets and the LLVM tools.
+"""tools/fuzz/run offline: fakes for cargo, rustc, the targets and the LLVM tools.
 
 No fuzzer, build or toolchain runs. The fakes print the fixtures under tools/fuzz/fixtures/ and record
 their arguments, working directories and environments.
