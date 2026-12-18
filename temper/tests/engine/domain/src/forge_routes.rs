@@ -210,7 +210,7 @@ pub struct World {
     pub fake: fake::Domain,
     pub fake_env: Env<fake::Config>,
     /// The GitHub forges' setup, over the fake forge's Apps (`github_setup`).
-    pub github: crate::github_setup::GitHub,
+    pub github: Box<crate::github_setup::GitHub>,
     fake_out: Queue<fake::Request>,
     branch_hooks: bool,
     primary_pull_news: bool,
@@ -2386,7 +2386,7 @@ impl World {
             checks_on,
             ends,
             landing_files,
-            github: crate::github_setup::GitHub::new(),
+            github: Box::new(crate::github_setup::GitHub::new()),
             idle_revision: None,
             checked_quiet: None,
             oracle_documents: Vec::new(),
