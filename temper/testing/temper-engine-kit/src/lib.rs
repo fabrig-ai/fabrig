@@ -45,6 +45,7 @@ mod questions;
 mod reviews;
 mod rules;
 mod script;
+mod status;
 mod steering;
 mod tiers;
 mod ways;
@@ -68,6 +69,7 @@ pub use reviews::Allow;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
 pub use steering::{Started, Steer, Steered};
+pub use status::Status;
 pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
     MakingState, ReachableAnswer, SetUpAnswer,

@@ -125,14 +125,7 @@ pub fn answered(
             if let PhaseLine::Closing(_) | PhaseLine::Ended = line.chip.phase {
                 continue;
             }
-            let mut questions = 0_u32;
-            for delegate in &row.delegates {
-                if delegate.ended_at.is_none()
-                    && let tasks::Executor::Person(_) = delegate.executor
-                {
-                    questions = questions.checked_add(1).expect("bounded live delegates");
-                }
-            }
+            let questions = open_questions(&row.delegates);
             read.roles.push(Role { task: row.task, questions }).expect("at most eight roles");
         }
         if read.roles.room() != 0
@@ -153,6 +146,19 @@ pub fn answered(
     // Slot u32::MAX is outside any slab: a root owner cannot take a core note flight.
     let owner = Token::new(u64::MAX.saturating_sub(u64::from(serial)));
     next(state, work, env, owner, read)
+}
+
+/// The questions a role has open to a person: its live delegates a person answers.
+fn open_questions(delegates: &List<jig_domain_contract::parts::RelatedTask>) -> u32 {
+    let mut questions = 0_u32;
+    for delegate in delegates {
+        if delegate.ended_at.is_none()
+            && let tasks::Executor::Person(_) = delegate.executor
+        {
+            questions = questions.checked_add(1).expect("bounded live delegates");
+        }
+    }
+    questions
 }
 
 fn append_signers(words: &mut List<u8>, signers: &[u64], members: &List<jig_domain_core::documents::Member>) {
@@ -288,6 +294,9 @@ fn append_role(read: &mut Reading, body: &[u8]) {
         append(&mut read.words, b"\n");
     }
 }
+
+#[cfg(test)]
+mod tests;
 
 #[derive(Hash, Debug)]
 pub struct Reads {
