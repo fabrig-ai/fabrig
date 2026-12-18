@@ -44,7 +44,7 @@ Cheap: focused and fuzzy suites only; walk = false.
   - a dependency whose head is an unchecked save, its producer asking: no early start;
   - a checked head: an early start from that commit;
   - a later unchecked push after a checked one: the checked commit is used.
-- Stories in `temper/tests/engine/domain/tests/suite/forge_routes/early_start.rs`: the same cases end to end, one across a restart, and the producer's required words carrying a `[Started from change N at <commit>, not landed]` line per dependency, through an amendment and a tight budget.
+- Stories in `temper/tests/engine/domain/tests/suite/forge_routes/early_start.rs`, and the kit's `a_dependent_change_starts_early_and_lands_after_its_dependency` for a checked head's early start: the same cases end to end, one across a restart, and the producer's required words carrying a `[Started from change N at <commit>, not landed]` line per dependency, through an amendment and a tight budget.
 - The checkout selection tests (`temper/crates/temper-engine-domain-forge/src/tests/early.rs`) pin the recorded commit.
 - `kept-change-answers.md`'s focused cases in `questions.rs` still pass, their fixtures given checked heads.
 - The registered field's default: a focused test that an older record reads with none.

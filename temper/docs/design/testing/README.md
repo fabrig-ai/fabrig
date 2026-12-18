@@ -109,6 +109,31 @@ a spawn with an argument vector among them. Every component's files and
 processes go through it: the worker's workspaces and agent processes,
 the agent's tools and checks, and the engine's store.
 
+## 4. Where a test goes
+
+- **What a person sees is a kit story.** Changes, goals, closes, landings, reviews, tiers, findings, chats and
+  the forge's connection are told in `tests/engine/kit/tests/suite`, one file for each story, named for what
+  happens (`a_change_red_on_ci_is_repaired_and_lands`), over `testing/temper-engine-kit`. A story reads the
+  pages, the forge and the files in main, never the engine's rows or its wire.
+- **The kit's words.** `D` is a deployment; `work` starts a task by a `Way` (`CHANGE`, `GOAL`, `MILESTONE`,
+  `LAND`, `CHAT`) and an `Ask` (words, files, budget, branch, dependencies); `script_as` tells the runs of a `Who`
+  (a task, or a charter) what to do by an `Act` (rest, ask, deliver files, give a verdict, decide); `needs` and
+  `answer` are the person's cards and replies; `Steer` is what a chat's run does to its goals; `Offer`, `accept_offer`
+  and `close_chat` are a chat's offers; `Person`, `App`, `Browser` and `Making` are the forge's connection;
+  `Finding`, `Holder` and `TierRun` are findings and tiers; `run_until_quiet` ends a turn, `restart` restarts the
+  deployment over its store and forge, and `close` runs the restart oracle.
+- **Ready deployments.** `deploy` is the owner signed in, the worker connected and budgets off, built once per
+  process and reopened per test; `deploy_checked` turns the quiet-point checks and the oracle on; `deploy_with` changes
+  the limits; `deploy_closing` (goals close by a close job), `deploy_catching_up`
+  and `_offered` (a project offering a held or plain branch), `deploy_triaged` (a standing triager with findings),
+  `deploy_tiered` and `deploy_silent_tier` (an after-landing tier, its runner answering or silent), `deploy_unread` (a home
+  the forge will not show) and `deploy_writing` (a worker taking the write job).
+- **Edge cases are step tests,** in the step crate that owns the rule (`crates/*/src/tests`): a refusal's words,
+  a bound, a pure decision.
+- **The domain world keeps what a story cannot show:** routing, the wire, restarts at their cuts and races
+  (`tests/engine/domain`, its `forge_routes::World`), with the fuzzy suite. A behaviour moves from there to a story
+  once a person sees it; what stays names the cut, the record or the order it checks.
+
 ## 5. Layout
 
 ```
@@ -143,6 +168,7 @@ testing/temper-github-app           the App on the fake GitHub layer's first fix
 testing/temper-fixtures             the documents, transcripts, memory literals and local browser that temper's client crates and worlds share; the scripted landing exchange shared by the one-process and real-loop worlds
 testing/temper-agent-fixtures       the agents' configuration as the worker's writer makes it
 testing/temper-landing-fixtures     a project's landing settings, typed, for the engine's and client's worlds
+testing/temper-engine-kit           the engine's ready deployments and story words (4)
 testing/temper-engine-inspect       the engine's inspection adapter, read by its worlds alone (engine-checks.md, 2)
 testing/temper-blame                the check of blame and tries for gates, over a world's fault ledger (blame.md)
 testing/temper-faults               the fault vocabularies every world and sweep names (restarts.md, 2; workloads.md, 2)
@@ -159,6 +185,7 @@ tests/one-process                   the one-process world (2.5)
 tests/playground                    the playground's stories walked natively through the client's host, and a session log replayed (../playground.md, 9)
 tests/real-loop                     the real-loop world (2.4), in the focused suite
 tests/*/*/tests/suite/*.rs                a world's focused tests
+tests/engine/kit                    the kit's stories, one file each (4), over testing/temper-engine-kit
 tests/*/*/tests/suite/fuzzy/*.rs          its fuzzy tests: random worlds, domains driven at random
 tests/fake-checkout                 temper-fake-checkout: working trees' git, over skein's fake checkout
 crates/temper-twin-tool             the live run's twin: bin/temper-twin, selected transcripts as a fake LLM document (fakes.md, 1)

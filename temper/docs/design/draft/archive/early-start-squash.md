@@ -31,6 +31,6 @@ Cheap: focused and fuzzy suites only; walk = false.
   - a landing that kept the ancestry needs no catch-up;
   - a catch-up conflict is left for the producer;
   - an unrelated unreachable parent is still refused.
-- Engine early-start stories (`temper/tests/engine/domain/tests/suite/forge_routes/early_start.rs`): the squash-and-resume stories run through the worker's guard rather than scripting past it. Early-start-checked's cases still pass.
+- Engine early-start stories (`temper/tests/engine/domain/tests/suite/forge_routes/early_start.rs`): the squash-and-resume stories run through the worker's guard rather than scripting past it. The early start that conflicts and the failed early producer are kit stories (`temper/tests/engine/kit/tests/suite/an_early_start_that_conflicts_waits_for_its_dependency_to_land.rs`, `a_failed_early_producer_waits_and_the_next_lands_at_the_tip.rs`). Early-start-checked's cases still pass.
 
 Run only the new and affected tests, by name.

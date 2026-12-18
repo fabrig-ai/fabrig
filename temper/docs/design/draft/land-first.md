@@ -176,7 +176,8 @@ Focused and fuzzy suites only; walk = false.
 - **The ways' reader** (`temper/crates/temper-protocol-ways/tests/chat_exits.rs`):
   each combination of 3, its kind, and each fault's words.
 - **The accept** (beside
-  `temper/tests/engine/domain/tests/suite/forge_routes/work/copies/branches.rs`):
+  `temper/tests/engine/domain/tests/suite/forge_routes/work/copies/branches.rs`; the goal that starts at main once its offered edit lands is the kit story
+  `temper/tests/engine/kit/tests/suite/a_goal_offer_starts_at_main_after_its_offered_edit_lands.rs`):
   a goal way taking `diff` opens the handed change at the offer's commit
   and starts the goal once it lands; nothing to land starts it at once;
   a live landing change is updated, not doubled; a red holds the goal
