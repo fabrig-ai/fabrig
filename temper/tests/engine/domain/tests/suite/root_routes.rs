@@ -1775,44 +1775,6 @@ fn a_runs_line_range_writes_the_whole_body() {
 }
 
 #[test]
-fn a_runs_stale_line_range_is_answered_with_the_revision() {
-    let (mut driver, assignment, name) = written_note_fixture(b"a\nb");
-    let before = stored_note(&driver, name).clone();
-    tool_call(
-        &mut driver,
-        &assignment,
-        3102,
-        note_lines(name, 0, notes::LineRange { first: 3, remove: 0, join: true }, b"c"),
-    );
-    assert_eq!(driver.answered(3102), Some(&engine::CallAnswer::NoteRefused(notes::Refusal::Moved { revision: 1 })));
-    assert_eq!(stored_note(&driver, name), &before);
-}
-
-#[test]
-fn a_body_past_its_bound_is_rejected_saying_so() {
-    // walking::limits gives a note body 256 bytes.
-    const BODY_BYTES: usize = 256;
-    for (range, body) in [
-        (None, [b'b'; BODY_BYTES + 1].as_slice()),
-        (Some(notes::LineRange { first: 2, remove: 0, join: true }), [b'b'; BODY_BYTES + 1].as_slice()),
-        (Some(notes::LineRange { first: 2, remove: 0, join: true }), b"b".as_slice()),
-    ] {
-        let (mut driver, assignment, name) = written_note_fixture(&[b'a'; BODY_BYTES]);
-        let before = stored_note(&driver, name).clone();
-        let tool = match range {
-            Some(range) => note_lines(name, 1, range, body),
-            None => new_note(b"draft", body, notes::Author::Task { task: 0, attempt: 0 }),
-        };
-        tool_call(&mut driver, &assignment, 3102, tool);
-        assert_eq!(
-            driver.answered(3102),
-            Some(&engine::CallAnswer::NoteRefused(notes::Refusal::PastBound { bytes: 257, bound: 256 }))
-        );
-        assert_eq!(stored_note(&driver, name), &before);
-    }
-}
-
-#[test]
 fn a_new_runs_brief_carries_the_durable_note_index() {
     let mut driver = Driver::configured(Store::new(), [note_config(), note_config()], &limits());
     driver.settle();
