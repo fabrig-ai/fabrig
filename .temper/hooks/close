@@ -1,10 +1,11 @@
 #!/bin/sh
-# Close: from the job directory, take close <request.json>, settle status, then check the goal.
+# Close: from the job directory, take close <request.json> and check the goal; status files stay as they are.
 # Exit 0 passes, 1 fails; with TEMPER_CLOSE_REFUSAL=3, the check exits 3 for a
-# typed refusal and 2 if not judged. Settlement failure exits 1 without checking.
-# temper/docs/design/protocol/hooks.md, 2; temper/docs/design/protocol/tooling.md, 4.2.
+# typed refusal and 2 if not judged. A pass's result settles nothing; the check
+# replaces it with a refusal or an outdated finding. A result it cannot write exits 1.
 set -eu
-root=$(cd "$(dirname "$0")/../.." && pwd)
-python3 -I -B "$root/tools/close/close.py" "$@"
-cd "$root"
+cd "$(dirname "$0")/../.."
+if [ -n "${TEMPER_JOB:-}" ]; then
+    printf '{"settled":[]}\n' > "$TEMPER_JOB/result.json" || exit 1
+fi
 exec python3 -I -B tools/pre-pr/pre_pr.py --close

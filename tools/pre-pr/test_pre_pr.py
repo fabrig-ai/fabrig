@@ -930,6 +930,63 @@ fi
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.root / 'base tree/target/.warm-fresh').is_file())
 
+    def close_hook(self, code, *, refusal=False, job_exists=True):
+        checkout = self.root / 'goal tree'
+        if not checkout.exists():
+            script = checkout / '.temper/hooks/close'
+            script.parent.mkdir(parents=True)
+            shutil.copy2(HERE.parents[1] / '.temper/hooks/close', script)
+            check = checkout / 'tools/pre-pr/pre_pr.py'
+            check.parent.mkdir(parents=True)
+            check.write_text('''import json, os, sys
+from pathlib import Path
+Path(os.environ['TRACE']).write_text(json.dumps([os.getcwd(), sys.argv[1:]]))
+code = int(os.environ['CHECK_EXIT'])
+if code == 3:
+    (Path(os.environ['TEMPER_JOB']) / 'result.json').write_text('{"refused":"by the check"}\\n')
+sys.exit(code)
+''')
+            status = checkout / 'tools/example/plan.status.md'
+            status.parent.mkdir(parents=True)
+            status.write_bytes(b'- **Not yet:** 3: built [in flight: change 9].\n')
+            with mock.patch.object(subprocess, 'Popen', POPEN):
+                for args in (['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@t',
+                                                             'commit', '-qm', 'goal']):
+                    subprocess.run(['git', *args], cwd=checkout, check=True, capture_output=True)
+        job = self.root / f'job-{code}-{refusal}'
+        if job_exists:
+            job.mkdir()
+            (job / 'request.json').write_text('{"version":1,"goal":7,"changes":[{"task":9,"landed":true}]}')
+        trace = self.root / f'trace-{code}-{refusal}'
+        env = {'PATH': os.environ.get('PATH', os.defpath), 'TEMPER_JOB': str(job), 'TRACE': str(trace),
+               'CHECK_EXIT': str(code), **({'TEMPER_CLOSE_REFUSAL': '3'} if refusal else {})}
+        with mock.patch.object(subprocess, 'Popen', POPEN):
+            result = subprocess.run([checkout / '.temper/hooks/close', 'close', job / 'request.json'],
+                                    cwd=job if job_exists else self.root, env=env, capture_output=True, timeout=10)
+            changed = subprocess.run(['git', 'status', '--porcelain'], cwd=checkout, check=True,
+                                     capture_output=True).stdout
+        status = (checkout / 'tools/example/plan.status.md').read_bytes()
+        self.assertEqual((status, changed), (b'- **Not yet:** 3: built [in flight: change 9].\n', b''))
+        ran = json.loads(trace.read_text()) if trace.exists() else None
+        written = (job / 'result.json').read_bytes() if (job / 'result.json').exists() else None
+        return result, ran, written, str(checkout.resolve())
+
+    def test_close_hook_runs_the_check_and_settles_no_status(self):
+        settled = b'{"settled":[]}\n'
+        for code, refusal, written in [(0, False, settled), (1, False, None), (0, True, settled), (1, True, None),
+                                       (2, True, None), (3, True, b'{"refused":"by the check"}\n')]:
+            with self.subTest(code=code, refusal=refusal):
+                result, ran, result_bytes, checkout = self.close_hook(code, refusal=refusal)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(ran, [checkout, ['--close']])
+                if written is not None:
+                    self.assertEqual(result_bytes, written)
+
+    def test_close_hook_that_cannot_write_its_result_fails_without_checking(self):
+        result, ran, _, _ = self.close_hook(0, job_exists=False)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIsNone(ran)
+
     def test_changed_python_module_runs_its_sibling_suite_once(self):
         directory = self.root / 'tools/example'
         directory.mkdir(parents=True)
@@ -1415,6 +1472,16 @@ class Changes(unittest.TestCase):
         side = self.git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'goal change')
         self.git('merge', '-q', '--no-ff', '-m', 'Land goal', '-m', f'Goal: {goal}', side)
         return self.git('rev-parse', 'HEAD')
+
+    def test_only_a_version_1_close_request_names_the_goal(self):
+        self.assertEqual(PRE.close_request_goal(b'{"version":1,"goal":9,"changes":[{"task":4,"landed":false}]}'), 9)
+        for request in (b'not json', b'\xff', b'[]', b'{"version":2,"goal":9,"changes":[]}',
+                        b'{"version":1,"goal":0,"changes":[]}', b'{"version":1,"goal":true,"changes":[]}',
+                        b'{"version":1,"goal":9,"changes":{}}', b'{"version":1,"goal":9,"changes":[],"more":1}',
+                        b'{"version":1,"goal":9,"changes":[{"task":4,"landed":1}]}',
+                        b'{"version":1,"goal":9,"changes":[{"task":4,"landed":true},{"task":4,"landed":false}]}'):
+            with self.subTest(request=request):
+                self.assertIsNone(PRE.close_request_goal(request))
 
     def close_job(self):
         job = self.root.parent / 'job'
@@ -2803,7 +2870,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(GATE.HOOKS, PRE.HOOKS)
         self.assertEqual(GATE.route({'.temper/hooks/deliver', 'src/lib.rs'}), 'mixed')
         self.assertEqual(GATE.route({'docs/guide.md'}), 'classify')
-        self.assertEqual(GATE.route({'tools/tiers/cpu.py', 'tools/tiers/one-process', 'tools/close/README.md'}), 'tooling')
+        self.assertEqual(GATE.route({'tools/tiers/cpu.py', 'tools/tiers/one-process', 'tools/tiers/campaign.md'}), 'tooling')
         for product in ('tools/tiers/budgets.toml', 'tools/tiers/fixtures/one-process/tests.rs'):
             self.assertEqual(GATE.route({'tools/tiers/cpu.py', product}), 'classify', product)
 

@@ -250,16 +250,36 @@ def change_base(root, env):
     return None, None
 
 
+def close_request_goal(data):
+    """The goal of a version 1 close request, or None for any other bytes."""
+    try:
+        request = json.loads(data)
+    except ValueError:
+        return None
+    if (not isinstance(request, dict) or set(request) != {'version', 'goal', 'changes'}
+            or type(request['version']) is not int or request['version'] != 1):
+        return None
+    goal, changes = request['goal'], request['changes']
+    if type(goal) is not int or goal <= 0 or not isinstance(changes, list):
+        return None
+    tasks = set()
+    for change in changes:
+        if (not isinstance(change, dict) or set(change) != {'task', 'landed'} or type(change['task']) is not int
+                or change['task'] <= 0 or change['task'] in tasks or type(change['landed']) is not bool):
+            return None
+        tasks.add(change['task'])
+    return goal
+
+
 def close_job_goal(env):
-    """Read the task number only from a valid close request (tooling.md, 4.2)."""
+    """Read the task number only from a valid close request."""
     if job := env.get('TEMPER_JOB'):
         try:
-            request = (Path(job) / 'request.json').read_bytes()
-            parse = runpy.run_path(str(TIERS.parent / 'close/close.py'))['parse_request']
-            goal, _ = parse(request)
+            goal = close_request_goal((Path(job) / 'request.json').read_bytes())
+        except OSError:
+            goal = None
+        if goal is not None:
             return str(goal).encode('ascii')
-        except (OSError, ValueError):
-            pass
     return None
 
 
