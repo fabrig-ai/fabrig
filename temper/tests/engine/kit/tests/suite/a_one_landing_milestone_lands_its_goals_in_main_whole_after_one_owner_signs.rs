@@ -3,51 +3,13 @@
 //!
 //! A port of `gallery/milestones.rs`'s `one_landing_milestone_lands_its_branch_whole`. The port drops the unrelated
 //! change, the catch-up of the milestone's branch to it, the closer's report and the milestone row's totals; it
-//! also takes the way by `add_way`, not as a fixture of the gallery world. It keeps what a person sees: main has
-//! none of the goals' files until the conclusion and the owner's approval, and then has them all.
+//! also takes the way by `add_way`, from the file the gallery draft's example is checked against. It keeps what
+//! a person sees: main has none of the goals' files until the conclusion and the owner's approval, and then has
+//! them all.
 use temper_engine_kit::{Ask, GOAL, LinkAccountAnswer, Way, deploy};
 
 const FORGE: u16 = 1;
-const WAY: &[u8] = br#"
-format = 1
-headline = "One big landing: goals gather on the milestone's branch"
-start = "milestone"
-
-[tasks.milestone]
-executor = "gathering"
-gathers = "goal"
-holds = ["branch"]
-lands = "whole"
-into = "base"
-gates = []
-catch_up = "after-each-landing"
-landing = { ci = true, up_to_date = true, approvals = [{ role = "owner", people = 1, freshness = "clean" }] }
-
-[tasks.goal]
-executor = { agent = "goal" }
-contract = "report"
-holds = ["branch"]
-lands = "whole"
-into = "parent"
-gates = ["review"]
-landing = { ci = true, up_to_date = true }
-delegates = { change = { at_most = 40 } }
-
-[tasks.change]
-executor = "change"
-into = "parent"
-producer = "build"
-gates = []
-landing = { ci = false, up_to_date = false }
-
-[tasks.build]
-executor = { agent = "implementer" }
-contract = "change"
-
-[tasks.review]
-executor = { agent = "reviewer" }
-contract = "verdict"
-"#;
+const WAY: &[u8] = include_bytes!("fixtures/one-landing-milestone.toml");
 const OFFER: &[u8] = b"offer = [\"one-landing-milestone\"]\ndefault = \"one-landing-milestone\"\n";
 const BUILD: &[u8] = b"+++\nsettings = 'implementer'\n+++\nBuild what is asked.\n";
 const REVIEW: &[u8] = b"+++\nsettings = 'reviewer'\n+++\nReview what is built.\n";

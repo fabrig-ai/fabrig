@@ -49,6 +49,7 @@ impl D {
             engine::Parts::none(),
         );
         self.world.send(event);
+        self.run_until_quiet();
     }
 
     /// The person cancels the card of a need in these words, as its page's Cancel does.
