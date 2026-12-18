@@ -26,18 +26,8 @@ impl D {
         }
     }
 
-    /// The owner changes the settings against the newest revision, as the settings page does, and the revision it
-    /// made comes back.
-    pub fn change_settings(&mut self, items: Vec<Item>) -> u32 {
-        let against = self.settings_revision();
-        match self.try_change_settings(against, items) {
-            Ok(revision) => revision,
-            Err(why) => panic!("the change of the settings was refused: {why}"),
-        }
-    }
-
-    /// Like `change_settings`, but against the revision `against`, and where the owner's change is refused, the
-    /// refusal's words come back in place of a panic.
+    /// The owner changes the settings against the revision `against`, as the settings page does: the revision it
+    /// made, or where the change is refused, the refusal's words.
     pub fn try_change_settings(&mut self, against: u32, items: Vec<Item>) -> Result<u32, String> {
         let key = self.next_key();
         let items: Box<[Item]> = items.into();
