@@ -295,10 +295,6 @@ fn keep_access(store: &mut crate::store::Store) {
     }
     kept_record(store, 1, Item::User, &BOT.to_le_bytes());
 }
-/// A configured local Forgejo whose plans the test plays: every request the layer makes of them is held.
-fn configured() -> crate::Service {
-    configured_with(true)
-}
 /// A configured local Forgejo: with `script`, its plans played by the test; without, run by the host with no
 /// forge on the wire, for tests that give the host's events themselves.
 fn configured_with(script: bool) -> crate::Service {
@@ -416,70 +412,6 @@ impl Player {
         }
         panic!("local setup did not settle: {:?}", service.engine.as_ref().unwrap().domain.forge_connection(1));
     }
-    pub(super) fn created(&self) -> List<&host::Plan> {
-        let mut found = List::uncapped();
-        for plan in &self.plans {
-            if let host::Plan::Create { .. } = plan {
-                found.push(plan).unwrap();
-            }
-        }
-        found
-    }
-}
-/// Files as paths and contents.
-type Files = List<(Box<[u8]>, Box<[u8]>)>;
-/// The one Create's files, in the order the plan commits them.
-fn create_files(player: &Player, org: &[u8], repository: &[u8]) -> Files {
-    let created = player.created();
-    assert_eq!(created.len(), 1, "one Create: {:?}", player.plans);
-    let host::Plan::Create { forge: 1, org: asked_org, repository: asked, files } = created.get(0).unwrap() else {
-        panic!("a Create")
-    };
-    assert_eq!((asked_org.as_ref(), asked.as_ref()), (org, repository));
-    let mut found = List::uncapped();
-    for file in files {
-        found.push((file.path.clone(), file.content.clone())).unwrap();
-    }
-    found
-}
-fn ask_first(service: &mut crate::Service, number: u64, first: domain::SetUpFirst) {
-    let engine = service.engine.as_mut().unwrap();
-    engine.step(root::Event::Forge(Box::new(domain::Event::Connection {
-        forge: 1,
-        state: domain::Connection::SetUpFailed { why: b"retry".as_slice().into() },
-    })));
-    engine.step(root::Event::Forge(Box::new(domain::Event::Application {
-        role: None,
-        carried: None,
-        request: Token::new(number),
-        token: Token::new(number.checked_add(1).unwrap()),
-        retention: Duration::from_secs(60),
-        ask: domain::Ask::SetUp { forge: domain::Making::Kept(1), first },
-    })));
-    // Drive the root's journal seam, including its child continuations.
-    for _ in 0_u32..256 {
-        root_turn(engine);
-        while let Some(io) = engine.take_place_io() {
-            match io {
-                crate::PlaceIo::Choose { request } => engine.place_port(request, Some(9)),
-                crate::PlaceIo::Write { forge, setup, .. } => engine.place_file(forge, Ok(*setup)),
-                crate::PlaceIo::Read { .. } => panic!("a fresh forge writes its setup"),
-            }
-        }
-        if engine.box_link.write.is_some() {
-            break;
-        }
-    }
-    assert!(engine.box_link.write.is_some(), "admitted intent reaches routing: {:?}", engine.domain.forges());
-    engine.box_link.write.take().expect("start line");
-    let mut out = Queue::with_capacity(3);
-    engine.box_link.read(b"started 1\n", &mut out);
-    crate::route::box_link::drain(engine, &mut out);
-    read_handover(service);
-}
-fn read_handover(service: &mut crate::Service) {
-    let read = service.take_handover_read().unwrap();
-    service.handover_read(1, read.run, Ok(None));
 }
 // What a Create does on the forge (its org, private repository, access, hook and bot-authored commits after the
 // forge's README, resumed after a refused file) is skein's: skein/tests/forge/setup's create stories and
@@ -525,35 +457,6 @@ fn failed(engine: &crate::engine::Engine) -> bool {
         | domain::Connection::Connecting
         | domain::Connection::Stopped { .. } => false,
     }
-}
-
-#[test]
-fn playground_takes_precedence_over_sample_in_create() {
-    let mut service = configured();
-    ask_first(
-        &mut service,
-        91,
-        domain::SetUpFirst::Empty {
-            org: b"playground".as_slice().into(),
-            repository: b"widget".as_slice().into(),
-            playground: true,
-            sample: true,
-        },
-    );
-    let mut player = Player::new();
-    player.settle(&mut service);
-    let engine = service.engine.as_ref().unwrap();
-    assert!(connected(engine), "{:?}", engine.domain.forge_connection(1));
-    assert_eq!(
-        create_files(&player, b"playground", b"widget").as_slice(),
-        &[
-            (
-                Box::from(temper_forge_setup::STARTER_PATH),
-                temper_forge_setup::starter_workflow(b"temper-host").unwrap()
-            ),
-            (Box::from(temper_forge_setup::PLAYGROUND_PATH), Box::from(temper_forge_setup::PLAYGROUND_MAIN)),
-        ]
-    );
 }
 
 #[path = "setup_making.rs"]

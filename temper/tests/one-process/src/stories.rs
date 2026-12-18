@@ -301,18 +301,14 @@ fn walk_provider(story: Story) -> skein_fake_peers::llm::Peer {
             call(b"finish", br#"{"form":"change","fields":{"title":"Fix the file","body":"The file is fixed."}}"#),
         ]
     };
+    // The pushed story needs a trial in the copy to give delivery a head to publish; the way takes
+    // words alone, and its producer makes the edit on main's base, so the others skip the trial.
+    let mut plan = vec![call(b"deliver", &offer), call(b"wait", b"{}")];
+    if matches!(story, Story::Adopt) {
+        plan.insert(0, call(b"edit", br#"{"path":"conflict.txt","edits":[{"old":"base\n","new":"draft\n"}]}"#));
+    }
     fixtures::scripted_provider(Box::new([
-        Script {
-            pace: None,
-            cue: PLAN_REQUEST.into(),
-            turns: Box::new([
-                // A trial in the copy gives delivery a head to publish. The
-                // way takes words alone; its producer makes the edit on main's base.
-                call(b"edit", br#"{"path":"conflict.txt","edits":[{"old":"base\n","new":"draft\n"}]}"#),
-                call(b"deliver", &offer),
-                call(b"wait", b"{}"),
-            ]),
-        },
+        Script { pace: None, cue: PLAN_REQUEST.into(), turns: plan.into_boxed_slice() },
         Script {
             pace: None,
             cue: format!("## Task\n\n{OFFER_TITLE}").into_bytes().into(),

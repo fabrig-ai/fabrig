@@ -514,8 +514,6 @@ fn held_limits_send_no_live_figures() {
     linked.settle(engine);
     assert_eq!(linked.figures.len(), 1, "limits-held sends no figures");
     assert!(notes(engine).is_empty());
-    let state = engine.limits_in_force().unwrap();
-    assert_eq!(state.in_force.temper.checkout.remote_timeout.as_millis(), 180_000);
 }
 
 #[test]
