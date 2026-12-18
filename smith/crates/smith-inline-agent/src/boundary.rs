@@ -1,4 +1,4 @@
-//! Lower routing for an inline run (domain/host.md, sections 9.1 and 9.4).
+//! Lower routing for an inline run.
 //! These stateless records retain owned requests and exact callback owners;
 //! no operation is answered here and each provider request owes one terminal.
 

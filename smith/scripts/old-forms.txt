@@ -26,4 +26,5 @@ comment:used_to 0
 comment:formerly 0
 comment:contract_stamp 14
 comment:lower_test_of 0
-comment:dead_citation 0
+# Raised: comment:dead_citation to 2000 while smith's citing comments are stripped in parallel on the goal branch; the last stripping change returns it to 0.
+comment:dead_citation 2000

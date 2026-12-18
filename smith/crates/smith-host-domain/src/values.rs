@@ -1,4 +1,4 @@
-//! Bounded parent payload values (domain/host.md, sections 3, 6 and 9.4).
+//! Bounded parent payload values.
 //! This stateless vocabulary retains Smith's typed policy and concrete history,
 //! with their checked ownership. It knows neither a codec nor an agent entity;
 //! constructors bound payloads, views borrow them and `into_value` moves them.
@@ -45,8 +45,7 @@ impl Charter {
     }
 }
 
-/// Concrete resumed history, optionally retaining its validated saved bytes unchanged
-/// (smith/docs/design/protocol/transcript.md, sections 4 and 8).
+/// Concrete resumed history, optionally retaining its validated saved bytes unchanged.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Transcript {
     value: agent::Transcript,

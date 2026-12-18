@@ -1,5 +1,4 @@
-//! Checked capacities and ownership (domain/host.md, sections 3, 4 and 6;
-//! programming-model.md, section 6). Parent owns forwarded turn payloads; kit
+//! Checked capacities and ownership (programming-model.md, section 6). Parent owns forwarded turn payloads; kit
 //! owns metadata and queued responses through final Answer. No live ownership is known
 //! here; `valid` checks constructor capacities.
 use crate::Delivered;
@@ -69,7 +68,7 @@ pub struct Limits {
     pub facts: u32,
 }
 
-/// A cross-process relationship the kit refuses by name (protocol/limits.md, section 4).
+/// A cross-process relationship the kit refuses by name.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Check {
     /// The answered agent's exit grace must exceed its teardown bound.

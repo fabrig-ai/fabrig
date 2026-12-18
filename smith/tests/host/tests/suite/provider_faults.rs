@@ -1,5 +1,4 @@
 //! A request deadline and the host watchdog meet the same silent provider.
-//! Contract: temper/docs/design/draft/failure-worlds.md, section 7 (P71).
 use skein_fake_llm_domain::api::{Line, Piece};
 use skein_lib::Duration;
 use smith_domain::{llm, run};

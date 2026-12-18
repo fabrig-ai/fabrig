@@ -1,4 +1,4 @@
-//! Admission/source-law controls (domain/host.md, sections 4 and 10).
+//! Admission/source-law controls.
 //! The independent scripted world checks the remaining boundary paths.
 use crate::{Domain, End, Input, Output, Start};
 use crate::{parent, process};

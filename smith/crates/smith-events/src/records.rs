@@ -1,5 +1,4 @@
 //! Owned event values supplied by the service, without domain dependencies.
-//! Contract: protocol/events.md, sections 3 and 6.
 
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -41,7 +40,7 @@ pub enum Mode {
     Unknown(Box<[u8]>),
 }
 
-/// The machine containment that the shell records at startup (protocol/agent.md, section 3).
+/// The machine containment that the shell records at startup.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Containment {
     /// Commands lead process groups and remain uncontained.
@@ -129,7 +128,7 @@ pub enum ConversationEnd {
     Unknown(Box<[u8]>),
 }
 
-/// Provider tool-selection metadata the stream producer sends (protocol/events.md, section 3.5).
+/// Provider tool-selection metadata the stream producer sends.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ToolChoice {
     /// The provider may select tools automatically.
@@ -569,7 +568,7 @@ pub struct Reserve {
     pub spend: u64,
 }
 
-/// A run budget at a charge, stage change, or child return (protocol/events.md, section 3.8).
+/// A run budget at a charge, stage change, or child return.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BudgetStanding {
     pub run: u64,
@@ -1012,7 +1011,7 @@ pub struct CheckCompleted {
     pub duration_ms: u64,
 }
 
-/// The message admission or sole refusal terminal the producer records (protocol/events.md, section 3.7).
+/// The message admission or sole refusal terminal the producer records.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct MessageReceived {
     pub run: u64,

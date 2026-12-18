@@ -1,4 +1,4 @@
-//! Wire spellings and forward-value classification (smith/docs/design/protocol/events.md, 3).
+//! Wire spellings and forward-value classification.
 //! Each pair holds the bytes and whether the peer supplied a forward value;
 //! known words are independent of the configured metadata-string cap.
 

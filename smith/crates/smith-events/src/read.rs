@@ -1,8 +1,7 @@
 //! Bounded JSON-line decoding with unknown fields and records skipped.
 //! The accumulator keeps one partial line; the tokenizer keeps no stream state.
 //! Receiving ceilings come from the writer's joint aggregate, independently of
-//! each field's semantic cap. Contracts: protocol/events.md, section 6;
-//! protocol/limits-derivation.md, section 1, rule 1.
+//! each field's semantic cap.
 
 use crate::records::{
     AccountState, Agent, AgentExit, AnswerClass, AnswerFailure, Backend, Block, Budget, BudgetStage, BudgetStanding,

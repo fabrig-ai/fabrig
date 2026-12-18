@@ -1,5 +1,4 @@
 //! Scripted root activation from the channel's decoded host input.
-//! Contract: smith/docs/design/protocol/channel.md, sections 3 and 5.
 
 use skein_lib::Token;
 use smith_domain::{Grant, Start};

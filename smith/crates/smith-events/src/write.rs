@@ -1,5 +1,4 @@
 //! Sized deterministic encoding; capture removes content fields.
-//! Contract: protocol/events.md, sections 5.3 and 6.
 
 use crate::records::{
     Agent, AgentExit, AnswerFailure, Block, Budget, BudgetStanding, Capture, CheckCompleted, CheckExit, CheckStarted,
