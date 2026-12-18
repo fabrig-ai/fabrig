@@ -71,8 +71,11 @@ pub(super) fn configure(value: &mut temper_playground::documents::Configuration)
     if !WITH_OWNERS.get() {
         return;
     }
+    // Each figure's resolution checks every family's codec bounds: give them together, resolve once.
+    let mut figures: Vec<(&str, u64)> =
+        vec![("tasks.tasks", 8), ("tasks.project_tasks", 8), ("tasks.tree_tasks", 8), ("people.inbox_tasks", 16)];
     if WITH_REVIEW.get() {
-        value.jig_over("tasks.resource_reports", RESOURCE_REPORTS_WITH_TURN);
+        figures.push(("tasks.resource_reports", u64::from(RESOURCE_REPORTS_WITH_TURN)));
         value["world_settings"]["landing"]["deployment"] = serde_json::json!([{
         "pattern": {"segments": ["forge", "127.0.0.1:3000"], "last": "open", "value": "acme"},
         "enforce": true, "ci": false, "up_to_date": false,
@@ -85,11 +88,7 @@ pub(super) fn configure(value: &mut temper_playground::documents::Configuration)
     policy["period_spend"] = spend.into();
     policy["roles"][0]["period_spend"] = spend.into();
     // The review can overlap the conversation, the change, the producer and the turn.
-    for (name, count) in
-        [("tasks.tasks", 8), ("tasks.project_tasks", 8), ("tasks.tree_tasks", 8), ("people.inbox_tasks", 16)]
-    {
-        value.jig_over(name, count);
-    }
+    value.jig_over_all(figures);
 }
 
 pub(super) fn give_private_sources(given: &mut temper_service::stock::Given) {
