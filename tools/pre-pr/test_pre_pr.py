@@ -2202,7 +2202,7 @@ class Changes(unittest.TestCase):
 
 class RustcDiagnostics(unittest.TestCase):
     def test_rustc_searches_only_three_lines_before_a_separator(self):
-        # The arrow must fall within the three lines allowed by design section 6.
+        # The arrow must fall within the three lines allowed.
         cases = [('note\nmore note\n   --> here.rs:1:2\n    --> later.rs:1:1\n', 'here.rs:1:2'),
                  ('note\nmore note\nyet more note\n   --> later.rs:1:1\n', None),
                  (' \n   --> later.rs:1:1\n', None),
@@ -2634,7 +2634,7 @@ class CloseBudgets(unittest.TestCase):
                 self.assertEqual(PRE.finish(tree, base, errors, self.root, env, 'close', (), [head], counts_ref=counts), 3)
                 self.assertEqual(err.getvalue(), hold)
                 text = summary.getvalue()
-                self.assertLessEqual(len(text.encode()), 8192)  # Design section 6's summary cap.
+                self.assertLessEqual(len(text.encode()), 8192)  # The summary's cap.
                 self.assertTrue(text.endswith(names[0] + '\n' + errors[0]['log'] + '\n'.join(names[1:]) + '\n' + hold))
                 self.assertEqual(text.encode()[-128:], hold.encode())
                 result = (self.root / 'result.json').read_bytes()

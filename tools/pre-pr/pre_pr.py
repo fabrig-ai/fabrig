@@ -1,4 +1,4 @@
-"""Check a snapshot of the current working tree (tools/pre-pr/design.md, 1)."""
+"""Check a snapshot of the current working tree."""
 from collections import defaultdict
 from contextlib import nullcontext
 from difflib import SequenceMatcher
@@ -24,10 +24,10 @@ TIERS = Path(__file__).resolve().parents[1] / 'tiers'
 READ_BY_TESTS = '.config/gate/read-by-tests.txt'
 # Close and the gate count some binaries differently (cargo-spawning boundary tests about 7% lower,
 # client worlds up to 22% higher, 11-23), so a layer's sum can swing about 2% between them: close
-# refuses only growth past the allowance by more than this share of the layer's base (section 4.1).
+# refuses only growth past the allowance by more than this share of the layer's base.
 CLOSE_MARGIN = 0.03
 # Budgets warn at close for now (the user, 12-01, as at the landing gate): a layer close would refuse is printed
-# as a warning and refuses nothing. False refuses again (section 4.1).
+# as a warning and refuses nothing. False refuses again.
 CLOSE_BUDGETS_WARN = True
 # None is a decision: the checkout holds no counts.
 UNSELECTED_COUNTS = object()
@@ -38,7 +38,7 @@ def planner():
 
 
 class Tail:
-    """Keep a bounded byte tail, including how much preceded it (section 6)."""
+    """Keep a bounded byte tail, including how much preceded it."""
 
     def __init__(self):
         self.data = b''
@@ -76,7 +76,7 @@ def first_line(error):
 
 
 def error_line(error):
-    """The first error line within section 4 and 6's 512-byte bound."""
+    """The first error line within its 512-byte bound."""
     return first_line(error).encode('utf-8', errors='backslashreplace')[:512].decode('utf-8', errors='ignore')
 
 
@@ -115,7 +115,7 @@ def run(arguments, cwd, env, output=None, stdout=False):
 
 
 class RustcDiagnostic:
-    """Keep located errors in stream order and track packages that failed to build (section 6)."""
+    """Keep located errors in stream order and track packages that failed to build."""
 
     def __init__(self):
         self.errors = {}  # Ordered set of (code, message, place).
@@ -154,7 +154,7 @@ class RustcDiagnostic:
 
 
 class FirstFailure:
-    """Stream a Python suite, keeping unittest's first failed case for the failure's name (section 6)."""
+    """Stream a Python suite, keeping unittest's first failed case for the failure's name."""
 
     def __init__(self):
         self.case = ''
@@ -182,7 +182,7 @@ def named(label, reason):
 
 
 def test_diagnostic(case, output):
-    """Keep a failed case and its panic for the close hold (section 4.1)."""
+    """Keep a failed case and its panic for the close hold."""
     lines = iter(output.splitlines())
     for line in lines:
         panic = re.fullmatch(r"thread '.+' (?:\(\d+\) )?panicked at (.+:\d+:\d+):", line[:1024].strip())
@@ -220,7 +220,7 @@ def checked_git(args, root, env, data=None):
     return result.stdout
 
 
-# Delivery selection starts from the worker's landing pin (section 1).
+# Delivery selection starts from the worker's landing pin.
 DELIVERY_REFS = ('refs/temper/landing', 'refs/remotes/origin/main')
 
 
@@ -284,7 +284,7 @@ def close_job_goal(env):
 
 
 def main_goal_landing(root, env):
-    """Find the newest other goal's landing that HEAD holds (section 4.1)."""
+    """Find the newest other goal's landing that HEAD holds."""
     if git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], root, env).returncode:
         return None
     own_goal = close_job_goal(env)
@@ -313,7 +313,7 @@ def scope_base(root, env, scope, has_git, published=None):
                                     "and HEAD holds no other goal's landing into main")
             name = "main's newest goal landing in HEAD"
         else:
-            # Main as last merged by the goal, also the base of its budget comparison (section 4.1).
+            # Main as last merged by the goal, also the base of its budget comparison.
             if problem := budget_problem(published):
                 return None, None, f'no base: {problem}'
             base, name = published['base'], "main's newest published commit in HEAD"
@@ -448,7 +448,7 @@ def package_directories(packages):
 
 
 def owner(path, directories):
-    """The longest leading run of whole path components (section 3), lexically."""
+    """The longest leading run of whole path components, lexically."""
     parts = path.parts
     for length in range(len(parts), -1, -1):
         name = directories.get(parts[:length])
@@ -458,7 +458,7 @@ def owner(path, directories):
 
 
 def read_by_tests(root):
-    """The numbered glob and reader declarations (tools/pre-pr/design.md, 3)."""
+    """The numbered glob and reader declarations."""
     path = root / READ_BY_TESTS
     try:
         text = path.read_text()
@@ -915,7 +915,7 @@ def workspace_effects(root, inputs, packages, repository, env, base):
 
 
 def code_inputs(paths, data, root, *, local_manifests=False, globs=None):
-    """Use package ownership and the gate's declared readers (section 3)."""
+    """Use package ownership and the gate's declared readers."""
     directories = package_directories(members(data))
     if local_manifests:
         # Light checks need only know whether any changed file can belong to a package.
@@ -947,7 +947,7 @@ def code_inputs(paths, data, root, *, local_manifests=False, globs=None):
 
 
 def baselines(name, root, env):
-    """Keep each exceeded count, without a bounded-log parsing limit (section 5)."""
+    """Keep each exceeded count, without a bounded-log parsing limit."""
     errors = []
 
     def consume(line, log):
@@ -992,7 +992,7 @@ def budget_table(root):
 
 
 def close_measurements(runs, cpu):
-    """Read the counts of whole binaries from the focused steps (section 4.1)."""
+    """Read the counts of whole binaries from the focused steps."""
     measured = {}
     landed = {f'fabrig-boundary::{name}' for name in planner()['LANDED_CASES']}
     for directory in runs:
@@ -1052,7 +1052,7 @@ def budget_input(counts, repository, env, data):
 
 
 def budget_problem(data):
-    """Why close cannot compare the goal with the published window (section 4.1)."""
+    """Why close cannot compare the goal with the published window."""
     prefix = "main's published counts unavailable"
     if 'unavailable' in data:
         return f"{prefix}: {data['unavailable']}"
@@ -1064,7 +1064,7 @@ def budget_problem(data):
 
 
 def close_counts(repository, env):
-    """Select main's counts once for both close checks, also retaining the local source (section 4.1)."""
+    """Select main's counts once for both close checks, also retaining the local source."""
     if not (repository / '.git').exists():
         return None, None
     env = dict(env, GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1')
@@ -1079,7 +1079,7 @@ def close_counts(repository, env):
 
 
 def close_budgets(root, repository, env, runs, published=UNSELECTED_COUNTS):
-    """Judge whole binaries against the selected published budget input, profile by profile (section 4.1).
+    """Judge whole binaries against the selected published budget input, profile by profile.
 
     runs maps each profile to its run directories; a bare list is the focused profile's.
     Standalone callers can omit published; an explicit None needs no lookup or judgement.
@@ -1220,7 +1220,7 @@ def written_journey_file(path):
 
 
 def journey_paths(root, source_env, work, env, tree_id, paths, base_id, head):
-    """For check 8 only, leave out entries a merged tip holds as they stand in the snapshot."""
+    """For the journeys check only, leave out entries a merged tip holds as they stand in the snapshot."""
     if not paths or not head:
         return paths
 
@@ -1244,7 +1244,7 @@ def journey_paths(root, source_env, work, env, tree_id, paths, base_id, head):
 
 
 def journeys(root, paths, base):
-    """Check writer/source mixtures, overlays and retirements (tools/pre-pr/design.md, 4, check 8)."""
+    """Check writer/source mixtures, overlays and retirements."""
     paths = sorted(paths)
     retired, walks_deleted = [], []
     for path in paths:
@@ -1317,7 +1317,7 @@ UNIT_TEST_MARKER = (r'^[[:blank:]]*#!?[[:blank:]]*\[[[:blank:]]*'
                     r'(test[[:blank:]]*\]|tokio[[:blank:]]*::[[:blank:]]*test[[:blank:]]*(\(|\])|'
                     r'cfg[[:blank:]]*\([[:blank:]]*test[[:blank:]]*\)[[:blank:]]*\])')
 
-# A library whose unit tests can't have their own program yet, each with why (tools/pre-pr/design.md, 4.2).
+# A library whose unit tests can't have their own program yet, each with why.
 HARNESS_KEPT_OFF = {
     'skein-playground-world': 'its suite compiles src/site/server.rs too (tests/suite/replay/site.rs), and the repository '
                               'step refuses a source shared by two test programs',
@@ -1325,7 +1325,7 @@ HARNESS_KEPT_OFF = {
 
 
 def harness(root, env, packages, paths=None):
-    """Check library test programs with one Git search of their source (tools/pre-pr/design.md, 4.2)."""
+    """Check library test programs with one Git search of their source."""
     directories = package_directories(packages)
     selected = set(packages) if paths is None else set()
     if paths is not None:
@@ -1440,7 +1440,7 @@ def failure(name, log=None, key=None):
 
 
 def compiler_failures(label, errors, log):
-    """Each located error gives a name; only the first carries the build log and hold line (section 6)."""
+    """Each located error gives a name; only the first carries the build log and hold line."""
     found = []
     for code, message, place in errors:
         prefix = f'rustc {code}' if code else 'rustc'
@@ -1481,7 +1481,7 @@ def package_args(packages):
 
 
 def test_binaries(data, root):
-    """Validate focused-test prerequisites before the checks (tools/tiers/design.md, 2.1)."""
+    """Validate focused-test prerequisites before the checks."""
     path = 'tools/tiers/packages.toml'
     def refusal(detail):
         return CheckFindings([failure('test-binaries inventory', f'{path}: {detail}')])
@@ -1516,7 +1516,7 @@ def listing_failed_to_build(code, log):
 
 
 def close_test_errors(directory, what, code, log):
-    """Take only one-process's test verdicts as candidate failures (section 6)."""
+    """Take only one-process's test verdicts as candidate failures."""
     if code not in (0, 100):
         return [command_break(what, code, log)]
     errors = []
@@ -1592,7 +1592,7 @@ def check_keys(path, name, bound):
 
 
 def check_results(path, tree_id, base_id, verdict, keys, outcomes, errors):
-    """Report observed reds and watched keys atomically (section 6; forge/reds.md, 5.5)."""
+    """Report observed reds and watched keys atomically (forge/reds.md, 5.5)."""
     lines = ['temper-check 1', f'check {tree_id} {base_id or "-"} {verdict}']
     failed_tests = {e['key'] for e in errors if e['name'].startswith('test ')}
     for entry in sorted(keys, key=' '.join):
@@ -1647,7 +1647,7 @@ def replace_file(path, data):
 
 
 def failure_file(tree_id, base_id, verdict, cached, groups, root, scope, commits, head, *, errors):
-    """Keep every structured failure atomically, before the summary (sections 6–7)."""
+    """Keep every structured failure atomically, before the summary."""
     close = scope == 'close'
     relative = ('target/temper/goal-close-pre-pr.json' if close else
                 'target/temper/pre-pr-light-failures.json')
@@ -1829,7 +1829,7 @@ def finish(tree_id, base_id, errors, root, env, scope, commits, heads, tests=(),
 
 
 def close_test_profile(root, env, plan, packages, groups, omitted, args):
-    """After a listing fails, retry only if removing packages shrinks the selection (section 4.1)."""
+    """After a listing fails, retry only if removing packages shrinks the selection."""
     runner, _, directory, profile = args[:4]
     directory = Path(directory)
     label = 'focused tests' if profile == 'default' else 'fuzzy tests'
@@ -1923,7 +1923,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
         start = time.monotonic()
         diagnostic = RustcDiagnostic() if build else FirstFailure()
         rc, log = run(args, root, env, output=diagnostic.consume, stdout=True)
-        # A failure's name says what failed, since a typed refusal carries names alone (section 6).
+        # A failure's name says what failed, since a typed refusal carries names alone.
         found = command_errors(label, rc, log, name=named(what or label, diagnostic.reason(log)) if rc and not build else None)
         if rc and not build and 'broke' not in found[0]:
             found[0]['diagnostic'] = stderr_line(found[0]['name'])  # the close hold's line: the name, not again its log
@@ -1951,7 +1951,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
                 python_suites.add(str(suite))
     for suite in sorted(python_suites):
         command('Python tests', ['python3', '-I', '-B', suite], what=f'Python tests {suite}')
-    # Any change may delete or rename a file that a map or a contract cites (tools/citations/README.md).
+    # Any change may delete or rename a file that a map or a contract cites.
     if paths:
         errors += timed('citations', lambda: citations(tree_id, root, env))[1]
     if paths:
