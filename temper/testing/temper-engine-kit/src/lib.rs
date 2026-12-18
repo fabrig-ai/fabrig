@@ -28,6 +28,7 @@ mod link;
 mod local;
 mod making;
 mod palette;
+mod questions;
 mod script;
 
 pub use github::{App, Browser, ForgeView};

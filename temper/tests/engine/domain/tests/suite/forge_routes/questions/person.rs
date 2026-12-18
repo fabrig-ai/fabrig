@@ -1,27 +1,21 @@
 //! A person's change asks them (temper/docs/design/domain/forge/change/questions.md, 1).
-use super::{replies, row, wait_answer};
+use super::row;
 use crate::forge_routes::{
     Key, Record, World, engine, forge_top, goal_landing, live_task, milestones, park_after_turn, people, reviews,
     tasks, ways,
 };
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
-use jig_domain_core::test_access;
-use skein_lib::Duration;
 use temper_client_protocol_wire::v1 as wire;
-use temper_engine_domain_forge_change::{Delegate, Route, State};
+use temper_engine_domain_forge_change::{Delegate, State};
 
 // The stock change funds both the producer and its gates.
 const BUDGET: u64 = 95_000;
 const WAY: &[u8] = b"change";
-const PERSON: u64 = 1;
 const PROJECT: u32 = 1;
 const START: u8 = 101;
 const ASK: u64 = 1;
 const RESPOND: u8 = 102;
 const QUESTION: &str = "Question: Which file?\nChoice: a (recommended)\nChoice: b";
-const ANSWER: &[u8] = b"Use b";
-// The fixed report contract of jig's cards (jig/docs/design/domain/people/cards.md, 3).
-const CARD_REPORT: u32 = 4096;
 // One ordinary member fills the create batch; the card is apart.
 const BATCH: u32 = 1;
 
@@ -106,59 +100,6 @@ fn a_step_records_its_delegate_and_card_separately() {
 
 fn respond(world: &mut World, op: Op) -> people::Outcome {
     milestones::ask(world, RESPOND, people::PartyIntent::one(ApplicationScope::Project(PROJECT), op))
-}
-
-fn assert_answer(mut world: World, change: u64, producer: u64, question: u64, expected: &[u8]) {
-    wait_answer(&mut world, producer, change);
-    let replies = replies(&world, producer, change);
-    let [answer] = replies.as_slice() else { panic!("expected one answer, got {replies:?}") };
-    assert_eq!((&answer.kind, answer.words.as_ref()), (&tasks::MessageKind::Answer { question }, expected));
-    world.close();
-}
-
-#[test]
-fn a_persons_change_relays_their_answer_to_its_producer() {
-    let (mut world, change, producer) = start();
-    assert_eq!(live_task(&world, change).requester, tasks::Party::Person(PERSON));
-    assert_eq!(row(&world, change).questions.route, Route::Up);
-    assert_ne!(live_task(&world, producer.task).authority.tools.0 & jig_domain_core::ToolFamilies::JIG.message.0, 0);
-    let (question, task) = ask(&mut world, change, &producer);
-    let card = live_task(&world, task);
-    assert_card_link(&world, change, producer.task, question, task);
-    assert_eq!(card.requester, tasks::Party::Task(change));
-    assert_eq!(card.contract, tasks::Contract::Report { words: CARD_REPORT });
-    assert_eq!(card.executor(), tasks::Executor::Person(tasks::PersonAddress::Person(PERSON)));
-    assert_eq!(card.spec.words.as_ref(), format!("Change {change} asks (question {question}): {QUESTION}").as_bytes());
-    let revision = card.revisions.person;
-    let outcome = respond(
-        &mut world,
-        Op::AnswerPerson { task, revision, result: people::PersonResult::Report { words: ANSWER.into() } },
-    );
-    assert_eq!(outcome, people::Outcome::PersonAnswered { task });
-    assert_answer(world, change, producer.task, question, ANSWER);
-}
-
-#[test]
-fn a_cancelled_card_relays_no_answer_to_its_producer() {
-    let (mut world, change, producer) = start();
-    let (question, task) = ask(&mut world, change, &producer);
-    let outcome = respond(&mut world, Op::Cancel { task, reason: b"No answer".as_slice().into(), grace: None });
-    assert_eq!(outcome, people::Outcome::Cancelled { task });
-    assert_answer(world, change, producer.task, question, b"The change's person gave no answer.");
-}
-
-#[test]
-fn a_waiting_change_card_is_the_persons_only_need() {
-    let (mut world, change, producer) = start();
-    let (_, card) = ask(&mut world, change, &producer);
-    let past = world.env.limits.waits.question.saturating_add(Duration::from_secs(1));
-    world.jump(past);
-    world.drain_cut();
-    let core = test_access::core(world.root.test_engine());
-    let needs: Vec<_> =
-        core.people.inbox_needs(PERSON).expect("person's inbox").iter().map(|entry| (entry.task, entry.kind)).collect();
-    assert_eq!(needs, [(card, people::EntryKind::PersonTask)]);
-    world.close();
 }
 
 #[test]
