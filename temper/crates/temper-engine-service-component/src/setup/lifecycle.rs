@@ -118,9 +118,6 @@ pub(crate) fn stopped_connection(engine: &mut crate::engine::Engine, forge: u16)
         engine.setup.core.installations_mut().stopped(forge);
     }
 }
-pub(super) fn busy(engine: &crate::engine::Engine, forge: u16) -> bool {
-    engine.setup.busy(forge)
-}
 fn running(runs: &Runs, forge: u16) -> bool {
     for (_, run) in runs {
         if run.forge == forge && run.kind != Kind::Reachable {
@@ -192,12 +189,9 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
         refused(engine, token, forge, Box::from(b"forge ended".as_slice()));
         return;
     }
-    if kind == Kind::Making {
-        super::making::done(engine, token, outcome);
-        return;
-    }
-    if engine.setup.core.owns(token)
-        && (kind == Kind::Reachable || kind == Kind::Check || kind == Kind::LocalCreate || kind == Kind::Access)
+    if kind == Kind::Making
+        || engine.setup.core.owns(token)
+            && (kind == Kind::Reachable || kind == Kind::Check || kind == Kind::LocalCreate || kind == Kind::Access)
     {
         super::coordinator::step(engine, Event::Done { run: token, outcome });
         return;
@@ -230,7 +224,7 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
 }
 pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure: reconcile::Failure) {
     let github = match engine.setup.core.runs().get(&token) {
-        Some(run) => github::is_github(run.kind) || engine.setup.core.owns(token),
+        Some(run) => github::is_github(run.kind) || run.kind == Kind::Making || engine.setup.core.owns(token),
         None => engine.setup.core.owns(token),
     };
     if github {
@@ -241,10 +235,6 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
     if engine.domain.forge_ended(run.forge) {
         let forge = run.forge;
         refused(engine, token, forge, Box::from(b"forge ended".as_slice()));
-        return;
-    }
-    if run.kind == Kind::Making {
-        super::making::stopped(engine, token, failure);
         return;
     }
     if run.kind == Kind::Reachable {
@@ -416,22 +406,7 @@ pub(super) fn advance(engine: &mut crate::engine::Engine) {
     if engine.setup.closing || engine.drain.is_some() || engine.end.is_some() || engine.setup.component.is_none() {
         return;
     }
-    let forges = engine.workers.forges.numbers();
-    for forge in &forges {
-        if engine.domain.forge_ended(*forge) {
-            continue;
-        }
-        if engine.events.room() < 4 || engine.notes.room() == 0 {
-            continue;
-        }
-        // A start's due step and an adoption's next repository are the coordinator's, on its tick below, behind
-        // what the making is due.
-        if super::making::retry(engine, *forge) || engine.setup.core.local_due(*forge) || busy(engine, *forge) {
-            continue;
-        }
-        super::making::pull(engine, *forge);
-    }
-    // What the forges' starts and the GitHub forges are due: the coordinator's.
+    // What the forges are due, a row's retry, adoption or start among it: the coordinator's.
     super::coordinator::tick(engine, true);
 }
 
@@ -443,7 +418,7 @@ pub(crate) fn stopped_text(why: connection::Stopped) -> Box<[u8]> {
 pub(super) fn refused(engine: &mut crate::engine::Engine, run: Token, forge: u16, reason: Box<[u8]>) {
     if let Some(active) = engine.setup.core.runs().get(&run) {
         let end = root::SetupEnd::Stopped { forge, reason };
-        if github::is_github(active.kind) || engine.setup.core.owns(run) {
+        if github::is_github(active.kind) || active.kind == Kind::Making || engine.setup.core.owns(run) {
             super::coordinator::step(engine, Event::Ended { run, end, full: None });
         } else {
             finish(engine, run, end);

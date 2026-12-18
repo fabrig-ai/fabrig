@@ -45,6 +45,7 @@ pub(super) fn forge(bot: &str) -> Forge {
         holds_app: false,
         mark: false,
         local: None,
+        making: None,
     }
 }
 

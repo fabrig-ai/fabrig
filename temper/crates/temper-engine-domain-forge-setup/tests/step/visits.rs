@@ -44,6 +44,7 @@ fn forge(accepted: &[u64]) -> Forge {
         holds_app: false,
         mark: false,
         local: None,
+        making: None,
     }
 }
 

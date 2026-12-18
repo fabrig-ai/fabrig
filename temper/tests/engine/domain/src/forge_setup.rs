@@ -311,6 +311,7 @@ fn facts(world: &World) -> Facts {
                 .any(|item| github.record(number, item).is_some()),
             mark,
             local: local_fact(world, number),
+            making: None,
         };
         forges.insert(number, fact).expect("one fact per forge");
     }

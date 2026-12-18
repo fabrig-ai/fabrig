@@ -3,7 +3,7 @@
 //! It decides what the engine's setup routing used to decide in place, over values a test can build: the
 //! person's links to GitHub, which only GitHub uses, the installations GitHub reports, how a picker read ends, and
 //! how each GitHub run is admitted, answered and ended. `setup::Setup` is the one entry for GitHub forges: events in,
-//! requests out. The routing hosts it, reads the facts off the engine before each step, and does what it answers:
+//! requests out. It also picks, runs and ends the root's repository-making rows. The routing hosts it, reads the facts off the engine before each step, and does what it answers:
 //! root events, `clients.*` answers and staging stay there.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -15,6 +15,7 @@ pub mod github;
 pub mod installations;
 pub mod links;
 pub mod local;
+pub mod making;
 pub mod reading;
 pub mod runs;
 pub mod setup;

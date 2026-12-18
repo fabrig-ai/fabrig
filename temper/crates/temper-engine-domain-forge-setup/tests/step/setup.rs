@@ -56,6 +56,7 @@ fn forge() -> Forge {
         holds_app: false,
         mark: false,
         local: None,
+        making: None,
     }
 }
 
