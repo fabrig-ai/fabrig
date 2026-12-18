@@ -57,6 +57,7 @@ mod palette;
 mod plans;
 mod questions;
 mod remembering;
+mod root_chats;
 mod rules;
 mod script;
 mod settings_kinds;
