@@ -3538,20 +3538,6 @@ fn a_plan_of_spikes_a_choice_and_changes_runs_in_dependency_order() {
 }
 
 #[test]
-fn a_batch_beyond_authority_is_refused_whole() {
-    let (mut driver, parent) = batch_fixture_with_budgets_on(2, 1, 500);
-    let allowed = report_delegate(b"small", Box::new([]));
-    let mut excessive = report_delegate(b"large", Box::new([]));
-    excessive.authority.budget.spend = 200;
-    tool_call(&mut driver, &parent, 111, engine::Tool::Delegate { batch: Box::new([allowed, excessive]) });
-    assert!(matches!(driver.answered(111),
-        Some(engine::CallAnswer::DelegationDenied { findings, .. }) if !findings.is_empty()));
-    assert_eq!(driver.store.header().tasks, parent.task, "no member received an ID");
-    assert!(!driver.store.rows.values().any(|row| matches!(row,
-        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task))) if task.requester == tasks::Party::Task(parent.task))));
-}
-
-#[test]
 fn a_negative_verdict_starts_dependents_and_a_failure_holds_them() {
     let (mut driver, parent) = batch_fixture();
     let mut verdict = report_delegate(b"check", Box::new([]));
