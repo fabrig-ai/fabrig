@@ -28,11 +28,19 @@ pub(super) fn steps() -> Box<[Step<Address>]> {
     steps.into_boxed_slice()
 }
 
+// The delivery's pages: the forge, where the installation shows, and the task that delivered.
 pub(super) fn task_steps() -> Box<[Step<Address>]> {
-    let mut pages = steps().into_vec();
-    for address in [Address::Chat { task: 1 }, Address::Task { task: 2 }, Address::Task { task: 3 }] {
+    let mut pages = Vec::new();
+    for address in [
+        Address::Forges,
+        Address::Accounts,
+        Address::ConnectForge { forge: Some(Choice::Forge(1)) },
+        Address::Task { task: 2 },
+    ] {
         pages.push(Step::Go { address });
         pages.push(Step::Pause { span: SETTLE });
     }
+    pages.push(Step::Go { address: Address::Forges });
+    pages.push(Step::See { find: Find::text(b"temper-person"), within: Duration::from_secs(5) });
     pages.into_boxed_slice()
 }

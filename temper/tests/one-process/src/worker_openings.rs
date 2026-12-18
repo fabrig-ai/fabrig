@@ -85,8 +85,8 @@ pub fn goal() {
 /// Checkout uses the initial identity; delivery uses its mid-run renewal.
 pub fn renewal() {
     at_current_layouts(|| {
-        let counts = crate::m15::delivery(true);
-        assert_eq!(counts.tokens, 7);
+        let counts = crate::m15::delivery();
+        assert_eq!(counts.tokens, 4);
         assert_eq!(counts.checkpoints, 5);
     });
 }
