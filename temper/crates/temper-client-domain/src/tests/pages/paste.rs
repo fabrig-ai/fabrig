@@ -528,7 +528,11 @@ fn a_returned_source_the_watch_still_holds_keeps_its_address() {
     event(&mut root, Event::Went { place: crate::Place::Address(returned_to(43)) });
     let out = deliver(&mut root, watch, document(true));
     assert_eq!(root.pages().address(), &returned_to(43));
-    assert!(!out.iter().any(|request| matches!(request, crate::Request::Show { .. })), "{out:?}");
+    let shown = out.iter().any(|request| {
+        let crate::Request::Show { .. } = request else { return false };
+        true
+    });
+    assert!(!shown, "{out:?}");
 }
 #[test]
 fn a_second_providers_sign_in_opens_and_points_its_own_tab_and_names_its_source() {
@@ -543,7 +547,7 @@ fn a_second_providers_sign_in_opens_and_points_its_own_tab_and_names_its_source(
     other.provider = 18;
     offered.providers = skein_lib::List::with_capacity(2);
     offered.providers.push(other).unwrap();
-    super::accounts::deliver(&mut root, me, c::WatchEvent::Delivered(c::Delivery::Me(offered)));
+    deliver(&mut root, me, c::WatchEvent::Delivered(c::Delivery::Me(offered)));
     event(
         &mut root,
         Event::Went {
