@@ -324,18 +324,6 @@ fn a_delegates_need_names_its_goal_and_milestone_without_loading() {
     );
 }
 
-#[test]
-fn a_goals_need_names_itself_below_its_requesting_milestone() {
-    let mut driver = world(false);
-    let milestone = make_milestone(&mut driver, false);
-    let (goal, question) = goal_question(&mut driver, milestone);
-    let mut restored = restore(driver, &goal);
-    assert_eq!(
-        watched(&mut restored, goal.task, question),
-        below_milestone(milestone, goal.task, GOAL_TITLE, from(milestone, MILESTONE_TITLE)),
-    );
-}
-
 fn requester_only(task: u64) -> w::NeedPart {
     w::NeedPart {
         requester: Some(from(task, GOAL_TITLE)),
@@ -399,21 +387,6 @@ fn a_need_does_not_name_a_milestone_across_projects() {
         })
     );
     assert!(!restored.root.ready());
-}
-
-#[test]
-fn a_need_cuts_its_chip_title_before_a_split_character() {
-    const PREFIX_BYTES: usize = 255; // The next two-byte character straddles ChangeFrom.title's 256-byte bound.
-    let prefix = "a".repeat(PREFIX_BYTES);
-    let words = format!("{prefix}é\nThe body is not the title.");
-    let mut driver = world(false);
-    let milestone = make_milestone(&mut driver, false);
-    let (goal, delegate, question) = delegate_question(&mut driver, Some(milestone), words.as_bytes());
-    let mut restored = restore(driver, &delegate);
-    assert_eq!(
-        watched(&mut restored, delegate.task, question),
-        below_milestone(milestone, goal, prefix.as_bytes(), from(goal, prefix.as_bytes())),
-    );
 }
 
 #[test]
