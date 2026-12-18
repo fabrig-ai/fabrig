@@ -1,10 +1,9 @@
-//! A goal's landing uses its words' first line as the pull title
-//! (temper/docs/design/domain/forge/change/README.md, 1).
+//! A goal's landing keeps its words' first line, its branch and its questions' route up. The pull's title is told
+//! by the kit's `a_goals_landing_pull_is_titled_by_its_first_line`.
 use super::*;
 
 const CHILD_CALL: u64 = 94;
 const STEPS: u32 = 1000; // The forge world's bound for opening a landing.
-const TITLE_BYTES: usize = 256; // temper/docs/design/domain/forge/change/README.md, 1.
 const SPEC_BYTES: u32 = 1024; // Holds the longest words, their title parameter, and branch names.
 const GOAL_REQUEST: u8 = 92;
 
@@ -29,61 +28,6 @@ fn landing_world(words: &[u8]) -> (World, engine::Assignment, Box<[u8]>) {
 
 fn change_row(world: &World, task: u64) -> forge_top::ChangeRow {
     world.store.change(task).expect("durable change")
-}
-
-fn assert_landing_title(words: &str, first_line: Option<&[u8]>, title: &[u8]) {
-    let (mut world, goal, branch) = landing_world(words.as_bytes());
-    let head = super::goal_landing::land_into_goal(&mut world, &goal, &branch, CHILD_CALL, b"feature.rs");
-    super::goal_landing::status(&mut world, head, raw::Check::Pending);
-    world.fake_env.limits.limits.title_bytes = u32::try_from(TITLE_BYTES).expect("title bound");
-    let landing = super::goal_closer::start_landing(&mut world, &goal);
-    assert_closer_landing(&world, &goal, landing, &branch, first_line.unwrap_or(b"\n\nDraft: test.md"));
-    for _ in 0..STEPS {
-        world.tick();
-        if change_row(&world, landing).pull.is_some() {
-            break;
-        }
-    }
-    let row = change_row(&world, landing);
-    let number = row.pull.unwrap_or_else(|| panic!("the held branch opens immediately: {row:?}"));
-    let raw::Answer::Item { item, .. } =
-        world.external(1, raw::Op::Read(raw::Read::Item { number, after: 0, since: None }))
-    else {
-        panic!("landing pull")
-    };
-    assert_eq!(item.title.as_ref(), title);
-    world.close();
-}
-
-#[test]
-fn a_goals_landing_is_titled_by_its_words_first_line() {
-    for (words, title) in [
-        ("Land the reference goal\nWhat it built: ...", "Land the reference goal"),
-        ("Land the reference goal\r\nWhat it built: ...", "Land the reference goal"),
-        ("  Land v1.2. Keep punctuation!  \nWhat it built: ...", "  Land v1.2. Keep punctuation!  "),
-        ("Land the reference goal", "Land the reference goal"),
-    ] {
-        assert_landing_title(words, Some(title.as_bytes()), title.as_bytes());
-    }
-}
-
-#[test]
-fn an_empty_first_line_uses_the_handed_branch_default_title() {
-    for words in ["\nWhat it built.\nDraft: test.md", "\r\nWhat it built.\nDraft: test.md"] {
-        assert_landing_title(words, None, b"Update repository");
-    }
-}
-
-#[test]
-fn a_goals_landing_fits_its_title_only_when_opening_the_pull() {
-    for (words, title) in [
-        ("x".repeat(TITLE_BYTES - 1), "x".repeat(TITLE_BYTES - 1)),
-        ("x".repeat(TITLE_BYTES), "x".repeat(TITLE_BYTES)),
-        ("x".repeat(TITLE_BYTES + 1), format!("{}…", "x".repeat(253))),
-        ("é".repeat(129), format!("{}…", "é".repeat(126))),
-    ] {
-        assert_landing_title(&words, Some(words.as_bytes()), title.as_bytes());
-    }
 }
 
 #[test]

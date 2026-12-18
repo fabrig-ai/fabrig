@@ -105,6 +105,7 @@ impl D {
             match job.kind.0 {
                 forge_top::LAND_KIND => self.land(&job),
                 forge_top::MERGE_KIND => self.merge(&job),
+                forge_top::CLOSE_KIND => self.close_check(&job),
                 other => panic!("no script for the job of kind {other}"),
             }
         }
@@ -133,6 +134,10 @@ impl D {
     fn goal(&mut self, run: &engine::Assignment) {
         self.answer_questions(run);
         self.release_spent(run);
+        self.write_report(run);
+        if self.repair(run) {
+            return;
+        }
         let Some(changes) = self.agents.goals.get(&run.task).cloned() else {
             let files = self.files.get(&run.task).cloned().unwrap_or_default();
             if files.is_empty() {
@@ -258,15 +263,24 @@ impl D {
         self.world.send(event);
     }
 
-    /// Commit the change's files on its base tip, push them, and finish with the change. A CI repair commits
-    /// `kit/<change>.fix` on the branch tip instead.
+    /// Commit the change's files on its base tip, push them, and finish with the change. A repair of its CI or of
+    /// a person's request for changes commits `kit/<change>.fix` on the branch tip instead.
     pub(crate) fn implementer(&mut self, run: &engine::Assignment) {
+        self.push_files(run);
+        self.finish_with_change(run);
+    }
+
+    /// Commit the change's files (or a repair's fix) and push them as the producer's head.
+    pub(crate) fn push_files(&mut self, run: &engine::Assignment) {
         let tasks::Party::Task(change) = run.requester else {
             panic!("the producer of task {} has no change", run.task)
         };
         let row = self.world.store.change(change).expect("the producer's change");
-        // A repair of the change's CI commits its fix, whatever files the change was asked for.
-        let repair = matches!(row.delegate, Some((task, Delegate::Repair(Repair::Ci))) if task == run.task);
+        // A repair of the change's CI, or of a person's request, commits its fix, whatever files the change was asked for.
+        let repair = matches!(
+            row.delegate,
+            Some((task, Delegate::Repair(Repair::Ci | Repair::Review { .. }))) if task == run.task
+        );
         let files = if repair {
             vec![(format!("kit/{change}.fix").into_bytes().into_boxed_slice(), b"fixed".as_slice().into())]
         } else {
@@ -287,7 +301,6 @@ impl D {
             head = world.worker_commit(head, path, bytes);
         }
         world.worker_push((CHANNEL, run.task, run.attempt), item, &branch, head, 2);
-        self.finish_with_change(run);
     }
 
     /// Finish with the change, whatever was pushed: the change finds its branch as it is.

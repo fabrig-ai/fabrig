@@ -11,7 +11,7 @@ pub use forge_top::{LinkAccountAnswer, LinkRefusal};
 /// A person signed in to the deployment: their session, and the party the root knows them as.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Person {
-    sign_in: u64,
+    pub(crate) sign_in: u64,
     /// The party number the forge's links are kept by.
     pub party: u64,
 }
@@ -78,7 +78,7 @@ impl D {
         let row = Box::new(forge_top::Stored::Forge(record));
         self.world.store.seed(Box::new([Record::Forge { row }]), Box::new([]));
         self.world.restart_same();
-        crate::hello(&mut self.world, self.spend);
+        crate::hello(&mut self.world, self.spend, self.closing);
         self.run_until_quiet();
     }
 

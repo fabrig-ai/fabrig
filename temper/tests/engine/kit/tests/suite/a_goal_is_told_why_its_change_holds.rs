@@ -1,7 +1,7 @@
 //! A goal's change stalls and holds; the hold's words reach the goal that asked for it, and the change's page.
 //! A port of `held_change.rs`'s `a_chat_tells_its_person_why_its_change_holds_before_waiting`, with a goal in
-//! the chat's place: the kit's requesters of changes are goals (a chat starts its change by an accepted offer,
-//! which the kit does not play), so the original stays for the chat's own notice and reply.
+//! the chat's place: `a_chat_tells_its_person_why_its_change_holds` tells the chat's own, so this one keeps the
+//! goal's.
 //!
 //! The change is held by a stall (its producer ends with its change and pushes nothing) in place of a failed
 //! producer, and the port drops the reply and its turn: the scripted wording proves nothing of the product.

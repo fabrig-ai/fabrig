@@ -1,12 +1,8 @@
-//! A held change's requester replies to its person before parking (temper/docs/design/domain/forge/change/repairs.md).
+//! A change held for its effects, a lagging pull head, and an outbox that drains without a release.
 use super::*;
-use jig_domain_core::reads;
 
 const CHANNEL: Token = Token::new(7);
-// The chat and its producer were assigned before the hold wakes the chat.
-const CHAT_AND_PRODUCER: usize = 2;
 const STEPS: u32 = 200; // The world's durable-round-trip allowance.
-const REASON: &[u8] = b"the repository has no search UI; no files changed";
 
 fn change_row(world: &World, task: u64) -> forge_top::ChangeRow {
     world.store.change(task).expect("durable change")
@@ -186,67 +182,6 @@ fn a_lagging_pull_head_waits_without_drift_then_goes_on_at_the_branch_head() {
     assert!(matches!(change_row(&world, task).change.state, State::Landed { .. }));
     assert_eq!(world.merges, 1);
     world.close();
-}
-
-#[test]
-fn a_chat_tells_its_person_why_its_change_holds_before_waiting() {
-    let world = World::configured_limits(
-        true,
-        true,
-        false,
-        1000,
-        Gate::default(),
-        None,
-        StoryLimits {
-            scripted_ways: true,
-            goal_files: change_tool::CHANGE_FILES,
-            task_holdings: Some(3),
-            result_bytes: Some(tasks::HOLD_ACCOUNT_BYTES),
-            // The chat's live delegate and landing subscription keep inbox room;
-            // the hold's Words need ordinary inbox room beside both.
-            message_inbox_bytes: Some(3 * tasks::HOLD_ACCOUNT_BYTES),
-            ..StoryLimits::default()
-        },
-    );
-    let mut world = temper_engine_domain_world::starting::adopted(world);
-    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let (chat, change) = change_tool::accept_change_offer(&mut world, b"Fix widget's empty search state");
-    let producer = reviews::producer_for(&mut world, change);
-    let terminal = world.protocol.answer(
-        CHANNEL,
-        producer.task,
-        producer.attempt,
-        5,
-        tasks::End::Finished { result: tasks::TaskResult::Failure { reason: REASON.into() }, cancel_delegates: false },
-        engine::Parts::none(),
-    );
-    world.send(terminal);
-    let resumed = super::reviews::next_assignment(&mut world, CHAT_AND_PRODUCER);
-    assert_eq!(resumed.task, chat.task);
-    let notice = resumed
-        .messages
-        .iter()
-        .find(|word| word.from == tasks::Party::Task(change) && word.kind == tasks::MessageKind::Words)
-        .expect("the hold wakes its requester with its words");
-    assert_eq!(notice.words.as_ref(), REASON);
-    // The scripted worker chooses to report the hold before waiting.
-    let reply = format!(
-        "The change holds: {}. You decide: release it to go on, or cancel it.",
-        core::str::from_utf8(&notice.words).expect("hold words")
-    );
-    let read = resumed.messages.iter().map(|word| word.number).max();
-    world.send(protocol::turn(CHANNEL, resumed.task, resumed.attempt, 1, 0, read, reply.as_bytes()));
-    park_after_turn(&mut world, &resumed, read, 1);
-    world.advance_ticks(STEPS);
-    assert!(matches!(live_task(&world, chat.task).phase, tasks::Phase::Active(tasks::Active::Idle)));
-    let reads::Answer::Ended(past) =
-        world.party_read(reads::Read::Turn { task: chat.task, attempt: resumed.attempt, turn: 1 })
-    else {
-        panic!("person reads the reply after the chat waits")
-    };
-    let reads::EndedValue::Turn(turn) = past.value else { panic!("chat turn") };
-    assert_eq!(turn.transcript.as_ref(), reply.as_bytes());
-    assert!(turn.transcript.windows(REASON.len()).any(|bytes| bytes == REASON));
 }
 
 #[test]

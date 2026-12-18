@@ -76,26 +76,6 @@ fn finish_and_land(world: &mut World, change: u64, second: &engine::Assignment) 
 }
 
 #[test]
-fn an_approved_review_is_asked_again_after_the_change_is_amended() {
-    let (mut world, requester, change, first, head) = reviewing();
-    finish_review(&mut world, &first, approved());
-    for _ in 0..TICKS {
-        world.tick();
-        if row(&world, change).verdicts.iter().any(|report| report.status == Status::Passed) {
-            break;
-        }
-    }
-    assert_eq!(row(&world, change).verdicts[0].revision, 0);
-    assert_eq!(world.merges, 0);
-    amend(&mut world, &requester, change, 94, Some(b"Review the CLI too"), None);
-    let second = next_assignment(&mut world, 4);
-    assert_ne!(second.task, first.task);
-    assert_review_head(&world, &second, head);
-    assert_eq!(row(&world, change).delegate, Some((second.task, Delegate::Gate { number: 1, head })));
-    finish_and_land(&mut world, change, &second);
-}
-
-#[test]
 fn a_review_running_during_amendment_finishes_at_its_old_revision() {
     let (mut world, requester, change, first, head) = reviewing();
     amend(&mut world, &requester, change, 94, Some(b"Review the CLI too"), None);

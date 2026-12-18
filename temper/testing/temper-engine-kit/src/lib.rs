@@ -20,35 +20,48 @@ use temper_engine_service_vocabulary::limits::land_bound;
 
 mod agents;
 mod approval;
-mod branches;
 mod cancel;
 mod catch_up;
 mod ci;
+mod close;
 mod conflict;
 mod forgejo;
 mod github;
+mod goals;
+mod identity;
 mod link;
 mod local;
 mod making;
+mod offers;
+mod owners;
 mod palette;
 mod questions;
+mod reviews;
+mod rules;
 mod script;
+mod tiers;
 mod words;
 
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
+pub use close::deploy_closing;
 pub use github::{App, Browser, ForgeView};
+pub use identity::Awaiting;
 pub use jig_domain_contract::settings::Budgets;
+pub use jig_domain_people::Role;
 pub use link::{LinkAccountAnswer, LinkRefusal, Person};
 pub use local::LOCAL;
 pub use making::{MakeAsk, Making};
+pub use offers::Offer;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::{Permission, Pull};
+pub use reviews::Allow;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
 pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
     MakingState, ReachableAnswer, SetUpAnswer,
 };
+pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
 
 /// The home repository of the seed project.
 const HOME_REPOSITORY: &str = "org/repo";
@@ -90,6 +103,14 @@ pub struct D {
     queued: Vec<u64>,
     /// The stock role a project charter acts by, as (charter, role).
     roles: Vec<(&'static str, &'static str)>,
+    /// Whether the worker takes close jobs.
+    closing: bool,
+    /// The goals whose next close command fails, with the failures it names.
+    refusals: Vec<(u64, Vec<String>)>,
+    /// The reports goals write as their notes before they start their changes.
+    reports: BTreeMap<u64, String>,
+    /// The file a goal's repair commits when a held task escalates to it.
+    repairs: BTreeMap<u64, (String, String, bool)>,
 }
 
 /// A task as its page shows it.
@@ -118,6 +139,8 @@ struct Ready {
     signed_in: u64,
     /// The most a run may spend, as a worker's bounds say.
     spend: u64,
+    /// Whether the worker takes close jobs.
+    closing: bool,
 }
 
 static READY: OnceLock<Ready> = OnceLock::new();
@@ -157,6 +180,7 @@ fn ready() -> Ready {
 fn ready_with(timing: StoryLimits) -> Ready {
     let defaults = starting::stock_defaults();
     let spend = defaults.rules.maximum_run_spend;
+    let closing = timing.close_kind.is_some();
     let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), timing);
     world.quiet_checks(false);
     let mut ready = D::over(starting::adopted(world));
@@ -165,7 +189,7 @@ fn ready_with(timing: StoryLimits) -> Ready {
     ready.budgets_off();
     ready.run_until_quiet();
     let signed_in = ready.world.signed_in.expect("deployment owner signed in");
-    Ready { snapshot: ready.world.snapshot(), signed_in, spend }
+    Ready { snapshot: ready.world.snapshot(), signed_in, spend, closing }
 }
 
 /// A deployment of its own, from the process's ready one: its worker connected and its owner signed in.
@@ -198,17 +222,23 @@ fn open(ready: &Ready) -> D {
     world.work_answers = Some(Vec::new());
     // The cold root still knows the owner's session, which the store kept.
     world.signed_in = Some(ready.signed_in);
-    hello(&mut world, ready.spend);
+    hello(&mut world, ready.spend, ready.closing);
     let mut d = D::over(world);
     d.spend = ready.spend;
+    d.closing = ready.closing;
     d.run_until_quiet();
     d
 }
 
 /// A worker with room for eight runs, bounds as a goal's and the jobs the stock sends it.
-fn hello(world: &mut World, spend: u64) {
+fn hello(world: &mut World, spend: u64, closing: bool) {
     let model = stock::box_model();
-    let jobs = Box::new([protocol::prepare_bound(), protocol::merge_bound(), land_bound()]);
+    let mut jobs = vec![protocol::prepare_bound(), protocol::merge_bound(), land_bound()];
+    if closing {
+        jobs.push(close::close_bound());
+    }
+    jobs.sort_by_key(|job| job.kind.0);
+    let jobs = jobs.into_boxed_slice();
     let mut event = protocol::hello_at(CHANNEL, 0, 8, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -251,6 +281,10 @@ impl D {
             failed: Vec::new(),
             queued: Vec::new(),
             roles: Vec::new(),
+            closing: false,
+            refusals: Vec::new(),
+            reports: BTreeMap::new(),
+            repairs: BTreeMap::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d
@@ -435,7 +469,7 @@ impl D {
             limits.content_bytes = limits.content_bytes.max(room);
         }
         starting::publish(world, files, false);
-        hello(world, self.spend);
+        hello(world, self.spend, self.closing);
         self.run_until_quiet();
     }
 

@@ -10,7 +10,6 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
-use temper_engine_domain_world::fixtures;
 
 /// The reason the kit gives an amendment.
 const REASON: &[u8] = b"Amended";
@@ -28,32 +27,11 @@ impl D {
         self.try_act(task, Op::Message { task, words: words.as_bytes().into(), kind: MessageKind::Words })
     }
 
-    /// The requester amends the task's words: the run of the goal that asked for it, while that run is running,
-    /// and the person otherwise. The task's parameters stay as they are.
+    /// The person amends the task's words, as the owner does on its page. The task's parameters stay as they are.
     pub fn amend(&mut self, task: u64, words: &str) {
         let row = live(&self.world, task);
         let revision = row.revisions.spec;
         let spec = row.spec.clone();
-        let running = match row.requester {
-            tasks::Party::Task(requester) => match live(&self.world, requester).phase {
-                tasks::Phase::Active(tasks::Active::Running { attempt }) => {
-                    self.world.assigned.iter().find(|run| run.task == requester && run.attempt == attempt).cloned()
-                }
-                _ => None,
-            },
-            _ => None,
-        };
-        if let Some(run) = running {
-            let amendment = fixtures::task_amendment(Some(words.as_bytes()), None, REASON);
-            let number = self.call_number();
-            let answer = self.world.scripted_call(
-                &run,
-                number,
-                engine::Tool::Amend { keep_parameters: true, target: task, revision, amendment },
-            );
-            assert!(matches!(answer, engine::CallAnswer::Amended { .. }), "task {task} was not amended: {answer:?}");
-            return;
-        }
         let parameters = spec
             .parameters
             .iter()
@@ -148,7 +126,7 @@ impl D {
         }
     }
 
-    /// Park the run with no work in hand, so that words or an amendment wake it again.
+    /// Park the run with no work in hand.
     pub(crate) fn rest(&mut self, run: &engine::Assignment) {
         self.park(run);
     }

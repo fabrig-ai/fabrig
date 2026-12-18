@@ -26,6 +26,7 @@ temper-protocol-records.workspace = true
 jig-domain-tasks.workspace = true
 jig-domain-host.workspace = true
 jig-domain-link.workspace = true
+jig-domain-notes.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-forge-setup.workspace = true
 temper-engine-domain-forge-change.workspace = true

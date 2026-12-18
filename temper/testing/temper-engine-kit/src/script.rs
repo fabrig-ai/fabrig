@@ -26,7 +26,7 @@ pub enum Who {
 /// What a run does in place of its default.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Act {
-    /// Park the run with no work in hand: words or an amendment wake it again, as a new run.
+    /// Park the run with no work in hand: with nothing to wait on, it is woken again at once, as a new run, told to finish.
     Rest,
     /// Ask the task that requested it, in these words, and park.
     Ask(&'static str),
@@ -43,11 +43,16 @@ pub enum Act {
     NoPush,
     /// The run ends failed, in these words.
     Fail(&'static str),
+    /// An implementer pushes its head, as it does by default, and then ends failed, in these words.
+    FailAfterPush(&'static str),
     /// An implementer ends with no change to make, in these words: the change does not apply.
     NoChange(&'static str),
     /// The next merge job of the change settles nothing: it pushes no merge and leaves the conflict to a
     /// resolution. Only for `Who::Task(change)`.
     Leave,
+    /// A chat's run delivers its copy by the exit `way`, titled `title`: it commits the files the chat was asked
+    /// (`Ask::file`, or `Act::Deliver` before it), offers them, and parks.
+    Offer { way: &'static str, title: &'static str },
 }
 
 /// A question a scripted run asked.
@@ -154,9 +159,15 @@ impl D {
             Act::Rest => self.rest(run),
             Act::Ask(words) => self.ask(run, words),
             Act::Decide { kind, question, options } => self.decide(run, kind, question, options),
+            Act::Deliver(files) if !matches!(run.requester, tasks::Party::Task(_)) => {
+                // A chat's run keeps the files for its offer and reports as it does by default.
+                self.chat_files(run.task, files);
+                self.finish(run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() });
+            }
+            Act::Offer { way, title } => self.offer(run, way, title),
             Act::Deliver(files) => {
                 let tasks::Party::Task(change) = run.requester else {
-                    panic!("the producer of task {} has no change", run.task)
+                    unreachable!("a producer's requester is its change")
                 };
                 self.files.insert(
                     change,
@@ -176,6 +187,10 @@ impl D {
             Act::Wait => {}
             Act::NoPush => self.finish_with_change(run),
             Act::Fail(reason) => self.finish(run, tasks::TaskResult::Failure { reason: reason.as_bytes().into() }),
+            Act::FailAfterPush(reason) => {
+                self.push_files(run);
+                self.finish(run, tasks::TaskResult::Failure { reason: reason.as_bytes().into() });
+            }
             Act::NoChange(words) => {
                 self.finish(run, tasks::TaskResult::NoChange { raised: Box::new([]), words: words.as_bytes().into() });
             }

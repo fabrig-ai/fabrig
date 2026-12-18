@@ -63,7 +63,8 @@ impl D {
     }
 
     /// The branch a task's heads go to: a change's own, or the branch a goal holds.
-    fn branch_of(&self, task: u64) -> Option<Box<[u8]>> {
+    #[must_use]
+    pub fn branch_of(&self, task: u64) -> Option<Box<[u8]>> {
         if let Some(row) = self.world.store.change(task) {
             return Some(row.branch);
         }

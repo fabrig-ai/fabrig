@@ -604,6 +604,114 @@ mod tests {
         assert!(message.ends_with(&bytes::concat(&[&long, b", short."])));
     }
 
+    const REFUSED_HEAD: &[u8] =
+        b"the close check refused the goal's branch at 111111111111, against main at no base with counts none: ";
+    const GOAL_HEAD: &[u8] =
+        b"the close check refused the goal's branch at 111111111111; every failure its result names, in the check's order: ";
+
+    /// The names joined by `separator`, each wrapped in `wrap` on both sides.
+    fn joined(names: &[&[u8]], separator: &[u8], wrap: &[u8]) -> Box<[u8]> {
+        let mut text: Box<[u8]> = Box::new([]);
+        for (index, name) in names.iter().enumerate() {
+            let before: &[u8] = if index == 0 { b"" } else { separator };
+            text = bytes::concat(&[&text, before, wrap, name, wrap]);
+        }
+        text
+    }
+
+    /// The hold and the goal's words a refusal of `AT` makes.
+    fn refused(names: &[&[u8]], more: u64) -> (Box<[u8]>, Box<[u8]>) {
+        let listed = joined(names, b",", b"\"");
+        let result = bytes::concat(&[
+            br#"{"refused":{"head":"1111111111111111111111111111111111111111111111111111111111111111","tree":"2222222222222222222222222222222222222222","base":null,"counts":null,"failures":["#,
+            &listed,
+            b"],\"more\":",
+            Decimal::of(more).as_bytes(),
+            b"}}",
+        ]);
+        let (row, goal_words) = finished_with_words(AT, &result, false);
+        (row.producer_failure.expect("a refusal has a hold account"), goal_words.expect("the goal is told"))
+    }
+
+    #[test]
+    fn a_refusal_names_every_failure_in_the_checks_order() {
+        let names: [&[u8]; 3] = [b"test A::rules rule_00", b"test B::world rule_01", b"test A::fuzzy rule_02"];
+        let (hold, goal) = refused(&names, 0);
+        let listed = joined(&names, b", ", b"");
+        assert_eq!(hold, bytes::concat(&[REFUSED_HEAD, &listed, MOVES]));
+        assert_eq!(goal, bytes::concat(&[GOAL_HEAD, &listed, b"."]));
+    }
+
+    #[test]
+    fn a_refusal_counts_the_failures_that_do_not_fit_its_hold() {
+        const ALREADY_OMITTED: u64 = 3; // Omitted by the check before the engine fits the hold.
+        const TAIL: &[u8] = b" and 4 more"; // The second name and the check's three.
+        let room = skein_lib::usize_of(HOLD_BYTES) - REFUSED_HEAD.len() - MOVES.len();
+        // Fills the hold with its count; the second name would cross it.
+        let mut name = List::with_capacity(u32::try_from(room - TAIL.len()).expect("a hold-sized name"));
+        while name.room() != 0 {
+            name.push(b'x').expect("a name that fits");
+        }
+        let first = name.into_boxed();
+        let second: &[u8] = b"test B::world rule_01";
+        let (hold, goal) = refused(&[&first, second], ALREADY_OMITTED);
+        assert_eq!(hold, bytes::concat(&[REFUSED_HEAD, &first, TAIL, MOVES]));
+        assert_eq!(hold.len(), skein_lib::usize_of(HOLD_BYTES));
+        assert_eq!(goal, bytes::concat(&[GOAL_HEAD, &first, b", ", second, b" and 3 more."]));
+    }
+
+    #[test]
+    fn the_goal_hears_nine_failures_whole_while_the_hold_keeps_what_fits() {
+        let names: [&[u8]; 9] = [
+            b"test temper-engine-domain-world::suite forge_routes::goal_closes::rule_0",
+            b"test temper-worker-domain-world::suite forge_routes::goal_closes::rule_1",
+            b"test temper-engine-domain-world::suite forge_routes::goal_closes::rule_2",
+            b"test temper-worker-domain-world::suite forge_routes::goal_closes::rule_3",
+            b"test temper-engine-domain-world::suite forge_routes::goal_closes::rule_4",
+            b"test temper-worker-domain-world::suite forge_routes::goal_closes::rule_5",
+            b"test temper-engine-domain-world::suite forge_routes::goal_closes::rule_6",
+            b"test temper-worker-domain-world::suite forge_routes::goal_closes::rule_7",
+            b"test temper-engine-domain-world::suite forge_routes::goal_closes::rule_8",
+        ];
+        let (hold, goal) = refused(&names, 0);
+        assert_eq!(goal, bytes::concat(&[GOAL_HEAD, &joined(&names, b", ", b""), b"."]));
+        assert!(hold.len() <= skein_lib::usize_of(HOLD_BYTES));
+        let mut kept = 0;
+        for name in names {
+            if bytes::find(&hold, name).is_none() {
+                break;
+            }
+            kept += 1;
+        }
+        assert!((1..names.len()).contains(&kept), "the hold keeps some failures and leaves some");
+        let listed = joined(names.get(..kept).expect("kept names"), b", ", b"");
+        let rest = Decimal::of(u64::try_from(names.len() - kept).expect("a small count"));
+        assert_eq!(hold, bytes::concat(&[REFUSED_HEAD, &listed, b" and ", rest.as_bytes(), b" more", MOVES]));
+    }
+
+    #[test]
+    fn a_refusal_carries_the_checks_own_more_count_to_the_hold_and_the_goal() {
+        let (hold, goal) = refused(&[b"test A::rules rule_00"], 3);
+        assert_eq!(hold, bytes::concat(&[REFUSED_HEAD, b"test A::rules rule_00 and 3 more", MOVES]));
+        assert_eq!(goal, bytes::concat(&[GOAL_HEAD, b"test A::rules rule_00 and 3 more."]));
+    }
+
+    #[test]
+    fn a_refusal_naming_no_failure_breaks_the_close_check() {
+        let result = refusal_result("", 0);
+        let (row, goal_words) = finished_with_words(AT, &result, false);
+        assert_eq!(goal_words, None);
+        assert_eq!(row.delegate_status, change::Status::Failed);
+        assert_eq!(row.close_at, Some(AT));
+        let prefix = result.get(..RESULT_PREFIX_BYTES).expect("a long result");
+        let words = bytes::concat(&[
+            b"the close check broke and didn't judge the goal: it finished with ",
+            prefix,
+            b"; its release runs it again.",
+        ]);
+        assert_eq!(row.producer_failure, Some(words));
+    }
+
     #[test]
     fn work_counts_empty_and_multiline_names_as_omitted() {
         const WORKER_OMITTED: u64 = 3;

@@ -1605,9 +1605,21 @@ impl World {
             }
             if let Some((_, _, Some(deployment))) = stock {
                 limits = *deployment;
+                // A story that fills the live tasks asks for a smaller room than the deployment's.
+                if let Some(tasks) = tasks {
+                    limits.tasks.tasks = tasks;
+                    limits.tasks.exemptions = limits.tasks.exemptions.min(tasks);
+                    limits.tasks.project_tasks = limits.tasks.project_tasks.min(tasks);
+                    limits.tasks.tree_tasks = limits.tasks.tree_tasks.min(tasks);
+                    limits.people.operations = limits.people.operations.min(tasks);
+                    limits.forge.tasks = tasks;
+                }
                 // The deployment's own limits leave the story's question bound standing.
                 if let Some(questions) = questions {
                     limits.forge.change_policy.questions = questions;
+                }
+                if let Some(resolutions) = resolutions {
+                    limits.forge.change_policy.resolutions = resolutions;
                 }
                 if let Some(stall) = stall {
                     limits.forge.change_policy.stall = stall;
