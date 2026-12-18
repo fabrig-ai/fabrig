@@ -207,12 +207,12 @@ fn check_override(suite: &Suite, request: &Request) -> Result<(), Fault> {
 
 fn check_requests(
     root: &Path,
-    design: &Path,
+    packages: &crate::Packages,
     suite_file: &Path,
     suite: &Suite,
     requests: &[Request],
 ) -> Result<(), Fault> {
-    let catalogue = crate::catalogue(&root.join("tasks"), design)?;
+    let catalogue = crate::catalogue(&root.join("tasks"), packages)?;
     let models = crate::read_model_tiers(&root.join("agents/models.toml"))?;
     let selected = crate::validate_suite(suite_file, suite, &catalogue, &root.join("agents"), &models)?;
     let asked: Vec<String> = requests
@@ -477,7 +477,7 @@ pub(crate) fn probe_requests(
 ) -> Result<Vec<Request>, Fault> {
     let suite = probe_suite(suite_file, probe, repetitions)?;
     let requests = requests(prepared_directory)?;
-    check_requests(&repository.join("benchmarks"), &repository.join("docs/design"), suite_file, &suite, &requests)?;
+    check_requests(&repository.join("benchmarks"), &crate::Packages::read(repository)?, suite_file, &suite, &requests)?;
     order(&suite, requests, seed, true)
 }
 
@@ -538,7 +538,7 @@ fn run_suite(
 ) -> Result<Batch, Fault> {
     let requests = requests(prepared_directory)?;
     let uncalibrated = crate::probe::gating::suite_tasks(suite, logical, &requests)?;
-    check_requests(&repository.join("benchmarks"), &repository.join("docs/design"), suite_file, suite, &requests)?;
+    check_requests(&repository.join("benchmarks"), &crate::Packages::read(repository)?, suite_file, suite, &requests)?;
     let (mut requests, physical) = dispatch_order(suite, requests, seed, logical)?;
     let guard = Guard::from_environment()?;
     let machine = Machine::from_environment()?;

@@ -510,19 +510,12 @@ its own for any other host.
   |---|---|---|
   | Claude Code | `https://downloads.claude.ai/claude-code-releases/VERSION/PLATFORM/claude` | `<cache>/claude-code/VERSION/claude` |
 
-  - **The pin:** `VERSION` `2.1.311`, Anthropic's stable channel on
-    2026-11-05, and for each `PLATFORM` a SHA-256 and a size, from that
-    release's `manifest.json`, in `temper-fetch`'s `claude_code`
-    module; a new pin is temper's release:
+  - **The pin:** a `VERSION` of Anthropic's stable channel, and for
+    each `PLATFORM` a SHA-256 and a size, from that release's
+    `manifest.json`, in `temper-fetch`'s `claude_code` module; a new pin
+    is temper's release:
 
-    | `PLATFORM` | SHA-256 | Bytes |
-    |---|---|---|
-    | `linux-x64` | `86dc1fcc69498159eaf15f446613e847010f9036bfbbdffd4c49350be8489ada` | 293,776,752 |
-    | `linux-arm64` | `2e2496c9a8065df93acb0fca2d341f59a6b8777649b2e025ab8c9bcd5eef61f3` | 293,658,808 |
-    | `linux-x64-musl` | `cd40dd327145ee47aa0deacd571801c1d782388f709d71242eee6b91de8ed11f` | 287,442,392 |
-    | `linux-arm64-musl` | `172150e3f9ea07e8e2e2e29862d7d9a25f5c234d8e909e4063df237665bf09b9` | 285,822,152 |
-    | `darwin-arm64` | `85d8c08707fcfd1e78ffa0204eefbc6ec9e4fe22f375fb2767ef85d957ed3161` | 276,185,504 |
-    | `darwin-x64` | `d34e1cb82015b050471a97574aa6ea6f698ecf3a97a61c980961f43ad9f838f5` | 287,420,928 |
+    The pinned version and each `PLATFORM`'s SHA-256 and size are listed in `temper/crates/temper-fetch/tests/owned_pins.txt`.
 
     The binary says its platform, as its shell was built for: its
     system, its architecture and, on Linux, whether it was built for
@@ -601,17 +594,13 @@ its own for any other host.
   |---|---|---|
   | ripgrep | `https://fabrig.ai/temper/ripgrep/VERSION/rg-VERSION-OS-ARCH.zst` | `<cache>/ripgrep/VERSION/rg` |
 
-  - **The pin:** ripgrep `16.0.0`, the project's release of 2026-11-22,
-    and for each `OS-ARCH` the unpacked `rg`'s SHA-256 and size, in
+  - **The pin:** a ripgrep release of the project's, and for each
+    `OS-ARCH` the unpacked `rg`'s SHA-256 and size, in
     `temper-fetch`'s `ripgrep` module; a new pin is temper's release,
     and moves only once its version's three files are on fabrig.ai
     (`../../release.md`, 5.1):
 
-    | `OS-ARCH` | SHA-256 of `rg` | Bytes |
-    |---|---|---|
-    | `linux-amd64` | `a60f4ad2206cb0234c077d9789231fd8a0f9895ff2e2dbbb3d2c944dc14b2613` | 5,220,648 |
-    | `linux-arm64` | `f2d163ba909715818890c754b4faef6cff0d67025b503577a4700f8177b8dc12` | 4,371,944 |
-    | `darwin-arm64` | `de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24` | 3,833,536 |
+    The pinned version and each `OS-ARCH`'s SHA-256 of `rg` and size are listed in `temper/crates/temper-fetch/tests/owned_pins.txt`.
 
     `OS-ARCH` is said as Forgejo's is, and another machine, an Intel
     Mac among them, refuses, naming its architecture.

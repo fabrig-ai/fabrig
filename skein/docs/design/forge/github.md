@@ -371,121 +371,25 @@ subscribing; the others are `EVENTS`' (`github-app.md`, section 2), and no more.
 
 ## 13. What it relies on of GitHub
 
-Each fact by its conformance name, checked on the fake and, opt-in, on
-github.com (../testing/fakes/github.md, section 2).
+The facts it relies on are listed by their conformance names, with what
+each holds, in `skein/tests/forge/github/fact-names.txt`. Each is checked
+on the fake and, opt-in, on github.com (../testing/fakes/github.md,
+section 2).
 
-- **Tokens and identity:** `token-expires-in-an-hour`,
-  `token-narrowed-creates-not-edits`; `rate-core-5000`,
-  `jwt-calls-no-rate`; `viewer-is-bot`, `user-on-installation-403`,
-  `app-routes-401-on-installation-token`; `jwt-iss-string`;
-  `app-owner-id-login-type` (`GET /app`'s `owner` has `id`, `login` and
-  `type`, as GitHub's documentation lists them);
-  `bot-permission-is-not-a-role` (the App's bot's collaborator
-  permission is `none` with an empty `role_name`, and the full mint's
-  `permissions` name the installation's levels; observed 2026-10-23).
-  Contents narrowing returns mint permissions contents: write,
-  metadata: read. Issue creation is 201 with the accepted permissions
-  header; a title PATCH of that issue with the same token is 403,
-  "Resource not accessible by integration".
-- **Pull requests and CI:** `mergeable-null-then-settles`,
-  `combined-pending-with-no-status`, `job-log-302-blob`,
-  `job-log-range-honoured`; `merge-stale-409`,
-  `merge-after-move-not-merged`, `merge-unheld-by-ci`,
-  `update-stale-422`, `update-202-later`; `etag-304-free`.
-  Mergeability is null in the create response or a read soon after a head
-  move, then boolean within the wait; the first read may already be boolean.
-  The move fact requires either the recorded 405 or 409 and a pull read
-  that is not merged. The Range fact expects 206 and Content-Range.
-  The ETag fact reads an unchanging repository with an installation token, and expects 304 with
-  the same remaining rate. `merge-repeat-idempotent` expects 200, merged
-  true and the same merge sha for a repeat with the same sha, then compares
-  both PUTs with the merged commit of the dialect's pull answer. At the pin,
-  REST omits merge_commit_sha, so this answer reads mergeCommit.oid through GQ.
-  `merge-repeat-any-sha-200` expects 200 and merged true for a repeat with a
-  different sha on a merged pull; an open pull's stale sha remains 409.
-  `base-sha-stays-until-head-push`: a pull's `base.sha` is its base's
-  head as it stood when the pull was opened, retargeted or its head last
-  pushed, and stays there as its base moves on, so it is no read of its
-  base branch (temper's `domain/forge/writes.md`, 4, takes its base from
-  the branch). The fact opens a pull, moves its base, reads the old
-  `base.sha`, pushes its head, and reads the new one.
-- **The log:** `log-lists-failed-deliveries`, `log-cursor-in-link`,
-  `log-ids-19-digits`, `log-delivery-whole`,
-  `log-installation-events-unscoped`;
-  `installation-target-in-log` (an App not subscribed to it). The fake checks
-  an account rename; live records it unchecked because the run renames no
-  account, so the event remains unobserved live.
-- **Rules and the queue:** `approve-own-422`, `ruleset-approval-405`,
-  `bypass-always-merges`; `queue-direct-merge-405`,
-  `enqueue-stale-unprocessable`, `enqueue-pending-check-protected`,
-  `queue-merged-no-merge-commit-sha`,
-  `queue-dequeued-delivered`; `signatures-push-gh013`;
-  `rules-branches-current-user-can-bypass`,
-  `classic-protection-404-under-rulesets`. Own approval is 422 with
-  message Unprocessable Entity and a string error, Review Can not approve
-  your own pull request. Pull request rules carry all five parameters:
-  the approval count and the four booleans false, with an empty ref exclusion.
-  Required status checks include strict_required_status_checks_policy: false
-  and context ci. Merge queues carry all seven parameters: timeout 60
-  minutes, grouping ALLGREEN, maximum build and merge entries 5 each,
-  method MERGE, minimum entries 1, and minimum-entry wait 0 minutes.
-  One entry and no batching wait keep single-pull cases immediate; the
-  check timeout is a ceiling, not a mandatory delay. Queue cases and their
-  rulesets use an organization's repository and its matching tokens.
-  The pending-check fact approves the pull while its head workflow is still
-  in progress, tests Merge as Protected, and tests raw enqueue as UNPROCESSABLE
-  with the required-check prefix. No case posts commit statuses. The merge
-  case waits up to 180 seconds (90 seconds before the user's doubling of 10-22, provisional) for the head's ci to pass, admits through Merge
-  as Queued, and polls the pull up to 300 seconds (150 seconds before the user's doubling of 10-22, provisional) while the group's own ci
-  runs. REST omits merge_commit_sha and the dialect reads the merged commit
-  through GQ. The dequeue case sends a SQUASH ruleset and creates two commits
-  with passing messages, putting FAIL only in the pull title. It records the
-  repository's squash title setting and the group commit's message. The group
-  branch appears asynchronously after enqueue; the case polls its branch
-  listing at most twenty-five times, five seconds apart (120 seconds; sixty seconds before the user's doubling of 10-22, provisional), and
-  records the number of reads. A listing with 100 or more branches fails the
-  fact as queue branches listing full; an exhausted poll fails it as queue
-  group branch absent. A setting other than COMMIT_OR_PR_TITLE, or a passing
-  group check, makes that fact
-  unchecked: the title-driven group failure remains unconfirmed live. A failed
-  group check must produce a dequeued delivery. Head and group checks and
-  merge reads are polled every 15 seconds. Each wait expiry names the head ci,
-  group ci, or merge wait in a failed fact. Approval, admission, branch and
-  check read refusals fail their fact; a raw enqueue refusal includes its GQ
-  message. Later cases still run.
-- **Repositories and issues:** `installation-repositories-at-once`;
-  `issues-list-pulls`, `new-issue-may-miss-listing`.
-  The pull listing gets three tries, two seconds apart, without since.
-  The new-issue fact records immediate visibility in an unfiltered listing;
-  either visibility is valid. `issues-since-epoch-empty` first waits for its
-  made issue in the unfiltered listing, with at most three reads two seconds
-  apart, and records the read count. Exhaustion fails the fact as made issue
-  absent from listing and sends no later reads. Once listed, raw epoch since
-  must answer 200 with an empty array, then the dialect's zero-time Items
-  read must contain the issue.
-  `installation-repository-removal-refusals` expects 422, "Cannot remove the
-  last repository from this installation.", from each fixture installation.
-- **Additional protocol facts:**
-  `branch-with-slash-reads`, `issues-since-inclusive`,
-  `user-by-id-reads`, `repository-allows-shown`,
-  `pulls-422-no-commits`, `pulls-422-exists`, `refs-422-exists`,
-  `refs-delete-missing-422`, `update-conflict-422`,
-  `compare-files-capped-300`,
-  `comment-updated-at-on-edit`. The inclusive-since case takes a settled
-  row's updated_at from an unfiltered listing and finds that row when since
-  equals it. Both pull-creation 422 cases read errors[].message beneath
-  "Validation Failed", in a PullRequest resource object with code custom:
-  "No commits between main and <head>" or "A pull request already exists for
-  <owner>:<head>." The comment edit uses the App's installation token and
-  requires updated_at to advance. For setup and the component
-  (setup/README.md and connection.md cite them):
-  `inactive-hook-visible`, and `manifest-hook-invalid-host-accepted`
-  (an App hook at `https://<name>.invalid/`, such as
-  `https://hooks.example-app.invalid/github`, is taken), both
-  `unchecked` on github.com and held on the fake alone, since a live
-  run changes nothing of the App (../testing/fakes/github.md, section 2); and
-  `job-log-host-per-owner` (whether the log's redirect host differs
-  across the two owners' repositories).
+What the queue's facts share: pull request rules carry all five
+parameters, the approval count and the four booleans false, with an empty
+ref exclusion. Required status checks include
+strict_required_status_checks_policy: false and context ci. Merge queues
+carry all seven parameters: timeout 60 minutes, grouping ALLGREEN, maximum
+build and merge entries 5 each, method MERGE, minimum entries 1, and
+minimum-entry wait 0 minutes. One entry and no batching wait keep
+single-pull cases immediate; the check timeout is a ceiling, not a
+mandatory delay. Queue cases and their rulesets use an organization's
+repository and its matching tokens. No case posts commit statuses. Head
+and group checks and merge reads are polled every 15 seconds. Each wait
+expiry names the head ci, group ci, or merge wait in a failed fact.
+Approval, admission, branch and check read refusals fail their fact; a raw
+enqueue refusal includes its GQ message. Later cases still run.
 
 A fact's texts (each refusal's message) are the conformance's
 transcripts, and the decoders' tests take them (section 14). A response

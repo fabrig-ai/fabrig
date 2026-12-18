@@ -2,10 +2,12 @@
 
 #![cfg(test)]
 
-use skein_scratch::paths::workspace;
 use smith_local_domain::{Failure, Notice, Older, StoreFailure, StoreFamily};
 use smith_local_protocol::notice_text;
-use std::fs;
+
+/// The older-chat words, beside the crate.
+#[expect(clippy::disallowed_macros, reason = "the test embeds its package's older-chat words as expected output")]
+const OLDER_CHATS: &str = include_str!("../older-chats.txt");
 
 #[test]
 #[expect(
@@ -14,13 +16,11 @@ use std::fs;
     clippy::disallowed_types,
     reason = "deterministic document parsing and comparison use ordinary Rust"
 )]
-fn older_store_words_match_all_three_shell_contract_blockquotes_verbatim() {
+fn older_store_words_match_all_three_blockquotes_verbatim() {
     const CHAT: &str = "<chat>";
     // Enough room for each blockquote and the terminal's newline.
     const NOTICE_BYTES: u32 = 2048;
-    let documented = fs::read_to_string(workspace().join("smith/docs/design/shell/settings.md"))
-        .expect("read smith shell settings design");
-    let quotes: Vec<_> = documented
+    let quotes: Vec<_> = OLDER_CHATS
         .lines()
         .filter_map(|line| line.strip_prefix("> "))
         .filter(|line| line.starts_with("Chat "))

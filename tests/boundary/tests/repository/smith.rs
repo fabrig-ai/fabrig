@@ -1,11 +1,11 @@
-//! The repository step's smith design checks.
+//! The repository step's smith benchmark guard check.
 
 use fabrig_boundary::smith;
 
 use super::support::snapshot;
 
 #[test]
-fn authored_guards_name_design_sections() {
+fn authored_guards_name_smith_packages() {
     let errors = smith::authored_guard_breaches(snapshot());
     assert!(errors.is_empty(), "smith benchmark guards:\n{}", errors.join("\n"));
 }

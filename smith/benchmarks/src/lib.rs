@@ -76,8 +76,8 @@ pub use bundle::{
     seed_source, seed_source_with,
 };
 pub use check::{
-    ManifestCounts, check_benchmark_tree, check_benchmark_tree_with, check_benchmark_tree_with_bundles, check_task,
-    check_task_with, check_tree, check_tree_with, seed_digest, seed_digest_with,
+    ManifestCounts, Packages, check_benchmark_tree, check_benchmark_tree_with, check_benchmark_tree_with_bundles,
+    check_task, check_task_with, check_tree, check_tree_with, seed_digest, seed_digest_with,
 };
 pub use task::{
     Before, Budget, Calibration, Count, Estimate, EventCheck, Grade, Kind, OutcomeCheck, Refusal, Task, Variant,

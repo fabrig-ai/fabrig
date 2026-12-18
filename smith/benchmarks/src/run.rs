@@ -413,8 +413,8 @@ fn copy_cache(
     Ok(())
 }
 
-fn task_for(prepared: &Request, design: &Path) -> Result<Task, Fault> {
-    let mut task = crate::check_task(&prepared.task, design)?;
+fn task_for(prepared: &Request, packages: &crate::Packages) -> Result<Task, Fault> {
+    let mut task = crate::check_task(&prepared.task, packages)?;
     let kind = match task.kind {
         crate::Kind::Probe => "probes",
         crate::Kind::Fixture => "fixtures",
@@ -840,7 +840,7 @@ pub fn attempt(
     machine: &Machine,
     state: &Path,
     prepared: &Request,
-    design: &Path,
+    packages: &crate::Packages,
 ) -> Result<Recorded, Fault> {
     let root = scratch_root(state, prepared)?;
     let temporary_before = crate::isolate::temporary_entries(&prepared.shared_temporary, &root);
@@ -855,7 +855,7 @@ pub fn attempt(
         attempt_work(
             Archive { guard, directory: &directory },
             machine,
-            (&clock, &root, design),
+            (&clock, &root, packages),
             prepared,
             result,
             inference,
@@ -956,15 +956,15 @@ fn archive_task(
 fn attempt_work(
     archive: Archive<'_>,
     machine: &Machine,
-    scratch: (&Clock, &Path, &Path),
+    scratch: (&Clock, &Path, &crate::Packages),
     prepared: &Request,
     result: &mut AttemptResult,
     inference: &mut bool,
     neutral: &mut outcomes::Neutral,
 ) -> Result<(), Fault> {
     let Archive { guard, directory } = archive;
-    let (clock, root, design) = scratch;
-    let task = task_for(prepared, design).map_err(Fault::at(Seed))?;
+    let (clock, root, packages) = scratch;
+    let task = task_for(prepared, packages).map_err(Fault::at(Seed))?;
     neutral.task(&task, prepared.identity.agent);
     archive_task(archive, result, prepared, &task).map_err(Fault::at(Seed))?;
     let task_directory =
@@ -1053,11 +1053,11 @@ pub fn read_prepared(path: &Path) -> Result<Request, Fault> {
 }
 
 /// Execute one already-prepared request in this fresh harness process.
-pub fn attempt_file(path: &Path, design: &Path) -> Result<Recorded, Fault> {
+pub fn attempt_file(path: &Path, packages: &crate::Packages) -> Result<Recorded, Fault> {
     let guard = Guard::from_environment()?;
     let machine = Machine::from_environment()?;
     let state = crate::arm::state_root(&guard)?;
-    attempt(&guard, &machine, &state, &read_prepared(path)?, design)
+    attempt(&guard, &machine, &state, &read_prepared(path)?, packages)
 }
 
 #[cfg(test)]

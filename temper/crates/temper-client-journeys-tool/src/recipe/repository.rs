@@ -194,12 +194,6 @@ pub fn ctl_hello_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(ro
         matches!(listed.as_slice(), [line] if line.starts_with("ctl-hello: ") && !line.contains(": refused:")),
         "{listed:?}"
     );
-    let design = std::fs::read_to_string(root.join("temper/docs/design/testing/qa/setups.md")).expect("setups design");
-    assert_eq!(
-        std::str::from_utf8(&chain.recipes[0].bytes).expect("ASCII recipe"),
-        documented_recipe(&design),
-        "recipe bytes are the design's block"
-    );
     assert_eq!(chain.recipes[0].steps.len(), 5);
     assert_eq!(chain.recipes[0].check.len(), 2);
     let lines = chain.lines(None).expect("fresh ctl walk");
@@ -233,19 +227,9 @@ pub fn chat_landed_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(
     assert_ne!(chain.hash(), [0; 32]);
     assert!(chain.recipes.iter().all(|recipe| recipe.scripts.is_none()), "use the box's generated scripts");
 
-    let design = std::fs::read_to_string(root.join("temper/docs/design/testing/qa/setups.md")).expect("setups design");
-    let section = design.split_once("## 2. The first recipes\n").expect("section 2").1;
-    let section = section.split_once("\n## 3.").expect("section 2 end").0;
-    let description = section.split_once("- **`chat-landed`, a chat's offer landed**").expect("chat-landed design").1;
-    let documented = documented_recipe(description);
-    let recipe = chain.recipes.last().expect("chat-landed itself");
-    assert_eq!(
-        std::str::from_utf8(&recipe.bytes).expect("ASCII recipe"),
-        documented,
-        "recipe bytes are the design's block"
-    );
+    let recipe = std::str::from_utf8(&chain.recipes.last().expect("chat-landed itself").bytes).expect("ASCII recipe");
     assert!(
-        documented.contains(
+        recipe.contains(
             "\nctl task show 1 --until offered --timeout 300\nctl task accept 1 1 --as-allowed --key qa-copy-accept\n"
         ),
         "wait until the offer is kept before accepting it"
@@ -257,7 +241,7 @@ pub fn chat_landed_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(
         "hello-made:4 ctl project show Hello".into(),
     ];
     expected.extend(
-        documented
+        recipe
             .lines()
             .enumerate()
             .skip(2)
@@ -275,12 +259,6 @@ pub fn chat_landed_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(
     assert!(options.strict);
     assert_eq!(options.scripts, [] as [std::path::PathBuf; 0]);
     run_box_ctl(options, lines);
-}
-
-fn documented_recipe(design: &str) -> String {
-    let block = design.split_once("  ```text\n").expect("recipe block").1;
-    let block = block.split_once("  ```\n").expect("block end").0;
-    block.split_inclusive('\n').map(|line| line.strip_prefix("  ").expect("indented block")).collect()
 }
 
 fn run_box_ctl(options: drive::Options, lines: Vec<WalkLine>) {

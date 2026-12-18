@@ -80,7 +80,7 @@ with its interval, or that none was detected.
 ### 3.1 Tasks and kinds
 
 A task (section 5.2) holds a prompt, byte-identical for every agent, a
-seed, a model tier, budgets, checks and the design sections it guards.
+seed, a model tier, budgets, checks and the smith packages it guards.
 An attempt is one run of a task by one agent configuration in a fresh
 workspace, ending in one result (`results.md`, section 1). The kinds are a closed set:
 
@@ -256,9 +256,9 @@ adapter's among that adapter's tests.
 
   The commit says which. No switch is added only for this.
 - **The probe stays** in its suites with its `guards`, so a later failure
-  names the design sections at stake.
+  names the packages at stake.
 - **Choosing what to run.** The harness lists the tasks guarding the
-  sections a change cites, cheapest first by their committed medians or
+  packages a change touches, cheapest first by their committed medians or
   estimates, within the suite's wall and token budgets, and reports what
   did not fit. A fix's probes run at least once before it and once after;
   repetition beyond that is the statistics' (`results.md`, section 2).
@@ -294,12 +294,11 @@ benchmarks/
 - **Modules by concern,** one per agent (`agents.md`, section 1). smith's events are read through `smith-events`, so a
   changed record fails the build or the offline tier, never a run.
 - **Commands** run a suite or a task with its arms, calibrate a probe,
-  record a fix's before and after, list the tasks guarding a section,
+  record a fix's before and after, list the tasks guarding a package,
   summarise, write a baseline, sign an agent's home in, and check the
   tree offline. Their spelling is the README's.
 - **The smith tree is an input.** What a command reads outside the
-  crate (the design sections a task guards, under the tree's
-  `docs/design/`; the git source an arm is built from; the base of a
+  crate (the package manifests a task's guards name; the git source an arm is built from; the base of a
   parity change's recorded inputs) it reads under one smith tree, which
   the entry point declares once: `--repository` where the command takes
   it, by default the tree holding the crate. The crate's directory is
@@ -310,11 +309,10 @@ benchmarks/
   (`CODING.md`, 1). `build` and `attempt` given `--repository` read no
   variable, so the harness's child attempts, which it starts with
   `--repository` and an environment of its own, need none. The library
-  takes that tree, or the design root under it, as a parameter, and
-  names no path outside
-  the crate. Its tests pass their own: a reference design of the
-  sections their recorded manifests guard, in `tests/recorded/`, and
-  their scratch trees (13).
+  takes that tree, or the package names read under it, as a parameter,
+  and names no path outside
+  the crate. Its tests pass their own: the packages their recorded
+  manifests guard, and their scratch trees (13).
 
 ### 5.2 Tasks
 
@@ -322,7 +320,7 @@ benchmarks/
 id = "large-write"
 version = 1
 kind = "probe"
-guards = ["../domain/tools.md, section 3", "../protocol/limits.md, section 6"]
+guards = ["smith-domain-tools", "smith-protocol-llm", "smith-domain-session"]
 tier = "small"
 deadline_seconds = 120
 prompt = """
@@ -345,7 +343,7 @@ verdict = "written"
 | Field | What it holds |
 |---|---|
 | `id`, `version`, `kind`, `title` | `version` changes with the prompt, seed, grader or checks; results of different versions are never compared |
-| `guards`, `behaviours` | design sections, cited as the design cites them; the design's names for what is guarded |
+| `guards`, `behaviours` | the smith packages whose behaviour the task guards, by package name; the design's names for what is guarded |
 | `tier`, `effort` | the model tier; an effort only where calibration needs one |
 | `prompt` | delivered whole, through a file or standard input |
 | `deadline_seconds`, `estimate` | the hard deadline on the attempt's process tree; seconds and tokens, until measured |
@@ -484,16 +482,15 @@ The offline tier runs in the focused suite, with no agent and no network:
 - **Manifests:** every task, suite and configuration parses; seed digests
   match; a `[calibration]` block whose digests differ from its variant's
   prompt, seed or checks gates nothing (3.1); prompts are whole; every
-  check is known; every guard names a design file and a section; no
+  check is known; every guard names a smith package; no
   seed holds `benchmarks/` or a grader's or reference's file; suites
-  name existing tasks and agents. A recorded manifest's guards resolve
-  in the tier's reference design (5.1), whose sections stand for the
-  design's; an authored task's resolve in a design the test makes from
-  them, so a new task adds no test file.
-- **Guarded sections exist:** that every authored task's guarded section
-  exists in smith's design is a check of the repository, the repository
+  name existing tasks and agents. A recorded manifest's guards name the
+  packages the test supplies; an authored task's name packages the test
+  takes from them, so a new task adds no test file.
+- **Guarded packages exist:** that every authored task's guard names a
+  smith package is a check of the repository, the repository
   step's (`tools/repository-step/design.md`, section 3), since no package
-  owns both the manifests and the design.
+  owns both the manifests and every package's manifest.
 - **Statistics:** the bootstrap, the interleaving and the audit sample
   reproduce from their seeds; the rerun rule; the minimum detectable
   effect; the large effect's disjoint ranges.

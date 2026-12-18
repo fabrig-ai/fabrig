@@ -4,13 +4,18 @@ use crate::check_task;
 
 const DOCUMENT: &str = include_str!("../tests/recorded/empty-seed-probe.toml");
 
+/// The smith packages the recorded tasks guard.
+fn recorded_packages() -> crate::Packages {
+    ["smith-bench"].into_iter().collect()
+}
+
 fn person_document(name: &str, suffix: &str) -> Result<crate::Task, crate::Refusal> {
     let scratch = skein_scratch::Scratch::new("bench-tests");
     let root = scratch.path().to_path_buf().join(format!("smith-bench-person-{name}-{}", std::process::id()));
     std::fs::create_dir_all(root.join("seed")).expect("empty seed");
     let file = root.join("task.toml");
     std::fs::write(&file, format!("{DOCUMENT}{suffix}")).expect("task document");
-    check_task(&file, &smith_bench_fixtures::common::design(&skein_scratch::paths::package()))
+    check_task(&file, &recorded_packages())
 }
 
 #[test]
@@ -98,7 +103,7 @@ fn sample_suite() -> crate::Suite {
 fn sample_catalogue() -> Vec<crate::CatalogueTask> {
     let root = skein_scratch::paths::package();
     let manifest = root.join("tests/recorded/tasks/valid/task.toml");
-    let task = check_task(&manifest, &smith_bench_fixtures::common::design(&root)).expect("recorded task");
+    let task = check_task(&manifest, &recorded_packages()).expect("recorded task");
     crate::testing::task::sample_catalogue(manifest, task)
 }
 
@@ -546,7 +551,7 @@ fn matching_committed_medians_replace_estimates_and_stale_pins_do_not() {
     let costs =
         crate::committed_costs(&suite, &tasks, std::slice::from_ref(&summary), &agents, &models).expect("costs");
     assert_eq!((costs["probes/recorded"].seconds, costs["probes/recorded"].tokens), (1, 110));
-    let chosen = crate::choose_guards_with_costs(&suite, &tasks, &["benchmarks/README.md, section 5.2".into()], &costs);
+    let chosen = crate::choose_guards_with_costs(&suite, &tasks, &["smith-bench".into()], &costs);
     assert_eq!(chosen.selected, ["probes/recorded"]);
     assert_eq!((chosen.estimated_seconds, chosen.estimated_tokens), (2, 220));
     let mut stale = summary;
