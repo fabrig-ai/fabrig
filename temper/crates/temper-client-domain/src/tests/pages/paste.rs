@@ -528,6 +528,11 @@ fn a_returned_source_the_watch_still_holds_keeps_its_address() {
     event(&mut root, Event::Went { place: crate::Place::Address(returned_to(43)) });
     let out = deliver(&mut root, watch, document(true));
     assert_eq!(root.pages().address(), &returned_to(43));
+    for request in &out {
+        if let crate::Request::Show { address, .. } = request {
+            panic!("no address is shown, yet {address:?} was: {out:?}");
+        }
+    }
     let shown = out.iter().any(|request| {
         let crate::Request::Show { .. } = request else { return false };
         true

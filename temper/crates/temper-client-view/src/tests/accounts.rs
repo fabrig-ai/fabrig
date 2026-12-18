@@ -2459,6 +2459,10 @@ fn row_sign_in_ended(end: c::AccountEnd) -> (d::Domain, crate::View) {
             },
         },
     );
+    doc.usable = match end {
+        c::AccountEnd::Made { declined, .. } | c::AccountEnd::Renewed { declined, .. } => !declined,
+        c::AccountEnd::Refused { .. } | c::AccountEnd::Failed { .. } => false,
+    };
     doc.usable = declined_plan(&end) == Some(false);
     doc.last_end = Some(c::AccountLastEnd { source: SOURCE, end });
     deliver(&mut root, watch, doc);
@@ -2488,6 +2492,11 @@ fn a_rows_sign_in_ends_with_its_words_and_offers_sign_in_again() {
         assert!(text.contains(expected), "{end:?}: {text}");
         assert!(fixtures::find(view.tree(), Role::Button, b"Continue with ChatGPT").is_some(), "{end:?}");
         let key = view.tree().nodes().iter().any(|n| n.name.as_deref() == Some(b"Use an API key".as_slice()));
+        let declined = match end {
+            E::Made { declined, .. } | E::Renewed { declined, .. } => declined,
+            E::Refused { .. } | E::Failed { .. } => false,
+        };
+        assert_eq!(key, declined, "{end:?}");
         assert_eq!(key, declined_plan(&end) == Some(true), "{end:?}");
     }
 }

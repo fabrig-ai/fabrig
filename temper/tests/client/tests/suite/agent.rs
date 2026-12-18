@@ -4,31 +4,13 @@ use skein_world::domain::Verdict;
 use temper_client_tools::jig::Printed;
 use temper_client_world::{app::Temper, fixtures, front::Joint};
 
-#[test]
-fn a_chat_the_agent_starts_is_seen_by_the_person() {
-    let (mut world, _agent, task, started) = chat(false);
-    let person = world.client(fixtures::PARTY, fixtures::chat_page(task));
-    world.person(person, vec![Step::See { find: Find::text(b"Hello"), within: fixtures::WITHIN }]);
-    assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
-    assert_chat(&started, task);
-    assert_eq!(fixtures::chats(&world.front().engine), 1);
-}
+// The agent's tools against the real engine's wire: the three stories where the tools' reading of what the engine
+// answers (a wait's status, a read's cursor, a closed conversation) is the point. The rest of what an agent does
+// is the tools' own (`temper-client-tools`) or the engine's (`temper-engine-kit-world`).
 
 fn call(world: &mut World<Temper, Joint>, agent: ClientId, words: &[&[u8]]) -> Printed {
     let number = fixtures::give(world, agent, words);
     fixtures::answered(world, agent, number)
-}
-
-fn chat(park_runs: bool) -> (World<Temper, Joint>, ClientId, u64, Printed) {
-    let mut world = fixtures::open_world(fixtures::SEED);
-    if park_runs {
-        world.front().engine.hello(skein_lib::Token::new(7));
-        world.front().park_runs = true;
-    }
-    let agent = fixtures::agent(&mut world);
-    let printed = start_chat(&mut world, agent);
-    let task = fixtures::done_task(&printed);
-    (world, agent, task, printed)
 }
 
 fn start_chat(world: &mut World<Temper, Joint>, agent: ClientId) -> Printed {
@@ -39,10 +21,6 @@ fn start_chat(world: &mut World<Temper, Joint>, agent: ClientId) -> Printed {
     )
 }
 
-fn assert_chat(printed: &Printed, task: u64) {
-    assert_eq!((printed.status, printed.stdout.as_ref()), (0, format!("done: task {task}, chat\n").as_bytes()));
-}
-
 fn wait_for_reply(world: &mut World<Temper, Joint>, agent: ClientId, task: u64) -> Printed {
     let waiting = begin_reply_wait(world, agent, task);
     fixtures::answered(world, agent, waiting)
@@ -50,38 +28,6 @@ fn wait_for_reply(world: &mut World<Temper, Joint>, agent: ClientId, task: u64) 
 
 fn begin_reply_wait(world: &mut World<Temper, Joint>, agent: ClientId, task: u64) -> u32 {
     fixtures::give(world, agent, &[b"task", b"show", task.to_string().as_bytes(), b"--until", b"replied"])
-}
-
-#[test]
-fn the_agent_waits_for_its_chats_reply() {
-    let (mut world, agent, task, started) = chat(true);
-    let printed = wait_for_reply(&mut world, agent, task);
-    assert_chat(&started, task);
-    assert_eq!(printed.status, 0, "{printed:?}");
-    assert!(printed.stdout.ends_with(b"met\n"), "{printed:?}");
-    assert_eq!(
-        world.front().engine.task(task).expect("parked chat").phase,
-        jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Idle)
-    );
-}
-
-#[test]
-fn a_message_is_followed_by_its_reply_waited_for() {
-    let (mut world, agent, task, started) = chat(true);
-    wait_for_reply(&mut world, agent, task);
-    let first_attempt = world.front().engine.task(task).expect("live chat").attempt;
-    let printed =
-        call(&mut world, agent, &[b"task", b"message", task.to_string().as_bytes(), b"More", b"--key", b"more"]);
-    let reply = wait_for_reply(&mut world, agent, task);
-    assert_chat(&started, task);
-    assert_eq!((printed.status, printed.stdout.as_ref()), (0, format!("done: task {task}, message\n").as_bytes()));
-    assert_eq!(reply.status, 0, "{reply:?}");
-    assert!(reply.stdout.ends_with(b"met\n"), "{reply:?}");
-    assert_eq!(world.front().engine.task(task).expect("live chat").attempt, first_attempt + 1);
-    assert_eq!(
-        world.front().engine.task(task).expect("chat parked after More").phase,
-        jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Idle)
-    );
 }
 
 /// temper/docs/design/client/ctl/tools-waiting.md, 1: a parked status does not answer untaken words.
@@ -135,7 +81,6 @@ fn an_activity_cursor_reads_the_first_reply_without_the_second() {
     world.front().reply_at_once(FIRST);
     let started = start_chat(&mut world, agent);
     let task = fixtures::done_task(&started);
-    assert_chat(&started, task);
     let first = wait_for_reply(&mut world, agent, task);
     assert_eq!(first.status, 0, "{first:?}");
     assert!(first.stdout.ends_with(b"met\n"), "{first:?}");
@@ -164,193 +109,6 @@ fn an_activity_cursor_reads_the_first_reply_without_the_second() {
     for reply in [FIRST, SECOND] {
         assert_eq!(latest.stdout.windows(reply.len()).filter(|bytes| *bytes == reply).count(), 1, "{latest:?}");
     }
-}
-
-#[test]
-fn a_chat_the_agent_closes_ends() {
-    let (mut world, agent, task, started) = chat(true);
-    wait_for_reply(&mut world, agent, task);
-    let closed = call(&mut world, agent, &[b"chat", b"close", task.to_string().as_bytes(), b"--key", b"bye"]);
-    let printed = call(&mut world, agent, &[b"task", b"show", task.to_string().as_bytes(), b"--until", b"ended"]);
-    assert_chat(&started, task);
-    assert_eq!((closed.status, closed.stdout.as_ref()), (0, format!("done: task {task}, close\n").as_bytes()));
-    assert_eq!(printed.status, 0, "{printed:?}");
-    assert!(printed.stdout.ends_with(b"met\n"), "{printed:?}");
-
-    // The committed ended row must exist before opening another wait; this
-    // exercises real watch refusal and the authorized ended read path.
-    let key = temper_engine_domain::Key::Core(jig_domain_core::Key::Tasks(jig_domain_tasks::Key::Ended(task)));
-    let Some(temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ended(row)))) =
-        world.front().engine.store.rows.get(&key)
-    else {
-        panic!("task end was committed before the late wait");
-    };
-    assert!(matches!(&row.phase, jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Cancelled { .. })));
-    assert!(world.front().engine.task(task).is_none(), "live task name was retired");
-    let late = call(&mut world, agent, &[b"task", b"show", task.to_string().as_bytes(), b"--until", b"ended"]);
-    assert_eq!(late.status, 0, "{late:?}");
-    assert_eq!(late.stdout, printed.stdout, "late wait prints the same committed end");
-    assert!(late.stderr.is_empty(), "{late:?}");
-}
-
-// The fixture forge has repository acme/shop as 7 on forge 1.
-const FORGE: u16 = 1;
-const REPOSITORY: u32 = 7;
-// A successful adoption is one admitted application, per protocol/forge/README.md.
-const ADOPTIONS: usize = 1;
-#[test]
-fn a_repository_the_agent_adopts_is_held_by_the_engine() {
-    let mut world = fixtures::world(fixtures::SEED);
-    let agent = fixtures::agent(&mut world);
-    let printed = call(
-        &mut world,
-        agent,
-        &[
-            b"repository",
-            b"adopt",
-            b"--project",
-            b"1",
-            b"--owner",
-            b"acme",
-            b"--name",
-            b"shop",
-            b"--landing",
-            b"main",
-            b"--key",
-            b"shop",
-        ],
-    );
-    assert_eq!(printed.status, 0, "{printed:?}");
-    assert!(world.front().engine_adopted(FORGE, REPOSITORY));
-    assert_eq!(world.front().applications_admitted(), ADOPTIONS);
-}
-
-#[test]
-fn a_held_task_the_agent_releases_from_the_printed_act_runs_again() {
-    let mut world = fixtures::world(fixtures::SEED);
-    let (_goal, held) = fixtures::goal_with_held_delegate(world.front());
-    let agent = fixtures::agent(&mut world);
-    let printed = call(&mut world, agent, &[b"task", b"show", held.to_string().as_bytes()]);
-    let mut words = fixtures::printed_act(&printed.stdout, b"task release");
-    for word in &mut words {
-        if word.as_ref() == b"KEY" {
-            *word = Box::from(*b"release");
-        }
-    }
-    let words: Vec<&[u8]> = words.iter().map(AsRef::as_ref).collect();
-    let printed = call(&mut world, agent, &words);
-    assert_eq!((printed.status, printed.stdout.as_ref()), (0, format!("done: task {held}, release\n").as_bytes()));
-    assert_eq!(world.front().engine.task(held).expect("released delegate").tries(), jig_domain_tasks::Tries::NONE);
-}
-
-#[test]
-fn a_cut_question_is_answered_through_the_tools_and_reaches_the_asker() {
-    use jig_domain_tasks::{MessageKind, Party};
-    const TEXT_BOUND: u32 = 60;
-    const QUESTION_BYTES: usize = 61;
-    let mut world = fixtures::world(fixtures::SEED);
-    let words = vec![b'q'; QUESTION_BYTES];
-    let chat = fixtures::question_with_text_bound(world.front(), &words, Some(TEXT_BOUND));
-    let (question, asking) = {
-        let task = world.front().engine.task(chat).expect("asked chat");
-        let question = task.inbox.iter().find(|word| word.kind == MessageKind::Question).expect("question");
-        let Party::Task(asking) = question.from else { panic!("asking delegate") };
-        (question.number, asking)
-    };
-    let agent = fixtures::agent(&mut world);
-    answer_question_from_plain_inbox(&mut world, agent, chat, question, asking, &words, Some(TEXT_BOUND));
-}
-
-fn answer_question_from_plain_inbox(
-    world: &mut World<Temper, Joint>,
-    agent: ClientId,
-    asked: u64,
-    question: u64,
-    asking: u64,
-    words: &[u8],
-    cut_at: Option<u32>,
-) {
-    use jig_domain_tasks::{MessageKind, Party};
-    let inbox = call(world, agent, &[b"inbox"]);
-    assert_eq!(inbox.status, 0, "{inbox:?}");
-    let shown = std::str::from_utf8(&inbox.stdout).expect("UTF-8");
-    if let Some(bound) = cut_at {
-        let words = std::str::from_utf8(&words[..usize::try_from(bound).expect("bound")]).expect("question words");
-        assert!(shown.contains(&format!("{words} (cut)\n")), "{shown}");
-        assert!(shown.contains(&format!("read whole: temper ctl DIR task activity {asked}\n")), "{shown}");
-    } else {
-        let words = std::str::from_utf8(words).expect("question words");
-        assert!(shown.contains(&format!("{words}\n")), "{shown}");
-        assert!(!shown.contains(" (cut)"), "{shown}");
-        assert!(!shown.contains("read whole:"), "{shown}");
-    }
-    assert_ne!(asked, asking, "asked task differs from the asker");
-    assert!(shown.contains(&format!("answer: temper ctl DIR task answer {asked} {question} TEXT\n")), "{shown}");
-    let line = shown.lines().find_map(|line| line.strip_prefix("answer: temper ctl DIR ")).expect("answer call");
-    let mut words: Vec<&[u8]> = Vec::new();
-    for word in line.split_ascii_whitespace() {
-        words.push(if word == "TEXT" { b"Go ahead." } else { word.as_bytes() });
-    }
-    let answer = call(world, agent, &words);
-    assert_eq!(answer.status, 0, "{answer:?}");
-    assert!(world.front().engine.task(asking).expect("answered asker").inbox.iter().any(|word| {
-        word.from == Party::Task(asked)
-            && word.kind == MessageKind::Answer { question }
-            && word.words.as_ref() == b"Go ahead."
-    }));
-}
-
-#[test]
-fn a_waiting_question_is_answered_from_its_plain_inbox_call() {
-    const QUESTION: &[u8] = b"May I make this change?";
-    let mut world = fixtures::world(fixtures::SEED);
-    let chat = fixtures::question(world.front(), QUESTION);
-    let (question, asking) = {
-        let task = world.front().engine.task(chat).expect("asked chat");
-        let question =
-            task.inbox.iter().find(|word| word.kind == jig_domain_tasks::MessageKind::Question).expect("question");
-        let jig_domain_tasks::Party::Task(asking) = question.from else { panic!("asking delegate") };
-        (question.number, asking)
-    };
-    let agent = fixtures::agent(&mut world);
-    answer_question_from_plain_inbox(&mut world, agent, chat, question, asking, QUESTION, None);
-}
-
-fn run_ended_without_waiting(world: &mut World<Temper, Joint>, agent: ClientId, task: u64) {
-    // One second is well below the explicit sixty-second wait timeout.
-    const IMMEDIATE: skein_lib::Duration = skein_lib::Duration::from_secs(1);
-    let start = world.now();
-    let printed =
-        call(world, agent, &[b"task", b"run", task.to_string().as_bytes(), b"--until", b"ended", b"--timeout", b"60"]);
-    assert_eq!(printed.status, 0, "{printed:?}");
-    assert!(printed.stdout.starts_with(b"run: none\n"), "{printed:?}");
-    assert!(printed.stdout.ends_with(b"met\n"), "{printed:?}");
-    assert!(world.now() < start.saturating_add(IMMEDIATE), "answers before the timeout");
-}
-
-#[test]
-fn run_until_ended_answers_at_once_after_the_chats_run_ended() {
-    let (mut world, agent, task, _) = chat(true);
-    wait_for_reply(&mut world, agent, task);
-    let current = world.front().engine.task(task).expect("parked chat");
-    assert!(current.attempt > 0, "a run took place");
-    assert_eq!(current.phase, jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Idle));
-    run_ended_without_waiting(&mut world, agent, task);
-}
-
-#[test]
-fn run_until_ended_answers_at_once_for_a_task_that_never_had_a_run() {
-    let mut world = fixtures::refused_hello_world(fixtures::SEED);
-    let agent = fixtures::agent(&mut world);
-    let printed = call(
-        &mut world,
-        agent,
-        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"no-run", b"Hello"],
-    );
-    let task = fixtures::done_task(&printed);
-    assert_eq!(world.front().engine.task(task).expect("unstarted chat").attempt, 0);
-    run_ended_without_waiting(&mut world, agent, task);
-    assert_eq!(world.front().engine.task(task).expect("unstarted chat").attempt, 0);
 }
 
 const CLOSING_QUESTION: &[u8] = b"Close this running conversation";
@@ -467,36 +225,4 @@ fn closing_during_a_turn_keeps_the_cancelled_conversation_readable() {
     let until = world.now().saturating_add(Duration::from_millis(100));
     assert_eq!(world.run(Until::Time(until)).verdict, Verdict::Passed);
     assert!(world.front().engine.task(task).is_none(), "reading does not restart closing work");
-}
-
-#[test]
-fn a_met_inbox_waits_printed_answer_call_reaches_the_asker() {
-    use jig_domain_tasks::{MessageKind, Party};
-    const QUESTION: &[u8] = b"May I make this change?";
-    const ANSWER: &[u8] = b"Go ahead.";
-    let mut world = fixtures::world(fixtures::SEED);
-    let chat = fixtures::question(world.front(), QUESTION);
-    let (question, asking) = {
-        let task = world.front().engine.task(chat).expect("asked chat");
-        let question = task.inbox.iter().find(|word| word.kind == MessageKind::Question).expect("question");
-        let Party::Task(asking) = question.from else { panic!("asking delegate") };
-        (question.number, asking)
-    };
-    let agent = fixtures::agent(&mut world);
-    let inbox = call(&mut world, agent, &[b"inbox", b"--until", b"waiting"]);
-    assert_eq!(inbox.status, 0, "{inbox:?}");
-    let shown = std::str::from_utf8(&inbox.stdout).expect("UTF-8");
-    assert!(shown.contains("May I make this change?\n"), "{shown}");
-    assert!(shown.contains(&format!("answer: temper ctl DIR task answer {chat} {question} TEXT\n")), "{shown}");
-    assert!(shown.ends_with("met\n"), "{shown}");
-    let line = shown.lines().find_map(|line| line.strip_prefix("answer: temper ctl DIR ")).expect("answer call");
-    let mut words: Vec<&[u8]> = Vec::new();
-    for word in line.split_ascii_whitespace() {
-        words.push(if word == "TEXT" { ANSWER } else { word.as_bytes() });
-    }
-    let answer = call(&mut world, agent, &words);
-    assert_eq!(answer.status, 0, "{answer:?}");
-    assert!(world.front().engine.task(asking).expect("answered asker").inbox.iter().any(|word| {
-        word.from == Party::Task(chat) && word.kind == MessageKind::Answer { question } && word.words.as_ref() == ANSWER
-    }));
 }

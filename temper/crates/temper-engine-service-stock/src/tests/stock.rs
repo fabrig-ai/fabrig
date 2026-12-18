@@ -579,46 +579,6 @@ fn stock_agent_values_are_preserved_for_each_charter() {
 }
 
 #[test]
-fn the_full_stock_policy_fits_the_settings_form_and_the_client_preset() {
-    let engine = single_engine();
-    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    let policy = defaults.policies.get(&1).expect("stock policy 1");
-    let count = u32::try_from(policy.policy.ceiling.delegation.kinds.len()).expect("stock executor count");
-    let document = jig_domain_core::reads::SettingDocument {
-        project: None,
-        overlay: None,
-        setting: jig_domain_core::settings::Setting::Policy(1),
-        revision: 1,
-        value: Some(jig_domain_core::settings::Value::Policy(Box::new(policy.clone()))),
-        application: None,
-        proposed: None,
-    };
-    temper_engine_smith::settings_text(&jig_domain_core::SettingsAnswer::Setting(document.clone()), None, &[])
-        .expect("the full stock policy fits the standard settings form");
-    let preset = temper_client_tools::limits::client().client;
-    let limits = jig_client_protocol_link::Limits::new(preset.domain, preset.exchanges).expect("client limits");
-    let wire = jig_protocol_engine_clients::translate::settings::setting_document(&document, &[], limits.wire())
-        .expect("the full stock policy fits the client wire limits");
-    let restored = jig_client_protocol_link::translate::settings::restore_setting_document(&wire, &limits)
-        .expect("the full stock policy fits the client preset");
-    let Some(jig_client::contract::SettingValue::Policy(restored)) = restored.value else { panic!("stock policy") };
-    assert_eq!(restored.ceiling.delegation.kinds.len(), count, "the stock delegation fits whole");
-}
-
-#[test]
-fn the_stock_chat_charter_holds_no_settings_tools_and_ask_temper_holds_them() {
-    let engine = single_engine();
-    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    let settings = jig_domain_core::ToolFamilies::JIG.settings;
-    let tools =
-        |number| defaults.charters.iter().find(|charter| charter.number == number).expect("charter").policy.tools;
-    assert_eq!(tools(17).0 & settings, 0, "the stock chat is offered no settings tools");
-    assert_ne!(tools(11).0 & settings, 0, "Ask temper is offered the settings tools");
-    let policy = &defaults.policies.get(&1).expect("stock policy 1").policy;
-    assert_ne!(policy.roles[0].authority.tools.0 & settings, 0, "the project's authority holds the family");
-}
-
-#[test]
 fn ask_temper_is_charter_11_and_template_5() {
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);

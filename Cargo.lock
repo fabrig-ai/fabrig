@@ -8132,7 +8132,6 @@ name = "temper-engine-service-stock"
 version = "0.1.1"
 dependencies = [
  "jig-client",
- "jig-client-protocol-link",
  "jig-domain-authority",
  "jig-domain-contract",
  "jig-domain-core",
@@ -8142,7 +8141,6 @@ dependencies = [
  "jig-domain-tasks",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
- "jig-protocol-engine-clients",
  "jig-protocol-store",
  "serde_json",
  "skein-forge",
