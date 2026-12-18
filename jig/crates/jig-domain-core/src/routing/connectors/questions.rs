@@ -1,4 +1,4 @@
-//! A connector makes its person question in this decision (jig/docs/design/domain/engine/peers.md, 5).
+//! A connector makes its person question in this decision.
 use super::{Core, Env, Limits, Output, Queue, ReplyTo, Request, Work, task_operation, tasks};
 use crate::{admission::batches::PreparedPartyPerson, routing::flight::Internal};
 use alloc::boxed::Box;

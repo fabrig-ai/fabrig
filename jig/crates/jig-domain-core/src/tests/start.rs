@@ -1,4 +1,4 @@
-//! Start opening and phase discipline (jig/docs/design/domain/engine/restart.md).
+//! Start opening and phase discipline.
 
 pub(in crate::tests) mod connectors;
 mod delegation;

@@ -1,5 +1,4 @@
-//! Raw application batches answer unknown names before changing a child
-//! (jig/docs/design/domain/engine/decisions.md, 1.1).
+//! Raw application batches answer unknown names before changing a child.
 use crate::engine::{Peer, Request};
 use crate::tests::*;
 
@@ -79,7 +78,7 @@ fn amendment_input(core: &Core, named: u64) -> CoreEvent {
 #[expect(
     clippy::disallowed_macros,
     clippy::print_stderr,
-    reason = "the table reports each route, person and case before running it (domain/testing-fakes.md, 1)"
+    reason = "the table reports each route, person and case before running it"
 )]
 fn raw_writers_refuse_unknown_people_before_any_child_changes() {
     type Input = fn(&Core, u64) -> CoreEvent;

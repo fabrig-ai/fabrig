@@ -1,4 +1,4 @@
-//! Timer passes use deletion's one walk (protocol/store/retention.md, 4–6).
+//! Timer passes use deletion's one walk.
 use super::{Core, Env, Erasing, Key, Limits, Mode, Output, Phase, Queue, Walk, Write, people, reads, tasks};
 use crate::engine::Request;
 use alloc::boxed::Box;
@@ -220,7 +220,7 @@ pub(super) fn loaded(
                 ) => unreachable!("ended read position"),
             };
             let tasks::Party::Person(party) = record.requester else { unreachable!("party read test") };
-            // A requester no longer in the roster counts as read (retention.md, 6.2).
+            // A requester no longer in the roster counts as read.
             let read = match core.people.results_seen(party) {
                 None => true,
                 Some(results) => reads::forget::forgets(

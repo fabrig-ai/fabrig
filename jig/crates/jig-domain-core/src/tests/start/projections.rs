@@ -1,4 +1,4 @@
-//! Stored projection fits and links (jig/docs/design/domain/engine/restart.md).
+//! Stored projection fits and links.
 #![expect(clippy::disallowed_macros, reason = "dynamic stored-row fixtures exercise byte bounds")]
 use crate::tests::new_core;
 use crate::{

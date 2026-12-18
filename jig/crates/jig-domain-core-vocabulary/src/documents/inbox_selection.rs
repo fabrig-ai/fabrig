@@ -1,5 +1,5 @@
-//! Goal-filter membership carried with the inbox's original row cursor
-//! (`client/domain/pages.md`, section 3). Live membership follows the bounded
+//! Goal-filter membership carried with the inbox's original row cursor.
+//! Live membership follows the bounded
 //! requester walk; retained membership uses the supplied original ancestry.
 
 use super::Cursor;

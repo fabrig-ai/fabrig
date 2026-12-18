@@ -1,5 +1,5 @@
 //! An independent finite statement of coverage, then the order's laws
-//! (domain/authority.md, section 11; testing-strategy.md, step tests).
+//! (testing-strategy.md, step tests).
 
 use alloc::boxed::Box;
 

@@ -1,4 +1,4 @@
-//! Agent kind names follow the kept activation (jig/docs/design/domain/engine/views.md, 7).
+//! Agent kind names follow the kept activation.
 
 use super::*;
 use crate::engine::party as wire_party;

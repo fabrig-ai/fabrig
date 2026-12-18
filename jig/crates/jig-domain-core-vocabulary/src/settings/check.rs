@@ -1,4 +1,4 @@
-//! Whole-set settings value checks (domain/engine/settings.md, 1).
+//! Whole-set settings value checks.
 use crate::{
     Limits, Settings,
     settings::{Current, Edit, Failure, Fault, Item, Setting, Value},
@@ -33,7 +33,7 @@ pub fn overlay_value<'a>(
 pub fn offered(current: &Current, defaults: bool, items: &[Item]) -> skein_lib::List<Setting> {
     super::preview::Preview::new(current).offered_values(defaults, items)
 }
-/// One constructor for every range refusal (domain/engine/settings.md, 1).
+/// One constructor for every range refusal.
 #[must_use]
 pub fn range_failure(setting: Setting) -> Failure {
     Failure { setting, fault: Fault::Range, detail: None }
@@ -83,7 +83,7 @@ fn check_ranges(current: &Current, defaults: bool, items: &[Item]) -> Result<(),
     Ok(())
 }
 
-/// Stored values kept at stock numbers without a default, in setting order (domain/engine/settings-store.md, 1).
+/// Stored values kept at stock numbers without a default, in setting order.
 #[must_use]
 pub fn kept(current: &Current) -> Box<[Setting]> {
     let mut result = skein_lib::List::with_capacity(current.changes.len());
@@ -110,7 +110,7 @@ pub fn kept(current: &Current) -> Box<[Setting]> {
     result.into_boxed()
 }
 
-/// All defaults and offered changes outside their numbers, in setting order (domain/engine/settings-store.md, 1).
+/// All defaults and offered changes outside their numbers, in setting order.
 #[must_use]
 pub fn numbers(current: &Current) -> Box<[crate::start::Numbered]> {
     let capacity = current.defaults.len().checked_add(current.changes.len()).expect("held settings count");
@@ -138,7 +138,7 @@ pub fn numbers(current: &Current) -> Box<[crate::start::Numbered]> {
     result.into_boxed()
 }
 
-/// Admission judges the offered numbers before the edits' other faults (domain/engine/settings.md, 1).
+/// Admission judges the offered numbers before the edits' other faults.
 pub fn check_edits(current: &Current, items: &[Item], limits: &Limits) -> Result<(), Failure> {
     check_ranges(current, false, items)?;
     super::change_shape(items, limits)?;
@@ -702,8 +702,7 @@ fn contract_fits(value: &tasks::Contract, limits: &tasks::Limits) -> bool {
 }
 /// The defaults' catalogue and, for the defaults' charters, each model change as the items
 /// leave it whose name and number no default holds: a release's default left out for a name
-/// the deployment holds is named by those charters as the deployment's own model
-/// (jig/docs/design/domain/engine/settings-store.md, 1).
+/// the deployment holds is named by those charters as the deployment's own model.
 fn with_held_names(
     current: &Current,
     items: &[Item],
@@ -853,8 +852,7 @@ fn charter_fault(setting: Setting, charter: &crate::Charter, limits: &Limits) ->
     }
     parts_fault(setting, charter, limits)
 }
-/// The parts' shape and stored policy bound also hold for restored values
-/// (jig/docs/design/protocol/limits.md; jig/docs/design/domain/tasks/messages.md, 6).
+/// The parts' shape and stored policy bound also hold for restored values.
 fn parts_fault(setting: Setting, charter: &crate::Charter, limits: &Limits) -> Option<Failure> {
     let supplied = match words_fault(&charter.parts, crate::limits::policy_owned_bytes(&charter.policy), limits)? {
         WordsFault::Parts => return Some(Failure { setting, fault: Fault::Count, detail: None }),

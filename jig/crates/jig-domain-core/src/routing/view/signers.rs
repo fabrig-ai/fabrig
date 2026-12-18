@@ -1,4 +1,4 @@
-//! Counted people for connector documents (jig/docs/design/domain/engine/peers.md, 5.2).
+//! Counted people for connector documents.
 
 use crate::Core;
 use alloc::boxed::Box;

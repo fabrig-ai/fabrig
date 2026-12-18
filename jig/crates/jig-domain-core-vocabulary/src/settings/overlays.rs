@@ -1,4 +1,4 @@
-//! Fields replaced and text appended over a default (jig/docs/design/domain/engine/overlays.md, 1).
+//! Fields replaced and text appended over a default.
 use crate::{Charter, CharterPart};
 use alloc::boxed::Box;
 use skein_lib::{List, Writer};

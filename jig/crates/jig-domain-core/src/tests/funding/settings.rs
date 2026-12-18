@@ -1,5 +1,4 @@
-//! First-start project funding after deployment settings change
-//! (jig/docs/design/domain/engine/settings.md, 2; jig/docs/design/domain/people/acts.md, 2).
+//! First-start project funding after deployment settings change.
 use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::{settings as s, tests::*};

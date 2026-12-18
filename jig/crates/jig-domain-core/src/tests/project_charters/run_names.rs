@@ -1,4 +1,4 @@
-//! Run names are set metadata, not charter words (jig/docs/design/domain/engine/project-charters.md, 2 and 6).
+//! Run names are set metadata, not charter words.
 use super::*;
 
 const FIRST: &[u8] = b"designer";

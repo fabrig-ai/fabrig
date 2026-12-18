@@ -1,5 +1,4 @@
-//! Volatile host state and the engine's half of the hosts' port
-//! (`jig/docs/design/domain/engine/vocabulary.md`, 2.7).
+//! Volatile host state and the engine's half of the hosts' port.
 
 use super::{
     Peer, Request, Resume,

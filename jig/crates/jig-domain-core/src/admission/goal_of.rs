@@ -3,8 +3,7 @@ use crate::Core;
 use jig_domain_tasks as tasks;
 
 impl Core {
-    /// The nearest goal's note scope, or a root conversation's or standing task's own
-    /// (`jig/docs/design/domain/engine/briefs.md`, 2; `domain/tasks/standing.md`, 6).
+    /// The nearest goal's note scope, or a root conversation's or standing task's own.
     #[must_use]
     pub fn note_goal(&self, row: &tasks::TaskRecord) -> Option<u64> {
         if let Some(goal) = self.goal_of(row) {
@@ -25,8 +24,7 @@ impl Core {
         }
     }
 
-    /// The nearest tracked task at or above this task, itself included
-    /// (`domain/model.md`, 6.2).
+    /// The nearest tracked task at or above this task, itself included.
     #[must_use]
     pub fn goal_of(&self, row: &tasks::TaskRecord) -> Option<u64> {
         let mut current = row;

@@ -1,4 +1,4 @@
-//! Settings values, revisions and bounds (jig/docs/design/domain/engine/settings.md).
+//! Settings values, revisions and bounds.
 pub mod application;
 pub mod catalogue;
 pub mod change;
@@ -39,7 +39,7 @@ use skein_lib::{List, Map, Wall};
 pub use workers::WorkerSetting;
 
 pub use people::{NUMBERS, Running, STOCK_NUMBERS, Setting, SettingFault as Fault};
-/// A party's setting value (jig/docs/design/domain/engine/settings.md, 1, jig/docs/design/domain/engine/settings-application.md, 1).
+/// A party's setting value.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Value {
     Charter(Box<Charter>),
@@ -246,8 +246,7 @@ impl Clone for Defaults {
         }
     }
 }
-/// What a start brought of `Defaults::brought`, and where it could not
-/// (jig/docs/design/domain/engine/settings-store.md, 1).
+/// What a start brought of `Defaults::brought`, and where it could not.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Brought {
     /// Executors some holder gained, in `Defaults::brought`'s order.
@@ -310,7 +309,7 @@ pub enum Edit {
     Removed,
     Reset,
 }
-/// What an item replaced (jig/docs/design/domain/engine/settings.md, 10).
+/// What an item replaced.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Replaced {
     Value(Value),
@@ -318,7 +317,7 @@ pub enum Replaced {
     Removed,
     NotOffered,
 }
-/// A revision's item and what it replaced (jig/docs/design/domain/engine/settings.md, 10).
+/// A revision's item and what it replaced.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RevisionItem {
     pub setting: Setting,
@@ -330,7 +329,7 @@ pub struct Item {
     pub setting: Setting,
     pub edit: Edit,
 }
-/// Projects named by a proposal's items (jig/docs/design/domain/engine/settings-proposals.md, 1).
+/// Projects named by a proposal's items.
 pub const PROPOSAL_PROJECTS: u32 = 32;
 #[must_use]
 pub fn touched_projects(items: &[Item]) -> List<u32> {
@@ -434,14 +433,14 @@ pub fn model_names(models: &[crate::Model]) -> Box<[ModelName]> {
     }
     names.into_boxed()
 }
-/// A revision and the state each item replaced (jig/docs/design/domain/engine/settings.md, 10).
+/// A revision and the state each item replaced.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Revision {
     pub head: Head,
     pub items: Box<[RevisionItem]>,
     pub applications: Box<[application::RevisionRecorded]>,
 }
-/// A failed setting check, retaining bounded document facts when applicable (domain/engine/settings.md, 9).
+/// A failed setting check, retaining bounded document facts when applicable.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Failure {
     pub setting: Setting,
@@ -478,7 +477,7 @@ pub struct CharterVersion {
     pub named: Option<NamedOrders>,
 }
 
-/// The lengths of the named prefixes, including each main (domain/engine/overlays.md, 7).
+/// The lengths of the named prefixes, including each main.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct NamedOrders {
     pub first: u8,
@@ -629,7 +628,7 @@ impl Current {
             },
         }
     }
-    /// The state before an edit (jig/docs/design/domain/engine/settings.md, 10).
+    /// The state before an edit.
     #[must_use]
     pub fn replaced(&self, setting: Setting) -> Replaced {
         match self.lookup(setting) {
@@ -890,7 +889,7 @@ pub fn set_bound(limits: &crate::Limits) -> Option<u64> {
             u64::try_from(size_of::<WorkerSetting>()).ok()?.checked_add(u64::from(limits.fleet.worker_name_bytes))?,
         )?)
 }
-/// Current settings own two set overlays and one resolved charter set (domain/engine/settings.md, 8).
+/// Current settings own two set overlays and one resolved charter set.
 #[must_use]
 pub fn current_bound(limits: &crate::Limits) -> Option<u64> {
     let resolved = Map::<u32, Charter>::price(limits.tasks.charters)?.checked_add(
@@ -914,8 +913,7 @@ pub fn current_bound(limits: &crate::Limits) -> Option<u64> {
     set_bound(limits)?.checked_mul(2)?.checked_add(resolved)
 }
 
-/// One record's items and a whole set of replaced values, priced independently of the held heads
-/// (jig/docs/design/domain/engine/settings.md, 10).
+/// One record's items and a whole set of replaced values, priced independently of the held heads.
 #[must_use]
 pub fn revision_bound(limits: &crate::Limits) -> Option<u64> {
     set_bound(limits)?
@@ -926,8 +924,7 @@ pub fn revision_bound(limits: &crate::Limits) -> Option<u64> {
 
 /// The first start or a revision's largest write set, including its deployment
 /// header, one steady-state history erase, a list's account record, and room
-/// for startup's delegation saves and project charter erasures (domain/engine/settings-store.md, 1;
-/// domain/engine/settings-catalogue.md, 2; domain/engine/project-charters.md, 3 and 8).
+/// for startup's delegation saves and project charter erasures.
 #[must_use]
 pub fn writes_bound(limits: &crate::Limits) -> Option<u32> {
     let count = capacity(limits)?;
@@ -1014,7 +1011,7 @@ pub fn move_writes(limits: &crate::Limits) -> Option<u32> {
     limits.tasks.tasks.checked_mul(3)?.checked_add(release_writes(limits)?)
 }
 
-/// A project's own policy is never retained among current settings (domain/engine/settings.md, 2).
+/// A project's own policy is never retained among current settings.
 #[must_use]
 pub fn is_project_policy(setting: Setting) -> bool {
     match setting {

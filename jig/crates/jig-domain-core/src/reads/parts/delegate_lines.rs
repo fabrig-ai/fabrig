@@ -1,4 +1,4 @@
-//! Full lines for a gathering's parts ask (jig/docs/design/domain/engine/peers.md, 5.2).
+//! Full lines for a gathering's parts ask.
 
 use crate::{
     Core, Limits, documents,

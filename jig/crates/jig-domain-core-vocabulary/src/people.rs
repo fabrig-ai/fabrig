@@ -1,4 +1,4 @@
-//! The people child's values at the engine boundary (jig/docs/design/domain/engine/README.md, 3).
+//! The people child's values at the engine boundary.
 
 pub use jig_domain_people::{
     ADDRESS, Accepter, AccountChange, AccountHolder, AccountHostFailure, AccountHostWhy, AccountMoveWhy, AccountWhy,

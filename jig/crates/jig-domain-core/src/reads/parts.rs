@@ -1,4 +1,4 @@
-//! Per-answer connector asks and held load slots (jig/docs/design/domain/engine/views.md, 2).
+//! Per-answer connector asks and held load slots.
 //! A read's Pending owns its page; a watch also waits there, keeping the views child Making.
 
 use super::{Answer, Destination, EndedGroup, Pending, Range, Scope, TaskPage, Why};

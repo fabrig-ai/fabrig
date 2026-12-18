@@ -1,12 +1,9 @@
-//! Application parts of task rows (jig/docs/design/domain/engine/views.md, 2).
+//! Application parts of task rows.
 
 pub use jig_domain_contract::parts::{MadePart, PartAsk, PartFailure, PartsAsk, RowPart};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independent declared inputs of a part kind, domain/engine/views.md, 2"
-)]
+#[expect(clippy::struct_excessive_bools, reason = "independent declared inputs of a part kind")]
 pub struct PartInputs {
     pub line: bool,
     pub notes: bool,

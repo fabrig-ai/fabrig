@@ -1,5 +1,4 @@
-//! Connector judgements live only through the decision's hand-offs
-//! (jig/docs/design/domain/engine/vocabulary.md, 2.5).
+//! Connector judgements live only through the decision's hand-offs.
 
 use crate::{Output, engine::Request};
 use jig_domain_contract::{

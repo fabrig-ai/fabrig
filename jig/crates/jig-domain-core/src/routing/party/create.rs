@@ -1,5 +1,4 @@
-//! Party batches checked whole, then made together (jig/docs/design/domain/tasks/README.md, 4;
-//! jig/docs/design/domain/authority-checks.md, 1.4).
+//! Party batches checked whole, then made together.
 use crate::{
     Core, Limits,
     routing::{
@@ -308,8 +307,7 @@ fn new_task(
                     .ok_or(people::Refusal::Limit { which: people::LimitKind::Arithmetic })?
             }
             people::Dependency::Existing(task) => {
-                // Ended places are loaded at batch admission, after inputs and holdings
-                // (jig/docs/design/domain/tasks/README.md, 4).
+                // Ended places are loaded at batch admission, after inputs and holdings.
                 if (proposing || core.tasks.task(task).is_some())
                     && !core.reaches(
                         crate::admission::compound::PartyTask {
@@ -428,8 +426,7 @@ fn check_circle(
 }
 
 // The party batch still has local references here. Reserve the prospective
-// numbers only on refusal, and translate the exact circle in wait order
-// (client/domain/contract/answers.md, 1; domain/tasks/holds.md, 7).
+// numbers only on refusal, and translate the exact circle in wait order.
 fn cycle(batch: &[people::Member], first: u64, bound: u32) -> Result<Option<tasks::Circle>, people::Refusal> {
     let count = u32::try_from(batch.len()).expect("bounded batch");
     for start in 0..count {
@@ -579,8 +576,8 @@ fn executor(executor: people::TaskExecutor) -> tasks::Executor {
     }
 }
 
-/// The models a party's created task takes: its creator's role's in the project, whatever runs it
-/// (domain/authority.md, sections 3 and 6). A procedure keeps them too, though it names no model,
+/// The models a party's created task takes: its creator's role's in the project, whatever runs it.
+/// A procedure keeps them too, though it names no model,
 /// so that its agent delegates may: as with tools, only the goal judge empties a procedure's.
 fn given_models(core: &Core, project: u32, role: people::Role) -> tasks::Models {
     match core.authority.models(project, role.number()) {
@@ -641,8 +638,7 @@ fn budget(core: &Core, creation: &mut Creation) -> Result<Option<(u32, u64)>, pe
     Ok(None)
 }
 
-/// Per-member symbols stay in flights until their connector resolves the holdings
-/// (jig/docs/design/domain/tasks/holds.md, 2).
+/// Per-member symbols stay in flights until their connector resolves the holdings.
 pub(crate) fn symbols(batch: &[people::Member]) -> Box<[Box<[people::Symbol]>]> {
     let mut symbols = List::with_capacity(u32::try_from(batch.len()).expect("bounded party batch"));
     for member in batch {

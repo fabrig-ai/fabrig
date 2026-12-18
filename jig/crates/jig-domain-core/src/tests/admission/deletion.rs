@@ -1,4 +1,4 @@
-//! Core deletion decisions and kept-step recovery (jig/docs/design/domain/people/acts.md, 2).
+//! Core deletion decisions and kept-step recovery.
 use crate::engine::application;
 use crate::engine::{Peer, Request};
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};

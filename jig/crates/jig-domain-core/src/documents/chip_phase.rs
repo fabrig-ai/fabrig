@@ -1,4 +1,4 @@
-//! Nonrecursive chip facts (`client/domain/objects.md`, 3 and 5). Durable
+//! Nonrecursive chip facts. Durable
 //! lifecycle clocks remain distinct from best-effort engine receipt clocks.
 
 use crate::{Core, Limits, documents::Missing};

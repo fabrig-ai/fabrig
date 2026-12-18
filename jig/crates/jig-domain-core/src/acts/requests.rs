@@ -27,7 +27,7 @@ pub(crate) fn request(
         crate::settings::revisions::release_run(row, *again)?;
     }
     let (act, subject) = match op {
-        // An account request's check is its holder's, which people made (domain/authority-checks.md, 1.4).
+        // An account request's check is its holder's, which people made.
         Op::Restore { .. }
         | Op::Lift { .. }
         | Op::Measure { .. }

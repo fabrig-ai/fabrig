@@ -1,4 +1,4 @@
-//! Settings fits and the release revision belong to the start (jig/docs/design/domain/engine/restart.md, jig/docs/design/domain/engine/settings-store.md, 1).
+//! Settings fits and the release revision belong to the start.
 use crate::{Core, Limits, Output, Record, Write, engine::Request, settings, start::Failure};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Map, Queue};

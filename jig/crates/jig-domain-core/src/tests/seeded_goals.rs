@@ -1,4 +1,4 @@
-//! Application-made goals use their requester's money and identity (domain/authority.md, 6.3).
+//! Application-made goals use their requester's money and identity.
 use super::*;
 use crate::engine::{self, Class, Engine, Event, Peer, Request, application};
 use crate::test_access;

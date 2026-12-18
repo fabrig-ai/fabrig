@@ -1,5 +1,4 @@
-//! Task records, their projections, and the people entries they update
-//! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
+//! Task records, their projections, and the people entries they update.
 
 mod needs;
 

@@ -1,5 +1,4 @@
-//! Typed live documents, made on demand from the core's committed vocabulary
-//! (`client/domain/contract/documents.md` and `client/domain/contract/watches.md`, section 1; `domain/engine/views.md`).
+//! Typed live documents, made on demand from the core's committed vocabulary.
 //! No document is retained here, and this module neither delivers nor decides.
 //! `make` authenticates visibility from a supplied party number and copies only
 //! bounded text and lists. Its caller holds the answer until durable.
@@ -15,7 +14,7 @@
 //! endings. Core-aware constructors also join fenced best-effort observations;
 //! their engine receipt clocks are distinct from placement/adoption clocks.
 //! Retained failure and dependency explanations use exact task/activity reads.
-//! Closing chips name the connectors they wait on (domain/engine/views.md, 3). Effect
+//! Closing chips name the connectors they wait on. Effect
 //! descriptions, prices and counts remain in each connector's panel. Recurring wall
 //! schedules still require their schedule owner. `make_with_clock` projects
 //! host grace from monotonic deadlines; account deadlines carry their source wall.
@@ -72,7 +71,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{List, Wall};
 
 /// Make the current visible document without changing state or emitting effects.
-/// Clamp its window to the engine's rows (`client/domain/contract/watches.md`, 1.2).
+/// Clamp its window to the engine's rows.
 pub fn make(
     core: &Core,
     limits: &Limits,

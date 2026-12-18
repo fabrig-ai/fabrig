@@ -1,5 +1,5 @@
-//! Named run calls, turns and terminals routed to tasks, authority and the root
-//! (`domain/engine/vocabulary.md`, section 1.4 and `domain/engine/executors.md`). Delegation and preparation
+//! Named run calls, turns and terminals routed to tasks, authority and the root.
+//! Delegation and preparation
 //! are separate families so each route file stays under 1,500 lines.
 
 use super::{Call, Proposing};
@@ -1362,7 +1362,7 @@ pub(crate) fn named_amend(
     out
 }
 
-/// Resolve host omission before the whole amendment is admitted (domain/tasks/changes.md).
+/// Resolve host omission before the whole amendment is admitted.
 fn keep_spec_parameters(core: &Core, target: u64, mut amendment: tasks::Amendment, keep: bool) -> tasks::Amendment {
     if keep
         && let Some(spec) = &mut amendment.spec

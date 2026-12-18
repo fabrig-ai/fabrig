@@ -1,4 +1,4 @@
-//! Opaque subjects and pacing requests (`domain/engine/views.md`).
+//! Opaque subjects and pacing requests.
 //! The parent owns documents, authorization and each subject's meaning.
 
 pub use jig_domain_contract::parts::{End, Made};
@@ -21,7 +21,6 @@ pub enum Refusal {
 }
 
 /// A provisional retry, fenced by its attempt and activation turn.
-/// `client/domain/contract/watches.md`, section 1.3.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct TurnName {
     pub attempt: u64,
@@ -29,7 +28,7 @@ pub struct TurnName {
     pub retry: u32,
 }
 
-/// A call's opaque identity (`jig/docs/design/client/domain/contract/watches.md`, 1.3).
+/// A call's opaque identity.
 /// Compare only for equality. The same provider id in another issued completion
 /// or owner names a different call; none of these values is a routing number.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

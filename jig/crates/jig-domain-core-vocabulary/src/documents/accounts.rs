@@ -1,5 +1,5 @@
-//! The party's accounts (`client/domain/contract/documents.md`, 1; `domain/accounts.md`, sections 3 and 5).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! The party's accounts.
+//! Closed at once.
 
 use super::{DocumentLimits, Text, deployment::AccountState};
 use alloc::boxed::Box;
@@ -73,7 +73,7 @@ pub struct Accounts {
     pub readiness_cut: bool,
 }
 
-/// Whole fact labels and text beside their fixed-size values (domain/accounts-lists.md, 1).
+/// Whole fact labels and text beside their fixed-size values.
 pub fn facts_bound() -> Option<u64> {
     List::<AccountFactLine>::price(accounts::FACTS)?.checked_add(
         u64::from(accounts::FACTS)

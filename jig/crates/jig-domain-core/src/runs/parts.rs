@@ -1,4 +1,4 @@
-//! Parts kept between turns (jig/docs/design/domain/engine/executors-transcripts.md, 1).
+//! Parts kept between turns.
 use crate::engine::Request;
 use crate::engine::hosts::HostWork;
 use crate::{Core, CoreKey, CoreRecord, Key, Output, PartRecord, Record, Write, start};
@@ -45,7 +45,7 @@ impl Core {
             if self.calls.parts_full() {
                 // A full room never stops the run: its task's parts go and this
                 // one is acknowledged unkept, so a resume finds no answer for
-                // the cut turn and plans it afresh (domain/engine/executors-transcripts.md, 1).
+                // the cut turn and plans it afresh.
                 self.calls.retire_parts(key.task, None, &mut out);
             } else {
                 self.calls.insert_part(record.clone());

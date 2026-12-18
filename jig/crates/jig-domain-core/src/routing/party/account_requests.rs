@@ -1,5 +1,5 @@
-//! A party's account request between people and the accounts child (domain/people/acts.md, 1;
-//! domain/accounts.md, 3.3 and section 5): people admitted it from its holder, the child decides.
+//! A party's account request between people and the accounts child: people admitted it from its
+//! holder, the child decides.
 
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;

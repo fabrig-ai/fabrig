@@ -1,5 +1,4 @@
-//! Seeds for root-translated repair work and person tasks
-//! (jig/docs/design/domain/engine/vocabulary.md, 2.5).
+//! Seeds for root-translated repair work and person tasks.
 
 pub use jig_domain_contract::effects::{EffectDescription, EffectForm, EffectRefusal, OutboxOutcome, Recovery};
 pub use jig_domain_contract::lifecycle::{AdoptedParty, AdoptionRole, RestartStage};

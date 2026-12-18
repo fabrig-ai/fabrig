@@ -1,8 +1,7 @@
 //! Effect decisions and answer lifetimes belong to the core. Descriptions,
-//! facts and outbox payloads belong to their numbered connectors
-//! (`domain/engine/vocabulary.md`, 1.3, and `domain/engine/executors-tools.md`, 1; `domain/connectors-effects.md`, 1.4–1.5).
+//! facts and outbox payloads belong to their numbered connectors.
 //! Projection origins use current project grants and requirements, with no
-//! task debit (`domain/authority.md`, 6; `domain/connectors.md`, 8).
+//! task debit.
 //!
 //! | State | Event | Next state | Emits |
 //! | --- | --- | --- | --- |
@@ -34,7 +33,7 @@ use jig_domain_contract as contract;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Id, List, Map, Queue, ReplyTo, Token, Wall};
 
-/// Pending connector effects and resources (jig/docs/design/domain/engine/state.md, 2).
+/// Pending connector effects and resources.
 #[derive(Hash, Debug)]
 pub(crate) struct Effects {
     adoptions: Map<resources::Key, resources::Adoption>,
@@ -1077,7 +1076,7 @@ fn discard_origin(core: &mut Core, origin: &EffectOrigin) {
 }
 
 /// Slots apply only to resources the hub knows are held. Shared resources use
-/// their connector's declared recovery protocol instead (`domain/tasks/holds.md`, 3).
+/// their connector's declared recovery protocol instead.
 fn held_resources(core: &Core, description: &connector::EffectDescription) -> Box<[tasks::Name]> {
     let count = u32::try_from(description.effect.additional.len()).expect("bounded effect resources");
     let mut names = List::with_capacity(count.checked_add(1).expect("effect resources fit"));
@@ -1774,8 +1773,8 @@ impl Core {
         self.effects.reply_key(entry)
     }
 
-    /// Earliest absolute wall time among retained effect reply rights
-    /// (`domain/engine/vocabulary.md`, 1.4). Stale rights remain visible until the
+    /// Earliest absolute wall time among retained effect reply rights.
+    /// Stale rights remain visible until the
     /// answer timer consumes them; this query changes nothing.
     #[must_use]
     pub fn effect_deadline(&self) -> Option<Wall> {

@@ -1,4 +1,4 @@
-//! Named calls retained by live runs (`jig/docs/design/domain/engine/vocabulary.md`, section 1 and `jig/docs/design/domain/engine/executors.md`).
+//! Named calls retained by live runs.
 use crate::{
     CallKey, CallPart, CallRecord, CallReplay, Core, CoreKey, Counters, Family, Key, Limits, Output, PartKey,
     PartRecord, Settled, SettledCall, Write, engine::Request, fresh, start,
@@ -8,7 +8,7 @@ use core::ops::Bound::{Excluded, Unbounded};
 use jig_domain_link::KeptPart;
 use skein_lib::{List, Map, Queue, Set, length::len_u64};
 
-/// The route that continues a pending named call (`jig/docs/design/domain/engine/executors-tools.md`, 1).
+/// The route that continues a pending named call.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum CallHolder {
     Routed,
@@ -17,7 +17,7 @@ pub(crate) enum CallHolder {
     DecidedProposal(u64),
 }
 
-/// Named call places, answers and parts retained between turns (`jig/docs/design/domain/engine/state.md`, 2).
+/// Named call places, answers and parts retained between turns.
 #[derive(Hash, Debug)]
 pub struct Calls {
     pending: Map<CallKey, CallHolder>,
@@ -211,7 +211,7 @@ impl Calls {
 
     /// Whether a named call can proceed or replay its retained answer.
     /// Pending calls wait; new calls share the configured record bound with
-    /// each other alone, never with kept parts (domain/engine/executors-transcripts.md, 1).
+    /// each other alone, never with kept parts.
     #[must_use]
     fn call_room(&self, key: CallKey) -> bool {
         !self.pending.contains_key(&key) && (self.call_parts.contains_key(&key) || self.call_places_available())
@@ -244,7 +244,7 @@ impl Calls {
         assert!(prior == Ok(None), "named call {key:?} takes its pending place once");
     }
 
-    /// Continue the same place, without readmitting the name (executors-tools.md, 1).
+    /// Continue the same place, without readmitting the name.
     pub(crate) fn handoff_call(&mut self, key: CallKey, from: CallHolder, to: CallHolder) {
         let Some(owner) = self.pending.get_mut(&key) else {
             unreachable!("named call {key:?} holds a pending place for handoff from {from:?}")

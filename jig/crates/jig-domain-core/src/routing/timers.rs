@@ -1,4 +1,4 @@
-//! Child timers and deployment headers (jig/docs/design/domain/engine/vocabulary.md, 1.1 and jig/docs/design/domain/engine/restart.md).
+//! Child timers and deployment headers.
 use crate::{Core, Record, Timer};
 use skein_lib::{Duration, Time, Wall};
 
@@ -116,7 +116,7 @@ impl Core {
         !self.inspection_timer_withheld(timer) && (!timer.new_work() || (self.start_opened() && new_work))
     }
 
-    /// The deployment row this decision writes, if any (domain/engine/decisions.md, 1.4).
+    /// The deployment row this decision writes, if any.
     #[must_use]
     pub(crate) fn decision_header(&mut self, wrote: bool) -> Option<Record> {
         let marked = self.watches.take_ended_change();

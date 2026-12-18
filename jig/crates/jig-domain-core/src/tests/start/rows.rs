@@ -1,4 +1,4 @@
-//! Stored core rows load independently of admission (domain/engine/restart.md).
+//! Stored core rows load independently of admission.
 #![expect(clippy::disallowed_macros, reason = "dynamic unit fixtures exercise stored collection boundaries")]
 use crate::tests::new_core;
 use crate::{

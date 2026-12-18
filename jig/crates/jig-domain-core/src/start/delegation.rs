@@ -1,4 +1,4 @@
-//! Delegation brought by a release (jig/docs/design/domain/engine/settings-store.md, 1).
+//! Delegation brought by a release.
 use crate::{Core, CoreRecord, Key, Limits, Output, Record, Write, admission::policy, engine::Request, settings};
 use alloc::boxed::Box;
 use jig_domain_authority::{Executor, Policy};

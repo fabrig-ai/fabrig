@@ -1,4 +1,4 @@
-//! Bounded words from the task's wait records (jig/docs/design/domain/tasks/lifecycle-holds.md, 1).
+//! Bounded words from the task's wait records.
 
 use super::Agenda;
 use crate::{

@@ -1,4 +1,4 @@
-//! Construction-time connector kinds (jig/docs/design/domain/engine/vocabulary.md, 2.1).
+//! Construction-time connector kinds.
 use alloc::boxed::Box;
 use jig_domain_contract::{Connector, Declaration, StartProblem};
 use jig_domain_tasks as tasks;

@@ -1,4 +1,4 @@
-//! Taking the outcomes of a task's waits (jig/docs/design/domain/engine/waits.md, 5).
+//! Taking the outcomes of a task's waits.
 
 mod idle;
 mod words;
@@ -412,7 +412,7 @@ fn is_question(wait: &Wait) -> bool {
 }
 
 /// What this alarm takes; resource queues, stalls and procedures' clocks
-/// have other owners (jig/docs/design/domain/engine/waits.md, 5).
+/// have other owners.
 fn dispatch(core: &Core, wait: &Wait, moving: Option<Wall>, may_hold: bool) -> Option<Outcome> {
     let (at, action) = match (wait.kind, &wait.object, wait.bound) {
         (WaitKind::News | WaitKind::Host | WaitKind::Account, _, Bound::At { at, then: AtBound::Hold }) if may_hold => {
@@ -472,7 +472,7 @@ fn pass_question(core: &mut Core, env: &Env<Limits>, asker: u64, question: u64, 
 }
 
 /// A meeting must not outrun this question's bound, even when an input
-/// arrives before the timer pass (jig/docs/design/domain/tasks/deferrals.md, 4).
+/// arrives before the timer pass.
 pub(crate) fn pass_before_meeting(
     core: &mut Core,
     env: &Env<Limits>,

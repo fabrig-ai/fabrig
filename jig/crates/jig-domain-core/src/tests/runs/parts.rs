@@ -1,4 +1,4 @@
-//! Run preparation chooses instructions and messages for its reasons (jig/docs/design/domain/engine/executors.md, 1).
+//! Run preparation chooses instructions and messages for its reasons.
 use super::briefs::{SERVING, assert_no_claim, plan_fixture, section, tree_core_with_sections};
 use crate::engine::{Peer, Request};
 use crate::routing::run::{

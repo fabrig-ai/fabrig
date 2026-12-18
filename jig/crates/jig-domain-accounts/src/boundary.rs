@@ -8,24 +8,24 @@ use skein_lib::{Duration, Time, Token, Wall};
 /// Maximum address bytes in an account sign-in answer.
 pub const ADDRESS: u32 = 2_048;
 
-/// Accounts on the component's terms (protocol/llm.md, 5.2), and what runs' agents
-/// notice (domain/accounts-sources.md, 2): a generation unauthorized; a source limited until
+/// Accounts on the component's terms, and what runs' agents
+/// notice: a generation unauthorized; a source limited until
 /// its reset, or, with none, until its holder resumes it; a source refused, with the
 /// provider's code and reason; a run failed because its source turned limited or
 /// refused. The component and a notice name a source by its number, the grant's, in
 /// the field named `account`; the child finds its account. The store's records are
 /// restored before `Want`, which starts the child.
 ///
-/// A party's sign-in at an LLM provider and sign-out of a signed-in source (accounts.md,
-/// section 5) come for the holder people admitted them for (3.2), with the request's token,
+/// A party's sign-in at an LLM provider and sign-out of a signed-in source come for the
+/// holder people admitted them for, with the request's token,
 /// which the child echoes in its answer and in a sign-in's end. The component's sign-in,
 /// failure and sign-out name the source by the number the child gave it: `SignedIn` carries the
-/// provider's subject and display name, `declined` when plan usage was declined (providers.md,
-/// 2.2); `SignedOut` says the record is revoked and forgotten, `confirmed` when the provider
-/// confirmed the revocation (2.3).
+/// provider's subject and display name, `declined` when plan usage was declined; `SignedOut`
+/// says the record is revoked and forgotten, `confirmed` when the provider
+/// confirmed the revocation.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Event {
-    /// Close project rows (jig/docs/design/domain/accounts-uses.md, 1.2).
+    /// Close project rows.
     ForgetProject {
         project: u32,
     },
@@ -44,7 +44,7 @@ pub enum Event {
         failure: crate::ReadFailure,
         at: Wall,
     },
-    /// A run's program reports a usage window through its live source (domain/accounts-lists.md, 1).
+    /// A run's program reports a usage window through its live source.
     UsageRead {
         read: u64,
         outcome: jig_domain_link::UsageOutcome,
@@ -53,7 +53,7 @@ pub enum Event {
         source: u32,
         window: jig_domain_link::UsageWindow,
     },
-    /// A usable host login reports through its live program source (domain/accounts-lists.md, 1).
+    /// A usable host login reports through its live program source.
     ProgramSaid {
         name: Box<[u8]>,
         email: Box<[u8]>,
@@ -111,7 +111,7 @@ pub enum Event {
         source: u32,
         address: Box<[u8]>,
     },
-    /// The driver took the pasted address (protocol/llm.md, 5.2).
+    /// The driver took the pasted address.
     Finishing {
         source: u32,
     },
@@ -219,11 +219,11 @@ pub enum ToComponent {
     Close,
 }
 
-/// What the child asks of the component for a party's sign-in and sign-out (protocol/llm.md,
-/// 5.2), each naming a source by the number the child gives it.
+/// What the child asks of the component for a party's sign-in and sign-out, each naming a
+/// source by the number the child gives it.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Signing {
-    /// Withdraw and read the latest record for a move (accounts.md, section 6).
+    /// Withdraw and read the latest record for a move.
     Withdraw {
         source: u32,
         display: Box<[u8]>,
@@ -265,22 +265,22 @@ pub enum Signing {
         source: u32,
         provider: u32,
     },
-    /// Hand the sign-in the address its person pasted, named by its held number (protocol/llm.md, 5.2).
+    /// Hand the sign-in the address its person pasted, named by its held number.
     Redirected {
         source: u32,
         carried: u64,
     },
-    /// Cancel a sign-in under way, including at close (protocol/llm.md, 5.2).
+    /// Cancel a sign-in under way, including at close.
     CancelSignIn {
         source: u32,
     },
     /// Revoke the source's record at its provider and forget it: a party's sign-out, or a
-    /// sign-in refused (accounts.md, 3.3).
+    /// sign-in refused.
     SignOut {
         source: u32,
     },
     /// A renewal replaced the source by another: forget its record, revoking its refresh token
-    /// where the provider issued the renewal another client id (accounts.md, 3.3).
+    /// where the provider issued the renewal another client id.
     Replaced {
         source: u32,
         by: u32,
@@ -298,7 +298,7 @@ pub enum Answer {
         source: u32,
     },
     /// Withdrawn and read; the protocol layer hands its bytes to the asking client beside
-    /// this answer. Written names the move's own number (accounts.md, section 6).
+    /// this answer. Written names the move's own number.
     MovingOut {
         account: u32,
         number: u32,
@@ -330,7 +330,7 @@ pub enum Answer {
         address: Box<[u8]>,
     },
     /// A signed-in source is removed; a program keeps its declaration. Unconfirmed, its holder disconnects the
-    /// application in the provider's settings (providers.md, 2.3); failed program hosts are named.
+    /// application in the provider's settings; failed program hosts are named.
     SignedOut {
         confirmed: bool,
         failed_hosts: Box<[ProgramHost]>,
@@ -340,7 +340,7 @@ pub enum Answer {
     },
 }
 
-/// How a party's sign-in ended (accounts.md, 3.3), a fact for the accounts' watch.
+/// How a party's sign-in ended, a fact for the accounts' watch.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Ended {
     pub request: Token,
@@ -360,7 +360,7 @@ pub struct Pending {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum End {
-    /// A new account, with the signed-in source; declined, the source is refused (section 5).
+    /// A new account, with the signed-in source; declined, the source is refused.
     Made {
         account: u32,
         declined: bool,
@@ -380,7 +380,7 @@ pub enum End {
 }
 
 /// What the child asks of its parent. A save or an erase is part of the decision that makes
-/// the change (domain/engine/decisions.md, 1.6): each account and source the child makes, removes or whose hold
+/// the change: each account and source the child makes, removes or whose hold
 /// changes, and the counter whenever it moves.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Request {
@@ -429,7 +429,7 @@ pub enum Request {
     Closed,
 }
 
-/// A source-owned deadline (domain/accounts-sources.md, 2; domain/engine/decisions.md, 1.4).
+/// A source-owned deadline.
 /// Scheduling uses `at`; documents and stored resets retain `wall` exactly.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Deadline {
@@ -437,7 +437,7 @@ pub struct Deadline {
     pub wall: Wall,
 }
 
-/// Secret-free source state (domain/engine/README.md, section 6; domain/accounts-sources.md, 2):
+/// Secret-free source state:
 /// limited until a time, or, with none, until its holder resumes it; refused until its
 /// holder acts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -486,13 +486,13 @@ pub enum Change {
     ReadLists {
         provider: u32,
     },
-    /// Finish a sign-in with its person's pasted address, named by its held number (accounts.md, section 5).
+    /// Finish a sign-in with its person's pasted address, named by its held number.
     FinishSignIn {
         source: u32,
         carried: u64,
         by: u64,
     },
-    /// Move the account's signed-in source out (accounts.md, section 6).
+    /// Move the account's signed-in source out.
     MoveOut {
         account: u32,
     },

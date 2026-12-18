@@ -1,5 +1,4 @@
-//! Task continuations and root-numbered notices
-//! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
+//! Task continuations and root-numbered notices.
 
 use crate::{Core, Limits};
 use alloc::boxed::Box;

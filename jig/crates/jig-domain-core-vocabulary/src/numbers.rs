@@ -1,4 +1,4 @@
-//! Deployment numbers owned by the core (domain/engine/README.md, 3, and domain/engine/decisions.md, 1.4; domain/model.md, 6.1).
+//! Deployment numbers owned by the core.
 
 use crate::{
     CoreRecord, Record, Write,
@@ -8,7 +8,7 @@ use skein_lib::Wall;
 
 /// Core to store, then store to core at startup: one fixed-size deployment
 /// header with allocated high-water marks. Every writing decision saves it
-/// atomically with its other rows (domain/engine/decisions.md, 1.1 and 1.4).
+/// atomically with its other rows.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Deployment {
     /// Shell-supplied identity committed on the deployment's first start and restored thereafter;
@@ -39,7 +39,7 @@ pub struct Deployment {
     pub commits: u64,
     /// Largest seeded or allocated project number.
     pub projects: u64,
-    /// The longest restart wait still kept (domain/engine/restart.md, 5).
+    /// The longest restart wait still kept.
     pub restart_wait_ms: Option<u64>,
     /// Each recorded wait kind's first observation.
     pub wait_floors: Option<WaitFloors>,
@@ -60,7 +60,7 @@ impl Deployment {
 }
 
 /// Core-selected counter for `fresh`; each is a separate checked `u64` high-water
-/// mark, not a channel token or child-owned handle (domain/engine/decisions.md, 1.4).
+/// mark, not a channel token or child-owned handle.
 /// Selecting a family is pure; allocating it dirties the journal header.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Family {
@@ -151,7 +151,7 @@ impl Counters {
     }
 
     /// The bootstrap header cannot be written until the core's live load has
-    /// established whether a durable header already exists (domain/engine/restart.md).
+    /// established whether a durable header already exists.
     pub fn begin_start(&mut self) {
         self.header = Header::Loading;
     }
@@ -255,7 +255,7 @@ pub fn fresh(counters: &mut Counters, family: Family) -> Option<u64> {
 }
 
 impl Counters {
-    /// Number a writing decision and construct its deployment row (domain/engine/decisions.md, 1.4).
+    /// Number a writing decision and construct its deployment row.
     #[must_use]
     pub fn commit_header(&mut self) -> Write {
         Write::Save(self.commit_record())

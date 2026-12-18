@@ -1,4 +1,4 @@
-//! Project charter retention (jig/docs/design/domain/engine/project-charters.md, 2–4 and 8).
+//! Project charter retention.
 
 use crate::engine::application;
 use crate::engine::{Peer, Request};

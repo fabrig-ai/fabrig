@@ -1,16 +1,16 @@
 use skein_lib::Duration;
 
-/// Open terminal watches per party (terminal-login.md, 2).
+/// Open terminal watches per party.
 pub const TERMINALS: u32 = 4;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Limits {
     pub accounts: u32,
-    /// Accounts one holder keeps, the deployment or a party; at most `accounts` (accounts.md, 3.6).
+    /// Accounts one holder keeps, the deployment or a party; at most `accounts`.
     pub holder_accounts: u32,
     /// Sources one account keeps, in its holder's order.
     pub sources: u32,
-    /// Lifetime program names, retired names included (domain/accounts-sources.md, 1).
+    /// Lifetime program names, retired names included.
     pub program_names: u32,
     /// Hosts a program sign-out can await; at most `PROGRAM_HOSTS`.
     pub program_hosts: u32,
@@ -20,7 +20,7 @@ pub struct Limits {
     pub backoff_base: Duration,
     pub backoff_max: Duration,
     pub retry: Duration,
-    /// How long a move out waits for Written after its answer (protocol/limits.md).
+    /// How long a move out waits for Written after its answer.
     pub move_deadline: Duration,
     pub spent_attention: Duration,
     pub facts: u32,

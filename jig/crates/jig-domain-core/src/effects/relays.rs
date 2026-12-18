@@ -1,4 +1,4 @@
-//! Committed offers bound the run's unread inbox (domain/tasks/inbox.md, 1; domain/engine/executors.md, 4).
+//! Committed offers bound the run's unread inbox.
 use crate::{Core, PendingRelay, engine::hosts::HostWork};
 
 pub(crate) fn room(core: &Core, task: u64, most: u32) -> bool {

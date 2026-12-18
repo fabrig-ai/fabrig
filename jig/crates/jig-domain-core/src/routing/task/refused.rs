@@ -1,5 +1,4 @@
-//! Refused task continuations and their party or named-call answers
-//! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
+//! Refused task continuations and their party or named-call answers.
 
 use crate::engine::application;
 use crate::engine::{Peer, Request};

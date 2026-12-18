@@ -1,4 +1,4 @@
-//! Delegation brought to stored settings and live work (jig/docs/design/domain/engine/settings-store.md, 1).
+//! Delegation brought to stored settings and live work.
 use super::links::link_writes;
 use crate::tests::*;
 use crate::{

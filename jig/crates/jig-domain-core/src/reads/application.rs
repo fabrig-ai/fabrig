@@ -1,4 +1,4 @@
-//! In-process reads for the application (jig/docs/design/domain/engine/peers.md, 1).
+//! In-process reads for the application.
 use crate::{
     Core,
     engine::application::{AccountChoice, AnswerableQuestion, CharterBase, Facts, Read, StandingTask},

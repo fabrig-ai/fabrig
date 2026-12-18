@@ -1,4 +1,4 @@
-//! Settings entrances for measured charter room (jig/docs/design/domain/engine/peers.md, 5.1).
+//! Settings entrances for measured charter room.
 use super::{Edit, Item, Setting, catalogue, charter_room::Refusal, charters, check, returns};
 use crate::{Core, Limits};
 use skein_lib::List;

@@ -1,5 +1,5 @@
-//! Public offers and payer readiness (client/domain/contract/documents.md, 1, and client/domain/contract/watches.md, 1.1).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Public offers and payer readiness.
+//! Closed at once.
 
 use crate::{
     Core, Limits,
@@ -116,8 +116,7 @@ fn readiness(core: &Core, payer: tasks::Payer, provider: u32) -> (Readiness, boo
 }
 
 impl Core {
-    /// An account's current list narrows catalogue models; held names without a row stay usable
-    /// (jig/docs/design/domain/accounts-lists.md, 1, and jig/docs/design/domain/accounts-uses.md, 1.3).
+    /// An account's current list narrows catalogue models; held names without a row stay usable.
     pub(crate) fn account_allows(&self, account: u32, model: &crate::Model) -> bool {
         for number in 1..=tasks::MODELS {
             let Some(value) = self.settings.current().value(crate::settings::Setting::Model(number)) else { continue };
@@ -135,8 +134,7 @@ impl Core {
         true
     }
 
-    /// The offer for `payer` in `project`, in catalogue number order
-    /// (jig/docs/design/domain/engine/views.md, 1).
+    /// The offer for `payer` in `project`, in catalogue number order.
     #[must_use]
     pub fn offer(&self, payer: tasks::Payer, project: u32, models: tasks::Models) -> List<Offered> {
         let coverage = self.account_coverage(payer, Some(project));
@@ -220,8 +218,7 @@ impl Core {
         result
     }
 
-    /// Whether `model` has an account usable for `payer`, on a connected host
-    /// (jig/docs/design/domain/accounts-uses.md, 1.3).
+    /// Whether `model` has an account usable for `payer`, on a connected host.
     pub(crate) fn model_readiness(
         &self,
         payer: tasks::Payer,

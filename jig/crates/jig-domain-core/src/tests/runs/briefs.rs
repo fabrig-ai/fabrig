@@ -1,4 +1,4 @@
-//! A preparation's connector port (jig/docs/design/domain/engine/briefs.md, 1.4).
+//! A preparation's connector port.
 
 use crate::engine::Peer;
 use crate::engine::application;

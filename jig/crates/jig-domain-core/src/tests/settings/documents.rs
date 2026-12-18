@@ -1,4 +1,4 @@
-//! Charter document bounds at start, change and restart (domain/engine/settings.md, 9).
+//! Charter document bounds at start, change and restart.
 use crate::settings::{Changed, Current, Edit, Failure, Fault, Item, Record, Setting, Value};
 use crate::tests::new_core;
 use crate::tests::*;
@@ -218,7 +218,7 @@ fn document_faults(limits: &Limits) -> [(people::SettingMember, people::SettingR
     ]
 }
 
-/// Parts own their struct, instructions and joining blank line (protocol/limits.md).
+/// Parts own their struct, instructions and joining blank line.
 #[test]
 fn charter_parts_own_their_instructions_and_joining_blank_lines() {
     let mut charter = config(1).defaults.charters[0].clone();

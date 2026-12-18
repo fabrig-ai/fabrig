@@ -1,5 +1,4 @@
 //! Frame watches signal project period changes; rereads keep each project's own period.
-//! `client/domain/contract/reads.md`, 1, and `client/domain/contract/watches.md`, 1.1–1.2; `domain/engine/views.md`.
 
 use crate::engine::application;
 use crate::engine::{Peer, Request};

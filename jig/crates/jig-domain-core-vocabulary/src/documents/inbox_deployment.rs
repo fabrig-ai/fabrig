@@ -1,6 +1,6 @@
-//! Party pages (`client/domain/pages.md`, sections 3 and 4;
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
-//! `client/domain/contract/documents.md` and `client/domain/contract/watches.md`, 1.1). Entries are bounded cache views;
+//! Party pages.
+//! Closed at once.
+//! Entries are bounded cache views;
 //! needs count all live task projections across the party's projects. Reply
 //! read positions and stored inbox rows are supplied by their owners.
 
@@ -121,7 +121,7 @@ pub const INBOX_NOT_SERVED_BYTES: u64 = 1 + 3 + 4 + 16 * (3 + 4 + 4);
 /// Inbox's fixed fields, maximum continuation cursor, and `DeliveryValue` tag.
 pub const INBOX_HEADER_BYTES: u64 = 77;
 
-/// Admission window (client/domain/contract/cards.md, 3).
+/// Admission window.
 #[must_use]
 pub fn inbox_rows(limits: &crate::Limits) -> Option<u32> {
     inbox_rows_with_parts(limits, 0)

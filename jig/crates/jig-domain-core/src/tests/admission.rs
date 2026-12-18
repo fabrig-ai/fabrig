@@ -15,7 +15,7 @@ mod visibility;
 fn asking_calls_require_the_asking_family() {
     use crate::tests::*;
 
-    // The asking and read bits (jig/docs/design/domain/authority.md, 3).
+    // The asking and read bits.
     const ASK: u64 = 2048;
     const READ: u64 = 512;
     const TASK: u64 = 1;

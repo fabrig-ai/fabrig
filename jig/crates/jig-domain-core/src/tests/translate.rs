@@ -1,4 +1,4 @@
-//! Authority translations preserve the child values (jig/docs/design/domain/authority.md, 2–4).
+//! Authority translations preserve the child values.
 use crate::{tests::*, translate as values};
 
 fn people_pattern(open: bool) -> people::Pattern {

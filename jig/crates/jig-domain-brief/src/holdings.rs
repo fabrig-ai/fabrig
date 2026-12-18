@@ -1,4 +1,4 @@
-//! Whole connector holding lines and their offers (jig/docs/design/domain/engine/briefs.md, 1.5).
+//! Whole connector holding lines and their offers.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer, len_u64};
 

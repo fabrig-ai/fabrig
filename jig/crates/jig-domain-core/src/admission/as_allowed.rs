@@ -1,4 +1,4 @@
-//! Resolve a batch against its funder's remaining allotment (domain/authority-budgets.md, 1).
+//! Resolve a batch against its funder's remaining allotment.
 use crate::{Core, Delegate};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;

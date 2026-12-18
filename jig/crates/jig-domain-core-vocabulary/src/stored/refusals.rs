@@ -1,4 +1,4 @@
-//! Read the refusal in a call record without changing its retained part (jig/docs/design/domain/operations.md, 5).
+//! Read the refusal in a call record without changing its retained part.
 use super::CallPart;
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{Refused, Why};

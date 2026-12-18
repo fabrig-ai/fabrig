@@ -1,5 +1,4 @@
-//! One serialized walk for deletion and retention
-//! (jig/docs/design/protocol/store/growth.md, 1.1; retention.md, 5–6).
+//! One serialized walk for deletion and retention.
 mod retention;
 use crate::engine::Request;
 use crate::engine::store as engine_store;
@@ -10,7 +9,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, Queue, Time, Token};
 
-/// One hour after the last pass ends (protocol/store/retention.md, 5).
+/// One hour after the last pass ends.
 pub(crate) const RETENTION_EVERY: Duration = Duration::from_secs(3600);
 
 #[derive(Hash, Debug)]

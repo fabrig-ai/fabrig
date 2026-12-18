@@ -1,10 +1,10 @@
 //! Volatile party inbox projections from the task child's durable rows.
-//! The core routes these sibling facts on save and restore (domain/engine/vocabulary.md, 1.4).
+//! The core routes these sibling facts on save and restore.
 
 use crate::Limits;
 
-/// Inbox words, role-routed proposals and four scalar references
-/// (jig/docs/design/protocol/limits.md). An escalation waits only while
+/// Inbox words, role-routed proposals and four scalar references.
+/// An escalation waits only while
 /// held, when the person task's address and offer are not answerable.
 pub fn waiting_capacity(limits: &Limits) -> Option<u32> {
     u32::try_from(waiting_requirement(limits)).ok()

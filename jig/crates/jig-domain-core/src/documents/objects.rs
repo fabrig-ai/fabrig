@@ -1,6 +1,6 @@
-//! Decision objects and retained rows (`client/domain/objects.md`, sections 4–8;
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
-//! `client/domain/pages.md`, 5.2). Store readers supply retained rows. Routing
+//! Decision objects and retained rows.
+//! Closed at once.
+//! Store readers supply retained rows. Routing
 //! trails and before/after history require those store rows; no trail is cached.
 
 pub use jig_domain_core_vocabulary::documents::objects::*;
@@ -790,7 +790,7 @@ pub(super) fn retained_amendment(limits: &Limits, change: &tasks::Amendment) -> 
     })
 }
 
-/// Convert a held phase (domain/tasks/lifecycle.md, 12.2).
+/// Convert a held phase.
 pub fn hold_from_row(limits: &Limits, value: &tasks::HoldRow) -> Result<HoldLine, Missing> {
     let tasks::Held { was, why, source } = &value.held;
     Ok(HoldLine {

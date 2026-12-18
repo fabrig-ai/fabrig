@@ -10,8 +10,7 @@ use skein_lib::List;
 use crate::{Core, translate};
 
 impl Core {
-    /// An address supplied from outside the core names a held identity
-    /// (jig/docs/design/domain/engine/decisions.md, 1.1).
+    /// An address supplied from outside the core names a held identity.
     pub(crate) fn amendment_person(&self, amendment: &tasks::Amendment) -> Result<(), tasks::Refusal> {
         if let Some(tasks::AddressChange { address: tasks::PersonAddress::Person(person), .. }) = amendment.addressed
             && self.people.identity(person).is_none()
@@ -33,7 +32,7 @@ impl Core {
     }
 
     /// The models a task keeps through an amendment of its authority, which names none; none for
-    /// an unknown task, which the amendment's admission refuses (domain/authority.md, section 3).
+    /// an unknown task, which the amendment's admission refuses.
     #[must_use]
     pub(crate) fn kept_models(&self, task: u64) -> tasks::Models {
         match self.tasks.task(task) {
@@ -42,8 +41,7 @@ impl Core {
         }
     }
 
-    /// A task-origin amendment's authority keeps its target's models, as it names none
-    /// (domain/authority.md, section 3).
+    /// A task-origin amendment's authority keeps its target's models, as it names none.
     pub(crate) fn keep_models(&self, target: u64, amendment: &mut tasks::Amendment) {
         if let Some(authority) = &mut amendment.authority {
             authority.models = self.kept_models(target);
@@ -51,8 +49,7 @@ impl Core {
     }
 
     /// A proposed action keeps the models its proposer names none of: a batch's members take the
-    /// proposer's, an amendment or a widening keeps its task's, and an effect's needs name none
-    /// (domain/authority.md, sections 3 and 5).
+    /// proposer's, an amendment or a widening keeps its task's, and an effect's needs name none.
     pub(crate) fn keep_proposal_models(&self, proposer: u64, action: &mut tasks::ProposalAction) {
         match action {
             tasks::ProposalAction::Batch(batch) => {
@@ -272,8 +269,7 @@ pub(crate) fn spec(value: people::Spec, limits: &tasks::Limits) -> Option<tasks:
 }
 
 /// A party's given authority in the task vocabulary, with the models the task takes: a party names
-/// none, so a created task takes its creator's role's and an amended one keeps its own
-/// (domain/authority.md, sections 3 and 6).
+/// none, so a created task takes its creator's role's and an amended one keeps its own.
 pub(crate) fn granted(
     value: people::Authority,
     models: tasks::Models,

@@ -1,4 +1,4 @@
-//! Dense holder and source order (domain/accounts-sources.md, 1, and domain/accounts.md, 5).
+//! Dense holder and source order.
 use crate::{Domain, Holder, Request, Stored};
 use skein_lib::{List, Map, Queue};
 

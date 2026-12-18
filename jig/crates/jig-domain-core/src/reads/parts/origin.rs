@@ -1,4 +1,4 @@
-//! A work origin's private display words (jig/docs/design/domain/engine/peers.md, 5.2).
+//! A work origin's private display words.
 
 use crate::{Core, Key, Record, engine::store};
 use alloc::boxed::Box;

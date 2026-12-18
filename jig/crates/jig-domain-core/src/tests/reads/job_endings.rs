@@ -1,4 +1,4 @@
-//! Job payloads belong to procedures, not documents (jig/docs/design/client/domain/contract/documents.md, 7).
+//! Job payloads belong to procedures, not documents.
 use crate::documents::task_tree::ending;
 use crate::tests::{Ending, ResultValue, Text, Wall, tasks, watch_core};
 

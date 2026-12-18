@@ -1,4 +1,4 @@
-//! Channel-local pause asks and observations (domain/engine/workers.md, 5–6).
+//! Channel-local pause asks and observations.
 use super::*;
 use jig_domain_link::{JobBound, JobKind, PauseMode, PauseState};
 

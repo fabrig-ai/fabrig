@@ -1,4 +1,4 @@
-//! Owner settings decisions, atomic with their keyed answer (domain/engine/settings.md, 2).
+//! Owner settings decisions, atomic with their keyed answer.
 mod project_policy;
 
 use crate::engine::{Peer, Request, application};
@@ -54,7 +54,7 @@ fn start_at(
     result
 }
 
-/// Build the one item from current state before keyed owner admission (domain/engine/settings-catalogue.md, 1).
+/// Build the one item from current state before keyed owner admission.
 pub(crate) fn model_start(
     core: &mut Core,
     env: &Env<Limits>,
@@ -165,7 +165,7 @@ pub(crate) fn admitted(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
     };
     routed.work.push(Work::People(people::Event::Decided { request, outcome }));
 }
-/// An out-of-shape refusal (domain/engine/settings.md, 2): `at` is the position in
+/// An out-of-shape refusal: `at` is the position in
 /// `items` of the last item naming `failure.setting`, or 0 when none does.
 pub(crate) fn malformed_refusal(items: &[s::Item], failure: s::Failure) -> people::Refusal {
     malformed_at(s::returns::position_of(items, failure.setting).unwrap_or(0), failure)
@@ -844,12 +844,12 @@ fn keep_set(core: &mut Core, proposer: people::Proposer, number: u64, pending: b
     core.touch_settings();
 }
 
-/// Counts decided by an owner's move (domain/engine/settings.md, 4).
+/// Counts decided by an owner's move.
 pub(crate) struct Moved {
     pub moved: u32,
     pub stayed: u32,
 }
-/// An owner's move of a held revision (domain/engine/settings.md, 4).
+/// An owner's move of a held revision.
 pub(crate) fn move_to_newest(
     core: &mut Core,
     env: &Env<Limits>,
@@ -1048,7 +1048,7 @@ pub(crate) fn propose_run(
     Queue::uncapped()
 }
 
-/// The same change commits a party's or a task's owner-approved set (domain/engine/settings-proposals.md, 1).
+/// The same change commits a party's or a task's owner-approved set.
 pub(crate) fn accept(
     core: &mut Core,
     env: &Env<Limits>,

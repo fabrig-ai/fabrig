@@ -1,5 +1,4 @@
-//! Revision checks at the decision boundary (client/domain/contract/documents.md,
-//! section 2; domain/people/acts.md, section 1). The tasks child keeps each
+//! Revision checks at the decision boundary. The tasks child keeps each
 //! counter. The core compares the revision a party named before changing state,
 //! and translates the current hold reason without exposing a child's types.
 

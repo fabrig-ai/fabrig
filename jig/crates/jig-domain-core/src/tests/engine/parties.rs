@@ -1,4 +1,4 @@
-//! The parties' port and public read continuations (jig/docs/design/domain/engine/peers.md, 1 and 6).
+//! The parties' port and public read continuations.
 
 use super::{Engine, Event, Request, engine, environment, fixtures, fresh_engine, sign_in};
 use crate::test_access;

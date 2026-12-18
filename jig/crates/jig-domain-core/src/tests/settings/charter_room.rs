@@ -1,4 +1,4 @@
-//! Engine admission of a measured charter (jig/docs/design/domain/engine/peers.md, 5.1).
+//! Engine admission of a measured charter.
 use crate::engine::host::Assemble;
 use crate::engine::{self, Engine, Event, Peer, Request, party};
 use crate::settings::charter_room::{Cost, Fixed, HostPart, Measure, Refusal, Rendered, RenderedText};

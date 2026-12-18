@@ -1,4 +1,4 @@
-//! The edits a settings decision leaves (domain/engine/settings.md, 1–2).
+//! The edits a settings decision leaves.
 
 use crate::{
     CoreKey, CoreRecord, Write,

@@ -1,4 +1,4 @@
-//! A member's symbols and connector refusals (domain/tasks/holds.md, 1 and 2).
+//! A member's symbols and connector refusals.
 
 mod idle;
 use super::{

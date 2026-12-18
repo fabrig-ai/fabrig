@@ -1,4 +1,4 @@
-//! The model setting's value and shape (jig/docs/design/domain/engine/settings.md, 1, and jig/docs/design/domain/engine/settings-catalogue.md, 1–2).
+//! The model setting's value and shape.
 use super::{Current, Edit, Fault, Item, Setting, Value};
 use crate::{Model, Settings, Speed};
 use alloc::boxed::Box;
@@ -6,17 +6,17 @@ use jig_domain_accounts as accounts;
 use jig_domain_link as link;
 use skein_lib::{Duration, List, Set, Wall};
 
-/// Bounds on speed declarations (domain/engine/settings-catalogue.md, 1).
+/// Bounds on speed declarations.
 pub const SPEEDS: u32 = 4;
 pub const SPEED_ALIASES: u32 = 2;
 pub const SPEED_NAME_BYTES: u32 = 32;
 const CLAUDE_CODE: &[u8] = b"claude_code";
 const FAST: &[u8] = b"fast";
 
-/// How long a list model is new (jig/docs/design/domain/engine/settings-catalogue.md, 2).
+/// How long a list model is new.
 pub const NEW_FOR: Duration = Duration::from_secs(7 * 86_400);
 
-/// One good read's setting edits and account facts (domain/engine/settings-catalogue.md, 2).
+/// One good read's setting edits and account facts.
 #[derive(Debug)]
 pub struct ListChange {
     pub items: Box<[Item]>,
@@ -150,7 +150,7 @@ pub fn valid_name(name: &[u8]) -> bool {
     true
 }
 
-/// Whole-name byte glob matching (jig/docs/design/protocol/configuration-engine.md, 1).
+/// Whole-name byte glob matching.
 #[must_use]
 pub fn matches(pattern: &[u8], name: &[u8]) -> bool {
     let mut at = 0_usize;
@@ -182,7 +182,7 @@ pub fn matches(pattern: &[u8], name: &[u8]) -> bool {
     false
 }
 
-/// A drop wins over any keep (jig/docs/design/domain/accounts-lists.md, 1).
+/// A drop wins over any keep.
 #[must_use]
 pub fn kept(name: &[u8], list: &jig_domain_accounts::ProviderList) -> bool {
     for pattern in &list.drop {
@@ -355,7 +355,7 @@ fn speed_bytes(name_bytes: u64) -> Option<u64> {
         .checked_add(alias_bytes.checked_mul(u64::from(SPEED_ALIASES))?)
 }
 
-/// The catalogue the current settings leave, one row per number up to the highest (17.11).
+/// The catalogue the current settings leave, one row per number up to the highest.
 #[must_use]
 pub fn table(current: &Current) -> Box<[Model]> {
     rows(&entries(current))
@@ -446,7 +446,7 @@ pub(super) fn overlay_values(
     models.into_boxed()
 }
 
-/// Worlds without numbered defaults take their initial rows as stock (17.7).
+/// Worlds without numbered defaults take their initial rows as stock.
 #[must_use]
 pub fn defaults(settings: &Settings) -> Box<[CatalogueModel]> {
     let mut models = List::with_capacity(jig_domain_tasks::MODELS);
@@ -471,7 +471,7 @@ pub fn defaults(settings: &Settings) -> Box<[CatalogueModel]> {
     models.into_boxed()
 }
 
-/// An owner's act, independent of any client revision (domain/engine/settings-catalogue.md, 1).
+/// An owner's act, independent of any client revision.
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub enum ModelAct {
     Picker { number: u32, on: bool },
@@ -493,7 +493,7 @@ pub fn free_number(models: &[CatalogueModel]) -> Option<u32> {
     None
 }
 
-/// A new estimated model takes stock figures and its provider's endpoint (domain/engine/settings-catalogue.md, 1).
+/// A new estimated model takes stock figures and its provider's endpoint.
 #[must_use]
 pub fn new_model(
     provider: u32,

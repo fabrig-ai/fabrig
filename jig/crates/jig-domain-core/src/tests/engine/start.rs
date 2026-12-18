@@ -1,5 +1,4 @@
-//! Restart through the engine ports, with a paged store and a journal release boundary
-//! (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
+//! Restart through the engine ports, with a paged store and a journal release boundary.
 
 mod call_facts;
 mod efforts;

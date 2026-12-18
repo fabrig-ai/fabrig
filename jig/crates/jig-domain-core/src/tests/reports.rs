@@ -1,4 +1,4 @@
-//! Report retention and whole-batch admission (domain/tasks/holds.md, 2).
+//! Report retention and whole-batch admission.
 use super::{fill::signed_in, *};
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};

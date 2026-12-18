@@ -1,4 +1,4 @@
-//! A whole project's live task census (jig/docs/design/domain/engine/views.md, 7).
+//! A whole project's live task census.
 
 use crate::Limits;
 use alloc::boxed::Box;
@@ -10,7 +10,7 @@ use jig_domain_contract::settings::RunNames;
 /// The deployment's startup map has at most this many entries.
 pub const AGENT_KIND_MARKS: u32 = 256;
 
-/// The deployment's startup map of run names (jig/docs/design/domain/engine/settings.md, 1).
+/// The deployment's startup map of run names.
 pub const AGENT_RUN_NAMES: u32 = 256;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

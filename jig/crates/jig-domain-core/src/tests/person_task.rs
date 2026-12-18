@@ -1,4 +1,4 @@
-//! A person's projectless task (jig/docs/design/domain/authority.md, 6.1).
+//! A person's projectless task.
 use super::runs::run_choice::{account, granted, host};
 use crate::engine::application;
 use crate::engine::{Peer, Request};

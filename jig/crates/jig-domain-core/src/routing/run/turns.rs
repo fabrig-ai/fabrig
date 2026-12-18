@@ -1,4 +1,4 @@
-//! Turns and their current windows commit together (domain/engine/executors-transcripts.md, 1).
+//! Turns and their current windows commit together.
 use crate::engine::Request;
 use crate::engine::hosts::HostWork;
 use crate::{Core, CoreKey, CoreRecord, Key, Limits, Output, Record, Write};

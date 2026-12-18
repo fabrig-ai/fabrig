@@ -1,4 +1,4 @@
-//! Routes for procedure effects, notes and topics (`jig/docs/design/domain/engine/vocabulary.md`, 1.4).
+//! Routes for procedure effects, notes and topics.
 
 pub(crate) mod note;
 pub(crate) mod procedure;

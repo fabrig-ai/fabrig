@@ -1,5 +1,4 @@
-//! An amendment waits without deciding, then repeats admission on current state
-//! (`domain/engine/decisions.md`, 1.3; `domain/tasks/changes.md`).
+//! An amendment waits without deciding, then repeats admission on current state.
 use crate::routing::{Work, party::dispatch::Party};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;

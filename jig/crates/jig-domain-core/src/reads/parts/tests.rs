@@ -1,4 +1,4 @@
-//! Connector asks carry related task facts and delegate lines (jig/docs/design/domain/engine/peers.md, 5.2).
+//! Connector asks carry related task facts and delegate lines.
 
 use crate::engine::{self, Engine, Event, Peer, Request, application, party, store};
 use crate::reads::{ApplicationFacts, Position, Read, Reader, Row, Scope, row_key};

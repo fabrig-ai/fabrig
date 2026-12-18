@@ -442,7 +442,7 @@ fn the_whole_check_refuses_unconfigured_contract_connectors() {
 }
 
 /// A default charter's name that no default holds is the deployment's own model, as the
-/// items leave it and with its speeds (jig/docs/design/domain/engine/settings-store.md, 1).
+/// items leave it and with its speeds.
 #[test]
 fn a_default_charter_resolves_a_name_only_the_deployments_model_holds() {
     let (mut current, settings, limits, connectors) = numbered_defaults();

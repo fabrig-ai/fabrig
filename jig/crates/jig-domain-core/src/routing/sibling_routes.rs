@@ -1,4 +1,4 @@
-//! Routes between the core's children (domain/engine/vocabulary.md, 1.4). These
+//! Routes between the core's children. These
 //! translations use only the children's vocabularies; the application root
 //! carries their events and handles the resulting store and host requests.
 
@@ -69,7 +69,7 @@ impl Core {
         self.person_words(limits, message, false)
     }
 
-    /// Route talk words through message numbering and admission (standing.md, 5.6).
+    /// Route talk words through message numbering and admission.
     pub fn person_talk(&mut self, limits: &Limits, message: PersonMessage) -> Result<tasks::Event, people::Refusal> {
         self.person_words(limits, message, true)
     }

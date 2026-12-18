@@ -1,4 +1,4 @@
-//! Store rows enter through the start that owns their child routing (jig/docs/design/domain/engine/restart.md).
+//! Store rows enter through the start that owns their child routing.
 
 /// The information a root needs after routing one restored row.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

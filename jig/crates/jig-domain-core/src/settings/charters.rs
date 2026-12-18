@@ -1,4 +1,4 @@
-//! Configured charters and readiness (domain/engine/executors.md, 1 and domain/engine/fleet.md).
+//! Configured charters and readiness.
 
 pub use jig_domain_core_vocabulary::settings::charters::*;
 
@@ -161,7 +161,7 @@ pub(crate) fn assert_catalogue(settings: &Settings) {
 }
 
 /// Each charter's models as tasks checks an LLM choice against them: its main model, then its
-/// alternatives, each once, by its number's position in the catalogue (domain/tasks/README.md, 3).
+/// alternatives, each once, by its number's position in the catalogue.
 pub(crate) fn models(current: &Current, settings: &Settings, limits: &Limits) -> Box<[tasks::CharterModels]> {
     let mut charters = List::with_capacity(
         limits
@@ -270,7 +270,7 @@ fn declared_speeds(index: u8, model: &crate::Model, out: &mut List<tasks::Declar
     }
 }
 
-/// The model and effort names each catalogue position denotes (domain/tasks/README.md, 3).
+/// The model and effort names each catalogue position denotes.
 pub(crate) fn catalogue(settings: &Settings) -> Box<[tasks::CatalogueModel]> {
     let mut catalogue = List::with_capacity(u32::try_from(settings.models.len()).expect("model count"));
     for model in &settings.models {
@@ -281,7 +281,7 @@ pub(crate) fn catalogue(settings: &Settings) -> Box<[tasks::CatalogueModel]> {
     catalogue.into_boxed()
 }
 
-/// Whether `model`'s effort, if any, is one it declares (domain/tasks/README.md, 3).
+/// Whether `model`'s effort, if any, is one it declares.
 fn declares(model: &crate::Model) -> bool {
     match &model.effort {
         Some(effort) => model.efforts.contains(effort),
@@ -324,13 +324,13 @@ impl Core {
         Some(fleet::Version { charter: key.charter, revision: key.revision })
     }
 
-    /// The newest charter, for work about to be made (domain/engine/settings.md, 3).
+    /// The newest charter, for work about to be made.
     #[must_use]
     pub fn charter(&self, number: u32) -> Option<&Charter> {
         self.settings.current.resolved_charter(number)
     }
 
-    /// The newest offered charter under this name (domain/engine/settings.md, 1).
+    /// The newest offered charter under this name.
     #[must_use]
     pub fn charter_named(&self, name: &[u8]) -> Option<u32> {
         for number in 1..=super::NUMBERS {
@@ -416,7 +416,7 @@ impl Core {
     fn due_before(&self, left: u64, right: u64) -> bool {
         let l = self.tasks.task(left).expect("due candidate is live");
         let r = self.tasks.task(right).expect("due candidate is live");
-        // A procedure's relay belongs to the wake it feeds (domain/engine/preparation.md, 2).
+        // A procedure's relay belongs to the wake it feeds.
         if let tasks::Executor::Procedure { .. } = l.executor() {
             if let tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) =
                 r.executor()

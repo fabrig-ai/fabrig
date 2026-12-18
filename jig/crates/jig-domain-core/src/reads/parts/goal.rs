@@ -1,4 +1,4 @@
-//! Live goal joins and the part watches that read them (jig/docs/design/domain/engine/peers.md, 5.2).
+//! Live goal joins and the part watches that read them.
 
 use crate::Core;
 use jig_domain_contract::parts::{LiveGoal, TaskFacts};

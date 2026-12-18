@@ -1,4 +1,4 @@
-//! Worker settings and stable names (jig/docs/design/domain/engine/workers.md, 1–3).
+//! Worker settings and stable names.
 use super::{Current, Edit, Failure, Fault, Item, Setting, Value};
 use alloc::boxed::Box;
 

@@ -1,4 +1,4 @@
-//! The task's retained connector holdings (jig/docs/design/domain/engine/briefs.md, 1.5).
+//! The task's retained connector holdings.
 use alloc::boxed::Box;
 use jig_domain_brief::{HoldingLine, Holdings};
 use jig_domain_tasks as tasks;

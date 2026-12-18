@@ -1,4 +1,4 @@
-//! Store fill and admission at the high-water mark (protocol/store/growth.md, 1.2).
+//! Store fill and admission at the high-water mark.
 use super::*;
 use crate::engine::application;
 use crate::engine::{Peer, Request};

@@ -1,4 +1,4 @@
-//! A setting read previews a new task's charter (jig/docs/design/domain/engine/project-charters.md, 7).
+//! A setting read previews a new task's charter.
 use crate::engine::Peer;
 use crate::reads::{Answer, ProjectCharterDocument, Read, SettingDocument, Why};
 use crate::settings as s;

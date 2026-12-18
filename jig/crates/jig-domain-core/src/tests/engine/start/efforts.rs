@@ -1,4 +1,4 @@
-//! The Link commit freezes positional choices against the stored catalogue (jig/docs/design/protocol/store/records.md, 1).
+//! The Link commit freezes positional choices against the stored catalogue.
 use super::*;
 use crate::CoreKey;
 use crate::settings::{self as engine_settings, Key as SettingKey, Record as SettingRecord};

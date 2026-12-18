@@ -1,4 +1,4 @@
-//! Facts taken at the settings decision (jig/docs/design/domain/engine/peers.md, 5.2).
+//! Facts taken at the settings decision.
 use super::application::{self, Kept};
 use super::{Edit, Item, Setting, Value, catalogue, charters, check};
 use crate::engine::Request;

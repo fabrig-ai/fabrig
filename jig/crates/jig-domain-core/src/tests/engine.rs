@@ -1,4 +1,4 @@
-//! Pass-through decisions and timer admission (`jig/docs/design/domain/engine/vocabulary.md`, 2).
+//! Pass-through decisions and timer admission.
 
 mod application_port;
 mod charter_notes;

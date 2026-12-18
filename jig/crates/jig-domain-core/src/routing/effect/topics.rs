@@ -1,4 +1,4 @@
-//! Offered topic calls are reads before they enter the task hub (domain/authority-checks.md, 1.5).
+//! Offered topic calls are reads before they enter the task hub.
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
 use crate::{CallHolder, CallKey, CallPart, Core, Family, Limits, Output, RoutedCall, fresh, routing::Work};

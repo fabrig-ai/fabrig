@@ -1,4 +1,4 @@
-//! Point-load continuations (jig/docs/design/domain/engine/decisions.md, 1.3).
+//! Point-load continuations.
 use crate::{
     CallKey, Core, CoreKey, CoreRecord, Key, Limits, Output, Record,
     engine::store,

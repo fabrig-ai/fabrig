@@ -1,4 +1,4 @@
-//! A read of an account's list, into settings and the account's record (domain/engine/settings-catalogue.md, 2).
+//! A read of an account's list, into settings and the account's record.
 use super::party::dispatch::Routed;
 use crate::{Core, Limits, settings as s};
 use jig_domain_accounts as accounts;

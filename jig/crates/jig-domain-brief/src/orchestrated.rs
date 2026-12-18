@@ -1,10 +1,10 @@
-//! Brief gathering across owners (domain/engine/briefs.md, section 1). The brief
+//! Brief gathering across owners. The brief
 //! keeps the core's text, but a connector's section is only its number,
 //! kind, fixed name, token and size. Its owner keeps the bytes through assignment.
 //!
 //! One deadline covers gathering and cuts; a settle point seven eighths of the
-//! way there stops optional gathering to leave time for cuts (domain/engine/briefs.md,
-//! section 1). A required section that does not arrive fails the brief; an optional
+//! way there stops optional gathering to leave time for cuts. A required section
+//! that does not arrive fails the brief; an optional
 //! one leaves a missing marker. Abandoning a brief drops every connector token it
 //! was handed.
 

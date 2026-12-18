@@ -1,4 +1,4 @@
-//! Explicit party proposals and withdrawals (domain/people/acts.md, section 1).
+//! Explicit party proposals and withdrawals.
 use crate::loads::point::{self, Point};
 use crate::{
     Core, GoalRoute, Limits,
@@ -92,7 +92,7 @@ fn allowed_action(core: &Core, project: u32, action: &authority::Action) -> Resu
 }
 
 /// The policy and deployment preflight shared by party proposals and settings tests.
-/// See `domain/authority.md`, 9: what may be proposed.
+/// It decides what may be proposed.
 pub fn policy_proposal_allowed(
     domain: &authority::Domain,
     project: u32,

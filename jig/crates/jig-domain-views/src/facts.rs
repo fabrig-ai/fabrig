@@ -1,4 +1,4 @@
-//! Bounded content-free observations (`domain/engine/views.md`).
+//! Bounded content-free observations.
 //! Dropping a fact changes no watch or delivery.
 use crate::{End, Refusal};
 

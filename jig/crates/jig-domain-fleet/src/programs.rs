@@ -1,4 +1,4 @@
-//! Fan-out belongs to current channels, never replayed onto replacements (domain/accounts-sources.md, 1).
+//! Fan-out belongs to current channels, never replayed onto replacements.
 use crate::sources::{Pending, Reply, Sources};
 use crate::{Domain, HostKind, Request, SourceName};
 use skein_lib::{List, Queue, Token};

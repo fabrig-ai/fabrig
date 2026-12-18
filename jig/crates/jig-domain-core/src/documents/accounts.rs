@@ -1,5 +1,5 @@
-//! The party's accounts (`client/domain/contract/documents.md`, 1; `domain/accounts.md`, sections 3 and 5).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! The party's accounts.
+//! Closed at once.
 
 use crate::{
     Core, Limits,
@@ -10,7 +10,7 @@ use jig_domain_accounts as accounts;
 pub use jig_domain_core_vocabulary::documents::accounts::*;
 use skein_lib::List;
 
-/// An account's facts as this reader may see them (client/domain/contract/documents.md, 1).
+/// An account's facts as this reader may see them.
 pub(super) fn fact_lines(core: &Core, account: u32, holder_reads: bool) -> List<AccountFactLine> {
     let mut facts = List::with_capacity(accounts::FACTS);
     for fact in core.accounts.account_facts(account) {
@@ -141,7 +141,7 @@ fn serves_work(core: &Core, party: u64) -> bool {
     false
 }
 
-/// Program sources need a current worker login allowed by the host rule (domain/accounts-sources.md, 1).
+/// Program sources need a current worker login allowed by the host rule.
 fn source_usable(core: &Core, fact: &accounts::Fact) -> bool {
     if !fact.usable {
         return false;
@@ -169,7 +169,7 @@ fn source_usable(core: &Core, fact: &accounts::Fact) -> bool {
     false
 }
 
-/// Walk the holder's source order before document truncation (domain/accounts-sources.md, 1).
+/// Walk the holder's source order before document truncation.
 pub(super) fn account_usable(core: &Core, account: &accounts::Account) -> bool {
     for (_, number) in account.sources() {
         let fact = core.accounts.source(*number).expect("an account's sources are kept");
@@ -240,8 +240,8 @@ pub(super) fn manage_usage(core: &Core, account: &accounts::Account) -> Option<B
     core.settings.configured().llm_providers.get(account.provider())?.manage_usage.clone()
 }
 
-/// Public list history (jig/docs/design/client/domain/contract/documents.md, 1).
-/// Capability is separate from a first attempt's history (domain/accounts-lists.md, 1).
+/// Public list history.
+/// Capability is separate from a first attempt's history.
 pub(super) fn list(core: &Core, account: u32) -> Option<AccountList> {
     if !core.accounts.has_list(account) {
         return None;

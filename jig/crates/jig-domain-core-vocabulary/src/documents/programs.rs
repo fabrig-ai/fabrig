@@ -1,4 +1,4 @@
-//! Secret-free per-host login observations, joined at read time (domain/accounts-sources.md, 1).
+//! Secret-free per-host login observations, joined at read time.
 
 use super::DocumentLimits;
 use alloc::boxed::Box;

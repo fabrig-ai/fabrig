@@ -1,4 +1,4 @@
-//! Inbox projections use the start's people entrance (domain/engine/restart.md, domain/engine/views.md, 4).
+//! Inbox projections use the start's people entrance.
 use crate::{Core, Limits};
 use jig_domain_people as people;
 

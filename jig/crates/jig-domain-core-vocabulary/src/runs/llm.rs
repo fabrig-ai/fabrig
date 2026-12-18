@@ -1,5 +1,4 @@
-//! Charter model, effort and speed rules (domain/tasks/README.md, 3;
-//! domain/engine/executors.md, 1).
+//! Charter model, effort and speed rules.
 
 use crate::{Model, RunPolicy, people};
 use alloc::boxed::Box;
@@ -73,7 +72,7 @@ pub fn charter_model<'policy>(policy: &'policy RunPolicy, name: &[u8]) -> Option
     None
 }
 
-/// A party's LLM choice as tasks keeps it (domain/tasks/models.md, 1).
+/// A party's LLM choice as tasks keeps it.
 #[must_use]
 pub fn party_choice(value: Option<&people::LlmChoice>) -> Option<tasks::LlmChoice> {
     let value = value?;

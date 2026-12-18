@@ -1,4 +1,4 @@
-//! Core dispatch of the in-process connector port (jig/docs/design/domain/engine/vocabulary.md, 2.5).
+//! Core dispatch of the in-process connector port.
 
 use super::{
     Work, application_routes, children,

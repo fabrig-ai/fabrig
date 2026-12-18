@@ -6,7 +6,7 @@ use jig_domain_link::JobBound;
 use jig_domain_people::InitialOwner;
 use skein_lib::Set;
 
-/// The core's fixed configuration (jig/docs/design/domain/engine/state.md, 2).
+/// The core's fixed configuration.
 #[derive(Hash, Debug)]
 pub struct Configured {
     build: Box<str>,

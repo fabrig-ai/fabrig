@@ -1,5 +1,4 @@
-//! Recurring batches, ended tasks, and connector cleanup
-//! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
+//! Recurring batches, ended tasks, and connector cleanup.
 
 use crate::engine::{Peer, Request};
 use crate::{Core, CoreKey, Key, Limits, Output, Write};
@@ -63,7 +62,7 @@ pub(crate) fn recurring_due(
         return;
     }
     // No per-occurrence refusal outcome exists. Invalid account hints become
-    // typed next-run waits on the created task (domain/accounts-uses.md, 1.3).
+    // typed next-run waits on the created task.
     if let Err(why) = core.recurring_accounts(context.project, &template.batch) {
         if let tasks::Refusal::Account { .. } = why {
             // Keep this occurrence; run_choice rechecks the same facts for its wait.
@@ -241,7 +240,7 @@ pub(crate) fn release(
 }
 
 pub(crate) fn activate(core: &mut Core, task: u64) {
-    // A suspension window can activate without publishing (domain/engine/executors.md, 6).
+    // A suspension window can activate without publishing.
     if core.tasks.task(task).is_some() {
         core.waits.alarms_mut().changed(task);
     }

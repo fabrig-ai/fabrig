@@ -1,4 +1,4 @@
-//! The in-process reads of projectless work (jig/docs/design/domain/engine/peers.md, 1).
+//! The in-process reads of projectless work.
 use super::*;
 use crate::engine::{self, Engine, Event, party};
 use application::{AccountChoice, AccountLimit, Facts, Read, TaskWatch};

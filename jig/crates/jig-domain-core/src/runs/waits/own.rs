@@ -1,4 +1,4 @@
-//! The facts and clocks of a task's own waits (jig/docs/design/domain/engine/waits.md, 3 and 5).
+//! The facts and clocks of a task's own waits.
 
 use crate::{
     AtBound, Bound, Core, Limits, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject,
@@ -353,7 +353,7 @@ fn object_number(wait: &Wait) -> u64 {
 }
 
 /// The owner can move a policy proposal that has no deciding role in the
-/// task's inbox projection (jig/docs/design/domain/engine/waits.md, 3).
+/// task's inbox projection.
 pub(super) fn policy_entry(row: &TaskRecord, inbox: &[Entry]) -> Option<Entry> {
     if let Phase::Closing(_) | Phase::Ended(_) = row.phase {
         return None;
@@ -379,7 +379,7 @@ pub(super) fn policy_entry(row: &TaskRecord, inbox: &[Entry]) -> Option<Entry> {
     })
 }
 
-/// The holder's received questions, as the askers' own waits (jig/docs/design/domain/engine/waits.md, 4).
+/// The holder's received questions, as the askers' own waits.
 pub(crate) fn received(core: &Core, limits: &Limits, holder: u64) -> (List<Wait>, u32) {
     let mut records = Records::new();
     for question in &core.tasks.held_questions(holder) {

@@ -1,4 +1,4 @@
-//! Adoption fits and opening use the same state (domain/engine/restart.md, domain/engine/fleet.md).
+//! Adoption fits and opening use the same state.
 use crate::engine::Request;
 use crate::tests::new_core;
 use crate::{

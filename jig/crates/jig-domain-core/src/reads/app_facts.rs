@@ -1,5 +1,4 @@
-//! Extra in-process facts, projected only after the ordinary read admits its owner
-//! (jig/docs/design/domain/engine/peers.md, 1).
+//! Extra in-process facts, projected only after the ordinary read admits its owner.
 
 use super::{
     Answer, ApplicationFacts, CharterFacts, EndedValue, Filter, Group, ModelFacts, NeedFacts, ProjectFacts, Read,

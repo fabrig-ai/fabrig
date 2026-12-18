@@ -1,5 +1,4 @@
-//! Instructions and offered kinds chosen by run reasons (jig/docs/design/domain/tasks/messages.md, 6;
-//! jig/docs/design/domain/engine/executors.md, 1).
+//! Instructions and offered kinds chosen by run reasons.
 use crate::{
     Charter, CharterPart, Core,
     settings::{Overlay, overlays::instruction_join},

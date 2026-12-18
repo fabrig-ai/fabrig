@@ -1,4 +1,4 @@
-//! Physical keys of joined read rows (protocol/store/loads.md, 3).
+//! Physical keys of joined read rows.
 use super::{Position, Row};
 use crate::{CoreKey, CoreRecord, Key, Record, documents};
 use jig_domain_notes as notes;

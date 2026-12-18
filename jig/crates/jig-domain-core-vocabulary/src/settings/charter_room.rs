@@ -1,4 +1,4 @@
-//! Charter room in codec-independent sizes (jig/docs/design/domain/engine/peers.md, 5.1).
+//! Charter room in codec-independent sizes.
 use crate::{self as core, engine::party, settings};
 use alloc::boxed::Box;
 use jig_domain_tasks::Reasons;
@@ -9,7 +9,7 @@ mod host_part;
 mod tests;
 pub use host_part::{Cost, DeclarationOverride, Fixed, HostPart, Measure, Refusal, Rendered, RenderedText};
 
-/// The judged main and alternative lists on a wake (domain/tasks/models.md, 6).
+/// The judged main and alternative lists on a wake.
 /// An alternative in both lists is counted twice.
 #[must_use]
 pub fn wake_models(policy: &core::RunPolicy, wake: Reasons) -> (&core::Model, [&[core::Model]; 2]) {

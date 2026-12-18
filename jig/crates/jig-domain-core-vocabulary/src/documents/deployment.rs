@@ -1,5 +1,5 @@
-//! Deployment facts, store fill and census (client/domain/pages.md, 7; protocol/store/growth.md, 1.2–1.3).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Deployment facts, store fill and census.
+//! Closed at once.
 
 use super::{Chip, TaskLink};
 use alloc::boxed::Box;
@@ -9,13 +9,13 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, List, Wall};
 
-/// Census bounds (client/domain/contract/documents.md, 1).
+/// Census bounds.
 pub const CENSUS_ROWS: usize = 129;
 pub const CENSUS_PREFIX: usize = 8;
 pub const CENSUS_NAME: usize = 48;
 pub const CENSUS_HEADS: usize = 8;
 
-/// Last store report (protocol/store/growth.md, 1.3; client/domain/contract/documents.md, 1).
+/// Last store report.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StoreCensus {
     pub commit: u64,
@@ -40,7 +40,7 @@ pub struct CensusHead {
     pub rows: u64,
 }
 
-/// Store map bytes at the last commit answer and its admission mark (protocol/store/growth.md, 1.2).
+/// Store map bytes at the last commit answer and its admission mark.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct StoreFill {
     pub bytes: u64,
@@ -138,7 +138,7 @@ pub struct ProjectCapacity {
 /// and authentic finite capacities. Refusal history and connector panels are
 /// owned by their facts/store and application subjects, not a new cache here.
 /// Deployment facts and configured connector references; connector values remain
-/// their owners' documents (`client/domain/pages.md`, 7; `client/domain/root.md`, 6).
+/// their owners' documents.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent aggregate and list loss facts")]
 pub struct Deployment {
@@ -237,7 +237,7 @@ fn other_fields_bound(limits: &super::DocumentLimits) -> Option<u64> {
         .checked_add(super::catalogue::rows_bound(limits)?)
 }
 
-/// Every worker setting and its volatile link state (jig/docs/design/domain/engine/workers.md, 6).
+/// Every worker setting and its volatile link state.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WorkerState {
     pub number: u32,

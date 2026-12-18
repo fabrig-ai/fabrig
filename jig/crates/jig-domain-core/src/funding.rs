@@ -1,5 +1,4 @@
-//! Project periods from the root and person allotments from policy
-//! (protocol/configuration-engine.md, 1; domain/authority-budgets.md, 1).
+//! Project periods from the root and person allotments from policy.
 
 pub(crate) mod pools;
 
@@ -10,14 +9,14 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Queue};
 
-/// A changed spend keeps everything already spent or reserved (domain/authority-budgets.md, 1).
+/// A changed spend keeps everything already spent or reserved.
 pub(crate) fn resized(spend: u64, numbers: tasks::Numbers) -> Option<u64> {
     let used = numbers.spent.checked_add(numbers.spent_below)?.checked_add(numbers.reserved)?;
     Some(spend.max(used))
 }
 
-/// What one policy edit resizes in its project's open period
-/// (domain/authority-budgets.md, 1): the period's new budget, if its spend changed,
+/// What one policy edit resizes in its project's open period:
+/// the period's new budget, if its spend changed,
 /// and each open pool of a party whose role's spend changed.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Resize {
@@ -182,8 +181,8 @@ impl Core {
             None => 0,
         }
     }
-    /// A person's creating offer before a root takes its slot and level
-    /// (jig/docs/design/domain/authority.md, 6). Admission still judges the batch.
+    /// A person's creating offer before a root takes its slot and level.
+    /// Admission still judges the batch.
     pub fn creating_offer(
         &self,
         project: u32,
@@ -211,7 +210,7 @@ impl Core {
     /// The task's delegation context with only the executor kinds still held by
     /// the current rules and project ceilings, in stored order. A task in no
     /// project uses the rules alone. Nothing else is changed, including the
-    /// task's stored authority (jig/docs/design/domain/authority.md, 6).
+    /// task's stored authority.
     #[must_use]
     pub fn handed_down(&self, task: u64) -> Option<tasks::DelegationContext> {
         let mut context = self.tasks.delegation(task)?;

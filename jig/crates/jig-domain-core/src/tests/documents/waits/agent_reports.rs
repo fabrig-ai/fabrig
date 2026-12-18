@@ -1,4 +1,4 @@
-//! Connector waits on an agent task (jig/docs/design/domain/engine/waits.md, 4 and 6).
+//! Connector waits on an agent task.
 use super::{SINCE, document_matching_line, make_batch, pair, restore};
 use crate::tests::*;
 use crate::{Bound, ReportRefusal, Unbounded, Wait, WaitKind, WaitObject};
@@ -13,7 +13,7 @@ const SUBSCRIPTION: u64 = 3;
 const TOPIC: u64 = 4;
 const STEP: u32 = 1;
 const ATTEMPT: u64 = 1;
-const TOO_MANY: u32 = 5; // One past the four waits per report (waits.md, 6).
+const TOO_MANY: u32 = 5; // One past the four waits per report.
 
 fn agent(topic_owner: Option<u16>, delegate: bool) -> (Core, Env<Limits>) {
     let (mut core, limits) = if delegate {

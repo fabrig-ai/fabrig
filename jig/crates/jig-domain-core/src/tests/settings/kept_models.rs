@@ -1,5 +1,4 @@
-//! A sender names no model: the core fills each authority's models from the task it acts for
-//! (domain/authority.md, sections 3 and 5).
+//! A sender names no model: the core fills each authority's models from the task it acts for.
 use crate::tests::*;
 
 const TASK: u64 = 10;

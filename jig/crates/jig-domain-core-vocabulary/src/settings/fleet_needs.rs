@@ -1,4 +1,4 @@
-//! Configured charter requirements for fleet admission (domain/engine/fleet.md).
+//! Configured charter requirements for fleet admission.
 use crate::{Config, Limits};
 use jig_domain_fleet::{CharterNeeds, ModelNeed, Needs};
 use skein_lib::List;

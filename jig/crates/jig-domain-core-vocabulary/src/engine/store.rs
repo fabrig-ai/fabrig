@@ -1,4 +1,4 @@
-//! The engine's store port (`jig/docs/design/domain/engine/vocabulary.md`, 2.4 and 2.6).
+//! The engine's store port.
 
 use crate::{
     Key, OutputProcess, OutputRecord, Record, TranscriptRow, TurnRecord, documents::deployment::StoreCensus, reads,
@@ -72,7 +72,7 @@ pub enum Answer {
     Failed(Failure),
 }
 
-/// A task's output log (jig/docs/design/protocol/store/output.md, 4).
+/// A task's output log.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum OutputRead {
     /// A task's processes, by attempt then process, past `after`.
@@ -90,7 +90,7 @@ impl OutputRead {
     }
 }
 
-/// The terminal of an output read (jig/docs/design/protocol/store/output.md, 4).
+/// The terminal of an output read.
 #[derive(Hash, Debug)]
 pub enum OutputAnswer {
     /// `gone`: the task's output log was dropped, its places kept.
@@ -166,12 +166,11 @@ pub struct Cursor {
 /// A store write of the core or its start.
 #[derive(Hash, Debug)]
 pub enum Write {
-    /// Append to a task’s output log (jig/docs/design/protocol/store/output.md, 3).
+    /// Append to a task’s output log.
     Output { task: u64, record: OutputRecord },
-    /// Drop a task transcript whole with its places (jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1;
-    /// jig/docs/design/domain/people/acts.md, 2).
+    /// Drop a task transcript whole with its places.
     DropTranscript { task: u64 },
-    /// Drop a task history log whole (jig/docs/design/protocol/store/logs.md, 3 and 9).
+    /// Drop a task history log whole.
     DropHistory { task: u64 },
     /// Copy the old held revision to history without materialising it in the core.
     CopySettingsRevision(u32),

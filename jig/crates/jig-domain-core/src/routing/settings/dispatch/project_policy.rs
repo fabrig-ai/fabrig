@@ -1,4 +1,4 @@
-//! Whole project policies in settings decisions (jig/docs/design/domain/engine/settings.md, 2, jig/docs/design/domain/engine/settings-proposals.md, 1).
+//! Whole project policies in settings decisions.
 use crate::engine::Request;
 use crate::routing::{Work, party::dispatch::Routed};
 use crate::{Core, Limits, Output, settings as s};

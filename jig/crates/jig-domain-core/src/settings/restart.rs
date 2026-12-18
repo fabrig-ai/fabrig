@@ -1,4 +1,4 @@
-//! Settings restore precedes live work; stored defaults survive until its holders are known (domain/engine/settings-store.md, 1, and domain/engine/settings.md, 8).
+//! Settings restore precedes live work; stored defaults survive until its holders are known.
 use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::start::delegation::Deployment;
@@ -269,7 +269,7 @@ impl Core {
             return false;
         }
         if self.counters.deployment().commits == 0 && !self.settings.restore.held {
-            // A first start judges held hellos against the seeded settings too (domain/engine/fleet.md).
+            // A first start judges held hellos against the seeded settings too.
             self.tell_settings(env, out);
             return true;
         }
@@ -370,7 +370,7 @@ impl Core {
         true
     }
 
-    /// New defaults cannot take numbers held by stored own values (domain/engine/settings-store.md, 1).
+    /// New defaults cannot take numbers held by stored own values.
     fn refuse_taken(&mut self) -> bool {
         if self.settings.restore.defaults.is_empty() {
             return false;
@@ -401,7 +401,7 @@ impl Core {
         true
     }
 
-    /// Stored own values kept at stock numbers (domain/engine/settings-store.md, 1).
+    /// Stored own values kept at stock numbers.
     #[must_use]
     pub fn settings_kept(&self) -> Box<[Setting]> {
         super::check::kept(&self.settings.current)
@@ -921,7 +921,7 @@ pub(crate) fn first_start(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Ou
     true
 }
 
-/// Erasing history and its connector values belongs to one decision (domain/engine/settings.md, 10).
+/// Erasing history and its connector values belongs to one decision.
 pub(crate) fn forget_replaced(core: &Core, before: u32, out: &mut Queue<Output>) {
     let mut connectors = Map::with_capacity(u32::try_from(core.settings.kinds.len()).expect("declared kinds"));
     for kind in &core.settings.kinds {
