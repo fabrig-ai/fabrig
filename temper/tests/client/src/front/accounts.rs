@@ -1,18 +1,6 @@
 //! The accounts story restores the fixture person's deployment membership.
 use super::{Driver, Joint, Store, client, engine, engine_limits, fixtures, walking};
 impl Joint {
-    pub(crate) fn with_model_connections(seed: u64, limits: &client::Limits) -> Self {
-        let mut bounds = engine_limits();
-        bounds.accounts.accounts = 3;
-        bounds.accounts.holder_accounts = 2;
-        bounds.accounts.credentials = 3;
-        bounds.authority.accounts = 4;
-        bounds.fleet.grants = 6;
-        bounds.journal.writes = bounds.journal.writes.checked_add(16).expect("four grant cohorts fit");
-        let configs = std::array::from_fn(|_| walking::config(seed));
-        Self::with_engine(seed, limits, Store::new(), configs, &bounds, 1)
-    }
-
     pub(crate) fn with_accounts(seed: u64, limits: &client::Limits) -> Self {
         let mut bounds = engine_limits();
         bounds.people.projects = 2; // Project membership and the deployment role row.

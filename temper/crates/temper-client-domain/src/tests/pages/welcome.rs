@@ -9,6 +9,8 @@ use jig_domain_contract::ops::party::NAME_BYTES;
 use skein_lib::{List, Queue, Secret, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
+mod waits;
+
 pub(super) fn event(root: &mut Domain, event: Event) -> Queue<Request> {
     let mut out = Queue::uncapped();
     crate::step(root, &f::env(&f::limits()), event, &mut out);
@@ -55,9 +57,7 @@ fn playground_answer(root: &mut Domain, present: bool) {
     };
     crate::route::told(root, &f::env(&f::limits()), Told::Page { handle, page }, &mut Queue::uncapped());
 }
-fn opened(owner: bool, step: Step) -> (Domain, Token, Token, Option<Token>) {
-    let mut root = crate::unlinked(&f::limits(), f::SEED);
-    let me = f::start(&mut root, List::with_capacity(0));
+fn me_frame(owner: bool) -> Box<c::Me> {
     let c::WatchEvent::Delivered(c::Delivery::Me(mut frame)) = f::frame(f::PARTY) else { panic!("me") };
     frame.projects = List::with_capacity(1);
     frame
@@ -95,6 +95,12 @@ fn opened(owner: bool, step: Step) -> (Domain, Token, Token, Option<Token>) {
         })
         .unwrap();
     frame.deployment_role = Some(if owner { c::HeldRole::Owner } else { c::HeldRole::Member });
+    frame
+}
+fn opened(owner: bool, step: Step) -> (Domain, Token, Token, Option<Token>) {
+    let mut root = crate::unlinked(&f::limits(), f::SEED);
+    let me = f::start(&mut root, List::with_capacity(0));
+    let frame = me_frame(owner);
     let mut out = deliver(&mut root, me, c::Delivery::Me(frame));
     let accounts = f::accounts_watch(&out);
     go(&mut root, step);
@@ -627,7 +633,7 @@ fn the_strip_names_what_is_missing_and_a_non_owner_misses_the_model_alone() {
             assert!(setup.forge);
             assert!(!setup.model);
         } else {
-            assert!(!welcome::setup(&root).unwrap().model);
+            assert_eq!(welcome::setup(&root), None, "a usable model makes a non-owner's store whole: no strip");
         }
     }
 }
