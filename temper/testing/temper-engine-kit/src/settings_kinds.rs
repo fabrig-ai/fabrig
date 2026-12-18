@@ -50,6 +50,7 @@ pub fn raw_application_item(kind: u32, scope: u32, number: u32, value: &[u8]) ->
 pub struct KeptSetting {
     /// Its value, none where it is not set.
     pub value: Option<settings::Value>,
+    Item { setting: Setting::Application { kind, scope, number }, edit: Edit::Set(Value::Application(value.into())) }
 }
 
 impl D {
@@ -102,6 +103,7 @@ impl D {
     /// The owner proposes `items` against the newest revision, as the settings page does: the proposal's number
     /// comes back and the settings are as they were.
     pub fn propose_rules(&mut self, items: Vec<Item>) -> u64 {
+    pub fn propose_items(&mut self, items: Vec<Item>) -> u64 {
         let against = self.settings_revision();
         let key = self.next_key();
         let items: Box<[Item]> = items.into();

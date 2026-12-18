@@ -9,11 +9,8 @@ fn answers(outcomes: [temper_one_process_world::fixtures::core_after_project::Ou
     }
 }
 
-#[test]
-fn a_core_answers_after_a_project_is_made() {
-    answers(temper_one_process_world::fixtures::core_after_project::sequence(false));
-}
-
+// The whole sequence ends in the two-membership client's project three, which the earlier,
+// shorter run (only two projects made, no goal) reached too: both outcomes answer here.
 #[test]
 fn the_incident_s_whole_sequence_answers() {
     answers(temper_one_process_world::fixtures::core_after_project::sequence(true));
