@@ -1505,6 +1505,28 @@ fn a_failed_model_keeps_the_welcomes_sign_in_back() {
     node(f::page_view(&root).tree(), Role::Heading { level: 1 }, "Signing in to ChatGPT");
 }
 
+#[test]
+fn a_welcome_sign_in_ending_without_a_usable_model_keeps_its_words_and_acts() {
+    use jig_client::contract::{AccountEnd, AccountFailure};
+    for (end, words, key_link) in [
+        (AccountEnd::Made { account: 1, declined: true }, "You signed in without plan usage.", true),
+        (
+            AccountEnd::Failed { failure: AccountFailure::Misconfigured },
+            "OpenAI refused temper’s sign-in. Check the configuration’s registration.",
+            false,
+        ),
+    ] {
+        let root = model_ending_in_welcome(end);
+        assert_eq!(root.pages().address(), &model_address(d::WayKind::SignIn));
+        for view in [f::page_view(&root), f::browser_page_view(&root)] {
+            let tree = view.tree();
+            assert!(String::from_utf8_lossy(&f::text(tree)).contains(words), "{words}");
+            node(tree, Role::Button, "Continue with ChatGPT");
+            assert_eq!(f::find(tree, Role::Link, b"Use an API key").is_some(), key_link);
+        }
+    }
+}
+
 fn github_adopted_rows() -> skein_lib::List<w::ForgeRow> {
     let mut rows = forge::github_rows(true);
     let mut parts = rows.get(0).unwrap().clone();

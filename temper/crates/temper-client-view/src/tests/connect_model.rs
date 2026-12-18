@@ -764,6 +764,103 @@ fn a_completed_sign_in_lands_with_a_quiet_chat_and_usage_in_its_row() {
     assert!(row.iter().any(|n| n.role == Role::Link && n.name.as_deref() == Some(b"Manage usage")));
 }
 #[test]
+fn a_program_lands_on_accounts_with_its_added_line() {
+    let (mut root, watch) = flow_fixture(d::WayKind::Program);
+    let attempt = sent(&mut root, M::Submit { name: [1; 16] });
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: fixtures::NOW, limits: fixtures::limits() };
+    let mut out = skein_lib::Queue::uncapped();
+    for event in [
+        jig_client::Event::Up {
+            up: jig_client::Up::Answer {
+                attempt,
+                envelope: skein_lib::RequestEnvelope::Final,
+                answer: Some(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(
+                    c::DocumentOutcome::AccountProgramDeclared {
+                        source: 43,
+                        name: Box::from(b"claude-pat".as_slice()),
+                    },
+                )))),
+                why: None,
+            },
+        },
+        jig_client::Event::Stored,
+    ] {
+        d::step(&mut root, &env, d::Event::Client { event }, &mut out);
+    }
+    let check = out
+        .iter()
+        .find_map(|request| {
+            if let d::Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { attempt, .. } },
+            } = request
+            {
+                Some(*attempt)
+            } else {
+                None
+            }
+        })
+        .expect("the declaration chains its check");
+    answer(&mut root, check, c::DocumentOutcome::AccountChanged);
+    assert_ne!(root.pages().address(), &d::Address::Accounts, "the check alone lands nothing");
+    let mut doc = super::accounts::card_document(b"anthropic", b"claude-pat", c::AccountKind::Program);
+    doc.usable = true;
+    doc.accounts.get_mut(0).unwrap().sources.get_mut(0).unwrap().number = 43;
+    super::accounts::deliver(&mut root, watch, doc);
+    assert_eq!(root.pages().address(), &d::Address::Accounts);
+    let text = words(&root);
+    assert!(text.contains("Added your Claude subscription. temper’s agents now run on it."), "{text}");
+}
+#[test]
+fn a_refused_sign_in_answer_says_why_and_offers_sign_in_again() {
+    let (mut root, _) = flow_fixture(d::WayKind::SignIn);
+    let attempt = sent(
+        &mut root,
+        M::SignIn { name: [1; 16], way: d::pages::accounts::Way::SignIn { provider: PROVIDER, plan: true } },
+    );
+    fixtures::root_event(
+        &mut root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Final,
+                    answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
+                        refusal: c::Refusal::NotOffered,
+                        at: None,
+                    })),
+                    why: None,
+                },
+            },
+        },
+    );
+    let text = words(&root);
+    assert!(text.contains("not offered"), "{text}");
+    assert!(fixtures::find(fixtures::page_view(&root).tree(), Role::Button, b"Continue with ChatGPT").is_some());
+}
+#[test]
+fn a_lost_sign_in_answer_says_it_is_retrying() {
+    let (mut root, _) = flow_fixture(d::WayKind::SignIn);
+    let attempt = sent(
+        &mut root,
+        M::SignIn { name: [1; 16], way: d::pages::accounts::Way::SignIn { provider: PROVIDER, plan: true } },
+    );
+    fixtures::root_event(
+        &mut root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Lost,
+                    answer: None,
+                    why: None,
+                },
+            },
+        },
+    );
+    let text = words(&root);
+    assert!(text.contains("Retrying"), "{text}");
+}
+#[test]
 fn a_completed_sign_in_without_a_display_names_the_plan() {
     assert!(
         words(&ending(c::AccountEnd::Made { account: 1, declined: false }, b"")).contains("Added your ChatGPT plan.")
