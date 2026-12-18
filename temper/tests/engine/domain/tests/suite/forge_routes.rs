@@ -323,9 +323,6 @@ mod ci_poll;
 mod update_first;
 mod update_lost;
 
-#[path = "forge_routes/documents.rs"]
-mod documents;
-
 #[path = "forge_routes/goal_landing_title.rs"]
 mod goal_landing_title;
 
