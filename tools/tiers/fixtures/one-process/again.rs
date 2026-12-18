@@ -1,4 +1,4 @@
-//! One-process reruns keep the plan's environment and process (design.md, 11.10).
+//! One-process reruns keep the plan's environment and process.
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static RAN: AtomicBool = AtomicBool::new(false);

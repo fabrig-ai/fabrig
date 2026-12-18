@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I -B
-"""Record and exec the caller's prefix (tools/tiers/design.md, 11.10)."""
+"""Record and exec the caller's prefix."""
 import json
 import os
 from pathlib import Path

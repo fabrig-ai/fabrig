@@ -1,5 +1,5 @@
 #define _GNU_SOURCE
-/* Model a continuous reap stream: tools/tiers/design.md, 7.4. */
+/* Model a continuous reap stream. */
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>

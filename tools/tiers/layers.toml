@@ -1,4 +1,4 @@
-# Each test binary's layer (tools/tiers/layers.md). A library's own tests and a binary's own
+# Each test binary's layer. A library's own tests and a binary's own
 # are step tests, and the repository's checks a group of their own, by rule, with no line.
 layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", "real-loop", "end-to-end"]
 

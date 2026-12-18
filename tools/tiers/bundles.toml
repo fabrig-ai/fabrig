@@ -1,4 +1,4 @@
-# The browser bundles, one table per tree (tools/tiers/design.md, 2.2).
+# The browser bundles, one table per tree.
 
 [skein]
 package = "skein-ui-example-shell-web"

@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I -B
-"""Run a nextest profile one process per binary (tools/tiers/design.md, 11.9)."""
+"""Run a nextest profile one process per binary."""
 
 import argparse
 import contextlib
@@ -13,7 +13,7 @@ import sys
 
 
 def default_target(env):
-    """Cargo's target directory without asking Cargo, where nothing configures another (design.md, 11.9)."""
+    """Cargo's target directory without asking Cargo, where nothing configures another."""
     if env.get('CARGO_TARGET_DIR'):
         return Path(env['CARGO_TARGET_DIR']).resolve()
     if env.get('CARGO_BUILD_TARGET_DIR') or not Path('Cargo.toml').is_file():

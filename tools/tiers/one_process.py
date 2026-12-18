@@ -1,4 +1,4 @@
-"""One-process suite runner and its lanes (tools/tiers/design.md, 11).
+"""One-process suite runner and its lanes.
 
 The files crossing the summary boundary follow
  temper/docs/plan/inproc-runner/notes/contracts.md, 2 and
@@ -41,7 +41,7 @@ WALL_GRACE_S = 15.0
 LEAK_S = 0.1
 EVENT = 'tiers-one-process: '
 
-# Loaded before the lanes fork (tools/tiers/design.md, 11.4, Instructions).
+# Loaded before the lanes fork.
 try:
     import ctypes
     SYSCALL = ctypes.CDLL(None, use_errno=True).syscall
@@ -67,7 +67,7 @@ def instruction_attr(*, enable_on_exec):
 
 
 def counting(paranoid=Path('/proc/sys/kernel/perf_event_paranoid')):
-    """Decide once before a suite, in design.md, 11.4's order."""
+    """Decide once before a suite."""
     try:
         text = paranoid.read_text()
     except OSError as error:
@@ -90,14 +90,14 @@ def counting(paranoid=Path('/proc/sys/kernel/perf_event_paranoid')):
 
 
 def default_lanes():
-    """Count affinity CPUs, else machine CPUs, else one (tools/tiers/design.md, 11.4)."""
+    """Count affinity CPUs, else machine CPUs, else one."""
     if hasattr(os, 'sched_getaffinity'):
         return len(os.sched_getaffinity(0))
     return os.cpu_count() or 1
 
 
 def filterset(expression, *, specialize=False):
-    """Compile the subset in design.md, 11.3. Specialization keeps unknown predicates."""
+    """Compile the subset. Specialization keeps unknown predicates."""
     position = 0
 
     def space():
@@ -238,7 +238,7 @@ def duration(value):
 
 
 def profile_wall(path, profile):
-    """Read only profile global timeouts (design.md, 11.7)."""
+    """Read only profile global timeouts."""
     try:
         data = tomllib.loads(Path(path).read_text())
         if set(data) != {'profile'} or not isinstance(data['profile'], dict):
@@ -369,7 +369,7 @@ def arguments(command, profile):
 
 
 def selected_packages(metadata, scope):
-    """Package scope before test filtering or target pruning (tools/tiers/design.md, 11.8)."""
+    """Package scope before test filtering or target pruning."""
     whole_workspace, packages, excluded = scope
     members = metadata.get('workspace_members', [package['id'] for package in metadata['packages']])
     ids = set(members if whole_workspace or packages else metadata.get('workspace_default_members', members))
@@ -469,7 +469,7 @@ def binary_environment(env, cargo, suite, package, build, profile, host_libdir):
 
 
 def place(binary_id, manifest_path, workspace_root, table):
-    """Place one binary by the ordered rules in tools/tiers/budgets.md, 3."""
+    """Place one binary by the ordered rules."""
     relative = Path(manifest_path).relative_to(workspace_root)
     tree = relative.parts[0]
     if tree not in CPU['GROUPS'] or tree == 'repository':
@@ -481,7 +481,7 @@ def place(binary_id, manifest_path, workspace_root, table):
 
 
 def target_binary_id(package, target):
-    """Name a test target as nextest does (tools/tiers/layers.md, 3)."""
+    """Name a test target as nextest does."""
     if target['test']:
         for kind in target['kind']:
             if kind in ('lib', 'rlib', 'cdylib', 'dylib', 'staticlib', 'proc-macro'):
@@ -494,7 +494,7 @@ def target_binary_id(package, target):
 
 
 def target_flags(binary_id):
-    """Cargo selection for one binary id (tools/tiers/references.md, 5)."""
+    """Cargo selection for one binary id."""
     _, separator, target = binary_id.partition('::')
     if not separator:
         return ['--lib']
@@ -505,14 +505,14 @@ def target_flags(binary_id):
 
 
 def runs_layer(layer, selected_layers):
-    """The repository step follows checks, not a layer of its own (tools/tiers/layers.md, 9.1)."""
+    """The repository step follows checks, not a layer of its own."""
     if layer == CPU['REPOSITORY_STEP_LAYER']:
         layer = 'checks'
     return CPU['layer_selected'](layer, selected_layers)
 
 
 def workspace_binaries(metadata, listing, table):
-    """Record every test target, selected or not (tools/tiers/budgets.md, 3)."""
+    """Record every test target, selected or not."""
     workspace = []
     for package in metadata['packages']:
         for target in package['targets']:
@@ -594,7 +594,7 @@ def split_jobs(plan, lanes):
         count = min(len(binary['tests']), lanes, math.ceil(estimate / share)) if share and estimate > share else 1
         if len(binary['tests']) > 1 and all(test['kept_s'] is None for test in binary['tests']):
             # No kept times for any of its tests, as in a workspace's first run: its cost is unknown,
-            # so it spreads over every lane rather than risk one long process (design.md, 11.4).
+            # so it spreads over every lane rather than risk one long process.
             count = min(len(binary['tests']), lanes)
         # Contiguous partitions near equal cumulative estimates, leaving a test per part.
         remaining = list(binary['tests'])
@@ -648,7 +648,7 @@ def checks_path(directory, index):
 
 
 def read_checks(path, index, binary):
-    """Read the process's checks once after it ends (tools/tiers/design.md, 11.8)."""
+    """Read the process's checks once after it ends."""
     try:
         data = path.read_bytes()
     except FileNotFoundError:
@@ -668,7 +668,7 @@ def read_checks(path, index, binary):
 
 
 class BinaryProcess:
-    """One owned child, reaped only by wait4 (design.md, 11.4 and 11.6)."""
+    """One owned child, reaped only by wait4."""
     def __init__(self, job, index, selector, directory, *, count=False):
         self.job, self.index = job, index
         self.output = bytearray()
@@ -1024,7 +1024,7 @@ def write_junit(directory, results):
 
 
 def merge_listings(listings):
-    """Unite package listings and their build environments (references.md, 5)."""
+    """Unite package listings and their build environments."""
     listing = listings[0]
     build = listing['rust-build-meta']
     for other in listings[1:]:
@@ -1047,7 +1047,7 @@ def merge_listings(listings):
 
 
 def layer_selection(path, profile, selected_layers):
-    """Resolve the run's layers before any command (tools/tiers/layers.md, 9.1)."""
+    """Resolve the run's layers before any command."""
     try:
         with Path(path).open('rb') as source:
             table = tomllib.load(source)
@@ -1074,7 +1074,7 @@ def layer_selection(path, profile, selected_layers):
 
 def listed_plan(command, env, profile, limits, config, walls, layers, picks=None, *,
                 metadata=None, selections=None, selected_layers=('all',)):
-    """Build and plan a listing; base picks use any filter match (references.md, 5)."""
+    """Build and plan a listing; base picks use any filter match."""
     prefix, cargo, selection, no_tests, caller_filter, scope = arguments(command, profile)
     settings, overrides, default_filter, groups = configuration(
         config, profile, env, limits, caller_filter or picks is not None)
@@ -1161,7 +1161,7 @@ def checkout_commit(root, env):
 
 def run(command, env, directory, profile, limits, config=Path('.config/nextest.toml'), walls=None,
         layers=Path('tools/tiers/layers.toml'), ledger=None, selected_layers=None, *, fail_fast=False):
-    """Run one suite into a fresh directory; return no verdict (design.md, 11)."""
+    """Run one suite into a fresh directory; return no verdict."""
     directory = Path(directory).resolve()
     if directory.exists() and (not directory.is_dir() or any(directory.iterdir())):
         raise ValueError('run directory must be empty')
@@ -1187,7 +1187,7 @@ def run(command, env, directory, profile, limits, config=Path('.config/nextest.t
 
 def alone_at_base(head_directory, command, env, directory, config=Path('.config/nextest.toml'),
                   layers=Path('tools/tiers/layers.toml')):
-    """Run a head's flagged tests at this checkout, with no suite (references.md, 5)."""
+    """Run a head's flagged tests at this checkout, with no suite."""
     head = json.loads((Path(head_directory) / 'results.json').read_text())
     picks = sorted((entry['binary_id'], entry['test_name'], 'base')
                    for entry in head['references']
@@ -1242,7 +1242,7 @@ def alone_at_base(head_directory, command, env, directory, config=Path('.config/
 
 
 def pick_references(tests, ledger):
-    """New and flagged passing tests, in identity order (references.md, 3)."""
+    """New and flagged passing tests, in identity order."""
     if ledger is None:
         return []
     picked = []
@@ -1261,7 +1261,7 @@ def pick_references(tests, ledger):
 
 
 def reference_jobs(binaries, picks):
-    """Unsplit reference and empty jobs from binaries and names (references.md, 4)."""
+    """Unsplit reference and empty jobs from binaries and names."""
     binaries = {binary['binary_id']: binary for binary in binaries}
     jobs, emptied = [], set()
     for binary_id, name, _ in sorted(picks):
@@ -1276,7 +1276,7 @@ def reference_jobs(binaries, picks):
 
 
 def reference_plan(plan, picks, first_start=None):
-    """A phase executable without a suite through execute_plan (references.md, 4).
+    """A phase executable without a suite through execute_plan.
 
     Binaries stay once in the plan, not repeated with each test's job. The lanes
     make its jobs, which get neither a fresh process nor an alone diagnostic.
@@ -1285,7 +1285,7 @@ def reference_plan(plan, picks, first_start=None):
 
 
 def again_plan(run_directory, binary_id, names):
-    """Select one finished run's process without listing or building (design.md, 11.9)."""
+    """Select one finished run's process without listing or building."""
     plan = json.loads((Path(run_directory) / 'plan.json').read_text())
     plan.pop('fail_fast', None)
     binary = next((b for b in plan['binaries'] if b['binary_id'] == binary_id), None)
@@ -1305,7 +1305,7 @@ def again_plan(run_directory, binary_id, names):
 
 
 def again(plan, prefix, env, directory):
-    """Run an again plan, keeping its results but not its times (design.md, 11.9)."""
+    """Run an again plan, keeping its results but not its times."""
     directory = Path(directory).resolve()
     if directory.exists():
         raise ValueError('again run directory must be fresh')
@@ -1326,7 +1326,7 @@ def again(plan, prefix, env, directory):
 
 def execute_plan(plan, prefix, env, directory, limits, *, no_tests='fail', output=None, keep_times=True, ledger=None,
                  junit=True, at_base=False, commit=None):
-    """Collect the lanes' events into the run directory (design.md, 11.8)."""
+    """Collect the lanes' events into the run directory."""
     profile = plan['profile']
     output = bytearray() if output is None else output
 

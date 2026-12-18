@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I -B
-"""Record the hold's lifetime beside cargo's calls (tools/tiers/design.md, 11.10)."""
+"""Record the hold's lifetime beside cargo's calls."""
 import json
 import os
 from pathlib import Path

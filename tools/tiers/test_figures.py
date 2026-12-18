@@ -1,4 +1,4 @@
-"""Committed-tree checks of the figures rule (tools/tiers/budgets.md, 10.1)."""
+"""Committed-tree checks of the figures rule."""
 
 from pathlib import Path
 import json

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline one-process runner proof (tools/tiers/design.md, 11.10)."""
+"""Offline one-process runner proof."""
 import contextlib
 import errno
 import io
@@ -915,7 +915,7 @@ class WorkspaceTests(RunnerFixture):
 
 
 class ReferenceTests(RunnerFixture):
-    """New and flagged tests measured after the suite (references.md, 3 and 4)."""
+    """New and flagged tests measured after the suite."""
 
     def test_flag_rule(self):
         for wall, median, flagged in ((0.130, 0.060, True), (0.110, 0.060, False),
@@ -1389,7 +1389,7 @@ class EndToEndTests(RunnerFixture):
 
 
 class BaseTests(RunnerFixture):
-    """The head's flagged tests measured at the base (references.md, 5)."""
+    """The head's flagged tests measured at the base."""
 
     def head(self, references=(), profile='default'):
         self.directory.mkdir(exist_ok=True)

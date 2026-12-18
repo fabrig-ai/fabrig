@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Merge per-suite JUnit outcomes into a tier's results (tools/tiers/results.md, 2–3)."""
+"""Merge per-suite JUnit outcomes into a tier's results."""
 
 import argparse
 import os

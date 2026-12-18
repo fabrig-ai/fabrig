@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I -B
-"""Build every test program of the given selection (tools/tiers/design.md, 11.9)."""
+"""Build every test program of the given selection."""
 import subprocess
 import sys
 

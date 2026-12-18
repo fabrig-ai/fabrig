@@ -1,4 +1,4 @@
-# tools/tiers/test's budget lines (tools/tiers/design.md, 11.9): main's allowances.tsv on stdin, then the
+# tools/tiers/test's budget lines: main's allowances.tsv on stdin, then the
 # run's counts file; one line for each tree and layer the run's tests are in, and one for each binary
 # main's counts lack. awk, not Python, so that the lines cost a few milliseconds.
 BEGIN { FS = "\t" }

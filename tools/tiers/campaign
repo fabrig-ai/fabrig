@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I -B
-"""Run fresh-seed rounds and replays after landing (tools/tiers/campaign.md)."""
+"""Run fresh-seed rounds and replays after landing."""
 
 import argparse
 from collections import deque
@@ -533,7 +533,7 @@ def main():
     try:
         with Path('.config/nextest.toml').open('rb') as source:
             if pair not in tomllib.load(source).get('profile', {}):
-                parser.error(f'no campaign pair for {args.tree} (tools/tiers/layers.md, 9.3)')
+                parser.error(f'no campaign pair for {args.tree}')
         directory = args.out
         if directory is not None and directory.exists() and (not directory.is_dir() or any(directory.iterdir())):
             parser.error('--out must be an empty directory or a new path')

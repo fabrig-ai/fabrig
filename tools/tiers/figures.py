@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refuse raised figures (tools/tiers/budgets.md, 10.1).
+"""Refuse raised figures.
 
 Usage: python3 -I -B tools/tiers/figures.py --base BASE [--head HEAD] [--merged REV]…
 Reads committed trees from the current repository; exits 0 passing, 1 refusing,
@@ -166,7 +166,7 @@ def compare(base, head, layers, base_name, head_name):
             for field, label in (('instructions', 'ceiling'), ('ideal_instructions', 'ideal')):
                 raised(f'{profile} {group} {layer} instruction {label}',
                        previous.get(field), row.get(field), added=True)
-            # Without an accepted level, the layer grows by its usual allowance alone (budgets.md, 8).
+            # Without an accepted level, the layer grows by its usual allowance alone.
             raised(f'{profile} {group} {layer} instruction accepted level',
                    previous.get('accepted_instructions'), row.get('accepted_instructions'), ceiling=True, added=True)
         for (source, target, why), amounts in sorted(new['instruction_moves'].items()):

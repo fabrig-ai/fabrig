@@ -1,4 +1,4 @@
-// Instruction inheritance fixture (tools/tiers/design.md, 11.10).
+// Instruction inheritance fixture.
 #[test]
 fn spin() {
     std::thread::spawn(|| {

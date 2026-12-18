@@ -1,5 +1,5 @@
 #define _GNU_SOURCE
-/* Per-attempt Linux CPU accounting: tools/tiers/design.md, 7. */
+/* Per-attempt Linux CPU accounting. */
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>

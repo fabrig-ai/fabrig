@@ -1,4 +1,4 @@
-/* Count one nextest test process (tools/tiers/design.md, 11.9). */
+/* Count one nextest test process. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>

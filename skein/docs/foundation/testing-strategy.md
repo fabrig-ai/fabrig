@@ -483,7 +483,7 @@ sequences.
   libFuzzer binary is one line in the package's `fuzz/targets/`, its seeds
   and dictionary beside it. A failure names the check on its message's
   first line and what replays it on the lines after, so that one fault
-  makes one signature (`tools/tiers/campaign.md`, 5). The HTTP machines' are
+  makes one signature (`tools/tiers/cli.md`). The HTTP machines' are
   ../design/net/http/testing.md, 8; the OAuth issuer's,
   ../design/oauth/issuer.md, 9.
 - **Off the gate:** the gate's clippy compiles every target, so none rots,
@@ -543,8 +543,8 @@ same. Then it moves into skein.
   randomness runs the few seeds that show its behaviour, and a cheap random
   world may stand as a smoke test. They run by default (`tools/tiers/one-process
   default`, a binary's tests in one process, with nextest selecting and
-  building them: `tools/tiers/design.md`, 11), the layers that replay
-  unless the caller asks for others (`tools/tiers/layers.md`, 9.1), and the suite takes at most **30 seconds** (15 seconds
+  building them: `tools/tiers/README.md`), the layers that replay
+  unless the caller asks for others (`tools/tiers/cli.md`), and the suite takes at most **30 seconds** (15 seconds
   before the user's doubling of 10-22, provisional), so it can serve as
   quick feedback during development, as often as is useful.
 - **Fuzzy tests** look for what no scenario names: sweeps of many random
@@ -560,16 +560,15 @@ same. Then it moves into skein.
 **The merge gate runs both suites' layers that replay,** whatever ran
 before it: step tests and the domain, system, machine, protocol, io and
 simulated worlds, with the repository's checks, which the delivery check
-runs too (`tools/tiers/layers.md`, 9.1). Each owns its clock, its seeds
+runs too (`tools/tiers/cli.md`). Each owns its clock, its seeds
 and its kernel (section 1), so their verdict is the head's alone, and a
 main that admits only green heads is green by construction.
 **The real loop and end to end run after landing,** at each landing,
-each tree's in its slow pair `real-<tree>` (`tools/tiers/layers.md`,
-9.2): they trade replay for the real kernel, so their failures and their
+each tree's in its slow pair `real-<tree>` (`tools/tiers/README.md`): they trade replay for the real kernel, so their failures and their
 cost can follow its scheduling, which is no head's to answer for at the
 gate. A red there is the after-landing tier's, repaired from the lowest
 tier that shows it (section 9). Anyone's own run of the suites asks for
-them with `--layers` (`tools/tiers/design.md`, 11.9).
+them with `--layers` (`tools/tiers/cli.md`).
 **Live tests** (2.9) are a separate suite, run only with the root
 configuration's `live-<tree>` profile, one at a time, with a CPU budget
 and a wall hard limit like every tier (8.1). The gate never runs them.
@@ -608,7 +607,7 @@ their values. Common per-test guides quoted by those plans are:
 CPU budgets and wall hard limits are separate (8.1). Every run of the
 focused and fuzzy suites reports their CPU by tree and by each layer it
 ran, beside each layer's budget, per-test reference and ideal
-(`tools/tiers/budgets.md`, 4 and 4.1), and its elapsed wall time; the gate
+(`tools/tiers/README.md`), and its elapsed wall time; the gate
 reports them for both suites. The guides above are each layer's per-test
 references there, a tree's testing document setting its own where it has
 one, and the gate holds them (8.1). The three questions in 8.1 govern a
@@ -617,14 +616,14 @@ suite. Raising a budget is the user's decision, not a fix.
 
 **A binary is a process.** The focused and fuzzy suites run each test
 binary's tests in one process, one at a time; binaries run in parallel
-(`tools/tiers/design.md`, 11). A process costs some milliseconds before a
+(`tools/tiers/README.md`). A process costs some milliseconds before a
 test checks anything, and more for a large binary, so starting one per test
 would spend most of a suite's budget on starting. **A test leaves the
 process as it found it:** its threads, descendants, files, working
 directory, environment and allocated memory, so that the next test starts
 where it did. The slow tiers run a test per process. A test that cannot yet
 leave its process as it found it runs in a process of its own, by the
-nextest override `tools/tiers/design.md`, 11.3 names, with its reason beside
+nextest override that puts it in the test group `process-of-its-own` (`tools/tiers/cli.md`), with its reason beside
 it, until its cause is repaired.
 
 Nextest, which runs the slow tiers, starts without its double spawn
@@ -729,8 +728,7 @@ checks: a layer over its budget there is red. The real loop's and end to
 end's layers keep their figures in `tools/tiers/budgets.toml`, which the
 real pairs' runs after landing report as warnings, never red, until a
 draft of their own sets those runs' budgets
-(`temper/docs/design/draft/test-budgets.md`, 11; `tools/tiers/budgets.md`,
-4.2); until then the real pairs have no wall of their own but the focused
+(`temper/docs/design/draft/test-budgets.md`, 11; `tools/tiers/README.md`); until then the real pairs have no wall of their own but the focused
 profile's backstop. A campaign is no tier and has no budget of its own: a round of
 its pair reports each layer's CPU against its tree's fuzzy ceilings, as
 warnings, never red, since a round runs a process per test and its cases
@@ -744,18 +742,17 @@ and refuses it there, so a goal hears it before its pull request (the
 user, 11-17). Every other run (a delivery check without them, a
 builder's own, anyone's) prints the same comparison as a warning naming
 the layer, its figure and its budget, since another machine's CPU, or a
-busy one's, isn't the gate's (the user, 11-16; `tools/tiers/budgets.md`,
-5).
+busy one's, isn't the gate's (the user, 11-16; `tools/tiers/README.md`).
 
 **The budget is CPU seconds:** user plus system time of the tests'
 processes, descendants included, summed per suite (a tree's tier):
 measured per test in the slow tiers, where each test is a process, and per
 process in the focused and fuzzy suites, where a binary's tests share one
 and a test's CPU is measured only in a process of its own, after the
-suite (`tools/tiers/design.md`, 11; `tools/tiers/references.md`, 4). The focused
+suite (`tools/tiers/README.md`). The focused
 and fuzzy suites' budgets are by layer: each tree has one for each layer
 it has in each suite, and the repository's checks one of their own, in
-`tools/tiers/budgets.toml` (`tools/tiers/budgets.md`, 2). They started at
+`tools/tiers/budgets.toml` (`tools/tiers/README.md`). They started at
 the CI builder's gate figures of 11-16 plus a tenth, and beside each is
 its ideal, reported, never enforced. The user sets budgets from measured numbers. Until a
 slow tier's CPU budget is set, its existing figures stand.
@@ -774,12 +771,12 @@ where main is within it, or where the change adds more than the noise, a
 twentieth of the layer at main and at least a second, main's figure for
 each binary the median of its last three landings'; otherwise the red is
 main's, as a failure the base has too is. The red names the binaries
-that grew and their tests (`tools/tiers/budgets.md`, 7 to 9). **Budget
+that grew and their tests (`tools/tiers/README.md`). **Budget
 moves down the pyramid with the tests a change places lower** (section
 9): a line beside the budgets moves CPU seconds from one layer's budget
 to that of a layer below it, in any tree, and the gate checks that it
 goes down and applies it to the ceiling and the held budget alike. A
-move up is a raise (`tools/tiers/budgets.md`, 10).
+move up is a raise (`tools/tiers/README.md`).
 
 **Each test is held to its reference at the gate,** its layer's per-test
 guide (section 8); for now a test past it is a warning there, and the
@@ -795,16 +792,16 @@ at its cause, never by a line. A test
 may pass its reference by a line beside the budgets giving its figure and
 why. The line is the user's figure, as a budget is: a change never adds
 or raises one, and the gate refuses a change that raises any figure there
-(the user, 11-18; `tools/tiers/budgets.md`, 10). It still counts in its
+(the user, 11-18; `tools/tiers/README.md`). It still counts in its
 layer, so a reason never raises a budget. A delivery check with main's ledgers
 judges its tests so too, a flagged one by the ledger's figures alone,
 since it builds nothing at its base; every other run judges nothing alone
-(`tools/tiers/references.md`).
+(`tools/tiers/README.md`).
 
 **Every test binary is in one layer,** a tier of section 2, since a
 process runs one binary's tests and its CPU is the binary's:
 `tools/tiers/layers.toml` places each, and a boundary check keeps it
-whole (`tools/tiers/layers.md`). A crate's own tests are step tests by
+whole (`tools/tiers/README.md`). A crate's own tests are step tests by
 rule; each owner's codec drift, fuzzing and memory tests sit in its world,
 placed by that table as any binary is. The repository's own checks are a
 group of their own. A binary whose tests span two tiers is split, or
@@ -827,7 +824,7 @@ starvation; within that limit, harness deadlines keep 2.10's rule.
 has a wall limit at the gate, 270 seconds focused and 215 seconds fuzzy:
 the longest of the CI builder's gate runs of 11-16, plus a quarter (the
 user, 11-16). The gate passes them to its runs in
-`.config/gate/walls.toml` (`tools/tiers/design.md`, 11.7). A run past its
+`.config/gate/walls.toml` (`tools/tiers/cli.md`). A run past its
 limit is stopped and rerun once. Past it again, it is red, unless the
 gate was starved: its own cgroup recorded full CPU or io stalls (the
 kernel's pressure accounting) for at least a quarter of the run's wall.
@@ -871,7 +868,7 @@ strategy in full, as the red says; then it asks these questions, in order:
 
 **Checking less is red too,** at the gate, where it can see it: a test
 kit's count of checks done (store checks, seeds, mutations) below main's,
-unless a reason line says why (`tools/tiers/budgets.md`, 13). A test main
+unless a reason line says why (`tools/tiers/README.md`). A test main
 ran that the change's run doesn't is a note, not a red, so tests may be
 renamed, merged or moved freely. A cut the gate doesn't see is still
 forbidden. A change may give itself a reason only when the loss answers
@@ -965,7 +962,7 @@ render, constant-index reads, one-row tables,
 ## 11. Later
 
 Adopting the one-process collector for a caller's focused and fuzzy
-steps is a separate change, tree by tree (`tools/tiers/design.md`, 8).
+steps is a separate change, tree by tree (`tools/tiers/README.md`).
 The gate and after-landing runs then measure suite CPU per process;
 outcome checks alone establish no saving or budget margin. Per-test CPU
 within a shared process remains unmeasured (8.1).

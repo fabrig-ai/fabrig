@@ -1,4 +1,4 @@
-"""Opt-in CPU collector and evaluator (tools/tiers/design.md, 7)."""
+"""Opt-in CPU collector and evaluator."""
 
 from collections import Counter
 import contextlib
@@ -20,29 +20,29 @@ import tomllib
 import xml.etree.ElementTree as ET
 
 
-# Every budget red ends here (tools/tiers/budgets.md, 10.1).
+# Every budget red ends here.
 REPAIR_LINE = "repair: read skein/docs/foundation/testing-strategy.md in full first, then ask 8.1's three questions in order: does the test belong to its tier; if it does, can it be made faster; if neither, take the measurements to the user."
 
 GROUPS = ("skein", "smith", "jig", "temper", "hearth", "repository")
 REPOSITORY_STEP = 'fabrig-boundary::repository'
 REPOSITORY_STEP_LAYER = 'repository-step'
 KEYS = {"cpu_suite_s", "cpu_test_s", "wall_hard_s"}
-# nextest's abort message for the signals of cancellation (tools/tiers/design.md, 7.3).
+# nextest's abort message for the signals of cancellation.
 CANCELLED = re.compile(r'\baborted with signal (?:9|15)\b')
-# nextest's line when its global-timeout cancels a run (tools/tiers/design.md, 7.3).
+# nextest's line when its global-timeout cancels a run.
 GLOBAL_TIMEOUT = re.compile(rb'^\s*Cancelling due to global timeout\b', re.MULTILINE)
 COLOUR = re.compile(rb'\x1b\[[0-9;]*m')
-# Outlast nextest's ten-second grace and the wrapper's settlement (design.md, 7.3).
+# Outlast nextest's ten-second grace and the wrapper's settlement.
 GRACE_S = 15.0
 ONE_PROCESS = Path(__file__).with_name('one_process.py')
-# A binary's last counted landings (tools/tiers/budgets.md, 7).
+# A binary's last counted landings.
 COUNTS_KEPT = 100
 INSTRUCTION_ALLOWANCE = 10_000_000_000
 INSTRUCTION_GROWTH_FLOOR = 1_000_000_000
 SUITE_PROCESS_KINDS = ('tests', 'fresh')
 CHECK_KIND = re.compile(r'[a-z][a-z0-9-]{0,31}')
 CHECK_REASON_LINE = ('checks repair: add a [[gate.{profile}.check_reasons]] line to '
-                        'tools/tiers/budgets.toml (tools/tiers/budgets.md, 13).')
+                        'tools/tiers/budgets.toml.')
 
 
 def timed_out(directory):
@@ -96,7 +96,7 @@ def stop(process, deadline):
 
 
 def gate_ceilings(profile, field='cpu_s'):
-    """Map (tree, layer) to its ceiling (tools/tiers/budgets.md, 10)."""
+    """Map (tree, layer) to its ceiling."""
     ceilings = {(tree, layer): row[field]
                 for tree in GROUPS for layer, row in profile.get(tree, {}).items()
                 if layer != 'ideal_s' and field in row}
@@ -228,7 +228,7 @@ def budgets(path, pairs=None, layers=Path('tools/tiers/layers.toml')):
 
 
 def check_instructions(value):
-    """A count is a nonnegative integer, or uncounted (design.md, 11.8)."""
+    """A count is a nonnegative integer, or uncounted."""
     if value is not None and (type(value) is not int or value < 0):
         raise ValueError('instructions must be a nonnegative integer or null')
 
@@ -239,7 +239,7 @@ def positive_instructions(name, value):
 
 
 def validate_checks(checks, label):
-    """Counts by kind (tools/tiers/budgets.md, 13)."""
+    """Counts by kind."""
     if not isinstance(checks, dict):
         raise ValueError(f'{label} must be an object of check counts')
     for kind, count in checks.items():
@@ -250,7 +250,7 @@ def validate_checks(checks, label):
 
 
 def validate_check_reasons(profile, reasons):
-    """Check the form of each check reason (tools/tiers/budgets.md, 13)."""
+    """Check the form of each check reason."""
     if not isinstance(reasons, list):
         raise ValueError(f'{profile}.check_reasons must be an array of tables')
     for index, reason in enumerate(reasons):
@@ -271,14 +271,14 @@ def validate_check_reasons(profile, reasons):
 
 
 def check_commit(value):
-    """A run's commit, where git names one (design.md, 11.8)."""
+    """A run's commit, where git names one."""
     if value is not None and (not isinstance(value, str)
                               or re.fullmatch(r'(?:[0-9a-f]{40}|[0-9a-f]{64})', value) is None):
         raise ValueError('commit must be 40 or 64 lowercase hex digits or null')
 
 
 def sum_counts(values):
-    """An uncounted part makes the whole uncounted (budgets.md, 4 and 8)."""
+    """An uncounted part makes the whole uncounted."""
     total = 0
     for value in values:
         if value is None:
@@ -288,7 +288,7 @@ def sum_counts(values):
 
 
 def ledger(path):
-    """Read main's suite ledger (tools/tiers/budgets.md, 7)."""
+    """Read main's suite ledger."""
     data = json.loads(Path(path).read_text())
 
     def keys(value, expected, label):
@@ -577,7 +577,7 @@ def junit(directory, profile):
 
 
 def pair_layers(items, tree, tier, profiles, limits, layers):
-    """Report a nextest pair against the named suites' ceilings, never red (budgets.md, 4.2)."""
+    """Report a nextest pair against the named suites' ceilings, never red."""
     try:
         with Path(layers).open('rb') as source:
             table = tomllib.load(source)
@@ -598,7 +598,7 @@ def pair_layers(items, tree, tier, profiles, limits, layers):
         if layer is None:
             unplaced.add(binary)
     rows = []
-    warnings = [f'unplaced: {binary} has no layer (tools/tiers/layers.md)' for binary in sorted(unplaced)]
+    warnings = [f'unplaced: {binary} has no layer' for binary in sorted(unplaced)]
     for layer in sorted(totals, key=lambda layer: order.get(layer, len(order))):
         figures = [values[tree, layer] for values in ceilings if (tree, layer) in values]
         ceiling = sum(figures) if figures else None
@@ -712,7 +712,7 @@ def summary(directory, limits=None, pair=None, expected=None, gate=False, ledger
 
 
 def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, base=None):
-    """Read process CPU and test outcomes (tools/tiers/design.md, 10.2 and 11.8)."""
+    """Read process CPU and test outcomes."""
     gate_limits = (limits or {}).get('gate', {}).get(run['profile'], {})
     limits = (limits or {}).get(pair, {})
     if 'cpu_test_s' in limits:
@@ -857,7 +857,6 @@ def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, b
     over = []
     if 'cpu_suite_s' in limits and suite['cpu_s'] > limits['cpu_suite_s']:
         over.append(f"suite {pair}: {suite['cpu_s']:.6f}s > {limits['cpu_suite_s']}s")
-    # The layer comparison and ordering are tools/tiers/budgets.md, 4 and 8.
     selected_layers = data.get('selected_layers')
     head = head_binaries(processes, data.get('workspace', []), ledger, selected_layers)
     measured, main = {}, {}
@@ -981,7 +980,7 @@ def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, b
         trees[tree]['cpu_s'] += cpu
         if ledger is not None:
             trees[tree]['main_s'] += main_cpu
-    warnings.extend(f'unplaced: {binary} has no layer (tools/tiers/layers.md)'
+    warnings.extend(f'unplaced: {binary} has no layer'
                     for binary in sorted({p['binary_id'] for p in processes
                                            if p['layer'] is None and p['binary_id'] != REPOSITORY_STEP}))
     (over if gate else warnings).extend(layer_over)
@@ -1017,7 +1016,7 @@ def one_process_summary(directory, limits, pair, run, gate=False, ledger=None, b
 
 
 def reference_values(profile, tree, layer, binary, name):
-    """A test's reference and reason's line (tools/tiers/references.md, 6)."""
+    """A test's reference and reason's line."""
     if binary == REPOSITORY_STEP:
         return None, None
     reference = (profile.get(tree, {}).get(layer, {}).get(
@@ -1028,7 +1027,7 @@ def reference_values(profile, tree, layer, binary, name):
 
 
 def reference_limit(profile, tree, layer, binary, name, why, main_cpu, running=False):
-    """One rule for running and judging a test (tools/tiers/references.md, 4)."""
+    """One rule for running and judging a test."""
     reference, line = reference_values(profile, tree, layer, binary, name)
     limit = line if line is not None else reference
     if limit is None:
@@ -1041,12 +1040,12 @@ def reference_limit(profile, tree, layer, binary, name, why, main_cpu, running=F
 
 
 def reference_runs(entry):
-    """Read a run alone, including the older single-run form (references.md, 4)."""
+    """Read a run alone, including the older single-run form."""
     return entry.get('runs', [entry])
 
 
 def swinging_tests(ledger):
-    """Tests whose last three figures alone swing (tools/tiers/references.md, 6)."""
+    """Tests whose last three figures alone swing."""
     rows = []
     for binary, entry in sorted(budget_binaries(ledger['binaries']).items()):
         for name, alone in sorted(entry['alone'].items()):
@@ -1060,7 +1059,7 @@ def swinging_tests(ledger):
 
 
 def reference_rows(data, profile, ledger, base, warnings, over):
-    """Each test's reference and figure at main (tools/tiers/references.md, 6)."""
+    """Each test's reference and figure at main."""
     at_base = {}
     if base is not None:
         base_data = json.loads((Path(base) / 'results.json').read_text())
@@ -1131,17 +1130,17 @@ def reference_rows(data, profile, ledger, base, warnings, over):
 
 
 def binary_count(entry):
-    """A binary's last count at main, not a sample (tools/tiers/budgets.md, 8)."""
+    """A binary's last count at main, not a sample."""
     return entry['counts'][-1]['instructions'] if entry['counts'] else None
 
 
 def binary_median(entry):
-    """A binary's figure at main (tools/tiers/budgets.md, 8)."""
+    """A binary's figure at main."""
     return statistics.median(entry['cpu'])
 
 
 def ledger_figures(binaries):
-    """Layer figures by the ledger's placements (tools/tiers/budgets.md, 9)."""
+    """Layer figures by the ledger's placements."""
     figures = {}
     for entry in binaries.values():
         key = entry['tree'], entry['layer']
@@ -1150,7 +1149,7 @@ def ledger_figures(binaries):
 
 
 def layer_selected(layer, selected_layers):
-    """Unplaced binaries and older runs remain included (budgets.md, 4.1)."""
+    """Unplaced binaries and older runs remain included."""
     return selected_layers is None or layer is None or layer in selected_layers
 
 
@@ -1159,12 +1158,12 @@ def budget_process(process):
 
 
 def budget_binaries(binaries):
-    """Drop the step even from figures recorded under checks (tools/tiers/budgets.md, 4)."""
+    """Drop the step even from figures recorded under checks."""
     return {binary: entry for binary, entry in binaries.items() if binary != REPOSITORY_STEP}
 
 
 def head_binaries(processes, workspace, ledger, selected_layers=None):
-    """The head's whole figures, including unlisted targets (budgets.md, 8)."""
+    """The head's whole figures, including unlisted targets."""
     head = {}
     for process in processes:
         if not budget_process(process) or not layer_selected(process['layer'], selected_layers):
@@ -1203,7 +1202,7 @@ def test_move(binary, name, target):
 
 
 def match_test_moves(lost_by_binary, observed, main_binaries, moved_out):
-    """Pair tests within a binary or into a new binary (tools/tiers/budgets.md, 13)."""
+    """Pair tests within a binary or into a new binary."""
     lost = sorted((name, binary) for binary, names in lost_by_binary.items()
                   if binary not in moved_out for name in names)
     if not lost:
@@ -1235,7 +1234,7 @@ def match_test_moves(lost_by_binary, observed, main_binaries, moved_out):
 
 
 def check_count_groups(binaries, automatic_moves, partial):
-    """Group whole binaries by automatic moves (tools/tiers/budgets.md, 13)."""
+    """Group whole binaries by automatic moves."""
     neighbors = {}
     for move in automatic_moves:
         source, target = move['from']['binary_id'], move['to']['binary_id']
@@ -1264,7 +1263,7 @@ def check_count_groups(binaries, automatic_moves, partial):
 
 
 def check_count_losses(head, main_binaries, lost_by_binary, automatic_moves, partial):
-    """Compare each whole group's counts with main (tools/tiers/budgets.md, 13)."""
+    """Compare each whole group's counts with main."""
     for binary, group in check_count_groups(lost_by_binary, automatic_moves, partial):
         if len(group) == 1:
             before = main_binaries[binary].get('checks', {})
@@ -1280,7 +1279,7 @@ def check_count_losses(head, main_binaries, lost_by_binary, automatic_moves, par
 
 
 def checks_done_verdict(data, head, processes, main_binaries, partial, reasons, over, warnings):
-    """Report tests and checks done against main (tools/tiers/budgets.md, 13)."""
+    """Report tests and checks done against main."""
     selected = data.get('selected_layers')
     packages = set(data.get('selected_packages', []))
     workspace = {entry['binary_id']: entry for entry in data['workspace']}
@@ -1372,7 +1371,7 @@ def main_budget(ledger, key):
 
 
 def new_moves(profile, ledger, *fields):
-    """Moves absent from main's ledger, counted with multiplicity (budgets.md, 8 and 9)."""
+    """Moves absent from main's ledger, counted with multiplicity."""
     def moves(items):
         return Counter((m['from'], m['to'], m['why'], *(m.get(field) for field in fields)) for m in items)
 
@@ -1382,7 +1381,7 @@ def new_moves(profile, ledger, *fields):
 
 
 def move_net(profile, ledger, field):
-    """Net of new moves in this measure (budgets.md, 9)."""
+    """Net of new moves in this measure."""
     net = {}
     for (source, target, _, amount), count in new_moves(profile, ledger, field).items():
         if amount is None:
@@ -1394,7 +1393,7 @@ def move_net(profile, ledger, field):
 
 
 def instruction_move_credits(profile, ledger, main_counts, main_cpu):
-    """Growth allowance from new moves into each layer (budgets.md, 8)."""
+    """Growth allowance from new moves into each layer."""
     credits, seconds = {}, {}
     for (_, target, _, cpu, instructions), copies in new_moves(profile, ledger, 'cpu_s', 'instructions').items():
         key = tuple(target.split('.'))
@@ -1410,7 +1409,7 @@ def instruction_move_credits(profile, ledger, main_counts, main_cpu):
 
 
 def held_budgets(profile, ledger, figures, selected_layers=None):
-    """Held ceilings and their next low figures (tools/tiers/budgets.md, 9)."""
+    """Held ceilings and their next low figures."""
     net = move_net(profile, ledger, 'cpu_s')
     held = {}
     for key, ceiling in gate_ceilings(profile).items():
@@ -1435,7 +1434,7 @@ def instruction_budget(ceiling, lowest):
 
 
 def instruction_verdict(label, count, main, growth, state, warnings, *, move_credit=0, accepted=None):
-    """The change's instruction verdict and main's warnings (budgets.md, 8 and 9)."""
+    """The change's instruction verdict and main's warnings."""
     budget = state['instructions_budget']
     ceiling = state['instructions_ceiling']
     main_budget = state['main_instructions_budget']
@@ -1485,7 +1484,7 @@ def layer_counts(binaries, count):
 
 
 def instruction_budgets(profile, ledger, head_counts, main_counts, folded_counts, selected_layers, counted):
-    """Held instruction budgets and their next low counts (budgets.md, 9)."""
+    """Held instruction budgets and their next low counts."""
     net = move_net(profile, ledger, 'instructions')
     held = {}
     for key, ceiling in gate_ceilings(profile, 'instructions').items():
@@ -1523,7 +1522,7 @@ def instruction_budgets(profile, ledger, head_counts, main_counts, folded_counts
 
 
 def growing_binaries(key, head, tests, ledger, *, instructions=False):
-    """Uncut causes, ordered by layer measure growth then wall growth (budgets.md, 8)."""
+    """Uncut causes, ordered by layer measure growth then wall growth."""
     by_binary = {}
     for test in tests:
         by_binary.setdefault(test['binary_id'], []).append(test)
@@ -1594,7 +1593,7 @@ def partial_test_names(data, partial):
 
 
 def instruction_head(data, head, ledger, partial):
-    """Use last whole counts for binaries the run cut short (budgets.md, 8)."""
+    """Use last whole counts for binaries the run cut short."""
     old = (ledger or {}).get('binaries', {})
     counted = dict(head)
     for entry in data.get('workspace', []):
@@ -1608,7 +1607,7 @@ def instruction_head(data, head, ledger, partial):
 
 
 def fold_binaries(data, head, tests, ledger, partial):
-    """Keep whole measurements and their histories (tools/tiers/budgets.md, 7)."""
+    """Keep whole measurements and their histories."""
     old = (ledger or {}).get('binaries', {})
     alone = {(entry['binary_id'], entry['test_name']): entry['cpu_s']
              for entry in data.get('references', []) if entry['cpu_s'] is not None}
@@ -1657,7 +1656,7 @@ def fold_binaries(data, head, tests, ledger, partial):
 
 
 def fold_ledger(directory, result, limits, ledger=None):
-    """The ledger should this candidate land (tools/tiers/budgets.md, 7 and 9)."""
+    """The ledger should this candidate land."""
     data = json.loads((Path(directory) / 'results.json').read_text())
     selected_layers = data.get('selected_layers')
     head = head_binaries(result['processes'], data.get('workspace', []), ledger, selected_layers)
@@ -1845,7 +1844,7 @@ def print_summary(result, as_json=False):
 
 def execute_one_process(command, env, directory, profile, limits, config=Path('.config/nextest.toml'),
                         walls=None, gate=False, ledger=None, selected_layers=None, *, fail_fast=False):
-    """Run and report one process per binary (tools/tiers/design.md, 10.2)."""
+    """Run and report one process per binary."""
     if 'cpu_test_s' in limits.get(profile, {}):
         raise ValueError('one-process runs cannot measure cpu_test_s')
     runpy.run_path(str(ONE_PROCESS))['run'](command, env, directory, profile, limits, config,
@@ -1875,7 +1874,7 @@ def execute_one_process(command, env, directory, profile, limits, config=Path('.
 
 
 def execute(command, env, directory, profile, limits):
-    """Supervise one command in its own session (tools/tiers/design.md, 7.3)."""
+    """Supervise one command in its own session."""
     directory = Path(directory).resolve()
     starved = False
     first = None

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Account for one tools suite command (tools/tiers/design.md, 7.5)."""
+"""Account for one tools suite command."""
 
 import argparse
 import contextlib
