@@ -61,35 +61,6 @@ fn production(result: tasks::TaskResult) -> (World, engine::Assignment, u64) {
     panic!("production did not settle its change");
 }
 
-#[test]
-fn an_inapplicable_change_finishes_without_a_hold() {
-    let (mut world, owner, change) =
-        production(tasks::TaskResult::NoChange { raised: Box::new([]), words: REASON.into() });
-    assert_no_change(&world, change);
-    let resumed = super::reviews::next_assignment(&mut world, 2);
-    assert_eq!(resumed.task, owner.task);
-    let notice = resumed
-        .messages
-        .iter()
-        .find(|word| {
-            word.from == tasks::Party::Task(change)
-                && word.kind == tasks::MessageKind::Result(tasks::ResultKind::NoChange { raised: Box::new([]) })
-        })
-        .expect("requester hears the successful no-change result");
-    assert_eq!(notice.words.as_ref(), REASON);
-    let read = resumed.messages.iter().map(|word| word.number).max();
-    let reply = b"No changes were made: the repository has no search UI.";
-    world.send(protocol::turn(CHANNEL, resumed.task, resumed.attempt, 1, 1, read, reply));
-    world.advance_ticks(STEPS);
-    let reads::Answer::Ended(past) =
-        world.party_read(reads::Read::Turn { task: owner.task, attempt: resumed.attempt, turn: 1 })
-    else {
-        panic!("person reads the reply")
-    };
-    let reads::EndedValue::Turn(turn) = past.value else { panic!("requester turn") };
-    assert_eq!(turn.transcript.as_ref(), reply);
-}
-
 fn assert_no_change(world: &World, change: u64) {
     let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(change)));
     let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) = world.store.rows.get(&key)
@@ -267,40 +238,6 @@ fn account(world: &World, change: u64) -> &[u8] {
     };
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("producer's account") };
     words
-}
-
-#[test]
-fn a_failed_producers_words_reach_its_hold_and_its_requesters_reply() {
-    let (mut world, owner, change) = failed_production(REASON);
-    assert_eq!(account(&world, change), REASON);
-    let Some(row) = world.store.change(change) else { panic!("durable change") };
-    assert!(
-        matches!(&row.change.state, State::Held { was, hold: temper_engine_domain_forge_change::Hold { cause: Cause::Failed, .. } }
-        if matches!(was.as_ref(), State::Producing { .. }))
-    );
-    assert!(row.pull.is_none());
-    assert_eq!(world.merges, 0);
-    let resumed = super::reviews::next_assignment(&mut world, 2);
-    assert_eq!(resumed.task, owner.task);
-    let notice = resumed
-        .messages
-        .iter()
-        .find(|word| word.from == tasks::Party::Task(change) && word.kind == tasks::MessageKind::Words)
-        .expect("requester hears its change's reason");
-    assert_eq!(notice.words.as_ref(), REASON);
-    // The scripted worker plays the owner's response to the words it received.
-    let reply = format!("I could not make the change: {}", core::str::from_utf8(&notice.words).expect("explanation"));
-    let read = resumed.messages.iter().map(|word| word.number).max();
-    world.send(protocol::turn(CHANNEL, resumed.task, resumed.attempt, 1, 1, read, reply.as_bytes()));
-    world.advance_ticks(STEPS);
-    let reads::Answer::Ended(past) =
-        world.party_read(reads::Read::Turn { task: resumed.task, attempt: resumed.attempt, turn: 1 })
-    else {
-        panic!("person reads the owner's reply")
-    };
-    let reads::EndedValue::Turn(turn) = past.value else { panic!("requester turn") };
-    assert_eq!(turn.transcript.as_ref(), reply.as_bytes());
-    assert!(turn.transcript.windows(REASON.len()).any(|bytes| bytes == REASON));
 }
 
 #[test]
@@ -536,38 +473,6 @@ fn release_production(world: &mut World, task: u64) {
     }));
 }
 
-fn replacement_lands(world: &mut World, task: u64, first: &engine::Assignment) {
-    let fresh = world
-        .assigned
-        .iter()
-        .find(|run| run.task != first.task && live_task(world, run.task).requester == tasks::Party::Task(task))
-        .expect("fresh producer")
-        .clone();
-    assert_eq!(fresh.charter, first.charter);
-    assert_eq!(fresh.charter, 2, "the chosen charter survives release");
-    assert_eq!(fresh.run.policy.model, first.run.policy.model);
-    let ended = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(first.task)));
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(prior)))) = world.store.rows.get(&ended)
-    else {
-        panic!("failed producer retained")
-    };
-    assert!(prior.llm().is_some(), "explicit producer LLM choice");
-    assert_eq!(live_task(world, fresh.task).llm(), prior.llm());
-    assert_eq!(live_task(world, fresh.task).spec, prior.spec);
-    assert_eq!(live_task(world, task).made, 3, "change and exactly two producers");
-    let branch = change_row(world, task).branch.clone();
-    super::reviews::produce(world, &fresh, &branch);
-    for _ in 0..STEPS {
-        world.tick();
-        if matches!(change_row(world, task).change.state, State::Landed { .. }) {
-            assert_eq!(world.merges, 1);
-            assert_eq!(live_task(world, task).made, 3);
-            return;
-        }
-    }
-    panic!("replacement did not land: {:?}", change_row(world, task));
-}
-
 fn finish_failed_producer(
     world: &mut World,
     first: &engine::Assignment,
@@ -648,26 +553,6 @@ fn resume_production(world: &mut World, task: u64, first: u64) {
     refresh(world, task);
     answer_reads(world, reads);
     world.advance_ticks(20);
-}
-
-#[test]
-fn a_failed_producer_holds_notifies_and_restarts_on_release() {
-    // The finding records these causes, but supplies no model transcript.
-    for reason in [b"out of turns".as_slice(), b"missing cargo".as_slice(), b"".as_slice()] {
-        let words = if reason.is_empty() { b"Its run declared failure without a reason.".as_slice() } else { reason };
-        let (mut world, goal, first, task) = producing_goal();
-        let reads = pending_reads(&mut world, task);
-        finish_failed_producer(&mut world, &first, task, reason, reads);
-        assert_production_hold(&mut world, task, words, None);
-        let resumed = super::reviews::next_assignment(&mut world, 2);
-        assert_eq!(resumed.task, goal.task);
-        assert!(resumed.messages.iter().any(|word| word.from == tasks::Party::Task(task)
-            && word.kind == tasks::MessageKind::Words
-            && word.words.as_ref() == words));
-        resume_production(&mut world, task, first.task);
-        replacement_lands(&mut world, task, &first);
-        world.close();
-    }
 }
 
 const PUSHED_FAILURE: &[u8] = b"out of turns after pushing partial work";

@@ -39,6 +39,13 @@ pub enum Act {
     Wait,
     /// An implementer ends with its change but has pushed no head for the change to use.
     NoPush,
+    /// The run ends failed, in these words.
+    Fail(&'static str),
+    /// An implementer ends with no change to make, in these words: the change does not apply.
+    NoChange(&'static str),
+    /// The next merge job of the change settles nothing: it pushes no merge and leaves the conflict to a
+    /// resolution. Only for `Who::Task(change)`.
+    Leave,
 }
 
 /// A question a scripted run asked.
@@ -101,9 +108,9 @@ impl D {
         &self.asked
     }
 
-    /// Whether the run is of the task `task` or of a task it requested.
-    fn within(&self, run: &engine::Assignment, task: u64) -> bool {
-        let mut at = run.task;
+    /// Whether the run or job of the task `run` is of the task `task` or of a task it requested.
+    pub(crate) fn within(&self, run: u64, task: u64) -> bool {
+        let mut at = run;
         loop {
             if at == task {
                 return true;
@@ -133,8 +140,9 @@ impl D {
         let at = self.script.iter().position(|(who, act)| {
             // A decision is for the run that heard a question; the runs before it have nothing to decide.
             (heard || !matches!(act, Act::Decide { .. }))
+                && !matches!(act, Act::Leave)
                 && match who {
-                    Who::Task(task) => self.within(run, *task),
+                    Who::Task(task) => self.within(run.task, *task),
                     Who::Charter(charter) => charter.as_bytes() == name,
                 }
         });
@@ -164,6 +172,11 @@ impl D {
             ),
             Act::Wait => {}
             Act::NoPush => self.finish_with_change(run),
+            Act::Fail(reason) => self.finish(run, tasks::TaskResult::Failure { reason: reason.as_bytes().into() }),
+            Act::NoChange(words) => {
+                self.finish(run, tasks::TaskResult::NoChange { raised: Box::new([]), words: words.as_bytes().into() });
+            }
+            Act::Leave => unreachable!("a merge job's act is never taken by a run"),
         }
         true
     }
