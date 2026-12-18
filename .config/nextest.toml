@@ -324,7 +324,6 @@ default-filter = """
       | test(=forge_routes::landing::merge_drill::drill_16_a_batch_four_conflict_is_settled_by_the_merge_job_without_an_agent)
       | test(=forge_routes::landing::merge_readback::a_design_delivery_racing_a_turns_merge_ends_the_round_and_frees_the_goal_train)
       | test(=forge_routes::landing::merge_readback::an_exhausted_turn_holds_only_its_goal_train_with_its_fresh_reads_then_releases)
-      | test(=forge_routes::landing::messages::a_main_prepare_gives_only_combines_that_differ_and_flags_only_squashes)
       | test(=forge_routes::landing::news::a_batch_request_grants_every_prefix_and_each_goal_hears_its_own_prefix)
       | test(=forge_routes::landing::news::a_blamed_top_by_test_briefs_both_sentences_before_and_after_restart)
       | test(=forge_routes::landing::news::a_landing_repair_brief_distinguishes_a_reused_failure_from_the_new_candidate)
