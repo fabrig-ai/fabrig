@@ -3,7 +3,7 @@ use crate::forge::tokens::{Entry, Tokens, account};
 use crate::settings::{Author, Identity};
 use crate::values::Identities;
 use alloc::boxed::Box;
-use skein_lib::{Duration, Map, Secret, Wall};
+use skein_lib::{Duration, List, Map, Secret, Wall};
 
 const FORGE: u16 = 1;
 
@@ -22,8 +22,13 @@ fn tokens() -> Tokens {
 fn entry(account: u64, login: &[u8], token: &[u8], expires: u64) -> Entry {
     Entry { account, login: login.into(), token: Secret::new(token.into()), expires: Wall::from_nanos(expires) }
 }
-fn held(tokens: &Tokens) -> Box<[u64]> {
-    tokens.forges.get(&FORGE).unwrap().fold().entries.iter().map(|entry| entry.account).collect()
+fn held(tokens: &Tokens) -> List<u64> {
+    let fold = tokens.forges.get(&FORGE).unwrap().fold();
+    let mut accounts = List::with_capacity(fold.entries.len());
+    for entry in &fold.entries {
+        accounts.push(entry.account).unwrap();
+    }
+    accounts
 }
 
 #[test]
@@ -52,14 +57,14 @@ fn each_change_after_connected_makes_the_next_generation() {
     assert!(tokens.connected(FORGE));
     assert!(!tokens.connected(FORGE), "only the first connected announces");
     assert!(tokens.token(FORGE, 11, entry(111, b"renewed", b"renewal", 200)));
-    assert_eq!(held(&tokens).as_ref(), [111, 22, 33]);
+    assert_eq!(held(&tokens).as_slice(), [111, 22, 33]);
     assert!(tokens.token(FORGE, 44, entry(44, b"new", b"added", 200)));
-    assert_eq!(held(&tokens).as_ref(), [111, 22, 33, 44]);
+    assert_eq!(held(&tokens).as_slice(), [111, 22, 33, 44]);
     assert!(tokens.removed(FORGE, 11));
     assert!(tokens.removed(FORGE, 22));
-    assert_eq!(held(&tokens).as_ref(), [33, 44]);
+    assert_eq!(held(&tokens).as_slice(), [33, 44]);
     assert!(tokens.accepted(FORGE, &[33]), "installations no longer accepted are pruned");
-    assert_eq!(held(&tokens).as_ref(), [33]);
+    assert_eq!(held(&tokens).as_slice(), [33]);
     assert!(!tokens.accepted(FORGE, &[33, 55]));
 }
 #[test]
@@ -73,7 +78,9 @@ fn tokens_before_the_first_connected_are_announced_together_at_it() {
     assert_eq!(account(&tokens, FORGE, b"first"), None, "nothing made before the announcement");
     assert!(tokens.connected(FORGE));
     let fold = tokens.forges.get_mut(&FORGE).unwrap().announce();
-    assert_eq!(fold.entries.iter().map(|entry| entry.account).collect::<Box<[_]>>().as_ref(), [111, 222]);
+    assert_eq!(fold.entries.get(1).unwrap().account, 222);
+    assert_eq!(fold.entries.len(), 2);
+    assert_eq!(fold.entries.get(0).unwrap().account, 111);
     assert_eq!(fold.entries.get(0).unwrap().token.expose(), b"token-one");
     assert_eq!(account(&tokens, FORGE, b"FIRST"), Some(111));
     assert_eq!(account(&tokens, FORGE, b"second"), Some(222));
