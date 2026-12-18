@@ -83,8 +83,11 @@ impl D {
     /// The chat's run commits the files it was asked (or one of its own) onto its copy, delivers the copy by the
     /// exit `way` under `title`, and parks: the offer stands on the chat's page.
     pub(crate) fn offer(&mut self, run: &engine::Assignment, way: &str, title: &str) {
-        let files = self.files.get(&run.task).cloned().filter(|files| !files.is_empty());
-        let files = files.unwrap_or_else(|| vec![(WORK.0.into(), WORK.1.into())]);
+        // The documents the chat was told to save go first, so the offer hands them on.
+        self.write_plan(run);
+        let files = self.files.get(&run.task).cloned().unwrap_or_default();
+        let (files, goals) = Self::gathering(way, files);
+        let files = if files.is_empty() { vec![(WORK.0.into(), WORK.1.into())] } else { files };
         let world = &mut self.world;
         let item = &run.workspace.repositories[0];
         let branch = item.push.clone().expect("the chat's copy branch");
@@ -99,8 +102,8 @@ impl D {
         let copy_branch = item.copy.as_ref().expect("a copy checkout").offer.clone();
         let expected = world.fake.branch(&repository, &copy_branch).expect("the offer's ref");
         let facts = wire::OfferFacts {
-            wake: false,
-            goals: wire::DeliveryGoals::NotRead,
+            wake: way != "milestone",
+            goals,
             way: Some(way.as_bytes().into()),
             hook: None,
             title: title.as_bytes().into(),
@@ -120,8 +123,9 @@ impl D {
             offer: Some(facts),
             rewind: false,
         };
-        let Some(wire::Answer::Offered(offered)) = world.ask_admission((CHANNEL, run.task, run.attempt), admit) else {
-            panic!("the chat's delivery by {way} names no offer")
+        let answer = world.ask_admission((CHANNEL, run.task, run.attempt), admit);
+        let Some(wire::Answer::Offered(offered)) = answer else {
+            panic!("the chat's delivery by {way} names no offer: {answer:?}")
         };
         let parts = if offered.standing {
             engine::Parts::none()

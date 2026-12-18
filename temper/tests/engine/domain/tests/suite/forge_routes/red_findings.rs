@@ -7,7 +7,6 @@ mod judging;
 mod outlook;
 mod owed;
 mod repairs;
-mod returns;
 use super::*;
 pub(super) use repairs::save_in as save_setting;
 pub(super) use repairs::save_in as save_finding_settings;
@@ -398,54 +397,6 @@ fn a_landing_ended_before_verification_posts_red_from_the_log_and_files_once_wit
     assert_eq!(findings(&world).len(), 1);
     assert_eq!(news(&world, triager).len(), 1);
     assert_eq!(tier_runs::red_news(&world, goal.task).len(), 0);
-}
-
-#[test]
-fn an_outside_landings_red_is_the_project_triagers_finding() {
-    let (mut world, triager) = world();
-    let commit = external_red(&mut world);
-    let rows = findings(&world);
-    let [finding] = rows.as_slice() else { panic!("one red finding: {rows:?}") };
-    assert_eq!(finding.project, 1);
-    assert_eq!(finding.kind, forge_top::FindingKind::Red);
-    assert_eq!(finding.severity, forge_top::Severity::High);
-    assert_eq!(finding.area, None);
-    assert_eq!(finding.state, forge_top::FindingState::New);
-    assert_eq!(finding.title.as_ref(), b"Red after landing on main: tier slow");
-    let signature = finding.signature.as_ref().expect("landing signature");
-    assert_eq!(
-        (signature.repository, signature.source.as_ref(), signature.many),
-        (forge_world::REPO, b"slow".as_slice(), false)
-    );
-    assert_eq!(signature.ids.as_ref(), [Box::from(b"suite.alpha".as_slice())]);
-    assert_eq!(
-        finding.blame,
-        Some(forge_top::FindingBlame {
-            moved: None,
-            strength: forge_top::BlameStrength::Owned,
-            landings: Box::new([forge_top::BlamedLanding { members: Box::new([]), commit, goals: Box::new([]) }]),
-        })
-    );
-    let body = std::str::from_utf8(&finding.body).expect("red words");
-    assert!(
-        body.starts_with(&format!(
-            "Red after landing: tier slow run 2 blames landing {} on main: 1 failing.\nsuite.alpha\nRun: ",
-            std::str::from_utf8(&forge_top::commit_text(&commit)).unwrap()
-        )),
-        "{body}"
-    );
-    assert!(body.contains("End of job test's log:"), "{body}");
-    let words = news(&world, triager);
-    assert_eq!(words.len(), 1);
-    assert!(
-        words[0].words.starts_with(b"Finding 1/1 is yours: Red after landing on main: tier slow\nred, high, no area\n")
-    );
-    assert!(matches!(words[0].kind, tasks::MessageKind::News { class: tasks::NewsClass::Wakes, .. }));
-    for _ in 0..LANDING_TICKS {
-        tier_runs::tick(&mut world);
-    }
-    assert_eq!(findings(&world).len(), 1);
-    assert_eq!(news(&world, triager).len(), 1);
 }
 
 fn cleared_mode_red() -> (World, u64, engine::Assignment) {

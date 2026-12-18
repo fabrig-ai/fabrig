@@ -4,10 +4,11 @@
 //! A port of `owner_ask.rs`'s `a_queued_ci_edit_lands_with_the_owner_who_approved_its_ask` and
 //! `a_repaired_head_replaces_the_unanswered_ask`.
 //!
-//! The port drops the project's own role without a person executor, the wait rows' order and the watched panel's
-//! signers, the held merge call, and the repair's exact review gates: it keeps what a person sees. The ask names
-//! the file and the pull, the pull is open and main without the file until the owner signs, then the change ended
-//! done with the file in main; and the ask the owner left unanswered is cancelled once the head is repaired.
+//! The port drops the project's own role without a person executor, the wait rows' order, the held merge call, and
+//! the repair's exact review gates: it keeps what a person sees. The ask names the file and the pull, the pull is
+//! open and main without the file until the owner signs (nothing merges while the ask is open, which the file and
+//! the open pull say as well as the merge count did), then the change ended done with the file in main, its pull
+//! merged and its page naming the owner who signed; and the ask the owner left unanswered is cancelled once the head is repaired.
 use temper_engine_kit::{Ask, CHANGE, LinkAccountAnswer, NeedKind, deploy};
 
 const CI: &str = ".temper/ci.toml";
@@ -28,9 +29,17 @@ fn a_ci_edit_waits_for_its_owners_sign_off_then_lands() {
     assert!(!d.task(change).done, "the change waits for the owner");
     assert_eq!(d.file(b"main", CI.as_bytes()), None, "the file is not in main");
     assert!(d.pulls()[0].merged.is_none(), "the pull is open");
+    assert!(d.signed(change).is_empty(), "no one has signed");
     d.sign_off(ask);
     assert!(d.task(change).done, "the change landed on the owner's sign-off: {:?}", d.task(change).phase);
     assert_eq!(d.file(b"main", CI.as_bytes()).as_deref(), Some(EDIT.as_bytes()));
+    assert!(d.pulls()[0].merged.is_some(), "the pull is merged");
+    let owner = d.owner();
+    assert_eq!(
+        d.signed(change),
+        [format!("person {}", owner.party)],
+        "the page names the owner who signed, kept once it landed"
+    );
     assert!(d.needs().is_empty(), "nothing is left for the owner");
     d.close();
 }

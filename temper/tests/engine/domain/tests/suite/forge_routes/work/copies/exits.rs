@@ -41,54 +41,6 @@ fn only_copy_chat_briefs_list_the_stock_exits() {
 }
 
 #[test]
-fn a_project_with_direct_only_hand_it_over_and_milestone_lists_land_alone() {
-    let mut world = method_world(
-        unadopted(),
-        &[
-            (WAY_FILE, b"offer = ['land', 'hand-it-over', 'milestone']"),
-            (EXIT_FILE, LAND_AT_ONCE),
-            (b".temper/ways/hand-it-over.toml", b"headline='Hand it over'\nstart='change'\n[tasks.change]\nexecutor='change'\ninto='base'\nproducer='build'\n[tasks.build]\nexecutor={agent='careful'}\ncontract='change'"),
-            (b".temper/ways/milestone.toml", b"headline='Milestone'\nstart='milestone'\n[tasks.milestone]\nexecutor='gathering'\ngathers='goal'\n[tasks.goal]\nexecutor={agent='careful'}"),
-            (CHAT_CHARTER, CHARTER_WORDS),
-            (CHARTER, CHARTER_WORDS),
-        ],
-    );
-    let chat = start_chat(&mut world);
-    assert_eq!(
-        section(&chat).as_deref(),
-        Some(b"- `land`, a landing exit: Land it. Deliver with way `land`.".as_slice())
-    );
-    reply(&mut world, &chat, engine::Parts::none());
-    world.close();
-}
-
-#[test]
-fn a_delegate_exit_taking_diff_names_the_landing_exit_it_lands_through() {
-    let ship = format!("headline = 'Ship the patch'\n{LANDING}");
-    let mut world = method_world(
-        unadopted(),
-        &[
-            (WAY_FILE, b"offer = ['milestone', 'ship']"),
-            (b".temper/ways/milestone.toml", b"headline='Milestone'\nline='Design first.'\nstart='milestone'\ntakes=['diff', 'words']\n[tasks.milestone]\nexecutor='gathering'\ngathers='goal'\n[tasks.goal]\nexecutor={agent='careful'}"),
-            (SHIP, ship.as_bytes()),
-            (CHAT_CHARTER, CHARTER_WORDS),
-            (CHARTER, CHARTER_WORDS),
-        ],
-    );
-    let chat = start_chat(&mut world);
-    assert_eq!(
-        section(&chat).as_deref(),
-        Some(
-            b"- `milestone`, a delegate exit: Milestone. Design first. Accepting it lands what you made through `ship` first, then starts the work. Write its goals in `documents/goals.md` first: a line `## name: Title` for each; straight under it, before its words, `After: name, name` where it waits for goals above it; then its words. Deliver with way `milestone`.\n\
-- `ship`, a landing exit: Ship the patch. Deliver with way `ship`."
-                .as_slice()
-        )
-    );
-    reply(&mut world, &chat, engine::Parts::none());
-    world.close();
-}
-
-#[test]
 fn a_chats_next_turn_reads_the_deployments_budget_switch() {
     const BUDGET_LINE: &[u8] = b", and `Budget: AMOUNT`";
     const TURN_KEY: u8 = 182;

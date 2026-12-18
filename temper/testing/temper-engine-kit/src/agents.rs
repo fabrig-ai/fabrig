@@ -89,6 +89,7 @@ impl D {
                         words: b"approved".as_slice().into(),
                     },
                 ),
+                b"triager" => self.triage(&run),
                 b"chat" => self
                     .finish(&run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() }),
                 other => panic!(
@@ -106,6 +107,7 @@ impl D {
                 forge_top::LAND_KIND => self.land(&job),
                 forge_top::MERGE_KIND => self.merge(&job),
                 forge_top::CLOSE_KIND => self.close_check(&job),
+                forge_top::WRITE_KIND => self.write(&job),
                 other => panic!("no script for the job of kind {other}"),
             }
         }
@@ -135,6 +137,7 @@ impl D {
         self.answer_questions(run);
         self.release_spent(run);
         self.write_report(run);
+        self.write_plan(run);
         if self.repair(run) {
             return;
         }
@@ -144,13 +147,23 @@ impl D {
                 self.report_goal(run);
                 return;
             }
+            // A goal asked to repair findings names them in each change, as the words it was given say.
+            let mut claims = String::new();
+            for line in String::from_utf8_lossy(&live(&self.world, run.task).spec.words).lines() {
+                if line.starts_with("Fixes-finding: ") {
+                    claims.push('\n');
+                    claims.push_str(line);
+                }
+            }
             let batch = files
                 .iter()
                 .map(|(path, _)| {
-                    let mut call = engine::ChangeCall::words(
-                        format!("Add {}", String::from_utf8_lossy(path)).into_bytes().into_boxed_slice(),
-                        None,
-                    );
+                    let words = if claims.is_empty() {
+                        format!("Add {}", String::from_utf8_lossy(path))
+                    } else {
+                        format!("Add {}\n{claims}", String::from_utf8_lossy(path))
+                    };
+                    let mut call = engine::ChangeCall::words(words.into_bytes().into_boxed_slice(), None);
                     call.recipe = Some(b"change".as_slice().into());
                     engine::StartCall { call, advisor: None, agree: None, wake_mark: false }
                 })
@@ -320,10 +333,26 @@ impl D {
         self.finish(run, result);
     }
 
-    /// The land job: squash a member onto the branch, or push the proved commit; then answer Landed.
+    /// The land job: squash a member onto the branch, or push the proved commit; then answer Landed, or answer
+    /// the conflict where the member and the branch changed a file differently.
     fn land(&mut self, job: &host::JobAssignment) {
-        let world = &mut self.world;
         let request = forge_top::jobs::land_request(&job.spec).expect("a land request");
+        if let v1::Land::Member(spec) = &request.land {
+            let below = fake::commit_count(&request.tip).expect("the branch tip is a fake commit");
+            let head = fake::commit_count(&spec.head).expect("the member head is a fake commit");
+            let conflicts = self.land_conflicts(below, head);
+            if !conflicts.is_empty() {
+                let mut files = skein_lib::List::with_capacity(u32::try_from(conflicts.len()).expect("bounded"));
+                for file in conflicts {
+                    files.push(file).expect("a bounded list of files");
+                }
+                let result =
+                    v1::LandAnswer::Conflict(v1::Files { files }).encode(&v1::CEILINGS).expect("a bounded answer");
+                self.answer_land(job, result);
+                return;
+            }
+        }
+        let world = &mut self.world;
         let commit = match &request.land {
             v1::Land::Member(spec) => {
                 assert_eq!(spec.combine, v1::LandCombine::Squash, "the kit lands members squashed");
@@ -340,12 +369,17 @@ impl D {
         let result = v1::LandAnswer::Landed(v1::Commit { commit: translate::commit(commit) })
             .encode(&v1::CEILINGS)
             .expect("a bounded land result");
-        let end = world.protocol.answer_job(
+        self.answer_land(job, result);
+    }
+
+    /// End the land job with its answer.
+    fn answer_land(&mut self, job: &host::JobAssignment, result: Box<[u8]>) {
+        let end = self.world.protocol.answer_job(
             CHANNEL,
             job.run.raw(),
             job.attempt.raw(),
             host::JobEnding::Finished { result, work: host::Work { left: None, saved: None } },
         );
-        world.send(end);
+        self.world.send(end);
     }
 }

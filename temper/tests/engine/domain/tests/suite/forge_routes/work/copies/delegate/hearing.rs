@@ -164,25 +164,6 @@ fn a_copy_chat_hears_its_handover_land_with_a_fitted_title() {
 }
 
 #[test]
-fn a_closed_copy_chat_does_not_hear_its_former_work_land() {
-    let mut world = world();
-    let (chat, change) = handover(&mut world, b"Change");
-    // Keep the work with the person before closing, while close still cancels live delegates.
-    let intent = people::PartyIntent::one(
-        ApplicationScope::Project(PROJECT),
-        Op::Move { task: change, reason: b"Keep the work with its person".as_slice().into() },
-    );
-    review_person(&mut world, 182, intent);
-    world.until(Until::Ready);
-    assert_eq!(live_task(&world, change).requester, tasks::Party::Person(1));
-    cancel_task_with_key(&mut world, chat, 183);
-    deliver_change(&mut world, change, b"Small fix");
-    landed(&mut world, change);
-    assert_eq!(notices(&world, chat), [] as [String; 0]);
-    world.close();
-}
-
-#[test]
 fn an_ordinary_chat_does_not_hear_a_delegates_landing_as_copy_news() {
     let (mut world, chat, producer, branch) = change_world(false, 1000, None);
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else {

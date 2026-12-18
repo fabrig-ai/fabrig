@@ -161,46 +161,6 @@ fn a_landed_long_way_line_reaches_the_ways_wire_cut() {
     let [offered] = answer.offered.as_slice() else { panic!("expected one offered way: {answer:?}") };
     assert_eq!(offered.name.as_ref(), b"grind");
     assert_eq!(offered.line.as_deref(), Some(format!("{}…", "x".repeat(157)).as_bytes()));
-    world.close();
-}
-
-#[test]
-fn ways_preview_bounds_lines_at_utf8_boundaries() {
-    const RECIPES: usize = 8;
-    const CEILING: usize = 480;
-    let glyphs = "界".repeat(40);
-    let sub_agents = (0..RECIPES).map(|i| format!("{{ model = '{i}{glyphs}' }}")).collect::<Vec<_>>().join(", ");
-    let mut way = format!(
-        "headline = 'Long names'\nstart = 'lengthy'\n[tasks.lengthy.executor]\nagent = 'careful'\nsub_agents = [{sub_agents}]\n"
-    );
-    let mut offers = "offer = ['many']\n".to_owned();
-    for i in 0..RECIPES {
-        write!(
-            offers,
-            "[tasks.gate{i}]\nexecutor = {{ agent = 'careful', model = 'no-such' }}\ncontract = 'verdict'\n"
-        )
-        .unwrap();
-        if i > 0 {
-            write!(way, "[tasks.extra{i}]\nexecutor = {{ agent = 'careful', model = 'no-such' }}\n").unwrap();
-        }
-    }
-    let mut world = method_world(
-        unadopted(),
-        &[(WAY_FILE, offers.as_bytes()), (CHARTER, CHARTER_WORDS), (b".temper/ways/many.toml", way.as_bytes())],
-    );
-    let read = ways(&mut world);
-    let [many] = read.offered.as_ref() else { panic!("expected one offered way: {read:?}") };
-    assert_eq!(read.ignored.len(), RECIPES);
-    assert_eq!(many.ignored.len(), RECIPES);
-    let line = std::str::from_utf8(&many.ignored[0]).expect("a truncated line is still UTF-8");
-    // Byte 477 would end inside the third sub-agent's next ideograph.
-    let expected = format!(
-        "lengthy: sub-agent model 0{glyphs}: the deployment holds no such model; \
-         sub-agent model 1{glyphs}: the deployment holds no such model; sub-agent model 2{}…",
-        "界".repeat(33),
-    );
-    assert_eq!(line, expected);
-    assert_eq!(line.len(), CEILING - 2);
     assert!(
         wire::Ways::encoded_bound(&wire::CEILINGS).unwrap()
             <= u64::from(jig_client_protocol_wire::v44::CEILINGS.owned_record),
@@ -282,7 +242,6 @@ fn work_starts_take_the_named_recipe_the_default_or_the_first_non_landing_way() 
 }
 
 const SECOND: &[u8] = b"second-sol";
-const HIGH: u8 = 2;
 const MEDIUM: u8 = 1;
 const LOW: u8 = 0;
 
@@ -300,14 +259,6 @@ fn model_world(resumes: bool, models: authority::Models) -> World {
     unadopted_with(&defaults).with_producer_model(SECOND)
 }
 
-fn modeled(world: World, charter: &[u8], executor: &str) -> World {
-    let goal = GOAL_FILE.replace("{ agent = 'careful' }", executor);
-    method_world(
-        world,
-        &[(WAY_FILE, b"offer = ['modeled']\n"), (CHARTER, charter), (b".temper/ways/modeled.toml", goal.as_bytes())],
-    )
-}
-
 fn main_model(model: u8, effort: u8, speed: Option<&[u8]>) -> tasks::ModelEffort {
     tasks::ModelEffort {
         model,
@@ -318,155 +269,6 @@ fn main_model(model: u8, effort: u8, speed: Option<&[u8]>) -> tasks::ModelEffort
 
 fn main_choice(main: tasks::ModelEffort) -> tasks::LlmChoice {
     tasks::LlmChoice { account: None, main: Some(main), subagents: None, later: None }
-}
-
-#[test]
-fn a_way_start_layers_its_flags_over_the_recipe_models() {
-    let mut world = modeled(
-        model_world(false, authority::Models::ALL),
-        CHARTER_WORDS,
-        "{ agent = 'careful', model = 'second-sol', effort = 'medium', speed = 'standard', sub_agents = [{ model = 'gpt-6.1-sol', effort = 'low' }], later = { model = 'second-sol', effort = 'high' } }",
-    );
-    let recipe = tasks::LlmChoice {
-        account: None,
-        main: Some(main_model(1, MEDIUM, Some(b"standard"))),
-        subagents: Some(Box::new([main_model(0, LOW, None)])),
-        later: Some(tasks::LlmLater { main: Some(main_model(1, HIGH, None)), subagents: None }),
-    };
-    let whole = tasks::LlmChoice { subagents: Some(Box::new([])), ..main_choice(main_model(0, LOW, None)) };
-    for (key, model, effort, speed, expected, notices) in [
-        (151, None, None, None, recipe.clone(), &[][..]),
-        (
-            152,
-            Some("gpt-6.1-sol"),
-            None,
-            None,
-            tasks::LlmChoice { main: Some(main_model(0, HIGH, None)), ..recipe.clone() },
-            &[],
-        ),
-        (
-            153,
-            None,
-            Some("low"),
-            None,
-            tasks::LlmChoice { main: Some(main_model(1, LOW, Some(b"standard"))), ..recipe.clone() },
-            &[],
-        ),
-        (
-            154,
-            Some("not-offered"),
-            None,
-            None,
-            recipe.clone(),
-            &["--model not-offered: charter implementer's settings offer no such model"][..],
-        ),
-        (
-            155,
-            Some("gpt-6.1-sol"),
-            None,
-            Some("standard"),
-            tasks::LlmChoice { main: Some(main_model(0, HIGH, Some(b"standard"))), ..recipe.clone() },
-            &[],
-        ),
-        (
-            156,
-            None,
-            Some("not-offered"),
-            Some("not-offered"),
-            recipe,
-            &[
-                "--effort not-offered: charter implementer's settings offer no such effort",
-                "--speed not-offered: charter implementer's settings offer no such speed",
-            ][..],
-        ),
-        (157, None, None, None, whole.clone(), &[]),
-    ] {
-        let mut request = call(Some(b"modeled"));
-        request.values.budget = Some(tasks::TemplateBudget::Amount(60));
-        if key == 157 {
-            request.values.llm = Some(whole.clone());
-        } else if model.is_some() || effort.is_some() || speed.is_some() {
-            request.llm = Some(engine::WorkLlm {
-                model: model.map(|name| Box::from(name.as_bytes())),
-                effort: effort.map(|name| Box::from(name.as_bytes())),
-                speed: speed.map(|name| Box::from(name.as_bytes())),
-                account: None,
-            });
-        }
-        let (task, _, ignored) = started(start(&mut world, key, request), b"modeled");
-        assert_eq!(
-            ignored.iter().map(Box::as_ref).collect::<Vec<_>>(),
-            notices.iter().map(|line| line.as_bytes()).collect::<Vec<_>>()
-        );
-        assert_eq!(live_task(&world, task).llm(), Some(&expected), "start {key}");
-    }
-    world.oracle_settle();
-}
-
-#[test]
-fn a_way_start_naming_only_sub_agents_leaves_its_main_to_the_charter() {
-    let mut world = modeled(
-        model_world(false, authority::Models::ALL),
-        CHARTER_WORDS,
-        "{ agent = 'careful', sub_agents = [{ model = 'second-sol', effort = 'low' }] }",
-    );
-    let (task, _, ignored) = started(start(&mut world, 151, call(Some(b"modeled"))), b"modeled");
-    assert!(ignored.is_empty(), "{ignored:?}");
-    assert_eq!(
-        live_task(&world, task).llm(),
-        Some(&tasks::LlmChoice {
-            account: None,
-            main: None,
-            subagents: Some(Box::new([main_model(1, LOW, None)])),
-            later: None,
-        })
-    );
-    let core::reads::Answer::Document(document) = world.party_read(core::reads::Read::Task { task }) else {
-        panic!("read task {task}");
-    };
-    let core::documents::Document::Task(row) = *document else { panic!("task page for {task}") };
-    let models = row.llm.expect("the charter's main and the recipe's sub-agent").first;
-    assert_eq!(models.main.model, 0);
-    assert!(models.charter_main);
-    assert!(!models.charter_subagents);
-    assert_eq!(models.subagents.iter().map(|model| model.model).collect::<Vec<_>>(), [1]);
-    world.oracle_settle();
-}
-
-#[test]
-fn a_way_start_silently_drops_only_unusable_recipe_parts() {
-    for (executor, charter, models, expected) in [
-        (
-            "{ agent = 'careful', model = 'not-in-the-catalogue', effort = 'medium' }",
-            CHARTER_WORDS,
-            authority::Models::ALL,
-            None,
-        ),
-        (
-            "{ agent = 'careful', model = 'second-sol', effort = 'medium' }",
-            CHARTER_WORDS,
-            authority::Models::Named(1),
-            None,
-        ),
-        (
-            "{ agent = 'careful', model = 'second-sol', effort = 'medium', later = { model = 'gpt-6.1-sol' } }",
-            CHARTER_WORDS,
-            authority::Models::ALL,
-            Some(main_choice(main_model(1, MEDIUM, None))),
-        ),
-        (
-            "{ agent = 'careful', model = 'gpt-6.1-sol', effort = 'medium', sub_agents = [{ model = 'second-sol' }] }",
-            b"+++\nsettings = 'goal'\n+++\nRead the brief.\n".as_slice(),
-            authority::Models::ALL,
-            Some(main_choice(main_model(0, MEDIUM, None))),
-        ),
-    ] {
-        let mut world = modeled(model_world(true, models), charter, executor);
-        let (task, _, ignored) = started(start(&mut world, 151, call(Some(b"modeled"))), b"modeled");
-        assert!(ignored.is_empty(), "{executor}: {ignored:?}");
-        assert_eq!(live_task(&world, task).llm().cloned(), expected, "{executor}");
-        world.oracle_settle();
-    }
 }
 
 #[test]
@@ -588,21 +390,6 @@ fn end_dependency(world: &mut World, key: u8, task: u64, result: people::PersonR
         ),
     );
     assert_eq!(outcome, people::Outcome::PersonAnswered { task });
-}
-
-#[test]
-fn work_starts_keep_after_order_once_and_wait_only_on_live_tasks() {
-    let mut world = installed();
-    let live = prerequisite(&mut world, 151);
-    let done = prerequisite(&mut world, 152);
-    end_dependency(&mut world, 153, done, people::PersonResult::Report { words: b"Done".as_slice().into() });
-    let mut request = call(None);
-    request.after = Box::new([done, live, done]);
-    let (task, _, _) = started(start(&mut world, 154, request), b"deliver");
-    let row = live_task(&world, task);
-    assert_eq!(row.dependencies.as_ref(), &[done, live]);
-    assert_eq!(row.waiting_on.as_ref(), &[live]);
-    assert_eq!(row.phase, tasks::Phase::Waiting);
 }
 
 #[test]

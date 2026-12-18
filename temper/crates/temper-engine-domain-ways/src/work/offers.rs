@@ -733,8 +733,14 @@ pub fn source(home: &forge::Repository, commit: &[u8; 32]) -> Box<[u8]> {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::disallowed_macros,
+    reason = "tests build fixtures and compare texts with iterators, strings and vectors"
+)]
 mod tests {
-    use super::{Catalog, default, method, offerings};
+    use super::{Catalog, Refusal, WaysToml, default, follow_change, granted, ignored_line, method, offerings, select};
     use alloc::boxed::Box;
     use temper_engine_domain_forge_vocabulary::{CopyExitTake, DotTemperFile, DotTemperRevision};
 
@@ -819,5 +825,112 @@ mod tests {
     fn the_stock_default_is_change() {
         let selected = default(&Catalog::Stock).expect("stock catalogue reads").expect("stock offers a direct start");
         assert_eq!(selected.name.as_ref(), b"change");
+    }
+
+    #[test]
+    fn a_follow_refuses_unoffered_agent_landing_and_agent_default_ways() {
+        const AGENT: &[u8] = b"way `goal` starts with an agent; a follow's changes start a way whose start is a change";
+        const GOAL: &[u8] = b"headline = 'Investigate'\nstart = 'look'\n[tasks.look]\nexecutor = { agent = 'port' }\n";
+        let words = |refusal: Result<method::Way, Refusal>| {
+            let Err(Refusal::Words(words)) = refusal else { panic!("a refusal in words") };
+            words
+        };
+        for (name, expected) in [
+            (
+                b"fast".as_slice(),
+                b"way `fast` isn't offered in project 2; it offers change, goal, milestone".as_slice(),
+            ),
+            (b"goal", AGENT),
+            (b"land", b"way `land` takes a diff; this start supplies no code"),
+        ] {
+            let refused = words(follow_change(b"project 2", &Catalog::Stock, Some(name)));
+            assert_eq!(refused.as_ref(), expected);
+        }
+        let row = revision(Box::new([DotTemperFile {
+            path: b".temper/ways/goal.toml".as_slice().into(),
+            bytes: GOAL.into(),
+        }]));
+        let offered =
+            Box::new(method::read_ways_toml(b"offer = ['goal']\ndefault = 'goal'\n").expect("valid catalogue"));
+        let catalog = Catalog::Own { ways: offered, row: &row, source: Box::default() };
+        let refused = words(follow_change(b"project 2", &catalog, None));
+        assert_eq!(refused.as_ref(), AGENT);
+    }
+
+    const LAND_SHIP_FIX_BUILD: &[(&str, &[u8])] =
+        &[("land", method::STOCK_LAND.text), ("ship", method::STOCK_LAND.text), ("fix", PERSON), ("build", PERSON)];
+
+    fn catalogue(offer: &[u8]) -> (DotTemperRevision, Box<WaysToml>) {
+        let files = LAND_SHIP_FIX_BUILD
+            .iter()
+            .map(|(name, bytes)| DotTemperFile {
+                path: alloc::format!(".temper/ways/{name}.toml").into_bytes().into(),
+                bytes: (*bytes).into(),
+            })
+            .collect();
+        (revision(files), Box::new(method::read_ways_toml(offer).expect("valid catalogue")))
+    }
+
+    #[test]
+    fn a_start_takes_the_named_way_the_default_or_the_first_non_landing_one() {
+        let offer = b"offer = ['land','ship','fix','build']\n";
+        let with_default = b"offer = ['land','ship','fix','build']\ndefault = 'build'\n";
+        for (text, wanted, expected) in [
+            (offer.as_slice(), Some(b"build".as_slice()), Some(b"build".as_slice())),
+            (offer, Some(b"land"), Some(b"land")),
+            (offer, None, Some(b"fix")),
+            (with_default, None, Some(b"build")),
+            (with_default, Some(b"fix"), Some(b"fix")),
+            (offer, Some(b"unlisted"), None),
+        ] {
+            let (row, ways) = catalogue(text);
+            let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+            let chosen = select(b"project", &catalog, wanted).ok();
+            assert_eq!(chosen.as_ref().map(|way| way.name.as_ref()), expected, "{wanted:?} in {text:?}");
+        }
+        let (row, ways) = catalogue(b"offer = ['land','ship']\n");
+        let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+        assert!(select(b"project", &catalog, None).is_err(), "landing exits alone leave no default");
+    }
+
+    #[test]
+    fn a_role_starts_the_first_granted_way_in_grant_order_never_a_landing_exit() {
+        let (row, ways) = catalogue(b"offer = ['land','ship','fix','build']\n");
+        let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+        let names = |names: &[&str]| names.iter().map(|name| Box::from(name.as_bytes())).collect::<Box<[_]>>();
+        for (grant, expected) in [
+            (names(&["build", "fix"]), Some(b"build".as_slice())),
+            (names(&["fix", "build"]), Some(b"fix")),
+            (names(&["ship", "land", "build"]), Some(b"build")),
+            (names(&["unlisted", "fix"]), Some(b"fix")),
+            (names(&["ship", "unlisted"]), None),
+            (names(&[]), None),
+        ] {
+            let way = granted(&catalog, &grant).expect("valid ways");
+            assert_eq!(way.as_ref().map(|way| way.name.as_ref()), expected, "{grant:?}");
+        }
+    }
+
+    #[test]
+    fn an_ignored_line_is_cut_at_a_utf8_boundary() {
+        const LINE_BYTES: usize = 480;
+        let glyphs = "界".repeat(40);
+        let parts: Vec<Box<[u8]>> = (0_u8..3)
+            .map(|i| {
+                alloc::format!("sub-agent model {i}{glyphs}: the deployment holds no such model").into_bytes().into()
+            })
+            .collect();
+        let line = ignored_line(b"lengthy", &parts);
+        let text = core::str::from_utf8(&line).expect("a cut line is still UTF-8");
+        // Byte 477 would end inside the third sub-agent's next ideograph.
+        let expected = alloc::format!(
+            "lengthy: sub-agent model 0{glyphs}: the deployment holds no such model; \
+             sub-agent model 1{glyphs}: the deployment holds no such model; sub-agent model 2{}…",
+            "界".repeat(33),
+        );
+        assert_eq!(text, expected);
+        assert_eq!(line.len(), LINE_BYTES - 2);
+        let short = ignored_line(b"short", &[b"model x: no".as_slice().into()]);
+        assert_eq!(short.as_ref(), b"short: model x: no");
     }
 }

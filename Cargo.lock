@@ -7893,6 +7893,7 @@ dependencies = [
 name = "temper-engine-kit"
 version = "0.1.1"
 dependencies = [
+ "jig-domain-authority",
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-host",
@@ -7905,6 +7906,7 @@ dependencies = [
  "skein-forge",
  "skein-lib",
  "temper-engine-domain",
+ "temper-engine-domain-boundary",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-setup",
@@ -7913,6 +7915,7 @@ dependencies = [
  "temper-engine-service-vocabulary",
  "temper-protocol-reaches",
  "temper-protocol-records",
+ "temper-protocol-ways",
  "temper-protocol-worker-wire",
 ]
 

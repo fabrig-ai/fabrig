@@ -204,16 +204,6 @@ fn project_two(blamed: [Option<u64>; 2]) -> (World, engine::Assignment) {
 }
 
 #[test]
-fn mixed_or_unreachable_culprits_ask_the_triagers_person() {
-    for blame in [[Some(200), Some(201)], [Some(200), Some(200)]] {
-        let (mut world, triager) = project_two(blame);
-        let (number, _) = question(&mut world, &triager, 200, CALL);
-        assert_eq!(task(&world, number).executor(), tasks::Executor::Person(tasks::PersonAddress::Person(1)));
-        world.close();
-    }
-}
-
-#[test]
 fn the_repair_choice_is_single_use_and_its_goal_takes_no_ordinary_slot() {
     const RECONFIRMED: u32 = 6;
     const REASSIGNED: u32 = 7;

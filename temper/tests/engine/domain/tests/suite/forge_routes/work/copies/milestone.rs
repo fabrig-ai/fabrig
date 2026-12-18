@@ -4,7 +4,7 @@ use super::super::super::{
     work_documents::{edit, record, save},
 };
 use super::{
-    delegate::hearing::{landed, notices},
+    delegate::hearing::landed,
     multiple::{GOALS, UNBUDGETED_GOALS, deliver_exit, deliver_milestone, deliver_milestone_at_base},
     *,
 };
@@ -389,49 +389,6 @@ pub(super) fn act(world: &mut World, key: u8, op: Op) {
 }
 
 #[test]
-fn a_refused_milestone_goal_cancels_the_tree_and_leaves_the_offer_standing() {
-    let Offered { mut world, call, .. } = offer_in(adopted(unadopted_milestone().with_budgets_on()), false);
-    send(&mut world, call);
-    let made = checkpoint(&mut world, call, 1);
-    let role =
-        match world.store.rows.get(&engine::Key::Core(jig_domain_core::Key::People(people::Key::Policy(PROJECT)))) {
-            Some(Record::Core(jig_domain_core::Record::People(people::Stored::Policy { value, .. }))) => {
-                value.roles.iter().find(|role| role.number == 0).expect("stock owner role").clone()
-            }
-            other => panic!("project's held policy: {other:?}"),
-        };
-    let mut lower = role.clone();
-    lower.authority.spend = 1_900;
-    act(&mut world, 188, Op::ChangePolicy { change: people::PolicyChange::Role(lower) });
-    let refused = application(&mut world, ACCEPT, 189, Application::AcceptOffer(call));
-    let ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused { reason: LandRefusal::Words { words }, .. }) =
-        &refused
-    else {
-        panic!("{refused:?}")
-    };
-    assert!(words.starts_with(b"offer 1's goal `reads` was refused: "), "{words:?}");
-    assert!(words.ends_with(b"19 left"), "{}", String::from_utf8_lossy(words));
-    for task in [made.milestone, made.made[0]] {
-        let phase = &live_task(&world, task).phase;
-        let ending = match phase {
-            tasks::Phase::Closing(closing) => &closing.ending,
-            tasks::Phase::Ended(ending) => ending,
-            other => panic!("task {task} was not cancelled: {other:?}"),
-        };
-        let tasks::Ending::Cancelled { reason, .. } = ending else { panic!("task {task} ended: {ending:?}") };
-        assert_eq!(reason, words);
-    }
-    assert_eq!(copy(&world, call.task).offer(call.offer).expect("the accepted offer").state, State::Standing);
-    assert_eq!(application(&mut world, ACCEPT, 190, Application::AcceptOffer(call)), refused);
-    act(&mut world, 191, Op::ChangePolicy { change: people::PolicyChange::Role(role) });
-    let retry = application(&mut world, 192, 192, Application::AcceptOffer(call));
-    assert!(
-        matches!(retry, ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, ref goals, .. }) if task != made.milestone && goals.len() == 3)
-    );
-    world.close();
-}
-
-#[test]
 fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
     let Offered { mut world, call, .. } = offered(false);
     let answer = application(&mut world, ACCEPT, 187, Application::AcceptOffer(call));
@@ -477,30 +434,6 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
     let answer = world.scripted_call(&goal, 2, decided::tool(temper_protocol_reaches::Kind::Wording));
     assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(_), .. }), "{answer:?}");
     assert!(decided::rows(&world).iter().any(|row| row.task == goal.task && row.party == 1));
-    world.close();
-}
-
-#[test]
-fn the_copy_counts_milestone_goals_and_hears_its_goals_landing() {
-    let Offered { mut world, call, .. } = offered(false);
-    let answer = application(&mut world, ACCEPT, 187, Application::AcceptOffer(call));
-    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, goals, .. }) = answer else {
-        panic!("{answer:?}")
-    };
-    let [first, _, _] = goals.as_ref() else { panic!("three goals made") };
-    let (change, merge) = land_goal(&mut world, *first);
-    let row = world.store.change(change).expect("closer's change");
-    assert_eq!(row.base.as_ref(), b"main");
-    let title = str::from_utf8(&row.title).expect("closer's title");
-    assert_eq!(
-        notices(&world, call.task),
-        [format!("Your work landed: task {change}, `{title}`, into main at {merge} (offer 1).")]
-    );
-    let view = world.party_copy(PROJECT, call.task).expect("chat copy");
-    let [work] = view.started.as_ref() else { panic!("one accepted milestone") };
-    assert_eq!(work.task, task);
-    assert_eq!(work.title, task_header(&mut world, task).0);
-    assert_eq!(work.milestone, Some(forge_top::CopyWorkMilestone { goals: 3, landed: 1 }));
     world.close();
 }
 

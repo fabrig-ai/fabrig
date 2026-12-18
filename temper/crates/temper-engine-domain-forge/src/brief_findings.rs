@@ -5,9 +5,9 @@ use skein_lib::{Decimal, List, Writer, usize_of};
 
 use crate::{BriefFate, BriefSource, BriefUnread, Domain, FindingState, findings::routed_brief_line};
 
-const OPEN: &[u8] =
+pub(crate) const OPEN: &[u8] =
     b"Findings you fix: your goal lands only once each is claimed by a change it lands, or returned with why.\n";
-const CLOSE: &[u8] = b"A change claims finding N with a line Fixes-finding: N in its commits' trailers or its pull request's body, and names its test with Finding-test: N TEST where its proof is test; the finding tool's return act, with its number and why, returns one to its owner.\n";
+pub(crate) const CLOSE: &[u8] = b"A change claims finding N with a line Fixes-finding: N in its commits' trailers or its pull request's body, and names its test with Finding-test: N TEST where its proof is test; the finding tool's return act, with its number and why, returns one to its owner.\n";
 const MORE_START: &[u8] = b"and ";
 const MORE_END: &[u8] = b" more.\n";
 const FRAME: usize = OPEN.len().saturating_add(CLOSE.len());

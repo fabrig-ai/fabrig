@@ -14,8 +14,8 @@ const ORDINARY: &[u8] = b"- `land`, a landing exit: Land. The change you made to
 - `change`, a delegate exit: Change. Describe a change. One agent writes it, another reviews it, and temper lands it. Deliver with way `change`.\n";
 
 fn budgeted_gathering() -> Domain {
-    const OFFER: &[u8] = b"offer = ['batch']";
-    const WAY: &[u8] = b"headline = 'Batch'
+    const OFFER: &str = "offer = ['batch']";
+    const WAY: &str = "headline = 'Batch'
 start = 'gather'
 takes = ['words']
 [tasks.gather]
@@ -25,15 +25,20 @@ gathers = 'piece'
 executor = { agent = 'goal' }
 budget = 2
 ";
+    project(&[(".temper/ways.toml", OFFER), (".temper/ways/batch.toml", WAY)])
+}
+
+/// The adopted project whose `.temper/` holds these files, and a goal charter its ways may name.
+fn project(files: &[(&str, &str)]) -> Domain {
     let mut d = domain();
-    let files = Box::new([
-        DotTemperFile {
-            path: b".temper/charters/goal.md".as_slice().into(),
-            bytes: b"Build the goal.\n".as_slice().into(),
-        },
-        DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: OFFER.into() },
-        DotTemperFile { path: b".temper/ways/batch.toml".as_slice().into(), bytes: WAY.into() },
-    ]);
+    let mut kept = vec![DotTemperFile {
+        path: b".temper/charters/goal.md".as_slice().into(),
+        bytes: b"Build the goal.\n".as_slice().into(),
+    }];
+    for (path, text) in files {
+        kept.push(DotTemperFile { path: path.as_bytes().into(), bytes: text.as_bytes().into() });
+    }
+    let files = kept.into_boxed_slice();
     let repository = adopted();
     let home = repository.provider;
     for record in [
@@ -134,4 +139,45 @@ fn stock_exits_fit_and_keep_their_byte_bound() {
         };
         assert_eq!((bytes.len(), left), (skein_lib::usize_of(kept), omitted));
     }
+}
+
+const LANDING: &str = "start = 'accept'\ntakes = ['diff']\n[tasks.accept]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\ngates = []\n";
+const GATHERING: &str = "start = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'goal' }\n";
+
+fn exits(d: &Domain) -> Box<[u8]> {
+    let BriefRead::Got { bytes, .. } = read(d, PROJECT, None, Budgets::Off, PARTS, LIMITS.brief_bytes) else {
+        panic!("expected the project's Exits section")
+    };
+    bytes
+}
+
+#[test]
+fn only_the_ways_taking_something_are_exits() {
+    let land = format!("headline = 'Land it'\n{LANDING}");
+    let hand_over = "headline = 'Hand it over'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'goal' }\ncontract = 'change'\n";
+    let milestone = format!("headline = 'Milestone'\n{GATHERING}");
+    let d = project(&[
+        (".temper/ways.toml", "offer = ['land', 'hand-it-over', 'milestone']"),
+        (".temper/ways/land.toml", &land),
+        (".temper/ways/hand-it-over.toml", hand_over),
+        (".temper/ways/milestone.toml", &milestone),
+    ]);
+    assert_eq!(exits(&d).as_ref(), b"- `land`, a landing exit: Land it. Deliver with way `land`.");
+}
+
+#[test]
+fn a_delegate_exit_taking_diff_names_the_landing_exit_it_lands_through() {
+    let milestone = format!("headline = 'Milestone'\nline = 'Design first.'\ntakes = ['diff', 'words']\n{GATHERING}");
+    let ship = format!("headline = 'Ship the patch'\n{LANDING}");
+    let d = project(&[
+        (".temper/ways.toml", "offer = ['milestone', 'ship']"),
+        (".temper/ways/milestone.toml", &milestone),
+        (".temper/ways/ship.toml", &ship),
+    ]);
+    let expected = bytes::concat(&[
+        b"- `milestone`, a delegate exit: Milestone. Design first. Accepting it lands what you made through `ship` first, then starts the work. ",
+        &gathering_line(b"", b"documents/goals.md", b"", b"milestone"),
+        b"\n- `ship`, a landing exit: Ship the patch. Deliver with way `ship`.",
+    ]);
+    assert_eq!(exits(&d).as_ref(), expected.as_ref(), "{}", text(&exits(&d)));
 }

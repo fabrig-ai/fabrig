@@ -2,7 +2,7 @@
 use super::goal_landing::{ended, mine, row};
 use super::*;
 use skein_forge::api::{Read, Write as ForgeWrite};
-use temper_engine_domain_forge_change::{Cause, State, Status, Way};
+use temper_engine_domain_forge_change::{Cause, State, Way};
 use temper_protocol_temper_dir::LANDING_TOML;
 
 const PROJECT: u32 = 1;
@@ -10,7 +10,6 @@ const STEPS: u32 = 1000;
 const CHANNEL: Token = Token::new(7);
 const OWNER: u64 = 1;
 const WRITER: u64 = 2;
-const OUTSIDE: u64 = 1;
 const MAIN: &[u8] = b"main";
 const REPO: &[u8] = b"org/repo";
 const GOAL_CHANGE: &[u8] = br#"{"words":"Add a file","landing":"goal"}"#;
@@ -269,46 +268,6 @@ fn a_direct_changes_route_is_pinned_before_gating_and_queuing() {
     world.close();
 }
 
-#[test]
-fn a_direct_review_runs_at_the_pushed_head_before_its_turn() {
-    let (mut world, goal) = project(Way::Queue, true, false);
-    let (task, producer) = goal_change(&mut world, &goal);
-    let head = push(&mut world, task, &producer);
-    early_start::finish(&mut world, &producer, b"Add a file");
-    gated(&mut world, task, head);
-    let review = reviews::next_assignment(&mut world, 2);
-    reviews::assert_review_head(&world, &review, translate::commit(head));
-    assert_eq!(live_task(&world, review.task).requester, tasks::Party::Task(task));
-    assert!(matches!(row(&world, task).change.state, State::Gating { .. }));
-    ways::approve(&mut world, &review);
-    queued_first(&mut world, task, head);
-    assert!(row(&world, task).verdicts.iter().any(|gate| gate.number == 1 && gate.status == Status::Passed));
-    no_pull_traffic(&world, head);
-    no_pull(&mut world, task);
-    world.root.hold_landings(false);
-    let (job, request) = land_job(&mut world, task);
-    let commit = push_landing(&mut world, &job, &request, b"added");
-    answer_landed(&mut world, &job, commit);
-    assert_landed(&mut world, task, commit, "squashed");
-    world.close();
-}
-
-#[test]
-fn a_direct_change_under_the_turn_is_ready_without_a_pull() {
-    let (mut world, goal) = project(Way::Turn, false, false);
-    let (task, producer) = goal_change(&mut world, &goal);
-    let head = push(&mut world, task, &producer);
-    early_start::finish(&mut world, &producer, b"Add a file");
-    gated(&mut world, task, head);
-    let ready = state(&mut world, task, |state| matches!(state, State::Ready { .. }));
-    assert_eq!(ready.pinned_head(), Some(translate::commit(head)));
-    no_pull_traffic(&world, head);
-    no_pull(&mut world, task);
-    cancel_task(&mut world, task);
-    world.root.hold_landings(false);
-    world.close();
-}
-
 pub(super) fn hint(world: &mut World, change: skein_forge::api::Change) {
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
         hint: skein_forge::api::Hint { repository: forge_world::REPO, change, key: None },
@@ -340,30 +299,6 @@ fn at_first(world: &mut World, goal: &engine::Assignment) -> (u64, u64) {
     gated(world, task, head);
     queued_first(world, task, head);
     (task, head)
-}
-
-#[test]
-fn a_moved_direct_branch_holds_then_releases_to_gating_at_the_new_head() {
-    let (mut world, goal) = project(Way::Queue, false, false);
-    let (task, old) = at_first(&mut world, &goal);
-    let branch = row(&world, task).branch;
-    let head = fake::advance(&mut world.fake, &world.fake_env, REPO, &branch, b"moved", b"external push", OUTSIDE)
-        .expect("outside actor can push the branch");
-    hint(&mut world, skein_forge::api::Change::BranchMoved { branch, head: translate::commit(head), actor: OUTSIDE });
-    held(&mut world, task, Cause::BranchMoved);
-    assert_eq!(row(&world, task).change.last_head, Some(translate::commit(old)));
-    release(&mut world, &goal, task);
-    gated(&mut world, task, head);
-    assert_eq!(row(&world, task).change.last_head, Some(translate::commit(head)));
-    no_pull_traffic(&world, old);
-    no_pull_traffic(&world, head);
-    no_pull(&mut world, task);
-    world.root.hold_landings(false);
-    let (job, request) = land_job(&mut world, task);
-    let commit = push_landing(&mut world, &job, &request, b"moved");
-    answer_landed(&mut world, &job, commit);
-    assert_landed(&mut world, task, commit, "squashed");
-    world.close();
 }
 
 #[test]
@@ -508,78 +443,6 @@ fn assert_landed(world: &mut World, task: u64, commit: u64, method: &str) {
     assert_eq!(change.pull, None);
     assert_eq!(change.signed, row.signed);
     no_pull(world, task);
-}
-
-#[test]
-fn two_direct_changes_land_in_turn_with_member_messages_and_branch_results() {
-    let (mut world, goal) = project(Way::Queue, false, false);
-    let (first, head) = at_first(&mut world, &goal);
-    let (second, producer) = request_at(&mut world, &goal, 96, GOAL_CHANGE);
-    assert_ne!(first, second);
-    let next_head = push(&mut world, second, &producer);
-    early_start::finish(&mut world, &producer, b"Add another file");
-    state(&mut world, second, |state| matches!(state, State::Queued { .. }));
-    world.root.hold_landings(false);
-    let mut before = world.fake.branch(REPO, &row(&world, first).base).expect("goal tip");
-    for (task, head) in [(first, head), (second, next_head)] {
-        let (job, request) = land_job(&mut world, task);
-        assert_eq!(request.tip, translate::commit(before));
-        let forge_top::jobs::Land::Member(member) = &request.land else { panic!("member job") };
-        assert_eq!(member.change, task);
-        assert_eq!(member.head, translate::commit(head));
-        assert_eq!(member.combine, forge_top::jobs::LandCombine::Squash);
-        assert_eq!(member.upstream, Some(translate::commit(world.fake.branch(REPO, MAIN).expect("upstream tip"))));
-        assert!(member.head_trailers);
-        for message in [&member.message, &member.squash] {
-            assert!(contains(message, format!("Change: {task}").as_bytes()));
-            assert!(contains(message, b"Head:"));
-            assert!(!contains(message, b"Pull-request:"));
-        }
-        assert!(contains(&member.squash, format!("Goal: {}", goal.task).as_bytes()));
-        let commit = push_landing(&mut world, &job, &request, b"combined");
-        answer_landed(&mut world, &job, commit);
-        assert_landed(&mut world, task, commit, "squashed");
-        assert!(
-            world.forge_reads.as_ref().unwrap().iter().any(|(_, read)| *read
-                == Read::Compare { before: translate::commit(before), after: translate::commit(commit) })
-        );
-        before = commit;
-    }
-    no_pull_traffic(&world, head);
-    no_pull_traffic(&world, next_head);
-    world.close();
-}
-
-#[test]
-fn a_direct_land_conflict_resolves_then_lands_the_new_head() {
-    use temper_protocol_worker_wire::v1;
-    let (mut world, goal) = project(Way::Queue, false, false);
-    let (task, head) = at_first(&mut world, &goal);
-    world.root.hold_landings(false);
-    let (job, request) = land_job(&mut world, task);
-    let mut files = skein_lib::List::with_capacity(1);
-    files.push(b"added".as_slice().into()).unwrap();
-    answer(&mut world, &job, &v1::LandAnswer::Conflict(v1::Files { files }));
-    let merge = merge_job::next_job(&mut world, task, false);
-    assert_eq!(merge.kind.0, forge_top::MERGE_KIND);
-    assert!(!row(&world, task).change.owns_turn);
-    merge_job::finish_job(&mut world, &merge, br#"{"left":["added"]}"#);
-    let resolution = reviews::next_assignment(&mut world, 2);
-    assert_eq!(live_task(&world, resolution.task).requester, tasks::Party::Task(task));
-    let resolved = world.worker_commit(head, b"added", b"resolved");
-    world.run_push(&resolution, &row(&world, task).branch, resolved, WRITER);
-    merge_job::finish_resolution(&mut world, &resolution);
-    gated(&mut world, task, resolved);
-    let (job, next) = land_job(&mut world, task);
-    let forge_top::jobs::Land::Member(member) = &next.land else { panic!("resolved member") };
-    assert_eq!(member.head, translate::commit(resolved));
-    assert_eq!(next.tip, request.tip);
-    assert_eq!(row(&world, task).change.resolutions, 1);
-    let commit = push_landing(&mut world, &job, &next, b"resolved");
-    answer_landed(&mut world, &job, commit);
-    assert_landed(&mut world, task, commit, "squashed");
-    no_pull_traffic(&world, resolved);
-    world.close();
 }
 
 #[test]

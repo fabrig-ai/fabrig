@@ -373,4 +373,52 @@ mod tests {
             assert_eq!(names.contains(b"reviewer".as_slice()), missing_reviewer);
         }
     }
+
+    #[test]
+    fn a_batch_counts_judgement_faults_past_the_sixteenth_and_omits_the_rest() {
+        use super::super::copy::tests::{
+            BUILD_WORDS, CHANGE, CHANGE_PATH, FAULTS, REVIEW_WORDS, SHIP, SHIP_PATH, boxed_files, charter_bases, facts,
+            fixture, long_way, stock_change,
+        };
+        use jig_domain_core_vocabulary::people::Kind;
+        use skein_lib::Decimal;
+        // Seventeen unknown keys: one more than a report keeps.
+        let stock = stock_change();
+        let mut bad = skein_lib::Writer::new(stock.len() + 15 * (FAULTS + 1));
+        // From ten, so that each key has two digits.
+        for index in 10..=10 + FAULTS {
+            bad.put(b"extra").unwrap();
+            bad.put(Decimal::of(u64::try_from(index).unwrap()).as_bytes()).unwrap();
+            bad.put(b" = true\n").unwrap();
+        }
+        bad.put(stock).unwrap();
+        let bad = bad.finish();
+        let long = long_way(stock_change());
+        let files: [(&[u8], &[u8]); 4] = [
+            (CHANGE_PATH, &bad),
+            (SHIP_PATH, &long),
+            (b".temper/charters/implementer.md", BUILD_WORDS),
+            (b".temper/charters/reviewer.md", REVIEW_WORDS),
+        ];
+        let (forge, _) = fixture(true, Some(&[]));
+        let facts = facts();
+        let inputs = project_ways::inputs(&facts, &forge, 1, Kind::Person, &[], None, None);
+        let read = WaysBatchRead {
+            project: 1,
+            offer: Box::new([SHIP.into(), CHANGE.into()]),
+            default: None,
+            files: boxed_files(&files),
+        };
+        let composed = prepare(&forge, read).unwrap().compose(&charter_bases());
+        let answer = draw(&forge, composed, &inputs, &facts);
+        let [ship, change] = answer.ways.as_ref() else { panic!("both offered ways have rows: {answer:?}") };
+        assert_eq!(change.faults.len(), FAULTS, "the way keeps sixteen of its faults");
+        assert_eq!(answer.past, 2, "the seventeenth fault and the ship way's are counted, not kept");
+        assert!(change.path.is_none());
+        assert!(
+            ship.path.is_none() && ship.faults.is_empty(),
+            "a way whose fault went unreported has no path: {ship:?}"
+        );
+        assert!(answer.faults.is_empty(), "the batch has no fault beside the ways': {:?}", answer.faults);
+    }
 }

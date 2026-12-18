@@ -32,7 +32,7 @@ fn a_closers_failed_close_holds_and_its_release_retries() {
     d.next(Who::Charter("goal"), Act::Wait); // The goal hears the hold and leaves it.
     d.run_until("the close is held", |d| d.runs(goal) == 2);
     let (closer, close) = held_close(&mut d, goal);
-    d.cancel_task(close, "retry the close step");
+    d.cancel(close);
     d.run_until("the closer holds", |d| d.task(closer).hold.is_some());
     let hold = d.task(closer).hold.expect("the closer is held");
     let words = String::from_utf8_lossy(&hold);

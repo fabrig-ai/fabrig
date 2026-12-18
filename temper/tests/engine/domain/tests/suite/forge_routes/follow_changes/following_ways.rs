@@ -139,47 +139,6 @@ fn a_project_follow_way_gives_its_producer_the_held_charter_and_model() {
 }
 
 #[test]
-fn a_follow_setting_refuses_unoffered_agent_landing_and_agent_default_ways() {
-    let mut world = unaccepted_follow(1000, Gate::default(), true, true);
-    let agent = b"follow 1: way `goal` starts with an agent; a follow's changes start a way whose start is a change";
-    for (key, way, words) in [
-        (
-            110,
-            Some(b"fast".as_slice()),
-            b"follow 1: way `fast` isn't offered in project 2; it offers change, goal, milestone".as_slice(),
-        ),
-        (111, Some(b"goal".as_slice()), agent),
-        (112, Some(b"land".as_slice()), b"follow 1: way `land` takes a diff; this start supplies no code"),
-    ] {
-        refused(&mut world, key, way, words);
-    }
-    world.close();
-    let mut world = unaccepted_follow_with_files(
-        1000,
-        Gate::default(),
-        true,
-        true,
-        FollowTables::default(),
-        &files(b"offer = ['port', 'goal']\ndefault = 'goal'\n"),
-    );
-    refused(&mut world, 113, None, agent);
-    world.close();
-}
-
-fn refused(world: &mut World, key: u8, way: Option<&[u8]>, words: &[u8]) {
-    let before = revision(world);
-    let mut value = setting(s::FollowStart::Owner);
-    value.way = way.map(Box::from);
-    world.web_replies.clear();
-    change_setting(world, Some(value), key);
-    assert_eq!(revision(world), before, "no part of the edit was kept");
-    assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Follow { project: 2, follow: 1 })));
-    assert!(world.web_replies.iter().any(|reply| matches!(reply,
-        people::Reply::Outcome(people::Outcome::Refused(people::Refused { why: people::Why::Refusal(people::Refusal::Judged { why, .. }), .. })) if why.as_ref() == words)),
-        "expected {:?}, got {:?}", String::from_utf8_lossy(words), world.web_replies);
-}
-
-#[test]
 fn a_home_landing_that_removes_its_way_holds_the_follow_without_making_a_change() {
     let mut world = project_with_ways(b"offer = ['port', 'goal']\n");
     accepted(&mut world, 110, Some(b"port"), s::FollowStart::Code);

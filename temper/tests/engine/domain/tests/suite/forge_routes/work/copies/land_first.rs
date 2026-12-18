@@ -49,37 +49,6 @@ fn a_stock_goal_at_the_copy_base_starts_without_landing() {
     world.close();
 }
 
-#[test]
-fn a_stock_goal_starts_at_main_after_its_offered_edit_lands() {
-    const FILE: &[u8] = b"chat.txt";
-    const EDIT: &[u8] = b"Checked edit";
-    let (mut world, holder, run) = stock_goal_chat();
-    let branch = run.workspace.repositories[0].push.as_deref().expect("copy branch");
-    let head = world.run_push_edit(&run, branch, FILE, EDIT, 1);
-    deliver_as(&mut world, &run, head, offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None));
-    let offer = copy(&world, holder).offer(1).expect("stock Goal offer");
-    assert_eq!(offer.landing.as_ref().expect("preliminary landing").way.as_ref(), LAND);
-    assert_eq!(offer.commit, translate::commit(head));
-
-    let answer = accept(&mut world, ACCEPT, accept_request(holder, 1));
-    let change = copy(&world, holder).change.expect("linked landing").task;
-    let (goal, _) = work_started(&answer, Some(change));
-    let opened = world.store.change(change).expect("opened landing change");
-    assert_eq!(opened.way_policy.as_ref().and_then(|policy| policy.way.as_deref()), Some(LAND));
-    assert_eq!(opened.kept, Some(translate::commit(head)));
-    assert_eq!(live_task(&world, goal).waiting_on.as_ref(), &[change]);
-    assert!(!world.assigned.iter().any(|run| run.task == goal));
-
-    wait_landed(&mut world, CHANNEL, holder, change, head);
-    let run = first_turn(&mut world, goal);
-    let branch = run.workspace.repositories[0].push.as_deref().expect("goal branch");
-    let tip = world.main_tip();
-    assert_eq!(world.fake.branch(REPO_PATH, branch), Some(tip));
-    let landed = world.fake.object(tip).expect("landed tree");
-    assert_eq!(landed.tree.get(FILE).map(Box::as_ref), Some(EDIT));
-    world.close();
-}
-
 fn land_first_world() -> World {
     goal_world(unadopted_milestone(), LAND_AT_ONCE)
 }
@@ -174,40 +143,6 @@ fn a_changed_preliminary_landing_reoffers_the_same_goal_commit() {
     assert_eq!(again.landing, Some(forge_top::OfferLanding { recipe: write_change(&changed), ..old_landing }));
     assert_eq!(world.fake.branch(REPO_PATH, &run.workspace.repositories[0].copy.as_ref().unwrap().offer), Some(head));
     assert!(copy(&world, task).change.is_none());
-    world.close();
-}
-
-#[test]
-fn a_removed_exit_after_the_landing_refuses_the_work_and_leaves_the_offer_standing() {
-    let mut world = goal_world(unadopted_milestone(), land_with_ci().as_bytes());
-    let (holder, run) = chat(&mut world);
-    deliver_exit(&mut world, &run, GOAL_WAY, b"Checked edit");
-    let call = goal_call(holder, 1);
-    let change = world.root.deployment().tasks + 1;
-    world.held_milestone_starts = Some(Vec::new());
-    send_application(&mut world, ACCEPT, u64::from(ACCEPT), Application::AcceptOffer(call));
-    assert_eq!(wait_link(&mut world, holder, 1), change);
-    let linked = copy(&world, holder).change;
-    observe_revision(&mut world, &[(WAY_FILE, b"offer = ['land']\n")]);
-    assert_eq!(world.root.deployment().tasks, change, "no work before the continuation");
-    let held = world.held_milestone_starts.take().expect("holding the delegate's start");
-    assert_eq!(held.len(), 1);
-    for event in held {
-        world.send(event);
-    }
-    let refusal = ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
-        task: holder,
-        offer: 1,
-        reason: LandRefusal::WayNotExit { way: GOAL_WAY.into(), exits: Box::new([LAND.into()]), again: None },
-    });
-    assert_eq!(accept(&mut world, ACCEPT, call), refusal);
-    assert_eq!(world.root.deployment().tasks, change, "only the change was created");
-    let row = copy(&world, holder);
-    assert_eq!(row.change, linked);
-    assert_eq!(row.offer(1).unwrap().state, State::Standing);
-    assert!(row.milestone_start(1).is_none());
-    assert_eq!(application(&mut world, ACCEPT, u64::from(ACCEPT) + 1, Application::AcceptOffer(call)), refusal);
-    super::super::super::cancel_task_with_key(&mut world, change, 188);
     world.close();
 }
 

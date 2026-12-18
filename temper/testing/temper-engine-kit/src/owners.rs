@@ -9,8 +9,23 @@ use jig_domain_core::reads::{Answer, Read};
 use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
+use temper_engine_domain_forge as forge_top;
 
 impl D {
+    /// The owners who signed the change's landing, as its page shows them: each by the name the page gives, or the
+    /// person's number where it gives none. Empty where no one signed.
+    pub fn signed(&mut self, change: u64) -> Vec<String> {
+        let sign_in = self.world.signed_in.expect("deployment owner signed in");
+        let Some(forge_top::Document::Change(panel)) = self.world.oracle_document(sign_in, HOME, change) else {
+            return Vec::new();
+        };
+        let name = |signed: &forge_top::ChangesSigned| match &signed.name {
+            Some(name) => String::from_utf8_lossy(name).into_owned(),
+            None => format!("person {}", signed.person),
+        };
+        panel.signed.iter().map(name).collect()
+    }
+
     /// The owner takes the sign-off ask and approves it, as they do on its page: the landing it asked for is signed.
     pub fn sign_off(&mut self, ask: &Need) {
         if let Err(why) = self.try_sign_off(ask) {

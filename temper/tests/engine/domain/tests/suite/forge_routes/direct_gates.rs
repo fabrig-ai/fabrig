@@ -1,12 +1,12 @@
 //! A branch-only change waits for its gates at its own head (temper/docs/design/domain/forge/change/direct.md, 5).
 use super::direct_change as direct;
-use super::goal_landing::{finish_run, row};
+use super::goal_landing::row;
 use super::owner_ask::{act, person, person_form, set_roles};
 use super::*;
 use jig_domain_contract::ops::Op;
 use jig_domain_core::{documents, reads};
 use skein_forge::api::{Change as ForgeChange, Commit};
-use temper_engine_domain_forge_change::{Cause, Delegate, GateKind, Repair, State, Status, Way};
+use temper_engine_domain_forge_change::{Cause, Delegate, GateKind, State, Status, Way};
 
 const PROJECT: u32 = 1;
 const STEPS: u32 = 1000;
@@ -73,56 +73,6 @@ fn assert_review_words(world: &World, change: u64, gate: u64, base: u64, head: u
         "gate words: {}",
         String::from_utf8_lossy(&task.spec.words)
     );
-}
-
-#[test]
-fn a_direct_review_passes_or_repairs_at_its_named_head() {
-    const REMARK: &[u8] = b"Cover the edge of the added file.";
-    for approve in [true, false] {
-        let (mut world, goal) = direct::start_project(project(Way::Turn, RULE_GATE, "[]", false), Way::Turn);
-        let (change, producer) = direct::goal_change(&mut world, &goal);
-        let branch = row(&world, change).base;
-        let base = goal_branch::branch_tip(&mut world, &branch);
-        let head = at_head(&mut world, change, &producer);
-        let review = reviews::next_assignment(&mut world, 2);
-        assert_review_words(&world, change, review.task, base, head);
-        assert!(matches!(row(&world, change).change.state, State::Gating { .. }));
-        if approve {
-            ways::approve(&mut world, &review);
-            ready(&mut world, change, head);
-            assert_eq!(direct::panel(&world, change).gates[0].verdict, Status::Passed);
-        } else {
-            finish_run(
-                &mut world,
-                &review,
-                tasks::TaskResult::Verdict {
-                    raised: Box::new([]),
-                    code: 2,
-                    fields: Box::new([]),
-                    words: REMARK.into(),
-                },
-            );
-            let repair = reviews::next_assignment(&mut world, 3);
-            let row = row(&world, change);
-            assert_eq!(row.delegate, Some((repair.task, Delegate::Repair(Repair::Gate(1)))));
-            assert_eq!(row.verdicts[0].status, Status::Failed);
-            let remark = repair
-                .sections
-                .iter()
-                .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Reviews))
-                .expect("repair's review section");
-            let engine::BriefBody::Text(words) = &remark.body else { panic!("kept gate remarks: {remark:?}") };
-            assert!(words.windows(REMARK.len()).any(|part| part == REMARK));
-            direct::no_pull_traffic(&world, head);
-            finish_run(
-                &mut world,
-                &repair,
-                tasks::TaskResult::Failure { reason: b"No repair supplied".as_slice().into() },
-            );
-        }
-        cancel_task(&mut world, change);
-        world.close();
-    }
 }
 
 #[test]
@@ -388,39 +338,6 @@ fn a_direct_rule_asks_two_distinct_people_before_ready() {
     };
     let kept = world.root.forge().landing_sign_offs(change, ask.head, &evidence, (&[forge_review], None));
     assert_eq!(kept.iter().map(|signed| (signed.person, signed.head)).collect::<Vec<_>>(), signers);
-    cancel_task(&mut world, change);
-    world.close();
-}
-
-#[test]
-fn a_direct_rule_declined_in_temper_repairs_with_the_words() {
-    const WORDS: &[u8] = b"Keep the old input supported.";
-    let (mut world, goal, [first, _]) = approval_world(Way::Turn);
-    let (change, producer) = direct::goal_change(&mut world, &goal);
-    let head = at_head(&mut world, change, &producer);
-    let ask = rule_ask(&mut world, change, 0, head);
-    let form = take(&mut world, first, ask.task, 106);
-    answer(&mut world, first, 107, &form, people::PersonResult::Failure { reason: WORDS.into() });
-    let repair = reviews::next_assignment(&mut world, 2);
-    let row = row(&world, change);
-    assert_eq!(row.delegate, Some((repair.task, Delegate::Repair(Repair::Approval { head: ask.head }))));
-    let approvals = row.direct_approvals.expect("kept approval evidence");
-    assert!(approvals.asks.is_empty());
-    assert_eq!(approvals.decline.expect("kept decline").words.as_ref(), WORDS);
-    let brief = repair
-        .sections
-        .iter()
-        .find(|section| section.kind == engine::BriefKind::Core(jig_domain_brief::Core::Task))
-        .expect("repair's task brief");
-    let engine::BriefBody::Text(brief) = &brief.body else { panic!("repair brief: {brief:?}") };
-    let opening = format!(
-        "A person holding maintainer asked for changes to this landing in temper, at {}:\n{}",
-        short(&ask.head),
-        String::from_utf8_lossy(WORDS)
-    );
-    assert!(brief.starts_with(opening.as_bytes()), "{}", String::from_utf8_lossy(brief));
-    direct::no_pull_traffic(&world, head);
-    finish_run(&mut world, &repair, tasks::TaskResult::Failure { reason: b"No repair supplied".as_slice().into() });
     cancel_task(&mut world, change);
     world.close();
 }

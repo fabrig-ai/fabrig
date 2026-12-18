@@ -304,3 +304,11 @@ fn change_model_fault(
 
 #[cfg(test)]
 mod change_tests;
+#[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::disallowed_macros,
+    reason = "tests build fixtures and compare texts with iterators, strings and vectors"
+)]
+mod start_tests;

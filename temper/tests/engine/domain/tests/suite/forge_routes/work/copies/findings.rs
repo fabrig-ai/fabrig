@@ -10,7 +10,6 @@ const FIRST: &str = "finding 1/1: qa, high, proof test: Broken test\n";
 const SECOND: &str = "finding 1/2: red, high, proof runs: Red after landing on main: tier slow\n";
 const GOAL_REQUEST: u8 = 92;
 const CI_ALWAYS_PASSES: u32 = 1000;
-const TITLE_BYTES: usize = 200; // The stored finding title's bound.
 const RETRY_DELAY: Duration = Duration::from_secs(60); // Longer than the ticks to fence the answer and restart.
 
 fn section(run: &engine::Assignment) -> Option<Box<[u8]>> {
@@ -129,54 +128,6 @@ fn a_fresh_run_reads_the_goals_current_routes() {
     world.until(Until::SecondAssignment);
     let next = world.assigned.last().expect("retried goal");
     assert_eq!(section(next).as_deref(), Some(full(REMAINING).as_bytes()));
-    world.close();
-}
-
-#[test]
-fn a_findings_cut_keeps_whole_lines_and_the_count() {
-    const PREFIX: &str = "finding 1/1: qa, high, proof test: ";
-    const OMITTED: &str = "and 2 more.\n";
-    // One retained line with its LF, plus the framing and omitted count.
-    const READ_BYTES: usize = OPEN.len() + PREFIX.len() + TITLE_BYTES + 1 + OMITTED.len() + CLOSE.len();
-    let mut brief = temper_limits_fixtures::small().root.brief;
-    brief.read_bytes = READ_BYTES.try_into().expect("small section bound");
-    let (mut world, goal) = start(Some(brief));
-    let title = format!("{}é", "x".repeat(TITLE_BYTES - "é".len()));
-    let first = routed(goal, 1, FindingKind::Qa, &title);
-    let third = routed(goal, 3, FindingKind::Qa, "One more to fix");
-    let run = assign(&mut world, goal, [third, red(goal), first]);
-    assert_eq!(section(&run).as_deref(), Some(full(&format!("{PREFIX}{title}\n{OMITTED}")).as_bytes()));
-    world.close();
-}
-
-#[test]
-fn a_finding_line_does_not_split_a_utf8_character() {
-    const PROJECT: u32 = u32::MAX;
-    const FINDING: u32 = u32::MAX;
-    const GOAL: u64 = 1;
-    const PREFIX: &str = "finding 4294967295/4294967295: feedback, medium, proof person: ";
-    const LINE_BYTES: usize = 256; // A multibyte character starts at its last byte.
-    let kept = "x".repeat(LINE_BYTES - 1 - PREFIX.len());
-    let row = Finding {
-        project: PROJECT,
-        severity: Severity::Medium,
-        ..routed(GOAL, FINDING, FindingKind::Feedback, &format!("{kept}é"))
-    };
-    assert_eq!(forge_top::findings::routed_brief_line(&row).as_ref(), format!("{PREFIX}{kept}").as_bytes());
-}
-
-#[test]
-fn the_briefs_total_budget_recuts_findings_by_line() {
-    const OMITTED: &str = "and 2 more.\n";
-    const TOTAL_BYTES: u32 = 1000; // Room for the goal's other sections and one short finding, not the long ones.
-    let mut brief = temper_limits_fixtures::small().root.brief;
-    brief.brief_bytes = TOTAL_BYTES;
-    let (mut world, goal) = start(Some(brief));
-    let title = "x".repeat(TITLE_BYTES);
-    let second = routed(goal, 2, FindingKind::Qa, &title);
-    let third = routed(goal, 3, FindingKind::Qa, &title);
-    let run = assign(&mut world, goal, [third, second, qa(goal)]);
-    assert_eq!(section(&run).as_deref(), Some(full(&format!("{FIRST}{OMITTED}")).as_bytes()));
     world.close();
 }
 

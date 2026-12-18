@@ -3,6 +3,8 @@ use super::*;
 pub(crate) mod runs;
 use crate::findings::{BlameStrength, FindingBlame, FindingCleared, FindingSignature, VerdictFiling};
 use red::{failures, pending, respond};
+mod change_claims;
+mod proofs;
 
 const A: &[u8] = b"a::one";
 const B: &[u8] = b"a::two";

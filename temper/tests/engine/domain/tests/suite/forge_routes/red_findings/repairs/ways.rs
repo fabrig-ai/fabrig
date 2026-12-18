@@ -2,67 +2,6 @@
 use super::*;
 
 const WORDS: &[u8] = b"Triage today's findings";
-const GOAL: &[u8] = b"goal";
-
-fn ungranted() -> (World, engine::Assignment) {
-    let mut world = repair_world(1, false, None, None);
-    seed_findings(&mut world, false, 2, false);
-    start_triager(world, 1, true, true, WORDS)
-}
-
-#[test]
-fn a_person_names_the_stock_goal_for_two_findings_without_a_triager_grant() {
-    let (mut world, triager) = ungranted();
-    world.send(engine::Event::Party(engine::PartyInput::Application {
-        reply_to: ReplyTo::new(Token::new(700)),
-        sign_in: world.signed_in.expect("signed in to the project"),
-        scope: people::ApplicationScope::Project(1),
-        key: [70; 16],
-        digest: [70; 32],
-        carried: None,
-        request: engine::Application::TriageFinding(forge::TriageFinding {
-            project: 1,
-            number: 1,
-            act: forge::Triage::Repair(forge::RepairAct {
-                more: Box::new([2]),
-                words: b"Fix the shared problem".as_slice().into(),
-                answered: None,
-                way: Some(GOAL.into()),
-            }),
-        }),
-    }));
-    settle(&mut world);
-    let Some(forge::TriageFindingAnswer::Repaired(root)) = world.finding_triages.last() else {
-        panic!("party repair: {:?}", world.finding_triages);
-    };
-    let root = *root;
-    let task = task(&world, root);
-    let core = jig_domain_core::test_access::core(world.root.test_engine());
-    let recipes = core.work(root).expect("stock work");
-    let start = recipes.named(GOAL).expect("stock start");
-    assert_eq!(recipes.name.as_ref(), GOAL);
-    assert_eq!(recipes.revision, 0);
-    assert_eq!(task.recipe.as_deref(), Some(GOAL));
-    assert_eq!(task.work, root);
-    assert_eq!(task.executor(), tasks::Executor::Agent { charter: 1 });
-    assert_eq!(task.requester, tasks::Party::Task(triager.task));
-    assert_eq!(task.funder, tasks::Funder::Task(triager.task));
-    assert_eq!((task.flags, task.label), (start.template.flags, start.template.label));
-    assert!(matches!(task.flags.ended_by, tasks::EndedBy::Closer(_)));
-    assert!(task.holdings.iter().any(|hold| matches!(hold, tasks::Holding::Write { resource, .. }
-        if resource.path.last().is_some_and(|branch| branch.ends_with(format!("/g{root}").as_bytes())))));
-    assert!(task.spec.words.starts_with(
-        b"Repair 2 tests failing in tier-a\n\nFix the shared problem\n\nRepository: org/repo. Tier: tier-a."
-    ));
-    assert!(core::str::from_utf8(&task.spec.words).unwrap().contains("Fixes-finding: 1\nFixes-finding: 2\n"));
-    for number in [1, 2] {
-        let finding = row(&world, number);
-        assert_eq!((finding.state, finding.goal), (forge::FindingState::Routed, Some(root)));
-        assert_eq!(finding.repair.as_ref().unwrap().attempts, 1);
-    }
-    assert_eq!(super::super::super::decided::rows(&world).len(), 0);
-    world.close();
-}
 
 #[test]
 fn an_ungranted_triagers_stock_change_waits_for_its_own_landing_run() {

@@ -18,6 +18,7 @@ use temper_engine_domain_world::forge_routes::{Snapshot, StoryLimits, World, box
 use temper_engine_domain_world::{protocol, starting, stock};
 use temper_engine_service_vocabulary::limits::land_bound;
 
+mod accepts;
 mod agents;
 mod approval;
 mod cancel;
@@ -25,6 +26,9 @@ mod catch_up;
 mod ci;
 mod close;
 mod conflict;
+mod direct;
+mod documents;
+mod findings;
 mod forgejo;
 mod github;
 mod goals;
@@ -35,15 +39,20 @@ mod making;
 mod offers;
 mod owners;
 mod palette;
+mod plans;
 mod questions;
 mod reviews;
 mod rules;
 mod script;
+mod steering;
 mod tiers;
+mod ways;
 mod words;
+mod written;
 
-pub use catch_up::{HELD, PLAIN, deploy_catching_up};
+pub use catch_up::{HELD, PLAIN, deploy_catching_up, deploy_catching_up_offered};
 pub use close::deploy_closing;
+pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use github::{App, Browser, ForgeView};
 pub use identity::Awaiting;
 pub use jig_domain_contract::settings::Budgets;
@@ -57,11 +66,14 @@ pub use raw::{Permission, Pull};
 pub use reviews::Allow;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
+pub use steering::{Started, Steer, Steered};
 pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
     MakingState, ReachableAnswer, SetUpAnswer,
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
+pub use ways::{WayLine, Ways, WaysPreview, deploy_unread};
+pub use written::deploy_writing;
 
 /// The home repository of the seed project.
 const HOME_REPOSITORY: &str = "org/repo";
@@ -111,6 +123,14 @@ pub struct D {
     reports: BTreeMap<u64, String>,
     /// The file a goal's repair commits when a held task escalates to it.
     repairs: BTreeMap<u64, (String, String, bool)>,
+    /// What the triager's tries at a repair were answered, in order: the goal made, or the refusal's words.
+    named: Vec<Result<u64, String>>,
+    /// The person tasks the triager's questions made, in order.
+    escalated: Vec<u64>,
+    /// The plan documents goals save before they start their changes, as (name, text).
+    plans: BTreeMap<u64, (String, String)>,
+    /// The calls the chats' runs made as they steered.
+    steered: Vec<Steered>,
 }
 
 /// A task as its page shows it.
@@ -181,7 +201,8 @@ fn ready_with(timing: StoryLimits) -> Ready {
     let defaults = starting::stock_defaults();
     let spend = defaults.rules.maximum_run_spend;
     let closing = timing.close_kind.is_some();
-    let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), timing);
+    let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), timing)
+        .with_forge_pages(b"https://forge.test/");
     world.quiet_checks(false);
     let mut ready = D::over(starting::adopted(world));
     ready.run_until_quiet();
@@ -285,6 +306,10 @@ impl D {
             refusals: Vec::new(),
             reports: BTreeMap::new(),
             repairs: BTreeMap::new(),
+            named: Vec::new(),
+            escalated: Vec::new(),
+            plans: BTreeMap::new(),
+            steered: Vec::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d

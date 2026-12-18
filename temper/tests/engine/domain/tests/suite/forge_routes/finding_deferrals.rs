@@ -2,10 +2,7 @@
 use super::*;
 use forge_top::findings::{FindingHeard, FindingHolding, HoldingState};
 use skein_lib::Wall;
-use temper_engine_domain_world::{
-    starting::{HELD_MAIN_GOAL, REPORT_GOAL},
-    tier_runs,
-};
+use temper_engine_domain_world::{starting::REPORT_GOAL, tier_runs};
 
 const CHANNEL: Token = Token::new(7);
 const PROJECT: u32 = 2;
@@ -16,8 +13,6 @@ const MESSAGE_FINDING: u8 = 174;
 const MESSAGE_WHY: &str = "grouping with 2/162";
 const GOAL_FINDING: u8 = 1;
 const FIRST_GENERATION: u64 = 1; // The triager held the finding before the route.
-const LANDED_PATH: &[u8] = b"fix.txt";
-const LANDED_CONTENT: &[u8] = b"Correction for the routed finding";
 
 #[test]
 fn a_finding_deferred_by_message_keeps_its_reason_and_wakes_owed_when_met() {
@@ -296,120 +291,12 @@ fn a_goal_cannot_defer_the_finding_routed_to_it() {
     world.close();
 }
 
-#[test]
-fn an_unclaimed_finding_goes_back_when_its_goal_finishes() {
-    let (mut world, triager, goal) = routed_finding(REPORT_GOAL);
-    world.scripted_read_inbox(&goal);
-    goal_landing::finish_goal(&mut world, &goal);
-
-    assert_returned(&world, triager.task, &format!("routed after goal {}'s landing", goal.task));
-    world.close();
-}
-
-#[test]
-fn a_failed_goal_returns_its_finding_to_the_triager() {
-    let (mut world, triager, goal) = routed_finding(REPORT_GOAL);
-    world.scripted_read_inbox(&goal);
-    goal_landing::finish_run(&mut world, &goal, tasks::TaskResult::Failure { reason: b"No result".as_slice().into() });
-    tier_runs::until(&mut world, tier_runs::LANDING_TICKS, "goal failed", |world| {
-        goal_landing::ended(world, goal.task)
-            .is_some_and(|row| matches!(row.phase, tasks::Phase::Ended(tasks::Ending::Failed { .. })))
-    });
-    world.until(Until::Ready);
-
-    assert_returned(&world, triager.task, &format!("task {} failed", goal.task));
-    world.close();
-}
-
-fn assert_returned(world: &World, triager: u64, why: &str) {
-    let row = finding_row(world, u32::from(GOAL_FINDING));
-    assert_eq!(
-        (row.state, row.goal, row.hander, row.why.as_deref()),
-        (forge_top::FindingState::New, None, None, Some(why.as_bytes()))
-    );
-    let holding = row.holding.as_ref().expect("a holding starts at the owner");
-    let generation = FIRST_GENERATION + 1;
-    assert_eq!(
-        (holding.holder, holding.generation, &holding.state),
-        (Some(triager), generation, &HoldingState::Delivered)
-    );
-    assert_eq!(jig_holding(world, triager).generation, generation);
-    let back = format!("Back: {why}");
-    let news = red_findings::news(world, triager);
-    assert!(
-        news.iter().any(|message| message.words.split(|&byte| byte == b'\n').nth(2) == Some(back.as_bytes())),
-        "{news:?}"
-    );
-}
-
 fn routed_finding(files: &'static [(&'static [u8], &'static [u8])]) -> (World, engine::Assignment, engine::Assignment) {
     let (mut world, triager) = settled_baseline(red_findings::project_two_triager_with_goal(files));
     file(&mut world, GOAL_FINDING);
     let goal = goal(&mut world);
     route(&mut world, &triager, u32::from(GOAL_FINDING), forge_top::Triage::Route(goal.task));
     (world, triager, goal)
-}
-
-#[test]
-fn a_goal_lands_after_a_person_releases_its_routed_finding_check() {
-    let (mut world, triager, goal) = routed_finding(HELD_MAIN_GOAL);
-    let branch = goal.workspace.repositories[0].push.as_deref().expect("writable goal branch");
-    let head = world.run_push_edit(&goal, branch, LANDED_PATH, LANDED_CONTENT, 1);
-    goal_landing::status(&mut world, head, raw::Check::Passed);
-    // A real turn takes the route's news so it cannot ask for another run before the closer.
-    world.scripted_read_inbox(&goal);
-    let closer = goal_closer::make_closer(&mut world, &goal, 65);
-    goal_closer::wait_held(&mut world, closer, goal.task);
-    let revision = live_task(&world, closer).revisions.hold;
-    assert_eq!(world.merges, 0, "the routed finding holds the goal's landing");
-    let released = super::milestones::ask(
-        &mut world,
-        66,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-            jig_domain_contract::ops::Op::Release { task: closer, revision, again: None },
-        ),
-    );
-    assert!(matches!(released, jig_domain_people::Outcome::Released { .. }), "{released:?}");
-    let mut landing = None;
-    let mut stopped = None;
-    goal_landing::wait_finished_goal_with(&mut world, goal.task, |world| {
-        // If a wake ran the goal again, acknowledge that attempt's stop at the closer's report.
-        if let tasks::Phase::Closing(tasks::Closing { stage: tasks::Stage::Run { attempt }, .. }) =
-            live_task(world, goal.task).phase
-            && stopped != Some(attempt)
-        {
-            let terminal =
-                world.protocol.answer(CHANNEL, goal.task, attempt, 0, tasks::End::Parked, engine::Parts::none());
-            world.send(terminal);
-            stopped = Some(attempt);
-        }
-        if let Some(task) = goal_closer::closer_row(world, closer).and_then(|row| row.closer.landing) {
-            landing = Some(task);
-        }
-    });
-    let landing = landing.expect("the released closer started its landing");
-    let row = tier_runs::change(&world, landing);
-    assert!(row.change.gates.is_empty() && row.verdicts.is_empty());
-    assert_eq!(
-        row.ci.map(|ci| (ci.head, ci.status)),
-        Some((translate::commit(head), temper_engine_domain_forge_change::Status::Passed))
-    );
-    assert!(
-        world.assigned.iter().all(|run| tier_runs::task(&world, run.task).requester != tasks::Party::Task(landing)),
-        "the goal's close lands without a reviewer"
-    );
-
-    let main = goal_branch::branch_tip(&mut world, b"main");
-    assert_eq!(
-        world.fake.object(main).expect("landed tree").tree.get(LANDED_PATH).map(Box::as_ref),
-        Some(LANDED_CONTENT)
-    );
-    assert_returned(&world, triager.task, &format!("goal {} landed without it", goal.task));
-    let ended = goal_landing::ended(&world, goal.task).expect("goal ended through its closer");
-    assert_eq!(ended.connector_holdings(), []);
-    settle_tier(&mut world, 2);
-    world.close();
 }
 
 fn settled_baseline((mut world, run): (World, engine::Assignment)) -> (World, engine::Assignment) {

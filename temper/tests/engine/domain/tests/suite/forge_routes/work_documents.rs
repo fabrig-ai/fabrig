@@ -535,9 +535,6 @@ fn a_restored_goals_hold_selects_its_plan_location() {
     }
 }
 
-const PIN_TEXT: &[u8] = b"10:1a2b3c4d5e6f00112233445566778899aabbccdd";
-const HANDED_LINE: &str = "The documents you were handed are the read-only directory documents in your workspace, at 1a2b3c4d5e6f as task 10 saved them when it offered this work.";
-
 fn handed_world(gate: Gate) -> (World, engine::Assignment, Box<[u8]>) {
     let world = World::configured_limits(
         true,
@@ -565,83 +562,6 @@ fn handed_change(world: &mut World, goal: &engine::Assignment, base: &[u8], valu
         b"",
         Some(tasks::Parameter::Bytes { name: forge_top::routing::HANDED_DOCUMENTS, value: value.into() }),
     )
-}
-
-fn assert_handed(world: &World, goal: u64, change: u64, run: &engine::Assignment) {
-    let row = world.store.change(change).expect("a change with a documents pin");
-    let pin = row.handed_documents.expect("the change keeps the offer's documents");
-    assert_eq!(pin.task, 10);
-    assert_eq!(forge_top::commit_text(&pin.commit).as_ref(), &PIN_TEXT[3..]);
-    assert_eq!(row.goal, Some(goal), "handed documents take precedence over a goal's plan");
-    assert_eq!(run.workstream, change);
-    let item = run.workspace.documents.as_ref().expect("handed documents in the assignment");
-    assert_eq!(item.start, Some(pin.commit));
-    assert_eq!(item.reference.as_ref(), format!("refs/temper/temper/{goal}/d10").as_bytes());
-    assert_eq!(item.name.as_ref(), b"documents");
-    assert!(!item.writable);
-    assert_eq!(item.destination, None);
-    assert_line(run, HANDED_LINE);
-    assert_eq!(topic_for(world, run.task, goal), None);
-    assert_eq!(topic_for(world, run.task, pin.task), None);
-}
-
-#[test]
-fn handed_documents_go_to_the_producer_review_and_repair_without_corrections() {
-    use temper_engine_domain_forge_change::Delegate;
-    for repair in [false, true] {
-        let (mut world, goal, _) = handed_world(Gate { agent: !repair, ..Gate::default() });
-        let prior = save(&mut world, &goal, None, CONTRACTS, CONTENT, edit(CONTRACTS, wire::DocumentEdit::Added));
-        let change = handed_change(&mut world, &goal, b"main", PIN_TEXT);
-        let producer = reviews::next_assignment(&mut world, 1);
-        let row = world.store.change(change).unwrap();
-        assert_eq!(row.delegate, Some((producer.task, Delegate::Produce)));
-        assert_handed(&world, goal.task, change, &producer);
-
-        save(
-            &mut world,
-            &goal,
-            Some(prior),
-            CONTRACTS,
-            b"Corrected goal plan\n",
-            edit(CONTRACTS, wire::DocumentEdit::Changed),
-        );
-        assert_eq!(topic_for(&world, producer.task, goal.task), None);
-        let head = reviews::produce(&mut world, &producer, &row.branch);
-        let head = skein_fake_forge_domain::commit_count(&head).unwrap();
-        let status = if repair { raw::Check::Failed } else { raw::Check::Passed };
-        goal_landing::status(&mut world, head, status);
-        let delegate = reviews::next_assignment(&mut world, 2);
-        let kind = world.store.change(change).unwrap().delegate;
-        if repair {
-            assert_eq!(kind, Some((delegate.task, Delegate::Repair(temper_engine_domain_forge_change::Repair::Ci))));
-        } else {
-            assert!(matches!(kind, Some((task, Delegate::Gate { .. })) if task == delegate.task));
-        }
-        assert_handed(&world, goal.task, change, &delegate);
-        world.close();
-    }
-}
-
-#[test]
-fn a_resolution_reads_the_same_handed_documents_as_its_producer() {
-    use temper_engine_domain_forge_change::Delegate;
-    let (mut world, goal, _) = handed_world(Gate::default());
-    let change = handed_change(&mut world, &goal, b"main", PIN_TEXT);
-    let producer = reviews::next_assignment(&mut world, 1);
-    let row = world.store.change(change).unwrap();
-    // Deliver from the old base, then move main so the two edits conflict.
-    let head = reviews::produce(&mut world, &producer, &row.branch);
-    let head = skein_fake_forge_domain::commit_count(&head).unwrap();
-    let base = fake::advance(&mut world.fake, &world.fake_env, REPO, b"main", b"file", b"conflicting base", 1).unwrap();
-    goal_landing::status(&mut world, head, raw::Check::Passed);
-    goal_landing::status(&mut world, base, raw::Check::Passed);
-    let resolution = reviews::next_assignment(&mut world, 2);
-    assert_eq!(
-        world.store.change(change).unwrap().delegate,
-        Some((resolution.task, Delegate::Resolve { base: translate::commit(base) }))
-    );
-    assert_handed(&world, goal.task, change, &resolution);
-    world.close();
 }
 
 #[test]

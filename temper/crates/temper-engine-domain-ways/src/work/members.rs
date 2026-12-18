@@ -354,3 +354,18 @@ pub fn fill(recipe: &Recipe, values: MemberValues<'_>) -> Member {
         ignored,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{core, dependencies};
+
+    #[test]
+    fn a_start_keeps_its_after_order_and_names_each_task_once() {
+        let kept = dependencies(&[7, 3, 7, 9, 3]);
+        assert_eq!(
+            kept.as_ref(),
+            [core::Dependency::Existing(7), core::Dependency::Existing(3), core::Dependency::Existing(9)]
+        );
+        assert!(dependencies(&[]).is_empty());
+    }
+}

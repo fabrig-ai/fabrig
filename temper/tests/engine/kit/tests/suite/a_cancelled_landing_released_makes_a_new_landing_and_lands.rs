@@ -26,7 +26,7 @@ fn cancelled_landing() -> (D, u64, u64, u64) {
     d.run_until("the goal's landing", |d| landing_of(d, goal).is_some());
     let closer = d.children(goal)[1];
     let landing = landing_of(&mut d, goal).expect("the goal's landing");
-    d.cancel_task(landing, "end this landing");
+    d.cancel(landing);
     d.run_until("the closer holds", |d| d.task(closer).hold.is_some());
     let hold = d.task(closer).hold.expect("the closer is held");
     let words = String::from_utf8_lossy(&hold);

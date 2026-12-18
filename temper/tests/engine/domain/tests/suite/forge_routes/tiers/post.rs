@@ -94,48 +94,6 @@ fn green_verdict_status_and_member_comments_resume_once() {
 }
 
 #[test]
-fn red_verdict_and_named_repair_reach_each_members_pull() {
-    let (mut world, chat) = chat_world(false, Tier::default());
-    let clear = produce(&mut world, &chat, 93, b"docs", b"only documentation");
-    let red = produce(&mut world, &chat, 94, b"failures", b"suite.alpha\n");
-    posted(&mut world, 2);
-    let tip = merge(&world, red);
-    let run = tier_runs::runs(&world).into_iter().find(|run| run.commit == raw_tip(tip)).expect("whole run at the tip");
-    let url = tier_runs::run_url(&run);
-    let verdict = status(&world, tip).expect("red status");
-    assert_eq!(verdict.state, raw::Check::Failed);
-    assert_eq!(verdict.description.as_ref(), b"run 2 failed: 1 blamed, 0 inherited");
-    assert_eq!(verdict.link.as_ref(), url.as_bytes());
-    assert_comment(&world, clear, 2, 0, &format!("Cleared by slow run 2.\n\nRun: {url}"));
-    assert_comment(&world, red, 2, 1, &format!("Red: slow run 2 blames this landing for suite.alpha.\n\nRun: {url}"));
-    let answer = world.scripted_call(
-        &chat,
-        96,
-        engine::Tool::Change {
-            changes: Box::new([engine::ChangeCall {
-                repairs: Some(tip),
-                ..engine::ChangeCall::words(b"Repair red".as_slice().into(), None)
-            }]),
-        },
-    );
-    let repair = produce_delegated(&mut world, answer, b"main", b"failures", b"");
-    posted(&mut world, 3);
-    let verdict = status(&world, merge(&world, repair)).expect("repair status");
-    assert_eq!(verdict.state, raw::Check::Passed);
-    assert_eq!(verdict.description.as_ref(), b"run 3 passed");
-    let url = String::from_utf8(verdict.link.into_vec()).expect("run URL");
-    assert_comment(&world, repair, 3, 0, &format!("Cleared by slow run 3.\n\nRun: {url}"));
-    let pull = change(&world, repair).pull.expect("member pull");
-    assert_comment(
-        &world,
-        red,
-        3,
-        1,
-        &format!("Repaired by #{pull}: slow run 3 passed the failures blamed on this landing.\n\nRun: {url}"),
-    );
-}
-
-#[test]
 fn runner_fault_posts_pending_before_held_then_replaces_it() {
     let (mut world, _) = chat_world(false, Tier::default());
     world.fake_env.limits.setup_faults = 1000;

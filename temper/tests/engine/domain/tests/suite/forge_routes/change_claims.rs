@@ -190,48 +190,6 @@ fn a_checked_delivery_replaces_claims_while_a_save_keeps_them() {
 }
 
 #[test]
-fn admission_checks_orphans_existence_and_conflicts_in_order() {
-    let (mut world, change, producer) = fixture(true, b"Repair checkout\n\nFixes-finding: 4\nFinding-test: 4 body.T");
-    let head = world.worker_commit(1, b"repair", b"proposed");
-    let cases: &[(&[ClaimLine<'_>], &str)] = &[
-        (&[(98, None), (99, Some(TEST))], "Finding-test names finding 99, which no Fixes-finding line claims"),
-        (&[(98, None), (4, Some(TEST))], "finding 1/98 does not exist"),
-        (&[(4, Some(TEST))], "finding 1/4 is named with two tests: body.T and suite.findings::claimed"),
-    ];
-    let before = world.store.change(change).unwrap();
-    for &(lines, why) in cases {
-        refused(ask(&mut world, &producer, head, lines, Some(REVERTED)), why);
-        let row = world.store.change(change).unwrap();
-        assert_eq!(row.claims, before.claims);
-        assert_eq!(row.reverts, before.reverts);
-    }
-}
-
-#[test]
-fn admission_counts_distinct_body_and_sent_claims_before_checking_existence() {
-    let (mut world, _, producer) = fixture(true, b"Repair checkout\n\nFixes-finding: 1\nFixes-finding: 2\nFixes-finding: 3\nFixes-finding: 4\nFixes-finding: 5\nFixes-finding: 6\nFixes-finding: 7\nFixes-finding: 8");
-    let head = world.worker_commit(1, b"repair", b"proposed");
-    refused(
-        ask(&mut world, &producer, head, &[(4, None), (9, None)], None),
-        "a change claims at most 8 findings; this one claims 9: 1, 2, 3, 4, 5, 6, 7, 8, 9",
-    );
-}
-
-#[test]
-fn admission_requires_a_test_and_lines_reports_are_not_enumeration() {
-    let (mut world, _, producer) = fixture(false, b"Repair checkout");
-    let head = world.worker_commit(1, b"repair", b"proposed");
-    refused(
-        ask(&mut world, &producer, head, &[(4, None)], None),
-        "finding 1/4 is proved by a test: name it in a line Finding-test: 4 TEST",
-    );
-    refused(
-        ask(&mut world, &producer, head, &[(4, None), (4, Some(TEST))], None),
-        "finding 1/4's test: no gate or tier of org/repo lists the tests it runs",
-    );
-}
-
-#[test]
 fn registration_keeps_body_claims_and_landing_logs_them_without_a_checked_ask() {
     let (mut world, change, producer) = fixture(true, b"Repair checkout\n\nFixes-finding: 5");
     let row = world.store.change(change).unwrap();

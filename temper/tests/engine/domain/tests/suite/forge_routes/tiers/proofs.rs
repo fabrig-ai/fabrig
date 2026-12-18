@@ -1,13 +1,11 @@
 //! A tier verdict proves a finding's current claim (temper/docs/design/domain/finding-proofs.md, 8).
 use super::*;
 use crate::forge_routes::{change_claims, finding_claim_landings as claims, red_findings};
-use forge_top::{Finding, FindingKind, FindingState, MissedSource, ProofEvidence, ProvedRun};
+use forge_top::{Finding, FindingKind, FindingState, ProofEvidence, ProvedRun};
 use skein_forge::api::{Answer, Read};
 use temper_engine_domain_forge_change::Wait;
 use temper_landing_fixtures::{ProjectLanding, Way};
 
-#[path = "proofs/flake_rates.rs"]
-mod flake_rates;
 #[path = "proofs/flake_trials.rs"]
 mod flake_trials;
 
@@ -18,9 +16,6 @@ const WORKFLOW: &[u8] = b"slow.yml";
 const SECOND: &[u8] = b"second";
 const SECOND_WORKFLOW: &[u8] = b"goal.yml";
 const PASS: &[u8] = br"<testsuite><testcase classname='suite' name='findings::claimed'/></testsuite>";
-const OTHER: &[u8] = br"<testsuite><testcase name='other'/></testsuite>";
-const SKIP: &[u8] = br"<testsuite><testcase name='other'/><testcase classname='suite' name='findings::claimed'><skipped/></testcase></testsuite>";
-const PARTIAL: &[u8] = br"<testsuite><testcase name='other'/><testcase classname='suite' name='findings::clai";
 
 fn configuration(two: bool) -> ProjectLanding {
     let mut landing = super::super::landing::go_live::landing(Way::Queue);
@@ -210,160 +205,6 @@ fn a_failed_test_returns_the_finding_to_its_owner() {
     judged(&mut world, SLOW, 2);
     assert_back(&world, b"its test suite.findings::claimed failed in slow run 2");
     assert_eq!(current(&world).holding.as_ref().expect("returned to the owner").holder, Some(chat.task));
-    world.oracle_settle();
-}
-
-#[test]
-fn a_whole_report_missing_the_test_returns_the_finding() {
-    let (mut world, chat) = start_chat(qa_world(false));
-    baseline(&mut world);
-    claim(&mut world, &chat, 93, b"checkout", b"repaired");
-    let run = dispatched(&mut world, WORKFLOW, 1);
-    script_report(&mut world, &run, OTHER, false);
-    judged(&mut world, SLOW, 2);
-    assert_back(&world, b"its test suite.findings::claimed is not in slow run 2");
-    world.oracle_settle();
-}
-
-#[test]
-fn the_first_tier_only_marks_a_miss_when_a_second_can_prove_the_claim() {
-    let (mut world, chat) = start_chat(qa_world(true));
-    baseline(&mut world);
-    judged(&mut world, SECOND, 1);
-    claim(&mut world, &chat, 93, b"checkout", b"repaired");
-    let run = dispatched(&mut world, WORKFLOW, 1);
-    script_report(&mut world, &run, OTHER, false);
-    judged(&mut world, SLOW, 2);
-    assert_waiting(&world, 1);
-    assert_eq!(
-        current(&world).claim.as_ref().expect("current claim").missed.as_ref(),
-        [MissedSource { source: SLOW.into(), run: Some(2) }]
-    );
-    let second = dispatched(&mut world, SECOND_WORKFLOW, 1);
-    script_report(&mut world, &second, PASS, false);
-    judged(&mut world, SECOND, 2);
-    assert_proved(&world, SECOND, 2, 1);
-    world.oracle_settle();
-}
-
-#[test]
-fn an_older_tip_does_not_judge_a_claim() {
-    let (mut world, chat) = start_chat(qa_world(false));
-    let first = dispatched(&mut world, WORKFLOW, 0);
-    script_report(&mut world, &first, PASS, false);
-    let change = claim(&mut world, &chat, 93, b"checkout", b"repaired");
-    judged(&mut world, SLOW, 1);
-    assert_waiting(&world, 1);
-    assert!(world.forge_reads.as_ref().expect("recorded forge reads").iter().any(|(_, read)| {
-        *read == Read::Compare { before: merge(&world, change), after: translate::commit(first.commit) }
-    }));
-    assert_eq!(artifact_reads(&world), [] as [u64; 0]);
-    let second = dispatched(&mut world, WORKFLOW, 1);
-    script_report(&mut world, &second, PASS, false);
-    judged(&mut world, SLOW, 2);
-    assert_proved(&world, SLOW, 2, 1);
-    world.oracle_settle();
-}
-
-#[test]
-fn a_many_verdict_does_not_judge_a_claim() {
-    let (mut world, chat) = start_chat(qa_world(false));
-    baseline(&mut world);
-    // The failed cases exceed the tier's count, not the fake forge's byte bound.
-    world.fake_env.limits.limits.content_bytes = 4096;
-    let failures = std::iter::once(std::str::from_utf8(TEST).expect("UTF-8 test id").to_owned())
-        .chain((0..world.env.limits.forge.tiers.failing_tests).map(|id| format!("test{id}")))
-        .collect::<Vec<_>>()
-        .join("\n");
-    claim(&mut world, &chat, 93, b"failures", failures.as_bytes());
-    let whole = dispatched(&mut world, WORKFLOW, 1);
-    judged(&mut world, SLOW, 2);
-    assert_eq!(tier(&world).record.failing, policy::Failures::Many);
-    assert_eq!(artifact_reads(&world), [whole.id], "only the failed part reads its artifact");
-    assert_waiting(&world, 1);
-    assert_eq!(current(&world).claim.as_ref().expect("current claim").missed.as_ref(), []);
-    let before = tier_runs::runs(&world).len();
-    land(&mut world, &chat, 94, b"Fix the suite", b"failures", b"");
-    let clean = dispatched(&mut world, WORKFLOW, before);
-    script_report(&mut world, &clean, PASS, false);
-    judged(&mut world, SLOW, 3);
-    assert_proved(&world, SLOW, 3, 1);
-    world.oracle_settle();
-}
-
-#[test]
-fn a_report_cut_before_the_test_does_not_mark_it_missing() {
-    let (mut world, chat) = start_chat(qa_world(false));
-    baseline(&mut world);
-    let claimed = claim(&mut world, &chat, 93, b"checkout", b"repaired");
-    let run = dispatched(&mut world, WORKFLOW, 1);
-    script_report(&mut world, &run, PARTIAL, true);
-    judged(&mut world, SLOW, 2);
-    assert_waiting(&world, 1);
-    assert_eq!(current(&world).claim.as_ref().expect("current claim").missed.as_ref(), []);
-    let tip =
-        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", claims::MAIN, b"checkout", b"another edit", 1)
-            .expect("outside landing");
-    let complete = dispatched(&mut world, WORKFLOW, 2);
-    script_report(&mut world, &complete, PASS, false);
-    judged(&mut world, SLOW, 3);
-    assert_proved(&world, SLOW, 3, 1);
-    assert!(
-        world.forge_reads.as_ref().expect("recorded forge reads").iter().any(|(_, read)| {
-            *read == Read::Compare { before: merge(&world, claimed), after: translate::commit(tip) }
-        }),
-        "a tip outside the log uses the forge's comparison"
-    );
-    world.oracle_settle();
-}
-
-#[test]
-fn a_skipped_test_is_not_listed() {
-    let (mut world, chat) = start_chat(qa_world(false));
-    baseline(&mut world);
-    claim(&mut world, &chat, 93, b"checkout", b"repaired");
-    let run = dispatched(&mut world, WORKFLOW, 1);
-    script_report(&mut world, &run, SKIP, false);
-    judged(&mut world, SLOW, 2);
-    assert_back(&world, b"its test suite.findings::claimed is not in slow run 2");
-    world.oracle_settle();
-}
-
-#[test]
-fn a_start_without_the_last_source_returns_the_finding() {
-    let (mut world, chat) = start_chat(qa_world(true));
-    baseline(&mut world);
-    judged(&mut world, SECOND, 1);
-    claim(&mut world, &chat, 93, b"checkout", b"repaired");
-    let slow = dispatched(&mut world, WORKFLOW, 1);
-    script_report(&mut world, &slow, OTHER, false);
-    judged(&mut world, SLOW, 2);
-    assert_waiting(&world, 1);
-    assert_eq!(current(&world).claim.as_ref().expect("current claim").missed.len(), 1);
-    until(&mut world, LANDING_TICKS, "restart cut", restart_cut);
-    world.restart_with_project_landing(1, configuration(false));
-    until(&mut world, LANDING_TICKS, "claim returned at start", |world| current(world).state == FindingState::New);
-    assert_back(&world, b"its tier second is gone");
-    world.oracle_settle();
-}
-
-#[test]
-fn an_in_flight_verdict_cannot_judge_a_replacement_claim() {
-    let (mut world, chat) = start_chat(qa_world(false));
-    baseline(&mut world);
-    claim(&mut world, &chat, 93, b"checkout", b"first fix");
-    let first = dispatched(&mut world, WORKFLOW, 1);
-    script_report(&mut world, &first, PASS, false);
-    let second = claim(&mut world, &chat, 94, b"checkout", b"replacement fix");
-    judged(&mut world, SLOW, 2);
-    assert_waiting(&world, 2);
-    let claim = current(&world).claim.as_ref().expect("current claim");
-    assert_eq!(claim.change, second);
-    assert_eq!(claim.missed.as_ref(), []);
-    let next = dispatched(&mut world, WORKFLOW, 2);
-    script_report(&mut world, &next, PASS, false);
-    judged(&mut world, SLOW, 3);
-    assert_proved(&world, SLOW, 3, 2);
     world.oracle_settle();
 }
 

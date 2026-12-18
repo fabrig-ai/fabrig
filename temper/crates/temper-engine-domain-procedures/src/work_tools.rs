@@ -199,3 +199,114 @@ pub fn role_refused(why: Refusal) -> ChangeRefused {
 pub fn refused(why: Refusal) -> ChangeRefused {
     ChangeRefused::Words(temper_engine_domain_ways::work::tool_refusal_words(why))
 }
+
+#[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::disallowed_macros,
+    reason = "tests build fixtures and compare texts with iterators, strings and vectors"
+)]
+mod tests {
+    use super::{allowed, check_grant, disallowed};
+    use crate::change::ChangeRefused;
+    use alloc::string::String;
+    use temper_engine_domain_boundary::{ChangeCall, RoleWork};
+    use temper_protocol_ways::{Grant, read_grant};
+
+    const ASK: &str = "; the standing role asks its person to decide or start the work";
+
+    fn grant(words: &[u8]) -> Option<Grant> {
+        read_grant(words).expect("a valid grant")
+    }
+
+    fn refusal(refused: Result<(), ChangeRefused>) -> Option<String> {
+        match refused {
+            Ok(()) => None,
+            Err(ChangeRefused::Words(words)) => Some(String::from_utf8_lossy(&words).into_owned()),
+            Err(other) => panic!("a refusal in words: {other:?}"),
+        }
+    }
+
+    fn named(way: &[u8]) -> RoleWork {
+        RoleWork { way: Some(way.into()), ..RoleWork::default() }
+    }
+
+    #[test]
+    fn a_role_names_its_grant_before_anything_else_it_asked() {
+        let given = grant(b"Watch\n\nWays: fast, deliver\nMay set: ci, priority, producer\n");
+        let change = || ChangeCall::words(b"Fix".as_slice().into(), None);
+        let producer = ChangeCall { producer: Some(1), ..change() };
+        let both = RoleWork { ci: Some(true), up_to_date: Some(true), ..named(b"fast") };
+        for (what, grant, work, recipe, call, expected) in [
+            ("a way and no grant", None, named(b"fast"), false, None, Some("way: this standing role has no grant")),
+            (
+                "no grant: the way is named before its values",
+                None,
+                both.clone(),
+                false,
+                None,
+                Some("way: this standing role has no grant"),
+            ),
+            (
+                "a value no grant gives",
+                None,
+                RoleWork { ci: Some(true), ..RoleWork::default() },
+                false,
+                None,
+                Some("ci: the grant does not give this value"),
+            ),
+            (
+                "values in their own order",
+                given.clone(),
+                both,
+                false,
+                None,
+                Some("up_to_date: the grant does not give this value"),
+            ),
+            ("a given value", given.clone(), RoleWork { ci: Some(true), ..named(b"fast") }, false, None, None),
+            ("a producer the grant gives", given.clone(), named(b"fast"), false, Some(&producer), None),
+            (
+                "a producer a grant lacks",
+                grant(b"Watch\n\nWays: fast\nMay set: ci\n"),
+                named(b"fast"),
+                false,
+                Some(&producer),
+                Some("producer: the grant does not give this value"),
+            ),
+            (
+                "a recipe after the values",
+                given.clone(),
+                RoleWork { deadline: Some(skein_lib::Duration::from_secs(5)), ..named(b"fast") },
+                true,
+                None,
+                Some("deadline: the grant does not give this value"),
+            ),
+            (
+                "a recipe",
+                given,
+                named(b"fast"),
+                true,
+                None,
+                Some("recipe: a standing role is in no work; omit recipe and use way"),
+            ),
+        ] {
+            let expected = expected.map(|words| alloc::format!("{words}{ASK}"));
+            assert_eq!(refusal(check_grant(grant.as_ref(), &work, recipe, call)), expected, "{what}");
+        }
+    }
+
+    #[test]
+    fn a_grant_lists_its_ways_in_order_when_it_refuses_another() {
+        let given = grant(b"Watch\n\nWays: fast, deliver, missing, gather\n");
+        for (name, expected) in [(b"fast".as_slice(), true), (b"missing", true), (b"change", false)] {
+            assert_eq!(allowed(given.as_ref(), name), expected, "{name:?}");
+        }
+        assert!(allowed(None, b"anything"), "no grant restricts no way");
+        let words = refusal(Err(disallowed(given.as_ref(), b"change"))).expect("a refusal");
+        assert_eq!(
+            words,
+            alloc::format!("way `change` is not in the grant; granted ways: fast, deliver, missing, gather{ASK}")
+        );
+    }
+}

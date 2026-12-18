@@ -1,13 +1,12 @@
 //! A copy chat hears its own linked change's end (temper/docs/design/domain/copies/wake.md, 4).
 use super::*;
-use crate::forge_routes::{cancel_task_with_key, goal_landing, park_after_turn};
+use crate::forge_routes::{goal_landing, park_after_turn};
 
 const FIRST_OFFER: u32 = 1;
 const SECOND_OFFER: u32 = 2;
 const OFFER: u8 = 182;
 const ACCEPT: u8 = 183;
 const SAY: u8 = 184;
-const CANCEL: u8 = 185;
 
 fn propose(world: &mut World, run: &engine::Assignment, wake: bool, finish: wire::FinishHook) -> u64 {
     let branch = run.workspace.repositories[0].push.as_deref().expect("copy branch");
@@ -95,22 +94,6 @@ fn park_after_reading(world: &mut World, run: &engine::Assignment) {
 }
 
 #[test]
-fn a_landing_wakes_once_and_its_quiet_line_settles() {
-    let (mut world, chat, change, head) = opened(world(), wire::FinishHook::Same);
-    let line = landed(&mut world, chat, change, head, FIRST_OFFER);
-    let run = wake_run(&world, chat, &line);
-    let holdings = live_task(&world, chat).connector_holdings();
-    let [holding] = holdings else { panic!("one holding: {holdings:?}") };
-    assert_eq!(
-        (holding.subject.as_ref(), holding.wakes, holding.line.as_ref()),
-        (b"work line 1".as_slice(), false, line.as_bytes())
-    );
-    park_after_reading(&mut world, &run);
-    assert_eq!(runs(&world, chat), 2);
-    world.close();
-}
-
-#[test]
 fn a_later_quiet_offer_supersedes_one_that_asked_to_wake() {
     let (mut world, chat, change, head) = superseded(false);
     let line = landed(&mut world, chat, change, head, SECOND_OFFER);
@@ -132,14 +115,6 @@ fn a_later_waking_offer_supersedes_one_that_stayed_quiet() {
 fn unlanded(change: u64, reason: &str) -> String {
     let title = std::str::from_utf8(DELIVERY_TITLE).expect("UTF-8 title fixture");
     format!("Your work won't land: task {change}, `{title}`, {reason} (offer {FIRST_OFFER}).")
-}
-
-#[test]
-fn a_cancelled_change_wakes_the_chat_that_asked() {
-    let (mut world, chat, change, _) = opened(world(), wire::FinishHook::Same);
-    cancel_task_with_key(&mut world, change, CANCEL);
-    wake_run(&world, chat, &unlanded(change, "was cancelled"));
-    world.close();
 }
 
 #[test]
@@ -201,37 +176,5 @@ fn a_live_run_hears_the_landing_without_another_wake() {
     assert!(world.delivered_messages.get(&(chat, run.attempt)).is_some_and(|messages| messages.contains(&news.number)));
     park_after_reading(&mut world, &run);
     assert_eq!(runs(&world, chat), 2);
-    world.close();
-}
-
-#[test]
-fn a_closing_chat_does_not_hear_its_changes_end() {
-    let (mut world, chat, change, _) = opened(world(), wire::FinishHook::Same);
-    let _run = say(&mut world, chat, SAY);
-    watch::start_close(&mut world, chat);
-    cancel_task_with_key(&mut world, change, CANCEL);
-    assert!(live_task(&world, chat).grace.is_some(), "the change ends in the chat's close grace");
-    assert_eq!(copy(&world, chat).work_lines, 0);
-    assert_eq!(end_lines(&world, chat), []);
-    assert_eq!(runs(&world, chat), 2);
-    world.close();
-}
-
-#[test]
-fn red_ci_holds_the_change_without_an_end_line() {
-    let (mut world, chat, change, head) = opened(world(), wire::FinishHook::Same);
-    goal_landing::status(&mut world, head, raw::Check::Failed);
-    wait_repair_hold(&mut world, chat, change, head);
-    world.until(Until::Ready);
-    let row = world.store.change(change).expect("the held change");
-    let change::State::Held { hold, .. } = row.change.state else { panic!("red CI holds the change") };
-    assert_eq!(end_lines(&world, chat), []);
-    let prefix = format!("Change {change}: ");
-    assert!(live_task(&world, chat).inbox.iter().any(|word| {
-        word.words.strip_prefix(prefix.as_bytes()) == Some(hold.words.as_ref())
-            && matches!(word.kind, tasks::MessageKind::News { class: tasks::NewsClass::Kept, .. })
-    }));
-    assert_eq!(row.ending, None);
-    assert_eq!(runs(&world, chat), 1);
     world.close();
 }
