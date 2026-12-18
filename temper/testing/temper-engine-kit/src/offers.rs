@@ -6,7 +6,6 @@ use jig_domain_contract::ops::Op;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, List, Token};
 use temper_engine_domain as engine;
-use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_world::protocol;
 use temper_engine_forge_world::translate;
 use temper_protocol_worker_wire::v1 as wire;
@@ -31,8 +30,11 @@ impl D {
     pub fn offers(&mut self, chat: u64) -> Vec<Offer> {
         let project = self.projects.get(&chat).copied().unwrap_or(HOME);
         let Some(view) = self.world.party_copy(project, chat) else { return Vec::new() };
-        view.offers
-            .iter()
+        // The page keeps the newest landing offer in `offer`, apart from `offers`: the two never hold one number.
+        let mut shown: Vec<_> = view.offer.iter().chain(view.offers.iter()).collect();
+        shown.sort_by_key(|offer| offer.number);
+        shown
+            .into_iter()
             .map(|offer| Offer {
                 number: offer.number,
                 way: offer.way.clone().unwrap_or_default(),

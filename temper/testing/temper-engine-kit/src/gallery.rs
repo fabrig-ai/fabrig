@@ -1,7 +1,6 @@
 //! The way gallery's entries, copied into the project's home as `temper ctl way copy` does it: the entry's own
 //! files, the stock charters its ways name, and the offer that makes a way a person may start.
 use crate::D;
-use jig_domain_contract::ops::Op;
 use temper_engine_domain_world::starting;
 use temper_protocol_ways::{AgentCharter, Executor, GalleryKind, gallery, read_way, read_ways_toml, stock_ways};
 
@@ -51,11 +50,5 @@ impl D {
         }
         let files: Vec<(&[u8], &[u8])> = files.iter().map(|(path, text)| (path.as_slice(), text.as_slice())).collect();
         self.add_way(&files);
-    }
-
-    /// The person concludes the milestone, as its page's Conclude does: the goals it has gathered are done, and
-    /// its branch goes to its landing.
-    pub fn conclude(&mut self, milestone: u64) {
-        self.act_on(milestone, Op::Conclude { task: milestone });
     }
 }

@@ -1,11 +1,5 @@
 //! What a direct change adds to the kit: the land job's conflict.
 use crate::D;
-use crate::agents::live;
-use crate::script::{Need, NeedKind};
-use jig_domain_contract::ops::Op;
-use jig_domain_core::documents::{ContractLine, Document};
-use jig_domain_core::reads::{Answer, Read};
-use jig_domain_people as people;
 use std::collections::BTreeSet;
 
 impl D {
