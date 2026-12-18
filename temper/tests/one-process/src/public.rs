@@ -39,6 +39,8 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
     if !ACTIVE.with(Cell::get) {
         return;
     }
+    // Each figure's resolution checks every family's codec bounds: give them together, resolve once.
+    let mut figures: Vec<(&str, u64)> = Vec::new();
     if value["world_settings"]["policies"][0]["policy"]["ceiling"]["grants"]
         .as_array()
         .is_some_and(|grants| !grants.is_empty())
@@ -53,7 +55,7 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
                 }
             }
         }
-        for (name, count) in [
+        figures.extend([
             ("tasks.authority_grants", 16),
             ("tasks.executor_kinds", 3),
             ("authority.executors", 3),
@@ -62,9 +64,7 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
             ("people.amendment_bytes", 4096),
             ("tasks.authority_bytes", 1024),
             ("tasks.authority_segments", 8),
-        ] {
-            value.jig_over(name, count);
-        }
+        ]);
     }
     value.temper_over("forge.judge_projects", 3);
     // Workflow discovery can share the fixture's four foreground logical-call slots.
@@ -73,9 +73,7 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
     value.temper_over("checkout.message_bytes", 4098);
     // Merge setup and workflow discovery fit one forge rate window before visitor reads.
     value.temper_over("forge.client.rate", 1000);
-    value.jig_over("core.call_answer_bytes", 4098);
-    value.jig_over("hub.outcome_bytes", 4098);
-    value.jig_over("hub.event_bytes", 4096);
+    figures.extend([("core.call_answer_bytes", 4098), ("hub.outcome_bytes", 4098), ("hub.event_bytes", 4096)]);
     value["application"]["clients"]["public"] = "https://one.example".into();
     for (name, count) in [
         ("clients.public.reads", 4),
@@ -98,8 +96,9 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
         ("tasks.message_bytes", 4096),
         ("tasks.inbox_bytes", 32_768),
     ] {
-        value.jig_over(name, u64::from(count));
+        figures.push((name, u64::from(count)));
     }
+    value.jig_over_all(figures);
     temper_playground::documents::turn_bounds::apply(value, service::agent_settings().limits.bodies.turn_body);
     deployment::configure(value);
     previous::configure(value);

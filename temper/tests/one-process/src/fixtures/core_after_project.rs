@@ -334,12 +334,7 @@ impl Judge {
         );
     }
     fn make(&mut self, caller: &mut Caller) {
-        let mut commands = Vec::new();
-        if self.whole {
-            commands.push(["account", "list"].as_slice());
-        }
-        commands.push(["project", "make", PROJECT, "--key", "incident-project"].as_slice());
-        self.queue(caller, &commands, Stage::Make);
+        self.queue(caller, &[&["project", "make", PROJECT, "--key", "incident-project"]], Stage::Make);
     }
     fn account(&self) -> Result<String, String> {
         Ok({
