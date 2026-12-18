@@ -24,6 +24,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_forge_setup::local::{Admin, First, LocalFact, ReadAgain, Source, Trigger, Unread};
+use temper_engine_domain_forge_setup::making::{Fact as MakingFact, Row as MakingRow};
 use temper_engine_domain_forge_setup::setup::{Browser, Event, Facts, Forge as Fact, Limits, Request, Setup, Visit};
 use temper_engine_domain_forge_setup::{forgejo, installations::Change, local};
 use temper_protocol_records::Item;
@@ -319,11 +320,38 @@ fn facts(world: &World) -> Facts {
                 .any(|item| github.record(number, item).is_some()),
             mark,
             local: local_fact(world, number),
-            making: None,
+            making: making_fact(world, number),
         };
         forges.insert(number, fact).expect("one fact per forge");
     }
     Facts { open: true, advancing: true, figure: 4, forges }
+}
+
+/// What the forge's rows ask, as the routing reads them off the root: its made row due for adoption, and its oldest
+/// waiting row with the starter its first commit holds.
+fn making_fact(world: &World, forge: u16) -> Option<MakingFact> {
+    let due = world.root.making_due(forge);
+    let next = world.root.next_making(forge).map(|row| {
+        let forges = world.root.forges();
+        let record =
+            forges.rows.iter().find(|record| record.number == row.key.forge).expect("making belongs to a kept forge");
+        let label = match &record.first {
+            Some(first) => first.label.as_ref(),
+            None => match record.mode {
+                forge_top::Mode::Owned | forge_top::Mode::Fake => b"temper-host".as_slice(),
+                forge_top::Mode::Managed | forge_top::Mode::Connected => b"docker".as_slice(),
+            },
+        };
+        let files = Box::new([host::File {
+            path: temper_forge_setup::STARTER_PATH.into(),
+            content: temper_forge_setup::starter_workflow(label).expect("admission checks the runner label"),
+        }]);
+        MakingRow { key: row.key.clone(), from: row.from.clone(), files }
+    });
+    if due.is_none() && next.is_none() {
+        return None;
+    }
+    Some(MakingFact { due, next })
 }
 
 /// What a local forge's start reads off the records and the root, when its step is due or an adoption is pending.
@@ -400,6 +428,15 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             {
                 world.setup.pasted.insert(number, *forge);
             }
+            // The adoption of a made repository names it by the forge's id: the world knows it by name.
+            if let forge_top::Event::MakingMade { key, id, .. } = event.as_ref()
+                && let Ok(id) = u32::try_from(*id)
+            {
+                let mut full = key.org.to_vec();
+                full.push(b'/');
+                full.extend_from_slice(&key.name);
+                world.located_names.insert(id, full.into());
+            }
             world.events.push_back(engine::Event::Forge(event));
         }
         Request::Setup { run, end } => {
@@ -467,6 +504,18 @@ fn down(world: &mut World, request: host::Request, todo: &mut VecDeque<Event>) {
         github.host.down(&github.env, &mut world.fake, request, &mut up);
         while let Some(event) = up.pop() {
             match event {
+                // The copy's mark is the row's: it is written once the root has kept it (`MakingCopied`).
+                HostEvent::Need { run, need: Need::Write { item: HostItem::Copying, .. } } => {
+                    todo.push_back(Event::Copying { run });
+                }
+                HostEvent::Need { run, need: Need::Read(HostItem::Copying) } => {
+                    let copying = match world.setup.setup.making_key(run) {
+                        Some(key) => world.root.making(key).is_some_and(|row| row.copying),
+                        None => false,
+                    };
+                    let answer = Answer::Read(copying.then(|| Secret::new(Box::from([1]))));
+                    downs.push_back(host::Request::Answer { run, answer });
+                }
                 HostEvent::Need { run, need } => {
                     let answer = answer(&mut world.setup, run, need);
                     downs.push_back(host::Request::Answer { run, answer });
@@ -480,7 +529,8 @@ fn down(world: &mut World, request: host::Request, todo: &mut VecDeque<Event>) {
                     todo.push_back(Event::Done { run, outcome });
                 }
                 HostEvent::Stop { run, failure } => todo.push_back(Event::Stop { run, failure }),
-                HostEvent::Said { .. } | HostEvent::Closed => {}
+                HostEvent::Said { run, words } => todo.push_back(Event::Said { run, words }),
+                HostEvent::Closed => {}
             }
         }
     }
@@ -904,6 +954,13 @@ pub fn request(world: &mut World, request: engine::Request) {
         {
             drive(world, vec![Event::Welcome { forge, request, installation, account, login }]);
         }
+        engine::Request::MakingCopied { key } => {
+            if let Some(run) = world.setup.setup.making_run(&key) {
+                let mut todo = VecDeque::new();
+                down(world, host::Request::Answer { run, answer: Answer::Written }, &mut todo);
+                drive(world, todo.into());
+            }
+        }
         engine::Request::EraseCarried { number } => {
             world.setup.carried.remove(&number);
             if let Some(forge) = world.setup.pasted.remove(&number) {
@@ -1018,6 +1075,40 @@ impl World {
         fake::create_repository(&mut self.fake, &self.fake_env.limits, id, &full, name, owner)
             .expect("a repository of the fake forge");
         u64::from(id)
+    }
+
+    /// A public repository `name` of the user `owner` (made if there is none), holding `files` on main beside its
+    /// README: the address a copy of it names.
+    pub fn forgejo_public_repository(&mut self, owner: &[u8], name: &[u8], files: &[(&[u8], &[u8])]) -> Vec<u8> {
+        let user = match self.fake.user_named(owner) {
+            Some(user) => user.id,
+            None => self.forgejo_user(owner, false),
+        };
+        let mut full = owner.to_vec();
+        full.push(b'/');
+        full.extend_from_slice(name);
+        self.setup.repositories += 1;
+        let id = 1_000 + self.setup.repositories;
+        fake::create_repository(&mut self.fake, &self.fake_env.limits, id, &full, name, user)
+            .expect("a public repository of the fake forge");
+        let author = fake::Signature { name: owner.into(), email: b"source@example.invalid".as_slice().into() };
+        for (path, content) in files {
+            fake::create_file(
+                &mut self.fake,
+                &self.fake_env,
+                &full,
+                b"main",
+                path,
+                content,
+                b"Add file",
+                author.clone(),
+                user,
+            )
+            .expect("a file of the public repository");
+        }
+        let mut address = b"https://source.invalid/".to_vec();
+        address.extend_from_slice(&full);
+        address
     }
 
     /// The user that owns the organization `name` of the fake Forgejo.

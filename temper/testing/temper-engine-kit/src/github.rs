@@ -333,7 +333,7 @@ impl D {
     }
 
     /// A project of its own `name`, made by the owner: its number.
-    fn make_project(&mut self, name: &str) -> u32 {
+    pub(crate) fn make_project(&mut self, name: &str) -> u32 {
         let key = self.next_key();
         let before = self.world.web_replies.len();
         let op = Op::MakeProject { name: name.into(), policy: 1, maker: None };

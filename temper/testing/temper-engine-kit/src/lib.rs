@@ -25,6 +25,7 @@ mod forgejo;
 mod github;
 mod link;
 mod local;
+mod making;
 mod palette;
 mod script;
 
@@ -32,12 +33,14 @@ pub use github::{App, Browser, ForgeView};
 pub use jig_domain_contract::settings::Budgets;
 pub use link::{LinkAccountAnswer, LinkRefusal, Person};
 pub use local::LOCAL;
+pub use making::{MakeAsk, Making};
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::{Permission, Pull};
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
 pub use temper_engine_domain_forge::{
-    AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, ReachableAnswer, SetUpAnswer,
+    AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
+    MakingState, ReachableAnswer, SetUpAnswer,
 };
 
 /// The home repository of the seed project.

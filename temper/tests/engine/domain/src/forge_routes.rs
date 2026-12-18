@@ -206,7 +206,7 @@ pub struct World {
     pending_repositories: BTreeMap<Token, Box<[u8]>>,
     /// Physical reply rights are never reused, even when a process restarts.
     wire_calls: BTreeMap<Token, Token>,
-    located_names: BTreeMap<u32, Box<[u8]>>,
+    pub(crate) located_names: BTreeMap<u32, Box<[u8]>>,
     run_repositories: BTreeMap<Token, Box<[u8]>>,
     pub forge_calls: u32,
     pub forge_reads: Option<Vec<(Token, skein_forge::api::Read)>>,
@@ -1604,6 +1604,12 @@ impl World {
                 if let Some(questions) = questions {
                     limits.forge.change_policy.questions = questions;
                 }
+                // The forge connector adopts the repositories its makings end with.
+                limits.people.act_grants = limits.people.act_grants.max(1);
+                config.core.grants = Box::new([people::ActGrant {
+                    connector: *config.core.connectors.first().expect("forge connector"),
+                    may: Box::new([people::ActKind::Adopt]),
+                }]);
             }
             if timing.scripted_ways {
                 for charter in &mut config.core.defaults.charters {
@@ -4218,6 +4224,7 @@ impl World {
                                 | engine::ApplicationAnswer::Install(_)
                                 | engine::ApplicationAnswer::Accept(_)
                                 | engine::ApplicationAnswer::SetUp(_)
+                                | engine::ApplicationAnswer::Make(_)
                                 | engine::ApplicationAnswer::Reachable(_)),
                             ),
                     } => self.setup.answers.push((to.into_token(), answer)),
@@ -4246,6 +4253,7 @@ impl World {
                 | engine::Request::Manifest { .. }
                 | engine::Request::Accept { .. }
                 | engine::Request::SetUp { .. }
+                | engine::Request::MakingCopied { .. }
                 | engine::Request::EraseCarried { .. }) => crate::forge_setup::request(self, request),
                 engine::Request::AdoptAccess { forge, request, owner, name, expected } => {
                     crate::forge_setup::access(self, forge, request, owner, name, expected);
@@ -4264,7 +4272,6 @@ impl World {
                 | engine::Request::PlaygroundActs { .. }
                 | engine::Request::ResetAct { .. }
                 | engine::Request::BoxRemove { .. }
-                | engine::Request::MakingCopied { .. }
                 | engine::Request::Bound { .. }
                 | engine::Request::Setup { .. }
                 | engine::Request::Party(_)
