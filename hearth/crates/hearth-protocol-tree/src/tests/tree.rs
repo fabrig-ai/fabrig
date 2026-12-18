@@ -34,7 +34,7 @@ fn root() -> Entry {
 fn dir(path: &[u8]) -> Entry {
     entry(path, 0o755, Payload::Directory)
 }
-/// 3.4's eight kinds in tree order, with owners and attributes.
+/// The eight entry kinds in tree order, with owners and attributes.
 fn each_kind() -> Box<[Entry]> {
     let capability: &[u8] = b"\x01\x00\x00\x02";
     Box::from([
@@ -75,7 +75,8 @@ fn changes(parent: Option<Digest>, tree: Digest, list: &[(Op, &[u8], Option<&Ent
 }
 
 // The expected digests and bytes come from an independent encoder, a few lines
-// of Python written from 3.1 alone, which also reproduces 3.2's vector.
+// of Python written from the canonical encoding alone, which also reproduces the
+// empty layer's root entry vector.
 #[test]
 fn the_empty_layers_root_entry_hashes_to_store_md_3_2s_vector() {
     assert_eq!(

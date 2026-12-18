@@ -1,4 +1,4 @@
-//! Replaying builder worlds (hearth/docs/design/testing/README.md, 2).
+//! Replaying builder worlds.
 
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;

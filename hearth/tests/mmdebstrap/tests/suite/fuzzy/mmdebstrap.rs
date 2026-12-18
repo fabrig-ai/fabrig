@@ -1,4 +1,4 @@
-//! Mmdebstrap's seeded reference comparisons (hearth/docs/design/testing/README.md, 4.5).
+//! Mmdebstrap's seeded reference comparisons.
 
 use hearth_mmdebstrap_world::{fixtures::LIMITS, generate, reference, world};
 use skein_lib::{Rng, len_u64};

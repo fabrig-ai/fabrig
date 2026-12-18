@@ -1,6 +1,5 @@
 //! A walk against a parent, checked against the oracle: the child's tree digest and change set
-//! meet the oracle's over the two trees, whichever entries the walk read (hearth/docs/design/domain/store/digests.md, 1.5, and hearth/docs/design/domain/store/README.md, 4.3, and hearth/docs/design/domain/store/tree-helper.md, 4
-//! ).
+//! meet the oracle's over the two trees, whichever entries the walk read.
 use crate::{
     check, expected,
     fs::Fs,
@@ -89,7 +88,7 @@ pub fn checked(parent: &Fs, child: &Fs, limits: &Limits, what: &str) -> Walked {
     let gives = applied(&before, &read);
     let wanted: Vec<Entry> = after.into_iter().map(|(entry, _)| entry).collect();
     assert_eq!(gives, wanted, "{what}: the change items applied to the parent's entries give the child's");
-    // The counts the design gives (6.2): the tree's, the change set's, the bytes read.
+    // The counts the design gives: the tree's, the change set's, the bytes read.
     assert_eq!(
         end.counts.puts + end.counts.deletes,
         changes_in(&read),

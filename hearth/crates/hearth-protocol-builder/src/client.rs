@@ -1,4 +1,4 @@
-//! The ordered client record stream (hearth/docs/design/client/README.md, 3.2 and 3.3).
+//! The ordered client record stream.
 use crate::{
     Asked,
     builder::vocabulary::{Answer, Progress},
@@ -159,7 +159,7 @@ impl Client {
         };
         taking && self.requests.is_empty() && self.events.is_empty()
     }
-    /// A notice of standard error's (hearth/docs/design/client/README.md, 3.2).
+    /// A notice of standard error's.
     pub fn progress(&mut self, env: &Env<Limits>, progress: Progress, store: &[u8]) {
         assert!(self.takes(), "printer takes one record at a time");
         self.print(env, crate::translate::store::progress(progress, store));
@@ -200,7 +200,7 @@ impl Client {
         self.print(env, Record::Terminal(records::records::Terminal { outcome, diff, left_out }));
     }
     /// The terminal's outcome: a refused record fails the answer, and an
-    /// unavailable step makes a complete one unavailable (hearth/docs/design/client/README.md, 3.3).
+    /// unavailable step makes a complete one unavailable.
     fn outcome(&self, outcome: Outcome) -> records::outcome::Outcome {
         let outcome = answers::outcome(if self.refused { outcome.worst(Outcome::Failed) } else { outcome });
         match (self.failed, outcome) {

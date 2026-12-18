@@ -287,7 +287,7 @@ fn a_build_whose_config_layer_is_published_finds_all_three() {
 }
 
 /// Every step and helper request of a clean build, as a build can fail it: with the layer it is
-/// in and what its failure is reported as (hearth/docs/design/domain/build/README.md, 4.3).
+/// in and what its failure is reported as.
 fn failures(clean: &hearth_builder_world::domain::Run) -> Vec<(Failing, hearth_lib::encode::Digest, Why)> {
     let empty = hearth_domain_store::layers::empty();
     let (mut steps, mut helpers, mut layer) = (0, 0, empty);

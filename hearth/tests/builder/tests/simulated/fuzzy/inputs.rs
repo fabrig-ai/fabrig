@@ -1,4 +1,4 @@
-//! Builder input sweeps (hearth/docs/design/testing/README.md, 4.5).
+//! Builder input sweeps.
 
 use hearth_builder_world::fixtures::inputs;
 use hearth_protocol_builder::store_shape;

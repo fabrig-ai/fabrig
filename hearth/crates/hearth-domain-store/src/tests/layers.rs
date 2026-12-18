@@ -34,7 +34,7 @@ fn the_scan_indexes_a_record_whose_key_recomputes() {
     );
     assert_eq!(&*store.step(Time::ZERO, Event::Want { key: D1 }), &[Output::Answer(Answer::Free { key: D1 })]);
 }
-/// Records whose key does not recompute from kind, parent and inputs (6.2).
+/// Records whose key does not recompute from kind, parent and inputs.
 fn damaged() -> [Layer; 4] {
     let good = fixtures::packages_layer();
     [

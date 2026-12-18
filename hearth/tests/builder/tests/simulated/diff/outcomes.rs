@@ -1,4 +1,4 @@
-//! Diff output and exit codes (hearth/docs/design/client/README.md, 3.2 and 3.3).
+//! Diff output and exit codes.
 use hearth::{Call, Form};
 use hearth_builder_world::{
     fixtures::{self, File, MOTD, MOTD_KIND, SIMULATION_SEED, Scenario, diffing, edited},

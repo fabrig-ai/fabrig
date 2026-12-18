@@ -1133,7 +1133,7 @@ slow-timeout = { period = "2000ms" }
 platform = 'cfg(target_os = "macos")'
 slow-timeout = { period = "12s" }
 
-# The conformance tier, outside the gate (hearth/docs/design/testing/README.md, 2.8);
+# The conformance tier, outside the gate;
 # HEARTH_RECORD=1 captures.
 [profile.conformance-hearth]
 default-filter = "(binary(/^conformance_/) | binary(/^recorded_/)) & package(/^hearth(-|$)/)"

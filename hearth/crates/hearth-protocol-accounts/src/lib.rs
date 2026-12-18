@@ -1,5 +1,4 @@
-//! The lines of `/etc/passwd`, `/etc/group`, `/etc/shadow` and `/etc/gshadow` (hearth/docs/design/domain/store/tree-helper.md, 3;
-//! hearth/docs/design/domain/build/README.md, 7.3; hearth/docs/design/domain/activator/README.md, 2.3).
+//! The lines of `/etc/passwd`, `/etc/group`, `/etc/shadow` and `/etc/gshadow`.
 //!
 //! A file is read from its whole bytes into typed entries: each name with its ids, and whether its
 //! password field is locked. The files are an output's, so untrusted: the read is bounded, never

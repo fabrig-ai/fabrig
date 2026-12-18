@@ -1,4 +1,4 @@
-//! Store names and command-line input models (hearth/docs/design/testing/README.md, 4.5).
+//! Store names and command-line input models.
 use hearth::{
     Call, Form, Invocation,
     records::startup::{Misuse, Startup},

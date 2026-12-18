@@ -1,4 +1,4 @@
-//! The builder's render output through cut tool pipes (hearth/docs/design/testing/README.md, 2.5).
+//! The builder's render output through cut tool pipes.
 use hearth::{Call, Form};
 use hearth_builder_world::{fixtures, protocol};
 

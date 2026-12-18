@@ -1,4 +1,4 @@
-//! Render refusals and diagnostics over fake git's cut pipes (hearth/docs/design/testing/README.md, 2.5).
+//! Render refusals and diagnostics over fake git's cut pipes.
 use hearth::Form;
 use hearth_builder_world::{
     fixtures::{self, File, Scenario},

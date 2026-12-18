@@ -1,4 +1,4 @@
-//! Exhaustive config and template faults (hearth/docs/design/domain/render/errors.md, 1).
+//! Exhaustive config and template faults.
 use crate::{
     config,
     render::{self, errors as target},

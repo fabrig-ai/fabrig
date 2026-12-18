@@ -1,4 +1,4 @@
-//! A tree file's oracle, written from hearth/docs/design/domain/store/README.md (3.1, 3.4, 3.5 and 6.3)
+//! A tree file's oracle, written from the tree file's rules
 //! with nothing of the crate's codec in it: values as a plain tree encoded
 //! recursively into bytes, paths ordered by splitting them, and the rules a
 //! sequence of items must meet.
@@ -7,7 +7,7 @@ use hearth_protocol_tree::tree::{Entry, Item, Op, Payload};
 use skein_lib::sha256;
 use std::{cmp::Ordering, collections::BTreeMap};
 
-/// A canonical value (3.1).
+/// A canonical value.
 #[derive(Clone, Debug)]
 pub enum Value {
     None,
@@ -22,7 +22,7 @@ fn bytes(value: &[u8]) -> Value {
     Value::Bytes(value.to_vec())
 }
 
-/// The value's bytes: a tag, then big-endian counts and lengths (3.1).
+/// The value's bytes: a tag, then big-endian counts and lengths.
 #[must_use]
 pub fn encode(value: &Value) -> Vec<u8> {
     let mut out = Vec::new();
@@ -63,7 +63,7 @@ fn put(value: &Value, out: &mut Vec<u8>) {
     }
 }
 
-/// H(tag, values…) (3.2).
+/// H(tag, values…).
 #[must_use]
 pub fn h(tag: &[u8], values: Vec<Value>) -> Digest {
     let mut all = vec![bytes(b"hearth/1"), bytes(tag)];
@@ -74,7 +74,7 @@ pub fn h(tag: &[u8], values: Vec<Value>) -> Digest {
 fn digest(digest: &Digest) -> Value {
     Value::Digest(digest.0)
 }
-/// An entry as 3.4 lists it.
+/// An entry as the tree digest takes it.
 #[must_use]
 pub fn entry_value(entry: &Entry) -> Value {
     let (kind, payload) = match &entry.payload {
@@ -102,12 +102,12 @@ pub fn entry_value(entry: &Entry) -> Value {
         payload,
     ])
 }
-/// The tree digest of entries in tree order (3.4).
+/// The tree digest of entries in tree order.
 #[must_use]
 pub fn tree_digest(entries: &[&Entry]) -> Digest {
     h(b"tree", vec![Value::List(entries.iter().map(|entry| entry_value(entry)).collect())])
 }
-/// The change set's digest (3.5): a put has the entry at its path.
+/// The change set's digest: a put has the entry at its path.
 #[must_use]
 pub fn changes_digest(parent: Option<Digest>, tree: Digest, changes: &[(Op, &[u8], Option<&Entry>)]) -> Digest {
     let list = changes
@@ -123,7 +123,7 @@ pub fn changes_digest(parent: Option<Digest>, tree: Digest, changes: &[(Op, &[u8
     h(b"changes", vec![parent.map_or(Value::None, |parent| digest(&parent)), digest(&tree), Value::List(list)])
 }
 
-/// The bytes of an item (6.3): tag, length and value.
+/// The bytes of an item: tag, length and value.
 #[must_use]
 pub fn item_bytes(item: &Item) -> Vec<u8> {
     let (tag, value) = match item {
@@ -195,12 +195,12 @@ pub fn item_bytes(item: &Item) -> Vec<u8> {
 fn components(path: &[u8]) -> Vec<&[u8]> {
     if path.is_empty() { Vec::new() } else { path.split(|&byte| byte == b'/').collect() }
 }
-/// Tree order (3.4): component by component, each bytewise.
+/// Tree order: component by component, each bytewise.
 #[must_use]
 pub fn order(a: &[u8], b: &[u8]) -> Ordering {
     components(a).cmp(&components(b))
 }
-/// A canonical path (3.4).
+/// A canonical path.
 #[must_use]
 pub fn valid(path: &[u8]) -> bool {
     path.len() <= 4_096
@@ -211,7 +211,7 @@ pub fn valid(path: &[u8]) -> bool {
 }
 
 /// Whether one item is writable and readable on its own: paths, owners, modes
-/// and attributes within their bounds (3.4, 5.6).
+/// and attributes within their bounds.
 #[must_use]
 pub fn item_ok(item: &Item) -> bool {
     match item {
@@ -245,7 +245,7 @@ pub fn item_ok(item: &Item) -> bool {
     }
 }
 
-/// Whether items are a tree file's (6.3): entries and deletes strictly in tree
+/// Whether items are a tree file's: entries and deletes strictly in tree
 /// order, a put right after its own path's entry, and the end item last.
 #[must_use]
 pub fn items_ok(items: &[Item]) -> bool {

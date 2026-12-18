@@ -2,7 +2,6 @@
 use super::{Form, fixtures, render_files};
 use fixtures::{File, reserved as f};
 
-// hearth/docs/design/client/README.md, 3.3.
 pub(super) const CONFIGURATION_EXIT: u8 = 2;
 
 fn assert_refusal(files: &[File], message: &[u8]) {

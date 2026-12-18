@@ -1,8 +1,8 @@
-//! The walk's events, requests and answers, typed (hearth/docs/design/domain/store/tree-helper.md, 3 and 4).
+//! The walk's events, requests and answers, typed.
 //!
 //! The domain parses nothing: the protocol layer turns these into the pipes' messages, the
 //! tree file's items and the layer's syscalls, and back. Paths are relative to the layer's
-//! root, which is the empty path (3.4).
+//! root, which is the empty path.
 use alloc::boxed::Box;
 use hearth_lib::encode::Digest;
 
@@ -10,8 +10,8 @@ use hearth_lib::encode::Digest;
 /// it made.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Event {
-    /// Walks the layer of this key against its parent's tree file; the end item names the key
-    /// (6.3). With no parent it is `hash`: every file is read, every entry a put.
+    /// Walks the layer of this key against its parent's tree file; the end item names the key.
+    /// With no parent it is `hash`: every file is read, every entry a put.
     Walk { key: Digest, parent: Option<Parent> },
     /// The answer to `Stat`.
     Stat(Stat),
@@ -39,7 +39,7 @@ pub enum Event {
     Failed { fault: Fault },
 }
 
-/// The parent's record (6.2): its tree digest and its tree file's SHA-256 and size, which the
+/// The parent's record: its tree digest and its tree file's SHA-256 and size, which the
 /// stream read must come to.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Parent {
@@ -89,14 +89,14 @@ pub enum Request {
         path: Box<[u8]>,
         size: u64,
     },
-    /// The tree file, with a placeholder header (6.3).
+    /// The tree file, with a placeholder header.
     Create,
     /// Appends the items, in order.
     Write {
         items: Box<[Item]>,
     },
     /// The tree digest and the change set's, from the tree file: `entries` and `changes` are the
-    /// counts they name first (3.4, 3.5).
+    /// counts they name first.
     Digests {
         parent_tree: Option<Digest>,
         entries: u64,
@@ -113,7 +113,7 @@ pub enum Request {
 /// What the walk answers, once for a `Walk`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Answer {
-    /// The shape of the store's `Walk` (6.2): a layer's digests, its tree file and its counts.
+    /// The shape of the store's `Walk`: a layer's digests, its tree file and its counts.
     Walked { tree: Digest, changes: Digest, tree_file: TreeFile, counts: Counts },
     /// Names the path the walk was at.
     Failed { path: Box<[u8]>, cause: Cause },
@@ -131,7 +131,7 @@ pub struct TreeFile {
     pub sha256: Digest,
     pub size: u64,
 }
-/// A layer's counts (6.2): `entries` and `files` in the tree, `bytes` the files' sizes summed,
+/// A layer's counts: `entries` and `files` in the tree, `bytes` the files' sizes summed,
 /// `puts` and `deletes` the change set's, `hashed` the bytes read.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Counts {
@@ -162,7 +162,7 @@ pub enum Cause {
     Parent,
 }
 
-/// The bound a walk passed (5.6).
+/// The bound a walk passed.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Bound {
     /// Entries in the layer.
@@ -190,7 +190,7 @@ pub enum Bound {
     Item,
 }
 
-/// An entry the layer must not hold (3.4).
+/// An entry the layer must not hold.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Refusal {
     /// The root is not a directory.
@@ -242,7 +242,7 @@ pub enum Kind {
     Socket,
 }
 
-/// An item of the tree file to append (6.3), in tree order: an entry, then its put if it is one;
+/// An item of the tree file to append, in tree order: an entry, then its put if it is one;
 /// a delete stands alone.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Item {
@@ -256,7 +256,7 @@ pub enum Item {
         path: Box<[u8]>,
     },
 }
-/// An entry as the walk read it (3.4); `xattrs` are in strictly increasing order of their names.
+/// An entry as the walk read it; `xattrs` are in strictly increasing order of their names.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Entry {
     pub path: Box<[u8]>,
@@ -296,14 +296,14 @@ pub enum Payload {
     Fifo,
     Socket,
 }
-/// What the digests leave out, beside an entry: the inode and the times 4.3 compares.
+/// What the digests leave out, beside an entry: the inode and the times a walk compares with the parent's.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Local {
     pub inode: u64,
     pub ctime: (u64, u32),
     pub mtime: (u64, u32),
 }
-/// A kernel a layer holds (6.3).
+/// A kernel a layer holds.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Kernel {
     pub version: Box<[u8]>,
@@ -311,7 +311,7 @@ pub struct Kernel {
     pub modules: Digest,
     pub initramfs: Digest,
 }
-/// The end item (6.3). Its `boot` is the parent's, copied unchanged; the packages layer computes
+/// The end item. Its `boot` is the parent's, copied unchanged; the packages layer computes
 /// its own later, and with no parent it is empty.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct End {

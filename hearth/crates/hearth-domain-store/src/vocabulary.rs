@@ -1,4 +1,4 @@
-//! Typed store requests and terminals (hearth/docs/design/domain/store/records.md, 6, hearth/docs/design/domain/store/state.md, 1.2).
+//! Typed store requests and terminals.
 use alloc::boxed::Box;
 use hearth_lib::encode::{Digest, Item};
 use skein_lib::{Duration, Token, Wall};
@@ -17,23 +17,23 @@ pub enum Event {
     Resolution {
         record: Resolution,
     },
-    /// Whether a layer of this key is published (hearth/docs/design/domain/build/README.md, 4.1).
+    /// Whether a layer of this key is published.
     Want {
         key: Digest,
     },
-    /// A writable copy of the parent layer, to become the layer of this key (4.2, step 1).
+    /// A writable copy of the parent layer, to become the layer of this key.
     Stage {
         key: Digest,
         parent: Digest,
     },
-    /// Walk, freeze, record and publish the staged layer (4.2, steps 3 to 6): `parent` and
-    /// `inputs` are what its key and record are made of (6.2).
+    /// Walk, freeze, record and publish the staged layer: `parent` and
+    /// `inputs` are what its key and record are made of.
     Seal {
         key: Digest,
         parent: Digest,
         inputs: LayerInputs,
     },
-    /// Drop the staged layer of this key (4.2, last paragraph).
+    /// Drop the staged layer of this key.
     Discard {
         key: Digest,
     },
@@ -52,7 +52,7 @@ pub enum Event {
     Created {
         uuid: [u8; 16],
     },
-    /// The tree helper's answer to its one request in flight (5.3).
+    /// The tree helper's answer to its one request in flight.
     Helped {
         answer: Helped,
     },
@@ -105,23 +105,23 @@ pub enum Request {
         directory: Directory,
         name: Removal,
     },
-    /// The empty layer's subvolume, as `layers/<key>.staging` (4.1); `Created` or `Failed`.
+    /// The empty layer's subvolume, as `layers/<key>.staging`; `Created` or `Failed`.
     Create {
         key: Digest,
     },
-    /// One of a layer's renames within `layers/` (4.2, steps 5 and 6); `Done` or `Failed`.
+    /// One of a layer's renames within `layers/`; `Done` or `Failed`.
     Rename {
         key: Digest,
         rename: Renaming,
     },
-    /// `layers/<key>.record`, written by rename (4.2, step 5); `Done` or `Failed`.
+    /// `layers/<key>.record`, written by rename; `Done` or `Failed`.
     WriteLayer {
         record: Box<Record>,
     },
-    /// A request for the tree helper, one at a time (5.3); `Helped` or `Failed`.
+    /// A request for the tree helper, one at a time; `Helped` or `Failed`.
     Helper(Helper),
 }
-/// A rename within `layers/` (4.2).
+/// A rename within `layers/`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Renaming {
     /// `<key>.tree.tmp` to `<key>.tree`.
@@ -129,7 +129,7 @@ pub enum Renaming {
     /// `<key>.staging` to `<key>`.
     Publish,
 }
-/// What the tree helper is asked, a closed set (5.3); `layer` and `staging` are keys.
+/// What the tree helper is asked, a closed set; `layer` and `staging` are keys.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Helper {
     /// `parent`, writable, into `layers/<staging>.staging`.
@@ -163,7 +163,7 @@ pub enum Helper {
         layer: Digest,
     },
 }
-/// The tree helper's one answer to a request (5.3).
+/// The tree helper's one answer to a request.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Helped {
     Snapshotted { uuid: [u8; 16], parent_uuid: [u8; 16] },
@@ -176,7 +176,7 @@ pub enum Helped {
     Deleted,
     Failed { cause: Cause },
 }
-/// A walk's or hash's result: the digests, the tree file and the counts of a layer's record (6.2).
+/// A walk's or hash's result: the digests, the tree file and the counts of a layer's record.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Walk {
     pub tree: Digest,
@@ -199,7 +199,7 @@ pub struct Counts {
     pub hashed: u64,
     pub puts: u64,
 }
-/// Why the tree helper failed a request (5.3).
+/// Why the tree helper failed a request.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Cause {
     NotFound,
@@ -209,7 +209,7 @@ pub enum Cause {
     NoSpace,
     BadInput,
 }
-/// What `layers/<key>.record` holds of a sealed layer (6.2): the scan's layer, and what the
+/// What `layers/<key>.record` holds of a sealed layer: the scan's layer, and what the
 /// walk and the snapshot gave. `tools` and `costs` are empty and a packages layer is a
 /// scratch build, until their tasks.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -306,7 +306,7 @@ pub enum Removal {
     File(Digest),
     Record(Digest),
     Named(Box<[u8]>),
-    /// `layers/<key>.staging`, once emptied: an `rmdir` (7.3, step 5).
+    /// `layers/<key>.staging`, once emptied: an `rmdir`.
     Staging(Digest),
     /// `layers/<key>.tree.tmp`, done also when there is none: a walk may fail before it writes it.
     TreeTmp(Digest),
@@ -317,7 +317,7 @@ pub struct Stray {
     pub name: Box<[u8]>,
 }
 
-/// A cache file's provenance and cost (hearth/docs/design/domain/store/records.md, 5).
+/// A cache file's provenance and cost.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CacheFile {
     pub at: Wall,
@@ -334,7 +334,7 @@ pub enum Origin {
     Rendered { path: Box<[u8]> },
 }
 
-/// The four canonical values of a resolution key (hearth/docs/design/domain/render/spec.md, 2.1).
+/// The four canonical values of a resolution key.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Inputs {
     pub apt: Box<[Item]>,
@@ -342,7 +342,7 @@ pub struct Inputs {
     pub sources: Box<[Item]>,
     pub variant: Box<[Item]>,
 }
-/// A closure package with its source and archive metadata (hearth/docs/design/domain/store/records.md, 4).
+/// A closure package with its source and archive metadata.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Closed {
     pub source: u32,
@@ -354,7 +354,7 @@ pub struct Closed {
     pub sha256: Digest,
 }
 
-/// A complete resolution record, loaded only when requested (hearth/docs/design/domain/store/records.md, 4).
+/// A complete resolution record, loaded only when requested.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Resolution {
     pub key: Digest,
@@ -396,7 +396,7 @@ pub enum Decline {
     Unusable { step: Step },
 }
 
-/// A published layer's record, as the startup scan reads it (hearth/docs/design/domain/store/records.md, 2).
+/// A published layer's record, as the startup scan reads it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Layer {
     pub key: Digest,

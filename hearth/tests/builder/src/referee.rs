@@ -1,4 +1,4 @@
-//! Boundary obligations and the store's settled invariants (hearth/docs/design/testing/worlds.md, 4).
+//! Boundary obligations and the store's settled invariants.
 use crate::files::Files;
 use skein_io::kernel::{Kind, OpenHow};
 use skein_world::domain::Ledger;
@@ -50,7 +50,7 @@ pub fn strays(files: &Files) -> usize {
     }
     count.saturating_add(layer_strays(files))
 }
-/// The temporaries and staging layers in `layers/`, which the store clears when a layer fails (4.4).
+/// The temporaries and staging layers in `layers/`, which the store clears when a layer fails.
 fn layer_strays(files: &Files) -> usize {
     let Ok(directory) = files.open(files.store_root(), b"layers", OpenHow::Directory) else {
         return 0;
