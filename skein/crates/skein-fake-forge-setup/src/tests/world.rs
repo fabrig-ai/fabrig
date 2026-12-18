@@ -201,7 +201,7 @@ impl World {
             fake::repository(&mut domain, &config, setup(id, repository));
         }
         let mut world = Self {
-            host: FakeHost::new(&limits, 7),
+            host: FakeHost::new(&limits, &config, 7),
             domain,
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             config,

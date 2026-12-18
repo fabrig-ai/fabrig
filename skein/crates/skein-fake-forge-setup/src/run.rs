@@ -3,6 +3,7 @@ use alloc::boxed::Box;
 use skein_forge_setup::{
     adopt::{self as forgejo_adopt, Adopt},
     check::{self as forgejo_check, Check},
+    create::{self as forgejo_create, Create},
     github::{
         accept::{self, Accept},
         convert::{self, Convert},
@@ -35,6 +36,8 @@ pub(crate) enum Machine {
     ForgejoReconcile(Box<ForgejoReconcile>),
     /// A Forgejo's Adopt.
     Adopt(Box<Adopt>),
+    /// A Forgejo's Create.
+    Create(Box<Create>),
 }
 impl Machine {
     pub(crate) fn step(&mut self, event: Event, out: &mut Queue<Need>) {
@@ -49,6 +52,7 @@ impl Machine {
             Self::Check(machine) => forgejo_check::step(machine, event, out),
             Self::ForgejoReconcile(machine) => forgejo_reconcile::step(machine, event, out),
             Self::Adopt(machine) => forgejo_adopt::step(machine, event, out),
+            Self::Create(machine) => forgejo_create::step(machine, event, out),
         }
     }
 }
