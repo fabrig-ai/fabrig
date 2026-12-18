@@ -91,3 +91,49 @@ fn sample_workflow_checks_the_runner_label() {
         assert!(skein_lib::bytes::find(&sample, b"LABEL").is_none());
     }
 }
+
+fn assert_paths(files: &crate::FirstFiles, want: &[&[u8]]) {
+    assert_eq!(files.len(), want.len());
+    for (at, path) in want.iter().enumerate() {
+        assert_eq!(files[at].0.as_ref(), *path, "file {at}");
+    }
+}
+
+#[test]
+fn first_files_hold_the_starter_alone_when_nothing_is_asked() {
+    let files = crate::first_files(b"temper-host", false, false).unwrap();
+    assert_paths(&files, &[b".forgejo/workflows/ci.yml".as_slice()]);
+    assert_eq!(files[0].1, crate::starter_workflow(b"temper-host").unwrap());
+}
+
+#[test]
+fn first_files_hold_the_playground_after_the_starter() {
+    let files = crate::first_files(b"temper-host", true, false).unwrap();
+    assert_paths(&files, &[b".forgejo/workflows/ci.yml".as_slice(), b"src/main.rs"]);
+    assert_eq!(files[0].1, crate::starter_workflow(b"temper-host").unwrap());
+    assert_eq!(files[1].1.as_ref(), crate::PLAYGROUND_MAIN);
+}
+
+#[test]
+fn first_files_hold_the_sample_before_its_workflow() {
+    let files = crate::first_files(b"temper-host", false, true).unwrap();
+    assert_paths(&files, &[b"hello".as_slice(), b"test.sh", b".forgejo/workflows/ci.yml"]);
+    assert_eq!(files[0].1.as_ref(), crate::SAMPLE_HELLO);
+    assert_eq!(files[1].1.as_ref(), crate::SAMPLE_TEST);
+    assert_eq!(files[2].1, crate::sample_workflow(b"temper-host").unwrap());
+}
+
+#[test]
+fn first_files_take_the_playground_when_the_sample_is_asked_too() {
+    let both = crate::first_files(b"temper-host", true, true).unwrap();
+    assert_eq!(both, crate::first_files(b"temper-host", true, false).unwrap());
+    assert_paths(&both, &[b".forgejo/workflows/ci.yml".as_slice(), b"src/main.rs"]);
+}
+
+#[test]
+fn first_files_refuse_a_bad_label_whatever_is_asked() {
+    for (playground, sample) in [(false, false), (true, false), (false, true), (true, true)] {
+        assert!(crate::first_files(b"", playground, sample).is_none());
+        assert!(crate::first_files(b"bad label", playground, sample).is_none());
+    }
+}

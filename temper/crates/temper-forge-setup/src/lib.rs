@@ -90,6 +90,29 @@ pub fn sample_workflow(label: &[u8]) -> Option<Box<[u8]>> {
     workflow(SAMPLE_WORKFLOW, label)
 }
 
+/// A first repository's files as paths and contents, in the order its first commit holds them.
+pub type FirstFiles = Box<[(Box<[u8]>, Box<[u8]>)]>;
+
+/// The files of a first repository's first commit: the playground wins over the sample, and the starter alone is the rest.
+/// `None` for a label the starter refuses.
+#[must_use]
+pub fn first_files(label: &[u8], playground: bool, sample: bool) -> Option<FirstFiles> {
+    if playground {
+        Some(Box::new([
+            (STARTER_PATH.into(), starter_workflow(label)?),
+            (PLAYGROUND_PATH.into(), PLAYGROUND_MAIN.into()),
+        ]))
+    } else if sample {
+        Some(Box::new([
+            (SAMPLE_HELLO_PATH.into(), SAMPLE_HELLO.into()),
+            (SAMPLE_TEST_PATH.into(), SAMPLE_TEST.into()),
+            (STARTER_PATH.into(), sample_workflow(label)?),
+        ]))
+    } else {
+        Some(Box::new([(STARTER_PATH.into(), starter_workflow(label)?)]))
+    }
+}
+
 fn workflow(template: &[u8], label: &[u8]) -> Option<Box<[u8]>> {
     if label.is_empty() || label.len() > 64 {
         return None;
