@@ -12,10 +12,18 @@ The dialect is ../../forge/README.md's; the parts under test are the kit's other
 - **The domain** (`crates/skein-fake-forge-domain`, on skein-lib alone) is
   a step crate with a vocabulary of its own. It is Forgejo-shaped, and no
   better (section 2).
+- **Its setup state** (`apps`, `users`): GitHub's accounts, the App,
+  installations and news; Forgejo's users, tokens, orgs and hooks. A
+  world enables it; an image keeps it (`GHAPPS01`, `FJUSERS3`).
 - **Its git** lives in the same store, so a branch pushed is the head the API
   reads. It is reached through a typed transport: a shared handle within a
   process, and a private git route from another one.
   Git's own protocol is never served (section 3).
+- **The setup host** (`crates/skein-fake-forge-setup`, `FakeHost`) plays
+  the real plan machines over that state, with no HTTP: GitHub's Manifest,
+  Convert, Install, Accept, Paste and Reconcile, Forgejo's Check,
+  Reconcile, Create, Adopt, TakeOver and Copy. An application's domain
+  world uses it; HTTP stays for the dialect tests (2.8).
 - **The protocol layer** (`crates/skein-fake-forge-forgejo`) serves
   Forgejo's API over the domain on skein's HTTP server, with its quirks, the
   setup's routes, signed deliveries and byte faults (`forgejo.md`, section 1).
@@ -72,15 +80,15 @@ its own types, close to ../../forge/vocabulary.md, section 1; the layers above t
   page size, and the calls, hooks and observations held. Over one, a call is
   refused as too large (bytes) or full (counts).
 - **A scenario may seed a fresh repository's issues** at a positive
-  starting number. Each is an open issue with the seed's author, title
-  and body, on the ordinary item index. The numbers are consecutive;
-  the next issue or pull request follows the last, with no placeholder
-  rows for the earlier numbers. When the sequence has no next number,
-  live issue and pull creation refuse `Full` before taking any row, and
-  that refusal alone is neither observed nor hooked (2.4), live or after
-  a restore. Seed rows count against the same item
-  limit and make no write observation, webhook or permission grant.
-  The ordinary image keeps them and their shared sequence.
+  starting number: open issues with the seed's author, title and body,
+  on the ordinary item index, with consecutive numbers, and no
+  placeholder rows for the earlier ones. The next issue or pull request
+  follows the last; when the sequence has no next number, live creation
+  refuses `Full` before taking any row, and that refusal alone is
+  neither observed nor hooked (2.4), live or after a restore. Seed rows
+  count against the same item limit and make no write observation,
+  webhook or permission grant. The ordinary image keeps them and their
+  shared sequence.
 - **It refuses what Forgejo refuses:** too little permission, an undefined
   label, an empty title, a stale head on merge, a merge its base's
   protection does not allow. It keeps what Forgejo keeps and no more.
@@ -353,26 +361,23 @@ Chances are per mille, in `Config`, and drawn from the domain's seed.
     drains, from `Domain::is_ancestor`: whether `to` descends from `from`,
     or, for a branch made again (`from` null), from the `at` of that
     branch's last deleted line; `null` if there is neither. The writer
-    keeps each deleted branch's `at` until the branch is made again, as
-    many as the domain's `Limits::branches` per repository, forgetting the
-    oldest past it (a branch made again whose deletion it forgot has
-    `null`). It is the only member not in the observation itself, since a
-    reader in another process has no domain to ask.
+    keeps each deleted branch's `at` until the branch is made again, up
+    to the domain's `Limits::branches` per repository, forgetting the
+    oldest past it. It is the only member not in the observation itself,
+    since a reader in another process has no domain to ask.
   - **A checkpoint,** `{"observations_lost":N}`, is the count lost so
     far, 0 included: cumulative, one at each flush. A writer ends each
     flush with one, and flushes in each pass that observed or lost
     anything and once at its stop: a file is whole up to its last
-    checkpoint, and what follows it is a flush still being written. A
-    stopped writer's last line is a checkpoint, so a stream that does not
-    end with one is truncated, and a judge reading it rules Undecided.
-    temper's writer sends nothing of a pass before its flush is written
-    (temper's `protocol/setup/playground.md`), so a reader that has seen a
-    reply, or what a reply caused, finds what it observed.
+    checkpoint. A stopped writer's last line is a checkpoint, so a stream
+    that does not end with one is truncated, and a judge reading it rules
+    Undecided. temper's writer sends nothing of a pass before its flush
+    is written (temper's `protocol/setup/playground.md`), so a reader
+    that has seen a reply, or what it caused, finds what it observed.
   - **A number,** a commit, a user, an item, an id, a revision or a
-    position, is a JSON integer, exact to `u64`. A flag, a group's
-    `ended` or `landed`, is `true` or `false`. An absent value is
-    `null`, a list is an array, and an opened pull request's `branches`
-    an object of its fields.
+    position, is a JSON integer, exact to `u64`; a flag is `true` or
+    `false`, an absent value `null`, a list an array, and an opened pull
+    request's `branches` an object of its fields.
   - **A name,** a repository's, a branch's, a label's, a context's or a
     page's, is a string. Content, a title, a body or a page's content, is
     base64, so its bytes cross whole, as on the git route (`forgejo.md`, section 1). A
@@ -538,6 +543,20 @@ domain gives an image of its state and is built again from one.
   then is decided as it would have been, its faults drawn from the same
   stream.
 
+### 2.8 What the setup host answers and refuses
+
+`FakeHost` sends nothing: a plan's item reads and writes go up as needs
+for the owner.
+
+- **The bot's grants are written into repositories' permission maps:**
+  GitHub's by the App's installations, Forgejo's by `Create`, `Adopt`
+  and `Copy`.
+- **`Copy` maps a source address to a fake repository:** `https://host/
+  owner/name` is the domain's `owner/name` (2.6). An unknown source gets
+  422, leaving an empty repository at the name.
+- **An unborn repository can't finish `Create`:** its branch reads 404,
+  so a `Create` with files stops at `File`.
+
 ## 3. Its git, and the remote boundary
 
 What a fake of a service's git component may rely on. That fake is the
@@ -597,12 +616,11 @@ against.
   store's reads and commits beside them. So a fake of the service's git
   can run as a program of its own, as temper's `temper fake git` does
   beside a demo's forge. The domain stays the only store: such a program
-  holds nothing the store has not answered, and keeps no object past its
+  keeps nothing the store has not answered, and no object past its
   command.
 - **No git over HTTP.** Git's own protocol, its smart HTTP and its packs,
   is never served; commands, arguments and their outputs are the
-  service's. A bridge for real git is designed separately, and lands
-  here.
+  service's.
 
 ## 5. The forge peer
 
@@ -611,7 +629,7 @@ peers host theirs. The real loop hosts the same one.
 
 - **Its shape is the other peers'.** `new(address, limits, ..)` listens on a
   loopback address, port 0 for the kernel's, and refuses a non-loopback
-  address or unusable limits (`Error::Limits`) before any effect.
+  address or unusable limits (`Error::Limits`) first.
   `address()` is the bound address, known after io's listening event.
   `observations()` holds frozen records under the world's caps. `shutdown()`
   closes admission, then each connection once its client has settled. It
@@ -623,43 +641,39 @@ peers host theirs. The real loop hosts the same one.
   is dropped: a record past the world's caps fails the peer's assertion,
   "frozen record count fits" or "frozen payload admitted before copying",
   and with it the story. So a world's caps are a stated room for a whole
-  story, each named for what it holds, with its reason, and a story that
-  outgrows it fails by name rather than losing its history.
+  story, and one that outgrows it fails by name.
 - **A peer that serves a person keeps no records.** An application that
   runs the fake as a product, such as a demo's forge (temper's
-  `protocol/setup/playground.md`), lives longer than any story's caps.
-  `without_records()`, called on a fresh peer before its first pass,
-  makes it keep none: `observations()` stays empty and the assertion
-  never runs. A cap of zero
-  still means a story that records nothing, and fails at its first
-  record. The LLM and OAuth peers have the same mode (llm.md,
-  section 3).
+  `protocol/setup/playground.md`), outlives any story's caps.
+  `without_records()`, on a fresh peer before its first pass, makes it
+  keep none: `observations()` stays empty and the assertion
+  never runs. A cap of zero still means a story that records nothing,
+  and fails at its first record. The LLM and OAuth peers have it too (llm.md, 3).
 - **A story keeps what it reads.** `keeping(kept)`, on a fresh peer before
   its first pass, names the kinds it keeps (connections, heads, calls,
   deliveries); the others are never copied. The caps still bound what is
   kept and fail by name past it. A world whose referee reads only
-  deliveries keeps those and the connections, so its records grow with
-  the story's events, not with its clients' polls over wall time.
+  deliveries keeps records that grow with the story's events, not with
+  its clients' polls.
 - **A Forgejo peer may serve TLS.** `tls()`, called on a fresh peer before
   its first pass, serves the fixed test chain (`ROOT`, for `skein.test` and
   `127.0.0.1`) with `https://` origins. Hook deliveries stay plaintext to loopback.
 - **The owner may seed the setup's accounts.** `setup_mut()` lends the
   protocol layer's setup store (`forgejo.md`, section 1), as `Service::setup_mut`
   does, so that an owner makes, before the peer serves, the site
-  administrator and its token that an application's setup takes over as
+  administrator and token that an application's setup takes over as
   an owned forge's (temper's `protocol/setup/owned.md`, 5). A setup
   account's number is the user number its tokens act as in the domain,
-  so an owner that seeds both keeps the scenario's `users` apart from
-  them.
+  so an owner seeding both keeps the scenario's `users` apart.
 - **It may keep its forge across a restart** (2.7). `Forge::image(&self)
   -> Result<Box<[u8]>, Refusal>`, taken once the peer has shut down: the
   domain's image (2.7) and its protocol layer's (`forgejo.md`, section 1; `github.md`,
   1.7), one byte string, each part length-prefixed, refused while the
   domain is busy. `Forge::from_image(config, service, bytes)` builds the
-  forge from one in place of seeding it: the owner gives the
-  configuration and the layer's service as for a new forge, and the
-  image's state replaces what the service would seed. A refusal of
-  either part names it, and nothing is built.
+  forge from one in place of seeding it, the owner giving the
+  configuration and the layer's service as for a new forge; the image's
+  state replaces what the service would seed. A refusal of either part
+  names it, and nothing is built.
 - **Plaintext by default.** Its `base` is `http://`; its face is the shared one
   with `Transport::Plaintext` and a `queue` of at least 64. The peer supplies
   its bound origin to either dialect's service before it accepts requests.
@@ -683,14 +697,13 @@ peers host theirs. The real loop hosts the same one.
   (`forgejo.md`, section 1) and delivered over loopback, once for each address its
   rendering names: the endpoint's `host`, or each setup hook's URL's
   authority, the address it connects to and the request's `Host` alike,
-  as a Forgejo posts to its hook's URL. Each is a delivery of its own,
-  with its own outcome and record. An owner whose listener binds port 0
+  as a Forgejo posts to its hook's URL. Each is a delivery of its own. An owner whose listener binds port 0
   sets the endpoint in the forge it shares, or makes its hook through the
   setup routes, as an application in another process does, once that
-  listener listens, its address known after io's listening event as the
-  peer's own is, not at its bind, before a hook it means to have written
-  is due. Until then, and for a `host` that is no loopback `ip:port`,
-  there is no address; a setup hook that takes none (`forgejo.md`, section 1) is no
+  listener listens (its address known after io's listening event, as the
+  peer's own is), before a hook it means to have written is due. Until
+  then, and for a `host` that is no loopback `ip:port`, there is no
+  address; a setup hook that takes none (`forgejo.md`, section 1) is no
   delivery. The deliveries in flight are bounded by the connections, and
   each delivery is sized by the longest it can be: the
   endpoint's, or a setup hook's whose URL and secret are the longest the
@@ -698,8 +711,7 @@ peers host theirs. The real loop hosts the same one.
   one that cannot be written (no address, no room, the connection refused
   or reset) is dropped and observed, never resent. A hook due before the
   owner's listener listens is such a drop, and one due once the owner has
-  begun to stop may be; neither the peer nor the owner holds a hook back
-  for the listener. A world asserts a delivery written only for a hook due inside
+  begun to stop may be; nothing holds a hook back for the listener. A world asserts a delivery written only for a hook due inside
   its listener's life: a story set up before any host runs loses the
   setup's hooks, and a story that asserts the hook its own end causes
   ends only once the peer holds a delivery's outcome for each hook the
@@ -718,28 +730,22 @@ peers host theirs. The real loop hosts the same one.
   reads and end, and a merge recorded late; a refused close; and one
   runner's queue, freed by a lost job. The protocol layer's cover Actions' states,
   routes, errors, faults, the tally, the setup routes and deliveries, each
-  decoded by `skein-forge`, with a signature that holds for its body only;
-  deliveries that follow the setup's hooks: one for each hook that takes
-  it, in id order, each with its own URL's target and `Host` and its own
-  secret's signature, the events' filter by row, the hooks that take none
-  (inactive, an empty secret, an `https` URL, a name, no port, an address
-  off loopback, an organization's), and an endpoint that wins; and the git
-  route: each call's statuses, a credential's login, the
-  store's calls beside the domain's faults, and `objects` at its bound.
-  The observations' lines: every variant, error and checkpoint
-  round-trips through `encode` and `decode`, a name that is not UTF-8
-  has none, and a line with a member unknown, repeated or missing is
-  refused by its name; `forward` for a fast-forward, a move that is not
-  one, a branch made again after its deletion, one made for the first
-  time, and one whose deletion the writer forgot.
+  decoded by `skein-forge`, with a signature that holds for its body only:
+  a delivery for each setup hook that takes it, in id order, with its own
+  target, `Host` and signature, the events' filter, the hooks that take
+  none, and an endpoint that wins; the git route's statuses, credential
+  logins and `objects` bound; and the observations' lines, which
+  round-trip through `encode` and `decode`, a line with a member unknown,
+  repeated or missing being refused by its name, and `forward` telling a
+  fast-forward from any other move.
 - **Memory:** a forge filled to its limits, and a long merge history walked
   through both parents, stay under named scenario ceilings with headroom
   under the counting allocator (../layout.md, section 1).
 - **Replay and the peer:** a seed replays the names, replies, observations
   and deliveries. The peer's tests run a client over loopback against the
-  protocol layer, with deliveries written, late, lost and refused, a
-  repository's two setup hooks each written to its own listener, and a
-  forge shared with a second fake.
+  protocol layer, with deliveries written, late, lost and refused, two
+  setup hooks each written to its own listener, and a forge shared with
+  a second fake.
 - **The throwaway and the conformance:** tests of masking, facts, `app.ini`
   and refused versions and scratches need no binary and run in the focused
   suite; those that need one are ignored unless the caller names it. The
@@ -762,11 +768,10 @@ peers host theirs. The real loop hosts the same one.
   organization's.
 - **The conformance against the fake.** Forgejo's conformance does not run
   against its protocol layer; that layer's step tests hold its quirks.
-  GitHub's runs against its layer (`github.md`, section 2). Default: Forgejo's stays
-  as it is.
+  GitHub's runs against its layer (`github.md`, section 2). Default: Forgejo's stays so.
 - **Recorded live transcripts.** A live run's masked transcripts would serve
   the dialect's decoder tests. Default: the owner reviews them for leaks
-  before committing them; the fake's own transcripts serve until then.
+  first; the fake's own transcripts serve until then.
 - **A commit's spelling on Forgejo's layer.** `routes::object` and
   `routes::commit` stand on the domain's `commit_bytes` and `commit_count`
   (`github.md`, section 3), and stay on that layer for their readers across skein's

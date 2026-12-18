@@ -3,8 +3,10 @@
 ```
 skein-forge-client                  the forge client: Read, Write, Answer, Error, Hint (skein-forge's vocabulary)
   ▲  the root: Request::Forge; Event::Forge (the client's Answered, the forge's Hint); each forge's connection (2.2 to 2.4)
-the routing (temper-service)        io ↔ components ↔ root; builds each forge's access from its records (2.1); runs the setup's plans (2.6)
+the routing (temper-service)        io ↔ components ↔ root; builds each forge's access from its records (2.1); builds the coordinator's Facts and carries out its Requests (6)
   ▲                    ▲
+  │                    temper-engine-domain-forge-setup   the coordinator, hosted by the routing: decides which plan runs when and what follows each Done or Stop (6)
+  │                    ▲   Run, Answer ↓; Need, Done, Stop ↑
   │                    skein-forge-setup's host     the setup's plans, one run per forge; its reads and writes are records
 skein-forge-connection              calls, connections, repositories' paths, users, each forge's start; GitHub's installations and tokens; the webhooks' listener and a GitHub App's log: verified deliveries as hints
   ▲  documents, call plans
@@ -475,34 +477,42 @@ and on GitHub the App's (below), and its value the forge's.
 ## 6. The setup's host
 
 skein's in-process host component (`skein/docs/design/forge/setup/README.md`, its host), a child
-of the engine's protocol layer beside the forge component. The routing
-carries what passes between it, the root and the records.
+of the engine's protocol layer beside the forge component, and the
+coordinator that drives it.
 
-The engine builds the setup host once at start, checking the host's
-entrance limits and settings before it builds it, with room for
-`forge.forges`; each kept forge joins it as its record is handed over
-(1, 2) and leaves it at its removal (3). A Run past `setup.runs` is
+**The coordinator decides.** `temper/crates/temper-engine-domain-forge-setup`,
+a step crate the routing hosts, takes an `Event` and gives `Request`s
+(`setup::Setup`). It decides which plan runs when, what follows each
+`Done` or `Stop`, and what the root is told. The routing
+(`temper-engine-service-component/src/setup/`) reads `Facts` off the
+records and the root, and carries out each `Request`: item reads and
+writes, carried rows, the App's PEM, pages, the handover file.
+
+The engine builds the setup host once at start, checking its entrance
+limits and settings first, with room for `forge.forges`; each kept
+forge joins it as its record is handed over (1, 2) and leaves it at
+its removal (3). A Run past `setup.runs` is
 refused before it starts, `full`, naming `setup_runs` and that figure
 (`../../client/forge/records-requests.md`, 1, `ForgeRefusal`), and the
-page says so, try again when one ends; a run already holding the forge
+page says try again when one ends; a run already holding the forge
 is busy (6; skein's `forge/setup/README.md`, 4.5). A new forge's
-`Connect` so refused keeps the record its decision saved (2026-11-30,
-the change's question).
+`Connect` so refused keeps the record its decision saved.
 
 - **Down,** `Run { run, plan }` and `Answer { run, answer }`; **up,**
   `Need { run, need }`, `Done { run, outcome }` and `Stop { run,
   failure }`. It holds an admin's token and a GitHub App's key only
   while a plan runs. temper has no use for skein's one-shot host
-  (`skein/docs/design/forge/setup/README.md`, 4.2): `temper-box forge prepare` and `run` drive no
-  plan (../setup/reconcile.md).
-- **The plans the routing runs** (skein's `forge/setup/README.md`; ../setup/README.md):
+  (`skein/docs/design/forge/setup/README.md`, 4.2): no `temper-box` command drives a plan
+  (../setup/reconcile.md).
+- **The plans the coordinator runs** (skein's `forge/setup/README.md`; ../setup/README.md):
 
 | Plan | When | What it does |
 |---|---|---|
 | `Reconcile { forge, adopted }` | each start of a managed or owned Forgejo; a managed connect; the box's `started`, after its `TakeOver` (2) | converges the forge on what the deployment needs (../setup/reconcile.md), then the forge connects |
-| `TakeOver { forge, admin_token }` | an owned or fake forge's start, or the box's `started`, whenever the handover file is present, even with a kept `AdminToken` (../setup/owned.md, 5) | keeps the handover's admin token; only after its `Done` and the record kept is the file removed, before reconcile |
+| `TakeOver { forge, admin_token }` | an owned or fake forge's start, or the box's `started`, whenever the handover file is present, even with a kept `AdminToken` (../setup/owned.md, 5) | keeps the handover's admin token, then the file goes (below) |
 | `Adopt { forge, repository }` | a managed or owned forge's adoption, before its reads | gives the bot access to the repository (`../../domain/forge/adoption.md`, 6) |
-| `Create { forge, org, repository, files }` | an owned or managed forge's first repository, at its set up (../setup/owned-repositories.md, 1) | the repository made in its organization, the bot given access, the owner's files put on its main (skein's `forge/setup/forgejo.md`, 1.9) |
+| `Create { forge, org, repository, files }` | an owned or managed forge's first repository, at its set up (../setup/owned-repositories.md, 1); a making row of an empty repository (below) | the repository made in its organization, the bot given access, the owner's files put on its main (skein's `forge/setup/forgejo.md`, 1.9) |
+| `Copy { forge, org, repository, from, files }` | a making row that copies a public repository (below) | the public repository at `from` migrated into the organization, `Copying` written first, the bot given access, the files put on its default branch (skein's `forge/setup/forgejo.md`, 1.10) |
 | `Check { forge }` | a connected Forgejo's `Connect` with its pasted tokens, and each `Replace` of them | both tokens answer as one user, not a site admin, and as the kept `User` when there is one, else it writes `User`; it ends `Done(Identity { id, login })`, the login kept as the record's bot's (2) |
 | `Manifest { forge, target }` | GitHub's Connect, always for `Personal`: the App is the person's, public, and installs on any account GitHub offers them (../setup/github.md, 2) | a fresh state, the form's target and the manifest; it ends `Done(Manifest { state, target, manifest })`, from which temper renders the manifest's page (../../client/forge/served.md, 1) |
 | `Convert { forge, code, state }` | GitHub's redirect back | the code exchanged for the App's id, slug and key, the conversion's webhook secret and OAuth pair never kept; the bot user found; it writes `AppId`, `AppSlug`, `AppKey` and `User` |
@@ -516,17 +526,15 @@ the change's question).
   owned Forgejo it runs on the admin's token, which stays the setup
   host's; on a connected Forgejo, on the API token (skein's
   `forge/setup/forgejo.md`, 1.6); on GitHub, on a token minted for the page and
-  dropped. Since it writes nothing, it runs beside the forge's one
-  writing plan.
+  dropped.
 - **Outcomes.** A run ends `Stop` with its failure, or `Done`, which
   carries what temper serves or shows (skein's `forge/setup/forgejo.md`, 1.2):
   `Reachable`'s page for that plan; `Manifest { state, target,
   manifest }`, the state, the form's target and the manifest's JSON,
   from which temper renders the manifest's page (../../client/forge/served.md, 1),
-  at most `page_bytes`, and holds it in memory with the state while it
-  lives and serves it on
-  the clients' listener (../../client/README.md, the routes); `Link`, the
-  install link; each state held with the request's `back`, a
+  at most `page_bytes`, held in memory with the state while it lives and
+  served on the clients' listener (../../client/README.md, the routes);
+  `Link`, the install link; each state held with the request's `back`, a
   connect's passing to the install its `Convert` starts, where the
   setup route sends the browser (../../client/forge/served.md, 1); or `Lacking`, each permission or event the App lacks,
   shown on the deployment's page and never refused (../../client/forge/README.md,
@@ -550,37 +558,55 @@ the change's question).
   core leaves unused, its request refused, replayed, joined to another
   or cut by a stop, is named in one output of the core's, which temper's
   root forwards to jig's clients' component to erase. The root checks
-  the request and
-  asks the routing to run its plan with that number. The routing `Get`s
-  the row and checks that its digest is the request's, or refuses the
-  run, "the pasted value changed"; and serves each pasted item's
-  `Need::Read` from it. When the run ends, done or failed, the core
-  decides the carried row's erase, which the routing carries out, a
-  `Done`'s writes, and each pasted item but `Pasted`, being kept under
-  the forge's family-1 numbers first (../credentials.md, pasted values).
+  the request and asks the routing to run its plan with that number. The
+  routing `Get`s the row, checks that its digest is the request's, or
+  refuses the run, "the pasted value changed", and serves each pasted
+  item's `Need::Read` from it. When the run ends, the core decides the
+  carried row's erase, which the routing carries out, a `Done`'s writes,
+  and each pasted item but `Pasted` being kept under the forge's
+  family-1 numbers first (../credentials.md, pasted values).
 - **Carried rows found at start,** loaded from 2^63, are rows whose
-  run a restart cut: the core decides
-  each one's erase, which the routing carries out, and a connect the
-  root still holds as running ends "interrupted; paste again".
-- **A run's `Done`:** its writes kept and its carried row's erase
-  carried out, then `Request::Connect` (2) after a plan that connects
-  (a Forgejo's `Reconcile` or `Check`, GitHub's `Convert` or `Paste`),
-  after a `Check` once its login is kept (2), and never after GitHub's
-  `Reconcile`; after `Convert`'s, `Install`
+  run a restart cut: the core decides each one's erase, which the
+  routing carries out, and a connect the root still holds as running
+  ends "interrupted; paste again".
+- **The coordinator decides what follows a run's end.** On `Done`, the
+  routing keeps its writes and erases its carried row; then
+  `Request::Connect` (2) follows a plan that connects (GitHub's
+  `Convert` or `Paste`; a connected Forgejo's `Check`, once its login is
+  kept (2)), never GitHub's `Reconcile`; after `Convert`'s, `Install`
   first, whose link answers the browser (../setup/github.md, 2);
-  `Request::Installations` after an `Accept` (4); the adoption's
-  reads after an `Adopt`; `Reconcile` after a `TakeOver`. **A run's
-  `Stop`:** its failure named to the
-  root, and the forge as it was.
+  `Request::Installations` after an `Accept` (4); the adoption's reads
+  after an `Adopt`; `Reconcile` after a `TakeOver`'s file removal;
+  `Request::ConnectLocal` once a local start is done. A `Stop` is
+  named to the root; the forge stays as it was.
+- **A local start** (`local`) is an owned, managed or fake Forgejo's,
+  once the box has restored.
+  - **The handover file** is read at start or at the box's `started`. A
+    present file is taken over, `TakeOver`, even when an admin record is
+    kept (../setup/owned.md, 5); with none, reconcile runs from the
+    records.
+  - **The file is removed only after the record is kept.** A removal
+    that fails stops the start with its errno.
+  - **An owned forge whose setup file names a sign-in** reads the
+    handover again after its reconcile.
+  - After reconcile: the first repository, adoptions, the connect.
+    **An ended forge starts nothing.**
+- **Repository making** (`making`) runs the root's making rows
+  (`../../domain/forge/adoption.md`, 9), one making per forge at a time,
+  behind its writing run and a start's due step. **`Copy`** runs a row
+  from a public repository, **`Create`** with the starter an empty one.
+  - **The `Copying` mark** is the row's: the coordinator tells the root
+    of the host's write; the routing answers `Written` once it is kept.
+  - **A made row** is adopted. **`Taken` and other stops** fail the row
+    in the host's words; `Busy` waits for the forge.
 - **States** are the host's, in memory: at most `setup.states`, each
   living `setup.state_life_ms` (1 h, the conversion code's hour). A
   restart forgets them, and a state used, unknown or expired is
   refused. Nothing about a state is stored.
 - **One writing run per forge at once,** and one `Reachable` beside it;
   a second of either is refused "busy", never queued; a request past
-  `setup.runs`, which counts both, is refused `full`, naming
-  `setup_runs` and its figure, never queued (skein's
-  `forge/setup/README.md`, 4.3).
+  `setup.runs`, which counts both, is refused `full` as above, never
+  queued (skein's `forge/setup/README.md`, 4.3).
 
 ## 7. What the vocabulary adds
 
