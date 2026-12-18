@@ -7,7 +7,6 @@ mod judging;
 mod outlook;
 mod owed;
 mod repairs;
-mod returns;
 use super::*;
 pub(super) use repairs::save_in as save_setting;
 pub(super) use repairs::save_in as save_finding_settings;

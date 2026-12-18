@@ -55,6 +55,8 @@ pub enum Act {
     Offer { way: &'static str, title: &'static str },
     /// The standing triager names a repair of these findings, by their numbers ("1", "2"), and parks.
     Repair(&'static [&'static str]),
+    /// A goal's run hands the finding routed to it back to its owner, in these words, and parks.
+    Return { finding: u32, why: &'static str },
 }
 
 /// A question a scripted run asked.
@@ -197,6 +199,7 @@ impl D {
                 self.finish(run, tasks::TaskResult::NoChange { raised: Box::new([]), words: words.as_bytes().into() });
             }
             Act::Repair(ids) => self.name_repair(run, ids),
+            Act::Return { finding, why } => self.name_return(run, finding, why),
             Act::Leave => unreachable!("a merge job's act is never taken by a run"),
         }
         true

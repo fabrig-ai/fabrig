@@ -87,12 +87,6 @@ fn hold_after_close(
 }
 
 #[test]
-fn an_unclaimed_finding_holds_after_close_before_landing() {
-    let (mut world, _, _, _) = held_goal();
-    world.close();
-}
-
-#[test]
 fn an_unclaimed_finding_holds_when_close_is_skipped() {
     let (mut world, goal, branch) = unclaimed_goal(false);
     goal_closer::add_change(&mut world, &goal, &branch, 93, b"First", b"done");

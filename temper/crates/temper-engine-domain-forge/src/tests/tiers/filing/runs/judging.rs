@@ -208,6 +208,22 @@ fn a_landing_outside_the_tiers_branch_or_let_go_waits_for_a_run_started_after_th
     }
 }
 #[test]
+fn a_routed_finding_that_is_no_red_returns_at_once_saying_how_its_goal_ended() {
+    for (ending, said) in [
+        (ReleaseEnding::Done, "routed after goal 91's landing"),
+        (ReleaseEnding::Cancelled, "task 91 was cancelled"),
+        (ReleaseEnding::Failed, "task 91 failed"),
+    ] {
+        let mut d = one();
+        let mut finding = routed(&mut d, false);
+        finding.kind = FindingKind::Qa;
+        outputs(&mut d, Event::Restore { record: Stored::Finding(finding) });
+        let rows = end(&mut d, ending);
+        let [row] = rows.as_slice() else { panic!("one finding returned: {rows:?}") };
+        assert_eq!((row.state, row.goal, row.why.as_deref()), (FindingState::New, None, Some(said.as_bytes())));
+    }
+}
+#[test]
 fn a_tier_with_no_judgement_waits_for_its_first_run() {
     let mut d = one();
     let finding = routed(&mut d, false);

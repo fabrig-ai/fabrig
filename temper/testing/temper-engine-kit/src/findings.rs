@@ -3,6 +3,7 @@
 //!
 //! The deployment is the tiered one (`deploy_tiered`) with a standing triager of the stock charter, set as the
 //! project's triager. By default the triager parks on whatever it hears; `Act::Repair` has it name a repair.
+use crate::palette::HOME;
 use crate::{D, Duration, OnceLock, Ready, TICKS, open, ready_with, timing};
 use jig_domain_contract::ops::{Act as Acting, Actor, Batch, Op};
 use jig_domain_contract::requests::ApplicationScope;
@@ -14,6 +15,7 @@ use temper_engine_domain::Record;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::forge_routes::Until;
 use temper_engine_domain_world::kinds;
+use temper_engine_domain_world::starting::send_application;
 use temper_engine_domain_world::tier_runs::Tier;
 
 pub use forge::{FindingState, Holder};
@@ -32,13 +34,15 @@ const REPAIRS: &str =
 const BUDGET: u64 = 95_000;
 
 /// A finding as the triager's mine page shows it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Finding {
     /// Its number in the project.
     pub id: u32,
     pub state: FindingState,
     /// Who holds it now.
     pub owner: Holder,
+    /// The words with which it was last handed back or returned, as the page shows them.
+    pub why: Option<Box<[u8]>>,
 }
 
 static TRIAGED: OnceLock<Ready> = OnceLock::new();
@@ -156,7 +160,50 @@ impl D {
         assert_eq!(self.world.assigned.len(), before + 1, "no other run was handed out while the page was read");
         self.agents.runs = before + 1;
         self.run_until_quiet();
-        page.rows.iter().map(|row| Finding { id: row.number, state: row.state, owner: row.holder }).collect()
+        page.rows
+            .iter()
+            .map(|row| Finding { id: row.number, state: row.state, owner: row.holder, why: row.why.clone() })
+            .collect()
+    }
+
+    /// The owner files a finding, of the kind a test run or a review leaves for the project's triager, as a person
+    /// does; the project numbers it next. The work in hand goes on at the next wait.
+    pub fn file_finding(&mut self, title: &str) {
+        let filing = forge::FileFinding {
+            project: HOME,
+            kind: forge::FindingKind::Qa,
+            severity: forge::Severity::Low,
+            area: None,
+            title: title.as_bytes().into(),
+            body: b"Try a fresh start".as_slice().into(),
+            proof: None,
+            proof_why: None,
+        };
+        let key = self.next_key();
+        send_application(&mut self.world, key, u64::from(key), engine::Application::FileFinding(filing));
+        self.world.until(Until::Ready);
+    }
+
+    /// The owner routes the finding `number` to a goal, as the findings page lets them.
+    pub fn route_finding(&mut self, number: u32, goal: u64) {
+        let act = forge::Triage::Route(goal);
+        let key = self.next_key();
+        let triage = forge::TriageFinding { project: HOME, number, act };
+        send_application(&mut self.world, key, u64::from(key), engine::Application::TriageFinding(triage));
+        self.world.until(Until::Ready);
+        assert_eq!(self.world.finding_triages.last(), Some(&forge::TriageFindingAnswer::Triaged), "the route was kept");
+    }
+
+    /// The goal's run hands the finding routed to it back to its owner, in these words, and parks.
+    pub(crate) fn name_return(&mut self, run: &engine::Assignment, finding: u32, why: &str) {
+        let number = self.call_number();
+        let tool = engine::Tool::Finding(engine::FindingCall::Return { number: finding, why: why.as_bytes().into() });
+        let engine::CallAnswer::Finding(answer) = self.world.scripted_call(run, number, tool) else {
+            panic!("the return's answer is no finding answer")
+        };
+        let engine::FindingToolAnswer::Write(reply) = *answer else { panic!("the return's answer is no write") };
+        assert!(reply.result.is_ok(), "the return was refused: {reply:?}");
+        self.park(run);
     }
 
     /// The triager's run names a repair of these findings by its tool, and parks: one goal, funded by the
