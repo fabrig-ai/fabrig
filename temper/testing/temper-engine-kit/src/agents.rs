@@ -266,6 +266,12 @@ impl D {
     /// Commit the change's files on its base tip, push them, and finish with the change. A repair of its CI or of
     /// a person's request for changes commits `kit/<change>.fix` on the branch tip instead.
     pub(crate) fn implementer(&mut self, run: &engine::Assignment) {
+        self.push_files(run);
+        self.finish_with_change(run);
+    }
+
+    /// Commit the change's files (or a repair's fix) and push them as the producer's head.
+    pub(crate) fn push_files(&mut self, run: &engine::Assignment) {
         let tasks::Party::Task(change) = run.requester else {
             panic!("the producer of task {} has no change", run.task)
         };
@@ -295,7 +301,6 @@ impl D {
             head = world.worker_commit(head, path, bytes);
         }
         world.worker_push((CHANNEL, run.task, run.attempt), item, &branch, head, 2);
-        self.finish_with_change(run);
     }
 
     /// Finish with the change, whatever was pushed: the change finds its branch as it is.

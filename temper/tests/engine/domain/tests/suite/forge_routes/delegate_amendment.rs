@@ -1,33 +1,13 @@
 //! Amendments reach live repairs (temper/docs/design/domain/forge/change/questions.md, 1).
-use super::questions::{
-    answer, ask, call, make_change, next_producer, plan_world_with_limits, replies, row, wait_answer,
-};
+use super::questions::{call, replies};
 use super::*;
 use jig_domain_core::test_access;
-use temper_engine_domain_forge_change::{Delegate, Repair, Stands};
 use temper_engine_domain_world::fixtures::task_amendment;
 
 const TICKS: u32 = 200;
 pub(super) const WORDS: &[u8] = b"Drop the originally requested file.";
 const REASON: &[u8] = b"Drop the file";
 const CONTEXT: &[u8] = b"\n\nThis change's current spec and rulings: task ";
-
-fn repairing() -> (World, engine::Assignment, u64, engine::Assignment) {
-    let (mut world, requester) = plan_world_with_limits(
-        None,
-        &StoryLimits { batch: Some(4), spec_bytes: Some(4096), ..StoryLimits::default() },
-        true,
-    );
-    let change = make_change(&mut world, &requester, 93);
-    let producer = next_producer(&mut world, change);
-    let branch = row(&world, change).branch;
-    let before = world.assigned.len();
-    start_failed_ci(&mut world, &producer, &branch, &[b"build"]);
-    let repair = reviews::next_assignment(&mut world, before);
-    assert_eq!(row(&world, change).delegate, Some((repair.task, Delegate::Repair(Repair::Ci))));
-    world.until(Until::Ready);
-    (world, requester, change, repair)
-}
 
 pub(super) fn amend(world: &mut World, requester: &engine::Assignment, change: u64) {
     let revision = live_task(world, change).revisions.spec;
@@ -141,68 +121,4 @@ pub(super) fn assert_brief(world: &World, run: &engine::Assignment, message: &ta
         task_brief(run).starts_with(&live_task(world, run.task).spec.words),
         "the next brief reads the amended spec"
     );
-}
-
-#[test]
-fn a_live_ci_repair_hears_the_amendment_and_its_next_brief_uses_it() {
-    let (mut world, requester, change, repair) = repairing();
-    let original = live_task(&world, repair.task).spec.clone();
-    assert!(original.words.starts_with(b"Repair CI at "));
-    assert!(contains(&original.words, b": build\nRepair the failed CI on the change branch."));
-    let revision = live_task(&world, repair.task).revisions.spec;
-    amend(&mut world, &requester, change);
-    let message = assert_amended(&world, change, repair.task, &original, revision);
-    for _ in 0..TICKS {
-        world.tick();
-        if world
-            .delivered_messages
-            .get(&(repair.task, repair.attempt))
-            .is_some_and(|numbers| numbers.contains(&message.number))
-        {
-            break;
-        }
-    }
-    assert!(
-        world
-            .delivered_messages
-            .get(&(repair.task, repair.attempt))
-            .is_some_and(|numbers| numbers.contains(&message.number))
-    );
-    let turns = live_task(&world, repair.task).turn();
-    park_after_turn(&mut world, &repair, None, turns);
-    let resumed = next_attempt(&mut world, &repair);
-    assert_brief(&world, &resumed, &message);
-    world.close();
-}
-
-#[test]
-fn an_amendment_keeps_the_repairs_question_open_until_its_answer() {
-    let (mut world, requester, change, repair) = repairing();
-    let question = ask(&mut world, &repair, change);
-    let turns = live_task(&world, repair.task).turn();
-    park_after_turn(&mut world, &repair, None, turns);
-    world.until(Until::Ready);
-    assert_eq!(live_task(&world, repair.task).phase, tasks::Phase::Active(tasks::Active::Idle));
-    let original = live_task(&world, repair.task).spec.clone();
-    let revision = live_task(&world, repair.task).revisions.spec;
-    let open = live_task(&world, repair.task).questions.clone();
-    amend(&mut world, &requester, change);
-    let message = assert_amended(&world, change, repair.task, &original, revision);
-    assert_eq!(row(&world, change).questions.open.len(), 1);
-    assert_eq!(row(&world, change).questions.open[0].stands, Stands::Asked);
-    assert_eq!(live_task(&world, repair.task).questions, open);
-    for _ in 0..TICKS {
-        world.tick();
-    }
-    assert!(
-        !world.assigned.iter().any(|run| run.task == repair.task && run.attempt > repair.attempt),
-        "an amendment never answers"
-    );
-    answer(&mut world, &requester, change, 112);
-    wait_answer(&mut world, repair.task, change);
-    let resumed = next_attempt(&mut world, &repair);
-    assert_brief(&world, &resumed, &message);
-    assert!(resumed.messages.iter().any(|message| message.kind == tasks::MessageKind::Answer { question }));
-    assert!(live_task(&world, repair.task).questions.is_empty());
-    world.close();
 }

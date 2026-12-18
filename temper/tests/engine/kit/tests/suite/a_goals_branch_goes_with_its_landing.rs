@@ -33,7 +33,7 @@ fn a_goal_cancelled_with_its_landing_keeps_its_branch() {
     d.hold_landings(true);
     d.run_until_quiet();
     let tip = d.tip(branch.as_bytes()).expect("the goal's branch");
-    d.cancel_task(goal, "Not wanted");
+    d.cancel(goal);
     d.run_until_quiet();
     assert!(matches!(d.task(goal).phase, PhaseLine::Ended) && !d.task(goal).done, "the goal ended cancelled");
     assert_eq!(d.file(b"main", b"first.md"), None);

@@ -26,7 +26,7 @@ pub enum Who {
 /// What a run does in place of its default.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Act {
-    /// Park the run with no work in hand: words or an amendment wake it again, as a new run.
+    /// Park the run with no work in hand: with nothing to wait on, it is woken again at once, as a new run, told to finish.
     Rest,
     /// Ask the task that requested it, in these words, and park.
     Ask(&'static str),
@@ -43,6 +43,8 @@ pub enum Act {
     NoPush,
     /// The run ends failed, in these words.
     Fail(&'static str),
+    /// An implementer pushes its head, as it does by default, and then ends failed, in these words.
+    FailAfterPush(&'static str),
     /// An implementer ends with no change to make, in these words: the change does not apply.
     NoChange(&'static str),
     /// The next merge job of the change settles nothing: it pushes no merge and leaves the conflict to a
@@ -176,6 +178,10 @@ impl D {
             Act::Wait => {}
             Act::NoPush => self.finish_with_change(run),
             Act::Fail(reason) => self.finish(run, tasks::TaskResult::Failure { reason: reason.as_bytes().into() }),
+            Act::FailAfterPush(reason) => {
+                self.push_files(run);
+                self.finish(run, tasks::TaskResult::Failure { reason: reason.as_bytes().into() });
+            }
             Act::NoChange(words) => {
                 self.finish(run, tasks::TaskResult::NoChange { raised: Box::new([]), words: words.as_bytes().into() });
             }
