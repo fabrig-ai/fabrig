@@ -5,6 +5,7 @@ use crate::settings::AreaOwner;
 mod brief;
 mod escalating;
 mod person;
+mod proof;
 mod repairing;
 mod returning;
 use skein_lib::List;
