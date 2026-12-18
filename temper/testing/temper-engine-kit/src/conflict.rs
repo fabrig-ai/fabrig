@@ -24,6 +24,22 @@ impl D {
             .expect("the owner pushes the file")
     }
 
+    /// The owner merges the pull of the home repository at the tip of its branch, as the forge's Merge does, and the deployment
+    /// hears of it.
+    pub fn merge_pull(&mut self, pull: u64) {
+        let world = &mut self.world;
+        let raw::Answer::Pull(read) = world.external(OWNER, raw::Op::Read(raw::Read::Pull { number: pull })) else {
+            panic!("the pull to merge")
+        };
+        let head = world.fake.branch(b"org/repo", &read.head).expect("the pull's branch");
+        let merge = raw::Write::Merge { number: pull, head, how: raw::MergeHow::Style };
+        assert!(matches!(world.external(OWNER, raw::Op::Write(merge)), raw::Answer::Merged(_)), "the owner merges");
+        let change = skein_forge::api::Change::Branch(read.head.clone());
+        let hint = skein_forge::api::Hint { repository: temper_engine_forge_world::REPO, change, key: None };
+        world.send(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })));
+        self.run_until_quiet();
+    }
+
     /// The tree of the merge of `base` into `head`: both trees, the change's version where both have a file.
     fn merged_tree(&self, head: u64, base: u64) -> Box<[raw::File]> {
         let mut tree = BTreeMap::new();

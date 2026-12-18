@@ -38,6 +38,27 @@ impl D {
         self.run_until_quiet();
     }
 
+    /// The worker stops the task's run the deployment told it to cancel: the run answers parked, and the task goes
+    /// on to its ending.
+    pub fn worker_stops(&mut self, task: u64) {
+        let run = self.world.assigned[..self.agents.runs]
+            .iter()
+            .rev()
+            .find(|run| run.task == task)
+            .cloned()
+            .unwrap_or_else(|| panic!("task {task} has no run to stop"));
+        let event = self.world.protocol.answer(
+            crate::CHANNEL,
+            run.task,
+            run.attempt,
+            5,
+            tasks::End::Parked,
+            engine::Parts::none(),
+        );
+        self.world.send(event);
+        self.run_until_quiet();
+    }
+
     /// The runs a task's delegates left unanswered (`Act::Wait`) answer as their roles do by default: a producer
     /// delivers its change.
     pub fn resume(&mut self, task: u64) {

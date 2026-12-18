@@ -120,6 +120,8 @@ pub struct D {
     closing: bool,
     /// The goals whose next close command fails, with the failures it names.
     refusals: Vec<(u64, Vec<String>)>,
+    /// The goals whose next close command settles nothing: it pushes no commit.
+    quiet_closes: Vec<u64>,
     /// The reports goals write as their notes before they start their changes.
     reports: BTreeMap<u64, String>,
     /// The file a goal's repair commits when a held task escalates to it.
@@ -305,6 +307,7 @@ impl D {
             roles: Vec::new(),
             closing: false,
             refusals: Vec::new(),
+            quiet_closes: Vec::new(),
             reports: BTreeMap::new(),
             repairs: BTreeMap::new(),
             named: Vec::new(),

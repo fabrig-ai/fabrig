@@ -323,64 +323,6 @@ fn a_close_job_starts_at_the_tip_read_before_assignment() {
     world.close();
 }
 
-#[test]
-fn a_close_job_that_pushed_opens_and_lands_its_change() {
-    let (mut world, goal, branch, tip) = goal_world(true);
-    let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-    let job = next_job(&mut world, task);
-    let own = change_row(&world, task).branch.clone();
-    let head = world.worker_commit(tip, b"status", b"settled");
-    world.job_push(CHANNEL, &job, &own, head, 2);
-    finish_job(&mut world, &job);
-    let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task)));
-    for _ in 0..STEPS {
-        if world.store.rows.contains_key(&key) {
-            break;
-        }
-        world.tick();
-    }
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(ended)))) = world.store.rows.get(&key)
-    else {
-        panic!("change ended: {:?}", change_row(&world, task))
-    };
-    assert!(matches!(ended.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Change { .. }))));
-    assert_eq!(world.merges, 1);
-    assert!(matches!(change_row(&world, task).change.state, change::State::Landed { .. }));
-    let number = change_row(&world, task).pull.expect("pull opened");
-    let raw::Answer::Pull(pull) = world.external(1, raw::Op::Read(raw::Read::Pull { number })) else { panic!("pull") };
-    assert_eq!(pull.base.as_ref(), branch.as_ref());
-    assert_eq!(pull.commit, head);
-    assert_eq!(pull.merged, Some(branch_tip(&mut world, &branch)));
-    assert_eq!(world.assigned.len(), 1);
-    world.close();
-}
-
-#[test]
-fn a_close_job_that_pushed_nothing_ends_the_change_with_no_change() {
-    let (mut world, goal, branch, _) = goal_world(true);
-    let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-    let job = next_job(&mut world, task);
-    finish_job(&mut world, &job);
-    let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task)));
-    for _ in 0..STEPS {
-        if world.store.rows.contains_key(&key) {
-            break;
-        }
-        world.tick();
-    }
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(ended)))) = world.store.rows.get(&key)
-    else {
-        panic!("close ended: {:?}", change_row(&world, task))
-    };
-    assert!(
-        matches!(&ended.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words , .. })) if words.as_ref() == b"Nothing to settle.")
-    );
-    assert!(change_row(&world, task).pull.is_none());
-    assert_eq!(world.merges, 0);
-    assert_eq!(world.assigned.len(), 1);
-    world.close();
-}
-
 fn refused(authority: bool, request: &[u8], extra: Option<tasks::Parameter>, expected: &[u8]) {
     let (mut world, goal, branch, _) = goal_world(authority);
     let task = make_change(&mut world, &goal, &branch, request, extra);
