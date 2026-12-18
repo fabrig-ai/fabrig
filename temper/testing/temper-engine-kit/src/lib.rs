@@ -64,6 +64,7 @@ mod proofs;
 mod questions;
 mod rules;
 mod script;
+mod settings;
 mod settings_acts;
 mod settings_kinds;
 mod setup_rows;

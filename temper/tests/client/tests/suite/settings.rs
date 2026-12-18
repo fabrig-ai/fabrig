@@ -1,16 +1,11 @@
 //! Settings at the client/engine meeting point (temper/docs/design/client/pages/settings.md, 2 and temper/docs/design/client/testing.md).
-use jig_client_kit::harness::{ClientId, Front, Settings, Until, World};
+use jig_client_kit::harness::{ClientId, Settings, Until, World};
 use skein_fake_person::{Find, Step};
 use skein_ui::Role;
 use skein_world::domain::Verdict;
 use temper_client_domain::Address;
-use temper_client_world::{
-    app::Temper,
-    fixtures,
-    front::{HostAnswer, Joint},
-};
+use temper_client_world::{app::Temper, fixtures, front::Joint};
 use temper_engine_domain as engine;
-use temper_engine_domain_forge as forge;
 
 type ClientWorld = World<Temper, Joint>;
 const PROJECT: u32 = 1;
@@ -23,13 +18,6 @@ fn run(world: &mut ClientWorld, person: ClientId, steps: Vec<Step<Address>>) {
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
 }
-pub(super) fn world() -> ClientWorld {
-    World::new(
-        Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
-        Joint::with_standing_rule_change(fixtures::SEED, &fixtures::domain_limits()),
-    )
-}
-
 #[test]
 fn how_work_runs_hands_a_rule_to_an_unsent_chat() {
     use skein_lib::List;
@@ -80,29 +68,4 @@ fn how_work_runs_hands_a_rule_to_an_unsent_chat() {
         )),
         "handing off words creates no task"
     );
-}
-
-pub(super) fn start_change(world: &mut ClientWorld) -> temper_engine_domain_forge_change::Route {
-    // A person's change does not relay questions. The role is the change's upstream requester.
-    const ROLE: &[u8] = b"charter = 'tests'\nbrief = 'Triage questions'\nbudget = '4.00'\nways = ['change']\n";
-    let role = super::person_task_tools::adopt_file_role(world.front(), ROLE);
-    let now = world.now();
-    let _callbacks = world.front().poll(now, skein_lib::Wall::EPOCH);
-    let call = engine::ChangeCall::words(b"Follow the project's questions".as_slice().into(), None);
-    let answer = world.front().host_tool(
-        role,
-        1,
-        engine::Tool::Start {
-            batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
-        },
-    );
-    let HostAnswer::Tool(engine::CallAnswer::Delegated(changes)) = answer else { panic!("start: {answer:?}") };
-    let [change] = changes.as_ref() else { panic!("one change") };
-    let change = change.task;
-    let key = engine::Key::Forge(forge::Key::ChangeHot(change));
-    let Some(engine::Record::Forge { row }) = world.front().engine.store.rows.get(&key) else {
-        panic!("stored change")
-    };
-    let forge::Stored::ChangeHot(row) = row.as_ref() else { panic!("stored change state") };
-    row.questions.route
 }
