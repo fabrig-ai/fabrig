@@ -91,4 +91,5 @@ mod first_repository;
 mod github_land;
 mod kept_change;
 mod making;
+mod starter_label;
 mod upgrade_transcripts;
