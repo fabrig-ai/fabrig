@@ -11,6 +11,7 @@ mod limit_settings;
 mod owner_sets;
 mod scaled;
 mod store_route;
+mod tokens;
 mod tools;
 
 #[test]
