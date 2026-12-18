@@ -61,23 +61,6 @@ impl D {
         first
     }
 
-    /// The newest settings revision's number.
-    #[must_use]
-    pub fn settings_revision(&self) -> u32 {
-        self.world
-            .store
-            .rows
-            .values()
-            .filter_map(|row| match row {
-                engine::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Settings(
-                    s::Record::Revision { history: false, revision },
-                ))) => Some(revision.head.number),
-                _ => None,
-            })
-            .max()
-            .expect("a newest settings revision")
-    }
-
     /// The call that proposes `items` against the revision `against`, for the owners to decide.
     #[must_use]
     pub fn propose_settings(against: u32, items: Vec<s::Item>, reason: &str) -> Tool {

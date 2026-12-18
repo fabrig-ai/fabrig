@@ -15,7 +15,7 @@ fn a_person_deletes_a_note_only_in_their_scope() {
     let [note] = d.goal_notes(chat).try_into().expect("one note was written");
     let owner = d.owner();
     d.delete_note(owner, &note, NoteScope::Project).expect_err("a note of the goal is not the project's");
-    assert_eq!(d.goal_notes(chat), [note.clone()], "the refusal kept the note");
+    assert_eq!(d.goal_notes(chat), std::slice::from_ref(&note), "the refusal kept the note");
     d.delete_note(owner, &note, NoteScope::Goal { goal: chat }).expect("the person deletes it from its scope");
-    assert!(d.goal_notes(chat).is_empty());
+    assert_eq!(d.goal_notes(chat), []);
 }
