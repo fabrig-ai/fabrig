@@ -1,8 +1,15 @@
 //! Paged census under reordered watch delivery and navigation (client/pages/tasks.md, 1).
+#![expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::wildcard_enum_match_arm,
+    clippy::arithmetic_side_effects,
+    reason = "an ordinary Rust test generates and inspects pages with std collections and iterators"
+)]
 mod transcript;
+use core::ops::Range;
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, Rng, Time, Token, Wall};
-use std::ops::Range;
 use temper_client_domain::{
     self as d, Action, Address, Domain, Event, Place, Request,
     address::TasksView,
@@ -75,9 +82,10 @@ impl World {
     fn move_to(&mut self, act: Act, expected: &Address, replace: bool) -> Queue<Request> {
         let out = self.event(Event::Act { action: Action::Pages(act) });
         assert!(
-            out.iter().any(
-                |r| matches!(r, Request::Show { address, replace: mode } if address == expected && *mode == replace)
-            ),
+            out.iter().any(|r| match r {
+                Request::Show { address, replace: mode } => address == expected && *mode == replace,
+                _ => false,
+            }),
             "seed {}: the act requests the expected address and history operation",
             self.seed
         );

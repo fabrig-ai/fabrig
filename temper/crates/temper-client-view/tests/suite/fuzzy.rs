@@ -6,6 +6,8 @@ use skein_lib::{List, Rng};
 
 mod density;
 
+mod how;
+mod tasks;
 const SEEDS: u64 = 32;
 const CUTS_PER_STREAM: u32 = 4;
 const FRAGMENTS_PER_STREAM: u32 = 96;

@@ -1,10 +1,16 @@
 //! Density and settings moves (temper/docs/design/draft/surfaces.md, 12 and 14;
 //! temper/docs/design/client/pages/README.md and temper/docs/design/client/view-navigation.md, 1).
+#![expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    clippy::arithmetic_side_effects,
+    reason = "an ordinary Rust test generates and inspects facts with std collections and iterators"
+)]
 use skein_lib::{List, Rng, Wall};
-use std::{
-    cmp::Reverse,
-    collections::{BTreeMap, BTreeSet},
-};
+extern crate alloc;
+use alloc::collections::{BTreeMap, BTreeSet};
+use core::cmp::Reverse;
 use temper_client_domain::pages::{rail, work};
 use work::{Belongs, Card, Change, Goal, Item, Milestone, Where};
 
@@ -139,7 +145,7 @@ fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
             _ => Belongs::Nothing,
         };
         let parties = if rng.chance(500) { vec![1, 5] } else { vec![] };
-        let signed = if matches!(at, Where::Landed { .. }) {
+        let signed = if let Where::Landed { .. } = at {
             let signers: Vec<_> = parties
                 .iter()
                 .map(|party| temper_client_protocol_wire::v1::ChangesSigned {
@@ -332,7 +338,10 @@ impl Oracle {
 }
 
 fn queued(change: &Change) -> bool {
-    matches!(change.at, Where::Queued { .. })
+    match change.at {
+        Where::Queued { .. } => true,
+        Where::Landed { .. } => false,
+    }
 }
 
 fn item_key(item: Item) -> (u8, u64) {
@@ -387,7 +396,6 @@ fn sweep(seed: u64) {
 fn parts_and_live_work_follow_their_facts() {
     for seed in 1..=SEEDS {
         // sweep has no input but this seed; replay a failure with sweep(seed) alone.
-        eprintln!("seed {seed}: rail and Work sweep");
         sweep(seed);
     }
 }

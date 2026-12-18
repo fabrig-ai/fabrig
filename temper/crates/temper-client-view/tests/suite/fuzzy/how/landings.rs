@@ -1,10 +1,17 @@
 //! Random landing documents and the shared drawing (client/pages/settings.md, 2).
+#![expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    clippy::wildcard_enum_match_arm,
+    reason = "an ordinary Rust test generates and inspects pages with std collections and iterators"
+)]
 use jig_client::{Down, Up, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, Rng, Time, Wall};
 use skein_ui::Role;
 use temper_client_domain::{Address, Domain, Event, Place, Request, pages::how};
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_client_world::fixtures;
+use temper_client_view_kit as fixtures;
 
 pub(super) struct Drawing {
     root: Domain,
@@ -40,24 +47,15 @@ fn up(root: &mut Domain, up: Up) {
 }
 impl Drawing {
     pub(super) fn new() -> Self {
-        use jig_domain_contract::{ops::Op, requests::ApplicationScope, settings::Budgets};
-        use temper_client_world::front::account_acts;
-        let (mut front, mut root) = account_acts::fixture(fixtures::SEED);
-        // Exercise the Budgets section with enforcement explicitly on.
-        let outcome = account_acts::party_ask(
-            &mut front,
-            1,
-            jig_domain_people::PartyIntent::one(ApplicationScope::Deployment, Op::SetBudgets { budgets: Budgets::On }),
-        );
-        assert_eq!(outcome, jig_domain_people::Outcome::BudgetsSet { budgets: Budgets::On });
-        account_acts::settle(&mut front, &mut root);
-        let temper_client_world::app::Root::Person(root) = root else { panic!("person shell") };
+        // The identity frame already enforces budgets (the kit's Me), so Budgets shows with a live role.
         let limits = fixtures::domain_limits();
-        let words = fixtures::phrasebooks(&limits);
+        let (mut root, _, _) = fixtures::root_at(Address::Accounts, &limits);
+        up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
+        let words = fixtures::words();
         Self {
-            root: *root,
+            root,
             view: temper_client_view::View::new(
-                &fixtures::view_bounds(&limits, &words),
+                &temper_client_view::Limits::of(&limits, &words).expect("view bounds"),
                 &limits,
                 words,
                 fixtures::FORGE,
@@ -131,7 +129,18 @@ impl Drawing {
             "seed {seed}: follow order"
         );
         let tiers = route.as_ref().is_some_and(|path| {
-            path.stops.iter().any(|stop| stop.step == w::PathStep::Verify && matches!(&stop.opens, w::Opens::Tier(_)))
+            path.stops.iter().any(|stop| {
+                stop.step == w::PathStep::Verify
+                    && match &stop.opens {
+                        w::Opens::Tier(_) => true,
+                        w::Opens::Nothing
+                        | w::Opens::Charter(_)
+                        | w::Opens::Rule(_)
+                        | w::Opens::Gate(_)
+                        | w::Opens::Queue
+                        | w::Opens::Turn => false,
+                    }
+            })
         });
         assert_eq!(expected.tiers.is_some(), tiers, "seed {seed}: verify tiers only");
         for (watch, bytes) in [
