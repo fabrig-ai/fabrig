@@ -3,7 +3,6 @@ mod adoption;
 mod agent;
 mod asking_chat;
 mod b2;
-mod call_line;
 mod chat;
 mod chat_accept;
 mod clearing;

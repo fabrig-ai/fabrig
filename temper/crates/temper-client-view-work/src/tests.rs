@@ -4,6 +4,7 @@ mod change;
 mod change_edges;
 mod chat;
 mod chat_line;
+mod chat_live_print;
 mod chats;
 mod findings;
 pub(crate) mod fixtures;
