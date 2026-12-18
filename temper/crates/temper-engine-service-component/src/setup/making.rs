@@ -45,13 +45,7 @@ fn row_of(engine: &crate::engine::Engine, row: &domain::RepositoryMaking) -> Row
         }
     }
     let record = record.expect("making belongs to a kept forge");
-    let label = match &record.first {
-        Some(first) => first.label.as_ref(),
-        None => match record.mode {
-            domain::Mode::Owned | domain::Mode::Fake => b"temper-host".as_slice(),
-            domain::Mode::Managed | domain::Mode::Connected => b"docker".as_slice(),
-        },
-    };
+    let label = temper_engine_domain_forge_setup::making::label(record.mode, record.first.as_ref());
     let files = Box::new([host::File {
         path: temper_forge_setup::STARTER_PATH.into(),
         content: temper_forge_setup::starter_workflow(label).expect("admission checks the runner label"),

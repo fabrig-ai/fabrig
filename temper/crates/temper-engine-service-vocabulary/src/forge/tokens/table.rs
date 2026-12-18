@@ -1,7 +1,8 @@
 //! Token state and account lookup (protocol/services.md, 4.2).
 use crate::settings;
 use alloc::boxed::Box;
-use skein_lib::{List, Map, Secret, Wall};
+use skein_lib::{Duration, List, Map, Secret, Wall};
+use temper_protocol_worker_wire::v1;
 
 /// One installation's git token, supplied by the component; never stored, never in a root.
 #[derive(PartialEq, Eq, Debug)]
@@ -20,6 +21,53 @@ pub struct Forge {
     pub entries: Map<u64, Entry>,
     pub announced: bool,
     pub made: List<(Box<[u8]>, u64)>,
+}
+/// The held entries in installation order and the earliest expiry among them.
+#[derive(Debug)]
+pub struct Fold {
+    pub entries: List<v1::Entry>,
+    pub expires: Option<Wall>,
+}
+impl Fold {
+    /// How long the value made from these entries stays valid at `now`: until the earliest
+    /// expiry, without bound when no entry is held.
+    #[must_use]
+    pub fn valid(&self, now: Wall) -> Duration {
+        match self.expires {
+            Some(expires) => Duration::from_nanos(expires.as_nanos().saturating_sub(now.as_nanos())),
+            None => Duration::from_nanos(u64::MAX),
+        }
+    }
+}
+impl Forge {
+    /// The entries in installation order and their earliest expiry.
+    #[must_use]
+    pub fn fold(&self) -> Fold {
+        let mut entries = List::with_capacity(self.entries.len());
+        let mut expires: Option<Wall> = None;
+        for (_, entry) in &self.entries {
+            entries
+                .push(v1::Entry {
+                    account: entry.account,
+                    account_login: entry.login.clone(),
+                    token: entry.token.clone(),
+                })
+                .expect("bounded entries");
+            expires = Some(match expires {
+                Some(previous) => entry.expires.min(previous),
+                None => entry.expires,
+            });
+        }
+        Fold { entries, expires }
+    }
+    /// Fold the entries for a new generation and keep their owners for account lookup.
+    pub fn announce(&mut self) -> Fold {
+        self.made.truncate(0);
+        for (_, entry) in &self.entries {
+            self.made.push((entry.login.clone(), entry.account)).expect("bounded entries");
+        }
+        self.fold()
+    }
 }
 /// Token state shared with the component, bounded by the deployment forge limit.
 #[derive(Debug)]
@@ -53,6 +101,39 @@ impl Tokens {
             Some(state) => Some(state.number),
             None => None,
         }
+    }
+    /// Keep an installation's token; whether it makes a new generation (an unchanged entry makes none).
+    pub fn token(&mut self, forge: u16, installation: u64, entry: Entry) -> bool {
+        let Some(state) = self.forges.get_mut(&forge) else { return false };
+        if state.entries.get(&installation) == Some(&entry) {
+            return false;
+        }
+        state.entries.insert(installation, entry).expect("component bounds installations");
+        state.announced
+    }
+    /// Drop an installation's token; whether it makes a new generation.
+    pub fn removed(&mut self, forge: u16, installation: u64) -> bool {
+        let Some(state) = self.forges.get_mut(&forge) else { return false };
+        state.entries.remove(&installation).is_some() && state.announced
+    }
+    /// Prune installations no longer in the ascending `accepted` set; whether it makes a new generation.
+    pub fn accepted(&mut self, forge: u16, accepted: &[u64]) -> bool {
+        let Some(state) = self.forges.get_mut(&forge) else { return false };
+        let mut removed = List::with_capacity(state.entries.len());
+        for (installation, _) in &state.entries {
+            if accepted.binary_search(installation).is_err() {
+                removed.push(*installation).expect("bounded entries");
+            }
+        }
+        for installation in &removed {
+            state.entries.remove(installation);
+        }
+        !removed.is_empty() && state.announced
+    }
+    /// Mark the forge connected; whether this is the first, which announces everything held.
+    pub fn connected(&mut self, forge: u16) -> bool {
+        let Some(state) = self.forges.get_mut(&forge) else { return false };
+        !core::mem::replace(&mut state.announced, true)
     }
     /// Install identity state before the component supplies its tokens.
     pub fn keep(&mut self, identity: &settings::Identity, installations: u32) {

@@ -39,6 +39,7 @@ mod follows;
 mod forgejo;
 mod gallery;
 mod github;
+mod github_setup;
 mod goals;
 mod granted;
 mod identity;
