@@ -1,4 +1,4 @@
-Contract: what a spawned tree may reach, how io admits a reach and how each backend enforces it or refuses it; temper's confined commands, every service that runs a command it does not trust, and the operators who read `Unenforced`'s words depend on it.
+Contract: what a spawned tree may reach, how io admits a reach, which backend enforces it and why a spawn with one fails; temper's confined commands, every service that runs a command it does not trust, and the operators who read `Unenforced`'s words depend on it.
 
 # A spawn's reach
 
@@ -32,9 +32,8 @@ carry the same value. The rest of a spawn is the area's map,
     capabilities.
   - **Descriptors:** the child holds 0, 1 and 2 and the descriptors its
     table names, and no other. A descriptor opened before the
-    restriction keeps its access whatever the reach says, so the helper
-    closes every one the spawn does not name, not only those the service
-    marked close-on-exec.
+    restriction keeps its access whatever the reach says, so none the
+    spawn does not name is left open.
   - **The network** is not a reach's yet: the tree reaches what the
     service does.
 - **A rule** names a path beneath a root the service holds, resolved as
@@ -85,16 +84,23 @@ carry the same value. The rest of a spawn is the area's map,
   pipe's 64 KiB whole. A spawn without a reach keeps no such bound.
 - **Who enforces it.** Each backend enforces a reach whole or refuses
   the spawn, never running it with less: Linux's ring and its readiness
-  backend through the helper, a run of the service's own executable that
-  restricts itself and then executes the command; macOS refuses every
+  backend through the helper, as [runtime's `reach.md`](../reach.md)
+  says; macOS refuses every
   spawn with a reach, `Unsupported`; the simulator hands it to the
   machine, which refuses it as the kernel would or plays it. io maps a
   backend's `kernel::Error::Reach(u)` to its own `Error::Reach(u)`,
   unchanged, then answers `Closed`. A spawn alone (`SpawnAlone`) carries
   a reach as any spawn does.
-- **Whether a machine can restrict a tree** is the startup check's: it
-  spawns a restricted child, and answers the `Unenforced` a reach would
-  meet, or that it can.
+- **Why a reached spawn fails,** each an `Unenforced`: `Bounds`, past
+  io's bounds; `Unsupported`, a system that enforces no reach (macOS);
+  `Absent`, a kernel without Landlock (`ENOSYS`); `Disabled`, Landlock
+  built but not enabled (`EOPNOTSUPP`); `Abi { found, needs }`, a kernel
+  ABI below the reach's; `Rule { index, errno }`, a rule that fails;
+  `Restrict { errno }`, any other error the kernel answers in reading
+  its ABI, or in making or entering the domain; `Helper`, an executable that never ran the
+  helper's dispatch.
+- **Whether a machine can restrict a tree** is the shell's startup
+  check, in [runtime's `reach.md`](../reach.md).
 - **Its words.** `Unenforced`'s `Display` says what is missing and what
   an operator can do about it: run Linux 6.12 or later, built with
   Landlock; add `landlock` to the boot's `lsm=`; let a container's

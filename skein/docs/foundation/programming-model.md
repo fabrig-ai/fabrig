@@ -106,7 +106,7 @@ The sketch shows the main flow only. What it leaves out:
   no cap: a step's push into them cannot fail, and nothing waits for room
   there. Room is checked where a queue meets the outside: io takes a
   request while the kernel's submission queue can hold what it makes and
-  while io can hold a refusal (io's `takes`: ../design/runtime/io/README.md, 2), and whatever does
+  while io can hold a refusal (io's `takes`: ../design/runtime/io/README.md), and whatever does
   not fit waits for the next iteration. New work from outside waits at
   the root's watermark instead (7.1).
 - **The order within a stage.** A stage first drains its layer's ready
@@ -1077,8 +1077,7 @@ trait. A private supertrait seals `Field`; its implementations for integers,
 helpers. Outside `skein-codec`, only generated code implements `Record`,
 and nothing implements `Field`.
 `tests/boundary/tests/repository/codec_impls.rs` refuses a hand-written implementation
-of either outside the crate (skein's ../design/data/codec/README.md,
-sections 1 and 4).
+of either outside the crate (skein's ../design/data/codec/README.md).
 
 The helpers and generated code keep 10.1's guarantees: bounded execution,
 checked arithmetic, no panic a peer can trigger, no hidden state. The

@@ -1,13 +1,11 @@
-Contract: how `skein-shell`'s Linux backends enforce a spawn's reach: what a reached command may touch, what it inherits, and that it never runs with less. Every service that starts a command under a reach relies on it.
+Contract: how `skein-shell`'s Linux backends and the helper enforce a spawn's reach; every service that starts a command under a reach relies on it.
 
 # The kernel boundary: a reach and its helper
 
-A reach is io's: Landlock rules beneath roots a spawn names, at a
-Landlock ABI, with io's bounds on them and the reasons a spawn fails
-(`Reach`, `Unenforced`, in `skein-io`'s kernel records; see
-[io's map](io/README.md)). This document is how the backend enforces
-one. The ring and the readiness backend on Linux share it, as they share
-the rest of a spawn.
+A reach is io's: what a spawned tree may reach, how io admits it, and
+the reasons a spawn with one fails are [io's `reach.md`](io/reach.md).
+This document is how the backend enforces one. The ring and the
+readiness backend on Linux share it, as they share the rest of a spawn.
 
 ## The helper
 
@@ -21,11 +19,8 @@ the rest of a spawn.
   process is a helper and never returns into `main`.
   `Kernel::set_helper` names another executable whose `main` does the
   same, as a test binary names a fixture of its suite.
-- **Never with less.** A spawn whose reach the backend cannot enforce
-  fails `Reach(Unenforced)` before anything is spawned, or once the
-  helper has said why, and never runs unrestricted. A service that
-  needs the helper and leaves its dispatch out has every reached spawn
-  fail `Reach(Helper)`. macOS fails every reached spawn, `Unsupported`.
+- **A missing dispatch:** a service that needs the helper and leaves its
+  dispatch out has every reached spawn fail `Reach(Helper)`.
 - **The helper's own descriptors and layouts** (the spec it reads and
   the report it writes) are private to the one executable, and no
   contract.
@@ -34,20 +29,17 @@ the rest of a spawn.
 
 1. **The ABI.** The backend reads the kernel's Landlock ABI once, at its
    first reach (`landlock_create_ruleset` with
-   `LANDLOCK_CREATE_RULESET_VERSION`): `ENOSYS` is `Absent`,
-   `EOPNOTSUPP` is `Disabled`, any other error `Restrict { errno }`, and
-   an ABI below the reach's fails the spawn, `Abi { found, needs }`.
+   `LANDLOCK_CREATE_RULESET_VERSION`), and answers what it finds by io's
+   reasons: `Absent`, `Disabled`, `Restrict { errno }` or
+   `Abi { found, needs }`.
 2. **The domain,** built in the service, where a failure is its own to
-   answer. It creates a ruleset that handles every file-system right of
-   ABI 6 and scopes signals and abstract Unix sockets
-   (`LANDLOCK_SCOPE_SIGNAL`, `LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET`), and
-   no network right. For each rule in order, it opens the rule's path
-   beneath its root (`openat2`, `O_PATH | O_CLOEXEC`, `RESOLVE_BENEATH
-   | RESOLVE_NO_MAGICLINKS`, the root itself for an empty path), adds it
-   (`LANDLOCK_RULE_PATH_BENEATH`) with its rights, or with those of them
-   a file can have where it opened no directory, skipping it where none
-   remain, and closes it. A rule that fails, opened or added, fails the
-   spawn, `Rule { index, errno }`, and nothing is spawned.
+   answer. It creates a ruleset handling what io says every reach holds
+   (`LANDLOCK_SCOPE_SIGNAL`, `LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET`), its
+   failure `Restrict { errno }`. For each rule in order, it opens the
+   rule's path as io resolves it (`openat2`, `O_PATH | O_CLOEXEC`), adds
+   it (`LANDLOCK_RULE_PATH_BENEATH`) with the rights io gives it, and
+   closes it; a rule that fails, opened or added, fails the spawn as io
+   says, and nothing is spawned.
 3. **The spec:** the command's program, its arguments, its environment
    and the child descriptors its table names, written whole into a pipe
    before the spawn, at most 64 KiB, the pipe's capacity raised to hold
@@ -64,13 +56,14 @@ the rest of a spawn.
    and closes it; sets `no_new_privs` (`PR_SET_NO_NEW_PRIVS`);
    restricts itself (`landlock_restrict_self` with the ruleset) and
    closes the ruleset; closes every descriptor but 0, 1, 2, those the
-   spec names and the report (`close_range` over each gap); writes
-   `Restricted` on the report; marks the report close-on-exec; and
-   executes the command (`execve`, the spec's program as its path and
-   its first argument, with the spec's environment). A step that fails
-   writes one record, its stage (`Restrict` up to writing `Restricted`,
-   `Command` for marking the report or the `execve`) and the error
-   number, and exits 127.
+   spec names and the report (`close_range` over each gap), not only
+   those the service marked close-on-exec; writes `Restricted` on the
+   report; marks the report close-on-exec; and executes the command
+   (`execve`, the spec's program as its path and its first argument,
+   with the spec's environment). A step that fails writes one record,
+   its stage (`Restrict` up to writing `Restricted`, `Command` for
+   marking the report or the `execve`) and the error number, and exits
+   127.
 6. **The backend reads the report to its end,** and answers:
    `Restricted` then end of file is `Spawned`; `Restricted` then a
    `Command` record is the error a spawn without a reach answers for that
@@ -81,11 +74,10 @@ the rest of a spawn.
    child's `exec`, so a reached spawn holds the loop for the helper's
    start, a few system calls and an `execve`.
 
-The command so starts in the domain from its first instruction, with
-nothing open but what the spawn named, and every process it starts
-inherits the domain and `no_new_privs`. A restricted service that spawns
-with a reach of its own stacks a second domain beneath the one it is in,
-which Landlock allows a process with `no_new_privs`.
+The command so starts in the domain, with nothing open but what the
+spawn named. A restricted service that spawns with a reach of its own
+stacks a second domain beneath the one it is in, which Landlock allows a
+process with `no_new_privs`.
 
 ## The startup check
 

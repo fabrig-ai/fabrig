@@ -23,6 +23,7 @@ What skein's browser parts design ("The browser parts", the web README, and its 
 - Question: whether a disclosure folds only at a new entry and at back or forward, not when a step replaces the address while a person reads it (web README).
 - Question: what right-to-left languages ask of the elements, `skein-ui.css` and scenes, beyond `<html lang>` and the phrasebook (web README).
 - Question: whether, and for how long, a server keeps the previous digest directory, so a tab opened on one bundle still finds its pictures and files once the server serves another (web README).
+- Question: with a worker and compressed forms, the bundle's loader asks for each module's `NAME.gz` by its own address, which a static host answers but neither skein's example server nor temper's engine server does: should the loader stop asking for it, or should the servers answer it? (bundle.md, as the browser parts' conversion left it.)
 
 ## The playground
 

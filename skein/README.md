@@ -46,10 +46,10 @@ skein also holds the foundation that every tree of fabrig follows.
   how code is written, in skein and in everything built on it;
   [`testing-strategy.md`](docs/foundation/testing-strategy.md): how it
   is tested; [`notes.md`](docs/foundation/notes.md): what is still open.
-- [`docs/design/README.md`](docs/design/README.md): the parts, each with
-  its design, and their crates.
-- [`docs/design/examples.md`](docs/design/examples.md): the example
-  services, and how a service is built on skein.
+- [`docs/design/README.md`](docs/design/README.md): skein's map, with a
+  line for each area's map.
+- [`docs/design/testing/README.md`](docs/design/testing/README.md): the
+  example services, and how a service is built on skein.
 
 Before changing code, read [`AGENTS.md`](AGENTS.md).
 
