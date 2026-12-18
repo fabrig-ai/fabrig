@@ -58,6 +58,8 @@ pub(super) struct Walk {
     change: Option<u64>,
     wake: Option<Time>,
     landing: Cell<Option<(u64, bool)>>,
+    complete: Cell<Option<(u64, bool)>>,
+    answered: Cell<(usize, bool)>,
 }
 impl Walk {
     pub fn new(store: Rc<RefCell<Store>>, revoke: bool) -> Self {
@@ -70,10 +72,17 @@ impl Walk {
             change: None,
             wake: None,
             landing: Cell::new(None),
+            complete: Cell::new(None),
+            answered: Cell::new((0, false)),
         }
     }
     pub fn ready(&self, caller: &Caller, visitor: &Visitor) -> bool {
-        if caller.answers.iter().any(|answer| answer.exit != skein_io::kernel::Exit::Code(0)) {
+        // Asked at every step: judge each new answer once.
+        let (seen, failed) = self.answered.get();
+        let failed =
+            failed || caller.answers[seen..].iter().any(|answer| answer.exit != skein_io::kernel::Exit::Code(0));
+        self.answered.set((caller.answers.len(), failed));
+        if failed {
             return true;
         }
         match self.stage {
@@ -110,7 +119,19 @@ impl Walk {
         self.landing.set(Some((store.applied, landed)));
         landed
     }
+    // The referee asks at every step: read the store's rows again only when a commit has changed them.
     fn landing_complete(&self) -> bool {
+        let applied = self.store.borrow().applied;
+        if let Some((at, complete)) = self.complete.get()
+            && at == applied
+        {
+            return complete;
+        }
+        let complete = self.landing_ended();
+        self.complete.set(Some((applied, complete)));
+        complete
+    }
+    fn landing_ended(&self) -> bool {
         if !self.landed() {
             return false;
         }
