@@ -58,6 +58,17 @@ impl D {
         paths
     }
 
+    /// The paths of the files on main of the fake Forgejo's repository `full`, in the order its commits added them
+    /// (those of one commit by name).
+    #[must_use]
+    pub fn forgejo_added(&self, full: &str) -> Vec<String> {
+        self.world
+            .forgejo_added(full.as_bytes())
+            .iter()
+            .map(|path| String::from_utf8_lossy(path).into_owned())
+            .collect()
+    }
+
     /// The content of the file on main of the fake Forgejo's repository `full`.
     #[must_use]
     pub fn forgejo_file(&self, full: &str, path: &str) -> Option<Vec<u8>> {

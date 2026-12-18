@@ -442,21 +442,6 @@ fn create_files(player: &Player, org: &[u8], repository: &[u8]) -> Files {
     }
     found
 }
-fn ask(service: &mut crate::Service, number: u64) {
-    ask_copy(service, number, false);
-}
-fn ask_copy(service: &mut crate::Service, number: u64, playground: bool) {
-    ask_first(
-        service,
-        number,
-        domain::SetUpFirst::Empty {
-            playground,
-            sample: false,
-            org: if playground { b"playground".as_slice().into() } else { b"work".as_slice().into() },
-            repository: if playground { b"widget".as_slice().into() } else { b"hello".as_slice().into() },
-        },
-    );
-}
 fn ask_first(service: &mut crate::Service, number: u64, first: domain::SetUpFirst) {
     let engine = service.engine.as_mut().unwrap();
     engine.step(root::Event::Forge(Box::new(domain::Event::Connection {
@@ -500,82 +485,6 @@ fn read_handover(service: &mut crate::Service) {
 // forge's README, resumed after a refused file) is skein's: skein/tests/forge/setup's create stories and
 // skein-forge-setup's create tests. temper's part is the plans it starts, their files, and what it makes of
 // their ends.
-#[test]
-fn reconcile_then_create_then_connect_makes_the_first_repository_and_bot_workflow() {
-    let mut service = configured();
-    ask(&mut service, 91);
-    let mut player = Player::new();
-    player.settle(&mut service);
-    let engine = service.engine.as_ref().unwrap();
-    assert!(!failed(engine), "{:?}: {:?}", engine.domain.forge_connection(1), player.plans);
-    assert_eq!(engine.domain.forges().rows[0].first.as_ref().unwrap().state, domain::FirstState::Made { id: 1 });
-    assert!(connected(engine));
-    let (mut reconcile, mut create) = (None, None);
-    for (at, plan) in player.plans.iter().enumerate() {
-        if let host::Plan::Reconcile { forge: 1, .. } = plan {
-            reconcile = reconcile.or(Some(at));
-        }
-        if let host::Plan::Create { .. } = plan {
-            create = create.or(Some(at));
-        }
-    }
-    assert!(reconcile.unwrap() < create.unwrap(), "reconcile before create: {:?}", player.plans);
-    let files = create_files(&player, b"work", b"hello");
-    assert_eq!(
-        files.as_slice(),
-        &[(Box::from(temper_forge_setup::STARTER_PATH), temper_forge_setup::starter_workflow(b"temper-host").unwrap())]
-    );
-}
-#[test]
-fn no_first_intent_reconciles_and_connects_without_create() {
-    let mut service = configured();
-    lifecycle::started(service.engine.as_mut().unwrap(), 1);
-    read_handover(&mut service);
-    let mut player = Player::new();
-    player.settle(&mut service);
-    assert!(service.engine.as_ref().unwrap().domain.forges().rows[0].first.is_none());
-    assert!(player.created().is_empty(), "no Create: {:?}", player.plans);
-    assert!(connected(service.engine.as_ref().unwrap()));
-}
-#[test]
-fn a_file_stop_names_the_step_and_a_second_ask_finishes_once() {
-    let mut service = configured();
-    ask(&mut service, 91);
-    let mut player = Player::new();
-    player.create = Some(reconcile::Failure {
-        forge: 1,
-        step: reconcile::Stage::File,
-        subject: Box::from(temper_forge_setup::STARTER_PATH),
-        why: reconcile::Why::Refused(413),
-    });
-    player.settle(&mut service);
-    let engine = service.engine.as_ref().unwrap();
-    assert!(engine.forge.starts.is_empty());
-    assert_eq!(
-        engine.domain.forges().rows[0].first.as_ref().unwrap().state,
-        domain::FirstState::Failed { step: domain::CreateStep::File }
-    );
-    assert_eq!(
-        engine.domain.forge_connection(1),
-        domain::Connection::SetUpFailed { why: b"making work/hello: File (Refused(413))".as_slice().into() }
-    );
-    player.create = None;
-    ask(&mut service, 93);
-    let mut again = Player::new();
-    again.settle(&mut service);
-    assert_eq!(
-        service.engine.as_ref().unwrap().domain.forges().rows[0].first.as_ref().unwrap().state,
-        domain::FirstState::Made { id: 1 },
-        "{:?}",
-        service.engine.as_ref().unwrap().domain.forge_connection(1)
-    );
-    assert!(connected(service.engine.as_ref().unwrap()));
-    // The second ask makes the same repository with the same files; the plan resumes past the forge's README.
-    assert_eq!(
-        create_files(&again, b"work", b"hello").as_slice(),
-        &[(Box::from(temper_forge_setup::STARTER_PATH), temper_forge_setup::starter_workflow(b"temper-host").unwrap())]
-    );
-}
 
 fn root_turn(engine: &mut crate::engine::Engine) {
     // These asks enter at the setup routing seam; the root's application
@@ -619,58 +528,6 @@ fn failed(engine: &crate::engine::Engine) -> bool {
 }
 
 #[test]
-fn playground_create_copies_the_fake_source_beside_the_starter_and_keeps_forgejos_readme() {
-    let mut service = configured();
-    ask_copy(&mut service, 91, true);
-    let mut player = Player::new();
-    player.settle(&mut service);
-    let engine = service.engine.as_ref().unwrap();
-    assert!(connected(engine), "{:?}", engine.domain.forge_connection(1));
-    assert!(engine.domain.forges().rows[0].first.as_ref().unwrap().playground);
-    assert_eq!(
-        create_files(&player, b"playground", b"widget").as_slice(),
-        &[
-            (
-                Box::from(temper_forge_setup::STARTER_PATH),
-                temper_forge_setup::starter_workflow(b"temper-host").unwrap()
-            ),
-            (Box::from(temper_forge_setup::PLAYGROUND_PATH), Box::from(temper_forge_setup::PLAYGROUND_MAIN)),
-        ]
-    );
-}
-
-#[test]
-fn sample_create_commits_hello_tests_and_workflow_in_order_after_forgejos_readme() {
-    let mut service = configured();
-    ask_first(
-        &mut service,
-        91,
-        domain::SetUpFirst::Empty {
-            org: b"work".as_slice().into(),
-            repository: b"hello".as_slice().into(),
-            playground: false,
-            sample: true,
-        },
-    );
-    let mut player = Player::new();
-    player.settle(&mut service);
-    let engine = service.engine.as_ref().unwrap();
-    assert!(connected(engine), "{:?}", engine.domain.forge_connection(1));
-    let first = engine.domain.forges().rows[0].first.clone().unwrap();
-    assert_eq!(first.state, domain::FirstState::Made { id: 1 });
-    assert!(first.sample);
-    // The plan commits its files in order, each with its "Add" message, after the forge's README (skein's).
-    assert_eq!(
-        create_files(&player, b"work", b"hello").as_slice(),
-        &[
-            (Box::from(temper_forge_setup::SAMPLE_HELLO_PATH), Box::from(temper_forge_setup::SAMPLE_HELLO)),
-            (Box::from(temper_forge_setup::SAMPLE_TEST_PATH), Box::from(temper_forge_setup::SAMPLE_TEST)),
-            (Box::from(temper_forge_setup::STARTER_PATH), temper_forge_setup::sample_workflow(b"temper-host").unwrap()),
-        ]
-    );
-}
-
-#[test]
 fn playground_takes_precedence_over_sample_in_create() {
     let mut service = configured();
     ask_first(
@@ -701,39 +558,6 @@ fn playground_takes_precedence_over_sample_in_create() {
 
 #[path = "setup_making.rs"]
 mod making_tests;
-
-#[test]
-fn deferred_setups_connect_without_create_or_a_first_repository() {
-    for (first, starts_with) in [
-        (domain::SetUpFirst::Nothing, domain::StartsWith::Nothing),
-        (
-            domain::SetUpFirst::Copies {
-                addresses: Box::new([Box::from(b"https://source.example/owner/repo".as_slice())]),
-            },
-            domain::StartsWith::Copies {
-                addresses: Box::new([Box::from(b"https://source.example/owner/repo".as_slice())]),
-            },
-        ),
-    ] {
-        let mut service = configured();
-        let mut record = runtime_record(domain::Kind::Forgejo, domain::Mode::Owned);
-        record.number = 1;
-        let engine = service.engine.as_mut().unwrap();
-        engine.step(root::Event::Forge(Box::new(domain::Event::Restore { record: domain::Stored::Forge(record) })));
-        {
-            ask_first(&mut service, 91, first.clone());
-            let mut player = Player::new();
-            player.settle(&mut service);
-            let engine = service.engine.as_ref().unwrap();
-            let row = engine.domain.forges().rows[0].clone();
-            assert!(connected(engine));
-            assert_eq!(row.first, None);
-            assert_eq!(row.starts_with, starts_with);
-            assert!(engine.setup.core.runs().is_empty());
-            assert!(player.created().is_empty(), "no Create: {:?}", player.plans);
-        }
-    }
-}
 
 #[path = "setup_places.rs"]
 mod places_tests;
