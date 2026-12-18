@@ -302,7 +302,7 @@ struct SeedRecording {
 
 #[test]
 fn tool_output_seed_exercises_capture_and_read_windows() {
-    use crate::offline::{BENCHMARK_TREE, SMITH_TREE, catalogue_tree};
+    use crate::offline::{BENCHMARK_TREE, WORKSPACE_TREE, catalogue_tree};
     use smith_bench::files::Files;
     use smith_bench::testing::task::validate_suite_with;
     use std::path::Path;
@@ -324,7 +324,7 @@ fn tool_output_seed_exercises_capture_and_read_windows() {
         "the seed script changed; record its exit and stdout again"
     );
 
-    let packages = smith_bench::Packages::read_with(&tree, Path::new(SMITH_TREE)).expect("staged packages");
+    let packages = smith_bench::Packages::read_with(&tree, Path::new(WORKSPACE_TREE)).expect("staged packages");
     let catalogue = smith_bench::catalogue_with(&tree, &task, &packages).expect("frozen catalogue");
     let agents = root.join("agents");
     let models = smith_bench::read_model_tiers_with(&tree, &agents.join("models.toml")).expect("tiers");

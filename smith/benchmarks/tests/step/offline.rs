@@ -356,7 +356,7 @@ fn a_comparison_deadline_at_the_run_defaults_is_refused() {
 }
 
 pub(super) const BENCHMARK_TREE: &str = "/benchmarks";
-pub(super) const SMITH_TREE: &str = "/";
+pub(super) const WORKSPACE_TREE: &str = "/";
 
 /// Lay the package's task, pin and recording inputs, then a manifest for each package the authored catalogue guards.
 /// All harness reads below run against this scratch tree.
@@ -371,7 +371,7 @@ pub(super) fn catalogue_tree(paths: &[&str]) -> Tree {
         lay_input(&benchmark, path, &mut items);
     }
     let tree = Tree::new(&items);
-    stage_authored_packages(&tree, &Path::new(BENCHMARK_TREE).join("tasks"), Path::new(SMITH_TREE))
+    stage_authored_packages(&tree, &Path::new(BENCHMARK_TREE).join("tasks"), Path::new(WORKSPACE_TREE))
         .expect("authored guard packages");
     tree
 }
