@@ -590,16 +590,6 @@ fn paste_connects(pem: Secret, bundle: Secret) {
     advance(service.engine.as_mut().unwrap());
     assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind, Kind::Reconcile);
 }
-// Use the fake's HTTP face, preserving its installation table across paste,
-// reconcile and accept; every request still crosses the real setup codecs.
-pub(super) fn github_reply(service: &mut crate::Service, face: &mut Face, github: &mut skein_forge_kit::github::Fake) {
-    face.sent(service);
-    let wall = service.engine.as_ref().unwrap().env.wall;
-    let reply = github.serve(&face.wire.received, wall);
-    face.wire.write(&reply);
-    face.settle(service);
-}
-
 #[test]
 fn a_changed_digest_writes_nothing_logs_the_reason_and_erases_after_root_decides() {
     let mut service = service(8, Duration::from_secs(3600));
