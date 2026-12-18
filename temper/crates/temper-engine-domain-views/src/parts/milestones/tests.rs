@@ -345,6 +345,6 @@ fn the_part_keeps_a_sixteen_goal_prefix_within_its_bytes() {
         forge::parts::milestone(None, &totals, &vec![(line, None); 17], None, None, None).expect("a milestone part");
     let part = decode(&encoded);
     assert!(encoded.len() <= usize::try_from(wire::MILESTONE_PART_BYTES).unwrap());
-    assert!(part.goals.len() > 0 && part.goals.len() < 16);
+    assert!(!part.goals.is_empty() && part.goals.len() < 16);
     assert_eq!(part.goals.len() + part.more, 17);
 }

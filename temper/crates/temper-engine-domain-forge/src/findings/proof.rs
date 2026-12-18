@@ -46,7 +46,7 @@ pub(super) fn filing(
     if proof == default {
         return Ok(ProofChoice { proof, why: None });
     }
-    if why.is_none() && false {
+    if why.is_none() {
         return Err(FindingRefusal::Words(bytes::concat(&[
             b"a proof other than ",
             kind_word(kind),

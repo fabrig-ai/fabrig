@@ -27,10 +27,13 @@ fn words(text: &str) -> FindingRefusal {
 }
 
 fn filing(kind: FindingKind, proof: Option<FindingProof>, why: Option<&str>) -> Result<ProofChoice, FindingRefusal> {
-    let call = FileFinding { kind, proof, proof_why: why.map(|why| why.as_bytes().into()), ..call() };
-    domain().prepare_file_finding(&LIMITS, Wall::from_nanos(1), Filer::Party(7), call).map(|write| {
-        write.row.proof.expect("a filed finding keeps its proof")
-    })
+    let proof_why = match why {
+        Some(why) => Some(why.as_bytes().into()),
+        None => None,
+    };
+    let call = FileFinding { kind, proof, proof_why, ..call() };
+    let write = domain().prepare_file_finding(&LIMITS, Wall::from_nanos(1), Filer::Party(7), call)?;
+    Ok(write.row.proof.expect("a filed finding keeps its proof"))
 }
 
 fn changing(kind: FindingKind, proof: FindingProof, why: &str) -> Result<Option<ProofChoice>, FindingRefusal> {
@@ -39,7 +42,8 @@ fn changing(kind: FindingKind, proof: FindingProof, why: &str) -> Result<Option<
     row.kind = kind;
     d.keep_finding_row(&LIMITS, row);
     let act = Triage::Proof(ProofAct { proof, why: why.as_bytes().into() });
-    d.prepare_triage_finding(Filer::Party(7), TriageFinding { project: 1, number: 1, act }).map(|write| write.row.proof)
+    let write = d.prepare_triage_finding(Filer::Party(7), TriageFinding { project: 1, number: 1, act })?;
+    Ok(write.row.proof)
 }
 
 #[test]
@@ -61,7 +65,7 @@ fn filing_takes_exactly_the_proofs_of_the_kind_and_a_departure_takes_a_why() {
             assert_eq!(filing(kind, Some(proof), None), expected, "{kind:?} by {proof:?}");
             // A why that sits with the default proof is dropped; one that departs is kept.
             if let Ok(choice) = filing(kind, Some(proof), Some("a reason")) {
-                let kept = (proof != default).then(|| b"a reason".as_slice().into());
+                let kept = if proof == default { None } else { Some(b"a reason".as_slice().into()) };
                 assert_eq!(choice, ProofChoice { proof, why: kept }, "{kind:?} by {proof:?} with a why");
             }
         }

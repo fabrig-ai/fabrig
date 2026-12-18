@@ -2,7 +2,7 @@
 //! A port of `findings/proof.rs`'s `filing_records_and_shows_the_named_or_default_proof`; the kind and proof
 //! matrix is `temper-engine-domain-forge`'s step test (`findings::proof`).
 use temper_engine_kit::{Act, Ask, CHAT, FindingKind::Qa, FindingProof::Person, FindingProof::Test};
-use temper_engine_kit::{Who, deploy, file_call, shown_proof, show_call};
+use temper_engine_kit::{Who, deploy, file_call, show_call, shown_proof};
 
 #[test]
 fn filing_shows_the_named_or_default_proof() {
