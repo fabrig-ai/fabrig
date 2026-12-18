@@ -39,6 +39,12 @@ impl D {
     pub(crate) fn calling(&mut self, run: &engine::Assignment, tools: Vec<Tool>) {
         for tool in tools {
             let number = self.call_number();
+            // A read of the deployment has no `CallAnswer`: it is told as facts (`asking.rs`).
+            if matches!(tool, Tool::See { .. }) {
+                let answer = self.world.scripted_see(run, number, tool);
+                self.reads.push(crate::Facts::of(&answer));
+                continue;
+            }
             let answer = self.world.scripted_call(run, number, tool.clone());
             self.called.push(Called { task: run.task, tool, answer });
         }

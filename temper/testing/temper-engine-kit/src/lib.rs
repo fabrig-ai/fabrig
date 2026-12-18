@@ -21,6 +21,7 @@ use temper_engine_service_vocabulary::limits::land_bound;
 mod accepts;
 mod agents;
 mod approval;
+mod asking;
 mod authority;
 mod calls;
 mod cancel;
@@ -59,6 +60,7 @@ mod ways;
 mod words;
 mod written;
 
+pub use asking::{Facts, Member, Repository};
 pub use authority::Allow;
 pub use calls::{Called, ChatDocument};
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
@@ -153,6 +155,8 @@ pub struct D {
     granted: Vec<Granted>,
     /// The host calls the runs made by `Act::Call`.
     called: Vec<Called>,
+    /// The facts the runs' reads were told, by `Act::Call` of a `See`.
+    reads: Vec<Facts>,
     /// The way the next follow offered starts its changes in.
     follow_way: Option<Box<[u8]>>,
 }
@@ -329,6 +333,7 @@ impl D {
             steered: Vec::new(),
             granted: Vec::new(),
             called: Vec::new(),
+            reads: Vec::new(),
             follow_way: None,
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
