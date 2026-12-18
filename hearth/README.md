@@ -35,8 +35,8 @@ if the new one fails.
 
 ## Start here
 
-- [`docs/design/README.md`](docs/design/README.md): the overview; its
-  section 2 is the reading order, its section 3 the milestones.
+- [`docs/design/README.md`](docs/design/README.md): the tree's map,
+  with a line and a link for each area's map.
 - skein's foundation, which hearth follows:
   [`programming-model.md`](../skein/docs/foundation/programming-model.md),
   [`testing-strategy.md`](../skein/docs/foundation/testing-strategy.md) and

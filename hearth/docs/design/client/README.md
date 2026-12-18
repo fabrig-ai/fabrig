@@ -93,6 +93,17 @@ engine) are unbuilt and listed in [`unbuilt.md`](unbuilt.md).
   reboot is a redial, and the hello after it tells what held.
 - Agents only read: facts, events and telemetry are reads, and the
   engine's orders the only writes; `shell` stays local and read-only.
+- Standalone mode follows a desired revision set locally, a commit or a
+  branch to follow, with `trial: auto|manual`, so a laptop reboots into a
+  new slot only when its user chooses.
+- A failed pass falls in one of three classes: a configuration error
+  waits for another commit; an operational failure (git, a resolution, a
+  fetch) is retried with backoff; an output that failed to build, verify
+  or hold is refused.
+- Refusals are keyed by the prepare key (output, slot parts and
+  generations), never the output alone, so a new secret or identity
+  tries again; a corrupt layer is built again, not refused; the client
+  can clear a refusal.
 
 ## In the code
 

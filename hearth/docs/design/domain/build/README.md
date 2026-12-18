@@ -73,6 +73,8 @@ built is in [`unbuilt.md`](unbuilt.md).
   decides, not the builder's; os ran the host's with `--root`.
 - Reconcile from the previous packages layer by default, with periodic scratch builds to
   bound its history: designed, not built; scratch alone today.
+- Each step runs in a sandbox of its own namespaces, with no network but the fetch's: an
+  mmdebstrap chroot doesn't contain code nobody reviewed.
 - Tools are protocol machines, an argument vector down and typed events up, tested against
   recordings of real runs; the domain never sees a tool's text.
 - Reproducibility is deferred: it is trust, not function. Kept from day one so it can be
@@ -80,7 +82,8 @@ built is in [`unbuilt.md`](unbuilt.md).
   or secret, and are trusted per plane.
 - Artifacts (a command's outputs from a build environment, sources and declared inputs) are
   the second recipe, on the same machinery: keys, fetch, sandboxes, tree helper, records,
-  pins. Not built.
+  pins. Not built. A build environment is a target with no host: its output is only a
+  sandbox's root, never an nspawn container.
 
 ## In the code
 

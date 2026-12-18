@@ -100,6 +100,10 @@ cache files.
 - The scan pages each directory, so a store of any size opens in bounded
   memory.
 - No eviction to make room: a full store refuses; collection is to come.
+- The builder's subordinate range starts at 262144, 65536 ids long:
+  clear of systemd-nspawn's automatic range and the fleet's containers'.
+- A layer is made durable (`syncfs`) before its record, as the freeze's
+  last step, so no record names a layer a power cut lost.
 
 ## In the code
 

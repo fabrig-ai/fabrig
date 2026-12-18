@@ -52,6 +52,7 @@ The format people and agents write a fleet's repository in: which machines exist
 - Secrets are written into the slot at prepare, never into an output; rotating one prepares a new slot of the same output.
 - Software is fetched by digest and pinned with its version in `task.json`, so a bump is one reviewed change.
 - Persistent owners take fixed ids, since a postinst or sysusers would renumber them when the packages layer is rebuilt.
+- Users a package makes (`postfix`) are declared by the task that installs it, so render knows them and the activator can check they exist at prepare.
 - Data lives in per-class subvolumes, bound at each program's default path, so no program is configured for it and a snapshot is atomic across a class.
 - Escape hatches are ordered fragments, each its own `sh -eu` script, so an error names its task and nothing leaks between them.
 - What the format does not build yet is refused at its key rather than ignored.
