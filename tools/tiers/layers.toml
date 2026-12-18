@@ -224,7 +224,6 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "temper-client-walk-world::committed_scripts" = "step" # Walk reader and script join on committed files, without a world.
 "temper-client-walk::suite" = "end-to-end" # Shipped walk tool's command-line table.
 "temper-client-world::bounds" = "system" # Engine and client protocol against the shipped presets.
-"temper-client-world::live_text" = "system"
 "temper-client-world::suite" = "system"
 "temper-codec-sweeps-world::suite" = "step"
 "temper-codecs-world::suite" = "step"
