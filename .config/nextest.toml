@@ -177,7 +177,6 @@ default-filter = """
       | test(=forge_routes::catch_ups::a_missing_merge_kind_or_authority_is_logged_once_per_tip_without_a_hold)
       | test(=forge_routes::catch_ups::a_sibling_landing_into_the_parent_catches_up_the_childs_branch)
       | test(=forge_routes::catch_ups::jig_refusing_room_leaves_no_hold_and_the_next_tip_asks_again)
-      | test(=forge_routes::catch_ups::landing_makes_a_catch_up_that_merges_into_the_held_branch)
       | test(=forge_routes::catch_ups::restart_reads_the_base_and_keeps_a_tip_already_attempted)
       | test(=forge_routes::catch_ups::the_holder_with_a_live_closer_is_not_caught_up)
       | test(=forge_routes::change_tool::handed_branches_keep_explicit_titles_and_fit_only_the_forge_bound)

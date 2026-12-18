@@ -22,6 +22,7 @@ mod agents;
 mod approval;
 mod branches;
 mod cancel;
+mod catch_up;
 mod ci;
 mod conflict;
 mod forgejo;
@@ -34,6 +35,7 @@ mod questions;
 mod script;
 mod words;
 
+pub use catch_up::{HELD, PLAIN, deploy_catching_up};
 pub use github::{App, Browser, ForgeView};
 pub use jig_domain_contract::settings::Budgets;
 pub use link::{LinkAccountAnswer, LinkRefusal, Person};

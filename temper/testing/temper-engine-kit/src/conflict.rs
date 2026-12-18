@@ -49,7 +49,8 @@ impl D {
         let world = &mut self.world;
         let merged = fake::merge_commit(&mut world.fake, &world.fake_env.limits, head, base, tree, b"Resolve merge")
             .expect("the merge has both parents");
-        world.worker_push(attempt, item, branch, merged, 2);
+        // The checkout pushes to its own branch: a catch-up's is not the goal branch it merges.
+        world.worker_push(attempt, item, item.push.as_deref().unwrap_or(branch), merged, 2);
     }
 
     /// The merge job settles the conflict by pushing a merge, unless the test told it to leave it.
