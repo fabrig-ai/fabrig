@@ -24,6 +24,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_forge_setup::local::{Admin, First, LocalFact, ReadAgain, Source, Trigger, Unread};
+use temper_engine_domain_forge_setup::making::{Fact as MakingFact, Row as MakingRow};
 use temper_engine_domain_forge_setup::setup::{Browser, Event, Facts, Forge as Fact, Limits, Request, Setup, Visit};
 use temper_engine_domain_forge_setup::{forgejo, installations::Change, local};
 use temper_protocol_records::Item;
@@ -47,6 +48,10 @@ type Tokens = Box<[(u16, Secret)]>;
 #[derive(Default)]
 struct Handover {
     content: Option<Secret>,
+    /// What the box's preparation leaves once the first read of it has found the file as it was.
+    later: Option<Secret>,
+    /// How many times the file has been read.
+    reads: u32,
     unreadable: Option<Unread>,
     removal: Option<i32>,
 }
@@ -100,6 +105,9 @@ pub struct ForgeSetup {
     handovers: BTreeMap<u16, Handover>,
     /// How many repositories the fake forge's seeding made, by forge: those the start adopts.
     seeded: BTreeMap<u16, u64>,
+    /// The local forges whose setup file names a sign-in: an owned forge restored with one reads its handover again
+    /// after its reconcile.
+    sign_ins: BTreeSet<u16>,
     /// The root has restored: the coordinator has been told so.
     restored: bool,
 }
@@ -247,6 +255,7 @@ impl ForgeSetup {
             started: BTreeSet::new(),
             handovers: BTreeMap::new(),
             seeded: BTreeMap::new(),
+            sign_ins: BTreeSet::new(),
             restored: false,
         }
     }
@@ -311,11 +320,38 @@ fn facts(world: &World) -> Facts {
                 .any(|item| github.record(number, item).is_some()),
             mark,
             local: local_fact(world, number),
-            making: None,
+            making: making_fact(world, number),
         };
         forges.insert(number, fact).expect("one fact per forge");
     }
     Facts { open: true, advancing: true, figure: 4, forges }
+}
+
+/// What the forge's rows ask, as the routing reads them off the root: its made row due for adoption, and its oldest
+/// waiting row with the starter its first commit holds.
+fn making_fact(world: &World, forge: u16) -> Option<MakingFact> {
+    let due = world.root.making_due(forge);
+    let next = world.root.next_making(forge).map(|row| {
+        let forges = world.root.forges();
+        let record =
+            forges.rows.iter().find(|record| record.number == row.key.forge).expect("making belongs to a kept forge");
+        let label = match &record.first {
+            Some(first) => first.label.as_ref(),
+            None => match record.mode {
+                forge_top::Mode::Owned | forge_top::Mode::Fake => b"temper-host".as_slice(),
+                forge_top::Mode::Managed | forge_top::Mode::Connected => b"docker".as_slice(),
+            },
+        };
+        let files = Box::new([host::File {
+            path: temper_forge_setup::STARTER_PATH.into(),
+            content: temper_forge_setup::starter_workflow(label).expect("admission checks the runner label"),
+        }]);
+        MakingRow { key: row.key.clone(), from: row.from.clone(), files }
+    });
+    if due.is_none() && next.is_none() {
+        return None;
+    }
+    Some(MakingFact { due, next })
 }
 
 /// What a local forge's start reads off the records and the root, when its step is due or an adoption is pending.
@@ -392,6 +428,15 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             {
                 world.setup.pasted.insert(number, *forge);
             }
+            // The adoption of a made repository names it by the forge's id: the world knows it by name.
+            if let forge_top::Event::MakingMade { key, id, .. } = event.as_ref()
+                && let Ok(id) = u32::try_from(*id)
+            {
+                let mut full = key.org.to_vec();
+                full.push(b'/');
+                full.extend_from_slice(&key.name);
+                world.located_names.insert(id, full.into());
+            }
             world.events.push_back(engine::Event::Forge(event));
         }
         Request::Setup { run, end } => {
@@ -459,6 +504,18 @@ fn down(world: &mut World, request: host::Request, todo: &mut VecDeque<Event>) {
         github.host.down(&github.env, &mut world.fake, request, &mut up);
         while let Some(event) = up.pop() {
             match event {
+                // The copy's mark is the row's: it is written once the root has kept it (`MakingCopied`).
+                HostEvent::Need { run, need: Need::Write { item: HostItem::Copying, .. } } => {
+                    todo.push_back(Event::Copying { run });
+                }
+                HostEvent::Need { run, need: Need::Read(HostItem::Copying) } => {
+                    let copying = match world.setup.setup.making_key(run) {
+                        Some(key) => world.root.making(key).is_some_and(|row| row.copying),
+                        None => false,
+                    };
+                    let answer = Answer::Read(copying.then(|| Secret::new(Box::from([1]))));
+                    downs.push_back(host::Request::Answer { run, answer });
+                }
                 HostEvent::Need { run, need } => {
                     let answer = answer(&mut world.setup, run, need);
                     downs.push_back(host::Request::Answer { run, answer });
@@ -472,7 +529,8 @@ fn down(world: &mut World, request: host::Request, todo: &mut VecDeque<Event>) {
                     todo.push_back(Event::Done { run, outcome });
                 }
                 HostEvent::Stop { run, failure } => todo.push_back(Event::Stop { run, failure }),
-                HostEvent::Said { .. } | HostEvent::Closed => {}
+                HostEvent::Said { run, words } => todo.push_back(Event::Said { run, words }),
+                HostEvent::Closed => {}
             }
         }
     }
@@ -516,12 +574,17 @@ fn answer(github: &mut ForgeSetup, run: Token, need: Need) -> Answer {
 
 impl ForgeSetup {
     /// The handover file's content, or why it is unreadable.
-    fn read_handover(&self, forge: u16) -> Result<Option<Secret>, Unread> {
-        let Some(file) = self.handovers.get(&forge) else { return Ok(None) };
-        match file.unreadable {
+    fn read_handover(&mut self, forge: u16) -> Result<Option<Secret>, Unread> {
+        let Some(file) = self.handovers.get_mut(&forge) else { return Ok(None) };
+        file.reads += 1;
+        let found = match file.unreadable {
             Some(why) => Err(why),
             None => Ok(file.content.clone()),
+        };
+        if let Some(prepared) = file.later.take() {
+            file.content = Some(prepared);
         }
+        found
     }
 
     /// The handover file is removed, or the errno the story set fails it with.
@@ -720,7 +783,12 @@ fn local_start(setup: &ForgeSetup, record: &forge_top::ForgeRecord) -> local::Lo
         // A newly asked owned group is prepared only at the box's started; the others at their own start.
         pending: !restored || record.mode != forge_top::Mode::Owned,
         restored,
-        read_again: ReadAgain::No,
+        // A box's owned forge whose setup file names a sign-in reads its handover again after its reconcile.
+        read_again: if !restored && record.mode == forge_top::Mode::Owned && setup.sign_ins.contains(&record.number) {
+            ReadAgain::AfterReconcile
+        } else {
+            ReadAgain::No
+        },
         handover: None,
         file: local::FileStep::Idle,
         first,
@@ -886,6 +954,13 @@ pub fn request(world: &mut World, request: engine::Request) {
         {
             drive(world, vec![Event::Welcome { forge, request, installation, account, login }]);
         }
+        engine::Request::MakingCopied { key } => {
+            if let Some(run) = world.setup.setup.making_run(&key) {
+                let mut todo = VecDeque::new();
+                down(world, host::Request::Answer { run, answer: Answer::Written }, &mut todo);
+                drive(world, todo.into());
+            }
+        }
         engine::Request::EraseCarried { number } => {
             world.setup.carried.remove(&number);
             if let Some(forge) = world.setup.pasted.remove(&number) {
@@ -1002,6 +1077,40 @@ impl World {
         u64::from(id)
     }
 
+    /// A public repository `name` of the user `owner` (made if there is none), holding `files` on main beside its
+    /// README: the address a copy of it names.
+    pub fn forgejo_public_repository(&mut self, owner: &[u8], name: &[u8], files: &[(&[u8], &[u8])]) -> Vec<u8> {
+        let user = match self.fake.user_named(owner) {
+            Some(user) => user.id,
+            None => self.forgejo_user(owner, false),
+        };
+        let mut full = owner.to_vec();
+        full.push(b'/');
+        full.extend_from_slice(name);
+        self.setup.repositories += 1;
+        let id = 1_000 + self.setup.repositories;
+        fake::create_repository(&mut self.fake, &self.fake_env.limits, id, &full, name, user)
+            .expect("a public repository of the fake forge");
+        let author = fake::Signature { name: owner.into(), email: b"source@example.invalid".as_slice().into() };
+        for (path, content) in files {
+            fake::create_file(
+                &mut self.fake,
+                &self.fake_env,
+                &full,
+                b"main",
+                path,
+                content,
+                b"Add file",
+                author.clone(),
+                user,
+            )
+            .expect("a file of the public repository");
+        }
+        let mut address = b"https://source.invalid/".to_vec();
+        address.extend_from_slice(&full);
+        address
+    }
+
     /// The user that owns the organization `name` of the fake Forgejo.
     #[must_use]
     pub fn forgejo_org_owner(&self, name: &[u8]) -> Option<u64> {
@@ -1078,6 +1187,24 @@ impl World {
     /// the forge is kept.
     pub fn start_locally(&mut self, forge: u16) {
         self.setup.local.insert(forge);
+    }
+
+    /// The forge's setup file names a sign-in, so its start reads the handover a second time after its reconcile. Told
+    /// before the forge is kept.
+    pub fn sign_in_named(&mut self, forge: u16) {
+        self.setup.sign_ins.insert(forge);
+    }
+
+    /// The box's preparation leaves `token` in the forge's handover file after the next read of it has found it as it
+    /// was.
+    pub fn handover_prepared_later(&mut self, forge: u16, token: &[u8]) {
+        self.setup.handovers.entry(forge).or_default().later = Some(Secret::new(Box::from(token)));
+    }
+
+    /// How many times the forge's handover file has been read.
+    #[must_use]
+    pub fn handover_reads(&self, forge: u16) -> u32 {
+        self.setup.handovers.get(&forge).map_or(0, |file| file.reads)
     }
 
     /// The forge's handover file holds the admin's token, or is not there.
