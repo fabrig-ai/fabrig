@@ -1261,6 +1261,19 @@ fn the_paste_field_decodes_to_the_secret_event_and_finish_to_its_act() {
         Some(d::Action::Pages(d::pages::Act::ConnectModel(M::Finish { name: root.pages().account_name() })))
     );
     assert!(!format!("{view:?}").contains("fixture-private"));
+    // Typed, the secret is in no node the page shows.
+    let shown = fixtures::page_view(&root);
+    let private = b"fixture-private";
+    let has = |bytes: &[u8]| bytes.windows(private.len()).any(|part| part == private);
+    assert!(!has(&fixtures::text(shown.tree())));
+    for node in shown.tree().nodes() {
+        for held in [node.name.as_deref(), node.description.as_deref(), node.value.as_ref().map(|v| v.text.as_ref())]
+            .into_iter()
+            .flatten()
+        {
+            assert!(!has(held), "no pasted secret in node metadata");
+        }
+    }
 }
 #[test]
 fn choose_offers_no_entry_for_another_computer() {

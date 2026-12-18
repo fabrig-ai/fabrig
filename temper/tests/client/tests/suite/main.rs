@@ -13,7 +13,6 @@ mod chat;
 mod chat_accept;
 mod chat_draft;
 mod chat_files;
-mod choice;
 mod clearing;
 mod composer;
 mod connect_forge;
@@ -72,7 +71,6 @@ mod fuzzy {
 
 mod change_page;
 mod change_panel_edges;
-mod connect_model_edges;
 mod first_repository;
 mod first_run_hooks;
 mod forge_replace;
@@ -82,9 +80,7 @@ mod github_connect;
 mod live_text;
 mod model;
 mod model_check;
-mod models;
 mod question;
-mod sign_in_paste;
 mod task_pages;
 mod welcome_edges;
 mod welcome_m3;

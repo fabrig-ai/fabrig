@@ -277,6 +277,36 @@ fn an_accounts_rows_paste_finishes_that_rows_sign_in() {
     assert_eq!(root.pages().accounts().unwrap().request_row, Some(row));
 }
 #[test]
+fn a_flows_paste_stays_local_sends_once_and_is_gone_on_leaving() {
+    let (mut root, _, _) = opened(c::HeldRole::Member);
+    flow(&mut root);
+    model(&mut root, Act::SignIn { name: NAME, way: WAY });
+    let key = root.pages().connect_model().unwrap().request.pending.as_ref().unwrap().key;
+    started(&mut root, key);
+    let state = |root: &crate::Domain| root.pages().connect_model().unwrap().request.paste_state(root.client());
+    let marker = b"http://127.0.0.1:1455/auth/callback?code=fixture-private-marker";
+    // Nothing usable sends nothing.
+    for (bytes, expected) in [(b" \t\r\n ".as_slice(), S::Waiting { ready: false }), (&[b'x'; 4097], S::TooLong)] {
+        event(&mut root, Event::SignInAddress { value: secret(bytes) });
+        assert_eq!(state(&root), expected);
+        assert!(sends(model(&mut root, Act::Finish { name: [91; 16] })).is_empty());
+    }
+    // A later paste of the right size can go, and no address holds it.
+    event(&mut root, Event::SignInAddress { value: secret(marker) });
+    assert_eq!(state(&root), S::Waiting { ready: true });
+    let printed = crate::address::print(root.pages().address(), None).unwrap();
+    assert!(!printed.windows(marker.len()).any(|part| part == marker));
+    // A second press, under another name, joins the one request.
+    assert_eq!(sends(model(&mut root, Act::Finish { name: [93; 16] })).len(), 1);
+    assert!(sends(model(&mut root, Act::Finish { name: [94; 16] })).is_empty());
+    assert_eq!(state(&root), S::Sending);
+    // Leaving the flow drops it; coming back asks for a fresh paste.
+    event(&mut root, Event::Went { place: crate::Place::Address(Address::Accounts) });
+    assert!(root.pages().connect_model().is_none());
+    flow(&mut root);
+    assert_eq!(state(&root), S::Closed);
+}
+#[test]
 fn signing_in_points_its_tab_only_once() {
     let (mut root, _, _) = opened(c::HeldRole::Member);
     flow(&mut root);

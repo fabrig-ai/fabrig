@@ -47,6 +47,7 @@ mod identity;
 mod link;
 mod local;
 mod making;
+mod models;
 mod offers;
 mod owners;
 mod palette;
