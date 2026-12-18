@@ -1,7 +1,7 @@
 # fabrig's close command
 
 `<repository name>/.temper/hooks/close close <request.json>` settles a goal's
-in-flight status entries (`DESIGN.md`, section 2) once every change of the goal
+in-flight status entries once every change of the goal
 has ended, then checks the goal (temper/docs/design/protocol/tooling.md, 4.2;
 temper/docs/design/domain/forge/branches-closer.md, 1). It runs from a job directory
 with the goal's branch checked out in `<repository name>/`, with no model or
@@ -54,7 +54,7 @@ network.
   - its tag names no change of the request: the entry is left as it is,
     byte for byte, and the result lists the tag as kept. Whoever owns a
     tag settles it: the command never removes or rewrites another goal's.
-- **A file it leaves with no entry says so** (`DESIGN.md`, section 2).
+- **A file it leaves with no entry says so**.
   Where settling a file leaves nothing but blank lines after its opening,
   its heading and the dated paragraph after it as
   `tools/citations/README.md` reads them, the file becomes that opening,

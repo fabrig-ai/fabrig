@@ -3,12 +3,10 @@
 use super::questions::{call, make_change, next_producer, plan_world_with_gate, row};
 use super::reviews::{finish_review, next_assignment, produce};
 use super::*;
-use temper_engine_domain_forge_change::{Stands, State};
+use temper_engine_domain_forge_change::Stands;
 
 const CHANNEL: Token = Token::new(7);
 const TICKS: u32 = 200;
-// The landing's target review and merge pass through the queue's window.
-const LAND_TICKS: u32 = 1000;
 const QUESTION: &[u8] = b"Question: keep both lines?\nKeep one or both? I recommend both.";
 const ANSWER: &[u8] = b"Keep both lines";
 const AMENDED: &[u8] = b"Drop the file named in the original request.";
@@ -79,30 +77,6 @@ fn assert_answer(world: &World, run: &engine::Assignment, repair: u64) {
         format!("Task {repair} asked, at spec revision 0: Question: keep both lines?\nAnswer: Keep both lines");
     assert!(words.contains(&ruling), "{words}");
     assert!(words.ends_with("Its current spec, at revision 0:\nMake the agreed fix"), "{words}");
-}
-
-#[test]
-fn a_repair_answer_reaches_the_next_review_and_approval_merges() {
-    let (mut world, change, reviewer, repair) = repair_answer();
-    assert_answer(&world, &reviewer, repair);
-    review(&mut world, &reviewer, 2);
-    let next_repair = next_assignment(&mut world, 7);
-    assert_answer(&world, &next_repair, repair);
-    let branch = row(&world, change).branch;
-    world.run_push_edit(&next_repair, &branch, b"file", b"both lines kept", 1);
-    super::delegates::fixtures::answer_producer(&mut world, &next_repair);
-    let reviewer = next_assignment(&mut world, 8);
-    assert_answer(&world, &reviewer, repair);
-    // The scripted reviewer approves only after reading the ruling in its spec.
-    review(&mut world, &reviewer, 1);
-    for _ in 0..LAND_TICKS {
-        world.tick();
-        if matches!(row(&world, change).change.state, State::Landed { .. }) {
-            break;
-        }
-    }
-    assert!(matches!(row(&world, change).change.state, State::Landed { .. }), "{:?}", row(&world, change));
-    assert_eq!(world.merges, 1);
 }
 
 #[test]

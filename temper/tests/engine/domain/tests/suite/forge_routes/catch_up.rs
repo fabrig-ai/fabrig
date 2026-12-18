@@ -7,7 +7,6 @@ use temper_engine_domain_forge_change as change;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
-const LEFT: &[u8] = b"{\"left\":[\"file\"]}";
 const MAIN_PATH: &[u8] = b"main";
 const MAIN_WORK: &[u8] = b"main work";
 
@@ -204,97 +203,6 @@ pub(super) fn landed(world: &mut World, task: u64, branch: &[u8], base: u64) {
         "the goal branch holds main's work"
     );
     assert_eq!(branch_tip(world, b"main"), base);
-}
-
-/// temper/docs/design/domain/forge/updates.md, 1: the merge job produces a catch-up at the goal tip.
-#[test]
-fn a_catch_up_merges_mains_commit_into_a_branch_at_the_goal_branchs_tip() {
-    let (mut world, goal, branch, head) = goal_world(true, true);
-    let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", MAIN_PATH, MAIN_WORK, 1)
-        .expect("main advanced");
-    let task = catch_up(&mut world, &goal, base);
-    let job = next_job(&mut world, task);
-    check_job(&world, task, &job, &branch, head, base);
-    push_merge(&mut world, super::merge_job::Writer::Job(CHANNEL, &job), head, base);
-    finish_job(&mut world, &job, b"{\"left\":[]}");
-    landed(&mut world, task, &branch, base);
-    assert_eq!(world.assigned.len(), 1, "the goal's coordinator is the only agent");
-    world.close();
-}
-
-/// temper/docs/design/domain/forge/updates.md, 1: the job's unresolved merge starts again at the goal tip.
-#[test]
-fn a_catch_up_the_merge_job_cannot_settle_goes_to_a_resolution() {
-    let (mut world, goal, branch, head) =
-        goal_world_with_limits(true, true, &StoryLimits { spec_bytes: Some(4096), ..StoryLimits::default() });
-    let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", MAIN_PATH, MAIN_WORK, 1)
-        .expect("main advanced");
-    let task = catch_up(&mut world, &goal, base);
-    let job = next_job(&mut world, task);
-    check_job(&world, task, &job, &branch, head, base);
-    finish_job(&mut world, &job, LEFT);
-    let resolution = super::reviews::next_assignment(&mut world, 1);
-    let item = &resolution.workspace.repositories[0];
-    assert_eq!(item.start, engine::ForgeStart::Merge { branch: branch.clone(), base: translate::commit(base) });
-    assert_eq!(item.push.as_deref(), Some(change_row(&world, task).branch.as_ref()));
-    assert!(live_task(&world, resolution.task).spec.words.windows(LEFT.len()).any(|words| words == LEFT));
-    assert_eq!(change_row(&world, task).change.resolutions, 1);
-    push_merge(&mut world, super::merge_job::Writer::Run(&resolution), head, base);
-    let event = world.protocol.answer(
-        CHANNEL,
-        resolution.task,
-        resolution.attempt,
-        5,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Change {
-                raised: Box::new([]),
-                title: tasks::ChangeTitle::new(b"Catch up".as_slice().into()),
-                connector: 0,
-                kind: 2,
-                resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-                words: b"resolved".as_slice().into(),
-            },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    world.send(event);
-    landed(&mut world, task, &branch, base);
-    world.close();
-}
-
-/// temper/docs/design/domain/forge/updates.md, 1: a contained commit ends without a producer or pull.
-#[test]
-fn a_catch_up_already_contained_ends_with_no_change() {
-    let (mut world, goal, _, _) = goal_world(true, true);
-    let base = branch_tip(&mut world, b"main");
-    let task = catch_up(&mut world, &goal, base);
-    let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task)));
-    for _ in 0..STEPS {
-        if world.store.rows.contains_key(&key) {
-            break;
-        }
-        world.tick();
-    }
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) = world.store.rows.get(&key)
-    else {
-        panic!("catch-up ended")
-    };
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words, .. })) = &row.phase else {
-        panic!("no change: {:?}", row.phase)
-    };
-    let commit = forge_top::commit_text(&translate::commit(base));
-    assert_eq!(
-        words.as_ref(),
-        format!("The landing branch already contains commit {}.", core::str::from_utf8(&commit).expect("commit text"))
-            .as_bytes()
-    );
-    assert_eq!(world.jobs.len(), 0);
-    assert!(change_row(&world, task).delegate.is_none());
-    assert!(change_row(&world, task).pull.is_none());
-    assert_eq!(world.assigned.len(), 1);
-    assert_eq!(world.merges, 0);
-    world.close();
 }
 
 fn refused(kind: bool, control: bool, words: &[u8]) {

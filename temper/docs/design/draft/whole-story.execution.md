@@ -4,7 +4,7 @@
 written with it, `standing-roles.md`, `what-reaches-you.md`, `follows.md`
 and `surfaces.md`, reach the design and the code by v0.1.0, in tracks
 that run side by side. It designs nothing: each milestone writes its own
-design from its draft as it runs (`DESIGN.md`, section 3). A milestone
+design from its draft as it runs. A milestone
 that meets a question its draft leaves open takes the draft's default,
 or the nearest thing, and says so in that draft's status.
 
@@ -58,7 +58,7 @@ or the nearest thing, and says so in that draft's status.
 - **Its state** is section 3's table, kept current. When every
   milestone is done and the user has taken the pages and frames, the
   drafts' statuses hold no lag of what v0.1.0 needs, and this file goes
-  (`DESIGN.md`, section 3).
+ .
 
 ## 3. The milestones
 

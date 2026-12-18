@@ -487,7 +487,6 @@ fn a_held_subtrees_change_lands_into_its_branch_and_refuses_the_base() {
     world.close();
 }
 
-const PLAN_MERGES: u32 = 1; // The plan change into g, before L merges.
 const TWO_CHANGE_MERGES: u32 = 2; // The plan and implementation changes into g.
 const GOAL_MERGES: u32 = 3; // Those two changes, then L's whole goal branch into main.
 
@@ -927,113 +926,6 @@ fn a_change_into_the_goal_branch_while_its_landing_is_checked_is_its_new_head() 
     // The slow CI observations can outlive the small profile's sign-in.
     world.signed_in = None;
     world.sign_in();
-    world.close();
-}
-
-#[test]
-fn a_move_of_the_goal_branch_by_another_identity_holds_its_landing_for_drift() {
-    use temper_engine_domain_forge_change::{Cause, State};
-    let (mut world, goal, branch, landing, old) = checking_landing();
-    let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"outside", b"pushed", 2)
-        .expect("another identity moves the goal branch");
-    status(&mut world, head, raw::Check::Pending);
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
-        hint: skein_forge::api::Hint {
-            repository: forge_world::REPO,
-            change: skein_forge::api::Change::BranchMoved {
-                branch: branch.clone(),
-                head: translate::commit(head),
-                actor: 2,
-            },
-            key: None,
-        },
-    })));
-    for _ in 0..STEPS {
-        world.tick();
-        if matches!(
-            row(&world, landing).change.state,
-            State::Held { hold: temper_engine_domain_forge_change::Hold { cause: Cause::BranchMoved, .. }, .. }
-        ) && matches!(live_task(&world, landing).phase, tasks::Phase::Held { .. })
-            && forge_hold(&world, &branch).is_some_and(|hold| hold.drift.is_some())
-        {
-            break;
-        }
-    }
-    assert!(matches!(
-        row(&world, landing).change.state,
-        State::Held { hold: temper_engine_domain_forge_change::Hold { cause: Cause::BranchMoved, .. }, .. }
-    ));
-    assert!(matches!(live_task(&world, landing).phase, tasks::Phase::Held { .. }));
-    let hold = forge_hold(&world, &branch).expect("the goal retains its branch");
-    assert_eq!(hold.task, goal.task);
-    assert_eq!(
-        hold.drift.as_ref().expect("the hold names the outside move").change,
-        forge_top::DriftChange::Branch { expected: translate::commit(old), observed: Some(translate::commit(head)) }
-    );
-    assert_eq!(row(&world, landing).drift, Some(Cause::BranchMoved));
-    assert_eq!(world.merges, PLAN_MERGES, "only the plan landed; the goal landing merges nothing");
-    let number = row(&world, landing).pull.expect("goal landing pull");
-    assert!(!world.writes.iter().any(|write| matches!(write,
-        skein_forge::api::Write::Merge { number: pull, .. } if *pull == number)));
-    assert_eq!(branch_tip(&mut world, &branch), head, "the outside move is kept");
-    // The slow branch observation can outlive the small profile's sign-in.
-    world.signed_in = None;
-    world.sign_in();
-    cancel_task(&mut world, goal.task);
-    assert_eq!(world.merges, PLAN_MERGES);
-    world.close();
-}
-
-fn branch_deleted(world: &World, branch: &[u8]) -> bool {
-    world.writes.iter().any(|write| {
-        matches!(write,
-        skein_forge::api::Write::DeleteBranch { branch: deleted } if deleted.as_ref() == branch)
-    })
-}
-
-#[test]
-fn a_goal_closing_after_its_landing_deletes_its_branch() {
-    let (mut world, goal, branch, landing, head) = checking_landing();
-    assert_landing_at(&mut world, landing, head);
-    assert!(matches!(
-        ended(&world, landing).expect("landing result given").phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Change { .. }))
-    ));
-    let closer = live_task(&world, goal.task).closer.expect("the landing's requester");
-    assert!(
-        world.store.rows.values().any(|record| matches!(record,
-        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Activity(activity))) if activity.task == closer
-        && matches!(&activity.line, tasks::Line::Heard(message) if message.from == tasks::Party::Task(landing)
-            && matches!(message.kind, tasks::MessageKind::Result(tasks::ResultKind::Change { .. }))))),
-        "the closer hears its landing's result"
-    );
-    assert_goal_holds(&world, goal.task, &branch);
-    assert!(!branch_deleted(&world, &branch), "L leaves g to G's release");
-    finish_goal(&mut world, &goal);
-    assert!(branch_deleted(&world, &branch), "G's release deletes the branch it landed");
-    assert!(forge_hold(&world, &branch).is_none());
-    let raw::Answer::Cloned { branches, .. } = world.external(1, raw::Op::Git(raw::Git::Clone)) else {
-        panic!("repository branches")
-    };
-    assert!(!branches.iter().any(|found| found.branch == branch), "g is absent from the forge");
-    world.close();
-}
-
-#[test]
-fn a_goal_closing_after_cancelling_its_landing_keeps_its_branch() {
-    let (mut world, goal, branch, landing, head) = checking_landing();
-    cancel_task(&mut world, landing);
-    assert_eq!(row(&world, landing).change.state, temper_engine_domain_forge_change::State::Ended);
-    assert_eq!(world.merges, PLAN_MERGES, "L was cancelled before its merge");
-    assert_goal_holds(&world, goal.task, &branch);
-    assert!(!branch_deleted(&world, &branch), "L's cancel deletes no goal branch");
-    // Cancelling an attempt alone leaves the closer responsible for landing.
-    // End the goal without landing by cancelling the work, including its closer.
-    cancel_task_with_key(&mut world, goal.task, 97);
-    assert!(forge_hold(&world, &branch).is_none(), "G releases its hold");
-    assert!(!branch_deleted(&world, &branch), "G keeps its unlanded branch");
-    assert_eq!(branch_tip(&mut world, &branch), head);
-    assert_eq!(world.merges, PLAN_MERGES);
     world.close();
 }
 

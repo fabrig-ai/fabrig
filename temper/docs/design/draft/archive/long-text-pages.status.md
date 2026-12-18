@@ -10,7 +10,7 @@ and the status work; no implementation or test gap remains.
 
 **Draft fate:** its vision is folded into `../../client/ctl/results.md`, 4, and `../../client/ctl/testing.md`, 1, and `../../client/ctl/bounds.md`, 1
 , with the two accepted departures below. Removal of the
-completed draft is proposed under `DESIGN.md`, section 4; the user's
+completed draft is proposed; the user's
 text is retained read-only, not deleted or marked as an active plan.
 
 **Later:** the draft's "Not in this plan" stays outside this close-out:

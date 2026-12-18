@@ -10,7 +10,7 @@ entries and drafts were excluded. Cross-tree answer searches covered smith,
 jig and hearth; temper's design was not reviewed here.
 
 Nothing here chooses between differing contracts or removes an answered
-question. The owners below settle those changes under `DESIGN.md`, 1.
+question. The owners below settle those changes.
 A cited summary or another layer's application of a contract is not counted
 as an overlap.
 

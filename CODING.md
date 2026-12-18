@@ -1,8 +1,8 @@
 # Code and tests
 
 What whoever writes, reviews or plans code or tests must know, beside
-`AGENTS.md`: how fabrig's code is written, how its tests run and are
-budgeted, and what a change passes before it lands. `AGENTS.md`, 1,
+`AGENTS.md`: how fabrig's code is written, what its tests are for and
+how they run, and what a change passes before it lands. `AGENTS.md`, 1,
 names the code's rules, skein's foundation documents; this file is
 how they apply here.
 
@@ -25,7 +25,12 @@ how they apply here.
 
 ## 2. Tests
 
-- After each change, run the narrowest test that checks it in the package that holds it with `tools/tiers/test -p PKG --test BIN -E 'test(=NAME)'`, or use `--lib` for a library test. Run a new or failing test on its own. Add `--profile fuzzy` only for a fuzzy test. The tool takes nextest's arguments, counts each test where available and prints the layer's allowance in its `budgets:` lines once main's counts are fetched. A filter alone still builds every test binary of the package.
+- **A test checks intent and outcome,** what a person or a caller sees, not how the code gets there, so a small change in the code needs no repair in its tests.
+- **A test alone runs in under about a second,** and the whole suite stays fast as it grows.
+- **Where a test goes:** behaviour a person sees is a story in the domain kit (`temper/tests/engine/kit`) wherever the kit can tell it; a step crate's edge cases and exhaustive branches are its step tests; a world or HTTP test only for what only it shows (a wire, routing).
+- **An old test goes once another carries its intent:** the change that carries it deletes it and says, in a line, where its intent went.
+- **A test must be able to fail:** now and then break the rule it checks by hand, see it go red, and restore it.
+- **Run only what the change needs:** after each change, run the narrowest test that checks it in the package that holds it with `tools/tiers/test -p PKG --test BIN -E 'test(=NAME)'`, or use `--lib` for a library test. Run a new or failing test on its own. Add `--profile fuzzy` only for a fuzzy test. The tool takes nextest's arguments, counts each test where available and prints the layer's allowance in its `budgets:` lines once main's counts are fetched. A filter alone still builds every test binary of the package.
 - When you add or rename a test environment variable, declare it in the tree's test table and its crate's `reference/test-env.md` as described in `skein/docs/foundation/cli.md`, 8. Add any new files to Git first because the check reads tracked paths. Run `tools/tiers/test -p fabrig-boundary --test repository -E 'test(=cli_names::every_name_is_declared)'` before delivery and before running a wider suite.
 - Run `cargo clippy -p PKG --all-targets -- -D warnings` on the Rust code you changed while errors or lints last. If you changed a repository tool, run its own Python tests with `python3 -I -B`.
 - Development builds and tests set `TEMPER_INTERNAL_BUNDLE=none`: without it, a build of `temper` builds the browser's bundle for wasm32 in a nested cargo (`temper/docs/design/client/web/bundle.md`, 1).
@@ -34,19 +39,13 @@ how they apply here.
 - A failure your change can't reach runs once alone: passing, it's a flake, reported with both logs and the machine; failing, it's a question.
 - Fix a failure in the lowest tier that shows it: a skein fault seen downstream is reproduced in skein.
 - **Before a change lands, only the focused and fuzzy suites run** (the user, 2026-11-06): never `tools/tiers/run`, a `<tier>-<tree>` profile or a tree's `scripts/browser.sh`. The browser, process and live tiers run on main after landing: a new story in one is written and compiled (`--no-run`), not run, and reported as compiled only; a failure they raise is repaired then, and that repair may run the test it repairs, by name, alone. No run of the product in a browser, a terminal or a box, no render check and no throwaway driver: a change is complete when it lands.
-- **A change's plan names each requirement's tier** (focused or fuzzy) and where its tests go, a world or a file.
 - **An assertion takes no test of its own,** since no test triggers one: pin what it guards through the outcomes around it (`skein/docs/foundation/programming-model.md`, 10.4).
 - **A shared helper that runs seeds, samples commits or judges generated mutations** counts each one it checks with `skein_checks::count` (`skein/docs/design/testing/checks.md`) and lists its file in `tests/boundary/tests/check_counts.txt`; a loop inside one test doesn't count. The gate compares a binary's counts with main's (`tools/tiers/budgets.md`, 13).
 
 ## 3. Test budgets
 
-- **Every tree's tier has the user's CPU budget and a wall hard limit** (`skein/docs/foundation/testing-strategy.md`, 8.1). Budgets and timeouts are the user's: a change never raises one. Over budget is red: the gate refuses a layer over its budget or grown past its allowance (`tools/tiers/budgets.md`, 8). A test past its reference only warns (the user, 11-19).
-- **Starved is a warning, never red on that account:** the wall hard limit is a backstop, and a run past it is starved. The tests it didn't run are unobserved, never passed: name them wherever the run is reported. The exception is the merge gate's wall for the focused and fuzzy suites: a run past it twice is red, unless the gate itself was starved (`skein/docs/foundation/testing-strategy.md`, 8.1).
-- **A layer over budget is repaired by asking, in order,** after reading `skein/docs/foundation/testing-strategy.md` in full: does the test belong to its tier; can it be made faster, which means the same checks for less; if neither, the measurements go to the user as a question, with the figure you'd propose for `tools/tiers/budgets.toml`. Only the user answers it.
-- **Checking less is raising it:** moving a test to escape a budget, a lower sample, fewer seeds, cases or assertions, a shorter story, or a test removed or ignored, in the code or in a design's words. A cut the gate doesn't catch is still forbidden.
-- **Every figure in `tools/tiers/budgets.toml` is the user's:** a change never adds or raises one. Fewer checks done than main's are red at the gate too (`tools/tiers/budgets.md`, 13): restore them. A change may record a check reason when it does fewer checks for a reason that answers no budget: the tested code is gone, another test makes the same checks, or a move to the tier it belongs to. It never writes a `budget` reason or `by = "the user"`. Tests main ran that the change doesn't are only noted.
-- **Ask before touching `tools/tiers/budgets.toml`:** a change that would edit it, even to record a check reason, asks its person first and waits for their answer. The pre-push check still checks the budget tables (4).
-- **Figures before and after** come from main's published counts (`tools/tiers/budgets.md`, 7.1), as `tools/tiers/test`'s `budgets:` lines give them beside a run's own, never from a build or run of main.
+The gate checks each layer's budget and check counts (`tools/tiers/budgets.md`). No change edits
+`tools/tiers/budgets.toml`; a layer the gate refuses is a question for the user.
 
 ## 4. Before you push
 

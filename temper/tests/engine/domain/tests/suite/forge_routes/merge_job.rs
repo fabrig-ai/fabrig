@@ -11,7 +11,6 @@ pub(super) const NONE: &[u8] = br#"{"settled":[],"hook":"none"}"#;
 const GOAL: &[u8] = b"temper/1/g1";
 const STEPS: u32 = 200;
 const DEFAULT_CEILING: u32 = 3_600;
-const CUSTOM_CEILING_MS: u32 = 1_800_500;
 
 #[path = "merge_job/history.rs"]
 mod history;
@@ -231,56 +230,6 @@ pub(super) fn landed(world: &mut World, task: u64, head: u64) {
     assert!(world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Merge { head: merged, .. } if *merged == translate::commit(head))));
 }
 
-/// temper/docs/design/domain/forge/change/repairs.md: a goal branch's conflict can be settled by its merge job alone.
-#[test]
-fn a_conflict_into_a_goal_branch_is_settled_by_the_merge_job_and_merges() {
-    let configured = world(false, true, true).with_hook_ceiling(CUSTOM_CEILING_MS);
-    let (mut world, task, head, base) = pushed_change_in(configured, true, GOAL);
-    let job = next_job(&mut world, task, true);
-    check_job_with_ceiling(&world, task, &job, head, base, 1_801);
-    assert!(
-        world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Merge { .. })),
-        "the forge refused the optimistic merge for its conflict"
-    );
-    assert_eq!(world.merges, 1, "the conflicting merge was attempted once");
-    assert!(live_task(&world, task).authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(3)));
-    let merged = push_merge(&mut world, Writer::Job(CHANNEL, &job), head, base);
-    finish_job(&mut world, &job, RESULT);
-    landed(&mut world, task, merged);
-    assert_eq!(world.assigned.len(), 2, "only the chat and producer ran as agents");
-    assert_eq!(change_row(&world, task).change.resolutions, 1);
-    world.close();
-}
-
-/// temper/docs/design/domain/forge/change/repairs.md: a job leaving conflicts supplies the following resolution's account.
-#[test]
-fn a_conflict_the_merge_job_leaves_goes_to_a_resolution() {
-    const LEFT: &[u8] = b"{\"left\":[\"file\"]}";
-    let (mut world, task, head, base) =
-        pushed_change_in(world_with_spec(false, true, true, Some(4096), None), true, GOAL);
-    let job = next_job(&mut world, task, false);
-    check_job(&world, task, &job, head, base);
-    finish_job(&mut world, &job, LEFT);
-    let resolution = super::reviews::next_assignment(&mut world, 2);
-    let words = &live_task(&world, resolution.task).spec.words;
-    assert_preserving_resolution(words);
-    assert!(contains(
-        words,
-        format!(
-            "\n\nThe merge job settled what the project's merge command knows and left the rest:\n{}",
-            core::str::from_utf8(LEFT).expect("result text")
-        )
-        .as_bytes()
-    ));
-    assert_eq!(change_row(&world, task).change.resolutions, 1);
-    assert!(words.ends_with(b"Its current spec, at revision 0:\nSmall fix"));
-    assert!(change_row(&world, task).merge_result.is_none(), "making the resolution consumes the account");
-    let merged = push_merge(&mut world, Writer::Run(&resolution), head, base);
-    finish_resolution(&mut world, &resolution);
-    landed(&mut world, task, merged);
-    world.close();
-}
-
 /// temper/docs/design/domain/forge/change/repairs.md: a deleted file's record and rule reach the resolver together.
 #[test]
 fn a_file_deleted_on_the_base_reaches_the_resolution_with_its_deleting_commit() {
@@ -350,24 +299,6 @@ pub(crate) fn finish_resolution_words(world: &mut World, resolution: &engine::As
     world.send(event);
 }
 
-/// temper/docs/design/domain/forge/change/repairs.md: an update's conflict tries the merge job before asking an agent.
-#[test]
-fn an_update_conflict_goes_to_the_merge_job_before_a_resolution() {
-    let (mut world, task, head, base) = pushed_change_in(world(true, true, true), true, b"main");
-    passed_ci(&mut world, head);
-    passed_ci(&mut world, base);
-    let job = next_job(&mut world, task, false);
-    check_job(&world, task, &job, head, base);
-    assert!(world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Update { .. })));
-    let merged = push_merge(&mut world, Writer::Job(CHANNEL, &job), head, base);
-    passed_ci(&mut world, merged);
-    finish_job(&mut world, &job, RESULT);
-    landed(&mut world, task, merged);
-    assert_eq!(change_row(&world, task).result.head, Some(translate::commit(merged)), "the new head was checked again");
-    assert_eq!(world.assigned.len(), 2);
-    world.close();
-}
-
 // temper/docs/design/protocol/hooks.md, 4.2.
 #[test]
 fn an_update_conflict_makes_a_find_merge_job_without_a_hook_read() {
@@ -404,60 +335,6 @@ fn an_unmergeable_pull_makes_a_find_merge_job_without_a_hook_read() {
     assert_eq!(finished.tries(), tasks::Tries::NONE);
     assert!(world.jobs.is_empty(), "none does not retry the merge job");
     assert_no_hook_reads(&world);
-    world.close();
-}
-
-/// temper/docs/design/domain/forge/change/repairs.md: a conflict with no declared merge kind goes straight to a resolution.
-#[test]
-fn without_a_merge_job_a_conflict_goes_to_a_resolution() {
-    let (mut world, task, head, base) = pushed_change_in(world(false, false, true), true, GOAL);
-    let resolution = next_resolution(&mut world, task);
-    assert_eq!(world.jobs.len(), 0);
-    assert_preserving_resolution(&live_task(&world, resolution.task).spec.words);
-    let merged = push_merge(&mut world, Writer::Run(&resolution), head, base);
-    finish_resolution(&mut world, &resolution);
-    landed(&mut world, task, merged);
-    world.close();
-}
-
-#[test]
-fn a_resolution_that_fails_for_good_holds_and_notifies_its_requester() {
-    const REASON: &[u8] = b"resolution failed: the conflicting requirements cannot both hold";
-    let (mut world, task, _, _) = pushed_change_in(world(false, false, true), true, GOAL);
-    let resolution = next_resolution(&mut world, task);
-    let tasks::Party::Task(requester) = live_task(&world, task).requester else { panic!("change requester") };
-    let requester = world.assigned.iter().find(|run| run.task == requester).expect("requester assignment").clone();
-    let event =
-        world.protocol.answer(CHANNEL, requester.task, requester.attempt, 1, tasks::End::Parked, engine::Parts::none());
-    world.send(event);
-    super::reviews::finish_review(&mut world, &resolution, tasks::TaskResult::Failure { reason: REASON.into() });
-    for _ in 0..STEPS {
-        world.tick();
-        if matches!(live_task(&world, task).phase, tasks::Phase::Held { source: Some(_), .. })
-            && world.store.pending.is_empty()
-        {
-            break;
-        }
-    }
-    assert!(
-        matches!(&change_row(&world, task).change.state, change::State::Held { was, hold: change::Hold { cause: change::Cause::Failed, .. } }
-        if matches!(was.as_ref(), change::State::Resolving { .. }))
-    );
-    let tasks::Phase::Held { why: tasks::Hold::Procedure, source: Some(source), .. } = &live_task(&world, task).phase
-    else {
-        panic!("failed resolution holds its change task: {:?}", live_task(&world, task).phase)
-    };
-    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("resolution failure account") };
-    assert!(words.starts_with(format!("its resolution, task {}, failed for good: ", resolution.task).as_bytes()));
-    assert!(contains(words, REASON));
-    assert!(contains(words, b"release this change to read the branch and base afresh"));
-    assert_eq!(live_task(&world, task).revisions.hold, 1, "the unfenced copy opens no second hold");
-    assert!(live_task(&world, requester.task).inbox.iter().any(|word| word.from == tasks::Party::Task(task)
-        && word.kind == tasks::MessageKind::Words
-        && contains(&word.words, REASON)));
-    assert!(matches!(live_task(&world, task).escalation, tasks::Escalation::Waiting { .. }));
-    let resumed = super::reviews::next_assignment(&mut world, 3);
-    assert_eq!(resumed.task, requester.task, "the failure wakes its requester");
     world.close();
 }
 

@@ -5,7 +5,7 @@ Provisional, 2026-10-30. What every agent working here must know, whatever its r
 Two files beside this one hold what some work needs; whoever does that work reads its file first:
 
 - **Code and tests:** writing, reviewing or planning code or tests follows `CODING.md`.
-- **Design:** writing or reviewing drafts, design documents, status files or execution files follows `DESIGN.md`.
+- **Design:** writing or reviewing a design map in a tree's `docs/design/` follows `DESIGN.md`.
 
 ## 1. In one page
 

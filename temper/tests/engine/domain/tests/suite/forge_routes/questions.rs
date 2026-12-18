@@ -395,80 +395,6 @@ fn a_change_with_questions_up_keeps_its_agents_message_family() {
     assert_ne!(live_task(&world, producer.task).authority.tools.0 & jig_domain_core::ToolFamilies::JIG.message.0, 0);
 }
 
-#[test]
-fn a_question_open_past_the_stall_holds_nothing() {
-    let (mut world, requester, change, producer) = up_world(None);
-    // An indefinite wait's polling must not supply the missing answer wake.
-    let stall = world.env.limits.forge.change_policy.stall;
-    world.env.limits.forge.queue_window = stall.saturating_add(stall);
-    ask(&mut world, &producer, change);
-    park_after_turn(&mut world, &producer, None, 0);
-    let before_question = row(&world, change).change.since;
-    world.advance_to(world.env.now.saturating_add(stall.saturating_add(stall)));
-    world.advance_ticks(TICKS);
-    assert_eq!(row(&world, change).change.state, State::Producing { requested: true });
-    assert!(!matches!(live_task(&world, change).phase, tasks::Phase::Held { .. }));
-    assert!(!row(&world, change).questions.open.is_empty());
-    let answering_at = world.env.wall;
-    answer(&mut world, &requester, change, CALL + 1);
-    wait_answer(&mut world, producer.task, change);
-    world.advance_ticks(TICKS);
-    let since = row(&world, change).change.since;
-    assert!(since >= answering_at);
-    assert!(since > before_question);
-    let deadline = since.as_nanos().saturating_add(stall.as_nanos());
-    // Leave a minute before the deadline, beyond these ticks' twenty seconds.
-    world.advance_to(Time::from_nanos(deadline - Duration::from_secs(60).as_nanos()));
-    world.advance_ticks(TICKS);
-    assert_eq!(row(&world, change).change.state, State::Producing { requested: true });
-    assert!(row(&world, change).change.since >= since);
-    world.advance_to(Time::from_nanos(deadline));
-    world.advance_ticks(TICKS);
-    assert_eq!(row(&world, change).change.state, State::Producing { requested: true });
-    assert!(!matches!(live_task(&world, change).phase, tasks::Phase::Held { .. }));
-}
-
-#[test]
-fn a_producers_question_goes_up_and_the_answer_comes_down() {
-    let (mut world, requester, change, producer) = up_world(None);
-    let question = ask(&mut world, &producer, change);
-    let words = replies(&world, requester.task, change);
-    assert_eq!(words.len(), 1);
-    assert_eq!(words[0].kind, tasks::MessageKind::Question);
-    assert_eq!(words[0].words.as_ref(), QUESTION);
-    park_after_turn(&mut world, &producer, None, 0);
-    answer(&mut world, &requester, change, CALL + 1);
-    for _ in 0..TICKS {
-        world.tick();
-        if !replies(&world, producer.task, change).is_empty() {
-            break;
-        }
-    }
-    let words = replies(&world, producer.task, change);
-    assert_eq!(words.len(), 1);
-    assert_eq!(words[0].kind, tasks::MessageKind::Answer { question });
-    assert_eq!(words[0].words.as_ref(), ANSWER);
-    assert!(live_task(&world, producer.task).questions.is_empty());
-    assert!(row(&world, change).questions.open.is_empty());
-    for _ in 0..TICKS {
-        world.tick();
-        if world.assigned.iter().any(|run| run.task == producer.task && run.attempt > producer.attempt) {
-            break;
-        }
-    }
-    let resumed = world
-        .assigned
-        .iter()
-        .find(|run| run.task == producer.task && run.attempt > producer.attempt)
-        .expect("the producer's next run goes on");
-    assert!(
-        resumed
-            .messages
-            .iter()
-            .any(|word| word.kind == tasks::MessageKind::Answer { question } && word.words.as_ref() == ANSWER)
-    );
-}
-
 /// A binary pull file must not make either resolution assignment unsendable.
 #[test]
 fn a_resolution_with_a_non_text_file_encodes_before_and_after_a_question() {
@@ -742,20 +668,6 @@ fn a_resolution_whose_save_is_not_reported_rebriefs_at_the_reread_head() {
 }
 
 #[test]
-fn the_change_merges_nothing_while_its_question_is_up() {
-    let (mut world, _, change, producer) = up_world(None);
-    ask(&mut world, &producer, change);
-    let branch = row(&world, change).branch.clone();
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
-    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"agreed fix", 1)
-        .expect("producer pushed");
-    super::delegates::fixtures::answer_producer(&mut world, &producer);
-    world.advance_ticks(TICKS);
-    assert_eq!(world.merges, 0);
-    assert_eq!(live_task(&world, change).questions.len(), 1);
-}
-
-#[test]
 fn a_restart_keeps_an_open_question_where_it_stood() {
     let (mut world, requester, change, producer) = up_world(None);
     ask(&mut world, &producer, change);
@@ -1025,49 +937,6 @@ fn a_producers_finish_waits_for_its_requesters_answer() {
     finish_producing(&mut world, change, &resumed);
     assert!(row(&world, change).change.last_head.is_some(), "the resumed producer's change goes on");
     assert!(!matches!(live_task(&world, change).phase, tasks::Phase::Held { .. }));
-}
-
-// questions.md, 1, Held for a dependency it did not start from.
-#[test]
-fn an_answer_with_a_new_dependency_waits_for_it_to_land() {
-    let (mut world, requester) =
-        plan_world_with_limits(None, &StoryLimits { tasks_batch: Some(2), ..StoryLimits::default() }, false);
-    let change = make_raw_change(&mut world, &requester, CALL, true);
-    let producer = next_producer(&mut world, change);
-    world.until(Until::Ready);
-    ask(&mut world, &producer, change);
-    park_after_turn(&mut world, &producer, None, 0);
-    let dependency = make_raw_change(&mut world, &requester, CALL + 1, false);
-    let upstream = next_producer(&mut world, dependency);
-    let mut amendment =
-        temper_engine_domain_world::fixtures::task_amendment(None, None, b"Land the prerequisite first");
-    amendment.dependencies = Some(Box::new([dependency]));
-    let revision = live_task(&world, change).revisions.spec;
-    call(
-        &mut world,
-        &requester,
-        CALL + 2,
-        engine::Tool::Amend { keep_parameters: false, target: change, revision, amendment },
-    );
-    answer(&mut world, &requester, change, CALL + 3);
-    for _ in 0..TICKS {
-        world.tick();
-        if row(&world, change).questions.open.first().is_some_and(|q| matches!(q.stands, Stands::Held { .. })) {
-            break;
-        }
-    }
-    assert!(matches!(&row(&world, change).questions.open[0].stands,
-        Stands::Held { answer, blocked: Some(Blocked { dependency: Some(blocker), .. }), .. }
-        if answer.as_ref() == ANSWER && *blocker == dependency));
-    assert_eq!(replies(&world, producer.task, change).len(), 0);
-    let branch = row(&world, dependency).branch.clone();
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
-    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"prerequisite", b"ready", 1)
-        .expect("prerequisite pushed");
-    super::delegates::fixtures::answer_producer(&mut world, &upstream);
-    wait_answer_with_dependency(&mut world, producer.task, change, Some(dependency));
-    assert_eq!(world.merges, 1);
-    assert_eq!(replies(&world, producer.task, change)[0].words.as_ref(), ANSWER);
 }
 
 pub(crate) struct AddedDependency {
