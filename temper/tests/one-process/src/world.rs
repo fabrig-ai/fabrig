@@ -566,13 +566,23 @@ pub(crate) struct Person {
     completions: Queue<Complete>,
     submissions: Queue<Submit>,
     offset: usize,
-    open_chat_step: Option<usize>,
+    change: ChangeAsk,
+    parent: Fd,
     pub(crate) life: u32,
     cutting: bool,
     playground_replies: Vec<u32>,
     story: Story,
     surface: temper_client_view::words::Shell,
 }
+/// The walk's change is asked directly once the home's ways are read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ChangeAsk {
+    Never,
+    Waiting,
+    Asking,
+}
+// The walk's person looks again for the home's ways this often.
+const CHANGE_POLL: Duration = Duration::from_millis(50);
 const CHAT_WITHIN: Duration = Duration::from_secs(5);
 impl Person {
     pub(crate) fn tree(&self) -> &skein_ui::Tree {
@@ -657,7 +667,6 @@ impl Person {
             _ => (Vec::new(), Vec::new()),
         };
         let mut steps = if scenario.is_copy_chat() { stories::adopt_home() } else { Vec::new() };
-        let mut open_chat_step = None;
         steps.extend(match scenario {
             Story::Chat { words } | Story::ChatReadThenWait { words } => vec![
                 Step::Go { address: temper_client_domain::Address::Ask { project: fixtures::PROJECT } },
@@ -692,17 +701,9 @@ impl Person {
                 Step::See { find: Find::text("gpt-future · estimated prices · new".as_bytes()), within: CHAT_WITHIN },
             ],
             Story::Adoption => stories::adoption_person(),
-            Story::Adopt if landing_read.is_some() => {
-                let (steps, open_at) = stories::recovery::person(after_crash);
-                open_chat_step = open_at;
-                steps
-            }
+            Story::Adopt if landing_read.is_some() => stories::recovery::person(after_crash),
             Story::HeldChange if !stories::first_start() => Vec::new(),
-            Story::Adopt | Story::Merge | Story::CodingAtStop | Story::HeldChange => {
-                let (steps, open_at) = stories::person();
-                open_chat_step = open_at;
-                steps
-            }
+            Story::Adopt | Story::Merge | Story::CodingAtStop | Story::HeldChange => stories::person(),
             Story::PlaygroundA | Story::PlaygroundReply => playground_steps,
             Story::NoWelcome => vec![
                 Step::Go {
@@ -752,7 +753,12 @@ impl Person {
             completions: Queue::with_capacity(512),
             submissions: Queue::with_capacity(512),
             offset,
-            open_chat_step,
+            change: if landing_read.is_none() && stories::repository_walk() && stories::first_start() {
+                ChangeAsk::Waiting
+            } else {
+                ChangeAsk::Never
+            },
+            parent: root,
             life,
             cutting: matches!(scenario, Story::Adoption),
             playground_replies,
@@ -889,7 +895,13 @@ impl Person {
             while let Some(submit) = setup.submissions().pop() {
                 self.submissions.push(submit);
             }
-            if setup.is_empty() {
+            if setup.is_empty() && self.change == ChangeAsk::Asking {
+                self.setup = None;
+                self.finished = true;
+                if let Some(client) = &mut self.client {
+                    client.close();
+                }
+            } else if setup.is_empty() {
                 self.setup = None;
                 let party = PROGRESS.with(|progress| progress.borrow().setup_party.expect("observed CLI sign-in"));
                 self.wire.received.push(referee::client::Received::SignedIn(party));
@@ -985,11 +997,6 @@ impl Host for Person {
                     Found::Node(node) if face.allows(node, &skein_ui::Act::Press) => self.actor.next(&mut face, now),
                     Found::Node(_) | Found::Absent | Found::Pending => Next::Wait { until: None },
                 }
-            } else if self.open_chat_step == Some(self.offset + before as usize)
-                && !STORE
-                    .with(|store| stories::home_ways_read(&store.borrow().as_ref().expect("world store").borrow().rows))
-            {
-                Next::Wait { until: None }
             } else {
                 self.actor.next(&mut face, now)
             };
@@ -1010,6 +1017,16 @@ impl Host for Person {
                 Next::Do(Doing::Go { address }) => client.go(address),
                 Next::Do(Doing::Reload) => panic!("chat script has no reload"),
                 Next::Wait { until } => self.wake = until,
+                Next::Done if self.change == ChangeAsk::Waiting => {
+                    if STORE.with(|store| {
+                        stories::home_ways_read(&store.borrow().as_ref().expect("world store").borrow().rows)
+                    }) {
+                        self.change = ChangeAsk::Asking;
+                        self.setup = Some(crate::ctl::Caller::start_change(self.parent, stories::WALK_WORDS));
+                    }
+                    self.wake = Some(now.saturating_add(CHANGE_POLL));
+                }
+                Next::Done if self.change == ChangeAsk::Asking => {}
                 Next::Done => {
                     self.finished = true;
                     client.close();

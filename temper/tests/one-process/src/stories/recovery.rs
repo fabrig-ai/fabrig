@@ -38,13 +38,13 @@ pub(crate) fn merge_granted() -> bool {
     MERGE_GRANTED.get()
 }
 
-pub(crate) fn person(after_crash: bool) -> (Vec<Step<Address>>, Option<usize>) {
-    let (mut steps, open_chat_step) = if after_crash {
-        (vec![Step::Go { address: Address::Chat { task: PLAN_TASK } }, see(Find::text(PLAN_REQUEST))], None)
+pub(crate) fn person(after_crash: bool) -> Vec<Step<Address>> {
+    let mut steps = if after_crash {
+        vec![Step::Go { address: Address::Chat { task: PLAN_TASK } }, see(Find::text(PLAN_REQUEST))]
     } else {
-        let (mut steps, open_at) = super::person();
+        let mut steps = super::person();
         steps.push(see(Find::named(Role::Status, b"You accepted it: change T2")));
-        (steps, open_at)
+        steps
     };
     steps.extend([
         Step::Go { address: Address::Task { task: CHANGE_TASK } },
@@ -52,7 +52,7 @@ pub(crate) fn person(after_crash: bool) -> (Vec<Step<Address>>, Option<usize>) {
             .within(Box::new([Target::Role { role: Role::Region, name: b"Task details".as_slice().into() }]))),
         see(Find::text("Landed · merge commit ".as_bytes())),
     ]);
-    (steps, open_chat_step)
+    steps
 }
 
 pub(crate) fn grant_merge(document: &mut temper_playground::documents::Configuration) {

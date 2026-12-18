@@ -1,7 +1,7 @@
 //! Native forms, LLM scripts and independent forge observations for repository stories.
 use crate::{fixtures, world::Story};
 use skein_fake_llm_domain::api::{Finish, Line, Piece, Script, Turn};
-use skein_fake_person::{Find, Step, Target};
+use skein_fake_person::{Find, Step};
 use skein_lib::Duration;
 use skein_ui::Role;
 use std::collections::BTreeMap;
@@ -94,6 +94,8 @@ const PLAN_REQUEST: &[u8] = b"@plan Fix the adopted repository";
 const OFFER_TITLE: &str = "Fix conflict.txt";
 const PLAN_TASK: u64 = 1;
 const CHANGE_TASK: u64 = 2;
+// Asked directly, the walk's change is the project's first task.
+const WALK_CHANGE_TASK: u64 = 1;
 
 // Adoption and the first .temper/ read commit separately. Wait on the
 // latter before the person opens the chat, without moving the adoption cut.
@@ -107,7 +109,9 @@ pub(crate) fn home_ways_read(rows: &BTreeMap<root::Key, root::Record>) -> bool {
     revision.commit.is_some()
 }
 
-pub(crate) fn person() -> (Vec<Step<temper_client_domain::Address>>, Option<usize>) {
+/// The walk adopts through the page. The change itself is asked directly afterwards, as `temper ctl work start`
+/// does, so no chat plans and offers it first; the home's ways must be read before that start.
+pub(crate) fn person() -> Vec<Step<temper_client_domain::Address>> {
     if recovery::merge_granted() || matches!(STORY.with(std::cell::Cell::get), Story::Merge) {
         return landing_person();
     }
@@ -119,28 +123,20 @@ pub(crate) fn person() -> (Vec<Step<temper_client_domain::Address>>, Option<usiz
         clear_home()
     };
     steps.extend(adoption_form(signed_push_walk(), Some(home)));
-    let open_chat_step = repository_walk().then_some(steps.len());
-    steps.push(Step::Go { address: temper_client_domain::Address::NewChat });
-    if repository_walk() {
-        steps.push(see(Find::text(b"Say what you want; the agent works in acme/app.")));
+    if !repository_walk() {
+        steps.extend([
+            Step::Go { address: temper_client_domain::Address::NewChat },
+            see(Find::named(Role::TextArea, b"What do you want done?")),
+            ty(Role::TextArea, b"What do you want done?", PLAN_REQUEST),
+            press(Role::Button, b"Send"),
+            see(Find::text(PLAN_REQUEST)),
+        ]);
     }
-    steps.extend([
-        see(Find::named(Role::TextArea, b"What do you want done?")),
-        ty(Role::TextArea, b"What do you want done?", PLAN_REQUEST),
-        press(Role::Button, b"Send"),
-        see(Find::text(PLAN_REQUEST)),
-    ]);
-    if repository_walk() {
-        let offers = || Box::new([Target::Role { role: Role::Region, name: b"Offers".as_slice().into() }]);
-        steps.push(see(Find::text(format!("Change · {OFFER_TITLE}").as_bytes()).within(offers())));
-        let accept = Find::exactly_named(Role::Button, b"Accept").within(offers());
-        steps.push(see(accept.clone()));
-        steps.push(Step::Press { find: accept });
-        steps.push(see(Find::text(format!("You accepted Change: T{CHANGE_TASK}, {OFFER_TITLE}").as_bytes())));
-    }
-    (steps, open_chat_step)
+    steps
 }
-fn landing_person() -> (Vec<Step<temper_client_domain::Address>>, Option<usize>) {
+/// The words of the change the walk asks for.
+pub(crate) const WALK_WORDS: &[u8] = OFFER_TITLE.as_bytes();
+fn landing_person() -> Vec<Step<temper_client_domain::Address>> {
     let mut steps = adoption_entry();
     // The first adoption defaults to home; pressing the checkbox would unset it.
     let home = see(Find::exactly_named(Role::Check, b"Make it the project's home"));
@@ -158,7 +154,7 @@ fn landing_person() -> (Vec<Step<temper_client_domain::Address>>, Option<usize>)
     steps.push(Step::Press { find: accept });
     let receipt: &[u8] = if recovery::merge_granted() { b"You accepted it: change" } else { b"You accepted Change" };
     steps.push(see(Find::named(Role::Status, receipt)));
-    (steps, None)
+    steps
 }
 fn adoption_entry() -> Vec<Step<temper_client_domain::Address>> {
     let adopt = Find::exactly_named(Role::Link, b"Adopt a repository");
@@ -288,10 +284,6 @@ pub(crate) fn repository_provider(story: Story) -> skein_fake_peers::llm::Peer {
     ]))
 }
 fn walk_provider(story: Story) -> skein_fake_peers::llm::Peer {
-    let offer = serde_json::to_vec(&serde_json::json!({"fields":{
-        "way":"change", "title":OFFER_TITLE, "body":"Replace the old line with fixed."
-    }}))
-    .expect("offer arguments");
     let edit = || call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#);
     let turns = if matches!(story, Story::CodingAtStop) {
         vec![edit(), call(b"wait", b"{}"), edit(), held_turn()]
@@ -301,20 +293,11 @@ fn walk_provider(story: Story) -> skein_fake_peers::llm::Peer {
             call(b"finish", br#"{"form":"change","fields":{"title":"Fix the file","body":"The file is fixed."}}"#),
         ]
     };
-    // The pushed story needs a trial in the copy to give delivery a head to publish; the way takes
-    // words alone, and its producer makes the edit on main's base, so the others skip the trial.
-    let mut plan = vec![call(b"deliver", &offer), call(b"wait", b"{}")];
-    if matches!(story, Story::Adopt) {
-        plan.insert(0, call(b"edit", br#"{"path":"conflict.txt","edits":[{"old":"base\n","new":"draft\n"}]}"#));
-    }
-    fixtures::scripted_provider(Box::new([
-        Script { pace: None, cue: PLAN_REQUEST.into(), turns: plan.into_boxed_slice() },
-        Script {
-            pace: None,
-            cue: format!("## Task\n\n{OFFER_TITLE}").into_bytes().into(),
-            turns: turns.into_boxed_slice(),
-        },
-    ]))
+    fixtures::scripted_provider(Box::new([Script {
+        pace: None,
+        cue: format!("## Task\n\n{OFFER_TITLE}").into_bytes().into(),
+        turns: turns.into_boxed_slice(),
+    }]))
 }
 
 const WALK_WAYS: &[u8] = br#"offer = ["change"]
@@ -599,8 +582,8 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
     }
     if STORY.with(|slot| matches!(slot.get(), Story::HeldChange)) {
         // Leave the producer its run reserve, which its two turns spend before review.
-        value["world_settings"]["policies"][0]["policy"]["period_spend"] = 58.into();
-        value["world_settings"]["policies"][0]["policy"]["roles"][0]["period_spend"] = 58.into();
+        value["world_settings"]["policies"][0]["policy"]["period_spend"] = CHANGE_ALLOWANCE.into();
+        value["world_settings"]["policies"][0]["policy"]["roles"][0]["period_spend"] = CHANGE_ALLOWANCE.into();
         value["world_settings"]["landing"]["deployment"] = serde_json::json!([{
             "connector": 1, "kind": 4,
             "pattern": {"segments": ["forge", "127.0.0.1:3000"], "last": "open", "value": "acme"},
@@ -613,12 +596,12 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
 pub(crate) fn change_held(rows: &BTreeMap<root::Key, root::Record>) -> bool {
     rows.values().filter(|row| matches!(row,
         root::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(task)))
-            if task.number == CHANGE_TASK
+            if task.number == WALK_CHANGE_TASK
                 && matches!(task.executor(), jig_domain_tasks::Executor::Procedure { .. })
                 && matches!(task.phase, jig_domain_tasks::Phase::Held { why: jig_domain_tasks::Hold::Budget, .. })
     )).count() == 1 && rows.values().any(|row| matches!(row,
         root::Record::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::ChangeHot(change)
-            if change.task == CHANGE_TASK && !change.change.gates.is_empty() && change.change.last_head.is_some())
+            if change.task == WALK_CHANGE_TASK && !change.change.gates.is_empty() && change.change.last_head.is_some())
     ))
 }
 
