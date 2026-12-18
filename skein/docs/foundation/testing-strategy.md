@@ -485,7 +485,7 @@ sequences.
   first line and what replays it on the lines after, so that one fault
   makes one signature (`tools/tiers/cli.md`). The HTTP machines' are
   ../design/net/http/README.md; the OAuth issuer's,
-  ../design/oauth/issuer.md, 9.
+  ../design/oauth/issuer.md.
 - **Off the gate:** the gate's clippy compiles every target, so none rots,
   and none runs in the gate or the delivery check, whose tests do the same
   work at every run (section 1). `tools/fuzz/run` runs them by hand
