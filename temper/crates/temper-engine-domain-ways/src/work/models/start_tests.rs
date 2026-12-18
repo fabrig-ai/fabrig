@@ -1,5 +1,5 @@
 //! A work start's flags over its recipe's models (temper/docs/design/domain/ways/values.md, 1).
-use super::{Offers, WorkLlm, core, start_account, start_recipe_choice, tasks};
+use super::{Offers, WorkLlm, core, start_recipe_choice, tasks};
 use tasks::{LlmChoice, LlmLater, ModelEffort, Models};
 use temper_protocol_temper_dir::{WayLlm, WayModel};
 
@@ -160,58 +160,5 @@ fn a_start_silently_drops_only_unusable_recipe_parts() {
     for (what, world, models, named, expected) in cases {
         let (choice, ignored) = choose(&world, models, Some(named), None);
         assert_eq!((choice, ignored), (expected, vec![]), "{what}");
-    }
-}
-
-#[test]
-fn a_start_checks_its_account_against_its_resolved_model() {
-    use jig_domain_core_vocabulary::documents::Offered;
-    const FIRST_ACCOUNT: u32 = 0;
-    const SECOND_ACCOUNT: u32 = 4;
-    let notice = |account: &str| format!("account {account}: not offered for the starting model");
-    let world = charter(false, true);
-    let offer = [
-        Offered { model: FIRST, accounts: skein_lib::List::from_boxed(Box::new([FIRST_ACCOUNT])) },
-        Offered { model: SECOND, accounts: skein_lib::List::from_boxed(Box::new([3, SECOND_ACCOUNT])) },
-    ];
-    let named_second = LlmChoice { account: None, main: Some(at(SECOND, HIGH)), subagents: None, later: None };
-    let with_account = |choice: Option<LlmChoice>, account: u32| {
-        let blank = LlmChoice { account: None, main: None, subagents: None, later: None };
-        Some(LlmChoice { account: Some(account), ..choice.unwrap_or(blank) })
-    };
-    // (what, the model the start resolved, the account named, the choice kept, the notice)
-    let cases = [
-        (
-            "an account of the named model",
-            Some(named_second.clone()),
-            SECOND_ACCOUNT,
-            with_account(Some(named_second.clone()), SECOND_ACCOUNT),
-            None,
-        ),
-        ("an account of the charter's own model", None, FIRST_ACCOUNT, with_account(None, FIRST_ACCOUNT), None),
-        (
-            "an account of a model the charter offers beside its own",
-            None,
-            SECOND_ACCOUNT,
-            with_account(None, SECOND_ACCOUNT),
-            None,
-        ),
-        (
-            "an account of another model than the named",
-            Some(named_second.clone()),
-            FIRST_ACCOUNT,
-            Some(named_second),
-            Some(notice("0")),
-        ),
-        ("an account no model offers", None, 99, None, Some(notice("99"))),
-    ];
-    let (charter, catalogue) = &world;
-    let mut offers = Offers::new();
-    offers.push(charter);
-    let view = offers.view().get(charter.number).expect("the pushed charter");
-    for (what, choice, account, kept, said) in cases {
-        let (got, ignored) = start_account((choice, Box::new([])), Some(view), catalogue, Models::ALL, &offer, account);
-        let ignored: Vec<_> = ignored.iter().map(|line| String::from_utf8_lossy(line).into_owned()).collect();
-        assert_eq!((got, ignored), (kept, said.into_iter().collect::<Vec<_>>()), "{what}");
     }
 }

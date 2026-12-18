@@ -145,12 +145,14 @@ pub(crate) fn start_manifest() {
     OBSERVER.with(|cell| *cell.borrow_mut() = Some(observer));
 }
 
-fn token_shape(bytes: &[u8]) -> bool {
-    static PREFIX: std::sync::OnceLock<aho_corasick::AhoCorasick> = std::sync::OnceLock::new();
-    let prefix = PREFIX.get_or_init(|| aho_corasick::AhoCorasick::new([b"ghs_"]).expect("token prefix"));
-    prefix.find_overlapping_iter(bytes).any(|found| {
-        bytes.get(found.end()..found.end() + 36).is_some_and(|suffix| suffix.iter().all(u8::is_ascii_alphanumeric))
-    })
+fn token_shape(mut bytes: &[u8]) -> bool {
+    while let Some(at) = skein_lib::bytes::find(bytes, b"ghs_") {
+        if bytes.get(at + 4..at + 40).is_some_and(|suffix| suffix.iter().all(u8::is_ascii_alphanumeric)) {
+            return true;
+        }
+        bytes = &bytes[at + 4..];
+    }
+    false
 }
 fn encoded(bytes: &[u8]) -> Box<[u8]> {
     let length = base64::encoded_len(Alphabet::Standard, u32::try_from(bytes.len()).expect("fixture secret length"))

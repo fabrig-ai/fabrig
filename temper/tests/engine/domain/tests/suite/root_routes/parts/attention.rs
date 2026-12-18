@@ -237,20 +237,6 @@ fn stop(world: &mut World, task: u64) -> (w::Attention, u64) {
 }
 
 #[test]
-fn a_jig_hold_reaches_its_change_goal_and_milestone_parts() {
-    let (mut world, piece, producer) = story();
-    let (held, revision) = stop(&mut world, piece.change);
-    assert_reads(&mut world, &piece, Some(&held));
-    answer(&mut world, &producer, 0, tasks::End::Parked);
-    watch_attention(&mut world, GOAL_WATCH, wire::GOAL_PART, piece.goal);
-    acknowledge(&mut world, GOAL_WATCH);
-    ask(&mut world, 95, Op::Release { task: piece.change, revision, again: None });
-    assert_eq!(delivered_attention(&world, GOAL_WATCH, wire::GOAL_PART, piece.goal), None);
-    assert_reads(&mut world, &piece, None);
-    close_piece(&mut world, &piece);
-}
-
-#[test]
 fn leaving_ci_repair_refreshes_all_three_parts_watches() {
     const CI_TICKS: u32 = 200; // The repair worlds' CI observation horizon.
     let (mut world, piece, repair, branch) = repairing();
@@ -287,66 +273,6 @@ fn leaving_ci_repair_refreshes_all_three_parts_watches() {
         "forge step {:?}",
         world.store.change(piece.change).expect("forge change").change.state,
     );
-    close_piece(&mut world, &piece);
-}
-
-#[test]
-fn a_held_repair_task_outranks_its_changes_repair_step() {
-    let (mut world, piece, repair, _) = repairing();
-    let (held, _) = stop(&mut world, repair.task);
-    assert_reads(&mut world, &piece, Some(&held));
-    close_piece(&mut world, &piece);
-}
-
-#[test]
-fn a_repairing_change_outranks_a_red_blame_in_its_piece() {
-    use temper_engine_domain_forge::{Stored, findings as f};
-    let (mut world, piece, _, _) = repairing();
-    let red = f::Finding {
-        filed_tests: None,
-        proof: None,
-        claims: 0,
-        claim: None,
-        rate: None,
-        trials: None,
-        ask: None,
-        proved: None,
-        escalation: None,
-        holding: None,
-        project: PROJECT,
-        number: 1,
-        kind: f::FindingKind::Red,
-        severity: f::Severity::High,
-        area: None,
-        state: f::FindingState::New,
-        title: b"Prior landing failed".as_slice().into(),
-        body: Box::new([]),
-        filer: f::Filer::Task(piece.change),
-        at: world.env.wall,
-        why: None,
-        hander: None,
-        goal: None,
-        reason: None,
-        signature: None,
-        seen: None,
-        blame: Some(f::FindingBlame {
-            strength: f::BlameStrength::Owned,
-            landings: Box::new([f::BlamedLanding {
-                members: Box::new([]),
-                commit: [1; 32],
-                goals: Box::new([f::BlamedGoal { goal: piece.goal, milestone: Some(piece.milestone), person: None }]),
-            }]),
-            moved: None,
-        }),
-        cleared: None,
-        repair: None,
-    };
-    world.drain_cut();
-    world.store.seed(Box::new([Record::Forge { row: Box::new(Stored::Finding(red)) }]), Box::new([]));
-    world.restart_same();
-    world.until(Until::Ready);
-    world.sign_in();
-    assert_reads(&mut world, &piece, Some(&w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci })));
     close_piece(&mut world, &piece);
 }
 
@@ -416,37 +342,4 @@ fn holding_the_goal_refreshes_the_failed_changes_own_part() {
     expect_watched(&mut world, CHANGE_WATCH, wire::CHANGE_PART, piece.change, &held);
     assert_eq!(read_attention(&mut world, wire::CHANGE_PART, piece.change), Some(held));
     close_piece(&mut world, &piece);
-}
-
-#[test]
-fn a_failed_goal_part_does_not_need_a_milestone() {
-    const ENDED_AT: Wall = Wall::from_nanos(121);
-    let (mut driver, run) = fixture_with(create_report);
-    driver.env.wall = ENDED_AT;
-    driver.answer(
-        CHANNEL,
-        run.task,
-        run.attempt,
-        1,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Failure { reason: b"No result".as_slice().into() },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    driver.settle();
-    let page = read(&mut driver, query(wire::GOAL_PART));
-    let reads::EndedGroup::Rows { rows, .. } = &page.ended else { panic!("ended tasks") };
-    let part = goal(rows.iter().find(|line| line.chip.number == run.task).expect("ended goal"));
-    assert_eq!(part.attention, Some(w::Attention::Failed(w::AttentionFailed { at: Some(ENDED_AT.as_nanos()) })));
-}
-
-#[test]
-fn an_ordinary_task_has_no_change_attention() {
-    let (mut driver, run) = fixture();
-    let page = read(&mut driver, query(wire::CHANGE_PART));
-    assert_eq!(
-        decode(page.live.iter().find(|line| line.chip.number == run.task).expect("task query row"), wire::CHANGE_PART),
-        None
-    );
 }

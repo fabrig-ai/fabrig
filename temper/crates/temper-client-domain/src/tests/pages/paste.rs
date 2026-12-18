@@ -277,6 +277,36 @@ fn an_accounts_rows_paste_finishes_that_rows_sign_in() {
     assert_eq!(root.pages().accounts().unwrap().request_row, Some(row));
 }
 #[test]
+fn a_flows_paste_stays_local_sends_once_and_is_gone_on_leaving() {
+    let (mut root, _, _) = opened(c::HeldRole::Member);
+    flow(&mut root);
+    model(&mut root, Act::SignIn { name: NAME, way: WAY });
+    let key = root.pages().connect_model().unwrap().request.pending.as_ref().unwrap().key;
+    started(&mut root, key);
+    let state = |root: &crate::Domain| root.pages().connect_model().unwrap().request.paste_state(root.client());
+    let marker = b"http://127.0.0.1:1455/auth/callback?code=fixture-private-marker";
+    // Nothing usable sends nothing.
+    for (bytes, expected) in [(b" \t\r\n ".as_slice(), S::Waiting { ready: false }), (&[b'x'; 4097], S::TooLong)] {
+        event(&mut root, Event::SignInAddress { value: secret(bytes) });
+        assert_eq!(state(&root), expected);
+        assert!(sends(model(&mut root, Act::Finish { name: [91; 16] })).is_empty());
+    }
+    // A later paste of the right size can go, and no address holds it.
+    event(&mut root, Event::SignInAddress { value: secret(marker) });
+    assert_eq!(state(&root), S::Waiting { ready: true });
+    let printed = crate::address::print(root.pages().address(), None).unwrap();
+    assert!(!printed.windows(marker.len()).any(|part| part == marker));
+    // A second press, under another name, joins the one request.
+    assert_eq!(sends(model(&mut root, Act::Finish { name: [93; 16] })).len(), 1);
+    assert!(sends(model(&mut root, Act::Finish { name: [94; 16] })).is_empty());
+    assert_eq!(state(&root), S::Sending);
+    // Leaving the flow drops it; coming back asks for a fresh paste.
+    event(&mut root, Event::Went { place: crate::Place::Address(Address::Accounts) });
+    assert!(root.pages().connect_model().is_none());
+    flow(&mut root);
+    assert_eq!(state(&root), S::Closed);
+}
+#[test]
 fn signing_in_points_its_tab_only_once() {
     let (mut root, _, _) = opened(c::HeldRole::Member);
     flow(&mut root);
@@ -317,6 +347,96 @@ fn signing_in_points_its_tab_only_once() {
     let page = root.pages().connect_model().unwrap();
     assert_eq!(page.request.paste_state(root.client()), S::Waiting { ready: false });
     assert_eq!(root.pages().address(), &Address::ConnectModel { way: Some(pages::connect_model::model_way(WAY)) });
+}
+fn tabs(out: &Queue<crate::Request>) -> Vec<crate::Tab> {
+    out.iter()
+        .filter_map(|request| if let crate::Request::Tab { tab } = request { Some(tab.clone()) } else { None })
+        .collect()
+}
+fn only_tabs(out: &Queue<crate::Request>) -> bool {
+    u32::try_from(tabs(out).len()).is_ok_and(|tabs| tabs == out.len())
+}
+fn pressed() -> (crate::Domain, jig_client::Key) {
+    let (mut root, _, _) = opened(c::HeldRole::Member);
+    flow(&mut root);
+    let out = model(&mut root, Act::SignIn { name: NAME, way: WAY });
+    assert_eq!(tabs(&out), [crate::Tab::Open { opening: crate::Opening::SignIn { provider: 17 } }]);
+    let key = root.pages().connect_model().unwrap().request.pending.as_ref().unwrap().key;
+    (root, key)
+}
+fn answered_with(
+    root: &mut crate::Domain,
+    key: jig_client::Key,
+    outcome: jig_client::Outcome,
+) -> Queue<crate::Request> {
+    let mut out = Queue::uncapped();
+    crate::route::told(root, &fixtures::env(&fixtures::limits()), Told::Answered { key, outcome }, &mut out);
+    out
+}
+#[test]
+fn an_answer_after_leaving_closes_the_tab_and_keeps_the_page_left_for() {
+    let (mut root, key) = pressed();
+    event(&mut root, Event::Went { place: crate::Place::Address(Address::Accounts) });
+    let out = answered_with(&mut root, key, started_answer());
+    assert_eq!(tabs(&out), [crate::Tab::Close]);
+    assert!(only_tabs(&out), "nothing but the tab: {out:?}");
+    assert_eq!(root.pages().address(), &Address::Accounts);
+}
+#[test]
+fn a_refused_or_lost_sign_in_answer_closes_the_tab_and_keeps_its_ending() {
+    for outcome in [
+        jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Refused {
+            refusal: c::Refusal::NotOffered,
+            at: None,
+        })),
+        jig_client::Outcome::Lost,
+    ] {
+        let (mut root, key) = pressed();
+        let out = answered_with(&mut root, key, outcome.clone());
+        assert_eq!(tabs(&out), [crate::Tab::Close], "{outcome:?}");
+        assert!(only_tabs(&out), "nothing but the tab: {out:?}");
+        let page = root.pages().connect_model().unwrap();
+        assert_eq!(page.request.pending.as_ref().unwrap().outcome, Some(outcome));
+        assert_eq!(page.request.sign_in_address(root.client()), None);
+    }
+}
+#[test]
+fn a_refused_tab_redraws_and_keeps_the_address_without_pointing() {
+    let (mut root, key) = pressed();
+    let shown = crate::shown(&root);
+    event(&mut root, Event::TabRefused);
+    assert!(crate::shown(&root) > shown, "the refusal redraws the page");
+    assert!(root.pages().connect_model().unwrap().tab_refused());
+    let out = answered_with(&mut root, key, started_answer());
+    assert_eq!(tabs(&out), []);
+    assert!(
+        out.iter().any(|request| *request
+            == crate::Request::KeepSignIn {
+                source: 43,
+                address: b"https://issuer.test/start".as_slice().into(),
+                refused: true
+            }),
+        "{out:?}"
+    );
+    assert_eq!(
+        root.pages().connect_model().unwrap().request.sign_in_address(root.client()),
+        Some(b"https://issuer.test/start".as_slice())
+    );
+}
+#[test]
+fn a_welcome_model_answer_names_its_source_and_holds_once() {
+    let (mut root, _, _) = opened(c::HeldRole::Member);
+    let step = |source| Address::Welcome {
+        step: crate::Step::Model { way: Some(crate::ModelWay { provider: 17, kind: crate::WayKind::SignIn, source }) },
+    };
+    event(&mut root, Event::Went { place: crate::Place::Address(step(None)) });
+    let out = model(&mut root, Act::SignIn { name: NAME, way: WAY });
+    assert_eq!(tabs(&out), [crate::Tab::Open { opening: crate::Opening::SignIn { provider: 17 } }]);
+    let key = root.pages().connect_model().unwrap().request.pending.as_ref().unwrap().key;
+    let out = answered_with(&mut root, key, started_answer());
+    assert_eq!(tabs(&out), [crate::Tab::Point { to: b"https://issuer.test/start".as_slice().into() }]);
+    assert!(out.iter().any(|request| *request == crate::Request::Show { address: step(Some(43)), replace: true }));
+    assert!(answered_with(&mut root, key, started_answer()).is_empty(), "the same answer never points twice");
 }
 #[test]
 fn an_answer_at_welcome_ready_points_without_an_address_move() {
@@ -379,4 +499,91 @@ fn a_kept_finish_restores_only_the_pastes_request_without_a_name() {
     assert_eq!(request.pending.as_ref().unwrap().key, original);
     assert_eq!(request.paste.pending.as_ref().unwrap().key, key);
     assert!(request.paste.pending.as_ref().unwrap().name.is_none());
+}
+fn returned_to(source: u32) -> Address {
+    Address::ConnectModel {
+        way: Some(crate::ModelWay { provider: 17, kind: crate::WayKind::SignIn, source: Some(source) }),
+    }
+}
+#[test]
+fn a_returned_source_a_later_ending_replaced_reverts_the_address_to_the_way() {
+    let (mut root, _, watch) = opened(c::HeldRole::Member);
+    event(&mut root, Event::Went { place: crate::Place::Address(returned_to(43)) });
+    let c::WatchEvent::Delivered(c::Delivery::Accounts(mut doc)) = document(false) else { unreachable!() };
+    doc.last_end = Some(c::AccountLastEnd { source: 44, end: c::AccountEnd::Made { account: 29, declined: false } });
+    let out = deliver(&mut root, watch, c::WatchEvent::Delivered(c::Delivery::Accounts(doc)));
+    let mut way = returned_to(43);
+    if let Address::ConnectModel { way: Some(way) } = &mut way {
+        way.source = None;
+    }
+    assert_eq!(root.pages().address(), &way);
+    assert!(
+        out.iter().any(|request| *request == crate::Request::Show { address: way.clone(), replace: true }),
+        "the address is replaced, not pushed: {out:?}"
+    );
+}
+#[test]
+fn a_returned_source_the_watch_still_holds_keeps_its_address() {
+    let (mut root, _, watch) = opened(c::HeldRole::Member);
+    event(&mut root, Event::Went { place: crate::Place::Address(returned_to(43)) });
+    let out = deliver(&mut root, watch, document(true));
+    assert_eq!(root.pages().address(), &returned_to(43));
+    let shown = out.iter().any(|request| {
+        let crate::Request::Show { .. } = request else { return false };
+        true
+    });
+    assert!(!shown, "{out:?}");
+}
+#[test]
+fn a_second_providers_sign_in_opens_and_points_its_own_tab_and_names_its_source() {
+    let second = Way::SignIn { provider: 18, plan: true };
+    let (mut root, me, _) = opened(c::HeldRole::Member);
+    let c::WatchEvent::Delivered(c::Delivery::Me(mut offered)) =
+        super::accounts::frame(c::HeldRole::Member, fixtures::PARTY)
+    else {
+        unreachable!()
+    };
+    let mut other = offered.providers.get(0).unwrap().clone();
+    other.provider = 18;
+    offered.providers = skein_lib::List::with_capacity(2);
+    offered.providers.push(other).unwrap();
+    deliver(&mut root, me, c::WatchEvent::Delivered(c::Delivery::Me(offered)));
+    event(
+        &mut root,
+        Event::Went {
+            place: crate::Place::Address(Address::ConnectModel { way: Some(pages::connect_model::model_way(second)) }),
+        },
+    );
+    let opened = model(&mut root, Act::SignIn { name: NAME, way: second });
+    assert!(
+        opened.iter().any(|request| *request
+            == crate::Request::Tab { tab: crate::Tab::Open { opening: crate::Opening::SignIn { provider: 18 } } }),
+        "{opened:?}"
+    );
+    let key = root.pages().connect_model().unwrap().request.pending.as_ref().unwrap().key;
+    let mut result = Queue::uncapped();
+    let answer = finishing_answer(c::DocumentOutcome::AccountSignInStarted {
+        source: 44,
+        address: b"https://issuer.test/second".as_slice().into(),
+    });
+    crate::route::told(
+        &mut root,
+        &fixtures::env(&fixtures::limits()),
+        Told::Answered { key, outcome: answer },
+        &mut result,
+    );
+    assert_eq!(
+        result.pop(),
+        Some(crate::Request::Tab { tab: crate::Tab::Point { to: b"https://issuer.test/second".as_slice().into() } })
+    );
+    result.pop();
+    assert_eq!(
+        result.pop(),
+        Some(crate::Request::Show {
+            address: Address::ConnectModel {
+                way: Some(crate::ModelWay { provider: 18, kind: crate::WayKind::SignIn, source: Some(44) })
+            },
+            replace: true,
+        })
+    );
 }

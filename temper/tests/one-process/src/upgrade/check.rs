@@ -1,10 +1,10 @@
 //! Rehearsal and rollback on the one-process world's disk, service and configuration.
 use super::{CURRENT_SETS, JOBS, first_sets, maps::Maps};
-use crate::{fixtures, stories, world};
+use crate::{fixtures, referee, stories, world};
 use jig_protocol_store::{Owner, OwnerSets};
 use skein_fake_machine::{How, Is, Machine, Opened};
 use skein_sim::{Handle, Sim};
-use std::{collections::BTreeMap, path::Path};
+use std::{cell::RefCell, collections::BTreeMap, path::Path, rc::Rc};
 
 pub(crate) mod pre_settings;
 
@@ -277,20 +277,29 @@ fn tree(disk: &mut Machine, root: Opened, prefix: &[u8], result: &mut Image) {
     }
 }
 
-/// The current build's kept settled image, stopped at the first build's sets with its worker opened. Loading
-/// it costs a directory read, where running a story to the same stop costs the world's whole start.
-fn settled_chat() -> Machine {
-    stories::set(world::Story::PlaygroundA);
-    stories::setup_settings(world::Phase::Story);
-    crate::golden::files::load(&skein_scratch::paths::package().join("golden/settled-current"))
+fn stopped_chat(sets: OwnerSets) -> Machine {
+    let scenario = world::Story::CopyChat { words: b"Hello", read_then_wait: true };
+    let settings = fixtures::calm(fixtures::SEED);
+    let (first, disk, _) = world::with_owner_sets(sets, || {
+        world::run_phase(
+            settings,
+            scenario,
+            world::Phase::Story,
+            temper_playground::machine::fresh(),
+            referee::Store::new(),
+            Rc::new(RefCell::new(referee::Run::default())),
+        )
+    });
+    assert!(first.drained);
+    disk
 }
 
 /// A worker's real accepted statement survives the stopped deployment and reaches the tool's verdict.
 pub fn opened_worker_rehearsal() {
-    let mut disk = settled_chat();
+    let mut disk = stopped_chat(CURRENT_SETS);
     let document = fixtures::document();
     let before = image(&mut disk);
-    let (report, code, jobs) = drive(&mut disk, &document, first_sets(), Until::Check);
+    let (report, code, jobs) = drive(&mut disk, &document, temper_engine_service::store::OWNER_SETS, Until::Check);
     eprintln!("{report}");
     assert_eq!(code, 0, "{report}");
     assert!(jobs.is_empty(), "this equal-level rehearsal runs no jobs");
@@ -298,7 +307,7 @@ pub fn opened_worker_rehearsal() {
     assert!(report.contains("temper-box upgrade: worker local may stay: opened 2026-01-01T00:00:00Z\n"), "{report}");
     assert!(report.ends_with("temper-box upgrade: workers may stay: yes\n"), "{report}");
     assert_eq!(image(&mut disk), before, "rehearsal leaves the stopped deployment unchanged");
-    let (workers, code, jobs) = drive(&mut disk, &document, first_sets(), Until::Workers);
+    let (workers, code, jobs) = drive(&mut disk, &document, temper_engine_service::store::OWNER_SETS, Until::Workers);
     assert_eq!(code, 0, "{workers}");
     assert!(jobs.is_empty(), "Openings runs no job");
     let verdict = report.split_inclusive('\n').filter(|line| line.contains(" upgrade: worker")).collect::<String>();
@@ -309,7 +318,7 @@ pub fn opened_worker_rehearsal() {
 }
 
 pub fn rehearsal_then_start_and_back() {
-    let mut disk = settled_chat();
+    let mut disk = stopped_chat(first_sets());
     let document = fixtures::document();
     let original = image(&mut disk);
     let before = Maps::read(&mut disk);

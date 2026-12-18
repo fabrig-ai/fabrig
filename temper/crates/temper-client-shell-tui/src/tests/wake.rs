@@ -143,3 +143,31 @@ fn a_wall_jump_without_a_stream_does_not_ask_for_one() {
     assert_eq!(offline.root.client().next_deadline(), retry, "a wall jump neither arms nor moves a link deadline");
     foot(&mut offline, "● Offline");
 }
+
+#[test]
+fn a_lost_stream_goes_offline_then_live_keeping_the_credential() {
+    let (mut host, _, _, _) = back::answered_home();
+    assert!(text(&mut host).contains("Newest"));
+    foot(&mut host, "● Live");
+    let duties = host.report(Report::Heard(jig_client::Event::StreamGone));
+    assert!(duties.keep.is_none());
+    foot(&mut host, "● Offline");
+    let offline = text(&mut host);
+    assert!(offline.contains("Newest"), "the launchpad stays drawn while offline: {offline}");
+    // The watches' backoffs may fall due before the stream's own.
+    loop {
+        let at = host.deadline().expect("the stream's retry deadline");
+        host.clocks(at, host.env.wall);
+        let due = host.report(Report::Due);
+        assert!(due.keep.is_none());
+        if stream_duties(&due).iter().any(|request| matches!(request, Request::OpenStream { .. })) {
+            break;
+        }
+    }
+    let replacement = hello(&mut host, NEW_STREAM, Duration::from_secs(30));
+    assert!(replacement.keep.is_none(), "the held credential is kept as it was");
+    let admitted = admit_with(&mut host, replacement, true);
+    assert!(admitted.keep.is_none());
+    foot(&mut host, "● Live");
+    assert!(text(&mut host).contains("Newest"));
+}
