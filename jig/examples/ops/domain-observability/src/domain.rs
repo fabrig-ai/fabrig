@@ -19,14 +19,13 @@ struct LiveRead {
     staged: bool,
 }
 
-/// Observability's bounded working set, including the first count awaiting news
-/// (jig/docs/design/domain/connectors.md, 11).
+/// Observability's bounded working set, including the first count awaiting news.
 #[derive(Debug)]
 pub struct Domain {
     pub(crate) port: crate::port::State,
     pub(crate) client_subjects: Map<Token, crate::ClientSubject>,
     restart: Option<crate::RestartStage>,
-    /// Restores are passive until the scripted read-afresh step (domain/engine/restart.md).
+    /// Restores are passive until the scripted read-afresh step.
     restoring: bool,
     pub(crate) templates: Map<u16, Box<[u8]>>,
     pub(crate) lead_templates: Map<u16, Box<[u8]>>,

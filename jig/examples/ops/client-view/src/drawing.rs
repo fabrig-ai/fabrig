@@ -46,7 +46,6 @@ pub fn rate(
 }
 
 /// Whether a part's words are complete or its owner document must be drawn.
-/// jig/docs/design/client/domain/root.md, 6.
 #[derive(Clone, Copy)]
 pub(crate) enum Part {
     Drawn,

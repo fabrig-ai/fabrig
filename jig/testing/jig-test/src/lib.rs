@@ -1,4 +1,4 @@
-//! Startup for the reference binary (protocol/service.md, 7; protocol/configuration.md, 6–7).
+//! Startup for the reference binary.
 use jig_domain_link::{Bounds, EndpointBound};
 use jig_protocol_config::{self as config, read};
 use jig_test_service::{self as service, Files, Seeds};
@@ -65,7 +65,7 @@ fn member(document: &skein_json::Document, at: u32, key: &[u8]) -> Result<u32, S
         .member(document, key)
         .ok_or_else(|| format!("configuration lacks {}", String::from_utf8_lossy(key)))
 }
-// The native startup reads or the answers a step supplies (jig/docs/design/protocol/service-testing.md, 1).
+// The native startup reads or the answers a step supplies.
 enum StartupReads<'a> {
     Native,
     Given(testing::Given<'a>),
@@ -106,7 +106,7 @@ struct SourceSettings {
     executable: Box<[u8]>,
     environment: Box<[Box<[u8]>]>,
 }
-// Command entries may contain credentials; Debug shows their count (jig/docs/design/domain/hosts/README.md, 5.1).
+// Command entries may contain credentials; Debug shows their count.
 impl core::fmt::Debug for SourceSettings {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("SourceSettings")
@@ -422,7 +422,7 @@ fn prepare(bytes: &[u8], owned: &mut Vec<Fd>, reads: &mut StartupReads<'_>) -> R
     let drawn = skein_shell::crypto_seed().map_err(|errno| format!("deployment id: errno {errno}"))?;
     deployment.copy_from_slice(drawn.expose().get(..16).expect("32-byte seed"));
     // Drawn at every start; the service keeps it at the first and restores
-    // the kept one at every later start (configuration.md 7).
+    // the kept one at every later start.
     let mut installation = [0_u8; 16];
     let drawn = skein_shell::crypto_seed().map_err(|errno| format!("installation id: errno {errno}"))?;
     installation.copy_from_slice(drawn.expose().get(..16).expect("32-byte seed"));

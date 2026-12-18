@@ -2,7 +2,7 @@
 //! A root adapter supplies snapshots of the store, and fakes supply arrivals,
 //! reads and expenses. Scenario policy is captured before constructing the
 //! root; it is never inferred from its live
-//! state (`domain/model.md`, 11; `domain/testing.md`, 6).
+//! state.
 mod application;
 mod compound;
 mod conversations;
@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
-/// A person's task has no project policy (jig/docs/design/domain/authority.md, 6.1).
+/// A person's task has no project policy.
 const NO_PROJECT: u32 = 0;
 
 /// The source of a stable effect, independent of connector vocabulary.
@@ -32,7 +32,7 @@ pub enum EffectOrigin {
     Call { attempt: u64, completion: u32, position: u32 },
 }
 
-/// Deployment-scoped identity of an effect (`jig/docs/design/domain/testing.md`, 5).
+/// Deployment-scoped identity of an effect.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct EffectKey {
     pub deployment: [u8; 16],
@@ -340,7 +340,7 @@ pub struct Snapshot {
     pub placed_holds: BTreeMap<u64, PlacedHold>,
     /// Committed conversation positions, live or ended, keyed by party then task.
     pub read_positions: BTreeMap<(u64, u64), u64>,
-    /// Explicit ended-read erasures in this durable retention page (retention.md, 6.2).
+    /// Explicit ended-read erasures in this durable retention page.
     pub retiring_reads: BTreeSet<u64>,
     pub receipts: BTreeSet<Receipt>,
     pub writers: Vec<(Name, u64, u64)>,
@@ -361,7 +361,7 @@ pub struct Snapshot {
     pub person_spend: BTreeMap<u64, u64>,
     /// Budget, direct spend, settled funded spend and open reservations.
     pub balances: Vec<(u64, u64, u64, u64)>,
-    /// Projects whose deletion row is kept (jig/docs/design/domain/people/acts.md, 2).
+    /// Projects whose deletion row is kept.
     pub deleting: BTreeSet<u32>,
     /// Every durable row that names a project or a task, from the store adapter.
     pub naming: Vec<Naming>,
@@ -398,7 +398,7 @@ impl std::fmt::Display for Row {
     }
 }
 
-/// One durable row's names (jig/docs/design/domain/people/acts.md, 2).
+/// One durable row's names.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Naming {
     /// The row, for the violation's words.
@@ -409,7 +409,7 @@ pub struct Naming {
     pub outlives: Option<Outlives>,
 }
 
-/// What outlives a deleted project (jig/docs/design/domain/people/acts.md, 2).
+/// What outlives a deleted project.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Outlives {
     /// Number-only deletion mark.
@@ -449,7 +449,7 @@ pub struct Policy {
 pub enum Observed {
     /// A decision names the specification or hold it saw.
     Named { task: u64, revision: Revision },
-    /// A party, run or terminal explicitly asked to propose (domain/testing.md, 6).
+    /// A party, run or terminal explicitly asked to propose.
     ProposeAsked { proposer: Source },
     /// A refused ask leaves no credit for a later proposal.
     ProposeRefused { proposer: Source },
@@ -465,7 +465,7 @@ pub enum Observed {
     Drained { at: u64 },
     /// A durable retention transaction erased an ended owner and its read marker.
     Forgotten { task: u64 },
-    /// A durable retention page explicitly removed this prerequisite (retention.md, 6).
+    /// A durable retention page explicitly removed this prerequisite.
     Retired { receipt: Receipt },
     /// A deletion's answer reached its asker: the project is closed.
     ProjectRemoved { project: u32 },

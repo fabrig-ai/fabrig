@@ -1,4 +1,4 @@
-//! The caller's startup values and the engine's temporary ports (service.md, 7).
+//! The caller's startup values and the engine's temporary ports.
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_protocol_config::Problems;
@@ -10,7 +10,7 @@ pub use jig_protocol_config::Files;
 pub struct Seeds {
     pub deployment: [u8; 16],
     /// The installation's identifier drawn for a first start; a later start
-    /// sends the one its store keeps (configuration.md, 7).
+    /// sends the one its store keeps.
     pub installation: [u8; 16],
     pub seed: u64,
     pub crypto: Secret,

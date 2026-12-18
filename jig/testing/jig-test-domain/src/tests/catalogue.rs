@@ -1,4 +1,4 @@
-//! Catalogue routing before the commit (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+//! Catalogue routing before the commit.
 use super::fixtures;
 use crate::{Request, Write};
 use jig_domain_core::engine::Peer;
@@ -39,7 +39,7 @@ fn an_ask_for_the_catalogue_tells_the_store_then_the_clients() {
     let Some(Request::Commit { .. }) = out.pop() else { panic!("the commit follows both replacements") };
 }
 
-// Seven stock models and the deployment's models 39 through MODELS (settings-catalogue.md, 1).
+// Seven stock models and the deployment's models 39 through MODELS.
 const STOCK: u32 = 7;
 const FIRST_ADDED: u32 = 39;
 const LIMIT: u32 = jig_domain_tasks::MODELS;

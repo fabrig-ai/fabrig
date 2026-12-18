@@ -1,4 +1,4 @@
-//! Translate the decoded family into the engine root (client/domain/root.md, 7).
+//! Translate the decoded family into the engine root.
 use alloc::boxed::Box;
 use jig_client_test_protocol_wire::codec::{self, Undecodable};
 use jig_test_connector as d;

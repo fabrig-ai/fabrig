@@ -1,4 +1,4 @@
-//! Host commands with no engine input (jig/docs/design/domain/testing.md, 4).
+//! Host commands with no engine input.
 use jig_test_domain::{Event, test_support};
 
 /// Queue an outgoing fleet command in a root decision, so the root's test

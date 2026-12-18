@@ -1,4 +1,4 @@
-//! Connector-owned application settings (jig/docs/design/domain/connectors.md, section 17).
+//! Connector-owned application settings.
 
 use alloc::{boxed::Box, collections::BTreeMap};
 use skein_lib::{List, Queue, Token};

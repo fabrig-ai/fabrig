@@ -1,4 +1,4 @@
-//! Client versions are frozen (jig/docs/design/protocol/client/versions.md, 1).
+//! Client versions are frozen.
 
 use std::collections::BTreeMap;
 

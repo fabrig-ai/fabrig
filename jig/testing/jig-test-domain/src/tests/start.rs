@@ -1,4 +1,4 @@
-//! Scripted store and commit releases (jig/docs/design/domain/engine/restart.md).
+//! Scripted store and commit releases.
 
 #![expect(
     clippy::disallowed_types,

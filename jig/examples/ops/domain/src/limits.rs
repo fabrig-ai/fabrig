@@ -1,5 +1,5 @@
 //! Admission paces new work by the journal backlog watermark.
-//! Connector and endpoint limits are application configuration (domain/root.md, 10).
+//! Connector and endpoint limits are application configuration.
 use jig_domain_core as core;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
@@ -21,7 +21,7 @@ pub struct Limits {
     pub charter: smith_charter::v5::Limits,
     /// How many endpoint names the charter codec holds.
     pub endpoints: u32,
-    /// Held outputs the journal releases in one call (`domain/root.md` 4).
+    /// Held outputs the journal releases in one call.
     pub release: u32,
     /// New external work waits while the backlog is at or past this many
     /// entries (skein's `programming-model.md`, 7.1); a pacing limit,
@@ -31,14 +31,13 @@ pub struct Limits {
     pub routes: u32,
 }
 
-/// The watermark's default: `commits` in flight plus the `door`'s outputs
-/// (`domain/root.md` 10).
+/// The watermark's default: `commits` in flight plus the `door`'s outputs.
 #[must_use]
 pub fn default_watermark(commits: u32, door: u32) -> u32 {
     commits.checked_add(door).expect("journal commits plus door outputs fit")
 }
 
-/// The deployment's policy, in the names of examples.md, 3.3 and 6.
+/// The deployment's policy.
 #[derive(Clone, Copy, Debug)]
 pub struct Policy {
     pub healthy_replica_requirement: u16,

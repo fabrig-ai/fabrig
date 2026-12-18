@@ -1,5 +1,5 @@
 //! The root wraps its children's vocabulary. Replace the connector arms when
-//! copying this application; keep Store and Released (domain/root.md, 2–4).
+//! copying this application; keep Store and Released.
 use crate::Write;
 use alloc::boxed::Box;
 use jig_domain_core as core;

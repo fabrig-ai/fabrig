@@ -1,4 +1,4 @@
-//! A failed commit ends the engine before any later output leaves (service.md, 5).
+//! A failed commit ends the engine before any later output leaves.
 use crate::{End, Engine, Stop};
 use alloc::boxed::Box;
 use jig_protocol_config::{Path, Problems, What};

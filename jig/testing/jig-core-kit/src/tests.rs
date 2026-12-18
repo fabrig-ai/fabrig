@@ -1,4 +1,4 @@
-//! Focused workload rules (`jig/docs/design/domain/testing-workloads.md`, 8).
+//! Focused workload rules.
 use crate::{
     bounds, parks, people,
     workload::{Bound, Expect, Observation, Party, Workload},

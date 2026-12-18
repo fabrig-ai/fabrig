@@ -1,4 +1,4 @@
-//! Explicit proposal asks checked independently of the engine (domain/testing.md, 6).
+//! Explicit proposal asks checked independently of the engine.
 use super::{Promise, Snapshot, Source, Violation};
 use std::collections::{BTreeMap, BTreeSet};
 

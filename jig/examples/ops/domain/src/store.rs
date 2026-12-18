@@ -1,5 +1,5 @@
 //! Wrap each owner's rows and addresses without inspecting its values.
-//! A new application replaces the two connector arms (domain/root.md, 6).
+//! A new application replaces the two connector arms.
 use jig_domain_core as core;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
@@ -52,11 +52,11 @@ pub enum Write {
         task: u64,
         record: core::OutputRecord,
     },
-    /// Drop a task transcript whole (jig/docs/design/protocol/store/growth.md, 1.1; jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1).
+    /// Drop a task transcript whole.
     DropTranscript {
         task: u64,
     },
-    /// Drop a task history log whole (jig/docs/design/protocol/store/logs.md, 3 and 9).
+    /// Drop a task history log whole.
     DropHistory {
         task: u64,
     },

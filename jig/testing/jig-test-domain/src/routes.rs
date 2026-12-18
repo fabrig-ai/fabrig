@@ -1,6 +1,5 @@
 //! Total boundary translations for the testing application's tools, effects
-//! and restart script (`domain/root.md`, sections 3 and 11;
-//! `domain/engine/restart.md` and `domain/engine/executors.md`).
+//! and restart script.
 
 use alloc::boxed::Box;
 use jig_domain_contract as jig;

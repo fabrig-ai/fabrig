@@ -1,4 +1,4 @@
-//! The stock's per-worker ceiling fits the u32 engine channel cap (protocol/limits.md).
+//! The stock's per-worker ceiling fits the u32 engine channel cap.
 #[cfg(test)]
 mod tests {
     use jig_protocol_config::stock;

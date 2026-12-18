@@ -1,4 +1,4 @@
-//! Infrastructure owns procedure parameters and resource holdings (examples.md, 3.2).
+//! Infrastructure owns procedure parameters and resource holdings.
 use crate::{Backend, Effect, Form, Recovery, Vocabulary};
 use alloc::boxed::Box;
 
@@ -137,7 +137,7 @@ pub fn hold_kinds(vocabulary: &Vocabulary) -> Box<[Kind]> {
     ])
 }
 
-/// The policy shared by every effect of a connector-local kind (`jig/docs/design/domain/connectors.md`, 2).
+/// The policy shared by every effect of a connector-local kind.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct EffectKind {
     pub kind: u16,
@@ -206,7 +206,7 @@ pub(crate) fn effect_kind(kinds: &[EffectKind], kind: u16) -> EffectKind {
     unreachable!("every effect names a kind from the connector's vocabulary")
 }
 
-/// The infrastructure connector's spec carrier (examples.md, 3.2).
+/// The infrastructure connector's spec carrier.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Spec {
     pub parameters: Box<[Parameter]>,

@@ -1,8 +1,8 @@
-//! Named decisions checked against durable revisions (domain/testing.md, 6).
+//! Named decisions checked against durable revisions.
 use super::{Phase, Promise, Snapshot, Violation};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Which revision a decision names (domain/people/acts.md, 1).
+/// Which revision a decision names.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Revision {
     /// The specification an amendment changes.

@@ -1,5 +1,4 @@
-//! The words shared with smith and the links, and the host's side of each relation
-//! (jig/docs/design/domain/testing-fakes.md, 1.1).
+//! The words shared with smith and the links, and the host's side of each relation.
 
 use jig_domain_core::CallKey;
 use jig_domain_host::Hub;

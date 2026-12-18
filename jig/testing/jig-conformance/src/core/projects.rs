@@ -1,5 +1,5 @@
 //! Independent configured policies selected by incoming makes, applied only
-//! when their durable answers name the made projects (domain/people/acts.md, 2–3).
+//! when their durable answers name the made projects.
 use super::Store;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops::{Act, Actor, Op};

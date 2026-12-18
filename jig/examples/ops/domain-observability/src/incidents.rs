@@ -1,4 +1,4 @@
-//! Incident history belongs to observability (`examples.md`, sections 3 and 8).
+//! Incident history belongs to observability.
 use crate::{Alert, Domain, Fact, Limits, Record, Request, Service};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, Wall};

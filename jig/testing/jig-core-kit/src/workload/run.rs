@@ -66,11 +66,11 @@ struct Driver {
 }
 
 /// Run a workload with the caller's configured kinds and exclusions.
-/// Each person question is a person delegate, answered through `AnswerPerson`
-/// (jig/docs/design/domain/people/README.md, 7); a parked requester receives its
+/// Each person question is a person delegate, answered through `AnswerPerson`;
+/// a parked requester receives its
 /// result on its next run, just as it receives any delegate's result.
 /// Funds-edge tasks keep `Ends`: a funds refusal or hold is not silently
-/// accepted as completion (jig/docs/design/domain/authority-budgets.md, 1).
+/// accepted as completion.
 #[expect(clippy::too_many_lines, reason = "the fixture preserves the complete deterministic workload")]
 pub fn run(streams: Streams, configured: &[Kind], sweep: &Sweep) -> Result<FaultLedger, String> {
     let workload = Workload::draw(streams);
@@ -80,7 +80,7 @@ pub fn run(streams: Streams, configured: &[Kind], sweep: &Sweep) -> Result<Fault
     if stuck.as_ref().is_some_and(stuck::Draw::watches) {
         configuration.core.defaults.charters[0].policy.resume = false;
         // The tracked goal reserves 64 for news, 256 for the question,
-        // 128 per delegate and 128 for the watch (jig/docs/design/domain/testing-workloads.md, 4).
+        // 128 per delegate and 128 for the watch.
         limits.engine.tasks.inbox_bytes = 704;
     }
     // The limit is shared by the watch's goals and other goals with up to

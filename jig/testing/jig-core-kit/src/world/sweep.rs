@@ -1,4 +1,4 @@
-//! A sweep holds its prefix once (`jig/docs/design/domain/testing.md`, 4).
+//! A sweep holds its prefix once.
 use super::{Cut, StoreChecks, World};
 
 impl World {

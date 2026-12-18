@@ -1,4 +1,4 @@
-//! Seeded tasks and independent parties (`jig/docs/design/domain/testing-workloads.md`, 3).
+//! Seeded tasks and independent parties.
 mod draw;
 mod run;
 

@@ -1,5 +1,4 @@
-//! The core's structured task waits, checked against the adapter's waits
-//! (jig/docs/design/domain/testing-fakes.md, 1.1).
+//! The core's structured task waits, checked against the adapter's waits.
 
 use jig_domain_core::{AtBound, Bound, Core, Timer, Wait as Record, WaitKind, WaitObject};
 use jig_domain_people::EntryKind;

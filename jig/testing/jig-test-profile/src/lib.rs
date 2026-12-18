@@ -1,4 +1,4 @@
-//! The test application profile (`jig/docs/design/domain/testing.md`, 2).
+//! The test application profile.
 
 #![forbid(unsafe_code)]
 
@@ -303,8 +303,7 @@ fn authority_value(spend: u64, kinds: Box<[authority::Executor]>) -> authority::
     }
 }
 
-/// The one configured model, which the charter names and which declares two efforts
-/// (`../../../docs/design/protocol/configuration-engine.md`, section 1; domain/tasks/README.md, section 3).
+/// The one configured model, which the charter names and which declares two efforts.
 #[must_use]
 pub fn scripted_model() -> core::Model {
     core::Model {

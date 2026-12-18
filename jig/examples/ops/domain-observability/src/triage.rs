@@ -1,4 +1,4 @@
-//! Observability owns the triage result contract (examples.md, 5 and 7.1).
+//! Observability owns the triage result contract.
 use alloc::boxed::Box;
 use skein_lib::List;
 
@@ -86,7 +86,7 @@ pub fn watch_messages(inbox: Box<[WatchInput]>, limits: &crate::Limits) -> Box<[
     messages.into_boxed()
 }
 
-/// The watch's configured spec carrier (examples.md, 5).
+/// The watch's configured spec carrier.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct WatchSpec {
     pub service: crate::Service,
@@ -116,7 +116,7 @@ pub fn watch_spec(spec: &Spec, vocabulary: &crate::Vocabulary) -> Option<WatchSp
     Some(WatchSpec { service: crate::Service::new(environment?, service?), template: template? })
 }
 
-/// The watch's input values, translated by its root (domain/root.md, 7).
+/// The watch's input values, translated by its root.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum WatchInput {
     News,

@@ -1,4 +1,4 @@
-//! Durable, level-triggered connector procedures (domain/connectors-procedures.md, section 1).
+//! Durable, level-triggered connector procedures.
 use alloc::boxed::Box;
 use skein_lib::{Env, Queue, Wall};
 

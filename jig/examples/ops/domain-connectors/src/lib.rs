@@ -1,7 +1,6 @@
 //! Ops's connector identities, shared by both application roots.
 //! This module keeps no state and interprets no connector values.
-//! `number` and `connector` translate the fixed routing vocabulary
-//! (client/domain/root.md, section 2).
+//! `number` and `connector` translate the fixed routing vocabulary.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

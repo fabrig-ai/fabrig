@@ -1,5 +1,4 @@
-//! Infrastructure-owned keyed requests (examples.md, section 8;
-//! domain/connectors-facts.md, section 1.5).
+//! Infrastructure-owned keyed requests.
 
 use crate::{Domain, Environment, EnvironmentFact, Key, Limits, Record, RecordKey, Request, Resource, SystemRequest};
 use skein_lib::{Duration, Env, Map, Queue, Token, Wall};
@@ -42,7 +41,7 @@ impl State {
         Some(self.ends.get(environment)?.1)
     }
     /// The request basis is the saved desired end, or the owner's initial
-    /// revision and observed lease when no desired record exists (examples.md, 8).
+    /// revision and observed lease when no desired record exists.
     pub(crate) fn request_end(&self, environment: &Environment, fact: EnvironmentFact) -> (Key, EnvironmentEnd) {
         self.ends
             .get(environment)

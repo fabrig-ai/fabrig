@@ -1,4 +1,4 @@
-//! The clients' own bounds (`jig/docs/design/domain/testing-workloads.md`, 2).
+//! The clients' own bounds.
 
 use skein_world::faults::Kind;
 

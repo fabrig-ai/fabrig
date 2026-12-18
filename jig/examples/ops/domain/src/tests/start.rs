@@ -1,4 +1,4 @@
-//! Journal barriers and cold starts (jig/docs/design/domain/engine/restart.md).
+//! Journal barriers and cold starts.
 use super::{
     Domain, Env, Event, Limits, ObservabilityOutput, Output, Store, core, fixture, infrastructure, observability, step,
     take,

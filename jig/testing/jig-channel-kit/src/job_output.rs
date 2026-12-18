@@ -1,4 +1,4 @@
-//! A job crosses a redial and a cold engine start (jig/docs/design/protocol/channel/output.md, 7).
+//! A job crosses a redial and a cold engine start.
 use crate::{
     fixtures,
     processes::{self, Machine, Proc, ServiceHost},

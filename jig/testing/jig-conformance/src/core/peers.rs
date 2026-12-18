@@ -1,5 +1,4 @@
-//! Plain peer answers shared by application conformance adapters
-//! (`jig/docs/design/domain/testing.md`, 5).
+//! Plain peer answers shared by application conformance adapters.
 use jig_domain_accounts as accounts;
 use jig_domain_core_vocabulary as core;
 use jig_domain_link::{Form, Scheme};

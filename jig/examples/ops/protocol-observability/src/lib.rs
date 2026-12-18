@@ -1,4 +1,4 @@
-//! Ops's observability words and delegates (jig/docs/design/examples.md, 2 and 4).
+//! Ops's observability words and delegates.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

@@ -16,14 +16,14 @@ enum Presence {
 }
 
 /// Infrastructure's bounded working set and durable records, with the first
-/// observation awaiting drift news (jig/docs/design/domain/connectors.md, 11).
+/// observation awaiting drift news.
 #[derive(Debug)]
 pub struct Domain {
     pub(crate) port: crate::port::State,
     pub(crate) client_subjects: Map<Token, crate::ClientSubject>,
     pub(crate) application: crate::application::State,
     restart: Option<crate::RestartStage>,
-    /// Restores are passive until the scripted read-afresh step (domain/engine/restart.md).
+    /// Restores are passive until the scripted read-afresh step.
     restoring: bool,
     closing: Map<u64, bool>,
     closes: Map<[u8; 16], (u32, u64)>,
@@ -212,7 +212,7 @@ fn names(
     out.push(Request::Named { task, project, resources });
 }
 
-// examples.md 7.3 and connectors.md 11: a pending restart has not written;
+// A pending restart has not written;
 // its healthy condition is read again rather than held as write drift.
 fn pending_restart_satisfied(domain: &Domain, task: u64, resource: &Resource) -> bool {
     let Some(state) = domain.procedures.get(&task) else { return false };
@@ -1026,7 +1026,7 @@ pub fn step_system(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &m
     crate::client_marks::collect(domain, env, out);
 }
 
-// domain/connectors-procedures.md 1.2: the connector top arms the procedure's genuine time
+// The connector top arms the procedure's genuine time
 // condition. Readiness comes from the supplied fact; deadlines are inclusive
 // in decide, so a missing/late fact stalls in the following whole second.
 fn provision_deadline(domain: &Domain, state: &ProcedureState) -> Option<u64> {
@@ -1115,7 +1115,7 @@ fn read_afresh(domain: &mut Domain, out: &mut Queue<Request>) {
             .insert(Resource::Environment(environment.clone()), false)
             .expect("retained creation resources fit");
     }
-    // connectors.md, 14: restored owner facts also rebuild the core's
+    // Restored owner facts also rebuild the core's
     // volatile resource reports; the root carries this existing Named fact.
     for (task, (project, resources)) in &domain.reliance {
         out.push(Request::Named { task: *task, project: *project, resources: resources.clone() });

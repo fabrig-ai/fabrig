@@ -1,4 +1,4 @@
-//! A registered fixture's kept and binary texts (jig's protocol/store/layouts.md, 8).
+//! A registered fixture's kept and binary texts.
 pub const FIRST: &str =
     "family fixture-layouts 1\nversioned record Growing { n: u8 }\nversioned record Stable { ok: bool }\n";
 pub const KEPT: &str =

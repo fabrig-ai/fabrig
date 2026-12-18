@@ -1,4 +1,4 @@
-//! Named stock and fixture limits (jig/docs/design/protocol/limits.md).
+//! Named stock and fixture limits.
 #![cfg(test)]
 use jig_protocol_config::{self as config, DocumentLimits, Limits, Path, Problems, What, overrides};
 

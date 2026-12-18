@@ -1,4 +1,4 @@
-//! Adapter table bounds (`jig/docs/design/domain/testing-workloads.md`, 2).
+//! Adapter table bounds.
 use skein_world::faults::Kind;
 
 pub const FAMILY: &str = "the engine's own bounds";

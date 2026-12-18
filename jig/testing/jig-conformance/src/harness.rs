@@ -1,6 +1,6 @@
 //! One engine, one ordered store and independently scripted neighbours.
 //! Applications translate boundaries; this loop owns commit application and
-//! checks observations after every iteration (`domain/testing.md`, 5–6).
+//! checks observations after every iteration.
 use crate::core::{self, Observer};
 use crate::peers::{Arrival, Party, Peers, Worker, finding, run_spend};
 use crate::referee::{Observed, Promise, Referee, Violation};
@@ -90,8 +90,7 @@ pub enum Cut {
     AfterCommit(u64),
     /// Draw one cut from commit arrivals, replayable from its seed.
     Random { seed: u64 },
-    /// Fork each commit from this number, taking the same cold restart in its child
-    /// (`jig/docs/design/domain/testing.md`, 5).
+    /// Fork each commit from this number, taking the same cold restart in its child.
     EachCommitFrom(u64),
 }
 

@@ -1,4 +1,4 @@
-//! Host adapters expose only service ports to the scenario (service.md, 4).
+//! Host adapters expose only service ports to the scenario.
 use crate::{fixtures, relay::Relay, world::Capture};
 use jig_protocol_worker_wire::Record;
 use jig_test_service::{Prepared, Service, prepare};
@@ -520,7 +520,7 @@ impl Wire {
                 secrets(&mut self.grants, &read.grant);
             }
             if header.kind == 0x0188 {
-                // The fleet sends sources after admitting a hello (domain/engine/fleet.md).
+                // The fleet sends sources after admitting a hello.
                 if !worker {
                     self.admitted_hellos += 1;
                 }

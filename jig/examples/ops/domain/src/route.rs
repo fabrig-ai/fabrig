@@ -1,5 +1,5 @@
 //! Route a marked output within its decision; route a released output by
-//! its peer (jig/docs/design/domain/root.md, 3 and 5).
+//! its peer.
 use crate::assemble::assemble;
 use crate::domain::{Work, now, write};
 use crate::{CallBody, ClientSubject, Domain, Event, Key, Limits, ObservabilityOutput, Output, Record, Timer, Write};

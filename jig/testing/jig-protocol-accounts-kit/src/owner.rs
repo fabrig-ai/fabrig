@@ -1,5 +1,5 @@
 //! Routes the accounts component, its real domain child and the memory secrets
-//! store (jig/docs/design/protocol/llm.md, 5 and 8; protocol/store/secrets.md).
+//! store.
 use crate::fixtures::{self, ACCOUNT_CHAT, ROOM};
 use crate::world::{Installation, Story};
 use jig_domain_accounts as child;
@@ -354,7 +354,7 @@ impl Owner {
         let Some(store::Event::Opened { owner: OPEN, last, installation, pending }) = self.store_above.pop() else {
             panic!("the memory store opens at once");
         };
-        // This accounts fixture does not consume the map census (protocol/store/growth.md, 1.3).
+        // This accounts fixture does not consume the map census.
         let Some(store::Event::Census { .. }) = self.store_above.pop() else { panic!("opened census") };
         if pending {
             // This store-only driver has no engine root to ask for the switch.
@@ -512,7 +512,7 @@ impl Owner {
             self.facts.push(fact);
         }
     }
-    /// The driver starts from the store's records (llm.md 5.1).
+    /// The driver starts from the store's records.
     fn start(&mut self, env: &Env<driver::Limits>) {
         let mut providers = Map::with_capacity(1);
         let account = if !fixtures::account_sign_in(self.story) && self.move_mode.is_none() {

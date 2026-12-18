@@ -1,4 +1,4 @@
-//! Named people refusal and outcome fixtures (protocol/store/records.md, 1).
+//! Named people refusal and outcome fixtures.
 use jig_domain_contract::ops::Op;
 use jig_domain_people as domain;
 use skein_lib::{Token, Wall};

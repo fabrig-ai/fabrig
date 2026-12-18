@@ -1,4 +1,4 @@
-//! Whole Infrastructure facts supplied by the owner (examples.md, 8; root.md, 6).
+//! Whole Infrastructure facts supplied by the owner.
 //! Raw environment and pool names stay raw; no display identity or revision is invented.
 use super::documents::Subject;
 use alloc::boxed::Box;

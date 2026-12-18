@@ -1,7 +1,7 @@
 # Conformance
 
 The application engine on independent neighbours, with jig's referee checking
-its promises (`domain/testing.md`, sections 5–6).
+its promises.
 
 An application implements `Application` in its ordinary world crate. It gives:
 

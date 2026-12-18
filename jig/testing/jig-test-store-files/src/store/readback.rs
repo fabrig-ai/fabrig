@@ -1,4 +1,4 @@
-//! Complete fixture readers (jig/docs/design/protocol/store/loads.md, 1, and jig/docs/design/protocol/store/transcripts.md, 3, and jig/docs/design/protocol/store/testing.md, 1).
+//! Complete fixture readers.
 use super::{Store, protocol, root};
 use jig_domain_core as core;
 use jig_domain_core::engine::store as engine_store;
@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 const READER: Token = Token::new(0);
 
-/// The first finding of a complete readback (jig/docs/design/domain/testing-fakes.md, 1).
+/// The first finding of a complete readback.
 #[derive(Debug)]
 pub enum ReadbackFinding {
     NotQuiescent,
@@ -338,7 +338,7 @@ impl Store {
             }
         }
         for (key, task, _, first, log) in attempts {
-            // A drop leaves attempt places for bounded later commits (protocol/store/logs.md, 5).
+            // A drop leaves attempt places for bounded later commits.
             let places = if log { &log_transcripts } else { &transcripts };
             let Some(transcript) = places.get(&task) else { continue };
             if first >= transcript.length {

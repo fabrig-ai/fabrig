@@ -1,5 +1,5 @@
 //! Outside grant and settlement checks shared by the stories, with
-//! llm.md 8's referees for the driver and the secrets' store: no token
+//! the referees for the driver and the secrets' store: no token
 //! reaches a run before its record is kept; a name never means two values;
 //! no value is in anything the owner keeps outside the secrets' store.
 use crate::{

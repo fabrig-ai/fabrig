@@ -1,4 +1,4 @@
-//! Family envelopes and subjects (jig/docs/design/examples.md, 8).
+//! Family envelopes and subjects.
 use crate::infrastructure::documents as d;
 use crate::wire::{Box, Invalid, w};
 pub(crate) fn scope_encode(value: d::Scope) -> w::InfrastructureScope {

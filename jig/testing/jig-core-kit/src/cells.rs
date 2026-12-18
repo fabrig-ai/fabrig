@@ -1,4 +1,4 @@
-//! Parks against wakes (`jig/docs/design/domain/testing-cells.md`, 2 to 4).
+//! Parks against wakes.
 //!
 //! A pairing keeps only the halves a driver tells it, keyed by park. It never
 //! picks a target or judges the cell's outcome; the world does both.

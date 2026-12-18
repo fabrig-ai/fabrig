@@ -1,4 +1,4 @@
-//! The application's limits and channel edges (protocol/limits.md).
+//! The application's limits and channel edges.
 
 use jig_test_connector as connector;
 use jig_test_domain as root;

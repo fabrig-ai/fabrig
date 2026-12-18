@@ -1,5 +1,5 @@
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
-//! A configurable application connector for jig's worlds (domain/connectors.md).
+//! A configurable application connector for jig's worlds.
 //!
 //! The connector keeps adopted roles, live task names, pool and system facts,
 //! topic subscriptions, procedure state and an effect outbox. It knows

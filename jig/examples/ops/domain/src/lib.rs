@@ -1,5 +1,5 @@
 //! Ops's reference root: copy its journal and routing shape, replace the
-//! connector arms and the application's pure translations (domain/root.md).
+//! connector arms and the application's pure translations.
 //! The core decides admission, authority, ordering and restart. Each child
 //! keeps its values; this root carries only their requested continuations.
 //! Every write and output leaves through the journal.

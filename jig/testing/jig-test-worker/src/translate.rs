@@ -1,4 +1,4 @@
-//! Stateless vocabulary translations; no payload codecs (domain/hosts/hub.md, 8).
+//! Stateless vocabulary translations; no payload codecs.
 use jig_domain_host as host;
 use jig_domain_link::{Form, Grant, Operation, Scheme};
 use smith_host_domain as smith;
@@ -38,7 +38,7 @@ pub const fn refusal(value: smith::MessageRefusal) -> host::MessageRefusal {
 pub const fn operation(value: smith::Operation) -> Operation {
     match value {
         smith::Operation::Checks => Operation::Checks,
-        // domain/hosts/hub.md, 5; smith domain/session.md, 4: a grant wait keeps the completion busy.
+        // smith domain/session.md, 4: a grant wait keeps the completion busy.
         smith::Operation::Completion | smith::Operation::Grant => Operation::Completion,
         smith::Operation::Command => Operation::Command,
     }
