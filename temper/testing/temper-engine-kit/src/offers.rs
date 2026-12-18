@@ -85,8 +85,9 @@ impl D {
     pub(crate) fn offer(&mut self, run: &engine::Assignment, way: &str, title: &str) {
         // The documents the chat was told to save go first, so the offer hands them on.
         self.write_plan(run);
-        let files = self.files.get(&run.task).cloned().filter(|files| !files.is_empty());
-        let files = files.unwrap_or_else(|| vec![(WORK.0.into(), WORK.1.into())]);
+        let files = self.files.get(&run.task).cloned().unwrap_or_default();
+        let (files, goals) = Self::gathering(way, files);
+        let files = if files.is_empty() { vec![(WORK.0.into(), WORK.1.into())] } else { files };
         let world = &mut self.world;
         let item = &run.workspace.repositories[0];
         let branch = item.push.clone().expect("the chat's copy branch");
@@ -101,8 +102,8 @@ impl D {
         let copy_branch = item.copy.as_ref().expect("a copy checkout").offer.clone();
         let expected = world.fake.branch(&repository, &copy_branch).expect("the offer's ref");
         let facts = wire::OfferFacts {
-            wake: true,
-            goals: wire::DeliveryGoals::NotRead,
+            wake: way != "milestone",
+            goals,
             way: Some(way.as_bytes().into()),
             hook: None,
             title: title.as_bytes().into(),

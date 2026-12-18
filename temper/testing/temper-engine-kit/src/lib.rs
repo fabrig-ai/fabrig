@@ -44,6 +44,7 @@ mod questions;
 mod reviews;
 mod rules;
 mod script;
+mod steering;
 mod tiers;
 mod ways;
 mod words;
@@ -65,6 +66,7 @@ pub use raw::{Permission, Pull};
 pub use reviews::Allow;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
+pub use steering::{Started, Steer, Steered};
 pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
     MakingState, ReachableAnswer, SetUpAnswer,
@@ -127,6 +129,8 @@ pub struct D {
     escalated: Vec<u64>,
     /// The plan documents goals save before they start their changes, as (name, text).
     plans: BTreeMap<u64, (String, String)>,
+    /// The calls the chats' runs made as they steered.
+    steered: Vec<Steered>,
 }
 
 /// A task as its page shows it.
@@ -305,6 +309,7 @@ impl D {
             named: Vec::new(),
             escalated: Vec::new(),
             plans: BTreeMap::new(),
+            steered: Vec::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d

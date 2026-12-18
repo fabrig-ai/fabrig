@@ -51,8 +51,14 @@ pub enum Act {
     /// resolution. Only for `Who::Task(change)`.
     Leave,
     /// A chat's run delivers its copy by the exit `way`, titled `title`: it commits the files the chat was asked
-    /// (`Ask::file`, or `Act::Deliver` before it), offers them, asking to be woken when the work ends, and parks.
+    /// (`Ask::file`, or `Act::Deliver` before it), offers them, and parks, asking to be woken when the work ends
+    /// (a milestone's goals landing is news the chat hears when next woken, no wake).
     Offer { way: &'static str, title: &'static str },
+    /// The run ends failed as a run that crashed does, not as a task that failed: the task backs off and is tried
+    /// again, and held once its tries are spent.
+    Crash,
+    /// A chat's run steers the tasks below it by these calls, in order, and parks.
+    Steer(Vec<crate::Steer>),
     /// The standing triager names a repair of these findings, by their numbers ("1", "2"), and parks.
     Repair(&'static [&'static str]),
     /// The standing triager tries to name a repair of these findings and takes the answer, whichever it is: the
@@ -206,6 +212,8 @@ impl D {
             Act::NoChange(words) => {
                 self.finish(run, tasks::TaskResult::NoChange { raised: Box::new([]), words: words.as_bytes().into() });
             }
+            Act::Steer(steps) => self.steering(run, steps),
+            Act::Crash => self.crash(run),
             Act::Repair(ids) => {
                 if let Err(why) = self.name_repair(run, ids, None) {
                     panic!("the repair was refused: {why}");
