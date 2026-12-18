@@ -41,6 +41,8 @@ jig-test-profile.workspace = true
 jig-protocol-engine-clients.workspace = true
 jig-client-test-records.workspace = true
 temper-client-shell-terminal.workspace = true
+temper-client-view-words.workspace = true
+temper-engine-domain-forge-change.workspace = true
 
 [lints]
 workspace = true
