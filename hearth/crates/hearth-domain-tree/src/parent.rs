@@ -1,9 +1,8 @@
-//! The parent's tree file, read as a stream of typed entries and merged with the walk
-//! (hearth/docs/design/domain/store/README.md, 4.3, and hearth/docs/design/domain/store/tree-helper.md, 4).
+//! The parent's tree file, read as a stream of typed entries and merged with the walk.
 //!
 //! The walk holds one parent entry at a time. Before it visits a path, every parent path that
 //! comes before it in tree order is a delete; after it ends, every parent path left is. At a
-//! path both have, an entry whose inode and change time are the parent's is kept unread (4.3).
+//! path both have, an entry whose inode and change time are the parent's is kept unread.
 use crate::{
     After, Tree, Wait, batch,
     limits::Limits,
@@ -85,7 +84,7 @@ fn agrees(payload: &Payload, kind: Kind) -> bool {
     }
 }
 
-/// Whether the entry the walk is at is unchanged (4.3): the parent has its path, and the stat's
+/// Whether the entry the walk is at is unchanged: the parent has its path, and the stat's
 /// inode and change time are the parent's. A kind that disagrees is not the same inode.
 pub(crate) fn unchanged(merge: Option<&Merge>, path: &[u8], stat: &Stat) -> bool {
     let Some(merge) = merge else { return false };
@@ -98,7 +97,7 @@ pub(crate) fn unchanged(merge: Option<&Merge>, path: &[u8], stat: &Stat) -> bool
 }
 
 /// An entry read whole is merged: whether it is a put. The parent's entry at its path, if any,
-/// is used up; an entry equal to it is no change (3.5).
+/// is used up; an entry equal to it is no change.
 pub(crate) fn settle(merge: Option<&mut Merge>, entry: &Entry) -> bool {
     let Some(merge) = merge else { return true };
     let same = match merge.at(&entry.path) {

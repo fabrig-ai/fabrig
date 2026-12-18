@@ -1,4 +1,4 @@
-//! The listing and typed documents (hearth/docs/design/protocol/format/README.md, 2.1, and hearth/docs/design/protocol/format/targets.md, 1.4).
+//! The listing and typed documents.
 use crate::errors::Repository;
 use alloc::boxed::Box;
 pub use hearth_domain_render_vocabulary::revision::{Firmware, Mode, Oid, Position, Runs};
@@ -184,7 +184,7 @@ pub struct On {
     pub at: Position,
 }
 
-/// Decoded configuration values with positions (hearth/docs/design/domain/render/README.md, 3.1).
+/// Decoded configuration values with positions.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Value {
     pub at: Position,
@@ -339,7 +339,7 @@ impl Documents {
         if self.entries.get(search.end())?.path.as_ref() == path { u32::try_from(search.end()).ok() } else { None }
     }
 }
-/// Retained decoded bytes admitted on arrival (hearth/docs/design/domain/render/README.md, 2.3).
+/// Retained decoded bytes admitted on arrival.
 #[derive(Debug, Hash)]
 pub(crate) struct Budget {
     held: u64,
@@ -391,7 +391,7 @@ pub(crate) fn base(path: &[u8]) -> Option<&[u8]> {
     Some(split(path.strip_prefix(b"hosts/")?)?.0)
 }
 
-/// The logical bytes retained from one decoded input (hearth/docs/design/domain/render/README.md, 2.3).
+/// The logical bytes retained from one decoded input.
 #[must_use]
 pub fn decoded_size(read: &crate::vocabulary::Decoded, limits: &crate::limits::Limits) -> u64 {
     match read {

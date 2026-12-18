@@ -1,4 +1,4 @@
-//! The walk's bounds (hearth/docs/design/domain/store/tree-helper.md, 6) and its storage bound.
+//! The walk's bounds and its storage bound.
 use crate::{
     Level,
     links::Link,
@@ -58,7 +58,7 @@ pub const SHIPPED: Limits = Limits {
     batch: 262_144,
 };
 
-/// The most kernels in a layer's `boot`, and the bytes of a version (5.6, 6.3): what the parent's
+/// The most kernels in a layer's `boot`, and the bytes of a version: what the parent's
 /// end item holds, which the walk copies unchanged.
 const KERNELS: u32 = 8;
 const VERSION: u32 = 255;

@@ -1,0 +1,104 @@
+# Slots and operating: unbuilt
+
+Asked for in hearth's slots documents (the slots README, bless, containers, crashes, prepare and trial) and in its operating document, and not built; their status files said the whole of each was not yet built (M3 on EFI, M3b for GRUB, M5 for containers and pool hosts, M5 and M6 for operating).
+
+- A slot crate, `hearth-domain-slots`, run by the activator: slots as a root and a `/var` subvolume per label `a` or `b`, one output each, sealed read-only once prepared (slots README).
+- The slot record in the activator's state, written atomically: state, output, prepare key, window and units allowed to fail, data policies, output, slot, reported and var tree digests, kernel digests, command line, subvolume ids, boot entries, parts, generations, last trial, times and costs (slots README).
+- The slot's manifest beside its record, a tree file of the sealed root with local inode and change time, and the record inside the root at `/.hearth/slot` (slots README).
+- The live record and its manifest of the merged view, written at every swap and swap back, removed when no overlay remains (slots README).
+- Which slot to prepare: neither running, nor the default, nor on trial; prepare refused while running and default differ, until a re-bless (slots README).
+- The four facts read at every start and after every operation (running from the root subvolume's uuid cross-checked with `/.hearth/slot`, the default from `BootOrder` or GRUB's environment, the trial marker, the live overlays from the mount table), with the observations beside them, reported to the steward when they change (slots README).
+- The slot state machine as a total table of nine states and twelve events, with its guards across both slots and its invariant checked after every event (slots README).
+- The slots' domain world on the fake machine: firmware, GRUB, systemd and tiny-initramfs models, a scripted steward, data by class, faults from the seed, containers and live changes, with transition coverage and the referee recomputing live eligibility (slots README).
+- The fake machine's models that world needs: slots' subvolumes, firmware entries, soft reboots, mounts, overlays and PID 1's jobs (slots README; testing area).
+- The VM tier's runs of the trial's ending paths: a panic, a dead-man reboot, a soft reboot and its fall back, and every live scenario (slots README; testing area).
+- Prepare's preconditions: identity made before the prepare key, a request whose key the slot holds answered at once, every path resolved beneath the snapshot's descriptor with `openat2`, an output with a misshapen `/var`, `/etc`, `/boot`, kernel or account file refused (prepare).
+- Prepare's snapshot step: the slot taken out of the firmware's fallbacks, old subvolumes deleted nested first, the output opened by key, snapshotted writable and checked against its parent (prepare).
+- Prepare's shift: one depth-first walk moving the builder's subordinate range to real ids, restoring setuid bits, rewriting capabilities as v2 and ACL qualifiers, and hashing contents against the output's digest (prepare).
+- Prepare's `/var` split: a var subvolume filled as a reflink copy, the root's `/var` emptied, classes and entry directories made, mount points made, the manifest amended (prepare).
+- Prepare's identity and secrets: identity items, secret files and password hashes written from the root-only store, never readable by the steward or its builder, rotation by the store's generation (prepare).
+- Prepare's slot files from typed data: `/etc/fstab`, `/.hearth/slot`, `/.hearth/grub.cfg` [M3b], the dead-man's timer and service, the arming service, the trial target and the watchdog drop-in when a watchdog device exists (prepare).
+- Prepare's boot files and entries: on EFI the ESP files and the slot's normal and trial entries; on BIOS [M3b] nothing at prepare; for containers [M5] the host's nspawn settings instead (prepare).
+- Prepare's verification: seal the root, check the package users and groups, walk the sealed root against the manifest, compute the reported tree digest, read EFI boot files back, then write the record `prepared` (prepare).
+- Choosing a trial's kind: live when eligible, a soft reboot when the kernel's digests, its modules, the initramfs's inputs and the command line match, otherwise a one-shot reboot; the steward's `how: auto`, `full` and `live` (trial).
+- The trial by soft reboot: marker `arming`, the slot's root mounted at `/run/nextroot`, `/run/hearth-trial/<slot>` written, marker `armed`, then `systemctl soft-reboot` (trial).
+- The trial by one-shot reboot: trial entry checked, marker `arming`, `BootNext` or GRUB's `next_entry` [M3b] set, marker `armed`, `/run/nextroot` cleared, then a reboot (trial).
+- The trial marker in the activator's state: at most one, written before the one-shot, set `running` by the trial slot's own activator (trial).
+- The dead-man units: armed by the `hearth.trial=` command-line token or the `/run` marker, kept through emergency mode, with the trial target's job timeout and `reboot -ff` after the window (trial; prepare).
+- Live changes: the delta subvolume built from the prepared slot's diff and verified in a private view, overlays on `/etc`, `/usr/local` and `/opt` swapped in with `MOVE_MOUNT_BENEATH`, units stopped, reloaded, restarted or started by the plan, every job's result checked (trial).
+- The live steps L0 to L9: prepare, build the delta, verify and seal it, arm, stop, swap, act, settle for 60 seconds, live bless, and the native boot of the slot's trial entry (trial).
+- The twelve live-eligibility rules, checked by the builder when it plans a live trial and again by the activator, with the reason a change is not live reported as a fact (trial).
+- A later live change: a new slot prepared over a live-blessed one, its delta always against the base, the previous delta kept until the new live bless (trial).
+- The minimal bless criterion (M3): `is-system-running` running, or degraded with only `bless.ignore_failed` units failed, the slot's own steward up and its builder's render of the slot's revision answered; a host's container units never count (bless).
+- The bless itself: check the marker, journal, record `blessed`, remove the marker, move the default (read back), stop the dead-man; the default moved last but one (bless).
+- Holding a bless [M4]: the steward asks to hold once the minimal criterion holds, the engine's bless releases it, a `held` state in the table, the same for containers and live trials (bless).
+- Re-bless: the running slot blessed but not the default is blessed again by its steward, moving the default to it (bless).
+- The live bless: record `live-blessed`, the one-shot set to the slot's trial entry, the marker's phase set, the base's dead-man stopped, the default unmoved (bless).
+- Fall back: a full reboot into the default with `/run/nextroot` unmounted, recorded at start by writing the slot `fell back`, clearing what the trial left, removing the marker and reporting it (bless).
+- What a fell-back slot keeps: its subvolumes until the next prepare, its entries outside the boot order, and no second trial without a new prepare (bless).
+- The BIOS boot counter [M3b]: `previous` and `tries=3` in GRUB's environment pair at bless, reset at each healthy start, booting the previous slot at zero (bless).
+- The live fall back: stop the units started new, swap back to the previous delta or the bare base, `daemon-reload`, replay the actions, reload D-Bus and nscd, check every job, any failure a `reboot -ff` (bless).
+- Roll back: a trial of the other blessed slot conditional on the facts it was decided from, never a blind move of the default; while live, the live fall back (bless).
+- Drift: the activator's checks under stable ids (`slot.root.*`, `slot.var.subvolume`, `slot.mounts`, `slot.live.*`, `slot.boot.*`, `machine.default`, `machine.subvolumes`, `machine.class.*`, `machine.data.*`), a metadata walk at every start and on demand, contents hashed on demand, on a mutable slot reported as explored (bless).
+- Crash and power-cut recovery for every step of prepare, trial, bless, fall back and the live steps, as the crashes table gives it, with idempotent handling at start (crashes).
+- Container slots [M5]: subvolumes on the host's top level, classes following the host's policies, prepared by the host's activator into the container's id range, a new id base needing fresh data (containers).
+- The host's nspawn settings for a container's slot, written by the host's activator, and its containers started at every start of the activator, with no output enabling them [M5] (containers).
+- A container's trial [M5]: its unit stably active, the minimal criterion read from the host, blessed by the host's steward within the host activator's window, falling back by pointing the link back and restarting (containers).
+- Pool hosts [M5]: one build, shifted once into a base subvolume and snapshotted per container, with nspawn's idmapped mounts (containers).
+- A container's facts and state machine [M5]: the slots table with a container's events, its own trial and facts, and one mutating operation at a time across the host (containers).
+- A container removed from its host's spec [M5]: stopped, its slots deleted, its data kept, its outputs unpinned, each step idempotent (containers).
+- Live changes in a container [M5]: eligibility read inside it, the swap entering its mount namespace, unit actions through `systemctl --machine=`, the host's dead-man, a restart nobody asked for ending the live state (containers).
+- VMs with a virtiofs root [later]: slots on the pool host, a trial that stops the VM, repoints its devices and starts it (containers).
+- A task's checks [M5]: a `checks` map of named checks with stable ids `<task>.<name>`, their fields, durations and settings, refused by render when malformed; `hearth-protocol-config` refuses the key as a later milestone's today (operating).
+- The unit-active check [M5], run by the steward from the unit's `ActiveState` (operating).
+- The command check [M5]: a transient unit the activator starts as a declared user with no privileges but those listed, only its outcome leaving the activator (operating).
+- Service probes [M5]: `tcp`, `http`, `smtp` and `dns` over TCP, names resolved as users' programs resolve them, run by the steward (operating).
+- Probes from another target [M5]: a probe with `from` runs on the targets playing that role, within one environment, reported as the prober's fact (operating).
+- Check results and states [M5]: `pass`, `fail`, `error`, `skip` kept as facts, state changes as events, no exit codes (operating).
+- Checks of a container [M5]: units through `systemctl --machine=`, commands as transient units inside it, probes from the host, its failed units read the same way (operating).
+- Blessing with checks [M5]: every blessing check passing after the minimal criterion, run back to back a `trial_interval` apart, local only, `error` blocking and `skip` not, the window computed by the steward from the checks; a live trial's checks joining its settle (operating).
+- Facts up [M5]: check results, resource alarms sampled every 10 s against the `hearth` task's `alarms` thresholds, failed units, drift on a period, hearth's costs, liveness by redialling (operating; protocol area).
+- Telemetry [M5]: the journal in a data entry a task declares, hearth's samples of the machine's signals, each check's last 1,024 results, served on demand in bounded windows (operating; protocol area).
+- Operational effects [M5]: roll back, restart a unit and restore data, keyed or conditional, policy the engine's, hearth checking mechanics only; `hearth rollback` and `hearth restore` in standalone mode (operating; activator and client areas).
+- Snapshots [M5]: read-only snapshots of each class the `hearth` task's `snapshots` setting names, on its period, kept by the activator with no steward, listed by `hearth snapshots` (operating; store and activator areas).
+- Retention [M5]: a class's `keep` per bucket locally; [M6] keeping what sending needs and the peer's independent subvolumes (operating).
+- Restore [M5]: an effect restoring one entry by copying its directory out of a snapshot, or a class by swapping subvolumes, from a local snapshot or [M6] the peer, the old data kept (operating; activator area).
+- Sending backups [M6]: incremental `btrfs send` against the parent the peer holds, to a backup peer of the same environment, encrypted with `age` for the peer before any byte reaches the steward, with per-class facts (operating; activator and protocol areas).
+- Restore drills [M6]: experiments on the run side's own throwaway machines proving snapshot, send, retention and restore end to end (operating).
+- Faults [M6]: a pool host's effects (a partition, latency, a killed process, a full disk), granted only by the lab's policy, each with an end and keyed by the experiment, refused by any hearth that is no lab pool host (operating; machine area).
+- The checks' world running `hearth-domain-checks`, the backups' world running `hearth-domain-backups` on the fake machine, and the faults' world (operating; testing area).
+- Question: what length should the trial window have; 10 minutes in M3, then computed from blessing checks, pending a measure of the slowest target? (slots README)
+- Question: should a blessed EFI default that stops booting be caught by keeping the previous slot first in `BootOrder` and arming `BootNext` to the default at each healthy start, at one NVRAM write per boot? (slots README; bless)
+- Question: should a bless accept failed units that the previous slot also failed, against a baseline measured on `x1-prod`? (slots README; bless)
+- Question: should the dead-man be a unit of the old slot that survives the soft reboot, independent of the new slot's systemd? (slots README)
+- Question: does systemd keep `RuntimeWatchdogSec=` armed across a soft reboot? (slots README; trial)
+- Question: does `systemctl reboot -ff` skip the automatic soft reboot into `/run/nextroot`, or must the dead-man use `SuccessAction=reboot-immediate`? (slots README)
+- Question: do the trial units behave as designed: their triggering conditions, the arming service's early `--no-block` start and job timeout, and `IgnoreOnIsolate=yes` through `emergency.target`? (slots README; prepare)
+- Question: does `/` remount with fstab's `subvol=` after a soft reboot? (slots README)
+- Question: what are a held bless's exact cells, and does a hold survive the activator's restart by its marker alone? (slots README)
+- Question: what should a fell-back slot leave for triage, given its journal is kept only if a task declares the `journal` entry? (slots README)
+- Question: should data policies reach the activator by a request of their own rather than through the `data` part and the prepare key? (slots README)
+- Question: should prepare hash contents again, or trust the builder's records? (slots README)
+- Question: what should drift's period and full depth be, once hashing a root is measured? (slots README)
+- Question: does a container run a hearth of its own; is it shifted to its own range or once with idmapped mounts; how does a pool name several containers of one target; does nspawn find images in `/run/machines`? (slots README; containers)
+- Question: do nspawn binds from the activator's `nodev,nosuid,noexec` top-level mount keep those flags? (slots README)
+- Question: does `systemctl --machine=` need a system bus inside a container, and how is its running slot's subvolume read through its leader? (slots README; containers; operating)
+- Question: do live changes hold on a real machine, on trixie's and forky's systemd under Incus with OVMF: ids and whiteouts through the overlay, beneath-swaps with sandboxed services, PID 1 around a swap, soft reboots, the base's dead-man, timing, Debian's specifics, unit actions and fall backs end to end, and lower mounts' `noexec` and `nosuid`? (slots README)
+- Question: may hearth's own binary and units change live, once live changes are proven? (slots README)
+- Question: may a live change create paths beneath `/var` through hearth's own tmpfiles lines? (slots README; trial)
+- Question: may AppArmor profiles and `.network` files change live? (slots README)
+- Question: how long should the live settle be, beyond the 60 seconds to start? (slots README)
+- Question: should a live roll back to the other blessed slot be allowed? (slots README)
+- Question: may a check on a production machine send a real message or write any state, and under which rule? (operating)
+- Question: may a `data` entry declare a command to quiesce its class before a snapshot? (operating)
+- Question: should an entry be restored without a reboot, by stopping its units, swapping its directory and remounting its bind? (operating)
+- Question: should the backup peer keep ciphertext streams as files rather than plaintext subvolumes? (operating)
+- Question: should the activator send to the backup peer itself rather than encrypting for the peer through the steward? (operating)
+- Question: where do backup peers live, and how many does each target have? (operating)
+- Question: do DNS probes over UDP need datagram sockets in skein's io? (operating)
+- Question: does skein's TLS client expose a peer certificate's `notAfter` for expiry checks? (operating)
+- Question: what defaults should the alarms' and checks' thresholds and windows have, tuned on real machines? (operating)
+- Question: which operational effects beyond roll back, restart and restore are needed? (operating)
+- Question: what are the faults' nftables and `tc` recipes, and do btrfs qgroups cost too much to leave enabled? (operating)
+- Question: when is a central store for metrics and logs across the fleet worth deploying, and which? (operating)
+- Question: can journald in a container with a private id range write the host's `LinkJournal=try-host` directory, and can the host read it [M5]? (operating)

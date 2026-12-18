@@ -1,4 +1,4 @@
-//! Secret names and places (hearth/docs/design/protocol/format/README.md, 7.4).
+//! Secret names and places.
 use crate::form::text::{Lines, octal};
 use hearth_domain_render_vocabulary::parts::secrets::{Algorithm, Change, IdentityKind, Named, Secrets};
 

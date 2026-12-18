@@ -1,4 +1,4 @@
-//! Opening the store before a builder call (hearth/docs/design/domain/store/state.md, 1.2).
+//! Opening the store before a builder call.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

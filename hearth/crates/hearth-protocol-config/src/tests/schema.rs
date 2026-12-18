@@ -3,7 +3,7 @@ use crate::{Declared, Decode, Error, Expected, Fault, Object, Required, declarat
 const PARAMS: &[u8] = b"{\"settings\": {\"params\": {\n  \"type\": {\"map\": {\"object\": {\n    \"param\": {\"type\": \"string\", \"doc\": \"One parameter.\"},\n    \"order\": {\"type\": \"int\", \"min\": 0, \"max\": 999, \"default\": 500, \"doc\": \"Its place.\"}}}},\n  \"default\": {}, \"doc\": \"Parameters, by name.\"}}}";
 #[test]
 fn nested_types_are_laid_out_each_before_its_elements() {
-    let declaration = declaration(PARAMS).expect("boot's params, 5.4");
+    let declaration = declaration(PARAMS).expect("boot's params");
     let [params] = &declaration.settings[..] else { panic!("one setting") };
     assert_eq!(
         (&*params.name.text, params.name.at, params.at, params.ty),

@@ -1,4 +1,4 @@
-//! A document's first fault, where the faulty thing starts (hearth/docs/design/domain/render/errors.md, 1).
+//! A document's first fault, where the faulty thing starts.
 use crate::Position;
 use alloc::boxed::Box;
 pub use hearth_domain_render_vocabulary::errors::{Declared, Decode, Expected, Field, Object, Required};

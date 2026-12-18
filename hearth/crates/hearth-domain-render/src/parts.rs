@@ -1,4 +1,4 @@
-//! Specs and part digests (hearth/docs/design/domain/render/spec.md, 1.4, 1.5).
+//! Specs and part digests.
 pub use hearth_domain_render_vocabulary::parts::{Part, PartRecord, Spec};
 use hearth_lib::{encode::Digest, hash::H};
 pub mod boot;

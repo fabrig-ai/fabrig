@@ -1,5 +1,5 @@
 //! One entry, read whole: its stat, its covered attributes, then a link's target or a file's
-//! hash (hearth/docs/design/domain/store/digests.md, 1.4, and hearth/docs/design/domain/store/tree-helper.md, 4).
+//! hash.
 use crate::{
     After, Tree, Wait, batch,
     limits::Limits,
@@ -11,11 +11,11 @@ use alloc::boxed::Box;
 use hearth_lib::encode::Digest;
 use skein_lib::{List, Map, Queue, bytes};
 
-/// The largest owner id (3.4).
+/// The largest owner id.
 const OWNER: u32 = 65_535;
 /// The permission bits with setuid, setgid and sticky.
 pub(crate) const MODE: u32 = 0o7777;
-/// The root's mode (3.4).
+/// The root's mode.
 const ROOT_MODE: u32 = 0o755;
 
 /// The entry in hand, from its name to its items.
@@ -90,7 +90,7 @@ pub(crate) fn stat(tree: &mut Tree, limits: &Limits, stat: Stat, out: &mut Queue
     }
 }
 
-/// The entry is the parent's, unchanged (hearth/docs/design/domain/store/README.md, 4.3): its covered fields are the
+/// The entry is the parent's, unchanged: its covered fields are the
 /// parent's, unread, with the new stat's local index. Its file is not hashed, and it is no change.
 fn keep(tree: &mut Tree, limits: &Limits, out: &mut Queue<Output>) {
     let reading = tree.entry.as_ref().expect("an entry is in hand while it is kept");
@@ -131,7 +131,7 @@ fn keep(tree: &mut Tree, limits: &Limits, out: &mut Queue<Output>) {
     emit(tree, limits, entry, local, false, after, out);
 }
 
-/// Whether the walk keeps an attribute: the four families of 3.4.
+/// Whether the walk keeps an attribute: one of its four families.
 fn covered(name: &[u8]) -> bool {
     name == b"security.capability"
         || name == b"system.posix_acl_access"
@@ -198,7 +198,7 @@ pub(crate) fn value(tree: &mut Tree, limits: &Limits, value: Box<[u8]>, out: &mu
 }
 
 /// What remains to read of an entry whose attributes are in: nothing, a link's target, a file's
-/// contents, or nothing for a later hard link, which is never read (3.4).
+/// contents, or nothing for a later hard link, which is never read.
 fn payload(tree: &mut Tree, limits: &Limits, out: &mut Queue<Output>) {
     let reading = tree.entry.as_mut().expect("an entry is in hand while its payload is read");
     let stat = reading.stat.expect("the stat came first");

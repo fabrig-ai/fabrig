@@ -34,7 +34,7 @@ fn root() -> Entry {
 fn dir(path: &[u8]) -> Entry {
     entry(path, 0o755, Payload::Directory)
 }
-/// 3.4's eight kinds in tree order, with owners and attributes.
+/// The eight entry kinds in tree order, with owners and attributes.
 fn each_kind() -> Box<[Entry]> {
     let capability: &[u8] = b"\x01\x00\x00\x02";
     Box::from([
@@ -75,13 +75,14 @@ fn changes(parent: Option<Digest>, tree: Digest, list: &[(Op, &[u8], Option<&Ent
 }
 
 // The expected digests and bytes come from an independent encoder, a few lines
-// of Python written from 3.1 alone, which also reproduces 3.2's vector.
+// of Python written from the canonical encoding alone, which also reproduces the
+// empty layer's root entry vector.
 #[test]
-fn the_empty_layers_root_entry_hashes_to_store_md_3_2s_vector() {
+fn the_empty_layers_root_entry_hashes_to_its_vector() {
     assert_eq!(
         tree_digest(&[root()]),
         digest_of_hex("6022d1fbc6ad38d08d2ae02cefc21e7e6af5a35e6be9d115f0ba267fdb0d005a"),
-        "3.2's tree vector"
+        "the empty layer's tree vector"
     );
 }
 
@@ -201,7 +202,7 @@ fn a_tree_files_header_is_kind_3s_with_the_bodys_length() {
     assert_eq!(
         tree::header(0x0102_0304_0506),
         hex("6865617274680072 0003 0001 00000000 0000010203040506").as_ref(),
-        "6.1's header"
+        "the tree file's header"
     );
 }
 

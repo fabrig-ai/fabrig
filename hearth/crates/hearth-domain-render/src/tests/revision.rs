@@ -13,7 +13,7 @@ const PATHS: &[(&[u8], Class<'_>)] = &[
     (b"README.md", Class::Other),
 ];
 #[test]
-fn paths_are_classed_as_format_md_2_1_lays_them_out() {
+fn paths_are_classed_by_the_repository_layout() {
     for (path, expected) in PATHS {
         assert_eq!(class(path), *expected, "path {path:?}");
     }
@@ -137,7 +137,7 @@ const REFUSED: &[(&[u8], Mode, Repository)] = &[
     (b"tasks/ssh/tree/x", Mode::Submodule, Repository::Submodule),
 ];
 #[test]
-fn paths_format_md_2_1_does_not_allow_are_refused() {
+fn paths_the_layout_does_not_allow_are_refused() {
     for (path, mode, why) in REFUSED {
         let (_, errors) = fixtures::listing(&[(b"tasks/ssh/task.json", Mode::File), (path, *mode)], &limits::SHIPPED);
         assert_eq!(fixtures::only(errors.as_ref()).kind, crate::errors::Kind::Repository(why.clone()), "{path:?}");

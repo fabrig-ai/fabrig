@@ -1,4 +1,4 @@
-//! Render's boundary records (hearth/docs/design/domain/render/crates.md, 1.2).
+//! Render's boundary records.
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Class {

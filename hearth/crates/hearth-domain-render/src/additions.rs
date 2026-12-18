@@ -1,4 +1,4 @@
-//! Files and tmpfiles lines render contributes (hearth/docs/design/domain/render/README.md, 3.6, hearth/docs/design/domain/render/spec.md, 1.2).
+//! Files and tmpfiles lines render contributes.
 use crate::{
     entries::Claimant,
     kinds::{data, users::Accounts},

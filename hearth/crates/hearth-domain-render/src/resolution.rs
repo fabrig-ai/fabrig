@@ -1,4 +1,4 @@
-//! A resolution run's decoded install lines and classified cause (hearth/docs/design/domain/render/spec.md, 2.5).
+//! A resolution run's decoded install lines and classified cause.
 use crate::{errors::Resolution, limits::Limits, vocabulary::Class};
 use alloc::boxed::Box;
 pub use hearth_domain_render_vocabulary::resolution::Inst;
@@ -134,7 +134,7 @@ impl Closure {
     }
 }
 
-/// The closure recorded whole by key (hearth/docs/design/domain/store/records.md, 4).
+/// The closure recorded whole by key.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Record {
     pub key: hearth_lib::encode::Digest,

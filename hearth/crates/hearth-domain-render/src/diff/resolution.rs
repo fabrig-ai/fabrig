@@ -1,4 +1,4 @@
-//! Recorded closures compared by name, then architecture (hearth/docs/design/domain/store/records.md, 4).
+//! Recorded closures compared by name, then architecture.
 use crate::resolution::Package;
 pub use hearth_domain_render_vocabulary::diff::{Listed, Moved, ResolutionChange};
 use hearth_lib::encode::Digest;

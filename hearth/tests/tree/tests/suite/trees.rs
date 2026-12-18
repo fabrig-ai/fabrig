@@ -341,7 +341,7 @@ fn a_reader_fed_bytes_that_are_no_tree_file_refuses_them_without_panicking() {
 }
 
 #[test]
-fn the_root_entry_of_the_empty_layer_hashes_to_store_md_3_2s_vector() {
+fn the_root_entry_of_the_empty_layer_hashes_to_its_vector() {
     let entry = Entry {
         path: Box::from([]),
         mode: 0o755,

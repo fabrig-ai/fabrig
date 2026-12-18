@@ -1,5 +1,4 @@
-//! A scratch repository's objects as `git add -A` and `git commit` would write them
-//! (hearth/docs/design/testing/README.md, 4.1).
+//! A scratch repository's objects as `git add -A` and `git commit` would write them.
 use sha1::{Digest, Sha1, digest::Output};
 use std::{
     fmt::Write,

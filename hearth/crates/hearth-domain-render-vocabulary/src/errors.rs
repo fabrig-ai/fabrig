@@ -1,4 +1,4 @@
-//! Decode errors retain their revision places (hearth/docs/design/domain/render/errors.md, 1).
+//! Decode errors retain their revision places.
 use crate::revision::{self, Oid, Position};
 pub use crate::vocabulary::Class;
 use alloc::boxed::Box;
@@ -131,7 +131,7 @@ pub enum Limit {
     Tasks,
     Targets,
 }
-/// Why a decoded task.json is no declaration (hearth/docs/design/protocol/format/tasks.md, 1).
+/// Why a decoded task.json is no declaration.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Declared {
     Unknown { of: Object },
@@ -289,7 +289,7 @@ pub enum Ended {
     Missing { oid: Oid },
     Stream,
 }
-/// A store failure in an answer (hearth/docs/design/domain/render/errors.md, 2).
+/// A store failure in an answer.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StoreError {
     pub store: Box<[u8]>,
@@ -332,13 +332,13 @@ pub enum Host {
     Elsewhere { environment: Box<[u8]> },
     Container,
 }
-/// A false guard's name and message (hearth/docs/design/protocol/format/tasks.md, 9).
+/// A false guard's name and message.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Guard {
     pub name: Box<[u8]>,
     pub message: Box<[u8]>,
 }
-/// A key produced twice by one task's expanded maps (hearth/docs/design/protocol/format/tasks.md, 2).
+/// A key produced twice by one task's expanded maps.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Collision {
     Key { key: Box<[u8]> },
@@ -348,7 +348,7 @@ pub enum Collision {
     Hidden { path: Box<[u8]>, data: Box<[u8]>, first: Box<[u8]>, second: Box<[u8]> },
     Overlap { subject: Subject, first: Box<[u8]>, second: Box<[u8]> },
 }
-/// The namespace of a collision (hearth/docs/design/domain/render/README.md, 3.7).
+/// The namespace of a collision.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Subject {
     Tree,
@@ -365,13 +365,13 @@ pub enum Subject {
     Parameter,
     Range,
 }
-/// The account id namespace (hearth/docs/design/protocol/format/tasks.md, 6).
+/// The account id namespace.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Id {
     Uid,
     Gid,
 }
-/// Reference roots restricted to literal names (hearth/docs/design/protocol/format/schema.md, 1.4).
+/// Reference roots restricted to literal names.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Root {
     Debian,
@@ -383,7 +383,7 @@ pub enum ExportFault {
     Form,
     Root { root: Root },
 }
-/// Another target's exports failed (hearth/docs/design/domain/render/README.md, 3.4).
+/// Another target's exports failed.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Exported {
     pub exporter: Box<[u8]>,
@@ -398,7 +398,7 @@ pub enum Cause {
     Schema(Schema),
     Evaluation(crate::evaluate::FaultKind),
 }
-/// Apt's configuration verdict and the bounded closure (hearth/docs/design/domain/render/spec.md, 2.5, hearth/docs/design/domain/render/errors.md, 2).
+/// Apt's configuration verdict and the bounded closure.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Resolution {
     TooLarge { max: u64 },
@@ -410,7 +410,7 @@ pub enum Resolution {
     Disagree { name: Box<[u8]>, version: Box<[u8]>, architecture: Box<[u8]> },
     TooMany { max: u32 },
 }
-/// A fixed id is missing for an entry's owner (hearth/docs/design/domain/render/errors.md, 2).
+/// A fixed id is missing for an entry's owner.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Ids {
     pub owner: Box<[u8]>,

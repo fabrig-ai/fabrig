@@ -1,2 +1,3 @@
 # The trees whose docs/design/ is converted to maps, one name per line: citations.py reads each
 # README.md under a listed tree's docs/design/ and holds it to its map budget (cli.md).
+hearth

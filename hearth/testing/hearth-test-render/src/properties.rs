@@ -1,4 +1,4 @@
-//! Render's fixed fleets and repository sweep (hearth/docs/design/testing/README.md, 4.5).
+//! Render's fixed fleets and repository sweep.
 use crate::{
     parent::Run,
     repositories::{self, Edit, Generated, Shape},
@@ -10,15 +10,15 @@ use skein_world::sweep::{Test, cases as sweep_cases};
 use std::convert::Infallible;
 /// Six miniature fleets retain two cases in each determinism batch.
 pub const CASES: core::ops::Range<u64> = 0..6;
-/// The generated-repository sweep's 750 rounds (30.1).
+/// The generated-repository sweep's 750 rounds.
 pub const ROUNDS: u64 = 750;
 /// Ruling 195 divides 750 rounds among fifteen independent tests.
 pub const ROUNDS_PER_BATCH: u64 = ROUNDS / 15;
 /// Ruling 195's three determinism tests share the focused fleets.
 pub const CASES_PER_BATCH: u64 = CASES.end / 3;
-/// The seven alternative arrival schedules in 30.1.
+/// The seven alternative arrival schedules.
 pub const SCHEDULES: core::ops::Range<u64> = 1..8;
-/// Session 30's assigned seed block.
+/// The render sweeps' assigned seed block.
 pub const SEED: u64 = 0x0030_0000;
 pub const REPRESENTATIONS: &[Edit] = &[Edit::Note, Edit::Reorder, Edit::Respace];
 #[must_use]
@@ -116,7 +116,7 @@ pub fn sweep(test: Test, batch: u64) {
     mutations.finish();
 }
 
-/// Named parties of 30.2's production and environment edits.
+/// Named parties of the production and environment edits.
 pub const PROD_TARGET: &str = "b0-prod";
 pub const LAB: &str = "lab";
 /// Order tests cover both an explicit reverse and a seeded permutation.
@@ -204,7 +204,7 @@ pub fn ordered_targets(generated: &Generated, order: Order, seed: u64) -> Vec<&[
     }
     names
 }
-/// Every generated target meets the same two task claims (30.2).
+/// Every generated target meets the same two task claims.
 pub const COLLISIONS: &[(&str, &str, &str)] = &[
     ("b0-lab", "tasks/dup_a/tree/etc/dup", "tasks/dup_b/tree/etc/dup"),
     ("b0-prod", "tasks/dup_a/tree/etc/dup", "tasks/dup_b/tree/etc/dup"),
@@ -248,7 +248,7 @@ pub fn edits() -> Vec<Edit> {
     ]);
     edits
 }
-/// The three production-only setting edits named in 30.2.
+/// The three production-only setting edits.
 #[must_use]
 pub fn production_edits() -> [Edit; 3] {
     [Edit::Unread(PROD_TARGET.into()), Edit::Own(PROD_TARGET.into()), Edit::Exported(PROD_TARGET.into())]

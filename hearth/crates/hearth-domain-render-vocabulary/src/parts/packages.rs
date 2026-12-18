@@ -1,4 +1,4 @@
-//! The packages record and its four resolution inputs (hearth/docs/design/domain/render/spec.md, 1.2, 2.1).
+//! The packages record and its four resolution inputs.
 use alloc::boxed::Box;
 use hearth_lib::encode::Digest;
 mod change;

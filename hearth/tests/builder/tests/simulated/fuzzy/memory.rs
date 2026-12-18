@@ -1,4 +1,4 @@
-//! The fixed large render at shipped limits (hearth/docs/design/domain/render/crates.md, 1.4).
+//! The fixed large render at shipped limits.
 use hearth_builder_world::{fixtures, simulated};
 
 #[test]

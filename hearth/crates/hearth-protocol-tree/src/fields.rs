@@ -1,4 +1,4 @@
-//! A record reader's fields in canonical key order (hearth/docs/design/domain/store/records.md, 1).
+//! A record reader's fields in canonical key order.
 
 use crate::{
     decode::{Decoder, Malformed},

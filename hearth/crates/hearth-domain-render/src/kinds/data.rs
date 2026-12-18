@@ -1,4 +1,4 @@
-//! Persistent directory declarations (hearth/docs/design/protocol/format/tasks.md, 7).
+//! Persistent directory declarations.
 use super::secrets::{fault, mode, named_path, text};
 use crate::{
     entries::{Claimant, Located},

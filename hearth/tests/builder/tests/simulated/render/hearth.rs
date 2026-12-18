@@ -42,6 +42,9 @@ fn a_host_names_the_missing_hearth_declaration() {
 #[test]
 fn a_container_names_hearth_at_its_key() {
     let run = render_files(&f::no_hearth(f::CONTAINER_HEARTH), &[b"chat-prod"], Form::Text);
-    assert_eq!(run.stdout, b"hosts/chat/chat-prod.json:1:57: chat-prod: hearth: \"hearth\" is reserved: a container has no hearth task (protocol/format/tasks-hearth.md, 1)\n");
+    assert_eq!(
+        run.stdout,
+        b"hosts/chat/chat-prod.json:1:57: chat-prod: hearth: \"hearth\" is reserved: a container has no hearth task\n"
+    );
     assert_eq!(run.code, Some(CONFIGURATION_EXIT));
 }

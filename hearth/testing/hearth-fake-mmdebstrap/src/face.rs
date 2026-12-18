@@ -1,4 +1,4 @@
-//! Render's simulate vector and apt's list names (hearth/docs/design/domain/render/spec.md, 2.2 and 2.3).
+//! Render's simulate vector and apt's list names.
 use crate::resolve::{Failure, Field, Variant};
 use hearth_fake_machine::hearth::mirror::Timestamp;
 use std::fmt::Write;
@@ -41,11 +41,11 @@ pub struct Printed {
     pub exit: u8,
 }
 /// Accept precisely the invocation hearth writes, with no inherited environment.
-/// Returns a finding for options outside the fake's model (hearth/docs/design/testing/fake-machine.md, 6).
+/// Returns a finding for options outside the fake's model.
 pub fn check(args: &[Box<[u8]>], env: &[Box<[u8]>]) -> Result<Simulate, String> {
     let mut args = args.iter().map(AsRef::as_ref);
     for fixed in [b"--verbose".as_slice(), b"--simulate", b"--mode=chrootless", b"--variant=apt"] {
-        assert_eq!(args.next(), Some(fixed), "hearth/docs/design/domain/render/spec.md 2.2's ordered vector");
+        assert_eq!(args.next(), Some(fixed), "the ordered vector");
     }
     let architecture =
         args.next().expect("architecture").strip_prefix(b"--architectures=").expect("architecture option");
@@ -81,7 +81,7 @@ pub fn check(args: &[Box<[u8]>], env: &[Box<[u8]>]) -> Result<Simulate, String> 
         b"PATH=/usr/sbin:/usr/bin:/sbin:/bin".as_slice().into(),
         [b"TMPDIR=".as_slice(), &scratch].concat().into(),
     ]);
-    assert_eq!(env, expected.as_ref(), "the complete environment of hearth/docs/design/domain/render/spec.md 2.2");
+    assert_eq!(env, expected.as_ref(), "the complete environment");
     Ok(Simulate {
         variant: Variant::Apt,
         architecture: architecture.into(),

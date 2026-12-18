@@ -1,4 +1,4 @@
-//! Small fleets generated from a model, never from a rendered spec (hearth/docs/design/domain/render/README.md, 6.3).
+//! Small fleets generated from a model, never from a rendered spec.
 use crate::{
     golden::{Kind, Leaf},
     json::{self, Json},
@@ -254,7 +254,7 @@ pub fn mutate(rng: &mut Rng, generated: &Generated) -> skein_checks::Mutation<Ge
     })
 }
 
-/// Targets that compose none of the model's broken files (render plan, ruling 197).
+/// Targets that compose none of the model's broken files (ruling 197).
 #[must_use]
 pub fn healthy(generated: &Generated) -> Vec<String> {
     generated

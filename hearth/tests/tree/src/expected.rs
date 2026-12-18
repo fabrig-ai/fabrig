@@ -1,6 +1,6 @@
 //! What a walk of a fake filesystem must produce, listed without the machine: the entries in
 //! tree order by recursion over the nodes, sorted names, the first path of each inode, the covered
-//! attributes in order, and the digests by the oracle (hearth/docs/design/domain/store/digests.md, 1.4 and 1.5).
+//! attributes in order, and the digests by the oracle.
 use crate::{fs::Fs, oracle};
 use hearth_domain_tree::vocabulary::Kind;
 use hearth_lib::encode::Digest;
@@ -11,7 +11,7 @@ use hearth_protocol_tree::{
 use skein_lib::sha256;
 use std::{cmp::Ordering, collections::BTreeMap};
 
-/// Whether the walk keeps an attribute (3.4).
+/// Whether the walk keeps an attribute.
 #[must_use]
 pub fn covered(name: &[u8]) -> bool {
     matches!(name, b"security.capability" | b"system.posix_acl_access" | b"system.posix_acl_default")
@@ -105,8 +105,8 @@ pub fn items(fs: &Fs, key: Digest) -> Vec<Item> {
 /// What a walk of `child` against the tree file of a walk of `parent` must produce, listed
 /// without the machine: the entries of the child in tree order, each with its put unless the
 /// parent has the same entry; a delete for each path only the parent has, in its place in tree
-/// order; the digests (3.4, 3.5); and the counts, `hashed` being the sizes of the files that were
-/// read, which are those not unchanged (4.3). `boot` is the parent's, copied.
+/// order; the digests; and the counts, `hashed` being the sizes of the files that were
+/// read, which are those not unchanged. `boot` is the parent's, copied.
 ///
 /// An entry the rule calls unchanged must be equal to the parent's: an edit of the layer that
 /// leaves it unequal moved no change time, and the oracle fails there rather than agree with a
@@ -153,7 +153,7 @@ pub fn items_over(child: &Fs, parent: &[(Entry, Local)], key: Digest, boot: Box<
                         if unchanged {
                             assert_eq!(
                                 old, entry,
-                                "an entry unchanged by 4.3's rule is the parent's: {:?}",
+                                "an entry unchanged by inode, ctime and kind is the parent's: {:?}",
                                 entry.path
                             );
                         } else if let Payload::File { size, .. } = entry.payload {

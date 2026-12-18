@@ -1,4 +1,4 @@
-//! Evaluation values and faults (hearth/docs/design/domain/render/crates.md, 1.1).
+//! Evaluation values and faults.
 pub mod filter;
 pub use filter::Filter;
 pub mod value;

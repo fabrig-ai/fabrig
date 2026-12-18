@@ -1,4 +1,4 @@
-//! Typed changes and their forms (hearth/docs/design/domain/render/diff.md, 1.1 and 1.3).
+//! Typed changes and their forms.
 use crate::form::{
     json::{digest, field},
     text::Lines,
@@ -326,7 +326,7 @@ pub(crate) mod directives;
 
 pub(crate) mod placed;
 
-/// The client's side names (hearth/docs/design/client/README.md, 3.2).
+/// The client's side names.
 #[must_use]
 pub fn side(side: Side) -> &'static [u8] {
     match side {

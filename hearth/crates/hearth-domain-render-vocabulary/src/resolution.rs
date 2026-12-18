@@ -1,6 +1,6 @@
-//! A resolution run's decoded install identity (hearth/docs/design/domain/render/spec.md, 2.5).
+//! A resolution run's decoded install identity.
 use alloc::boxed::Box;
-/// A package's identity, ordered by name, architecture, then version (hearth/docs/design/domain/render/spec.md, 2.3).
+/// A package's identity, ordered by name, architecture, then version.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Inst {
     pub name: Box<[u8]>,

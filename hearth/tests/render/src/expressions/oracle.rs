@@ -1,4 +1,4 @@
-//! Typed expression trees that avoid session 30's listed engine differences.
+//! Typed expression trees that avoid the listed engine differences.
 use super::{Binary, Filter, Missing, Roots, Shape, Tree};
 use skein_lib::Rng;
 #[derive(Clone, Copy)]

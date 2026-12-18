@@ -1,4 +1,4 @@
-//! Orders beside the decoder (hearth/docs/design/domain/render/crates.md, 1.5).
+//! Orders beside the decoder.
 use hearth_config_world::{
     generate,
     world::{self, Step},

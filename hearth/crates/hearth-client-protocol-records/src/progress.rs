@@ -1,4 +1,4 @@
-//! Store progress on standard error (hearth/docs/design/client/README.md, 3.2).
+//! Store progress on standard error.
 use crate::form::{json::field, text::Lines};
 use alloc::boxed::Box;
 use skein_json::writer::Encoder;
@@ -42,7 +42,7 @@ impl Strays {
     }
 }
 
-/// A full store can reach its layer limit (hearth/docs/design/client/README.md, 3.2).
+/// A full store can reach its layer limit.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StoreFull {
     pub store: Box<[u8]>,

@@ -1,4 +1,4 @@
-//! The generated mmdebstrap output world (hearth/docs/design/testing/README.md, 2.4).
+//! The generated mmdebstrap output world.
 pub mod fixtures;
 pub mod generate;
 pub mod recordings;

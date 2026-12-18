@@ -1,4 +1,4 @@
-//! Software records and their fetch hints (hearth/docs/design/domain/render/spec.md, 1.2).
+//! Software records and their fetch hints.
 use crate::form::text::{Lines, octal};
 use hearth_domain_render_vocabulary::parts::software::{Change, Download, DownloadKeyed, How, Software};
 

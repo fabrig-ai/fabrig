@@ -1,4 +1,4 @@
-//! Git's deterministic objects and face (hearth/docs/design/testing/tool-fakes.md, 2 and 4).
+//! Git's deterministic objects and face.
 #![forbid(unsafe_code)]
 extern crate alloc;
 pub mod diff;

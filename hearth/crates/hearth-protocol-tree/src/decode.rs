@@ -1,4 +1,4 @@
-//! A pull decoder of the canonical value's pre-order items (hearth/docs/design/domain/store/digests.md, 1.1).
+//! A pull decoder of the canonical value's pre-order items.
 
 use crate::limits::Limits;
 use alloc::boxed::Box;

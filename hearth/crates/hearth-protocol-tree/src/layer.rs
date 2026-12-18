@@ -1,4 +1,4 @@
-//! Layer records, kind 2 at version 1 (hearth/docs/design/domain/store/records.md, 2).
+//! Layer records, kind 2 at version 1.
 
 use crate::{
     fields::Fields,

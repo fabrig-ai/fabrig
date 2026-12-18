@@ -1,14 +1,16 @@
+Contract: the template language of `*.j2` files and of `task.json`'s expressions and interpolations; every repository written for hearth, and render's template engine, depend on it.
+
 # The format's templates
 
-## 1. Where templates are
+## Where templates are
 
 - **Files:** `*.j2` under `tree/` and `templates/`, `customize.sh.j2` and
   `software.sh.j2`.
 - **Declarations:** in `task.json`, the `if` and `for_each` fields are
-  expressions, and keys and string fields are interpolated (`tasks.md`, 2).
-- **Nowhere else.** Configuration documents are data (`README.md`, 2.2).
+  expressions, and keys and string fields are interpolated ([`tasks.md`](tasks.md), Entries).
+- **Nowhere else.** Configuration documents are data ([`repository.md`](repository.md), Documents).
 
-## 2. Delimiters and whitespace
+## Delimiters and whitespace
 
 - `{{ … }}` outputs an expression; `{% … %}` is a statement; `{# … #}` is
   a comment.
@@ -26,19 +28,18 @@
   `lstrip_blocks` would remove. `{{+` and `+}}` are errors: an output
   tag has nothing for them to keep.
 - **Trailing newlines are kept as written.** A file that ends in a
-  newline renders ending in one (os stripped one, so `/etc/hostname`
-  shipped without it).
+  newline renders ending in one.
 - These are MiniJinja 2's semantics with `trim_blocks`, `lstrip_blocks`
   and `keep_trailing_newline` on, and render's tests hold hearth's engine
-  to MiniJinja on generated templates (hearth/docs/design/domain/render/README.md, 6.5).
+  to MiniJinja on generated templates ([render's map](../../domain/render/README.md)).
 - **`trim_blocks` eats the newline after a statement at the end of a
-  line too,** which os's `grub.cfg` met: write `+%}` there.
+  line too:** write `+%}` there.
 
   ```jinja
   mynetworks = 127.0.0.0/8 [::1]/128{% for name, peer in exports.mail | items %}{% if peer.role == 'backup' %} {{ peer.address }}/32{% endif %}{% endfor +%}
   ```
 
-## 3. Statements
+## Statements
 
 | Statement | Form | Notes |
 |---|---|---|
@@ -46,15 +47,15 @@
 | loop | `{% for x in e %}` … `{% endfor %}` | over a list, or a map's keys in order |
 | loop with pairs | `{% for k, v in e \| items %}` | two names only |
 | assignment | `{% set x = e %}` | inside a `for`, lasts for one iteration; else to the end of the template |
-| raw | `{% raw %}` … `{% endraw %}` | the text between is output as written, but for its tags' whitespace rules (2): the line break after `{% raw %}` goes, and the indentation before an `{% endraw %}` that starts its line |
+| raw | `{% raw %}` … `{% endraw %}` | the text between is output as written, but for its tags' whitespace rules: the line break after `{% raw %}` goes, and the indentation before an `{% endraw %}` that starts its line |
 
 - **Inside a `for`, `loop`** holds `index` (from 1), `index0`, `first`,
   `last` and `length`. It is read by those five keys alone: another key
   is an error, and so is `loop` used whole, but in `loop is defined` and
   as a condition, where it is true. Outside a `for`, `loop` is an
-  unknown name (6).
-- **Names may not shadow the context's roots** (7): `{% set settings = … %}`
-  is an error. os's `for-each` element shadowed any task of the same name.
+  unknown name.
+- **Names may not shadow the context's roots** (The context): `{% set settings = … %}`
+  is an error.
   The eight roots, `key`, `value` and `loop` among them, are refused as a
   `set` or `for` name in every template, bound there or not, when the
   template is read.
@@ -67,7 +68,7 @@
   `extends` or `block`, `filter`, `with`, `do`, `break` or `continue`,
   block `set`, `for … else`, `for … if`, `recursive`, `autoescape`.
 
-## 4. Expressions
+## Expressions
 
 ```
 expression = or [ "if" or "else" expression ]
@@ -99,9 +100,8 @@ integer    = [ "-" ] [0-9]+
   is a key like any other: `settings.if`. `defined` is a name but after
   `is`.
 - **Lookups:** `a.b` and `a['b']` find a map's key; `a[i]` a list's
-  element. There are no methods, so `u.keys` is always the key `keys`
-  (the trap os's survey found, where Jinja calls a method).
-- **A lookup of the wrong type is an error,** in a chain too (6): a
+  element. There are no methods, so `u.keys` is always the key `keys`.
+- **A lookup of the wrong type is an error,** in a chain too: a
   key into a list, an integer into a map, anything into a string, an
   integer or a boolean. A negative index is outside the list, where
   MiniJinja counts from the end. `in` takes a string to find in a map or
@@ -121,7 +121,7 @@ integer    = [ "-" ] [0-9]+
 - **No calls:** no functions, no `range`, no methods, no slices, no map
   literals. Data belongs in settings.
 
-## 5. Filters and tests
+## Filters and tests
 
 | Filter | Takes | Gives |
 |---|---|---|
@@ -137,20 +137,18 @@ integer    = [ "-" ] [0-9]+
 | `tojson` | any value | compact JSON: keys in order; `"` and `\` as `\"` and `\\`; U+0008, U+000C, U+000A, U+000D and U+0009 as `\b`, `\f`, `\n`, `\r` and `\t`; the rest of U+0000 to U+001F as `\u00xx`, in lowercase hex; everything else, `/` and U+007F included, as it is, in UTF-8 |
 | `shell_quote` | a string | single-quoted for sh, each `'` written `'\''` |
 | `systemd_escape` | a string | as `systemd-escape`: `/` to `-`, every byte outside `[A-Za-z0-9:_.]` and a leading `.` to `\xNN` |
-| `systemd_escape_path` | a path (`schema.md`, 1.2) | as `systemd-escape --path`: slashes collapsed and trimmed, then escaped; `/` alone is `-` |
-| `basename`, `dirname` | a path (`schema.md`, 1.2), or a relative path of a `file`'s form | its last segment; the rest. Of `/`, both are `/`; `/a`'s `dirname` is `/`, and a one-segment relative path's is `.`, as coreutils gives them |
+| `systemd_escape_path` | a path ([`schema.md`](schema.md), Types) | as `systemd-escape --path`: slashes collapsed and trimmed, then escaped; `/` alone is `-` |
+| `basename`, `dirname` | a path, or a relative path of a `file`'s form | its last segment; the rest. Of `/`, both are `/`; `/a`'s `dirname` is `/`, and a one-segment relative path's is `.`, as coreutils gives them |
 
 - **A value a filter does not take is an evaluation error:** an empty
   string, `a/` or `/a/../b` to `basename` or `dirname`, a relative path
   to `systemd_escape_path`.
 - **The only test is `defined`:** `x is defined`, `x is not defined`.
-- `tojson` is for JSON files (the bash fleet escaped its agents'
-  `settings.json` with `sed`). `systemd_escape_path` turns
-  `/dev/nvme0n1p3` into `dev-nvme0n1p3`, for unit names the bash fleet
-  built with `cut -b 2- | tr / -`. `shell_quote` is for settings that go
-  into `customize.sh.j2`.
+- `tojson` is for JSON files. `systemd_escape_path` turns
+  `/dev/nvme0n1p3` into `dev-nvme0n1p3`, for unit names. `shell_quote`
+  is for settings that go into `customize.sh.j2`.
 
-## 6. Undefined
+## Undefined
 
 - **A lookup that finds nothing is an error,** with the template's file
   and line: an unknown name, a missing key, an index past a list's end.
@@ -179,57 +177,25 @@ integer    = [ "-" ] [0-9]+
   `[1][5] is defined`. The name is no link: an unknown name is refused
   when the template is read, and a `set` name read where no `set` has
   bound it is an error, before `is defined` too. A lookup that finds
-  nothing makes the chain undefined; one of the wrong type (4) is
+  nothing makes the chain undefined; one of the wrong type is
   still an error.
-- So os's two rules (an undefined `a.b` printed empty in a file, and was
-  false in a condition, while `a.b` on a missing `a` failed in a file)
-  become one, and an agent's typo fails.
 
-## 7. The context
+## The context
 
 | Name | Holds | Example |
 |---|---|---|
 | `target.name`, `.base`, `.environment` | the target | `x1-prod`, `x1`, `prod` |
 | `target.member` | the member's name; undefined outside a cluster | `1` |
-| `target.placement` | `kind`, `firmware`, `hardware`, `on` (`targets.md`, 1.4) | |
+| `target.placement` | `kind`, `firmware`, `hardware`, `on` ([`targets.md`](targets.md), Placement) | |
 | `target.containers` | the targets placed on this one: name to placement | `{"chat-prod": {…}}` on `east-prod` |
-| `debian` | the sources (`tasks.md`, 3) | `debian.suite` |
+| `debian` | the sources ([`tasks.md`](tasks.md), Packages) | `debian.suite` |
 | `settings` | the task's own settings, defaults filled | `settings.port` |
-| `tasks.<task>.<setting>` | declared reads (`schema.md`, 1.4) | `tasks.core.domain` |
-| `exports.<task>` | declared export reads: target name to exports (`exports.md`, 1.2) | `exports.vpn` |
+| `tasks.<task>.<setting>` | declared reads ([`schema.md`](schema.md), Reads) | `tasks.core.domain` |
+| `exports.<task>` | declared export reads: target name to exports ([`exports.md`](exports.md)) | `exports.vpn` |
 | `key`, `value` | the element of a `for_each` entry, in its fields and its template; unknown elsewhere, in a `tree/` template too | |
 | `loop` and assigned names | inside the template | |
 
 - **Nothing else:** no process environment, no clock, no random, no
   other task's files, no secret values, no global functions. The context
   is a function of the revision and the target, which is what lets
-  render be one (hearth/docs/design/domain/render/README.md, section 1).
-
-## 8. From esh and from MiniJinja
-
-The subset is what the two surveys found in use, less what schemas and
-typed values make unneeded:
-
-| The bash fleet's esh, or os's MiniJinja | hearth |
-|---|---|
-| `$(config_get Ssh Port)` | `{{ settings.port }}`, or a declared read |
-| `if`/`elif`/`else`, `[ a = b ]`, `-n`, `-z` | `if`/`elif`/`else`, `==`, truthiness |
-| `for x in $(…)`, `while read` | `for` over a list or a map |
-| `cut -f N -d :` on `a:b:c` strings (33 sites) | gone: values are objects |
-| `tail -n 1`, last value wins | gone: merging decides |
-| `${v:-default}` | a schema default; `default` for an optional setting |
-| `config_get --sections \| grep -q Wifi` | `tasks.wifi is defined`, an optional read |
-| `s="$s $x"` | `join(' ')` |
-| `case … esac` | `if`/`elif`, or a map setting indexed by the value |
-| shell functions (5), the open question of macros | gone: defaults, objects and maps remove all five |
-| `sed` as a JSON escape | `tojson` |
-| `cut -b 2- \| tr / -` on a device path | `systemd_escape_path` |
-| `dirname` | `dirname`, `basename` |
-| `log_die`, os's `require` | types, and `requires` (`tasks.md`, 9) |
-| `$TARGET_KIND`, the `container` task | `target.placement.kind` |
-| `systemd-detect-virt`, `awk` on another task's file | impossible: no calls, no files |
-| os's `for-each` dotted path and `as` | `for_each`, an expression, binding `key` and `value` |
-| os's inline `set`, `raw`, `-%}`, `+%}` | kept |
-| os's slice `[1:]`, `map(attribute=…)` | gone: `systemd_escape_path`, `keys` |
-| os's Lenient and Chainable undefined | one rule (6) |
-| os's stripped final newline | kept as written |
+  render be one.

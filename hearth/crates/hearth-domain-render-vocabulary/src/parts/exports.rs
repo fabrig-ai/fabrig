@@ -1,4 +1,4 @@
-//! Canonical exports, with integers as decimal text (hearth/docs/design/domain/render/spec.md, 1.4, 1.6).
+//! Canonical exports, with integers as decimal text.
 use crate::{evaluate::Value, exports::Exported};
 use alloc::boxed::Box;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

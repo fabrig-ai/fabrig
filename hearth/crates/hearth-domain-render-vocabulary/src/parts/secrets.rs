@@ -1,4 +1,4 @@
-//! Names and places for the activator, never values (hearth/docs/design/domain/render/spec.md, 1.3).
+//! Names and places for the activator, never values.
 use alloc::boxed::Box;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Secrets {

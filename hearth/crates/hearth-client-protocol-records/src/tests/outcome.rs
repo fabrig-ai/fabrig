@@ -9,9 +9,9 @@ const CODES: [(Outcome, u8); 6] = [
     (Outcome::TryAgain, 75),
 ];
 #[test]
-fn each_outcome_exits_with_its_client_readme_code() {
+fn each_outcome_exits_with_its_own_code() {
     for (outcome, expected) in CODES {
-        assert_eq!(outcome::code(outcome), expected, "hearth/docs/design/client/README.md, 3.3's table");
+        assert_eq!(outcome::code(outcome), expected, "the outcome's exit code");
     }
 }
 

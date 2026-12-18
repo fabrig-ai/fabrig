@@ -23,7 +23,7 @@ fn repository_bytes() {
         ),
         (
             fixtures::repository_error(Repository::Name),
-            "a name protocol/format/README.md 2.4 does not allow\n",
+            "a name the repository format does not allow\n",
             concat!(r#"{"record":"error","kind":"repository","repository":"name","class":"configuration"}"#, "\n"),
         ),
         (
@@ -59,7 +59,7 @@ fn repository_bytes() {
         ),
         (
             fixtures::repository_error(Repository::Stray),
-            "a path protocol/format/README.md 2.1 does not allow\n",
+            "a path the repository format does not allow\n",
             concat!(r#"{"record":"error","kind":"repository","repository":"stray","class":"configuration"}"#, "\n"),
         ),
         (

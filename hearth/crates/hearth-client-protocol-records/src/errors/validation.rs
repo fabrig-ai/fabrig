@@ -1,4 +1,4 @@
-//! Evaluation messages and undeclared-setting diagnostics (hearth/docs/design/domain/render/errors.md, 3).
+//! Evaluation messages and undeclared-setting diagnostics.
 use super::{Encoder, Lines};
 use alloc::boxed::Box;
 use hearth_domain_render_vocabulary::{errors::Required, evaluate::FaultKind};

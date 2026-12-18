@@ -1,4 +1,4 @@
-//! The declaration's retained values, names and compiled expressions (2.3).
+//! The declaration's retained values, names and compiled expressions.
 use super::{entry, size, template, value};
 use crate::{evaluate::ELEMENT, limits::Limits, revision::declaration as d};
 

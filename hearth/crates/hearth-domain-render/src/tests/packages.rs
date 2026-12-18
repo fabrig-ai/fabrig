@@ -24,14 +24,9 @@ fn the_resolution_inputs_are_the_four_values_as_the_record_encodes_them() {
             bytes(b"forky"),
             bytes(b"updates"),
             Item::False
-        ],
-        "hearth/docs/design/domain/store/digests.md 1.1"
+        ]
     );
-    assert_eq!(
-        (&*inputs.request, &*inputs.variant),
-        (&[Item::List(0)][..], &[bytes(b"apt")][..]),
-        "hearth/docs/design/domain/render/spec.md 2.1"
-    );
+    assert_eq!((&*inputs.request, &*inputs.variant), (&[Item::List(0)][..], &[bytes(b"apt")][..]));
     assert_eq!(&*inputs.apt, &[Item::Map(1), bytes(b"install_recommends"), Item::False]);
 }
 #[test]

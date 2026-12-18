@@ -1,4 +1,4 @@
-//! A layer's life past the index: staging, sealing and discarding (hearth/docs/design/domain/store/README.md, 4.2).
+//! A layer's life past the index: staging, sealing and discarding.
 //!
 //! One request is in flight at a time: the store sends the next of a chain's steps when the
 //! answer to the last one comes, and answers the build when the chain ends.
@@ -16,15 +16,15 @@ use skein_lib::{Env, Queue, Wall};
 
 /// A staged layer, until it is sealed.
 ///
-/// A second `Stage` while a layer is staged is refused, not queued (4.6): a build makes one
-/// layer after another, so one slot holds it. Builds of different keys at once (4.6) need a
+/// A second `Stage` while a layer is staged is refused, not queued: a build makes one
+/// layer after another, so one slot holds it. Builds of different keys at once need a
 /// table here, with the task that runs them.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(super) struct Staged {
     key: Digest,
     uuid: [u8; 16],
     parent_uuid: [u8; 16],
-    /// Whether `<key>.tree.tmp` may exist: a failed seal leaves it for the discard (7.3).
+    /// Whether `<key>.tree.tmp` may exist: a failed seal leaves it for the discard.
     tmp: bool,
 }
 /// What the request in flight is waiting for.
@@ -46,7 +46,7 @@ enum Next {
     Untreed,
 }
 /// The chain in progress: a stage, a seal, the empty layer's making before a stage, or the drop
-/// of a layer (7.3): after a failed stage, or on a discard.
+/// of a layer: after a failed stage, or on a discard.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(super) struct Working {
     /// What a failure is reported as: `Stage`, `Seal` or `Discard`.
@@ -100,7 +100,7 @@ enum Heard {
 }
 
 /// Step 1: the writable snapshot of the parent, after the empty layer if it is the parent
-/// and is not yet published (4.1).
+/// and is not yet published.
 pub(super) fn stage(store: &mut Store, env: &Env<Limits>, key: Digest, parent: Digest, out: &mut Queue<Output>) {
     let empty = crate::layers::empty();
     let making = parent == empty && !store.scan.layers.contains_key(&empty);
@@ -157,7 +157,7 @@ pub(super) fn seal(
     out.push(Output::Request(Request::Helper(Helper::Walk { layer: key, parent: Some(parent) })));
 }
 
-/// The staged layer of this key is dropped, however its seal ended (7.3). The store forgets it
+/// The staged layer of this key is dropped, however its seal ended. The store forgets it
 /// at once, so that a build of the key can stage again whether or not the drop succeeds.
 pub(super) fn discard(store: &mut Store, env: &Env<Limits>, key: Digest, out: &mut Queue<Output>) {
     match store.staged {
@@ -169,7 +169,7 @@ pub(super) fn discard(store: &mut Store, env: &Env<Limits>, key: Digest, out: &m
         Some(_) | None => out.push(Output::Answer(Answer::Unusable { step: Step::Discard })),
     }
 }
-/// A layer's drop (7.3): the helper empties the staging directory, the builder removes it, then
+/// A layer's drop: the helper empties the staging directory, the builder removes it, then
 /// the walk's temporary if the walk wrote one. `working` says what the drop answers.
 fn drop_layer(store: &mut Store, working: &Working, out: &mut Queue<Output>) {
     let layer = working.key;
@@ -196,7 +196,7 @@ pub(super) fn step(store: &mut Store, event: Event, out: &mut Queue<Output>) {
     let key = working.key;
     let heard = heard(event);
     let next = match (working.next, heard) {
-        // The builder's BTRFS_IOC_GET_SUBVOL_INFO read of the new subvolume (4.2, step 1)
+        // The builder's BTRFS_IOC_GET_SUBVOL_INFO read of the new subvolume
         // will replace the uuids taken here from the helper's answer, and the empty layer's from
         // its creation.
         (Next::Created, Heard::Created(uuid)) => Some((
@@ -265,7 +265,7 @@ pub(super) fn step(store: &mut Store, event: Event, out: &mut Queue<Output>) {
 fn failed(store: &mut Store, working: &Working, out: &mut Queue<Output>) {
     match working.next {
         // The drop stops at its first failure and answers the cause it began with; what it left is
-        // the startup scan's (4.4).
+        // the startup scan's.
         Next::Emptied | Next::Unstaged | Next::Untreed => {
             out.push(Output::Answer(Answer::Unusable { step: working.step }));
         }
@@ -302,7 +302,7 @@ fn published(store: &mut Store, working: &Working, out: &mut Queue<Output>) {
         out.push(Output::Answer(Answer::Sealed { key: working.key }));
     }
 }
-/// The record of the layer in hand, once its walk is known (6.2).
+/// The record of the layer in hand, once its walk is known.
 fn record(working: &Working) -> Record {
     let walk = working.walk.expect("the walk precedes the record");
     Record {

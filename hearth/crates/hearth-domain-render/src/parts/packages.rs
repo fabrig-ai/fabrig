@@ -1,4 +1,4 @@
-//! The packages record and its four resolution inputs (hearth/docs/design/domain/render/spec.md, 1.2, 2.1).
+//! The packages record and its four resolution inputs.
 use alloc::boxed::Box;
 pub use hearth_domain_render_vocabulary::parts::packages::{
     Apt, Component, Initramfs, Microcode, Packages, Preseed, PreseedKind, SeedGroup, SeedUser, Seeds, Sources, Variant,

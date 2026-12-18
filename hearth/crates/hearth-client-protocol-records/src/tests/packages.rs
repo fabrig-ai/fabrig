@@ -4,7 +4,7 @@ use hearth_domain_render_vocabulary as render;
 use render::{keys::Resolution, parts::PartRecord};
 
 #[test]
-fn the_packages_line_ends_with_its_resolution_as_render_md_shows() {
+fn the_packages_line_ends_with_its_resolution() {
     let spec = fixtures::with_resolution(
         fixtures::packages_spec(),
         Resolution::Needed { key: hearth_lib::encode::Digest(fixtures::digest([0x0c, 0x7d, 0x9e, 0x41, 0xc0, 0xd2])) },
@@ -60,7 +60,7 @@ fn a_component_error_names_the_package_and_the_component() {
     assert_eq!(text.as_ref(), b"tasks/boot/task.json:22:7: carbon-lab: boot: firmware-linux needs component non-free-firmware, which debian.components does not enable\n");
 }
 #[test]
-fn preseeds_and_modules_print_as_render_md_9_2_shows() {
+fn preseeds_and_modules_print_in_their_fixed_form() {
     let text = fixtures::packages_text(fixtures::preseeded_spec());
     assert!(skein_lib::bytes::find(&text, b"  variant    apt\n  preseed    a/answer string word\n  preseed    tzdata/Areas select Europe owner other\n  initramfs  btrfs nvme\n  microcode  generic\n").is_some());
 }

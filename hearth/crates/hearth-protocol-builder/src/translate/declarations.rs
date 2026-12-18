@@ -1,4 +1,4 @@
-//! Declaration schemas and reads (hearth/docs/design/protocol/format/schema.md, 1.1 to 1.5).
+//! Declaration schemas and reads.
 use super::documents::{position, value};
 use crate::{Limits, config, render::revision::declaration as target};
 use alloc::boxed::Box;

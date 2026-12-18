@@ -1,4 +1,4 @@
-//! Declaration maps (hearth/docs/design/protocol/format/tasks.md, 1).
+//! Declaration maps.
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Map {

@@ -7,7 +7,7 @@ use std::{
 /// The directory below the cache, holding mirrors by digest.
 pub const CACHE: &str = "hearth-test-mirror";
 const FETCH_SCRIPT: &str = "testing/hearth-test-mirror/mirror/fetch";
-/// One pin's fetched mirror (hearth/docs/design/testing/real-builds.md, 2).
+/// One pin's fetched mirror.
 #[derive(Clone, Debug)]
 pub struct Mirror {
     root: PathBuf,

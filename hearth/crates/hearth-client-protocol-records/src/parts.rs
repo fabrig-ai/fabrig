@@ -1,4 +1,4 @@
-//! A part's record and its forms (hearth/docs/design/domain/render/spec.md, 1).
+//! A part's record and its forms.
 pub(crate) mod boot;
 pub(crate) mod config;
 pub(crate) mod data;

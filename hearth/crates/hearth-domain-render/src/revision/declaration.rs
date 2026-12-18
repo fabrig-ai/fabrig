@@ -1,4 +1,4 @@
-//! Declaration maps (hearth/docs/design/protocol/format/tasks.md, 1).
+//! Declaration maps.
 pub use hearth_domain_render_vocabulary::revision::declaration::{Fragment, Map, Name};
 
 use super::{Position, Value};
@@ -73,7 +73,7 @@ pub struct Spec {
     pub max_length: Option<Number>,
 }
 
-/// A declaration expression at its JSON string (hearth/docs/design/protocol/format/tasks.md, 9).
+/// A declaration expression at its JSON string.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Condition {
     pub at: Position,
@@ -87,7 +87,7 @@ pub struct Guard {
     pub message: Text,
 }
 
-/// A compiled entry key at its opening quote (hearth/docs/design/protocol/format/tasks.md, 2).
+/// A compiled entry key at its opening quote.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Interpolated {
     Plain { at: Position, text: Box<[u8]> },
@@ -133,7 +133,7 @@ pub enum Literal {
     Range { at: Position, fields: Box<[Field]> },
 }
 
-/// One typed public value (hearth/docs/design/protocol/format/exports.md, 1.1).
+/// One typed public value.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Export {
     pub name: Text,

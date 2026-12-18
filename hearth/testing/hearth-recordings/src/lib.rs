@@ -1,4 +1,4 @@
-//! Captured tool runs, hearth/docs/design/testing/tool-fakes.md, 5. The corpus lives in this kit's `recordings/`.
+//! Captured tool runs. The corpus lives in this kit's `recordings/`.
 use skein_scratch::paths;
 use std::{
     fs,

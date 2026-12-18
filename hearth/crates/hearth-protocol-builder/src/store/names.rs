@@ -1,4 +1,4 @@
-//! Shapes known by name and kind alone (hearth/docs/design/domain/store/README.md, 2.1 and 4.4).
+//! Shapes known by name and kind alone.
 use crate::builder::store::vocabulary::{Directory, Removal, Shape};
 use crate::render::vocabulary::Digest;
 use alloc::boxed::Box;
@@ -36,7 +36,7 @@ pub fn shape(directory: Directory, name: &[u8], kind: Kind) -> Shape {
 }
 /// `layers/`: a record is read; a layer, its tree file, its staging and trash,
 /// and their temporaries are known and left alone until the task that settles
-/// them with btrfs (4.4); anything else is a stray (2.1).
+/// them with btrfs; anything else is a stray.
 fn layer(name: &[u8], kind: Kind) -> Shape {
     let (Some(prefix), Some(suffix)) = (name.get(..64), name.get(64..)) else {
         return Shape::Stray;

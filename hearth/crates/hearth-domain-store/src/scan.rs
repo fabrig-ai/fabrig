@@ -1,4 +1,4 @@
-//! Paged settlement of startup debris (hearth/docs/design/domain/store/README.md, 4.4, and hearth/docs/design/domain/store/state.md, 1.2).
+//! Paged settlement of startup debris.
 use crate::{
     Phase, Standing, Store, index,
     limits::Limits,
@@ -65,7 +65,7 @@ impl Scan {
     pub(super) fn resolved(&self, key: &Digest) -> bool {
         self.resolutions.get(key).is_some()
     }
-    /// Reports a name once among the scan's strays, by count and the first (8.2, step 7).
+    /// Reports a name once among the scan's strays, by count and the first.
     pub(super) fn refuse(&mut self, directory: Directory, name: Box<[u8]>) {
         self.strays = self.strays.saturating_add(1);
         if self.first.is_none() {

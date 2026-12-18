@@ -1,4 +1,4 @@
-//! Shared mirror fixtures (hearth/docs/design/testing/real-builds.md, 2).
+//! Shared mirror fixtures.
 use crate::{CACHE, Mirror, Pin};
 use std::{
     fs,

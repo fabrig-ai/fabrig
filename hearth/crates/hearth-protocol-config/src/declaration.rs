@@ -1,4 +1,4 @@
-//! A task's fixed declaration shape (hearth/docs/design/protocol/format/tasks.md, 1, 8, 9, 13, hearth/docs/design/protocol/format/schema.md, 1.4).
+//! A task's fixed declaration shape.
 use crate::{
     Declared, Decode, Error, Expected, Fault, Object, Position, Required,
     json::{Entry, Kind, Value},
@@ -36,7 +36,7 @@ pub struct Read {
     pub exports: bool,
     pub optional: bool,
 }
-/// A guard's name is an identifier (2.4), at its key; its condition and message are strings.
+/// A guard's name is an identifier, at its key; its condition and message are strings.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Guard {
     pub name: Text,

@@ -1,4 +1,4 @@
-//! Specs and part digests (hearth/docs/design/domain/render/spec.md, 1.4, 1.5).
+//! Specs and part digests.
 use crate::revision::Oid;
 use alloc::boxed::Box;
 use hearth_lib::encode::Digest;

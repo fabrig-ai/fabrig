@@ -1,4 +1,4 @@
-//! Operators and scalar output (hearth/docs/design/protocol/format/templates.md, 4).
+//! Operators and scalar output.
 use super::{
     Budget, FaultKind, Op, Operand,
     walk::{self, View},

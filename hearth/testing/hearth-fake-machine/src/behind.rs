@@ -1,4 +1,4 @@
-//! The simulator seam over the machine's operations (hearth/docs/design/testing/fake-machine.md, 1).
+//! The simulator seam over the machine's operations.
 use crate::{
     Machine,
     linux::{self, At, How, Ids, Op, Pid, Refusal},

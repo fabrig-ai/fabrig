@@ -1,4 +1,4 @@
-//! Group declarations and bounded account ids (hearth/docs/design/protocol/format/tasks.md, 6).
+//! Group declarations and bounded account ids.
 use super::secrets::fault;
 use crate::{
     entries::{Claimant, Concrete, Located},

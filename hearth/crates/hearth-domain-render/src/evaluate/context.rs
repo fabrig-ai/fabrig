@@ -1,4 +1,4 @@
-//! The five roots and scoped names (hearth/docs/design/protocol/format/templates.md, 7).
+//! The five roots and scoped names.
 use super::{
     Budget, FaultKind,
     value::{Entry, Operand, Value},
@@ -112,7 +112,7 @@ pub(crate) fn target(meta: &Meta, containers: &[crate::compose::Container]) -> V
 }
 use alloc::boxed::Box;
 
-/// One task's owned context roots (hearth/docs/design/protocol/format/templates.md, 7).
+/// One task's owned context roots.
 #[derive(Debug, Hash)]
 pub(crate) struct Roots {
     pub target: Value,

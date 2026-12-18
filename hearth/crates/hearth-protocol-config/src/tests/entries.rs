@@ -6,7 +6,7 @@ use crate::{
 
 #[test]
 fn an_entry_hands_up_its_key_loop_condition_and_fields_as_text() {
-    let declaration = declaration(b"{\"files\": {\"/etc/ssh/authorized_keys_{{ key }}\": {\n  \"for_each\": \"settings.authorized\", \"if\": \"key in settings.allow\", \"template\": \"templates/authorized_keys.j2\"}}}").expect("ssh's entry, 5.5");
+    let declaration = declaration(b"{\"files\": {\"/etc/ssh/authorized_keys_{{ key }}\": {\n  \"for_each\": \"settings.authorized\", \"if\": \"key in settings.allow\", \"template\": \"templates/authorized_keys.j2\"}}}").expect("ssh's entry");
     let [map] = &declaration.entries[..] else { panic!("one map") };
     let [entry] = &map.entries[..] else { panic!("one entry") };
     assert_eq!((map.map, map.at), (Map::Files, Position { offset: 1, line: 1, column: 2 }));

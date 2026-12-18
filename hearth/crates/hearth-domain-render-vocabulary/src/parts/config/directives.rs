@@ -1,4 +1,4 @@
-//! Render values (hearth/docs/design/domain/render/crates.md, 1.1).
+//! Render values.
 use alloc::boxed::Box;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Preset {

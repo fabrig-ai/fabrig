@@ -1,594 +1,127 @@
-# The activator
-
-Provisional, 2026-10-09, revised 2026-10-19. The privilege boundary of
-a machine: what the activator trusts and what it never does, the process pair it forms with
-its steward, the link between them, its closed list of operations, how
-it verifies what it is asked to place, its state, and the tools it
-drives. M3 builds it, with the operations a slot needs, live changes
-included; restarting a unit, snapshots and restores of data, and a
-container's operations are M5; backups and disks as an effect are M6.
-The slots it carries are hearth/docs/design/domain/slots/README.md's, the layout it writes is
-hearth/docs/design/domain/machine/README.md's. What is
-open is in section 9.
-
-The companion pages are [`operations.md`](operations.md) for the closed list of
-operations, [`state.md`](state.md) for the layout, records and journal, and
-[`tools.md`](tools.md) for protocol machines and system tools.
-
-## 1. In one page
-
-- **The activator is root, small and closed.** It owns the machine's
-  slots, boot state, identity and secrets, and on a host its containers'
-  too [M5], and carries out a closed list of operations on typed
-  requests. It runs no IaC code, renders no template and parses no IaC.
-- **It starts the steward and listens to nothing else.** systemd starts
-  `hearth activator` as root; it spawns `hearth steward` as the user
-  `hearth` and talks to it over a pipe pair. It has no socket and no
-  port. The steward spawns the builder itself, for work (hearth/docs/design/domain/steward.md).
-- **The link carries sized records:** requests, each with exactly one
-  answer, and facts, pushed whenever they change. Every mutating request
-  is keyed or conditional on the facts it was decided from, so a steward
-  that restarts and asks again finds what its first request made.
-- **What it places, it verifies.** The output must be a read-only layer
-  of the store, owned by the builder's range, with a record. The
-  activator snapshots it first and checks the snapshot, so the builder
-  cannot swap it; the shift's walk recomputes the tree digest, which
-  must equal the record's.
-- **It carries live changes itself** (`operations.md`, 17 to 19): it builds a
-  verified delta of a prepared slot, mounts it over the running slot's
-  `/etc`, `/usr/local` and `/opt` with the new mount API, acts on the units
-  the steward's plan names, and falls back without a reboot, or with
-  `reboot -ff` when a step of the fall back fails.
-- **Secrets never cross the link.** They enter the secret store from a
-  root process (an import run in-process by the client) and leave it
-  only into a slot. The steward sees names and the store's generation;
-  its builder, the names render gives.
-- **Its state is files in `@hearth.state`:** the machine record, slot
-  records and manifests, the trial marker, identity, the secret store,
-  and a journal of the operation in flight, so a crash or a power cut at
-  any step is recovered at the next start.
-- **It drives tools as protocols:** btrfs through ioctls (asks of skein),
-  efibootmgr, grub-editenv, mount, systemctl and ssh-keygen, and at
-  bootstrap parted and the mkfs tools. It never runs a program from a
-  slot it prepares or from the store, and it resolves every path in a
-  slot from the slot's own descriptor, following no link.
-- **What it does not protect:** a compromised builder or steward is
-  root at the next trial, since it can place any output the builder
-  built, and that output's activator is root. The defence against a bad
-  output is review and the lab; the activator guarantees that only the
-  closed operations happen, on inputs that are what they claim, and
-  that secrets never reach the steward or its builder.
-
-## 2. The trust boundary
-
-### 2.1 What runs as root
-
-- **The activator,** hearth's own code, from the running slot: a sealed
-  root that an activator prepared and that was blessed.
-- **The running system's tools,** spawned with fixed argument vectors
-  (`tools.md`, section 1). At bootstrap the running system is the live system.
-- **No task's check:** systemd runs a check [M5] as its declared user,
-  never `root`, under fixed sandbox properties, from the running slot's
-  own files (`operations.md`, 14).
-- **Nothing else.** Never a program from the store, from a slot being
-  prepared or from the repository; never a shell, a hook or a template.
-  IaC code runs only in the builder's sandboxes (hearth/docs/design/domain/build/sandboxes.md).
-
-### 2.2 What it accepts
-
-- **Link records,** decoded by `hearth-protocol-link`, whose lengths are
-  checked against the kind's limit before anything is allocated
-  (`skein/docs/foundation/programming-model.md`, section 8).
-- **Typed values only:** keys, labels, names, tokens and a few paths.
-  The activator derives every other path itself: an output's from its
-  key, a slot's from the machine's target and the label, a class's
-  from the target and the class, an entry's directory from its class
-  and name, a snapshot's from the class and the sequence, a secret's
-  from the store's layout. No request names a store path, a subvolume
-  or a device.
-
-| Input | Rule |
-|---|---|
-| output key | a digest; a layer and a record of that name exist in the store (5.1) |
-| label | `a` or `b` |
-| target | the machine record's target; or [M5] a container whose placement's `on` is that target, by the request's `meta` |
-| a container's parameters [M5], its `boot` part (hearth/docs/design/domain/slots/containers.md, 1) | the id base 64 Ki aligned, its range clear of the builder's (hearth/docs/design/domain/store/README.md, 7.2) and of the host's other containers', and the owner of the roots of the container's existing class subvolumes; binds' paths absolute and normal, a source never the top level, `/run/hearth-activator`, `/var/lib/hearth` or anything beneath them, at most 32 binds; capabilities by name from the kernel's list; a bridge an interface name |
-| `data` entries | hearth/docs/design/domain/machine/README.md, 3.4: a name, a class (`core`, `data` or `cache`) and a path; at most 64; a class's policies only for `core` and `data`, every period at least 10 minutes, every bucket's count from 1 to 1000 |
-| secret and identity paths | absolute and normal; not beneath a `data` path, `/var/lib/hearth`, `/.hearth`, `/proc`, `/sys`, `/dev`, `/run` or `/tmp`; not a path the activator writes itself (`/etc/fstab`, `/etc/machine-id`, `/etc/shadow`) |
-| secret modes | at most `0777`: no setuid, setgid or sticky bit; nothing for others to read |
-| owners and groups | names found in the slot's own `/etc/passwd` and `/etc/group`; for a secret or identity file, never `hearth` nor a group `hearth` belongs to |
-| secret names, identity kinds | hearth/docs/design/protocol/format/README.md, section 7; kinds from the closed list of `operations.md`, 7 |
-| `boot` tokens | hearth/docs/design/domain/machine/boot.md, 3.2 |
-| `mutable`, in the `boot` part | only where the machine record accepts mutable targets (hearth/docs/design/domain/development.md, 4.3); the slot is then left unsealed and its `/` mounted `rw` |
-| unit names [M5] | systemd's unit name syntax, at most 256 bytes; never hearth's own |
-| a live plan's units (`operations.md`, 17) | systemd's unit name syntax, at most 256 bytes; at most 256 in all; never hearth's own nor a never-live one (hearth/docs/design/protocol/format/tasks-live.md, 1) |
-| a check [M5] | a user of the running slot, never `root`; capabilities from a closed list; an absolute program path and at most 64 arguments of at most 4 KiB in all (hearth/docs/design/domain/operating.md, 2.4) |
-| a fault [M6] | a kind from `operations.md`, 15's closed list, typed parameters within bounds, an end; only on a lab pool host |
-
-A request that breaks a rule is refused whole, naming the field, and
-changes nothing.
-
-### 2.3 What it reads of an output
-
-- **Through the snapshot's descriptor only.** Every path in a slot is
-  resolved from the snapshot's root descriptor with
-  `openat2(RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_XDEV)` (an
-  ask of skein, README, `tools.md`, 1.1), never by name in the activator's own
-  namespace, so a link the output plants at `/var`, `/etc` or a
-  kernel's path leads nowhere. What must be a directory or a regular
-  file is checked as such (hearth/docs/design/domain/slots/prepare.md).
-- **Every inode's metadata and contents,** to shift and hash them
-  (hearth/docs/design/domain/slots/prepare.md, 2): bytes as data, never interpreted.
-- **The kernel and the initramfs,** copied byte for byte to the ESP.
-- **`/etc/passwd`, `/etc/group` and `/etc/shadow`,** through the bounded
-  line parsers of `hearth-protocol-accounts` (`tools.md`, 1.1; fixed field counts,
-  at most 1 MiB and 4096 lines each), to resolve owners by name, replace
-  password hashes and confirm the package users (hearth/docs/design/domain/slots/prepare.md, 4 and
-  7). They are files of an output built from IaC, so they are
-  untrusted input: a line that does not parse fails the prepare.
-- **No error carries a file's content,** only its path and what was
-  wrong with it.
-- **Nothing else:** no unit file, no configuration, no template.
-
-### 2.4 Where it writes
-
-- **The top level:** this target's slot subvolumes, its live deltas
-  `@<target>.live.<n>` (hearth/docs/design/domain/slots/trial.md, 6), and its class subvolumes and
-  entries' directories when they are missing; its snapshots in
-  `@hearth.snapshots` and a restore's renames [M5]; on a host, its
-  containers' too [M5]. Nothing else there.
-- **For containers [M5]:** their nspawn settings in
-  `/run/systemd/nspawn/` and their links in `/run/machines/`
-  (hearth/docs/design/domain/slots/containers.md, 1).
-- **Inside a slot being prepared,** beneath its root, never following a
-  link out of it.
-- **The boot partition:** this target's ESP files; on BIOS, the
-  environment pair, and GRUB once at bootstrap.
-- **NVRAM:** this target's four entries, `BootNext` and `BootOrder`.
-- **`@hearth.state`, `/run/hearth-activator` and `/run/nextroot`;**
-  and it makes `/run/hearth/` for the steward (3.2).
-- **From M6:** on a backup peer, `@hearth.backups` (`operations.md`, 11), and on a lab
-  pool host its faults' rules (`operations.md`, 15).
-- **The running slot:** nothing, since it is sealed; it changes systemd's
-  state through `systemctl`, and, for a live change, mounts read-only
-  overlays over its `/etc`, `/usr/local` and `/opt` (hearth/docs/design/domain/slots/trial.md, 8), which
-  write nothing either.
-
-### 2.5 What the steward and its builder never get
-
-Secret values; identity's private halves; root; the top level; the
-state. Their uid, `hearth`'s, cannot open `@hearth.state` or
-`/run/hearth-activator` (both `0700`, root), and no link record carries
-a secret's value or digest.
-
-### 2.6 What the boundary does not give
-
-- **A compromised builder or steward is root at the next trial.** They
-  share a uid, so either is both (hearth/docs/design/domain/steward.md, 2.3). The steward can
-  place any output the builder built, and the activator verifies only
-  that the output is intact and the builder's, not that it is good;
-  that output's own activator is root once tried, and its hearth can
-  bless it.
-- **Slot parts are unchecked in M3.** The `data`, `secrets` and `boot`
-  parts arrive from the steward as typed values the activator validates
-  (2.2), but nothing tells it they are what the repository says. Under
-  an engine [M4], the prepare order carries the slot parts' expected
-  digests, which the activator recomputes from the typed values it
-  received (hearth/docs/design/domain/render/spec.md, 1.5) and checks: that catches a builder whose
-  render went wrong, not a steward that forges the order, which would
-  need orders signed for the activator.
-- **What the boundary does protect:** the machine's secrets and identity
-  from the steward and its builder (no value on the link; no secret file
-  a `hearth` group can read, 2.2), root from the IaC's code, and the
-  machine from operations outside the closed list. Bad outputs are kept
-  out upstream: by review, by the lab, and by outputs never crossing
-  planes (`hearth/docs/design/draft/archive/factory.md`).
-- **Open (section 9):** how far the activator trusts the builder's
-  records (5.3; README, section 8), and whether it should place only a
-  hearth binary whose digest it already holds.
-
-## 3. The process pair
-
-### 3.1 Started by systemd
-
-Every output but a container's carries hearth's binary and its unit,
-from the `hearth` task (hearth/docs/design/protocol/format/tasks-hearth.md, 1); a container's activator is its
-host's [M5]:
-
-```
-# /etc/systemd/system/hearth-activator.service
-[Unit]
-Description=hearth's activator
-RequiresMountsFor=/var/lib/hearth/state /var/lib/hearth/store
-
-[Service]
-ExecStart=/usr/local/bin/hearth activator
-Restart=always
-RestartSec=1s
-KillMode=control-group
-Delegate=yes
-TimeoutStopSec=60s
-
-[Install]
-WantedBy=multi-user.target
-```
-
-- **One process, one loop,** on skein. It panics to abort, and systemd
-  restarts it.
-- **At start** it recovers (`state.md`, 1.4), then spawns the steward.
-- **Its cgroups are delegated** (`Delegate=yes`). At start the activator
-  moves itself into a leaf, `activator/`, makes `steward/` owned by
-  `hearth` for the steward, its builder, the builder's tools, its tree
-  helper and its sandboxes (hearth/docs/design/domain/steward.md, section 7; hearth/docs/design/domain/build/sandboxes.md, 7), and
-  enables the controllers they need, `memory` and `pids`, in the unit's
-  own cgroup. Bootstrap does the same in a transient scope
-  (hearth/docs/design/domain/machine/bootstrap.md, 2).
-- **`KillMode=control-group`:** stopping the activator stops everything
-  in both, so no steward and no builder outlives the activator that
-  spawned it.
-- **No sandboxing,** no `PrivateMounts=` and no `Protect*=`: the
-  activator must run in the host's mount namespace, or its live
-  overlays would land in a namespace of its own (hearth/docs/design/domain/slots/trial.md, 8).
-
-### 3.2 Spawning the steward
-
-| | |
-|---|---|
-| program | `/proc/self/exe`, argument `steward`: the activator's own binary, wherever it lives (on a live system, not in `/usr/local/bin`) |
-| cgroup | `steward/` (3.1), through skein's contained process trees (README, `tools.md`, 1.1) |
-| user | `hearth`'s fixed uid and gid (hearth/docs/design/protocol/format/tasks-hearth.md, 1; hearth/docs/design/domain/store/README.md, 7.2), and its supplementary groups as the running slot's `/etc/group` lists them, in practice `systemd-journal`, so the steward reads the journal for telemetry (hearth/docs/design/protocol/wire.md, section 6); no capabilities. An ask of skein: spawning as another user (README, `tools.md`, 1.1) |
-| environment | given whole: `LANG=C.UTF-8`, and the store's path |
-| descriptors | the link: fd 3 reads what the activator writes, fd 4 writes what it reads; stdin `/dev/null` |
-| working directory | `/var/lib/hearth/store` |
-| process group | its own, so the activator can signal it and its children: an ask of skein (README, `tools.md`, 1.1) |
-
-Before the spawn, the activator makes `/run/hearth/`, owner `hearth`,
-mode 0755, where the steward binds the client's socket (hearth/docs/design/client/README.md, 3.4);
-its own mounts live apart, under `/run/hearth-activator/` (0700, root),
-where neither the steward nor its builder can replace a directory under
-them. The same pair runs at bootstrap, where the client process is the
-activator (hearth/docs/design/domain/machine/bootstrap.md, 2).
-
-The steward spawns its builder itself, for work, into `steward/builder/`,
-with no supplementary group, its jobs on the builder's standard input
-and output (hearth/docs/design/domain/steward.md, section 3). The activator never talks to a
-builder.
-
-### 3.3 Restarts with backoff
-
-- **The steward exits** (a panic, a framing error on the link, an
-  exit): its pending requests die with its link; an operation already
-  under way runs to its end, and its outcome is in the facts. The
-  activator waits, empties `steward/` with `cgroup.kill`, so no builder
-  outlives its steward, then spawns a new steward on new pipes. The
-  wait starts at 1 second, doubles up to 60, and returns to 1 after the
-  steward has run 10 minutes.
-- **A builder that exits is not the activator's:** its steward loses a
-  job and goes on (hearth/docs/design/domain/steward.md, section 5).
-- **The activator exits:** systemd restarts it after 1 second, its
-  cgroup's steward and builder having been stopped; the new activator
-  recovers (`state.md`, 1.4), then spawns a new steward.
-- **During a trial,** the slot's steward must come up to bless, once a
-  builder it spawned has rendered the slot's own revision
-  (hearth/docs/design/domain/steward.md, section 6). One that keeps crashing never blesses, and
-  the dead-man ends the trial (hearth/docs/design/domain/slots/trial.md, 5); one whose builder cannot
-  render asks to fall back.
-- **Once on purpose, in a live trial:** after the units are acted on
-  (hearth/docs/design/domain/slots/trial.md, 8, L6) the activator answers, closes the link and spawns
-  a new steward with no wait, so the live bless comes from a steward
-  started in the new files. A build in flight ends with its builder,
-  and the next pass starts it again.
-
-### 3.4 Shutdown
-
-A termination signal arrives as skein's `Shutdown` event:
-
-1. **new requests are refused,** as shutting down;
-2. **the operation in flight** stops at its next step boundary: a
-   prepare leaves its slot `preparing`, deleted at the next start; a
-   trial whose reboot was asked for is that reboot, and its marker stays
-   `armed`; a bless or a fall back finishes its last steps;
-3. **the link is closed** and the steward's process group is sent
-   `Terminate`, then `Kill` after 30 seconds; the steward stops its
-   builder within them (hearth/docs/design/domain/steward.md, 4.3);
-4. **it waits for `steward/` to be empty,** killing what is left with
-   `cgroup.kill`, then exits.
-
-`TimeoutStopSec=60s` leaves room for all of it.
-
-## 4. The link
-
-### 4.1 Records
-
-Sized, in both directions: a fixed header carries the length, checked
-against the kind's limit before the body is read.
-
-```
-header   12 bytes: magic "HLNK" (u32), version (u16), kind (u16), body length (u32)
-body     the kind's fields, each of fixed size or length-prefixed
-```
-
-| Record | Way | Holds | Limit |
-|---|---|---|---|
-| `Hello` | steward to activator | version | 64 B |
-| `Welcome` | activator to steward | version, epoch, facts | 64 KiB |
-| `Request` | steward to activator | request id (u64), an operation (`operations.md`) | 64 KiB |
-| `Progress` | activator to steward | request id, step, done and total | 64 B |
-| `Answer` | activator to steward | request id, outcome: done with its result, refused with its reason, or failed with its error | 64 KiB |
-| `Facts` | activator to steward | generation, facts | 64 KiB |
-| `Bye` | either | reason | 64 B |
-
-- **`hearth-protocol-link`** encodes and decodes them. It is the only
-  vocabulary the two domains share (README, 4.2).
-- **Versions match by construction:** both ends are the same binary of
-  the same slot. A mismatch closes the link.
-- **A framing error closes the link,** and the activator respawns the
-  steward after its backoff. An unknown kind with a valid length is
-  answered as refused and its body skipped.
-
-### 4.2 Requests and answers
-
-- **Each request gets exactly one answer.** In the activator's domain a
-  request arrives as a call with a `ReplyTo`, and the domain answers it
-  once (`skein/docs/foundation/programming-model.md`, 4.4); request ids stay in the protocol
-  layer. In the steward's domain each request ends in its answer, or in
-  `link lost` if the link closes first.
-- **Three outcomes:**
-  - *done,* with the operation's result;
-  - *refused,* with a reason (invalid, naming the field; stale, with the
-    facts' generation; busy, naming the operation in flight): nothing
-    happened, and nothing will;
-  - *failed,* with a typed error: the operation ran and failed, and the
-    facts describe what it left.
-- **One mutating operation at a time.** A second is refused as busy. The
-  steward keeps at most one mutating request and one facts request in
-  flight.
-- **`Progress`** reports prepare's steps, for the client's display.
-- **A trial is answered before its reboot,** which then ends the link.
-
-### 4.3 Facts
-
-Pushed in `Welcome`, and whenever they change, each with a generation
-one higher than the last:
-
-- **the machine:** target, firmware, `SecureBoot`, the booted kernel,
-  the boot id, soft reboots, firmware quirks seen;
-- **the four facts:** running, default, trial (slot, attempt, kind,
-  phase), and live (base, delta, the slot and prepare key it carries,
-  hierarchies, whether the mount table agrees with the live record)
-  (hearth/docs/design/domain/slots/README.md, section 3), per target: the machine's own, and on a host
-  each container's [M5] (hearth/docs/design/domain/slots/containers.md, 6);
-- **each slot,** its containers' included: state, output, prepare key,
-  reported tree digest (hearth/docs/design/domain/slots/prepare.md, 7; never the full one, which covers
-  secrets' digests), kernel digests (hearth/docs/design/domain/slots/trial.md, 1), part digests,
-  generations, last trial and its outcome;
-- **data:** each class subvolume present and mounted; each entry's
-  directory present and bound; orphans; and [M5] per class its
-  snapshots, newest and oldest, and the next one due;
-- **identity:** per target, its generation and public halves;
-- **secrets:** the names the spec declares, each present or missing,
-  and the store's generation; never values or digests;
-- **the operation in flight** and its step; drift's results by check id
-  (hearth/docs/design/domain/slots/bless.md, section 4); the last operation's costs, per step.
-
-The steward passes them on: to the client, and to an engine [M4]
-(hearth/docs/design/protocol/wire.md, section 5).
-
-**The slots' outputs are the builder's pins** (hearth/docs/design/domain/store/README.md, 5.1): each
-slot's output key, and the output of a prepare in flight, so collection
-never deletes a layer a slot holds or is being prepared from. The
-steward passes them to its builder, in the jobs' `Welcome` and in `Pins`
-whenever they change (hearth/docs/design/domain/steward.md, 3.2); no builder collects anything
-before the steward's first `Welcome` has told it these.
-
-### 4.4 Fencing and idempotency
-
-- **One link per steward process.** A new steward gets new pipes and a
-  new epoch in its `Welcome`; nothing an old steward wrote can reach the
-  activator.
-- **Conditional:** each mutating request carries what it was decided
-  from (running, default, the slot's state and prepare key or record,
-  the trial's attempt) and is refused as stale, with the facts, if any
-  of it changed. This is jig's conditional class (`jig/docs/design/domain/connectors-effects.md`,
-  1.3), with the activator as the system.
-- **Keyed:** a place is keyed by its prepare key, which the activator
-  computes (hearth/docs/design/domain/slots/README.md, 2.2); asking again finds what the first made. A
-  trial, a bless, a fall back and a roll back carry the steward's attempt
-  id, and asking again with it gets the first answer.
-- **So a steward that restarts mid-operation** reads the facts in its
-  `Welcome` and asks only for what is still missing. An engine's orders
-  get the same treatment one layer up [M4] (hearth/docs/design/protocol/wire.md, 4.4).
-
-## 5. Verification
-
-What the activator checks before a place request becomes a slot.
-
-### 5.1 The record and the layer
-
-1. **The record:** read `layers/<key>.record` beneath the store
-   (hearth/docs/design/domain/store/records.md, 2), as the builder wrote it, decoded by
-   `hearth-protocol-tree`'s record machine. It must decode, name the
-   request's key, and give the request's tree digest; the kernel's
-   digests come from the activator's own walk (5.3).
-2. **The layer:** open `layers/<key>` beneath
-   `/run/hearth-activator/top/@hearth.store/` (hearth/docs/design/domain/store/README.md, 2.1) with
-   `openat2(RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_XDEV)`. It must be a subvolume's root (inode 256); `GET_SUBVOL_INFO`
-   must show the read-only flag; `statx` must show a directory, `0755`,
-   owner and group `B`, the base of the builder's range (hearth/docs/design/domain/store/README.md, 2.2).
-   Its uuid and change generation are noted.
-3. **In the store, by construction:** the activator resolved the path
-   itself, beneath the store's subvolume, from a name that is a digest.
-
-### 5.2 Snapshot first, then verify the snapshot
-
-- **The snapshot is taken from the very descriptor checked in 5.1:**
-  `BTRFS_IOC_SNAP_CREATE_V2` takes the source as a descriptor, so no name
-  is resolved twice.
-- **The snapshot's parent uuid is the layer's,** by `GET_SUBVOL_INFO`.
-- **The layer is checked again:** still read-only, with the same change
-  generation, so nothing changed it between the check and the snapshot.
-  Whether flipping the read-only flag moves the change generation is to
-  verify; 5.3 catches any change anyway.
-- **From here the builder cannot touch the slot:** it lives at the top
-  level, which only root reaches, through `/run/hearth-activator` (`0700`).
-
-### 5.3 The tree digest, from the shift's walk
-
-- **The shift's walk computes the digest of the shifted tree**
-  (hearth/docs/design/domain/slots/prepare.md, 2), as the builder's tree helper computed the output's
-  inside its namespace: the same entries, in the same order, in the same
-  encoding (hearth/docs/design/domain/store/digests.md, 1.4), because the shift puts every id where the
-  namespace saw it.
-- **Equal to the record's:** the slot holds exactly the output.
-  **Different:** the place fails as a digest mismatch, the slot is
-  deleted, and the facts report a store that lies or has rotted.
-- **The kernel is checked the same way:** the digests of
-  `boot/vmlinuz-<version>` and `boot/initrd.img-<version>` (the latter to
-  check its ESP copy), and of the subtree `usr/lib/modules/<version>`,
-  from the same walk. The initramfs inputs' digest (hearth/docs/design/domain/slots/trial.md, 1) comes
-  from the request, as the part digests do: its inputs are package
-  versions the walk cannot see.
-- **Contents are hashed again in M3:** the walk reads every byte of every
-  regular file, once per prepare: hundreds of MB to a few GB, at the speed
-  of skein's SHA-256. The cost is recorded per prepare.
-- **Open (README, section 8):** trusting the builder's per-file content
-  digests where the builder runs only landed code. The walk would then
-  check metadata, take contents from the record by inode, and lean on
-  5.2's identity checks.
-
-### 5.4 Refused outright
-
-- an owner, group or ACL id outside `[B, B + 65536)`, or a v3 capability
-  with another root id;
-- a block or character device; anything but a directory, a regular file
-  or a link beneath `/var`;
-- an output whose `/var`, `/etc`, `/boot`, `usr/lib/modules/<version>`
-  or a mount point's parents are not directories, or whose kernel,
-  initramfs, `/etc/passwd`, `/etc/group` or `/etc/shadow` are not regular
-  files (hearth/docs/design/domain/slots/prepare.md);
-- `/.hearth`, any of the trial's unit names, or a drop-in sorting after
-  `zz-hearth-watchdog.conf` (hearth/docs/design/domain/slots/prepare.md, 5);
-- a kernel version without its `boot/vmlinuz-`, `boot/initrd.img-` or
-  `usr/lib/modules/` entry;
-- a target or a firmware that is not the machine record's; [M5] a
-  container whose `on` is not the machine record's target, or whose id
-  range overlaps the builder's or another container's (2.2).
-
-### 5.5 The merged view
-
-What the activator checks before a live trial arms (hearth/docs/design/domain/slots/trial.md, 8, L1
-and L2):
-
-- **The change is its own.** It diffs the two slots' manifests itself,
-  leaving out each slot's own files (hearth/docs/design/domain/slots/prepare.md, 4 and 5), and the
-  digest must equal the request's. The delta is built from its own
-  diff, never from paths the steward sent.
-- **The rules it can read:** hearth/docs/design/domain/slots/trial.md, 7's rules 1 to 5 from the
-  layer records, the slot records and the two slots' account files,
-  through the parsers of 2.3; rule 8 for the plan's units; rule 10 from
-  the kernel's release and the mount table; rule 11 from
-  `/proc/<pid>/mountinfo` and `/proc/<pid>/cgroup` of every process.
-  Rules 6, 7 and 9 read the specs and the store, and stay the
-  builder's, in the steward's `plan live` job (hearth/docs/design/domain/steward.md, 3.3).
-- **The delta is built through descriptors:** `b`'s paths resolved
-  beneath `b`'s root with `openat2` and `RESOLVE_BENEATH`,
-  `RESOLVE_NO_SYMLINKS` and `RESOLVE_NO_XDEV`, the delta's beneath the
-  delta's; nothing made but directories, regular files, links and the
-  whiteouts.
-- **The merged view is walked** through the detached overlays'
-  descriptors, before anything is mounted where a process sees it, and
-  must equal the expected manifest field by field (hearth/docs/design/domain/slots/trial.md, 8, L2).
-  A difference fails the trial with the first paths, never a content.
-- **The mount table is read back** after every swap and at every start,
-  by `hearth-protocol-proc` (`tools.md`, 1.1): what runs is what the kernel says,
-  not what the activator meant.
-
-## 8. Its world
-
-- **The root's world:** `hearth-domain-activator` with its children
-  (`hearth-domain-slots`, `hearth-domain-boot`, `hearth-domain-disk`;
-  `hearth-domain-backups` from M5) on the fake machine and the fakes of
-  `tools.md`, section 1, with a scripted steward on the link side: requests at every
-  moment, stale conditions, repeated attempts, a steward that crashes,
-  hangs or never blesses (hearth/docs/design/testing/fake-machine.md and hearth/docs/design/testing/worlds.md).
-- **Faults from the seed:** the activator's crash at any step, power
-  cuts, tools that fail or time out, firmware quirks, a store whose
-  record lies, a layer swapped between check and snapshot.
-- **Invariants,** checked after every event:
-  - hearth/docs/design/domain/slots/README.md, section 4's;
-  - exactly one answer per request, and a refusal changes nothing;
-  - no link record holds a secret's value, nor a digest of one: the
-    world marks every secret byte and scans every record, the reported
-    tree digest included;
-  - an output that plants a link at `/var`, `/etc`, a kernel's path or
-    an account file never leads a prepare outside its snapshot;
-  - every spawned program is in `tools.md`, section 1's list, with an absolute path,
-    and none comes from a slot or the store;
-  - no path from a request reaches io without passing 2.2's rules;
-  - a crash at any step recovers to a state the table allows.
-- **The formats:** each crate of `tools.md`, 1.1 has machine worlds and a fuzz
-  target: cuts at every byte, oversized lengths, unknown kinds,
-  truncated bodies; the account parsers also take hostile lines from an
-  output.
-- **The pair:** a system world runs the steward's and the builder's
-  domains and the activator's together, through the link's and the
-  jobs' vocabularies, from a desired revision to a blessed slot,
-  crashing any of the three at any point (hearth/docs/design/testing/worlds.md;
-  hearth/docs/design/domain/steward.md, section 8).
-- **The VM tier** runs the real pair on an Incus VM: bootstrap, a
-  prepare, both kinds of trial, a bless, a dead-man fall back
-  (hearth/docs/design/testing/vm.md).
-- **Live changes** (M3): the fake machine's mount namespaces, overlays
-  and PID 1's jobs (hearth/docs/design/testing/fake-machine.md, 13), with a scripted steward that
-  asks `TryLive` with plans that lie (a change digest that differs, a
-  never-live unit), and faults at every phase: a job that fails, a unit
-  that dies in the settle, a crash or a power cut from L1 to L9, a
-  person's soft reboot. Invariants: hearth/docs/design/domain/slots/README.md, section 4's, the live ones
-  included; no swap before L2's walk passed; every swap read back; the
-  activator never leaves the host's mount namespace.
-- **Later operations join with their milestones:** a held bless that
-  ends at its deadline [M4]; checks whose transient units fail, time out
-  or never start, and a host's containers prepared, tried, blessed and
-  fallen back across crashes and host reboots, snapshots and prunes cut
-  at every step, and a restore of an entry or a class cut between its
-  renames [M5]; sends and receives cut mid-stream, and faults that
-  outlive their engine [M6].
-
-## 9. Open questions
-
-- **Hashing contents again at every prepare,** or trusting the builder's
-  records where the builder runs only landed code; depends on the
-  measured cost and on how the lab's builders differ from production's
-  (README, section 8).
-- **Placing only known hearth binaries:** whether the activator should
-  refuse an output whose `/usr/local/bin/hearth` has a digest it does not
-  already hold (its own, or one a person or the engine vouched for),
-  since that binary is root at the next trial (2.6); depends on how
-  hearth releases are vetted and distributed.
-- **Signed orders [M4]:** whether an engine's prepare order should be
-  signed for the activator, so a forged order's slot-part digests fail
-  (2.6); depends on hearth/docs/design/protocol/wire.md, 4.3's machine identity.
-- **Resolving owners by parsing the slot's account files;** it could go
-  if build pins the ids of every user a secret or data entry names
-  (hearth/docs/design/domain/build/README.md, hearth/docs/design/protocol/format/README.md).
-- **The change generation and the read-only flag:** whether flipping the
-  flag moves it (to verify), which decides whether 5.2's second check
-  alone shows an unchanged layer.
-- **Formats across releases:** how many versions back an activator reads
-  its state; depends on how long a previous slot may stay blessed.
-- **The steward's diagnostics:** hearth/docs/design/domain/steward.md, section 10's question.
-- **One generation for the whole secret store:** any import, even of an
-  unrelated secret, prepares every target's slot again. One generation
-  per target, or per secret a slot names, would spare the others;
-  depends on how often secrets rotate (hearth/docs/design/protocol/standalone.md, 6).
-- **Telling the running activator of an import:** it listens to nothing,
-  so the client asks the steward to refresh the facts; whether that is
-  enough depends on hearth/docs/design/client/README.md, section 3.
-- **The shift's walk in the activator's loop:** skein's file driver runs
-  one request at a time, so a long walk shares the loop with the link;
-  whether facts stay timely during a prepare, or the walk moves to a
-  child, depends on measurement. A live trial's L2 walk asks the same.
-- **The child that enters a container's mount namespace [M5]:** the
-  activator's own binary spawned with a fixed argument, as the steward
-  is, or skein spawning straight into a namespace; depends on what
-  skein's contained process trees offer (README, `tools.md`, 1.1).
+# The activator, its steward and its builder
+
+## Purpose
+
+A machine's privilege boundary and the two unprivileged processes beneath it. The activator is
+root: it owns the machine's slots, boot state, identity and secrets, and carries out a closed
+list of typed operations. The steward decides and faces; the builder it spawns works on the
+repository and the store. So only the closed operations ever run as root, on inputs that are
+what they claim, and secrets never reach the unprivileged side.
+
+## Ideas
+
+- **The activator:** `hearth activator`, started by systemd as root, one loop on skein. It runs
+  no IaC code, renders no template and listens to nothing: it spawns the steward and talks to it
+  alone.
+- **The closed list:** place (prepare), trial, bless, fall back, roll back, the live trial with
+  its bless and fall back, facts and drift, identity, secret import, and partition and format at
+  bootstrap; later milestones add more. Requests hold typed values (keys, labels, names,
+  tokens): the activator derives every path itself, and none names a store path or a device.
+- **The link:** a pipe pair between activator and steward carrying sized records, each length
+  checked before the body is read. Each request gets one answer: done, refused or failed.
+- **Facts:** what the activator knows of the machine, its slots, data, identity's public halves
+  and the secrets' names, pushed whenever it changes, each with a higher generation. The slots'
+  outputs become the builder's pins.
+- **Verification:** a placed output must be a read-only layer of the store, owned by the
+  builder's id range, with a record; the activator snapshots the descriptor it checked, and the
+  shift's walk recomputes the tree digest, which must equal the record's.
+- **Its state:** sized, versioned records in `@hearth.state` (root, `0700`), slots, identity,
+  secrets and a journal of the operation in flight among them.
+- **Tools as protocols:** every format it reads or writes is a protocol machine of its own; every
+  tool is the running system's, by absolute path, with a fixed argument vector and a deadline.
+- **The steward:** `hearth steward`, spawned by the activator as user `hearth`, persistent. It
+  holds converge, the client's socket, an engine's wire, facts, checks and telemetry, and alone
+  talks to the activator. It reads no repository, runs no build tool and opens no layer.
+- **The builder:** `hearth builder`, spawned by the steward when a job waits; it runs git,
+  render, build, live plans and the store, holds the store's lock for its life, and exits after
+  an idle linger.
+- **Jobs:** sized records over the builder's standard input and output: fetch, render, build,
+  plan live, verify, collect and a client's jobs, each with the desired revision's generation,
+  the machine's own one at a time.
+- **The bless's render:** before a new slot's steward asks to bless, a builder renders the
+  slot's own revision offline; an error falls back, so a release always renders what built it.
+
+## Invariants
+
+- Only the activator and the running system's tools run as root: never a program from the store,
+  a slot or the repository, nor a shell, a hook or a template.
+- A request that breaks a rule is refused whole, naming the field, and changes nothing; one
+  mutating operation runs at a time.
+- Every mutating request is keyed (a place by its prepare key, the rest by the steward's attempt)
+  or conditional on the facts it was decided from, so a restarted steward that asks again finds
+  what the first request made. Each steward gets new pipes and a new epoch.
+- Every path in a slot resolves beneath the snapshot's descriptor, following no link and crossing
+  no mount; account files are untrusted input to bounded parsers; no error carries a file's
+  content.
+- Secrets never cross the link, by value or digest: they enter from a root process and leave
+  only into a slot. The steward's and builder's uid cannot open the state.
+- The journal is written before each step whose effects outlive the process, so a crash or a
+  power cut at any step recovers at the next start, whose steps are idempotent.
+- An activator reads every state format it wrote and refuses newer ones, and writes none a
+  still-blessed older slot cannot read.
+- No steward outlives its activator and no builder its steward: the cgroups are delegated and
+  emptied before a respawn. Steward restarts back off from 1 to 60 seconds.
+- A builder that dies loses its job, which is tried once more; lost twice alone it fails as
+  `crashed`, the pass's stage failure, and the steward keeps answering.
+- Each builder start runs the store's startup scan; no builder collects before it has pins.
+
+## Edges
+
+- [Slots](../slots/README.md): the lifecycle and effects the operations carry out.
+- [Machine](../machine/README.md): the layout, boot state and records it writes; bootstrap runs
+  the activator's domain in the client's process.
+- [Store](../store/README.md): the layers and records it verifies, the builder's id range, pins,
+  collection and the store's lock.
+- [Build](../build/README.md) and [render](../render/README.md): the builder's jobs; sandboxes
+  and the tree helper live in the builder's cgroup.
+- [Client](../../client/README.md): talks to the steward's socket; runs secret import and
+  bootstrap as root in-process; hosts the builder's domain where no steward runs.
+- skein ([programming model](../../../../../skein/docs/foundation/programming-model.md)): io,
+  process trees, ioctls; spawning as another user and `openat2`'s resolve flags are asks of it.
+
+## Decisions
+
+- A small closed root process: IaC's code runs only unprivileged, in the builder's sandboxes.
+- Steward and builder split by failure, not privilege: they share a uid, so either compromised is
+  both, and root at the next trial; a bad input or a runaway build ends a job, not the watcher.
+- The filesystem is the only state, with no key-value store; pipes, not a socket.
+- btrfs through ioctls, not the `btrfs` tool's text; no tool walks a slot, since `cp` and `rm`
+  resolve paths in the activator's own namespace.
+- No sandboxing in the activator's unit: live overlays must land in the host's mount namespace.
+- Secret import runs as root in the client's process, never over the link.
+- The builder lives for its work, so an idle machine runs two processes.
+- The bless's render is offline and builds nothing: building is the lab's to prove.
+
+## In the code
+
+Nothing builds the activator or the steward yet: no `activator`, `steward` or `builder` command,
+no link or jobs protocol. What exists:
+
+- the builder's domain, hosted in-process by the client's `render`, `diff` and `build`:
+  `hearth-domain-builder` (`Builder`), `hearth-protocol-builder`, `hearth-service-builder`
+  (`Service`) and the binary `hearth` (`Client`); it takes the store's lock;
+- `hearth-protocol-accounts`: bounded readers of the account files a prepare will resolve;
+- `hearth-protocol-tree`: the layer records verification reads.
+
+## Contracts
+
+None yet: the boundary's rules stand above as invariants; the link's, jobs' and state's formats
+become contracts with the code that builds them.
+
+## Open questions
+
+- Hashing contents again at every prepare, or trusting landed builders' records.
+- Placing only hearth binaries whose digest the activator already holds.
+- Signing an engine's orders for the activator.
+- Owners from the slot's account files, or from ids build pins.
+- Whether flipping the read-only flag moves a subvolume's change generation.
+- How many releases back an activator reads its state.
+- The steward's traces: its own standard error, or the activator's.
+- One generation for the secret store, or per target or secret.
+- Whether refreshing the steward's facts tells the activator of an import.
+- A long shift's walk in the activator's loop, or in a child.
+- How the activator enters a container's mount namespace.
+- The linger, job deadlines and builder memory ceiling, from measurements.
+- Keeping a crashed builder's last stderr lines with the loss.
+- Whether the bless's render should also build a small layer.
+- Work asked for and not built: [unbuilt.md](unbuilt.md).

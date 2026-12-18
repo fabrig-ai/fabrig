@@ -1,4 +1,4 @@
-//! Builder protocol fault sweeps (hearth/docs/design/testing/README.md, 4.5).
+//! Builder protocol fault sweeps.
 
 use hearth_builder_world::{fixtures, protocol};
 use skein_world::{

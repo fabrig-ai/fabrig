@@ -1,4 +1,4 @@
-//! Inputs and fold shared by session 30.3's merge properties.
+//! Inputs and fold shared by the merge properties.
 use crate::{
     json::{self, Json},
     reference,

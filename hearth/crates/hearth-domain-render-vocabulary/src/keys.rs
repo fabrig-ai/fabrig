@@ -1,4 +1,4 @@
-//! Resolution and layer keys (hearth/docs/design/domain/render/spec.md, 1.5, 2.1).
+//! Resolution and layer keys.
 use hearth_lib::encode::Digest;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Keys {

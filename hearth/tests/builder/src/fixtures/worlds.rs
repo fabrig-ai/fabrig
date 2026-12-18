@@ -163,7 +163,7 @@ impl Shared {
             if let Some(file) = close {
                 fake.locks.remove(&file);
             }
-            assert!(fake.locks.len() <= 1, "hearth/docs/design/testing/worlds.md, 4: at most one store lock holder");
+            assert!(fake.locks.len() <= 1, "at most one store lock holder");
         }
         result
     }

@@ -1,4 +1,4 @@
-//! Format 7.2's whitespace choices on complete template tokens.
+//! The template format's whitespace choices on complete template tokens.
 use crate::{
     expressions::Style,
     templates::{self, Text, Tree},

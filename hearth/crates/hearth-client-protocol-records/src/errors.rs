@@ -1,4 +1,4 @@
-//! Errors in the answer (hearth/docs/design/domain/render/errors.md, 1 to 3).
+//! Errors in the answer.
 mod ids;
 mod validation;
 use crate::{

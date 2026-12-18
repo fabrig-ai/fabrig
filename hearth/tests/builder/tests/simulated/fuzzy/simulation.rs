@@ -1,4 +1,4 @@
-//! Builder simulation sweeps and fixed restart cuts (hearth/docs/design/testing/README.md, 4.5).
+//! Builder simulation sweeps and fixed restart cuts.
 
 use hearth_builder_world::{fixtures, simulated};
 use skein_io::kernel::Exit;

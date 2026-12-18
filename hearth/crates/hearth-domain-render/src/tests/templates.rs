@@ -17,11 +17,7 @@ fn a_loop_binds_each_element_in_turn() {
             advance(37, 2),
         ],
     );
-    assert_eq!(
-        fixtures::run(&Roots::x1_prod(), &template),
-        Ok(Box::from(&b"sudo,wheel,"[..])),
-        "hearth/docs/design/protocol/format/templates.md, 3"
-    );
+    assert_eq!(fixtures::run(&Roots::x1_prod(), &template), Ok(Box::from(&b"sudo,wheel,"[..])));
 }
 #[test]
 fn a_loop_over_a_map_takes_its_present_keys_in_order() {

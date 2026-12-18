@@ -1,4 +1,4 @@
-//! Protocol-world scenarios and draws (hearth/docs/design/testing/README.md, 2.5 and 4.5).
+//! Protocol-world scenarios and draws.
 use super::{Fault, File, GIT_DIR, Scenario, Shared, thin};
 use hearth_domain_builder::vocabulary::Call;
 use hearth_fake_machine::hearth::mirror::{Mirror, Release, Suite, Timestamp};

@@ -1,4 +1,4 @@
-//! Four arrival orders per repository, as session 29 prescribes.
+//! Four arrival orders per repository.
 use crate::golden::{self, Golden, Kind, Leaf};
 use std::{fs, path::Path};
 

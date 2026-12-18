@@ -43,7 +43,7 @@ const LAYER_NAMES: &[(&[u8], Kind, Shape)] = &[
     (b"notes", Kind::File, Shape::Stray),
 ];
 #[test]
-fn the_names_store_md_2_1_lists_in_layers_are_not_strays() {
+fn the_fixed_names_in_layers_are_not_strays() {
     for &(name, kind, shape) in LAYER_NAMES {
         assert_eq!(crate::store::names::shape(Directory::Layers, name, kind), shape, "{name:?} {kind:?}");
     }
@@ -58,7 +58,7 @@ fn an_absent_layers_directory_lists_as_one_empty_page() {
     assert_eq!(
         layer.told(),
         Some(BuilderEvent::Store(Event::Page { entries: Box::new([]), last: true })),
-        "hearth/docs/design/domain/store/README.md, 2.4: a store without layers"
+        "a store without layers"
     );
 }
 fn config_record() -> tree::layer::Layer {

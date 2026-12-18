@@ -1,8 +1,8 @@
-//! Session 30's shared oracle contexts and seed range.
+//! The shared oracle contexts and seed range.
 use crate::expressions::{self, Roots};
 use hearth_domain_render::evaluate::{Entry, Value};
 use skein_lib::Rng;
-/// The expression comparison draws 200 contexts from session 30.4's block.
+/// The expression comparison draws 200 contexts from its own seed block.
 pub const CASES: core::ops::Range<u64> = 0..200;
 pub const SEED: u64 = super::properties::SEED + 0x4000;
 pub struct Row<T> {
@@ -44,7 +44,7 @@ pub fn roots() -> Roots {
     roots
 }
 
-/// Session 30.5 draws 200 templates and 3,750 sweep inputs from its own seed block.
+/// The template comparison draws 200 templates and 3,750 sweep inputs from its own seed block.
 pub const TEMPLATE_SEED: u64 = super::properties::SEED + 0x5000;
 pub const SWEEP_CASES: core::ops::Range<u64> = 0..3_750;
 pub const WIDE_EXPRESSIONS: expressions::Shape =

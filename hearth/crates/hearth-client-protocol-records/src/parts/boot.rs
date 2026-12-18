@@ -1,4 +1,4 @@
-//! Boot record forms (hearth/docs/design/domain/render/spec.md, 1.3).
+//! Boot record forms.
 use hearth_domain_render_vocabulary::parts::boot::{Boot, Change};
 
 pub(crate) fn text(this: &Boot, lines: &mut crate::form::text::Lines) {

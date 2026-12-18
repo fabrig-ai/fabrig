@@ -1,4 +1,4 @@
-//! Secret names and places, never values (hearth/docs/design/protocol/format/README.md, 7).
+//! Secret names and places, never values.
 use crate::{
     entries::{Concrete, Located},
     errors::{Error, Format, Kind, Place, Schema},

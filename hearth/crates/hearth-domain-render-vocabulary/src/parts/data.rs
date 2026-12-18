@@ -1,4 +1,4 @@
-//! Data directories in name order (hearth/docs/design/domain/render/spec.md, 1.3).
+//! Data directories in name order.
 use alloc::boxed::Box;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Data {
@@ -34,7 +34,7 @@ impl DataClass {
 pub struct DataChange {
     pub entries: Box<[DataKeyed]>,
 }
-/// Keyed changes (hearth/docs/design/domain/render/diff.md, 1.1).
+/// Keyed changes.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum DataKeyed {
     Added { key: Box<[u8]>, value: DataValue },

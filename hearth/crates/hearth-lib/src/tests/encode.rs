@@ -2,24 +2,16 @@ use super::fixtures::{encode, hex, text};
 use crate::encode::{DEPTH, Digest, Encoder, Item};
 
 #[test]
-fn a_list_of_texts_encodes_as_store_md_writes_it() {
+fn a_list_of_texts_encodes_byte_for_byte() {
     let value = [Item::List(2), text(b"hearth/1"), text(b"empty")];
     let expected = hex("06 0000000000000002 04 0000000000000008 6865617274682f31 04 0000000000000005 656d707479");
-    assert_eq!(
-        encode(&value),
-        expected,
-        "hearth/docs/design/domain/store/digests.md, 1.2: encode(list [bytes hearth/1, bytes empty])"
-    );
+    assert_eq!(encode(&value), expected, "encode(list [bytes hearth/1, bytes empty])");
 }
 
 #[test]
 fn a_map_key_is_encoded_as_a_whole_bytes_value() {
     let value = [Item::Map(1), text(b"a"), Item::Uint(1)];
-    assert_eq!(
-        encode(&value),
-        hex("07 0000000000000001 04 0000000000000001 61 03 0000000000000001"),
-        "hearth/docs/design/domain/store/digests.md, 1.2: a key is bytes"
-    );
+    assert_eq!(encode(&value), hex("07 0000000000000001 04 0000000000000001 61 03 0000000000000001"), "a key is bytes");
 }
 
 const SCALARS: &[(Item, &str)] = &[

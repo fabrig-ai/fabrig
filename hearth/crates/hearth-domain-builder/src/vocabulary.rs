@@ -1,4 +1,4 @@
-//! The in-process client's call and replies (hearth/docs/design/client/README.md, 3.1).
+//! The in-process client's call and replies.
 use crate::{build, render, store};
 use alloc::boxed::Box;
 use skein_lib::{Duration, ReplyTo, Token};
@@ -51,7 +51,7 @@ pub enum Call {
         revision: Box<[u8]>,
         targets: Box<[Box<[u8]>]>,
     },
-    /// One target's output, rendered with its resolution (hearth/docs/design/domain/build/README.md, 4.1).
+    /// One target's output, rendered with its resolution.
     Build {
         repository: Box<[u8]>,
         revision: Box<[u8]>,
@@ -63,7 +63,7 @@ pub enum Request {
     Progress(Progress),
     Render(render::vocabulary::Request),
     Store(store::vocabulary::Request),
-    /// A build step, for the protocol layer to run (hearth/docs/design/domain/build/README.md, 4.3).
+    /// A build step, for the protocol layer to run.
     Run {
         step: build::Step,
     },
@@ -84,7 +84,7 @@ pub enum Answer {
     Change(render::diff::Change),
     Spec(render::parts::Spec),
     Error(render::errors::Error),
-    /// A build's layer: its key, and whether it was found (hearth/docs/design/client/README.md, 3.1).
+    /// A build's layer: its key, and whether it was found.
     Layer {
         layer: build::Layer,
         key: render::vocabulary::Digest,
@@ -95,7 +95,7 @@ pub enum Answer {
         step: build::Step,
         why: build::vocabulary::Why,
     },
-    /// The store at a limit render's errors do not name: its layers (hearth/docs/design/domain/store/state.md, 1.1).
+    /// The store at a limit render's errors do not name: its layers.
     Full {
         limit: store::vocabulary::Limit,
         most: u32,
@@ -107,7 +107,7 @@ pub enum State {
     ToBuild,
 }
 
-/// Store notices go to standard error (hearth/docs/design/client/README.md, 3.2).
+/// Store notices go to standard error.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Progress {
     Resolving { key: render::vocabulary::Digest },

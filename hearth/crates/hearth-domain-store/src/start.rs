@@ -1,4 +1,4 @@
-//! Lock and record transitions (hearth/docs/design/domain/store/state.md, 1.2, steps 1 and 2).
+//! Lock and record transitions.
 use crate::{
     Phase, Store, Timer,
     limits::Limits,

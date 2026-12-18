@@ -1,4 +1,4 @@
-//! Render's boundary records (hearth/docs/design/domain/render/crates.md, 1.2).
+//! Render's boundary records.
 use crate::{
     parts::Spec,
     revision::{Document, Entry, Oid, Position},

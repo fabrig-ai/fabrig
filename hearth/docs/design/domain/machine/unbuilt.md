@@ -1,0 +1,71 @@
+# Machines: unbuilt
+
+Work the machine area's old documents asked for that the code doesn't build yet, one item a
+line, each naming its source; the map is [README.md](README.md).
+
+- A disk domain, `hearth-domain-disk`: partitions, the FAT boot partition, one btrfs filesystem and its top level of subvolumes named by target (`@<target>.<label>` and `.var` per slot, `@<target>.core`, `.data` and `.cache`, `@hearth.store`, `@hearth.state`), made only as needed, with target names of lowercase letters, digits and `-` and the reserved names; from the machine README and its status file.
+- The layout's later subvolumes: a live trial's `@<target>.live.<n>`, local class snapshots in `@hearth.snapshots`, received backups in `@hearth.backups` on a backup peer, and a restore's `.restoring` and `.before.<seq>` subvolumes; from the machine README.
+- A host's containers' slots and classes on the host's top level under their own targets' names, prepared by the host's activator, never mounted by fstab and never bootstrapped; from the machine README and bootstrap.md.
+- fstab written by the activator at prepare from typed data: the filesystem by UUID, the slot's root and `/var`, the classes at `/srv/<class>`, a bind per `data` entry, and `/` mounted `rw` on a mutable target; from the machine README and development.md.
+- Persistent data on the machine: a class subvolume made with a `0:0 0755` root at the first prepare that uses it, each entry's directory seeded once from the output through `<name>.new`, an entry or class that disappears kept, unbound and reported as orphaned, and a place refused when an entry's directory sits orphaned in another class; from the machine README.
+- The activator's second check of `data` entries and of the `boot` part's command line, after render's; from the machine README and boot.md.
+- A boot domain, `hearth-domain-boot`, owning a slot's boot files, entries and GRUB's environment, with EFI boot and bootstrap first and the BIOS path after; from the machine README's, boot.md's and bootstrap.md's status files.
+- The EFI System Partition's flat files `\vmlinuz.<target>.<label>` and `\initrd.img.<target>.<label>`, written at prepare for that slot only; from boot.md.
+- Two EFI-stub entries per slot at fixed numbers (4800 and 4801 normal, 4810 and 4811 trial, or the next free ones), chosen at bootstrap and kept in the machine record, made with `efibootmgr --create-only` with the command line as one `--unicode` argument, on a disk found afresh at each start; from boot.md.
+- NVRAM writes: an entry written only when missing or different, only hearth's numbers created or deleted, a bounded count of writes per rollout, and no variable written by the activator itself; from boot.md.
+- EFI default, trial and bless: a slot leaves `BootOrder` before it is prepared, a trial is `BootNext` to its trial entry checked with `BootCurrent`, and a bless rewrites `BootOrder` with the slot first and reads it back; from boot.md.
+- `hearth-protocol-efi`, decoding efivarfs's `BootCurrent`, `BootNext`, `BootOrder`, `Boot####` and `SecureBoot` into typed values and building efibootmgr's argument vectors, with the ESP's GPT GUID kept in the machine record; from boot.md.
+- The firmware quirks' answers: `BootOrder` pruned or reordered by OVMF restored at start, an ignored `BootNext` cleared with the slot left prepared, a dropped trial entry made again before each trial, each reported as a fact; from boot.md.
+- The BIOS disk: an msdos table, GRUB's core image in the post-MBR gap, the boot flag on partition 1, and partition numbers matching EFI's; from boot.md.
+- The BIOS boot partition with all of GRUB on FAT, installed once at bootstrap by `grub-install`; from boot.md and bootstrap.md.
+- GRUB's fixed `grub.cfg`: a trial taken only once its one-shot save succeeded, `hearth.trial=` appended on a trial, a boot counter that falls back to the previous blessed slot, `fallback` as the default, and serial lines when the `boot` part names a serial console; from boot.md.
+- Each slot's GRUB fragment inside the slot, with paths the activator resolves to the kernel's own files, read from the default subvolume; from boot.md.
+- GRUB's environment pair on FAT, written and read directly by the activator, with a bounded count of writes per boot; and BIOS default, trial and bless through it; from boot.md.
+- Assembling the kernel's command line (`initrd=` on EFI, `root=UUID=`, `rootflags=subvol=`, `ro`, `panic=10`, the `boot` part's parameters, and `hearth.trial=` on a trial) and writing it at prepare only into the EFI entry or the BIOS fragment, a changed line costing one entry write and forbidding a soft reboot; from boot.md and its status file.
+- M2's boot test booting a built root with the assembled command line and the initramfs, verifying the `incus` profile's module list; from boot.md's status file.
+- The build installing render's `tiny-initramfs.conf` before the kernel's postinst, and building the initramfs and the output's `/boot`; from boot.md's status file.
+- The activator mounting `/run/nextroot` for a soft reboot as tiny-initramfs would have mounted the root; from boot.md and its status file.
+- `hearth bootstrap`: root on a live or rescue system, rendering first as the `hearth` user, refusing (naming every reason) a wrong firmware, Secure Boot on, a binary whose digest isn't the pinned one, a disk not whole, mounted, the live system's or not blank without `--wipe`, or a missing tool; from bootstrap.md.
+- Bootstrap's steps, keyed so a second run finishes the first: wipe, partition, format with identifiers hearth draws, make the top level with the machine record and the machine's configuration, import secrets, build in a delegated scope, place into slot `a`, install GRUB on BIOS, make `a` the default with a first bless, report the machine-id and identities' public halves; from bootstrap.md.
+- Bootstrap making the `hearth` system user with its fixed uid, gid and subordinate range on the live system; from bootstrap.md.
+- Disks as an effect for the lab: partitioning and formatting a blank disk named by its stable id, keyed by the order's identifiers, by the pool host's activator; from bootstrap.md.
+- The fake machine's models of disks (gpt and msdos tables, the post-MBR gap, FAT, btrfs and subvolumes), firmware (a bounded variable store, `BootNext` deleted before an entry starts, quirks drawn from the seed), GRUB (the fixed `grub.cfg` against the environment pair, saves torn at any sector) and boots (tiny-initramfs and systemd models, reboots, soft reboots and power cuts at any instant); from the machine README.
+- The disk and boot worlds' invariants: no write touches the default's boot files or entry or a foreign entry, NVRAM writes stay within the bound, a one-shot whose save fails is never taken, and bootstrap ends with one blessed default or a typed failure a second run finishes; from the machine README and its status file.
+- Fakes of efibootmgr, GRUB's tools and bootstrap's tools, with conformance cases in the VM tier (efibootmgr against OVMF, GRUB against SeaBIOS); from the machine README.
+- Incus test VMs with their own disk, `security.secureboot=false`, `ttyS0` and the q35 TCO watchdog, and BIOS tested with `security.csm=true`; from the machine README.
+- Containers as a kind of machine: no kernel, slots on the host's top level, activated by restarting their nspawn unit; from the machine README.
+- IaaS VMs on EFI whose firmware discards its variables (provider C), and VMs with a virtiofs root on a pool host; from the machine README and boot.md.
+- The machine's configuration field `mutable`, `refuse` by default and `accept` only by bootstrap's `--accept-mutable`, kept in the activator's machine record; from bootstrap.md and development.md.
+- Mutable slots: prepare leaving the read-only flag clear while still writing the manifest, the activator refusing a mutable `boot` part on a machine that refuses, the steward refusing it first as a configuration error, and an engine's policy refusing a mutable target; from development.md.
+- A mutable container's nspawn settings saying `ReadOnly=no` (the placement reader currently refuses `mutable` on a container); from development.md.
+- Drift on a mutable machine: `slot.root.tree` reporting the experiment as explored, never a fault, and `slot.root.subvolume` expecting the read-only flag clear; and a live change allowed only over an unexplored root; from development.md.
+- Capture, `hearth diff --running [--target] [--suggest] [--json]`: packages through `hearth-protocol-dpkg`, files under `/etc`, `/usr/local` and `/opt` with contents (bounded per file and in all) on a mutable machine, units and users, reaching the client as typed records; from development.md.
+- Suggestions: `--suggest` turning a capture into draft task fragments, a pure function in `hearth-client-domain-dev`, written by `--out <dir>` as a task directory outside the repository; from development.md.
+- `hearth revision bundle <file> [--repo] [--since]`: the working tree as a commit on no branch with fixed names and dates under `refs/hearth/dev/<machine>`, shipped as a git bundle, the checkout untouched; from development.md.
+- `hearth revision set <commit> --bundle <file>`: a builder fetching the bundle into its clone and the commit becoming the desired revision, a missing prerequisite refused; from development.md.
+- The development host and base image: Incus project `hearth-dev`, a stopped `hearth-dev-seed` VM bootstrapped by `hearth dev image` from a small `seed-dev` target with `--accept-mutable` and `--trial auto`, its store warm, fetching through the host's apt-cacher-ng; from development.md.
+- `hearth dev up <target>…`: render in-process, `incus copy` of the seed, push the bundle, secrets and pinned hearth binary, then `hearth retarget`; with `--count`, clusters of several targets, and outputs built once in the first clone; from development.md.
+- `hearth retarget`: root-only and in-process, refused unless the machine accepts mutable targets and the placement matches the machine record, running bootstrap's import, build, place and first bless on the machine's own top level, the retired seed's slots, entries and records deleted at the new slot's first start; from development.md.
+- `hearth dev shell`, `hearth dev diff`, `hearth dev apply [--how auto|live|full]`, `hearth dev down` and `hearth dev list`, with `--container` for a machine's containers and `--containers` selections at `up`; from development.md.
+- The Incus driver's domain `hearth-client-domain-dev`: machines as entities in states from copying to failed, at most 16 a command with deadlines, keyed effects read back from each instance's `user.hearth.*` keys; and `hearth-client-protocol-incus` holding incus's argument vectors and decoding its output strictly; from development.md.
+- `hearth-client-dev-world` under `tests/dev` with `hearth-client-fake-incus`, capture's scenarios in the slots' and the activator's worlds, the bundle in the standalone world, the incus protocol's machine world fed recordings, and the whole loop on the VM tier; from development.md.
+- Development VMs booted from the host's store: a pool host building each output once and preparing a slot per VM booted by Incus's direct kernel boot over virtiofs; from development.md.
+- Question: Secure Boot, by an enrolled key signing kernels or unified kernel images, or by shim's chain; depends on which machines require it; from the machine README and boot.md.
+- Question: firmware that discards its variables (provider C): GRUB on the removable path with the environment pair on the ESP, or systemd-boot with boot counting; from the machine README and boot.md.
+- Question: whether OVMF's reorder keeps the relative order of two entries on one disk, which decides how often the activator rewrites `BootOrder`; from the machine README.
+- Question: GRUB 2.12's script: `load_env -f` with a whitelist, the status `save_env -f` returns on FAT, `fallback`, `source` and an exported variable in a menu entry, to verify on SeaBIOS; from the machine README.
+- Question: GRUB 2.14's environment block in the btrfs header, which would spare the FAT partition on machines bootstrapped later; from the machine README.
+- Question: updating GRUB after bootstrap, never in M3b since both slots share it and it can't be tried; from the machine README.
+- Question: the `hearth` user's fixed uid and gid, 59999, against the ids the fleet's packages take; from the machine README.
+- Question: owners of persistent data, since users made by maintainer scripts get dynamic uids that may differ between outputs; from the machine README.
+- Question: deleting orphaned data, an entry's directory or a class with no entry left, by an operational effect or a person's command; from the machine README.
+- Question: a subvolume per entry, `"subvolume": true` for an entry needing its own snapshot policy, quota or restore; from the machine README.
+- Question: re-targeting a machine, or two targets on one disk, which the layout allows but bootstrap and the entries assume one target; from the machine README.
+- Question: whether `x1-prod`'s chipset has an iTCO watchdog; from the machine README.
+- Question: virtio-scsi as the Incus test VMs' default disk bus, and `security.csm=true` booting SeaBIOS; from the machine README.
+- Question: how the lab names the disks it orders, for disks as an effect; from the machine README.
+- Question: whether `incus copy` carries the VM's `qemu.nvram`, without which a stub-only disk has nothing to boot, and how long a copy takes on a btrfs pool; from development.md.
+- Question: adoption with a trial, the seed's slot staying the default while the target's first slot is tried; from development.md.
+- Question: how the builder's fetch proxy is set, by a bootstrap argument or a file of hearth's configuration the steward passes on; from development.md.
+- Question: noise in capture: whether systemd's update services write `/etc` at a mutable root's first boot, and whether deb-systemd-helper's state records the unit links a package made; from development.md.
+- Question: sealing a mutable base while a live state runs, so a process holding an `/etc` directory open can't write beneath the overlay; from development.md.
