@@ -7,6 +7,7 @@ mod choice;
 mod choice_reset;
 mod copy;
 mod drift;
+mod ended_card;
 pub(crate) mod fixtures;
 mod goal;
 mod pages;

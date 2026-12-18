@@ -43,6 +43,7 @@ mod task_settings;
 pub(super) mod projects;
 
 mod proposal;
+mod proposal_rows;
 mod replays;
 
 mod specification;
