@@ -1,3 +1,0 @@
-# The inbox is its own concept; move it out of messages.md so that page stays below the design size mark.
-title jig/docs/design/domain/tasks/inbox.md: The inbox
-jig/docs/design/domain/tasks/messages.md 2 -> jig/docs/design/domain/tasks/inbox.md 1

@@ -950,11 +950,9 @@ def baselines(name, root, env):
     return code, errors
 
 
-def citations(tree_id, root, env, base_id=None):
-    """Check the snapshot's citations and design sizes, including mark crossings from the base."""
+def citations(tree_id, root, env):
+    """Check the paths the snapshot's maps and contracts cite, and the maps' budgets."""
     args = ['python3', '-I', '-B', 'tools/citations/citations.py', '--all', '--head', tree_id]
-    if base_id is not None:
-        args += ['--mark-base', base_id]
     code, log = run(args, root, dict(env, GIT_ALLOW_PROTOCOL=''), stdout=True)
     return code, command_errors('citations', code, log)
 
@@ -1933,9 +1931,9 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
                 python_suites.add(str(suite))
     for suite in sorted(python_suites):
         command('Python tests', ['python3', '-I', '-B', suite], what=f'Python tests {suite}')
-    # Code cites design too, and a deleted or renamed file may be cited (tools/citations/README.md).
+    # Any change may delete or rename a file that a map or a contract cites (tools/citations/README.md).
     if paths:
-        errors += timed('citations', lambda: citations(tree_id, root, env, base_id))[1]
+        errors += timed('citations', lambda: citations(tree_id, root, env))[1]
     if paths:
         key = OUTWARD_KEY
         full_scan = ('test', *key) in reds or any(p.startswith('tools/outward/') for p in paths)

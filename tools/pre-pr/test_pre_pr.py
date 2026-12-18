@@ -469,17 +469,15 @@ class Delivery(unittest.TestCase):
                     self.assertEqual([error['name'] for error in errors], [expected])
                     self.assertEqual(PRE.outcome(PRE.failure_groups(errors)), 'refused')
 
-    def test_citations_receives_the_check_base(self):
-        for completed_goal, base_id, mark_args in ((False, 'base', ['--mark-base', 'base']),
-                                                   (True, 'base', ['--mark-base', 'base']),
-                                                   (False, None, [])):
+    def test_citations_checks_the_tree_without_a_base(self):
+        for completed_goal, base_id in ((False, 'base'), (True, 'base'), (False, None)):
             with self.subTest(completed_goal=completed_goal, base_id=base_id), \
                  mock.patch.object(PRE, 'run', return_value=(0, '')) as run, \
                  mock.patch.object(PRE, 'outward', return_value=(0, [])):
                 PRE.workspace_checks(self.root, ['skein/docs/design/c.md'], 'tree', self.env, [], {},
                                      completed_goal=completed_goal, base_id=base_id)
                 run.assert_called_once_with(['python3', '-I', '-B', 'tools/citations/citations.py',
-                                             '--all', '--head', 'tree', *mark_args], self.root,
+                                             '--all', '--head', 'tree'], self.root,
                                             dict(self.env, GIT_ALLOW_PROTOCOL=''), stdout=True)
 
     def test_rustfmt_reports_a_relative_location_and_a_repair(self):
@@ -1288,21 +1286,20 @@ class Changes(unittest.TestCase):
         self.assertEqual(PRE.changed_paths(self.root, self.env, 'HEAD'), ['gone.md', 'new.md', 'staged.rs', 'unstaged.md'])
         self.assertEqual((self.root / '.git/index').read_bytes(), index)
 
-    def test_delivery_checks_the_mark_in_seeded_and_fresh_snapshots(self):
+    def test_delivery_checks_the_map_budget_in_seeded_and_fresh_snapshots(self):
         script = 'tools/citations/citations.py'
         (self.root / script).parent.mkdir(parents=True)
         (self.root / script).write_bytes((HERE.parents[1] / script).read_bytes())
-        (self.root / script).with_name('sized.txt').write_text('skein\n')
-        (self.root / 'DESIGN.md').write_text('# Design\n\n## 2. Shape\n')
-        name = 'skein/docs/design/c.md'
+        (self.root / script).with_name('converted.txt').write_text('skein\n')
+        name = 'skein/docs/design/c/README.md'
         document = self.root / name
         document.parent.mkdir(parents=True)
-        document.write_text('x' * 48_000)
+        document.write_text('x' * 8_000)
         self.git('add', '-A')
         self.git('commit', '-qm', 'design base')
         base = self.git('rev-parse', 'HEAD')
         self.git('update-ref', 'refs/temper/landing', base)
-        document.write_text('x' * 49_153)
+        document.write_text('x' * 8_193)
 
         def local_process(args, **options):
             if args[0] == 'git':
@@ -1324,7 +1321,7 @@ class Changes(unittest.TestCase):
                 out.seek(0)
                 log = out.read()
                 self.assertIn('pre-pr: citations: failed,', log)
-                self.assertIn(f'{name}: size 49,153 bytes, past the 49,152-byte mark, at or under it at {base}:', log)
+                self.assertIn(f'{name}: size 8,193 bytes, over its 8,192-byte map budget:', log)
             receipt = json.loads((self.root / 'target/temper/pre-pr-light-failures.json').read_bytes())
             self.assertEqual((receipt['base'], receipt['verdict']), (base, 'refused'))
             finding, = receipt['failures']
