@@ -167,3 +167,36 @@ fn signal_words(project: u32, numbers: &[u32], limit: u32) -> Box<[u8]> {
     }
     bytes::concat(&[text.as_slice().get(..prefix).expect("kept subject prefix"), b", and ", more.as_bytes(), b" more."])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::signal_words;
+
+    /// `N` finding numbers from `first` on.
+    fn numbers<const N: usize>(first: u32) -> [u32; N] {
+        let mut page = [first; N];
+        for (index, number) in page.iter_mut().enumerate() {
+            *number = first.saturating_add(u32::try_from(index).unwrap_or(0));
+        }
+        page
+    }
+
+    #[test]
+    fn a_signal_names_every_finding_it_fits_and_cuts_at_a_whole_subject_with_the_omitted_count() {
+        assert_eq!(signal_words(1, &[1], 512).as_ref(), b"You hold 1 finding not heard yet: finding 1/1.");
+        assert_eq!(
+            signal_words(1, &[1, 2], 512).as_ref(),
+            b"You hold 2 findings not heard yet: finding 1/1, finding 1/2."
+        );
+        let page = numbers::<32>(1);
+        assert_eq!(
+            signal_words(1, &page, 64).as_ref(),
+            b"You hold 32 findings not heard yet: finding 1/1, and 31 more."
+        );
+        let page = numbers::<8>(33);
+        assert_eq!(
+            signal_words(1, &page, 64).as_ref(),
+            b"You hold 8 findings not heard yet: finding 1/33, and 7 more."
+        );
+    }
+}

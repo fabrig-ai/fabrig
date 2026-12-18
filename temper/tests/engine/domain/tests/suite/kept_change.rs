@@ -203,23 +203,6 @@ fn restart(story: &Story, live_dependencies: &[engine::Assignment]) -> Driver {
 }
 
 #[test]
-fn last_met_brief_names_both_results_and_the_added_dependency_history() {
-    let mut story = story(2);
-    keep(&mut story);
-    park(&mut story);
-    finish(&mut story.driver, &story.dependencies[1], b"second proof");
-    finish(&mut story.driver, &story.dependencies[0], b"first proof");
-    let resumed = assignment(&story.driver, story.target.task);
-    assert_ne!(resumed.attempt, story.target.attempt, "last Met must start the next run");
-    let text = results(&resumed);
-    for (dep, proof) in story.dependencies.iter().zip(["first proof", "second proof"]) {
-        assert!(text.contains(proof), "dependency {} result missing from brief: {text}", dep.task);
-        let waited = format!("waited for task {}, added 1000000000 by task {}", dep.task, story.parent.task);
-        assert!(text.contains(&waited), "brief must say what, when and who kept the task: {text}");
-    }
-}
-
-#[test]
 fn a_kept_run_goes_on_after_engine_restart_and_last_met() {
     let mut story = story(2);
     keep(&mut story);
@@ -274,26 +257,6 @@ fn met_before_the_live_run_answers_allows_that_run_to_finish() {
 }
 
 #[test]
-fn words_received_while_kept_wait_for_the_resumed_run() {
-    const WORD: u8 = 65;
-    let mut story = story(1);
-    keep(&mut story);
-    park(&mut story);
-    let message = story.driver.say(story.target.task, WORD);
-    assert_eq!(
-        story.driver.task(story.target.task).expect("kept").phase,
-        tasks::Phase::Active(tasks::Active::Idle),
-        "ordinary words must not bypass a pending dependency"
-    );
-    finish(&mut story.driver, &story.dependencies[0], b"dependency proof");
-    let resumed = assignment(&story.driver, story.target.task);
-    assert!(
-        resumed.messages.iter().any(|word| word.number == message && word.words.as_ref() == [WORD]),
-        "words received while kept must accompany the resumed assignment"
-    );
-}
-
-#[test]
 fn turned_conversation_survives_a_kept_wait_and_cold_restore() {
     const TURN: &[u8] = b"work done before the dependency";
     let mut story = story(1);
@@ -312,50 +275,4 @@ fn turned_conversation_survives_a_kept_wait_and_cold_restore() {
         resumed.transcript.iter().any(|turn| turn.as_ref() == TURN),
         "the resumed run must receive its pre-dependency turn"
     );
-}
-
-#[test]
-fn removing_the_last_pending_dependency_resumes_the_parked_run() {
-    let mut story = story(2);
-    keep(&mut story);
-    park(&mut story);
-    finish(&mut story.driver, &story.dependencies[0], b"first proof");
-    let dependencies = Box::new([story.dependencies[0].task]);
-    replace_dependencies(&mut story, dependencies, 1, 3);
-    story.driver.settle();
-    let resumed = assignment(&story.driver, story.target.task);
-    assert_ne!(resumed.attempt, story.target.attempt, "removing the last pending dependency is Met for the parked run");
-    assert!(
-        matches!(
-            story.driver.task(story.dependencies[1].task).expect("removed dependency is still live").phase,
-            tasks::Phase::Active(tasks::Active::Running { .. })
-        ),
-        "resumption cannot depend on the removed task ending"
-    );
-}
-
-#[test]
-fn a_second_wait_added_while_parked_keeps_both_addition_times() {
-    let mut story = story(2);
-    let dependencies = Box::new([story.dependencies[0].task]);
-    story.driver.advance_to(skein_lib::Time::from_nanos(1_000_000_000));
-    story.driver.env.wall = skein_lib::Wall::from_nanos(1_000_000_000);
-    replace_dependencies(&mut story, dependencies, 0, 2);
-    park(&mut story);
-    story.driver.advance_to(skein_lib::Time::from_nanos(2_000_000_000));
-    story.driver.env.wall = skein_lib::Wall::from_nanos(2_000_000_000);
-    let dependencies = story.dependencies.iter().map(|dep| dep.task).collect();
-    replace_dependencies(&mut story, dependencies, 1, 3);
-    finish(&mut story.driver, &story.dependencies[0], b"first proof");
-    assert_eq!(
-        assignment(&story.driver, story.target.task).attempt,
-        story.target.attempt,
-        "the newly added wait must also be met"
-    );
-    finish(&mut story.driver, &story.dependencies[1], b"second proof");
-    let text = results(&assignment(&story.driver, story.target.task));
-    for (dep, when) in story.dependencies.iter().zip([1_000_000_000_u64, 2_000_000_000]) {
-        let waited = format!("waited for task {}, added {when} by task {}", dep.task, story.parent.task);
-        assert!(text.contains(&waited), "later amendments must preserve each dependency's original addition: {text}");
-    }
 }

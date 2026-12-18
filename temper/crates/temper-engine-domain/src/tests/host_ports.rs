@@ -12,12 +12,12 @@ use skein_lib::{Duration, Env, List, Queue, Token, Wall};
 
 const COMPLETION: u32 = 1;
 const CALL: &[u8] = b"one typed call";
-const PROJECT: u32 = 1;
+pub(super) const PROJECT: u32 = 1;
 const OTHER_PROJECT: u32 = 2;
 const NOTE: u64 = 9;
 const EXPECTED_REVISION: u32 = 3;
 
-fn arrival(task: u64, attempt: u64, tool: &[u8], decoded: Tool) -> Event {
+pub(super) fn arrival(task: u64, attempt: u64, tool: &[u8], decoded: Tool) -> Event {
     Event::Worker(WorkerInput::Call {
         channel: CHANNEL,
         call: Box::new(IncomingCall {
@@ -104,20 +104,37 @@ fn a_staged_retry_replays_only_the_settled_bytes() {
 }
 
 /// The default charter and authority can be narrowed independently in this fixture.
-fn claim_with_tools(remove: u64, tracked: Option<u32>) -> (Domain, Env<Limits>, u64) {
+pub(super) fn claim_with_tools(remove: u64, tracked: Option<u32>) -> (Domain, Env<Limits>, u64) {
     claim_with_records(remove, tracked, &[])
 }
 
 fn claim_with_records(remove: u64, tracked: Option<u32>, records: &[crate::Record]) -> (Domain, Env<Limits>, u64) {
+    claim(remove, tracked, records, 0)
+}
+
+/// A claim whose role may write notes of its own goal.
+pub(super) fn claim_with_goal_notes() -> (Domain, Env<Limits>, u64) {
+    claim(0, Some(PROJECT), &[], jig_domain_authority::Scopes::GOAL.0)
+}
+
+fn claim(remove: u64, tracked: Option<u32>, records: &[crate::Record], notes: u8) -> (Domain, Env<Limits>, u64) {
     let mut config = fixture::config(7);
     let families = config.core.settings.tools;
     let offered = (families.ask.0 | families.note.0 | families.recall.0 | families.settings) & !remove;
     config.core.defaults.rules.ceiling.tools.0 |= offered;
     config.core.seed_projects[0].policy.policy.ceiling.tools.0 |= offered;
-    let (mut root, env) = fixture::root_with_records(config, &fixture::limits(), records);
+    config.core.defaults.rules.ceiling.notes.0 |= notes;
+    config.core.seed_projects[0].policy.policy.ceiling.notes.0 |= notes;
+    let mut limits = fixture::limits();
+    // A document call holds its index pages' and entry's slots until each is reclaimed.
+    if notes != 0 {
+        limits.loads.loads = limits.loads.loads.saturating_add(2);
+    }
+    let (mut root, env) = fixture::root_with_records(config, &limits, records);
     fixture::settle_runtime(&mut root, &env);
     let mut authority = super::held_assignment().run.authority;
     authority.tools = tasks::Tools(offered);
+    authority.notes.0 |= notes;
     let task = projection_settled::make_task_with_budget(
         &mut root,
         &env,

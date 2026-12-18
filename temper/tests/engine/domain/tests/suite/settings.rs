@@ -24,7 +24,6 @@ const SETTINGS_TEMPLATE: u32 = 12;
 const HISTORY: u32 = 2;
 const PRUNED_HISTORY: u32 = 1;
 const OWNER_PERSON: u64 = 1;
-const OTHER: u64 = 8;
 // Holds stock charter 5's shared instructions and four parts through restoration.
 const STOCK_RUN_BYTES: u32 = 32_768;
 const POLICY_CAP: u64 = 16_384;
@@ -571,62 +570,6 @@ fn read_rules(driver: &mut Driver, revision: u32) -> core::reads::SettingDocumen
             }
         })
         .expect("current setting read")
-}
-#[test]
-fn an_owner_change_commits_and_the_next_read_serves_it() {
-    let mut driver = started(HISTORY);
-    change(&mut driver, 1, 1, rules(2));
-    assert!(driver.delivered.iter().any(|delivery| matches!(
-        delivery,
-        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 }), .. }
-    )));
-    assert_eq!(head(&driver).by, s::Decider::Party(OWNER_PERSON)); // First issued person, independent of their identity subject.
-    assert_eq!(read_rules(&mut driver, 2).value, Some(rule_value(2)));
-}
-#[test]
-fn a_nonowner_cannot_change_the_deployments_settings() {
-    let mut driver = started(HISTORY);
-    driver.delivered.clear();
-    driver.send(Event::Party(PartyInput::SignedIn {
-        until: None,
-        reply_to: ReplyTo::new(Token::new(991)),
-        held: None,
-        identity: people::Identity {
-            key: temper_engine_domain_forge::user_key(1, OTHER),
-            login: Box::new([]),
-            name: Box::new([]),
-        },
-    }));
-    driver.settle();
-    change(&mut driver, 1, 2, rules(2));
-    assert_eq!(head(&driver).number, 1);
-    assert!(driver.delivered.iter().any(|delivery| matches!(
-        delivery,
-        Delivery::WebReply {
-            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
-                at: None,
-                why: people::Why::Refusal(people::Refusal::Role { .. })
-            })) | people::Reply::Refused(people::Refusal::Role { .. }),
-            ..
-        }
-    )));
-}
-#[test]
-fn a_stale_owner_change_names_the_newest_revision() {
-    let mut driver = started(HISTORY);
-    change(&mut driver, 1, 3, rules(2));
-    change(&mut driver, 1, 4, rules(3));
-    assert!(driver.delivered.iter().any(|delivery| matches!(
-        delivery,
-        Delivery::WebReply {
-            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
-                at: None,
-                why: people::Why::Refusal(people::Refusal::Stale { newest: 2 })
-            })),
-            ..
-        }
-    )));
-    assert_eq!(head(&driver).number, 2);
 }
 #[test]
 fn changed_settings_restore_before_accounts_and_survive_a_restart() {

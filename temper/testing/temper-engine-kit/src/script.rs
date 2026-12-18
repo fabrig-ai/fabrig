@@ -1,15 +1,14 @@
 //! Telling a run what to do, and seeing and answering questions as a person does: what a test asks of the
 //! scripted agents beyond their defaults, and the pages Needs you and a question show.
+use crate::D;
 use crate::agents::live;
 use crate::palette::HOME;
-use crate::{D, TICKS};
-use jig_domain_contract::ops::{Actor, Op};
+use jig_domain_contract::ops::Op;
 use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::documents::{Card, Document, InboxObject, TaskLink};
 use jig_domain_core::reads::{Answer, EndedValue, Filter, Group, PageRow, Read};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_world::fixtures;
@@ -65,6 +64,8 @@ pub enum Act {
     Crash,
     /// A chat's run steers the tasks below it by these calls, in order, and parks.
     Steer(Vec<crate::Steer>),
+    /// The run makes these host calls, in order, and parks (`D::called`).
+    Call(Vec<temper_engine_domain::Tool>),
     /// The standing triager names a repair of these findings, by their numbers ("1", "2"), and parks.
     Repair(&'static [&'static str]),
     /// The standing triager tries to name a repair of these findings and takes the answer, whichever it is: the
@@ -76,9 +77,9 @@ pub enum Act {
     /// The standing triager names a repair of these findings on the person's answer to its last question.
     RepairAnswered(&'static [&'static str]),
     /// A standing role's run starts work by its `start` tool, in this way or its first granted way, and parks
-    /// (`D::called`).
+    /// (`D::granted`).
     Start { way: Option<&'static str>, words: &'static str },
-    /// A standing role's run proposes a goal in this way by its `goal` tool, and parks (`D::called`).
+    /// A standing role's run proposes a goal in this way by its `goal` tool, and parks (`D::granted`).
     Propose { way: &'static str, words: &'static str },
     /// A standing role's run answers the questions it heard, in these words, and parks.
     Answer(&'static str),
@@ -228,6 +229,7 @@ impl D {
                 self.finish(run, tasks::TaskResult::NoChange { raised: Box::new([]), words: words.as_bytes().into() });
             }
             Act::Steer(steps) => self.steering(run, steps),
+            Act::Call(tools) => self.calling(run, tools),
             Act::Crash => self.crash(run),
             Act::Repair(ids) => {
                 if let Err(why) = self.name_repair(run, ids, None) {
@@ -453,33 +455,10 @@ impl D {
     /// An act of the owner in the project `task` runs in, and the wait for its outcome.
     pub(crate) fn act_on(&mut self, task: u64, op: Op) {
         let project = self.projects.get(&task).copied().unwrap_or(HOME);
-        let key = self.next_key();
-        let before = self.world.web_replies.len();
-        self.world.send(engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                Actor::Party {
-                    reply: ReplyTo::new(Token::new(u64::from(key))),
-                    sign_in: self.world.signed_in.expect("deployment owner signed in"),
-                    key: [key; 16],
-                },
-                ApplicationScope::Project(project),
-                op,
-            )),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }));
-        for _ in 0..TICKS {
-            match self.world.web_replies.get(before) {
-                Some(people::Reply::Outcome(people::Outcome::Refused(why))) => {
-                    panic!("the act on task {task} was refused: {why:?}")
-                }
-                Some(people::Reply::Outcome(_)) => return,
-                Some(reply) => panic!("the act on task {task} got {reply:?}"),
-                None => self.world.tick(),
-            }
+        let sign_in = self.world.signed_in.expect("deployment owner signed in");
+        if let Err(why) = self.act_in(sign_in, ApplicationScope::Project(project), op) {
+            panic!("the act on task {task} was refused: {why}");
         }
-        panic!("the act on task {task} got no outcome");
     }
 
     /// A question held by `task`, as its page shows it.

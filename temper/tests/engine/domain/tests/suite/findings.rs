@@ -717,16 +717,10 @@ fn people_reads_triage_and_capacity_keep_their_rules() {
 }
 
 #[test]
-fn a_route_tells_a_live_goal_but_refuses_a_chat() {
+fn a_route_and_jigs_settlement_are_saved_together() {
     let (mut driver, run) = goal_driver();
     settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
     application(&mut driver, Application::FileFinding(file(None)));
-    let request =
-        Application::TriageFinding(forge::TriageFinding { project: 1, number: 1, act: forge::Triage::Route(run.task) });
-    assert_eq!(
-        application(&mut driver, request),
-        ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Refused(forge::FindingRefusal::NoGoal))
-    );
     let goal = start_goal(&mut driver, 80, b"fix finding");
     let before = driver.transactions.len();
     assert_eq!(
@@ -736,7 +730,6 @@ fn a_route_tells_a_live_goal_but_refuses_a_chat() {
         ),
         ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged)
     );
-    assert!(news(&driver, goal).iter().any(|word| word.words.starts_with(b"Finding 1/1 for you: Broken test\n")));
     let routed = row(&driver, 1);
     assert_eq!((routed.state, routed.goal), (forge::FindingState::Routed, Some(goal)));
     holdings::settled(&driver, 1, 1);

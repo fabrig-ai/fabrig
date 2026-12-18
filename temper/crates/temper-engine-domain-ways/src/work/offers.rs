@@ -894,6 +894,22 @@ mod tests {
     }
 
     #[test]
+    fn a_start_refusal_names_the_project_and_its_offers() {
+        let (row, ways) = catalogue(b"offer = ['land']\n");
+        let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+        for (wanted, expected) in [
+            (None, "no default way in acme; it offers land"),
+            (Some(b"fast".as_slice()), "way `fast` isn't offered in acme; it offers land"),
+        ] {
+            let Err(Refusal::Words(words)) = select(b"acme", &catalog, wanted) else { panic!("a refusal in words") };
+            assert_eq!(words.as_ref(), expected.as_bytes());
+        }
+        let land = select(b"acme", &catalog, Some(b"land")).expect("land is offered");
+        let Err(Refusal::Words(words)) = super::check_direct_start(&land, false) else { panic!("a refusal in words") };
+        assert_eq!(words.as_ref(), b"way `land` lands code you hand in: give --from BRANCH");
+    }
+
+    #[test]
     fn a_role_starts_the_first_granted_way_in_grant_order_never_a_landing_exit() {
         let (row, ways) = catalogue(b"offer = ['land','ship','fix','build']\n");
         let catalog = Catalog::Own { ways, row: &row, source: Box::default() };

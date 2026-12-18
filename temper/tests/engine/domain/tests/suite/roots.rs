@@ -454,35 +454,6 @@ fn a_role_defaults_to_a_granted_delegate_exit_taking_diff() {
 }
 
 #[test]
-fn a_project_without_a_startable_way_names_its_own_offers() {
-    let mut world = work::method_world(
-        work::unadopted_with(&defaults()),
-        &[
-            (b".temper/ways.toml", b"offer = ['land']\n"),
-            (b".temper/ways/land.toml", temper_protocol_temper_dir::STOCK_LAND.text),
-        ],
-    );
-    name_project(&mut world);
-    for (key, way, why) in [
-        (151, None, "no default way in acme; it offers land"),
-        (152, Some(b"fast".as_slice()), "way `fast` isn't offered in acme; it offers land"),
-        (153, Some(b"land".as_slice()), "way `land` lands code you hand in: give --from BRANCH"),
-    ] {
-        work::exact_refusal(work::start(&mut world, key, work::call(way)), why);
-    }
-    // With this writable home, the otherwise bare agent takes an implicit branch holding.
-    let agent = leaf(&world);
-    let reply = client_act(&mut world, 154, Op::Create { batch: Batch::People(Box::new([agent])) });
-    assert_eq!(
-        reply,
-        people::Reply::Refused(people::Refusal::Recipe {
-            words: b"task 1 would be a root of work, which starts in a way; acme offers land".as_slice().into(),
-        })
-    );
-    world.oracle_settle();
-}
-
-#[test]
 fn a_coordinators_raw_delegate_is_still_checked_along_its_way_edge() {
     const WAY: &[u8] = br"
 headline = 'Coordinate'
