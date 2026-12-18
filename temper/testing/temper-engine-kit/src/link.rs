@@ -11,7 +11,7 @@ pub use forge_top::{LinkAccountAnswer, LinkRefusal};
 /// A person signed in to the deployment: their session, and the party the root knows them as.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Person {
-    sign_in: u64,
+    pub(crate) sign_in: u64,
     /// The party number the forge's links are kept by.
     pub party: u64,
 }

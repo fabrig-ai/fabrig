@@ -263,15 +263,18 @@ impl D {
         self.world.send(event);
     }
 
-    /// Commit the change's files on its base tip, push them, and finish with the change. A CI repair commits
-    /// `kit/<change>.fix` on the branch tip instead.
+    /// Commit the change's files on its base tip, push them, and finish with the change. A repair of its CI or of
+    /// a person's request for changes commits `kit/<change>.fix` on the branch tip instead.
     pub(crate) fn implementer(&mut self, run: &engine::Assignment) {
         let tasks::Party::Task(change) = run.requester else {
             panic!("the producer of task {} has no change", run.task)
         };
         let row = self.world.store.change(change).expect("the producer's change");
-        // A repair of the change's CI commits its fix, whatever files the change was asked for.
-        let repair = matches!(row.delegate, Some((task, Delegate::Repair(Repair::Ci))) if task == run.task);
+        // A repair of the change's CI, or of a person's request, commits its fix, whatever files the change was asked for.
+        let repair = matches!(
+            row.delegate,
+            Some((task, Delegate::Repair(Repair::Ci | Repair::Review { .. }))) if task == run.task
+        );
         let files = if repair {
             vec![(format!("kit/{change}.fix").into_bytes().into_boxed_slice(), b"fixed".as_slice().into())]
         } else {
