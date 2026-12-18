@@ -57,6 +57,7 @@ mod proofs;
 mod questions;
 mod rules;
 mod script;
+mod settings_acts;
 mod starts;
 mod status;
 mod steering;
