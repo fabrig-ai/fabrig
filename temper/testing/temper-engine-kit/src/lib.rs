@@ -18,6 +18,7 @@ use temper_engine_domain_world::forge_routes::{Snapshot, StoryLimits, World, box
 use temper_engine_domain_world::{protocol, starting, stock};
 use temper_engine_service_vocabulary::limits::land_bound;
 
+mod accepts;
 mod agents;
 mod approval;
 mod cancel;

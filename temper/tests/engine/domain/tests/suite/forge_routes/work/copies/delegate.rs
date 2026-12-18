@@ -344,68 +344,34 @@ fn a_stored_hand_it_over_offer_needs_a_delegate_change_exit() {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum LandingEnd {
-    Landed,
-    Closed,
-    Failed,
-}
-
 #[test]
-fn handover_waits_for_a_landing_and_is_held_if_it_fails_or_closes() {
-    for end in [LandingEnd::Landed, LandingEnd::Closed, LandingEnd::Failed] {
-        let mut world = if end == LandingEnd::Failed { adopted(unadopted().with_finish_job()) } else { world() };
-        let (chat, first) = chat(&mut world);
-        let branch = first.workspace.repositories[0].push.as_ref().unwrap();
-        let head = world.run_push_edit(&first, branch, b"chat.txt", b"Draft in the repository", 1);
-        let finish = if end == LandingEnd::Failed { wire::FinishHook::Other } else { wire::FinishHook::Same };
-        deliver(&mut world, &first, head, finish);
-        let second = say(&mut world, chat, 181);
-        deliver_exit(&mut world, &second, HAND, b"Further work");
-        let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: landing }) =
-            application(&mut world, 182, 182, Application::AcceptOffer(accept_request(chat, 1)))
-        else {
-            panic!("the chat's landing starts");
-        };
-        let work = work_task(&accept(&mut world, 183, chat, 2), Some(landing));
-        let row = live_task(&world, work);
-        assert_eq!(row.dependencies.as_ref(), &[landing]);
-        assert_eq!(row.waiting_on.as_ref(), &[landing]);
-        assert!(row.spec.parameters.iter().all(|parameter| !matches!(
-            parameter,
-            tasks::Parameter::Bytes { name: forge_top::routing::HANDED_DOCUMENTS, .. }
-        )));
-        assert_eq!(world.party_copy(PROJECT, chat).unwrap().started[0].state.as_ref(), b"waiting");
-        assert!(world.store.change(work).is_none());
-        if end == LandingEnd::Landed {
-            wait_landed(&mut world, CHANNEL, chat, landing, head);
-            for _ in 0..BOUND {
-                if world.store.change(work).is_some() {
-                    break;
-                }
-                world.tick();
-            }
-            assert!(world.store.change(work).is_some(), "the satisfied dependency starts the change");
-            assert_eq!(copy(&world, chat).offer(2).unwrap().state, State::Started { task: work });
-        } else {
-            if end == LandingEnd::Closed {
-                super::super::super::cancel_task_with_key(&mut world, landing, 184);
-            } else {
-                refuse_finish(&mut world);
-            }
-            for _ in 0..BOUND {
-                if matches!(live_task(&world, work).phase, tasks::Phase::Held { .. }) {
-                    break;
-                }
-                world.tick();
-            }
-            assert!(
-                matches!(live_task(&world, work).phase, tasks::Phase::Held { why: tasks::Hold::Dependency(task), .. } if task == landing)
-            );
-            assert!(world.store.change(work).is_none());
+fn handover_is_held_if_its_landing_fails() {
+    let mut world = adopted(unadopted().with_finish_job());
+    let (chat, first) = chat(&mut world);
+    let branch = first.workspace.repositories[0].push.as_ref().unwrap();
+    let head = world.run_push_edit(&first, branch, b"chat.txt", b"Draft in the repository", 1);
+    deliver(&mut world, &first, head, wire::FinishHook::Other);
+    let second = say(&mut world, chat, 181);
+    deliver_exit(&mut world, &second, HAND, b"Further work");
+    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: landing }) =
+        application(&mut world, 182, 182, Application::AcceptOffer(accept_request(chat, 1)))
+    else {
+        panic!("the chat's landing starts");
+    };
+    let work = work_task(&accept(&mut world, 183, chat, 2), Some(landing));
+    assert_eq!(live_task(&world, work).waiting_on.as_ref(), &[landing]);
+    refuse_finish(&mut world);
+    for _ in 0..BOUND {
+        if matches!(live_task(&world, work).phase, tasks::Phase::Held { .. }) {
+            break;
         }
-        world.close();
+        world.tick();
     }
+    assert!(
+        matches!(live_task(&world, work).phase, tasks::Phase::Held { why: tasks::Hold::Dependency(task), .. } if task == landing)
+    );
+    assert!(world.store.change(work).is_none());
+    world.close();
 }
 
 pub(super) fn refuse_finish(world: &mut World) {
