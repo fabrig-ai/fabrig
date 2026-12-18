@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check or copy lint definitions: tools/lints/design.md, 5. Run at the repository root."""
+"""Check or copy the lint profiles and clippy.toml variants. Run at the repository root."""
 import argparse
 from itertools import zip_longest
 from pathlib import Path
@@ -10,6 +10,7 @@ import tomllib
 TREES = ("skein", "jig", "temper", "hearth")
 HERE = Path(__file__).resolve().parent
 LINT = re.compile(r"^\[lints(?:\.[^\]]+)?\]")
+HEADER = re.compile(r"\[lints\.rust\] # (\w+)|# clippy variant: (\w+)\.")
 
 
 def block(lines) -> tuple[int, int] | None:
@@ -52,8 +53,8 @@ def name(text):
     first = text.splitlines()[0] if text else ""
     if first == "[lints]":
         return "step"
-    match = re.search(r"(?:# |clippy variant: )(\w+)(?::| \()", first)
-    return match[1] if match else None
+    match = HEADER.fullmatch(first)
+    return match and (match[1] or match[2])
 
 
 def difference(text, definitions, kind):

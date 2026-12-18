@@ -1,4 +1,4 @@
-# clippy variant: ordinary (tools/lints/design.md, 4).
+# clippy variant: ordinary.
 # What ordinary Rust may not use (skein/docs/foundation/programming-model.md, 10.2):
 # std, closures, traits and formatting are in, but a run is one thread and one
 # loop, and a seed replays (skein/docs/foundation/testing-strategy.md, 1).

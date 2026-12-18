@@ -1,4 +1,4 @@
-# clippy variant: ring (tools/lints/design.md, 4).
+# clippy variant: ring.
 # What a crate on the ring, or one that plays the kernel, may not use: ordinary
 # Rust (skein/docs/foundation/programming-model.md, 10.2) with no std handle that
 # closes on drop (2.1) and no shared ownership. A descriptor is a plain Fd, closed
@@ -26,8 +26,8 @@ disallowed-types = [
     { path = "std::net::TcpStream", reason = "a descriptor is closed by a Close record, not on drop" },
     { path = "std::net::TcpListener", reason = "a descriptor is closed by a Close record, not on drop" },
     { path = "std::net::UdpSocket", reason = "a descriptor is closed by a Close record, not on drop" },
-    { path = "std::process::Child", reason = "std::process is not used (skein/docs/design/runtime/io/processes.md)" },
-    { path = "std::process::Command", reason = "std::process is not used (skein/docs/design/runtime/io/processes.md)" },
+    { path = "std::process::Child", reason = "std::process is not used" },
+    { path = "std::process::Command", reason = "std::process is not used" },
 ]
 
 disallowed-methods = [

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Count catches against a falling list: tools/lints/design.md, 7. Run at the repository root."""
+"""Count catches against a falling list. Run at the repository root."""
 import argparse
 import os
 from pathlib import Path
@@ -12,7 +12,7 @@ WORDS = tuple(re.compile(r"\b" + name + r"\b") for name in PATTERNS[:2])
 ATTRIBUTE = re.compile(r"#\[\s*should_panic\b")
 LIST = Path("tools/lints/panics.txt")
 RULE = "skein/docs/foundation/programming-model.md, 10.4"
-HEADER = ("# tools/lints/design.md, 7: the count of catches.\n"
+HEADER = ("# The count of catches.\n"
           "# --write lowers this list; nothing raises it.\n"
           "# Refused, so no line names them: catch_unwind, resume_unwind, should_panic.\n")
 

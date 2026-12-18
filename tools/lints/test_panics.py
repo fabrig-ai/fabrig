@@ -1,4 +1,4 @@
-"""Regression checks for tools/lints/design.md, 7, on repositories built per test."""
+"""Regression checks for panics.py, on repositories built per test."""
 import contextlib
 import importlib.util
 import io
@@ -226,7 +226,7 @@ class Panics(unittest.TestCase):
         self.track("a space.rs", "#[should_panic]\n")
         self.assertEqual(self.run_check("--write"), SUMMARY)
         lines = (self.root / LIST).read_text().splitlines()
-        self.assertEqual(lines, ["# tools/lints/design.md, 7: the count of catches.",
+        self.assertEqual(lines, ["# The count of catches.",
                                  "# --write lowers this list; nothing raises it.",
                                  "# Refused, so no line names them: catch_unwind, resume_unwind, should_panic.",
                                  "a space.rs should_panic 1", "z.rs should_panic 2"])

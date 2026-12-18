@@ -69,7 +69,7 @@ temper-client-protocol-wire.workspace = true
 serde_json.workspace = true
 jig-channel-kit.workspace = true
 temper-playground.workspace = true
-[lints.rust] # binary: tools/lints/design.md, 2.2
+[lints.rust] # binary
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"
 unused_must_use = "deny"
