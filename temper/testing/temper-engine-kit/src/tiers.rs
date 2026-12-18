@@ -7,6 +7,7 @@
 //! end as it plays everything else.
 use crate::{D, Duration, OnceLock, Ready, open, ready_with, timing};
 use skein_fake_forge_domain::api as raw;
+use temper_engine_domain_forge::{self as forge_top, PanelStep};
 use temper_engine_domain_world::forge_routes::StoryLimits;
 use temper_engine_domain_world::tier_runs::{self, Tier};
 
@@ -103,5 +104,44 @@ impl D {
                     .map(|(_, tests)| String::from_utf8_lossy(tests).into_owned()),
             })
             .collect()
+    }
+
+    /// The statuses the forge shows at the commit `commit` (a landing's merge, as its pull shows it), as the tier
+    /// and its parts posted them, oldest first.
+    #[must_use]
+    pub fn statuses_at(&self, commit: u64) -> Vec<raw::Status> {
+        match self.world.fake.inspect(&self.world.fake_env.limits, b"org/repo", &raw::Read::Statuses { commit }) {
+            Ok(raw::Answer::Statuses(statuses)) => statuses.into_vec(),
+            other => panic!("no statuses at {commit}: {other:?}"),
+        }
+    }
+
+    /// The comments the forge shows on the home repository's pull `pull`, oldest first.
+    #[must_use]
+    pub fn comments_on(&self, pull: u64) -> Vec<raw::Comment> {
+        match self.world.fake.inspect(
+            &self.world.fake_env.limits,
+            b"org/repo",
+            &raw::Read::Comments { number: pull, since: None },
+        ) {
+            Ok(raw::Answer::Comments(comments)) => comments.into_vec(),
+            other => panic!("no comments on {pull}: {other:?}"),
+        }
+    }
+
+    /// What the change's page says of its landing's tier, one line for each tier that judges it: the run, and the
+    /// tests that run owns while the landing is red. Empty before the change has landed or when no tier judges it.
+    pub fn tier_lines(&mut self, change: u64) -> Vec<String> {
+        let sign_in = self.world.signed_in.expect("deployment owner signed in");
+        let project = crate::palette::HOME;
+        let Some(forge_top::Document::Change(panel)) = self.world.oracle_document(sign_in, project, change) else {
+            return Vec::new();
+        };
+        match panel.step {
+            PanelStep::Verifying { tiers, .. } | PanelStep::Red { tiers, .. } | PanelStep::Cleared { tiers, .. } => {
+                tiers.iter().map(|line| String::from_utf8_lossy(line).into_owned()).collect()
+            }
+            _ => Vec::new(),
+        }
     }
 }

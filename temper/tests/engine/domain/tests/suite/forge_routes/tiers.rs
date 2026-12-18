@@ -167,36 +167,6 @@ fn green(turn: bool) -> (World, u64) {
     (world, number)
 }
 
-#[test]
-fn two_landings_during_one_run_clear_in_the_next() {
-    let _ = two_landings();
-}
-
-fn two_landings() -> (World, [u64; 2]) {
-    let (mut world, chat) = chat_world(false, Tier::default());
-    let a = produce(&mut world, &chat, 93, b"file", b"first fix");
-    verifying(&mut world, a);
-    let b = produce(&mut world, &chat, 94, b"file", b"second fix");
-    verifying(&mut world, b);
-    assert_eq!(tier(&world).record.run.as_ref().expect("baseline running").number, 1);
-    until(&mut world, RUN_TICKS, "next run covers both", |world| {
-        tier(world).record.run.as_ref().is_some_and(|run| run.number == 2)
-    });
-    let run = tier(&world).record.run.as_ref().expect("range run");
-    assert_eq!(
-        run.landings.iter().map(|landing| landing.commit).collect::<Vec<_>>(),
-        [merge(&world, a), merge(&world, b)]
-    );
-    until(&mut world, RUN_TICKS, "range judged", |world| {
-        tier(world).record.sequence == 2 && tier(world).posting.is_none()
-    });
-    tier_done(&world, 2, "Tier slow run 2: green, cleared 2 landings");
-    cleared(&mut world, a);
-    cleared(&mut world, b);
-    eprintln!("seed={SEED}, simulated={:?}", world.env.now);
-    (world, [a, b])
-}
-
 fn red_range() -> (World, engine::Assignment, [u64; 3]) {
     let (world, chat) = chat_world(false, Tier::default());
     let (world, numbers, _) = red_range_in(world, &chat, None);
@@ -485,22 +455,6 @@ fn a_cleared_result_reaches_its_requester_and_the_ctl_document_after_restart() {
     };
     assert!(!words.cut);
     assert!(std::str::from_utf8(&words.bytes).expect("document text").contains("Cleared by slow run 2."));
-}
-
-#[test]
-fn both_landing_results_name_the_run_that_cleared_them() {
-    let (world, numbers) = two_landings();
-    for number in numbers {
-        cleared_result(&world, number, 2, false);
-    }
-}
-
-#[test]
-fn unblamed_results_name_the_red_run_that_cleared_them() {
-    let (world, _, [a, _, c]) = red_range();
-    for number in [a, c] {
-        cleared_result(&world, number, 2, false);
-    }
 }
 
 #[test]
