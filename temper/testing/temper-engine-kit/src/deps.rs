@@ -6,6 +6,7 @@ use jig_domain_contract::ops::party::Amendment;
 use jig_domain_contract::ops::{Actor, Amending, Op};
 use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
 
@@ -55,5 +56,20 @@ impl D {
             }
         }
         panic!("the amendment of task {task} got no outcome");
+    }
+
+    /// The run of `task` that a script left unanswered (`Act::Wait`) reports, as a chat's does by default, and
+    /// the wait for it to settle: a task with a dependency still to be met is kept by it.
+    pub fn report_run(&mut self, task: u64) {
+        let row = live(&self.world, task);
+        let attempt = row.attempt;
+        let run = self.world.assigned[..self.agents.runs]
+            .iter()
+            .rev()
+            .find(|run| run.task == task && run.attempt == attempt)
+            .cloned()
+            .unwrap_or_else(|| panic!("task {task} has no run to report"));
+        self.finish(&run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() });
+        self.run_until_quiet();
     }
 }

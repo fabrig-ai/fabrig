@@ -91,6 +91,7 @@ mod a_held_change_goes_on_when_ci_turns_green;
 mod a_home_lands_its_ways_and_work_runs_by_them;
 mod a_home_rule_asks_for_review_on_land;
 mod a_home_rule_keeps_a_pull_for_each_goal_change;
+mod a_kept_run_goes_on_once_its_last_dependency_is_met;
 mod a_landed_change_cancels_its_live_resolution;
 mod a_landed_change_names_its_repair_and_landing_in_its_result;
 mod a_landed_change_to_the_document_reaches_the_next_run;
@@ -233,6 +234,7 @@ mod pasted_tokens_of_one_plain_user_connect_the_forge_as_that_user;
 mod queued_ci_past_the_runner_wait_holds_naming_the_runners;
 mod removing_a_follow_stops_its_work;
 mod removing_one_of_two_dependencies_keeps_the_other;
+mod removing_the_last_pending_dependency_resumes_a_kept_run;
 mod replacing_the_git_token_alone_reconnects_the_forge_as_the_same_user;
 mod replacing_the_key_of_a_connected_app_reconnects_it_with_its_installations;
 mod replacing_with_another_users_tokens_is_refused_naming_the_forges_bot;
@@ -246,6 +248,7 @@ mod two_direct_changes_land_in_one_turn;
 mod two_landings_during_one_run_are_cleared_by_the_next;
 mod two_live_repair_goals_refuse_a_third_until_one_ends;
 mod words_after_the_producer_ends_are_refused;
+mod words_sent_while_a_run_is_kept_reach_the_resumed_run;
 
 #[test]
 fn a_deployment_is_ready() {
