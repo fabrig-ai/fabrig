@@ -5,7 +5,7 @@ Provisional, 2026-10-30. What every agent working here must know, whatever its r
 Two files beside this one hold what some work needs; whoever does that work reads its file first:
 
 - **Code and tests:** writing, reviewing or planning code or tests follows `CODING.md`.
-- **Design:** writing or reviewing a design map in a tree's `docs/design/` follows `DESIGN.md`.
+- **Design:** writing or reviewing a map, a contract or an `unbuilt.md` in a tree's `docs/design/` follows `DESIGN.md`.
 
 ## 1. In one page
 
@@ -14,7 +14,7 @@ Two files beside this one hold what some work needs; whoever does that work read
 - **Dependencies point one way:** skein names none of smith, jig, temper or hearth; smith names neither jig nor temper; jig never names temper; hearth names skein alone, and nothing names hearth. A missing generic mechanism goes into skein before its smith, jig or hearth consumer. A gate step checks it.
 - **fabrig names no tool, machine, session or repository of whoever runs its development;** `tests/boundary/tests/repository/outward.rs` checks it.
 - **The code's rules are skein's:** `skein/docs/foundation/programming-model.md` and `testing-strategy.md`, section 1 first, a later section when the work touches it; `notes.md` beside them holds the reasons. Depart only with a reason written in the design or the commit.
-- **Design maps, code decides:** each tree's `docs/design/` describes the system at a high level: what each area is for, its main types and files, its invariants and open questions. Read the map of the area you work in. The code and its tests are the contract; code doesn't cite design documents by path or section, and a new piece of work needs no draft or status file.
+- **Design maps, code decides:** each tree's `docs/design/` holds maps: what each area is for, its ideas, invariants and edges, the decisions behind it, where it starts in the code, and its open questions. Read the tree's map and the map of each area you work in. A few documents are contracts and say so in their first line (wire and stored formats, published surfaces, trust and security, skein's foundation): they stay exact. Otherwise the code and its tests are the contract; code doesn't cite design documents by path or section, and new work writes no draft or status file (`DESIGN.md`).
 - **On a doubt, stop and ask**; never improvise across a boundary.
 
 ## 2. Security
