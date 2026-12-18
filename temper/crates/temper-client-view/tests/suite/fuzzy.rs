@@ -4,6 +4,8 @@ use jig_client::contract as c;
 use jig_client::output::{Line, lines};
 use skein_lib::{List, Rng};
 
+mod density;
+
 const SEEDS: u64 = 32;
 const CUTS_PER_STREAM: u32 = 4;
 const FRAGMENTS_PER_STREAM: u32 = 96;

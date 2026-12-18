@@ -39,13 +39,10 @@ mod tui;
 mod work;
 mod fuzzy {
     mod client;
-    mod density;
     mod how;
-    mod public_address;
     mod rail_and_work;
     mod tasks;
     mod team;
-    mod tell;
 }
 
 mod change_page;
