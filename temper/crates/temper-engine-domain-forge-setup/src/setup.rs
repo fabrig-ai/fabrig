@@ -244,10 +244,10 @@ pub enum Event {
         run: Token,
         result: Result<(), i32>,
     },
-    /// A start-time adoption of the routing's stopped.
-    LocalStopped {
+    /// The first repository the forge's start makes is set, or taken away.
+    LocalFirst {
         forge: u16,
-        stop: local::Stop,
+        first: Option<local::First>,
     },
     /// Time passes: links expire and what the forges are due starts.
     Tick,
@@ -341,10 +341,6 @@ pub enum Request {
     RemoveHandover {
         forge: u16,
         run: Token,
-    },
-    /// The start's Reconcile is kept: the first repository and the adoptions are the routing's.
-    AfterReconcile {
-        forge: u16,
     },
     /// A run's end no caller of the coordinator waits on: the root's, or the routing's own caller's.
     Setup {
@@ -479,7 +475,7 @@ pub struct Setup {
     now: Time,
 }
 
-const UNSERVED: &[u8] = b"setup host has no entry for this forge";
+pub(crate) const UNSERVED: &[u8] = b"setup host has no entry for this forge";
 const ENDED: &[u8] = b"forge ended";
 const BUSY: &[u8] = b"setup host: busy";
 const HOLDS_APP: &[u8] = b"forge holds App records; Forget before making a new App";
@@ -631,7 +627,7 @@ impl Setup {
             Event::LocalStarted { forge } => self.local_started(facts, forge, out),
             Event::HandoverRead { forge, run, result } => self.handover_read(forge, run, result),
             Event::HandoverRemoved { forge, run, result } => self.handover_removed(forge, run, result),
-            Event::LocalStopped { forge, stop } => self.local_stopped(facts, forge, stop, out),
+            Event::LocalFirst { forge, first } => self.local_first(forge, first),
             Event::Tick => self.tick(facts, out),
             Event::Forget { forge } => self.forget(forge),
         }
@@ -1151,12 +1147,16 @@ impl Setup {
                 return;
             }
         };
-        if kind == Kind::LocalTakeOver || kind == Kind::LocalReconcile {
+        if kind == Kind::LocalTakeOver || kind == Kind::LocalReconcile || kind == Kind::Adopt {
             self.local_done(token, number, &outcome, out);
             return;
         }
         if self.admin_run(token) {
             self.admin_done(token, number, outcome, out);
+            return;
+        }
+        if kind == Kind::LocalCreate {
+            self.local_done(token, number, &outcome, out);
             return;
         }
         if self.access_run(token) {
@@ -1272,12 +1272,16 @@ impl Setup {
             self.refused(facts, token, number, Box::from(ENDED), out);
             return;
         }
-        if kind == Kind::LocalTakeOver || kind == Kind::LocalReconcile {
+        if kind == Kind::LocalTakeOver || kind == Kind::LocalReconcile || kind == Kind::Adopt {
             self.local_run_stopped(facts, token, &failure, out);
             return;
         }
         if self.admin_run(token) {
             self.admin_stopped(facts, token, &failure, out);
+            return;
+        }
+        if kind == Kind::LocalCreate {
+            self.local_run_stopped(facts, token, &failure, out);
             return;
         }
         if self.access_run(token) {
@@ -1824,7 +1828,7 @@ pub fn full_words(figure: u32) -> Box<[u8]> {
     join(&parts)
 }
 
-fn join(parts: &[&[u8]]) -> Box<[u8]> {
+pub(crate) fn join(parts: &[&[u8]]) -> Box<[u8]> {
     let mut length = 0_usize;
     for part in parts {
         length = length.checked_add(part.len()).expect("bounded setup words");

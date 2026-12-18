@@ -46,15 +46,25 @@ pub(super) fn facts(engine: &Engine) -> Facts {
     }
 }
 
+/// The first repository of a forge's start is set, or taken away, outside any step of the engine.
+pub(super) fn local_first(
+    layer: &mut super::Layer,
+    forge: u16,
+    first: Option<temper_engine_domain_forge_setup::local::First>,
+) {
+    let facts = Facts { open: false, advancing: false, figure: layer.env.limits.runs, forges: Map::with_capacity(0) };
+    layer.core.step(layer.env.now, &facts, Event::LocalFirst { forge, first }, &mut Queue::with_capacity(0));
+}
+
 /// A forge with a start of its own is kept: the coordinator keeps the start, replacing the one it had.
 pub(super) fn local_kept(layer: &mut super::Layer, forge: u16, local: temper_engine_domain_forge_setup::local::Local) {
     let facts = Facts { open: false, advancing: false, figure: layer.env.limits.runs, forges: Map::with_capacity(0) };
     layer.core.step(layer.env.now, &facts, Event::LocalKept { forge, local }, &mut Queue::with_capacity(0));
 }
 
-/// What a forge's start reads, when its step is due: its records and the root's adoptions.
+/// What a forge's start reads, when its step is due or an adoption is pending: its records and the root's adoptions.
 fn local_fact(engine: &Engine, forge: u16) -> Option<LocalFact> {
-    if !engine.setup.core.local_due(forge) {
+    if !engine.setup.core.local_due(forge) && !engine.setup.core.local_adopting(forge) {
         return None;
     }
     let config = lifecycle::configured(engine, forge)?;
@@ -124,7 +134,7 @@ pub(super) fn tick(engine: &mut Engine, advancing: bool) {
     let wanted = advancing
         && engine.end.is_none()
         && (!engine.setup.core.installations().pending().is_empty()
-            || engine.setup.lifecycle.locals_due(&engine.setup.core, &engine.domain));
+            || engine.setup.lifecycle.locals_due(&engine.setup.core, engine.setup.env.limits.runs, &engine.domain));
     if !due && !wanted && !engine.setup.waiting_ready() {
         return;
     }
@@ -194,11 +204,6 @@ fn perform(engine: &mut Engine, request: Request) {
         Request::RemoveHandover { forge, run } => {
             if let Some(local) = engine.setup.lifecycle.local_mut(forge) {
                 local.removing = Some(run);
-            }
-        }
-        Request::AfterReconcile { forge } => {
-            if !lifecycle::create_local(engine, forge) {
-                lifecycle::adopt_local(engine, forge);
             }
         }
         Request::Forge(event) => {

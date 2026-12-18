@@ -218,7 +218,13 @@ impl Runtime {
         entry: &setup::Entry,
         address: skein_io::Addr,
         restored: bool,
+        string_bytes: u32,
     ) -> (lifecycle::Local, local::Local) {
+        let limits = {
+            let mut limits = self.limits.setup.plan();
+            limits.repositories = self.limits.forge.client.repositories;
+            limits
+        };
         let start = local::Local {
             source: if record.mode == domain::Mode::Managed { local::Source::Managed } else { local::Source::Prepared },
             // A newly asked owned group is prepared only at the box's started.
@@ -237,6 +243,12 @@ impl Runtime {
             },
             handover: None,
             file: local::FileStep::Idle,
+            first: first(record.number, record.first.as_ref(), &limits, string_bytes),
+            repositories: match &entry.mode {
+                setup::Mode::Fake(fake) => skein_lib::len_u64(fake.repositories.len()),
+                setup::Mode::Owned(_) | setup::Mode::Managed { .. } => 0,
+            },
+            adopting: None,
             trigger: if record.mode == domain::Mode::Fake {
                 local::Trigger::StartFake
             } else if record.asked {
@@ -246,21 +258,12 @@ impl Runtime {
             },
         };
         let config = lifecycle::Local {
-            first: intent(record.first.as_ref()),
             first_source: if record.first.is_some() {
                 lifecycle::IntentSource::Record
             } else {
                 lifecycle::IntentSource::Request
             },
-            repositories: match &entry.mode {
-                setup::Mode::Fake(fake) => skein_lib::len_u64(fake.repositories.len()),
-                setup::Mode::Owned(_) | setup::Mode::Managed { .. } => 0,
-            },
-            limits: {
-                let mut limits = self.limits.setup.plan();
-                limits.repositories = self.limits.forge.client.repositories;
-                limits
-            },
+            limits,
             webhooks: self.listener(record.mode, address).is_some(),
             bot_login: record.bot.login.clone(),
             identity: crate::settings::Identity {
@@ -293,15 +296,15 @@ fn direct(source: &crate::settings::Forge) -> Option<core::net::SocketAddr> {
         }
     }
 }
-fn intent(first: Option<&domain::FirstIntent>) -> Option<lifecycle::Intent> {
+/// The first repository a record's intent asks for, built and checked.
+fn first(
+    forge: u16,
+    first: Option<&domain::FirstIntent>,
+    limits: &skein_forge_setup::limits::Limits,
+    string_bytes: u32,
+) -> Option<local::First> {
     match first {
-        Some(domain::FirstIntent::Empty(first)) => Some(lifecycle::Intent {
-            playground: first.playground,
-            sample: first.sample,
-            org: first.org.clone(),
-            repository: first.repository.clone(),
-            label: first.label.clone(),
-        }),
+        Some(domain::FirstIntent::Empty(intent)) => Some(lifecycle::first_of(forge, intent, limits, string_bytes)),
         Some(domain::FirstIntent::Copies { .. } | domain::FirstIntent::Nothing) | None => None,
     }
 }
@@ -333,9 +336,13 @@ pub(super) fn keep_layer(
         host::Kind::Forgejo(_) => {}
     }
     let local = match entry {
-        Some(entry) if !document => {
-            Some(runtime.local(record, &entry, forge.address, layer.lifecycle.startup_restored()))
-        }
+        Some(entry) if !document => Some(runtime.local(
+            record,
+            &entry,
+            forge.address,
+            layer.lifecycle.startup_restored(),
+            layer.env.limits.string_bytes,
+        )),
         Some(_) | None => None,
     };
     if let Some(served) = layer.served.get(&record.number)
@@ -382,8 +389,9 @@ pub(super) fn keep_layer(
         && local.first_source == lifecycle::IntentSource::Request
         && record.first.is_some()
     {
-        local.first = intent(record.first.as_ref());
+        let made = first(record.number, record.first.as_ref(), &local.limits, layer.env.limits.string_bytes);
         local.first_source = lifecycle::IntentSource::Record;
+        super::coordinator::local_first(layer, record.number, made);
     }
     if !layer.lifecycle.reconcile.contains_key(&record.number) {
         match local {

@@ -3,6 +3,7 @@ use crate::tests::fixtures;
 use skein_fake_forge_forgejo as fake;
 use skein_lib::List;
 use temper_forge_setup::{place::Place, setup::Mode, spec};
+use temper_protocol_records::{self as records, Item};
 use tests::{Face, load_records, start, terminal};
 
 // The existing setup stream face also speaks to the scope-enforcing peer.
@@ -42,30 +43,14 @@ impl Face {
     }
 }
 
-fn start_adoption(
-    service: &mut crate::Service,
-    repository: core::num::NonZeroU64,
-    token: Secret,
-    access: skein_forge_connection::Access,
-) {
-    // Match settings::prepare's files adoption, retaining access until the last Adopt completes.
+fn start_adoption(service: &mut crate::Service, repository: core::num::NonZeroU64, token: Secret) {
+    // The adoption reads the admin's token from the kept records.
     // The sequential fake-start helpers use repositories 1 and 2; this scope fixture targets 7.
-    service
-        .engine
-        .as_mut()
-        .expect("engine")
-        .setup
-        .lifecycle
-        .adoptions
-        .insert(
-            1,
-            lifecycle::Adoption {
-                next: repository,
-                repositories: repository.get(),
-                files: Some(lifecycle::AdoptionFiles { admin_token: token, access }),
-            },
-        )
-        .unwrap();
+    service.engine.as_mut().expect("engine").forge_records.rows.push(
+        records::number(1, Item::AdminToken),
+        Secret::new(records::encode(Item::AdminToken, token.expose()).unwrap().into_boxed_slice()),
+        4096,
+    );
     start(service, 1, host::Plan::Adopt { forge: 1, repository: host::Repository::Id(repository) });
 }
 
@@ -97,11 +82,6 @@ fn preparations_four_scopes_grant_adopt_and_without_repository_it_is_refused_at_
         }
         config.setup = Box::new([]);
         fixtures::fill_files(&mut config);
-        let access = skein_forge_connection::Access {
-            credential: skein_forge::credential::Credential::Token(Secret::new(fixtures::FORGE_TOKEN.into())),
-            user: 42,
-            webhook_secret: None,
-        };
         let mut service =
             fixtures::configured_service(config, &fixtures::seeds(), None, fixtures::forge_runtime()).unwrap();
         fixtures::replace_store(&mut service, fixtures::records_store());
@@ -149,7 +129,7 @@ fn preparations_four_scopes_grant_adopt_and_without_repository_it_is_refused_at_
         let token = Secret::new(b"0123456789abcdef0123456789abcdef01234567".as_slice().into());
         forge.setup_mut().token(admin, b"prepared", scopes.as_slice(), token.clone());
         let repository = core::num::NonZeroU64::new(7).unwrap();
-        start_adoption(&mut service, repository, token, access);
+        start_adoption(&mut service, repository, token);
         let mut face = Face::new();
         for _ in 0_u32..if without_repository { 2 } else { 4 } {
             face.forge_reply(&mut service, &mut forge, &env);

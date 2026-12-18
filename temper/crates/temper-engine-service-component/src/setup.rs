@@ -91,12 +91,12 @@ impl Layer {
                 local.path =
                     temper_forge_setup::place::Place { directory: setup.entry.directory.clone(), user: Box::new([]) }
                         .path(temper_forge_setup::place::File::AdminToken);
-                if let temper_forge_setup::setup::Mode::Fake(fake) = &setup.entry.mode {
-                    local.repositories = skein_lib::len_u64(fake.repositories.len());
-                }
             }
             if let Some(start) = self.core.local_mut(setup.entry.forge) {
                 start.handover = setup.handover.clone();
+                if let temper_forge_setup::setup::Mode::Fake(fake) = &setup.entry.mode {
+                    start.repositories = skein_lib::len_u64(fake.repositories.len());
+                }
                 if let temper_forge_setup::setup::Mode::Fake(_) = setup.entry.mode {
                     start.trigger = temper_engine_domain_forge_setup::local::Trigger::Start;
                 }
@@ -259,7 +259,6 @@ impl Layer {
             return;
         }
         self.closing = true;
-        self.lifecycle.adoptions = Map::with_capacity(self.env.limits.forges);
         self.lifecycle.reconcile = Map::with_capacity(self.env.limits.forges);
         let mut forges = skein_lib::List::with_capacity(self.served.len().saturating_add(self.unserved.len()));
         for (forge, _) in &self.served {
@@ -791,20 +790,9 @@ fn read_item(
         return None;
     }
     let item = item_record(item).expect("record item");
-    let files = match engine.setup.lifecycle.adoptions.get(&forge) {
-        Some(adoption) => adoption.files.as_ref(),
+    let value = match engine.forge_records.rows.forge(forge) {
+        Some(rows) => rows.get(item).ok(),
         None => None,
-    };
-    let value = match (files, item) {
-        (Some(adoption), Item::AdminToken) => Some(adoption.admin_token.expose()),
-        (Some(adoption), Item::WebhookSecret) => match &adoption.access.webhook_secret {
-            Some(secret) => Some(secret.expose()),
-            None => None,
-        },
-        _ => match engine.forge_records.rows.forge(forge) {
-            Some(rows) => rows.get(item).ok(),
-            None => None,
-        },
     };
     match value {
         Some(bytes) => Some(Secret::new(Box::from(bytes))),

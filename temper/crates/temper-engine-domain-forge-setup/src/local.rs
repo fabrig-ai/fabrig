@@ -1,15 +1,19 @@
 //! The start of an owned, managed or fake Forgejo: the handover file, `TakeOver`, Reconcile from the kept records and
-//! the Origin keep, then the hand back to the routing for the first repository and the adoptions.
+//! the Origin keep, then the first repository and the adoptions of the fake's seeded repositories, then the connect.
 //!
 //! The coordinator keeps a `Local` for each such forge and steps it on the routing's events: the box's start, the
 //! file's read and removal, the host's runs and the keeps. The routing keeps the configuration (the handover's path,
 //! the limits, the identity) and the shell's file calls; it reads the records into `LocalFact` before each step.
-use crate::runs::{Extra, Kind, Run};
-use crate::setup::{Facts, Forge, Keep, Note, Plan, Request, Setup, bounded_reason, flag, full_words};
+use crate::runs::{Extra, Kind, Names, Run};
+use crate::setup::{
+    Facts, Forge, Keep, Note, Plan, Request, Setup, UNSERVED, bounded_reason, failure_text, flag, full_words, join,
+};
 use alloc::boxed::Box;
+use core::num::NonZeroU64;
 use skein_forge_setup::host;
 use skein_forge_setup::reconcile::{Failure, Outcome, Stage, Why};
 use skein_lib::{List, Queue, Secret, Token};
+use temper_engine_domain_boundary::{SetupEnd, SetupOutcome};
 use temper_engine_domain_forge_vocabulary as forge;
 use temper_engine_domain_forge_vocabulary::{Connection, ForgeFull, ForgeTable, PersonAnswer};
 use temper_protocol_records::Item;
@@ -78,6 +82,15 @@ impl FileStep {
     }
 }
 
+/// The first repository a start makes once its Origin is kept: the `Create` the routing built and checked, and the
+/// names its words use.
+#[derive(Debug)]
+pub struct First {
+    pub plan: host::Plan,
+    pub org: Box<[u8]>,
+    pub repository: Box<[u8]>,
+}
+
 /// One forge's start.
 #[derive(Debug)]
 pub struct Local {
@@ -90,6 +103,13 @@ pub struct Local {
     /// The admin's token the file held, until `TakeOver` is started with it.
     pub handover: Option<Secret>,
     pub file: FileStep,
+    /// The first repository to make, until its `Create` is started.
+    pub first: Option<First>,
+    /// The fake's seeded repositories, counted from 1.
+    pub repositories: u64,
+    /// The repository an adoption is at: the next to look for, or the one whose `Adopt` runs. None when no adoption
+    /// is pending.
+    pub adopting: Option<u64>,
 }
 
 /// What the forge's admin record is.
@@ -147,8 +167,30 @@ impl Setup {
         }
     }
 
+    /// A start-time adoption is pending, which reads the root's adopted ids on every tick.
+    #[must_use]
+    pub fn local_adopting(&self, forge: u16) -> bool {
+        match self.locals.get(&forge) {
+            Some(local) => local.adopting.is_some(),
+            None => false,
+        }
+    }
+
+    /// A pending adoption can start its next repository: the forge is free and the table has room.
+    #[must_use]
+    pub fn local_adoption_due(&self, forge: u16, figure: u32) -> bool {
+        self.local_adopting(forge) && !self.busy(forge) && self.runs.full(figure).is_none()
+    }
+
     pub(crate) fn local_kept(&mut self, forge: u16, local: Local) {
         self.locals.insert(forge, local).expect("one start per forge");
+    }
+
+    /// The first repository the start makes is set, or taken away.
+    pub(crate) fn local_first(&mut self, forge: u16, first: Option<First>) {
+        if let Some(local) = self.locals.get_mut(&forge) {
+            local.first = first;
+        }
     }
 
     pub(crate) fn restored(&mut self) {
@@ -196,7 +238,7 @@ impl Setup {
         connection(facts, forge, Connection::Connecting, out);
     }
 
-    /// A stop the routing found: a start-time adoption's.
+    /// A start stopped: the person hears why, and the forge's connection says so.
     pub(crate) fn local_stopped(&mut self, facts: &Facts, forge: u16, stop: Stop, out: &mut Queue<Request>) {
         let Some(local) = self.locals.get_mut(&forge) else { return };
         local.handover = None;
@@ -258,7 +300,7 @@ impl Setup {
         }
     }
 
-    /// What the forges' starts are due, one forge at a time, while there is room to say it.
+    /// What the forges' starts and adoptions are due, one forge at a time, while there is room to say it.
     pub(crate) fn tick_locals(&mut self, facts: &Facts, out: &mut Queue<Request>) {
         for (number, fact) in &facts.forges {
             if fact.ended || out.room() < 4 || !self.locals.contains_key(number) {
@@ -266,6 +308,7 @@ impl Setup {
             }
             if !self.file_answer(facts, *number, out) {
                 self.start_pending(facts, *number, out);
+                self.adopt_next(facts, *number, out);
             }
         }
     }
@@ -288,7 +331,7 @@ impl Setup {
                 }
                 local.handover = value;
                 if after_reconcile && local.handover.is_none() {
-                    out.push(Request::AfterReconcile { forge });
+                    self.after_reconcile(facts, forge, out);
                 } else {
                     self.start_local(facts, forge, out);
                 }
@@ -421,13 +464,31 @@ impl Setup {
         out.push(Request::Note(Note::ForgeNotConnected { number: forge, why }));
     }
 
-    /// A start's run is done: `TakeOver` goes on to the removal of the file, Reconcile to the Origin's keep.
+    /// A start's run is done: `TakeOver` goes on to the removal of the file, Reconcile to the Origin's keep, Create to
+    /// the adoptions, an Adopt to the next repository or the connect.
     pub(crate) fn local_done(&mut self, token: Token, forge: u16, outcome: &Outcome, out: &mut Queue<Request>) {
         let run = self.runs.get_mut(&token).expect("local run lives");
         if run.kind == Kind::LocalTakeOver {
             run.kind = Kind::LocalRemoval;
             self.locals.get_mut(&forge).expect("local takeover").file = FileStep::Removing { run: token };
             out.push(Request::RemoveHandover { forge, run: token });
+            return;
+        }
+        if run.kind == Kind::LocalCreate {
+            self.runs.remove(&token).expect("created run");
+            let Outcome::Created { id, .. } = outcome else { unreachable!("Create returns its repository") };
+            out.push(Request::Forge(Box::new(forge::Event::FirstMade { forge, id: id.get() })));
+            self.begin_adoption(forge, out);
+            return;
+        }
+        if run.kind == Kind::Adopt {
+            let run = self.runs.remove(&token).expect("adopted run");
+            if run.internal {
+                self.adoption_done(forge, out);
+            } else {
+                // An adoption the root asked for ends for the root, not for the start.
+                out.push(Request::Setup { run: token, end: SetupEnd::Done { forge, outcome: SetupOutcome::Done } });
+            }
             return;
         }
         run.kind = Kind::LocalConnect;
@@ -443,7 +504,8 @@ impl Setup {
         out.push(Request::Keep { keep, forge, item: Item::Origin, bytes });
     }
 
-    /// A start's run stopped: the person hears which plan, and where.
+    /// A start's run stopped: the person hears which plan, and where. A Create's stop also tells the root the first
+    /// repository failed.
     pub(crate) fn local_run_stopped(
         &mut self,
         facts: &Facts,
@@ -452,13 +514,32 @@ impl Setup {
         out: &mut Queue<Request>,
     ) {
         let run = self.runs.remove(&token).expect("local run lives");
-        let plan = if run.kind == Kind::LocalTakeOver { Plan::TakeOver } else { Plan::Reconcile };
+        if run.kind == Kind::LocalCreate {
+            let names = run.extra.first.expect("Create retains the admitted names");
+            create_stopped(facts, run.forge, &names, failure, out);
+            return;
+        }
+        let plan = if run.kind == Kind::Adopt {
+            if !run.internal {
+                let reason = failure_text(failure);
+                out.push(Request::Setup { run: token, end: SetupEnd::Stopped { forge: failure.forge, reason } });
+                return;
+            }
+            if let Some(local) = self.locals.get_mut(&run.forge) {
+                local.adopting = None;
+            }
+            Plan::Adopt
+        } else if run.kind == Kind::LocalTakeOver {
+            Plan::TakeOver
+        } else {
+            Plan::Reconcile
+        };
         let stop = Stop::Stopped { plan, stage: failure.step, why: failure.why };
         self.local_stopped(facts, run.forge, stop, out);
     }
 
     /// The Origin of a start's Reconcile is kept: the file is read once more when the box asked for it, else the
-    /// routing goes on with the first repository and the adoptions.
+    /// first repository and the adoptions go on.
     pub(crate) fn local_origin_kept(&mut self, facts: &Facts, forge: u16, run: Token, out: &mut Queue<Request>) {
         if !self.runs.contains_key(&run) {
             return;
@@ -477,9 +558,116 @@ impl Setup {
         if again {
             self.read_handover(forge, out);
         } else {
-            out.push(Request::AfterReconcile { forge });
+            self.after_reconcile(facts, forge, out);
         }
     }
+
+    /// The start's Reconcile is behind it: the first repository is made, if one is set, else the adoptions begin.
+    fn after_reconcile(&mut self, facts: &Facts, forge: u16, out: &mut Queue<Request>) {
+        if !flag(facts.forges.get(&forge), |fact: &Forge| !fact.ended) {
+            return;
+        }
+        let Some(local) = self.locals.get(&forge) else { return };
+        if local.first.is_none() {
+            self.begin_adoption(forge, out);
+            return;
+        }
+        if let Some(figure) = self.runs.full(facts.figure) {
+            let full = ForgeFull { table: ForgeTable::SetupRuns, figure };
+            self.local_stopped(facts, forge, Stop::Full(full), out);
+            return;
+        }
+        let Some(first) = self.locals.get_mut(&forge).expect("local start").first.take() else { return };
+        let run = self.name();
+        let names = Names { org: first.org, repository: first.repository };
+        let extra = Extra { making: None, words: None, first: Some(names), previous: Connection::NotConnected };
+        self.runs.insert(run, Run { forge, kind: Kind::LocalCreate, internal: true, extra }).expect("room checked");
+        out.push(Request::Run { run, plan: first.plan });
+    }
+
+    /// The adoptions begin at the first repository, or the forge connects when it has none.
+    fn begin_adoption(&mut self, forge: u16, out: &mut Queue<Request>) {
+        let Some(local) = self.locals.get_mut(&forge) else { return };
+        if local.repositories == 0 {
+            out.push(Request::ConnectLocal { forge });
+        } else {
+            local.adopting = Some(1);
+        }
+    }
+
+    /// An Adopt is done: the next repository waits for the tick, the last one connects the forge.
+    fn adoption_done(&mut self, forge: u16, out: &mut Queue<Request>) {
+        let Some(local) = self.locals.get_mut(&forge) else { return };
+        match local.adopting {
+            Some(id) if id < local.repositories => local.adopting = id.checked_add(1),
+            Some(_) => {
+                local.adopting = None;
+                out.push(Request::ConnectLocal { forge });
+            }
+            None => {}
+        }
+    }
+
+    /// The next repository the root has not adopted is adopted, when the forge is free and the table has room; none
+    /// left connects the forge.
+    fn adopt_next(&mut self, facts: &Facts, forge: u16, out: &mut Queue<Request>) {
+        let Some(local) = self.locals.get(&forge) else { return };
+        let (Some(from), repositories) = (local.adopting, local.repositories) else { return };
+        if self.busy(forge) || self.runs.full(facts.figure).is_some() {
+            return;
+        }
+        let Some(fact) = facts.forges.get(&forge) else { return };
+        let Some(read) = &fact.local else { return };
+        let mut next = None;
+        for id in from..=repositories {
+            if !read.adopted.contains(&id) {
+                next = NonZeroU64::new(id);
+                break;
+            }
+        }
+        let Some(id) = next else {
+            self.locals.get_mut(&forge).expect("local start").adopting = None;
+            out.push(Request::ConnectLocal { forge });
+            return;
+        };
+        let run = self.name();
+        let local = self.locals.get_mut(&forge).expect("local start");
+        if !fact.served {
+            local.adopting = None;
+            let end = SetupEnd::Stopped { forge, reason: Box::from(UNSERVED) };
+            out.push(Request::Setup { run, end });
+            return;
+        }
+        local.adopting = Some(id.get());
+        let active = Run { forge, kind: Kind::Adopt, internal: true, extra: Extra::found(Connection::NotConnected) };
+        self.runs.insert(run, active).expect("admitted adoption");
+        let plan = host::Plan::Adopt { forge, repository: host::Repository::Id(id) };
+        out.push(Request::Run { run, plan });
+    }
+}
+
+/// The first repository's Create stopped: the root hears where, the person hears what was being made.
+#[expect(clippy::disallowed_macros, reason = "closed credential-free Create diagnostic")]
+fn create_stopped(facts: &Facts, forge: u16, names: &Names, failure: &Failure, out: &mut Queue<Request>) {
+    let step = match failure.step {
+        Stage::Admin => forge::CreateStep::Admin,
+        Stage::Org => forge::CreateStep::Org,
+        Stage::Repository => forge::CreateStep::Repository,
+        Stage::File => forge::CreateStep::File,
+        Stage::Bot | Stage::Token | Stage::App | Stage::Installation | Stage::Person | Stage::State => {
+            unreachable!("host Create stopped outside its stages")
+        }
+    };
+    let suffix = alloc::format!(": {:?} ({:?})", failure.step, failure.why);
+    let why = join(&[b"making ", &names.org, b"/", &names.repository, suffix.as_bytes()]);
+    out.push(Request::Forge(Box::new(forge::Event::FirstFailed { forge, step })));
+    out.push(Request::Note(Note::ForgeSetupStopped {
+        number: forge,
+        plan: Plan::Create,
+        stage: failure.step,
+        why: failure.why,
+    }));
+    connection(facts, forge, Connection::SetUpFailed { why: bounded_reason(&why) }, out);
 }
 
 /// The forge's connection, when the forge is configured and has not ended.

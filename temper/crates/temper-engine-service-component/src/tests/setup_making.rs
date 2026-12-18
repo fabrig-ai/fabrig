@@ -477,21 +477,13 @@ fn a_long_copy_holds_a_restart_and_adoptions() {
     let mut service = host_with_local(true);
     let token = begin_row(&mut service, copy());
     let engine = service.engine.as_mut().unwrap();
-    engine
-        .setup
-        .lifecycle
-        .adoptions
-        .insert(
-            FORGE,
-            lifecycle::Adoption { next: core::num::NonZeroU64::new(1).unwrap(), repositories: 1, files: None },
-        )
-        .unwrap();
+    engine.setup.core.local_mut(FORGE).unwrap().adopting = Some(1);
     lifecycle::started(engine, FORGE);
     lifecycle::advance(engine);
     assert_eq!(engine.setup.core.runs().len(), WRITERS);
     assert_eq!(engine.setup.core.runs().get(&token).unwrap().kind, Kind::Making);
     assert!(engine.setup.core.local(FORGE).unwrap().pending, "restart and reconcile stay pending");
-    assert!(engine.setup.lifecycle.adoptions.contains_key(&FORGE));
+    assert!(engine.setup.core.local_adopting(FORGE));
     assert!(lifecycle::take_read(engine).is_none(), "the restart cannot read its handover beside a copy");
     assert!(!engine.setup.lifecycle_ready(engine), "pending work sleeps until the copy ends");
 }

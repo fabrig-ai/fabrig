@@ -1368,7 +1368,7 @@ fn restored_deferred_intents_have_no_create_to_run() {
             insert_runtime_forge(engine, &record);
             keep(engine, &record);
             let local = engine.setup.lifecycle.local(2).unwrap();
-            assert!(local.first.is_none());
+            assert!(engine.setup.core.local(2).unwrap().first.is_none());
             assert_eq!(local.first_source, lifecycle::IntentSource::Record);
         }
     }
