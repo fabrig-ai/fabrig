@@ -14,6 +14,7 @@ use skein_forge_setup::{
     host::Plan,
     item::{self, Bounds, Item},
     plan::{Event, Need},
+    reconcile::{self as forgejo_reconcile, Reconcile as ForgejoReconcile},
 };
 use skein_lib::Queue;
 
@@ -29,6 +30,8 @@ pub(crate) enum Machine {
     Reachable(Reachable),
     /// A Forgejo's Check.
     Check(Check),
+    /// A Forgejo's Reconcile.
+    ForgejoReconcile(Box<ForgejoReconcile>),
 }
 impl Machine {
     pub(crate) fn step(&mut self, event: Event, out: &mut Queue<Need>) {
@@ -41,6 +44,7 @@ impl Machine {
             Self::Reconcile(machine) => reconcile::step(machine, event, out),
             Self::Reachable(machine) => reachable::step(machine, event, out),
             Self::Check(machine) => forgejo_check::step(machine, event, out),
+            Self::ForgejoReconcile(machine) => forgejo_reconcile::step(machine, event, out),
         }
     }
 }

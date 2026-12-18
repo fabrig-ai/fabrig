@@ -78,10 +78,3 @@ fn check_is_unexpected_on_a_github_forge() {
     let mut world = World::new();
     assert_eq!(stopped(check(&mut world)), fail(Stage::App, b"check", Why::Unexpected));
 }
-
-#[test]
-fn a_forgejo_forge_plays_no_other_plan_yet() {
-    let mut world = world();
-    let failure = stopped(world.play(Plan::Reconcile { forge: FORGE, adopted: Box::new([]) }));
-    assert_eq!(failure, fail(Stage::Admin, b"kit-admin", Why::Unexpected));
-}

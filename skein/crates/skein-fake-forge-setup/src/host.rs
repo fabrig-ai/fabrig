@@ -17,6 +17,7 @@ use skein_forge_setup::{
     host::{self, Answer, Event, Forge, Plan, Request},
     item::{self, Bounds},
     plan::{self, Failure, Need as Planned, Stage, Why},
+    reconcile::Reconcile as ForgejoReconcile,
 };
 use skein_lib::{Env, List, Map, Queue, Rng, Secret, Time, Token, bytes};
 
@@ -127,12 +128,7 @@ impl FakeHost {
     }
 
     fn fill(&mut self, out: &mut [u8]) {
-        for chunk in out.chunks_mut(8) {
-            let drawn = self.rng.next_u64().to_le_bytes();
-            for (byte, from) in chunk.iter_mut().zip(drawn) {
-                *byte = from;
-            }
-        }
+        replies::fill(&mut self.rng, out);
     }
 
     #[expect(clippy::manual_find, reason = "step code uses explicit traversal instead of closures")]
@@ -242,7 +238,8 @@ impl FakeHost {
         busy
     }
 
-    /// A Forgejo forge's plan: its Check is played; any other stops `Unexpected` at its admin.
+    /// A Forgejo forge's plan: its Check and its Reconcile with nothing adopted are played; any
+    /// other stops `Unexpected` at its admin.
     fn start_forgejo(
         &mut self,
         env: &Env<host::Limits>,
@@ -254,19 +251,47 @@ impl FakeHost {
     ) {
         let number = plan_forge(&plan);
         let name = run::name(&plan);
-        let Plan::Check { forge } = plan else {
-            let failure = Failure { forge: number, step: Stage::Admin, subject, why: Why::Unexpected };
-            up.push(Event::Stop { run: token, failure });
-            return;
-        };
         let writes = run::writes(&plan);
+        let unexpected = Failure { forge: number, step: Stage::Admin, subject: subject.clone(), why: Why::Unexpected };
+        let machine = match plan {
+            Plan::Check { forge } => Machine::Check(Check::new(forge)),
+            Plan::Reconcile { adopted, .. } if adopted.is_empty() => {
+                let made = match forgejo_of(self.configured(number)) {
+                    Some(given) => {
+                        let mut given = given.clone();
+                        given.adopted = adopted;
+                        ForgejoReconcile::new(&given).ok()
+                    }
+                    None => None,
+                };
+                let Some(machine) = made else {
+                    up.push(Event::Stop { run: token, failure: unexpected });
+                    return;
+                };
+                Machine::ForgejoReconcile(Box::new(machine))
+            }
+            Plan::Reconcile { .. }
+            | Plan::TakeOver { .. }
+            | Plan::Adopt { .. }
+            | Plan::Create { .. }
+            | Plan::Copy { .. }
+            | Plan::Reachable { .. }
+            | Plan::WelcomeRepository { .. }
+            | Plan::Manifest { .. }
+            | Plan::Convert { .. }
+            | Plan::Paste { .. }
+            | Plan::Install { .. }
+            | Plan::Accept { .. } => {
+                up.push(Event::Stop { run: token, failure: unexpected });
+                return;
+            }
+        };
         if self.busy(number, writes) {
             let failure = Failure { forge: number, step: Stage::Admin, subject, why: Why::Busy };
             up.push(Event::Stop { run: token, failure });
             return;
         }
         let bounds = Bounds { token_bytes: env.limits.token_bytes, name_bytes: 0, key_bytes: 0, installations: 0 };
-        let machine = Machine::Check(Check::new(forge));
         let run = Run { forge: number, writes, name, machine, owner: None, bounds, welcome: false, drawn: None };
         self.runs.insert(token, run).expect("a free run slot");
         self.advance(env, domain, token, plan::Event::Begin, up);
@@ -430,7 +455,9 @@ impl FakeHost {
                             let mut peer = Peer { domain, codes: &mut self.codes, now: env.now, wall: env.wall };
                             peer.answer(request, &auth, live.welcome)
                         }
-                        skein_forge_setup::call::Call::Forgejo(request) => replies::forgejo(domain, &request, &auth),
+                        skein_forge_setup::call::Call::Forgejo(request) => {
+                            replies::forgejo(domain, &mut self.rng, &request, &auth)
+                        }
                     };
                     event = plan::Event::Reply(reply);
                 }
@@ -457,6 +484,13 @@ impl FakeHost {
 
     fn keep(&mut self, token: Token, live: Run) {
         let _previous = self.runs.insert(token, live).expect("the run's own slot");
+    }
+}
+
+fn forgejo_of(forge: Option<&Forge>) -> Option<&skein_forge_setup::given::Given> {
+    match forge {
+        Some(forge) => forge.forgejo(),
+        None => None,
     }
 }
 

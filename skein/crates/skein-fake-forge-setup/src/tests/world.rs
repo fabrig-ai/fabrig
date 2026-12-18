@@ -155,11 +155,17 @@ impl World {
     /// The world with a Forgejo as forge 4, and the users `ann` (1), `root` (2, an administrator)
     /// and `bob` (3), each with the tokens of their name and an `-api` or `-git` ending.
     pub(crate) fn forgejo() -> Self {
-        let mut world = Self::with_forge(forge_of(Kind::Forgejo(forgejo_given(FORGE))));
-        fake::users::enable(&mut world.domain, fake::users::Limits { users: 4, tokens: 8, name_bytes: 32 })
+        let users = [(b"ann".as_slice(), false), (b"root", true), (b"bob", false)];
+        Self::forgejo_as(forgejo_given(FORGE), &users)
+    }
+    /// The world with a Forgejo of this given as forge 4, and these users in order, each with
+    /// the tokens of their name and an `-api` or `-git` ending.
+    pub(crate) fn forgejo_as(given: Forgejo, users: &[(&[u8], bool)]) -> Self {
+        let mut world = Self::with_forge(forge_of(Kind::Forgejo(given)));
+        fake::users::enable(&mut world.domain, fake::users::Limits { users: 4, tokens: 8, orgs: 4, name_bytes: 32 })
             .expect("users");
-        for (login, admin) in [(b"ann".as_slice(), false), (b"root", true), (b"bob", false)] {
-            let id = fake::users::user(&mut world.domain, login, admin).expect("a user");
+        for (login, admin) in users {
+            let id = fake::users::user(&mut world.domain, login, *admin).expect("a user");
             for kind in [b"api".as_slice(), b"git"] {
                 let secret = skein_lib::bytes::concat(&[login, b"-", kind]);
                 fake::users::token(&mut world.domain, id, kind, &secret).expect("a token");
