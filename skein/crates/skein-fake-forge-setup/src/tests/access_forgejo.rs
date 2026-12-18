@@ -267,9 +267,10 @@ fn a_plain_user_sees_what_it_can_read_and_administers_what_it_owns_or_is_given()
     let mut world = world(true);
     fake::grant(&mut world.domain, b"bob/lib", ANN, Permission::Read);
     let mut rng = Rng::new(1);
+    let env = world.env.with(world.config.clone());
     let mut ask = |request: Request, token: &[u8]| {
         let auth = Auth::Token(Secret::new(token.into()));
-        crate::replies::forgejo(&mut world.domain, &mut rng, &request, &auth)
+        crate::replies::forgejo(&mut world.domain, &env, &mut rng, &request, &auth)
     };
     let at = |owner: &[u8], name: &[u8]| Repo { owner: owner.into(), name: name.into() };
     let hook = HookSpec {
@@ -328,11 +329,12 @@ fn hooks_are_listed_as_paged() {
         fake::users::repository_hook(&mut world.domain, id, &url, b"s", &[], true).expect("a hook");
     }
     let mut rng = Rng::new(1);
+    let env = world.env.with(world.config.clone());
     let auth = Auth::Token(Secret::new(b"root-api".as_slice().into()));
     let mut list = |page: u32, limit: u32| {
         let at = Repo { owner: b"ann".as_slice().into(), name: b"app".as_slice().into() };
         let request = Request::RepoHooks { at, page: Page { page: Some(page), limit: Some(limit) } };
-        let reply = crate::replies::forgejo(&mut world.domain, &mut rng, &request, &auth);
+        let reply = crate::replies::forgejo(&mut world.domain, &env, &mut rng, &request, &auth);
         let Reply::Rows(rows) = reply else { panic!("expected rows, got {reply:?}") };
         rows.len()
     };

@@ -193,17 +193,11 @@ fn a_check_with_the_written_tokens_names_the_bot() {
 }
 
 #[test]
-fn a_forgejo_forge_plays_no_create_take_over_or_copy_yet() {
+fn a_forgejo_forge_plays_no_take_over_or_copy_yet() {
     let mut world = world();
     let admin = fail(Stage::Admin, b"kit-admin", Why::Unexpected);
     let plans = [
         Plan::TakeOver { forge: FORGE, admin_token: Secret::new(b"root-api".as_slice().into()) },
-        Plan::Create {
-            forge: FORGE,
-            org: b"acme".as_slice().into(),
-            repository: b"app".as_slice().into(),
-            files: Box::new([]),
-        },
         Plan::Copy {
             forge: FORGE,
             org: b"acme".as_slice().into(),
@@ -225,9 +219,10 @@ fn every_request_checks_its_caller_as_forgejo_does() {
     use skein_forge_setup::plan::Reply;
     let mut world = world();
     let mut rng = skein_lib::Rng::new(1);
+    let env = world.env.with(world.config.clone());
     let mut ask = |request: Request, token: &[u8]| {
         let auth = Auth::Token(Secret::new(token.into()));
-        crate::replies::forgejo(&mut world.domain, &mut rng, &request, &auth)
+        crate::replies::forgejo(&mut world.domain, &env, &mut rng, &request, &auth)
     };
     let login: Box<[u8]> = b"ann".as_slice().into();
     let page = Page { page: None, limit: None };
@@ -260,5 +255,5 @@ fn every_request_checks_its_caller_as_forgejo_does() {
         assert_ne!(ask(request, b"ann-api"), Reply::Status(403));
     }
     let nobody = Auth::Bearer(Secret::new(b"root-api".as_slice().into()));
-    assert_eq!(crate::replies::forgejo(&mut world.domain, &mut rng, &Request::User, &nobody), Reply::Status(401));
+    assert_eq!(crate::replies::forgejo(&mut world.domain, &env, &mut rng, &Request::User, &nobody), Reply::Status(401));
 }

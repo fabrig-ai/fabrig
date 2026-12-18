@@ -2356,6 +2356,7 @@ impl World {
     /// The one field list of a world, from the parts that differ between a fresh one and a fork.
     #[expect(clippy::too_many_lines, reason = "the world's one field list")]
     fn assemble(parts: Parts) -> Self {
+        let setup = Box::new(crate::forge_setup::ForgeSetup::new(&parts.fake_env.limits));
         let Parts {
             restart_config,
             landing_files,
@@ -2386,7 +2387,7 @@ impl World {
             checks_on,
             ends,
             landing_files,
-            setup: Box::new(crate::forge_setup::ForgeSetup::new()),
+            setup,
             idle_revision: None,
             checked_quiet: None,
             oracle_documents: Vec::new(),
@@ -4250,12 +4251,8 @@ impl World {
                 | engine::Request::Manifest { .. }
                 | engine::Request::Accept { .. }
                 | engine::Request::EraseCarried { .. }) => crate::forge_setup::request(self, request),
-                engine::Request::AdoptAccess { forge, request, .. } => {
-                    self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::AccessAnswered {
-                        forge,
-                        request,
-                        answer: Ok(()),
-                    })));
+                engine::Request::AdoptAccess { forge, request, owner, name, expected } => {
+                    crate::forge_setup::access(self, forge, request, owner, name, expected);
                 }
                 request @ engine::Request::LimitSettingsCommitted { .. } => self.limit_settings.push(request),
                 engine::Request::Party(engine::PartyRequest::WatchRefused { watcher, why }) => {

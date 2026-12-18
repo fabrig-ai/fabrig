@@ -6,7 +6,7 @@ use alloc::boxed::Box;
 use skein_forge_connection as connection;
 use skein_lib::{Map, Queue};
 use temper_engine_domain as root;
-use temper_engine_domain_forge_setup::setup::{Event, Facts, Forge, Note, Request};
+use temper_engine_domain_forge_setup::setup::{Event, Facts, Forge, Note, Plan, Request};
 use temper_protocol_records::Item;
 use temper_protocol_records_forge as forge_records;
 
@@ -146,13 +146,14 @@ fn perform(engine: &mut Engine, request: Request) {
             engine.notes.push(crate::Note::ForgeLacking { number, names: super::diagnostics::names(&names) });
         }
         Request::Note(Note::BoxLink { line }) => engine.notes.push(crate::Note::BoxLink { line }),
-        Request::Note(Note::ForgeSetupStopped { number, stage, why }) => {
+        Request::Note(Note::ForgeSetupStopped { number, plan, stage, why }) => {
+            let plan = match plan {
+                Plan::Create => crate::SetupPlan::Create,
+                Plan::Adopt => crate::SetupPlan::Adopt,
+            };
             engine.notes.push(crate::Note::ForgeSetupStopped {
                 number,
-                why: crate::SetupStopped::Stopped {
-                    plan: crate::SetupPlan::Create,
-                    step: crate::SetupStep { stage, why },
-                },
+                why: crate::SetupStopped::Stopped { plan, step: crate::SetupStep { stage, why } },
             });
         }
         Request::Browser { call, answer } => super::routes::browser(engine, call, answer),

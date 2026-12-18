@@ -12,7 +12,7 @@ use skein_forge_setup::{
     call::Auth,
     plan::{Reply, Welcome},
 };
-use skein_lib::{Decimal, List, Queue, Rng, Secret, Time, Wall, bytes, usize_of};
+use skein_lib::{Decimal, Env, List, Queue, Rng, Secret, Time, Wall, bytes, usize_of};
 
 const TOKEN: &[u8] = b"fake-installation-token-";
 const HOUR: u64 = 3_600_000_000_000;
@@ -308,10 +308,11 @@ pub(crate) const DEFAULT_ITEMS: u32 = 30;
 /// send but this does not answer has no route.
 #[expect(
     clippy::wildcard_enum_match_arm,
-    reason = "Check, Reconcile and Adopt send a few requests; the rest are no route"
+    reason = "Check, Reconcile, Adopt and Create send a few requests; the rest are no route"
 )]
 pub(crate) fn forgejo(
     domain: &mut fake::Domain,
+    env: &Env<fake::Config>,
     rng: &mut Rng,
     request: &forgejo_request::Request,
     auth: &Auth,
@@ -393,6 +394,10 @@ pub(crate) fn forgejo(
                 Err(error) => refused(&error),
             }
         }
+        Request::CreateRepository { .. } if caller.admin => crate::creation::answer(domain, env, &caller, request),
+        Request::Branch { .. } | Request::Raw { .. } | Request::CreateFile { .. } => {
+            crate::creation::answer(domain, env, &caller, request)
+        }
         Request::Repository { .. }
         | Request::RepositoryById { .. }
         | Request::Permission { .. }
@@ -404,7 +409,8 @@ pub(crate) fn forgejo(
         | Request::Tokens { .. }
         | Request::CreateToken { .. }
         | Request::DeleteToken { .. }
-        | Request::CreateOrg { .. } => Reply::Status(403),
+        | Request::CreateOrg { .. }
+        | Request::CreateRepository { .. } => Reply::Status(403),
         _ => Reply::Status(404),
     }
 }
@@ -441,6 +447,7 @@ pub(crate) fn refused(error: &fake::api::Error) -> Reply {
         fake::api::Error::Full => Reply::Status(503),
         fake::api::Error::Exists | fake::api::Error::TooLarge => Reply::Status(422),
         fake::api::Error::Missing(_) => Reply::Status(404),
+        fake::api::Error::Forbidden => Reply::Status(403),
         _ => Reply::Status(500),
     }
 }

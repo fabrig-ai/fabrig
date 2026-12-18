@@ -123,6 +123,14 @@ pub enum Event {
         request: Token,
         back: Option<Box<[u8]>>,
     },
+    /// A person's adoption asks the forge to give the bot access to the repository at `owner/name`.
+    Access {
+        forge: u16,
+        request: Token,
+        owner: Box<[u8]>,
+        name: Box<[u8]>,
+        expected: Option<NonZeroU64>,
+    },
     /// A person asks for the link to install the App.
     Install {
         forge: u16,
@@ -225,8 +233,17 @@ pub enum Note {
     ForgeLacking { number: u16, names: Box<[Lacking]> },
     /// A link's end the person sees.
     BoxLink { line: Box<[u8]> },
-    /// A first repository's Create stopped at the stage.
-    ForgeSetupStopped { number: u16, stage: Stage, why: Why },
+    /// A plan of the coordinator's stopped at the stage.
+    ForgeSetupStopped { number: u16, plan: Plan, stage: Stage, why: Why },
+}
+
+/// The plan a stop note names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Plan {
+    /// A first repository's Create.
+    Create,
+    /// A person's adoption access check.
+    Adopt,
 }
 
 /// What the routing does, in the order given.
@@ -310,6 +327,11 @@ enum Caller {
         stop: AdminStop,
         create: Option<Result<host::Plan, &'static [u8]>>,
         making: Option<Names>,
+    },
+    /// A person's adoption access check.
+    Access {
+        forge: u16,
+        request: Token,
     },
     Install {
         forge: u16,
@@ -513,6 +535,10 @@ impl Setup {
             Event::Paste { forge, request, app } => self.paste(facts, forge, request, app, out),
             Event::Tokens { forge, request, items } => self.tokens(facts, forge, request, items, out),
             Event::Admin { forge, request, pasted, create } => self.admin(facts, forge, request, pasted, create, out),
+            Event::Access { forge, request, owner, name, expected } => {
+                let repository = host::Repository::Path { owner, name, expected };
+                self.access(facts, forge, request, repository, out);
+            }
             Event::Reachable { forge, request, installation, page } => {
                 let page = NonZeroU32::new(page).expect("admitted nonzero page");
                 let plan = host::Plan::Reachable { forge, installation, page };
@@ -808,6 +834,57 @@ impl Setup {
         }
     }
 
+    /// A person's adoption asks on its path before the bot can locate the repository.
+    fn access(
+        &mut self,
+        facts: &Facts,
+        forge: u16,
+        request: Token,
+        repository: host::Repository,
+        out: &mut Queue<Request>,
+    ) {
+        if self.refusal(facts, forge).is_some() {
+            let answer = Err(AdoptionRefusal::InFlight);
+            out.push(Request::Forge(Box::new(forge::Event::AccessAnswered { forge, request, answer })));
+            return;
+        }
+        let run = self.name();
+        self.caller(run, Caller::Access { forge, request });
+        self.request_plan(facts, run, host::Plan::Adopt { forge, repository }, out);
+    }
+
+    /// An access run is done: the bot has the access.
+    fn access_done(&mut self, token: Token, out: &mut Queue<Request>) {
+        self.runs.remove(&token);
+        let Some(Caller::Access { forge, request }) = self.callers.remove(&token) else {
+            unreachable!("Adopt access has its public caller")
+        };
+        out.push(Request::Forge(Box::new(forge::Event::AccessAnswered { forge, request, answer: Ok(()) })));
+    }
+
+    /// An access run stopped: the person hears why, and the note says where.
+    fn access_stopped(&mut self, token: Token, failure: &Failure, out: &mut Queue<Request>) {
+        self.runs.remove(&token);
+        let Some(Caller::Access { forge, request }) = self.callers.remove(&token) else {
+            unreachable!("Adopt access has its public caller")
+        };
+        out.push(Request::Note(Note::ForgeSetupStopped {
+            number: forge,
+            plan: Plan::Adopt,
+            stage: failure.step,
+            why: failure.why,
+        }));
+        let answer = Err(forgejo::access_failure(failure.step, failure.why));
+        out.push(Request::Forge(Box::new(forge::Event::AccessAnswered { forge, request, answer })));
+    }
+
+    fn access_run(&self, token: Token) -> bool {
+        match self.callers.get(&token) {
+            Some(Caller::Access { .. }) => true,
+            Some(_) | None => false,
+        }
+    }
+
     /// An admin's run is done: Reconcile keeps the origin, Create tells the root the repository is made, then the
     /// admin's token is kept.
     fn admin_done(&mut self, token: Token, number: u16, outcome: Outcome, out: &mut Queue<Request>) {
@@ -882,7 +959,12 @@ impl Setup {
         let suffix = alloc::format!(": {:?} ({:?})", failure.step, failure.why);
         let why = join(&[b"making ", &org, b"/", &repository, suffix.as_bytes()]);
         out.push(Request::Forge(Box::new(forge::Event::FirstFailed { forge, step })));
-        out.push(Request::Note(Note::ForgeSetupStopped { number: forge, stage: failure.step, why: failure.why }));
+        out.push(Request::Note(Note::ForgeSetupStopped {
+            number: forge,
+            plan: Plan::Create,
+            stage: failure.step,
+            why: failure.why,
+        }));
         self.finish(facts, token, SetupEnd::Stopped { forge, reason: bounded_reason(&why) }, out);
     }
 
@@ -1006,6 +1088,10 @@ impl Setup {
             self.admin_done(token, number, outcome, out);
             return;
         }
+        if self.access_run(token) {
+            self.access_done(token, out);
+            return;
+        }
         if kind == Kind::Reachable {
             self.reached(token, outcome, out);
             return;
@@ -1117,6 +1203,10 @@ impl Setup {
         }
         if self.admin_run(token) {
             self.admin_stopped(facts, token, &failure, out);
+            return;
+        }
+        if self.access_run(token) {
+            self.access_stopped(token, &failure, out);
             return;
         }
         if kind == Kind::Reachable {
@@ -1322,6 +1412,7 @@ impl Setup {
                 };
                 out.push(Request::Browser { call, answer });
             }
+            Caller::Access { forge, request } => out.push(access_ended(forge, request, &end, full.is_some())),
             Caller::Reachable { forge, request, .. } => {
                 let answer = match end {
                     SetupEnd::Stopped { .. } if let Some(full) = full => {
@@ -1544,6 +1635,7 @@ impl Caller {
             Self::Manifest { forge, .. }
             | Self::Connect { forge, .. }
             | Self::Admin { forge, .. }
+            | Self::Access { forge, .. }
             | Self::Install { forge, .. }
             | Self::AcceptAsked { forge, .. }
             | Self::Reachable { forge, .. }
@@ -1621,6 +1713,15 @@ fn done(end: &SetupEnd) -> bool {
         SetupEnd::Done { .. } => true,
         SetupEnd::Stopped { .. } => false,
     }
+}
+
+/// What an access check's end the routing handed back tells the person.
+fn access_ended(forge: u16, request: Token, end: &SetupEnd, full: bool) -> Request {
+    let why = match end {
+        SetupEnd::Stopped { reason, .. } if full || reason.as_ref() == BUSY => AdoptionRefusal::InFlight,
+        SetupEnd::Done { .. } | SetupEnd::Stopped { .. } => AdoptionRefusal::Unreachable,
+    };
+    Request::Forge(Box::new(forge::Event::AccessAnswered { forge, request, answer: Err(why) }))
 }
 
 fn accept_answer(end: &SetupEnd, installation: u64, stop: AdoptionRefusal) -> AcceptAnswer {

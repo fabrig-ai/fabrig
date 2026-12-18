@@ -2,6 +2,7 @@ mod accept;
 mod access_forgejo;
 mod check;
 mod convert;
+mod create_forgejo;
 mod host;
 mod paste;
 mod reachable;

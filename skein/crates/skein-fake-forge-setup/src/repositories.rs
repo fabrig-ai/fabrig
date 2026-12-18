@@ -17,12 +17,12 @@ use skein_forge_setup::plan::Reply;
 use skein_lib::{List, bytes, usize_of};
 
 /// Where the fake Forgejo says its repositories are.
-const HTML: &[u8] = b"https://forgejo.invalid/";
+pub(crate) const HTML: &[u8] = b"https://forgejo.invalid/";
 
 /// A repository the caller may see: its forge id, its name and what the caller holds on it.
-struct Seen {
+pub(crate) struct Seen {
     id: u32,
-    full: Box<[u8]>,
+    pub(crate) full: Box<[u8]>,
     held: Permission,
 }
 impl Seen {
@@ -37,7 +37,7 @@ fn seen(domain: &fake::Domain, caller: &users::User, full: &[u8]) -> Option<Seen
     if caller.admin || held >= Permission::Read { Some(Seen { id, full: full.into(), held }) } else { None }
 }
 
-fn at_path(domain: &fake::Domain, caller: &users::User, at: &Repo) -> Option<Seen> {
+pub(crate) fn at_path(domain: &fake::Domain, caller: &users::User, at: &Repo) -> Option<Seen> {
     seen(domain, caller, &bytes::concat(&[&at.owner, b"/", &at.name]))
 }
 

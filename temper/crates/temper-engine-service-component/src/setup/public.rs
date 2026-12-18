@@ -13,7 +13,6 @@ use temper_engine_domain_forge_setup::setup::Event as CoreEvent;
 
 #[derive(Debug)]
 pub(super) enum Caller {
-    Access { forge: u16, request: Token },
     Reachable { forge: u16, request: Token, welcome: Option<u64> },
 }
 /// What a paste carries beside the coordinator: where its row is, its key or tokens, and its run once named.
@@ -231,15 +230,6 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full:
         engine.notes.push(crate::Note::BoxLink { line: reason.clone() });
     }
     match caller {
-        Caller::Access { forge, request } => {
-            let why = match end {
-                root::SetupEnd::Stopped { reason, .. } if full.is_some() || reason.as_ref() == b"setup host: busy" => {
-                    domain::AdoptionRefusal::InFlight
-                }
-                root::SetupEnd::Done { .. } | root::SetupEnd::Stopped { .. } => domain::AdoptionRefusal::Unreachable,
-            };
-            event(engine, domain::Event::AccessAnswered { forge, request, answer: Err(why) });
-        }
         Caller::Reachable { forge, request, .. } => {
             let answer = match end {
                 root::SetupEnd::Stopped { .. } if let Some(full) = full => {
@@ -330,28 +320,4 @@ pub(super) fn reached(engine: &mut Engine, run: Token, answer: domain::Reachable
         unreachable!("Reachable has its public caller")
     };
     event(engine, domain::Event::ReachableAnswered { forge, request, answer });
-}
-
-/// A person's adoption asks on its path before the bot can locate it (protocol/setup/reconcile.md, 4).
-pub(crate) fn adopt_access(
-    engine: &mut Engine,
-    forge: u16,
-    request: Token,
-    owner: Box<[u8]>,
-    name: Box<[u8]>,
-    expected: Option<NonZeroU64>,
-) {
-    if refusal(engine, super::lifecycle::busy(engine, forge)).is_some() {
-        event(engine, domain::Event::AccessAnswered { forge, request, answer: Err(domain::AdoptionRefusal::InFlight) });
-        return;
-    }
-    let run = engine.setup.core.name();
-    engine.setup.public.insert(run, Caller::Access { forge, request }).expect("public room checked");
-    stage(engine, run, host::Plan::Adopt { forge, repository: host::Repository::Path { owner, name, expected } });
-}
-pub(super) fn accessed(engine: &mut Engine, run: Token, answer: Result<(), domain::AdoptionRefusal>) {
-    let Some(Caller::Access { forge, request }) = engine.setup.public.remove(&run) else {
-        unreachable!("Adopt access has its public caller")
-    };
-    event(engine, domain::Event::AccessAnswered { forge, request, answer });
 }

@@ -11,6 +11,7 @@ use skein_forge::github::setup::{self, Access};
 use skein_forge_setup::{
     adopt::Adopt,
     check::Check,
+    create::Create,
     github::{
         accept::Accept, convert::Convert, given::Given, install::Install, limits::STATE_LIFE_MAX, manifest::Manifest,
         paste::Paste, reachable::Reachable, reconcile::Reconcile,
@@ -29,11 +30,13 @@ struct Started {
     welcome: bool,
 }
 
-/// GitHub's setup host in memory: its forges, live runs, states and conversion codes.
+/// The setup host in memory: its forges, live runs, states and conversion codes, and the
+/// configuration of the domain it plays over, for the repositories and files it makes there.
 #[derive(Debug)]
 pub struct FakeHost {
     forges: List<Forge>,
     runs: Map<Token, Run>,
+    config: fake::Config,
     states: States,
     codes: Codes,
     rng: Rng,
@@ -41,10 +44,11 @@ pub struct FakeHost {
 }
 impl FakeHost {
     #[must_use]
-    pub fn new(limits: &host::Limits, seed: u64) -> Self {
+    pub fn new(limits: &host::Limits, config: &fake::Config, seed: u64) -> Self {
         Self {
             forges: List::with_capacity(limits.forges),
             runs: Map::with_capacity(limits.runs),
+            config: config.clone(),
             states: States::new(limits.states),
             codes: Codes::new(limits.states),
             rng: Rng::new(seed),
@@ -191,7 +195,7 @@ impl FakeHost {
             return;
         };
         let Some(given) = forge.github() else {
-            // A Forgejo forge plays its Check, Reconcile and Adopt; its other plans are not played here yet.
+            // A Forgejo forge plays its Check, Reconcile, Adopt and Create; its other plans are not played here yet.
             let subject = match forge.forgejo() {
                 Some(given) => given.admin_name.clone(),
                 None => name.into(),
@@ -239,7 +243,7 @@ impl FakeHost {
         busy
     }
 
-    /// A Forgejo forge's plan: its Check, Reconcile and Adopt are played; any other stops
+    /// A Forgejo forge's plan: its Check, Reconcile, Adopt and Create are played; any other stops
     /// `Unexpected` at its admin.
     fn start_forgejo(
         &mut self,
@@ -285,8 +289,18 @@ impl FakeHost {
                 };
                 Machine::Adopt(Box::new(machine))
             }
+            Plan::Create { org, repository, files, .. } => {
+                let made = match forgejo_of(self.configured(number)) {
+                    Some(given) => Create::new(given, org, repository, files).ok(),
+                    None => None,
+                };
+                let Some(machine) = made else {
+                    up.push(Event::Stop { run: token, failure: unexpected });
+                    return;
+                };
+                Machine::Create(Box::new(machine))
+            }
             Plan::TakeOver { .. }
-            | Plan::Create { .. }
             | Plan::Copy { .. }
             | Plan::Reachable { .. }
             | Plan::WelcomeRepository { .. }
@@ -469,7 +483,8 @@ impl FakeHost {
                             peer.answer(request, &auth, live.welcome)
                         }
                         skein_forge_setup::call::Call::Forgejo(request) => {
-                            replies::forgejo(domain, &mut self.rng, &request, &auth)
+                            let domain_env = env.with(self.config.clone());
+                            replies::forgejo(domain, &domain_env, &mut self.rng, &request, &auth)
                         }
                     };
                     event = plan::Event::Reply(reply);
