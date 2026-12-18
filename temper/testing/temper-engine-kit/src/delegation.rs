@@ -41,6 +41,12 @@ impl D {
         answer
     }
 
+    /// The call by which a run releases the hold of `task`, the revision of the hold as it stands.
+    #[must_use]
+    pub fn releases(&self, task: u64) -> Tool {
+        Tool::Release { target: task, revision: live(&self.world, task).revisions.hold, again: None }
+    }
+
     /// `delegates`, where each task may itself delegate `onward` tasks of the same kind, one level down.
     #[must_use]
     pub fn delegates_onward(&self, work: u64, recipe: &str, words: &[&str], onward: u32) -> Tool {

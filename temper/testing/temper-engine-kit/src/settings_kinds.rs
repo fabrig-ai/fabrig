@@ -45,7 +45,47 @@ pub fn raw_application_item(kind: u32, scope: u32, number: u32, value: &[u8]) ->
     Item { setting: Setting::Application { kind, scope, number }, edit: Edit::Set(Value::Application(value.into())) }
 }
 
+/// An application setting as the forge keeps it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct KeptSetting {
+    /// Its value, none where it is not set.
+    pub value: Option<settings::Value>,
+}
+
 impl D {
+    /// The owner changes the settings by `items`, against the revision `against`, and waits for the outcome: the
+    /// refusal comes back where the change was refused.
+    pub fn try_change_settings(&mut self, against: u32, items: Vec<Item>) -> Result<(), String> {
+        let (key, sign_in) = (self.next_key(), self.world.signed_in.expect("deployment owner signed in"));
+        let before = self.world.web_replies.len();
+        self.world.send(kinds::change(sign_in, against, key, items.into()));
+        self.world.until(Until::Ready);
+        self.run_until_quiet();
+        match self.world.web_replies.get(before..).and_then(<[_]>::first) {
+            Some(people::Reply::Outcome(people::Outcome::SettingsChanged { .. })) => Ok(()),
+            other => Err(format!("{other:?}")),
+        }
+    }
+
+    /// The owner changes the settings by `items` against the newest revision.
+    pub fn change_settings(&mut self, items: Vec<Item>) {
+        let against = self.settings_revision();
+        if let Err(why) = self.try_change_settings(against, items) {
+            panic!("the settings change was refused: {why}");
+        }
+    }
+
+    /// The application setting `setting` as the forge keeps it now.
+    ///
+    /// # Panics
+    /// Where `setting` is not an application setting.
+    pub fn read_setting(&mut self, setting: Setting) -> KeptSetting {
+        let Setting::Application { kind, scope, number } = setting else {
+            panic!("{setting:?} is no application setting")
+        };
+        KeptSetting { value: self.world.root.forge().setting(kind, scope, number).map(|kept| kept.value.clone()) }
+    }
+
     /// The words of the newest refusal the forge judged of a settings change, as the settings page shows them: the
     /// item's setting, then why.
     pub fn settings_refusal(&self) -> String {

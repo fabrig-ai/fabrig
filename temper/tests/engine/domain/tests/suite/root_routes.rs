@@ -3253,42 +3253,6 @@ fn a_cancel_closes_three_levels_with_runs_live_deepest_first() {
 }
 
 #[test]
-fn release_tool_resets_a_delegates_exhausted_tries() {
-    let (mut driver, parent) = batch_fixture_with(2, 1);
-    let child = call_batch(&mut driver, &parent, 90, Box::new([report_delegate(b"child", Box::new([]))]))[0];
-    let first = assigned_task(&driver, child);
-    driver.answer(Token::new(7), child, first.attempt, 0, tasks::End::Failed(tasks::Class::Run), engine::Parts::none());
-    driver.settle();
-    driver.advance_to(Time::from_nanos(Duration::from_secs(2).as_nanos()));
-    engine::fire(&mut driver.root, &driver.env);
-    engine::release(&mut driver.root, &driver.env, &mut driver.out);
-    driver.collect();
-    driver.settle();
-    let second = driver.last_assignment();
-    assert_eq!(second.task, child);
-    driver.answer(
-        Token::new(7),
-        child,
-        second.attempt,
-        0,
-        tasks::End::Failed(tasks::Class::Run),
-        engine::Parts::none(),
-    );
-    driver.settle();
-    let revision = live(&driver, child).revisions.hold;
-    tool_call(&mut driver, &parent, 91, engine::Tool::Release { target: child, revision, again: None });
-    assert_eq!(
-        driver.answered(91),
-        Some(&engine::CallAnswer::Revised { task: child, revision: live(&driver, child).revisions.spec })
-    );
-    let task = live(&driver, child);
-    assert_eq!(task.tries(), tasks::Tries::NONE);
-    assert!(matches!(task.phase, tasks::Phase::Active(_)));
-    assert!(driver.delivered.iter().any(|item| matches!(item, Delivery::Assigned { assignment, .. }
-        if assignment.task == child && assignment.attempt > second.attempt)));
-}
-
-#[test]
 fn introduced_siblings_can_exchange_named_words_after_the_references_commit() {
     let (mut driver, parent) = batch_fixture();
     let numbers = call_batch(

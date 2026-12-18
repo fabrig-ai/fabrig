@@ -69,7 +69,9 @@ mod starts;
 mod status;
 mod steering;
 mod tiers;
+mod trying;
 mod ways;
+mod welcome;
 mod words;
 mod written;
 
@@ -102,7 +104,7 @@ pub use proofs::{FindingKind, FindingProof, file_call, finding_refusal, proof_ca
 pub use raw::{Permission, Pull};
 pub use remembering::{Kept, remember, remember_change};
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
-pub use settings_kinds::{charter_item, landing_rule_item, raw_application_item};
+pub use settings_kinds::{KeptSetting, charter_item, landing_rule_item, raw_application_item};
 pub use skein_forge::api::Error as ForgeError;
 pub use starts::deploy_staged;
 pub use status::Status;
@@ -114,6 +116,7 @@ pub use temper_engine_domain_forge::{
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
 pub use ways::{WayLine, Ways, WaysPreview, deploy_unread};
+pub use welcome::{welcome_item, welcome_proposal, welcome_reset};
 pub use written::deploy_writing;
 
 /// The home repository of the seed project.
