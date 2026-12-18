@@ -1,6 +1,6 @@
 //! Pairing keeps observed contradictions separate from absent records.
 //! Missing terminals may be lost; duplicate response identities and changed
-//! tool names cannot be repaired by another record (protocol/events.md section3).
+//! tool names cannot be repaired by another record.
 
 use std::collections::{BTreeMap, BTreeSet};
 

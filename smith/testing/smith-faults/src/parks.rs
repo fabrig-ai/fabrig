@@ -1,4 +1,4 @@
-//! Session states at a park (`smith/docs/design/parks.md`, 2).
+//! Session states at a park.
 
 use skein_world::faults::Kind;
 

@@ -440,7 +440,7 @@ fn scope_tokens(
 }
 
 /// Program names, unique, each 1 to 32 of `a-z`, `0-9`, `-` and `_`: `claude_code` names Claude
-/// Code (smith's programs.md, 3).
+/// Code.
 fn program_names(document: &Document, at: u32, path: &Path, problems: &mut Problems) -> Option<List<Box<[u8]>>> {
     let items = match read::list(document, at, document.len()) {
         Ok(items) => items,

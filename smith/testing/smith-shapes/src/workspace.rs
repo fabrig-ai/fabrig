@@ -1,6 +1,6 @@
 //! The pure workspace-call decoder and fixture bounds recover reference presence
 //! from the provider's original input in recorded turns that lack the live
-//! session's tickets (smith/docs/design/shapes.md, 2–3).
+//! session's tickets.
 
 use skein_lib::Duration;
 use smith_domain_session::llm as agent;
@@ -41,7 +41,7 @@ pub fn decode(name: &[u8], arguments: &[u8]) -> agent::Decoded {
 pub fn decode_limits(tools: &smith_domain_tools::Limits) -> smith_protocol_llm::Limits {
     let mut client = skein_llm_kit::limits();
     // Like the profile, leave room for the longest path and Write's JSON
-    // framing, then apply the native escape factor (limits-derivation.md, 1).
+    // framing, then apply the native escape factor.
     let framing = u32::try_from(br#"{"path":"","content":""}"#.len()).expect("small framing");
     let escape = skein_llm::ESCAPE;
     let input = tools.tool_payload.saturating_add(tools.path_bytes).saturating_add(framing.div_ceil(escape));

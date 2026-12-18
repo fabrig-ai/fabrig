@@ -1,4 +1,4 @@
-//! Interval unions retain overlap on the main thread (../../docs/design/benchmarks/results.md, section 1.1).
+//! Interval unions retain overlap on the main thread.
 //! No intervals are inferred from missing records; adapters supply matched spans.
 
 use crate::{Measure, TimeRecord};

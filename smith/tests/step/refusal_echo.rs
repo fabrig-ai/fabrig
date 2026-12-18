@@ -1,4 +1,4 @@
-//! The startup refusal's terminal transcript (smith/docs/design/testing-tiers.md, 3).
+//! The startup refusal's terminal transcript.
 
 use crate::support::refusal_shows_nothing;
 
