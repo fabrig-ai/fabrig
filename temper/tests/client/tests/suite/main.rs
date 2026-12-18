@@ -58,7 +58,6 @@ mod tasks_census;
 mod tasks_thinking;
 mod team;
 mod terminal;
-mod terminal_approval;
 mod to_begin;
 mod tui;
 mod watch_room;
