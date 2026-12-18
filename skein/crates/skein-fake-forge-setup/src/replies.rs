@@ -298,15 +298,18 @@ pub(crate) fn app_document(domain: &fake::Domain, app: &apps::App) -> document::
 }
 
 /// The most items a Forgejo's list answers, and how many it gives a page without a limit.
-const MAX_ITEMS: u32 = 50;
-const DEFAULT_ITEMS: u32 = 30;
+pub(crate) const MAX_ITEMS: u32 = 50;
+pub(crate) const DEFAULT_ITEMS: u32 = 30;
 
 /// What a Forgejo answers a send, read from and written to the domain's users, tokens and orgs.
 /// The caller is the user the token belongs to: an unknown or revoked token, or none, is refused
 /// with 401, and a non-administrator asking for what an administrator does with 403. A token it
 /// makes has a secret from `rng`, of which the domain keeps the digest. Any request the plans
 /// send but this does not answer has no route.
-#[expect(clippy::wildcard_enum_match_arm, reason = "Check and Reconcile send a few requests; the rest are no route")]
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "Check, Reconcile and Adopt send a few requests; the rest are no route"
+)]
 pub(crate) fn forgejo(
     domain: &mut fake::Domain,
     rng: &mut Rng,
@@ -390,6 +393,13 @@ pub(crate) fn forgejo(
                 Err(error) => refused(&error),
             }
         }
+        Request::Repository { .. }
+        | Request::RepositoryById { .. }
+        | Request::Permission { .. }
+        | Request::AddCollaborator { .. }
+        | Request::RepoHooks { .. }
+        | Request::CreateRepoHook { .. }
+        | Request::DeleteRepoHook { .. } => crate::repositories::answer(domain, &caller, request),
         Request::CreateUser { .. }
         | Request::Tokens { .. }
         | Request::CreateToken { .. }
@@ -426,7 +436,7 @@ fn id_of(domain: &fake::Domain, login: &[u8]) -> Option<u64> {
 
 /// The status Forgejo gives a change the domain refused.
 #[expect(clippy::wildcard_enum_match_arm, reason = "the users' changes refuse with these three")]
-fn refused(error: &fake::api::Error) -> Reply {
+pub(crate) fn refused(error: &fake::api::Error) -> Reply {
     match error {
         fake::api::Error::Full => Reply::Status(503),
         fake::api::Error::Exists | fake::api::Error::TooLarge => Reply::Status(422),

@@ -9,12 +9,13 @@ use alloc::boxed::Box;
 use skein_fake_forge_domain::{self as fake, apps};
 use skein_forge::github::setup::{self, Access};
 use skein_forge_setup::{
+    adopt::Adopt,
     check::Check,
     github::{
         accept::Accept, convert::Convert, given::Given, install::Install, limits::STATE_LIFE_MAX, manifest::Manifest,
         paste::Paste, reachable::Reachable, reconcile::Reconcile,
     },
-    host::{self, Answer, Event, Forge, Plan, Request},
+    host::{self, Answer, Event, Forge, Plan, Repository, Request},
     item::{self, Bounds},
     plan::{self, Failure, Need as Planned, Stage, Why},
     reconcile::Reconcile as ForgejoReconcile,
@@ -190,7 +191,7 @@ impl FakeHost {
             return;
         };
         let Some(given) = forge.github() else {
-            // A Forgejo forge plays its Check; its other plans are not played here yet.
+            // A Forgejo forge plays its Check, Reconcile and Adopt; its other plans are not played here yet.
             let subject = match forge.forgejo() {
                 Some(given) => given.admin_name.clone(),
                 None => name.into(),
@@ -238,8 +239,8 @@ impl FakeHost {
         busy
     }
 
-    /// A Forgejo forge's plan: its Check and its Reconcile with nothing adopted are played; any
-    /// other stops `Unexpected` at its admin.
+    /// A Forgejo forge's plan: its Check, Reconcile and Adopt are played; any other stops
+    /// `Unexpected` at its admin.
     fn start_forgejo(
         &mut self,
         env: &Env<host::Limits>,
@@ -255,7 +256,7 @@ impl FakeHost {
         let unexpected = Failure { forge: number, step: Stage::Admin, subject: subject.clone(), why: Why::Unexpected };
         let machine = match plan {
             Plan::Check { forge } => Machine::Check(Check::new(forge)),
-            Plan::Reconcile { adopted, .. } if adopted.is_empty() => {
+            Plan::Reconcile { adopted, .. } => {
                 let made = match forgejo_of(self.configured(number)) {
                     Some(given) => {
                         let mut given = given.clone();
@@ -270,9 +271,21 @@ impl FakeHost {
                 };
                 Machine::ForgejoReconcile(Box::new(machine))
             }
-            Plan::Reconcile { .. }
-            | Plan::TakeOver { .. }
-            | Plan::Adopt { .. }
+            Plan::Adopt { repository, .. } => {
+                let made = match forgejo_of(self.configured(number)) {
+                    Some(given) => match repository {
+                        Repository::Id(id) => Adopt::new(given, id.get()).ok(),
+                        Repository::Path { owner, name, expected } => Adopt::at(given, owner, name, expected).ok(),
+                    },
+                    None => None,
+                };
+                let Some(machine) = made else {
+                    up.push(Event::Stop { run: token, failure: unexpected });
+                    return;
+                };
+                Machine::Adopt(Box::new(machine))
+            }
+            Plan::TakeOver { .. }
             | Plan::Create { .. }
             | Plan::Copy { .. }
             | Plan::Reachable { .. }

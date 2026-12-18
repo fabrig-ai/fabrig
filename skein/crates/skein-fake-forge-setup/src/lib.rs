@@ -10,6 +10,7 @@ extern crate alloc;
 mod host;
 mod key;
 mod replies;
+mod repositories;
 mod run;
 mod states;
 pub use host::FakeHost;

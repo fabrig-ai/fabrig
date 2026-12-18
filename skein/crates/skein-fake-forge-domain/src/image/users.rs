@@ -6,10 +6,10 @@ use super::{
     codec::{Sink, bytes, count, flag, require, u32, u64},
 };
 use crate::Domain;
-use crate::users::{Limits, Org, Token, User, Users};
+use crate::users::{HOOK_BYTES, Limits, Org, RepoHook, Token, User, Users};
 use skein_lib::Reader;
 
-pub(super) const SECTION: &[u8; 8] = b"FJUSERS2";
+pub(super) const SECTION: &[u8; 8] = b"FJUSERS3";
 
 pub(super) fn put(out: &mut Sink, domain: &Domain) {
     let Some(users) = &domain.users else { return };
@@ -38,6 +38,19 @@ pub(super) fn put(out: &mut Sink, domain: &Domain) {
         out.u64(org.id);
         out.bytes(&org.name);
         out.u64(org.owner);
+    }
+    out.u64(users.next_hook);
+    out.u32(users.hooks.len());
+    for (_, hook) in &users.hooks {
+        out.u64(hook.id);
+        out.u32(hook.repository);
+        out.put(&hook.secret);
+        out.bytes(&hook.url);
+        out.len(hook.events.len());
+        for event in &hook.events {
+            out.bytes(event);
+        }
+        out.flag(hook.active);
     }
 }
 
@@ -95,6 +108,25 @@ pub(super) fn get(input: &mut Reader<'_>, domain: &mut Domain) -> Result<(), Ref
         }
         require(!taken, "org name")?;
         users.orgs.insert(id, Org { id, name, owner }).expect("bounded orgs");
+    }
+    users.next_hook = u64(input)?;
+    require(users.next_hook > 0, "hook id")?;
+    let mut previous = 0u64;
+    for _ in 0..count(input, limits.tokens, "hooks")? {
+        let id = u64(input)?;
+        require(id > previous && id < users.next_hook, "hook id")?;
+        previous = id;
+        let repository = u32(input)?;
+        require(domain.repository_name(repository).is_some(), "hook repository")?;
+        let secret: [u8; 32] = input.bytes(32).ok_or(Refusal::Malformed("digest"))?.try_into().expect("32 bytes");
+        let url = bytes(input, HOOK_BYTES, "hook url")?;
+        let mut events = skein_lib::List::uncapped();
+        for _ in 0..count(input, HOOK_BYTES, "hook events")? {
+            events.push(bytes(input, HOOK_BYTES, "hook event")?).expect("uncapped");
+        }
+        let active = flag(input)?;
+        let hook = RepoHook { id, repository, url, secret, events: events.into_boxed(), active };
+        users.hooks.insert(id, hook).expect("bounded hooks");
     }
     domain.users = Some(users);
     Ok(())

@@ -6,7 +6,10 @@
 //! id and a name unique among its user's, and is known by the sha256 of its
 //! secret: the secret itself is never kept, so a call that presents one finds
 //! its user by the digest and a revoked secret finds none. An organization has
-//! an id, a name no user or organization shares, and an owner.
+//! an id, a name no user or organization shares, and an owner. A repository
+//! hook has an id from its own counter, the repository it is on by its forge
+//! id, the sha256 of its secret, its url, its events and whether it is active;
+//! the room for hooks is the limit of `tokens`.
 //!
 //! A world sets this up with free functions, which are not observed; each
 //! refused change leaves everything as it was.
@@ -64,7 +67,27 @@ pub struct Users {
     /// The id the next token gets; ids are never reused.
     pub(crate) next_token: u64,
     pub(crate) orgs: Map<u64, Org>,
+    /// The repository hooks, by id.
+    pub(crate) hooks: Map<u64, RepoHook>,
+    /// The id the next hook gets; ids are never reused.
+    pub(crate) next_hook: u64,
 }
+
+/// A hook on a repository: where it calls, what it hears of, and the digest of its secret.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RepoHook {
+    pub id: u64,
+    /// The repository's forge id.
+    pub repository: u32,
+    pub url: Box<[u8]>,
+    /// The sha256 of the secret, which is not kept.
+    pub secret: [u8; 32],
+    pub events: Box<[Box<[u8]>]>,
+    pub active: bool,
+}
+
+/// The most bytes of a hook's url or an event's name.
+pub const HOOK_BYTES: u32 = 1024;
 
 impl Users {
     pub(crate) fn new(limits: Limits) -> Users {
@@ -74,6 +97,8 @@ impl Users {
             tokens: Map::with_capacity(limits.tokens),
             next_token: 1,
             orgs: Map::with_capacity(limits.orgs),
+            hooks: Map::with_capacity(limits.tokens),
+            next_hook: 1,
         }
     }
 }
@@ -120,6 +145,20 @@ impl Domain {
             named.push((*id, name.clone())).expect("uncapped");
         }
         named.into_boxed()
+    }
+
+    /// The hooks of the repository with this forge id, oldest first.
+    #[must_use]
+    pub fn repository_hooks(&self, repository: u32) -> Box<[RepoHook]> {
+        let mut found = List::uncapped();
+        if let Some(users) = &self.users {
+            for (_, hook) in &users.hooks {
+                if hook.repository == repository {
+                    found.push(hook.clone()).expect("uncapped");
+                }
+            }
+        }
+        found.into_boxed()
     }
 
     /// The organization with this name.
@@ -273,6 +312,54 @@ pub fn delete_token(domain: &mut Domain, user: u64, name: &[u8]) -> Result<(), E
 pub fn revoke(domain: &mut Domain, secret: &[u8]) -> Result<(), Error> {
     users_mut(domain)?.tokens.remove(&sha256::digest(secret));
     Ok(())
+}
+
+/// Puts a hook on the repository with this forge id and returns its id, from 1. Of the secret only
+/// the digest is kept.
+///
+/// # Errors
+/// `Missing` for an unknown repository; `TooLarge` for a long url or event; `Full` past the limits
+/// or before `enable`.
+pub fn repository_hook(
+    domain: &mut Domain,
+    repository: u32,
+    url: &[u8],
+    secret: &[u8],
+    events: &[Box<[u8]>],
+    active: bool,
+) -> Result<u64, Error> {
+    if domain.repository_name(repository).is_none() {
+        return Err(Error::Missing(What::Repository));
+    }
+    let users = users_mut(domain)?;
+    fits(url, HOOK_BYTES)?;
+    for event in events {
+        fits(event, HOOK_BYTES)?;
+    }
+    if users.hooks.len() >= users.limits.tokens {
+        return Err(Error::Full);
+    }
+    let id = users.next_hook;
+    users.next_hook = id.checked_add(1).expect("ids fit");
+    let hook =
+        RepoHook { id, repository, url: Box::from(url), secret: sha256::digest(secret), events: events.into(), active };
+    users.hooks.insert(id, hook).expect("room checked");
+    Ok(id)
+}
+
+/// Deletes the hook of the repository with this id.
+///
+/// # Errors
+/// `Missing` for a hook the repository does not have; `Full` before `enable`.
+pub fn delete_repository_hook(domain: &mut Domain, repository: u32, id: u64) -> Result<(), Error> {
+    let users = users_mut(domain)?;
+    match users.hooks.get(&id) {
+        Some(hook) if hook.repository == repository => {
+            users.hooks.remove(&id);
+            Ok(())
+        }
+        Some(_) | None => Err(Error::Missing(What::Repository)),
+    }
 }
 
 fn users_mut(domain: &mut Domain) -> Result<&mut Users, Error> {

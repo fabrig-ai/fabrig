@@ -4,7 +4,7 @@ use core::num::NonZeroU64;
 use skein_fake_forge_domain as fake;
 use skein_forge_setup::{
     given::Given,
-    host::{Event, Plan, Repository},
+    host::{Event, Plan},
     item::Item,
     plan::{Outcome, Stage, Why},
 };
@@ -193,13 +193,11 @@ fn a_check_with_the_written_tokens_names_the_bot() {
 }
 
 #[test]
-fn a_forgejo_forge_plays_no_other_plan_yet() {
+fn a_forgejo_forge_plays_no_create_take_over_or_copy_yet() {
     let mut world = world();
     let admin = fail(Stage::Admin, b"kit-admin", Why::Unexpected);
     let plans = [
-        Plan::Reconcile { forge: FORGE, adopted: Box::new([1]) },
         Plan::TakeOver { forge: FORGE, admin_token: Secret::new(b"root-api".as_slice().into()) },
-        Plan::Adopt { forge: FORGE, repository: Repository::Id(NonZeroU64::MIN) },
         Plan::Create {
             forge: FORGE,
             org: b"acme".as_slice().into(),
