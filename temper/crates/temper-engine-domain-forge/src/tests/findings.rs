@@ -4,6 +4,7 @@ use crate::findings::findings_filter;
 use crate::settings::AreaOwner;
 mod brief;
 mod escalating;
+mod person;
 mod repairing;
 mod returning;
 use skein_lib::List;

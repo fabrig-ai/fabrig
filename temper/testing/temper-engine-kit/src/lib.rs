@@ -32,6 +32,7 @@ mod deps;
 mod direct;
 mod documents;
 mod early;
+mod finding_people;
 mod findings;
 mod follows;
 mod forgejo;
