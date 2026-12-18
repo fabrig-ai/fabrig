@@ -312,7 +312,7 @@ fn a_visit_waiting_past_its_life_is_ended_busy() {
     assert!(step(&mut setup, almost, &facts, Event::Tick).is_empty());
     let late = NOW.saturating_add(Duration::from_secs(60));
     let out = step(&mut setup, late, &facts, Event::Tick);
-    assert_eq!(browser(&out), &Browser::Ended(Some(Box::from(BUSY_WHY))));
+    assert_eq!(browser(&out), &Browser::Ended(None));
     assert_eq!(way_ended(&out), Some(BUSY_WHY));
     assert_eq!(setup.links().counts().visits, 0);
 }

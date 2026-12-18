@@ -4003,6 +4003,21 @@ impl World {
                     } else {
                         panic!("unknown test repository {repository:?}");
                     };
+                    // A GitHub forge's calls are gated by its installations: the fake is called as the App's bot.
+                    let gated = crate::github_setup::gate(self, repository.forge, name);
+                    if let Some(Err(error)) = gated {
+                        self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Client(
+                            skein_forge_client::Event::Answered {
+                                free: 0,
+                                rate: None,
+                                call,
+                                cost: 0,
+                                result: Err(error),
+                            },
+                        ))));
+                        continue;
+                    }
+                    let user = gated.and_then(Result::ok).unwrap_or(1);
                     let review_delay =
                         if matches!(op, skein_forge::api::Op::Read(skein_forge::api::Read::PullFiles { .. })) {
                             self.review_files_delay
@@ -4041,12 +4056,8 @@ impl World {
                     self.pending_repositories.insert(call, Box::from(name));
                     let wire = Token::new(u64::from(self.forge_calls));
                     assert!(self.wire_calls.insert(wire, call).is_none(), "unique physical reply right");
-                    let event = fake::Event::Call {
-                        reply_to: ReplyTo::new(wire),
-                        user: 1,
-                        repository: Box::from(name),
-                        op: raw,
-                    };
+                    let event =
+                        fake::Event::Call { reply_to: ReplyTo::new(wire), user, repository: Box::from(name), op: raw };
                     let delay =
                         review_delay.or(comparison_delay).or(ci_delay).or(slow.then_some(self.slow_branch_latency));
                     self.offer_forge_call(event, delay);

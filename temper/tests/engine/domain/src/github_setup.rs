@@ -450,6 +450,29 @@ pub fn tick(world: &mut World) {
     drive(world, events);
 }
 
+/// What a call on a GitHub forge meets before the fake forge: the accepted installation of the forge's App on the
+/// repository's owner's account, as `skein-forge-connection` gates calls on installations. `None` for a forge that
+/// is not a GitHub one; else the bot the fake is called as, or the answer given at once.
+#[must_use]
+pub fn gate(world: &World, forge: u16, name: &[u8]) -> Option<Result<u64, skein_forge::api::Error>> {
+    let github = &world.github;
+    if !github.forges.contains(&forge) {
+        return None;
+    }
+    let app = github.app_of(forge).and_then(|id| world.fake.app(id))?;
+    let owner = name.split(|byte| *byte == b'/').next().unwrap_or_default();
+    let installation = github.handed.get(&forge).into_iter().flat_map(|accepted| accepted.iter()).find_map(|id| {
+        let installation = world.fake.installation(*id).filter(|installation| installation.app == app.id)?;
+        let account = world.fake.account(installation.account)?;
+        (account.login.as_ref() == owner).then_some(installation)
+    });
+    Some(match installation {
+        None => Err(skein_forge::api::Error::NotInstalled),
+        Some(installation) if installation.suspended => Err(skein_forge::api::Error::Forbidden),
+        Some(_) => Ok(app.bot),
+    })
+}
+
 /// The fake forge's side of a story: its Apps, accounts, repositories and installations.
 impl World {
     /// An account of the fake forge, with Apps turned on first.
@@ -499,6 +522,15 @@ impl World {
     pub fn github_install(&mut self, app: u64, account: u64, repositories: &[u32]) -> u64 {
         let reach = apps::Reach::Listed(repositories.into());
         fake::install(&mut self.fake, app, account, reach).expect("an installation")
+    }
+
+    /// What a call on the GitHub forge's repository `name` ("owner/name") would be answered at once, if anything.
+    pub fn github_gated(&self, forge: u16, name: &[u8]) -> Option<skein_forge::api::Error> {
+        gate(self, forge, name).and_then(Result::err)
+    }
+
+    pub fn github_uninstall(&mut self, installation: u64) {
+        fake::uninstall(&mut self.fake, installation).expect("a known installation");
     }
 
     pub fn github_suspend(&mut self, installation: u64) {

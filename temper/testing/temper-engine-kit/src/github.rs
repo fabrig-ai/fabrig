@@ -46,6 +46,12 @@ impl D {
         id
     }
 
+    /// Uninstall the App from the account, and let its App's forges hear of it.
+    pub fn uninstall(&mut self, installation: u64) {
+        self.world.github_uninstall(installation);
+        self.run_until_quiet();
+    }
+
     /// Suspend the installation, and let its App's forges hear of it.
     pub fn suspend(&mut self, installation: u64) {
         self.world.github_suspend(installation);
@@ -110,6 +116,55 @@ impl D {
             }
         }
         names
+    }
+
+    /// The person adopts the repository `full` ("owner/name") of the GitHub forge into project 1, as a repository
+    /// the project contributes to: the adoption's outcome, once the deployment is quiet.
+    pub fn adopt(&mut self, forge: u16, full: &str) -> forge_top::ApplicationOutcome {
+        let (owner, name) = full.split_once('/').expect("an owner/name");
+        let request = forge_top::Adoption {
+            project: 1,
+            home: false,
+            forge,
+            host: Box::from(&b"github.test"[..]),
+            owner: owner.as_bytes().into(),
+            name: name.as_bytes().into(),
+            prefix: format!("{owner}/").into_bytes().into(),
+            role: forge_top::Role::Owned,
+            landing: Box::from(&b"main"[..]),
+            ci: true,
+            checks: Box::new([]),
+        };
+        let key = self.next_key();
+        self.world.adopted.clear();
+        self.world.send(engine::Event::Party(engine::PartyInput::Application {
+            scope: people::ApplicationScope::Project(1),
+            reply_to: ReplyTo::new(Token::new(u64::from(key))),
+            sign_in: self.world.signed_in.expect("deployment owner signed in"),
+            key: [key; 16],
+            digest: [key; 32],
+            carried: None,
+            request: engine::Application::Forge(forge_top::Ask::Adopt(request)),
+        }));
+        self.run_until_quiet();
+        self.world.adopted.last().cloned().expect("an outcome of the adoption")
+    }
+
+    /// Whether the forge's row lists the repository `full` ("owner/name") as adopted.
+    pub fn is_adopted(&mut self, forge: u16, full: &str) -> bool {
+        let (owner, name) = full.split_once('/').expect("an owner/name");
+        let view = self.world.root.forges();
+        let row = view.rows.iter().find(|row| row.number == forge).unwrap_or_else(|| panic!("no forge {forge}"));
+        row.repositories
+            .iter()
+            .any(|adopted| adopted.owner.as_ref() == owner.as_bytes() && adopted.name.as_ref() == name.as_bytes())
+    }
+
+    /// The mark of the adopted repository `full`: what its calls now meet at once, as the installations gate them
+    /// (`NotInstalled` once its account has no accepted installation, `Forbidden` while it is suspended), or none.
+    pub fn adoption_mark(&mut self, forge: u16, full: &str) -> Option<skein_forge::api::Error> {
+        assert!(self.is_adopted(forge, full), "{full} is adopted");
+        self.world.github_gated(forge, full.as_bytes())
     }
 
     fn forge_numbers(&mut self) -> Vec<u16> {

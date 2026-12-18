@@ -1172,7 +1172,7 @@ impl Setup {
             match next {
                 Due::Expired(visit) => {
                     self.way_ended(visit.forge, visit.held.as_deref(), BUSY_WHY, out);
-                    let answer = Browser::Ended(Some(Box::from(BUSY_WHY)));
+                    let answer = Browser::Ended(None);
                     out.push(Request::Browser { call: visit.call, answer });
                 }
                 Due::Accept(visit) => self.accept_visit(facts, visit, out),

@@ -29,7 +29,8 @@ pub use jig_domain_contract::settings::Budgets;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::Pull;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
-pub use temper_engine_domain_forge::Connection;
+pub use skein_forge::api::Error as ForgeError;
+pub use temper_engine_domain_forge::{AdoptionRefusal, ApplicationOutcome, Connection};
 
 /// Ticks a deployment may take to go quiet before the kit gives up.
 const TICKS: u32 = 2_000;
