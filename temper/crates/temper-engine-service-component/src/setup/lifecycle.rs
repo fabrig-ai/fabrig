@@ -13,38 +13,13 @@ use temper_protocol_records::{self as records, Item};
 use temper_protocol_records_forge as forge_records;
 use temper_protocol_worker_wire::v1::Record;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Kind {
-    Manifest,
-    Convert,
-    Paste,
-    Check,
-    Install,
-    Accept,
-    Reconcile,
-    LocalTakeOver,
-    LocalRemoval,
-    LocalReconcile,
-    LocalCreate,
-    AdminReconcile,
-    AdminCreate,
-    LocalConnect,
-    Adopt,
-    Follow,
-    Reachable,
-    Access,
-    Making,
-}
-#[derive(Debug)]
-pub(super) struct Run {
-    pub(super) making: Option<domain::MakingKey>,
-    pub(super) words: Option<Box<[u8]>>,
-    pub(super) first: Option<Intent>,
-    pub(super) previous: domain::Connection,
-    pub(super) forge: u16,
-    pub(super) kind: Kind,
-    pub(super) internal: bool,
-}
+use temper_engine_domain_forge_setup::github;
+use temper_engine_domain_forge_setup::installations::Change;
+pub(crate) use temper_engine_domain_forge_setup::runs::Intent;
+pub(super) use temper_engine_domain_forge_setup::runs::{Extra as RunExtra, Kind, kind};
+use temper_engine_domain_forge_setup::setup::{Event, Setup};
+pub(super) type Run = temper_engine_domain_forge_setup::runs::Run<RunExtra>;
+pub(super) type Runs = temper_engine_domain_forge_setup::runs::Runs<RunExtra>;
 #[derive(Debug)]
 pub(super) struct Adoption {
     pub(super) next: NonZeroU64,
@@ -55,14 +30,6 @@ pub(super) struct Adoption {
 pub(super) struct AdoptionFiles {
     pub(super) admin_token: Secret,
     pub(super) access: connection::Access,
-}
-#[derive(Debug)]
-pub(crate) struct Intent {
-    pub(crate) playground: bool,
-    pub(crate) sample: bool,
-    pub(crate) label: Box<[u8]>,
-    pub(crate) org: Box<[u8]>,
-    pub(crate) repository: Box<[u8]>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Source {
@@ -128,22 +95,9 @@ impl FileStep {
         }
     }
 }
-#[derive(Debug)]
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    expect(clippy::large_enum_variant, reason = "local state lives inline in the bounded forge map")
-)]
-pub(super) enum Reconcile {
-    GitHub,
-    Local(Local),
-}
 pub(super) struct Lifecycle {
     pub(super) adoptions: Map<u16, Adoption>,
-    pub(super) reconcile: Map<u16, Reconcile>,
-    deleted: Map<(u16, u64), ()>,
-    pub(super) deleting: Map<u16, ()>,
-    pub(super) installations: Map<(u16, u64), domain::Installation>,
-    next_run: u64,
+    pub(super) reconcile: Map<u16, Local>,
     restored: bool,
 }
 impl Lifecycle {
@@ -153,46 +107,21 @@ impl Lifecycle {
     pub(super) fn forget(&mut self, forge: u16) {
         self.adoptions.remove(&forge);
         self.reconcile.remove(&forge);
-        self.deleting.remove(&forge);
-        let mut deleted = List::with_capacity(self.deleted.len());
-        for (key, ()) in &self.deleted {
-            if key.0 == forge {
-                deleted.push(*key).expect("deleted installations");
-            }
-        }
-        for key in deleted.into_boxed() {
-            self.deleted.remove(&key);
-        }
-        let mut installations = List::with_capacity(self.installations.len());
-        for (key, _) in &self.installations {
-            if key.0 == forge {
-                installations.push(*key).expect("known installations");
-            }
-        }
-        for key in installations.into_boxed() {
-            self.installations.remove(&key);
-        }
     }
     pub(super) fn local(&self, forge: u16) -> Option<&Local> {
-        match self.reconcile.get(&forge) {
-            Some(Reconcile::Local(local)) => Some(local),
-            Some(Reconcile::GitHub) | None => None,
-        }
+        self.reconcile.get(&forge)
     }
     pub(super) fn local_mut(&mut self, forge: u16) -> Option<&mut Local> {
-        match self.reconcile.get_mut(&forge) {
-            Some(Reconcile::Local(local)) => Some(local),
-            Some(Reconcile::GitHub) | None => None,
-        }
+        self.reconcile.get_mut(&forge)
     }
-    pub(super) fn ready(&self, runs: &Map<Token, Run>, limit: u32, domain: &root::Domain) -> bool {
+    pub(super) fn ready(&self, setup: &Setup, limit: u32, domain: &root::Domain) -> bool {
+        let runs = setup.runs();
         for (forge, pending) in &self.reconcile {
             if domain.forge_ended(*forge) {
                 continue;
             }
-            if let Reconcile::Local(local) = pending
-                && !super::making::running(runs, *forge)
-                && (local.pending && local.restored || local.file.completed())
+            if !super::making::running(runs, *forge)
+                && (pending.pending && pending.restored || pending.file.completed())
             {
                 return true;
             }
@@ -205,46 +134,26 @@ impl Lifecycle {
                 return true;
             }
         }
-        for (forge, pending) in &self.reconcile {
-            if domain.forge_ended(*forge) {
+        for forge in setup.installations().pending() {
+            if domain.forge_ended(forge) {
                 continue;
             }
-            match pending {
-                Reconcile::Local(_) => continue,
-                Reconcile::GitHub => {}
-            }
-            if runs.len() < limit
-                && connected_in_root(domain, *forge)
-                && !self.deleting.contains_key(forge)
-                && !running(runs, *forge)
-            {
-                return true;
-            }
-        }
-        for ((forge, _), ()) in &self.deleted {
-            if domain.forge_ended(*forge) {
-                continue;
-            }
-            if !self.deleting.contains_key(forge) && !running(runs, *forge) {
+            if setup.installations().wants(
+                forge,
+                connected_in_root(domain, forge),
+                runs.len() < limit,
+                running(runs, forge),
+            ) {
                 return true;
             }
         }
         false
     }
-    pub(super) fn new(forges: u32, installations: u32) -> Self {
-        let count = forges.checked_mul(installations).expect("installation tables");
-        Self {
-            adoptions: Map::with_capacity(forges),
-            reconcile: Map::with_capacity(forges),
-            deleted: Map::with_capacity(count),
-            deleting: Map::with_capacity(forges),
-            installations: Map::with_capacity(count),
-            next_run: 1,
-            restored: false,
-        }
+    pub(super) fn new(forges: u32) -> Self {
+        Self { adoptions: Map::with_capacity(forges), reconcile: Map::with_capacity(forges), restored: false }
     }
 }
-fn connected_in_root(root: &root::Domain, forge: u16) -> bool {
+pub(super) fn connected_in_root(root: &root::Domain, forge: u16) -> bool {
     match root.forge_connection(forge) {
         domain::Connection::Connected { .. } => true,
         domain::Connection::NotConnected
@@ -270,32 +179,13 @@ pub(crate) fn set_up_refused(
 }
 pub(crate) fn stopped_connection(engine: &mut crate::engine::Engine, forge: u16) {
     if engine.setup.lifecycle.local(forge).is_none() {
-        engine.setup.lifecycle.reconcile.remove(&forge);
-    }
-}
-pub(super) fn kind(plan: &host::Plan) -> Kind {
-    match plan {
-        host::Plan::Manifest { .. } => Kind::Manifest,
-        host::Plan::Convert { .. } => Kind::Convert,
-        host::Plan::Install { .. } => Kind::Install,
-        host::Plan::Accept { .. } => Kind::Accept,
-        host::Plan::Reconcile { .. } => Kind::Reconcile,
-        host::Plan::Adopt { repository, .. } => match repository {
-            host::Repository::Path { .. } => Kind::Access,
-            host::Repository::Id(_) => Kind::Adopt,
-        },
-        host::Plan::Create { .. } => Kind::LocalCreate,
-        host::Plan::Copy { .. } => Kind::Making,
-        host::Plan::Paste { .. } => Kind::Paste,
-        host::Plan::TakeOver { .. } => Kind::LocalTakeOver,
-        host::Plan::Check { .. } => Kind::Check,
-        host::Plan::Reachable { .. } | host::Plan::WelcomeRepository { .. } => Kind::Reachable,
+        engine.setup.core.installations_mut().stopped(forge);
     }
 }
 pub(super) fn busy(engine: &crate::engine::Engine, forge: u16) -> bool {
     engine.setup.busy(forge)
 }
-fn running(runs: &Map<Token, Run>, forge: u16) -> bool {
+fn running(runs: &Runs, forge: u16) -> bool {
     for (_, run) in runs {
         if run.forge == forge && run.kind != Kind::Reachable {
             return true;
@@ -345,36 +235,30 @@ pub(super) fn keep(engine: &mut crate::engine::Engine, forge: u16, item: Item, b
 pub(super) enum Purpose {
     Host(Token),
     HostSecret(Token),
-    Origin(Token),
-    PasteOrigin(Token),
-    Tokens { run: Token, item: Item, login: Box<[u8]> },
+    /// A keep the coordinator asked for: it hears `Kept`.
+    Setup(u64),
+    Tokens {
+        run: Token,
+        item: Item,
+        login: Box<[u8]>,
+    },
     LocalOrigin(Token),
     AdminOrigin(Token),
     Admin(Token),
-    Deleted(u16),
 }
-/// The App's kept mark and account identify the person (temper/docs/design/protocol/setup/github.md, 2).
-fn app_answer(
-    engine: &crate::engine::Engine,
-    forge: u16,
-    owner: Option<&skein_forge::github::document::AppOwner>,
-) -> domain::PersonAnswer {
-    let Some(rows) = engine.forge_records.rows.forge(forge) else { return domain::PersonAnswer::NotTheirs };
-    let Ok(id) = rows.get(Item::AppId) else { return domain::PersonAnswer::NotTheirs };
-    let Ok(made) = rows.get(Item::AppMade) else { return domain::PersonAnswer::NotTheirs };
-    if skein_forge_setup::item::app_id(id).is_none() || skein_forge_setup::item::app_made(made).is_none() || made != id
-    {
-        return domain::PersonAnswer::NotTheirs;
-    }
-    let Some(owner) = owner else { return domain::PersonAnswer::NotTheirs };
-    match owner.kind {
-        skein_forge::github::document::Account::User => domain::PersonAnswer::Is(owner.id),
-        skein_forge::github::document::Account::Organization => domain::PersonAnswer::NotTheirs,
-    }
+/// Whether the App's kept id and made mark are both valid and equal (temper/docs/design/protocol/setup/github.md, 2).
+pub(super) fn app_mark(engine: &crate::engine::Engine, forge: u16) -> github::Mark {
+    let Some(rows) = engine.forge_records.rows.forge(forge) else { return github::Mark { kept: false } };
+    let (Ok(id), Ok(made)) = (rows.get(Item::AppId), rows.get(Item::AppMade)) else {
+        return github::Mark { kept: false };
+    };
+    let kept = skein_forge_setup::item::app_id(id).is_some()
+        && skein_forge_setup::item::app_made(made).is_some()
+        && made == id;
+    github::Mark { kept }
 }
-#[expect(clippy::too_many_lines, reason = "each setup plan completes through its own durable writes")]
 pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: reconcile::Outcome) {
-    let Some(run) = engine.setup.runs.get(&token) else { return };
+    let Some(run) = engine.setup.core.runs().get(&token) else { return };
     let (forge, kind) = (run.forge, run.kind);
     if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
         refused(engine, token, forge, Box::from(b"forge ended".as_slice()));
@@ -389,59 +273,35 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
         return;
     }
     if kind == Kind::Access {
-        engine.setup.runs.remove(&token);
+        engine.setup.core.runs_mut().remove(&token);
         super::public::accessed(engine, token, Ok(()));
         return;
     }
     if kind == Kind::Reachable {
-        reached(engine, token, outcome);
+        if engine.setup.core.owns(token) {
+            super::coordinator::step(engine, Event::Done { run: token, outcome });
+        } else {
+            reached(engine, token, outcome);
+        }
         return;
     }
-    let answer = match &outcome {
-        reconcile::Outcome::Person { id } => {
-            if kind == Kind::LocalReconcile {
-                Some(match id {
-                    Some(id) => domain::PersonAnswer::Is(id.get()),
-                    None => domain::PersonAnswer::Gone,
-                })
-            } else {
-                None
-            }
-        }
-        reconcile::Outcome::Made { owner } => {
-            if kind == Kind::Convert {
-                Some(app_answer(engine, forge, owner.as_ref()))
-            } else {
-                None
-            }
-        }
-        reconcile::Outcome::Lacking { owner, .. } => {
-            if kind == Kind::Paste || kind == Kind::Reconcile {
-                Some(app_answer(engine, forge, owner.as_ref()))
-            } else {
-                None
-            }
-        }
-        reconcile::Outcome::Nothing
-        | reconcile::Outcome::Manifest { .. }
-        | reconcile::Outcome::Install { .. }
-        | reconcile::Outcome::Identity { .. }
-        | reconcile::Outcome::WelcomeRepository(_)
-        | reconcile::Outcome::Reachable { .. }
-        | reconcile::Outcome::Copied { .. }
-        | reconcile::Outcome::Created { .. } => None,
-    };
-    if let Some(answer) = answer {
+    if kind == Kind::LocalReconcile
+        && let reconcile::Outcome::Person { id } = &outcome
+    {
+        let answer = match id {
+            Some(id) => domain::PersonAnswer::Is(id.get()),
+            None => domain::PersonAnswer::Gone,
+        };
         engine.events.push(root::Event::Forge(Box::new(domain::Event::PersonOf { forge, answer })));
     }
     if kind == Kind::LocalTakeOver {
-        engine.setup.runs.get_mut(&token).expect("takeover done").kind = Kind::LocalRemoval;
+        engine.setup.core.runs_mut().get_mut(&token).expect("takeover done").kind = Kind::LocalRemoval;
         engine.setup.lifecycle.local_mut(forge).expect("local takeover").file =
             FileStep::Removing { run: token, sent: false };
         return;
     }
     if kind == Kind::LocalReconcile {
-        engine.setup.runs.get_mut(&token).expect("reconcile done").kind = Kind::LocalConnect;
+        engine.setup.core.runs_mut().get_mut(&token).expect("reconcile done").kind = Kind::LocalConnect;
         let Some(config) = configured(engine, forge) else { return };
         let origin = forge_records::origin(connection::settings::Kind::Forgejo, &config.api).encode();
         keep(engine, forge, Item::Origin, &origin, Purpose::LocalOrigin(token));
@@ -449,7 +309,7 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
     }
     if kind == Kind::LocalCreate {
         let reconcile::Outcome::Created { id, .. } = outcome else { unreachable!("Create returns its repository") };
-        engine.setup.runs.remove(&token).expect("created run");
+        engine.setup.core.runs_mut().remove(&token).expect("created run");
         engine.events.push(root::Event::Forge(Box::new(domain::Event::FirstMade { forge, id: id.get() })));
         adopt_local(engine, forge);
         return;
@@ -472,67 +332,40 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
         keep_tokens(engine, token, None, login);
         return;
     }
-    if kind == Kind::Paste {
-        if let reconcile::Outcome::Lacking { lacking, .. } = &outcome
-            && !lacking.is_empty()
-        {
-            engine.notes.push(crate::Note::ForgeLacking { number: forge, names: super::diagnostics::names(lacking) });
-        }
-        let Some(config) = configured(engine, forge) else { return };
-        let origin = forge_records::origin(connection::settings::Kind::GitHub, &config.api).encode();
-        keep(engine, forge, Item::Origin, &origin, Purpose::PasteOrigin(token));
+    if kind == Kind::Adopt {
+        // An adoption ends in the routing's own tail: no coordinator caller waits on it.
+        finish(engine, token, root::SetupEnd::Done { forge, outcome: root::SetupOutcome::Done });
         return;
     }
-    if kind == Kind::Convert {
-        let Some(config) = configured(engine, forge) else { return };
-        let origin = forge_records::origin(connection::settings::Kind::GitHub, &config.api).encode();
-        keep(engine, forge, Item::Origin, &origin, Purpose::Origin(token));
-        return;
-    }
-    if kind == Kind::Accept || kind == Kind::Reconcile {
-        installations(engine, forge);
-    }
-    let outcome = match outcome {
-        reconcile::Outcome::Manifest { state, target, manifest } => {
-            // The kit answers the form's parts; the page is temper's (skein/docs/design/forge/setup/github.md 1.1).
-            let Some(page) = super::routes::form(&target, &manifest, engine.setup.env.limits.body_bytes) else {
-                let failure = reconcile::Failure {
-                    forge,
-                    step: reconcile::Stage::App,
-                    subject: Box::from(b"manifest".as_slice()),
-                    why: reconcile::Why::Unexpected,
-                };
-                stopped(engine, token, failure);
-                return;
+    // The page is temper's: it is held before the coordinator hears the run is done.
+    if let reconcile::Outcome::Manifest { state, target, manifest } = &outcome {
+        let limit = engine.setup.env.limits.body_bytes;
+        let Some(page) = super::routes::form(target, manifest, limit) else {
+            let failure = reconcile::Failure {
+                forge,
+                step: reconcile::Stage::App,
+                subject: Box::from(b"manifest".as_slice()),
+                why: reconcile::Why::Unexpected,
             };
-            engine.setup.hold(forge, state.clone(), page);
-            root::SetupOutcome::Manifest { state }
-        }
-        reconcile::Outcome::Install { state, url } => root::SetupOutcome::Install { state, url },
-        reconcile::Outcome::Lacking { lacking, .. } => {
-            if !lacking.is_empty() {
-                engine
-                    .notes
-                    .push(crate::Note::ForgeLacking { number: forge, names: super::diagnostics::names(&lacking) });
-            }
-            root::SetupOutcome::Done
-        }
-        reconcile::Outcome::Made { .. } | reconcile::Outcome::Person { .. } | reconcile::Outcome::Nothing => {
-            root::SetupOutcome::Done
-        }
-        reconcile::Outcome::Identity { .. }
-        | reconcile::Outcome::WelcomeRepository(_)
-        | reconcile::Outcome::Reachable { .. }
-        | reconcile::Outcome::Copied { .. }
-        | reconcile::Outcome::Created { .. } => {
-            unreachable!("later plans are not staged")
-        }
-    };
-    finish(engine, token, root::SetupEnd::Done { forge, outcome });
+            stopped(engine, token, failure);
+            return;
+        };
+        let now = engine.setup.env.now;
+        engine.setup.core.links_mut().hold_page(now, forge, state.clone(), page);
+    }
+    super::coordinator::step(engine, Event::Done { run: token, outcome });
 }
 pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure: reconcile::Failure) {
     super::public::stopped(engine, token, &failure);
-    let Some(run) = engine.setup.runs.get(&token) else { return };
+    let github = match engine.setup.core.runs().get(&token) {
+        Some(run) => github::is_github(run.kind) || run.kind == Kind::Reachable && engine.setup.core.owns(token),
+        None => engine.setup.core.owns(token),
+    };
+    if github {
+        super::coordinator::step(engine, Event::Stop { run: token, failure });
+        return;
+    }
+    let Some(run) = engine.setup.core.runs().get(&token) else { return };
     if engine.domain.forge_ended(run.forge) {
         let forge = run.forge;
         refused(engine, token, forge, Box::from(b"forge ended".as_slice()));
@@ -545,7 +378,7 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
     if run.kind == Kind::Access {
         let forge = run.forge;
         let why = access_failure(failure.step, failure.why);
-        engine.setup.runs.remove(&token);
+        engine.setup.core.runs_mut().remove(&token);
         engine.notes.push(crate::Note::ForgeSetupStopped {
             number: forge,
             why: crate::SetupStopped::Stopped {
@@ -557,9 +390,8 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
         return;
     }
     if run.kind == Kind::Reachable {
-        let why = reachable_failure(failure.why);
-        engine.setup.runs.remove(&token);
-        super::public::reached(engine, token, why);
+        engine.setup.core.runs_mut().remove(&token);
+        super::public::reached(engine, token, temper_engine_domain_forge_setup::reading::stopped(failure.why));
         return;
     }
     if run.kind == Kind::LocalCreate || run.kind == Kind::AdminCreate {
@@ -581,7 +413,7 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
         } else {
             crate::SetupPlan::Reconcile
         };
-        engine.setup.runs.remove(&token);
+        engine.setup.core.runs_mut().remove(&token);
         local_stopped(
             engine,
             forge,
@@ -589,65 +421,20 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
         );
         return;
     }
-    let mut reason = match super::public::tokens_failure(engine, token, &failure) {
+    let reason = match super::public::tokens_failure(engine, token, &failure) {
         Some(reason) => reason,
         None => failure_text(&failure),
     };
-    if run.kind == Kind::Convert && failure.why == reconcile::Why::Refused(404) {
-        reason = Box::from(
-            b"setup conversion refused (404): the App may exist on GitHub without temper holding its key".as_slice(),
-        );
-    }
-    if run.kind == Kind::Paste {
-        match failure.why {
-            reconcile::Why::KeyForm => {
-                reason = Box::from(b"The key isn't a GitHub App private key: paste its .pem file whole.".as_slice());
-            }
-            reconcile::Why::Refused(401) => {
-                reason =
-                    Box::from(b"GitHub refused the App's id and key (401): check both are the same App's.".as_slice());
-            }
-            reconcile::Why::Missing
-            | reconcile::Why::Refused(_)
-            | reconcile::Why::NotAdmin
-            | reconcile::Why::BotIsAdmin
-            | reconcile::Why::Unmarked
-            | reconcile::Why::OtherUser
-            | reconcile::Why::OtherApp
-            | reconcile::Why::Unknown
-            | reconcile::Why::Busy
-            | reconcile::Why::Crowded
-            | reconcile::Why::Down
-            | reconcile::Why::Unexpected
-            | reconcile::Why::Taken
-            | reconcile::Why::Empty
-            | reconcile::Why::TimedOut => {}
-        }
-    }
     finish(engine, token, root::SetupEnd::Stopped { forge: failure.forge, reason });
 }
 fn finish(engine: &mut crate::engine::Engine, token: Token, end: root::SetupEnd) {
-    let run = engine.setup.runs.remove(&token).expect("terminal setup run");
-    let follow = run.kind == Kind::Follow;
-    if run.kind == Kind::Convert {
-        state(engine, run.forge, run.previous);
-    }
-    if run.internal {
-        match end {
-            root::SetupEnd::Stopped { forge, reason } => {
-                ended(engine, token, root::SetupEnd::Stopped { forge, reason });
-            }
-            root::SetupEnd::Done { .. } => {}
-        }
-    } else {
+    let run = engine.setup.core.runs_mut().remove(&token).expect("terminal setup run");
+    let stopped = match end {
+        root::SetupEnd::Stopped { .. } => true,
+        root::SetupEnd::Done { .. } => false,
+    };
+    if !run.internal || stopped {
         ended(engine, token, end);
-    }
-    if follow {
-        engine.events.push(root::Event::Forge(Box::new(domain::Event::AppRecorded {
-            forge: run.forge,
-            app: domain::AppWay::Manifest,
-        })));
-        connect(engine, run.forge);
     }
 }
 pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
@@ -655,31 +442,25 @@ pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
         Purpose::Tokens { run, .. }
         | Purpose::Host(run)
         | Purpose::HostSecret(run)
-        | Purpose::Origin(run)
-        | Purpose::PasteOrigin(run)
         | Purpose::LocalOrigin(run)
         | Purpose::AdminOrigin(run)
         | Purpose::Admin(run) => {
-            if !engine.setup.runs.contains_key(run) {
+            if !engine.setup.core.runs().contains_key(run) {
                 return;
             }
         }
-        Purpose::Deleted(forge) => {
-            if !engine.setup.served.contains_key(forge) {
-                return;
-            }
-        }
+        Purpose::Setup(_) => {}
     }
     match purpose {
         Purpose::Tokens { run, item: Item::Origin, login } => {
-            let forge = engine.setup.runs.get(&run).expect("Check waits on Origin").forge;
+            let forge = engine.setup.core.runs().get(&run).expect("Check waits on Origin").forge;
             engine.events.push(root::Event::Forge(Box::new(domain::Event::BotLogin { forge, login })));
             finish(engine, run, root::SetupEnd::Done { forge, outcome: root::SetupOutcome::Done });
         }
         Purpose::Tokens { run, item, login } => keep_tokens(engine, run, Some(item), login),
         Purpose::AdminOrigin(run) => admin_create(engine, run),
         Purpose::Admin(run) => {
-            let forge = engine.setup.runs.get(&run).expect("admin waits on Kept").forge;
+            let forge = engine.setup.core.runs().get(&run).expect("admin waits on Kept").forge;
             if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
                 refused(engine, run, forge, Box::from(b"forge ended".as_slice()));
                 return;
@@ -687,12 +468,8 @@ pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
             connect_local(engine, forge);
             finish(engine, run, root::SetupEnd::Done { forge, outcome: root::SetupOutcome::Done });
         }
-        Purpose::PasteOrigin(run) => {
-            let forge = engine.setup.runs.get(&run).expect("paste waits on Origin").forge;
-            finish(engine, run, root::SetupEnd::Done { forge, outcome: root::SetupOutcome::Done });
-        }
         Purpose::LocalOrigin(run) => {
-            let active = engine.setup.runs.remove(&run).expect("reconcile waits for Origin Kept");
+            let active = engine.setup.core.runs_mut().remove(&run).expect("reconcile waits for Origin Kept");
             if engine.domain.forge_ended(active.forge) {
                 return;
             }
@@ -704,28 +481,20 @@ pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
             }
         }
         Purpose::HostSecret(run) => {
-            let forge = engine.setup.runs.get(&run).expect("a plan waits on its secret").forge;
+            let forge = engine.setup.core.runs().get(&run).expect("a plan waits on its secret").forge;
             if connected_in_root(&engine.domain, forge) {
                 hand_secret(engine, forge);
             }
             engine.setup.down(host::Request::Answer { run, answer: host::Answer::Written });
         }
         Purpose::Host(run) => engine.setup.down(host::Request::Answer { run, answer: host::Answer::Written }),
-        Purpose::Origin(run) => {
-            let active = engine.setup.runs.get_mut(&run).expect("conversion waits on Origin");
-            active.kind = Kind::Follow;
-            let forge = active.forge;
-            super::run_plan(engine, run, host::Plan::Install { forge });
-        }
-        Purpose::Deleted(forge) => {
-            engine.setup.lifecycle.deleting.remove(&forge);
-            installations(engine, forge);
-        }
+        Purpose::Setup(keep) => super::coordinator::step(engine, Event::Kept { keep }),
     }
 }
-fn configured(engine: &crate::engine::Engine, number: u16) -> Option<&crate::settings::Forge> {
+pub(super) fn configured(engine: &crate::engine::Engine, number: u16) -> Option<&crate::settings::Forge> {
     if !engine.setup.served.contains_key(&number)
         && !engine.setup.unserved.contains_key(&number)
+        && !engine.setup.core.installations().marked(number)
         && !engine.setup.lifecycle.reconcile.contains_key(&number)
         && !engine.setup.lifecycle.adoptions.contains_key(&number)
     {
@@ -735,7 +504,7 @@ fn configured(engine: &crate::engine::Engine, number: u16) -> Option<&crate::set
 }
 /// Check keeps each pasted row only after the preceding row's Kept (protocol/forge/engine.md, 6).
 fn keep_tokens(engine: &mut crate::engine::Engine, run: Token, after: Option<Item>, login: Box<[u8]>) {
-    let forge = engine.setup.runs.get(&run).expect("live Check").forge;
+    let forge = engine.setup.core.runs().get(&run).expect("live Check").forge;
     if engine.domain.forge_ended(forge) {
         refused(engine, run, forge, Box::from(b"forge ended".as_slice()));
         return;
@@ -797,20 +566,6 @@ pub(super) fn accepted(engine: &crate::engine::Engine, forge: u16) -> Box<[u64]>
     }
     Box::new([])
 }
-pub(super) fn installations(engine: &mut crate::engine::Engine, forge: u16) {
-    let accepted = accepted(engine, forge);
-    for id in &accepted {
-        if let Some(info) = engine.setup.lifecycle.installations.get_mut(&(forge, *id))
-            && info.stray
-        {
-            info.stray = false;
-            let info = info.clone();
-            installation_event(engine, forge, *id, Some(info));
-        }
-    }
-    crate::forge::tokens::accepted(engine, forge, &accepted);
-    engine.forge.down(connection::Request::Installations { forge, accepted });
-}
 pub(crate) fn connected(engine: &mut crate::engine::Engine, forge: u16) {
     if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
         return;
@@ -849,16 +604,8 @@ pub(crate) fn connected(engine: &mut crate::engine::Engine, forge: u16) {
     state(engine, forge, domain::Connection::Connected { id, login });
     if github {
         crate::forge::tokens::connected(engine, forge);
-        engine.setup.lifecycle.reconcile.insert(forge, Reconcile::GitHub).expect("one reconcile per forge");
+        super::coordinator::step(engine, Event::Connected { forge });
     }
-}
-fn installation_event(
-    engine: &mut crate::engine::Engine,
-    forge: u16,
-    installation: u64,
-    state: Option<domain::Installation>,
-) {
-    engine.events.push(root::Event::Forge(Box::new(domain::Event::Installation { forge, installation, state })));
 }
 /// A minted token fills the public account without changing suspension or acceptance.
 pub(crate) fn installation_account(
@@ -867,13 +614,8 @@ pub(crate) fn installation_account(
     installation: u64,
     account: &connection::Account,
 ) {
-    let Some(info) = engine.setup.lifecycle.installations.get_mut(&(forge, installation)) else { return };
-    let heard = (account.id, account.login.clone());
-    if info.account.as_ref() != Some(&heard) {
-        info.account = Some(heard);
-        let info = info.clone();
-        installation_event(engine, forge, installation, Some(info));
-    }
+    let account = (account.id, account.login.clone());
+    super::coordinator::step(engine, Event::Account { forge, id: installation, account });
 }
 pub(crate) fn installation(
     engine: &mut crate::engine::Engine,
@@ -885,55 +627,20 @@ pub(crate) fn installation(
     if configured(engine, forge).is_none() || !engine.setup.served.contains_key(&forge) {
         return;
     }
-    if change == connection::Change::Deleted || change == connection::Change::Suspended {
-        crate::forge::tokens::removed(engine, forge, installation);
-    }
-    let key = (forge, installation);
-    if change == connection::Change::Deleted {
-        let known = engine.setup.lifecycle.installations.remove(&key).is_some();
-        let accepted = accepted(engine, forge).contains(&installation);
-        if known || accepted && !engine.setup.lifecycle.deleted.contains_key(&key) {
-            installation_event(engine, forge, installation, None);
-        }
-        if accepted {
-            engine.setup.lifecycle.deleted.insert(key, ()).expect("bounded accepted deletions");
-        }
-        return;
-    }
-    let previous = engine.setup.lifecycle.installations.get(&key);
-    let suspended = match change {
-        connection::Change::Suspended => true,
-        connection::Change::Unsuspended => false,
-        // A changed repository selection leaves the suspension as it was.
-        connection::Change::Created | connection::Change::Renamed | connection::Change::Repositories => {
-            match previous {
-                Some(info) => info.suspended,
-                None => false,
-            }
-        }
-        connection::Change::Deleted => unreachable!("deleted above"),
+    let change = match change {
+        connection::Change::Created => Change::Created,
+        connection::Change::Deleted => Change::Deleted,
+        connection::Change::Suspended => Change::Suspended,
+        connection::Change::Unsuspended => Change::Unsuspended,
+        connection::Change::Renamed => Change::Renamed,
+        connection::Change::Repositories => Change::Repositories,
     };
-    let info = domain::Installation {
-        account: match account {
-            Some(account) => Some((account.id, account.login)),
-            None => None,
-        },
-        stray: !accepted(engine, forge).contains(&installation),
-        suspended,
+    let account = match account {
+        Some(account) => Some((account.id, account.login)),
+        None => None,
     };
-    // Repository grants can change with identical account and eligibility fields.
-    if previous != Some(&info) || change == connection::Change::Repositories {
-        engine.setup.lifecycle.installations.insert(key, info.clone()).expect("component's installation bound");
-        installation_event(engine, forge, installation, Some(info));
-    }
+    super::coordinator::step(engine, Event::Installation { forge, id: installation, account, change });
 }
-pub(super) fn next_run(lifecycle: &mut Lifecycle) -> Token {
-    assert!(lifecycle.next_run < (1_u64 << 60_u32), "internal setup names");
-    let run = Token::new(crate::tokens::SETUP | lifecycle.next_run);
-    lifecycle.next_run = lifecycle.next_run.checked_add(1).expect("setup run names");
-    run
-}
-#[expect(clippy::too_many_lines, reason = "the lifecycle pull serializes each forge's setup work")]
 pub(super) fn advance(engine: &mut crate::engine::Engine) {
     if engine.setup.closing || engine.drain.is_some() || engine.end.is_some() || engine.setup.component.is_none() {
         return;
@@ -959,7 +666,7 @@ pub(super) fn advance(engine: &mut crate::engine::Engine) {
             let Some(repository) = adoption_repository(engine, *forge) else {
                 continue;
             };
-            let run = next_run(&mut engine.setup.lifecycle);
+            let run = engine.setup.core.name();
             if !engine.setup.served.contains_key(forge) {
                 let reason = *engine.setup.unserved.get(forge).expect("configured setup exclusion");
                 engine.setup.lifecycle.adoptions.remove(forge);
@@ -968,17 +675,20 @@ pub(super) fn advance(engine: &mut crate::engine::Engine) {
             }
             engine
                 .setup
-                .runs
+                .core
+                .runs_mut()
                 .insert(
                     run,
                     Run {
-                        making: None,
-                        words: None,
-                        first: None,
                         forge: *forge,
                         kind: Kind::Adopt,
                         internal: true,
-                        previous: domain::Connection::NotConnected,
+                        extra: RunExtra {
+                            making: None,
+                            words: None,
+                            first: None,
+                            previous: domain::Connection::NotConnected,
+                        },
                     },
                 )
                 .expect("admitted adoption");
@@ -987,61 +697,10 @@ pub(super) fn advance(engine: &mut crate::engine::Engine) {
                 run,
                 host::Plan::Adopt { forge: *forge, repository: host::Repository::Id(repository) },
             );
-            continue;
-        }
-        let mut deleted = List::with_capacity(engine.forge_records.bounds.installations);
-        for ((number, id), ()) in &engine.setup.lifecycle.deleted {
-            if number == forge {
-                deleted.push(*id).expect("accepted deletion bound");
-            }
-        }
-        if !deleted.is_empty() {
-            let mut remaining = List::with_capacity(engine.forge_records.bounds.installations);
-            for id in &accepted(engine, *forge) {
-                if !deleted.as_slice().contains(id) {
-                    remaining.push(*id).expect("accepted bound");
-                }
-            }
-            for id in &deleted {
-                engine.setup.lifecycle.deleted.remove(&(*forge, *id));
-            }
-            if remaining.as_slice() == accepted(engine, *forge).as_ref() {
-                continue;
-            }
-            engine.setup.lifecycle.deleting.insert(*forge, ()).expect("one rewrite per forge");
-            let bytes = skein_forge_setup::item::accepted_item(remaining.as_slice());
-            keep(engine, *forge, Item::Accepted, bytes.expose(), Purpose::Deleted(*forge));
-        } else if engine.setup.lifecycle.local(*forge).is_none()
-            && engine.setup.lifecycle.reconcile.contains_key(forge)
-            && connected_in_root(&engine.domain, *forge)
-            && engine.setup.runs.len() < engine.setup.env.limits.runs
-        {
-            engine.setup.lifecycle.reconcile.remove(forge);
-            let run = next_run(&mut engine.setup.lifecycle);
-            if !engine.setup.served.contains_key(forge) {
-                let reason = *engine.setup.unserved.get(forge).expect("configured setup exclusion");
-                ended(engine, run, root::SetupEnd::Stopped { forge: *forge, reason: Box::from(reason) });
-                continue;
-            }
-            engine
-                .setup
-                .runs
-                .insert(
-                    run,
-                    Run {
-                        making: None,
-                        words: None,
-                        first: None,
-                        forge: *forge,
-                        kind: Kind::Reconcile,
-                        internal: true,
-                        previous: domain::Connection::NotConnected,
-                    },
-                )
-                .expect("admitted reconcile");
-            super::run_plan(engine, run, host::Plan::Reconcile { forge: *forge, adopted: Box::new([]) });
         }
     }
+    // What the GitHub forges are due: the coordinator's.
+    super::coordinator::tick(engine, true);
 }
 
 #[expect(clippy::disallowed_macros, reason = "Stopped has no credential; diagnostic boundary")]
@@ -1050,9 +709,14 @@ pub(crate) fn stopped_text(why: connection::Stopped) -> Box<[u8]> {
 }
 
 pub(super) fn refused(engine: &mut crate::engine::Engine, run: Token, forge: u16, reason: Box<[u8]>) {
-    if engine.setup.runs.contains_key(&run) {
+    if let Some(active) = engine.setup.core.runs().get(&run) {
         engine.setup.lifecycle.adoptions.remove(&forge);
-        finish(engine, run, root::SetupEnd::Stopped { forge, reason });
+        let end = root::SetupEnd::Stopped { forge, reason };
+        if github::is_github(active.kind) || active.kind == Kind::Reachable && engine.setup.core.owns(run) {
+            super::coordinator::step(engine, Event::Ended { run, end, full: None });
+        } else {
+            finish(engine, run, end);
+        }
     } else {
         ended(engine, run, root::SetupEnd::Stopped { forge, reason });
     }
@@ -1104,14 +768,14 @@ fn read_after_reconcile(engine: &mut crate::engine::Engine, forge: u16) -> bool 
     if engine.setup.lifecycle.local(forge).expect("reconciled local").read_again != ReadAgain::AfterReconcile {
         return false;
     }
-    let run = next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     let local = engine.setup.lifecycle.local_mut(forge).expect("reconciled local");
     local.read_again = ReadAgain::Reading;
     local.file = FileStep::Reading { run, sent: false };
     true
 }
 fn start_pending(engine: &mut crate::engine::Engine, forge: u16) -> bool {
-    if super::making::running(&engine.setup.runs, forge) {
+    if super::making::running(engine.setup.core.runs(), forge) {
         return false;
     }
     if let Some(local) = engine.setup.lifecycle.local(forge)
@@ -1119,7 +783,7 @@ fn start_pending(engine: &mut crate::engine::Engine, forge: u16) -> bool {
         && local.pending
     {
         if local.source == Source::Prepared && local.handover.is_none() {
-            let run = next_run(&mut engine.setup.lifecycle);
+            let run = engine.setup.core.name();
             let local = engine.setup.lifecycle.local_mut(forge).expect("local start");
             local.pending = false;
             local.file = FileStep::Reading { run, sent: false };
@@ -1155,20 +819,23 @@ fn start_local(engine: &mut crate::engine::Engine, forge: u16) {
         return;
     }
     if let Some(admin_token) = engine.setup.lifecycle.local_mut(forge).expect("local start").handover.take() {
-        let run = next_run(&mut engine.setup.lifecycle);
+        let run = engine.setup.core.name();
         engine
             .setup
-            .runs
+            .core
+            .runs_mut()
             .insert(
                 run,
                 Run {
-                    making: None,
-                    words: None,
-                    first: None,
                     forge,
                     kind: Kind::LocalTakeOver,
                     internal: true,
-                    previous: domain::Connection::NotConnected,
+                    extra: RunExtra {
+                        making: None,
+                        words: None,
+                        first: None,
+                        previous: domain::Connection::NotConnected,
+                    },
                 },
             )
             .expect("admitted local takeover");
@@ -1228,20 +895,18 @@ fn reconcile_local(engine: &mut crate::engine::Engine, forge: u16) {
         skein_forge_setup::given::check_adopted(&adopted, limits).is_ok(),
         "restored adopted ids are checked at their entrance"
     );
-    let run = next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     engine
         .setup
-        .runs
+        .core
+        .runs_mut()
         .insert(
             run,
             Run {
-                making: None,
-                words: None,
-                first: None,
                 forge,
                 kind: Kind::LocalReconcile,
                 internal: true,
-                previous: domain::Connection::NotConnected,
+                extra: RunExtra { making: None, words: None, first: None, previous: domain::Connection::NotConnected },
             },
         )
         .expect("admitted local reconcile");
@@ -1262,7 +927,7 @@ fn records_failed(engine: &mut crate::engine::Engine, forge: u16, why: forge_rec
     engine.notes.push(crate::Note::ForgeNotConnected { number: forge, why });
 }
 fn adoption_repository(engine: &mut crate::engine::Engine, forge: u16) -> Option<NonZeroU64> {
-    if engine.setup.runs.len() == engine.setup.env.limits.runs {
+    if engine.setup.core.runs().len() == engine.setup.env.limits.runs {
         return None;
     }
     let adoption = engine.setup.lifecycle.adoptions.get(&forge).expect("pending adoption");
@@ -1320,20 +985,23 @@ fn create_local(engine: &mut crate::engine::Engine, forge: u16) -> bool {
         skein_forge_setup::given::check_create(&local.limits, engine.setup.env.limits.string_bytes, &plan).is_ok(),
         "SetUp admission and the starter profile prove Create's inputs"
     );
-    let run = next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     engine
         .setup
-        .runs
+        .core
+        .runs_mut()
         .insert(
             run,
             Run {
-                making: None,
-                words: None,
-                first: Some(first),
                 forge,
                 kind: Kind::LocalCreate,
                 internal: true,
-                previous: domain::Connection::NotConnected,
+                extra: RunExtra {
+                    making: None,
+                    words: None,
+                    first: Some(first),
+                    previous: domain::Connection::NotConnected,
+                },
             },
         )
         .expect("reconcile released its run slot");
@@ -1342,10 +1010,10 @@ fn create_local(engine: &mut crate::engine::Engine, forge: u16) -> bool {
 }
 #[expect(clippy::disallowed_macros, reason = "closed credential-free Create diagnostic")]
 fn create_stopped(engine: &mut crate::engine::Engine, token: Token, failure: reconcile::Failure) {
-    let run = engine.setup.runs.get_mut(&token).expect("stopped Create");
+    let run = engine.setup.core.runs_mut().get_mut(&token).expect("stopped Create");
     let admin = run.kind == Kind::AdminCreate;
     let forge = run.forge;
-    let first = run.first.take().expect("Create retains the admitted names");
+    let first = run.extra.first.take().expect("Create retains the admitted names");
     let step = match failure.step {
         reconcile::Stage::Admin => domain::CreateStep::Admin,
         reconcile::Stage::Org => domain::CreateStep::Org,
@@ -1384,7 +1052,7 @@ fn create_stopped(engine: &mut crate::engine::Engine, token: Token, failure: rec
     if admin {
         finish(engine, token, root::SetupEnd::Stopped { forge, reason: why });
     } else {
-        engine.setup.runs.remove(&token).expect("stopped local Create");
+        engine.setup.core.runs_mut().remove(&token).expect("stopped local Create");
         state(engine, forge, domain::Connection::SetUpFailed { why });
     }
 }
@@ -1523,7 +1191,7 @@ pub(crate) fn started(engine: &mut crate::engine::Engine, forge: u16) {
     let local = engine.setup.lifecycle.local_mut(forge).expect("local start");
     local.trigger = Trigger::Asked;
     local.read_again = ReadAgain::No;
-    if super::making::running(&engine.setup.runs, forge) {
+    if super::making::running(engine.setup.core.runs(), forge) {
         engine.setup.lifecycle.local_mut(forge).expect("local start").pending = true;
         return;
     }
@@ -1533,7 +1201,7 @@ pub(crate) fn started(engine: &mut crate::engine::Engine, forge: u16) {
         local_stopped(engine, forge, crate::SetupStopped::Busy);
         return;
     }
-    let run = next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     engine.setup.lifecycle.local_mut(forge).expect("local start").file = FileStep::Reading { run, sent: false };
     state(engine, forge, domain::Connection::Connecting);
 }
@@ -1633,7 +1301,7 @@ pub(crate) fn removed(engine: &mut crate::engine::Engine, forge: u16, run: Token
 }
 /// Shell completions wait for the ordinary step's output room before doing work.
 fn file_answer(engine: &mut crate::engine::Engine, forge: u16) -> bool {
-    if super::making::running(&engine.setup.runs, forge) {
+    if super::making::running(engine.setup.core.runs(), forge) {
         return false;
     }
     let Some(local) = engine.setup.lifecycle.local_mut(forge) else { return false };
@@ -1661,7 +1329,7 @@ fn file_answer(engine: &mut crate::engine::Engine, forge: u16) -> bool {
         }
         FileStep::Removed { run, result } => {
             let path = local.path.clone();
-            engine.setup.runs.remove(&run).expect("removal waits after TakeOver Done");
+            engine.setup.core.runs_mut().remove(&run).expect("removal waits after TakeOver Done");
             match result {
                 Ok(()) => reconcile_local(engine, forge),
                 Err(errno) => local_stopped(engine, forge, crate::SetupStopped::Removal { path, errno }),
@@ -1686,73 +1354,12 @@ pub(crate) fn first(engine: &mut crate::engine::Engine, forge: u16, first: domai
     }
 }
 
-fn reachable_failure(why: reconcile::Why) -> domain::ReachableAnswer {
-    let reason = match why {
-        reconcile::Why::Busy => return domain::ReachableAnswer::Refused(domain::ForgeRefusal::Busy),
-        reconcile::Why::Missing | reconcile::Why::Refused(404) => domain::AdoptionRefusal::NotFound,
-        reconcile::Why::Refused(401 | 403) | reconcile::Why::NotAdmin => domain::AdoptionRefusal::NoAccess,
-        reconcile::Why::Refused(_) => domain::AdoptionRefusal::Refused,
-        reconcile::Why::Down => domain::AdoptionRefusal::Unreachable,
-        reconcile::Why::BotIsAdmin
-        | reconcile::Why::Unmarked
-        | reconcile::Why::OtherUser
-        | reconcile::Why::OtherApp
-        | reconcile::Why::KeyForm
-        | reconcile::Why::Unknown
-        | reconcile::Why::Crowded
-        | reconcile::Why::Unexpected
-        | reconcile::Why::Taken
-        | reconcile::Why::Empty
-        | reconcile::Why::TimedOut => domain::AdoptionRefusal::InvalidAnswer,
-    };
-    domain::ReachableAnswer::ForgeRefused(reason)
-}
-
 fn reached(engine: &mut crate::engine::Engine, token: Token, outcome: reconcile::Outcome) {
-    engine.setup.runs.remove(&token);
-    let bound = usize::try_from(engine.env.limits.forge.name_bytes).expect("name bound");
-    if let reconcile::Outcome::WelcomeRepository(row) = outcome {
-        let row = if let Some(row) = row {
-            let Some(reached) = reached_row(row, bound) else {
-                super::public::reached(
-                    engine,
-                    token,
-                    domain::ReachableAnswer::ForgeRefused(domain::AdoptionRefusal::TooLarge),
-                );
-                return;
-            };
-            Some(reached)
-        } else {
-            None
-        };
-        super::public::welcome_reached(engine, token, row);
-        return;
-    }
-    let reconcile::Outcome::Reachable { rows, more } = outcome else { unreachable!("Reachable returns a page") };
-    let mut reached = List::with_capacity(u32::try_from(rows.len()).expect("bounded page"));
-    for row in rows {
-        let Some(row) = reached_row(row, bound) else {
-            super::public::reached(
-                engine,
-                token,
-                domain::ReachableAnswer::ForgeRefused(domain::AdoptionRefusal::TooLarge),
-            );
-            return;
-        };
-        reached.push(row).expect("bounded page");
-    }
-    super::public::reached(
-        engine,
-        token,
-        domain::ReachableAnswer::Page(domain::Page { rows: reached.into_boxed(), more }),
-    );
-}
-
-fn reached_row(row: skein_forge_setup::reachable::Reached, bound: usize) -> Option<domain::Reached> {
-    if row.owner.len() > bound || row.name.len() > bound {
-        return None;
-    }
-    Some(domain::Reached { id: row.id, owner_id: row.owner_id, owner: row.owner, name: row.name, private: row.private })
+    engine.setup.core.runs_mut().remove(&token);
+    let (forge, read) = super::public::reading(engine, token);
+    let answer =
+        temper_engine_domain_forge_setup::reading::done(forge, read, outcome, engine.env.limits.forge.name_bytes);
+    super::public::reached(engine, token, answer);
 }
 
 fn missing_admin(engine: &mut crate::engine::Engine, forge: u16) {
@@ -1763,7 +1370,7 @@ fn missing_admin(engine: &mut crate::engine::Engine, forge: u16) {
     }
 }
 fn keep_admin(engine: &mut crate::engine::Engine, run: Token) {
-    let forge = engine.setup.runs.get(&run).expect("admin run").forge;
+    let forge = engine.setup.core.runs().get(&run).expect("admin run").forge;
     if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
         refused(engine, run, forge, Box::from(b"forge ended".as_slice()));
         return;
@@ -1777,9 +1384,9 @@ fn keep_admin(engine: &mut crate::engine::Engine, run: Token) {
     keep(engine, forge, Item::AdminToken, value.expose(), Purpose::Admin(run));
 }
 fn admin_create(engine: &mut crate::engine::Engine, token: Token) {
-    let run = engine.setup.runs.get_mut(&token).expect("admin reconcile waits for Origin");
+    let run = engine.setup.core.runs_mut().get_mut(&token).expect("admin reconcile waits for Origin");
     let forge = run.forge;
-    let Some(first) = &run.first else {
+    let Some(first) = &run.extra.first else {
         keep_admin(engine, token);
         return;
     };
@@ -1803,14 +1410,14 @@ fn admin_create(engine: &mut crate::engine::Engine, token: Token) {
 }
 /// A failed store completion ends held callers before the service stops.
 pub(super) fn writes_failed(engine: &mut crate::engine::Engine) {
-    let mut runs = List::with_capacity(engine.setup.runs.len());
-    for (token, run) in &engine.setup.runs {
+    let mut runs = List::with_capacity(engine.setup.core.runs().len());
+    for (token, run) in engine.setup.core.runs() {
         if run.kind == Kind::AdminReconcile || run.kind == Kind::AdminCreate || run.kind == Kind::Check {
             runs.push(*token).expect("active admin runs");
         }
     }
     for token in runs.into_boxed() {
-        let forge = engine.setup.runs.get(&token).expect("active run").forge;
+        let forge = engine.setup.core.runs().get(&token).expect("active run").forge;
         // A failed store stops iteration, so the root cannot route this end's erase.
         if let Some(super::public::Caller::Connect { number, .. }) = engine.setup.public.get(&token) {
             let number = *number;
@@ -1824,7 +1431,7 @@ pub(super) fn writes_failed(engine: &mut crate::engine::Engine) {
 }
 
 fn admin_done(engine: &mut crate::engine::Engine, token: Token, outcome: reconcile::Outcome) {
-    let run = engine.setup.runs.get(&token).expect("ended admin run");
+    let run = engine.setup.core.runs().get(&token).expect("ended admin run");
     let (forge, kind) = (run.forge, run.kind);
     if kind == Kind::AdminReconcile {
         let Some(config) = configured(engine, forge) else { return };

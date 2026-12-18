@@ -400,6 +400,9 @@ pub(super) fn error(doc: &Document, limits: &Limits) -> Result<api::Error, ()> {
                 api::What::Page,
                 api::What::Review,
                 api::What::Job,
+                api::What::App,
+                api::What::Installation,
+                api::What::Account,
             ] {
                 if super::write::what_name(candidate) == value {
                     what = Some(candidate);

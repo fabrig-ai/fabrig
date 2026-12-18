@@ -226,7 +226,10 @@ pub fn error(error: forge::Error, now: Time) -> client::Error {
             | forge::What::Commit
             | forge::What::File
             | forge::What::Page
-            | forge::What::Review => client::Error::Missing,
+            | forge::What::Review
+            | forge::What::App
+            | forge::What::Installation
+            | forge::What::Account => client::Error::Missing,
         },
         forge::Error::TooLarge => client::Error::TooLarge(skein_forge::api::Excess::unnamed()),
         forge::Error::Full => client::Error::Full,

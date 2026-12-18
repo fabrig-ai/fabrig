@@ -68,7 +68,7 @@ fn service_for(role: people::Role) -> Box<crate::Service> {
         },
     }));
     let _signed_in = pump(&mut service);
-    service.engine.as_mut().unwrap().setup.lifecycle.reconcile.remove(&FORGE);
+    service.engine.as_mut().unwrap().setup.core.installations_mut().stopped(FORGE);
     service
 }
 
@@ -320,7 +320,7 @@ fn a_read_only_connect_keeps_its_policy_and_leaves_the_hook_at_paste_and_reconci
         assert!(!contains(&face.wire.received, b"PATCH "));
     }
     let _settled = pump(&mut service);
-    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty(), "paste completed without hook repair");
+    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty(), "paste completed without hook repair");
     let kept = fixtures::load(&mut service.engine.as_mut().unwrap().store, root::Range::Forge);
     assert!(
         kept.iter().any(|row| {
@@ -341,7 +341,7 @@ fn a_read_only_connect_keeps_its_policy_and_leaves_the_hook_at_paste_and_reconci
         assert!(!contains(&face.wire.received, b"PATCH "));
         assert!(!contains(&face.wire.received, b"DELETE "));
     }
-    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty(), "reconcile completed without hook repair");
+    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty(), "reconcile completed without hook repair");
     assert_eq!(github.installation_ids(), [1, 2, 3]);
 }
 

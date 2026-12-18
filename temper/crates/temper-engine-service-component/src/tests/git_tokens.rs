@@ -133,7 +133,10 @@ fn each_change_after_connected_makes_the_next_generation() {
     }
     // The same kept-set path used after Accept, Reconcile and deletion.
     lifecycle_tests::accepted(&mut service, &[33]);
-    super::lifecycle::installations(service.engine.as_mut().unwrap(), 1);
+    let engine = service.engine.as_mut().unwrap();
+    let accepted = super::lifecycle::accepted(engine, 1);
+    crate::forge::tokens::accepted(engine, 1, &accepted);
+    engine.forge.down(connection::Request::Installations { forge: 1, accepted });
     assert_eq!(credentials(&mut service).as_ref(), [(6, Duration::from_nanos(100))]);
     assert_eq!(entries(&service, 6)[0].0, 33);
     assert_eq!(entries(&service, 6).len(), 1);

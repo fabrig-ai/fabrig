@@ -17,7 +17,7 @@ fn reached(service: &mut crate::Service) -> domain::ReachableAnswer {
     }
     panic!(
         "reachable terminal: runs {:?}, queued {:?}",
-        service.engine.as_ref().unwrap().setup.runs,
+        service.engine.as_ref().unwrap().setup.core.runs(),
         service.engine.as_ref().unwrap().events
     )
 }
@@ -57,17 +57,20 @@ fn reachable_stages_github_pages_beside_a_writer_and_counts_both_against_runs() 
         .as_mut()
         .unwrap()
         .setup
-        .runs
+        .core
+        .runs_mut()
         .insert(
             Token::new(900),
             Run {
-                making: None,
-                words: None,
-                first: None,
                 forge: 1,
                 kind: Kind::Reconcile,
                 internal: true,
-                previous: domain::Connection::Connected { id: 9, login: b"bot".as_slice().into() },
+                extra: RunExtra {
+                    making: None,
+                    words: None,
+                    first: None,
+                    previous: domain::Connection::Connected { id: 9, login: b"bot".as_slice().into() },
+                },
             },
         )
         .unwrap();
@@ -75,7 +78,7 @@ fn reachable_stages_github_pages_beside_a_writer_and_counts_both_against_runs() 
     assert_eq!(page.rows.len(), 30);
     assert!(page.more);
     assert_eq!((page.rows[0].id, page.rows[0].owner_id, page.rows[0].private), (1, 10, true));
-    assert!(service.engine.as_ref().unwrap().setup.runs.contains_key(&Token::new(900)));
+    assert!(service.engine.as_ref().unwrap().setup.core.runs().contains_key(&Token::new(900)));
     let domain::ReachableAnswer::Page(page) = github_page(&mut service, 2, false) else { panic!("page two") };
     assert_eq!(page.rows.len(), 1);
     assert!(!page.more);
@@ -137,7 +140,7 @@ fn reachable_on_a_connected_forgejo_reads_its_kept_tokens_and_answers_the_plans_
     assert!(page.more);
     assert_eq!((page.rows[0].id, page.rows[0].owner_id, page.rows[0].private), (41, 10, true));
     assert_eq!((page.rows[0].owner.as_ref(), page.rows[0].name.as_ref()), (b"acme".as_slice(), b"app".as_slice()));
-    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty());
+    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty());
 }
 
 fn picker_client(service: &mut crate::Service, bearer: &[u8]) -> fixtures::http::Peer {
@@ -233,7 +236,7 @@ fn the_same_key_answers_the_same_page_without_a_run_and_is_unknown_after_store_r
     })));
     let mut client = picker_client(&mut service, &bearer);
     assert!(
-        !service.engine.as_ref().unwrap().setup.runs.is_empty(),
+        !service.engine.as_ref().unwrap().setup.core.runs().is_empty(),
         "picker admitted: {:?}",
         picker_outcome(&service, &client)
     );
@@ -254,14 +257,14 @@ fn the_same_key_answers_the_same_page_without_a_run_and_is_unknown_after_store_r
     let w::Outcome::Page(_) = &first else { panic!("page: {first:?}") };
     let again = picker_client(&mut service, &bearer);
     assert_eq!(picker_outcome(&service, &again), first);
-    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty());
+    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty());
     assert!(service.engine.as_ref().unwrap().setup.io.is_empty());
     let store = core::mem::replace(&mut service.engine.as_mut().unwrap().store, fixtures::records_store());
     let mut restarted = local_service(picker_config(), store);
     restore_local(&mut restarted);
     let client = picker_client(&mut restarted, &bearer);
     assert_eq!(picker_outcome(&restarted, &client), w::Outcome::Unknown);
-    assert!(restarted.engine.as_ref().unwrap().setup.runs.is_empty());
+    assert!(restarted.engine.as_ref().unwrap().setup.core.runs().is_empty());
 }
 
 fn picker_config() -> fixtures::ConfiguredEngine {
@@ -278,7 +281,7 @@ fn sent(face: &mut Face, service: &mut crate::Service) {
         "request sent: component {}, loaded {}, runs {:?}, events {:?}, notes {:?}, reads {:?}, api {}",
         engine.setup.component.is_some(),
         engine.forge_records.done(),
-        engine.setup.runs,
+        engine.setup.core.runs(),
         engine.events,
         engine.notes,
         engine.setup.answers,
@@ -354,7 +357,7 @@ fn welcome_uses_owner_eligibility_and_the_same_read_slot_without_a_writer() {
             read_welcome(&mut service, 90, forge, installation),
             Some(w::Outcome::ConnectRefused(w::ConnectRefused { why: expected }))
         );
-        assert!(service.engine.as_ref().unwrap().setup.runs.is_empty());
+        assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty());
         assert!(service.engine.as_ref().unwrap().setup.io.is_empty());
     }
     let mut service = welcome_service(people::Role::Owner, connection::Change::Created, false);
@@ -364,9 +367,9 @@ fn welcome_uses_owner_eligibility_and_the_same_read_slot_without_a_writer() {
         Some(w::Outcome::ConnectRefused(w::ConnectRefused { why: w::ForgeRefusal::Busy }))
     );
     let engine = service.engine.as_ref().unwrap();
-    let (_, run) = engine.setup.runs.first().expect("one setup reader");
+    let (_, run) = engine.setup.core.runs().first().expect("one setup reader");
     assert_eq!(run.kind, Kind::Reachable);
-    assert_eq!(engine.setup.runs.len(), 1);
+    assert_eq!(engine.setup.core.runs().len(), 1);
     let mut face = Face::new();
     sent(&mut face, &mut service);
     face.reply_status(&mut service, b"403 Forbidden", b"{}");
@@ -419,6 +422,6 @@ fn welcome_reads_a_full_token_and_encodes_only_the_proved_row_for_its_subject() 
             outcome,
             w::Outcome::WelcomeRepository(w::WelcomeReached { forge: 1, installation: W_INSTALLATION, row })
         );
-        assert!(service.engine.as_ref().unwrap().setup.runs.is_empty());
+        assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty());
     }
 }

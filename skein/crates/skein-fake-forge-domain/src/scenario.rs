@@ -126,6 +126,7 @@ pub fn repository(domain: &mut Domain, config: &Config, setup: Setup) -> u64 {
     }
     let id = domain.repositories.insert(repository).expect("a repository's room");
     domain.names.insert(name, id).expect("as many names as repositories");
+    crate::apps::sync(domain);
     first
 }
 

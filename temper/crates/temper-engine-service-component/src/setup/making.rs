@@ -1,8 +1,8 @@
 //! The connector's making rows run on the setup host (temper/docs/design/protocol/setup/owned-repositories.md, 2).
-use super::lifecycle::{self, Kind, Run};
+use super::lifecycle::{Kind, Run, RunExtra, Runs};
 use alloc::boxed::Box;
 use skein_forge_setup::{host, reconcile};
-use skein_lib::{Map, Secret, Token};
+use skein_lib::{Secret, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as domain;
 
@@ -30,7 +30,7 @@ pub(super) fn ready(engine: &crate::engine::Engine) -> bool {
             && (waiting(engine, forge.number).is_some()
                 || !engine.setup.busy(forge.number)
                     && (engine.domain.making_due(forge.number).is_some()
-                        || engine.setup.runs.len() < engine.setup.env.limits.runs
+                        || engine.setup.core.runs().len() < engine.setup.env.limits.runs
                             && engine.domain.next_making(forge.number).is_some()))
         {
             return true;
@@ -40,7 +40,7 @@ pub(super) fn ready(engine: &crate::engine::Engine) -> bool {
 }
 // A Busy stop keeps the run waiting in the layer's bounded staged plans.
 fn waiting(engine: &crate::engine::Engine, forge: u16) -> Option<Token> {
-    for (token, run) in &engine.setup.runs {
+    for (token, run) in engine.setup.core.runs() {
         if run.forge == forge && run.kind == Kind::Making && engine.setup.staged.contains_key(token) {
             return Some(*token);
         }
@@ -56,7 +56,7 @@ pub(super) fn retry(engine: &mut crate::engine::Engine, forge: u16) -> bool {
     super::run_plan(engine, token, plan);
     true
 }
-pub(super) fn running(runs: &Map<Token, Run>, forge: u16) -> bool {
+pub(super) fn running(runs: &Runs, forge: u16) -> bool {
     for (_, run) in runs {
         if run.forge == forge && run.kind == Kind::Making {
             return true;
@@ -72,25 +72,28 @@ pub(super) fn pull(engine: &mut crate::engine::Engine, forge: u16) -> bool {
         event(engine, domain::Event::MakingAdopt { key });
         return true;
     }
-    if engine.setup.runs.len() == engine.setup.env.limits.runs {
+    if engine.setup.core.runs().len() == engine.setup.env.limits.runs {
         return false;
     }
     let Some(row) = engine.domain.next_making(forge).cloned() else { return false };
     let plan = plan(engine, &row);
-    let token = lifecycle::next_run(&mut engine.setup.lifecycle);
+    let token = engine.setup.core.name();
     engine
         .setup
-        .runs
+        .core
+        .runs_mut()
         .insert(
             token,
             Run {
-                making: Some(row.key.clone()),
-                words: None,
-                first: None,
-                previous: engine.domain.forge_connection(forge),
                 forge,
                 kind: Kind::Making,
                 internal: true,
+                extra: RunExtra {
+                    making: Some(row.key.clone()),
+                    words: None,
+                    first: None,
+                    previous: engine.domain.forge_connection(forge),
+                },
             },
         )
         .expect("making pull checks run room");
@@ -150,16 +153,25 @@ fn plan(engine: &crate::engine::Engine, row: &domain::RepositoryMaking) -> host:
     }
 }
 pub(super) fn read(engine: &crate::engine::Engine, token: Token) -> Option<Secret> {
-    let key = engine.setup.runs.get(&token)?.making.as_ref()?;
+    let key = engine.setup.core.runs().get(&token)?.extra.making.as_ref()?;
     if engine.domain.making(key)?.copying { Some(Secret::new(Box::from([1]))) } else { None }
 }
 pub(super) fn copying(engine: &mut crate::engine::Engine, token: Token) {
-    let key = engine.setup.runs.get(&token).expect("copying run").making.clone().expect("copying belongs to a row");
+    let key = engine
+        .setup
+        .core
+        .runs()
+        .get(&token)
+        .expect("copying run")
+        .extra
+        .making
+        .clone()
+        .expect("copying belongs to a row");
     event(engine, domain::Event::MakingCopying { key });
 }
 pub(crate) fn copied(engine: &mut crate::engine::Engine, key: &domain::MakingKey) {
-    for (token, run) in &engine.setup.runs {
-        if run.making.as_ref() == Some(key) {
+    for (token, run) in engine.setup.core.runs() {
+        if run.extra.making.as_ref() == Some(key) {
             let token = *token;
             engine.setup.down(host::Request::Answer { run: token, answer: host::Answer::Written });
             return;
@@ -167,28 +179,29 @@ pub(crate) fn copied(engine: &mut crate::engine::Engine, key: &domain::MakingKey
     }
 }
 pub(super) fn said(engine: &mut crate::engine::Engine, token: Token, words: Box<[u8]>) {
-    if let Some(run) = engine.setup.runs.get_mut(&token)
+    if let Some(run) = engine.setup.core.runs_mut().get_mut(&token)
         && run.kind == Kind::Making
     {
-        run.words = Some(words);
+        run.extra.words = Some(words);
     }
 }
 pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: reconcile::Outcome) {
-    let run = engine.setup.runs.remove(&token).expect("making run ended");
+    let run = engine.setup.core.runs_mut().remove(&token).expect("making run ended");
     let (reconcile::Outcome::Created { id, branch } | reconcile::Outcome::Copied { id, branch }) = outcome else {
         unreachable!("making returns the repository and default branch")
     };
-    event(engine, domain::Event::MakingMade { key: run.making.expect("making key"), id: id.get(), branch });
+    event(engine, domain::Event::MakingMade { key: run.extra.making.expect("making key"), id: id.get(), branch });
 }
 pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure: reconcile::Failure) {
     if failure.why == reconcile::Why::Busy {
-        let key = engine.setup.runs.get(&token).expect("busy making run").making.as_ref().expect("making key");
+        let key =
+            engine.setup.core.runs().get(&token).expect("busy making run").extra.making.as_ref().expect("making key");
         let row = engine.domain.making(key).expect("busy making row");
         let plan = plan(engine, row);
         engine.setup.staged.insert(token, plan).expect("one waiting plan per admitted run");
         return;
     }
-    let run = engine.setup.runs.remove(&token).expect("making run stopped");
+    let run = engine.setup.core.runs_mut().remove(&token).expect("making run stopped");
     let step = match failure.step {
         reconcile::Stage::Admin => domain::MakeStep::Admin,
         reconcile::Stage::Org => domain::MakeStep::Org,
@@ -219,14 +232,14 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
         | reconcile::Why::Unexpected
         | reconcile::Why::KeyForm => domain::MakeFailure::Other,
     };
-    let words = match run.words {
+    let words = match run.extra.words {
         Some(words) => words,
         None => super::failure_text(&failure),
     };
     event(
         engine,
         domain::Event::MakingStopped {
-            key: run.making.expect("making key"),
+            key: run.extra.making.expect("making key"),
             failed: domain::MakingFailed { step, reason, words },
         },
     );

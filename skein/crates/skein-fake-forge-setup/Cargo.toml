@@ -1,0 +1,21 @@
+[package]
+name = "skein-fake-forge-setup"
+description = "GitHub's setup plans played in memory over the fake forge's domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+skein-fake-forge-domain.workspace = true
+skein-forge.workspace = true
+skein-forge-setup.workspace = true
+skein-lib.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+skein-io.workspace = true
+skein-tls.workspace = true

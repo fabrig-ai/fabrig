@@ -833,6 +833,9 @@ fn what(value: &[u8]) -> Option<a::What> {
         b"page" => a::What::Page,
         b"review" => a::What::Review,
         b"job" => a::What::Job,
+        b"app" => a::What::App,
+        b"installation" => a::What::Installation,
+        b"account" => a::What::Account,
         _ => return None,
     })
 }

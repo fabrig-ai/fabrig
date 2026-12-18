@@ -207,6 +207,7 @@ fuzzy-temper = [
     "temper-engine-domain-forge-change",
     "temper-engine-domain-forge-closer",
     "temper-engine-domain-forge-landing",
+    "temper-engine-domain-forge-setup",
     "temper-engine-domain-forge-tiers",
     "temper-engine-domain-ways",
     "temper-engine-domain-world",

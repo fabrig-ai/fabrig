@@ -21,6 +21,7 @@ members = [
     "skein/crates/skein-fake-forge-domain",
     "skein/crates/skein-fake-forge-github",
     "skein/crates/skein-fake-forge-http",
+    "skein/crates/skein-fake-forge-setup",
     "skein/crates/skein-fake-forge-forgejo",
     "skein/crates/skein-fake-llm-domain",
     "skein/crates/skein-fake-llm-protocol",
@@ -446,6 +447,7 @@ members = [
     "temper/bin/temper-engine",
     "temper/crates/temper-engine-domain-forge-change",
     "temper/crates/temper-engine-domain-forge-closer",
+    "temper/crates/temper-engine-domain-forge-setup",
     "temper/crates/temper-engine-domain-forge-landing",
     "temper/crates/temper-engine-domain-forge-tiers",
     "temper/crates/temper-engine-domain-ways",
@@ -565,6 +567,7 @@ skein-fake-forge-domain = { path = "skein/crates/skein-fake-forge-domain" }
 skein-fake-forge-forgejo = { path = "skein/crates/skein-fake-forge-forgejo" }
 skein-fake-forge-github = { path = "skein/crates/skein-fake-forge-github" }
 skein-fake-forge-http = { path = "skein/crates/skein-fake-forge-http" }
+skein-fake-forge-setup = { path = "skein/crates/skein-fake-forge-setup" }
 skein-fake-llm-domain = { path = "skein/crates/skein-fake-llm-domain" }
 skein-fake-llm-protocol = { path = "skein/crates/skein-fake-llm-protocol" }
 skein-fake-peers = { path = "skein/crates/skein-fake-peers" }
@@ -883,6 +886,7 @@ temper-service-shell = { path = "temper/crates/temper-service-shell" }
 temper-engine-smith = { path = "temper/crates/temper-engine-smith" }
 temper-engine-domain-forge-change = { path = "temper/crates/temper-engine-domain-forge-change" }
 temper-engine-domain-forge-closer = { path = "temper/crates/temper-engine-domain-forge-closer" }
+temper-engine-domain-forge-setup = { path = "temper/crates/temper-engine-domain-forge-setup" }
 temper-engine-domain-forge-landing = { path = "temper/crates/temper-engine-domain-forge-landing" }
 temper-engine-domain-forge-tiers = { path = "temper/crates/temper-engine-domain-forge-tiers" }
 temper-engine-domain-see = { path = "temper/crates/temper-engine-domain-see" }

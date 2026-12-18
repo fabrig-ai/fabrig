@@ -327,7 +327,7 @@ pub(super) fn keep_layer(
     let entry = runtime.entry(record, demo);
     let Some(forge) = runtime.forge(record, source, entry.as_ref()) else { return };
     match &forge.kind {
-        host::Kind::GitHub(given) => layer.listener.clone_from(&given.url),
+        host::Kind::GitHub(given) => layer.core.set_listener(&given.url),
         host::Kind::Forgejo(_) => {}
     }
     let local = match entry {
@@ -384,12 +384,15 @@ pub(super) fn keep_layer(
         local.first_source = lifecycle::IntentSource::Record;
     }
     if !layer.lifecycle.reconcile.contains_key(&record.number) {
-        let pending = match local {
-            Some(local) => lifecycle::Reconcile::Local(local),
-            None if record.kind == domain::Kind::GitHub && !document => lifecycle::Reconcile::GitHub,
-            None => return,
-        };
-        layer.lifecycle.reconcile.insert(record.number, pending).expect("one lifecycle per forge");
+        match local {
+            Some(local) => {
+                layer.lifecycle.reconcile.insert(record.number, local).expect("one lifecycle per forge");
+            }
+            None if record.kind == domain::Kind::GitHub && !document => {
+                layer.core.installations_mut().connected(record.number);
+            }
+            None => {}
+        }
     }
 }
 

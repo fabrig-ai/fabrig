@@ -234,6 +234,8 @@ pub struct Room {
 #[derive(Debug)]
 pub struct Domain {
     pub(crate) repositories: Slab<Repository>,
+    /// GitHub's Apps and installations, once a world enables them.
+    pub(crate) apps: Option<crate::apps::Apps>,
     /// The repositories by their names.
     pub(crate) names: Map<Box<[u8]>, Id<Repository>>,
     /// Every commit there is, by its name, and the last name given.
@@ -352,6 +354,7 @@ impl Domain {
         assert!(config.rate_limit == 0 || config.rate_window > Duration::ZERO, "a rate is over a window");
         Domain {
             repositories: Slab::with_capacity(limits.repositories),
+            apps: None,
             names: Map::with_capacity(limits.repositories),
             commits: Map::with_capacity(limits.commits),
             directory_links: Map::with_capacity(limits.commits),

@@ -410,7 +410,7 @@ impl Player {
         for _ in 0_u32..4_000 {
             self.turn(service);
             let engine = service.engine.as_ref().unwrap();
-            if engine.setup.runs.is_empty() && (connected(engine) || failed(engine)) {
+            if engine.setup.core.runs().is_empty() && (connected(engine) || failed(engine)) {
                 return;
             }
         }
@@ -729,7 +729,7 @@ fn deferred_setups_connect_without_create_or_a_first_repository() {
             assert!(connected(engine));
             assert_eq!(row.first, None);
             assert_eq!(row.starts_with, starts_with);
-            assert!(engine.setup.runs.is_empty());
+            assert!(engine.setup.core.runs().is_empty());
             assert!(player.created().is_empty(), "no Create: {:?}", player.plans);
         }
     }
@@ -946,7 +946,7 @@ pub(crate) fn set_up_owner() -> (Forge, crate::Service) {
         }
         forge.turn(&mut service);
         let engine = service.engine.as_ref().unwrap();
-        if connected(engine) && engine.setup.runs.is_empty() {
+        if connected(engine) && engine.setup.core.runs().is_empty() {
             break;
         }
     }
@@ -1008,13 +1008,16 @@ pub(crate) fn adopt_first(forge: &mut Forge, service: &mut crate::Service) {
     let mut probing = false;
     for _ in 0_u32..2000 {
         forge.turn(service);
-        probing |= !service.engine.as_ref().unwrap().setup.runs.is_empty();
-        if probing && service.engine.as_ref().unwrap().setup.runs.is_empty() && forge.setup_idle() {
+        probing |= !service.engine.as_ref().unwrap().setup.core.runs().is_empty();
+        if probing && service.engine.as_ref().unwrap().setup.core.runs().is_empty() && forge.setup_idle() {
             break;
         }
     }
     assert!(probing, "adoption probes current access");
-    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty() && forge.setup_idle(), "adoption probe settled");
+    assert!(
+        service.engine.as_ref().unwrap().setup.core.runs().is_empty() && forge.setup_idle(),
+        "adoption probe settled"
+    );
     forge.only_setup = false;
     for _ in 0_u32..2000 {
         forge.turn(service);

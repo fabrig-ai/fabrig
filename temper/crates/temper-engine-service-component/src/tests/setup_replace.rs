@@ -130,7 +130,7 @@ fn other_users_replacement_preserves_connected_access_and_records() {
 }
 fn stopped_before_plan(service: &crate::Service, why: &[u8]) {
     let engine = service.engine.as_ref().unwrap();
-    assert!(engine.setup.public.is_empty() && engine.setup.staged.is_empty() && engine.setup.runs.is_empty());
+    assert!(engine.setup.no_callers() && engine.setup.staged.is_empty() && engine.setup.core.runs().is_empty());
     assert!(
         engine.events.iter().any(|event| match event {
             root::Event::Forge(event) => match event.as_ref() {
@@ -178,20 +178,20 @@ fn reconcile_app(service: &mut crate::Service) -> Token {
     let mut github = skein_forge_kit::github::Fake::new(7);
     let engine = service.engine.as_mut().unwrap();
     advance(engine);
-    let run = *engine.setup.runs.first().expect("Connected starts reconcile").0;
-    assert_eq!(engine.setup.runs.get(&run).unwrap().kind, Kind::Reconcile);
+    let run = *engine.setup.core.runs().first().expect("Connected starts reconcile").0;
+    assert_eq!(engine.setup.core.runs().get(&run).unwrap().kind, Kind::Reconcile);
     for _ in 0_u32..16 {
-        if service.engine.as_ref().unwrap().setup.runs.is_empty() {
+        if service.engine.as_ref().unwrap().setup.core.runs().is_empty() {
             break;
         }
         lifecycle_tests::github_reply(service, &mut face, &mut github);
         crate::engine::iterate(service.engine.as_mut().unwrap(), Time::ZERO, Wall::EPOCH);
     }
     let engine = service.engine.as_mut().unwrap();
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.core.runs().is_empty());
     for _ in 0_u32..8 {
         advance(engine);
-        assert!(engine.setup.runs.is_empty(), "one reconcile per Connected");
+        assert!(engine.setup.core.runs().is_empty(), "one reconcile per Connected");
     }
     run
 }
@@ -215,13 +215,13 @@ fn finish_paste(service: &mut crate::Service, pem: &Secret, success: bool) -> Op
         let engine = service.engine.as_mut().unwrap();
         crate::engine::answer(engine);
         advance(engine);
-        if engine.setup.public.is_empty() {
+        if engine.setup.no_callers() {
             break;
         }
     }
     no_key_in_diagnostics(service, pem);
     let engine = service.engine.as_mut().unwrap();
-    assert!(engine.setup.public.is_empty() && engine.setup.runs.is_empty());
+    assert!(engine.setup.no_callers() && engine.setup.core.runs().is_empty());
     let mut why = None;
     let mut ended = 0_u32;
     while let Some(event) = engine.events.pop() {
@@ -243,8 +243,8 @@ fn github_replacement_keeps_key_connects_again_then_reconciles_once() {
     let before = service.engine.as_ref().unwrap().setup.next_write;
     let number = replace(&mut service, bundle);
     let engine = service.engine.as_ref().unwrap();
-    let run = *engine.setup.public.first().unwrap().0;
-    assert_eq!(engine.setup.runs.get(&run).unwrap().kind, Kind::Paste);
+    let run = *engine.setup.core.runs().first().unwrap().0;
+    assert_eq!(engine.setup.core.runs().get(&run).unwrap().kind, Kind::Paste);
     let mut face = Face::new();
     for body in [
         br#"{"id":7,"slug":"app-fixture","permissions":{},"events":[]}"#.as_slice(),
@@ -366,7 +366,7 @@ fn full_replacement_answers_busy_without_reading_the_carried_row() {
     let before = engine.store.secret_requests;
     crate::route::request(engine, root::Request::Replace { forge: FORGE, request: REQUEST, carried });
     assert_eq!(engine.store.secret_requests, before);
-    assert!(engine.setup.public.is_empty() && engine.setup.staged.is_empty());
+    assert!(engine.setup.no_callers() && engine.setup.staged.is_empty());
     assert!(engine.events.iter().any(|event| match event {
         root::Event::Forge(event) => match event.as_ref() {
             domain::Event::ConnectAnswered {

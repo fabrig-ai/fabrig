@@ -9,8 +9,8 @@ how they apply here.
 ## 1. Code
 
 - A lint exception is a scoped `#[expect(..., reason = "...")]`, never `#[allow]`. A change adds one only on an item it writes or changes, where reshaping that item isn't its work.
-- Comments say what is true now, in the design's words: no history ("originally"), no emphasis words ("actual", "genuine").
-- Code cites a design section at module or type level, not on every field.
+- Comments say what is true now: no history ("originally"), no emphasis words ("actual", "genuine").
+- Code doesn't cite design documents; a module's doc comment says what it is for in its own words. Existing citations may stay until their code changes.
 - Step crates follow the strict subset (`skein/docs/foundation/programming-model.md, 10`): no `std`, no `unsafe` but where a module says why, every `match` lists every variant (no `_`, no `matches!`), no indexing, no unchecked arithmetic, no `as`, no `unwrap`. Only 10.2's exceptions (lib, the codecs' helpers and generated implementations) are generic code. The workspace's lints and each tree's `clippy.toml` hold it.
 - A package's `[lints]` block and its `clippy.toml` are copies of a definition (`tools/lints/design.md`): a new crate takes a profile with `tools/lints/lints.py --set`, and the gate holds it there.
 - Test crates are ordinary Rust under their tree's `tests/clippy.toml`: one thread, one loop, and a seed replays.

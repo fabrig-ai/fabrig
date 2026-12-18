@@ -658,6 +658,9 @@ pub enum What {
     Page,
     Review,
     Job,
+    App,
+    Installation,
+    Account,
 }
 
 pub use crate::actions::{Conclusion, Failing, Job, JobWait, Run, RunEvent, RunState, Step, StepStatus, WORKFLOW_STEP};

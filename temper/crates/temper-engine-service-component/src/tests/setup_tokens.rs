@@ -33,9 +33,9 @@ fn incomplete_and_admin_bundles_stop_before_any_plan() {
             Token::new(90),
             jig_domain_core::Carried { number: records::CARRIED, digest },
         );
-        assert!(engine.setup.public.is_empty());
+        assert!(engine.setup.no_callers());
         assert!(engine.setup.staged.is_empty());
-        assert!(engine.setup.runs.is_empty());
+        assert!(engine.setup.core.runs().is_empty());
         assert!(engine.events.iter().any(|event| match event {
             root::Event::Forge(event) => match event.as_ref() {
                 domain::Event::ConnectEnded { connected: false, why: Some(why), stop: None, .. } =>
@@ -162,14 +162,14 @@ fn a_new_connect_past_the_setup_run_bound_names_the_limit() {
     let (mut service, bearer) = owner_with(settings);
     let tokens = Tokens::new(1);
     http_connect(&mut service, &bearer, 3, true, tokens.bundle(false));
-    assert_eq!(service.engine.as_ref().unwrap().setup.runs.len(), 1, "the first Check is still in flight");
+    assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().len(), 1, "the first Check is still in flight");
     let request =
         w::Request::Connect(w::Connect { forge: making(true), how: w::How::ForgejoTokens(w::ForgejoTokens {}) });
     let answer = fixtures::carried_forge_answer(&mut service, &bearer, 4, request, tokens.bundle(false));
     let full = w::ForgeFull { table: w::ForgeTable::SetupRuns, figure: 1 };
     assert_eq!(answer, w::Outcome::ConnectRefused(w::ConnectRefused { why: w::ForgeRefusal::Full(full) }));
     let engine = service.engine.as_ref().unwrap();
-    assert_eq!(engine.setup.runs.len(), 1, "the refused request starts no run");
+    assert_eq!(engine.setup.core.runs().len(), 1, "the refused request starts no run");
     assert_eq!(engine.domain.forge_connection(2), domain::Connection::NotConnected);
     assert_eq!(engine.domain.forges().rows.len(), 2, "routing refuses after the new forge is kept");
 }
@@ -272,7 +272,7 @@ pub(super) fn settle(service: &mut crate::Service, forge: &mut Forge, tokens: &T
     for tick in 1..20_000 {
         turn(service, forge, tokens, &mut trace, tick);
         let engine = service.engine.as_ref().unwrap();
-        if engine.setup.public.is_empty() && engine.setup.runs.is_empty() && engine.store.erases > 0 {
+        if engine.setup.no_callers() && engine.setup.core.runs().is_empty() && engine.store.erases > 0 {
             if connected {
                 if !is_connected(engine.domain.forge_connection(1)) {
                     continue;
@@ -607,7 +607,7 @@ impl Played {
         for _ in 0_u32..2_000 {
             self.turn(service, tokens);
             let engine = service.engine.as_ref().unwrap();
-            if engine.setup.public.is_empty() && engine.setup.runs.is_empty() && engine.store.erases > 0 {
+            if engine.setup.no_callers() && engine.setup.core.runs().is_empty() && engine.store.erases > 0 {
                 if connected {
                     if is_connected(engine.domain.forge_connection(1)) {
                         return;
@@ -672,7 +672,7 @@ fn malformed_wire_bundles_erase_without_staging_a_plan() {
         let trace = settle(&mut service, &mut forge, &tokens, false);
         assert!(trace.keeps.is_empty());
         let engine = service.engine.as_ref().unwrap();
-        assert!(engine.setup.staged.is_empty() && engine.setup.runs.is_empty());
+        assert!(engine.setup.staged.is_empty() && engine.setup.core.runs().is_empty());
         assert!(engine.setup.io.is_empty());
         assert!(engine.forge_records.rows.forge(1).is_none());
         assert_eq!(
@@ -707,7 +707,7 @@ fn changed_digest_and_other_bundle_version_stop_before_any_plan() {
             Token::new(90),
             jig_domain_core::Carried { number: records::CARRIED, digest },
         );
-        assert!(engine.setup.public.is_empty() && engine.setup.runs.is_empty() && engine.setup.staged.is_empty());
+        assert!(engine.setup.no_callers() && engine.setup.core.runs().is_empty() && engine.setup.staged.is_empty());
         assert!(engine.setup.writes.is_empty());
         assert!(engine.events.iter().any(|event| match event {
             root::Event::Forge(event) => match event.as_ref() {

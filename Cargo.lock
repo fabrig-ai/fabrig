@@ -3518,6 +3518,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "skein-fake-forge-setup"
+version = "0.1.1"
+dependencies = [
+ "skein-fake-forge-domain",
+ "skein-forge",
+ "skein-forge-setup",
+ "skein-io",
+ "skein-lib",
+ "skein-tls",
+]
+
+[[package]]
 name = "skein-fake-forge-tests"
 version = "0.1.1"
 dependencies = [
@@ -7429,6 +7441,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "temper-engine-domain-forge-setup"
+version = "0.1.1"
+dependencies = [
+ "skein-forge",
+ "skein-forge-setup",
+ "skein-lib",
+ "temper-engine-domain-boundary",
+ "temper-engine-domain-forge-vocabulary",
+ "temper-protocol-records",
+]
+
+[[package]]
 name = "temper-engine-domain-forge-tiers"
 version = "0.1.1"
 dependencies = [
@@ -7739,14 +7763,18 @@ dependencies = [
  "skein-checks",
  "skein-codec",
  "skein-fake-forge-domain",
+ "skein-fake-forge-setup",
  "skein-fake-llm-domain",
  "skein-forge",
  "skein-forge-client",
+ "skein-forge-setup",
  "skein-fork",
+ "skein-io",
  "skein-kv",
  "skein-lib",
  "skein-scratch",
  "skein-shell",
+ "skein-tls",
  "skein-world",
  "smith-agent-world",
  "smith-charter",
@@ -7772,6 +7800,7 @@ dependencies = [
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-closer",
  "temper-engine-domain-forge-landing",
+ "temper-engine-domain-forge-setup",
  "temper-engine-domain-forge-tiers",
  "temper-engine-domain-reporting",
  "temper-engine-domain-settings",
@@ -7792,6 +7821,7 @@ dependencies = [
  "temper-limits-fixtures",
  "temper-playground",
  "temper-protocol-reaches",
+ "temper-protocol-records",
  "temper-protocol-store",
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
@@ -7867,6 +7897,7 @@ dependencies = [
  "jig-domain-people",
  "jig-domain-tasks",
  "skein-fake-forge-domain",
+ "skein-fake-forge-setup",
  "skein-forge",
  "skein-lib",
  "temper-engine-domain",
@@ -7876,6 +7907,7 @@ dependencies = [
  "temper-engine-forge-world",
  "temper-engine-service-vocabulary",
  "temper-protocol-reaches",
+ "temper-protocol-records",
  "temper-protocol-worker-wire",
 ]
 
@@ -7999,6 +8031,7 @@ dependencies = [
  "temper-engine-domain-boundary",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
+ "temper-engine-domain-forge-setup",
  "temper-engine-domain-world",
  "temper-engine-service-startup",
  "temper-engine-service-stock",
