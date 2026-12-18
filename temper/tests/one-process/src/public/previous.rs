@@ -24,23 +24,22 @@ pub(super) fn handles(name: &str) -> bool {
 }
 pub(super) fn configure(value: &mut temper_playground::documents::Configuration) {
     if BEFORE.with(Cell::get) {
-        value.jig_over_all(
-            [
-                "clients.public.reads",
-                "clients.public.rate",
-                "clients.public.rate_burst",
-                "clients.public.bytes",
-                "clients.public.bytes_burst",
-                "clients.public.answer_bytes",
-                "clients.public.max_age",
-                "clients_http.public_calls",
-                "core.public.goals",
-                "core.public.ended",
-                "core.public.lines",
-                "core.public.depth",
-            ]
-            .map(|name| (name, 0)),
-        );
+        for name in [
+            "clients.public.reads",
+            "clients.public.rate",
+            "clients.public.rate_burst",
+            "clients.public.bytes",
+            "clients.public.bytes_burst",
+            "clients.public.answer_bytes",
+            "clients.public.max_age",
+            "clients_http.public_calls",
+            "core.public.goals",
+            "core.public.ended",
+            "core.public.lines",
+            "core.public.depth",
+        ] {
+            value.jig_over(name, 0);
+        }
     }
 }
 pub(super) fn run(seed: u64) {

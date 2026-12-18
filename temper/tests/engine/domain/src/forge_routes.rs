@@ -4263,7 +4263,8 @@ impl World {
                         Some(
                             engine::ApplicationAnswer::Looked(_)
                             | engine::ApplicationAnswer::FileFinding(_)
-                            | engine::ApplicationAnswer::Tier(Ok(())),
+                            | engine::ApplicationAnswer::Tier(Ok(()))
+                            | engine::ApplicationAnswer::Try(_),
                         ) => {}
                         answer => panic!("retained application answer: {answer:?}"),
                     },

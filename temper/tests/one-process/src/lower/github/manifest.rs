@@ -479,6 +479,7 @@ fn push_provider() -> skein_fake_peers::llm::Peer {
             pace: None,
             cue: b"@edit Update README".as_slice().into(),
             turns: Box::new([
+                call(b"read", json!({"path":"README.md"})),
                 call(b"edit", json!({"path":"README.md","edits":[{"old":README,"new":([README, EDIT].concat())}]})),
                 call(
                     b"finish",
