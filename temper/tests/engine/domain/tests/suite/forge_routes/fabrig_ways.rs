@@ -48,8 +48,6 @@ fn adopt_home(home: &Home) -> World {
     let mut files = home.iter().map(|(path, bytes)| (path.as_slice(), bytes.as_slice())).collect::<Vec<_>>();
     files
         .extend([(b".github/workflows/gate.yml".as_slice(), workflow), (b".github/workflows/tier-main.yml", workflow)]);
-    // Fabrig's home holds no chat charter, so a chat start is refused without this one.
-    files.push((b".temper/charters/chat.md", b"+++\nsettings = 'chat'\n+++\nReply to the person.\n"));
     let mut world = work::unadopted();
     let workflows = [b"gate.yml".as_slice(), b"tier-main.yml"].map(|file| raw::Workflow {
         file: file.into(),
