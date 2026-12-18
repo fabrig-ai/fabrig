@@ -25,7 +25,6 @@ skein/crates/skein-ui/src/tests/markdown/**
 skein/crates/skein-ui/src/tests/flow/*.md
 skein/testing/skein-ui-fixtures/src/markdown/*.md
 skein/testing/skein-ui-fixtures/src/flow/*.md
-skein/docs/design/forge/github.md
 temper/docs/design/client/web/journeys/** temper-client-walk-lines::committed_journeys temper-client-walk-world::committed_scripts
 temper/docs/design/client/tui/journeys/** temper-client-walk-lines::committed_journeys temper-client-walk-world::committed_scripts
 temper/docs/design/domain/forge/status-agent.md temper-engine-service-stock
