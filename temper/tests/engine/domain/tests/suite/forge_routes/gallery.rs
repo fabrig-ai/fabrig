@@ -147,10 +147,6 @@ fn project_way(name: &[u8]) -> Option<GalleryFile> {
             path: b".temper/ways/owner-approved-milestone.toml",
             text: include_bytes!("gallery/fixtures/owner-approved-milestone.toml"),
         },
-        b"one-landing-milestone" => GalleryFile {
-            path: b".temper/ways/one-landing-milestone.toml",
-            text: include_bytes!("gallery/fixtures/one-landing-milestone.toml"),
-        },
         _ => return None,
     })
 }

@@ -33,6 +33,7 @@ mod early;
 mod findings;
 mod follows;
 mod forgejo;
+mod gallery;
 mod github;
 mod goals;
 mod identity;
