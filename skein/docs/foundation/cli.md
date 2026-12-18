@@ -223,7 +223,7 @@ above, under compiler-cache keys that no other build asks for
   Each entry has its name, its set, its form, one line, what holds when
   it's absent, and notes.
 - **The table's types and their rendering are skein's,** in
-  `skein-shell` beside its settings (`../design/runtime/shell-startup.md`, 1.5, and `../design/runtime/shell-table.md`, 1),
+  `skein-shell` beside its settings (`../design/runtime/shell-table.md`, 1),
   so every tree's binaries share one format. A tree's rows are its own.
 - **Code reads the process's arguments and environment once,** in the
   binary's crate, through the table.

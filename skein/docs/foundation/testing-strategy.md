@@ -423,7 +423,7 @@ The harness checks, in every world and in the simulator:
     nothing injected after the last word. One that ends on a shutdown the
     referee injects has its last word after the shutdown has arrived.
   - **How it is checked.** Each process tells the harness its earliest
-    deadline outside io's own (../design/runtime/shell.md, 11). After
+    deadline outside io's own (../design/runtime/README.md). After
     the last word, the harness fails the world, naming the process and
     its deadline, when time has to reach that deadline before the world
     settles: when the replaying tiers move the clock to it, or when the

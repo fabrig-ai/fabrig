@@ -186,7 +186,7 @@ to a file.
   writes `unsafe` of its own: a kit of the platform's parts forbids it,
   and the application's own shell holds only what the glue's macros
   generate, for its start and for bindings to its own JavaScript. Its
-  step code runs there unchanged (../design/runtime/lib.md, section 2).
+  step code runs there unchanged (../design/runtime/README.md).
 - **No std handle types that close on drop.** `OwnedFd`, `File`,
   `TcpStream`, `TcpListener` and `std::process::Child` release kernel
   resources in their destructors, at a moment the lifecycle did not
@@ -198,8 +198,8 @@ to a file.
   is an io stream on a file opened to append (../design/runtime/io/README.md); a record kept
   between runs is replaced whole through io (../design/runtime/io/files.md); what the shell
   reads off the service between iterations, it reads in the loop's hook
-  (../design/runtime/shell.md, 11). Before the loop, startup reads its configuration and
-  certificates with the kit (../design/runtime/shell-startup.md, 1).
+  (../design/runtime/README.md). Before the loop, startup reads its configuration and
+  certificates with the kit (../design/runtime/README.md).
 - **Panics abort.** A panic anywhere is fail-stop, and a supervisor
   restarts the process. The release and web profiles say `panic =
   "abort"`. The dev profile unwinds, as the test harness needs, so that a
@@ -212,7 +212,7 @@ to a file.
   first input, so fail-stop holds, and the gate's check names each
   target as an exception (cli.md, 9). A binary that
   changed its terminal gives the hook a restoration to run before its
-  report (`before_report`; ../design/runtime/shell-startup.md, 1.3), so the report reaches the
+  report (`before_report`; ../design/runtime/README.md), so the report reaches the
   person's own screen. In a client compiled
   to WebAssembly the abort is a trap, and its shell restarts the client,
   in a browser by reloading its page.
@@ -627,7 +627,7 @@ inside them, and *settling* (5.3) is part of *closing*.
   owes a peer or its owner: its final answer, its last reply. After it,
   the service closes everything it owns, components and entities, and
   ends when each has reported closed and io is empty: its loop exits once
-  it holds nothing (../design/runtime/shell.md, 12).
+  it holds nothing (../design/runtime/README.md).
   - Only io's deadlines bound this: its close deadlines, and for a file
     the stall deadline its owner stated, which fires only on a stall. Its
     retry deadlines pace it. Nothing waits for a keep, an idle or a grace
@@ -637,7 +637,7 @@ inside them, and *settling* (5.3) is part of *closing*.
     each component still closing its abort.
   - A supervisor's grace and kill are a backstop for a process that does
     not end, never the way it ends; a supervisor's grace exceeds the
-    service's teardown bound (../design/runtime/shell.md, 12).
+    service's teardown bound (../design/runtime/README.md).
 
   Every world checks this (testing-strategy.md, 6).
 
@@ -991,7 +991,7 @@ order's test before the check goes.
   state, seeded by the shell from `getrandom`, or by the simulator, which
   then owns both the clock and the random state. What must not be guessed
   is drawn from a `lib::CryptoRng`, keyed by a cryptographic seed the
-  shell draws apart (../design/runtime/shell.md, section 5), or a world from its own seed.
+  shell draws apart (../design/runtime/README.md), or a world from its own seed.
 
 ## 10. The Rust subset
 
