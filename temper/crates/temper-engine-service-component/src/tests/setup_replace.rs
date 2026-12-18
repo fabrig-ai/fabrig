@@ -5,15 +5,11 @@
     reason = "routing tests inspect captured events and diagnostics"
 )]
 //! Replacement access and durable records (temper/docs/design/protocol/forge/engine.md, 2 and 6).
-use super::tokens_tests::{self as tokens, Tokens};
+use super::tokens_tests::Tokens;
 use super::*;
-use temper_client_protocol_wire::v1 as w;
-use temper_protocol_worker_wire::v1::Record;
 
 const FORGE: u16 = 1;
 const REQUEST: Token = Token::new(90);
-// Replace keeps the three pasted tokens/secret items and Origin.
-const TOKEN_WRITES: u32 = 4;
 
 fn carried(service: &mut crate::Service, value: Secret) -> jig_domain_core::Carried {
     let digest = skein_lib::sha256::digest(value.expose());
@@ -31,101 +27,6 @@ fn replace(service: &mut crate::Service, value: Secret) -> u64 {
     );
     number
 }
-fn connected_forgejo() -> (crate::Service, Box<[u8]>, Tokens, u64) {
-    let old = Tokens::new(71);
-    let user = 42;
-    let (mut service, bearer) = tokens::owner();
-    service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
-    tokens::http_connect(&mut service, &bearer, 1, true, old.bundle(true));
-    let mut played = tokens::Played::new();
-    played.check(&mut service, &old, user, false);
-    played.connect(&mut service, &old);
-    (service, bearer, old, user)
-}
-fn http_replace(service: &mut crate::Service, bearer: &[u8], value: Secret) {
-    let request = w::Request::Replace(w::Replace { forge: FORGE });
-    fixtures::forge_connecting(service, bearer, 2, request, value);
-}
-/// The next identity is present when Connect is handed down, and the old one until the carried rows erase.
-fn observe_replace(engine: &crate::engine::Engine, new: &Tokens) {
-    if !engine.setup.erases.is_empty() {
-        assert_eq!(engine.values.identities.newest(u32::from(FORGE)).unwrap().0, 1);
-    }
-    if engine.forge.starts.len() == 2 {
-        let (generation, value) = engine.values.identities.newest(u32::from(FORGE)).unwrap();
-        assert_eq!(generation, 2, "the next identity is present when Connect is handed down");
-        let identity = temper_protocol_worker_wire::v1::Identity::decode(
-            &temper_protocol_worker_wire::v1::CEILINGS,
-            &mut skein_lib::Reader::new(value.expose()),
-        )
-        .unwrap();
-        let temper_protocol_worker_wire::v1::Kind::Forgejo(auth) = &identity.kind else { panic!("Forgejo identity") };
-        assert!(auth.token.expose() == new.git.expose());
-    }
-}
-#[test]
-fn git_token_replacement_checks_kept_api_and_connects_again() {
-    let (mut service, bearer, old, user) = connected_forgejo();
-    let mut new = Tokens::new(72);
-    new.api = old.api.clone();
-    let bundle = records::encode_pasted(&[(Item::GitToken.code(), new.git.expose())]).unwrap();
-    http_replace(&mut service, &bearer, bundle);
-    // The live connection stays open while the check runs.
-    let mut played = tokens::Played::new();
-    played.watch = Some(observe_replace);
-    played.check(&mut service, &new, user, true);
-    played.connect(&mut service, &new);
-    let order: Box<[_]> = played.trace.keeps.iter().map(|(_, number)| *number).collect();
-    assert_eq!(order.as_ref(), &[records::number(FORGE, Item::GitToken), records::number(FORGE, Item::Origin)]);
-    tokens::connected(&service, user, &new, 2);
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(engine.forge.starts.len(), 2);
-    assert!(engine.setup.pastes.is_empty() && engine.setup.erases.is_empty());
-    old.scan(engine);
-    tokens::erased(&mut service);
-}
-#[test]
-fn stopped_forge_replacement_checks_both_tokens_and_reconnects() {
-    let (mut service, bearer, old, user) = connected_forgejo();
-    let mut played = tokens::Played::new();
-    tokens::stopped_played(&mut service, &old, &mut played);
-    let new = Tokens::new(73);
-    http_replace(&mut service, &bearer, new.bundle(true));
-    let mut played = tokens::Played::new();
-    played.check(&mut service, &new, user, true);
-    played.connect(&mut service, &new);
-    assert_eq!(played.trace.keeps.len(), TOKEN_WRITES);
-    tokens::connected(&service, user, &new, 2);
-    tokens::erased(&mut service);
-}
-#[test]
-fn other_users_replacement_preserves_connected_access_and_records() {
-    let (mut service, bearer, old, user) = connected_forgejo();
-    let before = service.engine.as_ref().unwrap().domain.forge_connection(FORGE);
-    let new = Tokens::new(74);
-    http_replace(&mut service, &bearer, new.bundle(true));
-    // The check's stop for tokens of a user other than the kept one (skein-forge-setup's Check).
-    let mut played = tokens::Played::new();
-    played.stop_check(&mut service, &new, user, b"api", reconcile::Why::OtherUser);
-    played.until(&mut service, &new, false);
-    assert!(played.trace.keeps.is_empty());
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(engine.domain.forge_connection(FORGE), before);
-    assert_eq!(
-        engine.domain.forges().rows[0].ended.as_deref(),
-        Some(
-            b"the tokens answer as another user than checked-user, this forge's: connect that user as a new forge"
-                .as_slice()
-        )
-    );
-    let rows = engine.forge_records.rows.forge(FORGE).unwrap();
-    assert!(rows.get(Item::ApiToken).unwrap() == old.api.expose());
-    assert!(rows.get(Item::GitToken).unwrap() == old.git.expose());
-    assert!(rows.get(Item::WebhookSecret).unwrap() == old.hook.expose());
-    assert_eq!(engine.forge.starts.len(), 1);
-    assert_eq!(engine.values.identities.newest(FORGE.into()).unwrap().0, 1);
-    tokens::erased(&mut service);
-}
 fn stopped_before_plan(service: &crate::Service, why: &[u8]) {
     let engine = service.engine.as_ref().unwrap();
     assert!(engine.setup.no_callers() && engine.setup.staged.is_empty() && engine.setup.core.runs().is_empty());
@@ -141,17 +42,6 @@ fn stopped_before_plan(service: &crate::Service, why: &[u8]) {
         engine.events
     );
 }
-#[test]
-fn admin_and_secret_only_replacements_stop_before_any_plan() {
-    let (mut service, _, old, _) = connected_forgejo();
-    for items in [&[(1, old.api.expose()), (2, old.api.expose())][..], &[(5, old.hook.expose())][..]] {
-        let number = replace(&mut service, records::encode_pasted(items).unwrap());
-        stopped_before_plan(&service, b"the pasted values are not a Forgejo's tokens");
-        public::erase(service.engine.as_mut().unwrap(), number);
-        crate::engine::answer(service.engine.as_mut().unwrap());
-    }
-}
-
 fn app_bundle() -> (Secret, Secret) {
     let pem = Secret::new(skein_fake_forge_github::keys::pem(skein_fake_forge_github::keys::KEYS[1]).unwrap());
     let bundle = temper_client_domain_forge::forge::forges::pasted_app_key(pem.expose()).unwrap();

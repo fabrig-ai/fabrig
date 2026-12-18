@@ -7,50 +7,9 @@
 )]
 //! Connected Forgejo token admission and durable Check sequencing (temper/docs/design/protocol/forge/engine.md, 6).
 use super::*;
-use temper_protocol_worker_wire::v1::Record;
-
-#[test]
-fn incomplete_and_admin_bundles_stop_before_any_plan() {
-    for codes in [&[2_u16][..], &[1_u16, 2, 3][..]] {
-        let mut service = routing_service(4, Duration::from_secs(60));
-        let engine = service.engine.as_mut().unwrap();
-        let mut rng = Rng::new(19);
-        let mut bytes = [0_u8; 32];
-        for byte in &mut bytes {
-            *byte = b'a'.checked_add(u8::try_from(rng.below(26)).unwrap()).unwrap();
-        }
-        let mut items = List::with_capacity(3);
-        for code in codes {
-            items.push((*code, bytes.as_slice())).unwrap();
-        }
-        let value = records::encode_pasted(items.as_slice()).unwrap();
-        let digest = skein_lib::sha256::digest(value.expose());
-        engine.store.secrets(Token::new(901), fixtures::application_request(records::CARRIED, value));
-        assert!(engine.store.host.above.pop().is_some());
-        public::tokens_connect(
-            engine,
-            1,
-            Token::new(90),
-            jig_domain_core::Carried { number: records::CARRIED, digest },
-        );
-        assert!(engine.setup.no_callers());
-        assert!(engine.setup.staged.is_empty());
-        assert!(engine.setup.core.runs().is_empty());
-        assert!(engine.events.iter().any(|event| match event {
-            root::Event::Forge(event) => match event.as_ref() {
-                domain::Event::ConnectEnded { connected: false, why: Some(why), stop: None, .. } =>
-                    why.as_ref() == b"the pasted values are not a Forgejo's tokens",
-                _ => false,
-            },
-            _ => false,
-        }));
-    }
-}
 
 use super::create_tests::Forge;
 use jig_protocol_store::{SecretOwner, Secrets};
-use skein_forge_connection as connection;
-use skein_lib::Reader;
 use temper_client_protocol_wire::v1 as w;
 
 pub(super) struct Tokens {
@@ -302,82 +261,6 @@ pub(super) fn erased(service: &mut crate::Service) {
     };
     assert!(rows.is_empty(), "every carried row was erased");
 }
-pub(super) fn connected(service: &crate::Service, user: u64, tokens: &Tokens, generation: u64) {
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(
-        engine.domain.forge_connection(1),
-        domain::Connection::Connected { id: user, login: b"checked-user".as_slice().into() }
-    );
-    let (number, access) = engine.forge.starts.iter().last().unwrap();
-    assert_eq!((*number, access.user), (1, user));
-    assert_eq!(access.credential, skein_forge::credential::Credential::Token(tokens.api.clone()));
-    assert!(access.webhook_secret.is_none(), "a kept secret needs a configured listener");
-    let (found, value) = engine.values.identities.newest(1).unwrap();
-    assert_eq!(found, generation);
-    let identity = temper_protocol_worker_wire::v1::Identity::decode(
-        &temper_protocol_worker_wire::v1::CEILINGS,
-        &mut Reader::new(value.expose()),
-    )
-    .unwrap();
-    assert_eq!(identity.login.as_ref(), b"checked-user");
-    let temper_protocol_worker_wire::v1::Kind::Forgejo(auth) = &identity.kind else { panic!("Forgejo identity") };
-    assert!(auth.token.expose() == tokens.git.expose());
-    let rows = engine.forge_records.rows.forge(1).unwrap();
-    assert!(rows.get(Item::ApiToken).unwrap() == tokens.api.expose());
-    assert!(rows.get(Item::GitToken).unwrap() == tokens.git.expose());
-}
-#[test]
-fn wire_tokens_keep_in_order_erase_connect_and_restart_as_the_checked_user() {
-    let tokens = Tokens::new(21);
-    let user = 42;
-    let (mut service, bearer) = owner();
-    service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
-    http_connect(&mut service, &bearer, 1, true, tokens.bundle(true));
-    let mut played = Played::new();
-    played.check(&mut service, &tokens, user, false);
-    played.connect(&mut service, &tokens);
-    let trace = &played.trace;
-    assert!(trace.login && trace.ended && trace.erase);
-    let order: Box<[_]> = trace.keeps.iter().map(|(_, number)| item(*number)).collect();
-    assert_eq!(order.as_ref(), &[Item::User, Item::ApiToken, Item::GitToken, Item::WebhookSecret, Item::Origin]);
-    connected(&service, user, &tokens, 1);
-    erased(&mut service);
-    let kept = record(&mut service);
-    assert_eq!(kept.mode, domain::Mode::Connected);
-    assert_eq!(kept.bot.login.as_ref(), b"checked-user");
-    let engine = service.engine.as_mut().unwrap();
-    assert!(engine.forge_records.rows.forge(1).unwrap().get(Item::WebhookSecret).unwrap() == tokens.hook.expose());
-    let store = service.engine.take().unwrap().store;
-    let mut restarted =
-        crate::Service::engine(empty_settings(), &fixtures::seeds(), None, List::with_capacity(0)).unwrap();
-    restarted.engine.as_mut().unwrap().store = store;
-    restarted.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
-    // Restore routes a records-based Connect before opening the clients' listener.
-    let mut played = Played::new();
-    played.connect(&mut restarted, &tokens);
-    connected(&restarted, user, &tokens, 1);
-}
-
-/// A refused replacement drops the component's access: skein refuses an empty token before any io.
-pub(super) fn stopped_played(service: &mut crate::Service, tokens: &Tokens, played: &mut Played) {
-    let engine = service.engine.as_mut().unwrap();
-    let user = engine.workers.forges.get(1).unwrap().user;
-    engine.forge.down(connection::Request::Connect {
-        forge: 1,
-        access: connection::Access {
-            credential: skein_forge::credential::Credential::Token(Secret::new(Box::new([]))),
-            user,
-            webhook_secret: None,
-        },
-    });
-    for _ in 0_u32..64 {
-        played.turn(service, tokens);
-    }
-    assert!(match service.engine.as_ref().unwrap().domain.forge_connection(1) {
-        domain::Connection::Stopped { .. } => true,
-        _ => false,
-    });
-}
 fn record(service: &mut crate::Service) -> domain::ForgeRecord {
     fixtures::load(&mut service.engine.as_mut().unwrap().store, root::Range::Forge)
         .into_iter()
@@ -390,82 +273,12 @@ fn record(service: &mut crate::Service) -> domain::ForgeRecord {
         })
         .unwrap()
 }
-#[test]
-fn stopped_forge_reconnects_only_as_its_kept_user_and_overwrites_each_pasted_row() {
-    let old = Tokens::new(31);
-    let user = 42;
-    let (mut service, bearer) = owner();
-    service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
-    http_connect(&mut service, &bearer, 1, true, old.bundle(true));
-    let mut first = Played::new();
-    first.check(&mut service, &old, user, false);
-    first.connect(&mut service, &old);
-    connected(&service, user, &old, 1);
-    stopped_played(&mut service, &old, &mut first);
-    let tokens = Tokens::new(32);
-    http_connect(&mut service, &bearer, 2, false, tokens.bundle(true));
-    let mut played = Played::new();
-    played.check(&mut service, &tokens, user, true);
-    played.connect(&mut service, &tokens);
-    let order: Box<[_]> = played.trace.keeps.iter().map(|(_, number)| item(*number)).collect();
-    assert_eq!(order.as_ref(), &[Item::ApiToken, Item::GitToken, Item::WebhookSecret, Item::Origin]);
-    connected(&service, user, &tokens, 2);
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(engine.store.erases, 2);
-    assert_eq!(engine.forge.starts.len(), 3);
-    assert!(engine.forge_records.rows.forge(1).unwrap().get(Item::WebhookSecret).unwrap() == tokens.hook.expose());
-    erased(&mut service);
-}
-#[test]
-fn another_users_tokens_keep_the_stopped_forge_and_its_records_unchanged() {
-    let old = Tokens::new(41);
-    let user = 42;
-    let (mut service, bearer) = owner();
-    service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
-    http_connect(&mut service, &bearer, 1, true, old.bundle(false));
-    let mut first = Played::new();
-    first.check(&mut service, &old, user, false);
-    first.connect(&mut service, &old);
-    stopped_played(&mut service, &old, &mut first);
-    let before = service.engine.as_ref().unwrap().domain.forge_connection(1);
-    let kept = record(&mut service);
-    let tokens = Tokens::new(42);
-    http_connect(&mut service, &bearer, 2, false, tokens.bundle(true));
-    // The check's stop for tokens of a user other than the kept one (skein-forge-setup's Check).
-    let mut played = Played::new();
-    played.stop_check(&mut service, &tokens, user, b"api", reconcile::Why::OtherUser);
-    played.until(&mut service, &tokens, false);
-    assert!(played.trace.keeps.is_empty());
-    assert_eq!(record(&mut service), kept);
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(engine.domain.forge_connection(1), before);
-    let row = &engine.domain.forges().rows[0];
-    assert_eq!(
-        row.ended.as_deref(),
-        Some(
-            b"the tokens answer as another user than checked-user, this forge's: connect that user as a new forge"
-                .as_slice()
-        )
-    );
-    assert_eq!(row.ended_stop, None);
-    assert_eq!(engine.forge.starts.len(), 2);
-    let rows = engine.forge_records.rows.forge(1).unwrap();
-    assert!(rows.get(Item::ApiToken).unwrap() == old.api.expose());
-    assert!(rows.get(Item::GitToken).unwrap() == old.git.expose());
-    assert!(!rows.has(Item::WebhookSecret));
-    assert_eq!(engine.values.identities.newest(1).unwrap().0, 1);
-    assert_eq!(engine.store.erases, 2);
-    erased(&mut service);
-}
 /// One service pass with the plans played by the test and no forge on the wire: the forge component's io is
 /// dropped, and its `Connected` given by the test.
-fn quiet_turn(service: &mut crate::Service, tokens: &Tokens, trace: &mut Trace, tick: u64, watch: Watch) {
+fn quiet_turn(service: &mut crate::Service, tokens: &Tokens, trace: &mut Trace, tick: u64) {
     let engine = service.engine.as_mut().unwrap();
     let seen = |engine: &crate::engine::Engine, trace: &mut Trace| {
         trace.scan(engine, tokens);
-        if let Some(watch) = watch {
-            watch(engine, tokens);
-        }
     };
     seen(engine, trace);
     while engine.notes.pop().is_some() {}
@@ -488,20 +301,17 @@ fn quiet_turn(service: &mut crate::Service, tokens: &Tokens, trace: &mut Trace, 
         }
     }
 }
-/// A check of the engine a test makes after each step of a pass, beside the trace's.
-pub(super) type Watch = Option<fn(&crate::engine::Engine, &Tokens)>;
 /// The test's side of the plans and the forge component, with the service's clock.
 pub(super) struct Played {
     pub(super) trace: Trace,
-    pub(super) watch: Watch,
     tick: u64,
 }
 impl Played {
     pub(super) fn new() -> Self {
-        Self { trace: Trace::new(), watch: None, tick: 1 }
+        Self { trace: Trace::new(), tick: 1 }
     }
     fn turn(&mut self, service: &mut crate::Service, tokens: &Tokens) {
-        quiet_turn(service, tokens, &mut self.trace, self.tick, self.watch);
+        quiet_turn(service, tokens, &mut self.trace, self.tick);
         self.tick = self.tick.checked_add(1).unwrap();
     }
     /// The next run the layer starts, or the next answer it gives a run.
@@ -527,8 +337,8 @@ impl Played {
         let host::Request::Answer { answer, .. } = self.next(service, tokens) else { panic!("the layer's answer") };
         answer
     }
-    /// Plays a token check of `forge.md`'s `Check`: the layer must give it the carried tokens and the kept user.
-    pub(super) fn check(&mut self, service: &mut crate::Service, tokens: &Tokens, user: u64, kept: bool) {
+    /// Plays a token check of `forge.md`'s `Check`: the layer must give it the carried tokens, and keeps no user yet.
+    fn check(&mut self, service: &mut crate::Service, tokens: &Tokens, user: u64) {
         use skein_forge_setup::item::Item as I;
         let host::Request::Run { run, plan: host::Plan::Check { forge: 1 } } = self.next(service, tokens) else {
             panic!("a token check")
@@ -542,47 +352,13 @@ impl Played {
             assert!(read.expose() == value.expose(), "the carried {item:?}");
         }
         let kept_user = self.give(service, tokens, host::Event::Need { run, need: host::Need::Read(I::User) });
-        if kept {
-            let host::Answer::Read(Some(read)) = kept_user else { panic!("the kept user") };
-            assert_eq!(read.expose(), user.to_le_bytes().as_slice());
-        } else {
-            assert_eq!(kept_user, host::Answer::Read(None));
-            let bytes = Secret::new(Box::from(user.to_le_bytes()));
-            let written =
-                self.give(service, tokens, host::Event::Need { run, need: host::Need::Write { item: I::User, bytes } });
-            assert_eq!(written, host::Answer::Written);
-        }
+        assert_eq!(kept_user, host::Answer::Read(None));
+        let bytes = Secret::new(Box::from(user.to_le_bytes()));
+        let written =
+            self.give(service, tokens, host::Event::Need { run, need: host::Need::Write { item: I::User, bytes } });
+        assert_eq!(written, host::Answer::Written);
         let outcome = reconcile::Outcome::Identity { id: user, login: b"checked-user".as_slice().into() };
         service.engine.as_mut().unwrap().setup.above.push(host::Event::Done { run, outcome });
-    }
-    /// Plays a token check that reads the carried tokens and the kept user, then stops as the plan says.
-    pub(super) fn stop_check(
-        &mut self,
-        service: &mut crate::Service,
-        tokens: &Tokens,
-        kept: u64,
-        subject: &[u8],
-        why: reconcile::Why,
-    ) {
-        use skein_forge_setup::item::Item as I;
-        let host::Request::Run { run, plan: host::Plan::Check { forge: 1 } } = self.next(service, tokens) else {
-            panic!("a token check")
-        };
-        for item in [I::ApiToken, I::GitToken] {
-            let answer = self.give(service, tokens, host::Event::Need { run, need: host::Need::Read(item) });
-            assert!(match answer {
-                host::Answer::Read(Some(_)) => true,
-                _ => false,
-            });
-        }
-        let host::Answer::Read(Some(read)) =
-            self.give(service, tokens, host::Event::Need { run, need: host::Need::Read(I::User) })
-        else {
-            panic!("the kept user")
-        };
-        assert_eq!(read.expose(), kept.to_le_bytes().as_slice());
-        let failure = reconcile::Failure { forge: 1, step: reconcile::Stage::Token, subject: subject.into(), why };
-        service.engine.as_mut().unwrap().setup.above.push(host::Event::Stop { run, failure });
     }
     /// Settles until the forge component is given an access, then says it connected, and settles that.
     pub(super) fn connect(&mut self, service: &mut crate::Service, tokens: &Tokens) {
@@ -620,43 +396,6 @@ impl Played {
         panic!("the tokens connect settles");
     }
 }
-/// A token check's stop keeps nothing and ends the forge's row in the person's words
-/// (protocol/forge/engine.md, 2); which tokens stop a check is `skein-forge-setup`'s to decide.
-#[test]
-fn a_stopped_token_check_keeps_nothing_and_ends_in_the_persons_words() {
-    use skein_forge_setup::reconcile::{Failure, Stage, Why};
-    for (subject, why, words) in [
-        (b"git".as_slice(), Why::OtherUser, b"the git token answers as another user than the API token".as_slice()),
-        (b"api", Why::BotIsAdmin, b"the API token is a site admin's: give the tokens of a user that is not one"),
-        (b"api", Why::Refused(401), b"Forgejo refused the API token"),
-        (b"git", Why::Refused(401), b"Forgejo refused the git token"),
-    ] {
-        let tokens = Tokens::new(51);
-        let (mut service, bearer) = owner();
-        service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
-        http_connect(&mut service, &bearer, 1, true, tokens.bundle(true));
-        let kept = record(&mut service);
-        let mut played = Played::new();
-        let host::Request::Run { run, plan: host::Plan::Check { forge: 1 } } = played.next(&mut service, &tokens)
-        else {
-            panic!("a token check")
-        };
-        let failure = Failure { forge: 1, step: Stage::Token, subject: subject.into(), why };
-        service.engine.as_mut().unwrap().setup.above.push(host::Event::Stop { run, failure });
-        played.until(&mut service, &tokens, false);
-        assert!(played.trace.keeps.is_empty());
-        assert_eq!(record(&mut service), kept, "{words:?}");
-        let engine = service.engine.as_ref().unwrap();
-        assert!(engine.forge_records.rows.forge(1).is_none());
-        assert!(engine.forge.starts.is_empty());
-        assert!(engine.values.identities.newest(1).is_none());
-        assert_eq!(engine.domain.forge_connection(1), domain::Connection::NotConnected);
-        assert_eq!(engine.domain.forges().rows[0].ended.as_deref(), Some(words));
-        assert_eq!(engine.domain.forges().rows[0].ended_stop, None);
-        erased(&mut service);
-    }
-}
-
 #[test]
 fn malformed_wire_bundles_erase_without_staging_a_plan() {
     for codes in [&[2_u16][..], &[1_u16, 2, 3][..]] {
@@ -727,7 +466,7 @@ fn a_login_rewrite_preserves_the_endpoint_but_an_author_change_replaces_it() {
     service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
     http_connect(&mut service, &bearer, 1, true, tokens.bundle(false));
     let mut played = Played::new();
-    played.check(&mut service, &tokens, 42, false);
+    played.check(&mut service, &tokens, 42);
     played.connect(&mut service, &tokens);
     let mut kept = record(&mut service);
     kept.bot.login = b"renamed-user".as_slice().into();

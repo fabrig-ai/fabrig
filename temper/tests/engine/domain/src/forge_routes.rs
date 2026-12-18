@@ -209,8 +209,8 @@ pub struct World {
     pub changed_tasks: Vec<Key>,
     pub fake: fake::Domain,
     pub fake_env: Env<fake::Config>,
-    /// The GitHub forges' setup, over the fake forge's Apps (`github_setup`).
-    pub github: Box<crate::github_setup::GitHub>,
+    /// The GitHub forges' setup, over the fake forge's Apps (`forge_setup`).
+    pub setup: Box<crate::forge_setup::ForgeSetup>,
     fake_out: Queue<fake::Request>,
     branch_hooks: bool,
     primary_pull_news: bool,
@@ -2386,7 +2386,7 @@ impl World {
             checks_on,
             ends,
             landing_files,
-            github: Box::new(crate::github_setup::GitHub::new()),
+            setup: Box::new(crate::forge_setup::ForgeSetup::new()),
             idle_revision: None,
             checked_quiet: None,
             oracle_documents: Vec::new(),
@@ -4004,7 +4004,7 @@ impl World {
                         panic!("unknown test repository {repository:?}");
                     };
                     // A GitHub forge's calls are gated by its installations: the fake is called as the App's bot.
-                    let gated = crate::github_setup::gate(self, repository.forge, name);
+                    let gated = crate::forge_setup::gate(self, repository.forge, name);
                     if let Some(Err(error)) = gated {
                         self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Client(
                             skein_forge_client::Event::Answered {
@@ -4224,7 +4224,7 @@ impl World {
                                 | engine::ApplicationAnswer::Accept(_)
                                 | engine::ApplicationAnswer::Reachable(_)),
                             ),
-                    } => self.github.answers.push((to.into_token(), answer)),
+                    } => self.setup.answers.push((to.into_token(), answer)),
                     Delivery::Application { to, outcome: Some(engine::ApplicationAnswer::LinkAccount(answer)) } => {
                         self.link_answers.push((to.into_token(), answer));
                     }
@@ -4249,7 +4249,7 @@ impl World {
                 | engine::Request::Install { .. }
                 | engine::Request::Manifest { .. }
                 | engine::Request::Accept { .. }
-                | engine::Request::EraseCarried { .. }) => crate::github_setup::request(self, request),
+                | engine::Request::EraseCarried { .. }) => crate::forge_setup::request(self, request),
                 engine::Request::AdoptAccess { forge, request, .. } => {
                     self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::AccessAnswered {
                         forge,
@@ -4869,7 +4869,7 @@ impl World {
         self.env.now = next;
         self.sync_clock();
         // What the fake forge's Apps tell and the setup coordinator's timers move the root before it idles.
-        crate::github_setup::tick(self);
+        crate::forge_setup::tick(self);
         self.checks.step(self.env.now, self.iteration).unwrap_or_else(|finding| panic!("{finding}"));
         // An idle shell has no input, output or owner continuation to run.
         // Keep the tick's observation instant, including both timer boundaries.
