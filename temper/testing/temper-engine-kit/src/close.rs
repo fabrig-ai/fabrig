@@ -13,6 +13,8 @@ use temper_engine_service_vocabulary::limits::close_bound as stock_close_bound;
 
 /// What a close command answers when it settled the goal's status.
 const SETTLED: &[u8] = br#"{"settled":["status"]}"#;
+/// What a close command answers when it settled nothing and pushed no commit.
+const NOTHING: &[u8] = br#"{"settled":[]}"#;
 /// The commit tree a refusal names; the engine takes it as it comes.
 const TREE: &str = "2222222222222222222222222222222222222222";
 /// The description of the goal's report note.
@@ -40,6 +42,11 @@ impl D {
     /// its refusal: the close holds, and a release asks again.
     pub fn close_refuses(&mut self, goal: u64, failures: &[&str]) {
         self.refusals.push((goal, failures.iter().map(|failure| (*failure).to_owned()).collect()));
+    }
+
+    /// The next close command of the goal's close has nothing to settle: it pushes no commit.
+    pub fn close_settles_nothing(&mut self, goal: u64) {
+        self.quiet_closes.push(goal);
     }
 
     /// The goal's first run writes this report, as its note, before it starts any change: what it says of what it
@@ -156,6 +163,9 @@ impl D {
             let head =
                 String::from_utf8_lossy(&temper_engine_domain_forge::commit_text(&translate::commit(tip))).into_owned();
             format!(r#"{{"outdated":{{"head":"{head}","why":"window"}}}}"#).into_bytes().into_boxed_slice()
+        } else if let Some(at) = self.quiet_closes.iter().position(|goal| self.within(job.run.raw(), *goal)) {
+            self.quiet_closes.remove(at);
+            NOTHING.into()
         } else {
             let own = item.push.clone().expect("the close change's branch");
             let commit = self.world.worker_commit(tip, b"status", &job.run.raw().to_be_bytes());

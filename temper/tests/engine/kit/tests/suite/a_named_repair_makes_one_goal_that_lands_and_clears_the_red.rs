@@ -1,6 +1,8 @@
 //! The triager names a repair of a red, one goal lands it, and the next run that passes clears the finding.
 //! A port of `red_findings.rs`'s `a_dropped_owned_red_holds_until_a_run_passes_then_leaves_mine_and_is_erasable`
-//! and of `triager_prover.rs`'s `a_red_meets_the_triager_and_prover_then_clears`.
+//! and of `triager_prover.rs`'s `a_red_meets_the_triager_and_prover_then_clears` and `red_findings.rs`'s
+//! `a_goals_passing_repair_clears_its_finding_without_a_return` (deleted from the world: the repair goal's change
+//! lands in main, a run passes, and the finding clears with no return to the triager).
 //!
 //! The port drops the prover, the area handing, the drop and erase of the finding, and the exact words and
 //! budget of the goal, which the repair's step tests keep. It keeps the story a person sees: the red is the

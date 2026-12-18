@@ -7,12 +7,6 @@ use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_forge::LandRefusal;
 
 impl D {
-    /// What the chat's run commits for its offers from now on, in place of what it was asked (`Ask::file`): an
-    /// agent that has more edits to offer.
-    pub fn chat_edits(&mut self, chat: u64, files: &[(&'static str, &'static str)]) {
-        self.chat_files(chat, files.to_vec());
-    }
-
     /// The person accepts the chat's offer as `accept_offer` does; where the page refuses it, the refusal's words
     /// come back, and the offer stands as it was.
     pub fn try_accept_offer(&mut self, chat: u64, offer: u32) -> Result<u64, String> {

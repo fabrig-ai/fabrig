@@ -506,33 +506,8 @@ fn unsuccessful_claim(end_goal: bool) {
 }
 
 #[test]
-fn a_claimed_red_that_still_fails_goes_back_to_its_owner() {
-    unsuccessful_claim(false);
-}
-
-#[test]
 fn a_goals_end_takes_precedence_over_the_same_runs_claim_judgement() {
     unsuccessful_claim(true);
-}
-
-#[test]
-fn a_goals_passing_repair_clears_its_finding_without_a_return() {
-    let (mut world, triager, goal) = cleared_mode_red();
-    let number = findings(&world)[0].number;
-    tiers::produce(&mut world, &goal, 95, b"failures", b"");
-    finish_goal_with_landings(&mut world, &goal);
-
-    filtered::judged(&mut world, 3);
-    let rows = findings(&world);
-    let [cleared] = rows.as_slice() else { panic!("the same red cleared: {rows:?}") };
-    assert_eq!(
-        (cleared.number, cleared.state, cleared.goal),
-        (number, forge_top::FindingState::Routed, Some(goal.task))
-    );
-    assert_eq!(cleared.cleared.unwrap().run, 3);
-    let none: [&tasks::Word; 0] = [];
-    assert_eq!(news(&world, triager), none);
-    world.close();
 }
 
 #[test]

@@ -1183,6 +1183,48 @@ fn run_words_include_only_milestones_ended_in_the_span() {
     assert!(!words.contains("Live") && !words.contains("Old"), "{words}");
 }
 
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test checks the status request's lines as text")]
+fn run_words_keep_the_eight_newest_ended_milestones_with_their_counts() {
+    use crate::{MilestoneEnd, MilestoneOutcome, MilestoneRow};
+    let mut d = restored();
+    d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(after(60), 1));
+    for n in 0..9_u64 {
+        let (outcome, failed) = if n == 8 { (MilestoneOutcome::Ended, 1) } else { (MilestoneOutcome::Closed, 0) };
+        restore(
+            &mut d,
+            &env(),
+            Stored::Milestone(MilestoneRow {
+                project: PROJECT,
+                task: 30 - n,
+                name: alloc::format!("Ended {n}").into_bytes().into(),
+                last_landing: None,
+                ended: Some(MilestoneEnd { at: after(121 + 60 * n), outcome, done: 5, failed, closed: 1, spent: 0 }),
+            }),
+        );
+    }
+    let words = asks_run(look(&mut d, PARTY, after(7200))).expect("status run requested");
+    let words = core::str::from_utf8(&words).unwrap();
+    let milestones = words.split_once("Milestones:\n").expect("milestone part").1;
+    let mut kept = 0_u32;
+    let mut oldest = "";
+    for line in milestones.lines() {
+        if !line.starts_with("- ") {
+            break;
+        }
+        kept += 1_u32;
+        match kept {
+            1_u32 => assert_eq!(line, "- Ended 8: ended at 1970-01-01T02:56Z; 5 of 6 goals done, 1 failed, 1 closed"),
+            2_u32 => assert_eq!(line, "- Ended 7: closed at 1970-01-01T02:55Z; 5 of 5 goals done, 1 closed"),
+            _ => {}
+        }
+        oldest = line;
+    }
+    assert_eq!(kept, 8, "{words}");
+    assert!(oldest.starts_with("- Ended 1: closed"), "{words}");
+    assert!(!words.contains("Ended 0"), "{words}");
+}
+
 fn brief(at: Wall, landed: u64) -> Brief {
     Brief {
         points: Box::new([b"Earlier".as_slice().into()]),

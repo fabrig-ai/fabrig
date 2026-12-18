@@ -46,26 +46,20 @@ const CHAT_WORDS: &[u8] = b"+++\nsettings = 'chat'\n+++\nTalk it through, then o
 const GOAL_WORDS: &[u8] = b"+++\nsettings = 'goal'\n+++\nCoordinate this project's goals.\n";
 const BUILD_WORDS: &[u8] = b"+++\nsettings = 'implementer'\n+++\nBuild what is asked.\n";
 
-/// A deployment whose project offers `HELD` and `PLAIN`.
+/// A deployment whose project offers `HELD` and `PLAIN`, and whose chats may offer `HELD`: a goal that takes the
+/// offered branch, words and all.
 #[must_use]
 pub fn deploy_catching_up() -> D {
     let mut d = deploy();
+    let held = [b"takes = ['words', 'branch']\n".as_slice(), HELD_WAY].concat();
     d.add_way(&[
         (b".temper/ways.toml", WAYS),
-        (b".temper/ways/held.toml", HELD_WAY),
+        (b".temper/ways/held.toml", &held),
         (b".temper/ways/plain.toml", PLAIN_WAY),
         (b".temper/charters/goal.md", GOAL_WORDS),
         (b".temper/charters/implementer.md", BUILD_WORDS),
+        (b".temper/charters/chat.md", CHAT_WORDS),
     ]);
-    d
-}
-
-/// A deployment whose chats may offer `HELD`: a goal that takes the offered branch, words and all.
-#[must_use]
-pub fn deploy_catching_up_offered() -> D {
-    let mut d = deploy_catching_up();
-    let held = [b"takes = ['words', 'branch']\n".as_slice(), HELD_WAY].concat();
-    d.add_way(&[(b".temper/ways/held.toml", &held), (b".temper/charters/chat.md", CHAT_WORDS)]);
     d
 }
 

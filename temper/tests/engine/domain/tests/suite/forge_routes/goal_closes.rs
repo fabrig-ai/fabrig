@@ -1247,27 +1247,6 @@ fn replay_words(at: change::CloseAt) -> String {
 }
 
 #[test]
-fn a_close_result_past_eight_kib_is_broke() {
-    let (mut world, goal, _, close, mut job, at) = goal_at_close();
-    let counts = Some((at.landing, CLOSE_COUNTS));
-    let framing = refusal_with(at.branch, counts, &["test "], 0).len();
-    let oversized = format!("test {}", "x".repeat(8193 - framing));
-    let result = refusal_with(at.branch, counts, &[&oversized], 0);
-    assert_eq!(result.len(), 8193);
-    finish_with(&mut world, &job, &result);
-    for _ in 0..world.env.limits.tasks.retries.invalid.retries {
-        job = close_job(&mut world);
-        finish_with(&mut world, &job, &result);
-    }
-    wait_held(&mut world, close, goal);
-    let change::State::Held { hold, .. } = &row(&world, close).change.state else { panic!("close holds") };
-    assert_eq!(hold.cause, change::Cause::Failed);
-    assert!(hold.words.starts_with(b"the close check broke and didn't judge the goal: "));
-    assert_eq!(row(&world, close).close_at, Some(at));
-    world.close();
-}
-
-#[test]
 fn a_restart_keeps_a_refused_closes_hold_and_inputs() {
     let RefusedClose { mut world, run, close, at, .. } =
         goal_with_refused_close(&[CLOSE_FAILURE], 0, Some(CLOSE_COUNTS));
