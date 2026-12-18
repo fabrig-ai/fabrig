@@ -19,12 +19,10 @@ fn set(d: &mut D) -> bool {
 fn a_proposal_of_rules_is_kept_then_accepted() {
     let mut d = deploy();
     let before = d.settings_revision();
-    let proposal = d.propose_rules(vec![landing_rule_item(2, &[1])]);
     let proposal = d.propose_items(vec![landing_rule_item(2, &[2])]);
     assert_eq!((d.settings_revision(), set(&mut d)), (before, false), "a proposal changes no setting");
     let revision = d.accept_owned_proposal(proposal);
     assert_eq!((revision, set(&mut d)), (before + 1, true), "accepted, the rule is the setting");
-    let withdrawn = d.propose_rules(vec![landing_rule_item(2, &[1, 2])]);
     let withdrawn = d.propose_items(vec![landing_rule_item(2, &[2, 4])]);
     d.withdraw_owned_proposal(withdrawn);
     assert_eq!(d.settings_revision(), revision, "a withdrawn proposal changes no setting");

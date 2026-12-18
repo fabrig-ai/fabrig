@@ -108,7 +108,6 @@ pub use proofs::{FindingKind, FindingProof, file_call, finding_refusal, proof_ca
 pub use raw::{Permission, Pull};
 pub use remembering::{Kept, remember, remember_change};
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
-pub use settings_kinds::{KeptSetting, charter_item, landing_rule_item, raw_application_item};
 pub use settings_kinds::{charter_item, landing_rule_item, raw_application_item};
 pub use setup_rows::{CreateStep, FirstRow, FirstState};
 pub use skein_forge::api::Error as ForgeError;
