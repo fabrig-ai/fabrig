@@ -29,6 +29,8 @@ each run its instructions, tools, budget and what counts as done.
 
 ## Start here
 
+- [`docs/design/README.md`](docs/design/README.md): the design's map,
+  smith's ideas and its areas, each with a map of its own.
 - [`docs/design/domain/README.md`](docs/design/domain/README.md): the
   run, the session, tools and the host's contract.
 - [`docs/design/protocol/README.md`](docs/design/protocol/README.md):
@@ -83,7 +85,8 @@ The directory holds `host-id`, `tokens/chatgpt`, `programs/claude/` and
 their locks. Each test keeps its HOME, workspace and chats in scratch;
 the suite never rewrites the live user layer or borrows a personal login.
 A directory unused past the issuer's refresh-token lifetime needs another
-sign-in. See [testing-tiers.md, section 3](docs/design/testing-tiers.md#3-end-to-end).
+sign-in. The tiers, end to end and live included, are in
+[`docs/design/testing/README.md`](docs/design/testing/README.md).
 
 ## The family
 
