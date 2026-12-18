@@ -25,6 +25,7 @@ mod catch_up;
 mod ci;
 mod close;
 mod conflict;
+mod direct;
 mod forgejo;
 mod github;
 mod goals;
