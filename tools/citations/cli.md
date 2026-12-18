@@ -26,7 +26,8 @@ without a revision is a usage error.
 On stdout, one line per finding, broken paths first, sorted by file and line:
 
 - `PATH:LINE: path TOKEN (HOW): CONTEXT`: the file PATH cites TOKEN, at its line LINE, and
-  TOKEN is no tracked file. HOW names the reading that failed (`rel-dead`, `cross-dead`,
+  TOKEN is no tracked file. In an `unbuilt.md` only a Markdown link's target is a citation;
+  elsewhere a bare or backticked `.md` path is one too. HOW names the reading that failed (`rel-dead`, `cross-dead`,
   `outside` for another repository's document, and the like); CONTEXT is the text around it.
 - `PATH: size N bytes, over its B-byte map budget: split the area along its concepts (DESIGN.md)`:
   the map PATH holds N bytes, over its budget B (16,384 for a tree's map, 8,192 for an area's).

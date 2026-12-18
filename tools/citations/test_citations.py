@@ -73,9 +73,17 @@ class Citations(unittest.TestCase):
 
     def test_an_unbuilt_list_is_read_wherever_it_is(self):
         self.write("jig/docs/design/store/unbuilt.md",
-                   "- A sweep, from `sweep.md`.\n- From [b](../../../../skein/docs/design/b.md).\n")
+                   "- A sweep, from [sweep](sweep.md).\n- From [b](../../../../skein/docs/design/b.md).\n")
         self.commit("unbuilt")
-        self.check("jig/docs/design/store/unbuilt.md:1: path sweep.md (rel-dead): - A sweep, from `sweep.md`.")
+        self.check("jig/docs/design/store/unbuilt.md:1: path sweep.md (rel-dead): - A sweep, from [sweep](sweep.md).")
+
+    def test_an_unbuilt_list_names_its_sources_unchecked(self):
+        # A source named, not linked, may be a draft its conversion deleted.
+        self.write("jig/docs/design/store/unbuilt.md",
+                   "- A sweep, from sweep.md.\n- A cache, from `draft/foo.md`.\n- A lock, from `name.md, 3`.\n")
+        self.write("skein/docs/foundation/unbuilt.md", "- A rule, from `gone.md`.\n")
+        self.commit("unbuilt")
+        self.check()
 
     def test_the_foundation_is_read(self):
         self.write("skein/docs/foundation/rules.md", "# Rules\n\nThe [notes](notes.md) say why.\n")

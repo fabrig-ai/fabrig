@@ -21,6 +21,9 @@ gate run it; an agent runs it before pushing a document. Its command line is
   among the tracked Markdown: the same tree's `docs/` first, then the foundation, then any.
   Any tracked file may be a target; a link's query or anchor is ignored, as are URLs and
   anchors within the file.
+- **An `unbuilt.md` is read for its links alone:** each line names its source document by
+  name, and that source may be a draft its conversion deleted, so a bare or backticked `.md`
+  path there is no citation (`DESIGN.md`); a link's target must still exist.
 - **An owner:** "temper's `x.md`" resolves in temper's `docs/design/`, then its `docs/` and
   root; an "its" before a path takes the nearest owner named in the same sentence.
 - **Another repository's document** ("the probe repository's `docs/a.md`") is refused, even

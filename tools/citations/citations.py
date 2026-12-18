@@ -8,8 +8,9 @@ Usage, from the repository root:
 It reads, in the committed tree at REV (default HEAD): each tracked Markdown file whose first
 line starts `Contract:`, each tracked `unbuilt.md`, the Markdown under skein/docs/foundation/,
 and each README.md under the docs/design/ of a tree tools/citations/converted.txt lists. In
-those it fails each linked or cited path that isn't tracked, less what tools/citations/allow.txt
-excuses, and in the listed trees each map over its budget, contracts skipped.
+those it fails each linked or cited path that isn't tracked (in an unbuilt.md, links alone),
+less what tools/citations/allow.txt excuses, and in the listed trees each map over its budget,
+contracts skipped.
 Exit 0 clean, 1 findings, 2 usage, a malformed list file or a git failure.
 """
 import bisect
@@ -175,8 +176,11 @@ def ends_with_its(text, end):
     return ITS.search(text[max(0, run - 4):end]) is not None
 
 
-def broken_paths(tree, rel, text_all):
-    """Each cited path in one file that resolves to no tracked file: (file, line, token, how, context)."""
+def broken_paths(tree, rel, text_all, links_only=False):
+    """Each cited path in one file that resolves to no tracked file: (file, line, token, how, context).
+
+    With links_only, as for an unbuilt.md, only Markdown links' targets are read, never a bare path.
+    """
     out = []
     for text, marks in logical_lines(text_all.split("\n")):
         starts = [at for at, _ in marks]
@@ -198,7 +202,7 @@ def broken_paths(tree, rel, text_all):
             masked += [text[kept:a], " " * (b - a)]
             kept = b
         masked = "".join(masked) + text[kept:]
-        for m in MD_TOKEN.finditer(masked):
+        for m in () if links_only else MD_TOKEN.finditer(masked):
             if "://" not in text[max(0, m.start() - 10): m.start() + 1]:
                 spans.append((m.start(), m.end(), m.group(1)))
         spans.sort(key=lambda span: span[0])
@@ -273,7 +277,8 @@ def check(root, tracked):
     broken, big = [], []
     for rel, contract in read_set(root, tracked, trees):
         with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
-            broken.extend(broken_paths(tree, rel, fh.read()))
+            links_only = os.path.basename(rel) == "unbuilt.md"
+            broken.extend(broken_paths(tree, rel, fh.read(), links_only))
         budget = None if contract else map_budget(rel, trees)
         size = os.path.getsize(os.path.join(root, rel))
         if budget is not None and size > budget:
