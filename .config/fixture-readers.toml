@@ -1,5 +1,5 @@
 # Fixture readers: skein/docs/foundation/testing-strategy.md, 8.
-# Contract and schema: tools/tiers/design.md, 9 (Fixture readers).
+# Read by the delivery check to find a fixture's tests (tools/pre-pr/README.md).
 # Repository-relative globs cover each tracked fixture exactly once, except
 # generator scripts, which are named only by regenerate arrays.
 # Entries declare readers or an explicit provenance disposition and reason.
@@ -1112,7 +1112,7 @@ paths = ["tools/tiers/fixtures/campaign/reading/junit.xml", "tools/tiers/fixture
 [[fixture.reader]]
 suite = "tools/tiers/test_campaign.py"
 
-# test_run.py reads libFuzzer's and llvm-cov's synthetic output for the fuzz run (tools/fuzz/design.md, 8).
+# test_run.py reads libFuzzer's and llvm-cov's synthetic output for the fuzz run (tools/fuzz/README.md).
 [[fixture]]
 paths = ["tools/fuzz/fixtures/*.txt", "tools/fuzz/fixtures/export.json"]
 [[fixture.reader]]

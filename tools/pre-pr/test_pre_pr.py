@@ -2870,7 +2870,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(GATE.HOOKS, PRE.HOOKS)
         self.assertEqual(GATE.route({'.temper/hooks/deliver', 'src/lib.rs'}), 'mixed')
         self.assertEqual(GATE.route({'docs/guide.md'}), 'classify')
-        self.assertEqual(GATE.route({'tools/tiers/cpu.py', 'tools/tiers/one-process', 'tools/tiers/campaign.md'}), 'tooling')
+        self.assertEqual(GATE.route({'tools/tiers/cpu.py', 'tools/tiers/one-process', 'tools/tiers/README.md'}), 'tooling')
         for product in ('tools/tiers/budgets.toml', 'tools/tiers/fixtures/one-process/tests.rs'):
             self.assertEqual(GATE.route({'tools/tiers/cpu.py', product}), 'classify', product)
 

@@ -1,8 +1,6 @@
 """One-process suite runner and its lanes.
 
-The files crossing the summary boundary follow
- temper/docs/plan/inproc-runner/notes/contracts.md, 2 and
- temper/docs/plan/inproc-fixes/notes/contracts.md, 1.
+The files crossing the summary boundary follow tools/tiers/cli.md.
 """
 import contextlib
 import errno

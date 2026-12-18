@@ -97,15 +97,15 @@ class Lints(unittest.TestCase):
         self.assertIn("allow-unwrap-in-tests = false", output)
 
     def test_a_header_that_cites_a_document_names_nothing(self):
-        cited = "[lints.rust] # harness: tools/lints/design.md, 2.2"
+        cited = "[lints.rust] # harness: tools/lints/README.md"
         self.write("skein/a/Cargo.toml", self.profile("harness").replace("[lints.rust] # harness", cited))
         variant = (self.root / "tools/lints/clippy/ordinary.toml").read_text()
-        self.write("skein/clippy.toml", variant.replace("ordinary.", "ordinary (tools/lints/design.md, 4).", 1))
+        self.write("skein/clippy.toml", variant.replace("ordinary.", "ordinary (tools/lints/README.md).", 1))
         self.git("add", ".")
         output = self.run_check(status=1)
         self.assertIn(f"skein/a/Cargo.toml: matches no profile; line 1: {cited!r} (unknown name)", output)
         self.assertIn("skein/clippy.toml: matches no variant; line 1: "
-                      "'# clippy variant: ordinary (tools/lints/design.md, 4).' (unknown name)", output)
+                      "'# clippy variant: ordinary (tools/lints/README.md).' (unknown name)", output)
         self.run_check("--write", "skein/a", status=2)
 
     def test_set_gives_a_profile_and_keeps_the_rest(self):
