@@ -49,6 +49,7 @@ mod specification;
 mod goal_template;
 mod milestone;
 mod party;
+mod person_answers;
 mod restore;
 mod role;
 mod start_model;

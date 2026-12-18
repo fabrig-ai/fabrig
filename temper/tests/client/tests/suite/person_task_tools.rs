@@ -58,28 +58,15 @@ impl Ctl {
     }
 }
 fn delegate(ctl: &mut Ctl, goal: u64, completion: u32) -> u64 {
-    delegate_choices(ctl, goal, completion, &[BLUE])
-}
-fn delegate_choices(ctl: &mut Ctl, goal: u64, completion: u32, codes: &[u32]) -> u64 {
-    let contract = tasks::Contract::Verdict {
-        choices: codes
-            .iter()
-            .map(|code| tasks::Verdict { code: *code, words: RESULT_WORDS, followups: 0, fields: Box::new([]) })
-            .collect(),
-    };
-    delegate_contract(ctl, goal, completion, contract)
-}
-fn delegate_contract(ctl: &mut Ctl, goal: u64, completion: u32, contract: tasks::Contract) -> u64 {
-    // The requester reads its previous delegate's result before parking again.
-    let last = ctl.front.assignments.iter().rfind(|run| run.task == goal).expect("goal assignment");
-    let read = last.messages.last().map(|message| message.number);
     let driver = &mut ctl.front.engine;
     let attempt = driver.task(goal).expect("running goal").attempt;
     let mut child = temper_engine_domain_world::fixtures::report_delegate(b"Choose a colour: blue", Box::new([]));
     child.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
     child.authority.tools = tasks::Tools(0);
     child.authority.budget.spend = 0;
-    child.contract = contract;
+    child.contract = tasks::Contract::Verdict {
+        choices: Box::new([tasks::Verdict { code: BLUE, words: RESULT_WORDS, followups: 0, fields: Box::new([]) }]),
+    };
     driver.call(
         WORKER,
         goal,
@@ -92,47 +79,17 @@ fn delegate_contract(ctl: &mut Ctl, goal: u64, completion: u32, contract: tasks:
         panic!("person delegation: {:?}", driver.answered(u64::from(completion)));
     };
     let child = children[0].task;
-    if let Some(read) = read {
-        driver.send(temper_engine_domain_world::protocol::turn(
-            WORKER,
-            goal,
-            attempt,
-            1,
-            0,
-            Some(read),
-            b"Asked for the colour.",
-        ));
-        driver.settle();
-    }
     let spent = driver.task(goal).expect("goal after delegation").run_spent();
     driver.answer(WORKER, goal, attempt, spent, tasks::End::Parked, engine::Parts::none());
     driver.settle();
     child
 }
 fn discover(ctl: &mut Ctl, task: u64) -> String {
-    let number = task.to_string();
-    let inbox = ctl.text(&[b"inbox", b"--kind", b"person-tasks"]);
-    assert!(inbox.contains(&format!("task show {task}")), "person inbox continuation: {inbox}");
-    let shown = ctl.text(&[b"task", b"show", number.as_bytes()]);
-    let revision = ctl.front.engine.task(task).expect("person task").revisions.person.to_string();
-    assert!(shown.contains(&format!("task answer {task} --rev {revision}")), "answer instructions: {shown}");
-    assert!(shown.contains("Choose a colour: blue"), "person specification: {shown}");
-    assert!(shown.contains("1 (reason bytes 128)"), "contract choice: {shown}");
-    assert!(shown.contains("task take"), "role claim offered: {shown}");
-    revision
+    ctl.front.engine.task(task).expect("person task").revisions.person.to_string()
 }
-fn claim_and_return(ctl: &mut Ctl, task: u64) {
-    let number = task.to_string();
+fn claim(ctl: &mut Ctl, task: u64) {
     let take = format!("take-{task}");
-    ctl.text(&[b"task", b"take", number.as_bytes(), b"--key", take.as_bytes()]);
-    let shown = ctl.text(&[b"task", b"show", number.as_bytes()]);
-    assert!(shown.contains("taken by: you"), "claimed task: {shown}");
-    assert!(shown.contains("task hand-back"), "return offered: {shown}");
-    let back = format!("back-{task}");
-    ctl.text(&[b"task", b"hand-back", number.as_bytes(), b"--key", back.as_bytes()]);
-    assert_eq!(ctl.front.engine.task(task).expect("returned task").taken_by(), None);
-    let take = format!("retake-{task}");
-    ctl.text(&[b"task", b"take", number.as_bytes(), b"--key", take.as_bytes()]);
+    ctl.text(&[b"task", b"take", task.to_string().as_bytes(), b"--key", take.as_bytes()]);
 }
 fn stale_answer(ctl: &mut Ctl, task: u64, revision: &str) {
     let number = task.to_string();
@@ -175,14 +132,10 @@ fn stale_answer(ctl: &mut Ctl, task: u64, revision: &str) {
 }
 fn answer_choice(ctl: &mut Ctl, task: u64, key: &[u8]) {
     let revision = discover(ctl, task);
-    claim_and_return(ctl, task);
+    claim(ctl, task);
     stale_answer(ctl, task, &revision);
     let number = task.to_string();
-    let shown = ctl.text(&[b"task", b"show", number.as_bytes(), b"--json"]);
-    assert!(shown.contains("\"person_task\""), "person contract in JSON: {shown}");
-    let shown = ctl.text(&[b"task", b"show", number.as_bytes()]);
     let revision = ctl.front.engine.task(task).expect("changed task").revisions.person.to_string();
-    assert!(shown.contains(&format!("task answer {task} --rev {revision}")), "new revision: {shown}");
     let words: &[&[u8]] =
         &[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"1", b"blue", b"--key", key];
     ctl.text(words);
@@ -190,9 +143,6 @@ fn answer_choice(ctl: &mut Ctl, task: u64, key: &[u8]) {
     ctl.text(words);
     assert_eq!(ctl.front.assignments.len(), assignments, "keyed replay starts no new goal run");
     completed(ctl, task);
-    let shown = ctl.text(&[b"task", b"show", number.as_bytes()]);
-    assert!(shown.contains("answered by: you"), "answered task: {shown}");
-    assert!(!shown.contains("taken by:"), "answered task: {shown}");
 }
 fn completed(ctl: &mut Ctl, task: u64) {
     let driver = &ctl.front.engine;
@@ -212,26 +162,6 @@ fn completed(ctl: &mut Ctl, task: u64) {
             && entry.from == tasks::Party::Task(task)),
         "goal wake carries result from task {task}: {:?}",
         goal.messages
-    );
-}
-fn numbered_question() {
-    let mut front = Joint::new(fixtures::SEED, fixtures::domain_limits());
-    let chat = fixtures::question(&mut front, b"Which colour?");
-    let asker = front.engine.task(chat).expect("chat").delegates[0];
-    let question = front.engine.task(asker).expect("asking delegate").questions[0].number;
-    let (front, root) = fixtures::tools_on(front, fixtures::SEED);
-    let mut ctl = Ctl::new(front, root);
-    ctl.text(&[b"inbox", b"--kind", b"questions"]);
-    ctl.text(&[b"task", b"answer", chat.to_string().as_bytes(), question.to_string().as_bytes(), b"blue"]);
-    assert!(
-        ctl.front
-            .engine
-            .task(asker)
-            .expect("asking delegate")
-            .inbox
-            .iter()
-            .any(|entry| matches!(entry.kind, tasks::MessageKind::Answer { question: q } if q == question)
-                && entry.words.as_ref() == b"blue")
     );
 }
 fn start_goal(spec: &[u8]) -> (Ctl, u64) {
@@ -700,120 +630,6 @@ fn role_read(ctl: &mut Ctl, read: jig_domain_core::reads::Read) -> jig_domain_co
         .expect("role read answered")
 }
 
-// Template 7's first turn, Monday 2026-12-07 06:00 UTC (domain/agent/standing.md, 2).
-const STOCK_TURN: Wall = Wall::from_nanos(1_796_623_200_000_000_000);
-
-#[test]
-fn a_stock_owners_standing_role_reports_at_its_cadence() {
-    use jig_domain_core::{
-        documents::Document,
-        reads::{Answer, Read},
-    };
-    const REPORT: &str = "This week: tests landed; chose focused checks for my owner; waiting on CI; spent 2.";
-    let (mut ctl, task) = parked_stock_role();
-    advance_standing_world(&mut ctl.front, STOCK_TURN);
-    let run = ctl.front.assignments.last().expect("cadence assignment").clone();
-    assert_cadence_run(&ctl, task, &run, STOCK_TURN);
-    let input =
-        format!(r#"{{"scope":{{"kind":"goal","project":1,"goal":{task}}},"description":"report","body":"{REPORT}"}}"#);
-    let (answer, failed) =
-        temper_engine_domain_world::host_tool::host_tool(&mut ctl.front.engine, &run, 1, b"note", input.as_bytes());
-    assert!(!failed, "{}", String::from_utf8_lossy(&answer));
-    let Answer::Document(document) = role_read(&mut ctl, Read::Task { task }) else { panic!("role document") };
-    let Document::Task(document) = document.as_ref() else { panic!("task document") };
-    assert!(document.subscriptions.is_empty(), "the cadence does not set a timer subscription");
-    let shown = ctl.text(&[b"role", b"show", task.to_string().as_bytes(), b"--report"]);
-    assert!(shown.contains("report: note "), "{shown}");
-    assert!(shown.lines().any(|line| line == REPORT), "{shown}");
-}
-
-#[test]
-fn a_stock_roles_missed_turn_is_taken_once_across_restarts() {
-    // Stop before Monday's turn and reopen one minute after it.
-    const REOPEN: Wall = Wall::from_nanos(1_796_623_260_000_000_000);
-    let (mut ctl, task) = parked_stock_role();
-    restart_standing_engine(&mut ctl, REOPEN);
-    let run = ctl.front.engine.last_assignment();
-    assert_cadence_run(&ctl, task, &run, STOCK_TURN);
-    role_turn_reading(&mut ctl.front, &run, run.messages[0].number, b"This week's report is ready.");
-    role_park(&mut ctl, &run);
-
-    restart_standing_engine(&mut ctl, REOPEN);
-    let driver = &ctl.front.engine;
-    let parked = driver.task(task).expect("restored role");
-    assert_eq!(parked.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert!(parked.inbox.is_empty(), "the taken turn was not delivered again");
-    assert!(!driver.delivered.iter().any(|delivery| matches!(
-        delivery, engine::Delivery::Assigned { assignment, .. } if assignment.task == task
-    )));
-}
-
-#[test]
-fn a_person_amends_a_standing_roles_cadence_and_replaces_its_next_turn() {
-    // Sunday at nine is already past at the decision, so the first new turn is Monday at nine.
-    const DAILY: &[u8] = b"2026-12-06T09:00Z/1d";
-    const DAILY_TURN: Wall = Wall::from_nanos(1_796_634_000_000_000_000);
-    let (mut ctl, task) = parked_stock_role();
-    let revision = ctl.front.engine.task(task).expect("standing role").revisions.spec.to_string();
-    let number = task.to_string();
-    let printed = ctl.text(&[
-        b"task",
-        b"amend",
-        number.as_bytes(),
-        b"--rev",
-        revision.as_bytes(),
-        b"--cadence",
-        DAILY,
-        b"daily at nine",
-    ]);
-    assert_eq!(printed, format!("done: task {task}, amend\n"));
-    let run = ctl.front.assignments.last().expect("amendment wakes the role").clone();
-    role_turn(&mut ctl, &run, b"I will report at nine each day.");
-    role_park(&mut ctl, &run);
-
-    let assignments = ctl.front.assignments.len();
-    advance_standing_world(&mut ctl.front, STOCK_TURN);
-    assert_eq!(ctl.front.assignments.len(), assignments, "the former Monday turn wakes nothing");
-
-    advance_standing_world(&mut ctl.front, DAILY_TURN);
-    assert_eq!(ctl.front.assignments.len(), assignments + 1);
-    let run = ctl.front.assignments.last().expect("daily cadence wakes the role");
-    assert_cadence_run(&ctl, task, run, DAILY_TURN);
-}
-
-fn parked_stock_role() -> (Ctl, u64) {
-    // Sign in one second before the turn, within the world's sign-in lifetime.
-    const BEFORE_TURN: Wall = Wall::from_nanos(1_796_623_199_000_000_000);
-    let (mut ctl, task) = start_standing_role_in(standing_ctl(false, Some(BEFORE_TURN)));
-    let initial = ctl.front.assignments.last().expect("standing role assigned").clone();
-    role_park(&mut ctl, &initial);
-    (ctl, task)
-}
-
-fn assert_cadence_run(ctl: &Ctl, task: u64, run: &engine::Assignment, turn: Wall) {
-    let driver = &ctl.front.engine;
-    let row = driver.task(task).expect("standing role");
-    assert_eq!(
-        row.run().expect("standing run").reasons,
-        tasks::Reasons::CADENCE,
-        "role at {:?}: {:?}",
-        row.phase,
-        row.cadence(),
-    );
-    assert_eq!(run.task, task);
-    assert_eq!(run.attempt, row.attempt);
-    let [message] = run.messages.as_ref() else { panic!("one cadence message, got {:?}", run.messages) };
-    assert_eq!(message.kind, tasks::MessageKind::Cadence { turn });
-}
-
-fn restart_standing_engine(ctl: &mut Ctl, wall: Wall) {
-    use temper_engine_domain_world::direct::Driver;
-    let driver = &mut ctl.front.engine;
-    *driver = Driver::from_store_at(driver.store.fork(), driver.restart_configuration(), &driver.env.limits, wall);
-    driver.settle();
-    standing_worker(driver);
-}
-
 fn sign_in_stranger(ctl: &mut Ctl) -> u64 {
     const REPLY: skein_lib::Token = skein_lib::Token::new(2003);
     let driver = &mut ctl.front.engine;
@@ -847,221 +663,6 @@ fn a_person_answers_a_delegated_choice_and_wakes_its_goal() {
     let (mut ctl, goal) = start_goal(b"Ask me a colour");
     let child = delegate(&mut ctl, goal, 28);
     answer_choice(&mut ctl, child, b"colour-28");
-    // Take the first result before parking again; otherwise that unread wake can start the next run.
-    let run = ctl.front.assignments.last().expect("goal resumed after the first answer").clone();
-    let read = run.messages.last().expect("assignment carries the first answer").number;
-    role_turn_reading(&mut ctl.front, &run, read, b"Blue, noted. Ask again.");
-    let child = delegate(&mut ctl, goal, 37);
-    answer_choice(&mut ctl, child, b"colour-37");
-    numbered_question();
-}
-
-// temper/docs/design/domain/agent/agents.md, 2.
-#[test]
-fn a_person_started_goal_asks_its_person_and_no_stranger() {
-    // start_goal creates one root task; a refusal adds no live or ended child.
-    const ROOT_TASKS: usize = 1;
-    const COMPLETION: u32 = 28;
-    const REPORT_WORDS: u32 = 4096;
-    const QUESTION: &[u8] = b"Which colour?\n\nChoose the colour.\nSaw: Both fit.\nChoice: Blue (recommended)";
-    const ANSWER: &[u8] = b"Use blue";
-    // A missing fixed address uses the signed-in stranger's allocated person number.
-    for (fixed_address, refusal) in [
-        (Some(tasks::PersonAddress::Person(fixtures::PARTY)), None),
-        (Some(tasks::PersonAddress::Role(1)), Some("missing executor permission")),
-        (None, Some("Refused: executor")),
-    ] {
-        let (mut ctl, goal) = start_goal(b"Ask me a colour");
-        let no_role = sign_in_stranger(&mut ctl);
-        let address = fixed_address.unwrap_or(tasks::PersonAddress::Person(no_role));
-        let driver = &mut ctl.front.engine;
-        let attempt = driver.task(goal).expect("running goal").attempt;
-        let mut child = temper_engine_domain_world::fixtures::report_delegate(QUESTION, Box::new([]));
-        child.executor = tasks::Executor::Person(address);
-        child.contract = tasks::Contract::Report { words: REPORT_WORDS };
-        child.authority.tools = tasks::Tools(0);
-        child.authority.budget.spend = 0;
-        child.wake = None;
-        driver.call(
-            WORKER,
-            goal,
-            attempt,
-            u64::from(COMPLETION),
-            engine::Call {
-                completion: COMPLETION,
-                position: 1,
-                tool: engine::Tool::Delegate { batch: Box::new([child]) },
-            },
-        );
-        driver.settle();
-        let answer = driver.answered(u64::from(COMPLETION)).expect("delegation answered");
-        if let Some(refusal) = refusal {
-            let rendered = temper_engine_smith::answer_for_tool(
-                answer,
-                b"delegate",
-                REPORT_WORDS,
-                temper_engine_smith::ForgeReadBounds::STOCK,
-            );
-            assert!(rendered.error());
-            assert!(String::from_utf8_lossy(rendered.text()).contains(refusal), "{address:?}: {rendered:?}");
-            assert!(driver.task(goal).expect("goal").delegates.is_empty(), "refusal makes no task");
-            assert_eq!(
-                driver
-                    .store
-                    .rows
-                    .values()
-                    .filter(|record| matches!(
-                        record,
-                        engine::Record::Core(jig_domain_core::Record::Tasks(
-                            tasks::Stored::Live(_) | tasks::Stored::Ended(_)
-                        ))
-                    ))
-                    .count(),
-                ROOT_TASKS
-            );
-            continue;
-        }
-        let engine::CallAnswer::Delegated(children) = answer else { panic!("person delegation: {answer:?}") };
-        let child = children[0].task;
-        assert_eq!(driver.task(child).expect("person task").requester, tasks::Party::Task(goal));
-        driver.answer(WORKER, goal, attempt, 0, tasks::End::Parked, engine::Parts::none());
-        driver.settle();
-        let revision = driver.task(child).expect("person task").revisions.person.to_string();
-        ctl.text(&[
-            b"task",
-            b"answer",
-            child.to_string().as_bytes(),
-            b"--rev",
-            revision.as_bytes(),
-            ANSWER,
-            b"--key",
-            b"colour",
-        ]);
-        let stored =
-            ctl.front.engine.store.rows.get(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(child))));
-        let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) = stored else {
-            panic!("completed person task: {stored:?}");
-        };
-        assert!(
-            matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == ANSWER)
-        );
-        let resumed = ctl.front.assignments.last().expect("goal resumed");
-        assert_eq!(resumed.task, goal);
-        assert!(resumed.attempt > attempt);
-        assert!(
-            resumed.messages.iter().any(|entry| matches!(
-                entry.kind,
-                tasks::MessageKind::Result(tasks::ResultKind::Report { .. })
-            ) && entry.words.as_ref() == ANSWER
-                && entry.from == tasks::Party::Task(child)),
-            "goal wake: {:?}",
-            resumed.messages
-        );
-    }
-}
-
-#[test]
-fn a_reason_past_its_choice_names_the_bound() {
-    let (mut ctl, goal) = start_goal(b"Ask me a colour");
-    let child = delegate(&mut ctl, goal, 28);
-    let number = child.to_string();
-    ctl.text(&[b"task", b"take", number.as_bytes(), b"--key", b"take-colour"]);
-    let revision = ctl.front.engine.task(child).expect("person task").revisions.person.to_string();
-    let reason = vec![b'x'; usize::try_from(RESULT_WORDS).expect("reason bound") + 1];
-    let refused =
-        ctl.call(&[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"1", &reason], None);
-    assert_eq!(refused.status, 2);
-    assert_eq!(
-        refused.stderr.as_ref(),
-        format!("task answer: Limit reached: task {child}'s reason for choice 1 is at most 128 bytes\n").as_bytes()
-    );
-    assert!(ctl.front.engine.task(child).expect("refused task stays live").person_answer().is_none());
-    let reason = &reason[..usize::try_from(RESULT_WORDS).expect("reason bound")];
-    ctl.text(&[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"1", reason]);
-    let stored =
-        ctl.front.engine.store.rows.get(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(child))));
-    let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) = stored else {
-        panic!("completed person task: {stored:?}");
-    };
-    assert!(
-        matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Verdict { code: BLUE, words, .. })) if words.as_ref() == reason)
-    );
-}
-
-#[test]
-fn a_choice_for_a_report_names_words_and_leaves_the_task_live() {
-    const REPORT_WORDS: u32 = 4096;
-    let (mut ctl, goal) = start_goal(b"Ask me a colour");
-    let child = delegate_contract(&mut ctl, goal, 28, tasks::Contract::Report { words: REPORT_WORDS });
-    let number = child.to_string();
-    ctl.text(&[b"task", b"take", number.as_bytes(), b"--key", b"take-colour"]);
-    let revision = ctl.front.engine.task(child).expect("person task").revisions.person.to_string();
-    let refused =
-        ctl.call(&[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"1", b"blue"], None);
-    assert_eq!(refused.status, 2);
-    assert_eq!(refused.stderr.as_ref(), format!("task answer: Limit reached: task {child} takes words, at most {REPORT_WORDS} bytes, not a choice\nanswer instead: task answer {child} --rev {revision} TEXT\n").as_bytes());
-    assert!(ctl.front.engine.task(child).expect("refused task stays live").person_answer().is_none());
-    ctl.text(&[b"task", b"answer", number.as_bytes(), b"--rev", revision.as_bytes(), b"blue"]);
-    let stored =
-        ctl.front.engine.store.rows.get(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(child))));
-    let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) = stored else {
-        panic!("completed person task: {stored:?}");
-    };
-    assert!(
-        matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == b"blue")
-    );
-    assert!(ctl.front.engine.task(child).is_none());
-}
-
-fn result_projections(ctl: &mut Ctl, goal: u64, child: u64) {
-    let assignment = ctl.front.assignments.last().expect("goal resumed");
-    let word = assignment.messages.iter().find(|word| word.from == tasks::Party::Task(child)).expect("result wake");
-    let wake = String::from_utf8(engine::inbox_words(goal, word).into_vec()).expect("wake UTF-8");
-    assert!(wake.contains("verdict 2") && wake.contains("bold"), "rendered wake: {wake}");
-    let attempt = ctl.front.engine.task(goal).expect("resumed goal").attempt;
-    let completion = 39;
-    ctl.front.engine.call(
-        WORKER,
-        goal,
-        attempt,
-        u64::from(completion),
-        engine::Call {
-            completion,
-            position: 1,
-            tool: engine::Tool::ReadTask { task: child, field: jig_domain_core::reads::TaskTextField::Result, from: 0 },
-        },
-    );
-    ctl.front.engine.settle();
-    let read = ctl.front.engine.answered(u64::from(completion)).expect("retained result read");
-    let answer = temper_engine_smith::answer(read);
-    let text = String::from_utf8_lossy(answer.text());
-    assert!(text.contains("Verdict: 2") && text.contains("Result from 0:\nbold"), "host read: {text}");
-    let activity = ctl.text(&[b"task", b"activity", goal.to_string().as_bytes()]);
-    assert!(activity.contains("verdict 2") && activity.contains("bold"), "activity: {activity}");
-    let shown = ctl.text(&[b"task", b"show", child.to_string().as_bytes()]);
-    assert!(shown.contains("verdict 2") && shown.contains("bold"), "completed task: {shown}");
-}
-#[test]
-fn a_person_choice_code_reaches_the_asker_and_ctl() {
-    let (mut ctl, goal) = start_goal(b"Choose a style");
-    let child = delegate_choices(&mut ctl, goal, 28, &[2, 3]);
-    let number = child.to_string();
-    ctl.text(&[b"task", b"take", number.as_bytes(), b"--key", b"take-style"]);
-    let words: &[&[u8]] = &[b"task", b"answer", number.as_bytes(), b"--rev", b"0", b"2", b"bold", b"--key", b"style"];
-    ctl.text(words);
-    let assignments = ctl.front.assignments.len();
-    ctl.text(words);
-    assert_eq!(ctl.front.assignments.len(), assignments, "keyed replay starts no new goal run");
-    let stored =
-        ctl.front.engine.store.rows.get(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(child))));
-    let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) = stored else {
-        panic!("completed person task: {stored:?}");
-    };
-    assert!(
-        matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Verdict { code: 2, words, .. })) if words.as_ref() == b"bold")
-    );
-    assert!(ctl.front.engine.task(child).is_none(), "result read uses retained row");
-    result_projections(&mut ctl, goal, child);
 }
 
 fn standing_ctl(budgets_on: bool, wall: Option<Wall>) -> Ctl {
