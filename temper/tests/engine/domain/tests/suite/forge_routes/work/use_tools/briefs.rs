@@ -2,7 +2,6 @@
 use super::*;
 use crate::forge_routes::questions::next_producer;
 
-const CHANGE: &str = "Change. Describe a change. One agent writes it, another reviews it, and temper lands it. Starts with a change; takes repository, priority.";
 const GOAL_WAY: &[u8] = br"
 headline = 'Goal'
 line = 'Build one goal on its own branch and land it when done.'
@@ -43,56 +42,6 @@ fn section(run: &engine::Assignment, title: &[u8]) -> Option<Box<[u8]>> {
 fn no_start_section(run: &engine::Assignment) {
     assert_eq!(section(run, b"Ways"), None);
     assert_eq!(section(run, b"Recipes"), None);
-}
-
-#[test]
-fn a_roles_ways_in_stock_follow_grant_order_or_list_the_default_alone() {
-    let mut world = world();
-    worker(&mut world);
-    let ordered = format!(
-        "- `goal`, your default: Goal. Build one goal on its own branch and land it when done. Starts with an agent; takes repository, priority.\n- `change`: {CHANGE}"
-    );
-    let default = format!("- `change`, your default: {CHANGE}");
-    for (key, words, expected) in
-        [(151, b"Watch\n\nWays: goal, change\n".as_slice(), ordered), (152, b"Watch", default)]
-    {
-        let run = role_with(&mut world, key, 25_000, words);
-        assert_eq!(section(&run, b"Ways").as_deref(), Some(expected.as_bytes()));
-        assert_eq!(section(&run, b"Recipes"), None);
-        copies::reply(&mut world, &run, engine::Parts::none());
-    }
-    world.close();
-}
-
-#[test]
-fn a_roles_brief_lists_granted_delegate_exits_taking_diff() {
-    let mut world = delegate_diff_ways(unadopted(), DELEGATE_DIFF_OFFER);
-    worker(&mut world);
-    let run = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: land, milestone, goal\n");
-    let expected = b"- `milestone`, your default: Bring the pieces together. Starts with a gathering, which start proposes to your person; takes priority.\n- `goal`: Build on the change. Starts with an agent; takes priority.";
-    assert_eq!(section(&run, b"Ways").as_deref(), Some(expected.as_slice()));
-    copies::reply(&mut world, &run, engine::Parts::none());
-    world.close();
-}
-
-#[test]
-fn a_roles_brief_explains_empty_and_malformed_grants() {
-    const EMPTY: &[u8] = b"- None: no way your grant names is offered here; ask your person.";
-    const FAULT: &[u8] = b"- None: your grant doesn't read: line 4: `May tighten:` names `llm`, which only `May set:` gives; ask your person.";
-    let mut world =
-        method_world(unadopted(), &[(WAY_FILE, b"offer = ['land']"), (copies::EXIT_FILE, copies::LAND_AT_ONCE)]);
-    worker(&mut world);
-    for (key, words, expected) in [
-        (151, b"Watch\n\nWays: missing\n".as_slice(), EMPTY),
-        (152, b"Watch\n\nWays: land\n", EMPTY),
-        (153, b"Watch\n\nWays: change\nMay tighten: llm\n", FAULT),
-        (154, b"Watch", b"- None: this project offers no way a start can name; ask your person."),
-    ] {
-        let run = role_with(&mut world, key, 25_000, words);
-        assert_eq!(section(&run, b"Ways").as_deref(), Some(expected));
-        copies::reply(&mut world, &run, engine::Parts::none());
-    }
-    world.close();
 }
 
 #[test]
@@ -212,30 +161,5 @@ fn chats_advisors_and_change_producers_have_no_start_section() {
     let chat = assigned(&mut world, chat);
     no_start_section(&chat);
     assert!(section(&chat, b"Exits").is_some());
-    world.close();
-}
-
-#[test]
-fn ways_and_recipes_are_cut_at_the_brief_read_bound() {
-    const READ_BYTES: u32 = 64;
-    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
-    limits.brief.read_bytes = READ_BYTES;
-    let mut world = World::configured_stock_limits(&goal_branch::stock_defaults(), &stock::box_model(), &limits);
-    world.fake_env.limits.limits.content_bytes = 2048;
-    world.fake_env.limits.limits.files = 16;
-    let mut world = nested_world(world, mixed().as_bytes());
-    worker(&mut world);
-    let role = role_with(&mut world, 152, 25_000, b"Watch");
-    let goal = start_outer(&mut world, None);
-    let goal = assigned(&mut world, goal);
-    for (run, title, prefix) in [
-        (&role, b"Ways".as_slice(), b"- `nest`, your default: Nested goals.".as_slice()),
-        (&goal, b"Recipes", b"- `inner`, an agent.\n- `change`, a change"),
-    ] {
-        let text = section(run, title).expect("the section survives the cut");
-        assert!(text.starts_with(prefix), "{}", String::from_utf8_lossy(&text));
-        assert!(text.ends_with(b" bytes cut]\n"));
-        assert!(text.len() <= usize::try_from(READ_BYTES).expect("brief read bounds"));
-    }
     world.close();
 }

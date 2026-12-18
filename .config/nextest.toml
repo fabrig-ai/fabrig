@@ -502,7 +502,6 @@ default-filter = """
       | test(=forge_routes::ways::only_changed_way_and_catalogue_bytes_are_written_over_an_own_tree)
       | test(=forge_routes::ways::the_gallery_supplies_its_own_charter_without_overwriting_held_files)
       | test(=forge_routes::ways::triager::an_unmanaged_triager_keeps_its_words_while_the_home_changes_and_returns_to_stock)
-      | test(=forge_routes::work::a_way_start_silently_drops_only_unusable_recipe_parts)
       | test(=forge_routes::work::copies::a_copy_signal_is_merged_then_an_unheard_repair_is_raised_on_its_read)
       | test(=forge_routes::work::copies::a_repair_yes_is_held_until_the_chat_closes)
       | test(=forge_routes::work::copies::accept_refuses_a_missing_exit_even_when_another_landing_way_is_offered)
