@@ -22,7 +22,6 @@ mod connect_model;
 mod dashboard;
 mod delete_project;
 mod dial;
-mod dismissed;
 mod finding_acceptance;
 mod follows;
 mod forges;
