@@ -1,4 +1,4 @@
-//! Files and process-owned handles, hearth/docs/design/testing/fake-machine.md, 1 and 2.
+//! Files and process-owned handles.
 use alloc::{
     boxed::Box,
     collections::{BTreeMap, BTreeSet, VecDeque},

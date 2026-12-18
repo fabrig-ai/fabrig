@@ -1,4 +1,4 @@
-//! Live consumers (hearth/docs/design/domain/render/spec.md, 1.4).
+//! Live consumers.
 use crate::form::text::Lines;
 use hearth_domain_render_vocabulary::parts::live::{Change, Consumer, ConsumersKeyed, Live};
 

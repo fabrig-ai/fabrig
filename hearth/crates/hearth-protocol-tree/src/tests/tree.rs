@@ -82,7 +82,7 @@ fn the_empty_layers_root_entry_hashes_to_store_md_3_2s_vector() {
     assert_eq!(
         tree_digest(&[root()]),
         digest_of_hex("6022d1fbc6ad38d08d2ae02cefc21e7e6af5a35e6be9d115f0ba267fdb0d005a"),
-        "3.2's tree vector"
+        "the empty layer's tree vector"
     );
 }
 
@@ -202,7 +202,7 @@ fn a_tree_files_header_is_kind_3s_with_the_bodys_length() {
     assert_eq!(
         tree::header(0x0102_0304_0506),
         hex("6865617274680072 0003 0001 00000000 0000010203040506").as_ref(),
-        "6.1's header"
+        "the tree file's header"
     );
 }
 

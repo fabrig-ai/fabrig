@@ -153,7 +153,7 @@ pub fn items_over(child: &Fs, parent: &[(Entry, Local)], key: Digest, boot: Box<
                         if unchanged {
                             assert_eq!(
                                 old, entry,
-                                "an entry unchanged by 4.3's rule is the parent's: {:?}",
+                                "an entry unchanged by inode, ctime and kind is the parent's: {:?}",
                                 entry.path
                             );
                         } else if let Payload::File { size, .. } = entry.payload {

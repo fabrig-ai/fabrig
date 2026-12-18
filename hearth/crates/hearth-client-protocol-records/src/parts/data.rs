@@ -1,4 +1,4 @@
-//! Persistent data records (hearth/docs/design/domain/render/spec.md, 1.3).
+//! Persistent data records.
 use crate::form::{json::field, text::Lines};
 use hearth_domain_render_vocabulary::parts::data::{Data, DataValue};
 

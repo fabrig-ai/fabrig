@@ -1,5 +1,4 @@
-//! Typed public values and their compact JSON forms (hearth/docs/design/protocol/format/exports.md, 1.1;
-//! hearth/docs/design/domain/render/spec.md, 1.4).
+//! Typed public values and their compact JSON forms.
 use crate::form::text::Lines;
 use alloc::boxed::Box;
 use hearth_domain_render_vocabulary::{

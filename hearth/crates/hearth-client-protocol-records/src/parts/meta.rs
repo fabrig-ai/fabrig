@@ -1,4 +1,4 @@
-//! The meta part (hearth/docs/design/domain/render/spec.md, 1.4).
+//! The meta part.
 use crate::form::text::Lines;
 use hearth_domain_render_vocabulary::{
     parts::meta::Meta,

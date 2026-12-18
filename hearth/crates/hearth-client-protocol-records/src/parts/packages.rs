@@ -1,4 +1,4 @@
-//! The packages record in client forms (hearth/docs/design/domain/render/spec.md, 1.2).
+//! The packages record in client forms.
 use crate::form::text::Lines;
 use alloc::boxed::Box;
 use hearth_domain_render_vocabulary::parts::packages::{Apt, Initramfs, Packages, Preseed, Seeds, Sources, Variant};

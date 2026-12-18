@@ -1,4 +1,4 @@
-//! The program table above the generic machine (hearth/docs/design/testing/fake-machine.md, 5).
+//! The program table above the generic machine.
 pub mod draw;
 pub mod mirror;
 pub mod universe;

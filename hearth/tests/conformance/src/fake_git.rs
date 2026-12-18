@@ -23,16 +23,8 @@ pub struct Allowed {
     pub reason: &'static str,
 }
 pub const ALLOWED: &[Allowed] = &[
-    Allowed {
-        case: "rev-parse-sha256",
-        what: "SHA-256 repository",
-        reason: "M1's fake stores SHA-1 objects only (decisions.md, 13)",
-    },
-    Allowed {
-        case: "ls-tree-sha256",
-        what: "SHA-256 repository",
-        reason: "M1's fake stores SHA-1 objects only (decisions.md, 13)",
-    },
+    Allowed { case: "rev-parse-sha256", what: "SHA-256 repository", reason: "M1's fake stores SHA-1 objects only" },
+    Allowed { case: "ls-tree-sha256", what: "SHA-256 repository", reason: "M1's fake stores SHA-1 objects only" },
 ];
 use crate::fixtures::{OWNER, take};
 fn signature(role: &str) -> Signature {

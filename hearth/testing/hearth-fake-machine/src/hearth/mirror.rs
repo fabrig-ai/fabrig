@@ -1,4 +1,4 @@
-//! Snapshot suites and their unsigned indices (hearth/docs/design/testing/fake-machine.md, 6).
+//! Snapshot suites and their unsigned indices.
 use super::universe::Universe;
 use alloc::{boxed::Box, collections::BTreeMap, format, string::String, vec::Vec};
 use core::fmt::Write;

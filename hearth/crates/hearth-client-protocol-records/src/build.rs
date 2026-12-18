@@ -1,4 +1,4 @@
-//! A build's records: each layer, and the step that ended it (hearth/docs/design/client/README.md, 3.1 and 3.2).
+//! A build's records: each layer, and the step that ended it.
 use crate::form::{
     json::{digest, field},
     text::Lines,
@@ -30,7 +30,7 @@ pub struct Failed {
     pub step: Step,
     pub why: Why,
 }
-/// A layer's steps, by their names in a layer's costs (hearth/docs/design/domain/build/packages.md and hearth/docs/design/domain/build/README.md, 5 to 6).
+/// A layer's steps, by their names in a layer's costs.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Step {
     Fetch,

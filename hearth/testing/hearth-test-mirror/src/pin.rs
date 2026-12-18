@@ -1,7 +1,7 @@
 use crate::directory;
 use std::{collections::BTreeMap, fs};
 
-/// The kit's `mirror/pin`, read (hearth/docs/design/testing/real-builds.md, 2); a bump is a commit of it.
+/// The kit's `mirror/pin`, read; a bump is a commit of it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Pin {
     pub archive: Box<str>,

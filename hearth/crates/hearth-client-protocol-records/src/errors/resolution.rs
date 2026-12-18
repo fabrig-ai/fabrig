@@ -1,4 +1,4 @@
-//! Apt's configuration verdict and the bounded closure (hearth/docs/design/domain/render/spec.md, 2.5, hearth/docs/design/domain/render/errors.md, 2).
+//! Apt's configuration verdict and the bounded closure.
 use super::{Encoder, Lines, field};
 use hearth_domain_render_vocabulary::errors::Resolution;
 

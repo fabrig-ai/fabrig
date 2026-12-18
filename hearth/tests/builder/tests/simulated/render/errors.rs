@@ -86,7 +86,7 @@ fn a_stray_file_in_a_task_prints_a_repository_error() {
     let rendered = thin(&[fixtures::STRAY]);
     assert_eq!(
         String::from_utf8_lossy(&rendered.stdout),
-        "tasks/motd/tre/etc/motd: motd: a path protocol/format/README.md 2.1 does not allow\n"
+        "tasks/motd/tre/etc/motd: motd: a path the repository format does not allow\n"
     );
     assert_eq!(rendered.code, Some(2));
 }

@@ -1,4 +1,4 @@
-//! Hostile document mutations (hearth/docs/design/testing/README.md, 2.9).
+//! Hostile document mutations.
 pub use skein_checks::MutationBatch;
 use skein_lib::Rng;
 const HOSTILE: &[&[u8]] = &[

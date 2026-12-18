@@ -1,4 +1,4 @@
-//! Typed packages differences (hearth/docs/design/domain/render/diff.md, 1.1).
+//! Typed packages differences.
 use super::{Apt, Initramfs, Lines, Preseed, Sources, Variant, apt, initramfs, names, preseeds, sources, variant};
 use hearth_domain_render_vocabulary::parts::packages::{Change, SeedGroupKeyed, SeedIds, SeedUserKeyed, SeedsChange};
 

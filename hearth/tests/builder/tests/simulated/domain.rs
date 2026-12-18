@@ -20,7 +20,7 @@ fn a_cold_restart_settles_what_a_cut_left_behind() {
         let left = run.finish();
         assert!(left.strays() > 0, "seed {seed}: a synced arrival awaits its rename");
         let after = left.restart().finish();
-        assert_eq!(after.strays(), 0, "seed {seed}: hearth/docs/design/domain/store/README.md, 9");
+        assert_eq!(after.strays(), 0, "seed {seed}");
         assert_eq!(after.outcome, Some(Outcome::Done), "seed {seed}: call answered");
         assert_eq!(after.answers.len(), 1, "seed {seed}: one spec");
         assert!(matches!(fixtures::only(&after.answers), Answer::Spec(_)), "seed {seed}");
@@ -186,7 +186,7 @@ fn a_build_from_an_empty_store_publishes_the_empty_packages_software_and_config_
             assert_eq!(
                 layers::key(&hearth_protocol_builder::translate::store::layer(record.clone())),
                 Some(key),
-                "seed {seed}: hearth/docs/design/domain/store/records.md, 2: the key recomputes from kind, parent and inputs"
+                "seed {seed}: the key recomputes from kind, parent and inputs"
             );
             if let Some(parent) = parent {
                 let beneath = fixtures::build::record(&run.shared, parent).expect("the parent's record");
@@ -276,7 +276,7 @@ fn a_build_whose_config_layer_is_published_finds_all_three() {
                 Answer::Layer { layer: Layer::Software, key: keys.software, state: State::Found },
                 Answer::Layer { layer: Layer::Config, key: keys.config, state: State::Found },
             ],
-            "seed {seed}: hearth/docs/design/domain/build/README.md, 4.1: a published config key is the output"
+            "seed {seed}: a published config key is the output"
         );
         assert!(
             !found.requests().iter().any(|request| matches!(request, Request::Run { .. })),

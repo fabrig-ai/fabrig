@@ -1,4 +1,4 @@
-//! Printed units (hearth/docs/design/domain/render/README.md, 3.8, and hearth/docs/design/domain/render/spec.md, 1).
+//! Printed units.
 use crate::{outcome::Outcome, startup::Startup};
 use alloc::boxed::Box;
 use hearth_domain_render_vocabulary::{

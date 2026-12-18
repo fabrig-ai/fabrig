@@ -1,4 +1,4 @@
-//! Both claimants and their namespace (hearth/docs/design/domain/render/README.md, 3.7, and hearth/docs/design/domain/render/errors.md, 3).
+//! Both claimants and their namespace.
 use crate::form::{json::field, text::Lines};
 use hearth_domain_render_vocabulary::errors::{Collision, Id, Subject};
 use skein_json::writer::Encoder;

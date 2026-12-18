@@ -30,12 +30,8 @@ fn a_written_repository_is_the_one_git_makes() {
 fn hearth_render_prints_the_thin_repositorys_spec_through_real_git() {
     let repository = Repository::make("thin", fixtures::THIN);
     let rendered = fixtures::render(&repository, &[], Form::Text);
-    assert_eq!(
-        String::from_utf8_lossy(&rendered.stdout),
-        fixtures::THIN_TEXT,
-        "hearth/docs/design/domain/render/README.md 6.2's lines"
-    );
-    assert_eq!(rendered.exit, Exit::Code(0), "hearth/docs/design/client/README.md 3.3: done");
+    assert_eq!(String::from_utf8_lossy(&rendered.stdout), fixtures::THIN_TEXT, "the text form's lines");
+    assert_eq!(rendered.exit, Exit::Code(0), "done");
 }
 #[test]
 fn a_scratch_repository_without_git_on_the_path_fails_by_name_not_by_skip() {

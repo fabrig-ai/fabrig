@@ -1,4 +1,4 @@
-//! Forms shared by path and seed changes (hearth/docs/design/domain/render/diff.md, 1.1).
+//! Forms shared by path and seed changes.
 use crate::form::{json::field, text::Lines};
 use skein_json::writer::Encoder;
 

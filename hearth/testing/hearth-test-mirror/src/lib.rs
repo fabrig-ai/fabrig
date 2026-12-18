@@ -1,4 +1,4 @@
-//! The pinned local mirror for test tiers (hearth/docs/design/testing/real-builds.md, 2).
+//! The pinned local mirror for test tiers.
 pub mod mirror;
 pub mod pin;
 pub mod proxy;
@@ -16,7 +16,7 @@ fn directory() -> PathBuf {
     paths::tree().join("testing/hearth-test-mirror/mirror")
 }
 
-/// The kept universe beside the pin (hearth/docs/design/testing/real-builds.md, 2).
+/// The kept universe beside the pin.
 #[must_use]
 pub fn universe() -> PathBuf {
     directory().join("universe")

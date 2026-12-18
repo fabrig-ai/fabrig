@@ -1,4 +1,4 @@
-//! Template syntax faults (hearth/docs/design/protocol/format/templates.md, 2 to 5).
+//! Template syntax faults.
 use hearth_domain_render_vocabulary::errors::Syntax;
 use hearth_domain_render_vocabulary::{errors::syntax::Expected, evaluate::Filter};
 

@@ -1,4 +1,4 @@
-//! Missing fixed ids name the concrete owned entry (hearth/docs/design/domain/render/errors.md, 2).
+//! Missing fixed ids name the concrete owned entry.
 use crate::form::{json::field, text::Lines};
 use hearth_domain_render_vocabulary::errors::{Ids, Owns, Why};
 use skein_json::writer::Encoder;

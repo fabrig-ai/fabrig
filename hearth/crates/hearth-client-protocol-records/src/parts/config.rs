@@ -1,4 +1,4 @@
-//! The config part's file tree (hearth/docs/design/domain/render/spec.md, 1.2).
+//! The config part's file tree.
 use crate::form::text::{Lines, octal};
 use hearth_domain_render_vocabulary::parts::config::{Config, Node};
 
