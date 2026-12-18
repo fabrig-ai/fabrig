@@ -1,8 +1,9 @@
 //! The Waits page keeps the host refusal and wait details but hides spend when budgets are off.
-use super::fixtures as f;
+use super::pages::{browser_page_view, page_view};
 use jig_client::contract as c;
 use skein_lib::{List, bytes::find};
 use temper_client_domain::{Address, WaitsFilter};
+use temper_client_view_kit as f;
 
 fn row(task: u64, title: &[u8], refusal: c::TaskWaitRefused) -> c::WaitRow {
     let mut chip = f::task::document().chip;
@@ -68,7 +69,7 @@ fn run_wait_rows_keep_the_wait_but_not_its_spend_cause_with_budgets_off() {
     );
     for budgets in [c::Budgets::On, c::Budgets::Off] {
         f::set_budgets(&mut page.root, page.me.unwrap(), budgets);
-        for view in [f::page_view(&page.root), f::browser_page_view(&page.root)] {
+        for view in [page_view(&page.root), browser_page_view(&page.root)] {
             let text = f::main_text(view.tree());
             let visible = budgets == c::Budgets::On;
             assert_eq!(
