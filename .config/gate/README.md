@@ -114,7 +114,7 @@ an `all of them` command to rerun with `--keep-going`.
     `tests/boundary/tests/sizes.rs`'s module doc: library and shared-family lines,
     with their shrinking exceptions.
 13. **The client layouts' check:** `tools/tiers/one-process default -p fabrig-boundary`,
-    part of item 4's focused suite. Rule: `jig/docs/design/protocol/client/versions.md`, 1,
+    part of item 4's focused suite. Rule: `jig/docs/design/protocol/client/versions.md`
     and `tests/boundary/tests/repository/client_layouts.rs`: `client_versions_are_frozen`
     compares each listed family's schema version with the landing base and refuses
     a changed version. Without a landing base, it uses the branch's merge base with

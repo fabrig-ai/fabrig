@@ -67,7 +67,7 @@ jig's API: what crosses between a party's client and the engine, at the level of
 - [`parts.md`](parts.md): an application's parts on task rows and the ended group's mark.
 - [`output.md`](output.md): a task's output, its processes, pages and following.
 - [`public.md`](public.md): the public documents.
-- Schemas: [`client-v45.schema`](../../../../../crates/jig-client-protocol-wire/schema/client-v45.schema) and [`public-v2.schema`](../../../../../crates/jig-client-protocol-wire/schema/public-v2.schema), with their bounds in [`bounds`](../../../../../crates/jig-client-protocol-wire/bounds).
+- Schemas: [`client-v45.schema`](../../../../../crates/jig-client-protocol-wire/schema/client-v45.schema) and [`public-v2.schema`](../../../../../crates/jig-client-protocol-wire/schema/public-v2.schema), with their bounds in [`client.bounds`](../../../../../crates/jig-client-protocol-wire/bounds/client.bounds) and [`public.bounds`](../../../../../crates/jig-client-protocol-wire/bounds/public.bounds).
 
 ## Open questions
 
