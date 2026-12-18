@@ -241,7 +241,7 @@ above, under compiler-cache keys that no other build asks for
     ones;
   - a test harness, reading the test set through its tree's test table
     (section 8). A value that every test of a process must see alike,
-    as skein's fuzzy sweeps' mode (`../design/testing/sweeps.md`, 4.3),
+    as skein's fuzzy sweeps' mode (`../design/testing/sweeps.md`),
     is read once in the process.
 
   A name a build script hands the code at compile time (`env!`) is
@@ -321,7 +321,7 @@ pages.
     - skein's is the world harness's, `skein_world::test_env::TESTS`,
       a `TestTable` whose tree is `skein`, its document in
       `skein-world`. It holds the fuzzy sweeps' two variables
-      (`../design/testing/sweeps.md`, 4.3), and skein's round brings the
+      (`../design/testing/sweeps.md`), and skein's round brings the
       rest of skein's test set into it;
     - smith's hand-written `test-env.md` is in `smith-agent-shell`;
     - the other trees' come with their rounds.
