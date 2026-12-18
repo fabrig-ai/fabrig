@@ -1,6 +1,3 @@
-mod account_reads;
-mod account_tools;
-mod accounts;
 mod accounts_page;
 mod adoption;
 mod agent;
@@ -36,7 +33,6 @@ mod inbox_observation;
 mod kept_message;
 mod limits;
 mod milestone_tools;
-mod only_you;
 mod open_chat;
 mod paging;
 mod playground;
@@ -74,7 +70,6 @@ mod fuzzy {
     mod tell;
 }
 
-mod accounts_edges;
 mod change_page;
 mod change_panel_edges;
 mod connect_model_edges;

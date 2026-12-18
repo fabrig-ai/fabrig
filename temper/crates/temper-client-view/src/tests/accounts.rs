@@ -931,6 +931,35 @@ fn account_acts_are_one_quiet_line_with_remove_last() {
     }
 }
 #[test]
+fn an_account_beyond_the_rows_keeps_its_own_remove_act() {
+    let (mut root, watch) = fixtures::account_root();
+    deliver(&mut root, watch, document(3));
+    let mut domain = fixtures::limits();
+    domain.client.domain.rows = 2;
+    let words = fixtures::words();
+    let bounds = crate::Limits::of(&domain, &words).unwrap();
+    let mut view = crate::View::new(&bounds, &domain, words, fixtures::FORGE);
+    let buttons: Vec<_> = fixtures::build(&mut view, &root)
+        .nodes()
+        .iter()
+        .filter(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Remove account"))
+        .map(|n| n.id)
+        .collect();
+    let mut removed = Vec::new();
+    for node in buttons {
+        if let Some(d::Action::Pages(d::pages::Act::Accounts(A::Submit {
+            row,
+            operation: Operation::RemoveAccount,
+            ..
+        }))) = crate::act(&mut view, node, Act::Press)
+        {
+            removed.push(row.account);
+        }
+    }
+    removed.sort_unstable();
+    assert_eq!(removed, [1, 2, 3], "each account, the third too, offers its own removal");
+}
+#[test]
 fn moves_are_named_arrows_only_where_the_full_list_has_a_neighbour() {
     let (mut root, watch) = fixtures::account_root();
     let mut doc = quiet_document(2);
