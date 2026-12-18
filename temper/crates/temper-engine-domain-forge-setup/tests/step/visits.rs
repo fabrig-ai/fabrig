@@ -33,6 +33,8 @@ fn setup() -> Setup {
 
 fn forge(accepted: &[u64]) -> Forge {
     Forge {
+        github: true,
+        bot: None,
         ended: false,
         served: true,
         unreachable: false,

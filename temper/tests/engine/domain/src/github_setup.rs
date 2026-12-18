@@ -185,6 +185,8 @@ fn facts(world: &World) -> Facts {
             _ => false,
         };
         let fact = Fact {
+            github: true,
+            bot: None,
             ended: world.root.forge_ended(number),
             served: true,
             unreachable: false,
@@ -247,6 +249,8 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
         Request::Browser { call, answer } => {
             world.github.browsed.insert(call, answer);
         }
+        // This world plays GitHub alone: no tokens are pasted here.
+        Request::KeepPasted { .. } => unreachable!("a GitHub world pastes no tokens"),
         Request::TokenRemoved { .. } | Request::Note(_) => {}
     }
 }

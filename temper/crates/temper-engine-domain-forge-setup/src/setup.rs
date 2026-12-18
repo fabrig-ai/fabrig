@@ -1,9 +1,10 @@
-//! The coordinator's one step entry, for GitHub forges (temper/docs/design/protocol/forge/engine.md, 6).
+//! The coordinator's one step entry, for GitHub forges and a connected Forgejo's Check (temper/docs/design/protocol/forge/engine.md, 6).
 //!
 //! Events in, requests out: the routing builds `Facts` off the engine before each step, does each request and
 //! turns the root's GitHub requests, the host's terminals, the store's answers and the connection's news into
 //! events. It stays the one that keeps the Forgejo and owned forges, making a forge, the plans' item reads and
 //! writes, the carried rows, the parsing of the browser's queries and the pages it renders.
+use crate::forgejo;
 use crate::github::{self, Effect, Finished, Mark, OriginFor};
 use crate::installations::{self, Change, Installations, Next, Told};
 use crate::links::{self, BUSY_WHY, Due, Links, REQUEST_WHY, Visit as Waiting};
@@ -43,10 +44,14 @@ pub struct Limits {
     pub listener: Box<[u8]>,
 }
 
-/// What the routing reads off a GitHub forge's records and the engine.
+/// What the routing reads off a configured forge's records and the engine.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[expect(clippy::struct_excessive_bools, reason = "each fact is one yes or no the routing reads off the engine")]
 pub struct Forge {
+    /// The forge is GitHub: the coordinator's ticks start nothing on another.
+    pub github: bool,
+    /// The bot's login the records hold, which a Forgejo's Check names when the tokens answer as another user.
+    pub bot: Option<Box<[u8]>>,
     /// The forge ended.
     pub ended: bool,
     /// The host serves the forge.
@@ -65,7 +70,7 @@ pub struct Forge {
     pub mark: bool,
 }
 
-/// What a step reads: the facts of the GitHub forges that are configured, and of the engine.
+/// What a step reads: the facts of the forges that are configured, and of the engine.
 #[derive(Clone, Debug)]
 pub struct Facts {
     /// The setup host runs: no drain, no closing, a host.
@@ -136,6 +141,14 @@ pub enum Event {
         forge: u16,
         request: Token,
         app: Result<NonZeroU64, &'static [u8]>,
+    },
+    /// A person pastes a connected Forgejo's tokens to connect or to replace them. The routing has read the
+    /// carried row, whose values stay with it: `items` are the ones pasted, or the words of why the paste is
+    /// refused.
+    Tokens {
+        forge: u16,
+        request: Token,
+        items: Result<Box<[Item]>, &'static [u8]>,
     },
     Reachable {
         forge: u16,
@@ -225,6 +238,13 @@ pub enum Request {
         item: Item,
         bytes: Secret,
     },
+    /// Keep the run's pasted value of the item, which the routing holds, then say `Kept { keep }`.
+    KeepPasted {
+        keep: u64,
+        forge: u16,
+        run: Token,
+        item: Item,
+    },
     /// Connect the forge from its kept records.
     Connect {
         forge: u16,
@@ -257,7 +277,7 @@ pub enum Request {
 #[derive(Debug)]
 enum Caller {
     Manifest { forge: u16, request: Token, back: Option<Box<[u8]>> },
-    Connect { forge: u16, request: Token },
+    Connect { forge: u16, request: Token, items: Box<[Item]> },
     Install { forge: u16, request: Token, back: Option<Box<[u8]>> },
     AcceptAsked { forge: u16, request: Token, installation: u64, stop: AdoptionRefusal },
     Reachable { forge: u16, request: Token, welcome: Option<u64> },
@@ -268,8 +288,27 @@ enum Caller {
 /// A keep the routing has yet to answer.
 #[derive(Debug)]
 enum Keep {
-    Origin { forge: u16, run: Token, origin: OriginFor },
-    Deleted { forge: u16 },
+    Origin {
+        forge: u16,
+        run: Token,
+        origin: OriginFor,
+    },
+    /// A pasted item of a Check, and the items to keep after it.
+    Pasted {
+        forge: u16,
+        run: Token,
+        login: Box<[u8]>,
+        left: Box<[Item]>,
+    },
+    /// The origin of a Check, the last of its keeps.
+    Checked {
+        forge: u16,
+        run: Token,
+        login: Box<[u8]>,
+    },
+    Deleted {
+        forge: u16,
+    },
 }
 
 /// The coordinator: the runs in flight, the links, the installations, whom each run answers, the keeps waiting
@@ -401,6 +440,7 @@ impl Setup {
             Event::Install { forge, request, back } => self.install(facts, forge, request, back, out),
             Event::Accept { forge, request, installation } => self.accept(facts, forge, request, installation, out),
             Event::Paste { forge, request, app } => self.paste(facts, forge, request, app, out),
+            Event::Tokens { forge, request, items } => self.tokens(facts, forge, request, items, out),
             Event::Reachable { forge, request, installation, page } => {
                 let page = NonZeroU32::new(page).expect("admitted nonzero page");
                 let plan = host::Plan::Reachable { forge, installation, page };
@@ -639,10 +679,37 @@ impl Setup {
         }
         let run = self.name();
         out.push(connect_answered(forge, request, ConnectAnswer::Connecting));
-        self.caller(run, Caller::Connect { forge, request });
+        self.caller(run, Caller::Connect { forge, request, items: Box::new([]) });
         match app {
             Ok(app) => self.request_plan(facts, run, host::Plan::Paste { forge, app }, out),
             Err(reason) => self.ended(run, SetupEnd::Stopped { forge, reason: Box::from(reason) }, None, out),
+        }
+    }
+
+    /// A connected Forgejo's pasted tokens: Check asks the forge before any of them is kept.
+    fn tokens(
+        &mut self,
+        facts: &Facts,
+        forge: u16,
+        request: Token,
+        items: Result<Box<[Item]>, &'static [u8]>,
+        out: &mut Queue<Request>,
+    ) {
+        if let Some(why) = self.refusal(facts, forge) {
+            out.push(connect_answered(forge, request, ConnectAnswer::Refused(why)));
+            return;
+        }
+        let run = self.name();
+        out.push(connect_answered(forge, request, ConnectAnswer::Connecting));
+        match items {
+            Ok(items) => {
+                self.caller(run, Caller::Connect { forge, request, items: in_order(&items) });
+                self.request_plan(facts, run, host::Plan::Check { forge }, out);
+            }
+            Err(reason) => {
+                self.caller(run, Caller::Connect { forge, request, items: Box::new([]) });
+                self.ended(run, SetupEnd::Stopped { forge, reason: Box::from(reason) }, None, out);
+            }
         }
     }
 
@@ -766,6 +833,10 @@ impl Setup {
             self.reached(token, outcome, out);
             return;
         }
+        if kind == Kind::Check {
+            self.checked(token, number, outcome, out);
+            return;
+        }
         let mut effects = Queue::with_capacity(github::MOST);
         github::done(kind, &outcome, Mark { kept: fact.mark }, &mut effects);
         while let Some(effect) = effects.pop() {
@@ -773,6 +844,29 @@ impl Setup {
                 return;
             }
         }
+    }
+
+    /// Check found the user the tokens answer as: keep what was pasted, then the origin, then tell the root.
+    fn checked(&mut self, token: Token, number: u16, outcome: Outcome, out: &mut Queue<Request>) {
+        let Outcome::Identity { login, .. } = outcome else { unreachable!("Check returns its identity") };
+        let Some(Caller::Connect { items, .. }) = self.callers.get(&token) else {
+            unreachable!("Check has its public caller")
+        };
+        let items = items.clone();
+        self.keep_checked(token, number, login, &items, out);
+    }
+
+    /// Keep the first of the items left, or the origin when none is: the next waits for this one's `Kept`.
+    fn keep_checked(&mut self, run: Token, forge: u16, login: Box<[u8]>, items: &[Item], out: &mut Queue<Request>) {
+        let Some((item, left)) = items.split_first() else {
+            let keep = self.keep(Keep::Checked { forge, run, login });
+            let bytes = Secret::new(Box::new([]));
+            out.push(Request::Keep { keep, forge, item: Item::Origin, bytes });
+            return;
+        };
+        let item = *item;
+        let keep = self.keep(Keep::Pasted { forge, run, login, left: Box::from(left) });
+        out.push(Request::KeepPasted { keep, forge, run, item });
     }
 
     /// Do one effect of what follows a GitHub run's outcome or kept origin; `false` stops the rest.
@@ -849,6 +943,11 @@ impl Setup {
         let mut reason = failure_text(&failure);
         if let Some(words) = github::stop_words(kind, &failure) {
             reason = Box::from(words);
+        }
+        if kind == Kind::Check
+            && let Some(words) = forgejo::stop_words(bot(facts, number), &failure)
+        {
+            reason = words;
         }
         self.finish(facts, token, SetupEnd::Stopped { forge: failure.forge, reason }, out);
     }
@@ -994,7 +1093,7 @@ impl Setup {
                 };
                 out.push(connect_answered(forge, request, answer));
             }
-            Caller::Connect { forge, request } => {
+            Caller::Connect { forge, request, .. } => {
                 let connected = done(&end);
                 out.push(event(forge::Event::ConnectEnded { forge, request, connected, why: stopped, stop: None }));
             }
@@ -1107,11 +1206,34 @@ impl Setup {
                     }
                 }
             }
+            Keep::Pasted { forge, run, login, left } => {
+                if self.check_may_go_on(facts, run, forge, out) {
+                    self.keep_checked(run, forge, login, &left, out);
+                }
+            }
+            Keep::Checked { forge, run, login } => {
+                if self.check_may_go_on(facts, run, forge, out) {
+                    out.push(Request::Forge(Box::new(forge::Event::BotLogin { forge, login })));
+                    self.finish(facts, run, SetupEnd::Done { forge, outcome: SetupOutcome::Done }, out);
+                }
+            }
             Keep::Deleted { forge } => {
                 self.installations.rewritten(forge);
                 self.hand_down(facts, forge, out);
             }
         }
+    }
+
+    /// A Check hears its keep: it goes on while its run lives and its forge has not ended.
+    fn check_may_go_on(&mut self, facts: &Facts, run: Token, forge: u16, out: &mut Queue<Request>) -> bool {
+        if !self.runs.contains_key(&run) {
+            return false;
+        }
+        if flag(facts.forges.get(&forge), |fact| !fact.ended) {
+            return true;
+        }
+        self.refused(facts, run, forge, Box::from(ENDED), out);
+        false
     }
 
     fn tick(&mut self, facts: &Facts, out: &mut Queue<Request>) {
@@ -1125,7 +1247,7 @@ impl Setup {
             return;
         }
         for (number, fact) in &facts.forges {
-            if fact.ended || out.room() < 4 || self.busy(*number) {
+            if !fact.github || fact.ended || out.room() < 4 || self.busy(*number) {
                 continue;
             }
             let slot = self.runs.len() < facts.figure;
@@ -1233,7 +1355,10 @@ impl Caller {
 impl Keep {
     const fn forge(&self) -> u16 {
         match self {
-            Self::Origin { forge, .. } | Self::Deleted { forge } => *forge,
+            Self::Origin { forge, .. }
+            | Self::Pasted { forge, .. }
+            | Self::Checked { forge, .. }
+            | Self::Deleted { forge } => *forge,
         }
     }
 }
@@ -1244,6 +1369,25 @@ fn flag(fact: Option<&Forge>, read: fn(&Forge) -> bool) -> bool {
         Some(fact) => read(fact),
         None => false,
     }
+}
+
+/// The bot's login the forge's records hold.
+fn bot(facts: &Facts, forge: u16) -> Option<&[u8]> {
+    match facts.forges.get(&forge) {
+        Some(fact) => fact.bot.as_deref(),
+        None => None,
+    }
+}
+
+/// The pasted items in the order they are kept: the API token, the git token, the webhook secret.
+fn in_order(items: &[Item]) -> Box<[Item]> {
+    let mut ordered = skein_lib::List::with_capacity(3);
+    for item in [Item::ApiToken, Item::GitToken, Item::WebhookSecret] {
+        if items.contains(&item) {
+            ordered.push(item).expect("one place per item");
+        }
+    }
+    ordered.into_boxed()
 }
 
 fn connect_answered(forge: u16, request: Token, answer: ConnectAnswer) -> Request {

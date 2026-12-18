@@ -10,6 +10,7 @@
 
 extern crate alloc;
 
+pub mod forgejo;
 pub mod github;
 pub mod installations;
 pub mod links;

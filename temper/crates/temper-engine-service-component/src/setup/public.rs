@@ -8,6 +8,7 @@ use skein_forge_setup::host;
 use skein_lib::{Queue, Secret, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as domain;
+use temper_engine_domain_forge_setup::forgejo;
 use temper_engine_domain_forge_setup::setup::Event as CoreEvent;
 
 #[derive(Debug)]
@@ -17,18 +18,19 @@ pub(super) enum Caller {
     Access { forge: u16, request: Token },
     Reachable { forge: u16, request: Token, welcome: Option<u64> },
 }
-/// What a GitHub paste carries beside the coordinator: where its row is, its key, and its run once named.
+/// What a paste carries beside the coordinator: where its row is, its key or tokens, and its run once named.
 #[derive(Debug)]
 pub(super) struct Carry {
     pub(super) forge: u16,
     pub(super) number: u64,
     pub(super) key: Option<Secret>,
     pub(super) run: Option<Token>,
+    /// A Forgejo's pasted tokens, by item code.
+    pub(super) tokens: Box<[(u16, Secret)]>,
 }
 #[derive(Debug)]
 pub(super) enum Pasted {
     Admin(Secret),
-    Tokens(Box<[(u16, Secret)]>),
 }
 fn event(engine: &mut Engine, event: domain::Event) {
     engine.events.push(root::Event::Forge(Box::new(event)));
@@ -141,7 +143,7 @@ fn read_carried(engine: &mut Engine, carried: &Carried) -> Result<Secret, &'stat
         Some(Event::Secret { value: Some(SecretValue::Carried { kind: CarriedKind::Value, value }), .. })
             if skein_lib::sha256::digest(value.expose()) == carried.digest =>
         {
-            pasted(value.expose(), 11, b"the pasted value is not a key")
+            Ok(value)
         }
         Some(_) | None => Err(b"the pasted value changed".as_slice()),
     }
@@ -153,7 +155,11 @@ fn paste(engine: &mut Engine, forge: u16, request: Token, carried: Carried, app:
         // The coordinator refuses before it reads anything of the paste.
         (None, Err(b"".as_slice()))
     } else {
-        match read_carried(engine, &carried) {
+        let key = match read_carried(engine, &carried) {
+            Ok(bundle) => pasted(bundle.expose(), 11, b"the pasted value is not a key"),
+            Err(reason) => Err(reason),
+        };
+        match key {
             Ok(key) => {
                 let app = match app {
                     Some(app) => Ok(app),
@@ -165,7 +171,7 @@ fn paste(engine: &mut Engine, forge: u16, request: Token, carried: Carried, app:
         }
     };
     if engine.setup.core.refusal(&facts, forge).is_none() {
-        let carry = Carry { forge, number: carried.number, key, run: None };
+        let carry = Carry { forge, number: carried.number, key, run: None, tokens: Box::new([]) };
         engine.setup.carries.insert(request, carry).expect("one carry per request");
         engine.setup.stashed = Some(request);
     }
@@ -180,137 +186,49 @@ fn recorded_app(engine: &Engine, forge: u16) -> Result<NonZeroU64, &'static [u8]
 }
 /// A connected Forgejo checks the carried tokens before keeping any of them.
 pub(crate) fn tokens_connect(engine: &mut Engine, forge: u16, request: Token, carried: Carried) {
-    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
-        event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
-        return;
-    }
-    let run = engine.setup.core.name();
-    event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Connecting });
-    let value = engine.store.secrets(run, Secrets::Get { owner: SecretOwner::Application, number: carried.number });
-    let parsed = match value {
-        Some(Event::Secret { value: Some(SecretValue::Carried { kind: CarriedKind::Value, value }), .. })
-            if skein_lib::sha256::digest(value.expose()) == carried.digest =>
-        {
-            tokens(value.expose(), false)
-        }
-        Some(_) | None => Err(b"the pasted value changed".as_slice()),
-    };
-    let (pasted, failure) = match parsed {
-        Ok(items) => (Some(Pasted::Tokens(items)), None),
-        Err(reason) => (None, Some(reason)),
-    };
-    engine
-        .setup
-        .public
-        .insert(run, Caller::Connect { forge, request, number: carried.number, pasted, stop: None })
-        .expect("public room checked");
-    if let Some(reason) = failure {
-        super::ended(engine, run, root::SetupEnd::Stopped { forge, reason: Box::from(reason) });
-    } else {
-        stage(engine, run, host::Plan::Check { forge });
-    }
+    tokens(engine, forge, request, carried, false);
 }
-/// Replace checks the new values against the forge's kept identity (protocol/forge/engine.md, 2).
+/// Replace checks the new values against the forge's kept identity.
 pub(crate) fn replace(engine: &mut Engine, forge: u16, request: Token, carried: Carried) {
     if github(engine, forge) {
         paste(engine, forge, request, carried, None);
-        return;
+    } else {
+        tokens(engine, forge, request, carried, true);
     }
-    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
-        event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
-        return;
-    }
-    let run = engine.setup.core.name();
-    event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Connecting });
-    let value = engine.store.secrets(run, Secrets::Get { owner: SecretOwner::Application, number: carried.number });
-    let parsed = match value {
-        Some(Event::Secret { value: Some(SecretValue::Carried { kind: CarriedKind::Value, value }), .. })
-            if skein_lib::sha256::digest(value.expose()) == carried.digest =>
-        {
-            replacement(forge, value.expose())
+}
+/// A Forgejo's tokens, pasted to connect or to replace: the coordinator decides, the values stay in the carry.
+fn tokens(engine: &mut Engine, forge: u16, request: Token, carried: Carried, replacing: bool) {
+    let facts = super::coordinator::facts(engine);
+    let refused = engine.setup.core.refusal(&facts, forge).is_some();
+    let (values, items) = if refused {
+        // The coordinator refuses before it reads anything of the paste.
+        (Box::default(), Err(b"".as_slice()))
+    } else {
+        let values = match read_carried(engine, &carried) {
+            Ok(bundle) => forgejo::pasted_tokens(bundle.expose(), replacing),
+            Err(reason) => Err(reason),
+        };
+        match values {
+            Ok(values) => {
+                let items = forgejo::pasted_items(&values);
+                (values, Ok(items))
+            }
+            Err(reason) => (Box::default(), Err(reason)),
         }
-        Some(_) | None => Err(b"the pasted value changed".as_slice()),
     };
-    let (pasted, plan, failure) = match parsed {
-        Ok((pasted, plan)) => (Some(pasted), Some(plan), None),
-        Err(reason) => (None, None, Some(reason)),
-    };
-    engine
-        .setup
-        .public
-        .insert(run, Caller::Connect { forge, request, number: carried.number, pasted, stop: None })
-        .expect("public room checked");
-    if let Some(reason) = failure {
-        super::ended(engine, run, root::SetupEnd::Stopped { forge, reason: Box::from(reason) });
-    } else if let Some(plan) = plan {
-        stage(engine, run, plan);
+    if !refused {
+        let carry = Carry { forge, number: carried.number, key: None, run: None, tokens: values };
+        engine.setup.carries.insert(request, carry).expect("one carry per request");
+        engine.setup.stashed = Some(request);
     }
+    super::coordinator::step_on(engine, &facts, CoreEvent::Tokens { forge, request, items }, Queue::uncapped());
+    engine.setup.stashed = None;
 }
 fn github(engine: &Engine, forge: u16) -> bool {
     match engine.workers.forges.get(forge) {
         Some(config) => config.kind == crate::settings::Kind::GitHub,
         None => false,
     }
-}
-/// A Forgejo's replacement checks the new tokens against the forge's kept identity.
-fn replacement(forge: u16, bytes: &[u8]) -> Result<(Pasted, host::Plan), &'static [u8]> {
-    Ok((Pasted::Tokens(tokens(bytes, true)?), host::Plan::Check { forge }))
-}
-#[expect(clippy::type_complexity, reason = "the bundle keeps the codec item list and the refusal words")]
-fn tokens(bytes: &[u8], replacing: bool) -> Result<Box<[(u16, Secret)]>, &'static [u8]> {
-    let invalid = b"the pasted values are not a Forgejo's tokens".as_slice();
-    let items = match temper_protocol_records::decode_pasted(bytes) {
-        Ok(items) => items,
-        Err(temper_protocol_records::PastedError::Version) => {
-            return Err(temper_protocol_records::PastedError::Version.message());
-        }
-        Err(temper_protocol_records::PastedError::Unreadable) => return Err(invalid),
-    };
-    let (mut api, mut git) = (false, false);
-    for (code, value) in &items {
-        if value.expose().is_empty() {
-            return Err(invalid);
-        }
-        match code {
-            2 => api = true,
-            3 => git = true,
-            5 => {}
-            _ => return Err(invalid),
-        }
-    }
-    if (api && git) || (replacing && (api || git)) { Ok(items) } else { Err(invalid) }
-}
-/// Check's token failures use the connected Forgejo's words (protocol/forge/engine.md, 2).
-pub(super) fn tokens_failure(
-    engine: &Engine,
-    run: Token,
-    failure: &skein_forge_setup::reconcile::Failure,
-) -> Option<Box<[u8]>> {
-    use skein_forge_setup::reconcile::Why;
-    let Some(Caller::Connect { forge, pasted: Some(Pasted::Tokens(_)), .. }) = engine.setup.public.get(&run) else {
-        return None;
-    };
-    let words = match (failure.subject.as_ref(), failure.why) {
-        (b"git", Why::OtherUser) => b"the git token answers as another user than the API token".as_slice(),
-        (b"api", Why::OtherUser) => {
-            let bot = engine.workers.forges.bot_login(*forge)?;
-            let prefix = b"the tokens answer as another user than ";
-            let suffix = b", this forge's: connect that user as a new forge";
-            let fixed = prefix.len().checked_add(suffix.len()).expect("stop framing");
-            let room = 256_usize.checked_sub(fixed).expect("stop login room");
-            let login = skein_lib::bytes::utf8_prefix(bot, room);
-            let mut writer = skein_lib::Writer::new(fixed.checked_add(login.len()).expect("bounded stop"));
-            writer.put(prefix).expect("measured stop");
-            writer.put(login).expect("measured stop");
-            writer.put(suffix).expect("measured stop");
-            return Some(writer.finish());
-        }
-        (b"api", Why::BotIsAdmin) => b"the API token is a site admin's: give the tokens of a user that is not one",
-        (b"api", Why::Refused(_)) => b"Forgejo refused the API token",
-        (b"git", Why::Refused(_)) => b"Forgejo refused the git token",
-        _ => return None,
-    };
-    Some(Box::from(words))
 }
 fn pasted(bytes: &[u8], item: u16, invalid: &'static [u8]) -> Result<Secret, &'static [u8]> {
     let values = match temper_protocol_records::decode_pasted(bytes) {
@@ -324,12 +242,6 @@ fn pasted(bytes: &[u8], item: u16, invalid: &'static [u8]) -> Result<Secret, &'s
     match (values.next(), values.next()) {
         (Some((found, value)), None) if found == item && !value.expose().is_empty() => Ok(value),
         _ => Err(invalid),
-    }
-}
-fn matches_app(pasted: Option<&Pasted>) -> bool {
-    match pasted {
-        Some(Pasted::Tokens(_)) => true,
-        Some(Pasted::Admin(_)) | None => false,
     }
 }
 fn done(end: &root::SetupEnd) -> bool {
@@ -348,10 +260,7 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full:
         root::SetupEnd::Done { .. } => None,
     };
     match caller {
-        Caller::Connect { forge, request, number, pasted, stop } => {
-            if done(end) && matches_app(pasted.as_ref()) {
-                engine.setup.pastes.insert(number, forge).expect("one pending connect per forge");
-            }
+        Caller::Connect { forge, request, stop, .. } => {
             event(
                 engine,
                 domain::Event::ConnectEnded {

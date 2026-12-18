@@ -2,6 +2,7 @@
 //! off the engine before each step and does each request the coordinator answers.
 use super::lifecycle::{self, Purpose};
 use crate::engine::Engine;
+use alloc::boxed::Box;
 use skein_forge_connection as connection;
 use skein_lib::{Map, Queue};
 use temper_engine_domain as root;
@@ -9,16 +10,21 @@ use temper_engine_domain_forge_setup::setup::{Event, Facts, Forge, Note, Request
 use temper_protocol_records::Item;
 use temper_protocol_records_forge as forge_records;
 
-/// The GitHub forges' facts, as the engine has them now.
+/// The configured forges' facts, as the engine has them now.
 pub(super) fn facts(engine: &Engine) -> Facts {
     let numbers = engine.workers.forges.numbers();
     let mut forges = Map::with_capacity(numbers.len());
     for number in &numbers {
         let Some(config) = engine.workers.forges.get(*number) else { continue };
-        if config.kind != crate::settings::Kind::GitHub || lifecycle::configured(engine, *number).is_none() {
+        if lifecycle::configured(engine, *number).is_none() {
             continue;
         }
         let fact = Forge {
+            github: config.kind == crate::settings::Kind::GitHub,
+            bot: match engine.workers.forges.bot_login(*number) {
+                Some(login) => Some(Box::from(login)),
+                None => None,
+            },
             ended: engine.domain.forge_ended(*number),
             served: engine.setup.served.contains_key(number),
             unreachable: engine.forge.unreachable(*number).is_some(),
@@ -93,10 +99,31 @@ fn perform(engine: &mut Engine, request: Request) {
             let purpose = Purpose::Setup(keep);
             if item == Item::Origin {
                 let Some(config) = lifecycle::configured(engine, forge) else { return };
-                let origin = forge_records::origin(connection::settings::Kind::GitHub, &config.api).encode();
+                let kind = match config.kind {
+                    crate::settings::Kind::Forgejo => connection::settings::Kind::Forgejo,
+                    crate::settings::Kind::GitHub => connection::settings::Kind::GitHub,
+                };
+                let origin = forge_records::origin(kind, &config.api).encode();
                 lifecycle::keep(engine, forge, item, &origin, purpose);
             } else {
                 lifecycle::keep(engine, forge, item, bytes.expose(), purpose);
+            }
+        }
+        Request::KeepPasted { keep, forge, run, item } => {
+            // The values stay here: the coordinator only says which item comes next.
+            let mut value = None;
+            for (_, carry) in &engine.setup.carries {
+                if carry.run != Some(run) {
+                    continue;
+                }
+                for (code, token) in &carry.tokens {
+                    if *code == item.code() {
+                        value = Some(token.clone());
+                    }
+                }
+            }
+            if let Some(value) = value {
+                lifecycle::keep(engine, forge, item, value.expose(), Purpose::Setup(keep));
             }
         }
         Request::Connect { forge } => lifecycle::connect(engine, forge),
@@ -130,9 +157,11 @@ fn converting(engine: &mut Engine, run: skein_lib::Token, forge: u16) {
     lifecycle::state(engine, forge, temper_engine_domain_forge::Connection::Connecting);
 }
 
-/// The run of a paste is known once the coordinator names it: the carried row and the key follow it.
+/// The run of a paste or of a Check is known once the coordinator names it: the carried row and its values
+/// follow it.
 fn link_paste(engine: &mut Engine, run: skein_lib::Token, plan: &skein_forge_setup::host::Plan) {
-    if let skein_forge_setup::host::Plan::Paste { .. } = plan
+    use skein_forge_setup::host::Plan;
+    if let Plan::Paste { .. } | Plan::Check { .. } = plan
         && let Some(request) = engine.setup.stashed.take()
         && let Some(carry) = engine.setup.carries.get_mut(&request)
     {
