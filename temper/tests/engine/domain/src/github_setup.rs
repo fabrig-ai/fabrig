@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_forge_setup::installations::Change;
-use temper_engine_domain_forge_setup::setup::{Event, Facts, Forge as Fact, Limits, Request, Setup};
+use temper_engine_domain_forge_setup::setup::{Browser, Event, Facts, Forge as Fact, Limits, Request, Setup, Visit};
 use temper_protocol_records::Item;
 
 /// The kind of key a person pastes: the pasted bundle's PEM item.
@@ -50,6 +50,9 @@ pub struct GitHub {
     pub answers: Vec<(Token, engine::ApplicationAnswer)>,
     /// The accepted set last handed down, by forge.
     pub handed: BTreeMap<u16, Box<[u64]>>,
+    /// What the browser was answered, by visit.
+    browsed: BTreeMap<Token, Browser>,
+    next_visit: u64,
     /// The accounts made on the fake forge, by login.
     accounts: BTreeMap<Vec<u8>, u64>,
     apps: u64,
@@ -82,10 +85,11 @@ fn host_limits() -> host::Limits {
     }
 }
 
-fn given(number: u16) -> Given {
+fn given(number: u16, read_only: bool) -> Given {
     Given {
         forge: number,
-        repair_hook: true,
+        // A read-only App's hook is left as GitHub has it.
+        repair_hook: !read_only,
         uninstall_strays: false,
         word: b"temper".as_slice().into(),
         web: b"https://github.test".as_slice().into(),
@@ -138,6 +142,8 @@ impl GitHub {
             pasted: BTreeMap::new(),
             answers: Vec::new(),
             handed: BTreeMap::new(),
+            browsed: BTreeMap::new(),
+            next_visit: 1,
             accounts: BTreeMap::new(),
             apps: 0,
             repositories: 0,
@@ -238,7 +244,10 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             world.events.push_back(engine::Event::Forge(event));
         }
         Request::Setup { run, end } => world.events.push_back(engine::Event::Setup { run, end }),
-        Request::TokenRemoved { .. } | Request::Note(_) | Request::Browser { .. } => {}
+        Request::Browser { call, answer } => {
+            world.github.browsed.insert(call, answer);
+        }
+        Request::TokenRemoved { .. } | Request::Note(_) => {}
     }
 }
 
@@ -279,7 +288,14 @@ fn down(world: &mut World, request: host::Request, todo: &mut VecDeque<Event>) {
                     let answer = answer(&mut world.github, run, need);
                     downs.push_back(host::Request::Answer { run, answer });
                 }
-                HostEvent::Done { run, outcome } => todo.push_back(Event::Done { run, outcome }),
+                HostEvent::Done { run, outcome } => {
+                    // The page is the routing's, held before the coordinator hears the run is done; here a stand-in.
+                    if let skein_forge_setup::plan::Outcome::Manifest { state, .. } = &outcome {
+                        let (now, forge) = (world.env.now, world.github.run_forge(run));
+                        world.github.setup.links_mut().hold_page(now, forge, state.clone(), Box::from(&b"<form>"[..]));
+                    }
+                    todo.push_back(Event::Done { run, outcome });
+                }
                 HostEvent::Stop { run, failure } => todo.push_back(Event::Stop { run, failure }),
                 HostEvent::Said { .. } | HostEvent::Closed => {}
             }
@@ -378,7 +394,7 @@ pub fn request(world: &mut World, request: engine::Request) {
         engine::Request::ForgeKept(record) => {
             if record.kind == forge_top::Kind::GitHub && world.github.forges.insert(record.number) {
                 let forge = host::Forge {
-                    kind: host::Kind::GitHub(given(record.number)),
+                    kind: host::Kind::GitHub(given(record.number, record.read_only)),
                     address: skein_io::Addr::Ip(([127, 0, 0, 1], 3001).into()),
                     transport: Transport::Plaintext { name: None },
                 };
@@ -397,6 +413,9 @@ pub fn request(world: &mut World, request: engine::Request) {
         }
         engine::Request::Accept { forge, request, installation } if world.github.forges.contains(&forge) => {
             drive(world, vec![Event::Accept { forge, request, installation }]);
+        }
+        engine::Request::Manifest { forge, request, back } if world.github.forges.contains(&forge) => {
+            drive(world, vec![Event::Manifest { forge, request, back }]);
         }
         engine::Request::Install { forge, request, back } if world.github.forges.contains(&forge) => {
             drive(world, vec![Event::Install { forge, request, back }]);
@@ -450,6 +469,29 @@ pub fn tick(world: &mut World) {
     drive(world, events);
 }
 
+/// What a call on a GitHub forge meets before the fake forge: the accepted installation of the forge's App on the
+/// repository's owner's account, as `skein-forge-connection` gates calls on installations. `None` for a forge that
+/// is not a GitHub one; else the bot the fake is called as, or the answer given at once.
+#[must_use]
+pub fn gate(world: &World, forge: u16, name: &[u8]) -> Option<Result<u64, skein_forge::api::Error>> {
+    let github = &world.github;
+    if !github.forges.contains(&forge) {
+        return None;
+    }
+    let app = github.app_of(forge).and_then(|id| world.fake.app(id))?;
+    let owner = name.split(|byte| *byte == b'/').next().unwrap_or_default();
+    let installation = github.handed.get(&forge).into_iter().flat_map(|accepted| accepted.iter()).find_map(|id| {
+        let installation = world.fake.installation(*id).filter(|installation| installation.app == app.id)?;
+        let account = world.fake.account(installation.account)?;
+        (account.login.as_ref() == owner).then_some(installation)
+    });
+    Some(match installation {
+        None => Err(skein_forge::api::Error::NotInstalled),
+        Some(installation) if installation.suspended => Err(skein_forge::api::Error::Forbidden),
+        Some(_) => Ok(app.bot),
+    })
+}
+
 /// The fake forge's side of a story: its Apps, accounts, repositories and installations.
 impl World {
     /// An account of the fake forge, with Apps turned on first.
@@ -472,14 +514,36 @@ impl World {
 
     /// An App `slug` of the account `owner`, acting as a bot of its own: its id.
     pub fn github_app(&mut self, owner: u64, slug: &[u8]) -> u64 {
+        self.github_make_app(owner, slug).0
+    }
+
+    /// The same, with the one-time code the manifest's redirect carries.
+    pub fn github_make_app(&mut self, owner: u64, slug: &[u8]) -> (u64, Secret) {
         self.github.apps += 1;
         let bot = 1_000 + self.github.apps;
         let github = &mut self.github;
         github.env.now = self.env.now;
         github.env.wall = self.env.wall;
-        let (id, _code) =
-            github.host.make_app(&github.env, &mut self.fake, owner, slug, bot).expect("an App of the fake forge");
-        id
+        github.host.make_app(&github.env, &mut self.fake, owner, slug, bot).expect("an App of the fake forge")
+    }
+
+    /// A browser visits one of the GitHub forge's setup links, as the routing parses it: the visit's call.
+    pub fn github_visit(&mut self, forge: u16, visit: Visit) -> Token {
+        let call = Token::new(self.github.next_visit);
+        self.github.next_visit += 1;
+        drive(self, vec![Event::Visit { forge, call, visit }]);
+        call
+    }
+
+    /// What the browser was answered for the visit, once the coordinator has played out what it started.
+    pub fn github_browsed(&mut self, call: Token) -> Option<Browser> {
+        self.github.browsed.remove(&call)
+    }
+
+    /// The App the GitHub forge's records hold.
+    #[must_use]
+    pub fn github_forge_app(&self, forge: u16) -> Option<u64> {
+        self.github.app_of(forge)
     }
 
     /// A repository `name` of the account `login`: its forge id.
@@ -501,7 +565,60 @@ impl World {
         fake::install(&mut self.fake, app, account, reach).expect("an installation")
     }
 
+    /// What a call on the GitHub forge's repository `name` ("owner/name") would be answered at once, if anything.
+    pub fn github_gated(&self, forge: u16, name: &[u8]) -> Option<skein_forge::api::Error> {
+        gate(self, forge, name).and_then(Result::err)
+    }
+
+    /// The git credential the GitHub forge's accepted installation gives its workers: the forge's application
+    /// credential, as the forge's git identity names it, valid for an hour.
+    pub fn github_credential(&mut self, forge: u16) {
+        self.send(engine::Event::Credential {
+            number: u32::from(forge),
+            generation: 1,
+            valid: skein_lib::Duration::from_secs(3600),
+        });
+    }
+
+    /// The App's webhook URL, as the fake GitHub holds it.
+    #[must_use]
+    pub fn github_hook(&self, app: u64) -> Option<Box<[u8]>> {
+        self.fake.app(app).and_then(|app| app.hook.clone())
+    }
+
+    /// Point the App's webhook at `url`, as its owner may on GitHub.
+    pub fn github_set_hook(&mut self, app: u64, url: &[u8]) {
+        fake::set_hook(&mut self.fake, app, Some(url.into())).expect("a known App");
+    }
+
+    /// Revoke the App's key on GitHub: the forges connected as it stop, as the connection ends on a refused key.
+    pub fn github_revoke_key(&mut self, app: u64) {
+        apps::revoke_key(&mut self.fake, app).expect("a known App");
+        let stopped: Vec<u16> = self
+            .github
+            .forges
+            .iter()
+            .copied()
+            .filter(|forge| {
+                self.github.app_of(*forge) == Some(app)
+                    && matches!(self.root.forge_connection(*forge), forge_top::Connection::Connected { .. })
+            })
+            .collect();
+        for forge in stopped {
+            let state = forge_top::Connection::Stopped { reason: b"KeyRefused".as_slice().into() };
+            self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Connection { forge, state })));
+        }
+    }
+
+    pub fn github_uninstall(&mut self, installation: u64) {
+        fake::uninstall(&mut self.fake, installation).expect("a known installation");
+    }
+
     pub fn github_suspend(&mut self, installation: u64) {
         fake::suspend(&mut self.fake, installation, true).expect("a known installation");
+    }
+
+    pub fn github_unsuspend(&mut self, installation: u64) {
+        fake::suspend(&mut self.fake, installation, false).expect("a known installation");
     }
 }

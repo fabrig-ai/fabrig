@@ -13,8 +13,6 @@ use temper_engine_domain_forge_change::{Delegate, Repair};
 use temper_engine_forge_world::{self as forge_world, translate};
 use temper_protocol_worker_wire::v1::{self, Record as _};
 
-const REPO: &[u8] = b"org/repo";
-
 /// What the agents remember between runs.
 #[derive(Default)]
 pub(crate) struct Agents {
@@ -269,10 +267,11 @@ impl D {
         let world = &mut self.world;
         let item = &run.workspace.repositories[0];
         let branch = item.push.clone().expect("the producer's branch");
+        let repository = skein_lib::bytes::concat(&[&item.owner, b"/", &item.name]);
         let mut head = world
             .fake
-            .branch(REPO, &branch)
-            .or_else(|| world.fake.branch(REPO, &row.base))
+            .branch(&repository, &branch)
+            .or_else(|| world.fake.branch(&repository, &row.base))
             .expect("the change's base tip");
         for (path, bytes) in &files {
             head = world.worker_commit(head, path, bytes);
@@ -286,12 +285,13 @@ impl D {
         let tasks::Contract::Change { connector, .. } = live(&self.world, run.task).contract else {
             panic!("the producer's change contract")
         };
+        let provider = run.workspace.repositories.first().map_or(forge_world::REPO, |item| item.provider);
         let result = tasks::TaskResult::Change {
             raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Add files".as_slice().into()),
             connector,
             kind: 2,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
+            resource: forge_top::tag(provider.forge, provider.repository),
             words: b"pushed".as_slice().into(),
         };
         self.finish(run, result);

@@ -197,90 +197,6 @@ fn run_events(service: &mut crate::Service) {
     }
 }
 #[test]
-fn conversion_keeps_origin_then_installs_answers_the_browser_and_connects_from_records() {
-    for (app, expected) in [
-        (USER_APP, domain::PersonAnswer::Is(122)),
-        (br#"{"id":7,"slug":"app-fixture"}"#.as_slice(), domain::PersonAnswer::NotTheirs),
-        (
-            br#"{"id":7,"slug":"app-fixture","owner":{"id":122,"login":"owner-fixture","type":"Organization"}}"#
-                .as_slice(),
-            domain::PersonAnswer::NotTheirs,
-        ),
-    ] {
-        let mut service = converted_account(app);
-        assert_person(service.engine.as_ref().unwrap(), Some(expected));
-        assert!(service.engine.as_ref().expect("engine").forge.starts.is_empty(), "no Connect before Origin Kept");
-        for event in &service.engine.as_ref().expect("engine").events {
-            if let root::Event::Setup { .. } = event {
-                panic!("browser still waiting");
-            }
-        }
-        let owner = *service.engine.as_mut().expect("engine").setup.writes.first().unwrap().0;
-        let write = service.engine.as_mut().expect("engine").setup.writes.get(&owner).unwrap();
-        assert_eq!(write.number, records::number(1, Item::Origin));
-        assert!(service.engine.as_ref().expect("engine").setup.answers.is_empty(), "Origin is the routing's write");
-        // The records, rather than the conversion outcome, determine access.
-        row(&mut service, Item::User, &19_u64.to_le_bytes());
-        keep_next(&mut service, Item::Origin);
-        assert!(service.engine.as_ref().expect("engine").forge.starts.is_empty(), "Install runs before Connect");
-        let root::SetupEnd::Done { outcome: root::SetupOutcome::Install { state, url }, .. } = terminal(&mut service)
-        else {
-            panic!("browser install link")
-        };
-        assert!(!state.is_empty());
-        assert!(url.starts_with(b"http://127.0.0.1:3000/apps/app-fixture/"));
-        let (forge, access) = service.engine.as_mut().expect("engine").forge.starts.get(0).unwrap();
-        assert_eq!((*forge, access.user), (1, 19));
-        let skein_forge::credential::Credential::App { id, key } = &access.credential else { panic!("App access") };
-        assert_eq!(*id, 7);
-        assert_eq!(key.expose().len(), skein_fake_forge_github::keys::KEYS[0].len());
-        assert!(service.engine.as_ref().expect("engine").forge.accepted.get(0).unwrap().1.is_empty());
-    }
-}
-#[test]
-fn an_install_failure_answers_the_conversion_but_the_kept_app_still_connects() {
-    let mut service = converted();
-    let owner = *service.engine.as_mut().expect("engine").setup.writes.first().unwrap().0;
-    answer(service.engine.as_mut().expect("engine"), StoreEvent::Kept { owner });
-    // Exercise the routing boundary's terminal independently of the local Install machine.
-    for _ in 0..service.engine.as_mut().expect("engine").setup.above.len() {
-        let _discard = service.engine.as_mut().expect("engine").setup.above.pop();
-    }
-    service.engine.as_mut().expect("engine").setup.above.push(host::Event::Stop {
-        run: Token::new(2),
-        failure: reconcile::Failure {
-            forge: 1,
-            step: reconcile::Stage::State,
-            subject: Box::from(b"install".as_slice()),
-            why: reconcile::Why::Crowded,
-        },
-    });
-    let root::SetupEnd::Stopped { reason, .. } = terminal(&mut service) else { panic!("install failure") };
-    assert!(reason.ends_with(b"Crowded"));
-    assert_eq!(service.engine.as_ref().expect("engine").forge.starts.len(), 1);
-}
-#[test]
-fn a_spent_conversion_code_names_the_possibly_orphaned_app_without_connecting() {
-    let mut service = service(8, Duration::from_secs(3600));
-    let state = manifest(&mut service, 1);
-    start(&mut service, 2, host::Plan::Convert { forge: 1, code: code(), state });
-    for _ in 0..service.engine.as_mut().expect("engine").setup.above.len() {
-        let _discard = service.engine.as_mut().expect("engine").setup.above.pop();
-    }
-    service.engine.as_mut().expect("engine").setup.above.push(host::Event::Stop {
-        run: Token::new(2),
-        failure: reconcile::Failure {
-            forge: 1,
-            step: reconcile::Stage::App,
-            subject: Box::from(b"convert".as_slice()),
-            why: reconcile::Why::Refused(404),
-        },
-    });
-    let root::SetupEnd::Stopped { reason, .. } = terminal(&mut service) else { panic!("spent code") };
-    assert!(contains(&reason, b"App may exist on GitHub without temper holding its key"));
-    assert!(service.engine.as_ref().expect("engine").forge.starts.is_empty());
-}
-#[test]
 fn manifest_and_convert_refuse_even_partial_app_records_and_preserve_the_accepted_set() {
     for item in [Item::AppId, Item::AppSlug, Item::AppKey] {
         let mut service = service(8, Duration::from_secs(3600));
@@ -331,106 +247,6 @@ fn connected_delivers_the_records_identity_to_the_root_then_reconciles_once() {
     assert_eq!(service.engine.as_ref().expect("engine").setup.core.runs().len(), 1, "one pending reconcile per forge");
 }
 #[test]
-fn connected_holds_one_reconcile_until_the_writing_run_ends() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    start(&mut service, 1, host::Plan::Install { forge: 1 });
-    for _ in 0_u32..2 {
-        service.engine.as_mut().expect("engine").forge.above.push(connection::Event::Connected { forge: 1 });
-        crate::engine::forge_pass(service.engine.as_mut().expect("engine"));
-    }
-    run_events(&mut service);
-    assert_eq!(service.engine.as_ref().expect("engine").setup.core.runs().len(), 1);
-    assert!(!service.engine.as_ref().expect("engine").setup.core.runs().first().unwrap().1.internal);
-    advance(service.engine.as_mut().expect("engine"));
-    assert_eq!(service.engine.as_ref().expect("engine").setup.core.runs().len(), 1, "Install still reading");
-    for _ in 0_u32..8 {
-        advance(service.engine.as_mut().expect("engine"));
-        if !service.engine.as_ref().expect("engine").setup.core.runs().is_empty() {
-            break;
-        }
-    }
-    assert_eq!(service.engine.as_ref().expect("engine").setup.core.runs().len(), 1);
-    assert!(service.engine.as_ref().expect("engine").setup.core.runs().first().unwrap().1.internal);
-}
-fn accepting(ids: &[u64], installation: u64) -> (crate::Service, Face) {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    accepted(&mut service, ids);
-    start(&mut service, 1, host::Plan::Install { forge: 1 });
-    let root::SetupEnd::Done { outcome: root::SetupOutcome::Install { state, .. }, .. } = terminal(&mut service) else {
-        panic!("install state")
-    };
-    start(
-        &mut service,
-        2,
-        host::Plan::Accept {
-            forge: 1,
-            installation: core::num::NonZeroU64::new(installation).unwrap(),
-            state: Some(state),
-        },
-    );
-    let mut face = Face::new();
-    face.sent(&mut service);
-    (service, face)
-}
-fn accept_reply(service: &mut crate::Service, face: &mut Face) {
-    face.reply(service, br#"{"id":22,"app_id":7,"account":{"id":122,"login":"account-fixture","type":"Organization"},"target_type":"Organization","created_at":"1970-01-01T00:00:00Z","suspended_at":null}"#);
-    assert!(
-        !service.engine.as_ref().expect("engine").setup.writes.is_empty(),
-        "Accept ended before its write: {:?}",
-        terminal(service)
-    );
-}
-#[test]
-fn accept_hands_the_kept_set_to_the_component_only_after_done() {
-    let (mut service, mut face) = accepting(&[11], 22);
-    installation(&mut service, 22, Change::Created);
-    accept_reply(&mut service, &mut face);
-    assert!(service.engine.as_ref().expect("engine").forge.accepted.is_empty(), "no Installations before Kept");
-    assert_eq!(values(&service).as_ref(), [11]);
-    keep_next(&mut service, Item::Accepted);
-    assert!(let_done(terminal(&mut service)));
-    assert!(!service.engine.as_ref().expect("engine").forge.accepted.is_empty(), "Accept Done must send Installations");
-    assert_eq!(service.engine.as_ref().expect("engine").forge.accepted.get(0).unwrap().1.as_ref(), [11, 22]);
-    let info = service.engine.as_mut().expect("engine").setup.core.installations().known(1, 22).unwrap();
-    assert!(!info.stray, "Accept ends the stray mark");
-    assert!(service.engine.as_ref().expect("engine").forge.starts.is_empty(), "Accept never reconnects");
-}
-#[test]
-fn deletion_keeps_the_rewritten_set_before_handing_it_down() {
-    let mut service = service(8, Duration::from_secs(3600));
-    accepted(&mut service, &[11, 22]);
-    installation(&mut service, 11, Change::Deleted);
-    advance(service.engine.as_mut().expect("engine"));
-    assert_eq!(values(&service).as_ref(), [11, 22], "old set until Kept");
-    assert!(service.engine.as_ref().expect("engine").forge.accepted.is_empty());
-    keep_next(&mut service, Item::Accepted);
-    assert_eq!(values(&service).as_ref(), [22]);
-    assert_eq!(service.engine.as_ref().expect("engine").forge.accepted.get(0).unwrap().1.as_ref(), [22]);
-    installation(&mut service, 11, Change::Deleted);
-    advance(service.engine.as_mut().expect("engine"));
-    assert!(service.engine.as_ref().expect("engine").setup.writes.is_empty(), "same deletion writes nothing twice");
-}
-#[test]
-fn deletion_during_accept_waits_then_rewrites_from_the_newly_kept_set() {
-    let (mut service, mut face) = accepting(&[11], 22);
-    installation(&mut service, 11, Change::Deleted);
-    advance(service.engine.as_mut().expect("engine"));
-    assert!(service.engine.as_ref().expect("engine").setup.writes.is_empty(), "deletion must wait for Accept");
-    accept_reply(&mut service, &mut face);
-    assert_eq!(service.engine.as_ref().expect("engine").setup.writes.len(), 1);
-    keep_next(&mut service, Item::Accepted);
-    for _ in 0_u32..4 {
-        advance(service.engine.as_mut().expect("engine"));
-    }
-    assert_eq!(values(&service).as_ref(), [11, 22], "Accept's kept set is the rewrite's source");
-    assert_eq!(service.engine.as_ref().expect("engine").setup.writes.len(), 1, "deferred deletion now writes");
-    keep_next(&mut service, Item::Accepted);
-    assert_eq!(values(&service).as_ref(), [22], "neither Accept nor deletion is lost");
-    assert_eq!(service.engine.as_ref().expect("engine").forge.accepted.get(1).unwrap().1.as_ref(), [22]);
-}
-#[test]
 fn a_stopped_event_reaches_the_root_and_a_later_connected_clears_it() {
     let mut service = fixtures::ready();
     let why = connection::Stopped::KeyRefused;
@@ -448,28 +264,6 @@ fn a_stopped_event_reaches_the_root_and_a_later_connected_clears_it() {
         service.engine.as_ref().expect("engine").domain.forge_connection(1),
         domain::Connection::Connected { id: 42, login: Box::from(b"temper".as_slice()) }
     );
-}
-#[test]
-fn a_reconcile_failure_names_its_stop_without_connecting_or_changing_the_connection() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    start(&mut service, 1, host::Plan::Reconcile { forge: 1, adopted: Box::new([]) });
-    for _ in 0..service.engine.as_mut().expect("engine").setup.above.len() {
-        let _discard = service.engine.as_mut().expect("engine").setup.above.pop();
-    }
-    service.engine.as_mut().expect("engine").setup.above.push(host::Event::Stop {
-        run: Token::new(1),
-        failure: reconcile::Failure {
-            forge: 1,
-            step: reconcile::Stage::App,
-            subject: Box::from(b"app".as_slice()),
-            why: reconcile::Why::Refused(401),
-        },
-    });
-    let root::SetupEnd::Stopped { reason, .. } = terminal(&mut service) else { panic!("reconcile stop") };
-    assert!(contains(&reason, b"Refused(401)"));
-    assert!(service.engine.as_ref().expect("engine").forge.starts.is_empty());
-    assert_eq!(service.engine.as_ref().expect("engine").domain.forge_connection(1), domain::Connection::NotConnected);
 }
 
 fn connection_turn(service: &mut crate::Service, face: &mut Face) {
@@ -646,88 +440,7 @@ fn connection_reply(service: &mut crate::Service, face: &mut Face, body: &[u8]) 
     face.wire.write(&writer.finish());
     connection_settle(service, face);
 }
-#[test]
-fn the_components_first_listing_routes_gone_suspended_and_stray_installations() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    accepted(&mut service, &[11, 22]);
-    let expected = forge_records::origin(
-        connection::settings::Kind::GitHub,
-        &service.engine.as_ref().expect("engine").workers.forges.get(1).expect("fixture forge").api,
-    );
-    let engine = service.engine.as_mut().expect("engine");
-    let start = forge_records::access(
-        connection::settings::Kind::GitHub,
-        &expected,
-        engine.forge_records.rows.forge(1).unwrap(),
-        &engine.forge_records.bounds,
-        false,
-    )
-    .unwrap();
-    service
-        .engine
-        .as_mut()
-        .expect("engine")
-        .forge
-        .down(connection::Request::Connect { forge: 1, access: start.access });
-    service
-        .engine
-        .as_mut()
-        .expect("engine")
-        .forge
-        .down(connection::Request::Installations { forge: 1, accepted: start.accepted });
-    let mut face = Face::new();
-    connection_settle(&mut service, &mut face);
-    connection_reply(&mut service, &mut face, br#"[{"id":22,"account":{"id":122,"login":"suspended-account","type":"Organization"},"created_at":"1970-01-01T00:00:00Z","suspended_at":"2026-01-01T00:00:00Z"},{"id":33,"account":{"id":133,"login":"stray-account","type":"User"},"created_at":"1970-01-01T00:00:00Z","suspended_at":null}]"#);
-    crate::engine::forge_pass(service.engine.as_mut().expect("engine"));
-    assert!(service.engine.as_ref().expect("engine").setup.core.installations().known(1, 22).unwrap().suspended);
-    assert!(service.engine.as_ref().expect("engine").setup.core.installations().known(1, 33).unwrap().stray);
-    assert_eq!(values(&service).as_ref(), [11, 22]);
-    advance(service.engine.as_mut().expect("engine"));
-    keep_next(&mut service, Item::Accepted);
-    assert_eq!(values(&service).as_ref(), [22], "the missing accepted id is pruned exactly once");
-    assert_eq!(service.engine.as_ref().expect("engine").forge.accepted.get(1).unwrap().1.as_ref(), [22]);
-}
 
-#[test]
-fn a_manifest_already_started_without_records_is_unaffected_by_records_arriving() {
-    let mut service = service(8, Duration::from_secs(3600));
-    start(&mut service, 1, host::Plan::Manifest { forge: 1, target: Target::Personal });
-    row(&mut service, Item::AppId, &7_u64.to_le_bytes());
-    let root::SetupEnd::Done { outcome: root::SetupOutcome::Manifest { state }, .. } = terminal(&mut service) else {
-        panic!("admitted Manifest finishes")
-    };
-    assert!(service.setup_page(1, &state, Time::ZERO).is_some());
-    start(&mut service, 2, host::Plan::Manifest { forge: 1, target: Target::Personal });
-    let root::SetupEnd::Stopped { reason, .. } = terminal(&mut service) else { panic!("later Manifest refused") };
-    assert!(contains(&reason, b"Forget"));
-}
-#[test]
-fn new_app_admission_changes_neither_a_connected_nor_a_stopped_forges_state() {
-    for state in [
-        domain::Connection::Connected { id: 42, login: Box::from(b"temper".as_slice()) },
-        domain::Connection::Stopped { reason: Box::from(b"key refused".as_slice()) },
-    ] {
-        let mut service = fixtures::ready();
-        // Use the real startup host for this forge's loopback GitHub setup boundary.
-        let mut setup = super::service(8, Duration::from_secs(3600));
-        app(&mut setup);
-        let setup = setup.engine.expect("engine");
-        service.engine.as_mut().expect("engine").forge.starts.clear();
-        service.engine.as_mut().expect("engine").setup = setup.setup;
-        service.engine.as_mut().expect("engine").forge_records.rows = setup.forge_records.rows;
-        service
-            .engine
-            .as_mut()
-            .expect("engine")
-            .step(root::Event::Forge(Box::new(domain::Event::Connection { forge: 1, state: state.clone() })));
-        start(&mut service, 1, host::Plan::Manifest { forge: 1, target: Target::Personal });
-        let root::SetupEnd::Stopped { reason, .. } = terminal(&mut service) else { panic!("new App refused") };
-        assert!(contains(&reason, b"Forget"));
-        assert_eq!(service.engine.as_ref().expect("engine").domain.forge_connection(1), state);
-        assert!(service.engine.as_ref().expect("engine").forge.starts.is_empty());
-    }
-}
 #[test]
 fn pending_reconcile_wakes_the_loop_only_when_a_run_slot_is_available() {
     let mut service = service(8, Duration::from_secs(3600));
@@ -1007,54 +720,6 @@ pub(super) fn github_reply(service: &mut crate::Service, face: &mut Face, github
 }
 
 #[test]
-fn connecting_keeps_preexisting_installations_and_accept_can_take_one_after_reconcile() {
-    let mut service = service(8, Duration::from_secs(3600));
-    // The fake's installations were made near the epoch, weeks before connect.
-    service.engine.as_mut().unwrap().env.wall = Wall::from_nanos(2_419_200_000_000_000);
-    let mut github = skein_forge_kit::github::Fake::new(7);
-    let ids = github.installation_ids();
-    let (pem, bundle) = carried_pem();
-    let digest = skein_lib::sha256::digest(bundle.expose());
-    paste_start(&mut service, bundle, digest);
-    let mut face = Face::new();
-    // App, bot, hook read and hook repair.
-    for _ in 0_u32..4 {
-        github_reply(&mut service, &mut face, &mut github);
-    }
-    for item in [Item::AppId, Item::AppSlug, Item::AppKey, Item::User] {
-        keep_next(&mut service, item);
-        face.turn(&mut service);
-    }
-    keep_next(&mut service, Item::Origin);
-    assert_eq!(paste_ended(&mut service, true, pem.expose()), None);
-    service.engine.as_mut().unwrap().forge.above.push(connection::Event::Connected { forge: 1 });
-    crate::engine::forge_pass(service.engine.as_mut().unwrap());
-    run_events(&mut service);
-    advance(service.engine.as_mut().unwrap());
-    assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind, Kind::Reconcile);
-    // App, hook and three pages (the fake's page cap is two), including
-    // the terminal empty page. No installation DELETE may follow.
-    for _ in 0_u32..5 {
-        github_reply(&mut service, &mut face, &mut github);
-        assert!(!contains(&face.wire.received, b"DELETE "));
-    }
-    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty(), "reconcile completed");
-    assert_eq!(github.installation_ids(), ids);
-    assert!(values(&service).is_empty());
-    installation(&mut service, 1, Change::Created);
-    public::accept(service.engine.as_mut().unwrap(), 1, Token::new(91), core::num::NonZeroU64::new(1).unwrap());
-    github_reply(&mut service, &mut face, &mut github);
-    assert_eq!(accept_answer(&mut service), None, "Accept waits for the kept set");
-    keep_next(&mut service, Item::Accepted);
-    for _ in 0_u32..4 {
-        advance(service.engine.as_mut().unwrap());
-    }
-    assert_eq!(accept_answer(&mut service), Some(domain::AcceptAnswer::Accepted { installation: 1 }));
-    assert_eq!(values(&service).as_ref(), [1]);
-    assert_eq!(github.installation_ids(), ids);
-}
-
-#[test]
 fn a_changed_digest_writes_nothing_logs_the_reason_and_erases_after_root_decides() {
     let mut service = service(8, Duration::from_secs(3600));
     let (pem, bundle) = carried_pem();
@@ -1183,69 +848,6 @@ fn complete_accept(service: &mut crate::Service, peer: &mut fixtures::http::Peer
     assert!(peer.received().is_empty(), "HTTP waits for Accepted's durable keep");
     keep_next(service, Item::Accepted);
     pump_visit(service, peer);
-}
-#[test]
-fn install_stop_answers_connecting_without_a_link() {
-    let mut service = service(8, Duration::from_secs(3600));
-    public::install(service.engine.as_mut().unwrap(), 1, Token::new(91), None);
-    assert!(service.engine.as_ref().unwrap().events.is_empty());
-    finish_public(&mut service);
-    let Some(root::Event::Forge(event)) = service.engine.as_mut().unwrap().events.pop() else {
-        panic!("Install stop answer")
-    };
-    assert_eq!(
-        *event,
-        domain::Event::InstallAnswered {
-            stopped: Some(Box::from(b"setup App slug: Missing".as_slice())),
-            forge: 1,
-            request: Token::new(91),
-            answer: domain::InstallAnswer::Connecting
-        }
-    );
-}
-#[test]
-fn setup_accept_redirects_to_back_after_done_and_a_refresh_is_ended() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let state = install_link(&mut service, Some(b"/forges?from=connect"));
-    let target = setup_target(&state);
-    let mut peer = visit(&mut service, b"GET", &target);
-    complete_accept(&mut service, &mut peer);
-    status(&peer, b"303");
-    assert!(contains(peer.received(), b"Location: /forges?from=connect"));
-    let again = visit(&mut service, b"GET", &target);
-    status(&again, b"410");
-    assert!(contains(again.received(), b"This link has ended"));
-}
-#[test]
-fn setup_unknown_state_is_ended_without_calling_github() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let peer = visit(&mut service, b"GET", &setup_target(b"unknown"));
-    status(&peer, b"410");
-    assert!(service.engine.as_ref().unwrap().setup.io.is_empty());
-}
-#[test]
-fn setup_expired_state_is_ended() {
-    let mut service = service(8, Duration::from_secs(3));
-    app(&mut service);
-    let state = install_link(&mut service, Some(b"/forges"));
-    service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(Duration::from_secs(3));
-    let peer = visit(&mut service, b"GET", &setup_target(&state));
-    status(&peer, b"410");
-}
-#[test]
-fn setup_accept_stop_answers_the_ended_page() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let state = install_link(&mut service, Some(b"/forges"));
-    let mut peer = visit(&mut service, b"GET", &setup_target(&state));
-    let mut face = Face::new();
-    face.sent(&mut service);
-    face.reply(&mut service, br#"{"id":23,"app_id":7,"account":{"id":122,"login":"account-fixture","type":"Organization"},"target_type":"Organization","created_at":"1970-01-01T00:00:00Z","suspended_at":null}"#);
-    pump_visit(&mut service, &mut peer);
-    status(&peer, b"410");
-    assert_way_end(&mut service, Some(b"setup Installation 22: Unexpected"));
 }
 #[test]
 fn setup_malformed_queries_are_bad_requests() {
@@ -1414,39 +1016,12 @@ fn an_unused_manifest_expires_on_its_deadline_without_a_visit() {
     advance(engine);
     assert_way_end(&mut service, Some(b"the link to GitHub expired before it was finished"));
 }
-#[test]
-fn unknown_and_used_states_leave_the_rows_end_unchanged() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let state = install_link(&mut service, None);
-    let target = setup_target(&state);
-    let mut peer = visit(&mut service, b"GET", &target);
-    complete_accept(&mut service, &mut peer);
-    status(&peer, b"200");
-    run_events(&mut service);
-    service.engine.as_mut().unwrap().step(root::Event::Forge(Box::new(domain::Event::WayEnded {
-        forge: 1,
-        why: Box::from(b"kept end".as_slice()),
-    })));
-    for target in [setup_target(b"unknown"), target] {
-        let peer = visit(&mut service, b"GET", &target);
-        status(&peer, b"410");
-        assert_way_end(&mut service, Some(b"kept end"));
-    }
-}
 fn manifest_target(state: &[u8]) -> Box<[u8]> {
     joined(&[b"/forges/1/github/manifest?state=", state])
 }
 fn manifest_state(link: &[u8]) -> &[u8] {
     let start = skein_lib::bytes::find(link, b"state=").unwrap().checked_add(b"state=".len()).unwrap();
     link.get(start..).unwrap()
-}
-fn redirect_target(state: &[u8]) -> Box<[u8]> {
-    let prefix = b"/forges/1/github/redirect?code=fixture-code&state=";
-    let mut writer = skein_lib::Writer::new(prefix.len().checked_add(state.len()).unwrap());
-    writer.put(prefix).unwrap();
-    writer.put(state).unwrap();
-    writer.finish()
 }
 #[test]
 fn manifest_connect_answers_its_listener_page_with_policy_and_personal_form() {
@@ -1484,93 +1059,6 @@ fn manifest_connect_answers_its_listener_page_with_policy_and_personal_form() {
         assert!(page.len() <= usize::try_from(service.engine.as_ref().unwrap().setup.env.limits.body_bytes).unwrap());
         measure_page(if back.is_some() { "manifest-held-back" } else { "manifest-fallback" }, page.len());
     }
-}
-fn redirect_writes() -> (crate::Service, Face, fixtures::http::Peer, Box<[u8]>) {
-    let mut service = service(8, Duration::from_secs(3600));
-    let link = manifest_link(&mut service, Some(b"/forges?from=manifest"));
-    let target = redirect_target(manifest_state(&link));
-    let peer = visit(&mut service, b"GET", &target);
-    let face = conversion_replies(&mut service);
-    (service, face, peer, target)
-}
-fn converted_redirect() -> (crate::Service, fixtures::http::Peer, Box<[u8]>) {
-    let (mut service, mut face, peer, target) = redirect_writes();
-    for item in [Item::AppMade, Item::AppId, Item::AppSlug, Item::AppKey, Item::User] {
-        assert!(peer.received().is_empty(), "HTTP waits for durable records");
-        keep_next(&mut service, item);
-        face.turn(&mut service);
-    }
-    (service, peer, target)
-}
-#[test]
-fn redirect_keeps_records_then_installs_and_hands_back_to_setup() {
-    let (mut service, mut peer, target) = converted_redirect();
-    assert!(peer.received().is_empty(), "HTTP waits for Origin");
-    keep_next(&mut service, Item::Origin);
-    pump_visit(&mut service, &mut peer);
-    status(&peer, b"302");
-    let prefix = b"Location: http://127.0.0.1:3000/apps/app-fixture/installations/new?state=";
-    let start = skein_lib::bytes::find(peer.received(), prefix).unwrap().checked_add(prefix.len()).unwrap();
-    let rest = &peer.received()[start..];
-    let end = skein_lib::bytes::find(rest, b"\r\n").unwrap();
-    let state = Box::<[u8]>::from(&rest[..end]);
-    assert_ne!(state.as_ref(), manifest_state(&target));
-    assert_eq!(service.engine.as_ref().unwrap().forge.starts.len(), 1);
-    assert!(service.engine.as_ref().unwrap().events.iter().any(|event| if let root::Event::Forge(event) = event {
-        event.as_ref() == &domain::Event::AppRecorded { forge: 1, app: domain::AppWay::Manifest }
-    } else {
-        false
-    }));
-    let again = visit(&mut service, b"GET", &target);
-    status(&again, b"410");
-    status(&visit(&mut service, b"GET", &manifest_target(manifest_state(&target))), b"410");
-    let mut setup = visit(&mut service, b"GET", &setup_target(&state));
-    complete_accept(&mut service, &mut setup);
-    status(&setup, b"303");
-    assert!(contains(setup.received(), b"Location: /forges?from=manifest"));
-}
-#[test]
-fn redirect_conversion_stop_and_repeat_answer_ended() {
-    let mut service = service(8, Duration::from_secs(3600));
-    let link = manifest_link(&mut service, None);
-    let target = redirect_target(manifest_state(&link));
-    let mut peer = visit(&mut service, b"GET", &target);
-    let mut face = Face::new();
-    face.sent(&mut service);
-    face.reply_status(&mut service, b"404 Not Found", b"{}");
-    pump_visit(&mut service, &mut peer);
-    status(&peer, b"410");
-    assert_way_end(
-        &mut service,
-        Some(b"setup conversion refused (404): the App may exist on GitHub without temper holding its key"),
-    );
-    // The shell takes diagnostic notes between calls; this routing fixture drives it by hand.
-    while service.engine.as_mut().unwrap().notes.pop().is_some() {}
-    status(&visit(&mut service, b"GET", &target), b"410");
-    assert!(service.engine.as_ref().unwrap().forge.starts.is_empty());
-}
-#[test]
-fn redirect_install_stop_answers_ended_with_the_app_kept() {
-    let (mut service, mut peer, _) = converted_redirect();
-    let engine = service.engine.as_mut().unwrap();
-    let owner = *engine.setup.writes.first().unwrap().0;
-    answer(engine, StoreEvent::Kept { owner });
-    while engine.setup.above.pop().is_some() {}
-    let run = *engine.setup.core.runs().first().unwrap().0;
-    engine.setup.above.push(host::Event::Stop {
-        run,
-        failure: reconcile::Failure {
-            forge: 1,
-            step: reconcile::Stage::State,
-            subject: Box::from(b"install".as_slice()),
-            why: reconcile::Why::Crowded,
-        },
-    });
-    advance(engine);
-    pump_visit(&mut service, &mut peer);
-    status(&peer, b"410");
-    assert_eq!(service.engine.as_ref().unwrap().forge.starts.len(), 1);
-    assert_way_end(&mut service, Some(b"setup State install: Crowded"));
 }
 #[test]
 fn pasted_app_key_form_and_401_failures_use_the_persons_words() {
@@ -1762,19 +1250,6 @@ fn restart_before_acceptance_restores_connecting_then_install_accept_and_reachab
 }
 
 #[test]
-fn install_again_after_an_abandoned_tab_offers_a_fresh_state_and_accepts() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let abandoned = install_link(&mut service, Some(b"/welcome?at=forge&forge=1"));
-    let retry = install_link(&mut service, Some(b"/welcome?at=forge&forge=1"));
-    assert_ne!(abandoned, retry, "Install again gives a fresh browser link");
-    let mut peer = visit(&mut service, b"GET", &setup_target(&retry));
-    complete_accept(&mut service, &mut peer);
-    status(&peer, b"303");
-    assert!(contains(peer.received(), b"Location: /welcome?at=forge&forge=1\r\n"));
-}
-
-#[test]
 fn an_empty_github_redirect_releases_the_connection_for_its_next_visit() {
     let mut service = service(8, Duration::from_secs(3600));
     accepted(&mut service, &[22]);
@@ -1801,48 +1276,6 @@ fn accept_answer(service: &mut crate::Service) -> Option<domain::AcceptAnswer> {
     }
     found
 }
-#[test]
-fn a_stateless_accept_answers_once_and_hands_down_the_set_only_after_done() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    accepted(&mut service, &[11]);
-    installation(&mut service, 22, Change::Created);
-    public::accept(service.engine.as_mut().unwrap(), 1, Token::new(91), core::num::NonZeroU64::new(22).unwrap());
-    let mut face = Face::new();
-    face.sent(&mut service);
-    assert_eq!(accept_answer(&mut service), None);
-    accept_reply(&mut service, &mut face);
-    assert_eq!(accept_answer(&mut service), None, "wait for Kept");
-    assert!(service.engine.as_ref().unwrap().forge.accepted.is_empty());
-    assert_eq!(values(&service).as_ref(), [11]);
-    keep_next(&mut service, Item::Accepted);
-    for _ in 0_u32..4 {
-        advance(service.engine.as_mut().unwrap());
-    }
-    assert_eq!(accept_answer(&mut service), Some(domain::AcceptAnswer::Accepted { installation: 22 }));
-    assert_eq!(values(&service).as_ref(), [11, 22]);
-    assert_eq!(service.engine.as_ref().unwrap().forge.accepted.get(0).unwrap().1.as_ref(), [11, 22]);
-    assert!(!service.engine.as_ref().unwrap().setup.core.installations().known(1, 22).unwrap().stray);
-    for _ in 0_u32..4 {
-        advance(service.engine.as_mut().unwrap());
-    }
-    assert_eq!(accept_answer(&mut service), None);
-}
-#[test]
-fn a_stateless_accept_of_a_missing_installation_answers_not_found_without_handing_down_a_set() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    public::accept(service.engine.as_mut().unwrap(), 1, Token::new(91), core::num::NonZeroU64::new(22).unwrap());
-    let mut face = Face::new();
-    face.sent(&mut service);
-    face.reply_status(&mut service, b"404 Not Found", b"{}");
-    assert_eq!(
-        accept_answer(&mut service),
-        Some(domain::AcceptAnswer::ForgeRefused(domain::AdoptionRefusal::NotFound))
-    );
-    assert!(service.engine.as_ref().unwrap().forge.accepted.is_empty());
-    assert_eq!(accept_answer(&mut service), None);
-}
 
 fn assert_accept_stop(service: &mut crate::Service, why: domain::AdoptionRefusal, kept: &[u64]) {
     assert_eq!(accept_answer(service), Some(domain::AcceptAnswer::ForgeRefused(why)));
@@ -1852,30 +1285,6 @@ fn assert_accept_stop(service: &mut crate::Service, why: domain::AdoptionRefusal
     assert!(engine.setup.writes.is_empty());
     assert!(engine.setup.no_callers(), "the caller ends");
     assert_eq!(accept_answer(service), None, "only one terminal answer");
-}
-#[test]
-fn a_stateless_accept_of_a_refused_read_answers_no_access() {
-    for status in [b"401 Unauthorized".as_slice(), b"403 Forbidden"] {
-        let mut service = service(8, Duration::from_secs(3600));
-        app(&mut service);
-        accepted(&mut service, &[11]);
-        public::accept(service.engine.as_mut().unwrap(), 1, Token::new(91), core::num::NonZeroU64::new(22).unwrap());
-        let mut face = Face::new();
-        face.sent(&mut service);
-        face.reply_status(&mut service, status, b"{}");
-        assert_accept_stop(&mut service, domain::AdoptionRefusal::NoAccess, &[11]);
-    }
-}
-#[test]
-fn a_stateless_accept_with_an_unsigned_app_key_answers_no_access() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    accepted(&mut service, &[11]);
-    // A valid DER envelope whose contents cannot sign: the host answers Unsigned.
-    row(&mut service, Item::AppKey, &[0x30, 0]);
-    public::accept(service.engine.as_mut().unwrap(), 1, Token::new(91), core::num::NonZeroU64::new(22).unwrap());
-    finish_public(&mut service);
-    assert_accept_stop(&mut service, domain::AdoptionRefusal::NoAccess, &[11]);
 }
 #[test]
 fn a_stateless_accept_past_its_deadline_answers_unreachable() {
@@ -1894,34 +1303,6 @@ fn a_stateless_accept_past_its_deadline_answers_unreachable() {
     }
     assert!(service.engine.as_ref().unwrap().setup.no_callers(), "timed-out caller finished");
     assert_accept_stop(&mut service, domain::AdoptionRefusal::Unreachable, &[11]);
-}
-#[test]
-fn a_stateless_accept_when_the_accepted_set_is_full_answers_too_large() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let limit = service.engine.as_ref().unwrap().forge_records.bounds.installations;
-    let mut ids = List::with_capacity(limit);
-    for id in 1..=u64::from(limit) {
-        ids.push(id).unwrap();
-    }
-    assert!(!ids.as_slice().contains(&22), "the fixture installation is new");
-    accepted(&mut service, ids.as_slice());
-    public::accept(service.engine.as_mut().unwrap(), 1, Token::new(91), core::num::NonZeroU64::new(22).unwrap());
-    let mut face = Face::new();
-    face.sent(&mut service);
-    face.reply(&mut service, br#"{"id":22,"app_id":7,"account":{"id":122,"login":"account-fixture","type":"Organization"},"target_type":"Organization","created_at":"1970-01-01T00:00:00Z","suspended_at":null}"#);
-    assert_accept_stop(&mut service, domain::AdoptionRefusal::TooLarge, ids.as_slice());
-}
-#[test]
-fn a_stateless_accept_of_an_unexpected_installation_answers_invalid_answer() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    accepted(&mut service, &[11]);
-    public::accept(service.engine.as_mut().unwrap(), 1, Token::new(91), core::num::NonZeroU64::new(22).unwrap());
-    let mut face = Face::new();
-    face.sent(&mut service);
-    face.reply(&mut service, br#"{"id":23,"app_id":7,"account":{"id":122,"login":"account-fixture","type":"Organization"},"target_type":"Organization","created_at":"1970-01-01T00:00:00Z","suspended_at":null}"#);
-    assert_accept_stop(&mut service, domain::AdoptionRefusal::InvalidAnswer, &[11]);
 }
 
 #[test]

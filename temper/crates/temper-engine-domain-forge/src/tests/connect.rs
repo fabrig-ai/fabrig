@@ -664,6 +664,32 @@ fn reachable_runs_beside_a_writer_refuses_a_second_and_keeps_its_page_only_in_me
     );
 }
 #[test]
+fn a_welcome_row_is_given_only_if_the_installations_were_not_told_again_while_it_was_read() {
+    for changed in [false, true] {
+        let mut d = reachable_domain(Kind::GitHub, Mode::Connected);
+        let ask = Ask::WelcomeRepository { forge: 1, installation: 11 };
+        assert!(application(&mut d, 1, ask, Some(PartyRole::Owner), None).iter().any(|r| {
+            if let Request::WelcomeRepository { installation: 11, account: 10, .. } = r { true } else { false }
+        }));
+        if changed {
+            let state = Installation { account: Some((10, b"acme".as_slice().into())), suspended: false, stray: false };
+            outputs(&mut d, Event::Installation { forge: 1, installation: 11, state: Some(state) });
+        }
+        let row = Reached {
+            id: 42,
+            owner_id: 10,
+            owner: b"acme".as_slice().into(),
+            name: b"widget".as_slice().into(),
+            private: true,
+        };
+        let answer = ReachableAnswer::WelcomeRepository { forge: 1, installation: 11, row: Some(row.clone()) };
+        outputs(&mut d, Event::ReachableAnswered { forge: 1, request: Token::new(1), answer });
+        let row = if changed { None } else { Some(row) };
+        let expected = ReachableAnswer::WelcomeRepository { forge: 1, installation: 11, row };
+        assert_eq!(d.application_answer(Token::new(1)), Some(Answered::Reachable(expected)), "changed: {changed}");
+    }
+}
+#[test]
 fn read_only_app_refuses_a_manifest_but_accepts_a_paste() {
     let mut d = github(Kind::GitHub, Mode::Connected);
     d.configured.get_mut(&1).unwrap().read_only = true;

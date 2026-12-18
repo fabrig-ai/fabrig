@@ -48,20 +48,25 @@ impl D {
         false
     }
 
-    /// Judge the heads not yet judged. True when any got a verdict.
+    /// Judge the heads not yet judged, in the home repository and the adopted ones. True when any got a verdict.
     pub(crate) fn pass_ci(&mut self) -> bool {
+        let mut passed = self.pass_ci_in(b"org/repo", forge_world::REPO);
+        for (name, repository) in self.repositories.clone() {
+            passed |= self.pass_ci_in(name.as_bytes(), repository);
+        }
+        passed
+    }
+
+    fn pass_ci_in(&mut self, name: &[u8], repository: skein_forge::api::Repository) -> bool {
         let heads: Vec<(Box<[u8]>, u64)> =
-            self.world.fake.branches(b"org/repo").iter().map(|(branch, head)| (branch.clone(), *head)).collect();
+            self.world.fake.branches(name).iter().map(|(branch, head)| (branch.clone(), *head)).collect();
         let mut passed = false;
         for (branch, head) in heads {
             if !self.judged.insert(head) {
                 continue;
             }
-            let answer = self.world.fake.inspect(
-                &self.world.fake_env.limits,
-                b"org/repo",
-                &raw::Read::Statuses { commit: head },
-            );
+            let answer =
+                self.world.fake.inspect(&self.world.fake_env.limits, name, &raw::Read::Statuses { commit: head });
             let judged = matches!(&answer, Ok(raw::Answer::Statuses(statuses)) if statuses.iter().any(|status| status.context.as_ref() == b"build" && status.state != raw::Check::Pending));
             if judged {
                 continue;
@@ -80,11 +85,15 @@ impl D {
                 description: Box::new([]),
                 link: Box::new([]),
             };
-            assert_eq!(self.world.external(1, raw::Op::Write(write)), raw::Answer::Done, "the status of {head}");
+            assert_eq!(
+                self.world.external_at(name, 1, raw::Op::Write(write)),
+                raw::Answer::Done,
+                "the status of {head}"
+            );
             for change in
                 [skein_forge::api::Change::Commit(translate::commit(head)), skein_forge::api::Change::Branch(branch)]
             {
-                let hint = skein_forge::api::Hint { repository: forge_world::REPO, change, key: None };
+                let hint = skein_forge::api::Hint { repository, change, key: None };
                 self.world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint { hint })));
             }
             passed = true;

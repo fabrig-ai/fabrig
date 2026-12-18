@@ -19,8 +19,6 @@ const LIFE: Duration = Duration::from_secs(3600);
 const PASSES: u32 = 256;
 // Adoption names forge/host/owner/repository/branch and two generated branch parts.
 const ADOPTION_SEGMENTS: u32 = 7;
-const LIVE: &[u8] = br#"[{"id":22,"account":{"id":122,"login":"account-fixture","type":"Organization"},"created_at":"1970-01-01T00:00:00Z","suspended_at":null}]"#;
-const MINT: &[u8] = br#"{"token":"artificial-installation-token","expires_at":"1970-01-01T01:00:00Z"}"#;
 
 fn boxed_owner(config: fixtures::ConfiguredEngine, store: crate::store::Store) -> Box<crate::Service> {
     Box::new(local_service(config, store))
@@ -237,10 +235,10 @@ fn accept_link(service: &mut crate::Service, answer: &w::Outcome) {
     status(&peer, b"200");
 }
 
-fn connect_request_with_policy(app: u64, read_only: Option<bool>) -> w::Request {
+fn connect_request(app: u64) -> w::Request {
     w::Request::Connect(w::Connect {
         forge: w::Making::Kept(w::Kept { forge: FORGE }),
-        how: w::How::GithubApp(w::GitHubApp { id: app, read_only }),
+        how: w::How::GithubApp(w::GitHubApp { id: app, read_only: None }),
     })
 }
 
@@ -270,20 +268,11 @@ fn http_owner() -> (Box<crate::Service>, Box<[u8]>) {
 }
 
 fn http_paste(service: &mut crate::Service, bearer: &[u8], key: u8, app: u64) -> w::Outcome {
-    http_paste_with_policy(service, bearer, key, app, None)
-}
-fn http_paste_with_policy(
-    service: &mut crate::Service,
-    bearer: &[u8],
-    key: u8,
-    app: u64,
-    read_only: Option<bool>,
-) -> w::Outcome {
     use jig_client_protocol_wire as j;
     let (_, bundle) = carried_pem();
     let engine = service.engine.as_mut().unwrap();
     let limits = &engine.clients.env.limits.wire;
-    let record = wire::requesting(&w::Requesting { request: connect_request_with_policy(app, read_only) });
+    let record = wire::requesting(&w::Requesting { request: connect_request(app) });
     let family = j::FamilyRequest { scope: j::Scope::Deployment, record };
     let mut bytes = skein_lib::Writer::new(usize::try_from(family.measure(limits).expect("bounded fixture")).unwrap());
     family.write(limits, &mut bytes).unwrap();
@@ -309,43 +298,6 @@ fn http_paste_with_policy(
 }
 
 #[test]
-fn a_read_only_connect_keeps_its_policy_and_leaves_the_hook_at_paste_and_reconcile() {
-    let (mut service, bearer) = http_owner();
-    assert_eq!(http_paste_with_policy(&mut service, &bearer, 1, 7, Some(true)), w::Outcome::Connecting);
-    let mut face = Face::new();
-    let mut github = skein_forge_kit::github::Fake::new(7);
-    // App, bot, hook: a differing hook must finish paste without a PATCH.
-    for _ in 0_u32..3 {
-        github_reply(&mut service, &mut face, &mut github);
-        assert!(!contains(&face.wire.received, b"PATCH "));
-    }
-    let _settled = pump(&mut service);
-    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty(), "paste completed without hook repair");
-    let kept = fixtures::load(&mut service.engine.as_mut().unwrap().store, root::Range::Forge);
-    assert!(
-        kept.iter().any(|row| {
-            if let root::Record::Forge { row } = row
-                && let domain::Stored::Forge(record) = row.as_ref()
-            {
-                record.number == FORGE && record.read_only
-            } else {
-                false
-            }
-        }),
-        "the hook policy is durable"
-    );
-    show_connected(&mut service);
-    // App, hook, two installation pages and the terminal empty page.
-    for _ in 0_u32..5 {
-        github_reply(&mut service, &mut face, &mut github);
-        assert!(!contains(&face.wire.received, b"PATCH "));
-        assert!(!contains(&face.wire.received, b"DELETE "));
-    }
-    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty(), "reconcile completed without hook repair");
-    assert_eq!(github.installation_ids(), [1, 2, 3]);
-}
-
-#[test]
 fn replaying_install_keeps_its_link_after_one_acceptance() {
     let mut service = app_service();
     let first = install(&mut service, 1);
@@ -355,22 +307,6 @@ fn replaying_install_keeps_its_link_after_one_acceptance() {
     let peer = visit(&mut service, b"GET", &setup_target(link_state(&first)));
     status(&peer, b"410");
     assert_eq!(values(&service).as_ref(), [INSTALLATION]);
-}
-
-#[test]
-fn independent_install_states_each_accept_the_same_set_member() {
-    let mut service = app_service();
-    let first = install(&mut service, 1);
-    let second = install(&mut service, 2);
-    assert_ne!(first, second);
-    accept_link(&mut service, &second);
-    accept_link(&mut service, &first);
-    for answer in [&second, &first] {
-        let peer = visit(&mut service, b"GET", &setup_target(link_state(answer)));
-        status(&peer, b"410");
-    }
-    assert_eq!(values(&service).as_ref(), [INSTALLATION]);
-    assert_eq!(service.engine.as_ref().unwrap().domain.forges().rows[0].installations.len(), 1);
 }
 
 #[test]
@@ -411,185 +347,5 @@ fn paste_replay_and_refused_replacement_keep_the_connection_and_write_counts() {
         let printed = render_tests::status(&service, json);
         assert_eq!(printed.status, 0);
         assert!(contains(&printed.stdout, b"app-fixture"));
-    }
-}
-
-fn accepted_token() -> Box<crate::Service> {
-    let mut service = app_service();
-    let link = install(&mut service, 1);
-    accept_link(&mut service, &link);
-    let engine = service.engine.as_mut().unwrap();
-    engine.forge.above.push(connection::Event::GitToken {
-        forge: FORGE,
-        installation: INSTALLATION,
-        account: connection::Account { id: 122, login: b"account-fixture".as_slice().into() },
-        token: Secret::new(b"artificial-installation-token".as_slice().into()),
-        expires: Wall::from_nanos(3_600_000_000_000),
-    });
-    engine.forge.above.push(connection::Event::Connected { forge: FORGE });
-    crate::engine::forge_pass(engine);
-    let _settled = pump(&mut service);
-    service
-}
-
-#[test]
-fn suspension_withdraws_the_accepted_installations_git_access() {
-    let mut service = accepted_token();
-    installation(&mut service, INSTALLATION, Change::Suspended);
-    let _settled = pump(&mut service);
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(crate::forge::tokens::account(&engine.values.tokens, FORGE, b"account-fixture"), None);
-    let rows = engine.domain.forges().rows;
-    assert!(rows[0].installations[0].1.suspended);
-    assert!(!rows[0].installations[0].1.stray);
-    for json in [false, true] {
-        let printed = render_tests::status(&service, json);
-        assert_eq!(printed.status, 0);
-        assert!(contains(&printed.stdout, b"suspended"));
-    }
-}
-
-#[test]
-fn key_revocation_stops_the_forge_and_withdraws_git_access() {
-    let mut service = accepted_token();
-    let engine = service.engine.as_mut().unwrap();
-    engine.forge.above.push(connection::Event::Stopped { forge: FORGE, why: connection::Stopped::KeyRefused });
-    crate::engine::forge_pass(engine);
-    let _settled = pump(&mut service);
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(
-        engine.domain.forge_connection(FORGE),
-        domain::Connection::Stopped { reason: b"KeyRefused".as_slice().into() }
-    );
-    for json in [false, true] {
-        let printed = render_tests::status(&service, json);
-        assert_eq!(printed.status, 0);
-        assert!(contains(&printed.stdout, b"KeyRefused"));
-    }
-    assert_eq!(crate::forge::tokens::account(&engine.values.tokens, FORGE, b"account-fixture"), None);
-}
-
-#[test]
-fn a_successful_paste_retry_clears_the_rows_readable_failure() {
-    const REASON: &[u8] = b"GitHub refused the App's id and key (401): check both are the same App's.";
-    let (mut service, bearer) = http_owner();
-    let _connecting = http_paste(&mut service, &bearer, 1, 7);
-    let mut face = Face::new();
-    face.sent(&mut service);
-    face.reply_status(&mut service, b"401 Unauthorized", b"{}");
-    let _failed = pump(&mut service);
-    assert_eq!(service.engine.as_ref().unwrap().domain.forges().rows[0].ended.as_deref(), Some(REASON));
-    for json in [false, true] {
-        let printed = render_tests::status(&service, json);
-        assert_eq!(printed.status, 0);
-        assert!(contains(&printed.stdout, REASON));
-    }
-    let _retry = http_paste(&mut service, &bearer, 2, 7);
-    paste_success(&mut service, &mut Face::new());
-    show_connected(&mut service);
-    assert_eq!(service.engine.as_ref().unwrap().domain.forges().rows[0].ended, None);
-    for json in [false, true] {
-        let printed = render_tests::status(&service, json);
-        assert_eq!(printed.status, 0);
-        assert!(!contains(&printed.stdout, REASON));
-        assert!(contains(&printed.stdout, b"app-fixture"));
-    }
-}
-
-fn adopt_request(owner: &[u8]) -> w::Request {
-    w::Request::Adopt(w::Adopt {
-        project: 1,
-        home: false,
-        forge: FORGE,
-        owner: owner.into(),
-        name: b"unadopted".as_slice().into(),
-        prefix: b"temper".as_slice().into(),
-        role: w::Role::Adopted,
-        landing: b"main".as_slice().into(),
-        ci: false,
-        checks: List::with_capacity(0),
-    })
-}
-
-fn connected(service: &mut crate::Service, accepted_ids: &[u64], listing: &[u8]) -> Face {
-    app(service);
-    accepted(service, accepted_ids);
-    let engine = service.engine.as_mut().unwrap();
-    let origin = forge_records::origin(
-        connection::settings::Kind::GitHub,
-        &engine.workers.forges.get(1).expect("fixture forge").api,
-    );
-    let access = forge_records::access(
-        connection::settings::Kind::GitHub,
-        &origin,
-        engine.forge_records.rows.forge(FORGE).unwrap(),
-        &engine.forge_records.bounds,
-        false,
-    )
-    .unwrap();
-    engine.forge.down(connection::Request::Connect { forge: FORGE, access: access.access });
-    engine.forge.down(connection::Request::Installations { forge: FORGE, accepted: access.accepted });
-    let mut face = Face::new();
-    for _ in 0..PASSES {
-        connection_turn(service, &mut face);
-    }
-    connection_reply(service, &mut face, listing);
-    if !accepted_ids.is_empty() {
-        minted(service, &mut face);
-        minted(service, &mut face);
-        connection_reply(service, &mut face, br#"{"data":{"viewer":{"databaseId":9,"login":"app-fixture[bot]"}}}"#);
-    }
-    let _connected = pump(service);
-    face
-}
-
-fn minted(service: &mut crate::Service, face: &mut Face) {
-    let head = b"HTTP/1.1 201 Created\r\nContent-Length: ";
-    let length = skein_lib::Decimal::of(skein_lib::len_u64(MINT.len()));
-    let mut bytes = skein_lib::Writer::new(
-        head.len()
-            .checked_add(length.as_bytes().len())
-            .unwrap()
-            .checked_add(4)
-            .unwrap()
-            .checked_add(MINT.len())
-            .unwrap(),
-    );
-    bytes.put(head).unwrap();
-    bytes.put(length.as_bytes()).unwrap();
-    bytes.put(b"\r\n\r\n").unwrap();
-    bytes.put(MINT).unwrap();
-    face.wire.write(&bytes.finish());
-    for _ in 0..PASSES {
-        connection_turn(service, face);
-    }
-}
-
-#[test]
-fn unaccepted_and_other_account_adoptions_keep_the_wire_reason_gap() {
-    for (name, ids, listing, owner) in [
-        ("unaccepted", &[][..], b"[]".as_slice(), b"account-fixture".as_slice()),
-        ("other account", &[INSTALLATION][..], LIVE, b"other-account".as_slice()),
-    ] {
-        let mut service = owner_service();
-        let _connection = connected(&mut service, ids, listing);
-        let answer = request(&mut service, 1, people::ApplicationScope::Project(1), adopt_request(owner));
-        let Some(w::Outcome::ForgeRefused(refusal)) = answer else {
-            let engine = service.engine.as_ref().unwrap();
-            panic!(
-                "{name}: {answer:?}, blocked {}, pending {:?}, events {}, ready {}, connection {:?}",
-                engine.blocked,
-                engine.pending,
-                engine.events.len(),
-                engine.domain.ready(),
-                engine.domain.forge_connection(FORGE)
-            )
-        };
-        // Known gap (client/forge/family.md, 6): NotInstalled projects to NoAccess on the family wire.
-        assert_eq!(&refusal.reason, &w::ForgeReason::NoAccess, "{name}");
-        assert!(
-            service.engine.as_ref().unwrap().domain.forges().rows[0].repositories.is_empty(),
-            "{name}: no adoption"
-        );
     }
 }

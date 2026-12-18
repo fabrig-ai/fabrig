@@ -54,6 +54,7 @@ pub struct Ask {
     pub(crate) into: Option<u64>,
     pub(crate) branch: Option<Box<[u8]>>,
     pub(crate) after: Vec<u64>,
+    pub(crate) project: Option<u32>,
 }
 
 impl Ask {
@@ -66,6 +67,7 @@ impl Ask {
             into: None,
             branch: None,
             after: Vec::new(),
+            project: None,
         }
     }
 
@@ -87,6 +89,14 @@ impl Ask {
     #[must_use]
     pub fn branch(mut self, name: impl AsRef<[u8]>) -> Self {
         self.branch = Some(name.as_ref().into());
+        self
+    }
+
+    /// The project the work runs in: the home project (1) unless named, as the adoption of a GitHub repository made
+    /// one.
+    #[must_use]
+    pub const fn project(mut self, project: u32) -> Self {
+        self.project = Some(project);
         self
     }
 
@@ -113,11 +123,13 @@ impl D {
             engine::ways::work::WorkFrom { branch, at: None }
         });
         let under = ask.into.is_some();
+        let project = ask.project.unwrap_or(HOME);
         let key = self.next_key();
         let answer = match way.starts {
             Starts::StartWork { way: name } => {
                 // Under a milestone, no way is named: the milestone's `gathers` chooses.
                 let mut call = starting::call(ask.into.is_none().then_some(name.as_bytes()));
+                call.project = project;
                 call.words = ask.words;
                 call.into = ask.into;
                 call.from = from;
@@ -131,7 +143,7 @@ impl D {
                 &mut self.world,
                 key,
                 temper_engine_domain::StartChat {
-                    project: 1,
+                    project,
                     words: ask.words,
                     budget: ask.budget.map(tasks::TemplateBudget::Amount),
                     deadline: None,
@@ -150,9 +162,13 @@ impl D {
             starting::started(answer, way.name.as_bytes()).0
         };
         self.files.insert(task, ask.files);
+        self.projects.insert(task, project);
         task
     }
 }
+
+/// The home project, where work runs unless it names another.
+pub(crate) const HOME: u32 = 1;
 
 /// The forge user who owns the home repository, as its owner signs in.
 const OWNER: u64 = 1;

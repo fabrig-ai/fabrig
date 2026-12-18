@@ -1,6 +1,7 @@
 //! Telling a run what to do, and seeing and answering questions as a person does: what a test asks of the
 //! scripted agents beyond their defaults, and the pages Needs you and a question show.
 use crate::agents::live;
+use crate::palette::HOME;
 use crate::{D, TICKS};
 use jig_domain_contract::ops::{Actor, Op};
 use jig_domain_contract::requests::ApplicationScope;
@@ -12,9 +13,6 @@ use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_world::fixtures;
-
-/// The project the kit's work runs in, and whose Needs you the kit reads.
-const PROJECT: u32 = 1;
 
 /// Which runs an act is for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -260,9 +258,14 @@ impl D {
 
     /// What Needs you shows for the project, as its page reads: the questions and cards waiting for the person.
     pub fn needs(&mut self) -> Vec<Need> {
+        self.needs_in(HOME)
+    }
+
+    /// What Needs you shows for the project `project`.
+    pub fn needs_in(&mut self, project: u32) -> Vec<Need> {
         let page = self.world.party_read(Read::Inbox {
             group: Group::Needs,
-            filter: Filter { project: Some(PROJECT), goal: None },
+            filter: Filter { project: Some(project), goal: None },
             from: None,
         });
         let Answer::Page(page) = page else { panic!("Needs you is no page: {page:?}") };
@@ -323,6 +326,18 @@ impl D {
             (NeedKind::Question, None) => panic!("a question need names its number"),
             (NeedKind::Escalation, _) => panic!("the kit does not answer an escalation: {need:?}"),
         };
+        self.act_on(need.task, op);
+    }
+
+    /// Release the hold of the task, as its person does once what held it is resolved.
+    pub fn release(&mut self, task: u64) {
+        let revision = live(&self.world, task).revisions.hold;
+        self.act_on(task, Op::Release { task, revision, again: None });
+    }
+
+    /// An act of the owner in the project `task` runs in, and the wait for its outcome.
+    fn act_on(&mut self, task: u64, op: Op) {
+        let project = self.projects.get(&task).copied().unwrap_or(HOME);
         let key = self.next_key();
         let before = self.world.web_replies.len();
         self.world.send(engine::Event::Party(engine::PartyInput::Act {
@@ -332,7 +347,7 @@ impl D {
                     sign_in: self.world.signed_in.expect("deployment owner signed in"),
                     key: [key; 16],
                 },
-                ApplicationScope::Project(PROJECT),
+                ApplicationScope::Project(project),
                 op,
             )),
             carrying: None,
@@ -342,14 +357,14 @@ impl D {
         for _ in 0..TICKS {
             match self.world.web_replies.get(before) {
                 Some(people::Reply::Outcome(people::Outcome::Refused(why))) => {
-                    panic!("the answer was refused: {why:?}")
+                    panic!("the act on task {task} was refused: {why:?}")
                 }
                 Some(people::Reply::Outcome(_)) => return,
-                Some(reply) => panic!("the answer got {reply:?}"),
+                Some(reply) => panic!("the act on task {task} got {reply:?}"),
                 None => self.world.tick(),
             }
         }
-        panic!("the answer to {need:?} got no outcome");
+        panic!("the act on task {task} got no outcome");
     }
 
     /// A question held by `task`, as its page shows it.
