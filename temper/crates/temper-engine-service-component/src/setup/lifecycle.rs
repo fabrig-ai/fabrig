@@ -237,11 +237,6 @@ pub(super) enum Purpose {
     HostSecret(Token),
     /// A keep the coordinator asked for: it hears `Kept`.
     Setup(u64),
-    Tokens {
-        run: Token,
-        item: Item,
-        login: Box<[u8]>,
-    },
     LocalOrigin(Token),
     AdminOrigin(Token),
     Admin(Token),
@@ -277,12 +272,12 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
         super::public::accessed(engine, token, Ok(()));
         return;
     }
+    if engine.setup.core.owns(token) && (kind == Kind::Reachable || kind == Kind::Check) {
+        super::coordinator::step(engine, Event::Done { run: token, outcome });
+        return;
+    }
     if kind == Kind::Reachable {
-        if engine.setup.core.owns(token) {
-            super::coordinator::step(engine, Event::Done { run: token, outcome });
-        } else {
-            reached(engine, token, outcome);
-        }
+        reached(engine, token, outcome);
         return;
     }
     if kind == Kind::LocalReconcile
@@ -327,11 +322,6 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
             }
         }
     }
-    if kind == Kind::Check {
-        let reconcile::Outcome::Identity { login, .. } = outcome else { unreachable!("Check returns its identity") };
-        keep_tokens(engine, token, None, login);
-        return;
-    }
     if kind == Kind::Adopt {
         // An adoption ends in the routing's own tail: no coordinator caller waits on it.
         finish(engine, token, root::SetupEnd::Done { forge, outcome: root::SetupOutcome::Done });
@@ -358,7 +348,7 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
 pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure: reconcile::Failure) {
     super::public::stopped(engine, token, &failure);
     let github = match engine.setup.core.runs().get(&token) {
-        Some(run) => github::is_github(run.kind) || run.kind == Kind::Reachable && engine.setup.core.owns(token),
+        Some(run) => github::is_github(run.kind) || engine.setup.core.owns(token),
         None => engine.setup.core.owns(token),
     };
     if github {
@@ -421,11 +411,7 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
         );
         return;
     }
-    let reason = match super::public::tokens_failure(engine, token, &failure) {
-        Some(reason) => reason,
-        None => failure_text(&failure),
-    };
-    finish(engine, token, root::SetupEnd::Stopped { forge: failure.forge, reason });
+    finish(engine, token, root::SetupEnd::Stopped { forge: failure.forge, reason: failure_text(&failure) });
 }
 fn finish(engine: &mut crate::engine::Engine, token: Token, end: root::SetupEnd) {
     let run = engine.setup.core.runs_mut().remove(&token).expect("terminal setup run");
@@ -439,8 +425,7 @@ fn finish(engine: &mut crate::engine::Engine, token: Token, end: root::SetupEnd)
 }
 pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
     match &purpose {
-        Purpose::Tokens { run, .. }
-        | Purpose::Host(run)
+        Purpose::Host(run)
         | Purpose::HostSecret(run)
         | Purpose::LocalOrigin(run)
         | Purpose::AdminOrigin(run)
@@ -452,12 +437,6 @@ pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
         Purpose::Setup(_) => {}
     }
     match purpose {
-        Purpose::Tokens { run, item: Item::Origin, login } => {
-            let forge = engine.setup.core.runs().get(&run).expect("Check waits on Origin").forge;
-            engine.events.push(root::Event::Forge(Box::new(domain::Event::BotLogin { forge, login })));
-            finish(engine, run, root::SetupEnd::Done { forge, outcome: root::SetupOutcome::Done });
-        }
-        Purpose::Tokens { run, item, login } => keep_tokens(engine, run, Some(item), login),
         Purpose::AdminOrigin(run) => admin_create(engine, run),
         Purpose::Admin(run) => {
             let forge = engine.setup.core.runs().get(&run).expect("admin waits on Kept").forge;
@@ -501,36 +480,6 @@ pub(super) fn configured(engine: &crate::engine::Engine, number: u16) -> Option<
         return None;
     }
     engine.workers.forges.get(number)
-}
-/// Check keeps each pasted row only after the preceding row's Kept (protocol/forge/engine.md, 6).
-fn keep_tokens(engine: &mut crate::engine::Engine, run: Token, after: Option<Item>, login: Box<[u8]>) {
-    let forge = engine.setup.core.runs().get(&run).expect("live Check").forge;
-    if engine.domain.forge_ended(forge) {
-        refused(engine, run, forge, Box::from(b"forge ended".as_slice()));
-        return;
-    }
-    let Some(super::public::Caller::Connect { pasted: Some(super::public::Pasted::Tokens(items)), .. }) =
-        engine.setup.public.get(&run)
-    else {
-        unreachable!("Check holds its tokens")
-    };
-    for item in [Item::ApiToken, Item::GitToken, Item::WebhookSecret] {
-        if let Some(after) = after
-            && item.code() <= after.code()
-        {
-            continue;
-        }
-        for (code, value) in items {
-            if *code == item.code() {
-                let value = value.clone();
-                keep(engine, forge, item, value.expose(), Purpose::Tokens { run, item, login });
-                return;
-            }
-        }
-    }
-    let Some(config) = configured(engine, forge) else { return };
-    let origin = forge_records::origin(connection::settings::Kind::Forgejo, &config.api).encode();
-    keep(engine, forge, Item::Origin, &origin, Purpose::Tokens { run, item: Item::Origin, login });
 }
 pub(super) fn connect(engine: &mut crate::engine::Engine, forge: u16) {
     let Some(config) = configured(engine, forge) else { return };
@@ -712,7 +661,7 @@ pub(super) fn refused(engine: &mut crate::engine::Engine, run: Token, forge: u16
     if let Some(active) = engine.setup.core.runs().get(&run) {
         engine.setup.lifecycle.adoptions.remove(&forge);
         let end = root::SetupEnd::Stopped { forge, reason };
-        if github::is_github(active.kind) || active.kind == Kind::Reachable && engine.setup.core.owns(run) {
+        if github::is_github(active.kind) || engine.setup.core.owns(run) {
             super::coordinator::step(engine, Event::Ended { run, end, full: None });
         } else {
             finish(engine, run, end);
@@ -1419,8 +1368,16 @@ pub(super) fn writes_failed(engine: &mut crate::engine::Engine) {
     for token in runs.into_boxed() {
         let forge = engine.setup.core.runs().get(&token).expect("active run").forge;
         // A failed store stops iteration, so the root cannot route this end's erase.
-        if let Some(super::public::Caller::Connect { number, .. }) = engine.setup.public.get(&token) {
-            let number = *number;
+        let mut number = None;
+        if let Some(super::public::Caller::Connect { number: held, .. }) = engine.setup.public.get(&token) {
+            number = Some(*held);
+        }
+        for (_, carry) in &engine.setup.carries {
+            if carry.run == Some(token) {
+                number = Some(carry.number);
+            }
+        }
+        if let Some(number) = number {
             super::public::erase(engine, number);
         }
         refused(engine, token, forge, Box::from(b"forge records could not be kept".as_slice()));

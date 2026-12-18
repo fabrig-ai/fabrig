@@ -14,6 +14,7 @@ mod pull_bases;
 mod refs;
 mod repositories;
 mod sequences;
+mod users;
 mod validate;
 
 use crate::{
@@ -161,13 +162,26 @@ impl Domain {
         sequences::get(&mut input, &mut domain, limits)?;
         sequences::get_head_pace(&mut input, &mut domain, limits)?;
         refs::get(&mut input, &mut domain, limits)?;
-        apps::get(&mut input, &mut domain)?;
-        require(input.is_empty(), "trailing bytes")?;
+        get_services(&mut input, &mut domain)?;
         validate::sequences(&domain)?;
         restore_runs(&mut domain, config);
         domain.timers_unanchored = !domain.timers.is_empty();
         Ok(domain)
     }
+}
+
+/// The optional sections of Apps and of users, in that order, then the end.
+fn get_services(input: &mut Reader<'_>, domain: &mut Domain) -> Result<(), Refusal> {
+    let mut section = if input.is_empty() { None } else { input.bytes(8) };
+    if section == Some(apps::SECTION.as_slice()) {
+        apps::get(input, domain)?;
+        section = if input.is_empty() { None } else { input.bytes(8) };
+    }
+    if section == Some(users::SECTION.as_slice()) {
+        users::get(input, domain)?;
+        section = None;
+    }
+    require(section.is_none() && input.is_empty(), "trailing bytes")
 }
 
 fn restore_runs(domain: &mut Domain, config: &Config) {
@@ -252,6 +266,7 @@ fn put(out: &mut Sink, domain: &Domain) {
     sequences::put_head_pace(out, domain);
     refs::put(out, domain);
     apps::put(out, domain);
+    users::put(out, domain);
 }
 fn get_commit_cancellations(
     input: &mut Reader<'_>,

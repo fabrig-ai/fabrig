@@ -45,6 +45,8 @@ fn setup() -> Setup {
 /// A served, reachable forge with nothing kept.
 fn forge() -> Forge {
     Forge {
+        github: true,
+        bot: None,
         ended: false,
         served: true,
         unreachable: false,
@@ -89,6 +91,7 @@ fn name(request: &Request) -> &'static str {
         Request::Run { .. } => "run",
         Request::Admit { .. } => "admit",
         Request::Keep { .. } => "keep",
+        Request::KeepPasted { .. } => "keep pasted",
         Request::Connect { .. } => "connect",
         Request::Installations { .. } => "installations",
         Request::TokenRemoved { .. } => "token removed",

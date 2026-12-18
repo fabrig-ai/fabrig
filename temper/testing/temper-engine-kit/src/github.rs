@@ -1,5 +1,5 @@
 //! A GitHub forge at domain level: the fake forge's Apps and the setup the world plays through the coordinator
-//! (`temper_engine_domain_world::github_setup`), without HTTP. A person pastes an App's key, accepts an installation
+//! (`temper_engine_domain_world::forge_setup`), without HTTP. A person pastes an App's key, accepts an installation
 //! and reads the repositories it reaches, as the web pages' requests do.
 use crate::D;
 use jig_domain_contract::ops::{Act, Actor, Op};
@@ -129,7 +129,7 @@ impl D {
     fn carry(&mut self, key_of: App) -> jig_domain_core::Carried {
         let key = FakeHost::key(key_of.id);
         let pasted = temper_protocol_records::encode_pasted(&[(11, key.expose())]).expect("a pasted key");
-        let (number, digest) = self.world.github.carry(pasted.expose());
+        let (number, digest) = self.world.setup.carry(pasted.expose());
         jig_domain_core::Carried { number, digest }
     }
 
@@ -362,12 +362,12 @@ impl D {
         self.world.github_gated(forge, full.as_bytes())
     }
 
-    fn forge_numbers(&mut self) -> Vec<u16> {
+    pub(crate) fn forge_numbers(&mut self) -> Vec<u16> {
         self.world.root.forges().rows.iter().map(|row| row.number).collect()
     }
 
     /// A deployment-wide request of the owner, and the answer it was last given once the deployment is quiet.
-    fn apply(
+    pub(crate) fn apply(
         &mut self,
         request: engine::Application,
         carried: Option<jig_domain_core::Carried>,
@@ -384,7 +384,7 @@ impl D {
             request,
         }));
         self.run_until_quiet();
-        match self.world.github.answers.iter().rev().find(|(to, _)| *to == reply) {
+        match self.world.setup.answers.iter().rev().find(|(to, _)| *to == reply) {
             Some((_, answer)) => answer.clone(),
             None => panic!("no answer to request {key}"),
         }

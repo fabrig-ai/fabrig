@@ -1,24 +1,26 @@
-//! A GitHub forge's setup in the domain world, without HTTP.
+//! A forge's setup in the domain world, without HTTP.
 //!
 //! The world plays what the routing does around the setup coordinator (`Setup::step`, in
-//! `temper-engine-service-component/src/setup/coordinator.rs`), cut down: the root's GitHub requests become
-//! the coordinator's events, its `Facts` are read off the world's record map, and each request it answers is done
-//! here, the plans on `FakeHost` over the fake forge's Apps. The record map, the carried values and the forges'
-//! kinds are the world's own; nothing here runs unless a GitHub forge was kept.
+//! `temper-engine-service-component/src/setup/coordinator.rs`), cut down: the root's GitHub requests and a connected
+//! Forgejo's token pastes become the coordinator's events, its `Facts` are read off the world's record map, and each
+//! request it answers is done here, the plans on `FakeHost` over the fake forge's Apps, users and tokens. The record
+//! map, the carried values and the forges' kinds are the world's own; nothing here runs unless a forge was kept.
 use crate::forge_routes::World;
-use skein_fake_forge_domain::{self as fake, apps};
+use skein_fake_forge_domain::{self as fake, apps, users};
 use skein_fake_forge_setup::FakeHost;
 use skein_forge_setup::{
     github::{given::Given, limits::Limits as GithubLimits},
+    given::Given as ForgejoGiven,
     host::{self, Answer, Event as HostEvent, Need, Plan, Transport},
     item::{self, Item as HostItem},
+    limits::Limits as ForgejoLimits,
 };
 use skein_lib::{Duration, Env, Map, Queue, Secret, Token};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
-use temper_engine_domain_forge_setup::installations::Change;
 use temper_engine_domain_forge_setup::setup::{Browser, Event, Facts, Forge as Fact, Limits, Request, Setup, Visit};
+use temper_engine_domain_forge_setup::{forgejo, installations::Change};
 use temper_protocol_records::Item;
 
 /// The kind of key a person pastes: the pasted bundle's PEM item.
@@ -26,10 +28,15 @@ const PEM: u16 = 11;
 /// The bound of one forge's accepted installations.
 const INSTALLATIONS: u32 = 16;
 
-/// What the world keeps of its GitHub forges.
-pub struct GitHub {
+/// The tokens a Forgejo's paste carries: the item codes with their values.
+type Tokens = Box<[(u16, Secret)]>;
+
+/// What the world keeps of its forges' setup.
+pub struct ForgeSetup {
     /// The numbers of the GitHub forges kept so far.
     forges: BTreeSet<u16>,
+    /// The numbers of the Forgejo forges kept so far.
+    forgejos: BTreeSet<u16>,
     host: FakeHost,
     env: Env<host::Limits>,
     setup: Setup,
@@ -42,6 +49,10 @@ pub struct GitHub {
     stashed: Option<Secret>,
     /// The key each paste's run reads.
     keys: BTreeMap<Token, Secret>,
+    /// The tokens of the paste the coordinator is about to name a run for.
+    stashed_tokens: Option<Tokens>,
+    /// The tokens each paste's run reads before the records.
+    held: BTreeMap<Token, Tokens>,
     /// The number each paste carried, by its request.
     pasting: BTreeMap<Token, u64>,
     /// The forges whose paste connected, by the number it carried: they connect once the value is erased.
@@ -57,9 +68,11 @@ pub struct GitHub {
     accounts: BTreeMap<Vec<u8>, u64>,
     apps: u64,
     repositories: u32,
+    /// The tokens made on the fake forge's users.
+    tokens: u64,
 }
 
-impl Default for GitHub {
+impl Default for ForgeSetup {
     fn default() -> Self {
         Self::new()
     }
@@ -67,7 +80,7 @@ impl Default for GitHub {
 
 fn host_limits() -> host::Limits {
     host::Limits {
-        forges: 4,
+        forges: 8,
         runs: 4,
         states: 4,
         token_bytes: 64,
@@ -111,6 +124,35 @@ fn given(number: u16, read_only: bool) -> Given {
     }
 }
 
+/// A Forgejo's given, as its Check needs it: the bot's login from the record, and small limits.
+fn forgejo_given(number: u16, bot: &[u8]) -> ForgejoGiven {
+    ForgejoGiven {
+        forge: number,
+        bot_login: bot.into(),
+        bot_email: b"bot@forgejo.test".as_slice().into(),
+        admin_name: b"admin".as_slice().into(),
+        api_name: b"api".as_slice().into(),
+        git_name: b"git".as_slice().into(),
+        orgs: Box::new([]),
+        org_owner: None,
+        person: None,
+        adopted: Box::new([]),
+        listener: None,
+        word: b"temper".as_slice().into(),
+        limits: ForgejoLimits {
+            orgs: 2,
+            repositories: 2,
+            reachable: 4,
+            files: 1,
+            file_bytes: 4096,
+            deadline: Duration::from_secs(30),
+            copy_deadline: Duration::from_secs(300),
+            backoff: Duration::from_millis(100),
+            backoff_max: Duration::from_secs(2),
+        },
+    }
+}
+
 fn coordinator() -> Setup {
     Setup::new(&Limits {
         runs: 4,
@@ -124,12 +166,13 @@ fn coordinator() -> Setup {
     })
 }
 
-impl GitHub {
+impl ForgeSetup {
     #[must_use]
     pub fn new() -> Self {
         let limits = host_limits();
         Self {
             forges: BTreeSet::new(),
+            forgejos: BTreeSet::new(),
             host: FakeHost::new(&limits, 7),
             env: Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits },
             setup: coordinator(),
@@ -138,6 +181,8 @@ impl GitHub {
             next_carried: 1,
             stashed: None,
             keys: BTreeMap::new(),
+            stashed_tokens: None,
+            held: BTreeMap::new(),
             pasting: BTreeMap::new(),
             pasted: BTreeMap::new(),
             answers: Vec::new(),
@@ -147,6 +192,7 @@ impl GitHub {
             accounts: BTreeMap::new(),
             apps: 0,
             repositories: 0,
+            tokens: 0,
         }
     }
 
@@ -176,15 +222,23 @@ impl GitHub {
 }
 
 fn facts(world: &World) -> Facts {
-    let github = &world.github;
-    let mut forges = Map::with_capacity(u32::try_from(github.forges.len()).expect("few forges"));
-    for number in &github.forges {
+    let github = &world.setup;
+    let kept = github.forges.len().checked_add(github.forgejos.len()).expect("few forges");
+    let mut forges = Map::with_capacity(u32::try_from(kept).expect("few forges"));
+    for number in github.forges.union(&github.forgejos) {
         let number = *number;
+        let is_github = github.forges.contains(&number);
+        let bot = match world.root.forge_record(number) {
+            Some(record) if !is_github && !record.bot.login.is_empty() => Some(record.bot.login.clone()),
+            Some(_) | None => None,
+        };
         let mark = match (github.record(number, Item::AppId), github.record(number, Item::AppMade)) {
             (Some(id), Some(made)) => item::app_id(id).is_some() && item::app_made(made).is_some() && made == id,
             _ => false,
         };
         let fact = Fact {
+            github: is_github,
+            bot,
             ended: world.root.forge_ended(number),
             served: true,
             unreachable: false,
@@ -207,7 +261,7 @@ fn drive(world: &mut World, events: Vec<Event>) {
     while let Some(event) = todo.pop_front() {
         let facts = facts(world);
         let mut out = Queue::uncapped();
-        world.github.setup.step(world.env.now, &facts, event, &mut out);
+        world.setup.setup.step(world.env.now, &facts, event, &mut out);
         while let Some(request) = out.pop() {
             perform(world, request, &mut todo);
         }
@@ -218,34 +272,47 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
     match request {
         Request::Run { run, plan } | Request::Admit { run, plan } => {
             if let Plan::Paste { .. } = plan
-                && let Some(key) = world.github.stashed.take()
+                && let Some(key) = world.setup.stashed.take()
             {
-                world.github.keys.insert(run, key);
+                world.setup.keys.insert(run, key);
+            }
+            if let Plan::Check { .. } = plan
+                && let Some(tokens) = world.setup.stashed_tokens.take()
+            {
+                world.setup.held.insert(run, tokens);
             }
             down(world, host::Request::Run { run, plan }, todo);
         }
         Request::Keep { keep, forge, item, bytes } => {
             let bytes = if item == Item::Origin { b"origin".to_vec() } else { bytes.expose().to_vec() };
-            world.github.records.insert((forge, item.code()), bytes);
+            world.setup.records.insert((forge, item.code()), bytes);
             todo.push_back(Event::Kept { keep });
         }
         Request::Connect { forge } => connect(world, forge, todo),
         Request::Installations { forge, accepted } => {
-            world.github.handed.insert(forge, accepted);
+            world.setup.handed.insert(forge, accepted);
         }
         Request::Forge(event) => {
             // A connect's end leaves its carried row to be erased; the connection starts when it is.
             if let forge_top::Event::ConnectEnded { forge, request, connected, .. } = event.as_ref()
-                && let Some(number) = world.github.pasting.remove(request)
+                && let Some(number) = world.setup.pasting.remove(request)
                 && *connected
             {
-                world.github.pasted.insert(number, *forge);
+                world.setup.pasted.insert(number, *forge);
             }
             world.events.push_back(engine::Event::Forge(event));
         }
-        Request::Setup { run, end } => world.events.push_back(engine::Event::Setup { run, end }),
+        Request::Setup { run, end } => {
+            world.setup.held.remove(&run);
+            world.events.push_back(engine::Event::Setup { run, end });
+        }
         Request::Browser { call, answer } => {
-            world.github.browsed.insert(call, answer);
+            world.setup.browsed.insert(call, answer);
+        }
+        Request::KeepPasted { keep, forge, run, item } => {
+            let value = held(&world.setup, run, item.code()).expect("the run holds the item it keeps");
+            world.setup.records.insert((forge, item.code()), value.expose().to_vec());
+            todo.push_back(Event::Kept { keep });
         }
         Request::TokenRemoved { .. } | Request::Note(_) => {}
     }
@@ -253,7 +320,15 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
 
 /// The root's connection, as `lifecycle::connected` states it, then what the connection hears of the installations.
 fn connect(world: &mut World, forge: u16, todo: &mut VecDeque<Event>) {
-    let github = &world.github;
+    let github = &world.setup;
+    if github.forgejos.contains(&forge) {
+        // A Forgejo's login is the bot's the root holds once the checked user was told (`BotLogin`).
+        let id = item::user(github.record(forge, Item::User).expect("connected User")).expect("valid User").get();
+        let login = world.root.forge_record(forge).expect("a kept forge").bot.login.clone();
+        let state = forge_top::Connection::Connected { id, login };
+        world.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Connection { forge, state })));
+        return;
+    }
     let id = item::user(github.record(forge, Item::User).expect("connected User")).expect("valid User").get();
     let slug = github.record(forge, Item::AppSlug).expect("connected slug");
     let mut login = slug.to_vec();
@@ -261,7 +336,7 @@ fn connect(world: &mut World, forge: u16, todo: &mut VecDeque<Event>) {
     let state = forge_top::Connection::Connected { id, login: login.into() };
     world.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Connection { forge, state })));
     todo.push_back(Event::Connected { forge });
-    let Some(app) = world.github.app_of(forge) else { return };
+    let Some(app) = world.setup.app_of(forge) else { return };
     for id in &world.fake.installations(app) {
         let Some(installation) = world.fake.installation(*id) else { continue };
         let account = world.fake.account(installation.account).map(|account| (account.id, account.login.clone()));
@@ -278,21 +353,21 @@ fn down(world: &mut World, request: host::Request, todo: &mut VecDeque<Event>) {
     let mut downs = VecDeque::from([request]);
     while let Some(request) = downs.pop_front() {
         let mut up = Queue::uncapped();
-        let github = &mut world.github;
+        let github = &mut world.setup;
         github.env.now = world.env.now;
         github.env.wall = world.env.wall;
         github.host.down(&github.env, &mut world.fake, request, &mut up);
         while let Some(event) = up.pop() {
             match event {
                 HostEvent::Need { run, need } => {
-                    let answer = answer(&mut world.github, run, need);
+                    let answer = answer(&mut world.setup, run, need);
                     downs.push_back(host::Request::Answer { run, answer });
                 }
                 HostEvent::Done { run, outcome } => {
                     // The page is the routing's, held before the coordinator hears the run is done; here a stand-in.
                     if let skein_forge_setup::plan::Outcome::Manifest { state, .. } = &outcome {
-                        let (now, forge) = (world.env.now, world.github.run_forge(run));
-                        world.github.setup.links_mut().hold_page(now, forge, state.clone(), Box::from(&b"<form>"[..]));
+                        let (now, forge) = (world.env.now, world.setup.run_forge(run));
+                        world.setup.setup.links_mut().hold_page(now, forge, state.clone(), Box::from(&b"<form>"[..]));
                     }
                     todo.push_back(Event::Done { run, outcome });
                 }
@@ -320,12 +395,15 @@ fn record_of(item: HostItem) -> Option<Item> {
 }
 
 /// A need, answered from the record map and the paste's key.
-fn answer(github: &mut GitHub, run: Token, need: Need) -> Answer {
+fn answer(github: &mut ForgeSetup, run: Token, need: Need) -> Answer {
     let forge = github.run_forge(run);
     match need {
         Need::Read(HostItem::Pasted) => Answer::Read(github.keys.get(&run).cloned()),
         Need::Read(item) => match record_of(item) {
-            Some(item) => Answer::Read(github.record(forge, item).map(|bytes| Secret::new(Box::from(bytes)))),
+            Some(item) => match held(github, run, item.code()) {
+                Some(value) => Answer::Read(Some(value.clone())),
+                None => Answer::Read(github.record(forge, item).map(|bytes| Secret::new(Box::from(bytes)))),
+            },
             None => Answer::Read(None),
         },
         Need::Write { item, bytes } => {
@@ -336,7 +414,7 @@ fn answer(github: &mut GitHub, run: Token, need: Need) -> Answer {
     }
 }
 
-impl GitHub {
+impl ForgeSetup {
     /// The forge a live run belongs to.
     fn run_forge(&self, run: Token) -> u16 {
         match self.setup.runs().get(&run) {
@@ -346,13 +424,25 @@ impl GitHub {
     }
 }
 
-/// The key a person pasted, read once the coordinator would take the paste.
-fn pasted(github: &GitHub, carried: &jig_domain_core::Carried) -> Result<Secret, &'static [u8]> {
+/// The value of the item a paste's run holds.
+fn held(setup: &ForgeSetup, run: Token, code: u16) -> Option<&Secret> {
+    let tokens = setup.held.get(&run)?;
+    tokens.iter().find_map(|(held, value)| (*held == code).then_some(value))
+}
+
+/// The bytes a person's request carries, once their digest is the request's.
+fn carried_bytes<'a>(github: &'a ForgeSetup, carried: &jig_domain_core::Carried) -> Result<&'a [u8], &'static [u8]> {
     let changed = b"the pasted value changed".as_slice();
     let Some(value) = github.carried.get(&carried.number) else { return Err(changed) };
     if skein_lib::sha256::digest(value) != carried.digest {
         return Err(changed);
     }
+    Ok(value)
+}
+
+/// The key a person pasted, read once the coordinator would take the paste.
+fn pasted(github: &ForgeSetup, carried: &jig_domain_core::Carried) -> Result<Secret, &'static [u8]> {
+    let value = carried_bytes(github, carried)?;
     let invalid = b"the pasted value is not a key".as_slice();
     let values = temper_protocol_records::decode_pasted(value).or(Err(invalid))?;
     match values.into_vec().as_slice() {
@@ -369,11 +459,11 @@ fn paste(
     carried: &jig_domain_core::Carried,
     app: Option<core::num::NonZeroU64>,
 ) {
-    let (key, app) = match pasted(&world.github, carried) {
+    let (key, app) = match pasted(&world.setup, carried) {
         Ok(key) => {
             let app = match app {
                 Some(app) => Ok(app),
-                None => match world.github.record(forge, Item::AppId).and_then(item::app_id) {
+                None => match world.setup.record(forge, Item::AppId).and_then(item::app_id) {
                     Some(app) => Ok(app),
                     None => Err(b"its records are unreadable".as_slice()),
                 },
@@ -382,55 +472,90 @@ fn paste(
         }
         Err(reason) => (None, Err(reason)),
     };
-    world.github.stashed = key;
-    world.github.pasting.insert(request, carried.number);
+    world.setup.stashed = key;
+    world.setup.pasting.insert(request, carried.number);
     drive(world, vec![Event::Paste { forge, request, app }]);
-    world.github.stashed = None;
+    world.setup.stashed = None;
 }
 
-/// What the root asks of the setup, for the GitHub forges; every other request is the world's to ignore.
+/// A connected Forgejo's pasted tokens, to connect or to replace: the bundle read and checked, its values held for the
+/// run, then the coordinator's event.
+fn tokens(world: &mut World, forge: u16, request: Token, carried: &jig_domain_core::Carried, replacing: bool) {
+    let values = match carried_bytes(&world.setup, carried) {
+        Ok(bytes) => forgejo::pasted_tokens(bytes, replacing),
+        Err(reason) => Err(reason),
+    };
+    let items = match values {
+        Ok(values) => {
+            let items = forgejo::pasted_items(&values);
+            world.setup.stashed_tokens = Some(values);
+            Ok(items)
+        }
+        Err(reason) => Err(reason),
+    };
+    world.setup.pasting.insert(request, carried.number);
+    drive(world, vec![Event::Tokens { forge, request, items }]);
+    world.setup.stashed_tokens = None;
+}
+
+/// What the root asks of the setup, for the forges kept; every other request is the world's to ignore.
 pub fn request(world: &mut World, request: engine::Request) {
     match request {
         engine::Request::ForgeKept(record) => {
-            if record.kind == forge_top::Kind::GitHub && world.github.forges.insert(record.number) {
-                let forge = host::Forge {
-                    kind: host::Kind::GitHub(given(record.number, record.read_only)),
-                    address: skein_io::Addr::Ip(([127, 0, 0, 1], 3001).into()),
-                    transport: Transport::Plaintext { name: None },
-                };
-                let mut up = Queue::uncapped();
-                let github = &mut world.github;
-                github.host.down(&github.env, &mut world.fake, host::Request::Add(forge), &mut up);
-            }
+            let kind = match record.kind {
+                forge_top::Kind::GitHub if world.setup.forges.insert(record.number) => {
+                    host::Kind::GitHub(given(record.number, record.read_only))
+                }
+                forge_top::Kind::Forgejo if world.setup.forgejos.insert(record.number) => {
+                    host::Kind::Forgejo(forgejo_given(record.number, &record.bot.login))
+                }
+                forge_top::Kind::GitHub | forge_top::Kind::Forgejo => return,
+            };
+            let forge = host::Forge {
+                kind,
+                address: skein_io::Addr::Ip(([127, 0, 0, 1], 3001).into()),
+                transport: Transport::Plaintext { name: None },
+            };
+            let mut up = Queue::uncapped();
+            let github = &mut world.setup;
+            github.host.down(&github.env, &mut world.fake, host::Request::Add(forge), &mut up);
         }
         engine::Request::Connect { forge, request, how: forge_top::How::GitHubApp { app, .. }, carried }
-            if world.github.forges.contains(&forge) =>
+            if world.setup.forges.contains(&forge) =>
         {
             paste(world, forge, request, &carried, Some(app));
         }
-        engine::Request::Replace { forge, request, carried } if world.github.forges.contains(&forge) => {
+        engine::Request::Connect { forge, request, how: forge_top::How::ForgejoTokens, carried }
+            if world.setup.forgejos.contains(&forge) =>
+        {
+            tokens(world, forge, request, &carried, false);
+        }
+        engine::Request::Replace { forge, request, carried } if world.setup.forges.contains(&forge) => {
             paste(world, forge, request, &carried, None);
         }
-        engine::Request::Accept { forge, request, installation } if world.github.forges.contains(&forge) => {
+        engine::Request::Replace { forge, request, carried } if world.setup.forgejos.contains(&forge) => {
+            tokens(world, forge, request, &carried, true);
+        }
+        engine::Request::Accept { forge, request, installation } if world.setup.forges.contains(&forge) => {
             drive(world, vec![Event::Accept { forge, request, installation }]);
         }
-        engine::Request::Manifest { forge, request, back } if world.github.forges.contains(&forge) => {
+        engine::Request::Manifest { forge, request, back } if world.setup.forges.contains(&forge) => {
             drive(world, vec![Event::Manifest { forge, request, back }]);
         }
-        engine::Request::Install { forge, request, back } if world.github.forges.contains(&forge) => {
+        engine::Request::Install { forge, request, back } if world.setup.forges.contains(&forge) => {
             drive(world, vec![Event::Install { forge, request, back }]);
         }
-        engine::Request::Reachable { forge, request, installation, page } if world.github.forges.contains(&forge) => {
+        engine::Request::Reachable { forge, request, installation, page } if world.setup.forges.contains(&forge) => {
             drive(world, vec![Event::Reachable { forge, request, installation, page }]);
         }
         engine::Request::WelcomeRepository { forge, request, installation, account, login }
-            if world.github.forges.contains(&forge) =>
+            if world.setup.forges.contains(&forge) =>
         {
             drive(world, vec![Event::Welcome { forge, request, installation, account, login }]);
         }
         engine::Request::EraseCarried { number } => {
-            world.github.carried.remove(&number);
-            if let Some(forge) = world.github.pasted.remove(&number) {
+            world.setup.carried.remove(&number);
+            if let Some(forge) = world.setup.pasted.remove(&number) {
                 let mut todo = VecDeque::new();
                 connect(world, forge, &mut todo);
                 drive(world, todo.into());
@@ -442,13 +567,13 @@ pub fn request(world: &mut World, request: engine::Request) {
 
 /// Time passes: what the installations tell their Apps reaches the forges that hear it, and the coordinator ticks.
 pub fn tick(world: &mut World) {
-    if world.github.forges.is_empty() {
+    if world.setup.forges.is_empty() && world.setup.forgejos.is_empty() {
         return;
     }
     let mut events = Vec::new();
     while let Some(news) = world.fake.pop_news() {
-        let heard = world.github.forges.iter().copied().find(|forge| {
-            world.github.app_of(*forge) == Some(news.app)
+        let heard = world.setup.forges.iter().copied().find(|forge| {
+            world.setup.app_of(*forge) == Some(news.app)
                 && matches!(world.root.forge_connection(*forge), forge_top::Connection::Connected { .. })
         });
         let Some(forge) = heard else { continue };
@@ -474,7 +599,7 @@ pub fn tick(world: &mut World) {
 /// is not a GitHub one; else the bot the fake is called as, or the answer given at once.
 #[must_use]
 pub fn gate(world: &World, forge: u16, name: &[u8]) -> Option<Result<u64, skein_forge::api::Error>> {
-    let github = &world.github;
+    let github = &world.setup;
     if !github.forges.contains(&forge) {
         return None;
     }
@@ -492,8 +617,30 @@ pub fn gate(world: &World, forge: u16, name: &[u8]) -> Option<Result<u64, skein_
     })
 }
 
-/// The fake forge's side of a story: its Apps, accounts, repositories and installations.
+/// The fake forge's side of a story: its Apps, accounts, repositories and installations, and its users and tokens.
 impl World {
+    /// A user of the fake Forgejo, with users turned on first: its id.
+    pub fn forgejo_user(&mut self, login: &[u8], admin: bool) -> u64 {
+        let limits = users::Limits { users: 8, tokens: 32, orgs: 4, name_bytes: 32 };
+        // Users are enabled once: a second `enable` answers `Exists`.
+        let _ = users::enable(&mut self.fake, limits);
+        users::user(&mut self.fake, login, admin).expect("a user of the fake forge")
+    }
+
+    /// An access token of the user, called `name`: its secret, which only its digest outlives on the fake forge.
+    pub fn forgejo_token(&mut self, user: u64, name: &[u8]) -> Vec<u8> {
+        self.setup.tokens += 1;
+        let mut secret = b"token-".to_vec();
+        secret.extend_from_slice(self.setup.tokens.to_string().as_bytes());
+        users::token(&mut self.fake, user, name, &secret).expect("a token of the fake forge");
+        secret
+    }
+
+    /// Revoke the token with this secret: the forge refuses it from now on.
+    pub fn forgejo_revoke(&mut self, secret: &[u8]) {
+        users::revoke(&mut self.fake, secret).expect("users of the fake forge");
+    }
+
     /// An account of the fake forge, with Apps turned on first.
     pub fn github_account(&mut self, login: &[u8]) -> u64 {
         let limits = apps::Limits {
@@ -508,7 +655,7 @@ impl World {
         // Apps are enabled once: a second `enable` answers `Exists`.
         let _ = fake::enable(&mut self.fake, limits);
         let id = fake::account(&mut self.fake, login, false).expect("an account of the fake forge");
-        self.github.accounts.insert(login.to_vec(), id);
+        self.setup.accounts.insert(login.to_vec(), id);
         id
     }
 
@@ -519,9 +666,9 @@ impl World {
 
     /// The same, with the one-time code the manifest's redirect carries.
     pub fn github_make_app(&mut self, owner: u64, slug: &[u8]) -> (u64, Secret) {
-        self.github.apps += 1;
-        let bot = 1_000 + self.github.apps;
-        let github = &mut self.github;
+        self.setup.apps += 1;
+        let bot = 1_000 + self.setup.apps;
+        let github = &mut self.setup;
         github.env.now = self.env.now;
         github.env.wall = self.env.wall;
         github.host.make_app(&github.env, &mut self.fake, owner, slug, bot).expect("an App of the fake forge")
@@ -529,28 +676,28 @@ impl World {
 
     /// A browser visits one of the GitHub forge's setup links, as the routing parses it: the visit's call.
     pub fn github_visit(&mut self, forge: u16, visit: Visit) -> Token {
-        let call = Token::new(self.github.next_visit);
-        self.github.next_visit += 1;
+        let call = Token::new(self.setup.next_visit);
+        self.setup.next_visit += 1;
         drive(self, vec![Event::Visit { forge, call, visit }]);
         call
     }
 
     /// What the browser was answered for the visit, once the coordinator has played out what it started.
     pub fn github_browsed(&mut self, call: Token) -> Option<Browser> {
-        self.github.browsed.remove(&call)
+        self.setup.browsed.remove(&call)
     }
 
     /// The App the GitHub forge's records hold.
     #[must_use]
     pub fn github_forge_app(&self, forge: u16) -> Option<u64> {
-        self.github.app_of(forge)
+        self.setup.app_of(forge)
     }
 
     /// A repository `name` of the account `login`: its forge id.
     pub fn github_repository(&mut self, login: &[u8], name: &[u8]) -> u32 {
-        let owner = *self.github.accounts.get(login).expect("an account made by `github_account`");
-        self.github.repositories += 1;
-        let id = 1_000 + self.github.repositories;
+        let owner = *self.setup.accounts.get(login).expect("an account made by `github_account`");
+        self.setup.repositories += 1;
+        let id = 1_000 + self.setup.repositories;
         let mut full = login.to_vec();
         full.push(b'/');
         full.extend_from_slice(name);
@@ -595,12 +742,12 @@ impl World {
     pub fn github_revoke_key(&mut self, app: u64) {
         apps::revoke_key(&mut self.fake, app).expect("a known App");
         let stopped: Vec<u16> = self
-            .github
+            .setup
             .forges
             .iter()
             .copied()
             .filter(|forge| {
-                self.github.app_of(*forge) == Some(app)
+                self.setup.app_of(*forge) == Some(app)
                     && matches!(self.root.forge_connection(*forge), forge_top::Connection::Connected { .. })
             })
             .collect();

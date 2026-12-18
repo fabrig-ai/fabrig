@@ -74,6 +74,7 @@ mod runners;
 mod scenario;
 mod store;
 mod trees;
+pub mod users;
 mod wiki;
 
 #[cfg(test)]

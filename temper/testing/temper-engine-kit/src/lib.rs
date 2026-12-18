@@ -20,6 +20,7 @@ use temper_engine_service_vocabulary::limits::land_bound;
 
 mod agents;
 mod ci;
+mod forgejo;
 mod github;
 mod palette;
 mod script;

@@ -22,6 +22,7 @@ mod runners;
 mod sequences;
 mod settle;
 mod trees;
+mod users;
 
 use alloc::boxed::Box;
 

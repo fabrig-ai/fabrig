@@ -236,6 +236,8 @@ pub struct Domain {
     pub(crate) repositories: Slab<Repository>,
     /// GitHub's Apps and installations, once a world enables them.
     pub(crate) apps: Option<crate::apps::Apps>,
+    /// A Forgejo's users and tokens, once a world enables them.
+    pub(crate) users: Option<crate::users::Users>,
     /// The repositories by their names.
     pub(crate) names: Map<Box<[u8]>, Id<Repository>>,
     /// Every commit there is, by its name, and the last name given.
@@ -355,6 +357,7 @@ impl Domain {
         Domain {
             repositories: Slab::with_capacity(limits.repositories),
             apps: None,
+            users: None,
             names: Map::with_capacity(limits.repositories),
             commits: Map::with_capacity(limits.commits),
             directory_links: Map::with_capacity(limits.commits),

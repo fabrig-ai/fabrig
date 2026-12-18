@@ -747,39 +747,40 @@ fn read_item(
     item: skein_forge_setup::item::Item,
 ) -> Option<Secret> {
     for (_, carry) in &engine.setup.carries {
-        if carry.run == Some(run) {
-            if item == skein_forge_setup::item::Item::Pasted
-                && let Some(key) = &carry.key
-            {
-                return Some(key.clone());
+        if carry.run != Some(run) {
+            continue;
+        }
+        if item == skein_forge_setup::item::Item::Pasted
+            && let Some(key) = &carry.key
+        {
+            return Some(key.clone());
+        }
+        if !carry.tokens.is_empty()
+            && let Some(record) = item_record(item)
+        {
+            // A Forgejo's tokens are served first; what the paste leaves is read off the forge's records.
+            for (code, value) in &carry.tokens {
+                if *code == record.code() {
+                    return Some(value.clone());
+                }
             }
-            if item == skein_forge_setup::item::Item::AdminToken {
-                return None; // A caller's admin read never falls back to records or adoptions.
-            }
+            return match engine.forge_records.rows.forge(forge) {
+                Some(rows) => match rows.get(record) {
+                    Ok(value) => Some(Secret::new(Box::from(value))),
+                    Err(_) => None,
+                },
+                None => None,
+            };
+        }
+        if item == skein_forge_setup::item::Item::AdminToken {
+            return None; // A caller's admin read never falls back to records or adoptions.
         }
     }
     if let Some(public::Caller::Connect { pasted, .. }) = engine.setup.public.get(&run) {
-        match pasted {
-            Some(public::Pasted::Admin(value)) if item == skein_forge_setup::item::Item::AdminToken => {
-                return Some(value.clone());
-            }
-            Some(public::Pasted::Tokens(items)) => {
-                if let Some(record) = item_record(item) {
-                    for (code, value) in items {
-                        if *code == record.code() {
-                            return Some(value.clone());
-                        }
-                    }
-                    return match engine.forge_records.rows.forge(forge) {
-                        Some(rows) => match rows.get(record) {
-                            Ok(value) => Some(Secret::new(Box::from(value))),
-                            Err(_) => None,
-                        },
-                        None => None,
-                    };
-                }
-            }
-            Some(public::Pasted::Admin(_)) | None => {}
+        if let Some(public::Pasted::Admin(value)) = pasted
+            && item == skein_forge_setup::item::Item::AdminToken
+        {
+            return Some(value.clone());
         }
         if item == skein_forge_setup::item::Item::AdminToken {
             return None; // A caller's admin read never falls back to records or adoptions.

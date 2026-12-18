@@ -1,7 +1,8 @@
 //! What GitHub answers the plans' sends, read from the domain's Apps and installations.
 use crate::key;
 use alloc::boxed::Box;
-use skein_fake_forge_domain::{self as fake, apps};
+use skein_fake_forge_domain::{self as fake, apps, users};
+use skein_forge::forgejo::{document as forgejo_document, request as forgejo_request};
 use skein_forge::github::{
     document::{self, Access, Account, AppOwner, Document, Hook, Level, Levels, Minted, Reachable, Row},
     pin::PAGE_CAP,
@@ -11,7 +12,7 @@ use skein_forge_setup::{
     call::Auth,
     plan::{Reply, Welcome},
 };
-use skein_lib::{Decimal, List, Queue, Secret, Time, Wall, bytes, usize_of};
+use skein_lib::{Decimal, List, Queue, Rng, Secret, Time, Wall, bytes, usize_of};
 
 const TOKEN: &[u8] = b"fake-installation-token-";
 const HOUR: u64 = 3_600_000_000_000;
@@ -294,4 +295,162 @@ pub(crate) fn app_document(domain: &fake::Domain, app: &apps::App) -> document::
         permissions: permissions.into_boxed(),
         events: app.events.clone(),
     }
+}
+
+/// The most items a Forgejo's list answers, and how many it gives a page without a limit.
+const MAX_ITEMS: u32 = 50;
+const DEFAULT_ITEMS: u32 = 30;
+
+/// What a Forgejo answers a send, read from and written to the domain's users, tokens and orgs.
+/// The caller is the user the token belongs to: an unknown or revoked token, or none, is refused
+/// with 401, and a non-administrator asking for what an administrator does with 403. A token it
+/// makes has a secret from `rng`, of which the domain keeps the digest. Any request the plans
+/// send but this does not answer has no route.
+#[expect(clippy::wildcard_enum_match_arm, reason = "Check and Reconcile send a few requests; the rest are no route")]
+pub(crate) fn forgejo(
+    domain: &mut fake::Domain,
+    rng: &mut Rng,
+    request: &forgejo_request::Request,
+    auth: &Auth,
+) -> Reply {
+    use forgejo_request::Request;
+    let Auth::Token(secret) = auth else { return Reply::Status(401) };
+    let Some(id) = domain.token_user(secret.expose()) else { return Reply::Status(401) };
+    let Some(caller) = domain.user(id).cloned() else { return Reply::Status(401) };
+    match request {
+        Request::User => user_reply(&caller),
+        Request::UserOf { login } => match domain.user_named(login) {
+            Some(found) => user_reply(found),
+            None => Reply::Status(404),
+        },
+        Request::ApiSettings => {
+            Reply::Document(Box::new(forgejo_document::Document::ApiSettings(forgejo_document::ApiSettings {
+                max_response_items: MAX_ITEMS,
+                default_paging_num: DEFAULT_ITEMS,
+            })))
+        }
+        Request::Org { name } => match domain.org(name) {
+            Some(org) => org_reply(org),
+            None => Reply::Status(404),
+        },
+        Request::CreateUser { login, email, full_name, .. } if caller.admin => {
+            match users::user_full(domain, login, false, email, full_name) {
+                Ok(id) => match domain.user(id) {
+                    Some(made) => user_reply(made),
+                    None => Reply::Status(500),
+                },
+                Err(error) => refused(&error),
+            }
+        }
+        Request::Tokens { login, page } if caller.admin => {
+            let Some(owner) = domain.user_named(login) else { return Reply::Status(404) };
+            let size = page.limit.unwrap_or(DEFAULT_ITEMS).clamp(1, MAX_ITEMS);
+            let skip = usize_of(page.page.unwrap_or(1).max(1).saturating_sub(1)).saturating_mul(usize_of(size));
+            let mut rows = List::with_capacity(size);
+            for (id, name) in domain.tokens_of(owner.id).iter().skip(skip).take(usize_of(size)) {
+                rows.push(forgejo_document::Row::Token(token_document(*id, name, None))).expect("a page");
+            }
+            Reply::Rows(rows.into_boxed())
+        }
+        Request::CreateToken { login, name, .. } if caller.admin => {
+            let Some(owner) = id_of(domain, login) else { return Reply::Status(404) };
+            let mut random = [0_u8; 20];
+            fill(rng, &mut random);
+            let value = hex_bytes(&random);
+            if let Err(error) = users::token(domain, owner, name, &value) {
+                return refused(&error);
+            }
+            for (id, kept) in &domain.tokens_of(owner) {
+                if kept == name {
+                    let document = token_document(*id, name, Some(Secret::new(value)));
+                    return Reply::Document(Box::new(forgejo_document::Document::Token(document)));
+                }
+            }
+            Reply::Status(500)
+        }
+        Request::DeleteToken { login, id } if caller.admin => {
+            let Some(owner) = id_of(domain, login) else { return Reply::Status(404) };
+            for (held, name) in &domain.tokens_of(owner) {
+                if held == id {
+                    return match users::delete_token(domain, owner, name) {
+                        Ok(()) => Reply::Empty,
+                        Err(error) => refused(&error),
+                    };
+                }
+            }
+            Reply::Status(404)
+        }
+        Request::CreateOrg { person, name } if caller.admin => {
+            let Some(owner) = id_of(domain, person) else { return Reply::Status(404) };
+            match users::org(domain, name, owner) {
+                Ok(_) => match domain.org(name) {
+                    Some(made) => org_reply(made),
+                    None => Reply::Status(500),
+                },
+                Err(error) => refused(&error),
+            }
+        }
+        Request::CreateUser { .. }
+        | Request::Tokens { .. }
+        | Request::CreateToken { .. }
+        | Request::DeleteToken { .. }
+        | Request::CreateOrg { .. } => Reply::Status(403),
+        _ => Reply::Status(404),
+    }
+}
+
+fn user_reply(user: &users::User) -> Reply {
+    Reply::Document(Box::new(forgejo_document::Document::User(forgejo_document::User {
+        id: user.id,
+        login: user.login.clone(),
+        is_admin: user.admin,
+        full_name: user.full_name.clone(),
+    })))
+}
+
+fn org_reply(org: &users::Org) -> Reply {
+    Reply::Document(Box::new(forgejo_document::Document::Org(forgejo_document::Org {
+        id: org.id,
+        name: org.name.clone(),
+    })))
+}
+
+fn token_document(id: u64, name: &[u8], value: Option<Secret>) -> forgejo_document::AccessToken {
+    forgejo_document::AccessToken { id, name: name.into(), scopes: Box::new([]), last_eight: Box::default(), value }
+}
+
+fn id_of(domain: &fake::Domain, login: &[u8]) -> Option<u64> {
+    let found = domain.user_named(login)?;
+    Some(found.id)
+}
+
+/// The status Forgejo gives a change the domain refused.
+#[expect(clippy::wildcard_enum_match_arm, reason = "the users' changes refuse with these three")]
+fn refused(error: &fake::api::Error) -> Reply {
+    match error {
+        fake::api::Error::Full => Reply::Status(503),
+        fake::api::Error::Exists | fake::api::Error::TooLarge => Reply::Status(422),
+        fake::api::Error::Missing(_) => Reply::Status(404),
+        _ => Reply::Status(500),
+    }
+}
+
+/// Fills `out` from the host's seeded random.
+pub(crate) fn fill(rng: &mut Rng, out: &mut [u8]) {
+    for chunk in out.chunks_mut(8) {
+        let drawn = rng.next_u64().to_le_bytes();
+        for (byte, from) in chunk.iter_mut().zip(drawn) {
+            *byte = from;
+        }
+    }
+}
+
+fn hex_bytes(random: &[u8]) -> Box<[u8]> {
+    let mut text = bytes::zeroed(random.len().saturating_mul(2));
+    for (pair, byte) in text.chunks_mut(2).zip(random) {
+        for (place, nibble) in pair.iter_mut().zip([byte.wrapping_shr(4), *byte]) {
+            *place = bytes::hex_digit(nibble);
+        }
+    }
+    text
 }
