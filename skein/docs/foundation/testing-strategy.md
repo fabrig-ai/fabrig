@@ -364,7 +364,7 @@ state machines, with a face for whichever layer sits just above it:
 skein's own tests use a minimal fake machine: a few files beneath a root,
 a program that echoes its input, one that exits with a given status, and
 one that never exits. It also supplies shared generic file/git mechanics
-in `skein-fake-checkout` (../design/testing/fakes/checkout.md). These kits know no service's
+in `skein-fake-checkout` (../design/testing/fakes/README.md). These kits know no service's
 policy or delivery lifecycle. A service's fake machine, its adapters and
 scenarios remain the service's.
 
