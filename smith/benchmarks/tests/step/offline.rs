@@ -2,14 +2,14 @@
 
 use skein_fake_machine::Item;
 use smith_bench::files::{Files, Kind};
-use smith_bench::testing::task::{stage_authored_design, validate_suite_with};
+use smith_bench::testing::task::{stage_authored_packages, validate_suite_with};
 use smith_bench::{self as bench, check_task};
 use smith_bench_fixtures::files::Tree;
 use std::os::unix::{ffi::OsStrExt, fs::PermissionsExt};
 use std::path::{Path, PathBuf};
 
-use crate::common::design;
 use crate::common::offline_recorded as recorded;
+use crate::common::packages;
 
 #[test]
 fn fixtures_freeze_their_seeds_and_keep_graders_outside_them() {
@@ -79,7 +79,7 @@ fn the_compare_suite_names_both_fixtures_and_both_agents() {
 }
 
 fn refuses(name: &str, key: &str, reason: &str) {
-    let error = check_task(&recorded(name), &design()).expect_err("recorded task must refuse");
+    let error = check_task(&recorded(name), &packages()).expect_err("recorded task must refuse");
     assert!(error.key.contains(key), "{error}");
     assert!(error.reason.contains(reason), "{error}");
 }
@@ -100,8 +100,8 @@ fn changed_seed_bytes_are_refused() {
     refuses("wrong-digest", "seed_sha256", "seed digest differs");
 }
 
-fn a_missing_design_section_is_refused() {
-    refuses("missing-guard", "guards[0]", "does not exist");
+fn a_guard_naming_no_smith_package_is_refused() {
+    refuses("missing-guard", "guards[0]", "guarded package does not exist: smith-missing");
 }
 
 fn a_benchmark_tree_in_a_seed_is_refused() {
@@ -138,7 +138,7 @@ fn invalid_recorded_manifests() {
     a_prompt_with_two_paragraphs_is_refused();
     a_prompt_at_the_terminal_line_bound_is_refused();
     changed_seed_bytes_are_refused();
-    a_missing_design_section_is_refused();
+    a_guard_naming_no_smith_package_is_refused();
     a_benchmark_tree_in_a_seed_is_refused();
     a_grader_file_in_a_seed_is_refused();
     a_reference_file_in_a_seed_is_refused();
@@ -250,7 +250,7 @@ max_output_bytes = 1024
 "#,
     );
     tree.write(Path::new("/tasks/task.toml"), manifest.as_bytes()).expect("manifest");
-    let tasks = bench::catalogue_with(&tree, Path::new("/tasks"), Path::new("/design")).expect("valid fixture");
+    let tasks = bench::catalogue_with(&tree, Path::new("/tasks"), &bench::Packages::default()).expect("valid fixture");
     let paths = ReplayPaths {
         guard: &Guard::new_with(&tree, Path::new("/home"), Path::new("/config"), Path::new("/state"), &[])
             .expect("guard"),
@@ -280,7 +280,40 @@ const COMPARISON_DOCUMENT: &str = include_str!("../../tasks/fixtures/01-backoff/
 fn check_comparison_document(document: &str) -> bench::Refusal {
     let file = Path::new("/task.toml");
     let tree = Tree::new(&[Item::file(b"task.toml", document.as_bytes())]);
-    bench::check_task_with(&tree, file, Path::new("/design")).expect_err("comparison document refuses")
+    bench::check_task_with(&tree, file, &bench::Packages::default()).expect_err("comparison document refuses")
+}
+
+#[test]
+fn smiths_packages_are_its_root_benchmarks_and_grouped_manifests() {
+    let manifest = |name: &str| format!("[package]\nname = \"{name}\"\n").into_bytes();
+    let tree = Tree::new(&[
+        Item::directory(b"smith"),
+        Item::file(b"smith/Cargo.toml", &manifest("smith")),
+        Item::directory(b"smith/benchmarks"),
+        Item::file(b"smith/benchmarks/Cargo.toml", &manifest("smith-bench")),
+        Item::directory(b"smith/benchmarks/tasks"),
+        Item::directory(b"smith/benchmarks/tasks/seed"),
+        Item::file(b"smith/benchmarks/tasks/seed/Cargo.toml", &manifest("seed")),
+        Item::directory(b"smith/crates"),
+        Item::directory(b"smith/crates/smith-domain"),
+        Item::file(b"smith/crates/smith-domain/Cargo.toml", &manifest("smith-domain")),
+        Item::directory(b"smith/crates/smith-domain/nested"),
+        Item::file(b"smith/crates/smith-domain/nested/Cargo.toml", &manifest("nested")),
+        Item::directory(b"smith/testing"),
+        Item::directory(b"smith/testing/smith-shapes"),
+        Item::file(b"smith/testing/smith-shapes/Cargo.toml", &manifest("smith-shapes")),
+        Item::directory(b"smith/tests"),
+        Item::directory(b"smith/tests/run"),
+        Item::file(b"smith/tests/run/Cargo.toml", &manifest("smith-run-world")),
+        Item::directory(b"smith/tests/notes"),
+        Item::directory(b"smith/docs"),
+        Item::directory(b"smith/docs/sample"),
+        Item::file(b"smith/docs/sample/Cargo.toml", &manifest("sample")),
+    ]);
+    let packages = bench::Packages::read_with(&tree, Path::new("/smith")).expect("smith's packages");
+    let expected: bench::Packages =
+        ["smith", "smith-bench", "smith-domain", "smith-shapes", "smith-run-world"].into_iter().collect();
+    assert_eq!(packages, expected);
 }
 
 #[test]
@@ -323,9 +356,9 @@ fn a_comparison_deadline_at_the_run_defaults_is_refused() {
 }
 
 pub(super) const BENCHMARK_TREE: &str = "/benchmarks";
-pub(super) const DESIGN_TREE: &str = "/docs/design";
+pub(super) const SMITH_TREE: &str = "/";
 
-/// Lay the package's task, pin and recording inputs, then make a design for the authored catalogue.
+/// Lay the package's task, pin and recording inputs, then a manifest for each package the authored catalogue guards.
 /// All harness reads below run against this scratch tree.
 pub(super) fn catalogue_tree(paths: &[&str]) -> Tree {
     let benchmark = crate::common::repository();
@@ -338,8 +371,8 @@ pub(super) fn catalogue_tree(paths: &[&str]) -> Tree {
         lay_input(&benchmark, path, &mut items);
     }
     let tree = Tree::new(&items);
-    stage_authored_design(&tree, &Path::new(BENCHMARK_TREE).join("tasks"), Path::new(DESIGN_TREE))
-        .expect("authored guard headings");
+    stage_authored_packages(&tree, &Path::new(BENCHMARK_TREE).join("tasks"), Path::new(SMITH_TREE))
+        .expect("authored guard packages");
     tree
 }
 
@@ -422,11 +455,10 @@ fn recorded_catalogues_and_results() {
         "benchmarks/tests/recorded/tasks/valid",
         "benchmarks/tests/recorded/suites/sample.toml",
         "benchmarks/tests/recorded/results/attempt.json",
-        "benchmarks/tests/recorded/design",
     ]);
     let root = Path::new(BENCHMARK_TREE);
     let recorded = root.join("tests/recorded");
-    let design = &recorded.join("design");
+    let packages = &packages();
     let bundles = recorded.join("bundles");
     let task_directory = recorded.join("tasks/repository-seed");
     let mut manifest =
@@ -434,7 +466,7 @@ fn recorded_catalogues_and_results() {
 
     assert_eq!(bench::check_bundle_with(&tree, &manifest, &bundles.join("none")), Ok(bench::BundleCheck::Absent));
     assert_eq!(bench::check_bundle_with(&tree, &manifest, &bundles), Ok(bench::BundleCheck::Matches));
-    let task = bench::check_task_with(&tree, &task_directory.join("task.toml"), design).expect("recorded task");
+    let task = bench::check_task_with(&tree, &task_directory.join("task.toml"), packages).expect("recorded task");
     let (source, digest) =
         bench::seed_source_with(&tree, &task, &task_directory, &bundles).expect("present repository seed");
     assert_eq!(source, bundles.join("tiny"));
@@ -463,7 +495,7 @@ fn recorded_catalogues_and_results() {
     let suite_file = recorded.join("suites/sample.toml");
     let suite = bench::read_suite_with(&tree, &suite_file).expect("recorded suite");
     let valid = recorded.join("tasks/valid");
-    let tasks = bench::catalogue_with(&tree, &valid, design).expect("recorded catalogue");
+    let tasks = bench::catalogue_with(&tree, &valid, packages).expect("recorded catalogue");
     let agents = root.join("agents");
     let models = bench::read_model_tiers_with(&tree, &agents.join("models.toml")).expect("committed models");
     assert_eq!(
@@ -473,7 +505,7 @@ fn recorded_catalogues_and_results() {
         .expect("references resolve"),
         ["probes/recorded"]
     );
-    assert_eq!(bench::check_tree_with(&tree, &valid, design).expect("valid frozen task"), 1);
+    assert_eq!(bench::check_tree_with(&tree, &valid, packages).expect("valid frozen task"), 1);
 
     recorded_result_round_trips(&tree, &recorded.join("results/attempt.json"));
 }

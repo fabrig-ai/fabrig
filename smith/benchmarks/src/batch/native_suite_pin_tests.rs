@@ -54,19 +54,18 @@ fn native_built_suite_pin_verifies_full_arm_commit_and_binary() {
         ..crate::fixture::request::request(task_file, identity)
     };
     let suite_file = root.join("suites/calibrate.toml");
-    let design = scratch.path().join("design");
-    crate::testing::task::stage_authored_design(&crate::files::Native, &root.join("tasks"), &design)
-        .expect("authored guard headings");
-    let valid = check_requests(root, &design, &suite_file, &suite, std::slice::from_ref(&request));
+    let packages = crate::testing::task::authored_packages(&crate::files::Native, &root.join("tasks"))
+        .expect("authored guard packages");
+    let valid = check_requests(root, &packages, &suite_file, &suite, std::slice::from_ref(&request));
     // Do not execute or read credentials; this is the real admission seam.
     assert!(valid.is_ok(), "verified native commit must match built-arm pin: {valid:?}");
     request.identity.binary_sha256 = "0".repeat(64);
     assert_eq!(configuration_matches(&pin, &request), Ok(false), "changed binary identity refused by admission");
     request.identity.binary_sha256 = digest;
-    unknown_model_admission(root, &design, &mut request);
+    unknown_model_admission(root, &packages, &mut request);
 }
 
-fn unknown_model_admission(root: &Path, design: &Path, request: &mut Request) {
+fn unknown_model_admission(root: &Path, packages: &crate::Packages, request: &mut Request) {
     let suite_file = root.join("suites/probes.toml");
     let mut suite = probe_suite(&suite_file, "probes/failures/unknown-model", 1).expect("failure suite");
     suite.tasks = vec!["probes/failures/unknown-model".into()];
@@ -80,8 +79,8 @@ fn unknown_model_admission(root: &Path, design: &Path, request: &mut Request) {
     request.identity.task_version = task.version;
     request.identity.seed_sha256 = task.seed_sha256;
     // The closed admission seam refuses a tier-labelled secret override.
-    assert!(check_requests(root, design, &suite_file, &suite, std::slice::from_ref(request)).is_err());
+    assert!(check_requests(root, packages, &suite_file, &suite, std::slice::from_ref(request)).is_err());
     request.identity.model.requested_model = "codex/smith-bench-nonexistent-model-2026-10-11".into();
-    let valid = check_requests(root, design, &suite_file, &suite, std::slice::from_ref(request));
+    let valid = check_requests(root, packages, &suite_file, &suite, std::slice::from_ref(request));
     assert!(valid.is_ok(), "truthful authored provider rejection identity admitted: {valid:?}");
 }

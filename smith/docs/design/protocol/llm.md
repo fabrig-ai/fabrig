@@ -523,26 +523,8 @@ program backend sends none of these messages, keeping its own history
   `llm/admission.md`), and this layer refuses one of its own where it
   cannot build the request. Each of its own is a cause too, named as
   skein's are: lowercase ASCII letters and hyphens, at most 24 bytes,
-  and none of skein's names:
-
-  | Name | Refused when |
-  | --- | --- |
-  | `choice-not-served` | the completion's chosen tool is not among those served |
-  | `tool-name` | two tools are served under one name |
-  | `host-schema` | a host tool's schema is not a plain object (section 3) |
-  | `not-object` | a schema or an input is not a JSON object |
-  | `deliver-contract` | `deliver` is offered without its contract |
-  | `failed-write` | a failed write's feedback has no call before it to follow |
-  | `feedback` | a result's error flag is not its feedback's |
-  | `result-replay` | a tool's result carries a provider's replay (unsupported) |
-  | `read-line` | a read is rendered from line zero |
-  | `guard` | the guard's start is past the messages, or its sizes out of order |
-  | `observation` | an observed count is past the history |
-  | `fixed-schema` | the fixed empty schema is refused |
-  | `completion-result` | a completion holds a tool's result |
-  | `unknown-endpoint` | the call names an endpoint the connection does not hold |
-  | `owner` | the call's owner is already calling |
-  | `grant` | the call's grant cannot be used: out of bounds, stale, full or of another scheme |
+  and none of skein's names. The names, in `Refusal`'s order, and when
+  each is refused live in `smith/crates/smith-protocol-llm/refusals.txt`.
 
   Where it meets one of skein's rules itself (a zero output ceiling, a
   schema JSON cannot spell) it gives skein's cause, `output` or `text`.

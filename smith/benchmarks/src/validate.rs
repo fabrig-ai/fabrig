@@ -32,15 +32,15 @@ impl Validation {
 
 /// Check the credentials probe against accepted, unchanged and refused pair controls.
 /// No login or provider is used by these controls.
-pub fn credentials(tasks: &Path, design: &Path) -> Result<(), Fault> {
+pub fn credentials(tasks: &Path, packages: &crate::Packages) -> Result<(), Fault> {
     let file = tasks.join("probes/credentials/task.toml");
-    let task = crate::check_task(&file, design)?;
+    let task = crate::check_task(&file, packages)?;
     crate::batch::validate_credentials(&task)
 }
 
 /// Run named graded tasks, or every graded task, in private command homes.
-pub fn validate(tasks: &Path, design: &Path, names: &[String]) -> Result<Vec<Validation>, Fault> {
-    let catalogue = crate::catalogue(tasks, design)?;
+pub fn validate(tasks: &Path, packages: &crate::Packages, names: &[String]) -> Result<Vec<Validation>, Fault> {
+    let catalogue = crate::catalogue(tasks, packages)?;
     let guard = Guard::from_environment()?;
     let machine = Machine::from_environment()?;
     let state = crate::arm::state_root(&guard)?;

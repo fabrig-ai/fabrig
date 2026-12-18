@@ -225,17 +225,9 @@ account = "claude-alice"      # the endpoint's account, when its provider has se
 - **An older local chat is refused before Store mutation,** with exit 1,
   whether interactive or headless, including /resume. The named chat lives
   under the workspace's `chats` tree in smith's state directory (1.1).
-  A missing layout record says:
-
-> Chat `<chat>` was kept by an older build of smith, from before chats recorded their layouts, and this start has changed nothing in its directory. Before the first release a chat is not translated, so every start refuses this one until it is moved. To start afresh, stop each smith using it, move its directory under smith's state directory aside, whole, and start again: nothing is deleted, and the next start makes a new, empty chat, without this chat's history or its deliveries' answers.
-
-A different store layout says:
-
-> Chat `<chat>` was kept by an older build of smith, whose records' layout differs from this build's, and this start has changed nothing in its directory. Before the first release a chat is not translated, so every start refuses this one until it is moved. To start afresh, stop each smith using it, move its directory under smith's state directory aside, whole, and start again: nothing is deleted, and the next start makes a new, empty chat, without this chat's history or its deliveries' answers.
-
-A different transcript layout says:
-
-> Chat `<chat>` was kept by an older build of smith, whose turns' layout differs from this build's, and this start has changed nothing in its directory. Before the first release a chat is not translated, so every start refuses this one until it is moved. To start afresh, stop each smith using it, move its directory under smith's state directory aside, whole, and start again: nothing is deleted, and the next start makes a new, empty chat, without this chat's history or its deliveries' answers.
+  Its words, for a missing layout record, a different store layout and a
+  different transcript layout, live in
+  `smith/crates/smith-local-protocol/older-chats.txt`.
 
 Earlier startup may already prepare credentials, make directories, generate
 child configuration and open traces outside the Store. An operator-configured

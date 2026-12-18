@@ -10,9 +10,6 @@ temper/crates/temper-client-tools/formats/**/*.md
 temper/crates/temper-config-shell/formats/**/*.md
 temper/crates/temper-protocol-temper-dir/formats/**/*.md
 jig/crates/jig-protocol-store/refusals.md
-smith/docs/design/**
-smith/docs/design/protocol/llm.md smith-protocol-llm::refusal_design
-smith/docs/design/shell/settings.md smith-local-protocol::older_store_design
 smith/crates/smith-agent-shell/README.md
 smith/benchmarks/README.md
 smith/benchmarks/tasks/**

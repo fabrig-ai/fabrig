@@ -26,11 +26,9 @@ pub fn calibration(task: &smith_bench::Task) -> smith_bench::Calibration {
 #[must_use]
 pub fn task(root: &Path, name: &str) -> smith_bench::Task {
     let directory = root.join("tasks").join(name);
-    let scratch = skein_scratch::Scratch::new("bench-design");
-    let design = scratch.path().join("design");
-    smith_bench::testing::task::stage_authored_design(&smith_bench::files::Native, &directory, &design)
-        .expect("authored guard headings");
-    smith_bench::check_task(&directory.join("task.toml"), &design).expect("authored task and frozen seed")
+    let packages = smith_bench::testing::task::authored_packages(&smith_bench::files::Native, &directory)
+        .expect("authored guard packages");
+    smith_bench::check_task(&directory.join("task.toml"), &packages).expect("authored task and frozen seed")
 }
 
 #[must_use]
@@ -50,9 +48,10 @@ pub use crate::json;
 mod tool;
 pub use tool::tool_pair;
 
+/// The smith packages the recorded tasks guard.
 #[must_use]
-pub fn design(root: &Path) -> PathBuf {
-    root.join("tests/recorded/design")
+pub fn packages() -> smith_bench::Packages {
+    ["smith-bench"].into_iter().collect()
 }
 
 #[must_use]
