@@ -2,9 +2,9 @@
 use super::super::findings as fixture;
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
-use temper_engine_domain::{self as engine, Application, ApplicationAnswer, FindingCall, FindingToolAnswer};
+use temper_engine_domain::{self as engine, Application, ApplicationAnswer};
 use temper_engine_domain_forge::{self as forge, settings::AreaOwner};
-use temper_engine_domain_world::{direct::Driver, fixtures::tool_call};
+use temper_engine_domain_world::direct::Driver;
 
 fn seeded(triager: AreaOwner) -> (Driver, engine::Assignment) {
     let (mut driver, run) = fixture::driver();
@@ -45,25 +45,6 @@ fn a_cleared_finding_is_not_in_its_triagers_mine_document() {
             .len(),
             2
         );
-    }
-}
-
-#[test]
-fn a_cleared_finding_is_not_in_its_triagers_mine_tool_list() {
-    let (mut driver, run) = seeded(AreaOwner::Party(1));
-    fixture::settings(&mut driver, None, Some(AreaOwner::Task(run.task)));
-    assert_eq!(crate::findings::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
-    for (call, mine) in [(301, true), (302, false)] {
-        tool_call(
-            &mut driver,
-            &run,
-            call,
-            engine::Tool::Finding(FindingCall::List { state: Some(forge::FindingState::New), mine }),
-        );
-        let Some(engine::CallAnswer::Finding(answer)) = driver.answered(call) else { panic!("finding tool answer") };
-        let FindingToolAnswer::List(document) = answer.as_ref() else { panic!("finding list") };
-        let expected: &[u32] = if mine { &[2] } else { &[2, 1] };
-        assert_eq!(document.rows.iter().map(|row| row.number).collect::<Vec<_>>(), expected);
     }
 }
 

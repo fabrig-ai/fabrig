@@ -26,6 +26,7 @@ mod ci;
 mod close;
 mod conflict;
 mod direct;
+mod findings;
 mod forgejo;
 mod github;
 mod goals;
@@ -47,6 +48,7 @@ mod written;
 
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
 pub use close::deploy_closing;
+pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use github::{App, Browser, ForgeView};
 pub use identity::Awaiting;
 pub use jig_domain_contract::settings::Budgets;

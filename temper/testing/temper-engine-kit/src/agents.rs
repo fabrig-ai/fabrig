@@ -89,6 +89,7 @@ impl D {
                         words: b"approved".as_slice().into(),
                     },
                 ),
+                b"triager" => self.triage(&run),
                 b"chat" => self
                     .finish(&run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() }),
                 other => panic!(

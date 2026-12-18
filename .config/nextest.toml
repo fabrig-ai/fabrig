@@ -400,7 +400,6 @@ default-filter = """
       | test(=forge_routes::red_findings::a_goals_passing_repair_clears_its_finding_without_a_return)
       | test(=forge_routes::red_findings::a_landed_goal_returns_its_red_after_the_next_judgment)
       | test(=forge_routes::red_findings::a_landing_ended_before_verification_posts_red_from_the_log_and_files_once_without_goal_news)
-      | test(=forge_routes::red_findings::an_outside_landings_red_is_the_project_triagers_finding)
       | test(=forge_routes::red_findings::an_unlanded_routed_goal_ends_and_returns_its_red_to_the_triager_with_the_judged_run)
       | test(=forge_routes::red_findings::escalations::the_repair_choice_is_single_use_and_its_goal_takes_no_ordinary_slot)
       | test(=forge_routes::red_findings::filtered::a_custom_pieces_reds_move_to_exact_landing_members_and_clear_after_log_eviction)

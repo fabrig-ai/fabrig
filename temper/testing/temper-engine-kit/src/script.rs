@@ -53,6 +53,8 @@ pub enum Act {
     /// A chat's run delivers its copy by the exit `way`, titled `title`: it commits the files the chat was asked
     /// (`Ask::file`, or `Act::Deliver` before it), offers them, and parks.
     Offer { way: &'static str, title: &'static str },
+    /// The standing triager names a repair of these findings, by their numbers ("1", "2"), and parks.
+    Repair(&'static [&'static str]),
 }
 
 /// A question a scripted run asked.
@@ -194,6 +196,7 @@ impl D {
             Act::NoChange(words) => {
                 self.finish(run, tasks::TaskResult::NoChange { raised: Box::new([]), words: words.as_bytes().into() });
             }
+            Act::Repair(ids) => self.name_repair(run, ids),
             Act::Leave => unreachable!("a merge job's act is never taken by a run"),
         }
         true
