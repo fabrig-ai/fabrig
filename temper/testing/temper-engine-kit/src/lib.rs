@@ -49,6 +49,7 @@ mod plans;
 mod questions;
 mod rules;
 mod script;
+mod starts;
 mod status;
 mod steering;
 mod tiers;
@@ -74,6 +75,7 @@ pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::{Permission, Pull};
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
+pub use starts::deploy_staged;
 pub use status::Status;
 pub use steering::{Started, Steer, Steered};
 pub use temper_engine_domain_forge::{
