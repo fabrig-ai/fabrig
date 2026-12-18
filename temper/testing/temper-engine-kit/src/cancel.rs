@@ -6,12 +6,19 @@ use jig_domain_tasks as tasks;
 use temper_engine_domain::{self as engine, Key, Record};
 
 impl D {
-    /// The person cancels the task, as the page's Cancel does. Its run, if one is running, stops as the worker
-    /// stops it: the run answers parked. Nothing else moves until the deployment goes on.
+    /// The person cancels the task, as the page's Cancel does. Its runs, and those of the tasks below it, that
+    /// are running stop as the worker stops them: each answers parked. Nothing else moves until the deployment
+    /// goes on.
     pub fn cancel(&mut self, task: u64) {
-        let run = self.running(task);
+        let mut below = vec![task];
+        let mut next = 0;
+        while let Some(&one) = below.get(next) {
+            below.extend(self.children(one));
+            next += 1;
+        }
+        let runs: Vec<_> = below.into_iter().filter_map(|one| self.running(one)).collect();
         self.act_on(task, Op::Cancel { task, reason: b"stop this work".as_slice().into(), grace: None });
-        if let Some(run) = run {
+        for run in runs {
             let event = self.world.protocol.answer(
                 crate::CHANNEL,
                 run.task,

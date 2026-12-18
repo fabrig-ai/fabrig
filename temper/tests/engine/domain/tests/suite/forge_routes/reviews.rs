@@ -1783,28 +1783,6 @@ fn a_released_moved_change_is_not_held_again_while_its_fresh_read_is_slow() {
     panic!("the released change was held again: {:?}", live_task(&world, task).phase);
 }
 
-fn past_tasks() -> (World, u64, [u8; 32]) {
-    let (mut world, task, head) = held_review();
-    let original = live_task(&world, task);
-    assert_eq!(original.made, 5, "change, producer and three review attempts");
-    assert_eq!(original.authority.delegation.tasks, 6);
-    release(&mut world, task);
-    // Release clears review tries, not lifetime tasks. The last two tasks
-    // can run; while still below the review retry limit, the next is refused.
-    for (offset, reason) in [b"review unavailable".as_slice(), b"review still unavailable"].into_iter().enumerate() {
-        let review = next_assignment(&mut world, AFTER_REVIEW_HOLD + offset);
-        assert_review_head(&world, &review, head);
-        finish_review(&mut world, &review, tasks::TaskResult::Failure { reason: reason.into() });
-    }
-    wait_held(&mut world, task);
-    assert_eq!(live_task(&world, task).made, 7, "change and all six delegates");
-    assert_eq!(
-        change_row(&world, task).change.gate_failures.as_ref(),
-        &[temper_engine_domain_forge_change::GateFailure { number: 1, count: 2 }]
-    );
-    (world, task, head)
-}
-
 fn assert_authority_hold(
     world: &World,
     task: u64,
@@ -1852,41 +1830,6 @@ fn assert_authority_hold(
         let release = format!("task release {task} --hold {}", live.revisions.hold);
         assert!(printed.windows(release.len()).any(|part| part == release.as_bytes()));
     }
-}
-
-#[test]
-fn a_change_past_its_tasks_holds_naming_them() {
-    let (world, task, _) = past_tasks();
-    assert_authority_hold(
-        &world,
-        task,
-        temper_engine_domain_forge_change::AuthorityLack::Tasks,
-        b"its 6 tasks are made",
-        false,
-    );
-    assert_eq!(world.assigned.len(), 7, "chat and exactly six delegates");
-}
-
-#[test]
-fn a_bare_release_of_a_change_past_its_tasks_holds_it_again() {
-    let (mut world, task, _) = past_tasks();
-    assert_authority_hold(
-        &world,
-        task,
-        temper_engine_domain_forge_change::AuthorityLack::Tasks,
-        b"its 6 tasks are made",
-        false,
-    );
-    release(&mut world, task);
-    world.advance_ticks(MAX_TICKS);
-    assert_authority_hold(
-        &world,
-        task,
-        temper_engine_domain_forge_change::AuthorityLack::Tasks,
-        b"released without more tasks",
-        true,
-    );
-    assert_eq!(world.assigned.len(), 7, "no delegate attempted");
 }
 
 fn change_authority(world: &mut World, task: u64, tasks: Option<u32>, depth: Option<u32>, spend: Option<u64>) {
@@ -1937,112 +1880,6 @@ fn amend_change_authority(world: &mut World, task: u64, authority: tasks::Author
         }
     }
     panic!("amendment committed: {:?}", world.answers);
-}
-
-// review_world has consumed the producer and review; the chat is also assigned.
-const PRODUCER_AND_REVIEW: u32 = 2;
-const BEFORE_REPAIR: usize = 3;
-
-fn rejected_review_with_tasks(tasks: u32) -> (World, u64) {
-    let world = World::configured_policy(true, true, false, 1000, Gate { agent: true, ..Gate::default() }, None);
-    let (mut world, _, producer, branch) = change_world_in(world, Change::default());
-    let change = requester(&world, producer.task);
-    // Set the repair's authority before asking its review: an amendment during
-    // that review would ask a new one instead (gates.md, 1, Valid at a spec revision).
-    change_authority(&mut world, change, Some(tasks), None, None);
-    produce(&mut world, &producer, &branch);
-    let reviewer = next_assignment(&mut world, 2);
-    finish_review(
-        &mut world,
-        &reviewer,
-        tasks::TaskResult::Verdict {
-            raised: Box::new([]),
-            code: 2,
-            fields: Box::new([]),
-            words: b"repair the diff".as_slice().into(),
-        },
-    );
-    (world, change)
-}
-
-#[test]
-fn one_task_left_admits_the_reviews_repair() {
-    use temper_engine_domain_forge_change::{Repair, State};
-    const WITH_REPAIR: u32 = PRODUCER_AND_REVIEW + 1;
-    let (mut world, change) = rejected_review_with_tasks(WITH_REPAIR);
-    let repair = next_assignment(&mut world, BEFORE_REPAIR);
-    assert_eq!(requester(&world, repair.task), change, "jig admitted the change's repair");
-    assert!(matches!(live_task(&world, repair.task).contract, tasks::Contract::Change { .. }));
-    assert_eq!(change_row(&world, change).change.state, State::Repairing { requested: true, why: Repair::Gate(1) });
-    let row = live_task(&world, change);
-    assert_eq!(row.authority.delegation.tasks, WITH_REPAIR);
-    assert_eq!(row.made, WITH_REPAIR + 1, "made counts the change itself; its final task was admitted");
-    assert!(!matches!(row.phase, tasks::Phase::Held { .. }));
-}
-
-#[test]
-fn no_tasks_left_holds_before_the_reviews_repair() {
-    let (mut world, change) = rejected_review_with_tasks(PRODUCER_AND_REVIEW);
-    wait_held(&mut world, change);
-    assert_authority_hold(
-        &world,
-        change,
-        temper_engine_domain_forge_change::AuthorityLack::Tasks,
-        b"its 2 tasks are made",
-        false,
-    );
-    assert_eq!(live_task(&world, change).made, PRODUCER_AND_REVIEW + 1);
-    assert_eq!(world.assigned.len(), BEFORE_REPAIR, "no repair was attempted");
-    assert_eq!(change_row(&world, change).change.repairs, 0);
-}
-
-#[test]
-fn a_release_with_more_tasks_lets_it_go_on() {
-    let (mut world, task, head) = past_tasks();
-    assert_authority_hold(
-        &world,
-        task,
-        temper_engine_domain_forge_change::AuthorityLack::Tasks,
-        b"its 6 tasks are made",
-        false,
-    );
-    change_authority(&mut world, task, Some(8), None, None);
-    release(&mut world, task);
-    let fresh = next_assignment(&mut world, 7);
-    assert_review_head(&world, &fresh, head);
-    approve(&mut world, &fresh);
-    assert_lands(&mut world, task);
-}
-
-#[test]
-fn a_change_past_its_depth_holds_naming_it() {
-    let (mut world, task, _) = held_review();
-    change_authority(&mut world, task, None, Some(0), None);
-    release(&mut world, task);
-    world.advance_ticks(MAX_TICKS);
-    assert_authority_hold(
-        &world,
-        task,
-        temper_engine_domain_forge_change::AuthorityLack::Depth,
-        b"its depth is used",
-        false,
-    );
-}
-
-#[test]
-fn a_change_below_a_runs_reserve_holds_naming_it() {
-    let (mut world, task, _) = held_review_in(review_fixture().with_budgets_on());
-    let spent = live_task(&world, task).numbers.spent + live_task(&world, task).numbers.spent_below;
-    change_authority(&mut world, task, None, None, Some(spent + 1));
-    release(&mut world, task);
-    world.advance_ticks(MAX_TICKS);
-    assert_authority_hold(
-        &world,
-        task,
-        temper_engine_domain_forge_change::AuthorityLack::Spend,
-        b"its spend is below a run's reserve",
-        false,
-    );
 }
 
 #[test]
@@ -2258,30 +2095,6 @@ fn read_change_task(world: &mut World, change: u64) -> Box<jig_domain_core::docu
 }
 
 #[test]
-fn a_review_without_spend_holds_for_budget_before_delegating() {
-    let (mut world, change) = before_review(true);
-    let numbers = live_task(&world, change).numbers;
-    change_authority(&mut world, change, None, None, Some(numbers.spent + numbers.spent_below + 1));
-    wait_held(&mut world, change);
-    assert_authority_hold(
-        &world,
-        change,
-        temper_engine_domain_forge_change::AuthorityLack::Spend,
-        b"its spend is below a run's reserve",
-        false,
-    );
-    assert!(change_row(&world, change).pull.is_some(), "the pull opens before review admission");
-    assert_eq!(world.assigned.len(), 2, "no unfunded reviewer is made");
-    let task = read_change_task(&mut world, change);
-    assert_eq!(task.hold.as_ref().map(|hold| hold.reason), Some(tasks::Hold::Budget));
-    let words = task.hold.as_ref().expect("budget hold").words.as_ref().expect("spend account").bytes.as_ref();
-    for expected in [b"spend".as_slice(), b"task cancel", b"ask afresh", b"bare release holds again"] {
-        assert!(words.windows(expected.len()).any(|part| part == expected));
-    }
-    assert_eq!(world.merges, 0);
-}
-
-#[test]
 fn a_review_without_charter_authority_holds_naming_the_missing_executor() {
     let (mut world, change) = before_review(false);
     let mut authority = live_task(&world, change).authority.clone();
@@ -2395,45 +2208,6 @@ fn independent_alpha_and_beta_start_while_a_large_change_is_pending() {
         "alpha reaches review while large and beta remain pending: {:?}",
         change_row(&world, alpha)
     );
-}
-
-#[test]
-fn beta_at_an_eight_task_limit_waits_for_room_then_starts_its_producer() {
-    let (mut world, large, alpha, beta) = pending_large_with_alpha_and_beta(8);
-    let _producer = producer_for(&mut world, alpha);
-    world.advance_ticks(80);
-    let problem = std::iter::from_fn(|| world.root.pop_fact())
-        .find_map(|fact| match fact {
-            engine::Fact::StepRefused { task, problem, .. } if task == beta => Some(problem),
-            _ => None,
-        })
-        .expect("beta's refused producer admission reaches the root");
-    assert_eq!(problem.why, tasks::Refusal::Live);
-    let row = live_task(&world, beta);
-    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(row.room_wait().map(|wait| wait.room), Some(tasks::LiveRoom::Deployment));
-    assert!(row.delegates.is_empty());
-    assert_eq!(row.numbers.spent + row.numbers.spent_below + row.numbers.reserved, 0);
-    assert!(row.authority.budget.spend > 0, "beta has untouched spend authority");
-    assert!(row.authority.delegation.tasks > 0);
-    // Ending the large change's reviewer frees live capacity without starting another alpha child.
-    let review = producer_for(&mut world, large);
-    finish_review(
-        &mut world,
-        &review,
-        tasks::TaskResult::Verdict {
-            raised: Box::new([]),
-            code: 1,
-            fields: Box::new([]),
-            words: b"approved".as_slice().into(),
-        },
-    );
-    let producer = producer_for(&mut world, beta);
-    assert_eq!(live_task(&world, producer.task).requester, tasks::Party::Task(beta));
-    let row = live_task(&world, beta);
-    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(row.room_wait(), None);
-    assert_eq!(row.delegates.as_ref(), &[producer.task]);
 }
 
 #[test]

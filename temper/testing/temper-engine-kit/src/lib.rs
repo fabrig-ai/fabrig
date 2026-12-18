@@ -34,6 +34,7 @@ mod local;
 mod making;
 mod palette;
 mod questions;
+mod reviews;
 mod script;
 mod tiers;
 mod words;
@@ -49,6 +50,7 @@ pub use local::LOCAL;
 pub use making::{MakeAsk, Making};
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::{Permission, Pull};
+pub use reviews::Allow;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
 pub use temper_engine_domain_forge::{
