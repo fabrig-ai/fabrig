@@ -7445,11 +7445,14 @@ name = "temper-engine-domain-forge-setup"
 version = "0.1.1"
 dependencies = [
  "skein-forge",
+ "skein-forge-connection",
  "skein-forge-setup",
+ "skein-io",
  "skein-lib",
  "temper-engine-domain-boundary",
  "temper-engine-domain-forge-vocabulary",
  "temper-protocol-records",
+ "temper-protocol-records-forge",
 ]
 
 [[package]]

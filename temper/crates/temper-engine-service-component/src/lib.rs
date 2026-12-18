@@ -172,13 +172,7 @@ pub enum SetupPlan {
     Adopt,
 }
 /// Closed file refusals carry no file contents.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum HandoverUnread {
-    NotAFile,
-    TooLarge,
-    Unsafe(skein_io::file::Unsafe),
-    Kernel(i32),
-}
+pub use temper_engine_domain_forge_setup::local::Unread as HandoverUnread;
 #[derive(Debug)]
 pub struct HandoverRead {
     pub forge: u16,

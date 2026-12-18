@@ -490,7 +490,7 @@ fn a_long_copy_holds_a_restart_and_adoptions() {
     lifecycle::advance(engine);
     assert_eq!(engine.setup.core.runs().len(), WRITERS);
     assert_eq!(engine.setup.core.runs().get(&token).unwrap().kind, Kind::Making);
-    assert!(engine.setup.lifecycle.local(FORGE).unwrap().pending, "restart and reconcile stay pending");
+    assert!(engine.setup.core.local(FORGE).unwrap().pending, "restart and reconcile stay pending");
     assert!(engine.setup.lifecycle.adoptions.contains_key(&FORGE));
     assert!(lifecycle::take_read(engine).is_none(), "the restart cannot read its handover beside a copy");
     assert!(!engine.setup.lifecycle_ready(engine), "pending work sleeps until the copy ends");
@@ -588,7 +588,7 @@ fn a_handover_answer_waits_while_a_row_runs() {
     lifecycle::read(engine, FORGE, read.run, Ok(None));
     lifecycle::advance(engine);
     assert_eq!(engine.setup.core.runs().get(&token).unwrap().kind, Kind::Making);
-    let lifecycle::FileStep::Read(Ok(None)) = engine.setup.lifecycle.local(FORGE).unwrap().file else {
+    let FileStep::Read(Ok(None)) = engine.setup.core.local(FORGE).unwrap().file else {
         panic!("the handover answer waits for the copy");
     };
     assert!(!engine.setup.lifecycle_ready(engine), "the handover answer sleeps until the copy ends");

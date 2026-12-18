@@ -91,12 +91,14 @@ impl Layer {
                 local.path =
                     temper_forge_setup::place::Place { directory: setup.entry.directory.clone(), user: Box::new([]) }
                         .path(temper_forge_setup::place::File::AdminToken);
-                local.handover = setup.handover.clone();
-                if let temper_forge_setup::setup::Mode::Fake(_) = setup.entry.mode {
-                    local.trigger = lifecycle::Trigger::Start;
-                }
                 if let temper_forge_setup::setup::Mode::Fake(fake) = &setup.entry.mode {
                     local.repositories = skein_lib::len_u64(fake.repositories.len());
+                }
+            }
+            if let Some(start) = self.core.local_mut(setup.entry.forge) {
+                start.handover = setup.handover.clone();
+                if let temper_forge_setup::setup::Mode::Fake(_) = setup.entry.mode {
+                    start.trigger = temper_engine_domain_forge_setup::local::Trigger::Start;
                 }
             }
         }

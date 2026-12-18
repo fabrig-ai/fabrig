@@ -313,7 +313,7 @@ fn configured_with(script: bool) -> crate::Service {
         fixtures::configured_prepared_with_store(config, &fixtures::seeds(), None, endpoints, Some(256), Some(store))
             .unwrap();
     service.engine.as_mut().unwrap().box_link = crate::route::box_link::Link::new(256, true);
-    service.engine.as_mut().unwrap().setup.lifecycle.local_mut(1).unwrap().pending = false;
+    service.engine.as_mut().unwrap().setup.core.local_mut(1).unwrap().pending = false;
     // Bind is covered independently by setup_bound_webhook; use the checked configured listener.
     service.engine.as_mut().unwrap().setup.waiting_for_webhooks = false;
     if script {

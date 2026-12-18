@@ -5,6 +5,8 @@ use skein_forge_setup::reconcile;
 use skein_lib::{List, Queue, Rng};
 use temper_engine_domain_forge as domain;
 use temper_engine_domain_forge_setup::installations::{Change, Told};
+use temper_engine_domain_forge_setup::local::{self, FileStep};
+use temper_engine_domain_forge_setup::setup::Event;
 use temper_protocol_records as records;
 use temper_protocol_records_forge as forge_records;
 
@@ -1064,7 +1066,7 @@ fn restore_local_with_file(service: &mut crate::Service, absent: bool) {
     // until service admission opens, then give its real setup streams to Face.
     // domain/root-restart.md, 1.1 holds effects through the durable mark; the service pass
     // publishes the held sign-in link after observing decisions open.
-    let pending = match service.engine.as_mut().unwrap().setup.lifecycle.local_mut(1) {
+    let pending = match service.engine.as_mut().unwrap().setup.core.local_mut(1) {
         Some(local) => {
             let pending = local.pending;
             local.pending = false;
@@ -1077,7 +1079,7 @@ fn restore_local_with_file(service: &mut crate::Service, absent: bool) {
         let engine = service.engine.as_mut().unwrap();
         if engine.domain.ready() && engine.clients.starting.is_none() {
             if let Some(pending) = pending {
-                engine.setup.lifecycle.local_mut(1).unwrap().pending = pending;
+                engine.setup.core.local_mut(1).unwrap().pending = pending;
             }
             crate::engine::iterate(engine, Time::from_nanos(1), Wall::from_nanos(1));
             advance(engine);
@@ -1143,10 +1145,10 @@ fn kept_local_records_wait_for_restore_done_and_origin_before_connecting_as_the_
             "a second restore iterate changes no local setup work"
         );
         // A completed walk is never repeated, including for an already stopped local start.
-        engine.setup.lifecycle.local_mut(1).unwrap().restored = false;
+        engine.setup.core.local_mut(1).unwrap().restored = false;
         lifecycle::restored(engine);
-        assert!(!engine.setup.lifecycle.local(1).unwrap().restored);
-        engine.setup.lifecycle.local_mut(1).unwrap().restored = true;
+        assert!(!engine.setup.core.local(1).unwrap().restored);
+        engine.setup.core.local_mut(1).unwrap().restored = true;
         // The reconcile's plan (skein-forge-setup's Reconcile) reads the kept admin token and ends with the
         // given person it found: present, gone, or none asked of a fake forge.
         let (run, plan) = Plays::next(&mut service);
@@ -1555,8 +1557,7 @@ fn takeover_waits_for_kept_done_and_correlated_removal_before_restored_reconcile
     advance(service.engine.as_mut().unwrap());
     service.handover_removed(1, Token::new(0), Ok(()));
     advance(service.engine.as_mut().unwrap());
-    let lifecycle::FileStep::Removing { .. } = service.engine.as_ref().unwrap().setup.lifecycle.local(1).unwrap().file
-    else {
+    let FileStep::Removing { .. } = service.engine.as_ref().unwrap().setup.core.local(1).unwrap().file else {
         panic!("unrelated removal answers change nothing")
     };
     service.handover_removed(1, remove.run, Ok(()));
@@ -1633,7 +1634,7 @@ fn an_asked_forge_takes_its_handover_at_started_and_connects() {
     let mut service = local_service(config, local_store(false));
     Plays::script(&mut service);
     restore_local(&mut service);
-    assert!(!service.engine.as_ref().unwrap().setup.lifecycle.local(1).unwrap().pending);
+    assert!(!service.engine.as_ref().unwrap().setup.core.local(1).unwrap().pending);
     let engine = service.engine.as_ref().unwrap();
     assert!(
         told_local(engine, &domain::Connection::NotSetUp)
@@ -1766,7 +1767,7 @@ fn takeover_stops_missing_and_busy_keep_the_handover_and_isolate_the_forge() {
         }
         assert!(named, "fault {fault} has its typed failure");
         assert!(engine.forge.starts.is_empty());
-        assert!(engine.setup.lifecycle.local(1).unwrap().handover.is_none(), "stops discard the staged secret");
+        assert!(engine.setup.core.local(1).unwrap().handover.is_none(), "stops discard the staged secret");
         assert!(service.take_handover_removal().is_none(), "stops retain the file");
         other_progresses(&mut service);
     }
@@ -1850,9 +1851,7 @@ fn file_answers_wait_for_output_room_and_ignore_other_correlations() {
     let read = box_started(&mut service);
     service.handover_read(2, read.run, Ok(None));
     service.handover_read(1, Token::new(0), Ok(None));
-    let lifecycle::FileStep::Reading { sent: true, .. } =
-        service.engine.as_ref().unwrap().setup.lifecycle.local(1).unwrap().file
-    else {
+    let FileStep::Reading { .. } = service.engine.as_ref().unwrap().setup.core.local(1).unwrap().file else {
         panic!("unrelated read answers change nothing")
     };
     let engine = service.engine.as_mut().unwrap();
@@ -2328,7 +2327,7 @@ fn the_intent_comes_from_the_record_after_a_restart() {
             assert!(first.playground);
             assert!(first.sample);
             if mode == domain::Mode::Fake {
-                assert_eq!(local.trigger, lifecycle::Trigger::StartFake);
+                assert_eq!(engine.setup.core.local(2).unwrap().trigger, local::Trigger::StartFake);
             }
             load_records(engine);
             advance(engine);
@@ -2352,7 +2351,9 @@ fn the_intent_comes_from_the_record_after_a_restart() {
                     },
                 )
                 .unwrap();
-            lifecycle::kept(engine, Purpose::LocalOrigin(run));
+            coordinator::step(engine, Event::Done { run, outcome: reconcile::Outcome::Nothing });
+            // The coordinator's first keep is the Origin of the reconcile.
+            lifecycle::kept(engine, Purpose::Setup(1));
             let active = engine.setup.core.runs().first().unwrap().1;
             assert_eq!(active.kind, Kind::LocalCreate);
             let first = active.extra.first.as_ref().unwrap();
@@ -2623,7 +2624,7 @@ fn a_kept_fake_reads_at_start_then_waits_for_the_box_when_the_handover_is_absent
     load_records(engine);
     lifecycle::restored(engine);
     advance(engine);
-    assert!(!engine.setup.lifecycle.local(2).unwrap().pending);
+    assert!(!engine.setup.core.local(2).unwrap().pending);
     let read = lifecycle::take_read(engine).expect("startup checks for a present handover");
     assert_eq!(read.forge, 2);
     assert_eq!(read.path.as_ref(), b"/data/playground-2/admin_token");

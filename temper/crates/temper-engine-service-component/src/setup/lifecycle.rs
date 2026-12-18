@@ -15,9 +15,10 @@ use temper_protocol_worker_wire::v1::Record;
 
 use temper_engine_domain_forge_setup::github;
 use temper_engine_domain_forge_setup::installations::Change;
+use temper_engine_domain_forge_setup::local::Stop;
 pub(crate) use temper_engine_domain_forge_setup::runs::Intent;
 pub(super) use temper_engine_domain_forge_setup::runs::{Extra as RunExtra, Kind, kind};
-use temper_engine_domain_forge_setup::setup::{Event, Setup};
+use temper_engine_domain_forge_setup::setup::{Event, Plan, Setup};
 pub(super) type Run = temper_engine_domain_forge_setup::runs::Run<RunExtra>;
 pub(super) type Runs = temper_engine_domain_forge_setup::runs::Runs<RunExtra>;
 #[derive(Debug)]
@@ -32,68 +33,25 @@ pub(super) struct AdoptionFiles {
     pub(super) access: connection::Access,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Source {
-    Prepared,
-    Managed,
-}
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum IntentSource {
     Request,
     Record,
 }
-/// A restored forge's read after its reconcile (protocol/setup/owned.md, 5).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum ReadAgain {
-    No,
-    AfterReconcile,
-    Reading,
-}
+/// A local forge's configuration: the coordinator keeps its start, the routing the rest.
 #[derive(Debug)]
 pub(super) struct Local {
-    pub(super) source: Source,
     pub(crate) first: Option<Intent>,
     pub(super) first_source: IntentSource,
     pub(super) repositories: u64,
-    pub(super) pending: bool,
-    pub(super) restored: bool,
     pub(super) limits: skein_forge_setup::limits::Limits,
     pub(super) webhooks: bool,
     pub(super) bot_login: Box<[u8]>,
     pub(super) identity: crate::settings::Identity,
-    pub(super) handover: Option<Secret>,
     pub(super) path: Box<[u8]>,
-    pub(super) file: FileStep,
-    pub(super) read_again: ReadAgain,
-    pub(super) trigger: Trigger,
-}
-#[derive(PartialEq, Eq, Debug)]
-pub(super) enum Trigger {
-    Start,
-    StartAsked,
-    StartFake,
-    Asked,
-}
-#[derive(Debug)]
-pub(super) enum FileStep {
-    Idle,
-    Reading { run: Token, sent: bool },
-    Read(Result<Option<Secret>, crate::HandoverUnread>),
-    Removing { run: Token, sent: bool },
-    Removed { run: Token, result: Result<(), i32> },
-}
-impl FileStep {
-    fn completed(&self) -> bool {
-        match self {
-            Self::Read(_) | Self::Removed { .. } => true,
-            Self::Idle | Self::Reading { .. } | Self::Removing { .. } => false,
-        }
-    }
-    fn idle(&self) -> bool {
-        match self {
-            Self::Idle => true,
-            Self::Read(_) | Self::Removed { .. } | Self::Reading { .. } | Self::Removing { .. } => false,
-        }
-    }
+    /// The coordinator asked for the handover file to be read, and the shell has not taken it up.
+    pub(super) reading: Option<Token>,
+    /// The coordinator asked for the handover file to be removed, and the shell has not taken it up.
+    pub(super) removing: Option<Token>,
 }
 pub(super) struct Lifecycle {
     pub(super) adoptions: Map<u16, Adoption>,
@@ -114,17 +72,19 @@ impl Lifecycle {
     pub(super) fn local_mut(&mut self, forge: u16) -> Option<&mut Local> {
         self.reconcile.get_mut(&forge)
     }
-    pub(super) fn ready(&self, setup: &Setup, limit: u32, domain: &root::Domain) -> bool {
-        let runs = setup.runs();
-        for (forge, pending) in &self.reconcile {
-            if domain.forge_ended(*forge) {
-                continue;
-            }
-            if !super::making::running(runs, *forge)
-                && (pending.pending && pending.restored || pending.file.completed())
-            {
+    /// A start of the coordinator's has a step to take, on a forge that has not ended.
+    pub(super) fn locals_due(&self, setup: &Setup, domain: &root::Domain) -> bool {
+        for (forge, _) in &self.reconcile {
+            if !domain.forge_ended(*forge) && setup.local_due(*forge) {
                 return true;
             }
+        }
+        false
+    }
+    pub(super) fn ready(&self, setup: &Setup, limit: u32, domain: &root::Domain) -> bool {
+        let runs = setup.runs();
+        if self.locals_due(setup, domain) {
+            return true;
         }
         for (forge, _) in &self.adoptions {
             if domain.forge_ended(*forge) {
@@ -237,7 +197,6 @@ pub(super) enum Purpose {
     HostSecret(Token),
     /// A keep the coordinator asked for: it hears `Kept`.
     Setup(u64),
-    LocalOrigin(Token),
 }
 /// Whether the App's kept id and made mark are both valid and equal (temper/docs/design/protocol/setup/github.md, 2).
 pub(super) fn app_mark(engine: &crate::engine::Engine, forge: u16) -> github::Mark {
@@ -271,26 +230,8 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
         reached(engine, token, outcome);
         return;
     }
-    if kind == Kind::LocalReconcile
-        && let reconcile::Outcome::Person { id } = &outcome
-    {
-        let answer = match id {
-            Some(id) => domain::PersonAnswer::Is(id.get()),
-            None => domain::PersonAnswer::Gone,
-        };
-        engine.events.push(root::Event::Forge(Box::new(domain::Event::PersonOf { forge, answer })));
-    }
-    if kind == Kind::LocalTakeOver {
-        engine.setup.core.runs_mut().get_mut(&token).expect("takeover done").kind = Kind::LocalRemoval;
-        engine.setup.lifecycle.local_mut(forge).expect("local takeover").file =
-            FileStep::Removing { run: token, sent: false };
-        return;
-    }
-    if kind == Kind::LocalReconcile {
-        engine.setup.core.runs_mut().get_mut(&token).expect("reconcile done").kind = Kind::LocalConnect;
-        let Some(config) = configured(engine, forge) else { return };
-        let origin = forge_records::origin(connection::settings::Kind::Forgejo, &config.api).encode();
-        keep(engine, forge, Item::Origin, &origin, Purpose::LocalOrigin(token));
+    if kind == Kind::LocalTakeOver || kind == Kind::LocalReconcile {
+        super::coordinator::step(engine, Event::Done { run: token, outcome });
         return;
     }
     if kind == Kind::LocalCreate {
@@ -367,24 +308,15 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
     if run.kind == Kind::Adopt {
         engine.setup.lifecycle.adoptions.remove(&run.forge);
     }
-    if run.kind == Kind::LocalReconcile
-        || run.kind == Kind::LocalTakeOver
-        || run.kind == Kind::Adopt && engine.setup.lifecycle.local(run.forge).is_some()
-    {
+    if run.kind == Kind::LocalReconcile || run.kind == Kind::LocalTakeOver {
+        super::coordinator::step(engine, Event::Stop { run: token, failure });
+        return;
+    }
+    if run.kind == Kind::Adopt && engine.setup.lifecycle.local(run.forge).is_some() {
         let forge = run.forge;
-        let plan = if run.kind == Kind::LocalTakeOver {
-            crate::SetupPlan::TakeOver
-        } else if run.kind == Kind::Adopt {
-            crate::SetupPlan::Adopt
-        } else {
-            crate::SetupPlan::Reconcile
-        };
         engine.setup.core.runs_mut().remove(&token);
-        local_stopped(
-            engine,
-            forge,
-            crate::SetupStopped::Stopped { plan, step: crate::SetupStep { stage: failure.step, why: failure.why } },
-        );
+        let stop = Stop::Stopped { plan: Plan::Adopt, stage: failure.step, why: failure.why };
+        super::coordinator::step(engine, Event::LocalStopped { forge, stop });
         return;
     }
     finish(engine, token, root::SetupEnd::Stopped { forge: failure.forge, reason: failure_text(&failure) });
@@ -401,7 +333,7 @@ fn finish(engine: &mut crate::engine::Engine, token: Token, end: root::SetupEnd)
 }
 pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
     match &purpose {
-        Purpose::Host(run) | Purpose::HostSecret(run) | Purpose::LocalOrigin(run) => {
+        Purpose::Host(run) | Purpose::HostSecret(run) => {
             if !engine.setup.core.runs().contains_key(run) {
                 return;
             }
@@ -409,18 +341,6 @@ pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
         Purpose::Setup(_) => {}
     }
     match purpose {
-        Purpose::LocalOrigin(run) => {
-            let active = engine.setup.core.runs_mut().remove(&run).expect("reconcile waits for Origin Kept");
-            if engine.domain.forge_ended(active.forge) {
-                return;
-            }
-            if read_after_reconcile(engine, active.forge) {
-                return;
-            }
-            if !create_local(engine, active.forge) {
-                adopt_local(engine, active.forge);
-            }
-        }
         Purpose::HostSecret(run) => {
             let forge = engine.setup.core.runs().get(&run).expect("a plan waits on its secret").forge;
             if connected_in_root(&engine.domain, forge) {
@@ -564,7 +484,8 @@ pub(super) fn advance(engine: &mut crate::engine::Engine) {
         if engine.events.room() < 4 || engine.notes.room() == 0 {
             continue;
         }
-        if super::making::retry(engine, *forge) || file_answer(engine, *forge) || start_pending(engine, *forge) {
+        // A start's due step is the coordinator's, on its tick below.
+        if super::making::retry(engine, *forge) || engine.setup.core.local_due(*forge) {
             continue;
         }
         if busy(engine, *forge) {
@@ -638,204 +559,8 @@ pub(crate) fn restored(engine: &mut crate::engine::Engine) {
     if engine.setup.lifecycle.restored {
         return;
     }
-    for forge in engine.workers.forges.iter() {
-        if let Some(local) = engine.setup.lifecycle.local_mut(forge.number) {
-            local.restored = true;
-        }
-    }
     engine.setup.lifecycle.restored = true;
-}
-fn local_stopped(engine: &mut crate::engine::Engine, forge: u16, why: crate::SetupStopped) {
-    let local = engine.setup.lifecycle.local_mut(forge).expect("local failure");
-    local.handover = None;
-    local.read_again = ReadAgain::No;
-    let connection = match local.trigger {
-        Trigger::Start => {
-            if local.source == Source::Managed {
-                match &why {
-                    crate::SetupStopped::Stopped { .. } => {
-                        domain::Connection::SetUpFailed { why: local_failure(forge, &why) }
-                    }
-                    crate::SetupStopped::Missing
-                    | crate::SetupStopped::Busy
-                    | crate::SetupStopped::Full(_)
-                    | crate::SetupStopped::NotPrepared
-                    | crate::SetupStopped::Removal { .. }
-                    | crate::SetupStopped::Unreadable { .. } => domain::Connection::NotConnected,
-                }
-            } else {
-                domain::Connection::NotConnected
-            }
-        }
-        Trigger::StartAsked if why == crate::SetupStopped::NotPrepared => domain::Connection::NotSetUp,
-        Trigger::StartFake | Trigger::StartAsked | Trigger::Asked => {
-            domain::Connection::SetUpFailed { why: local_failure(forge, &why) }
-        }
-    };
-    engine.notes.push(crate::Note::ForgeSetupStopped { number: forge, why });
-    state(engine, forge, connection);
-}
-fn read_after_reconcile(engine: &mut crate::engine::Engine, forge: u16) -> bool {
-    if engine.setup.lifecycle.local(forge).expect("reconciled local").read_again != ReadAgain::AfterReconcile {
-        return false;
-    }
-    let run = engine.setup.core.name();
-    let local = engine.setup.lifecycle.local_mut(forge).expect("reconciled local");
-    local.read_again = ReadAgain::Reading;
-    local.file = FileStep::Reading { run, sent: false };
-    true
-}
-fn start_pending(engine: &mut crate::engine::Engine, forge: u16) -> bool {
-    if super::making::running(engine.setup.core.runs(), forge) {
-        return false;
-    }
-    if let Some(local) = engine.setup.lifecycle.local(forge)
-        && local.restored
-        && local.pending
-    {
-        if local.source == Source::Prepared && local.handover.is_none() {
-            let run = engine.setup.core.name();
-            let local = engine.setup.lifecycle.local_mut(forge).expect("local start");
-            local.pending = false;
-            local.file = FileStep::Reading { run, sent: false };
-            state(engine, forge, domain::Connection::Connecting);
-        } else {
-            start_local(engine, forge);
-        }
-        return true;
-    }
-    false
-}
-fn start_local(engine: &mut crate::engine::Engine, forge: u16) {
-    if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
-        return;
-    }
-    let local = engine.setup.lifecycle.local_mut(forge).expect("local start");
-    assert!(local.source != Source::Managed || local.handover.is_none(), "managed string form never stages TakeOver");
-    local.pending = false;
-    if local.trigger == Trigger::StartFake && local.handover.is_none() {
-        state(engine, forge, domain::Connection::NotSetUp);
-        return;
-    }
-    if busy(engine, forge) {
-        local_stopped(engine, forge, crate::SetupStopped::Busy);
-        return;
-    }
-    if let Some(full) = engine.setup.run_full() {
-        local_stopped(engine, forge, crate::SetupStopped::Full(full));
-        return;
-    }
-    if !engine.setup.served.contains_key(&forge) || engine.forge.unreachable(forge).is_some() {
-        local_stopped(engine, forge, crate::SetupStopped::Missing);
-        return;
-    }
-    if let Some(admin_token) = engine.setup.lifecycle.local_mut(forge).expect("local start").handover.take() {
-        let run = engine.setup.core.name();
-        engine
-            .setup
-            .core
-            .runs_mut()
-            .insert(
-                run,
-                Run {
-                    forge,
-                    kind: Kind::LocalTakeOver,
-                    internal: true,
-                    extra: RunExtra {
-                        making: None,
-                        words: None,
-                        first: None,
-                        previous: domain::Connection::NotConnected,
-                    },
-                },
-            )
-            .expect("admitted local takeover");
-        state(engine, forge, domain::Connection::Connecting);
-        super::run_plan(engine, run, host::Plan::TakeOver { forge, admin_token });
-        return;
-    }
-    reconcile_local(engine, forge);
-}
-fn reconcile_local(engine: &mut crate::engine::Engine, forge: u16) {
-    if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
-        return;
-    }
-    let Some(rows) = engine.forge_records.rows.forge(forge) else {
-        missing_admin(engine, forge);
-        return;
-    };
-    if !rows.has(Item::AdminToken) {
-        missing_admin(engine, forge);
-        return;
-    }
-    let valid = match rows.get(Item::AdminToken) {
-        Ok(bytes) => skein_forge_setup::item::fits(
-            skein_forge_setup::item::Item::AdminToken,
-            bytes,
-            &engine.forge_records.bounds,
-        ),
-        Err(_) => false,
-    };
-    if !valid {
-        records_failed(engine, forge, forge_records::NotConnected::Unreadable);
-        return;
-    }
-    let Some(config) = configured(engine, forge) else { return };
-    let expected = forge_records::origin(connection::settings::Kind::Forgejo, &config.api);
-    if rows.has(Item::Origin) {
-        let origin = match rows.get(Item::Origin) {
-            Ok(bytes) => forge_records::Origin::decode(bytes).ok(),
-            Err(_) => None,
-        };
-        let why = match origin {
-            Some(found) if found != expected => {
-                Some(forge_records::NotConnected::OtherForge { kind: found.kind, api: found.api })
-            }
-            None => Some(forge_records::NotConnected::Unreadable),
-            Some(_) => None,
-        };
-        if let Some(why) = why {
-            records_failed(engine, forge, why);
-            return;
-        }
-    }
-    let adopted = engine.domain.adopted_ids(forge);
-    let local = engine.setup.lifecycle.local(forge).expect("local start");
-    let limits = &local.limits;
-    assert!(
-        skein_forge_setup::given::check_adopted(&adopted, limits).is_ok(),
-        "restored adopted ids are checked at their entrance"
-    );
-    let run = engine.setup.core.name();
-    engine
-        .setup
-        .core
-        .runs_mut()
-        .insert(
-            run,
-            Run {
-                forge,
-                kind: Kind::LocalReconcile,
-                internal: true,
-                extra: RunExtra { making: None, words: None, first: None, previous: domain::Connection::NotConnected },
-            },
-        )
-        .expect("admitted local reconcile");
-    state(engine, forge, domain::Connection::Connecting);
-    super::run_plan(engine, run, host::Plan::Reconcile { forge, adopted });
-}
-#[expect(clippy::disallowed_macros, reason = "record refusal contains only public origin information")]
-fn records_failed(engine: &mut crate::engine::Engine, forge: u16, why: forge_records::NotConnected) {
-    if engine.setup.lifecycle.local(forge).expect("local failure").trigger != Trigger::Start {
-        state(
-            engine,
-            forge,
-            domain::Connection::SetUpFailed {
-                why: bounded_reason(alloc::format!("reconciling: {why}").into_bytes().into_boxed_slice()),
-            },
-        );
-    }
-    engine.notes.push(crate::Note::ForgeNotConnected { number: forge, why });
+    super::coordinator::step(engine, Event::Restored);
 }
 fn adoption_repository(engine: &mut crate::engine::Engine, forge: u16) -> Option<NonZeroU64> {
     if engine.setup.core.runs().len() == engine.setup.env.limits.runs {
@@ -858,7 +583,7 @@ fn adoption_repository(engine: &mut crate::engine::Engine, forge: u16) -> Option
     None
 }
 /// Reconcile's Origin is durable before the first repository can be made.
-fn create_local(engine: &mut crate::engine::Engine, forge: u16) -> bool {
+pub(super) fn create_local(engine: &mut crate::engine::Engine, forge: u16) -> bool {
     let local = engine.setup.lifecycle.local_mut(forge).expect("reconciled local");
     let Some(first) = local.first.take() else { return false };
     let starter = host::File {
@@ -962,7 +687,7 @@ fn create_stopped(engine: &mut crate::engine::Engine, token: Token, failure: rec
     engine.setup.core.runs_mut().remove(&token).expect("stopped local Create");
     state(engine, forge, domain::Connection::SetUpFailed { why });
 }
-fn adopt_local(engine: &mut crate::engine::Engine, forge: u16) {
+pub(super) fn adopt_local(engine: &mut crate::engine::Engine, forge: u16) {
     if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
         return;
     }
@@ -1042,35 +767,6 @@ pub(super) fn connect_local(engine: &mut crate::engine::Engine, forge: u16) {
     crate::forge::connect(engine, forge, Ok(crate::forge::Start::Restored(start)));
 }
 
-#[expect(clippy::disallowed_macros, reason = "closed credential-free setup diagnostic")]
-fn local_failure(forge: u16, why: &crate::SetupStopped) -> Box<[u8]> {
-    let text = match why {
-        crate::SetupStopped::NotPrepared => Box::from(b"the box's preparation left no handover".as_slice()),
-        crate::SetupStopped::Missing => Box::from(b"taking the handover: setup host missing".as_slice()),
-        crate::SetupStopped::Busy => Box::from(b"taking the handover: setup host busy".as_slice()),
-        crate::SetupStopped::Full(full) => super::run_full_words(full.figure),
-        crate::SetupStopped::Stopped { plan, step } => {
-            let action = match plan {
-                crate::SetupPlan::TakeOver => "taking the handover",
-                crate::SetupPlan::Reconcile => "reconciling",
-                crate::SetupPlan::Adopt => "adopting",
-                crate::SetupPlan::Create => "making",
-            };
-            alloc::format!("{action}: {:?}: {:?}", step.stage, step.why).into_bytes().into_boxed_slice()
-        }
-        crate::SetupStopped::Removal { errno, .. } => {
-            alloc::format!("removing the handover: forge {forge}'s admin_token: errno {errno}")
-                .into_bytes()
-                .into_boxed_slice()
-        }
-        crate::SetupStopped::Unreadable { why, .. } => {
-            alloc::format!("the handover is unreadable: forge {forge}'s admin_token: {why:?}")
-                .into_bytes()
-                .into_boxed_slice()
-        }
-    };
-    bounded_reason(text)
-}
 /// The client's setup reason is at most 256 bytes, including UTF-8 boundaries.
 #[expect(clippy::disallowed_methods, reason = "the diagnostic boundary cuts text at a UTF-8 character boundary")]
 pub(super) fn bounded_reason(text: Box<[u8]>) -> Box<[u8]> {
@@ -1089,27 +785,7 @@ pub(crate) fn started(engine: &mut crate::engine::Engine, forge: u16) {
     if engine.setup.closing || engine.drain.is_some() || engine.end.is_some() {
         return;
     }
-    if engine.setup.lifecycle.local(forge).is_none() {
-        // A forge with no local setup stays not connected.
-        state(engine, forge, domain::Connection::NotConnected);
-        return;
-    }
-    let local = engine.setup.lifecycle.local_mut(forge).expect("local start");
-    local.trigger = Trigger::Asked;
-    local.read_again = ReadAgain::No;
-    if super::making::running(engine.setup.core.runs(), forge) {
-        engine.setup.lifecycle.local_mut(forge).expect("local start").pending = true;
-        return;
-    }
-    let local = engine.setup.lifecycle.local_mut(forge).expect("local start");
-    local.pending = false;
-    if !local.file.idle() || busy(engine, forge) {
-        local_stopped(engine, forge, crate::SetupStopped::Busy);
-        return;
-    }
-    let run = engine.setup.core.name();
-    engine.setup.lifecycle.local_mut(forge).expect("local start").file = FileStep::Reading { run, sent: false };
-    state(engine, forge, domain::Connection::Connecting);
+    super::coordinator::step(engine, Event::LocalStarted { forge });
 }
 pub(crate) fn take_read(engine: &mut crate::engine::Engine) -> Option<crate::HandoverRead> {
     if engine.setup.closing || engine.drain.is_some() || engine.end.is_some() {
@@ -1121,16 +797,9 @@ pub(crate) fn take_read(engine: &mut crate::engine::Engine) -> Option<crate::Han
             continue;
         }
         if let Some(local) = engine.setup.lifecycle.local_mut(forge)
-            && let FileStep::Reading { run, sent } = &mut local.file
-            && !*sent
+            && let Some(run) = local.reading.take()
         {
-            *sent = true;
-            return Some(crate::HandoverRead {
-                forge,
-                run: *run,
-                path: local.path.clone(),
-                max: engine.setup.value_bytes,
-            });
+            return Some(crate::HandoverRead { forge, run, path: local.path.clone(), max: engine.setup.value_bytes });
         }
     }
     None
@@ -1147,15 +816,7 @@ pub(crate) fn read(
     if engine.setup.closing || engine.drain.is_some() || engine.end.is_some() {
         return;
     }
-    let Some(local) = engine.setup.lifecycle.local_mut(forge) else { return };
-    let expected = match &local.file {
-        FileStep::Reading { run: active, sent } => *sent && *active == run,
-        FileStep::Idle | FileStep::Read(_) | FileStep::Removing { .. } | FileStep::Removed { .. } => false,
-    };
-    if !expected {
-        return;
-    }
-    local.file = FileStep::Read(match answer {
+    let result = match answer {
         Ok(value) => {
             // Shell inputs are bounded again at the service boundary before retention.
             if let Some(value) = &value
@@ -1167,7 +828,8 @@ pub(crate) fn read(
             }
         }
         Err(why) => Err(why),
-    });
+    };
+    super::coordinator::step(engine, Event::HandoverRead { forge, run, result });
 }
 pub(crate) fn take_removal(engine: &mut crate::engine::Engine) -> Option<crate::HandoverRemoval> {
     if engine.setup.closing || engine.drain.is_some() || engine.end.is_some() {
@@ -1179,11 +841,9 @@ pub(crate) fn take_removal(engine: &mut crate::engine::Engine) -> Option<crate::
             continue;
         }
         if let Some(local) = engine.setup.lifecycle.local_mut(forge)
-            && let FileStep::Removing { run, sent } = &mut local.file
-            && !*sent
+            && let Some(run) = local.removing.take()
         {
-            *sent = true;
-            return Some(crate::HandoverRemoval { forge, run: *run, path: local.path.clone() });
+            return Some(crate::HandoverRemoval { forge, run, path: local.path.clone() });
         }
     }
     None
@@ -1195,55 +855,7 @@ pub(crate) fn removed(engine: &mut crate::engine::Engine, forge: u16, run: Token
     if engine.setup.closing || engine.drain.is_some() || engine.end.is_some() {
         return;
     }
-    let Some(local) = engine.setup.lifecycle.local_mut(forge) else { return };
-    let expected = match &local.file {
-        FileStep::Removing { run: active, sent } => *sent && *active == run,
-        FileStep::Idle | FileStep::Read(_) | FileStep::Reading { .. } | FileStep::Removed { .. } => false,
-    };
-    if !expected {
-        return;
-    }
-    local.file = FileStep::Removed { run, result };
-}
-/// Shell completions wait for the ordinary step's output room before doing work.
-fn file_answer(engine: &mut crate::engine::Engine, forge: u16) -> bool {
-    if super::making::running(engine.setup.core.runs(), forge) {
-        return false;
-    }
-    let Some(local) = engine.setup.lifecycle.local_mut(forge) else { return false };
-    if !local.file.completed() {
-        return false;
-    }
-    match core::mem::replace(&mut local.file, FileStep::Idle) {
-        FileStep::Read(Ok(value)) => {
-            let after_reconcile = local.read_again == ReadAgain::Reading;
-            if after_reconcile {
-                local.read_again = ReadAgain::No;
-            }
-            local.handover = value;
-            if after_reconcile && local.handover.is_none() {
-                if !create_local(engine, forge) {
-                    adopt_local(engine, forge);
-                }
-            } else {
-                start_local(engine, forge);
-            }
-        }
-        FileStep::Read(Err(why)) => {
-            let path = local.path.clone();
-            local_stopped(engine, forge, crate::SetupStopped::Unreadable { path, why });
-        }
-        FileStep::Removed { run, result } => {
-            let path = local.path.clone();
-            engine.setup.core.runs_mut().remove(&run).expect("removal waits after TakeOver Done");
-            match result {
-                Ok(()) => reconcile_local(engine, forge),
-                Err(errno) => local_stopped(engine, forge, crate::SetupStopped::Removal { path, errno }),
-            }
-        }
-        FileStep::Idle | FileStep::Reading { .. } | FileStep::Removing { .. } => unreachable!("completed file IO"),
-    }
-    true
+    super::coordinator::step(engine, Event::HandoverRemoved { forge, run, result });
 }
 
 pub(crate) fn first(engine: &mut crate::engine::Engine, forge: u16, first: domain::SetUpFirst) {
@@ -1268,13 +880,6 @@ fn reached(engine: &mut crate::engine::Engine, token: Token, outcome: reconcile:
     super::public::reached(engine, token, answer);
 }
 
-fn missing_admin(engine: &mut crate::engine::Engine, forge: u16) {
-    if engine.setup.lifecycle.local(forge).expect("local start").source == Source::Managed {
-        state(engine, forge, domain::Connection::NotConnected);
-    } else {
-        local_stopped(engine, forge, crate::SetupStopped::NotPrepared);
-    }
-}
 /// A failed store completion ends held callers before the service stops.
 pub(super) fn writes_failed(engine: &mut crate::engine::Engine) {
     let mut runs = List::with_capacity(engine.setup.core.runs().len());

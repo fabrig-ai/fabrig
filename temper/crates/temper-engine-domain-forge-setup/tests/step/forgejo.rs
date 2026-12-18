@@ -44,6 +44,7 @@ pub(super) fn forge(bot: &str) -> Forge {
         accepted: Box::new([]),
         holds_app: false,
         mark: false,
+        local: None,
     }
 }
 
