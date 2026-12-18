@@ -48,7 +48,7 @@ fn a_repaired_head_replaces_the_unanswered_ask() {
     d.run_until_quiet();
     let needs = d.needs();
     let [first] = needs.as_slice() else { panic!("one ask in Needs you: {needs:?}") };
-    d.request_changes(d.pulls()[0].number, ada);
+    d.request_changes(d.pulls()[0].number, ada, "Please revise.");
     let needs = d.needs();
     let [renewed] = needs.as_slice() else { panic!("one ask after the repair: {needs:?}") };
     assert_ne!(renewed.task, first.task, "the repaired head is asked anew");
