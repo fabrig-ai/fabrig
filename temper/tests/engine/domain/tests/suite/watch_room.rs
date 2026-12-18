@@ -131,3 +131,33 @@ fn two_parties_share_the_deployments_room() {
         assert!(busy(&driver, EXTRA), "the deployment's room is shared at {streams} streams");
     }
 }
+
+// The shipped clients' watches (protocol/configuration/limits-client.md, 1): the browser's page and the terminal's.
+const PAGE: u32 = 31;
+const TERMINAL: u32 = 48;
+
+fn open(driver: &mut Driver, from: u32, count: u32) {
+    let session = driver.session();
+    for offset in from..from + count {
+        watch(driver, session, Token::new(FIRST.raw() + u64::from(offset)));
+    }
+}
+
+#[test]
+fn two_open_pages_leave_room_for_a_third_page_a_reload_and_a_ctl_call() {
+    // The small profile's two streams hold three browser pages: two open tabs and a third, or a reload.
+    let mut small = driver(2);
+    open(&mut small, 0, PAGE * 3);
+    assert_eq!(documents(&small), usize::try_from(PAGE * 3).unwrap(), "three pages are admitted whole");
+    let session = small.session();
+    open(&mut small, PAGE * 3, ROOM * 2 - PAGE * 3);
+    watch(&mut small, session, EXTRA);
+    assert!(busy(&small, EXTRA), "the room is the streams' and no more");
+    // The stock deployment's eight streams hold two pages and the terminal's room beside them.
+    let mut stock = driver(8);
+    open(&mut stock, 0, PAGE * 2 + TERMINAL);
+    let session = stock.session();
+    watch(&mut stock, session, EXTRA);
+    assert!(!busy(&stock, EXTRA), "a ctl call finds room beside two open pages");
+    assert_eq!(documents(&stock), usize::try_from(PAGE * 2 + TERMINAL + 1).unwrap());
+}

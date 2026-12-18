@@ -2,7 +2,6 @@ mod accounts_page;
 mod adoption;
 mod agent;
 mod asking_chat;
-mod b2;
 mod chat;
 mod chat_accept;
 mod clearing;
@@ -10,7 +9,6 @@ mod connect_forge;
 mod connect_model;
 mod dashboard;
 mod delete_project;
-mod dial;
 mod finding_acceptance;
 mod follows;
 mod forges;
@@ -38,7 +36,6 @@ mod tasks_thinking;
 mod team;
 mod terminal;
 mod tui;
-mod watch_room;
 mod work;
 mod fuzzy {
     mod client;
@@ -63,8 +60,6 @@ mod question;
 mod task_pages;
 mod welcome_edges;
 mod welcome_m3_owned;
-
-mod reloads;
 
 mod person_task_tools;
 mod service_party;
