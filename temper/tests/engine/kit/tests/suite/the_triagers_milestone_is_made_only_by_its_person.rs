@@ -5,7 +5,7 @@
 //! The port drops the proposal's reason words, its batch's recipes and the requester and executor rows of the
 //! made milestone: it keeps that the proposal waits for the owner, that nothing is made before they accept, and
 //! that the accepted milestone is the one proposed, in the stock `milestone` way.
-use temper_engine_kit::{Act, Called, Who, deploy};
+use temper_engine_kit::{Act, Granted, Who, deploy};
 
 #[test]
 fn the_triagers_milestone_is_made_only_by_its_person() {
@@ -14,7 +14,7 @@ fn the_triagers_milestone_is_made_only_by_its_person() {
     d.next(Who::Task(role), Act::Propose { way: "milestone", words: "Ship the next release" });
     d.tell(role, "Propose the release.");
     d.run_until_quiet();
-    let [Called::Proposed { proposal, task, owner }] = d.called() else { panic!("one proposal: {:?}", d.called()) };
+    let [Granted::Proposed { proposal, task, owner }] = d.granted() else { panic!("one proposal: {:?}", d.granted()) };
     let (proposal, milestone) = (*proposal, *task);
     assert!(owner, "the proposal waits for the triager's person");
     assert!(!d.is_made(milestone), "the milestone is only proposed until the person accepts");

@@ -6,7 +6,7 @@
 //! review held before the merge, the CI row's status and who the work is taken for (`assert_taken`): it keeps the story, that the granted change starts and
 //! lands in main by a merged pull. The refusal of a way outside the grant stays in `gallery/triage.rs`, as a call
 //! the kit's scripted calls cannot make: they take only the answers that are not errors.
-use temper_engine_kit::{Act, Called, Who, deploy};
+use temper_engine_kit::{Act, Granted, Who, deploy};
 
 #[test]
 fn the_triagers_granted_change_lands_by_hand_it_over() {
@@ -15,7 +15,7 @@ fn the_triagers_granted_change_lands_by_hand_it_over() {
     d.next(Who::Task(role), Act::Start { way: Some("change"), words: "Improve the first example" });
     d.tell(role, "Start the change.");
     d.run_until_quiet();
-    let [Called::Started(change)] = d.called() else { panic!("one change started: {:?}", d.called()) };
+    let [Granted::Started(change)] = d.granted() else { panic!("one change started: {:?}", d.granted()) };
     let change = *change;
     assert!(d.task(change).done, "the change ended done");
     assert!(d.file(b"main", format!("kit/{change}.md").as_bytes()).is_some(), "its file is in main");

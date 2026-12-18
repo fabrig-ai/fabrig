@@ -132,7 +132,13 @@ impl Ask {
 
 impl D {
     /// Start work in a way, as `starting::start` does, and keep the asked files for its producers.
-    pub fn work(&mut self, way: &Way, mut ask: Ask) -> u64 {
+    pub fn work(&mut self, way: &Way, ask: Ask) -> u64 {
+        let (answer, ask) = self.begin(way, ask);
+        self.settle(way, answer, ask)
+    }
+
+    /// Ask the engine to start work in a way: its answer, and the ask as it is left for `settle`.
+    pub(crate) fn begin(&mut self, way: &Way, mut ask: Ask) -> (engine::ApplicationAnswer, Ask) {
         let from = ask.branch.take().map(|branch| {
             if !ask.pushed {
                 self.push_branch(&branch, &std::mem::take(&mut ask.files));
@@ -140,7 +146,6 @@ impl D {
             let at = ask.at.map(|commit| forge::commit_text(&translate::commit(commit)));
             engine::ways::work::WorkFrom { branch, at }
         });
-        let under = ask.into.is_some();
         let project = ask.project.unwrap_or(HOME);
         let key = self.next_key();
         let answer = match way.starts {
@@ -148,10 +153,10 @@ impl D {
                 // Under a milestone, no way is named: the milestone's `gathers` chooses.
                 let mut call = starting::call(ask.into.is_none().then_some(name.as_bytes()));
                 call.project = project;
-                call.words = ask.words;
+                call.words = std::mem::take(&mut ask.words);
                 call.into = ask.into;
                 call.from = from;
-                call.after = ask.after.into();
+                call.after = std::mem::take(&mut ask.after).into();
                 if let Some(budget) = ask.budget {
                     call.values.budget = Some(tasks::TemplateBudget::Amount(budget));
                 }
@@ -162,16 +167,22 @@ impl D {
                 key,
                 temper_engine_domain::StartChat {
                     project,
-                    words: ask.words,
+                    words: std::mem::take(&mut ask.words),
                     budget: ask.budget.map(tasks::TemplateBudget::Amount),
                     deadline: None,
                     llm: None,
-                    after: ask.after.into(),
+                    after: std::mem::take(&mut ask.after).into(),
                 },
             ),
         };
+        (answer, ask)
+    }
+
+    /// Take the answer of `begin`: the task it started, with its files kept for its producers.
+    pub(crate) fn settle(&mut self, way: &Way, answer: engine::ApplicationAnswer, ask: Ask) -> u64 {
+        let project = ask.project.unwrap_or(HOME);
         // A goal under a milestone starts in the milestone's way, which the milestone's `gathers` chose.
-        let task = if under {
+        let task = if ask.into.is_some() {
             let engine::ApplicationAnswer::Work(forge::WorkOutcome::Started { task, .. }) = answer else {
                 panic!("start refused: {answer:?}")
             };

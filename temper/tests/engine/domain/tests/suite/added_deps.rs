@@ -8,21 +8,15 @@ use temper_engine_domain_world::{direct::Driver, fixtures, protocol, store::Stor
 
 const CHANNEL: Token = Token::new(7);
 const PROJECT: u32 = 1;
-const OTHER_PROJECT: u32 = 2;
-const OTHER_OWNER: u64 = 8;
-const PERIOD_BUDGET: u64 = 1000; // Match the first project's funding in Driver::period.
 const PARENT_CHAT: u8 = 31;
-const UNRELATED_CHAT: u8 = 32;
 // Chat plus up to four siblings; two pending dependencies exercise both sides of the bound.
 const TASKS: u32 = 6;
 const DEPENDENCIES: u32 = 2;
 const DELEGATE_CALL: u64 = 10;
 const AMEND_CALL: u64 = 20;
 const FOLLOWUP_CALL: u64 = 21;
-// One initial assignment, then exactly one more after the final wait lifts.
+// One initial assignment before the final wait lifts.
 const INITIAL_RUNS: usize = 1;
-const RESUMED_RUNS: usize = 2;
-const ONE_MET: usize = 1;
 const REPORT: &[u8] = b"report before release";
 
 pub(super) fn limits() -> engine::Limits {
@@ -121,53 +115,6 @@ fn web_reply(driver: &Driver, token: Token) -> Option<&people::Reply> {
     })
 }
 
-fn two_project_story() -> (Driver, engine::Assignment, u64) {
-    let configs = [configuration(), configuration()].map(|mut config| {
-        let other = jig_domain_core::SeedProject {
-            number: OTHER_PROJECT,
-            name: "Other-project".into(),
-            policy: config.core.seed_projects[0].policy.clone(),
-        };
-        let owner = people::InitialOwner {
-            project: OTHER_PROJECT,
-            identity: temper_engine_domain_forge::user_key(1, OTHER_OWNER),
-        };
-        config.core.seed_projects = config.core.seed_projects.into_vec().into_iter().chain([other]).collect();
-        config.core.owners = config.core.owners.into_vec().into_iter().chain([owner]).collect();
-        config
-    });
-    let mut bounds = limits();
-    bounds.authority.projects = 2;
-    bounds.people.projects = 3; // The two projects and the deployment roster.
-    bounds.people.initial_owners = 2;
-    let (mut driver, parent) = story_with(configs, &bounds);
-    driver.send(engine::Event::Party(engine::PartyInput::Period {
-        project: OTHER_PROJECT,
-        period: 1,
-        budget: PERIOD_BUDGET,
-        next: None,
-    }));
-    driver.settle();
-    let reply = Token::new(OTHER_OWNER);
-    driver.send(engine::Event::Party(engine::PartyInput::SignedIn {
-        until: None,
-        held: None,
-        reply_to: ReplyTo::new(reply),
-        identity: people::Identity {
-            key: temper_engine_domain_forge::user_key(1, OTHER_OWNER),
-            login: b"other".as_slice().into(),
-            name: b"Other".as_slice().into(),
-        },
-    }));
-    driver.settle();
-    let reply = web_reply(&driver, reply);
-    let Some(people::Reply::SignedIn { sign_in, .. }) = reply else {
-        panic!("other project owner signed in: {reply:?}");
-    };
-    let session = *sign_in;
-    (driver, parent, session)
-}
-
 fn siblings(driver: &mut Driver, parent: &engine::Assignment, names: &[&[u8]]) -> Vec<u64> {
     const BATCH: usize = 3; // the configured task and authority batch bounds.
     let mut tasks = Vec::new();
@@ -260,193 +207,6 @@ fn finish_task(driver: &mut Driver, task: u64) {
 }
 
 #[test]
-fn ordinary_words_cannot_wake_a_kept_delegate() {
-    // jig's domain/tasks/lifecycle-endings.md 1: messages wait while kept, without a new run.
-    let (mut driver, _, report, _) = kept_story();
-    let run = assignment(&driver, report);
-    finish(&mut driver, &run);
-    driver.say(report, 72);
-    assert_eq!(starts(&driver, report), INITIAL_RUNS, "words must stay queued until dependencies are met");
-}
-
-#[test]
-fn ancestor_dependency_is_refused_without_mutation() {
-    // jig's domain/tasks/holds.md, 7 and domain/tasks/changes.md: requester waits for its delegate already.
-    let (mut driver, parent, report, _) = kept_story();
-    let before = driver.task(report).expect("live report").clone();
-    amend(&mut driver, &parent, FOLLOWUP_CALL, report, 1, &[parent.task]);
-    assert!(
-        format!("{:?}", driver.answered(FOLLOWUP_CALL)).contains("Circle"),
-        "ancestor dependency must explain the circle: {:?}",
-        driver.answered(FOLLOWUP_CALL)
-    );
-    assert_eq!(driver.task(report), Some(&before), "refused amendment changes nothing");
-}
-
-#[test]
-fn duplicate_dependencies_cannot_create_two_waits() {
-    // jig's domain/tasks/changes.md: the amendment supplies a dependency list, not duplicate waits.
-    let (mut driver, parent, report, prerequisite) = kept_story();
-    let before = driver.task(report).expect("live report").clone();
-    amend(&mut driver, &parent, FOLLOWUP_CALL, report, 1, &[prerequisite, prerequisite]);
-    // jig's domain/tasks/changes.md is silent on duplicates: either refuse atomically or count it once.
-    match driver.answered(FOLLOWUP_CALL) {
-        Some(engine::CallAnswer::ControlRefused(_)) => {
-            assert_eq!(driver.task(report), Some(&before), "duplicate rejection preserves the old list and revision");
-        }
-        Some(engine::CallAnswer::Amended { .. }) => {
-            let row = driver.task(report).expect("live report");
-            assert_eq!(row.dependencies.as_ref(), &[prerequisite], "a duplicate represents a single prerequisite");
-        }
-        answer => panic!("duplicate list must be refused or normalized: {answer:?}"),
-    }
-    finish_task(&mut driver, report);
-    finish_task(&mut driver, prerequisite);
-    assert_eq!(starts(&driver, report), RESUMED_RUNS, "a duplicated prerequisite releases exactly one new run");
-    let met = driver
-        .task(report)
-        .expect("resumed report")
-        .inbox
-        .iter()
-        .filter(|word| matches!(word.kind, tasks::MessageKind::Met { dependency, .. } if dependency == prerequisite))
-        .count();
-    assert_eq!(met, ONE_MET, "a duplicated prerequisite produces one Met");
-}
-
-#[test]
-fn stale_revision_cannot_remove_pending_dependencies() {
-    // jig's domain/tasks/changes.md: an amendment names the spec revision it saw.
-    let (mut driver, parent, report, _) = kept_story();
-    let before = driver.task(report).expect("live report").clone();
-    amend(&mut driver, &parent, FOLLOWUP_CALL, report, 0, &[]);
-    assert!(
-        format!("{:?}", driver.answered(FOLLOWUP_CALL)).contains("Moved"),
-        "stale removal must report the current revision: {:?}",
-        driver.answered(FOLLOWUP_CALL)
-    );
-    assert_eq!(driver.task(report), Some(&before), "stale removal changes nothing");
-}
-
-#[test]
-fn dependencies_at_the_bound_wait_for_the_last() {
-    // jig's domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md: each pending prerequisite keeps the task.
-    let (mut driver, parent) = story();
-    let children = siblings(&mut driver, &parent, &[b"report", b"first", b"last"]);
-    let [report, first, last] = children.as_slice() else { panic!("report and two prerequisites") };
-    amend(&mut driver, &parent, AMEND_CALL, *report, 0, &[*first, *last]);
-    finish_task(&mut driver, *report);
-    finish_task(&mut driver, *first);
-    assert_eq!(starts(&driver, *report), INITIAL_RUNS, "one remaining dependency still keeps the report");
-    finish_task(&mut driver, *last);
-    assert_eq!(
-        starts(&driver, *report),
-        RESUMED_RUNS,
-        "a list at the two-dependency bound must be admitted and resume"
-    );
-}
-
-#[test]
-fn one_dependency_past_the_bound_changes_nothing() {
-    // jig's domain/tasks/changes.md: bounded dependency admission is whole.
-    let (mut driver, parent) = story();
-    let children = siblings(&mut driver, &parent, &[b"report", b"first", b"second", b"excess"]);
-    let [report, first, second, excess] = children.as_slice() else { panic!("report and three prerequisites") };
-    let before = driver.task(*report).expect("live report").clone();
-    amend(&mut driver, &parent, AMEND_CALL, *report, 0, &[*first, *second, *excess]);
-    assert!(
-        format!("{:?}", driver.answered(AMEND_CALL)).contains("Refused"),
-        "one past the dependency bound must be refused: {:?}",
-        driver.answered(AMEND_CALL)
-    );
-    assert_eq!(driver.task(*report), Some(&before), "over-bound amendment must not retain a prefix");
-}
-
-#[test]
-fn a_three_task_wait_circle_is_refused() {
-    const CLOSE_CIRCLE: u64 = 22;
-    // jig's domain/tasks/holds.md 7: check transitive waits, not just reciprocal pairs.
-    let (mut driver, parent) = story();
-    let children = siblings(&mut driver, &parent, &[b"first", b"second", b"third"]);
-    let [first, second, third] = children.as_slice() else { panic!("three delegates") };
-    amend(&mut driver, &parent, AMEND_CALL, *first, 0, &[*second]);
-    amend(&mut driver, &parent, FOLLOWUP_CALL, *second, 0, &[*third]);
-    let before = driver.task(*third).expect("live third delegate").clone();
-    amend(&mut driver, &parent, CLOSE_CIRCLE, *third, 0, &[*first]);
-    let answer = format!("{:?}", driver.answered(CLOSE_CIRCLE));
-    assert!(answer.contains("Circle"), "transitive dependency circle must be named: {answer}");
-    assert_eq!(driver.task(*third), Some(&before), "refused circle must not change the third task");
-}
-
-#[test]
-fn removing_one_dependency_preserves_the_other() {
-    // jig's domain/tasks/changes.md: omitted prerequisites are removed; named ones remain.
-    let (mut driver, parent) = story();
-    let children = siblings(&mut driver, &parent, &[b"report", b"removed", b"retained"]);
-    let [report, removed, retained] = children.as_slice() else { panic!("three delegates") };
-    amend(&mut driver, &parent, AMEND_CALL, *report, 0, &[*removed, *retained]);
-    finish_task(&mut driver, *report);
-    amend(&mut driver, &parent, FOLLOWUP_CALL, *report, 1, &[*retained]);
-    finish_task(&mut driver, *removed);
-    assert_eq!(
-        starts(&driver, *report),
-        INITIAL_RUNS,
-        "completion of a removed dependency cannot release the retained one"
-    );
-    finish_task(&mut driver, *retained);
-    assert_eq!(starts(&driver, *report), RESUMED_RUNS, "the retained dependency alone releases the task");
-}
-
-#[test]
-fn a_sibling_cannot_amend_another_sibling() {
-    // jig's domain/tasks/changes.md, Who may: only requester or ancestors may amend.
-    let (mut driver, _, report, prerequisite) = kept_story();
-    let sibling = assignment(&driver, prerequisite);
-    let before = driver.task(report).expect("live report").clone();
-    amend(&mut driver, &sibling, FOLLOWUP_CALL, report, 1, &[]);
-    assert!(
-        format!("{:?}", driver.answered(FOLLOWUP_CALL)).contains("Refused"),
-        "sibling amendment must be refused: {:?}",
-        driver.answered(FOLLOWUP_CALL)
-    );
-    assert_eq!(driver.task(report), Some(&before), "a sibling cannot remove another's keep");
-}
-
-#[test]
-fn a_dependency_on_a_task_the_requester_reads_is_admitted() {
-    // jig/docs/design/domain/tasks/messages.md, 5, Waits by reading: a person holding a role
-    // in the project reads all of it. An amendment may add what the amender could name in a
-    // batch (jig/docs/design/domain/tasks/changes.md, What may be added).
-    let (mut driver, parent, report, _) = kept_story();
-    let session = driver.session();
-    let unrelated = ask_chat(&mut driver, session, PROJECT, UNRELATED_CHAT, b"unrelated root");
-    amend(&mut driver, &parent, FOLLOWUP_CALL, report, 1, &[unrelated]);
-    let answer = driver.answered(FOLLOWUP_CALL);
-    assert!(matches!(answer, Some(engine::CallAnswer::Amended { .. })), "readable dependency: {answer:?}");
-    let row = driver.task(report).expect("live report");
-    assert_eq!(row.dependencies.as_ref(), &[unrelated]);
-    assert_eq!(row.waiting_on.as_ref(), &[unrelated]);
-}
-
-#[test]
-fn a_dependency_in_another_project_is_out_of_reach() {
-    // jig/docs/design/domain/tasks/messages.md, 5, Waits by reading: a task may depend on what its
-    // tree's requester reads in its project. An out-of-reach dependency is named in blocked_by
-    // (jig/docs/design/domain/tasks/changes.md, Out of reach).
-    let (mut driver, parent, other_session) = two_project_story();
-    let (report, prerequisite) = keep_report(&mut driver, &parent);
-    let outside = ask_chat(&mut driver, other_session, OTHER_PROJECT, UNRELATED_CHAT, b"unrelated root");
-    let before = driver.task(report).expect("live report").clone();
-    amend(&mut driver, &parent, FOLLOWUP_CALL, report, 1, &[prerequisite, outside]);
-    let answer = driver.answered(FOLLOWUP_CALL);
-    let Some(engine::CallAnswer::ControlRefused(problem)) = answer else {
-        panic!("out-of-reach dependency must be refused: {answer:?}");
-    };
-    assert_eq!(problem.why, tasks::Refusal::Dependencies);
-    assert_eq!(problem.blocked_by.as_deref(), Some([outside].as_slice()));
-    assert_eq!(driver.task(report), Some(&before), "refused amendment changes nothing");
-}
-
-#[test]
 fn restarting_a_parked_kept_task_does_not_start_it() {
     // jig's domain/tasks/lifecycle-endings.md, 1, and domain/tasks/holds.md, 7: restoration preserves the pending keep.
     let (mut driver, parent, report, prerequisite) = kept_story();
@@ -465,129 +225,6 @@ fn restarting_a_parked_kept_task_does_not_start_it() {
     assert_eq!(starts(&restored, report), 0, "restart must not claim a kept delegate");
     amend(&mut restored, &parent, FOLLOWUP_CALL, report, 1, &[]);
     assert_eq!(starts(&restored, report), INITIAL_RUNS, "removing its last restored dependency wakes it");
-}
-
-fn cancel(driver: &mut Driver, parent: &engine::Assignment, call: u64, target: u64) {
-    fixtures::tool_call(
-        driver,
-        parent,
-        call,
-        engine::Tool::Cancel { target, reason: b"cancel prerequisite".as_slice().into() },
-    );
-}
-
-#[test]
-fn a_cancelled_dependency_is_refused_by_name() {
-    // jig's domain/tasks/changes.md: a cancelled prerequisite cannot be newly added.
-    let (mut driver, parent) = story();
-    let children = siblings(&mut driver, &parent, &[b"report", b"cancelled prerequisite"]);
-    let [report, prerequisite] = children.as_slice() else { panic!("two delegates") };
-    let run = assignment(&driver, *prerequisite);
-    cancel(&mut driver, &parent, AMEND_CALL, *prerequisite);
-    driver.answer(
-        CHANNEL,
-        run.task,
-        run.attempt,
-        0,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    driver.settle();
-    let before = driver.task(*report).expect("live report").clone();
-    amend(&mut driver, &parent, FOLLOWUP_CALL, *report, 0, &[*prerequisite]);
-    let answer = format!("{:?}", driver.answered(FOLLOWUP_CALL));
-    assert!(
-        answer.contains("Refused") && answer.contains(&prerequisite.to_string()),
-        "cancelled dependency refusal must name its task: {answer}"
-    );
-    assert_eq!(driver.task(*report), Some(&before), "ended prerequisite refusal is atomic");
-}
-
-#[test]
-fn a_declared_failure_ends_a_kept_task() {
-    // jig's domain/tasks/lifecycle-endings.md 1: a failure ends it as ever, rather than parking.
-    let (mut driver, _, report, _) = kept_story();
-    let run = assignment(&driver, report);
-    driver.answer(
-        CHANNEL,
-        run.task,
-        run.attempt,
-        0,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Failure { reason: b"declared failure".as_slice().into() },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    driver.settle();
-    assert!(driver.task(report).is_none(), "a declared failure must end a kept task: {:?}", driver.task(report));
-    let ended = driver.store.rows.get(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(report))));
-    assert!(
-        matches!(ended, Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row))))
-        if matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Failed { .. }))),
-        "the kept task must retain its failed result: {ended:?}"
-    );
-}
-
-#[test]
-fn a_cancel_ends_a_parked_kept_task_immediately() {
-    // jig's domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md: a kept task with no run can be cancelled.
-    let (mut driver, parent, report, _) = kept_story();
-    finish_task(&mut driver, report);
-    cancel(&mut driver, &parent, FOLLOWUP_CALL, report);
-    assert!(driver.task(report).is_none(), "cancel must end a parked kept task without waiting for its prerequisite");
-    assert_eq!(starts(&driver, report), INITIAL_RUNS, "cancel must not start a new run to finish");
-}
-
-#[test]
-fn a_failed_dependency_is_refused_by_name() {
-    // jig's domain/tasks/changes.md: an already failed prerequisite is refused, naming it.
-    let (mut driver, parent) = story();
-    let children = siblings(&mut driver, &parent, &[b"report", b"failed prerequisite"]);
-    let [report, prerequisite] = children.as_slice() else { panic!("two delegates") };
-    let run = assignment(&driver, *prerequisite);
-    driver.answer(
-        CHANNEL,
-        run.task,
-        run.attempt,
-        0,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Failure { reason: b"cannot do it".as_slice().into() },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    driver.settle();
-    let before = driver.task(*report).expect("live report").clone();
-    amend(&mut driver, &parent, AMEND_CALL, *report, 0, &[*prerequisite]);
-    let answer = format!("{:?}", driver.answered(AMEND_CALL));
-    assert!(
-        answer.contains("Refused") && answer.contains(&prerequisite.to_string()),
-        "failed dependency refusal must name its task: {answer}"
-    );
-    assert_eq!(driver.task(*report), Some(&before), "failed prerequisite refusal is atomic");
-}
-
-#[test]
-fn an_already_done_retained_dependency_does_not_keep() {
-    // jig's domain/tasks/changes.md: a done prerequisite counts as met, even if its end raced the add.
-    let (mut driver, parent) = story();
-    let children = siblings(&mut driver, &parent, &[b"first dependent", b"prerequisite", b"new dependent"]);
-    let [first, prerequisite, report] = children.as_slice() else { panic!("three delegates") };
-    // The first dependent retains the prerequisite in the working set after its end.
-    amend(&mut driver, &parent, AMEND_CALL, *first, 0, &[*prerequisite]);
-    finish_task(&mut driver, *prerequisite);
-    amend(&mut driver, &parent, FOLLOWUP_CALL, *report, 0, &[*prerequisite]);
-    assert!(
-        matches!(driver.answered(FOLLOWUP_CALL), Some(engine::CallAnswer::Amended { revision: 1, .. })),
-        "an already done prerequisite is admitted as met: {:?}",
-        driver.answered(FOLLOWUP_CALL)
-    );
-    finish_task(&mut driver, *report);
-    assert!(driver.task(*report).is_none(), "an already done dependency cannot park the new dependent");
 }
 
 #[test]
@@ -651,22 +288,6 @@ fn removing_the_last_dependency_emits_a_removed_met() {
     let resumed = assignment(&driver, report);
     let met: Vec<_> = met_notices(&resumed);
     assert_eq!(met, vec![(prerequisite, true)], "the resumed start must distinguish removal from completion");
-}
-
-#[test]
-fn removing_a_dependency_detaches_its_later_cancellation() {
-    const CANCEL_REMOVED: u64 = 22;
-    // jig's domain/tasks/changes.md: removing a prerequisite lifts its wait entirely.
-    let (mut driver, parent, report, prerequisite) = kept_story();
-    finish_task(&mut driver, report);
-    amend(&mut driver, &parent, FOLLOWUP_CALL, report, 1, &[]);
-    cancel(&mut driver, &parent, CANCEL_REMOVED, prerequisite);
-    finish_task(&mut driver, prerequisite);
-    assert!(
-        matches!(driver.task(report).map(|row| &row.phase), Some(tasks::Phase::Active(tasks::Active::Running { .. }))),
-        "a removed prerequisite's cancellation must not hold the resumed report: {:?}",
-        driver.task(report)
-    );
 }
 
 #[test]

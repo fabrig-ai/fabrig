@@ -1107,3 +1107,75 @@ fn a_blocked_hold_is_retried_in_place_even_after_another_refusal() {
             .any(|kept| kept.subject.as_ref() == b"finding 1/2" && kept.generation == 1 && kept.entry.is_some())
     );
 }
+
+const BACKSTOP_PACE: u64 = 30 * 60 * 1_000_000_000;
+
+/// The backstop's merged signals queued for the task, in order: the words of each.
+fn signals(domain: &Domain, task: u64) -> Box<[Box<[u8]>]> {
+    domain
+        .work
+        .iter()
+        .filter_map(|work| {
+            if let Work::Connector(_, Up::Topics(topics::Up::News { task: to, each: false, words, .. })) = work {
+                return (*to == task).then(|| words.clone());
+            }
+            None
+        })
+        .collect()
+}
+
+fn holding_of(domain: &Domain, number: u32) -> forge::FindingHolding {
+    domain.forge.finding(1, number).unwrap().holding.clone().unwrap()
+}
+
+fn later(env: &mut Env<Limits>, by: u64) {
+    env.wall = skein_lib::Wall::from_nanos(env.wall.as_nanos().saturating_add(by));
+}
+
+#[test]
+fn each_finding_keeps_its_own_due_and_a_pass_moves_only_the_findings_it_is_given() {
+    let (mut domain, mut env, task) = triager();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
+    later(&mut env, 600 * 1_000_000_000);
+    assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 2 });
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let (first, second) = (holding_of(&domain, 1).due.unwrap(), holding_of(&domain, 2).due.unwrap());
+    assert_eq!(second.as_nanos() - first.as_nanos(), 600 * 1_000_000_000, "each is due its pace after its own start");
+
+    env.wall = first;
+    backstop::pass(&mut domain, &env, &mut decision, &[forge::HoldingOwner::Finding { project: 1, number: 1 }]);
+    assert_eq!(*signals(&domain, task), [b"You hold 1 finding not heard yet: finding 1/1.".as_slice().into()]);
+    super::super::route_into(&mut domain, &env, &mut decision);
+    assert_eq!(holding_of(&domain, 1).due, Some(skein_lib::Wall::from_nanos(first.as_nanos() + BACKSTOP_PACE)));
+    assert_eq!(holding_of(&domain, 2).due, Some(second), "the other is left as it was");
+
+    env.wall = second;
+    backstop::pass(&mut domain, &env, &mut decision, &[forge::HoldingOwner::Finding { project: 1, number: 2 }]);
+    assert_eq!(*signals(&domain, task), [b"You hold 1 finding not heard yet: finding 1/2.".as_slice().into()]);
+    super::super::route_into(&mut domain, &env, &mut decision);
+    assert_eq!(holding_of(&domain, 2).due, Some(skein_lib::Wall::from_nanos(second.as_nanos() + BACKSTOP_PACE)));
+}
+
+#[test]
+fn a_holding_unheard_for_six_hours_is_raised_and_its_due_ends_instead_of_a_signal() {
+    let (mut domain, mut env, task) = triager();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let started = holding_of(&domain, 1);
+    let page = [forge::HoldingOwner::Finding { project: 1, number: 1 }];
+    let end = skein_lib::Wall::from_nanos(started.since.as_nanos() + forge::findings::HOLDING_RAISE_AFTER);
+
+    env.wall = skein_lib::Wall::from_nanos(end.as_nanos() - 1);
+    backstop::pass(&mut domain, &env, &mut decision, &page);
+    assert_eq!(signals(&domain, task).len(), 1, "a pass just before the six hours still signals");
+    assert!(!holding_of(&domain, 1).raised);
+    super::super::route_into(&mut domain, &env, &mut decision);
+
+    env.wall = holding_of(&domain, 1).due.unwrap();
+    backstop::pass(&mut domain, &env, &mut decision, &page);
+    let raised = holding_of(&domain, 1);
+    assert_eq!((raised.raised, raised.due, &raised.state), (true, None, &forge::HoldingState::Delivered));
+    assert!(signals(&domain, task).is_empty(), "the raise signals nothing");
+}

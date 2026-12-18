@@ -4,7 +4,7 @@
 //!
 //! The port drops the role-work record of each start and the executor of each task made: the way a task was made
 //! in is the recipe its page shows.
-use temper_engine_kit::{Act, Called, Who, deploy};
+use temper_engine_kit::{Act, Granted, Who, deploy};
 
 #[test]
 fn a_stock_triager_starts_its_granted_ways() {
@@ -16,10 +16,10 @@ fn a_stock_triager_starts_its_granted_ways() {
         d.run_until_quiet();
     }
     let started: Vec<u64> = d
-        .called()
+        .granted()
         .iter()
         .map(|called| match called {
-            Called::Started(task) => *task,
+            Granted::Started(task) => *task,
             other => panic!("a start was not made: {other:?}"),
         })
         .collect();
