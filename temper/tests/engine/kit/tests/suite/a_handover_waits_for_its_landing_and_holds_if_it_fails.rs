@@ -30,6 +30,7 @@ fn waiting() -> (D, u64, u64, u64) {
 #[test]
 fn a_handover_waits_for_its_landing_and_holds_if_it_fails() {
     let (mut d, _, landing, work) = waiting();
+    d.next(Who::Charter("chat"), Act::Rest); // the landing wakes the chat, and the change after it
     d.hold_landings(false);
     d.run_until_quiet();
     assert!(d.task(landing).done, "the landing ended done: {:?}", d.task(landing).result);

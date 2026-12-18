@@ -14,6 +14,7 @@ fn a_goal_offer_starts_at_main_after_its_offered_edit_lands() {
     d.run_until_quiet();
     assert_eq!(d.file(b"main", b"chat.txt"), None, "the offer lands nothing by itself");
     d.next(Who::Charter("chat"), Act::Rest); // the landing wakes the chat once it has news
+    d.next(Who::Charter("chat"), Act::Rest); // and again once the goal has landed
     let goal = d.accept_offer(chat, 1);
     d.run_until_quiet();
     assert_eq!(d.file(b"main", b"chat.txt").as_deref(), Some(b"Checked edit".as_slice()));
