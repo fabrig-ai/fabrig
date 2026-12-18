@@ -1,4 +1,4 @@
-//! Shared fixtures (smith/docs/design/testing.md, section 7; smith/docs/design/protocol/events.md, section 1).
+//! Shared fixtures.
 //! Named typed inputs shared by projection and composition tests.
 
 #![no_std]

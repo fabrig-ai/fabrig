@@ -1,7 +1,6 @@
 //! Projects completion failures once for run answers and provider observations.
 //! Sibling vocabulary is translated without changing retry, status or evidence.
 //! No projection selects a domain outcome.
-//! Contract: smith/docs/design/protocol/events.md, 3.3 and 3.10.
 
 use smith_domain::{llm, run};
 use smith_events::{CompletionFailure, Evidence, FailureClass};

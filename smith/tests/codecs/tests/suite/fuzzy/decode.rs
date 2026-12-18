@@ -1,6 +1,4 @@
-//! Deterministic arbitrary bytes through each top-level family record
-//! (protocol/charter.md, section 8; protocol/transcript.md, section 9;
-//! protocol/channel.md, section 10).
+//! Deterministic arbitrary bytes through each top-level family record.
 
 use skein_lib::{Reader, Rng};
 use smith_channel::Record;

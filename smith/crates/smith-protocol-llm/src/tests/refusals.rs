@@ -1,4 +1,4 @@
-//! Named local refusals and the receiving diagnostic bound (protocol/llm.md, 6).
+//! Named local refusals and the receiving diagnostic bound.
 
 use super::{direct_limits, direct_prompt, host_tool, native_text, native_text_prompt};
 use crate::{Cause, Error, Refusal};

@@ -1,4 +1,4 @@
-//! Synthetic Responses request and refusal fixtures (smith/docs/design/protocol/llm.md, 6).
+//! Synthetic Responses request and refusal fixtures.
 
 use skein_lib::{Duration, Time, bytes};
 use smith_domain::{GrantName, llm, session::Deadlines};

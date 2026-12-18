@@ -1,8 +1,6 @@
 //! Contract-derived finish and delivery schemas and typed result decoding.
 //! The service supplies the charter's admitted rules; this module keeps no
 //! result policy or host state. The run judges every decoded value itself.
-//! Contract: protocol/llm.md, sections 3 and 4; protocol/charter.md, section 2.1;
-//! domain/run.md, section 7.
 
 use alloc::boxed::Box;
 

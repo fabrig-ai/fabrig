@@ -1,4 +1,4 @@
-//! Checked saved answers at agent admission (smith/docs/design/protocol/channel.md, section 5).
+//! Checked saved answers at agent admission.
 use crate::generated::channel;
 use skein_codec::Reason;
 use skein_lib::List;
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn a_saved_host_reply_at_the_stock_payload_stays_whole() {
-        // smith/docs/design/protocol/limits-derivation.md, 1.10: stock tool payload.
+        // Stock tool payload.
         const HOST_REPLY_BYTES: usize = 106_464;
         let mut text = skein_lib::bytes::zeroed(HOST_REPLY_BYTES);
         text.fill(b'x');

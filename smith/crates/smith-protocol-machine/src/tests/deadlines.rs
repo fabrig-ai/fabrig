@@ -1,4 +1,4 @@
-//! Concurrent deadline and close snapshots (protocol/agent.md, section 2).
+//! Concurrent deadline and close snapshots.
 
 use super::{component, env, place};
 use crate::{Below, BelowEvent, Component, FromDomain, ToDomain};

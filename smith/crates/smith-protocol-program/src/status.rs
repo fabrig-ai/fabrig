@@ -1,4 +1,4 @@
-//! Reading status records (protocol/programs.md, section 3). The bounded
+//! Reading status records. The bounded
 //! JSON walk retains only loggedIn, authMethod and email, never any login file.
 
 use alloc::boxed::Box;
@@ -14,10 +14,10 @@ pub const SIGN_IN: [&[u8]; 2] = [b"auth", b"login"];
 /// Sign-out arguments sent by the host, without argv[0].
 pub const SIGN_OUT: [&[u8]; 2] = [b"auth", b"logout"];
 
-/// The method naming a person's subscription (protocol/programs.md, section 3).
+/// The method naming a person's subscription.
 pub const SUBSCRIPTION: &[u8] = b"claude.ai";
 
-/// Usage arguments sent by the host, without argv[0] (protocol/programs-claude-code.md, 1.11).
+/// Usage arguments sent by the host, without argv[0].
 pub const USAGE: [&[u8]; 8] =
     [b"-p", b"/usage", b"--output-format", b"json", b"--setting-sources", b"user", b"--tools", b""];
 
@@ -30,7 +30,7 @@ pub const STATUS_BYTES: u32 = 4096;
 /// Maximum email text in a usable status, in bytes.
 pub const EMAIL_BYTES: u32 = 255;
 
-/// A program's status record, read by the host or agent (smith/docs/design/protocol/programs.md, section 3).
+/// A program's status record, read by the host or agent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
     /// Exit 0, logged in through the person's subscription.
@@ -95,7 +95,7 @@ const FILTER: json::Filter = json::Filter {
     ]),
 };
 
-/// Read exit 0 or 1; the caller handles all other exits (smith/docs/design/protocol/programs.md, section 3).
+/// Read exit 0 or 1; the caller handles all other exits.
 #[must_use]
 pub fn status(code: u8, stdout: &[u8]) -> Status {
     if code == 1 {

@@ -1,4 +1,4 @@
-//! Charter and result wire boundaries (protocol/charter.md, sections 3-6).
+//! Charter and result wire boundaries.
 
 use crate::support::fixed_values::FixedValues;
 use smith_charter::Record;

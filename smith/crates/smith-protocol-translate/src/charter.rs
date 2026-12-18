@@ -1,5 +1,4 @@
-//! Charter values become bounded wire policy (smith/docs/design/protocol/charter.md, sections 2
-//! and 5). This translation retains no state, addresses or credentials;
+//! Charter values become bounded wire policy. This translation retains no state, addresses or credentials;
 //! `encode_charter` resolves domain endpoint names without admitting policy.
 use crate::generated::charter as mapped;
 use crate::{Endpoints, Error};

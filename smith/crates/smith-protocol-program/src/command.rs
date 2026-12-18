@@ -1,4 +1,4 @@
-//! A short program child (protocol/programs.md, sections 3 and 4.1).
+//! A short program child.
 //! Keeps the child, optional input and bounded output captures until closure;
 //! knows neither source credentials nor host vocabulary. `from_io` and
 //! `fire` settle the child before `ended` exposes its borrowed record.
@@ -66,7 +66,7 @@ pub struct Command {
 }
 
 impl Command {
-    /// Spawn with no stdin pipe, bounded stdout and a stderr tail (smith/docs/design/protocol/programs.md, 4.2).
+    /// Spawn with no stdin pipe, bounded stdout and a stderr tail.
     pub fn new(
         io_owner: Token,
         launch: Launch,
@@ -77,7 +77,7 @@ impl Command {
         Self::spawn(io_owner, launch, None, STATUS_BYTES, deadline, detail_bytes, below)
     }
 
-    /// Spawn without stdin, capturing a caller-bounded answer (protocol/programs-claude-code.md, 1.11).
+    /// Spawn without stdin, capturing a caller-bounded answer.
     pub fn with_output(
         io_owner: Token,
         launch: Launch,
@@ -89,7 +89,7 @@ impl Command {
         Self::spawn(io_owner, launch, None, output_bytes, deadline, detail_bytes, below)
     }
 
-    /// Spawn with one secret ask on stdin and a caller-bounded stdout capture (smith/docs/design/protocol/host.md, 2).
+    /// Spawn with one secret ask on stdin and a caller-bounded stdout capture.
     pub fn with_input(
         io_owner: Token,
         launch: Launch,

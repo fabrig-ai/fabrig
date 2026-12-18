@@ -1,5 +1,4 @@
-//! Workspace file and process effects for the agent (protocol/agent.md,
-//! sections 2 and 3; domain/tools.md, sections 4 and 6).
+//! Workspace file and process effects for the agent.
 //!
 //! The component keeps admitted root names and in-flight owner records.
 //! It never knows file descriptors, filesystem contents before io
@@ -11,7 +10,7 @@
 //!
 //! Until Skein's contained process trees exist, searches, commands and checks
 //! lead plain process groups. Their writes have only
-//! the permissions of the machine process (protocol/agent.md, section 3).
+//! the permissions of the machine process.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

@@ -1,5 +1,4 @@
-//! One invocation's I/O and settlement (smith/docs/design/protocol/programs-claude-code.md, section 1, and smith/docs/design/protocol/programs.md, section 8;
-//! smith/docs/design/testing.md, section 4). Startup loads a story and appends names before
+//! One invocation's I/O and settlement. Startup loads a story and appends names before
 //! entering a command; terminal exits wait for every descriptor to close.
 
 use skein_io::{
@@ -46,7 +45,7 @@ pub struct Faces {
 }
 
 /// One fake invocation, driven unchanged by a world or the kernel loop.
-/// Commands own no home-directory state (smith/docs/design/protocol/programs.md, section 8).
+/// Commands own no home-directory state.
 #[derive(Debug)]
 pub struct Fake {
     io: Io,

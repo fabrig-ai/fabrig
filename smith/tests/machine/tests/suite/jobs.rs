@@ -1,4 +1,4 @@
-//! Commands held under their original token, on the real kernel (protocol/agent.md, 2).
+//! Commands held under their original token, on the real kernel.
 
 use skein_lib::Time;
 use smith_domain::tools;

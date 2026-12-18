@@ -1,6 +1,5 @@
 //! The production component and scripted HTTP/SSE peers under the agent world's clock.
 //! Only public requests, terminals and peer-decoded queries cross the shared world seam.
-//! Contract: smith/docs/design/protocol/llm.md, section 10.
 use crate::fixture::Configuration;
 use skein_fake_llm_domain as fake;
 use skein_fake_llm_protocol::{documents, provider};

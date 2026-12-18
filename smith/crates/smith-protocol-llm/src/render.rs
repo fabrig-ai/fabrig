@@ -1,5 +1,5 @@
 //! Adapts the shared outcome renderer's failures to the LLM protocol boundary.
-//! It holds no state. Contract: smith/docs/design/protocol/llm.md, section 5.
+//! It holds no state.
 
 use alloc::boxed::Box;
 

@@ -1,5 +1,4 @@
-//! Print conversations through the simulated process face, per
-//! smith/docs/design/protocol/programs-claude-code.md, section 1, and smith/docs/design/protocol/programs.md, section 8.
+//! Print conversations through the simulated process face.
 
 use crate::support;
 

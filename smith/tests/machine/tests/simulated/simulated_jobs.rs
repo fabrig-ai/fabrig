@@ -1,4 +1,4 @@
-//! Successive jobs on simulated time and pipes (smith/docs/design/protocol/agent.md, 2).
+//! Successive jobs on simulated time and pipes.
 
 use skein_lib::{Duration, Time, Token};
 use smith_domain::tools;

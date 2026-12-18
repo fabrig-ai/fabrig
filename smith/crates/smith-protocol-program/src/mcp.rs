@@ -1,4 +1,4 @@
-//! The run's MCP listener (protocol/programs-claude-code.md, sections 1.3 and 1.4, and protocol/programs.md, section 9).
+//! The run's MCP listener.
 //! Keeps one secret, two authentication slots and ordered output lines;
 //! skein-mcp keeps the negotiation and calls in flight. Knows no tool policy.
 //! `from_io`/`fire` tell calls and cancels through
@@ -16,25 +16,25 @@ pub(crate) mod json;
 #[cfg(test)]
 mod tests;
 
-/// MCP configuration name and tool prefix (protocol/programs-claude-code.md, section 1.3).
+/// MCP configuration name and tool prefix.
 pub const SERVER: &[u8] = b"smith";
 
-/// Reserved permission tool (protocol/programs-claude-code.md, sections 1.3 and 1.4).
+/// Reserved permission tool.
 pub const PROMPT_TOOL: &[u8] = b"permission_prompt";
 
-/// Acceptance line telling the relay it was accepted (protocol/programs.md, section 9).
+/// Acceptance line telling the relay it was accepted.
 pub const ACK: &[u8] = b"smith-mcp ok\n";
 
-/// Agent binary's relay mode (protocol/programs.md, section 9).
+/// Agent binary's relay mode.
 pub const RELAY_FLAG: &str = "--mcp-relay";
 
-/// Private configuration environment entry (protocol/programs.md, section 9).
+/// Private configuration environment entry.
 pub const SECRET_ENV: &str = "SMITH_MCP_SECRET";
 
-/// Lowercase hexadecimal bytes for 256 bits of entropy (smith/docs/design/protocol/programs.md, section 9).
+/// Lowercase hexadecimal bytes for 256 bits of entropy.
 pub const SECRET_BYTES: usize = 64;
 
-/// An owner's tool exposed to Claude Code (protocol/programs-claude-code.md, section 1.3).
+/// An owner's tool exposed to Claude Code.
 #[derive(Debug)]
 pub struct Tool {
     pub name: Box<[u8]>,
@@ -43,7 +43,7 @@ pub struct Tool {
     pub input_schema: Box<[u8]>,
 }
 
-/// Startup bounds supplied by the backend (protocol/programs.md, section 9).
+/// Startup bounds supplied by the backend.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     pub message_bytes: u32,
@@ -55,11 +55,11 @@ pub struct Limits {
     pub unauthenticated: Time,
 }
 
-/// One unanswered call, sent by the server to its owner (smith/docs/design/protocol/programs-claude-code.md, 1.3).
+/// One unanswered call, sent by the server to its owner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CallId(skein_mcp::CallId);
 
-/// The server's events to its backend (protocol/programs-claude-code.md, section 1.3, and protocol/programs.md, section 9).
+/// The server's events to its backend.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Up {
     /// The loopback listener is ready at its resolved port.
@@ -77,7 +77,7 @@ pub enum Up {
     Ended(Ended),
 }
 
-/// The settled server's outcome (protocol/programs.md, section 9).
+/// The settled server's outcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ended {
     /// The peer or owner closed the server.
@@ -88,7 +88,7 @@ pub enum Ended {
     Failed,
 }
 
-/// A backend's tool answer (protocol/programs-claude-code.md, section 1.3).
+/// A backend's tool answer.
 #[derive(Debug)]
 pub enum Answer {
     /// Successful tool text sent to the model.
@@ -97,7 +97,7 @@ pub enum Answer {
     Error(Box<[u8]>),
 }
 
-/// A backend's built-in permission decision (protocol/programs-claude-code.md, section 1.4).
+/// A backend's built-in permission decision.
 #[derive(Debug)]
 pub enum Verdict {
     /// Allow the supplied JSON input.
@@ -106,7 +106,7 @@ pub enum Verdict {
     Deny { message: Box<[u8]> },
 }
 
-/// Startup refusal returned to the backend before any listener (smith/docs/design/protocol/programs-claude-code.md, 1.3).
+/// Startup refusal returned to the backend before any listener.
 #[derive(Debug)]
 pub enum Refused {
     /// The inventory cannot be rendered within the configured bounds.
@@ -129,7 +129,7 @@ struct Sending {
     sent: usize,
 }
 
-/// Sans-io run server driven by its backend (protocol/programs-claude-code.md, 1.3, 1.4, protocol/programs.md, 9).
+/// Sans-io run server driven by its backend.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "listener, authentication, read, output and terminal states advance independently"
@@ -185,7 +185,7 @@ impl Server {
         &self.tool_list
     }
 
-    /// Listen on IPv4 loopback; tool-list refusal has no I/O effects (smith/docs/design/protocol/programs.md, 9).
+    /// Listen on IPv4 loopback; tool-list refusal has no I/O effects.
     pub fn new(
         first: Token,
         port: u16,
@@ -263,7 +263,7 @@ impl Server {
             || self.pending.last().expect("pending slot").owner == owner
     }
 
-    /// Secret bytes for the private MCP configuration file alone (smith/docs/design/protocol/programs.md, 9).
+    /// Secret bytes for the private MCP configuration file alone.
     #[must_use]
     pub fn secret(&self) -> &[u8] {
         self.secret.expose()
@@ -601,7 +601,7 @@ impl Server {
         self.settle(above);
     }
 
-    /// The earliest authentication deadline, if any (protocol/programs.md, 9).
+    /// The earliest authentication deadline, if any.
     #[must_use]
     pub fn next_deadline(&self) -> Option<Time> {
         let mut next = None;

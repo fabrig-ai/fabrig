@@ -1,4 +1,4 @@
-//! Synthetic refusals and the fault report (temper/docs/design/testing/fakes.md, 1).
+//! Synthetic refusals and the fault report.
 
 use crate::support::{
     Run,

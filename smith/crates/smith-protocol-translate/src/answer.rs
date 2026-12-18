@@ -1,4 +1,4 @@
-//! Domain answer and refusal translation (smith/docs/design/protocol/channel.md, section 5).
+//! Domain answer and refusal translation.
 use crate::{Error, encode_result, generated::channel as mapped};
 use alloc::boxed::Box;
 use channel::Record;

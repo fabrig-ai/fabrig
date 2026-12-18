@@ -1,5 +1,5 @@
 //! Owned requests and terminals at the machine boundary. Only the caller
-//! retains domain state; io owns descriptors (protocol/agent.md, section 2).
+//! retains domain state; io owns descriptors.
 
 use alloc::boxed::Box;
 
@@ -79,7 +79,7 @@ pub struct Spawn {
     pub pipes: Box<[skein_io::kernel::Pipe]>,
 }
 
-// smith/docs/design/domain/tools.md, section 5: a variable prints its name alone.
+// A variable prints its name alone.
 impl core::fmt::Debug for Spawn {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Spawn")
