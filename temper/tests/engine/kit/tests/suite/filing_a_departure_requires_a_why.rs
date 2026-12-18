@@ -1,6 +1,8 @@
 //! A run that files a proof other than its kind's default must say why.
 //! A port of `findings/proof.rs`'s `filing_a_departure_requires_a_why`.
-use temper_engine_kit::{Act, Ask, CHAT, FindingKind::Qa, FindingProof::Person, Who, deploy, file_call, finding_refusal};
+use temper_engine_kit::{
+    Act, Ask, CHAT, FindingKind::Qa, FindingProof::Person, Who, deploy, file_call, finding_refusal,
+};
 
 #[test]
 fn filing_a_departure_requires_a_why() {

@@ -19,6 +19,7 @@ use temper_engine_domain_world::{protocol, starting, stock};
 use temper_engine_service_vocabulary::limits::land_bound;
 
 mod accepts;
+mod adoption_rows;
 mod agents;
 mod approval;
 mod asking;
@@ -85,9 +86,9 @@ pub use local::LOCAL;
 pub use making::{MakeAsk, Making};
 pub use offers::Offer;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
-pub use persons::Decided;
 pub use parts::{Attention, Named, NeedNames, Part};
 pub use proofs::{FindingKind, FindingProof, file_call, finding_refusal, proof_call, show_call, shown_proof};
+pub use persons::Decided;
 pub use raw::{Permission, Pull};
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use setup_rows::{CreateStep, FirstRow, FirstState};
