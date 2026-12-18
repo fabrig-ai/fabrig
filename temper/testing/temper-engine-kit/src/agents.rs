@@ -106,6 +106,7 @@ impl D {
                 forge_top::LAND_KIND => self.land(&job),
                 forge_top::MERGE_KIND => self.merge(&job),
                 forge_top::CLOSE_KIND => self.close_check(&job),
+                forge_top::WRITE_KIND => self.write(&job),
                 other => panic!("no script for the job of kind {other}"),
             }
         }

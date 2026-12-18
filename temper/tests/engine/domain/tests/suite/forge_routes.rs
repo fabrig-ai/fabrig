@@ -154,7 +154,6 @@ pub(crate) mod written;
 mod context_projects;
 #[path = "forge_routes/kind_charters.rs"]
 mod kind_charters;
-mod opened_panel;
 #[path = "forge_routes/resource_admission.rs"]
 pub(crate) mod resource_admission;
 mod restored_caps;

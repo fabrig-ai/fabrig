@@ -7905,6 +7905,7 @@ dependencies = [
  "skein-forge",
  "skein-lib",
  "temper-engine-domain",
+ "temper-engine-domain-boundary",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-setup",

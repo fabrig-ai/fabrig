@@ -41,6 +41,7 @@ mod rules;
 mod script;
 mod tiers;
 mod words;
+mod written;
 
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
 pub use close::deploy_closing;
@@ -62,6 +63,7 @@ pub use temper_engine_domain_forge::{
     MakingState, ReachableAnswer, SetUpAnswer,
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
+pub use written::deploy_writing;
 
 /// The home repository of the seed project.
 const HOME_REPOSITORY: &str = "org/repo";
