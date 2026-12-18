@@ -305,7 +305,7 @@ fn route(engine: &mut Engine, call: Token, visit: Call) {
     // The host alone authenticates/consumes the state; the routing holds its back and diagnostic ownership.
     let (back, held, until) = match super::public::take_back(engine, forge, &state) {
         Some(return_to) => (return_to.back, Some(return_to.state), return_to.until),
-        None => (None, None, engine.env.now.saturating_add(engine.setup.links.life())),
+        None => (None, None, engine.env.now.saturating_add(engine.setup.core.links().life())),
     };
     if !engine.setup.busy(forge) {
         accept(engine, call, forge, installation, state, back, held);
@@ -313,7 +313,8 @@ fn route(engine: &mut Engine, call: Token, visit: Call) {
     }
     // The forge's one run, as the reconcile after a manifest's Connected, ends first.
     let waiting = Visit { forge, call, installation, state, back, held, until };
-    if let Err(Visit { forge, call, installation, state, back, held, .. }) = engine.setup.links.wait(waiting) {
+    if let Err(Visit { forge, call, installation, state, back, held, .. }) = engine.setup.core.links_mut().wait(waiting)
+    {
         accept(engine, call, forge, installation, state, back, held);
     }
 }
@@ -343,7 +344,7 @@ fn accept(
     if refused_visit(engine, call, forge, held.as_deref()) {
         return;
     }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     engine
         .setup
         .public
@@ -415,7 +416,7 @@ fn manifest_visit(engine: &mut Engine, call: Token, forge: u16, route: Route, by
         engine.clients.github_manifest_answer(call, page, web);
         return;
     }
-    let live = engine.setup.links.take_page(engine.env.now, forge, &state);
+    let live = engine.setup.core.links_mut().take_page(engine.env.now, forge, &state);
     let (back, held) = match super::public::take_back(engine, forge, &state) {
         Some(back) => (back.back, Some(back.state)),
         None => (None, None),
@@ -427,7 +428,7 @@ fn manifest_visit(engine: &mut Engine, call: Token, forge: u16, route: Route, by
     if refused_visit(engine, call, forge, held.as_deref()) {
         return;
     }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     engine
         .setup
         .public
@@ -447,7 +448,7 @@ pub(super) fn advance(engine: &mut Engine) {
     let most = (engine.events.room() / 4).min(engine.notes.room());
     let mut due = Queue::with_capacity(most);
     let busy = engine.setup.busy_forges();
-    engine.setup.links.due_visits(engine.env.now, &busy, due.capacity(), &mut due);
+    engine.setup.core.links_mut().due_visits(engine.env.now, &busy, due.capacity(), &mut due);
     while let Some(next) = due.pop() {
         match next {
             Due::Expired(visit) => {
@@ -579,7 +580,7 @@ mod tests {
             pump(engine, &mut peer);
             shell(peer.received(), b"HTTP/1.1 200", b"GitHub sent a request, not an installation");
             assert!(contains(peer.received(), b"an organization you own.</p><p>You can close this tab.</p></main>"));
-            assert_eq!(engine.setup.links.counts().returns, 0);
+            assert_eq!(engine.setup.core.links().counts().returns, 0);
         }
     }
     #[test]
@@ -658,7 +659,7 @@ mod tests {
         assert!(!contains(&page, b"Back to temper"));
         let mut service = service();
         let engine = service.engine.as_mut().unwrap();
-        engine.setup.links.hold_page(skein_lib::Time::ZERO, 1, Box::from(b"held".as_slice()), page);
+        engine.setup.core.links_mut().hold_page(skein_lib::Time::ZERO, 1, Box::from(b"held".as_slice()), page);
         let mut peer = Peer::new(engine, b"GET", b"/forges/1/github/manifest?state=held", &[], None);
         pump(engine, &mut peer);
         assert!(peer.received().starts_with(b"HTTP/1.1 200"));

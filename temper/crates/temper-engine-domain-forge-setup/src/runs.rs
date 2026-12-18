@@ -3,9 +3,11 @@
 //!
 //! A forge has one writing run at a time, beside any number of Reachable reads. The routing keeps what each run
 //! carries beyond that in `extra`, tells `admit` the facts it reads off the engine, and does what it answers.
+use alloc::boxed::Box;
 use alloc::collections::btree_map;
 use skein_forge_setup::host;
 use skein_lib::{Map, Token};
+use temper_engine_domain_forge_vocabulary::{Connection, MakingKey};
 
 /// What a run is doing, which decides whether it writes and who started it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -53,6 +55,34 @@ pub fn kind(plan: &host::Plan) -> Kind {
     }
 }
 
+/// What a first set-up carries to its end: the playground's or the person's own first repository.
+#[derive(Debug)]
+pub struct Intent {
+    pub playground: bool,
+    pub sample: bool,
+    pub label: Box<[u8]>,
+    pub org: Box<[u8]>,
+    pub repository: Box<[u8]>,
+}
+
+/// What a run carries beside its forge, kind and origin: the routing's own parts of a run, kept with it.
+#[derive(Debug)]
+pub struct Extra {
+    pub making: Option<MakingKey>,
+    pub words: Option<Box<[u8]>>,
+    pub first: Option<Intent>,
+    /// The connection to put back when a conversion stops.
+    pub previous: Connection,
+}
+
+impl Extra {
+    /// A run that carries nothing but the connection it found.
+    #[must_use]
+    pub const fn found(previous: Connection) -> Self {
+        Self { making: None, words: None, first: None, previous }
+    }
+}
+
 /// A run in flight: its forge, what it does, whether the engine started it, and what the routing carries with it.
 #[derive(Debug)]
 pub struct Run<P> {
@@ -66,13 +96,12 @@ pub struct Run<P> {
 #[derive(Debug)]
 pub struct Runs<P> {
     runs: Map<Token, Run<P>>,
-    figure: u32,
 }
 
 impl<P> Runs<P> {
     #[must_use]
     pub const fn new(figure: u32) -> Self {
-        Self { runs: Map::with_capacity(figure), figure }
+        Self { runs: Map::with_capacity(figure) }
     }
 
     /// Keep the run under the token, replacing one it has; a full table hands the run back.
@@ -167,10 +196,11 @@ impl<P> Runs<P> {
         any
     }
 
-    /// The figure, when every slot is taken.
+    /// The figure, when every slot it names is taken. The routing names the live `setup.runs` each time: a
+    /// limit set after the table was made applies at once.
     #[must_use]
-    pub fn full(&self) -> Option<u32> {
-        if self.runs.len() == self.figure { Some(self.figure) } else { None }
+    pub fn full(&self, figure: u32) -> Option<u32> {
+        if self.runs.len() == figure { Some(figure) } else { None }
     }
 }
 
@@ -203,6 +233,8 @@ pub struct Facts {
     pub deleting: bool,
     /// The links have room to hold an Install.
     pub held_room: bool,
+    /// How many runs the table takes now (`setup.runs`).
+    pub figure: u32,
 }
 
 /// Why a plan is refused, in the order `admit` checks.
@@ -251,14 +283,16 @@ pub fn admit<P>(runs: &Runs<P>, plan: &host::Plan, facts: &Facts) -> Admission {
         Admission::Hold
     } else if if kind == Kind::Reachable { runs.reading(forge) } else { runs.busy(forge, facts.deleting) } {
         Admission::Refuse(Refusal::Busy)
-    } else if let Some(figure) = runs.full() {
+    } else if let Some(figure) = runs.full(facts.figure) {
         Admission::Refuse(Refusal::Full(figure))
     } else {
         Admission::Run
     }
 }
 
-fn forge(plan: &host::Plan) -> u16 {
+/// The forge a plan is for.
+#[must_use]
+pub fn forge(plan: &host::Plan) -> u16 {
     match plan {
         host::Plan::Manifest { forge, .. }
         | host::Plan::Convert { forge, .. }

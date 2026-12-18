@@ -7447,7 +7447,9 @@ dependencies = [
  "skein-forge",
  "skein-forge-setup",
  "skein-lib",
+ "temper-engine-domain-boundary",
  "temper-engine-domain-forge-vocabulary",
+ "temper-protocol-records",
 ]
 
 [[package]]

@@ -163,7 +163,7 @@ fn records_fake_stops_at_adopt_without_connecting_or_starting_the_next_repositor
     Plays::end(&mut service, host::Event::Stop { run, failure });
     let engine = service.engine.as_ref().unwrap();
     assert!(engine.setup.lifecycle.adoptions.is_empty());
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.core.runs().is_empty());
     assert!(engine.forge.starts.is_empty());
     assert!(engine.setup.script.as_ref().unwrap().is_empty(), "the next repository is not started");
     let mut stopped = false;
@@ -229,7 +229,7 @@ fn records_fake_restart_reconciles_restored_repositories_and_adopts_only_the_mis
         }
         assert_eq!(service.engine.as_ref().unwrap().forge.starts.len(), 1);
         assert!(service.engine.as_ref().unwrap().setup.lifecycle.adoptions.is_empty());
-        assert!(service.engine.as_ref().unwrap().setup.runs.is_empty());
+        assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty());
     }
 }
 #[test]

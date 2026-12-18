@@ -66,6 +66,7 @@ fn open() -> Facts {
         holds_app: false,
         deleting: false,
         held_room: true,
+        figure: 4,
     }
 }
 
@@ -142,6 +143,7 @@ fn the_gates_hold_in_order_when_several_apply() {
         holds_app: true,
         deleting: true,
         held_room: true,
+        figure: 1,
     };
     assert_eq!(admit(&held, &manifest, &facts), Admission::Refuse(Refusal::Ended));
     facts.ended = false;
@@ -265,22 +267,25 @@ fn an_install_is_held_only_behind_internal_runs_and_only_with_room() {
 fn full_names_the_figure_when_every_slot_is_taken() {
     let mut table = table(2, &[(1, run(FORGE, Kind::Check, false))]);
     assert_eq!(table.len(), 1);
-    assert_eq!(table.full(), None);
-    assert_eq!(admit(&table, &plan(OTHER, Kind::Check), &open()), Admission::Run);
+    let two = Facts { figure: 2, ..open() };
+    assert_eq!(table.full(2), None);
+    assert_eq!(admit(&table, &plan(OTHER, Kind::Check), &two), Admission::Run);
     table.insert(Token::new(2), run(OTHER, Kind::Check, false)).expect("second slot");
-    assert_eq!(table.full(), Some(2));
+    assert_eq!(table.full(2), Some(2));
+    // The figure is the live one, not the one the table was made with.
+    assert_eq!(table.full(3), None);
     for (plan, _) in plans(3) {
-        assert_eq!(admit(&table, &plan, &open()), Admission::Refuse(Refusal::Full(2)), "{plan:?}");
+        assert_eq!(admit(&table, &plan, &two), Admission::Refuse(Refusal::Full(2)), "{plan:?}");
     }
     // The table hands back a run it has no slot for, and keeps what it has.
     let back = table.insert(Token::new(3), run(3, Kind::Check, false)).expect_err("no slot");
     assert_eq!(back.forge, 3);
     assert_eq!(table.len(), 2);
     // Busy is answered before full.
-    assert_eq!(admit(&table, &plan(FORGE, Kind::Check), &open()), Admission::Refuse(Refusal::Busy));
+    assert_eq!(admit(&table, &plan(FORGE, Kind::Check), &two), Admission::Refuse(Refusal::Busy));
     // A slot freed, the table has room again.
     assert!(table.remove(&Token::new(2)).is_some());
-    assert_eq!(table.full(), None);
+    assert_eq!(table.full(2), None);
     assert!(table.get(&Token::new(1)).is_some());
     assert!(table.get(&Token::new(2)).is_none());
 }

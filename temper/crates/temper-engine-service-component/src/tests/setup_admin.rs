@@ -105,7 +105,7 @@ fn scan(engine: &crate::engine::Engine) {
             })
         );
     }
-    for (_, run) in &engine.setup.runs {
+    for (_, run) in engine.setup.core.runs() {
         assert_ne!(run.kind, Kind::LocalTakeOver);
     }
 }
@@ -181,8 +181,8 @@ fn settle(service: &mut crate::Service, connect: bool) -> Player {
             engine.forge.above.push(skein_forge_connection::Event::Connected { forge: 1 });
             answered = true;
         }
-        if engine.setup.public.is_empty()
-            && engine.setup.runs.is_empty()
+        if engine.setup.no_callers()
+            && engine.setup.core.runs().is_empty()
             && engine.store.erases > 0
             && (!connect || connected(engine))
         {
@@ -190,7 +190,7 @@ fn settle(service: &mut crate::Service, connect: bool) -> Player {
         }
     }
     let engine = service.engine.as_ref().unwrap();
-    panic!("admin connect did not settle: {:?}, runs {:?}", engine.domain.forges(), engine.setup.runs);
+    panic!("admin connect did not settle: {:?}, runs {:?}", engine.domain.forges(), engine.setup.core.runs());
 }
 /// The forge component answers the connection a plan's end has started.
 fn connection_answered(service: &mut crate::Service) {
@@ -218,7 +218,7 @@ fn create(service: &mut crate::Service, label: &[u8]) -> Token {
         content: temper_forge_setup::starter_workflow(label).unwrap(),
     };
     assert_eq!(files.as_ref(), &[starter]);
-    assert_eq!(service.engine.as_ref().unwrap().setup.runs.get(&run).unwrap().kind, Kind::AdminCreate);
+    assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().get(&run).unwrap().kind, Kind::AdminCreate);
     assert_eq!(Plays::read(service, run, I::AdminToken).unwrap().expose(), ADMIN);
     assert!(Plays::read(service, run, I::Pasted).is_none());
     assert_ne!(admin_record(service), Some(ADMIN), "Create alone cannot keep the admin token");
@@ -236,8 +236,8 @@ fn admin_record(service: &crate::Service) -> Option<&[u8]> {
 
 fn erased(service: &mut crate::Service, connected: bool) {
     let engine = service.engine.as_mut().unwrap();
-    assert!(engine.setup.public.is_empty());
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.no_callers());
+    assert!(engine.setup.core.runs().is_empty());
     assert_eq!(engine.store.erases, 1);
     assert!(
         (match engine
@@ -314,7 +314,7 @@ fn restart_admin_service(mut service: Box<crate::Service>) {
     player.settle(&mut restarted);
     let engine = restarted.engine.as_ref().unwrap();
     assert!(connected(engine));
-    assert!(engine.setup.public.is_empty());
+    assert!(engine.setup.no_callers());
     assert!(engine.domain.forges().rows[0].first.is_none(), "restart never repeats Create");
     assert!(player.created().is_empty(), "no Create after restart: {:?}", player.plans);
 }
@@ -453,9 +453,9 @@ fn both_admin_plans_read_the_paste_even_with_different_records_and_adoptions() {
         jig_domain_core::Carried { number: records::CARRIED, digest }
     };
     public::admin_connect(engine, 1, Token::new(90), Some(first(b"docker")), carried);
-    let run = *engine.setup.runs.first().unwrap().0;
+    let run = *engine.setup.core.runs().first().unwrap().0;
     for kind in [Kind::AdminReconcile, Kind::AdminCreate] {
-        engine.setup.runs.get_mut(&run).unwrap().kind = kind;
+        engine.setup.core.runs_mut().get_mut(&run).unwrap().kind = kind;
         let value = read_item(engine, run, 1, skein_forge_setup::item::Item::AdminToken).unwrap();
         assert_eq!(value.expose(), ADMIN);
         assert!(read_item(engine, run, 1, skein_forge_setup::item::Item::Pasted).is_none());
@@ -562,8 +562,8 @@ fn a_failed_keep_ends_the_admin_caller_and_erases_before_the_engine_stops() {
     let Some(StoreEvent::Kept { owner }) = engine.store.host.above.pop() else { panic!("pending keep") };
     answer(engine, StoreEvent::Corrupt { owner });
     assert!(engine.end.is_some());
-    assert!(engine.setup.public.is_empty());
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.no_callers());
+    assert!(engine.setup.core.runs().is_empty());
     assert!(engine.setup.writes.is_empty());
     assert_eq!(engine.store.erases, 1);
     scan(engine);
@@ -596,8 +596,8 @@ fn an_ended_forge_finishes_the_admin_run_without_keeping_the_token() {
     end_domain(engine);
     engine.setup.above.push(host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
     advance(engine);
-    assert!(engine.setup.public.is_empty());
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.no_callers());
+    assert!(engine.setup.core.runs().is_empty());
     scan(engine);
     // Run the real root's end and erase decision.
     for _ in 0_u32..64 {
@@ -630,8 +630,8 @@ fn a_github_app_paste_cannot_decode_an_admin_bundle() {
         core::num::NonZeroU64::new(7).unwrap(),
         jig_domain_core::Carried { number: records::CARRIED, digest },
     );
-    assert!(engine.setup.public.is_empty());
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.no_callers());
+    assert!(engine.setup.core.runs().is_empty());
     scan(engine);
     assert!(engine.events.iter().any(|event| match event {
         root::Event::Forge(event)
@@ -712,7 +712,7 @@ fn admin_connect_refuses_a_first_organization_named_as_the_bot() {
     for _ in 0_u32..64 {
         player.turn(&mut service);
         let engine = service.engine.as_ref().unwrap();
-        assert!(engine.setup.staged.is_empty() && engine.setup.public.is_empty() && engine.setup.runs.is_empty());
+        assert!(engine.setup.staged.is_empty() && engine.setup.no_callers() && engine.setup.core.runs().is_empty());
     }
     let engine = service.engine.as_ref().unwrap();
     assert_eq!(engine.domain.forge_connection(1), domain::Connection::NotConnected);
@@ -737,8 +737,8 @@ fn setup_refuses_a_carried_value_of_another_kind() {
             core::num::NonZeroU64::new(7).unwrap(),
             jig_domain_core::Carried { number, digest },
         );
-        assert!(engine.setup.public.is_empty());
-        assert!(engine.setup.runs.is_empty());
+        assert!(engine.setup.no_callers());
+        assert!(engine.setup.core.runs().is_empty());
         assert!(engine.events.iter().any(|event| match event {
             root::Event::Forge(event) => match event.as_ref() {
                 domain::Event::ConnectEnded { connected: false, why: Some(why), .. } =>
@@ -874,7 +874,7 @@ fn a_managed_adoption_on_this_host_grants_write_and_makes_one_hook_at_the_listen
     assert_eq!(given(&service).listener, Some(LISTENER));
     adopt_private(&mut service, 70);
     let run = access_plan(&mut service, b"closed");
-    assert!(service.engine.as_ref().unwrap().setup.runs.contains_key(&run));
+    assert!(service.engine.as_ref().unwrap().setup.core.runs().contains_key(&run));
     let secret = play_access(&mut service, run, None);
     assert_eq!(
         service.engine.as_ref().unwrap().forge_records.rows.forge(1).unwrap().get(Item::WebhookSecret),
@@ -883,7 +883,7 @@ fn a_managed_adoption_on_this_host_grants_write_and_makes_one_hook_at_the_listen
     assert!(access_answer(service.engine.as_ref().unwrap(), None).is_none(), "not before the plan's Done");
     Plays::end(&mut service, done(run));
     assert_eq!(access_answer(service.engine.as_ref().unwrap(), None), Some(Ok(())));
-    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty());
+    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty());
     // With its access answered, the adoption goes on to read the repository through the forge's connection.
     pump(&mut service);
     let Some(skein_io::Request::Connect { .. }) = service.engine.as_ref().unwrap().forge.io.iter().next() else {
@@ -1108,8 +1108,8 @@ fn an_adoption_without_admin_repository_scope_refuses_and_names_its_step() {
         }
     }
     assert!(named);
-    assert!(engine.setup.runs.is_empty());
-    assert!(engine.setup.public.is_empty());
+    assert!(engine.setup.core.runs().is_empty());
+    assert!(engine.setup.no_callers());
 }
 #[test]
 fn a_second_access_is_in_flight_and_can_retry_after_the_first_plan() {
@@ -1131,7 +1131,7 @@ fn a_second_access_is_in_flight_and_can_retry_after_the_first_plan() {
     let secret = play_access(&mut service, run, None);
     Plays::end(&mut service, done(run));
     assert_eq!(access_answer(service.engine.as_ref().unwrap(), Some(Token::new(70))), Some(Ok(())));
-    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty());
+    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty());
     pump(&mut service);
     // The first plan's end freed the forge: the same adoption asks again, and the plan finds the secret kept.
     adopt_private(&mut service, 72);
@@ -1148,7 +1148,8 @@ fn a_managed_start_stop_names_repository_on_the_row_and_offers_connect() {
     let run = Token::new(70);
     engine
         .setup
-        .runs
+        .core
+        .runs_mut()
         .insert(
             run,
             Run {
@@ -1207,14 +1208,14 @@ fn each_access_stop_answers_by_its_step_and_names_adopt() {
         let engine = service.engine.as_mut().unwrap();
         while engine.notes.pop().is_some() {}
         public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
-        let run = *engine.setup.runs.first().unwrap().0;
+        let run = *engine.setup.core.runs().first().unwrap().0;
         lifecycle::stopped(
             engine,
             run,
             reconcile::Failure { forge: 1, step, why, subject: b"other/closed".as_slice().into() },
         );
-        assert!(engine.setup.runs.is_empty());
-        assert!(engine.setup.public.is_empty());
+        assert!(engine.setup.core.runs().is_empty());
+        assert!(engine.setup.no_callers());
         let mut answered = 0_u32;
         while let Some(event) = engine.events.pop() {
             if let root::Event::Forge(event) = event
@@ -1244,9 +1245,9 @@ fn access_local_ends_and_full_entrances_answer_without_leaving_a_caller() {
     ] {
         let engine = service.engine.as_mut().unwrap();
         public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
-        let run = *engine.setup.runs.first().unwrap().0;
+        let run = *engine.setup.core.runs().first().unwrap().0;
         lifecycle::refused(engine, run, 1, reason.into());
-        assert!(engine.setup.runs.is_empty() && engine.setup.public.is_empty());
+        assert!(engine.setup.core.runs().is_empty() && engine.setup.no_callers());
         assert!(access_answered(engine, None, expected));
         while engine.events.pop().is_some() {}
     }
@@ -1450,7 +1451,7 @@ fn finish_adoption(service: &mut crate::Service, forge: &mut Forge, name: &[u8],
         turn(service, forge, tick);
         let rows = service.engine.as_ref().unwrap().domain.forges();
         if rows.rows[0].repositories.iter().any(|row| row.name.as_ref() == name) {
-            assert!(service.engine.as_ref().unwrap().setup.public.is_empty());
+            assert!(service.engine.as_ref().unwrap().setup.no_callers());
             for tick in tick.checked_add(1).unwrap()..tick.checked_add(17).unwrap() {
                 turn(service, forge, tick);
             }

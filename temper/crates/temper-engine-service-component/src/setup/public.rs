@@ -9,22 +9,27 @@ use skein_lib::{Queue, Secret, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as domain;
 pub(super) use temper_engine_domain_forge_setup::links::{BUSY_WHY, REQUEST_WHY, ReturnTo};
+use temper_engine_domain_forge_setup::setup::Event as CoreEvent;
 
 #[derive(Debug)]
 pub(super) enum Caller {
-    Manifest { forge: u16, request: Token, back: Option<Box<[u8]>> },
     Redirect { forge: u16, call: Token, back: Option<Box<[u8]>>, held: Option<Box<[u8]>> },
     // Admin runs start with Other for local failures; skein failures replace it.
     Connect { forge: u16, request: Token, number: u64, pasted: Option<Pasted>, stop: Option<domain::AdminStop> },
-    Install { forge: u16, request: Token, back: Option<Box<[u8]>> },
-    AcceptAsked { forge: u16, request: Token, installation: u64, stop: domain::AdoptionRefusal },
     Accept { forge: u16, call: Token, back: Option<Box<[u8]>>, held: Option<Box<[u8]>> },
     Access { forge: u16, request: Token },
     Reachable { forge: u16, request: Token, welcome: Option<u64> },
 }
+/// What a GitHub paste carries beside the coordinator: where its row is, its key, and its run once named.
+#[derive(Debug)]
+pub(super) struct Carry {
+    pub(super) forge: u16,
+    pub(super) number: u64,
+    pub(super) key: Option<Secret>,
+    pub(super) run: Option<Token>,
+}
 #[derive(Debug)]
 pub(super) enum Pasted {
-    App(Secret),
     Admin(Secret),
     Tokens(Box<[(u16, Secret)]>),
 }
@@ -58,7 +63,7 @@ pub(crate) fn admin_connect(
         event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
         return;
     }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Connecting });
     let value = engine.store.secrets(run, Secrets::Get { owner: SecretOwner::Application, number: carried.number });
     let parsed = match value {
@@ -93,7 +98,8 @@ pub(crate) fn admin_connect(
     };
     engine
         .setup
-        .runs
+        .core
+        .runs_mut()
         .insert(
             run,
             super::lifecycle::Run {
@@ -115,38 +121,65 @@ pub(crate) fn admin_connect(
         super::run_plan(engine, run, host::Plan::Reconcile { forge, adopted: Box::new([]) });
     }
 }
+/// A person asks for the manifest page of a new App: the coordinator's.
+pub(crate) fn manifest(engine: &mut Engine, forge: u16, request: Token, back: Option<Box<[u8]>>) {
+    super::coordinator::step(engine, CoreEvent::Manifest { forge, request, back });
+}
+/// A person asks for the link to install the App: the coordinator's.
+pub(crate) fn install(engine: &mut Engine, forge: u16, request: Token, back: Option<Box<[u8]>>) {
+    super::coordinator::step(engine, CoreEvent::Install { forge, request, back });
+}
+/// The owner accepts an installation: the coordinator's.
+pub(crate) fn accept(engine: &mut Engine, forge: u16, request: Token, installation: NonZeroU64) {
+    super::coordinator::step(engine, CoreEvent::Accept { forge, request, installation });
+}
 pub(crate) fn connect(engine: &mut Engine, forge: u16, request: Token, app: NonZeroU64, carried: Carried) {
-    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
-        event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
-        return;
-    }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
-    event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Connecting });
-    let value = engine.store.secrets(run, Secrets::Get { owner: SecretOwner::Application, number: carried.number });
-    let parsed = match value {
-        Some(Event::Secret { value: Some(SecretValue::Carried { kind: CarriedKind::Value, value }), .. }) => {
-            if skein_lib::sha256::digest(value.expose()) == carried.digest {
-                pasted(value.expose(), 11, b"the pasted value is not a key")
-            } else {
-                Err(b"the pasted value changed".as_slice())
-            }
+    paste(engine, forge, request, carried, Some(app));
+}
+/// The carried value of a paste, read once the coordinator would take the paste: nothing is read for a refusal.
+fn read_carried(engine: &mut Engine, carried: &Carried) -> Result<Secret, &'static [u8]> {
+    let owner = engine.setup.core.name();
+    let value = engine.store.secrets(owner, Secrets::Get { owner: SecretOwner::Application, number: carried.number });
+    match value {
+        Some(Event::Secret { value: Some(SecretValue::Carried { kind: CarriedKind::Value, value }), .. })
+            if skein_lib::sha256::digest(value.expose()) == carried.digest =>
+        {
+            pasted(value.expose(), 11, b"the pasted value is not a key")
         }
         Some(_) | None => Err(b"the pasted value changed".as_slice()),
-    };
-    let (pasted, failure) = match parsed {
-        Ok(pem) => (Some(Pasted::App(pem)), None),
-        Err(reason) => (None, Some(reason)),
-    };
-    engine
-        .setup
-        .public
-        .insert(run, Caller::Connect { forge, request, number: carried.number, pasted, stop: None })
-        .expect("public room checked");
-    if let Some(reason) = failure {
-        super::ended(engine, run, root::SetupEnd::Stopped { forge, reason: Box::from(reason) });
-    } else {
-        stage(engine, run, host::Plan::Paste { forge, app });
     }
+}
+/// A GitHub App's key, pasted to connect (`app` is the root's) or to replace (`app` is read off the records).
+fn paste(engine: &mut Engine, forge: u16, request: Token, carried: Carried, app: Option<NonZeroU64>) {
+    let facts = super::coordinator::facts(engine);
+    let (key, app) = if engine.setup.core.refusal(&facts, forge).is_some() {
+        // The coordinator refuses before it reads anything of the paste.
+        (None, Err(b"".as_slice()))
+    } else {
+        match read_carried(engine, &carried) {
+            Ok(key) => {
+                let app = match app {
+                    Some(app) => Ok(app),
+                    None => recorded_app(engine, forge),
+                };
+                (Some(key), app)
+            }
+            Err(reason) => (None, Err(reason)),
+        }
+    };
+    if engine.setup.core.refusal(&facts, forge).is_none() {
+        let carry = Carry { forge, number: carried.number, key, run: None };
+        engine.setup.carries.insert(request, carry).expect("one carry per request");
+        engine.setup.stashed = Some(request);
+    }
+    super::coordinator::step_on(engine, &facts, CoreEvent::Paste { forge, request, app }, Queue::uncapped());
+    engine.setup.stashed = None;
+}
+fn recorded_app(engine: &Engine, forge: u16) -> Result<NonZeroU64, &'static [u8]> {
+    let unreadable = b"its records are unreadable".as_slice();
+    let rows = engine.forge_records.rows.forge(forge).ok_or(unreadable)?;
+    let bytes = rows.get(temper_protocol_records::Item::AppId).or(Err(unreadable))?;
+    skein_forge_setup::item::app_id(bytes).ok_or(unreadable)
 }
 /// A connected Forgejo checks the carried tokens before keeping any of them.
 pub(crate) fn tokens_connect(engine: &mut Engine, forge: u16, request: Token, carried: Carried) {
@@ -154,7 +187,7 @@ pub(crate) fn tokens_connect(engine: &mut Engine, forge: u16, request: Token, ca
         event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
         return;
     }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Connecting });
     let value = engine.store.secrets(run, Secrets::Get { owner: SecretOwner::Application, number: carried.number });
     let parsed = match value {
@@ -182,18 +215,22 @@ pub(crate) fn tokens_connect(engine: &mut Engine, forge: u16, request: Token, ca
 }
 /// Replace checks the new values against the forge's kept identity (protocol/forge/engine.md, 2).
 pub(crate) fn replace(engine: &mut Engine, forge: u16, request: Token, carried: Carried) {
+    if github(engine, forge) {
+        paste(engine, forge, request, carried, None);
+        return;
+    }
     if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
         event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
         return;
     }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Connecting });
     let value = engine.store.secrets(run, Secrets::Get { owner: SecretOwner::Application, number: carried.number });
     let parsed = match value {
         Some(Event::Secret { value: Some(SecretValue::Carried { kind: CarriedKind::Value, value }), .. })
             if skein_lib::sha256::digest(value.expose()) == carried.digest =>
         {
-            replacement(engine, forge, value.expose())
+            replacement(forge, value.expose())
         }
         Some(_) | None => Err(b"the pasted value changed".as_slice()),
     };
@@ -212,19 +249,15 @@ pub(crate) fn replace(engine: &mut Engine, forge: u16, request: Token, carried: 
         stage(engine, run, plan);
     }
 }
-fn replacement(engine: &Engine, forge: u16, bytes: &[u8]) -> Result<(Pasted, host::Plan), &'static [u8]> {
-    let config = engine.workers.forges.get(forge).expect("admitted replacement has a forge");
-    match config.kind {
-        crate::settings::Kind::Forgejo => Ok((Pasted::Tokens(tokens(bytes, true)?), host::Plan::Check { forge })),
-        crate::settings::Kind::GitHub => {
-            let key = pasted(bytes, 11, b"the pasted value is not a key")?;
-            let unreadable = b"its records are unreadable".as_slice();
-            let rows = engine.forge_records.rows.forge(forge).ok_or(unreadable)?;
-            let bytes = rows.get(temper_protocol_records::Item::AppId).or(Err(unreadable))?;
-            let app = skein_forge_setup::item::app_id(bytes).ok_or(unreadable)?;
-            Ok((Pasted::App(key), host::Plan::Paste { forge, app }))
-        }
+fn github(engine: &Engine, forge: u16) -> bool {
+    match engine.workers.forges.get(forge) {
+        Some(config) => config.kind == crate::settings::Kind::GitHub,
+        None => false,
     }
+}
+/// A Forgejo's replacement checks the new tokens against the forge's kept identity.
+fn replacement(forge: u16, bytes: &[u8]) -> Result<(Pasted, host::Plan), &'static [u8]> {
+    Ok((Pasted::Tokens(tokens(bytes, true)?), host::Plan::Check { forge }))
 }
 #[expect(clippy::type_complexity, reason = "the bundle keeps the codec item list and the refusal words")]
 fn tokens(bytes: &[u8], replacing: bool) -> Result<Box<[(u16, Secret)]>, &'static [u8]> {
@@ -282,29 +315,6 @@ pub(super) fn tokens_failure(
     };
     Some(Box::from(words))
 }
-pub(crate) fn manifest(engine: &mut Engine, forge: u16, request: Token, back: Option<Box<[u8]>>) {
-    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
-        event(engine, domain::Event::ConnectAnswered { forge, request, answer: domain::ConnectAnswer::Refused(why) });
-        return;
-    }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
-    engine.setup.public.insert(run, Caller::Manifest { forge, request, back }).expect("public room checked");
-    stage(engine, run, host::Plan::Manifest { forge, target: skein_forge_setup::github::manifest::Target::Personal });
-}
-fn manifest_link(engine: &Engine, forge: u16, state: &[u8], page: bool) -> Box<[u8]> {
-    let number = skein_lib::Decimal::of(u64::from(forge));
-    let prefix = if page { b"/".as_slice() } else { engine.setup.listener.as_ref() };
-    let parts = [prefix, b"forges/", number.as_bytes(), b"/github/manifest?state=", state];
-    let mut size = 0_usize;
-    for part in parts {
-        size = size.checked_add(part.len()).expect("bounded manifest link");
-    }
-    let mut writer = skein_lib::Writer::new(size);
-    for part in parts {
-        writer.put(part).expect("measured manifest link");
-    }
-    writer.finish()
-}
 fn pasted(bytes: &[u8], item: u16, invalid: &'static [u8]) -> Result<Secret, &'static [u8]> {
     let values = match temper_protocol_records::decode_pasted(bytes) {
         Ok(value) => value,
@@ -319,52 +329,9 @@ fn pasted(bytes: &[u8], item: u16, invalid: &'static [u8]) -> Result<Secret, &'s
         _ => Err(invalid),
     }
 }
-pub(crate) fn install(engine: &mut Engine, forge: u16, request: Token, back: Option<Box<[u8]>>) {
-    // The engine's own run on the forge holds an Install rather than refusing it (protocol/setup/reconcile.md, 1).
-    let held = engine.setup.busy_internally(forge) && engine.setup.public.len() < engine.setup.public.capacity();
-    if !held && let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
-        event(
-            engine,
-            domain::Event::InstallAnswered {
-                forge,
-                request,
-                answer: domain::InstallAnswer::Refused(why),
-                stopped: None,
-            },
-        );
-        return;
-    }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
-    engine.setup.public.insert(run, Caller::Install { forge, request, back }).expect("public room checked");
-    stage(engine, run, host::Plan::Install { forge });
-}
-pub(crate) fn accept(engine: &mut Engine, forge: u16, request: Token, installation: NonZeroU64) {
-    if let Some(why) = refusal(engine, super::lifecycle::busy(engine, forge)) {
-        event(
-            engine,
-            domain::Event::AcceptAnswered { forge, request, answer: domain::AcceptAnswer::Refused(why), stopped: None },
-        );
-        return;
-    }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
-    engine
-        .setup
-        .public
-        .insert(
-            run,
-            Caller::AcceptAsked {
-                forge,
-                request,
-                installation: installation.get(),
-                stop: domain::AdoptionRefusal::InvalidAnswer,
-            },
-        )
-        .expect("public room checked");
-    stage(engine, run, host::Plan::Accept { forge, installation, state: None });
-}
 fn matches_app(pasted: Option<&Pasted>) -> bool {
     match pasted {
-        Some(Pasted::App(_) | Pasted::Tokens(_)) => true,
+        Some(Pasted::Tokens(_)) => true,
         Some(Pasted::Admin(_)) | None => false,
     }
 }
@@ -374,18 +341,6 @@ fn done(end: &root::SetupEnd) -> bool {
         root::SetupEnd::Stopped { .. } => false,
     }
 }
-fn accept_answer(end: &root::SetupEnd, installation: u64, stop: domain::AdoptionRefusal) -> domain::AcceptAnswer {
-    if done(end) {
-        domain::AcceptAnswer::Accepted { installation }
-    } else if let root::SetupEnd::Stopped { reason, .. } = end
-        && reason.as_ref() == b"setup host: busy"
-    {
-        domain::AcceptAnswer::Refused(domain::ForgeRefusal::Busy)
-    } else {
-        domain::AcceptAnswer::ForgeRefused(stop)
-    }
-}
-#[expect(clippy::too_many_lines, reason = "each public caller keeps its terminal answer beside the other callers")]
 pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full: Option<domain::ForgeFull>) -> bool {
     let Some(caller) = engine.setup.public.remove(&run) else { return false };
     if let root::SetupEnd::Stopped { reason, .. } = end {
@@ -396,26 +351,6 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full:
         root::SetupEnd::Done { .. } => None,
     };
     match caller {
-        Caller::Manifest { forge, request, back } => {
-            let answer = match end {
-                root::SetupEnd::Stopped { .. } if let Some(full) = full => {
-                    domain::ConnectAnswer::Refused(domain::ForgeRefusal::Full(full))
-                }
-                root::SetupEnd::Done { outcome: root::SetupOutcome::Manifest { state }, .. } => {
-                    let page = back.is_some();
-                    hold(engine, forge, state.clone(), back);
-                    domain::ConnectAnswer::Link(manifest_link(engine, forge, state, page))
-                }
-                root::SetupEnd::Done { .. } | root::SetupEnd::Stopped { .. } => {
-                    event(
-                        engine,
-                        domain::Event::ConnectEnded { forge, request, connected: false, why: stopped, stop: None },
-                    );
-                    domain::ConnectAnswer::Connecting
-                }
-            };
-            event(engine, domain::Event::ConnectAnswered { forge, request, answer });
-        }
         Caller::Redirect { forge, call, back, held } => match end {
             root::SetupEnd::Done { outcome: root::SetupOutcome::Install { state, url }, .. } => {
                 hold(engine, forge, state.clone(), back);
@@ -444,28 +379,6 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full:
                     stop: if done(end) { None } else { stop },
                 },
             );
-        }
-        Caller::Install { forge, request, back } => {
-            let answer = match end {
-                root::SetupEnd::Stopped { .. } if let Some(full) = full => {
-                    domain::InstallAnswer::Refused(domain::ForgeRefusal::Full(full))
-                }
-                root::SetupEnd::Done { outcome: root::SetupOutcome::Install { state, url }, .. } => {
-                    hold(engine, forge, state.clone(), back);
-                    domain::InstallAnswer::Link(url.clone())
-                }
-                root::SetupEnd::Done { .. } | root::SetupEnd::Stopped { .. } => domain::InstallAnswer::Connecting,
-            };
-            let stopped = if full.is_some() { None } else { stopped };
-            event(engine, domain::Event::InstallAnswered { forge, request, answer, stopped });
-        }
-        Caller::AcceptAsked { forge, request, installation, stop } => {
-            let answer = match full {
-                Some(full) => domain::AcceptAnswer::Refused(domain::ForgeRefusal::Full(full)),
-                None => accept_answer(end, installation, stop),
-            };
-            let stopped = if full.is_some() { None } else { stopped };
-            event(engine, domain::Event::AcceptAnswered { forge, request, answer, stopped });
         }
         Caller::Access { forge, request } => {
             let why = match end {
@@ -513,11 +426,8 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full:
 }
 pub(crate) fn erase(engine: &mut Engine, number: u64) {
     assert!(number >= temper_protocol_records::CARRIED, "only carried rows erased");
-    let owner = if engine.forge_records.erasing(number) {
-        crate::forge::records::LOAD
-    } else {
-        super::lifecycle::next_run(&mut engine.setup.lifecycle)
-    };
+    let owner =
+        if engine.forge_records.erasing(number) { crate::forge::records::LOAD } else { engine.setup.core.name() };
     if let Some(forge) = engine.setup.pastes.remove(&number) {
         engine.setup.erases.insert(owner, forge).expect("one pending erase per forge");
     }
@@ -526,28 +436,24 @@ pub(crate) fn erase(engine: &mut Engine, number: u64) {
     }
 }
 pub(super) fn hold(engine: &mut Engine, forge: u16, state: Box<[u8]>, back: Option<Box<[u8]>>) {
-    engine.setup.links.hold(engine.env.now, forge, state, back);
+    engine.setup.core.links_mut().hold(engine.env.now, forge, state, back);
 }
 
 /// A consumed later state still supersedes an older one (client/forge/served.md, 1).
 pub(super) fn way_ended(engine: &mut Engine, forge: u16, held: Option<&[u8]>, why: &[u8]) {
-    if engine.setup.links.latest(forge, held) {
+    if engine.setup.core.links().latest(forge, held) {
         event(engine, domain::Event::WayEnded { forge, why: Box::from(why) });
     }
 }
-pub(super) fn expire(engine: &mut Engine) {
-    let room = engine.events.room();
-    let mut ends = Queue::with_capacity(room);
-    engine.setup.links.expire(engine.env.now, room, &mut ends);
-    while let Some(end) = ends.pop() {
-        event(engine, domain::Event::WayEnded { forge: end.forge, why: Box::from(end.why) });
-    }
-}
 pub(super) fn take_back(engine: &mut Engine, forge: u16, state: &[u8]) -> Option<ReturnTo> {
-    engine.setup.links.take(engine.env.now, forge, state)
+    engine.setup.core.links_mut().take(engine.env.now, forge, state)
 }
 
 pub(crate) fn reachable(engine: &mut Engine, forge: u16, request: Token, installation: Option<u64>, page: u32) {
+    if github(engine, forge) {
+        super::coordinator::step(engine, CoreEvent::Reachable { forge, request, installation, page });
+        return;
+    }
     let plan = host::Plan::Reachable {
         forge,
         installation,
@@ -563,6 +469,11 @@ pub(crate) fn welcome_repository(
     account: u64,
     login: Box<[u8]>,
 ) {
+    if github(engine, forge) {
+        let event = CoreEvent::Welcome { forge, request, installation, account, login };
+        super::coordinator::step(engine, event);
+        return;
+    }
     read_repositories(
         engine,
         forge,
@@ -579,7 +490,7 @@ fn read_repositories(engine: &mut Engine, forge: u16, request: Token, welcome: O
         );
         return;
     }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     engine.setup.public.insert(run, Caller::Reachable { forge, request, welcome }).expect("public room checked");
     stage(engine, run, plan);
 }
@@ -605,12 +516,6 @@ pub(super) fn reached(engine: &mut Engine, run: Token, answer: domain::Reachable
 /// Preserve structured failures before the diagnostic is formatted or bounded.
 pub(super) fn stopped(engine: &mut Engine, run: Token, failure: &skein_forge_setup::reconcile::Failure) {
     use skein_forge_setup::reconcile::{Stage, Why};
-    if let Some(Caller::AcceptAsked { forge, installation, .. }) = engine.setup.public.get(&run) {
-        let reason = accept_failure(engine, *forge, *installation, failure);
-        if let Some(Caller::AcceptAsked { stop, .. }) = engine.setup.public.get_mut(&run) {
-            *stop = reason;
-        }
-    }
     if let Some(Caller::Connect { stop: Some(stop), .. }) = engine.setup.public.get_mut(&run) {
         *stop = match failure.why {
             Why::NotAdmin => domain::AdminStop::NotAdmin,
@@ -646,43 +551,6 @@ pub(super) fn stopped(engine: &mut Engine, run: Token, failure: &skein_forge_set
     }
 }
 
-// client/forge/records.md: classify the structured stop, never its diagnostic text.
-fn accept_failure(
-    engine: &Engine,
-    forge: u16,
-    installation: u64,
-    failure: &skein_forge_setup::reconcile::Failure,
-) -> domain::AdoptionRefusal {
-    use skein_forge_setup::reconcile::{Stage, Why};
-    match failure.why {
-        Why::Missing => domain::AdoptionRefusal::NotFound,
-        Why::Refused(_) | Why::KeyForm => domain::AdoptionRefusal::NoAccess,
-        Why::Down => domain::AdoptionRefusal::Unreachable,
-        Why::Unexpected if failure.step == Stage::Installation => {
-            let ids = super::lifecycle::accepted(engine, forge);
-            if ids.len() == usize::try_from(engine.forge_records.bounds.installations).expect("installation bound")
-                && !ids.contains(&installation)
-            {
-                domain::AdoptionRefusal::TooLarge
-            } else {
-                domain::AdoptionRefusal::InvalidAnswer
-            }
-        }
-        Why::Unexpected
-        | Why::Taken
-        | Why::Empty
-        | Why::TimedOut
-        | Why::NotAdmin
-        | Why::BotIsAdmin
-        | Why::Unmarked
-        | Why::OtherUser
-        | Why::OtherApp
-        | Why::Unknown
-        | Why::Busy
-        | Why::Crowded => domain::AdoptionRefusal::InvalidAnswer,
-    }
-}
-
 /// A person's adoption asks on its path before the bot can locate it (protocol/setup/reconcile.md, 4).
 pub(crate) fn adopt_access(
     engine: &mut Engine,
@@ -696,7 +564,7 @@ pub(crate) fn adopt_access(
         event(engine, domain::Event::AccessAnswered { forge, request, answer: Err(domain::AdoptionRefusal::InFlight) });
         return;
     }
-    let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
+    let run = engine.setup.core.name();
     engine.setup.public.insert(run, Caller::Access { forge, request }).expect("public room checked");
     stage(engine, run, host::Plan::Adopt { forge, repository: host::Repository::Path { owner, name, expected } });
 }

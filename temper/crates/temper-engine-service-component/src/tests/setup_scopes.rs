@@ -153,7 +153,7 @@ fn preparations_four_scopes_grant_adopt_and_without_repository_it_is_refused_at_
         let mut face = Face::new();
         for _ in 0_u32..if without_repository { 2 } else { 4 } {
             face.forge_reply(&mut service, &mut forge, &env);
-            if service.engine.as_ref().expect("engine").setup.runs.is_empty() {
+            if service.engine.as_ref().expect("engine").setup.core.runs().is_empty() {
                 break;
             }
         }

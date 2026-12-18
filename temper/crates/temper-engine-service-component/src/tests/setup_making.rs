@@ -67,7 +67,7 @@ fn finish(service: &mut crate::Service, key: &domain::MakingKey) -> host::Plan {
     for _ in 0..TURNS {
         player.turn(service);
         let engine = service.engine.as_ref().unwrap();
-        if engine.domain.making(key).is_none() && engine.setup.runs.is_empty() {
+        if engine.domain.making(key).is_none() && engine.setup.core.runs().is_empty() {
             let [plan] = player.plans.as_slice() else { panic!("one plan for the row: {:?}", player.plans) };
             return plan.clone();
         }
@@ -132,10 +132,11 @@ fn held_row(service: &mut crate::Service) -> (Token, domain::MakingKey) {
     let key = row.key.clone();
     restore(service, row);
     let engine = service.engine.as_mut().unwrap();
-    let token = lifecycle::next_run(&mut engine.setup.lifecycle);
+    let token = engine.setup.core.name();
     engine
         .setup
-        .runs
+        .core
+        .runs_mut()
         .insert(
             token,
             Run {
@@ -159,7 +160,7 @@ fn need(engine: &mut crate::engine::Engine, run: Token, need: host::Need) {
 }
 fn writing_run(service: &mut crate::Service) -> Token {
     let engine = service.engine.as_mut().unwrap();
-    let token = lifecycle::next_run(&mut engine.setup.lifecycle);
+    let token = engine.setup.core.name();
     start(service, token.raw(), host::Plan::Reconcile { forge: FORGE, adopted: Box::new([]) });
     token
 }
@@ -172,10 +173,10 @@ fn a_row_waits_for_the_forges_writing_run() {
     restore(&mut service, row);
     let engine = service.engine.as_mut().unwrap();
     lifecycle::advance(engine);
-    assert_eq!(engine.setup.runs.len(), WRITERS);
+    assert_eq!(engine.setup.core.runs().len(), WRITERS);
     assert_eq!(engine.domain.making(&key).unwrap().state, domain::MakingState::Waiting);
     assert_not_busy(engine);
-    engine.setup.runs.remove(&token);
+    engine.setup.core.runs_mut().remove(&token);
     engine.setup.down(host::Request::Remove { forge: FORGE });
     let config = engine.setup.served.get(&FORGE).unwrap().clone();
     engine.setup.down(host::Request::Add(config));
@@ -191,8 +192,8 @@ fn one_row_runs_at_a_time() {
     restore(&mut service, next);
     let engine = service.engine.as_mut().unwrap();
     lifecycle::advance(engine);
-    assert_eq!(engine.setup.runs.len(), WRITERS);
-    assert!(engine.setup.runs.contains_key(&first));
+    assert_eq!(engine.setup.core.runs().len(), WRITERS);
+    assert!(engine.setup.core.runs().contains_key(&first));
     assert_eq!(engine.domain.making(&key).unwrap().state, domain::MakingState::Waiting);
     assert_not_busy(engine);
 }
@@ -216,13 +217,13 @@ fn a_row_waits_for_its_forge_to_connect() {
     restore(&mut service, row);
     let engine = service.engine.as_mut().unwrap();
     lifecycle::advance(engine);
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.core.runs().is_empty());
     assert_eq!(engine.domain.making(&key).unwrap().state, domain::MakingState::Waiting);
     connect(&mut service);
     let engine = service.engine.as_mut().unwrap();
     assert!(making::ready(engine));
     lifecycle::advance(engine);
-    assert_eq!(engine.setup.runs.len(), WRITERS);
+    assert_eq!(engine.setup.core.runs().len(), WRITERS);
 }
 #[test]
 fn an_excluded_forge_keeps_its_rows() {
@@ -234,7 +235,7 @@ fn an_excluded_forge_keeps_its_rows() {
     engine.setup.served.remove(&FORGE);
     lifecycle::advance(engine);
     assert!(!making::ready(engine));
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.core.runs().is_empty());
     assert_eq!(engine.domain.making(&key).unwrap().state, domain::MakingState::Waiting);
 }
 #[test]
@@ -487,8 +488,8 @@ fn a_long_copy_holds_a_restart_and_adoptions() {
         .unwrap();
     lifecycle::started(engine, FORGE);
     lifecycle::advance(engine);
-    assert_eq!(engine.setup.runs.len(), WRITERS);
-    assert_eq!(engine.setup.runs.get(&token).unwrap().kind, Kind::Making);
+    assert_eq!(engine.setup.core.runs().len(), WRITERS);
+    assert_eq!(engine.setup.core.runs().get(&token).unwrap().kind, Kind::Making);
     assert!(engine.setup.lifecycle.local(FORGE).unwrap().pending, "restart and reconcile stay pending");
     assert!(engine.setup.lifecycle.adoptions.contains_key(&FORGE));
     assert!(lifecycle::take_read(engine).is_none(), "the restart cannot read its handover beside a copy");
@@ -502,7 +503,7 @@ fn a_busy_making_waits_without_failing_the_row() {
     let engine = service.engine.as_mut().unwrap();
     lifecycle::stopped(engine, run, failure(reconcile::Why::Busy));
     assert!(engine.setup.staged.contains_key(&run));
-    assert!(engine.setup.runs.contains_key(&run));
+    assert!(engine.setup.core.runs().contains_key(&run));
     assert_eq!(engine.domain.making(&key).unwrap().state, domain::MakingState::Waiting);
     for event in &engine.events {
         if let root::Event::Forge(event) = event
@@ -555,12 +556,12 @@ fn a_making_end_keeps_the_repository_and_default_branch() {
             panic!("repository made")
         };
         assert_eq!((returned, returned_id, returned_branch.as_ref()), (key, id, branch));
-        assert!(!engine.setup.runs.contains_key(&run));
+        assert!(!engine.setup.core.runs().contains_key(&run));
     }
 }
 
 fn run_for(engine: &crate::engine::Engine, key: &domain::MakingKey) -> Option<Token> {
-    for (token, run) in &engine.setup.runs {
+    for (token, run) in engine.setup.core.runs() {
         if run.extra.making.as_ref() == Some(key) {
             return Some(*token);
         }
@@ -586,7 +587,7 @@ fn a_handover_answer_waits_while_a_row_runs() {
     let engine = service.engine.as_mut().unwrap();
     lifecycle::read(engine, FORGE, read.run, Ok(None));
     lifecycle::advance(engine);
-    assert_eq!(engine.setup.runs.get(&token).unwrap().kind, Kind::Making);
+    assert_eq!(engine.setup.core.runs().get(&token).unwrap().kind, Kind::Making);
     let lifecycle::FileStep::Read(Ok(None)) = engine.setup.lifecycle.local(FORGE).unwrap().file else {
         panic!("the handover answer waits for the copy");
     };

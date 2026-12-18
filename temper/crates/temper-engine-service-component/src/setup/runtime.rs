@@ -327,7 +327,7 @@ pub(super) fn keep_layer(
     let entry = runtime.entry(record, demo);
     let Some(forge) = runtime.forge(record, source, entry.as_ref()) else { return };
     match &forge.kind {
-        host::Kind::GitHub(given) => layer.listener.clone_from(&given.url),
+        host::Kind::GitHub(given) => layer.core.set_listener(&given.url),
         host::Kind::Forgejo(_) => {}
     }
     let local = match entry {
@@ -389,7 +389,7 @@ pub(super) fn keep_layer(
                 layer.lifecycle.reconcile.insert(record.number, local).expect("one lifecycle per forge");
             }
             None if record.kind == domain::Kind::GitHub && !document => {
-                layer.lifecycle.installations.connected(record.number);
+                layer.core.installations_mut().connected(record.number);
             }
             None => {}
         }

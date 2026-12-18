@@ -113,6 +113,7 @@ pub(crate) fn prepare(
         own.setup.state_life,
         own.records.value_bytes,
         own.forge_component.installations,
+        own.forge.name_bytes,
     );
     layer.runtime = Some(runtime);
     resolved(&mut layer, forges);

@@ -1,6 +1,7 @@
 use super::*;
 use crate::tests::fixtures;
 use skein_forge_setup::github::manifest::Target;
+use skein_forge_setup::reconcile;
 use skein_lib::{List, Queue, Rng};
 use temper_engine_domain_forge as domain;
 use temper_engine_domain_forge_setup::installations::{Change, Told};
@@ -226,7 +227,7 @@ fn pages_expire_on_their_done_clock_and_reload_does_not_consume_them() {
     assert!(service.setup_page(1, &state, Time::ZERO.saturating_add(Duration::from_secs(3))).is_none());
     service.engine.as_mut().expect("engine").env.now = Time::ZERO.saturating_add(Duration::from_secs(3));
     advance(service.engine.as_mut().expect("engine"));
-    assert_eq!(service.engine.as_ref().expect("engine").setup.links.counts().pages, 0);
+    assert_eq!(service.engine.as_ref().expect("engine").setup.core.links().counts().pages, 0);
     assert_eq!(service.engine.as_ref().expect("engine").setup.next_deadline(), None);
 }
 #[test]
@@ -391,7 +392,7 @@ impl Face {
         assert!(
             contains(&self.wire.received, b"\r\n\r\n"),
             "request sent: runs {:?}, events {:?}, notes {:?}, answers {:?}, bytes {}",
-            engine.setup.runs,
+            engine.setup.core.runs(),
             engine.events,
             engine.notes,
             engine.setup.answers,
@@ -410,11 +411,11 @@ fn the_face_settles_delayed_io_and_due_pages_without_waiting_for_future_deadline
     assert!(engine.setup.io.is_empty());
     assert!(engine.setup.above.is_empty());
     assert!(!face.wire.work_pending());
-    assert!(engine.setup.links.counts().pages != 0, "future deadlines do not keep the face running");
+    assert!(engine.setup.core.links().counts().pages != 0, "future deadlines do not keep the face running");
 
     service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(Duration::from_secs(3));
     face.settle(&mut service);
-    assert_eq!(service.engine.as_ref().unwrap().setup.links.counts().pages, 0, "due pages are expired");
+    assert_eq!(service.engine.as_ref().unwrap().setup.core.links().counts().pages, 0, "due pages are expired");
     face.reply_status(&mut service, b"403 Forbidden", b"");
     assert!(face.owner.is_none(), "the refused request closes before settling");
     let engine = service.engine.as_ref().unwrap();
@@ -533,7 +534,7 @@ fn draining_closes_the_host_and_waits_for_closed() {
     assert!(!service.engine.as_ref().expect("engine").setup.closed, "Closed waits for the live socket");
     face.turn(&mut service);
     assert!(service.engine.as_ref().expect("engine").setup.closed);
-    assert_eq!(service.engine.as_ref().expect("engine").setup.links.counts().pages, 0);
+    assert_eq!(service.engine.as_ref().expect("engine").setup.core.links().counts().pages, 0);
     assert_eq!(service.engine.as_ref().expect("engine").setup.next_deadline(), None);
 }
 fn tls_forges() -> (fixtures::ConfiguredEngine, List<crate::ForgeRuntime>) {
@@ -856,7 +857,7 @@ fn an_unresolved_forge_keeps_its_setup_entry_but_restored_and_asked_connects_nev
         assert_ne!(*number, 1);
     }
     assert!(engine.setup.io.is_empty(), "no held setup request reaches a socket");
-    assert!(engine.setup.runs.is_empty(), "the host never receives a held plan");
+    assert!(engine.setup.core.runs().is_empty(), "the host never receives a held plan");
     assert_eq!(engine.domain.forge_connection(1), temper_engine_domain_forge::Connection::NotConnected);
 }
 
@@ -1131,16 +1132,16 @@ fn kept_local_records_wait_for_restore_done_and_origin_before_connecting_as_the_
         let engine = service.engine.as_mut().unwrap();
         load_records(engine);
         advance(engine);
-        assert!(engine.setup.runs.is_empty(), "no Reconcile before root restore");
+        assert!(engine.setup.core.runs().is_empty(), "no Reconcile before root restore");
         assert!(engine.forge.starts.is_empty());
         assert!(engine.domain.adopted_ids(1).is_empty());
         restore_local(&mut service);
         assert_eq!(service.engine.as_ref().unwrap().domain.adopted_ids(1).as_ref(), &[41]);
         let engine = service.engine.as_mut().unwrap();
-        let before = (engine.setup.io.len(), engine.setup.runs.len(), engine.setup.writes.len());
+        let before = (engine.setup.io.len(), engine.setup.core.runs().len(), engine.setup.writes.len());
         crate::engine::iterate(engine, Time::from_nanos(1), Wall::from_nanos(1));
         assert_eq!(
-            (engine.setup.io.len(), engine.setup.runs.len(), engine.setup.writes.len()),
+            (engine.setup.io.len(), engine.setup.core.runs().len(), engine.setup.writes.len()),
             before,
             "a second restore iterate changes no local setup work"
         );
@@ -1220,7 +1221,7 @@ fn kept_local_records_wait_for_restore_done_and_origin_before_connecting_as_the_
         assert!(engine.notes.is_empty(), "no credentials in Notes");
         no_setup_events(engine);
         advance(engine);
-        assert!(engine.setup.runs.is_empty(), "Forgejo does not reconcile from Connected");
+        assert!(engine.setup.core.runs().is_empty(), "Forgejo does not reconcile from Connected");
         // A second start uses exactly the durable store, including its AdminToken and Origin.
         let mut store = core::mem::replace(&mut engine.store, fixtures::records_store());
         for _ in 0..store.host.above.len() {
@@ -1367,7 +1368,8 @@ fn local_stops_missing_busy_and_origin_mismatch_leave_the_other_forge_served() {
                 .as_mut()
                 .unwrap()
                 .setup
-                .runs
+                .core
+                .runs_mut()
                 .insert(
                     Token::new(76),
                     Run {
@@ -1599,7 +1601,7 @@ fn restart_always_takes_a_present_handover_even_when_the_record_differs() {
         advance(service.engine.as_mut().unwrap());
         let engine = service.engine.as_mut().unwrap();
         assert!(engine.forge.starts.is_empty());
-        assert!(engine.setup.runs.is_empty(), "failed removal blocks reconcile");
+        assert!(engine.setup.core.runs().is_empty(), "failed removal blocks reconcile");
         let store = core::mem::replace(&mut engine.store, fixtures::records_store());
         let config = match next {
             Some(value) => with_handover(value),
@@ -1609,7 +1611,7 @@ fn restart_always_takes_a_present_handover_even_when_the_record_differs() {
         Plays::script(&mut restarted);
         restore_local(&mut restarted);
         let engine = restarted.engine.as_ref().unwrap();
-        let kind = engine.setup.runs.first().unwrap().1.kind;
+        let kind = engine.setup.core.runs().first().unwrap().1.kind;
         assert_eq!(kind, if next.is_some() { Kind::LocalTakeOver } else { Kind::LocalReconcile });
         if let Some(value) = next {
             let remove = played_takeover(&mut restarted);
@@ -1620,7 +1622,10 @@ fn restart_always_takes_a_present_handover_even_when_the_record_differs() {
             );
             restarted.handover_removed(1, remove.run, Ok(()));
             advance(restarted.engine.as_mut().unwrap());
-            assert_eq!(restarted.engine.as_ref().unwrap().setup.runs.first().unwrap().1.kind, Kind::LocalReconcile);
+            assert_eq!(
+                restarted.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind,
+                Kind::LocalReconcile
+            );
         }
     }
 }
@@ -1682,7 +1687,7 @@ fn a_failed_removal_at_started_blocks_reconcile_and_the_next_ask_takes_it_over_a
         let engine = service.engine.as_ref().unwrap();
         assert!(engine.forge.starts.is_empty());
         if attempt == 0 {
-            assert!(engine.setup.runs.is_empty());
+            assert!(engine.setup.core.runs().is_empty());
             assert!(told_local(
                 engine,
                 &domain::Connection::SetUpFailed {
@@ -1690,7 +1695,7 @@ fn a_failed_removal_at_started_blocks_reconcile_and_the_next_ask_takes_it_over_a
                 }
             ));
         } else {
-            assert_eq!(engine.setup.runs.first().unwrap().1.kind, Kind::LocalReconcile);
+            assert_eq!(engine.setup.core.runs().first().unwrap().1.kind, Kind::LocalReconcile);
         }
     }
 }
@@ -1711,7 +1716,8 @@ fn takeover_stops_missing_and_busy_keep_the_handover_and_isolate_the_forge() {
                 .as_mut()
                 .unwrap()
                 .setup
-                .runs
+                .core
+                .runs_mut()
                 .insert(
                     Token::new(76),
                     Run {
@@ -1788,12 +1794,12 @@ fn unreadable_or_missing_handover_at_started_is_a_named_retryable_failure() {
             }
         }
         assert!(failed);
-        assert!(engine.setup.runs.is_empty());
+        assert!(engine.setup.core.runs().is_empty());
         assert!(service.take_handover_removal().is_none());
         let read = box_started(&mut service);
         service.handover_read(1, read.run, Ok(Some(Secret::new(b"test-admin".as_slice().into()))));
         advance(service.engine.as_mut().unwrap());
-        assert_eq!(service.engine.as_ref().unwrap().setup.runs.first().unwrap().1.kind, Kind::LocalTakeOver);
+        assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind, Kind::LocalTakeOver);
     }
 }
 #[test]
@@ -1858,7 +1864,7 @@ fn file_answers_wait_for_output_room_and_ignore_other_correlations() {
     }
     service.handover_read(1, read.run, Ok(Some(Secret::new(b"test-admin".as_slice().into()))));
     advance(service.engine.as_mut().unwrap());
-    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty(), "read waits for output room");
+    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty(), "read waits for output room");
     while service.notes().pop().is_some() {}
     advance(service.engine.as_mut().unwrap());
     let remove = played_takeover(&mut service);
@@ -1868,10 +1874,10 @@ fn file_answers_wait_for_output_room_and_ignore_other_correlations() {
     }
     service.handover_removed(1, remove.run, Ok(()));
     advance(service.engine.as_mut().unwrap());
-    assert_eq!(service.engine.as_ref().unwrap().setup.runs.first().unwrap().1.kind, Kind::LocalRemoval);
+    assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind, Kind::LocalRemoval);
     while service.notes().pop().is_some() {}
     advance(service.engine.as_mut().unwrap());
-    assert_eq!(service.engine.as_ref().unwrap().setup.runs.first().unwrap().1.kind, Kind::LocalReconcile);
+    assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind, Kind::LocalReconcile);
 }
 
 #[test]
@@ -1885,7 +1891,7 @@ fn a_missing_file_at_started_reconciles_the_kept_token_and_names_a_stop() {
             service.handover_read(1, read.run, Ok(None));
             advance(service.engine.as_mut().unwrap());
         }
-        assert_eq!(service.engine.as_ref().unwrap().setup.runs.first().unwrap().1.kind, Kind::LocalReconcile);
+        assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind, Kind::LocalReconcile);
         assert!(service.take_handover_removal().is_none());
         // The kept token's reconcile is refused at its admin (skein-forge-setup's Reconcile).
         let (run, plan) = Plays::next(&mut service);
@@ -1945,11 +1951,11 @@ fn restored_ended_forge_without_box_skips_setup_adoption_connect_and_handover() 
         .adoptions
         .insert(1, lifecycle::Adoption { next: core::num::NonZeroU64::new(1).unwrap(), repositories: 2, files: None })
         .unwrap();
-    assert!(!engine.setup.lifecycle.ready(&engine.setup.runs, engine.setup.env.limits.runs, &engine.domain));
+    assert!(!engine.setup.lifecycle.ready(&engine.setup.core, engine.setup.env.limits.runs, &engine.domain));
     for _ in 0_u8..4 {
         advance(engine);
     }
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.core.runs().is_empty());
     assert!(engine.setup.io.is_empty());
     assert!(engine.forge.starts.is_empty());
     lifecycle::started(engine, 1);
@@ -1965,13 +1971,13 @@ fn an_end_during_handover_or_reconcile_cannot_continue_setup() {
         let mut service = local_service(config, local_store(true));
         restore_local(&mut service);
         let engine = service.engine.as_mut().unwrap();
-        let run = *engine.setup.runs.first().unwrap().0;
+        let run = *engine.setup.core.runs().first().unwrap().0;
         if during_reconcile {
-            engine.setup.runs.get_mut(&run).unwrap().kind = Kind::LocalReconcile;
+            engine.setup.core.runs_mut().get_mut(&run).unwrap().kind = Kind::LocalReconcile;
         }
         end_domain(engine);
         lifecycle::done(engine, run, reconcile::Outcome::Nothing);
-        assert!(engine.setup.runs.is_empty());
+        assert!(engine.setup.core.runs().is_empty());
         assert!(engine.setup.writes.is_empty());
         assert!(engine.forge.starts.is_empty());
         assert!(service.take_handover_removal().is_none());
@@ -2063,7 +2069,7 @@ fn setup_reconciliation_waits_for_the_mark() {
     );
     assert!(!engine.setup.lifecycle.startup_restored());
     assert!(engine.setup.component.is_none());
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.core.runs().is_empty());
     assert!(engine.setup.io.is_empty());
     assert!(lifecycle::take_read(engine).is_none(), "no handover read before the durable mark");
     let mark = engine.store.held_mark.take().unwrap();
@@ -2078,20 +2084,20 @@ fn setup_reconciliation_waits_for_the_mark() {
     assert!(engine.store.host.mark_durable());
     assert!(engine.setup.lifecycle.startup_restored());
     assert!(engine.setup.component.is_some());
-    assert!(engine.setup.runs.is_empty(), "the handover read precedes reconciliation");
+    assert!(engine.setup.core.runs().is_empty(), "the handover read precedes reconciliation");
     let read = lifecycle::take_read(engine).expect("startup handover read after the durable mark");
     lifecycle::read(engine, read.forge, read.run, Ok(None));
     for _ in 0..PASSES {
         crate::engine::iterate(engine, Time::ZERO, Wall::EPOCH);
-        if !engine.setup.runs.is_empty() {
+        if !engine.setup.core.runs().is_empty() {
             break;
         }
     }
-    assert_eq!(engine.setup.runs.len(), 1, "one configured reconciliation");
+    assert_eq!(engine.setup.core.runs().len(), 1, "one configured reconciliation");
     for _ in 0..PASSES {
         crate::engine::iterate(engine, Time::ZERO, Wall::EPOCH);
     }
-    assert_eq!(engine.setup.runs.len(), 1, "no second reconciliation while its file answer is held");
+    assert_eq!(engine.setup.core.runs().len(), 1, "no second reconciliation while its file answer is held");
 }
 
 #[test]
@@ -2099,9 +2105,9 @@ fn forget_drops_the_forge_from_host_and_lifecycle() {
     let mut service = service(8, Duration::from_secs(3600));
     let state = manifest(&mut service, 1);
     let engine = service.engine.as_mut().expect("engine");
-    engine.setup.lifecycle.installations.connected(1);
+    engine.setup.core.installations_mut().connected(1);
     let mut told = Queue::with_capacity(2);
-    engine.setup.lifecycle.installations.heard(1, 7, None, Change::Created, &[], &mut told);
+    engine.setup.core.installations_mut().heard(1, 7, None, Change::Created, &[], &mut told);
     assert_eq!(
         told.pop(),
         Some(Told::Event {
@@ -2111,18 +2117,14 @@ fn forget_drops_the_forge_from_host_and_lifecycle() {
         })
     );
     let held = Token::new(93);
-    engine
-        .setup
-        .public
-        .insert(held, public::Caller::Install { forge: 1, request: Token::new(91), back: None })
-        .unwrap();
-    engine.setup.links.hold_install(Time::ZERO, held, 1).unwrap();
+    engine.setup.public.insert(held, public::Caller::Access { forge: 1, request: Token::new(91) }).unwrap();
+    engine.setup.core.links_mut().hold_install(Time::ZERO, held, 1).unwrap();
     forget(engine, 1);
-    assert!(engine.setup.public.is_empty());
-    assert_eq!(engine.setup.links.counts().installs, 0);
+    assert!(engine.setup.no_callers());
+    assert_eq!(engine.setup.core.links().counts().installs, 0);
     assert!(!engine.setup.served.contains_key(&1));
-    assert!(!engine.setup.lifecycle.installations.marked(1));
-    assert!(engine.setup.lifecycle.installations.known(1, 7).is_none());
+    assert!(!engine.setup.core.installations().marked(1));
+    assert!(engine.setup.core.installations().known(1, 7).is_none());
     assert!(engine.setup.page(1, &state, Time::ZERO).is_none());
     start(&mut service, 19, host::Plan::Manifest { forge: 1, target: Target::Personal });
     let root::SetupEnd::Stopped { forge: 1, .. } = terminal(&mut service) else {
@@ -2145,8 +2147,8 @@ fn an_event_for_a_forgotten_forge_is_ignored() {
     lifecycle::installation(engine, 1, 7, None, skein_forge_connection::Change::Created);
     advance(engine);
     assert_eq!(engine.events.len(), before);
-    assert!(engine.setup.runs.is_empty());
-    assert!(engine.setup.lifecycle.installations.known(1, 7).is_none());
+    assert!(engine.setup.core.runs().is_empty());
+    assert!(engine.setup.core.installations().known(1, 7).is_none());
 }
 
 fn runtime_config() -> fixtures::ConfiguredEngine {
@@ -2289,7 +2291,7 @@ fn a_kept_github_record_serves_its_routes() {
     insert_runtime_forge(engine, &record);
     keep(engine, &record);
     keep(engine, &record);
-    assert!(engine.setup.lifecycle.installations.marked(2), "kept GitHub lifecycle");
+    assert!(engine.setup.core.installations().marked(2), "kept GitHub lifecycle");
     start(&mut service, 94, host::Plan::Manifest { forge: 2, target: Target::Personal });
     let root::SetupEnd::Done { outcome: root::SetupOutcome::Manifest { state }, .. } = terminal(&mut service) else {
         panic!("runtime manifest")
@@ -2332,7 +2334,8 @@ fn the_intent_comes_from_the_record_after_a_restart() {
             let run = Token::new(983);
             engine
                 .setup
-                .runs
+                .core
+                .runs_mut()
                 .insert(
                     run,
                     Run {
@@ -2349,7 +2352,7 @@ fn the_intent_comes_from_the_record_after_a_restart() {
                 )
                 .unwrap();
             lifecycle::kept(engine, Purpose::LocalOrigin(run));
-            let active = engine.setup.runs.first().unwrap().1;
+            let active = engine.setup.core.runs().first().unwrap().1;
             assert_eq!(active.kind, Kind::LocalCreate);
             let first = active.extra.first.as_ref().unwrap();
             assert_eq!(first.org.as_ref(), b"kept-org");
@@ -2419,7 +2422,11 @@ fn assert_tls_github_entry(service: &mut crate::Service, address: core::net::Soc
 fn assert_github_paste_is_admitted(service: &mut crate::Service) {
     start(service, 95, host::Plan::Paste { forge: 2, app: core::num::NonZeroU64::new(7).unwrap() });
     let engine = service.engine.as_mut().unwrap();
-    assert!(engine.setup.runs.contains_key(&Token::new(95)), "Paste reaches the setup host: {:?}", engine.events);
+    assert!(
+        engine.setup.core.runs().contains_key(&Token::new(95)),
+        "Paste reaches the setup host: {:?}",
+        engine.events
+    );
     let Some(host::Event::Need { run, need: host::Need::Read(skein_forge_setup::item::Item::Pasted) }) =
         engine.setup.above.pop()
     else {
@@ -2487,7 +2494,7 @@ fn a_waiting_github_setup_run_is_released_with_its_entry_on_the_records_port() {
         start(&mut service, 94, host::Plan::Manifest { forge: 2, target: Target::Personal });
         let engine = service.engine.as_mut().unwrap();
         assert!(!engine.setup.staged.contains_key(&Token::new(94)));
-        assert!(engine.setup.runs.is_empty());
+        assert!(engine.setup.core.runs().is_empty());
         assert!(engine.setup.above.is_empty());
         assert!(engine.setup.io.is_empty());
         assert!(engine.forge.starts.is_empty());
@@ -2529,7 +2536,7 @@ fn a_failed_github_api_ends_waiting_and_later_setup_runs_unreachable() {
         assert_eq!(reason.as_ref(), b"unreachable: api.github.com");
     }
     let engine = service.engine.as_ref().unwrap();
-    assert!(engine.setup.runs.is_empty());
+    assert!(engine.setup.core.runs().is_empty());
     assert!(engine.setup.io.is_empty());
     assert!(engine.forge.starts.is_empty());
     assert!(engine.unresolved_github().is_none());
@@ -2545,15 +2552,15 @@ fn a_new_github_manifest_connect_waits_for_names_then_answers_with_its_link() {
     fixtures::restore_forge(engine, record.clone());
     crate::route::request(engine, root::Request::ForgeKept(Box::new(record)));
     crate::route::request(engine, root::Request::Manifest { forge: 2, request: Token::new(94), back: None });
-    assert_eq!(engine.setup.public.len(), 1);
-    assert!(engine.setup.runs.is_empty());
+    assert_eq!(engine.setup.core.callers(), 1);
+    assert!(engine.setup.core.runs().is_empty());
     assert!(engine.setup.above.is_empty());
     assert!(engine.setup.io.is_empty());
     engine.resolved_github(b"api.github.com", Some(([192, 0, 2, 7], 443).into()));
     for _ in 0_u32..4 {
         advance(engine);
     }
-    assert!(engine.setup.public.is_empty());
+    assert!(engine.setup.no_callers());
     let mut linked = false;
     for event in &engine.events {
         if let root::Event::Forge(event) = event

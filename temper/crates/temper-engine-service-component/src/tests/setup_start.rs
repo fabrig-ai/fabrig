@@ -31,7 +31,7 @@ fn take_over(service: &mut crate::Service, read: crate::HandoverRead) {
     let engine = service.engine.as_mut().unwrap();
     advance(engine);
     let mut takeover = false;
-    for (_, run) in &engine.setup.runs {
+    for (_, run) in engine.setup.core.runs() {
         takeover |= run.forge == 2 && run.kind == Kind::LocalTakeOver;
     }
     assert!(takeover, "the present handover begins TakeOver");
@@ -50,7 +50,7 @@ fn a_new_owned_group_reads_no_present_handover_until_started() {
     advance(engine);
     assert!(service.take_handover_read().is_none(), "even a present file waits for started");
     let engine = service.engine.as_mut().unwrap();
-    for (_, run) in &engine.setup.runs {
+    for (_, run) in engine.setup.core.runs() {
         assert_ne!(run.forge, 2, "no early TakeOver");
     }
     for event in &engine.events {

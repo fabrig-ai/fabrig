@@ -11,3 +11,5 @@ mod links;
 mod reading;
 #[cfg(test)]
 mod runs;
+#[cfg(test)]
+mod setup;
