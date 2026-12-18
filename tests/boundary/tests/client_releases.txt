@@ -11,4 +11,3 @@ temper/crates/temper-client-view/src/tests/frame.rs
 temper/crates/temper-client-view/src/tests/person_menu.rs
 temper/crates/temper-client-view/src/tests/remembered.rs
 temper/crates/temper-client-view/src/tests/told.rs
-temper/tests/client/tests/suite/remembered_page.rs
