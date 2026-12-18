@@ -589,6 +589,23 @@ fn an_inventory_says_when_no_account_can_run_a_model() {
 }
 
 #[test]
+fn settings_and_revision_reads_carry_no_model_offer() {
+    let mut world = claude_offer_world();
+    let run = world.chat(ASK_TEMPLATE, world.owner, 20);
+    remove_scripted_account(&mut world);
+    for (completion, input) in [(1, "settings charter 11"), (100, "revision 1"), (110, "revisions")] {
+        let (text, _) = see_whole(&mut world.driver, &run, completion, input);
+        assert!(
+            !text.lines().any(|line| line.starts_with("models you can offer:")) && !text.contains("project people:"),
+            "{text}"
+        );
+        if completion == 1 {
+            assert!(text.contains("gpt-6.1-sol"), "a setting keeps its complete model list: {text}");
+        }
+    }
+}
+
+#[test]
 fn a_members_chat_reads_the_same_people() {
     let (mut world, _) = project_people_world(temper_engine_domain_forge::Mode::Owned, b"box-person");
     let owner_run = world.chat(ASK_TEMPLATE, world.owner, 20);
@@ -601,6 +618,22 @@ fn a_members_chat_reads_the_same_people() {
     assert!(owner.contains("person 1 person: role 0, requester, forge forge.example:3847 user 7"), "{owner}");
     assert!(member.contains("person 4 member: role 2, requester, forge forge.example:3847 user 8"), "{member}");
     assert_eq!(owner.replace(", requester", ""), member.replace(", requester", ""));
+}
+
+#[test]
+fn a_forge_person_requires_owned_mode_and_a_login() {
+    use temper_engine_domain_forge::Mode;
+    for (mode, login) in [
+        (Mode::Connected, b"box-person".as_slice()),
+        (Mode::Managed, b"box-person"),
+        (Mode::Fake, b"box-person"),
+        (Mode::Owned, b""),
+    ] {
+        let (mut world, _) = project_people_world(mode, login);
+        let run = world.chat(ASK_TEMPLATE, world.owner, 20);
+        let (inventory, _) = see_whole(&mut world.driver, &run, 1, "settings");
+        assert!(!inventory.contains("forge people:"), "{mode:?}: {inventory}");
+    }
 }
 
 #[test]

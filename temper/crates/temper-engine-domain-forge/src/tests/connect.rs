@@ -1533,20 +1533,3 @@ fn link_client_is_saved_restored_and_cleared_by_the_owner() {
     let cleared = kept_link_client(&mut restarted, None);
     assert_eq!(cleared, forge);
 }
-
-#[test]
-fn a_forge_names_a_person_of_its_own_only_when_owned_and_given_a_login() {
-    for (mode, login, named) in [
-        (Mode::Owned, "box-person", true),
-        (Mode::Owned, "", false),
-        (Mode::Connected, "box-person", false),
-        (Mode::Managed, "box-person", false),
-        (Mode::Fake, "box-person", false),
-    ] {
-        let mut d = github(Kind::Forgejo, mode);
-        assert_eq!(d.owned_person(1), None, "{mode:?}: no one was set up");
-        step(&mut d, &env(), Event::SetupPerson { forge: 1, login: login.as_bytes().into() }, &mut Queue::uncapped());
-        assert_eq!(d.owned_person(1), named.then_some(login.as_bytes()), "{mode:?} {login:?}");
-        assert_eq!(d.owned_person(2), None, "{mode:?}: no such forge");
-    }
-}

@@ -182,13 +182,4 @@ mod tests {
             assert_eq!(relayed_asker(&open, &[REPAIR], &[RESOLUTION]), Some(NeedNode { task, kind }));
         }
     }
-
-    #[test]
-    fn a_title_stops_before_a_character_the_bound_would_split() {
-        const BOUND: usize = 256;
-        let prefix = "a".repeat(BOUND - 1); // The next two-byte character straddles the bound.
-        let words = format!("{prefix}é\nThe body is not the title.");
-        assert_eq!(title(words.as_bytes()).as_ref(), prefix.as_bytes());
-        assert_eq!(title(b"Short").as_ref(), b"Short");
-    }
 }

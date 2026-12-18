@@ -1047,69 +1047,6 @@ fn inventory_people_forms_share_repository_pagination() {
 }
 
 #[test]
-fn an_inventory_context_belongs_to_the_inventory_alone() {
-    const HEADINGS: [&[u8]; 4] =
-        [b"project repositories:", b"project people:", b"forge people:", b"models you can offer:"];
-    let repositories = [engine::RepositoryIdentity {
-        landing: b"main".as_slice().into(),
-        host: b"forge.example:3847".as_slice().into(),
-        owner: b"org".as_slice().into(),
-        name: b"repo".as_slice().into(),
-    }];
-    let people = [engine::ProjectPerson {
-        person: 1,
-        role: 0,
-        login: b"owner".as_slice().into(),
-        forges: Box::new([]),
-        you: true,
-    }];
-    let forge_people =
-        [engine::ForgePerson { host: b"forge.example:3847".as_slice().into(), login: b"box-person".as_slice().into() }];
-    let offer = [engine::OfferedModel {
-        name: b"claude-opus-5-5".as_slice().into(),
-        provider: b"anthropic".as_slice().into(),
-        efforts: Box::new([]),
-        effort: None,
-    }];
-    let document = jig_domain_core::reads::SettingDocument {
-        project: None,
-        overlay: None,
-        setting: s::Setting::Charter(11),
-        revision: 1,
-        value: None,
-        application: None,
-        proposed: None,
-    };
-    let read = |answer: &SettingsAnswer| {
-        let (body, _) = crate::settings_repository_answer(
-            answer,
-            0,
-            None,
-            &[],
-            None,
-            &repositories,
-            &people,
-            &forge_people,
-            &offer,
-            8192,
-        )
-        .into_parts();
-        body
-    };
-    let has = |text: &[u8], heading: &[u8]| skein_lib::bytes::find(text, heading).is_some();
-    let inventory = read(&inventory(0));
-    for heading in HEADINGS {
-        assert!(has(&inventory, heading), "{heading:?}: {inventory:?}");
-    }
-    for answer in [SettingsAnswer::Setting(document), SettingsAnswer::Unknown] {
-        let text = read(&answer);
-        for heading in HEADINGS {
-            assert!(!has(&text, heading), "{heading:?}: {text:?}");
-        }
-    }
-}
-
-#[test]
 fn a_settings_note_source_requires_one_positive_revision_and_no_inline_items() {
     let call = decided(b"propose_settings", br#"{"against":2,"reason":"whole","note":{"name":8,"revision":3}}"#)
         .expect("note source");

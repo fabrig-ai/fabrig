@@ -36,7 +36,6 @@ temper-engine-domain-boundary.workspace = true
 temper-protocol-worker-wire.workspace = true
 temper-protocol-reaches.workspace = true
 temper-protocol-ways.workspace = true
-temper-client-protocol-wire.workspace = true
 temper-engine-forge-world = { path = "../../tests/engine/forge" }
 
 [lints.rust] # harness: tools/lints/design.md, 2.2
