@@ -6,6 +6,7 @@ use skein_fake_forge_domain::{self as fake, api as raw};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::starting;
+use temper_engine_forge_world::translate;
 
 /// How a way starts its work.
 #[derive(Clone, Copy, Debug)]
@@ -53,6 +54,8 @@ pub struct Ask {
     pub(crate) budget: Option<u64>,
     pub(crate) into: Option<u64>,
     pub(crate) branch: Option<Box<[u8]>>,
+    pub(crate) pushed: bool,
+    pub(crate) at: Option<u64>,
     pub(crate) after: Vec<u64>,
     pub(crate) project: Option<u32>,
 }
@@ -66,6 +69,8 @@ impl Ask {
             budget: None,
             into: None,
             branch: None,
+            pushed: false,
+            at: None,
             after: Vec::new(),
             project: None,
         }
@@ -89,6 +94,16 @@ impl Ask {
     #[must_use]
     pub fn branch(mut self, name: impl AsRef<[u8]>) -> Self {
         self.branch = Some(name.as_ref().into());
+        self
+    }
+
+    /// Hand in a branch the person already pushed (or never did), as `D::hand_in` made it, taken at the commit
+    /// `at` where one is named: the kit pushes nothing, and the engine finds the branch missing or moved.
+    #[must_use]
+    pub fn from(mut self, branch: impl AsRef<[u8]>, at: Option<u64>) -> Self {
+        self.branch = Some(branch.as_ref().into());
+        self.pushed = true;
+        self.at = at;
         self
     }
 
@@ -119,8 +134,11 @@ impl D {
     /// Start work in a way, as `starting::start` does, and keep the asked files for its producers.
     pub fn work(&mut self, way: &Way, mut ask: Ask) -> u64 {
         let from = ask.branch.take().map(|branch| {
-            self.push_branch(&branch, &std::mem::take(&mut ask.files));
-            engine::ways::work::WorkFrom { branch, at: None }
+            if !ask.pushed {
+                self.push_branch(&branch, &std::mem::take(&mut ask.files));
+            }
+            let at = ask.at.map(|commit| forge::commit_text(&translate::commit(commit)));
+            engine::ways::work::WorkFrom { branch, at }
         });
         let under = ask.into.is_some();
         let project = ask.project.unwrap_or(HOME);
@@ -174,6 +192,12 @@ pub(crate) const HOME: u32 = 1;
 pub(crate) const OWNER: u64 = 1;
 
 impl D {
+    /// The person pushes a new branch `name` off main with one file on it, as the owner does: returns its commit.
+    pub fn hand_in(&mut self, name: &[u8], path: &str, bytes: &str) -> u64 {
+        self.push_branch(name, &[(path.as_bytes().into(), bytes.as_bytes().into())]);
+        self.tip(name).expect("the branch just pushed")
+    }
+
     /// Push `files` onto a new branch `name` off main, a commit for each, as the owner does.
     fn push_branch(&mut self, name: &[u8], files: &[File]) {
         let world = &mut self.world;

@@ -42,6 +42,7 @@ landing = { ci = false, up_to_date = false }
 executor = { agent = "implementer" }
 contract = "change"
 "#;
+const CHAT_WORDS: &[u8] = b"+++\nsettings = 'chat'\n+++\nTalk it through, then offer the work.\n";
 const GOAL_WORDS: &[u8] = b"+++\nsettings = 'goal'\n+++\nCoordinate this project's goals.\n";
 const BUILD_WORDS: &[u8] = b"+++\nsettings = 'implementer'\n+++\nBuild what is asked.\n";
 
@@ -56,6 +57,15 @@ pub fn deploy_catching_up() -> D {
         (b".temper/charters/goal.md", GOAL_WORDS),
         (b".temper/charters/implementer.md", BUILD_WORDS),
     ]);
+    d
+}
+
+/// A deployment whose chats may offer `HELD`: a goal that takes the offered branch, words and all.
+#[must_use]
+pub fn deploy_catching_up_offered() -> D {
+    let mut d = deploy_catching_up();
+    let held = [b"takes = ['words', 'branch']\n".as_slice(), HELD_WAY].concat();
+    d.add_way(&[(b".temper/ways/held.toml", &held), (b".temper/charters/chat.md", CHAT_WORDS)]);
     d
 }
 

@@ -120,8 +120,9 @@ impl D {
             offer: Some(facts),
             rewind: false,
         };
-        let Some(wire::Answer::Offered(offered)) = world.ask_admission((CHANNEL, run.task, run.attempt), admit) else {
-            panic!("the chat's delivery by {way} names no offer")
+        let answer = world.ask_admission((CHANNEL, run.task, run.attempt), admit);
+        let Some(wire::Answer::Offered(offered)) = answer else {
+            panic!("the chat's delivery by {way} names no offer: {answer:?}")
         };
         let parts = if offered.standing {
             engine::Parts::none()

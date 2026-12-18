@@ -2,7 +2,7 @@
 use super::super::super::catch_ups::await_catch_up;
 use super::super::super::goal_branch::forge_hold;
 use super::super::super::goal_closer::wait_ended;
-use super::super::super::{goal_landing, opened::adopt_extra, ways::until};
+use super::super::super::{opened::adopt_extra, ways::until};
 use super::{multiple::deliver_exit, *};
 use skein_forge::api::{Read, Write};
 use temper_client_protocol_wire::v1 as client;
@@ -19,7 +19,6 @@ const BUDGET: u64 = 200_000;
 const AGENT_WAY: &[u8] = b"deliver";
 const GATHERING_WAY: &[u8] = b"milestone";
 const SOURCE: &[u8] = b"person-edit";
-const MISSING: &[u8] = b"not-pushed";
 const PERSON_WRITER: u64 = 2;
 const OTHER_NAME: &[u8] = b"other";
 const OTHER_PATH: &[u8] = b"org/other";
@@ -282,32 +281,6 @@ fn a_matching_commit_starts_the_gathering_and_its_parent_based_goal() {
         Some(branch.as_slice())
     );
     assert_source_untouched(&world, OTHER_PATH, Some(selected));
-    world.close();
-}
-
-#[test]
-fn missing_and_moved_sources_fail_admitted_work_without_making_a_branch() {
-    let mut world = method(TAKES_BRANCH);
-    let base = world.main_tip();
-    let requested = push_source(&mut world, SOURCE, base);
-    let moved = advance_source(&mut world, REPO_PATH, b"Moved before taking");
-    let moved_reason =
-        [SOURCE, b" is at ", &hex(moved), b", not ", &hex(requested), b": push it and open again"].concat();
-    for (key, way, source, at, reason) in [
-        (KEY, AGENT_WAY, MISSING, None, b"not-pushed is not in org/repo".as_slice()),
-        (KEY + 1, GATHERING_WAY, SOURCE, Some(hex(requested)), moved_reason.as_slice()),
-    ] {
-        let answer = start_source(&mut world, key, source_request(Some(way), source, at));
-        let task = sourced_task(&answer, way);
-        let ended = until(&mut world, "failed work", |world| goal_landing::ended(world, task).cloned());
-        assert_eq!(ended.phase, tasks::Phase::Ended(tasks::Ending::Failed { reason: reason.into() }));
-        let branch = goal_ref(task, task);
-        assert_eq!(forge_hold(&world, &branch), None);
-        assert!(world.writes.iter().all(|write| !matches!(write, Write::CreateBranch { branch: written, .. }
-            if written.as_ref() == branch)));
-    }
-    assert_source_untouched(&world, REPO_PATH, Some(moved));
-    assert_eq!(world.fake.branch(REPO_PATH, MISSING), None);
     world.close();
 }
 

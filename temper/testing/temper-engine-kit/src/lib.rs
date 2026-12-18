@@ -47,7 +47,7 @@ mod tiers;
 mod words;
 mod written;
 
-pub use catch_up::{HELD, PLAIN, deploy_catching_up};
+pub use catch_up::{HELD, PLAIN, deploy_catching_up, deploy_catching_up_offered};
 pub use close::deploy_closing;
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use github::{App, Browser, ForgeView};
