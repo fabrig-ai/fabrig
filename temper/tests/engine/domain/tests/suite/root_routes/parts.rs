@@ -235,6 +235,46 @@ fn chat_parts_keep_the_first_non_work_note_and_follow_its_edits() {
     note(&mut driver, &run, 724, first, b"Edited document");
     assert_eq!(document(watched(&driver)).as_deref(), Some(b"Edited document".as_slice()));
 }
+#[test]
+fn a_non_milestone_has_nothing_for_a_milestone_part() {
+    let (mut driver, run) = fixture();
+    let page = read(&mut driver, query(wire::MILESTONE_PART));
+    let row = page.live.iter().find(|row| row.chip.number == run.task).expect("the live chat's row");
+    assert_eq!(row.parts.as_slice(), [d::RowPart::Nothing]);
+}
+
+#[test]
+fn milestone_encoding_keeps_a_sixteen_goal_prefix_within_its_bytes() {
+    let (mut driver, _) = fixture();
+    let page = read(&mut driver, query(wire::GOAL_PART));
+    let mut line = page.live.get(0).expect("part fixture").clone();
+    line.parts = List::with_capacity(0);
+    let totals = temper_engine_domain_forge::MilestoneTotals {
+        task: 99,
+        done: 0,
+        failed: 0,
+        closed: 0,
+        live: 17,
+        ended: None,
+        last_landing: None,
+        spent: 0,
+        reds: 0,
+    };
+    let goals = vec![(line.clone(), None); 17];
+    let encoded = temper_engine_service_vocabulary::family::parts::milestone(None, &totals, &goals, None, None, None)
+        .expect("part fixture");
+    let part = w::MilestonePart::decode(&w::CEILINGS, &mut Reader::new(&encoded)).expect("part fixture");
+    assert_eq!((part.goals.len(), part.more), (16, 1));
+    line.chip.title.bytes = vec![b'x'; 8000].into_boxed_slice();
+    let goals = vec![(line, None); 17];
+    let encoded = temper_engine_service_vocabulary::family::parts::milestone(None, &totals, &goals, None, None, None)
+        .expect("part fixture");
+    let part = w::MilestonePart::decode(&w::CEILINGS, &mut Reader::new(&encoded)).expect("part fixture");
+    assert!(encoded.len() <= usize::try_from(wire::MILESTONE_PART_BYTES).expect("part fixture"));
+    assert!(!part.goals.is_empty() && part.goals.len() < 16);
+    assert_eq!(part.goals.len() + part.more, 17);
+}
+
 fn open_part_watch(driver: &mut Driver, watcher: Token, kind: u32) {
     driver.send(engine::Event::Party(engine::PartyInput::Watch {
         watcher,
