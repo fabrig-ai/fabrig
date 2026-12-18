@@ -1,2 +1,5 @@
 # Citations the checker does not hold against a file it reads, one per line: FILE TARGET # reason.
 # FILE and TARGET are as citations.py prints them; FILE may be a glob, and TARGET * is every target.
+skein/docs/foundation/cli.md temper/docs/design/draft/archive/crate-graph.md # temper's crate-graph draft was archived and then deleted; the foundation is kept as it stands.
+skein/docs/foundation/cli.md temper/docs/design/draft/archive/own-files.md # temper's own-files draft was archived and then deleted; the foundation is kept as it stands.
+skein/docs/foundation/notes.md draft/archive/crate-graph.md # temper's crate-graph draft was archived and then deleted; the foundation is kept as it stands.
