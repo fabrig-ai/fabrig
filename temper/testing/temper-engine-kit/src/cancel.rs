@@ -31,13 +31,6 @@ impl D {
         }
     }
 
-    /// The person cancels the task for `reason`, as the page's Cancel does, and the deployment hears of it. No run
-    /// is stopped here: a task of the forge's own, a landing or a close step, has none.
-    pub fn cancel_task(&mut self, task: u64, reason: &str) {
-        self.act_on(task, Op::Cancel { task, reason: reason.as_bytes().into(), grace: None });
-        self.run_until_quiet();
-    }
-
     /// The worker stops the task's run the deployment told it to cancel: the run answers parked, and the task goes
     /// on to its ending.
     pub fn worker_stops(&mut self, task: u64) {
@@ -56,9 +49,6 @@ impl D {
             engine::Parts::none(),
         );
         self.world.send(event);
-        self.run_until_quiet();
-    }
-
     /// The runs a task's delegates left unanswered (`Act::Wait`) answer as their roles do by default: a producer
     /// delivers its change.
     pub fn resume(&mut self, task: u64) {

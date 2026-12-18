@@ -185,7 +185,7 @@ impl D {
             Act::Decide { kind, question, options } => self.decide(run, name == b"chat", kind, question, options),
             Act::Deliver(files) if !matches!(run.requester, tasks::Party::Task(_)) => {
                 // A chat's run keeps the files for its offer and reports as it does by default.
-                self.chat_files(run.task, files);
+                self.chat_edits(run.task, &files);
                 self.finish(run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() });
             }
             Act::Offer { way, title } => self.offer(run, way, title),
@@ -363,14 +363,9 @@ impl D {
 
     /// What Needs you shows for the project, as its page reads: the questions and cards waiting for the person.
     pub fn needs(&mut self) -> Vec<Need> {
-        self.needs_in(HOME)
-    }
-
-    /// What Needs you shows for the project `project`.
-    pub fn needs_in(&mut self, project: u32) -> Vec<Need> {
         let page = self.world.party_read(Read::Inbox {
             group: Group::Needs,
-            filter: Filter { project: Some(project), goal: None },
+            filter: Filter { project: Some(HOME), goal: None },
             from: None,
         });
         let Answer::Page(page) = page else { panic!("Needs you is no page: {page:?}") };

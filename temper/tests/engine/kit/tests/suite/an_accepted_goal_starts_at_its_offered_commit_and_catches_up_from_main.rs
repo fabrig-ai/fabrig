@@ -5,11 +5,11 @@
 //! which stays for the restart it plays between the accept and the branch's making. This story drops that
 //! restart, the held branch's rows and the paused read of it, and the gathering's twin: it reads the branch as a
 //! person sees it on the forge, and keeps that a landing in main, not the owner's push, catches the goal up.
-use temper_engine_kit::{Act, Ask, CHAT, PLAIN, Who, deploy_catching_up_offered};
+use temper_engine_kit::{Act, Ask, CHAT, PLAIN, Who, deploy_catching_up};
 
 #[test]
 fn an_accepted_goal_starts_at_its_offered_commit_and_catches_up_from_main() {
-    let mut d = deploy_catching_up_offered();
+    let mut d = deploy_catching_up();
     let chat = d.work(&CHAT, Ask::words("Start the goal from my edit").file("chat.txt", "The offered edit"));
     d.next(Who::Charter("chat"), Act::Offer { way: "held", title: "The held goal" });
     d.next(Who::Charter("chat"), Act::Rest); // the goal wakes the chat once it has news

@@ -23,11 +23,6 @@ impl D {
         String::from_utf8(secret).expect("a token secret is text")
     }
 
-    /// An organization of the fake Forgejo, owned by the user `owner`: its id.
-    pub fn forgejo_org(&mut self, name: &str, owner: u64) -> u64 {
-        self.world.forgejo_org(name.as_bytes(), owner)
-    }
-
     /// A repository `name` of the user `owner`, who holds its admin grant: its forge id.
     pub fn forgejo_repository(&mut self, owner: u64, name: &str) -> u64 {
         self.world.forgejo_repository(owner, name.as_bytes())
