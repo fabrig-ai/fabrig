@@ -1,0 +1,44 @@
+# temper's domain: unbuilt
+
+What the domain's old top-level documents and the drafts converted with them asked for that the code does not build, one item a line, with the document it came from. Landing by turn's and after landing's are in their own areas' `unbuilt.md`.
+
+- The root's child flights moved to their owners: Settings still keeps the playground's prelude, its ordered acts and receipts, and the arrival's observations and read flight (root.md and root.status.md).
+- A room wait for transcripts: when transcript and turn bytes reach `transcript_memory`, a due task waits on a room record of its own, with its own bound, rather than staying due until bytes drain (root.md and root.status.md).
+- The settings answer's bound counting temper's declared application kinds: the root passes no kinds to the core's answer bound, though settings output held before its commit relies on it (root.md and root.status.md).
+- A party's read of the forge's documents answered, rather than unknown: the forge makes its documents for watches and a run's read as its person alone (routing.md and routing.status.md).
+- A real deployment's measure of what the read-task room saves: a supplied real goal's `read_task` count, where the engine world holds the worker-bound reads on a script alone (routing.md and routing.status.md).
+- A merge-queue ejection's reason as a section of the brief of the change it ejected (root-translation.md and root-translation.status.md).
+- A trial refused when all of its child's rows are running, where the root answers `Tried` and the child drops the try (trial.md and trial.status.md).
+- Trials verified on real accounts: Claude then ChatGPT, ChatGPT then Claude, and two accounts of one provider on a real box, each later account's row showing its own trial and "Try again" retrying it (trial.md and trial.status.md).
+- "Try it" on an account in the accounts page (trial.md).
+- A trial for a key whose `uses` name a project alone, which today waits or can't start in no project (trial.md).
+- A failed trial's line kept across a restart (trial.md).
+- A usage limit already past at a run's end recorded for the root to read, so that the trial reads as limited rather than refused (trial.md).
+- A usage limit's window taken from the program's limit event, so that a trial's words name it where no usage read is held (trial.md).
+- The rest of an application's declaration as kinds in jig: reads, topics, parts, procedures, symbols, settings, requests and section kinds, with the settings and part kinds out of `Config` (jig-domain-api.md and its status).
+- The core's asks it does not make yet, each on the connectors' port with the first connector that needs it (jig-domain-api.md and its status).
+- A plan out of bounds refused with why to the connector that made it (jig-domain-api.md and its status).
+- What a run may modify carried in its preparation context (jig-domain-api.md and its status).
+- A party's retained requests and the deployment's acted records reshaped into stored acts; the people child keeping no copies of an operation's forms; one set of whys for a party and a run; `ApplicationScope` renamed; the application's own starts and reads crossing its port as acts (jig-domain-api.md and its status).
+- A connector's call described by its own capability, the core's named answers made by the core rather than given by a root, and a staged part kept by its connector rather than its root (jig-domain-api.md and its status).
+- temper's forge speaking jig's contract at its own step's edge, rather than temper's root translating for it (jig-domain-api.md and its status; root-translation.md).
+- Question: the hub's agent face: smith's payloads cross between the hub and an inline agent by hand-out, or are decoded at the edge; default: by hand-out (jig-domain-api.md and its status).
+- Question: connectors keeping their own vocabulary: each moves onto jig's contract where the move is mechanical and the rest translate at their own step's edge; default: so, with temper's still translating in its root (jig-domain-api.md and its status).
+- A connector other than the forge following the start's rules, and a forge's catching up shown on the person's home page beside the goals it holds (reconciling-start.md).
+- `temper ctl proposal decide` of a party's retained batch, withdrawn or of several goals, sent under its project, where it exits 1 with `project unavailable` because the retained form names no project (proposal-reach.md and its status).
+- Question: whether a party's widening is judged by what it widens alone rather than by the whole authority it leaves the task, or the stock policy's role 0 given every role's delegation kind and more than one chat's spend for a task (widening-funded.md and its status).
+- Attention judging the paths an asker's change touches at its head, not only the paths a call names (what-reaches-you.md and its status).
+- Only you listing a login that waits for a person with what waits on it ("Two agents on vsr wait for this login."), a forge's token to replace and a person task asking an act; and Only you in the terminal's inbox (what-reaches-you.md and its status).
+- Being told by mail where push can't reach, and the digest; a push for a sign-off's wait; and a fake push service run as a box's process for the walk (what-reaches-you.md and its status).
+- An acceptance story for being told (what-reaches-you.md and its status).
+- Approving in place: an approval or sign-off given from Needs you and posted on the forge as the person, with a forge credential they signed in with (what-reaches-you.md).
+- Question: push or mail by default; default: push where offered, mail where the deployment has its settings, nothing otherwise (what-reaches-you.md and its status).
+- Question: whether code's own decisions, such as a known flake's rerun, are listed in Decided for you; default: not (what-reaches-you.md and its status).
+- Question: whether temper also writes a path set's sign-off where the forge enforces it; default: temper's landing alone (what-reaches-you.md and its status).
+- Question: making a milestone in the client, from a landed draft's card or a chat, and who approves its goals; default: `temper ctl` alone (the draft milestones.md).
+- Question: a forge milestone holding a milestone's goals' issues; default: none (the draft milestones.md).
+- Question: a goal joining a milestone after its start, or moving between milestones; default: neither (the draft milestones.md).
+- Question: a waiting goal's deadline, which counts from its making; default: `--no-deadline` where allowed, else one long enough for the wait (the draft milestones.md).
+- Question: a project's bound on goals in flight, as a capacity hold every goal takes; default: none (the draft milestones.md).
+- Question: jig's `Milestone` record and a goal issue's "milestones" comments keeping names that are not the person's milestone; default: both keep them (the draft milestones.md).
+- Question: `temper ctl`'s words for milestones; default: as written (the draft milestones.md).
