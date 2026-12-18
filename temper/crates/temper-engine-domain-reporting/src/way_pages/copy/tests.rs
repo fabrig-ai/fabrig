@@ -10,15 +10,15 @@ use temper_engine_step_kit::{project_charters, start};
 
 const SEED: u64 = 57;
 const HEAD: Commit = [0x53; 32];
-const SHIP: &[u8] = b"ship";
-const CHANGE: &[u8] = b"change";
-const SHIP_PATH: &[u8] = b".temper/ways/ship.toml";
-const CHANGE_PATH: &[u8] = b".temper/ways/change.toml";
+pub(in crate::way_pages) const SHIP: &[u8] = b"ship";
+pub(in crate::way_pages) const CHANGE: &[u8] = b"change";
+pub(in crate::way_pages) const SHIP_PATH: &[u8] = b".temper/ways/ship.toml";
+pub(in crate::way_pages) const CHANGE_PATH: &[u8] = b".temper/ways/change.toml";
 const REVIEWER: &[u8] = b".temper/charters/reviewer.md";
 const SHIP_OFFER: &[u8] = b"offer = [\"ship\"]\n";
 const CHANGE_OFFER: &[u8] = b"offer = [\"change\"]\n";
-const BUILD_WORDS: &[u8] = b"Write the change.\n";
-const REVIEW_WORDS: &[u8] = b"Review the change.\n";
+pub(in crate::way_pages) const BUILD_WORDS: &[u8] = b"Write the change.\n";
+pub(in crate::way_pages) const REVIEW_WORDS: &[u8] = b"Review the change.\n";
 const BAD_CHARTER: &[u8] = b"+++\nmodel = 'fast'\n+++\nWrite the change.\n";
 const BAD_WAY_FAULT: &[u8] = b".temper/ways/ship.toml:1: unknown key `extra`";
 const BAD_CHARTER_FAULT: &[u8] = b".temper/charters/implementer.md:2: unknown key `model`: a charter's file holds words alone; models, tools, wakes and budgets are settings";
@@ -28,9 +28,9 @@ const LONG: usize = 161;
 // Whole-file and report bounds (temper/docs/design/protocol/temper-dir.md, 8).
 const FAULT_WORD_BYTES: usize = 1024;
 const FILE_BYTES: u32 = 65_536;
-const FAULTS: usize = 16;
+pub(in crate::way_pages) const FAULTS: usize = 16;
 
-fn fixture(home: bool, files: Option<&[(&[u8], &[u8])]>) -> (forge::Domain, forge::Limits) {
+pub(in crate::way_pages) fn fixture(home: bool, files: Option<&[(&[u8], &[u8])]>) -> (forge::Domain, forge::Limits) {
     let limits = start::limits().forge;
     let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
     let config = forge::Config { namespace: b"copy-ways-test".as_slice().into(), writers: Box::default(), push: None };
@@ -62,7 +62,7 @@ fn fixture(home: bool, files: Option<&[(&[u8], &[u8])]>) -> (forge::Domain, forg
     (domain, env.limits)
 }
 
-fn facts() -> ProjectFacts {
+pub(in crate::way_pages) fn facts() -> ProjectFacts {
     let config = jig_test_profile::start_values::core_config(SEED, PROJECT);
     ProjectFacts {
         role: Role::Owner,
@@ -85,7 +85,7 @@ pub(in crate::way_pages) fn charter_bases() -> [CharterBase; 2] {
     })
 }
 
-fn stock_change() -> &'static [u8] {
+pub(in crate::way_pages) fn stock_change() -> &'static [u8] {
     for way in method::stock_ways() {
         if way.name == CHANGE {
             return way.text;
@@ -110,14 +110,14 @@ fn with_reviewer_producing(good: &[u8]) -> Box<[u8]> {
     bytes::concat(&[before, b"agent = \"reviewer\"", after])
 }
 
-fn long_way(good: &[u8]) -> Box<[u8]> {
+pub(in crate::way_pages) fn long_way(good: &[u8]) -> Box<[u8]> {
     let headline = bytes::find(good, b"\n").expect("stock change has a headline").saturating_add(1);
     let tail = good.get(headline..).expect("stock begins with the headline");
     let line = bytes::find(tail, b"\n").expect("stock change has a line").saturating_add(1);
     bytes::concat(&[b"line = '", &[b'x'; LONG], b"'\n", &good[..headline], &tail[line..]])
 }
 
-fn boxed_files(files: &[(&[u8], &[u8])]) -> Box<[forge::DotTemperFile]> {
+pub(in crate::way_pages) fn boxed_files(files: &[(&[u8], &[u8])]) -> Box<[forge::DotTemperFile]> {
     let mut submitted = List::uncapped();
     for &(path, bytes) in files {
         if path != WAYS_TOML {

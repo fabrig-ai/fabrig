@@ -44,6 +44,7 @@ mod reviews;
 mod rules;
 mod script;
 mod tiers;
+mod ways;
 mod words;
 mod written;
 
@@ -68,6 +69,7 @@ pub use temper_engine_domain_forge::{
     MakingState, ReachableAnswer, SetUpAnswer,
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
+pub use ways::{WayLine, Ways, WaysPreview, deploy_unread};
 pub use written::deploy_writing;
 
 /// The home repository of the seed project.

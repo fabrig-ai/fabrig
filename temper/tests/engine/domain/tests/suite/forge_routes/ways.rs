@@ -224,16 +224,6 @@ fn assert_handed_preview(world: &mut World, before: &engine::ways::Path, documen
     assert_eq!(batch.ways.as_ref(), core::slice::from_ref(row));
 }
 
-#[test]
-fn an_unread_home_has_no_offered_ways() {
-    let mut world = unread_home();
-    let document = watch_ways(&mut world);
-    assert!(document.offered.is_empty());
-    assert_eq!(document.own.repository.as_deref(), Some(REPO));
-    assert!(document.may_change);
-    world.close();
-}
-
 pub(super) fn watch_ways(world: &mut World) -> engine::ways::WaysDocument {
     super::tiers::sign_in(world);
     world.watch_ends = Some(Vec::new());
@@ -702,54 +692,6 @@ fn hand_it_over(world: &mut World, editor: &engine::Assignment, original: &[u8],
     assert!(row.ci.is_some_and(|ci| ci.head == translate::commit(head) && ci.status == Status::Passed));
 }
 
-#[test]
-fn a_goal_in_a_way_milestone_waits_for_both_siblings() {
-    let mut world = work::method_world(
-        work::unadopted(),
-        &[
-            (b".temper/ways.toml", b"offer = ['milestone']\ndefault = 'milestone'\n"),
-            (b".temper/ways/milestone.toml", work::GATHER),
-            (work::CHARTER, work::CHARTER_WORDS),
-        ],
-    );
-    let run_spend = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
-    hello_goal_worker(&mut world, Token::new(7), 0, run_spend, Box::new([]));
-    let gather = start(&mut world, 106, start_request(200_000, b"Polish the examples"), MILESTONE);
-
-    let mut request = start_request(40_000, b"Polish the first example");
-    request.into = Some(gather);
-    let at = world.assigned.len();
-    let first = start(&mut world, 107, request.clone(), MILESTONE);
-    let first_run = next_assignment(&mut world, at);
-    assert_eq!(first_run.task, first);
-
-    request.words = b"Polish the second example".as_slice().into();
-    let second = start(&mut world, 108, request.clone(), MILESTONE);
-    let second_run = next_assignment(&mut world, at + 1);
-    assert_eq!(second_run.task, second);
-
-    request.words = b"Review both examples".as_slice().into();
-    request.after = List::from_boxed(Box::new([second, first]));
-    let task = start(&mut world, 109, request, MILESTONE);
-    let row = live_task(&world, task);
-    assert_eq!(row.dependencies.as_ref(), &[second, first]);
-    assert_eq!(row.waiting_on.as_ref(), &[second, first]);
-    settle(&mut world);
-    assert!(!world.assigned.iter().any(|run| run.task == task));
-
-    goal_landing::finish_goal(&mut world, &first_run);
-    settle(&mut world);
-    assert_eq!(live_task(&world, task).waiting_on.as_ref(), &[second]);
-    assert!(!world.assigned.iter().any(|run| run.task == task));
-
-    goal_landing::finish_goal(&mut world, &second_run);
-    let goal = next_assignment(&mut world, at + 2);
-    assert_eq!(goal.task, task);
-    assert!(live_task(&world, task).waiting_on.is_empty());
-    goal_landing::finish_goal(&mut world, &goal);
-    world.close();
-}
-
 fn milestone(world: &mut World) {
     // The project asks about tests; the milestone's classes allow the goal to decide.
     super::decided::set_project_reaches(world, PROJECT, b"[defaults.reaches]\ntests = 'ask'\n", false);
@@ -1095,76 +1037,6 @@ fn a_batch_draws_over_the_landed_method_without_saving() {
 }
 
 #[test]
-fn a_bad_ways_file_does_not_hide_the_other_paths() {
-    let mut world = batch_home();
-    let file = hotfix();
-    let damaged = [b"extra = true\n".as_slice(), file.text].concat();
-    let answer = preview(&mut world, BATCH_OFFER, None, &[(file.path, &damaged)]).unwrap();
-    let [hand, milestone, bad] = answer.ways.as_ref() else { panic!("three offered rows") };
-    assert!(hand.path.is_some() && milestone.path.is_some());
-    assert!(bad.path.is_none());
-    assert_eq!(bad.faults.as_ref(), [Box::from(b".temper/ways/hotfix.toml:1: unknown key `extra`".as_slice())]);
-    assert!(answer.faults.is_empty());
-    world.close();
-}
-
-#[test]
-fn the_batch_and_landing_judge_the_same_composed_tree() {
-    const OFFER_WRONG_DEFAULT: &[u8] = b"offer = [\"change\"]\ndefault = \"missing\"\n";
-    let mut world = batch_home();
-    let bad_front = [b"+++\nmodel = 'fast'\n+++\n".as_slice(), GOAL_WORDS].concat();
-    let answer = preview(&mut world, &[HAND], Some(b"missing"), &[(GOAL_CHARTER_PATH, &bad_front)]).unwrap();
-    let expected = [
-        b".temper/charters/goal.md:2: unknown key `model`: a charter's file holds words alone; models, tools, wakes and budgets are settings".as_slice(),
-        b".temper/ways.toml:2: `default` names `missing`, which `offer` doesn't",
-    ];
-    assert_eq!(answer.faults.iter().map(AsRef::as_ref).collect::<Vec<_>>(), expected);
-    let mut composed = revision(&world);
-    for file in &mut composed.files {
-        match file.path.as_ref() {
-            WAYS_PATH => file.bytes = OFFER_WRONG_DEFAULT.into(),
-            GOAL_CHARTER_PATH => file.bytes = bad_front.as_slice().into(),
-            _ => {}
-        }
-    }
-    let forge = world.root.forge();
-    let judged = forge.judge_temper_revision(&composed, forge.deployment_charters());
-    let words: Vec<_> = judged
-        .faults
-        .iter()
-        .map(|fault| {
-            let mut measure =
-                skein_lib::Writer::measure(usize::try_from(w::CEILINGS.ways_batch_answer_faults_item).unwrap());
-            fault.write(&mut measure).unwrap();
-            let mut writer = skein_lib::Writer::new(measure.written());
-            fault.write(&mut writer).unwrap();
-            writer.finish()
-        })
-        .collect();
-    assert_eq!((answer.faults, answer.past), (words.into_boxed_slice(), judged.more));
-    world.close();
-}
-
-#[test]
-fn the_batch_counts_judgement_faults_past_the_sixteenth() {
-    use std::fmt::Write as _;
-
-    const RETAINED: u32 = w::CEILINGS.ways_batch_answer_faults;
-    let mut world = batch_home();
-    let file = hotfix();
-    let mut damaged = String::new();
-    for i in 0..=RETAINED {
-        writeln!(damaged, "unknown{i} = true").unwrap();
-    }
-    let text = [damaged.as_bytes(), file.text].concat();
-    let answer = preview(&mut world, BATCH_OFFER, None, &[(file.path, &text)]).unwrap();
-    let hotfix = answer.ways.last().unwrap();
-    assert_eq!(hotfix.faults.len(), usize::try_from(RETAINED).unwrap());
-    assert_eq!(answer.past, 1);
-    world.close();
-}
-
-#[test]
 fn a_batch_of_direct_starts_has_no_chat_exits() {
     let mut world = batch_home();
     let file = hotfix();
@@ -1461,23 +1333,5 @@ fn files_outside_the_batch_directories_fault_the_batch() {
     assert!(answer.faults.iter().any(
         |fault| fault.as_ref() == b".temper/ways/extra/hotfix.toml: a batch holds ways' and charters' files alone"
     ));
-    world.close();
-}
-
-#[test]
-fn a_way_with_an_omitted_fault_has_no_path() {
-    const RETAINED: u32 = w::CEILINGS.ways_batch_answer_faults;
-    let mut world = batch_home();
-    let file = hotfix();
-    let damaged = std::str::from_utf8(file.text).unwrap().replace("agent = \"implementer\"", "agent = \"not-kept\"");
-    let missing: Vec<_> = (0..RETAINED).map(|i| format!("missing-{i}")).collect();
-    let mut offer: Vec<_> = missing.iter().map(String::as_bytes).collect();
-    offer.extend([HAND, HOTFIX]);
-    let answer = preview(&mut world, &offer, None, &[(file.path, damaged.as_bytes())]).unwrap();
-    let [.., hand, hotfix] = answer.ways.as_ref() else { panic!("retained and faulty ways") };
-    assert!(hand.path.is_some());
-    assert!(hotfix.path.is_none() && hotfix.faults.is_empty());
-    assert_eq!(answer.faults.len(), usize::try_from(RETAINED).unwrap());
-    assert_eq!(answer.past, 1);
     world.close();
 }

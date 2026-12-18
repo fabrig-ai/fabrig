@@ -7914,6 +7914,7 @@ dependencies = [
  "temper-engine-service-vocabulary",
  "temper-protocol-reaches",
  "temper-protocol-records",
+ "temper-protocol-ways",
  "temper-protocol-worker-wire",
 ]
 

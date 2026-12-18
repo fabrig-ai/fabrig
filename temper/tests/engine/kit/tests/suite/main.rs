@@ -2,6 +2,7 @@
 use jig_domain_core::documents::PhaseLine;
 use temper_engine_kit::{Ask, GOAL, deploy};
 
+mod a_bad_ways_file_leaves_the_other_ways_offered;
 mod a_box_persons_change_waits_in_needs_until_their_review_lands_it;
 mod a_box_with_no_sign_in_reads_its_handover_once;
 mod a_cancelled_change_wakes_the_chat_that_asked;
@@ -54,6 +55,7 @@ mod a_github_app_made_by_its_manifest_connects_and_its_installation_is_accepted_
 mod a_github_projects_change_holds_while_its_installation_is_suspended;
 mod a_github_repository_on_an_accepted_installation_is_adopted;
 mod a_goal_answers_its_changes_question_and_the_change_lands;
+mod a_goal_in_a_way_milestone_waits_for_both_siblings;
 mod a_goal_is_told_why_its_change_holds;
 mod a_goal_lands_its_changes_in_main;
 mod a_goal_makes_two_changes_the_second_after_the_first;
@@ -66,6 +68,7 @@ mod a_goals_last_change_lands_and_it_closes_with_no_agent_run;
 mod a_handed_branch_lands_in_main;
 mod a_handover_waits_for_its_landing_and_holds_if_it_fails;
 mod a_held_change_goes_on_when_ci_turns_green;
+mod a_home_lands_its_ways_and_work_runs_by_them;
 mod a_home_rule_asks_for_review_on_land;
 mod a_home_rule_keeps_a_pull_for_each_goal_change;
 mod a_landed_change_waits_for_main_to_clear_it;
@@ -166,6 +169,7 @@ mod an_unchanged_write_job_ends_without_a_pull;
 mod an_unclaimed_finding_holds_the_goals_landing_until_released;
 mod an_uninstalled_installation_marks_its_adopted_repository;
 mod an_unknown_or_spent_code_is_refused;
+mod an_unread_home_offers_no_ways;
 mod an_unreadable_handover_file_stops_the_forge_naming_the_file;
 mod another_apps_key_is_refused_and_the_connection_stays;
 mod closing_a_copy_passes_its_open_question_to_its_person;
