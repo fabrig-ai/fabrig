@@ -381,6 +381,31 @@ fn a_busy_forge_stops_the_asked_start_busy() {
 }
 
 #[test]
+fn one_forges_stopped_start_leaves_another_forges_start_and_facts_untouched() {
+    const OTHER: u16 = 4;
+    let (mut setup, mut facts) = started(Source::Prepared, Trigger::Start, read_of(Admin::Valid, None));
+    let mut other = forge("other-bot");
+    other.local = Some(read_of(Admin::Valid, None));
+    facts.forges.insert(OTHER, other).expect("room for the other forge");
+    step(&mut setup, &facts, Event::LocalKept { forge: OTHER, local: local(Source::Managed, Trigger::Start) });
+    let facts_before = facts.forges.get(&OTHER).cloned();
+    let run =
+        Run { forge: FORGE, kind: Kind::Manifest, internal: false, extra: Extra::found(Connection::NotConnected) };
+    setup.runs_mut().insert(Token::new(1), run).expect("room for a run");
+    let out = step(&mut setup, &facts, Event::LocalStarted { forge: FORGE });
+    assert_eq!(stop_of(&out), &Stop::Busy);
+    assert_eq!(
+        states(&out).as_ref(),
+        [failed("taking the handover: setup host busy")],
+        "only the stopped forge is told"
+    );
+    let kept = setup.local(OTHER).expect("the other forge keeps its start");
+    assert!(kept.pending && kept.restored && kept.handover.is_none() && kept.file.idle(), "its start is as it was");
+    assert_eq!(facts.forges.get(&OTHER).cloned(), facts_before, "the other forge's facts are as they were");
+    assert!(setup.local_due(OTHER), "the other forge's start still waits its turn");
+}
+
+#[test]
 fn a_full_table_stops_a_pending_start_in_the_full_words() {
     let (mut setup, mut facts) = started(Source::Managed, Trigger::Asked, read_of(Admin::Valid, None));
     facts.figure = 0;
