@@ -67,6 +67,7 @@ mod status;
 mod steering;
 mod tiers;
 mod ways;
+mod withdrawals;
 mod words;
 mod written;
 

@@ -43,6 +43,7 @@ mod person_menu;
 mod playground;
 mod playground_start;
 mod public;
+mod question_card;
 mod rail;
 mod remembered;
 mod settings;

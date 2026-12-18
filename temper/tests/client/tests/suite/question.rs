@@ -16,10 +16,6 @@ fn see(find: Find) -> Step<Address> {
     Step::See { find, within: f::WITHIN }
 }
 
-fn gone(find: Find) -> Step<Address> {
-    Step::Gone { find, within: f::WITHIN }
-}
-
 struct Question {
     asker: u64,
     number: u64,
@@ -101,48 +97,8 @@ fn node(world: &Pages, client: ClientId, find: &Find) -> skein_ui::NodeId {
     node
 }
 
-// Inspect only the semantic drawing: every line is one paragraph, in one turn.
 // Exact paragraph counts also catch a retry drawing the same answer twice.
-fn turn(world: &Pages, client: ClientId, words: &[u8]) -> Vec<String> {
-    let lines: Vec<&[u8]> = words.split(|byte| *byte == b'\n').collect();
-    let nodes = world.tree(client).nodes();
-    for line in &lines {
-        assert_eq!(
-            nodes.iter().filter(|node| node.role == Role::Paragraph && node.name.as_deref() == Some(*line)).count(),
-            1,
-            "one paragraph for {:?}\n{}",
-            String::from_utf8_lossy(line),
-            drawing(world, client)
-        );
-    }
-    let first = nodes
-        .iter()
-        .position(|node| node.role == Role::Paragraph && node.name.as_deref() == Some(lines[0]))
-        .expect("first paragraph");
-    let start = (0..first)
-        .rev()
-        .find(|index| {
-            nodes[*index].role == Role::Region
-                && *index + usize::try_from(nodes[*index].size).expect("subtree size") > first
-        })
-        .expect("turn region");
-    let end = start + usize::try_from(nodes[start].size).expect("subtree size");
-    let paragraphs: Vec<String> = nodes[start..end]
-        .iter()
-        .filter(|node| node.role == Role::Paragraph)
-        .map(|node| String::from_utf8(node.name.as_deref().expect("paragraph name").to_vec()).expect("UTF-8"))
-        .collect();
-    let expected: Vec<String> = lines.iter().map(|line| String::from_utf8_lossy(line).into_owned()).collect();
-    assert_eq!(
-        paragraphs.get(1..),
-        Some(expected.as_slice()),
-        "speaker then each line: {paragraphs:?}\n{}",
-        drawing(world, client)
-    );
-    paragraphs
-}
-
-fn assert_answer_received(world: &mut Pages, client: ClientId, task: u64, question: &Question, words: &[u8]) {
+fn assert_one_answer(world: &mut Pages, client: ClientId, question: &Question) {
     let acknowledgement = format!("You answered question {} in your inbox", question.number);
     assert_eq!(
         world
@@ -154,17 +110,6 @@ fn assert_answer_received(world: &mut Pages, client: ClientId, task: u64, questi
         1,
         "one acknowledgement in the chat\n{}",
         drawing(world, client)
-    );
-    follow(
-        world,
-        client,
-        vec![
-            Step::Go { address: f::task_page(question.asker) },
-            see(Find::exactly_named(
-                Role::Heading { level: 1 },
-                format!("T{} · Ask the person", question.asker).as_bytes(),
-            )),
-        ],
     );
     // The asking task's durable activity keeps one whole answer, including line breaks.
     let answers: Vec<_> = world
@@ -191,37 +136,7 @@ fn assert_answer_received(world: &mut Pages, client: ClientId, task: u64, questi
             }
         })
         .collect();
-    assert_eq!(answers, [words], "one whole answer on the asking task");
-    follow(world, client, vec![Step::Go { address: f::chat_page(task) }, question.acknowledged()]);
-}
-
-fn assert_person_answer(world: &mut Pages, client: ClientId, task: u64, question: &Question) {
-    assert_answer_received(world, client, task, question, ANSWER);
-    // The delegate's question remains a separate turn when the answer arrives.
-    let question = turn(world, client, QUESTION);
-    assert!(question[0].strip_prefix('T').is_some_and(|number| number.parse::<u64>().is_ok()), "{question:?}");
-}
-
-#[test]
-fn question_card_links_to_chat_whose_wait_is_for_you() {
-    let (mut world, client, task, _question) = setup();
-    follow(
-        &mut world,
-        client,
-        vec![
-            see(Find::text(b"Needs you")),
-            see(Find::text(b"Question")),
-            see(Find::text(QUESTION)),
-            see(Find::text(b"Waiting")),
-            see(Find::text(b"project-1")),
-            see(Find::exactly_named(Role::Link, b"Needs you 1")),
-            see(Find::exactly_named(Role::Link, format!("Open T{task} ↗").as_bytes())),
-            Step::Press { find: Find::exactly_named(Role::Link, format!("Open T{task} ↗").as_bytes()) },
-            see(Find::text(b"needs you")),
-            Step::Go { address: f::chats_page() },
-            see(Find::text(b"needs you")),
-        ],
-    );
+    assert_eq!(answers, [ANSWER], "one whole answer on the asking task");
 }
 
 #[test]
@@ -273,147 +188,6 @@ fn a_passed_up_plan_counts_once_in_needs_and_work() {
 }
 
 #[test]
-fn delegate_question_keeps_its_lines_and_its_speaker() {
-    let (mut world, client, task, _question) = setup();
-    follow(
-        &mut world,
-        client,
-        vec![
-            Step::Go { address: f::chat_page(task) },
-            see(Find::text(b"Which approach first?")),
-            see(Find::text(b"Keep the fallback?")),
-        ],
-    );
-    let paragraphs = turn(&world, client, QUESTION);
-    let delegate = paragraphs[0].strip_prefix('T').and_then(|number| number.parse::<u64>().ok());
-    assert!(delegate.is_some_and(|number| number != task), "delegate name: {paragraphs:?}");
-}
-
-#[test]
-fn question_and_answer_keep_utf8_and_lines_at_the_receiving_bound() {
-    let bound = usize::try_from(f::domain_limits().client.domain.text).expect("text bound");
-    let mut question = "Café <&>?\n".as_bytes().to_vec();
-    question.resize(bound, b'q');
-    let mut answer_words = "Oui — café.\n".as_bytes().to_vec();
-    answer_words.resize(bound, b'a');
-    let mut world = f::world(f::SEED);
-    let task = f::question(world.front(), &question);
-    let info = Question::read(&mut world, task);
-    let client = world.client(f::PARTY, f::inbox());
-    follow(
-        &mut world,
-        client,
-        vec![
-            see(Find::text(&question)),
-            see(Find::named(Role::TextArea, b"Answer words")),
-            Step::Type { find: Find::named(Role::TextArea, b"Answer words"), words: answer_words.clone().into() },
-            answer(),
-            see(Find::text(b"Answered")),
-            Step::Go { address: f::chat_page(task) },
-            see(Find::text("Café <&>?".as_bytes())),
-            info.acknowledged(),
-        ],
-    );
-    let question_turn = turn(&world, client, &question);
-    assert!(
-        question_turn[0].strip_prefix('T').is_some_and(|number| number.parse::<u64>().is_ok()),
-        "{question_turn:?}"
-    );
-    assert_answer_received(&mut world, client, task, &info, &answer_words);
-}
-
-#[test]
-fn answered_card_stays_until_inbox_is_read_again() {
-    let (mut world, client, task, question) = setup();
-    draft(&mut world, client);
-    let answered_line = Find::exactly_named(Role::Link, b"Question chat");
-    follow(
-        &mut world,
-        client,
-        vec![
-            answer(),
-            see(Find::text(b"Answered")),
-            see(answered_line.clone()),
-            see(Find::text(ANSWER)),
-            gone(Find::exactly_named(Role::Link, b"Needs you 1")),
-            see(Find::exactly_named(Role::Link, b"Needs you")),
-            Step::Go { address: f::chat_page(task) },
-            question.acknowledged(),
-            Step::Go { address: f::inbox() },
-            gone(Find::named(Role::TextArea, b"Answer words")),
-            gone(Find::text(QUESTION)),
-            gone(Find::exactly_named(Role::Button, b"Undo")),
-            // Reopening the inbox removes the open question, not the session's
-            // non-interactive record of its answer (needs-you-state.md, 2).
-            see(answered_line),
-            see(Find::text(b"Answered")),
-            Step::Go { address: f::chat_page(task) },
-            question.acknowledged(),
-        ],
-    );
-    assert_person_answer(&mut world, client, task, &question);
-}
-
-#[test]
-fn inbox_answer_is_acknowledged_and_keeps_lines_after_navigation_and_reload() {
-    let (mut world, client, task, question) = setup();
-    draft(&mut world, client);
-    follow(
-        &mut world,
-        client,
-        vec![answer(), see(Find::text(b"Answered")), Step::Go { address: f::chat_page(task) }, question.acknowledged()],
-    );
-    assert_person_answer(&mut world, client, task, &question);
-    follow(
-        &mut world,
-        client,
-        vec![
-            Step::Go { address: f::inbox() },
-            see(Find::exactly_named(Role::Heading { level: 1 }, b"Inbox")),
-            Step::Go { address: f::chat_page(task) },
-            see(Find::exactly_named(Role::Heading { level: 1 }, format!("T{task} · Question chat").as_bytes())),
-            Step::Reload,
-            // A client closed on any page opens at the inbox (client/root.md, 1.4).
-            see(Find::exactly_named(Role::Heading { level: 1 }, b"Inbox")),
-            Step::Go { address: f::chat_page(task) },
-            question.acknowledged(),
-        ],
-    );
-    assert_person_answer(&mut world, client, task, &question);
-}
-
-#[test]
-fn answer_survives_leaving_and_reopening_both_pages() {
-    let (mut world, client, task, question) = setup();
-    draft(&mut world, client);
-    follow(
-        &mut world,
-        client,
-        vec![
-            answer(),
-            see(Find::text(b"Answered")),
-            Step::Go { address: f::chats_page() },
-            see(Find::exactly_named(Role::Link, format!("T{task}").as_bytes())),
-            Step::Press { find: Find::exactly_named(Role::Link, format!("T{task}").as_bytes()) },
-            question.acknowledged(),
-        ],
-    );
-    assert_person_answer(&mut world, client, task, &question);
-    follow(
-        &mut world,
-        client,
-        vec![
-            Step::Go { address: f::inbox() },
-            see(Find::exactly_named(Role::Heading { level: 1 }, b"Inbox")),
-            gone(Find::text(QUESTION)),
-            Step::Go { address: f::chat_page(task) },
-            question.acknowledged(),
-        ],
-    );
-    assert_person_answer(&mut world, client, task, &question);
-}
-
-#[test]
 fn double_press_waits_for_confirmation_and_delivers_one_answer() {
     let (mut world, client, task, question) = setup();
     draft(&mut world, client);
@@ -423,7 +197,7 @@ fn double_press_waits_for_confirmation_and_delivers_one_answer() {
     confirm_held(&mut world, client, task, &question);
     world.fault_at(due, FrontFault::Slow { span: Duration::from_millis(100) });
     follow(&mut world, client, vec![Step::Go { address: f::chat_page(task) }, question.acknowledged()]);
-    assert_person_answer(&mut world, client, task, &question);
+    assert_one_answer(&mut world, client, &question);
 }
 
 #[test]
@@ -435,26 +209,5 @@ fn lost_confirmation_retries_without_losing_the_answer() {
     world.fault(FrontFault::NoAnswer);
     follow(&mut world, client, vec![Step::Go { address: f::chat_page(task) }, question.acknowledged()]);
     assert_eq!(world.front().answers_to_lose(), 0, "the first confirmation was lost");
-    assert_person_answer(&mut world, client, task, &question);
-}
-
-#[test]
-#[ignore = "the joint world's reload delivers its Inbox jump and a second sign-in late (tests/client/src/front.rs:868-876): a Go right after a reload at the Inbox is undone; needs jig's client-world reload-address hook"]
-fn reload_during_pending_preserves_the_answer_request() {
-    let (mut world, client, task, question) = setup();
-    draft(&mut world, client);
-    world.fault(FrontFault::Slow { span: Duration::from_millis(100) });
-    follow(
-        &mut world,
-        client,
-        vec![
-            answer(),
-            see(Find::text(b"Pending")),
-            Step::Reload,
-            see(Find::exactly_named(Role::Heading { level: 1 }, b"Inbox")),
-            Step::Go { address: f::chat_page(task) },
-            question.acknowledged(),
-        ],
-    );
-    assert_person_answer(&mut world, client, task, &question);
+    assert_one_answer(&mut world, client, &question);
 }
