@@ -6,7 +6,6 @@ use jig_domain_contract::ops::Op;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, List, Token};
 use temper_engine_domain as engine;
-use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_world::protocol;
 use temper_engine_forge_world::translate;
 use temper_protocol_worker_wire::v1 as wire;
@@ -31,8 +30,11 @@ impl D {
     pub fn offers(&mut self, chat: u64) -> Vec<Offer> {
         let project = self.projects.get(&chat).copied().unwrap_or(HOME);
         let Some(view) = self.world.party_copy(project, chat) else { return Vec::new() };
-        view.offers
-            .iter()
+        // The page keeps the newest landing offer in `offer`, apart from `offers`: the two never hold one number.
+        let mut shown: Vec<_> = view.offer.iter().chain(view.offers.iter()).collect();
+        shown.sort_by_key(|offer| offer.number);
+        shown
+            .into_iter()
             .map(|offer| Offer {
                 number: offer.number,
                 way: offer.way.clone().unwrap_or_default(),
@@ -44,27 +46,8 @@ impl D {
     /// The person accepts the chat's offer, as the page's Accept does, and the work starts. Returns the work's
     /// task: the change, goal or milestone made, or the landing of a `land` offer.
     pub fn accept_offer(&mut self, chat: u64, offer: u32) -> u64 {
-        let project = self.projects.get(&chat).copied().unwrap_or(HOME);
-        let key = self.next_key();
-        let call = forge_top::AcceptOffer { project, task: chat, offer, budget: forge_top::OpenBudget::AsAllowed };
-        let answer = temper_engine_domain_world::starting::application(
-            &mut self.world,
-            key,
-            u64::from(key),
-            engine::Application::AcceptOffer(call),
-        );
-        match answer {
-            engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::OfferStarted { task, .. }) => {
-                // The work's producers commit what the chat was asked, as a goal's or a change's do.
-                if let Some(files) = self.files.get(&chat).cloned() {
-                    self.files.insert(task, files);
-                }
-                self.projects.insert(task, project);
-                task
-            }
-            engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::OfferLanding { task }) => task,
-            other => panic!("the offer {offer} of chat {chat} did not start: {other:?}"),
-        }
+        self.try_accept_offer(chat, offer)
+            .unwrap_or_else(|why| panic!("the offer {offer} of chat {chat} did not start: {why}"))
     }
 
     /// The person closes the chat, as the page's Close does: the work it started is moved to them, and the chat
@@ -168,11 +151,12 @@ impl D {
         world.send(event);
     }
 
-    /// The files a chat's run is to deliver: what `Act::Deliver` gave it, in place of what it was asked.
-    pub(crate) fn chat_files(&mut self, chat: u64, files: Vec<(&'static str, &'static str)>) {
+    /// What the chat's run commits for its offers from now on, in place of what it was asked (`Ask::file`): an
+    /// agent that has more edits to offer.
+    pub fn chat_edits(&mut self, chat: u64, files: &[(&'static str, &'static str)]) {
         self.files.insert(
             chat,
-            files.into_iter().map(|(path, bytes)| (path.as_bytes().into(), bytes.as_bytes().into())).collect(),
+            files.iter().map(|(path, bytes)| (path.as_bytes().into(), bytes.as_bytes().into())).collect(),
         );
     }
 }

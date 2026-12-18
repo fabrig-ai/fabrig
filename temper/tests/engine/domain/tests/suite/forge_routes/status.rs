@@ -1,7 +1,7 @@
 //! Home's status agent through the root and its durable document (temper/docs/design/domain/forge/status-agent.md, 1).
 use super::*;
+use jig_domain_core::reads;
 use jig_domain_core::test_access;
-use jig_domain_core::{engine::store as engine_store, reads};
 use jig_domain_notes as notes;
 use skein_lib::{List, Wall};
 use temper_engine_domain_forge::change_way::way_gate_number;
@@ -174,12 +174,6 @@ fn ready_with(allowed: bool, funded: bool) -> World {
 fn opened_chat(allowed: bool, funded: bool) -> (World, engine::Assignment) {
     opened_chat_in(status_world(allowed, funded))
 }
-fn open_status_world(mut world: World) -> World {
-    world.adopt_with_checks(false, Box::new([1]));
-    enable_status_agent(&mut world, 169);
-    host_status_world(&mut world);
-    world
-}
 fn host_status_world(world: &mut World) {
     let mut hello_event = protocol::hello_slots(CHANNEL, 3, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) =
@@ -222,26 +216,6 @@ fn enable_status_agent(world: &mut World, key: u8) {
     settle(world);
     assert_eq!(kinds::revision(&world.store.rows), revision + 1, "owner's change: {:?}", world.web_replies);
     assert!(world.root.forge().status_agent(PROJECT));
-}
-
-#[test]
-fn a_project_owner_enables_runs_for_the_next_sitting() {
-    let (mut world, requester) = open_requester(status_world(true, true), true, false);
-    land(&mut world, &requester);
-    let tasks = world.store.header().tasks;
-    next_sitting(&mut world, 171);
-    assert_eq!(world.store.header().tasks, tasks, "the off project starts no status task");
-    assert!(world.root.forge().person_brief(1, PROJECT).is_none());
-    assert!(!world.root.forge().status_agent(PROJECT));
-
-    super::restored_starts::assert_member_cannot_enable_status_agent(&mut world);
-    enable_status_agent(&mut world, 169);
-    assert_eq!(world.store.header().tasks, tasks, "enabling alone starts nothing");
-    next_sitting(&mut world, 172);
-    let running = own_brief(&world).running.as_ref().expect("the next sitting starts a run");
-    assert!(running.task.is_some());
-    assert_eq!(running.main, 1);
-    assert_eq!(run(&world).charter, 9);
 }
 
 fn land_and_look(world: &mut World, requester: &engine::Assignment) -> u64 {
@@ -433,25 +407,6 @@ fn a_stock_project_with_its_owners_pool_open_writes_its_brief() {
     world.close();
 }
 #[test]
-fn a_look_after_a_landing_runs_the_agent_and_saves_its_brief() {
-    let (mut world, requester) = opened_chat(true, true);
-    land_and_look(&mut world, &requester);
-    let goal = requester.task; // The fixture requests its change from a tracked goal.
-    let agent = run(&world);
-    let parent = live_task(&world, agent.task).requester;
-    let tasks::Party::Task(parent) = parent else { panic!("procedure parent") };
-    assert_eq!(live_task(&world, parent).executor(), tasks::Executor::Procedure { connector: 1, code: 5 });
-    let words = core::str::from_utf8(&live_task(&world, agent.task).spec.words).expect("status words are UTF-8");
-    assert!(words.contains(&format!("\n- {goal}: Small fix\n")), "{words}");
-    assert!(!words.contains("Make the widget fix"), "{words}");
-    assert!(!words.contains("Milestones:"));
-    assert!(!words.contains("Standing roles:"));
-    assert!(words.len() <= usize::try_from(world.env.limits.tasks.spec_bytes).expect("spec bound fits usize"));
-    finish(&mut world, &agent);
-    assert_brief(&mut world);
-    world.close();
-}
-#[test]
 fn stock_change_delegates_after_first_start() {
     stock_change_delegates(false);
 }
@@ -535,62 +490,6 @@ fn stock_change_delegates(restart: bool) {
         assert_eq!((row.producing_charter, row.review_charter), (2, 4));
     }
     super::goal_branch::observe_goal_branch(&mut world, b"main");
-    world.close();
-}
-
-#[test]
-fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_the_brief() {
-    const CHILD_TITLE: &[u8] = b"Prepare the widget on the goal branch";
-    let mut world = open_status_world(status_world(true, true));
-    goal_landing::project_plan(&mut world);
-    let mut request = goal_branch::stock_request();
-    request.values.budget = Some(tasks::TemplateBudget::Amount(400));
-    let goal = goal_branch::assign_goal(&mut world, 92, request);
-    let branch = format!("temper/{}/g{}", goal.task, goal.task);
-    let at = world.assigned.len();
-    let admitted =
-        change_tool::change_landing(&mut world, &goal, 101, None, CHILD_TITLE, Some(engine::ChangeLanding::Goal));
-    let engine::CallAnswer::Delegated(made) = admitted else { panic!("goal child admitted: {admitted:?}") };
-    let child = made[0].task;
-    let producer = reviews::next_assignment(&mut world, at);
-    goal_landing::push_goal_child(&mut world, &producer, branch.as_bytes(), b"goal.txt", b"");
-    let tasks::Contract::Change { connector, .. } = live_task(&world, producer.task).contract else {
-        panic!("producer's change contract")
-    };
-    answer(
-        &mut world,
-        &producer,
-        tasks::TaskResult::Change {
-            raised: Box::new([]),
-            title: tasks::ChangeTitle::new(CHILD_TITLE.into()),
-            connector,
-            kind: 2,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-            words: b"Pushed".as_slice().into(),
-        },
-    );
-    goal_landing::await_landed(&mut world, child);
-    assert_eq!((facts(&world).landed, facts(&world).main), (1, 0));
-
-    let landing = super::goal_closer::start_landing(&mut world, &goal);
-    let head = goal_branch::branch_tip(&mut world, branch.as_bytes());
-    goal_landing::status(&mut world, head, raw::Check::Passed);
-    goal_landing::await_landed(&mut world, landing);
-
-    let document = world.oracle_document(world.signed_in.unwrap(), PROJECT, forge_top::status_subject(PROJECT));
-    let Some(forge_top::Document::Status(status)) = document else { panic!("status document") };
-    assert_eq!((status.landed, status.main), (2, 1));
-    next_sitting(&mut world, 171);
-    let words = status_words(&world);
-    let row = goal_landing::row(&world, landing);
-    let title = core::str::from_utf8(&row.title).unwrap();
-    assert_ne!(title, "");
-    assert_eq!(goal_landing::row(&world, child).title.as_ref(), CHILD_TITLE);
-    assert!(words.contains(&format!("\n- {}: {title}\n", goal.task)), "{words}");
-    assert!(!words.contains(core::str::from_utf8(CHILD_TITLE).unwrap()), "{words}");
-    let agent = run(&world);
-    finish(&mut world, &agent);
-    assert_eq!(own_brief(&world).brief.as_ref().unwrap().main, 1);
     world.close();
 }
 
@@ -685,37 +584,6 @@ fn person_question(world: &mut World, requester: &engine::Assignment, call: u64)
         panic!("person question delegated")
     };
     made[0].task
-}
-
-fn answer_person_question(world: &mut World, task: u64, key: u8) {
-    let revision = live_task(world, task).revisions.person;
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-                jig_domain_contract::ops::Op::AnswerPerson {
-                    task,
-                    revision,
-                    result: people::PersonResult::Report { words: b"Go ahead.".as_slice().into() },
-                },
-            );
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(u64::from(key))),
-                    sign_in: world.signed_in.expect("owner session"),
-                    key: [key; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    settle(world);
-    assert!(goal_landing::ended(world, task).is_some(), "person question answered");
 }
 
 fn seed_note(world: &mut World, name: u64, role: u64, description: &[u8], body: &[u8]) {
@@ -833,65 +701,6 @@ fn status_host_call(
 }
 
 #[test]
-fn a_roles_status_counts_live_person_questions_not_its_unchanged_now() {
-    const NOW: &[u8] = b"Waiting on my person's answers.";
-    // Each landing is separate work, not another change of the same goal.
-    let (mut world, requester) = roles_world_after_open(opened_requester(status_world(true, true), false));
-    let role = start_standing_role(&mut world, 110);
-    assert_eq!(role.task, 41);
-    let first = person_question(&mut world, &role, 100);
-    let second = person_question(&mut world, &role, 101);
-    park_chat(&mut world, &role);
-    seed_note(&mut world, 1, role.task, b"now", NOW);
-    restart_status_world(&mut world);
-    land_and_look(&mut world, &requester);
-    let words = status_words(&world);
-    assert!(
-        words.ends_with("Standing roles:\nRole 41, 2 questions open to a person:\nWaiting on my person's answers.\n"),
-        "{words}"
-    );
-    let agent = run(&world);
-    finish(&mut world, &agent);
-    answer_person_question(&mut world, first, 120);
-    answer_person_question(&mut world, second, 121);
-    let resumed = world.assigned.iter().rev().find(|run| run.task == role.task).expect("role heard answers").clone();
-    park_chat(&mut world, &resumed);
-    world.advance_to(world.env.now.saturating_add(Duration::from_secs(3601)));
-
-    // The fake credential provider renews the forge grant across clock jumps.
-    world.send(engine::Event::Credential { number: 1, generation: 1, valid: Duration::from_secs(3600) });
-    land_numbered(&mut world, &requester, 94, 2);
-    looked(&mut world, 172);
-    let words = status_words(&world);
-    assert!(words.ends_with("Standing roles:\nRole 41:\nWaiting on my person's answers.\n"), "{words}");
-    let agent = run(&world);
-    finish(&mut world, &agent);
-    // Let the live branch watch hear the second landing before the restart oracle.
-    super::goal_branch::observe_goal_branch(&mut world, b"main");
-    world.close();
-}
-
-#[test]
-fn the_status_words_carry_each_standing_roles_now_after_the_findings() {
-    const NOW: &[u8] = b"Repairing the flaky test.\nWaiting for change 52.";
-    let (mut world, requester) = roles_world();
-    assert_eq!(standing_role(&mut world, 110), 41);
-    assert_eq!(standing_role(&mut world, 111), 42);
-    seed_note(&mut world, 1, 41, b"now extra", b"Not an exact description");
-    seed_note(&mut world, 9, 41, b"now", b"Not the lowest-numbered Now");
-    seed_note(&mut world, 4, 41, b"now", NOW);
-    restart_status_world(&mut world);
-    land_and_look(&mut world, &requester);
-    let words = status_words(&world);
-    assert!(words.ends_with(
-        "Open findings: none\nStanding roles:\nRole 41:\nRepairing the flaky test.\nWaiting for change 52.\nRole 42:\nno Now yet\n"
-    ), "{words}");
-    let agent = run(&world);
-    finish(&mut world, &agent);
-    world.close();
-}
-
-#[test]
 fn status_nows_stop_at_a_character_edge_and_at_the_eight_lowest_roles() {
     let (mut world, requester) = roles_world();
     for key in 110..120 {
@@ -946,164 +755,6 @@ fn status_nows_stop_at_a_character_edge_and_at_the_eight_lowest_roles() {
     let agent = run(&world);
     finish(&mut world, &agent);
     world.close();
-}
-
-#[test]
-fn a_failed_now_read_omits_only_its_role_and_still_starts_status() {
-    let (mut world, requester) = roles_world();
-    standing_role(&mut world, 110);
-    standing_role(&mut world, 111);
-    seed_note(&mut world, 1, 41, b"now", b"This read fails");
-    seed_note(&mut world, 2, 42, b"now", b"Still working");
-    restart_status_world(&mut world);
-    land(&mut world, &requester);
-    world.advance_to(world.env.now.saturating_add(forge_top::SITTING));
-
-    world.defer_note_answers = true;
-    look_request(&mut world, 171);
-    let mut failed = false;
-    for _ in 0..200 {
-        for event in &mut world.events {
-            if let engine::Event::Store(engine::StoreInput::Engine(engine_store::In::Loaded { result, .. })) = event
-                && let engine_store::Answer::Rows(engine_store::Rows::Records { records, .. }) = result
-                && records.iter().any(|record| {
-                    matches!(record,
-                        jig_domain_core::Record::Notes(notes::Record::Entry(entry)) if entry.name == 1)
-                })
-            {
-                *result = engine_store::Answer::Failed(engine_store::Failure::Failed);
-                failed = true;
-            }
-        }
-        world.tick();
-        if world.assigned.iter().any(|run| run.charter == 9) {
-            break;
-        }
-    }
-    assert!(failed, "the role's entry load was failed");
-    settle(&mut world);
-    let words = status_words(&world);
-    assert!(!words.contains("Role 41:"), "{words}");
-    assert!(words.ends_with("Standing roles:\nRole 42:\nStill working\n"), "{words}");
-    let agent = run(&world);
-    finish(&mut world, &agent);
-    world.close();
-}
-
-#[test]
-fn status_words_trim_roles_from_the_end() {
-    const BOUND: u32 = 1024;
-    let (mut world, requester) = roles_world_with_spec(Some(BOUND));
-    standing_role(&mut world, 110);
-    standing_role(&mut world, 111);
-    seed_note(&mut world, 1, 41, b"now", &vec![b'a'; 1024]);
-    seed_note(&mut world, 2, 42, b"now", &vec![b'b'; 1024]);
-    restart_status_world(&mut world);
-    land(&mut world, &requester);
-    let goal = requester.task;
-    next_sitting(&mut world, 171);
-    let words = status_words(&world);
-    assert_eq!(words.len(), usize::try_from(BOUND).expect("spec bound"));
-    assert!(words.contains(&format!("\n- {goal}: Small fix\n")), "{words}");
-    assert!(words.contains("Open findings: none\nStanding roles:\nRole 41:\n"), "{words}");
-    assert!(!words.contains("Role 42:"));
-    assert!(words.ends_with("aaa..."));
-    let agent = run(&world);
-    finish(&mut world, &agent);
-    world.close();
-}
-
-#[test]
-fn its_words_name_the_people_who_signed() {
-    for has_signers in [false, true] {
-        let (mut world, requester) = opened_chat(true, true);
-        land(&mut world, &requester);
-        let goal = requester.task;
-        let mut saves = Vec::new();
-        for (person, login, name) in [
-            (4, b"sam".as_slice(), b"Sam".as_slice()),
-            (7, b"seven".as_slice(), b"".as_slice()),
-            (9, b"former".as_slice(), b"Former member".as_slice()),
-        ] {
-            saves.push(Record::Core(jig_domain_core::Record::People(people::Stored::Person {
-                number: person,
-                identity: people::Identity {
-                    key: forge_top::user_key(1, person + 100),
-                    login: login.into(),
-                    name: name.into(),
-                },
-            })));
-        }
-        for record in world.store.rows.values() {
-            let mut record = record.clone();
-            match &mut record {
-                Record::Core(jig_domain_core::Record::People(people::Stored::Roles { project: PROJECT, holdings })) => {
-                    let mut members = holdings.to_vec();
-                    for person in [4, 7] {
-                        members.push(people::Holding { person, role: people::Role::Member });
-                    }
-                    *holdings = members.into_boxed_slice();
-                    saves.push(record);
-                }
-                Record::Forge { row } => {
-                    if let forge_top::Stored::LandingLog(log) = row.as_mut() {
-                        for landing in &mut log.landings {
-                            for change in &mut landing.changes {
-                                if has_signers {
-                                    change.signed = [4, 7, 9]
-                                        .into_iter()
-                                        .map(|person| forge_top::SignOff {
-                                            person,
-                                            head: landing.commit,
-                                            at: landing.at,
-                                        })
-                                        .collect();
-                                }
-                            }
-                        }
-                        saves.push(record);
-                    }
-                }
-                Record::Core(_) => {}
-            }
-        }
-        world.drain_cut();
-        let mut header = world.store.header();
-        header.people = header.people.max(9);
-        saves.push(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(header))));
-        world.store.seed(saves.into_boxed_slice(), Box::new([]));
-        world.restart_same();
-        for event in &mut world.events {
-            if let engine::Event::Worker(engine::WorkerInput::Link {
-                link: engine::Link::Hello { hello, .. }, ..
-            }) = event
-            {
-                hello.bounds.message_bytes =
-                    world.env.limits.tasks.result_bytes.max(world.env.limits.tasks.message_bytes);
-                hello.bounds.inbox = world.env.limits.tasks.run_inbox;
-            }
-        }
-        settle(&mut world);
-        next_sitting(&mut world, 171);
-        let agent = run(&world);
-        let words = core::str::from_utf8(&live_task(&world, agent.task).spec.words).expect("status words are UTF-8");
-        if has_signers {
-            assert!(
-                words.contains(&format!("\n- {goal}: Small fix (signed by person 4, person 7 and person 9)\n")),
-                "{words}"
-            );
-            assert!(
-                words.ends_with(
-                    "People who signed:\n- person 4: Sam\n- person 7: seven\n- person 9: no longer a member\nOpen findings: none\n"
-                ),
-                "{words}"
-            );
-        } else {
-            assert!(!words.contains("People who signed:"), "{words}");
-        }
-        finish(&mut world, &agent);
-        world.close();
-    }
 }
 
 #[test]
@@ -1420,53 +1071,6 @@ fn status_words_keep_recently_ended_but_not_live_milestones() {
     let agent = run(&world);
     finish(&mut world, &agent);
     world.close();
-}
-
-#[test]
-fn status_milestones_keep_eight_ended_newest_first() {
-    let mut complete = String::new();
-    for bound in [None, Some(650)] {
-        let (mut world, requester) = opened_chat_in(status_world_with_spec(true, true, bound));
-        land(&mut world, &requester);
-        settle(&mut world);
-        let mut saves = Vec::new();
-        for n in 0..9u8 {
-            let mut row = ended_milestone(
-                208 - u64::from(n),
-                format!("Ended {n}").as_bytes(),
-                minute(21, u64::from(n)),
-                if n == 8 { forge_top::MilestoneOutcome::Ended } else { forge_top::MilestoneOutcome::Closed },
-            );
-            if n == 8 {
-                row.ended.as_mut().unwrap().failed = 1;
-            }
-            saves.push(milestone_row(row));
-        }
-        world.store.seed(saves.into_boxed_slice(), Box::new([]));
-        restart_status_world(&mut world);
-        next_sitting(&mut world, 171);
-        let words = status_words(&world);
-        if let Some(bound) = bound {
-            let bound = usize::try_from(bound).expect("spec bound");
-            assert_eq!(words.len(), bound);
-            assert_eq!(words, format!("{}...", &complete[..bound - 3]));
-            assert!(words.contains("Milestones:\n- Ended 8:"), "{words}");
-            assert!(!words.contains("Open findings:"), "the end is trimmed first: {words}");
-        } else {
-            complete = words.to_owned();
-            let milestones =
-                words.split_once("Milestones:\n").expect("milestone part").1.split_once("Open findings:").unwrap().0;
-            let lines: Vec<_> = milestones.lines().collect();
-            assert_eq!(lines.len(), 8, "{words}");
-            assert_eq!(lines[0], "- Ended 8: ended at 2026-11-16T21:08Z; 5 of 6 goals done, 1 failed, 1 closed");
-            for (line, n) in lines[1..].iter().zip((1..8).rev()) {
-                assert_eq!(*line, format!("- Ended {n}: closed at 2026-11-16T21:0{n}Z; 5 of 5 goals done, 1 closed"));
-            }
-        }
-        let agent = run(&world);
-        finish(&mut world, &agent);
-        world.close();
-    }
 }
 
 #[test]

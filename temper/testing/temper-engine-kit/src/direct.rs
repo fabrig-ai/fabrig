@@ -1,11 +1,5 @@
-//! What a direct change adds to the kit: the land job's conflict and a person's verdict on a card.
+//! What a direct change adds to the kit: the land job's conflict.
 use crate::D;
-use crate::agents::live;
-use crate::script::{Need, NeedKind};
-use jig_domain_contract::ops::Op;
-use jig_domain_core::documents::{ContractLine, Document};
-use jig_domain_core::reads::{Answer, Read};
-use jig_domain_people as people;
 use std::collections::BTreeSet;
 
 impl D {
@@ -37,27 +31,5 @@ impl D {
             .filter(|path| tree.get(path) != before.get(path) && tree.get(path) != after.get(path))
             .map(|path| path.as_ref().into())
             .collect()
-    }
-
-    /// The person takes the card that asks their approval of a landing and approves it, as the form has it.
-    pub fn approve_card(&mut self, need: &Need) {
-        assert_eq!(need.kind, NeedKind::Card, "an approval answers a card: {need:?}");
-        self.act_on(need.task, Op::TakePerson { task: need.task });
-        let Answer::Document(document) = self.world.party_read(Read::PersonTask { task: need.task }) else {
-            panic!("no form for the card {}", need.task)
-        };
-        let Document::PersonTask(form) = *document else { panic!("task {} is no card", need.task) };
-        let ContractLine::Approval { state, .. } = &form.contract else { panic!("the card asks no approval") };
-        let result = people::PersonResult::Approved { state: state.clone(), words: None };
-        self.act_on(need.task, Op::AnswerPerson { task: need.task, revision: form.revision, result });
-    }
-
-    /// The person takes the card that asks their approval of a landing and declines it, in these words.
-    pub fn decline_card(&mut self, need: &Need, words: impl AsRef<[u8]>) {
-        assert_eq!(need.kind, NeedKind::Card, "a decline answers a card: {need:?}");
-        self.act_on(need.task, Op::TakePerson { task: need.task });
-        let revision = live(&self.world, need.task).revisions.person;
-        let result = people::PersonResult::Failure { reason: words.as_ref().into() };
-        self.act_on(need.task, Op::AnswerPerson { task: need.task, revision, result });
     }
 }

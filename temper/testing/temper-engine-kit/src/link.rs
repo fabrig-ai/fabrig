@@ -43,7 +43,7 @@ impl D {
         Person { sign_in, party: self.party_of(sign_in) }
     }
 
-    fn party_of(&self, sign_in: u64) -> u64 {
+    pub(crate) fn party_of(&self, sign_in: u64) -> u64 {
         let key = Key::Core(jig_domain_core::Key::People(people::Key::SignIn(sign_in)));
         let Some(Record::Core(jig_domain_core::Record::People(people::Stored::SignIn { person, .. }))) =
             self.world.store.rows.get(&key)

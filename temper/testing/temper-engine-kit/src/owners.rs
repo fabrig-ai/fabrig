@@ -26,6 +26,14 @@ impl D {
         panel.signed.iter().map(name).collect()
     }
 
+    /// The owner concludes the milestone, as its page offers: no more goals are gathered, and it closes and lands.
+    pub fn conclude(&mut self, milestone: u64) {
+        let owner = self.owner();
+        if let Err(why) = self.act_by(owner, Op::Conclude { task: milestone }) {
+            panic!("the conclusion of milestone {milestone} was refused: {why}");
+        }
+    }
+
     /// The owner takes the sign-off ask and approves it, as they do on its page: the landing it asked for is signed.
     pub fn sign_off(&mut self, ask: &Need) {
         if let Err(why) = self.try_sign_off(ask) {

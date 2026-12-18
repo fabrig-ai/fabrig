@@ -37,7 +37,7 @@ fn a_cancelled_card_answers_nothing() {
     d.run_until_quiet();
     let needs = d.needs();
     let [need] = needs.as_slice() else { panic!("one need: {needs:?}") };
-    d.cancel_card(need, "No answer");
+    d.cancel(need.task);
     d.run_until_quiet();
     let asked = d.asked()[0];
     let answer = d.question(asked.to, asked.question).answer;

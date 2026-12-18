@@ -25,14 +25,15 @@ fn three_exits_keep_independent_offers_and_each_lands_its_commit() {
     offer(&mut d, chat, "goal", ("third.txt", "First goal"));
     offer(&mut d, chat, "land", ("fourth.txt", "Second patch"));
     offer(&mut d, chat, "change", ("fifth.txt", "Second change"));
-    let others: Vec<_> = d.offers(chat).iter().map(|offer| (offer.number, offer.way.clone())).collect();
-    let expected: [(u32, Box<[u8]>); 2] = [(3, b"goal".as_slice().into()), (5, b"change".as_slice().into())];
-    assert_eq!(others, expected, "the page lists the other exits' newest offers");
+    let shown: Vec<_> = d.offers(chat).iter().map(|offer| (offer.number, offer.way.clone())).collect();
+    let expected: [(u32, Box<[u8]>); 3] =
+        [(3, b"goal".as_slice().into()), (4, b"land".as_slice().into()), (5, b"change".as_slice().into())];
+    assert_eq!(shown, expected, "the page lists each exit's newest offer, the landing one too");
     assert_eq!(d.try_accept_offer(chat, 1), Err("the offer is superseded by offer 4".into()));
     assert_eq!(d.try_accept_offer(chat, 2), Err("the offer is superseded by offer 5".into()));
     let landing = d.try_accept_offer(chat, 4).expect("the newer land offer is accepted");
-    let others: Vec<_> = d.offers(chat).iter().map(|offer| offer.number).collect();
-    assert_eq!(others, [3, 5], "the other exits' offers stand while the landing goes on");
+    let standing: Vec<_> = d.offers(chat).iter().map(|offer| offer.number).collect();
+    assert_eq!(standing, [3, 5], "offer 4 is accepted, the other exits' offers stand while the landing goes on");
     d.next(Who::Charter("chat"), Act::Rest); // the landing wakes the chat once it has news
     d.run_until_quiet();
     assert!(d.task(landing).done, "the landing ended done: {:?}", d.task(landing).result);

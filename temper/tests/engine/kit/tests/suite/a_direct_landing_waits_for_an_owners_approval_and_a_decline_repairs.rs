@@ -32,7 +32,7 @@ fn a_direct_landing_waits_for_an_owners_approval_and_a_decline_repairs() {
     assert!(String::from_utf8_lossy(&need.words).starts_with("Approve this change's landing as owner?"));
     let change = d.children(goal).into_iter().find(|child| d.task(*child).recipe.is_some()).expect("the change");
     assert_eq!(d.file(b"main", b"first.md"), None, "nothing lands before the answer");
-    d.decline_card(need, WORDS);
+    d.refuse_sign_off(need, WORDS);
     d.run_until_quiet();
     let runs: usize = d.children(change).into_iter().map(|child| d.runs(child)).sum();
     assert_eq!(runs, 2, "a producer and a repair ran");
@@ -40,7 +40,7 @@ fn a_direct_landing_waits_for_an_owners_approval_and_a_decline_repairs() {
     let [again] = needs.as_slice() else { panic!("asked again at the repaired head: {needs:?}") };
     assert_ne!(again.words, need.words, "the new card names the repaired head");
     assert_eq!(d.file(b"main", b"first.md"), None, "nothing landed on a decline");
-    d.approve_card(again);
+    d.sign_off(again);
     d.run_until("the goal lands", |d| d.task(goal).done);
     assert!(d.task(change).done, "the approved change landed: {:?}", d.task(change).result);
     assert_eq!(d.file(b"main", b"first.md").as_deref(), Some(b"one".as_slice()));

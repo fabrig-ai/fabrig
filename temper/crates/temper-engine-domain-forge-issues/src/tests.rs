@@ -477,3 +477,13 @@ fn incremental_milestones_keep_the_count_across_empty_feeds() {
     assert_eq!(gathered.milestones.last().expect("count").text.as_ref(), "4 more milestones; the last: Milestone 9");
     assert_eq!(gathered.milestones.last().expect("key").key, MilestoneKey::Revision(9));
 }
+
+#[test]
+fn words_that_do_not_fit_are_cut_at_a_character_edge_and_end_in_the_marker() {
+    use crate::text::fit;
+    assert_eq!(&*fit(b"short", 8, b"..."), b"short");
+    assert_eq!(&*fit(&[b'a'; 40], 10, b"..."), b"aaaaaaa...");
+    let wide = "界".repeat(10); // Three bytes each.
+    assert_eq!(&*fit(wide.as_bytes(), 10, b"..."), "界界...".as_bytes());
+    assert_eq!(&*fit(&[b'a'; 40], 2, b"..."), b"", "a bound smaller than an ellipsis keeps nothing");
+}

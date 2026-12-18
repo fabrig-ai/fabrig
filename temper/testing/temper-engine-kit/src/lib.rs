@@ -21,6 +21,7 @@ use temper_engine_service_vocabulary::limits::land_bound;
 mod accepts;
 mod agents;
 mod approval;
+mod authority;
 mod cancel;
 mod catch_up;
 mod ci;
@@ -28,11 +29,15 @@ mod close;
 mod conflict;
 mod direct;
 mod documents;
+mod early;
 mod findings;
+mod follows;
 mod forgejo;
+mod gallery;
 mod github;
 mod github_setup;
 mod goals;
+mod granted;
 mod identity;
 mod link;
 mod local;
@@ -42,19 +47,22 @@ mod owners;
 mod palette;
 mod plans;
 mod questions;
-mod reviews;
 mod rules;
 mod script;
+mod status;
 mod steering;
 mod tiers;
 mod ways;
 mod words;
 mod written;
 
-pub use catch_up::{HELD, PLAIN, deploy_catching_up, deploy_catching_up_offered};
+pub use authority::Allow;
+pub use catch_up::{HELD, PLAIN, deploy_catching_up};
 pub use close::deploy_closing;
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
+pub use follows::{FOLLOWING, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following};
 pub use github::{App, Browser, ForgeView};
+pub use granted::Called;
 pub use identity::Awaiting;
 pub use jig_domain_contract::settings::Budgets;
 pub use jig_domain_people::Role;
@@ -64,9 +72,9 @@ pub use making::{MakeAsk, Making};
 pub use offers::Offer;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::{Permission, Pull};
-pub use reviews::Allow;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
+pub use status::Status;
 pub use steering::{Started, Steer, Steered};
 pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
@@ -120,6 +128,8 @@ pub struct D {
     closing: bool,
     /// The goals whose next close command fails, with the failures it names.
     refusals: Vec<(u64, Vec<String>)>,
+    /// The goals whose next close command settles nothing: it pushes no commit.
+    quiet_closes: Vec<u64>,
     /// The reports goals write as their notes before they start their changes.
     reports: BTreeMap<u64, String>,
     /// The file a goal's repair commits when a held task escalates to it.
@@ -132,6 +142,10 @@ pub struct D {
     plans: BTreeMap<u64, (String, String)>,
     /// The calls the chats' runs made as they steered.
     steered: Vec<Steered>,
+    /// What the standing roles' tool calls were answered.
+    called: Vec<Called>,
+    /// The way the next follow offered starts its changes in.
+    follow_way: Option<Box<[u8]>>,
 }
 
 /// A task as its page shows it.
@@ -229,14 +243,6 @@ pub fn deploy_with(limits: impl FnOnce(&mut StoryLimits)) -> D {
     open(&ready_with(timing))
 }
 
-/// A deployment of its own whose quiet-point checks are on, and whose `close` runs the restart oracle.
-#[must_use]
-pub fn deploy_checked() -> D {
-    let mut d = deploy();
-    d.world.quiet_checks(true);
-    d
-}
-
 fn open(ready: &Ready) -> D {
     let mut world = World::from_snapshot(&ready.snapshot);
     world.quiet_checks(false);
@@ -305,12 +311,15 @@ impl D {
             roles: Vec::new(),
             closing: false,
             refusals: Vec::new(),
+            quiet_closes: Vec::new(),
             reports: BTreeMap::new(),
             repairs: BTreeMap::new(),
             named: Vec::new(),
             escalated: Vec::new(),
             plans: BTreeMap::new(),
             steered: Vec::new(),
+            called: Vec::new(),
+            follow_way: None,
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d
@@ -554,7 +563,7 @@ impl D {
 
     /// The commit a branch of the repository `repository` ("owner/name") points at.
     #[must_use]
-    pub fn tip_in(&self, repository: &str, branch: &[u8]) -> Option<u64> {
+    fn tip_in(&self, repository: &str, branch: &[u8]) -> Option<u64> {
         self.world.fake.branch(repository.as_bytes(), branch)
     }
 

@@ -90,6 +90,7 @@ impl D {
                     },
                 ),
                 b"triager" => self.triage(&run),
+                b"status" => self.write_status(&run),
                 b"chat" => self
                     .finish(&run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() }),
                 other => panic!(
