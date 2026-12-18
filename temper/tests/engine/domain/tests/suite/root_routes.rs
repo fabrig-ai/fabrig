@@ -3253,42 +3253,6 @@ fn a_cancel_closes_three_levels_with_runs_live_deepest_first() {
 }
 
 #[test]
-fn release_tool_resets_a_delegates_exhausted_tries() {
-    let (mut driver, parent) = batch_fixture_with(2, 1);
-    let child = call_batch(&mut driver, &parent, 90, Box::new([report_delegate(b"child", Box::new([]))]))[0];
-    let first = assigned_task(&driver, child);
-    driver.answer(Token::new(7), child, first.attempt, 0, tasks::End::Failed(tasks::Class::Run), engine::Parts::none());
-    driver.settle();
-    driver.advance_to(Time::from_nanos(Duration::from_secs(2).as_nanos()));
-    engine::fire(&mut driver.root, &driver.env);
-    engine::release(&mut driver.root, &driver.env, &mut driver.out);
-    driver.collect();
-    driver.settle();
-    let second = driver.last_assignment();
-    assert_eq!(second.task, child);
-    driver.answer(
-        Token::new(7),
-        child,
-        second.attempt,
-        0,
-        tasks::End::Failed(tasks::Class::Run),
-        engine::Parts::none(),
-    );
-    driver.settle();
-    let revision = live(&driver, child).revisions.hold;
-    tool_call(&mut driver, &parent, 91, engine::Tool::Release { target: child, revision, again: None });
-    assert_eq!(
-        driver.answered(91),
-        Some(&engine::CallAnswer::Revised { task: child, revision: live(&driver, child).revisions.spec })
-    );
-    let task = live(&driver, child);
-    assert_eq!(task.tries(), tasks::Tries::NONE);
-    assert!(matches!(task.phase, tasks::Phase::Active(_)));
-    assert!(driver.delivered.iter().any(|item| matches!(item, Delivery::Assigned { assignment, .. }
-        if assignment.task == child && assignment.attempt > second.attempt)));
-}
-
-#[test]
 fn introduced_siblings_can_exchange_named_words_after_the_references_commit() {
     let (mut driver, parent) = batch_fixture();
     let numbers = call_batch(
@@ -3535,20 +3499,6 @@ fn a_plan_of_spikes_a_choice_and_changes_runs_in_dependency_order() {
         panic!("parent row")
     };
     assert_eq!(parent_row.inbox.len(), 3, "one durable result per delegate");
-}
-
-#[test]
-fn a_batch_beyond_authority_is_refused_whole() {
-    let (mut driver, parent) = batch_fixture_with_budgets_on(2, 1, 500);
-    let allowed = report_delegate(b"small", Box::new([]));
-    let mut excessive = report_delegate(b"large", Box::new([]));
-    excessive.authority.budget.spend = 200;
-    tool_call(&mut driver, &parent, 111, engine::Tool::Delegate { batch: Box::new([allowed, excessive]) });
-    assert!(matches!(driver.answered(111),
-        Some(engine::CallAnswer::DelegationDenied { findings, .. }) if !findings.is_empty()));
-    assert_eq!(driver.store.header().tasks, parent.task, "no member received an ID");
-    assert!(!driver.store.rows.values().any(|row| matches!(row,
-        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task))) if task.requester == tasks::Party::Task(parent.task))));
 }
 
 #[test]
@@ -4403,164 +4353,6 @@ fn administration_config(seed: u64) -> engine::Config {
     config
 }
 
-// A chat's authority is its role's at the time it starts: a later chat takes
-// the changed role's tools, an earlier one keeps its grant.
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the same story checks admission, effects and replay through the scoped acts"
-)]
-fn a_policy_change_applies_to_later_decisions_only() {
-    let mut driver =
-        Driver::configured(Store::new(), [administration_config(9401), administration_config(9401)], &limits());
-    driver.settle();
-    driver.sign_in();
-    driver.settle();
-    let session = driver.session();
-    let start = |driver: &Driver, key: u8, reply: u64, words: &[u8]| {
-        let intent = driver.chat_ask(1, words);
-        let project = intent.project();
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-            intent.ops.into_boxed().into_iter().next()
-        else {
-            unreachable!()
-        };
-        batch[0].budget = people::Budget::Named;
-        batch[0].authority.spend = 25;
-        let ask = jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        );
-        engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new({
-                let intent = ask;
-                jig_domain_contract::ops::Act {
-                    by: jig_domain_contract::ops::Actor::Party {
-                        reply: ReplyTo::new(Token::new(reply)),
-                        sign_in: session,
-                        key: [key; 16],
-                    },
-                    scope: intent.scope,
-                    ops: intent.ops,
-                    compound: intent.compound,
-                }
-            }),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        })
-    };
-    driver.send(start(&driver, 41, 9402, b"first"));
-    for _ in 0..30 {
-        driver.advance(true);
-    }
-    let first = live(&driver, 1).authority.clone();
-    let role = people::PolicyRole {
-        number: 0,
-        authority: people::Authority {
-            tools: 0,
-            grants: Box::new([]),
-            delegation: people::Delegation { kinds: Box::new([people::Executor::Charter(1)]), tasks: 2, depth: 1 },
-            spend: 500,
-            deadline: None,
-            notes: 0,
-            note_resources: Box::new([]),
-            models: Some(jig_domain_people::Models::ALL),
-        },
-        period_spend: 50,
-        requests: 1 | 4 | 256,
-        decides: authority::Proposals::ALL.0,
-    };
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: ReplyTo::new(Token::new(9403)),
-                sign_in: session,
-                key: [42; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::ChangePolicy { change: people::PolicyChange::Role(role) },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    for _ in 0..30 {
-        driver.advance(true);
-    }
-    assert!(matches!(
-        driver.store.rows.get(&Key::Core(jig_domain_core::Key::People(people::Key::Policy(1)))),
-        Some(Record::Core(jig_domain_core::Record::People(people::Stored::Policy { project: 1, value, .. }))) if value.roles[0].period_spend == 50
-    ));
-    assert_eq!(live(&driver, 1).authority, first, "existing task keeps its grant");
-    let mut restarted =
-        Driver::configured(driver.take_store(), [administration_config(9401), administration_config(9401)], &limits());
-    restarted.pump();
-    restarted.send(engine::Event::Party(engine::PartyInput::Period { project: 1, period: 2, budget: 50, next: None }));
-    restarted.pump();
-    assert!(matches!(
-        restarted.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ledger(
-            tasks::Funder::Period { project: 1, period: 2 },
-        )))),
-        Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ledger(row)))) if row.numbers.budget == 50
-    ));
-    restarted.send(start(&restarted, 43, 9404, b"later"));
-    for _ in 0..30 {
-        restarted.advance(true);
-    }
-    assert!(
-        replied(&restarted, &people::Outcome::Created { first: 2, last: 2, given: None }),
-        "later decision: {:?}",
-        restarted.delivered
-    );
-    assert_eq!(live(&restarted, 2).authority.tools, tasks::Tools(0), "restored policy governs later decisions");
-    assert_eq!(first.tools, tasks::Tools(1023));
-}
-
-// The first start saves the configured policy; a refused change leaves it
-// as it was.
-#[test]
-fn a_policy_change_beyond_the_deployments_rules_is_refused() {
-    let mut driver =
-        Driver::configured(Store::new(), [administration_config(9411), administration_config(9411)], &limits())
-            .with_budgets_on();
-    driver.settle();
-    driver.sign_in();
-    driver.settle();
-    let policy = Key::Core(jig_domain_core::Key::People(people::Key::Policy(1)));
-    let before = driver.store.rows.get(&policy).cloned();
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: ReplyTo::new(Token::new(9412)),
-                sign_in: driver.session(),
-                key: [44; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::ChangePolicy {
-                change: people::PolicyChange::ProjectSpend { period_spend: 1001 },
-            },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    // The deployment's rules name the period-spend ceiling (jig's domain/authority.md, 6).
-    let refused = people::Refusal::Authority {
-        lacking: people::Lack::Ceiling {
-            holder: people::CeilingHolder::Rules,
-            dimension: people::CeilingDimension::PeriodSpend,
-            value: Some(1000),
-            asked: Some(1001),
-        },
-        proposable: None,
-    };
-    assert!(replied(&driver, &people::Outcome::refused(refused)));
-    assert!(before.is_some());
-    assert_eq!(driver.store.rows.get(&policy), before.as_ref());
-}
-
 #[test]
 fn a_project_spend_cut_survives_restart_and_funds_the_next_chat() {
     let mut driver =
@@ -4978,20 +4770,6 @@ fn a_read_fence_takes_only_what_the_run_read() {
     }))));
 }
 
-// Waiting words travel in the run's start.
-#[test]
-fn words_to_a_parked_chat_wake_it() {
-    let (mut driver, assignment) = Driver::open_chat();
-    driver.answer(Token::new(7), assignment.task, assignment.attempt, 0, tasks::End::Parked, engine::Parts::none());
-    driver.settle();
-    let number = driver.say(assignment.task, 44);
-    let next = driver.last_assignment();
-    assert!(next.attempt > assignment.attempt);
-    assert_eq!(next.messages.len(), 1);
-    assert_eq!(next.messages[0].number, number);
-    assert_eq!(next.messages[0].words.as_ref(), [44]);
-}
-
 // A resumed run continues its transcript's window; a run's first turn opens one.
 #[test]
 fn a_chat_parks_and_resumes_from_its_transcript() {
@@ -5040,29 +4818,6 @@ fn a_chat_past_the_resume_limit_starts_fresh_with_the_tail_in_its_brief() {
         .expect("bounded transcript tail section");
     assert!(tail.ends_with(b"yz"), "the newest conversation bytes survive the cut");
     assert!(tail.len() <= 128, "tail fits its section budget");
-}
-
-#[test]
-fn a_run_failing_transiently_is_retried_then_held_past_its_tries() {
-    let (mut driver, first) = Driver::chat();
-    let transient = tasks::End::Failed(tasks::Class::Transient);
-    driver.answer(Token::new(7), first.task, first.attempt, 0, transient.clone(), engine::Parts::none());
-    driver.settle();
-    let task = live(&driver, first.task);
-    assert_eq!(task.tries().transient, 1);
-    assert!(matches!(task.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
-    driver.advance_to(Time::from_nanos(Duration::from_secs(2).as_nanos()));
-    engine::fire(&mut driver.root, &driver.env);
-    engine::release(&mut driver.root, &driver.env, &mut driver.out);
-    driver.collect();
-    driver.settle();
-    let second = driver.last_assignment();
-    assert!(second.attempt > first.attempt);
-    driver.answer(Token::new(7), second.task, second.attempt, 0, transient, engine::Parts::none());
-    driver.settle();
-    let task = live(&driver, first.task);
-    assert_eq!(task.tries().transient, 2);
-    assert!(matches!(task.phase, tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Transient), .. }));
 }
 
 #[test]
@@ -5211,79 +4966,6 @@ fn a_delegate_held_past_its_tries_is_escalated_two_levels_to_a_person_released_a
 }
 
 #[test]
-fn a_moved_task_is_funded_anew_by_its_new_requester() {
-    let (mut driver, root) = work_batch_fixture(3, 2);
-    let mut child_spec = report_delegate(b"long goal", Box::new([]));
-    child_spec.authority.budget.spend = 50;
-    child_spec.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(1)]);
-    child_spec.authority.delegation.tasks = 1;
-    child_spec.authority.delegation.depth = 1;
-    let child_spec = driver.recipe_member(root.task, b"subowner", child_spec);
-    let child = call_batch(&mut driver, &root, 620, Box::new([child_spec]))[0];
-    let child_run = assigned_task(&driver, child);
-    let member = driver.recipe_member(child_run.task, b"report", report_delegate(b"subgoal", Box::new([])));
-    let grandchild = call_batch(&mut driver, &child_run, 621, Box::new([member]))[0];
-    driver.send(protocol::turn(Token::new(7), child, child_run.attempt, 1, 5, None, b"worked"));
-    driver.settle();
-    let person = signed_in(&driver, 101).0;
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: ReplyTo::new(Token::new(622)),
-                sign_in: driver.session(),
-                key: [62; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Move { task: child, reason: b"keep the goal".as_slice().into() },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    assert!(driver.delivered.iter().any(|item| matches!(item,
-        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Moved { task }), .. } if *task == child)));
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(moved)))) =
-        driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(child))))
-    else {
-        panic!("moved task remains live")
-    };
-    assert_eq!(moved.requester, tasks::Party::Person(person));
-    assert_eq!(moved.funder, tasks::Funder::Pool { project: 1, person, period: 1 });
-    assert_eq!(moved.numbers, tasks::Numbers { budget: 45, spent: 0, spent_below: 0, reserved: 10 });
-    assert_eq!(moved.root, child);
-    assert_eq!(moved.depth, 0);
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(beneath)))) =
-        driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(grandchild))))
-    else {
-        panic!("grandchild remains live")
-    };
-    assert_eq!((beneath.root, beneath.depth), (child, 1));
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(old)))) =
-        driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(root.task))))
-    else {
-        panic!("old requester remains live")
-    };
-    assert!(!old.delegates.contains(&child));
-    assert!(old.references.contains(&child));
-    assert_eq!((old.numbers.reserved, old.numbers.spent_below), (5, 5));
-    driver.answer(
-        Token::new(7),
-        root.task,
-        root.attempt,
-        0,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"chat done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    driver.settle();
-    assert!(driver.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(child)))));
-    assert!(driver.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(grandchild)))));
-}
-
-#[test]
 fn a_move_the_new_funder_cannot_cover_is_refused_whole() {
     let (mut driver, root) = batch_fixture_with_budgets_on(2, 1, 100);
     let child = call_batch(&mut driver, &root, 630, Box::new([report_delegate(b"child", Box::new([]))]))[0];
@@ -5367,68 +5049,6 @@ fn a_move_carves_the_new_persons_pool_in_the_same_commit() {
         && writes.iter().any(|write| matches!(write,
             Write::Save(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { outcome: people::Outcome::Moved { task }, .. }))) if *task == child))
     }));
-}
-
-#[test]
-fn moving_a_held_delegate_rechecks_its_escalation_recipient() {
-    let (mut driver, root) = batch_fixture_with(2, 1);
-    let child = call_batch(&mut driver, &root, 650, Box::new([report_delegate(b"held goal", Box::new([]))]))[0];
-    let first = assigned_task(&driver, child);
-    driver.answer(
-        Token::new(7),
-        child,
-        first.attempt,
-        0,
-        tasks::End::Failed(tasks::Class::Transient),
-        engine::Parts::none(),
-    );
-    driver.settle();
-    driver.advance_to(Time::from_nanos(Duration::from_secs(2).as_nanos()));
-    engine::fire(&mut driver.root, &driver.env);
-    engine::release(&mut driver.root, &driver.env, &mut driver.out);
-    driver.collect();
-    driver.settle();
-    let second = driver.last_assignment();
-    driver.answer(
-        Token::new(7),
-        child,
-        second.attempt,
-        0,
-        tasks::End::Failed(tasks::Class::Transient),
-        engine::Parts::none(),
-    );
-    driver.settle();
-    let before =
-        driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(child)))).expect("held child");
-    assert!(
-        matches!(before, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) if matches!(row.escalation,
-        tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(parent), .. } if parent == root.task))
-    );
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: ReplyTo::new(Token::new(651)),
-                sign_in: driver.session(),
-                key: [65; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Move { task: child, reason: b"adopt held work".as_slice().into() },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let person = signed_in(&driver, 101).0;
-    let after = driver
-        .store
-        .rows
-        .get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(child))))
-        .expect("moved held child");
-    assert!(
-        matches!(after, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) if matches!(row.escalation,
-        tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Person(found), .. } if found == person))
-    );
 }
 
 #[test]

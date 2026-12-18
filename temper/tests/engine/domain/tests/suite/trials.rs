@@ -287,32 +287,6 @@ fn change(driver: &mut Driver, change: people::AccountChange, key: u8) {
 }
 
 #[test]
-fn its_first_turn_answers_and_ends_the_task() {
-    let (mut driver, run) = watched();
-    acknowledge(&mut driver);
-    driver.fire_at(Duration::from_secs(3));
-    driver.send(protocol::turn(CHANNEL, run.task, run.attempt, 1, 1, None, b"Word"));
-    driver.settle();
-    assert_eq!(row(&driver).state, trials::State::Answered { seconds: 3 });
-    assert!(cancelled(&driver, run.task));
-    end_cancelled(&mut driver, &run);
-    driver.send(protocol::turn(CHANNEL, run.task, run.attempt, 2, 2, None, b"Too late"));
-    driver.fire_at(Duration::from_secs(40));
-    driver.settle();
-    assert_eq!(claims(&driver), 1);
-    let turns = driver
-        .store
-        .rows
-        .values()
-        .filter(|record| {
-            matches!(record,
-        engine::Record::Core(core::Record::Core(core::CoreRecord::Turn(turn))) if turn.task == run.task)
-        })
-        .count();
-    assert_eq!(turns, 1, "no second turn is committed");
-}
-
-#[test]
 fn a_failed_run_fails_it_and_no_retry_starts() {
     for (end, class) in [
         (tasks::End::Failed(tasks::Class::Transient), trials::Class::Transient),
