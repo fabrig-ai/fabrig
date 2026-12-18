@@ -48,6 +48,7 @@ mod goals;
 mod granted;
 mod host_reads;
 mod identity;
+mod kept_keys;
 mod link;
 mod local;
 mod making;

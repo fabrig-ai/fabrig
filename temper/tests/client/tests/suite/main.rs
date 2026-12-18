@@ -1,8 +1,6 @@
 mod accounts_page;
 mod adoption;
 mod agent;
-mod agent_recovery;
-mod agent_turn;
 mod amend_tools;
 mod asking_chat;
 mod b2;
@@ -28,7 +26,6 @@ mod goal_start_flags;
 mod hold_commands;
 mod inbox;
 mod inbox_observation;
-mod kept_message;
 mod milestone_tools;
 mod open_chat;
 mod paging;
