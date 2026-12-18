@@ -61,7 +61,7 @@ fn facts(forges: &[(u16, Forge)]) -> Facts {
     for (number, forge) in forges {
         table.insert(*number, forge.clone()).expect("room for the forge");
     }
-    Facts { open: true, figure: 4, forges: table }
+    Facts { open: true, advancing: true, figure: 4, forges: table }
 }
 
 fn step(setup: &mut Setup, now: Time, facts: &Facts, event: Event) -> Box<[Request]> {
@@ -89,6 +89,7 @@ fn name(request: &Request) -> &'static str {
         Request::Installations { .. } => "installations",
         Request::TokenRemoved { .. } => "token removed",
         Request::Setup { .. } => "setup",
+        Request::Browser { .. } => "browser",
         Request::Note(Note::ForgeLacking { .. }) => "lacking",
         Request::Note(Note::BoxLink { .. }) => "box link",
         Request::Forge(event) => match event.as_ref() {

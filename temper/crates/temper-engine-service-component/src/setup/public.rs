@@ -8,15 +8,12 @@ use skein_forge_setup::host;
 use skein_lib::{Queue, Secret, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as domain;
-pub(super) use temper_engine_domain_forge_setup::links::{BUSY_WHY, REQUEST_WHY, ReturnTo};
 use temper_engine_domain_forge_setup::setup::Event as CoreEvent;
 
 #[derive(Debug)]
 pub(super) enum Caller {
-    Redirect { forge: u16, call: Token, back: Option<Box<[u8]>>, held: Option<Box<[u8]>> },
     // Admin runs start with Other for local failures; skein failures replace it.
     Connect { forge: u16, request: Token, number: u64, pasted: Option<Pasted>, stop: Option<domain::AdminStop> },
-    Accept { forge: u16, call: Token, back: Option<Box<[u8]>>, held: Option<Box<[u8]>> },
     Access { forge: u16, request: Token },
     Reachable { forge: u16, request: Token, welcome: Option<u64> },
 }
@@ -351,20 +348,6 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full:
         root::SetupEnd::Done { .. } => None,
     };
     match caller {
-        Caller::Redirect { forge, call, back, held } => match end {
-            root::SetupEnd::Done { outcome: root::SetupOutcome::Install { state, url }, .. } => {
-                hold(engine, forge, state.clone(), back);
-                engine.clients.github_answer(call, 302, Some(url), b"");
-            }
-            root::SetupEnd::Done { .. } => {
-                way_ended(engine, forge, held.as_deref(), b"the setup host answered no install link");
-                super::routes::ended(engine, call);
-            }
-            root::SetupEnd::Stopped { reason, .. } => {
-                way_ended(engine, forge, held.as_deref(), reason);
-                super::routes::ended_with_reason(engine, call, if full.is_some() { Some(reason) } else { None });
-            }
-        },
         Caller::Connect { forge, request, number, pasted, stop } => {
             if done(end) && matches_app(pasted.as_ref()) {
                 engine.setup.pastes.insert(number, forge).expect("one pending connect per forge");
@@ -403,24 +386,6 @@ pub(super) fn ended(engine: &mut Engine, run: Token, end: &root::SetupEnd, full:
             };
             event(engine, domain::Event::ReachableAnswered { forge, request, answer });
         }
-        Caller::Accept { forge, call, back, held } => match end {
-            root::SetupEnd::Done { .. } => {
-                if let Some(back) = back {
-                    engine.clients.github_answer(
-                        call,
-                        303,
-                        Some(&back),
-                        b"temper has the installation; you may close this tab.",
-                    );
-                } else {
-                    super::routes::connected(&mut engine.clients, call);
-                }
-            }
-            root::SetupEnd::Stopped { reason, .. } => {
-                way_ended(engine, forge, held.as_deref(), reason);
-                super::routes::ended_with_reason(engine, call, if full.is_some() { Some(reason) } else { None });
-            }
-        },
     }
     true
 }
@@ -435,20 +400,6 @@ pub(crate) fn erase(engine: &mut Engine, number: u64) {
         super::answer(engine, event);
     }
 }
-pub(super) fn hold(engine: &mut Engine, forge: u16, state: Box<[u8]>, back: Option<Box<[u8]>>) {
-    engine.setup.core.links_mut().hold(engine.env.now, forge, state, back);
-}
-
-/// A consumed later state still supersedes an older one (client/forge/served.md, 1).
-pub(super) fn way_ended(engine: &mut Engine, forge: u16, held: Option<&[u8]>, why: &[u8]) {
-    if engine.setup.core.links().latest(forge, held) {
-        event(engine, domain::Event::WayEnded { forge, why: Box::from(why) });
-    }
-}
-pub(super) fn take_back(engine: &mut Engine, forge: u16, state: &[u8]) -> Option<ReturnTo> {
-    engine.setup.core.links_mut().take(engine.env.now, forge, state)
-}
-
 pub(crate) fn reachable(engine: &mut Engine, forge: u16, request: Token, installation: Option<u64>, page: u32) {
     if github(engine, forge) {
         super::coordinator::step(engine, CoreEvent::Reachable { forge, request, installation, page });

@@ -32,6 +32,7 @@ pub(super) fn facts(engine: &Engine) -> Facts {
     }
     Facts {
         open: engine.drain.is_none() && !engine.setup.closing && engine.setup.component.is_some(),
+        advancing: true,
         figure: engine.setup.env.limits.runs,
         forges,
     }
@@ -53,7 +54,8 @@ pub(super) fn step_on(engine: &mut Engine, facts: &Facts, event: Event, mut out:
 
 /// A step that reads no facts: the forge is gone.
 pub(super) fn step_without_facts(engine: &mut Engine, event: Event) {
-    let facts = Facts { open: false, figure: engine.setup.env.limits.runs, forges: Map::with_capacity(0) };
+    let facts =
+        Facts { open: false, advancing: false, figure: engine.setup.env.limits.runs, forges: Map::with_capacity(0) };
     step_on(engine, &facts, event, Queue::uncapped());
 }
 
@@ -65,12 +67,12 @@ pub(super) fn tick(engine: &mut Engine, advancing: bool) {
         None => false,
     };
     let wanted = advancing && engine.end.is_none() && !engine.setup.core.installations().pending().is_empty();
-    if !due && !wanted {
+    if !due && !wanted && !engine.setup.waiting_ready() {
         return;
     }
     let mut facts = facts(engine);
-    facts.open &= advancing && engine.end.is_none();
-    let room = Queue::with_capacity(engine.events.room());
+    facts.advancing = advancing && engine.end.is_none();
+    let room = Queue::with_capacity(engine.events.room().min(engine.notes.room().saturating_mul(4)));
     step_on(engine, &facts, Event::Tick, room);
 }
 
@@ -78,6 +80,9 @@ fn perform(engine: &mut Engine, request: Request) {
     match request {
         Request::Run { run, plan } => {
             link_paste(engine, run, &plan);
+            if let skein_forge_setup::host::Plan::Convert { forge, .. } = &plan {
+                converting(engine, run, *forge);
+            }
             super::run_plan(engine, run, plan);
         }
         Request::Admit { run, plan } => {
@@ -113,7 +118,16 @@ fn perform(engine: &mut Engine, request: Request) {
             engine.notes.push(crate::Note::ForgeLacking { number, names: super::diagnostics::names(&names) });
         }
         Request::Note(Note::BoxLink { line }) => engine.notes.push(crate::Note::BoxLink { line }),
+        Request::Browser { call, answer } => super::routes::browser(engine, call, answer),
     }
+}
+
+/// A conversion keeps the connection it found to put back when it stops, and the forge is Connecting meanwhile.
+fn converting(engine: &mut Engine, run: skein_lib::Token, forge: u16) {
+    if let Some(active) = engine.setup.core.runs_mut().get_mut(&run) {
+        active.extra.previous = engine.domain.forge_connection(forge);
+    }
+    lifecycle::state(engine, forge, temper_engine_domain_forge::Connection::Connecting);
 }
 
 /// The run of a paste is known once the coordinator names it: the carried row and the key follow it.

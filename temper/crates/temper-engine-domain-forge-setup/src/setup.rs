@@ -2,11 +2,11 @@
 //!
 //! Events in, requests out: the routing builds `Facts` off the engine before each step, does each request and
 //! turns the root's GitHub requests, the host's terminals, the store's answers and the connection's news into
-//! events. It stays the one that keeps the browser's visits, the Forgejo and owned forges, making a forge, the
-//! plans' item reads and writes, and the carried rows.
+//! events. It stays the one that keeps the Forgejo and owned forges, making a forge, the plans' item reads and
+//! writes, the carried rows, the parsing of the browser's queries and the pages it renders.
 use crate::github::{self, Effect, Finished, Mark, OriginFor};
 use crate::installations::{self, Change, Installations, Next, Told};
-use crate::links::{self, Links};
+use crate::links::{self, BUSY_WHY, Due, Links, REQUEST_WHY, Visit as Waiting};
 use crate::reading;
 use crate::runs::{self, Extra, Kind, Run, Runs};
 use alloc::boxed::Box;
@@ -70,14 +70,48 @@ pub struct Forge {
 pub struct Facts {
     /// The setup host runs: no drain, no closing, a host.
     pub open: bool,
+    /// A tick may start what the forges are due: the loop's own turn, not a hint's.
+    pub advancing: bool,
     /// How many runs the table takes now (`setup.runs`).
     pub figure: u32,
     pub forges: Map<u16, Forge>,
 }
 
+/// What the browser asks of GitHub's links, once the routing has parsed its query.
+#[derive(Debug)]
+pub enum Visit {
+    /// `GET …/github/manifest`: the page held for the state.
+    Page { state: Box<[u8]> },
+    /// `GET …/github/redirect`: GitHub's redirect back with a code.
+    Redirect { state: Box<[u8]>, code: Secret },
+    /// `GET …/github/setup`: the setup URL, after an install or a member's request.
+    Setup { installation: Option<NonZeroU64>, state: Option<Box<[u8]>>, request: bool },
+}
+
+/// What the routing answers a browser's visit with.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Browser {
+    /// The held page: the routing answers it with the forge's web.
+    Manifest(Box<[u8]>),
+    /// A redirect: 302 to the install link, 303 to the way back or to /forges.
+    Location { status: u16, to: Box<[u8]> },
+    /// The close-tab page of a connected forge.
+    Connected,
+    /// "This link has ended", with a reason or the default.
+    Ended(Option<Box<[u8]>>),
+    /// The organization member's request page.
+    Request,
+}
+
 /// What happened.
 #[derive(Debug)]
 pub enum Event {
+    /// A browser visits one of GitHub's links.
+    Visit {
+        forge: u16,
+        call: Token,
+        visit: Visit,
+    },
     /// A person asks for the manifest page of a new App.
     Manifest {
         forge: u16,
@@ -212,6 +246,11 @@ pub enum Request {
         end: SetupEnd,
     },
     Note(Note),
+    /// The routing answers the browser's visit.
+    Browser {
+        call: Token,
+        answer: Browser,
+    },
 }
 
 /// Who asked, and what the answer is.
@@ -222,6 +261,8 @@ enum Caller {
     Install { forge: u16, request: Token, back: Option<Box<[u8]>> },
     AcceptAsked { forge: u16, request: Token, installation: u64, stop: AdoptionRefusal },
     Reachable { forge: u16, request: Token, welcome: Option<u64> },
+    Redirect { forge: u16, call: Token, back: Option<Box<[u8]>>, held: Option<Box<[u8]>> },
+    Accept { forge: u16, call: Token, back: Option<Box<[u8]>>, held: Option<Box<[u8]>> },
 }
 
 /// A keep the routing has yet to answer.
@@ -355,6 +396,7 @@ impl Setup {
     pub fn step(&mut self, now: Time, facts: &Facts, event: Event, out: &mut Queue<Request>) {
         self.now = now;
         match event {
+            Event::Visit { forge, call, visit } => self.visit(facts, forge, call, visit, out),
             Event::Manifest { forge, request, back } => self.manifest(facts, forge, request, back, out),
             Event::Install { forge, request, back } => self.install(facts, forge, request, back, out),
             Event::Accept { forge, request, installation } => self.accept(facts, forge, request, installation, out),
@@ -434,6 +476,153 @@ impl Setup {
         self.caller(run, Caller::Manifest { forge, request, back });
         let plan = host::Plan::Manifest { forge, target: skein_forge_setup::github::manifest::Target::Personal };
         self.request_plan(facts, run, plan, out);
+    }
+
+    fn visit(&mut self, facts: &Facts, forge: u16, call: Token, visit: Visit, out: &mut Queue<Request>) {
+        match visit {
+            Visit::Page { state } => {
+                let answer = match self.links.page(self.now, forge, &state) {
+                    Some(page) => Browser::Manifest(Box::from(page)),
+                    None => Browser::Ended(None),
+                };
+                out.push(Request::Browser { call, answer });
+            }
+            Visit::Redirect { state, code } => self.redirect(facts, forge, call, state, code, out),
+            Visit::Setup { installation, state, request } => {
+                self.setup_visit(facts, forge, call, installation, state, request, out);
+            }
+        }
+    }
+
+    /// GitHub's redirect back with a code: the page is used once, and the code is converted into the App.
+    fn redirect(
+        &mut self,
+        facts: &Facts,
+        forge: u16,
+        call: Token,
+        state: Box<[u8]>,
+        code: Secret,
+        out: &mut Queue<Request>,
+    ) {
+        let live = self.links.take_page(self.now, forge, &state);
+        let (back, held) = match self.links.take(self.now, forge, &state) {
+            Some(back) => (back.back, Some(back.state)),
+            None => (None, None),
+        };
+        if !live {
+            out.push(Request::Browser { call, answer: Browser::Ended(None) });
+            return;
+        }
+        if self.refused_visit(facts, forge, call, held.as_deref(), out) {
+            return;
+        }
+        let run = self.name();
+        self.caller(run, Caller::Redirect { forge, call, back, held });
+        self.request_plan(facts, run, host::Plan::Convert { forge, code, state }, out);
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "one visit's parts, as the routing parsed them")]
+    fn setup_visit(
+        &mut self,
+        facts: &Facts,
+        forge: u16,
+        call: Token,
+        installation: Option<NonZeroU64>,
+        state: Option<Box<[u8]>>,
+        request: bool,
+        out: &mut Queue<Request>,
+    ) {
+        let ended = |out: &mut Queue<Request>| out.push(Request::Browser { call, answer: Browser::Ended(None) });
+        if request {
+            let back = match state {
+                Some(state) => self.links.take(self.now, forge, &state),
+                None => None,
+            };
+            let Some(back) = back else {
+                ended(out);
+                return;
+            };
+            self.way_ended(forge, Some(&back.state), REQUEST_WHY, out);
+            out.push(Request::Browser { call, answer: Browser::Request });
+            return;
+        }
+        let Some(installation) = installation else {
+            ended(out);
+            return;
+        };
+        let Some(state) = state else {
+            if accepted(facts, forge).contains(&installation.get()) {
+                out.push(Request::Browser {
+                    call,
+                    answer: Browser::Location { status: 303, to: Box::from(b"/forges".as_slice()) },
+                });
+            } else {
+                ended(out);
+            }
+            return;
+        };
+        // The host alone authenticates/consumes the state; the coordinator holds its back and diagnostic ownership.
+        let (back, held, until) = match self.links.take(self.now, forge, &state) {
+            Some(return_to) => (return_to.back, Some(return_to.state), return_to.until),
+            None => (None, None, self.now.saturating_add(self.links.life())),
+        };
+        let visit = Waiting { forge, call, installation, state, back, held, until };
+        if !self.busy(forge) {
+            self.accept_visit(facts, visit, out);
+        // The forge's one run, as the reconcile after a manifest's Connected, ends first.
+        } else if let Err(visit) = self.links.wait(visit) {
+            self.accept_visit(facts, visit, out);
+        }
+    }
+
+    /// Accept a setup visit's installation, or end the visit when the forge has no room for it.
+    fn accept_visit(&mut self, facts: &Facts, visit: Waiting, out: &mut Queue<Request>) {
+        let Waiting { forge, call, installation, state, back, held, .. } = visit;
+        if self.refused_visit(facts, forge, call, held.as_deref(), out) {
+            return;
+        }
+        let run = self.name();
+        self.caller(run, Caller::Accept { forge, call, back, held });
+        self.request_plan(facts, run, host::Plan::Accept { forge, installation, state: Some(state) }, out);
+    }
+
+    /// End the visit when its forge is busy or the tables are full.
+    fn refused_visit(
+        &self,
+        facts: &Facts,
+        forge: u16,
+        call: Token,
+        held: Option<&[u8]>,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        let Some(refusal) = self.refusal(facts, forge) else { return false };
+        let reason = if let ForgeRefusal::Full(full) = refusal { Some(full_words(full.figure)) } else { None };
+        self.way_ended(forge, held, reason.as_deref().unwrap_or(BUSY_WHY), out);
+        out.push(Request::Browser { call, answer: Browser::Ended(reason) });
+        true
+    }
+
+    /// Only the latest link's end reaches the row; a consumed later state still supersedes an older one.
+    fn way_ended(&self, forge: u16, held: Option<&[u8]>, why: &[u8], out: &mut Queue<Request>) {
+        if self.links.latest(forge, held) {
+            out.push(Request::Forge(Box::new(forge::Event::WayEnded { forge, why: Box::from(why) })));
+        }
+    }
+
+    /// The forges for which `busy` holds, for the links to read.
+    fn busy_forges(&self) -> Box<[u16]> {
+        let deleting = self.installations.rewriting();
+        let room = self.runs.len().saturating_add(u32::try_from(deleting.len()).expect("rewrites"));
+        let mut forges = skein_lib::List::with_capacity(room);
+        for (_, run) in &self.runs {
+            if run.kind != Kind::Reachable {
+                forges.push(run.forge).expect("one forge per run");
+            }
+        }
+        for forge in deleting {
+            forges.push(forge).expect("one forge per removal");
+        }
+        forges.into_boxed()
     }
 
     fn paste(
@@ -831,6 +1020,20 @@ impl Setup {
                 let stopped = if full.is_some() { None } else { stopped };
                 out.push(event(forge::Event::AcceptAnswered { forge, request, answer, stopped }));
             }
+            Caller::Redirect { forge, call, back, held } => {
+                let answer = self.redirected(forge, back, held, end, full, out);
+                out.push(Request::Browser { call, answer });
+            }
+            Caller::Accept { forge, call, back, held } => {
+                let answer = match end {
+                    SetupEnd::Done { .. } => match back {
+                        Some(to) => Browser::Location { status: 303, to },
+                        None => Browser::Connected,
+                    },
+                    SetupEnd::Stopped { reason, .. } => self.visit_stopped(forge, held, reason, full, out),
+                };
+                out.push(Request::Browser { call, answer });
+            }
             Caller::Reachable { forge, request, .. } => {
                 let answer = match end {
                     SetupEnd::Stopped { .. } if let Some(full) = full => {
@@ -846,6 +1049,42 @@ impl Setup {
                 out.push(event(forge::Event::ReachableAnswered { forge, request, answer }));
             }
         }
+    }
+
+    /// What a conversion's end answers the browser that came back from GitHub.
+    fn redirected(
+        &mut self,
+        forge: u16,
+        back: Option<Box<[u8]>>,
+        held: Option<Box<[u8]>>,
+        end: SetupEnd,
+        full: Option<ForgeFull>,
+        out: &mut Queue<Request>,
+    ) -> Browser {
+        match end {
+            SetupEnd::Done { outcome: SetupOutcome::Install { state, url }, .. } => {
+                self.links.hold(self.now, forge, state, back);
+                Browser::Location { status: 302, to: url }
+            }
+            SetupEnd::Done { .. } => {
+                self.way_ended(forge, held.as_deref(), b"the setup host answered no install link", out);
+                Browser::Ended(None)
+            }
+            SetupEnd::Stopped { reason, .. } => self.visit_stopped(forge, held, reason, full, out),
+        }
+    }
+
+    /// A visit's run stopped: the way ends with the words, and the page shows them only for a full table.
+    fn visit_stopped(
+        &self,
+        forge: u16,
+        held: Option<Box<[u8]>>,
+        reason: Box<[u8]>,
+        full: Option<ForgeFull>,
+        out: &mut Queue<Request>,
+    ) -> Browser {
+        self.way_ended(forge, held.as_deref(), &reason, out);
+        Browser::Ended(if full.is_some() { Some(reason) } else { None })
     }
 
     fn manifest_link(&self, forge: u16, state: &[u8], page: bool) -> Box<[u8]> {
@@ -881,7 +1120,8 @@ impl Setup {
         while let Some(end) = ends.pop() {
             out.push(Request::Forge(Box::new(forge::Event::WayEnded { forge: end.forge, why: Box::from(end.why) })));
         }
-        if !facts.open {
+        self.release_visits(facts, out);
+        if !facts.open || !facts.advancing {
             return;
         }
         for (number, fact) in &facts.forges {
@@ -918,6 +1158,25 @@ impl Setup {
                     });
                 }
                 None => {}
+            }
+        }
+    }
+
+    /// The waiting visits whose forge is free are accepted, and those past their life ended.
+    fn release_visits(&mut self, facts: &Facts, out: &mut Queue<Request>) {
+        let most = (out.room() / 4).min(self.links.counts().visits);
+        let mut due = Queue::with_capacity(most);
+        let busy = self.busy_forges();
+        self.links.due_visits(self.now, &busy, most, &mut due);
+        while let Some(next) = due.pop() {
+            match next {
+                Due::Expired(visit) => {
+                    self.way_ended(visit.forge, visit.held.as_deref(), BUSY_WHY, out);
+                    let answer = Browser::Ended(Some(Box::from(BUSY_WHY)));
+                    out.push(Request::Browser { call: visit.call, answer });
+                }
+                Due::Accept(visit) => self.accept_visit(facts, visit, out),
+                Due::Install(_) | Due::Busy(_) => unreachable!("waiting visits settle as Accept or Expired"),
             }
         }
     }
@@ -964,7 +1223,9 @@ impl Caller {
             | Self::Connect { forge, .. }
             | Self::Install { forge, .. }
             | Self::AcceptAsked { forge, .. }
-            | Self::Reachable { forge, .. } => *forge,
+            | Self::Reachable { forge, .. }
+            | Self::Redirect { forge, .. }
+            | Self::Accept { forge, .. } => *forge,
         }
     }
 }

@@ -46,6 +46,8 @@ pub(crate) struct Layer {
     carries: Map<Token, public::Carry>,
     /// The request of the paste whose run the routing is about to name.
     stashed: Option<Token>,
+    /// The forge whose browser visit the coordinator is deciding.
+    visiting: Option<u16>,
     pastes: Map<u64, u16>,
     erases: Map<Token, u16>,
     lifecycle: lifecycle::Lifecycle,
@@ -198,6 +200,7 @@ impl Layer {
             public: Map::with_capacity(limits.runs),
             carries: Map::with_capacity(limits.runs),
             stashed: None,
+            visiting: None,
             pastes: Map::with_capacity(limits.forges),
             erases: Map::with_capacity(limits.forges),
             lifecycle: lifecycle::Lifecycle::new(limits.forges),

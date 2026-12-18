@@ -1218,18 +1218,6 @@ fn setup_accept_redirects_to_back_after_done_and_a_refresh_is_ended() {
     assert!(contains(again.received(), b"This link has ended"));
 }
 #[test]
-fn setup_accept_without_back_answers_its_close_tab_page() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let state = install_link(&mut service, None);
-    let mut peer = visit(&mut service, b"GET", &setup_target(&state));
-    complete_accept(&mut service, &mut peer);
-    status(&peer, b"200");
-    assert!(contains(peer.received(), b"<h1>GitHub is connected</h1>"));
-    assert!(contains(peer.received(), b"temper has the installation; you may close this tab."));
-    assert!(!contains(peer.received(), b"Back to temper"));
-}
-#[test]
 fn setup_unknown_state_is_ended_without_calling_github() {
     let mut service = service(8, Duration::from_secs(3600));
     app(&mut service);
@@ -1258,41 +1246,6 @@ fn setup_accept_stop_answers_the_ended_page() {
     pump_visit(&mut service, &mut peer);
     status(&peer, b"410");
     assert_way_end(&mut service, Some(b"setup Installation 22: Unexpected"));
-}
-#[test]
-fn setup_request_uses_and_removes_the_back_entry_without_accepting() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let state = install_link(&mut service, Some(b"/forges?first=1&next=2"));
-    let mut target = skein_lib::Writer::new(
-        b"/forges/1/github/setup?setup_action=request&state=".len().checked_add(state.len()).unwrap(),
-    );
-    target.put(b"/forges/1/github/setup?setup_action=request&state=").unwrap();
-    target.put(&state).unwrap();
-    let target = target.finish();
-    let peer = visit(&mut service, b"GET", &target);
-    status(&peer, b"200");
-    assert!(contains(peer.received(), b"GitHub sent a request, not an installation"));
-    assert!(contains(peer.received(), b"<p>You can close this tab.</p></main>"));
-    assert!(service.engine.as_ref().unwrap().setup.io.is_empty());
-    assert_eq!(service.engine.as_ref().unwrap().setup.core.links().counts().returns, 0);
-    assert_way_end(&mut service, Some(b"GitHub sent an organization member's request, not an installation"));
-    let peer = visit(&mut service, b"GET", &target);
-    status(&peer, b"410");
-}
-#[test]
-fn setup_without_state_redirects_an_already_accepted_installation_to_forges() {
-    let mut service = service(8, Duration::from_secs(3600));
-    accepted(&mut service, &[22]);
-    let peer = visit(&mut service, b"GET", b"/forges/1/github/setup?installation_id=22&setup_action=update");
-    status(&peer, b"303");
-    assert!(contains(peer.received(), b"Location: /forges"));
-}
-#[test]
-fn setup_without_state_refuses_a_stray_installation() {
-    let mut service = service(8, Duration::from_secs(3600));
-    let peer = visit(&mut service, b"GET", b"/forges/1/github/setup?installation_id=22&setup_action=install");
-    status(&peer, b"410");
 }
 #[test]
 fn setup_malformed_queries_are_bad_requests() {
@@ -1481,16 +1434,6 @@ fn unknown_and_used_states_leave_the_rows_end_unchanged() {
         assert_way_end(&mut service, Some(b"kept end"));
     }
 }
-#[test]
-fn an_accept_without_room_reports_busy_for_its_held_state() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let state = install_link(&mut service, None);
-    service.engine.as_mut().unwrap().setup.public = Map::with_capacity(0);
-    let peer = visit(&mut service, b"GET", &setup_target(&state));
-    status(&peer, b"410");
-    assert_way_end(&mut service, Some(b"temper was busy, and the link to GitHub ended"));
-}
 fn manifest_target(state: &[u8]) -> Box<[u8]> {
     joined(&[b"/forges/1/github/manifest?state=", state])
 }
@@ -1541,17 +1484,6 @@ fn manifest_connect_answers_its_listener_page_with_policy_and_personal_form() {
         assert!(page.len() <= usize::try_from(service.engine.as_ref().unwrap().setup.env.limits.body_bytes).unwrap());
         measure_page(if back.is_some() { "manifest-held-back" } else { "manifest-fallback" }, page.len());
     }
-}
-#[test]
-fn manifest_unknown_used_and_expired_pages_are_ended() {
-    let mut service = service(8, Duration::from_secs(3));
-    let link = manifest_link(&mut service, None);
-    let state = manifest_state(&link);
-    service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(Duration::from_secs(3));
-    for state in [state, b"unknown"] {
-        status(&visit(&mut service, b"GET", &manifest_target(state)), b"410");
-    }
-    assert!(service.engine.as_ref().unwrap().setup.io.is_empty());
 }
 fn redirect_writes() -> (crate::Service, Face, fixtures::http::Peer, Box<[u8]>) {
     let mut service = service(8, Duration::from_secs(3600));
@@ -1618,15 +1550,6 @@ fn redirect_conversion_stop_and_repeat_answer_ended() {
     assert!(service.engine.as_ref().unwrap().forge.starts.is_empty());
 }
 #[test]
-fn redirect_for_a_busy_forge_answers_ended() {
-    let mut service = service(8, Duration::from_secs(3600));
-    let link = manifest_link(&mut service, None);
-    start(&mut service, 19, host::Plan::Install { forge: 1 });
-    let peer = visit(&mut service, b"GET", &redirect_target(manifest_state(&link)));
-    status(&peer, b"410");
-}
-
-#[test]
 fn redirect_install_stop_answers_ended_with_the_app_kept() {
     let (mut service, mut peer, _) = converted_redirect();
     let engine = service.engine.as_mut().unwrap();
@@ -1648,34 +1571,6 @@ fn redirect_install_stop_answers_ended_with_the_app_kept() {
     status(&peer, b"410");
     assert_eq!(service.engine.as_ref().unwrap().forge.starts.len(), 1);
     assert_way_end(&mut service, Some(b"setup State install: Crowded"));
-}
-#[test]
-fn a_setup_visit_for_a_busy_forge_waits_for_its_run_then_accepts() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let state = install_link(&mut service, Some(b"/forges?from=manifest"));
-    // The forge's one run, as the reconcile after a manifest's Connected.
-    let installations = service.engine.as_mut().unwrap().setup.core.installations_mut();
-    let mut told = Queue::with_capacity(2);
-    installations.heard(
-        1,
-        7,
-        None,
-        temper_engine_domain_forge_setup::installations::Change::Deleted,
-        &[7, 8],
-        &mut told,
-    );
-    assert!(installations.next(1, &[7, 8], false, false).is_some());
-    assert!(installations.deleting(1));
-    let mut peer = visit(&mut service, b"GET", &setup_target(&state));
-    assert!(peer.received().is_empty(), "the visit waits for the forge's run");
-    assert!(!service.engine.as_ref().unwrap().setup.work_pending(Time::ZERO));
-    service.engine.as_mut().unwrap().setup.core.installations_mut().rewritten(1);
-    assert!(service.engine.as_ref().unwrap().setup.work_pending(Time::ZERO));
-    pump_visit(&mut service, &mut peer);
-    complete_accept(&mut service, &mut peer);
-    status(&peer, b"303");
-    assert!(contains(peer.received(), b"Location: /forges?from=manifest"));
 }
 #[test]
 fn pasted_app_key_form_and_401_failures_use_the_persons_words() {

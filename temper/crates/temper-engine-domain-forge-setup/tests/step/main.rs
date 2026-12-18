@@ -13,3 +13,5 @@ mod reading;
 mod runs;
 #[cfg(test)]
 mod setup;
+#[cfg(test)]
+mod visits;
