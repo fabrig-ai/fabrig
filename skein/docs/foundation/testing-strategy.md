@@ -407,14 +407,14 @@ The harness checks, in every world and in the simulator:
   pipes read to the end, every answer taken once; and ownership is a
   tree, with no orphans. A child its owner ended, which ended by a
   signal, may leave output unread: closing a child kills its group, and
-  an abort closes a pipe at once, leaving what it had not read (../design/runtime/io/sockets.md and ../design/runtime/io/processes.md
+  an abort closes a pipe at once, leaving what it had not read (../design/runtime/io/README.md
   ). A child that exited with its own status has its output read
   to the end, but for an output pipe the world abandons by name before
   its end, standing for an owner that is gone: that pipe alone may leave
   output unread, and every other check still holds.
 - **The teardown invariant:** a world that ends by itself ends with no
   deadline firing after the last word other than io's own: its close and
-  retry deadlines, and the stall deadlines owners state for files (../design/runtime/io/files.md
+  retry deadlines, and the stall deadlines owners state for files (../design/runtime/io/README.md
   ; programming-model.md, 5.2).
   - **The last word** is the point the scenario names: by default, its
     referee's last expectation met. A scenario about a keep or idle time
