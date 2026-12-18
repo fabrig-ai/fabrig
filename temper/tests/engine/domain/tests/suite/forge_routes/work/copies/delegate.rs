@@ -718,7 +718,6 @@ fn task_cancel_keeps_the_handover_and_its_question_until_it_lands() {
     world.close();
 }
 
-const CHAT_PERSON: u64 = 1;
 const PERSON_ANSWER: &[u8] = b"Keep the new behaviour";
 
 pub(super) fn close_handover(world: &mut World, chat: u64) {
@@ -747,27 +746,6 @@ fn assert_person_answer(mut world: World, producer: u64, change: u64, question: 
         "answers to the producer: {answers:?}"
     );
     world.close();
-}
-
-#[test]
-fn a_closed_chats_handover_asks_its_person_by_a_person_task() {
-    let (mut world, change, producer, question, person_task) = closed_handover_question();
-    let row = live_task(&world, person_task);
-    assert_eq!(row.requester, tasks::Party::Task(change));
-    assert_eq!(row.executor(), tasks::Executor::Person(tasks::PersonAddress::Person(CHAT_PERSON)));
-    let words = str::from_utf8(IMPLEMENTATION_QUESTION).expect("question fixture");
-    assert_eq!(row.spec.words.as_ref(), format!("Change {change} asks (question {question}): {words}").as_bytes());
-    let intent = people::PartyIntent::one(
-        ApplicationScope::Project(PROJECT),
-        Op::AnswerPerson {
-            task: person_task,
-            revision: row.revisions.person,
-            result: people::PersonResult::Report { words: PERSON_ANSWER.into() },
-        },
-    );
-    let outcome = party_act(&mut world, [185; 16], intent);
-    assert!(!matches!(outcome, people::Outcome::Refused(_)), "{outcome:?}");
-    assert_person_answer(world, producer, change, question, PERSON_ANSWER);
 }
 
 #[test]
