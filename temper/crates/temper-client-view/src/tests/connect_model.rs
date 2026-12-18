@@ -913,6 +913,92 @@ fn a_returned_source_draws_the_same_ending_words_as_an_own_sign_in() {
 }
 
 #[test]
+fn a_returned_source_changes_to_the_added_line_when_its_made_ending_arrives() {
+    let (mut root, watch) = flow_fixture(d::WayKind::SignIn);
+    fixtures::root_event(
+        &mut root,
+        d::Event::Went {
+            place: d::Place::Address(d::Address::ConnectModel {
+                way: Some(d::ModelWay { provider: PROVIDER, kind: d::WayKind::SignIn, source: Some(43) }),
+            }),
+        },
+    );
+    let mut doc = super::accounts::card_document(b"openai", b"alice@example.com", c::AccountKind::SignIn);
+    doc.signing.get_mut(0).unwrap().source = 43;
+    super::accounts::deliver(&mut root, watch, doc.clone());
+    assert!(!words(&root).contains("Added your ChatGPT plan"));
+    doc.signing.clear();
+    doc.last_end = Some(c::AccountLastEnd { source: 43, end: c::AccountEnd::Made { account: 1, declined: false } });
+    super::accounts::deliver(&mut root, watch, doc);
+    assert_eq!(root.pages().address(), &d::Address::Accounts);
+    assert!(words(&root).contains("Added your ChatGPT plan"));
+    assert!(fixtures::find(fixtures::page_view(&root).tree(), Role::Link, b"Start a chat").is_some());
+}
+#[test]
+fn a_way_without_a_source_does_not_adopt_a_sign_in_another_client_started() {
+    let (mut root, watch) = flow_fixture(d::WayKind::SignIn);
+    let mut doc = super::accounts::card_document(b"openai", b"", c::AccountKind::SignIn);
+    doc.usable = false;
+    doc.accounts.clear();
+    doc.signing.get_mut(0).unwrap().source = 43;
+    super::accounts::deliver(&mut root, watch, doc);
+    let view = fixtures::page_view(&root);
+    assert!(fixtures::find(view.tree(), Role::Button, b"Continue with ChatGPT").is_some());
+    assert!(fixtures::find(view.tree(), Role::TextField, PASTE_FIELD).is_none());
+    assert!(root.pages().connect_model().unwrap().request.pending.is_none());
+}
+
+#[test]
+fn a_second_providers_sign_in_ends_with_its_own_plan_words() {
+    let second = PROVIDER + 1;
+    let (mut root, me_watch, _, _, accounts) =
+        fixtures::root_at_full(d::Address::ConnectModel { way: None }, &fixtures::limits(), b"Shop");
+    let mut me = d::pages::accounts::current_me(root.client()).unwrap().clone();
+    me.providers = List::with_capacity(2);
+    me.providers.push(offer(PROVIDER, b"openai", true, false)).unwrap();
+    me.providers.push(offer(second, b"Other fake", true, false)).unwrap();
+    fixtures::root_event(
+        &mut root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch: me_watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))),
+                },
+            },
+        },
+    );
+    fixtures::root_event(
+        &mut root,
+        d::Event::Went {
+            place: d::Place::Address(d::Address::ConnectModel {
+                way: Some(d::ModelWay { provider: second, kind: d::WayKind::SignIn, source: None }),
+            }),
+        },
+    );
+    let attempt = sent(
+        &mut root,
+        M::SignIn { name: [1; 16], way: d::pages::accounts::Way::SignIn { provider: second, plan: true } },
+    );
+    answer(
+        &mut root,
+        attempt,
+        c::DocumentOutcome::AccountSignInStarted {
+            source: 44,
+            address: b"https://issuer.example/visit".as_slice().into(),
+        },
+    );
+    let mut doc = super::accounts::card_document(b"Other fake", b"", c::AccountKind::SignIn);
+    doc.accounts.get_mut(0).unwrap().provider = Some(second);
+    doc.signing.clear();
+    doc.last_end = Some(c::AccountLastEnd { source: 44, end: c::AccountEnd::Made { account: 1, declined: false } });
+    super::accounts::deliver(&mut root, accounts.unwrap(), doc);
+    assert_eq!(root.pages().address(), &d::Address::Accounts);
+    let text = words(&root);
+    assert!(text.contains("Added your Other fake plan"), "{text}");
+    assert!(!text.contains("the same account again"), "{text}");
+}
+#[test]
 fn a_returned_source_waits_without_inventing_a_link() {
     for welcome in [false, true] {
         let (mut root, watch) = flow_fixture(d::WayKind::SignIn);
