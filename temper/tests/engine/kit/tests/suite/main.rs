@@ -7,6 +7,7 @@ mod a_box_persons_change_waits_in_needs_until_their_review_lands_it;
 mod a_box_with_no_sign_in_reads_its_handover_once;
 mod a_cancelled_change_wakes_the_chat_that_asked;
 mod a_cancelled_dependency_is_refused_by_name;
+mod a_cancelled_goal_ends_its_running_delegates;
 mod a_cancelled_goal_returns_its_finding_to_the_triager;
 mod a_cancelled_held_change_ends;
 mod a_cancelled_landing_released_makes_a_new_landing_and_lands;
@@ -46,6 +47,7 @@ mod a_close_job_that_pushed_nothing_ends_the_change_with_no_change;
 mod a_close_job_that_pushed_opens_and_lands_its_change;
 mod a_closed_chat_does_not_hear_its_former_work_land;
 mod a_closed_chats_offer_asks_its_person_by_a_card;
+mod a_closed_running_change_ends_with_its_producer;
 mod a_closer_lands_code_and_keeps_the_delivered_plan;
 mod a_closers_failed_close_holds_and_its_release_retries;
 mod a_conflict_the_merge_job_leaves_is_resolved_and_lands;
@@ -264,6 +266,7 @@ mod two_live_repair_goals_refuse_a_third_until_one_ends;
 mod two_maintainers_decide_one_proposal_and_the_second_is_told_by_whom_and_how;
 mod words_after_the_producer_ends_are_refused;
 mod words_sent_while_a_run_is_kept_reach_the_resumed_run;
+mod words_to_a_change_waiting_on_another_are_refused;
 
 #[test]
 fn a_deployment_is_ready() {
