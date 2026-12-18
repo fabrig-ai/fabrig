@@ -93,14 +93,6 @@ pub fn across_people(limits: Limits) -> Joint {
     across_world(&limits, false)
 }
 
-/// The two projects' decision stories each start a goal in their own way.
-#[must_use]
-pub fn across_work_people(limits: Limits) -> Joint {
-    let mut front = across_world(&limits, true);
-    adopt_two_work_ways(&mut front, false);
-    front
-}
-
 fn across_world(limits: &Limits, work: bool) -> Joint {
     let (mut config, mut bounds) = across_configuration();
     if work {
@@ -119,103 +111,6 @@ fn across_world(limits: &Limits, work: bool) -> Joint {
     front.engine.send(engine::Event::Party(engine::PartyInput::Period { project: 2, period: 1, budget, next: None }));
     front.engine.settle();
     front
-}
-const BROWSER_WATCHES: u32 = 31; // temper-client-shell-web/src/limits.rs.
-/// A delegated batch leaves room for each page's session watches.
-pub(crate) const WATCH_ROOM_DELEGATES: u32 = BROWSER_WATCHES - 15;
-
-/// Page watch figures from temper-client-shell-web/src/limits.rs.
-#[must_use]
-pub fn watch_room_limits() -> Limits {
-    let mut limits = domain_limits();
-    limits.client.domain.watches = BROWSER_WATCHES;
-    limits.client.domain.handles = 33; // The shipped watch room, including findings.
-    limits.client.domain.delegates = 80;
-    limits.client.domain.reads = 32;
-    limits.client.domain.rows = 16;
-    limits
-}
-
-/// Two shipped page watch sets and a fresh client on the real engine.
-#[must_use]
-pub fn watch_room_world(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::with_watch_room(seed, &watch_room_limits()))
-}
-
-/// A watch-room story with a named deployment stream count.
-#[must_use]
-pub fn watch_room_world_streams(seed: u64, streams: u32) -> World<Temper, Joint> {
-    world_with(seed, Joint::with_watch_room_streams(seed, &watch_room_limits(), streams))
-}
-
-/// A running chat with enough live delegates to fill its page's watch set.
-pub fn watch_room_chat(front: &mut Joint) -> u64 {
-    use temper_engine_domain_world::fixtures::report_delegate;
-    let driver = &mut front.engine;
-    driver.sign_in();
-    driver.settle();
-    let intent = driver.chat_ask(CHAT_PROJECT, b"A long chat");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat creation fixture");
-    };
-    batch[0].authority.delegation.tasks = WATCH_ROOM_DELEGATES;
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: skein_lib::ReplyTo::new(CHAT_REPLY),
-                sign_in: driver.session(),
-                key: CHAT_KEY,
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let parent = driver.last_assignment();
-    let batch = (0..WATCH_ROOM_DELEGATES).map(|_| report_delegate(b"Investigate the change", Box::new([]))).collect();
-    driver.call(
-        QUESTION_WORKER,
-        parent.task,
-        parent.attempt,
-        DELEGATE_CALL,
-        engine::Call {
-            completion: DELEGATE_COMPLETION,
-            position: DELEGATE_POSITION,
-            tool: engine::Tool::Delegate { batch },
-        },
-    );
-    driver.settle();
-    let Some(engine::CallAnswer::Delegated(children)) = driver.answered(DELEGATE_CALL) else {
-        panic!("watch-room delegates admitted: {:?}", driver.answered(DELEGATE_CALL));
-    };
-    assert_eq!(children.len(), usize::try_from(WATCH_ROOM_DELEGATES).expect("delegate count"));
-    parent.task
-}
-
-/// Start a person root at its own page and transport limits.
-pub fn watch_room_client(
-    world: &mut World<Temper, Joint>,
-    address: temper_client_domain::Address,
-) -> jig_client_kit::harness::ClientId {
-    let limits = watch_room_limits();
-    world.front().next_client_limits(limits);
-    world.client_with(PARTY, address, limits, watch_room_root)
-}
-
-fn watch_room_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    let limits = watch_room_limits();
-    let words = phrasebooks(&limits);
-    let bounds = view_bounds(&limits, &words);
-    (
-        crate::app::Root::Person(Box::new(temper_client_domain::unlinked(&limits, seed))),
-        crate::app::View::Person(Box::new(view::View::new(&bounds, &limits, words, FORGE))),
-    )
 }
 
 #[must_use]
@@ -303,10 +198,6 @@ pub fn inbox() -> temper_client_domain::Address {
 pub fn world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::new(seed, domain_limits()))
 }
-#[must_use]
-pub fn tui_world(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::with_printed_link(seed, domain_limits()))
-}
 /// A front's first run offers the printed link beside the handed local link.
 #[must_use]
 pub fn tui_first_run_world(seed: u64) -> World<Temper, Joint> {
@@ -320,11 +211,6 @@ pub fn tui_lending_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, crate::front::account_acts::tui_lending_front(seed))
 }
 
-/// The launchpad asks Ask temper through the shipped TUI host.
-#[must_use]
-pub fn tui_asking_world(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::with_asking_printed_link(seed, domain_limits()))
-}
 /// A deployment owner's terminal, with an unrelated person's project and a running playground.
 #[must_use]
 pub fn tui_quiet_chat_world() -> World<Temper, Joint> {
@@ -348,14 +234,6 @@ pub fn tui_quiet_chat_world() -> World<Temper, Joint> {
     world_with(SEED, front)
 }
 
-/// A committed question in the launchpad’s project, with the shipped TUI's printed link.
-#[must_use]
-pub fn tui_question_world(seed: u64, words: &[u8]) -> (World<Temper, Joint>, u64) {
-    let mut world = world_with(seed, across_people(domain_limits()));
-    let chat = project_question(world.front(), 1, words);
-    world.front().offer_printed_link(&temper_client_shell_tui::limits::tui().native.client);
-    (world, chat)
-}
 #[must_use]
 pub fn adoption_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::adoption(seed, domain_limits()))
@@ -376,19 +254,6 @@ pub fn copy_chat_refused_hello_world(seed: u64) -> World<Temper, Joint> {
 pub fn open_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::open_chats(seed, domain_limits()))
 }
-#[must_use]
-pub fn refused_hello_world(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::open_chats_with_a_refused_hello(seed, domain_limits()))
-}
-#[must_use]
-pub fn world_with_large_turns(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::with_large_turns(seed, &domain_limits()))
-}
-#[must_use]
-pub fn world_with_long_turns(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::with_long_turns(seed, &domain_limits()))
-}
-
 /// The shipped clients' whole-turn allowance, with a small world's row counts.
 #[must_use]
 pub fn world_with_whole_turns(seed: u64) -> World<Temper, Joint> {
@@ -591,61 +456,6 @@ pub fn faults(seed: u64) -> Vec<(Time, FrontFault)> {
         })
         .collect()
 }
-/// A chat made and held by two failed real worker attempts.
-pub fn held_chat(front: &mut Joint) -> u64 {
-    let driver = &mut front.engine;
-    hello_worker(driver);
-    driver.settle();
-    driver.sign_in();
-    driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = temper_engine_domain_world::walking::chat(1, b"Held chat");
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: skein_lib::ReplyTo::new(Token::new(1001)),
-                    sign_in: driver.session(),
-                    key: [31; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let first = driver.last_assignment();
-    driver.answer(
-        Token::new(7),
-        first.task,
-        first.attempt,
-        0,
-        tasks::End::Failed(tasks::Class::Run),
-        engine::Parts::none(),
-    );
-    driver.settle();
-    driver.env.now = Time::from_nanos(Duration::from_secs(2).as_nanos());
-    engine::fire(&mut driver.root, &driver.env);
-    engine::release(&mut driver.root, &driver.env, &mut driver.out);
-    driver.collect();
-    driver.settle();
-    let second = driver.last_assignment();
-    driver.answer(
-        Token::new(7),
-        second.task,
-        second.attempt,
-        0,
-        tasks::End::Failed(tasks::Class::Run),
-        engine::Parts::none(),
-    );
-    driver.settle();
-    assert!(matches!(driver.task(first.task).expect("held chat").phase, tasks::Phase::Held { .. }));
-    first.task
-}
-
 /// The stored ended task a client's one-shot task/result read asks for.
 #[must_use]
 pub fn read(
@@ -810,10 +620,6 @@ pub fn team_question(front: &mut Joint, words: &[u8]) -> u64 {
 pub fn question_with_text_bound(front: &mut Joint, words: &[u8], text: Option<u32>) -> u64 {
     question_with_agreement(front, words, text, false)
 }
-/// Work agreed first owes the chat a question before its change can start.
-pub fn agreed_question(front: &mut Joint, words: &[u8]) -> u64 {
-    question_with_agreement(front, words, None, true)
-}
 /// The agreed goal's plan can pass up within the client world's clock window.
 pub fn agreed_question_with_wait(front: &mut Joint, words: &[u8], party_wait: Duration) -> u64 {
     *front = Joint::with_agreed_question_wait(SEED, &domain_limits(), party_wait);
@@ -822,11 +628,6 @@ pub fn agreed_question_with_wait(front: &mut Joint, words: &[u8], party_wait: Du
 fn question_with_agreement(front: &mut Joint, words: &[u8], text: Option<u32>, agree: bool) -> u64 {
     *front = Joint::with_question_text_bound(SEED, &domain_limits(), text, agree);
     commit_question(front, words, agree)
-}
-/// A reply composer at the shipped message bound, with the real question and engine.
-pub fn question_composer(front: &mut Joint, words: &[u8]) -> u64 {
-    *front = Joint::with_question_composer(SEED, &whole_turn_limits());
-    commit_question(front, words, false)
 }
 fn commit_question(front: &mut Joint, words: &[u8], agree: bool) -> u64 {
     commit_project_question(front, QUESTION_PROJECT, words, agree)
@@ -1045,7 +846,6 @@ const GOAL_PRIORITY: u32 = 1;
 const DELEGATE_CALL: u64 = 1202;
 const DELEGATE_COMPLETION: u32 = 1;
 const DELEGATE_POSITION: u32 = 1;
-const RETRY_AT: Time = Time::from_nanos(2_000_000_000);
 const NO_SPEND: u64 = 0;
 const DELEGATE_SPEND: u64 = 3;
 const DELEGATE_PROGRESS: &[u8] = b"Findings in progress";
@@ -1097,30 +897,6 @@ pub fn goal_with_dependent_delegates(front: &mut Joint) -> Dependents {
     assert_eq!(first.task, dependents.first, "first delegate runs before its dependant");
     delegate_turn(front, first.task, None, DELEGATE_PROGRESS);
     dependents
-}
-/// Commit the running delegate's next turn taking all the person's pending words.
-/// Its numbered input fence removes those words from the engine's unread inbox.
-pub fn read_messages(front: &mut Joint, task: u64) -> u64 {
-    let number = front
-        .engine
-        .task(task)
-        .expect("running delegate")
-        .inbox
-        .iter()
-        .rev()
-        .find(|message| message.from == tasks::Party::Person(PARTY))
-        .expect("pending person message")
-        .number;
-    delegate_turn(front, task, Some(number), b"I will follow that direction");
-    number
-}
-/// Push the initial turn just beyond the client's retained activity window.
-pub fn extend_delegate_conversation(front: &mut Joint, task: u64) {
-    let window = domain_limits().client.domain.rows;
-    for _ in 1..window {
-        delegate_turn(front, task, None, b"The investigation continues");
-    }
-    delegate_turn(front, task, None, b"The latest findings");
 }
 fn delegate_turn(front: &mut Joint, task: u64, read: Option<u64>, words: &[u8]) {
     use smith_domain_session::llm;
@@ -1176,123 +952,6 @@ fn report_task(front: &mut Joint, task: u64, words: &[u8]) {
     );
     driver.settle();
 }
-const BUDGET_READ: Token = Token::new(1204);
-/// A tracked goal whose worker finished with a report retained by the engine.
-pub fn finished_goal(front: &mut Joint) -> u64 {
-    *front = Joint::with_questions(SEED, &domain_limits());
-    let goal = make_goal(front);
-    let driver = &mut front.engine;
-    let run = driver.last_assignment();
-    assert_eq!(run.task, goal);
-    driver.answer(
-        QUESTION_WORKER,
-        goal,
-        run.attempt,
-        NO_SPEND,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report {
-                raised: Box::new([]),
-                words: b"The repository is ready".as_slice().into(),
-            },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    driver.settle();
-    goal
-}
-/// Read the engine's supplied budget, including availability, without computing it in the story.
-/// A point read also serves ended tasks, whose watches have ended (client/pages/goal.md, 2).
-pub fn task_budget(front: &mut Joint, task: u64) -> jig_domain_core::documents::BudgetLine {
-    use jig_domain_core::{documents::Document, reads};
-    let driver = &mut front.engine;
-    // The joint world drains deliveries between phases; the sign-in's durable
-    // identity remains available after its initial reply has been consumed.
-    let sign_in = driver
-        .store
-        .rows
-        .values()
-        .find_map(|record| {
-            if let engine::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::SignIn {
-                number,
-                person: PARTY,
-                ..
-            })) = record
-            {
-                Some(*number)
-            } else {
-                None
-            }
-        })
-        .expect("fixture person's durable sign-in");
-    driver.send(engine::Event::Party(engine::PartyInput::Read {
-        reply_to: skein_lib::ReplyTo::new(BUDGET_READ),
-        sign_in,
-        read: Box::new(reads::Read::Task { task }),
-    }));
-    driver.settle();
-    driver
-        .delivered
-        .iter()
-        .rev()
-        .find_map(|delivery| {
-            let engine::Delivery::Read { reply, answer } = delivery else { return None };
-            if *reply != skein_lib::ReplyTo::new(BUDGET_READ) {
-                return None;
-            }
-            match answer {
-                reads::Answer::Document(document) => {
-                    if let Document::Task(document) = document.as_ref() {
-                        Some(document.budget)
-                    } else {
-                        None
-                    }
-                }
-                reads::Answer::Ended(ended) => {
-                    if let reads::EndedValue::Task { document, .. } = &ended.value {
-                        Some(document.budget)
-                    } else {
-                        None
-                    }
-                }
-                reads::Answer::Setting(_)
-                | reads::Answer::Revision(_)
-                | reads::Answer::Revisions(_)
-                | reads::Answer::TaskText(_)
-                | reads::Answer::Timeline(_)
-                | reads::Answer::Tasks(_)
-                | reads::Answer::Waits(_)
-                | reads::Answer::Processes(_)
-                | reads::Answer::Output(_)
-                | reads::Answer::Page(_)
-                | reads::Answer::RunText(_)
-                | reads::Answer::RelatedTaskText(_)
-                | reads::Answer::Models(_)
-                | reads::Answer::Recalled { .. }
-                | reads::Answer::None(_) => None,
-            }
-        })
-        .expect("goal budget document")
-}
-/// A tracked goal with a failed delegate, held by the real engine.
-pub fn goal_with_held_delegate(front: &mut Joint) -> (u64, u64) {
-    *front = Joint::with_questions(SEED, &domain_limits());
-    let goal = make_goal(front);
-    let parent = front.engine.last_assignment();
-    let held = delegate_report(front, goal);
-    let driver = &mut front.engine;
-    driver.answer(QUESTION_WORKER, parent.task, parent.attempt, NO_SPEND, tasks::End::Parked, engine::Parts::none());
-    driver.settle();
-    fail_delegate(driver, held);
-    driver.env.now = RETRY_AT;
-    engine::fire(&mut driver.root, &driver.env);
-    engine::release(&mut driver.root, &driver.env, &mut driver.out);
-    driver.collect();
-    driver.settle();
-    fail_delegate(driver, held);
-    assert!(matches!(driver.task(held).expect("delegate").phase, tasks::Phase::Held { .. }));
-    (goal, held)
-}
 /// Ask the running report goal for one named direct delegate.
 pub fn delegate_report(front: &mut Joint, goal: u64) -> u64 {
     // The joint records assignments when it drains the engine's deliveries.
@@ -1323,33 +982,6 @@ pub fn delegate_report(front: &mut Joint, goal: u64) -> u64 {
     };
     children[0].task
 }
-fn fail_delegate(driver: &mut Driver, held: u64) {
-    let run = driver.last_assignment();
-    assert_eq!(run.task, held, "delegate has the next worker attempt");
-    driver.answer(
-        QUESTION_WORKER,
-        held,
-        run.attempt,
-        NO_SPEND,
-        tasks::End::Failed(tasks::Class::Run),
-        engine::Parts::none(),
-    );
-    driver.settle();
-}
-/// Two tracked roots reserve only themselves, leaving room for each other.
-pub fn amend_tasks(front: &mut Joint) -> (u64, u64) {
-    const DEPENDENCY_KEY: [u8; 16] = [42; 16];
-    const ROOT_BUDGET: u64 = 1; // walking's minimum run spend, leaving funding for both roots.
-    adopt_work_ways(front, false);
-    let goal = make_goal_named(front, GOAL_KEY, Some(ROOT_BUDGET));
-    let dependency = make_goal_named(front, DEPENDENCY_KEY, Some(ROOT_BUDGET));
-    (goal, dependency)
-}
-/// A listed goal for settings' Work filter, with no spend reserved.
-pub fn settings_goal(front: &mut Joint) -> u64 {
-    adopt_work_ways(front, false);
-    make_goal_named(front, GOAL_KEY, Some(0))
-}
 fn make_goal(front: &mut Joint) -> u64 {
     adopt_work_ways(front, false);
     make_goal_named(front, GOAL_KEY, None)
@@ -1361,16 +993,6 @@ fn make_goal_named(front: &mut Joint, key: [u8; 16], budget: Option<u64>) -> u64
 pub fn historical_goal(front: &mut Joint, words: &[u8]) -> u64 {
     start_goal_with_words(front, GOAL_KEY, None, words)
 }
-/// Start the goal-page story in its adopted way, keeping the supplied brief verbatim.
-pub fn draft_story_goal(front: &mut Joint, words: &[u8]) -> u64 {
-    let mut start = work_ways::start_request(GOAL_PROJECT, b"goal", words);
-    start.values.budget = Some(jig_domain_people::TemplateBudget::AsAllowed { cap: Some(100) });
-    start.values.priority = Some(0);
-    work_ways::send_start(&mut front.engine, GOAL_REPLY, [58; 16], start);
-    front.engine.settle();
-    work_ways::started(&front.engine, GOAL_REPLY, b"goal")
-}
-
 fn start_goal_with_words(front: &mut Joint, key: [u8; 16], budget: Option<u64>, words: &[u8]) -> u64 {
     let mut start = work_ways::start_request(GOAL_PROJECT, b"goal", words);
     start.values.budget = budget.map(jig_domain_people::TemplateBudget::Amount);
@@ -1391,63 +1013,6 @@ pub fn plan_item(task: u64, status: &[u8]) -> skein_fake_person::Find {
         name: format!("Task {task}").into_bytes().into_boxed_slice(),
     }]))
 }
-#[must_use]
-pub fn dependency_item(task: u64, find: skein_fake_person::Find) -> skein_fake_person::Find {
-    use skein_fake_person::Target;
-    find.within(Box::new([
-        Target::ExactRole { role: skein_ui::Role::TreeItem, name: format!("Task {task}").into_bytes().into() },
-        Target::ExactRole {
-            role: skein_ui::Role::List,
-            name: format!("Dependencies of task {task}").into_bytes().into(),
-        },
-    ]))
-}
-/// A tracked procedure root whose chip names its forge-owned panel.
-pub fn goal_with_forge_panel(front: &mut Joint) -> u64 {
-    *front = Joint::with_procedures(SEED, &domain_limits());
-    adopt_client_ways(
-        front,
-        &[],
-        &[
-            (GOAL_REPOSITORY_ID, b".temper/ways.toml", b"offer = ['change']\n"),
-            (GOAL_REPOSITORY_ID, b".temper/ways/change.toml", work_ways::PANEL_WAY),
-        ],
-    );
-    // A first change occupies the connector room without producing.
-    let mut before = work_ways::start_request(GOAL_PROJECT, b"change", b"Finish the prerequisite first");
-    before.values.budget = Some(jig_domain_people::TemplateBudget::Amount(0));
-    let reply = Token::new(1200);
-    work_ways::send_start(&mut front.engine, reply, [40; 16], before);
-    front.engine.settle();
-    work_ways::started(&front.engine, reply, b"change");
-    let start = work_ways::start_request(GOAL_PROJECT, b"change", GOAL_BRIEF);
-    work_ways::send_start(&mut front.engine, GOAL_REPLY, GOAL_KEY, start);
-    front.engine.settle();
-    work_ways::started(&front.engine, GOAL_REPLY, b"change")
-}
-
-/// Close the panel story's refused change after its live unknown panel was observed.
-pub fn close_unknown_change(front: &mut Joint, task: u64) {
-    use jig_domain_contract::ops::{Act, Actor, Op};
-    use jig_domain_people as people;
-    use skein_lib::ReplyTo;
-    let driver = &mut front.engine;
-    let sign_in = work_ways::work_session(driver);
-    let reply = Token::new(1205);
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(Act::one(
-            Actor::Party { reply: ReplyTo::new(reply), sign_in, key: [45; 16] },
-            people::ApplicationScope::Project(GOAL_PROJECT),
-            Op::Cancel { task, reason: b"Close this unregistered change".as_slice().into(), grace: None },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    assert!(driver.task(task).is_none(), "the refused change is closed: {:?}", driver.task(task).map(|row| &row.phase));
-}
-
 /// Adopt before pushing under temper's prefix: adoption refuses an unowned branch there.
 pub fn adopt_change_repository(front: &mut Joint) {
     front.engine.sign_in();
@@ -1513,17 +1078,6 @@ pub fn goal_with_pushed_change(front: &mut Joint, branch: &[u8]) -> u64 {
     pushed_change(front, branch, None)
 }
 
-/// A change with an explicit descendant allowance, for authority hold stories.
-pub fn goal_with_pushed_change_with_tasks(front: &mut Joint, branch: &[u8], tasks: u32) -> u64 {
-    pushed_change(front, branch, Some(tasks))
-}
-
-pub fn goal_with_pushed_change_without_review_authority(front: &mut Joint, branch: &[u8]) -> u64 {
-    constrained_change(front, branch, None, None, false)
-}
-pub fn goal_with_pushed_change_without_open_grant(front: &mut Joint, branch: &[u8]) -> u64 {
-    constrained_change(front, branch, None, Some(3), true)
-}
 fn pushed_change(front: &mut Joint, branch: &[u8], tasks: Option<u32>) -> u64 {
     constrained_change(front, branch, tasks, None, true)
 }
@@ -1843,221 +1397,6 @@ pub fn codec_for(limits: &jig_client::DomainLimits) -> jig_protocol_transcript::
         },
     )
 }
-/// Commit smith's session turn through the worker's real turn boundary.
-pub fn large_turn(front: &mut Joint, task: u64) -> (u64, u32) {
-    use jig_domain_core::{CoreRecord, Record, TurnRecord};
-    let empty = large_turn_body(0);
-    let per_byte = large_turn_body(1).len().checked_sub(empty.len()).expect("opaque padding grows the encoding");
-    let mut row = turn_read_row(
-        front,
-        task,
-        Record::Core(CoreRecord::Turn(TurnRecord {
-            opens_window: true,
-            task,
-            attempt: front.engine.last_assignment().attempt,
-            turn: FIRST_REPLY_TURN,
-            spent: REPLY_SPEND,
-            read: None,
-            at: NOW,
-            transcript: empty,
-        })),
-    );
-    // The first committed turn also adds its retained reply hint to the owner.
-    let owner = row.owner.as_mut().expect("turn owner");
-    let activity = owner.activity.checked_add(1).expect("reply activity");
-    let agent = owner.agent_mut().expect("agent turn owner");
-    assert!(agent.replies.is_empty(), "the fixture commits its first reply");
-    agent.replies = Box::new([tasks::ReplyHint {
-        number: agent.last_reply.checked_add(1).expect("reply ordinal"),
-        activity,
-        attempt: front.engine.last_assignment().attempt,
-        turn: FIRST_REPLY_TURN,
-        at: NOW,
-    }]);
-    // Keep all visible text; only opaque padding fills the remaining whole-row budget.
-    let room = front
-        .engine
-        .env
-        .limits
-        .loads
-        .read_bytes
-        .checked_sub(row.owned_bytes().expect("zero-padding row ownership"))
-        .expect("visible turn and its owner fit the read");
-    let padding = usize::try_from(room).expect("fixture read fits usize") / per_byte;
-    large_turn_with_opaque(front, task, padding)
-}
-/// Commit a turn with a separately sized opaque reasoning item.
-pub fn large_turn_with_opaque(front: &mut Joint, task: u64, opaque: usize) -> (u64, u32) {
-    let assignment = front.engine.last_assignment();
-    let body = large_turn_body(opaque);
-    front.engine.send(temper_engine_domain_world::protocol::turn(
-        QUESTION_WORKER,
-        task,
-        assignment.attempt,
-        FIRST_REPLY_TURN,
-        REPLY_SPEND,
-        None,
-        &body,
-    ));
-    front.engine.settle();
-    (assignment.attempt, FIRST_REPLY_TURN)
-}
-/// Three named calls whose results together exceed the display budget.
-pub fn turn_with_large_results(front: &mut Joint, task: u64) {
-    use smith_domain_session::llm;
-    let mut turn = temper_worker_domain_world::protocol::session_turn(FIRST_REPLY_TURN, REPLY_SPEND, 0, true);
-    let mut calls = Vec::new();
-    let mut results = Vec::new();
-    for name in [b"first_call".as_slice(), b"second_call", b"third_call"] {
-        calls.push(llm::Block::ToolCall(llm::ToolCall {
-            id: name.into(),
-            name: name.into(),
-            input: Box::from(*b"{}"),
-            call: llm::Decoded::Historical,
-            replay: None,
-        }));
-        results.push(llm::Block::ToolResult {
-            id: name.into(),
-            result: llm::Returned::Text { text: vec![b'r'; 65_536].into_boxed_slice(), error: false, replay: None },
-        });
-    }
-    turn.messages = Box::new([
-        llm::Message { role: llm::Role::Assistant, content: calls.into_boxed_slice() },
-        llm::Message { role: llm::Role::User, content: results.into_boxed_slice() },
-    ]);
-    let body = smith_protocol_channel::encode_turn(
-        &turn,
-        &smith_transcript::CEILINGS,
-        &temper_worker_domain_world::protocol::endpoints(),
-    )
-    .expect("large results encode");
-    let assignment = front.engine.last_assignment();
-    front.engine.send(temper_engine_domain_world::protocol::turn(
-        QUESTION_WORKER,
-        task,
-        assignment.attempt,
-        FIRST_REPLY_TURN,
-        REPLY_SPEND,
-        None,
-        &body,
-    ));
-    front.engine.settle();
-}
-
-fn large_turn_body(opaque: usize) -> Box<[u8]> {
-    use smith_domain_session::llm;
-    let mut turn =
-        temper_worker_domain_world::protocol::session_turn(FIRST_REPLY_TURN, REPLY_SPEND, LARGE_TURN_TEXT, true);
-    for message in &mut turn.messages {
-        let mut blocks = message.content.to_vec();
-        blocks.push(llm::Block::Opaque { bytes: vec![0; opaque].into_boxed_slice() });
-        message.content = blocks.into_boxed_slice();
-    }
-    smith_protocol_channel::encode_turn(
-        &turn,
-        &smith_transcript::CEILINGS,
-        &temper_worker_domain_world::protocol::endpoints(),
-    )
-    .expect("large turn encodes")
-}
-/// Complete ownership of a turn alone and joined to its activity row.
-#[must_use]
-pub fn turn_row_costs(front: &Joint, task: u64) -> (u64, u64) {
-    use jig_domain_core as core;
-    let turn = front
-        .engine
-        .store
-        .rows
-        .values()
-        .find_map(|record| {
-            if let engine::Record::Core(value @ core::Record::Core(core::CoreRecord::Turn(turn))) = record
-                && turn.task == task
-            {
-                Some(value.clone())
-            } else {
-                None
-            }
-        })
-        .expect("durable turn");
-    let mut row = turn_read_row(front, task, turn);
-    let single = row.owned_bytes().expect("single row cost");
-    let line = front
-        .engine
-        .store
-        .rows
-        .values()
-        .find_map(|record| {
-            if let engine::Record::Core(core::Record::Tasks(tasks::Stored::Activity(line))) = record
-                && line.task == task
-                && matches!(line.line, tasks::Line::Turn { .. })
-            {
-                Some(line.clone())
-            } else {
-                None
-            }
-        })
-        .expect("durable turn activity");
-    row.related = Some(row.value);
-    row.value = core::Record::Tasks(tasks::Stored::Activity(line));
-    (single, row.owned_bytes().expect("activity row cost"))
-}
-fn turn_read_row(front: &Joint, task: u64, value: jig_domain_core::Record) -> jig_domain_core::reads::Row {
-    jig_domain_core::reads::Row {
-        value,
-        owner: Some(Box::new(front.engine.task(task).expect("live turn owner").clone())),
-        summary: None,
-        ancestors: Box::new([]),
-        related: None,
-        unjoined: None,
-        ended_read: None,
-        linked: Box::new([]),
-        inbox: None,
-    }
-}
-/// Follow the printed continuation calls, retaining the turn's text alone.
-pub fn read_whole(
-    world: &mut World<Temper, Joint>,
-    agent: jig_client_kit::harness::ClientId,
-    words: &[&[u8]],
-) -> (Vec<u8>, u32) {
-    let mut words: Vec<Box<[u8]>> = words.iter().map(|word| Box::from(*word)).collect();
-    let mut text = Vec::new();
-    let mut reads = 0;
-    loop {
-        let borrowed: Vec<&[u8]> = words.iter().map(AsRef::as_ref).collect();
-        let number = give(world, agent, &borrowed);
-        let printed = answered(world, agent, number);
-        assert_eq!(printed.status, 0, "{printed:?}");
-        reads += 1;
-        let stdout = std::str::from_utf8(&printed.stdout).expect("turn text UTF-8");
-        let mut next = None;
-        for line in stdout.lines() {
-            if let Some((_, call)) = line.split_once("read on with: ").or_else(|| line.split_once("read with: ")) {
-                next = Some(call.split_ascii_whitespace().map(|word| Box::from(word.as_bytes())).collect());
-            } else if !line.starts_with("turn ") && !line.starts_with("opaque ") {
-                text.extend_from_slice(line.as_bytes());
-            }
-        }
-        let Some(next) = next else { return (text, reads) };
-        words = next;
-    }
-}
-
-/// Copy an executable act from the first acts section of a printed document.
-#[must_use]
-pub fn printed_act(stdout: &[u8], act: &[u8]) -> Vec<Box<[u8]>> {
-    let stdout = std::str::from_utf8(stdout).expect("printed document UTF-8");
-    let act = std::str::from_utf8(act).expect("act UTF-8");
-    let line = stdout
-        .lines()
-        .skip_while(|line| *line != "acts:")
-        .skip(1)
-        .take_while(|line| line.starts_with("  "))
-        .find(|line| line.trim_start().strip_prefix(act).is_some_and(|rest| rest.starts_with(' ')))
-        .expect("printed act");
-    line.split_ascii_whitespace().map(|word| Box::from(word.as_bytes())).collect()
-}
-
 /// Cut the answer after application, before the client's first retry.
 pub fn cut(world: &mut World<Temper, Joint>, agent: jig_client_kit::harness::ClientId, words: &[&[u8]]) {
     use jig_client_kit::harness::Until;
@@ -2076,121 +1415,8 @@ pub fn cut(world: &mut World<Temper, Joint>, agent: jig_client_kit::harness::Cli
 }
 
 #[must_use]
-pub fn model_world(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::with_model_connections(seed, &domain_limits()))
-}
-
-#[must_use]
 pub fn accounts_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::with_accounts(seed, &domain_limits()))
-}
-
-/// Walking's external worker and project owner, with a deployment role and room to add and revise w2.
-#[must_use]
-pub fn worker_settings_world(seed: u64) -> World<Temper, Joint> {
-    use temper_engine_domain_world::{store::Store, walking};
-
-    const OWNERSHIPS: u32 = 2; // One person owns the project and the deployment.
-    const CONFIGURED_WORKERS: u32 = 2; // Walking's worker and the one the owner adds.
-    const PLACES: u32 = 2; // The revised worker can take two runs.
-    let mut limits = crate::front::engine_limits();
-    limits.people.initial_owners = OWNERSHIPS;
-    limits.fleet.configured_workers = CONFIGURED_WORKERS;
-    limits.fleet.slots = PLACES;
-    // The core prices the engine's program observations as well as every configured worker's.
-    limits.people.program_hosts = CONFIGURED_WORKERS + 1;
-    limits.accounts.program_hosts = CONFIGURED_WORKERS + 1;
-    let configs = std::array::from_fn(|_| {
-        let mut config = walking::config(seed);
-        let owner = config.core.owners[0].clone();
-        config.core.owners = Box::new([owner.clone(), jig_domain_people::InitialOwner { project: 0, ..owner }]);
-        config
-    });
-    let front = Joint::with_engine(seed, &domain_limits(), Store::new(), configs, &limits, 1);
-    world_with(seed, front)
-}
-
-/// Walking's worker, covering the warm kind, and the deployment's owner, with `acme/shop` adopted.
-/// The worker's warm jobs follow the landing branch as they do in the engine (warm-jobs.md, 2).
-#[must_use]
-pub fn warm_workers_world(seed: u64) -> World<Temper, Joint> {
-    use temper_engine_domain_world::{
-        forge_routes::{configure_change_job, fit_close_carriers},
-        store::Store,
-        walking,
-    };
-
-    const OWNERSHIPS: u32 = 2; // One person owns the project and the deployment.
-    let mut limits = crate::front::engine_limits();
-    limits.people.initial_owners = OWNERSHIPS;
-    let configs = std::array::from_fn(|_| {
-        let mut config = walking::config(seed);
-        config.core.connectors = Box::new([FORGE]);
-        for role in &mut config.core.seed_projects[0].policy.permissions {
-            role.connector = FORGE;
-        }
-        let owner = config.core.owners[0].clone();
-        config.core.owners = Box::new([owner.clone(), jig_domain_people::InitialOwner { project: 0, ..owner }]);
-        configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::warm_bound());
-        config
-    });
-    fit_close_carriers(&mut limits);
-    limits.tasks.parameters = limits.tasks.parameters.max(8); // The warm procedure names four.
-    let mut front = Joint::with_engine(seed, &domain_limits(), Store::with_limits(&limits), configs, &limits, 1);
-    adopt_current_home(&mut front);
-    world_with(seed, front)
-}
-
-/// The worker's new link names a base of `acme/shop` behind its landing branch, so the engine sends it
-/// a warm job at once; the job fails. Returns the worker's row as the engine keeps it.
-pub fn fail_warm_job(front: &mut Joint) -> temper_engine_domain_forge::WarmRow {
-    use jig_domain_host::{JobEnding, JobFailure, Work};
-    use temper_engine_domain_world::protocol;
-    const STALE: [u8; 32] = [0x1a; 32];
-    const DETAIL: &[u8] = b"hook `.temper/hooks/warm`: exited 3\nno space left";
-    let driver = &mut front.engine;
-    driver.send(protocol::lost(QUESTION_WORKER));
-    driver.settle();
-    let mut bounds = protocol::bounds();
-    bounds.message_bytes = driver.env.limits.tasks.message_bytes;
-    let mut hello = protocol::hello_with_jobs(
-        QUESTION_WORKER,
-        0,
-        1,
-        bounds,
-        Box::new([]),
-        Box::new([temper_engine_service_vocabulary::limits::warm_bound()]),
-    );
-    let engine::Event::Worker(engine::WorkerInput::Link { link, .. }) = &mut hello else {
-        unreachable!("worker hello")
-    };
-    let engine::Link::Hello { worker, hello: offered } = std::mem::replace(link, engine::Link::Lost) else {
-        unreachable!("worker hello")
-    };
-    let repository = skein_forge::api::Repository { forge: ADOPT_FORGE, repository: GOAL_REPOSITORY_ID };
-    *link = engine::Link::HelloWithBases { worker, hello: offered, bases: Box::new([(repository, STALE)]) };
-    driver.send(hello);
-    driver.settle();
-    let job = driver
-        .delivered
-        .iter()
-        .find_map(|delivery| match delivery {
-            engine::Delivery::AssignedJob { job, .. } => Some(job),
-            _ => None,
-        })
-        .expect("the stale base is sent a warm job");
-    let ending = JobEnding::Failed {
-        failure: JobFailure::Failed,
-        detail: DETAIL.into(),
-        work: Work { left: None, saved: None },
-    };
-    let answer = driver.protocol.answer_job(QUESTION_WORKER, job.run.raw(), job.attempt.raw(), ending);
-    driver.send(answer);
-    driver.settle();
-    let rows = driver.root.forge().warm_rows();
-    let [row] = rows.as_slice() else { panic!("one warm entry: {rows:?}") };
-    assert_eq!(row.base, Some(STALE));
-    row.clone()
 }
 
 /// Finish the chat's assigned run at the scripted spend, then close it to release its budget.
@@ -2212,12 +1438,6 @@ pub fn finish_chat(front: &mut Joint, task: u64, spent: u64) {
     );
     front.engine.settle();
     cancel_chat(front, task, b"The chat is complete");
-}
-
-/// Temper's kinds configured as in the domain world's settings stories.
-#[must_use]
-pub fn kinds_world(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::with_kinds(seed, domain_limits()))
 }
 
 /// The Ask temper stories offer the stock's charter 11 and template 5.
@@ -2499,20 +1719,6 @@ pub fn copy_way_files() -> [(u32, &'static [u8], &'static [u8]); 4] {
     ]
 }
 
-pub(crate) fn adopt_away_goal_way(front: &mut Joint) {
-    let mut stand = work_ways::work_forge(
-        &[],
-        &[
-            (GOAL_REPOSITORY_ID, b".temper/ways.toml", b"offer = ['goal']\n"),
-            (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", work_ways::REPORT_WAY),
-        ],
-    );
-    // Away's second person is added by its own role act, not by adoption.
-    stand.grant(b"acme/shop", 2, skein_fake_forge_domain::api::Permission::None);
-    front.engine.forge = Some(stand);
-    adopt_current_home(front);
-}
-
 /// A chat and its goal exit, with no change recipe needed.
 pub fn adopt_goal_exit(front: &mut Joint) {
     adopt_client_ways(
@@ -2521,27 +1727,6 @@ pub fn adopt_goal_exit(front: &mut Joint) {
         &[
             (GOAL_REPOSITORY_ID, b".temper/ways.toml", work_ways::GOAL_EXIT_CATALOG),
             (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", work_ways::REPORT_WAY),
-        ],
-    );
-}
-
-pub(crate) fn adopt_away_goal_exit(front: &mut Joint) {
-    // The dependency question uses this work's Ask-away class, not the legacy project's kinds.
-    const REACHES: &[u8] = br"
-[reaches]
-wording = 'decide'
-retry = 'decide'
-implementation = 'ask'
-tests = 'decide'
-dependency = 'must-ask'
-";
-    let goal = [work_ways::REPORT_WAY, REACHES].concat();
-    adopt_client_ways(
-        front,
-        &[],
-        &[
-            (GOAL_REPOSITORY_ID, b".temper/ways.toml", work_ways::GOAL_EXIT_CATALOG),
-            (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", &goal),
         ],
     );
 }
@@ -2594,22 +1779,6 @@ pub fn finish_change_file(front: &mut Joint, change: u64, path: &[u8], bytes: &[
         .expect("the joined world took the producer's assignment")
         .clone();
     work_ways::finish_producer_edit(&mut front.engine, &run, false, Some((path, bytes)));
-}
-
-/// A change with its own producer can delegate repairs rather than asking a chat to repair an offer.
-pub fn produced_change(front: &mut Joint, pending_ci: bool) -> (u64, Option<u64>) {
-    adopt_produced_change_exit(front);
-    let (task, chat) = if pending_ci {
-        let chat = open_copy_chat(front, GOAL_PROJECT, 97, b"Follow the silent check", 20);
-        let run = front.engine.last_assignment();
-        let offer =
-            work_ways::publish_offer(&mut front.engine, &run, b"change", b"Wait for CI on the pushed change", None);
-        (work_ways::accept_offer(&mut front.engine, GOAL_PROJECT, 98, chat, offer, 200), Some(chat))
-    } else {
-        (start_produced_change(front), None)
-    };
-    work_ways::finish_producer(&mut front.engine, task, pending_ci);
-    (task, chat)
 }
 
 fn start_produced_change(front: &mut Joint) -> u64 {
