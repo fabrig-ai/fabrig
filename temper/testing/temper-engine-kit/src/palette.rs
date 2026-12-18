@@ -171,7 +171,7 @@ impl D {
 pub(crate) const HOME: u32 = 1;
 
 /// The forge user who owns the home repository, as its owner signs in.
-const OWNER: u64 = 1;
+pub(crate) const OWNER: u64 = 1;
 
 impl D {
     /// Push `files` onto a new branch `name` off main, a commit for each, as the owner does.

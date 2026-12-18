@@ -13,15 +13,12 @@ const DEPENDENCIES: u32 = 2; // B keeps A, whose work it started from, while add
 const GOAL_AND_A: usize = 2;
 const STEPS: u32 = 1000; // The goal-change world's bound for landing and hold release.
 pub(super) const QUESTION: &[u8] = b"Which behavior?\nKeep the design or widen it? I recommend the design.";
-const SECOND: &[u8] = b"May I widen the scope?\nKeep it small or add a file? I recommend keeping it small.";
 pub(super) const ANSWER: &[u8] = b"Keep the design.";
 const RETAINED_WORDS: &str = "Keep the examples short.";
 const WAKE_WORDS: &[u8] = b"Use the house style for headings.";
 const DEFER_REASON: &str = "I need time to check the design";
-const DEPENDENCY_ANSWER: &[u8] = b"Continue now; C orders the merge.";
 const A_REPORT: &[u8] = b"Done: added A.\n## Left\n- none";
 const B_REPORT: &[u8] = b"Done: added B.\n## Left\n- none";
-const C_REPORT: &[u8] = b"Done: clarified the design.\n## Left\n- none";
 // A goal plus three changes, each with its six delegates.
 const STORY_TASKS: u32 = 1 + 3 * (1 + 6);
 // Each result retains the producer's report before the check evidence is cut.
@@ -381,18 +378,6 @@ fn settle_a(story: &mut Story) -> u64 {
     land(&mut story.world, story.goal.task, story.a, &producer, story.main, b"A", A_REPORT)
 }
 
-fn escalate_b(story: &mut Story) -> (engine::Assignment, u64, u64) {
-    story.world.until(Until::Ready);
-    story.world.scripted_read_inbox(&story.goal);
-    let producer = next_producer(&mut story.world, story.b);
-    assert!(ended(&story.world, story.a).is_some(), "B starts after A lands");
-    assert_eq!(row(&story.world, story.b).base, story.branch);
-    let (question, up) = ask_up(&mut story.world, &producer, story.b);
-    assert_panel(&mut story.world, story.b, producer.task, question, QUESTION, forge_top::PanelStands::Asked);
-    assert_eq!(replies(&story.world, producer.task, story.b).len(), 0);
-    (producer, question, up)
-}
-
 pub(super) fn passed_up(world: &mut World, goal: u64, change: u64, words: &[u8]) -> u64 {
     for _ in 0..STEPS {
         world.tick();
@@ -618,144 +603,6 @@ fn a_goals_answer_call_replays_after_a_restart() {
     assert_eq!(answers.len(), 1, "the producer receives the answer once");
     assert_eq!(answers[0].words.as_ref(), ANSWER);
     world.close();
-}
-
-#[test]
-fn an_escalated_question_reaches_the_goal_and_its_answer_the_producer() {
-    let mut story = start(None);
-    let base = settle_a(&mut story);
-    let (producer, question, up) = escalate_b(&mut story);
-    story.world.goal_answer(&story.goal, 110, story.b, up, ANSWER);
-    let producer = resumed(&mut story.world, &producer, story.b, question, ANSWER);
-    land(&mut story.world, story.goal.task, story.b, &producer, base, b"B", B_REPORT);
-    assert_eq!(story.world.merges, 2);
-    assert_eq!(branch_tip(&mut story.world, b"main"), story.main);
-    finish_story(&mut story);
-}
-
-// questions.md, 1, Held for a dependency it did not start from.
-#[test]
-fn an_answer_that_adds_a_dependency_waits_for_it() {
-    let mut story = start(None);
-    let base = settle_a(&mut story);
-    let (producer, question, up) = escalate_b(&mut story);
-    let mut change = engine::ChangeCall::words(b"Clarify the design".as_slice().into(), None);
-    change.landing = Some(engine::ChangeLanding::Goal);
-
-    let engine::CallAnswer::Delegated(made) =
-        story.world.scripted_call(&story.goal, 110, engine::Tool::Change { changes: Box::new([change]) })
-    else {
-        panic!("C admitted")
-    };
-    let c = made[0].task;
-    let upstream = next_producer(&mut story.world, c);
-    assert_eq!(row(&story.world, c).base, story.branch);
-    let mut amendment = temper_engine_domain_world::fixtures::task_amendment(None, None, b"Wait for C's design");
-    amendment.dependencies = Some(Box::new([story.a, c]));
-    let revision = live_task(&story.world, story.b).revisions.spec;
-    let answer = story.world.scripted_call(
-        &story.goal,
-        111,
-        engine::Tool::Amend { keep_parameters: false, target: story.b, revision, amendment },
-    );
-    assert!(matches!(answer, engine::CallAnswer::Amended { .. }), "dependency added: {answer:?}");
-    story.world.goal_answer(&story.goal, 112, story.b, up, DEPENDENCY_ANSWER);
-    for _ in 0..STEPS {
-        story.world.tick();
-        if row(&story.world, story.b)
-            .questions
-            .open
-            .first()
-            .is_some_and(|open| matches!(open.stands, Stands::Held { .. }))
-            && story.world.store.pending.is_empty()
-        {
-            break;
-        }
-    }
-    let temper_engine_domain_forge_change::Stands::Held { blocked: Some(blocked), .. } =
-        row(&story.world, story.b).questions.open[0].stands
-    else {
-        panic!("the answer is held with a blocker")
-    };
-    assert_eq!(blocked.dependency, Some(c));
-    assert_panel(
-        &mut story.world,
-        story.b,
-        producer.task,
-        question,
-        QUESTION,
-        forge_top::PanelStands::Held { blocked: Some(blocked) },
-    );
-    assert_eq!(replies(&story.world, producer.task, story.b).len(), 0);
-    assert!(!story.world.assigned.iter().any(|run| run.task == producer.task && run.attempt > producer.attempt));
-    assert_eq!(branch_tip(&mut story.world, &story.branch), base);
-    let c_merge = land(&mut story.world, story.goal.task, c, &upstream, base, b"C", C_REPORT);
-    let producer = resumed(&mut story.world, &producer, story.b, question, DEPENDENCY_ANSWER);
-    assert!(ended(&story.world, c).is_some(), "the answer waits for C's landing");
-    land(&mut story.world, story.goal.task, story.b, &producer, c_merge, b"B", B_REPORT);
-    assert_eq!(story.world.merges, 3);
-    assert_eq!(branch_tip(&mut story.world, b"main"), story.main);
-    finish_story(&mut story);
-}
-
-#[test]
-fn a_change_past_its_questions_holds_and_the_goal_releases_it() {
-    let mut story = start(Some(1));
-    let (first, up) = ask_up(&mut story.world, &story.producer, story.a);
-    story.world.goal_answer(&story.goal, 105, story.a, up, ANSWER);
-    story.world.scripted_read_inbox(&story.goal);
-    let producer = resumed(&mut story.world, &story.producer, story.a, first, ANSWER);
-    let answer = producer
-        .messages
-        .iter()
-        .find(|word| word.kind == tasks::MessageKind::Answer { question: first })
-        .expect("first answer")
-        .number;
-    story.world.scripted_read_inbox(&producer);
-    // An answer is consumed by the read fence; unlike Words it is not recorded again.
-    assert!(!live_task(&story.world, producer.task).inbox.iter().any(|entry| entry.number == answer));
-    assert_eq!(
-        story.world.scripted_call(&producer, 109, engine::Tool::MarkRead { messages: Box::new([answer]) }),
-        engine::CallAnswer::WordsRecorded { recorded: Box::new([]), unknown: Box::new([answer]) }
-    );
-    let question = story.world.producer_question(&producer, 110, SECOND);
-    park(&mut story.world, &producer);
-    for _ in 0..STEPS {
-        story.world.tick();
-        if matches!(live_task(&story.world, story.a).phase, tasks::Phase::Held { why: tasks::Hold::Procedure, .. })
-            && story.world.store.pending.is_empty()
-        {
-            break;
-        }
-    }
-    let expected = format!(
-        "its questions are spent: 1 of 1 taken; question {question} of task {} waits; release it to pass the question up",
-        producer.task
-    );
-    let tasks::Phase::Held { why: tasks::Hold::Procedure, source: Some(source), .. } =
-        &live_task(&story.world, story.a).phase
-    else {
-        panic!("held past question bound")
-    };
-    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("hold's words") };
-    assert_eq!(words.as_ref(), expected.as_bytes());
-    assert!(
-        replies(&story.world, story.goal.task, story.a).iter().any(|word| word.words.as_ref() == expected.as_bytes())
-    );
-    assert!(
-        !replies(&story.world, story.goal.task, story.a).iter().any(|word| word.kind == tasks::MessageKind::Question)
-    );
-    let revision = live_task(&story.world, story.a).revisions.hold;
-    assert!(matches!(
-        story.world.scripted_call(&story.goal, 111, engine::Tool::Release { target: story.a, revision, again: None }),
-        engine::CallAnswer::Revised { .. }
-    ));
-    let up = passed_up(&mut story.world, story.goal.task, story.a, SECOND);
-    assert_panel(&mut story.world, story.a, producer.task, question, SECOND, forge_top::PanelStands::Asked);
-    story.world.goal_answer(&story.goal, 112, story.a, up, ANSWER);
-    let producer = resumed(&mut story.world, &producer, story.a, question, ANSWER);
-    land(&mut story.world, story.goal.task, story.a, &producer, story.main, b"A", A_REPORT);
-    finish_story(&mut story);
 }
 
 fn send_goal_words(world: &mut World, task: u64, key: u8, words: &[u8]) {

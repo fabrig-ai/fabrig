@@ -1,0 +1,57 @@
+//! A person's hand on a task's run: cancelling it, and letting a run left unanswered go on.
+use crate::D;
+use crate::agents::charters;
+use jig_domain_contract::ops::Op;
+use jig_domain_tasks as tasks;
+use temper_engine_domain::{self as engine, Key, Record};
+
+impl D {
+    /// The person cancels the task, as the page's Cancel does. Its run, if one is running, stops as the worker
+    /// stops it: the run answers parked. Nothing else moves until the deployment goes on.
+    pub fn cancel(&mut self, task: u64) {
+        let run = self.running(task);
+        self.act_on(task, Op::Cancel { task, reason: b"stop this work".as_slice().into(), grace: None });
+        if let Some(run) = run {
+            let event = self.world.protocol.answer(
+                crate::CHANNEL,
+                run.task,
+                run.attempt,
+                5,
+                tasks::End::Parked,
+                engine::Parts::none(),
+            );
+            self.world.send(event);
+        }
+    }
+
+    /// The runs a task's delegates left unanswered (`Act::Wait`) answer as their roles do by default: a producer
+    /// delivers its change.
+    pub fn resume(&mut self, task: u64) {
+        let runs = self.world.assigned[..self.agents.runs].to_vec();
+        for run in runs {
+            if run.requester != tasks::Party::Task(task) || self.running(run.task).is_none() {
+                continue;
+            }
+            let role = charters().get(&run.charter).cloned();
+            assert_eq!(role.as_deref(), Some(b"implementer".as_slice()), "only a producer's run is resumed");
+            self.implementer(&run);
+        }
+    }
+
+    /// The task's current run, when it is running.
+    fn running(&self, task: u64) -> Option<engine::Assignment> {
+        let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
+            self.world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(task))))
+        else {
+            return None;
+        };
+        if !matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { .. })) {
+            return None;
+        }
+        self.world.assigned[..self.agents.runs]
+            .iter()
+            .rev()
+            .find(|run| run.task == task && run.attempt == row.attempt)
+            .cloned()
+    }
+}

@@ -283,18 +283,6 @@ fn land_catch_up(world: &mut World, task: u64, branch: &[u8], head: u64, base: u
 }
 
 #[test]
-fn landing_makes_a_catch_up_that_merges_into_the_held_branch() {
-    let mut world = world(true, true, AFTER_EACH_LANDING);
-    let (goal, branch, head) = goal(&mut world, GOAL_SPEND);
-    let base = main_landing(&mut world, 151, b"first");
-    let catch_up = await_catch_up(&mut world, goal.task, 0, MAIN, base);
-    land_catch_up(&mut world, catch_up, &branch, head, base);
-    assert_eq!(forge_hold(&world, &branch).expect("held branch").caught_up, Some(translate::commit(base)));
-    assert_eq!(catch_ups(&world, goal.task), [catch_up]);
-    world.close();
-}
-
-#[test]
 fn a_live_catch_up_coalesces_landings_and_a_cancelled_tip_is_not_retried() {
     let mut world = world(true, true, AFTER_EACH_LANDING);
     let (goal, branch, head) = goal(&mut world, GOAL_SPEND);

@@ -26,7 +26,7 @@ the reference's M1 to M10.
   rung C passes.
 - **Each phase's state** is in section 3's table, kept current. When P5
   passes, the draft's status holds none of these entries, and this file
-  goes with the draft (`DESIGN.md`, section 3).
+  goes with the draft.
 
 ## 2. How a phase runs
 
@@ -125,4 +125,4 @@ nothing.
   from M10.
 - **Walk:** rung D.
 - **Done** when D passes and `configuring.status.md` is empty; the
-  draft's close-out follows (`DESIGN.md`, section 4).
+  draft's close-out follows.

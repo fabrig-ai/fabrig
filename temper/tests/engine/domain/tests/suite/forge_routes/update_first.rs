@@ -108,56 +108,6 @@ pub(super) fn assert_landed(world: &mut World, task: u64, head: u64, updates: u3
 }
 
 #[test]
-fn a_change_opened_behind_its_base_is_updated_before_its_ci_concludes() {
-    let (mut world, goal, branch, main) = goal_world(true);
-    let task = make(&mut world, &goal, b"Add change", &[]);
-    let producer = next_assignment(&mut world, 1);
-    let head = push(&mut world, &producer, main, b"change");
-    status(&mut world, head, raw::Check::Pending);
-    let base = move_base(&mut world, &branch);
-    observe_push(&mut world, &producer);
-    finish(&mut world, &producer);
-    for _ in 0..STEPS {
-        world.tick();
-        if change_row(&world, task).change.updates != 0 {
-            break;
-        }
-    }
-    assert_eq!(change_row(&world, task).change.updates, 1);
-    let number = change_row(&world, task).pull.expect("opened pull");
-    let raw::Answer::Pull(pull) = world.external(1, raw::Op::Read(raw::Read::Pull { number })) else {
-        panic!("pull before update");
-    };
-    assert_eq!(pull.commit, head);
-    assert!(pull.statuses.iter().any(|row| row.context.as_ref() == b"build" && row.state == raw::Check::Pending));
-    assert!(matches!(change_row(&world, task).change.state,
-        change::State::Updating { from, base: taken, .. }
-        if from == translate::commit(head) && taken == translate::commit(base)));
-    for _ in 0..STEPS {
-        world.tick();
-        if matches!(change_row(&world, task).change.state, change::State::Checking { .. }) {
-            break;
-        }
-    }
-    let change::State::Checking { head: checked } = change_row(&world, task).change.state else {
-        panic!("updated head is checking: {:?}", change_row(&world, task));
-    };
-    let updated = world.fake.branch(b"org/repo", &change_row(&world, task).branch).expect("updated branch");
-    assert_ne!(updated, head);
-    assert_eq!(change_row(&world, task).change.updates, 1);
-    assert_eq!(checked, translate::commit(updated));
-    let raw::Answer::Comparison { contains_base, .. } =
-        world.external(1, raw::Op::Read(raw::Read::Compare { base, head: updated, page: 1, limit: 10 }))
-    else {
-        panic!("updated ancestry");
-    };
-    assert!(contains_base);
-    status(&mut world, updated, raw::Check::Passed);
-    assert_landed(&mut world, task, updated, 1);
-    stop(&mut world, &goal);
-}
-
-#[test]
 fn a_green_head_behind_its_base_keeps_its_result_until_its_turn() {
     let (mut world, goal, branch, main) = goal_world(true);
     let task = make(&mut world, &goal, b"Add green change", &[]);

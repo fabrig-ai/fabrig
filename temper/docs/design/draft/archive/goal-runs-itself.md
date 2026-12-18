@@ -91,7 +91,7 @@ a model for judgement, code for mechanisms. This draft wins over
   **Design departs**, **Open**), the execution file's state, and
   `../../STATUS.md`'s summaries, as they will stand once the goal lands. A
   draft the design now carries in full is deleted or archived in the same
-  delivery (`DESIGN.md`, section 4).
+  delivery.
 - **Departures:** a coding agent never departs from the design without
   asking. Where an answer departs, the goal's agent writes the **Departs**
   entry in the design revision it delivers with that answer.

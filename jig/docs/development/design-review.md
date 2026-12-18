@@ -9,7 +9,7 @@ Read candidate and answer sections, not the rest of the documents whole.
 Cross-tree answer searches covered skein, smith and hearth; temper was
 not reviewed. Drafts and status entries were excluded.
 
-Findings below belong to their documents' designers (`DESIGN.md`, 1).
+Findings below belong to their documents' designers.
 No contract, stored form, default or unanswered choice was changed.
 
 ## 1. Counts

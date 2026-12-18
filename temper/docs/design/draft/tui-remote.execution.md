@@ -2,7 +2,7 @@
 
 2026-11-18. What of [tui-remote.md](tui-remote.md) gets built, and in
 what order. It designs nothing: each milestone writes its own design
-from the draft as it runs (`DESIGN.md`, section 3). A milestone that
+from the draft as it runs. A milestone that
 meets a question the draft leaves open takes its section 10 default, or
 the nearest thing, and says so in the draft's status.
 
@@ -35,7 +35,7 @@ the nearest thing, and says so in the draft's status.
   for that.
 - **Its state** is section 3's table, kept current. When all three have
   landed, `tui-remote.status.md` holds no lag, and this file goes with
-  the draft (`DESIGN.md`, section 3).
+  the draft.
 
 ## 3. The milestones
 

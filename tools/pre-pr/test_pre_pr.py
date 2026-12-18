@@ -1293,7 +1293,7 @@ class Changes(unittest.TestCase):
         (self.root / script).parent.mkdir(parents=True)
         (self.root / script).write_bytes((HERE.parents[1] / script).read_bytes())
         (self.root / script).with_name('sized.txt').write_text('skein\n')
-        (self.root / 'DESIGN.md').write_text('# Design\n\n## 5. Their shape\n')
+        (self.root / 'DESIGN.md').write_text('# Design\n\n## 2. Shape\n')
         name = 'skein/docs/design/c.md'
         document = self.root / name
         document.parent.mkdir(parents=True)

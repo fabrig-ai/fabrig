@@ -88,9 +88,8 @@ setups it changed (`ledger.md`, 4.12 and 4.16); written when filed
 (section 5) as files at their paths in the repository:
 
 - **`temper/docs/development/qa/requests/pass-<P>-<R>.md`,** `<P>` the pass's number and
-  `<R>` the request's, where it carries findings: a report, as
-  `DESIGN.md`, section 4 places reports, written by code from the
-  ledger:
+  `<R>` the request's, where it carries findings: a report,
+  written by code from the ledger:
   - its title, `# QA pass P, request R: N findings at COMMIT12`, COMMIT
     the pass's build;
   - a paragraph saying what it asks: each finding fixed, each fix with a

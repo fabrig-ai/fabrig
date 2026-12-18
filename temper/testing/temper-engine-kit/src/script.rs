@@ -26,6 +26,8 @@ pub enum Who {
 /// What a run does in place of its default.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Act {
+    /// Park the run with no work in hand: words or an amendment wake it again, as a new run.
+    Rest,
     /// Ask the task that requested it, in these words, and park.
     Ask(&'static str),
     /// The next run that heard a question judges it by `decided`, then puts it to its person as a card and
@@ -39,6 +41,16 @@ pub enum Act {
     Wait,
     /// An implementer ends with its change but has pushed no head for the change to use.
     NoPush,
+    /// The run ends failed, in these words.
+    Fail(&'static str),
+    /// An implementer ends with no change to make, in these words: the change does not apply.
+    NoChange(&'static str),
+    /// The next merge job of the change settles nothing: it pushes no merge and leaves the conflict to a
+    /// resolution. Only for `Who::Task(change)`.
+    Leave,
+    /// A chat's run delivers its copy by the exit `way`, titled `title`: it commits the files the chat was asked
+    /// (`Ask::file`, or `Act::Deliver` before it), offers them, and parks.
+    Offer { way: &'static str, title: &'static str },
 }
 
 /// A question a scripted run asked.
@@ -101,9 +113,9 @@ impl D {
         &self.asked
     }
 
-    /// Whether the run is of the task `task` or of a task it requested.
-    fn within(&self, run: &engine::Assignment, task: u64) -> bool {
-        let mut at = run.task;
+    /// Whether the run or job of the task `run` is of the task `task` or of a task it requested.
+    pub(crate) fn within(&self, run: u64, task: u64) -> bool {
+        let mut at = run;
         loop {
             if at == task {
                 return true;
@@ -133,19 +145,27 @@ impl D {
         let at = self.script.iter().position(|(who, act)| {
             // A decision is for the run that heard a question; the runs before it have nothing to decide.
             (heard || !matches!(act, Act::Decide { .. }))
+                && !matches!(act, Act::Leave)
                 && match who {
-                    Who::Task(task) => self.within(run, *task),
+                    Who::Task(task) => self.within(run.task, *task),
                     Who::Charter(charter) => charter.as_bytes() == name,
                 }
         });
         let Some(at) = at else { return false };
         let (_, act) = self.script.remove(at);
         match act {
+            Act::Rest => self.rest(run),
             Act::Ask(words) => self.ask(run, words),
             Act::Decide { kind, question, options } => self.decide(run, kind, question, options),
+            Act::Deliver(files) if !matches!(run.requester, tasks::Party::Task(_)) => {
+                // A chat's run keeps the files for its offer and reports as it does by default.
+                self.chat_files(run.task, files);
+                self.finish(run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() });
+            }
+            Act::Offer { way, title } => self.offer(run, way, title),
             Act::Deliver(files) => {
                 let tasks::Party::Task(change) = run.requester else {
-                    panic!("the producer of task {} has no change", run.task)
+                    unreachable!("a producer's requester is its change")
                 };
                 self.files.insert(
                     change,
@@ -164,6 +184,11 @@ impl D {
             ),
             Act::Wait => {}
             Act::NoPush => self.finish_with_change(run),
+            Act::Fail(reason) => self.finish(run, tasks::TaskResult::Failure { reason: reason.as_bytes().into() }),
+            Act::NoChange(words) => {
+                self.finish(run, tasks::TaskResult::NoChange { raised: Box::new([]), words: words.as_bytes().into() });
+            }
+            Act::Leave => unreachable!("a merge job's act is never taken by a run"),
         }
         true
     }
@@ -336,7 +361,7 @@ impl D {
     }
 
     /// An act of the owner in the project `task` runs in, and the wait for its outcome.
-    fn act_on(&mut self, task: u64, op: Op) {
+    pub(crate) fn act_on(&mut self, task: u64, op: Op) {
         let project = self.projects.get(&task).copied().unwrap_or(HOME);
         let key = self.next_key();
         let before = self.world.web_replies.len();

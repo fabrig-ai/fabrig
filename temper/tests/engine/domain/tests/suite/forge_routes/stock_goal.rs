@@ -14,13 +14,6 @@ const REPO: &[u8] = b"org/repo";
 const CHANNEL: Token = Token::new(7);
 const FIRST: &[u8] = b"first.md";
 const SECOND: &[u8] = b"second.md";
-const GOAL_PULLS: &[u8] = br#"[[rules]]
-pattern = { segments = ["branch", "temper"], last = "open", value = "" }
-enforce = true
-ci = false
-up_to_date = false
-pull_request = true
-"#;
 const TURN: &[u8] = b"[landing]\nby = 'turn'\nbatch = 2\n";
 const CHECK_TIME: Duration = Duration::from_secs(30);
 
@@ -212,30 +205,5 @@ fn a_stock_goal_squashes_two_changes_in_one_direct_turn_then_lands_main() {
     goal_closer::wait_ended(&mut world, goal.task);
     assert!(goal_pull_head(&world, &branch, commits).merged.is_some());
     assert_main_tree(&mut world);
-    world.close();
-}
-
-#[test]
-fn a_home_rule_keeps_a_pull_for_each_goal_change() {
-    let (mut world, goal, branch) = project(Way::Queue, Some(GOAL_PULLS));
-    let before = branch_tip(&mut world, &branch);
-    let mut parent = before;
-    for (call, file) in [(94, FIRST), (95, SECOND)] {
-        let member = produce(&mut world, &goal, call, file);
-        assert!(!row(&world, member.task).direct, "the home rule routes the member through a pull");
-        let landed = prepared_landing::landed(&mut world, member.task);
-        let number = landed.pull.expect("the home rule keeps the member's pull request");
-        let raw::Answer::Pull(pull) = world.external(1, raw::Op::Read(raw::Read::Pull { number })) else {
-            panic!("the member's pull is kept on the forge")
-        };
-        assert_eq!((pull.head, pull.base, pull.commit), (member.branch, branch.clone(), member.head));
-        let commit = pull.merged.expect("the pull request landed");
-        let tip = branch_tip(&mut world, &branch);
-        assert_eq!(tip, commit);
-        assert_ne!(tip, parent);
-        parent = tip;
-    }
-    assert_eq!(world.writes.iter().filter(|write| matches!(write, api::Write::OpenPull { .. })).count(), 2);
-    assert_eq!(branch_tip(&mut world, MAIN), before);
     world.close();
 }

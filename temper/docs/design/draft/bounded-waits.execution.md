@@ -36,4 +36,4 @@ Goals running side by side would conflict on every line they each edit here (the
 
 - The team's watchers retire (`bounded-waits.md`, 10), by their owners, once the milestone has reached the reference deployment.
 - The figures the status file lists as open are the user's: they may change after the first week's waits are seen.
-- What the draft's status still lists under **Design lags** has no milestone yet: each is a goal of its own, or the next milestone's, to plan from that entry. The draft stays until the design carries it all (`../../../../DESIGN.md`, 4).
+- What the draft's status still lists under **Design lags** has no milestone yet: each is a goal of its own, or the next milestone's, to plan from that entry. The draft stays until the design carries it all.

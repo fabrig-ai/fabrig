@@ -24,6 +24,28 @@ fn a_recipe_for_a_producer_does_not_supply_its_pull_title() {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "the test builds titles of exact lengths")]
+fn a_handed_branchs_title_is_fitted_to_the_bound_or_defaults_when_empty() {
+    use jig_domain_core_vocabulary::tasks::Parameter;
+    use routing::initial_change_title;
+
+    let branch = Parameter::Bytes { name: 3, value: b"temper/4/handed".as_slice().into() };
+    let titled =
+        |words: &[u8]| initial_change_title(&[Parameter::Bytes { name: 10, value: words.into() }, branch.clone()]);
+    let cut = |prefix: &[u8], times: usize| [prefix.repeat(times).as_slice(), "…".as_bytes()].concat();
+    for (words, title) in [
+        (b"x".repeat(255), b"x".repeat(255)),
+        (b"x".repeat(256), b"x".repeat(256)),
+        (b"x".repeat(257), cut(b"x", 253)),
+        ("é".as_bytes().repeat(129), cut("é".as_bytes(), 126)),
+        (Vec::new(), b"Update repository".to_vec()),
+    ] {
+        assert_eq!(titled(&words).as_ref(), title.as_slice(), "{} bytes", words.len());
+    }
+    assert_eq!(initial_change_title(core::slice::from_ref(&branch)).as_ref(), b"Update repository");
+}
+
+#[test]
 fn stored_repository_bytes_count_its_landing() {
     let mut row = adopted();
     let before = stored_bytes(&Stored::Repository(row.clone())).unwrap();

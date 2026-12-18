@@ -61,7 +61,7 @@ The shapes that a goal's changes share and no other area reads (types, fields, s
 
 ### 5.1 What a concept is
 
-A name with behaviour or rules of its own: an entity, a state, a refusal, a record, a role. The same name in two layers is one subject seen from each (`DESIGN.md`, 5). An enum's variants are part of its concept, not concepts of their own.
+A name with behaviour or rules of its own: an entity, a state, a refusal, a record, a role. The same name in two layers is one subject seen from each. An enum's variants are part of its concept, not concepts of their own.
 
 ### 5.2 The budget
 

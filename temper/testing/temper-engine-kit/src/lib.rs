@@ -20,20 +20,30 @@ use temper_engine_service_vocabulary::limits::land_bound;
 
 mod agents;
 mod approval;
+mod branches;
+mod cancel;
+mod catch_up;
 mod ci;
+mod conflict;
 mod forgejo;
 mod github;
+mod goals;
 mod link;
 mod local;
 mod making;
+mod offers;
 mod palette;
+mod questions;
 mod script;
+mod words;
 
+pub use catch_up::{HELD, PLAIN, deploy_catching_up};
 pub use github::{App, Browser, ForgeView};
 pub use jig_domain_contract::settings::Budgets;
 pub use link::{LinkAccountAnswer, LinkRefusal, Person};
 pub use local::LOCAL;
 pub use making::{MakeAsk, Making};
+pub use offers::Offer;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::{Permission, Pull};
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
@@ -79,6 +89,8 @@ pub struct D {
     failing: Vec<(u64, u32)>,
     /// The heads CI failed.
     failed: Vec<u64>,
+    /// The tasks whose next heads wait for a runner.
+    queued: Vec<u64>,
     /// The stock role a project charter acts by, as (charter, role).
     roles: Vec<(&'static str, &'static str)>,
 }
@@ -117,6 +129,7 @@ static READY: OnceLock<Ready> = OnceLock::new();
 fn timing() -> StoryLimits {
     StoryLimits {
         land_job: true,
+        merge_kind: true,
         omit_landing_fixture: true,
         landing_deployment: Some(Box::new([])),
         forge_branches: Some(64),
@@ -239,6 +252,7 @@ impl D {
             asked: Vec::new(),
             failing: Vec::new(),
             failed: Vec::new(),
+            queued: Vec::new(),
             roles: Vec::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));

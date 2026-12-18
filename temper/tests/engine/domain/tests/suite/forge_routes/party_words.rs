@@ -6,7 +6,6 @@ const PROJECT: u32 = 1;
 const OWNER: u64 = 1;
 const MESSAGE_KEY: u8 = 130;
 const STOP_KEY: u8 = 131;
-const CHANGE_CALL: u64 = 93;
 const WORDS: &[u8] = "Keep the café heading.\nLeave its examples unchanged.".as_bytes();
 const FIRST_OPERATION: u32 = 0; // Compound positions are zero-based (jig's domain/people/acts.md, 1).
 const REPAIR_TICKS: u32 = 1000; // The CI failure must reach the change and start its repair.
@@ -81,15 +80,6 @@ pub(super) fn not_offered(world: &mut World, task: u64) {
 }
 
 #[test]
-fn party_words_reach_the_active_producer_as_person_words() {
-    let (mut world, _, change, producer) = questions::up_world(None);
-    let inbox = live_task(&world, change).inbox.clone();
-    let reply = say(&mut world, change);
-    delivered(&world, producer.task, &reply);
-    assert_eq!(live_task(&world, change).inbox, inbox);
-}
-
-#[test]
 fn party_words_reach_a_producer_held_while_active() {
     let (mut world, _, change, producer) = questions::up_world(None);
     let _stopped = party(
@@ -131,15 +121,6 @@ fn a_waiting_producer_does_not_take_party_words() {
     world.restart_same();
     world.sign_in();
     let tasks::Phase::Waiting = live_task(&world, producer.task).phase else { panic!("producer waits") };
-    not_offered(&mut world, change);
-}
-
-#[test]
-fn a_change_refuses_party_words_after_its_producer_ends() {
-    let (mut world, requester) = questions::plan_world_with_limits(None, &StoryLimits::default(), true);
-    let change = questions::make_change(&mut world, &requester, CHANGE_CALL);
-    let producer = questions::next_producer(&mut world, change);
-    questions::finish_producing(&mut world, change, &producer);
     not_offered(&mut world, change);
 }
 

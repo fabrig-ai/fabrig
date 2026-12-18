@@ -695,14 +695,7 @@ pub fn build_change(
         ChangeHead::Own => {}
     }
     if titled {
-        let mut title = change.words.as_ref();
-        for (index, byte) in change.words.iter().enumerate() {
-            if *byte == b'\n' {
-                let first = change.words.get(..index).expect("first line within words");
-                title = first.strip_suffix(b"\r").unwrap_or(first);
-                break;
-            }
-        }
+        let title = temper_engine_domain_forge_closer::first_line(&change.words);
         if !title.is_empty() && parameters.push(tasks::Parameter::Bytes { name: 10, value: title.into() }).is_err() {
             return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
         }

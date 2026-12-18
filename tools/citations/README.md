@@ -42,7 +42,7 @@ python3 -I -B tools/citations/test_citations.py
   here.
 - **A moved section:** a section whose own text, between its heading and the next heading, is
   one line naming where it went, and whose subsections are each moved too, holds no text to
-  cite (`DESIGN.md`, 5). That line starts with `Moved to ` and a Markdown link to the file
+  cite (`DESIGN.md`, 2). That line starts with `Moved to ` and a Markdown link to the file
   the text went to, followed by `, section N` where it went to a section of that file, and
   by a full stop alone where the section became that document. A citation of it is refused as a missing section is, as a
   finding of its own kind, `moved`, that says where the text went: `PATH:LINE: moved TARGET
@@ -61,9 +61,9 @@ python3 -I -B tools/citations/test_citations.py
   numbered label has step labels: its labels are left unchecked, while its citations are checked.
 - **The size limit:** in the trees `sized.txt` lists, a Markdown file under `docs/design/` over
   64 KiB (`LIMIT`) fails `--all`, and fails `--base` when it crossed the limit or grew while
-  over it, renames mapped (`DESIGN.md`, 5). A tree is listed once its layout keeps every file
+  over it, renames mapped (`DESIGN.md`, 2). A tree is listed once its layout keeps every file
   under the limit. Its line reads `PATH: size N bytes, over the 65,536-byte limit: split it
-  along its concepts, each piece under 40 KB (DESIGN.md, 5); don't cut text to fit`.
+  along its concepts, each piece under 40 KB (DESIGN.md, 2); don't cut text to fit`.
 - **The mark:** where the check has a base, `--base`'s or `--mark-base`'s, the same files also
   fail when they cross the 48 KiB mark (`MARK`, 49,152 bytes): at or under it at the base and
   over it at the head, the base's sizes mapped through renames as the limit's are, a file the
@@ -73,7 +73,7 @@ python3 -I -B tools/citations/test_citations.py
   `*.notes.md`, `*.execution.md`). A file the limit fails gets the limit's line alone. The
   mark's line reads `PATH: size N bytes, past the 49,152-byte mark, at or under it at BASE:
   split it along its concepts with tools/citations/move.py, each piece under 40 KB, or put a
-  new concept in a document of its own (DESIGN.md, 5); don't cut text to fit. A split is a
+  new concept in a document of its own (DESIGN.md, 2); don't cut text to fit. A split is a
   design edit, so an agent that may not edit design asks the goal's designer or coordinator
   for it`, BASE as given. `--mark-base` goes with `--all` alone, and with `--base` it is a
   usage error. `tools/pre-pr` gives it the check's base, at a change's delivery and at the
@@ -91,7 +91,7 @@ python3 -I -B tools/citations/test_citations.py
 - **The fixed page:** in the trees `sized.txt` lists, a tree's `docs/design/STATUS.md` whose
   text isn't, byte for byte, the page `status.py --page TREE` prints fails `--all`, and fails
   the gate whatever the base's page holds, with the line `PATH: STATUS.md is a fixed page
-  (DESIGN.md, 4): put the gap in its document's status file`. Only those five paths: the
+  (DESIGN.md, 1): put the gap in its document's status file`. Only those five paths: the
   mockups' `STATUS.md` (`temper/docs/design/client/web/mockups/`) keeps its own rules, and a
   tree with no page fails nothing here. The checker takes the page from `status.py`'s
   `page(tree)`, the file beside it loaded by path, since `-I` keeps the script's directory off
@@ -117,7 +117,7 @@ python3 -I -B tools/citations/test_status.py
   `docs/design/draft/`, `draft/archive/` included, is a draft's; any other is a design
   document's. `--page` reads nothing and needs no repository.
 - **The opening:** the first line that isn't blank is a heading (`# `), and the next paragraph
-  starts with a date, `YYYY-MM-DD` (`DESIGN.md`, 2). The heading and that paragraph open the
+  starts with a date, `YYYY-MM-DD`. The heading and that paragraph open the
   file; its text is what follows them, and its date is that one.
 - **Labels:** `**Not yet:**`, `**Departs:**`, `**Design lags:**`, `**Design departs:**` and
   `**Open:**`, each at the start of a line, after any indent and a list marker `- `. A label's
@@ -177,10 +177,10 @@ python3 -I -B tools/citations/test_status.py
   - **A status file's line:** each file with an entry, outside `draft/archive/`, with its date
     and its labels that have entries, in the order above; "(N in flight)" only where N isn't 0.
   - **Over the mark:** every Markdown file under the tree's `docs/design/` over 49,152 bytes
-    (`DESIGN.md`, 5), status files and `draft/archive/` included, largest first, then by path.
+    (`DESIGN.md`, 2), status files and `draft/archive/` included, largest first, then by path.
   - **Openings over 8,192 bytes:** every Markdown file under the tree's `docs/design/` whose
     opening is over 8,192 bytes, giving the opening's bytes, largest opening first, then by
-    path (`DESIGN.md`, 5; `design-upkeep.md`, 4.1). A file's opening is its bytes before the
+    path (`DESIGN.md`, 2; `design-upkeep.md`, 4.1). A file's opening is its bytes before the
     first line that starts with `## ` and a digit, a numbered section's heading, in a code
     fence or not; all its bytes where it has no such line. Status files, notes files and
     execution files (`*.status.md`, `*.notes.md`, `*.execution.md`) are left out, not read
@@ -190,23 +190,24 @@ python3 -I -B tools/citations/test_status.py
     do. Its text is its renderer's, and no goal numbers it by hand (`design-upkeep.md`, 3.2).
     It is still listed over the mark.
   - **Drafts done:** each draft whose status file is done, outside `draft/archive/`, named by
-    the draft's own path (`DESIGN.md`, 4); a draft's notes file and execution file are never drafts.
+    the draft's own path; a draft's notes file and execution file are never drafts.
   - **Unread status files.**
 - **The page,** printed by `--page TREE` and returned by `page(tree)`, TREE one of the five:
   the text below, less the two spaces that indent it here, with `TREE` replaced by the tree's
-  name, ending in one newline. It changes only with this rule (`DESIGN.md`, 4): its summary of
+  name, ending in one newline. It changes only with this rule (`DESIGN.md`, 1): its summary of
   what's due stays as written, though the roll-up also lists the long openings and counts a
   draft with only departures left as done.
 
   ```
   # Status
 
-  The status of each of TREE's design documents and drafts is beside it,
-  as `<name>.status.md`: where the code lags or departs from a design
-  document (**Not yet**, **Departs**), and where the design lags or
-  departs from a draft (**Design lags**, **Design departs**, **Open**),
-  as `DESIGN.md`, 2, says. A gap goes in its document's status file,
-  never on this page.
+  The status of each of TREE's design documents and drafts that has one is
+  beside it, as `<name>.status.md`: where the code lags or departs from a
+  design document (**Not yet**, **Departs**), and where the design lags or
+  departs from a draft (**Design lags**, **Design departs**, **Open**).
+  Those files stay until their area is next worked on, and new work adds
+  none (`DESIGN.md`, 1). A gap goes in its document's status file, never
+  on this page.
 
   To roll them up, from the repository root:
 
@@ -217,8 +218,7 @@ python3 -I -B tools/citations/test_status.py
   drafts whose status records no gap, and the status files it can't read.
 
   This page is fixed: `python3 -I -B tools/citations/status.py --page TREE`
-  prints it, and the citation checker refuses any other text
-  (`DESIGN.md`, 4).
+  prints it, and the citation checker refuses any other text.
   ```
 - **Exit** 0 when it printed, 2 for a usage error (a tree that isn't one of the five, `--page`
   without exactly one tree) or a git failure. It uses Python's standard library alone.

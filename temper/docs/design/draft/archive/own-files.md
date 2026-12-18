@@ -66,7 +66,7 @@ temper-client-world, temper-stage-one-tool and temper-qa-tool read nothing outsi
 
 ## 5. The guard
 
-The repository step counts each package's `include_str!`, `include_bytes!` and `include!` paths, manifest `path`s other than path dependencies, and literal paths built from `CARGO_MANIFEST_DIR`, that resolve outside the package, and refuses a change that raises a package's count, naming the file, the line and the path. The counts live in one file and may only fall, as the old-forms counts do (`DESIGN.md`, 5), so the guard lands first and holds the line while the fixes bring each count to zero; at zero, the package gets no new one. Repository checks themselves are the exception: they read the repository by design, and run whole. The guard holds the rule where code can see it. A read built at run time from parts it can't see stays the reviewer's, with the survey's list of them.
+The repository step counts each package's `include_str!`, `include_bytes!` and `include!` paths, manifest `path`s other than path dependencies, and literal paths built from `CARGO_MANIFEST_DIR`, that resolve outside the package, and refuses a change that raises a package's count, naming the file, the line and the path. The counts live in one file and may only fall, as the old-forms counts do, so the guard lands first and holds the line while the fixes bring each count to zero; at zero, the package gets no new one. Repository checks themselves are the exception: they read the repository by design, and run whole. The guard holds the rule where code can see it. A read built at run time from parts it can't see stays the reviewer's, with the survey's list of them.
 
 ## 6. Selection afterwards
 

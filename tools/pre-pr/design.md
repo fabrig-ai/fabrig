@@ -662,7 +662,7 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
    and 4.1's at a close, main as the goal last merged it. The checker also
    enforces the design size limit for `tools/citations/sized.txt`'s trees,
    and refuses a design document that crosses the 48 KB mark since that
-   base (`DESIGN.md`, 5; `tools/citations/README.md`). It reads the base's
+   base (`DESIGN.md`, 2; `tools/citations/README.md`). It reads the base's
    trees and the base sizes of changed documents the mark could refuse,
    from the checkout's own objects, which the snapshot's repository
    borrows whether or not its index was seeded from the checkout's. It

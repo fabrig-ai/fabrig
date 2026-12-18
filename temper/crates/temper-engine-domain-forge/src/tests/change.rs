@@ -1739,6 +1739,25 @@ fn change_paragraph_keeps_title_punctuation_and_whole_body() {
 }
 
 #[test]
+fn a_pull_opens_with_its_title_fitted_to_the_bound_or_the_default_when_empty() {
+    let x = |count: usize| "x".repeat(count);
+    for (title, opened) in [
+        (x(255), x(255)),
+        (x(256), x(256)),
+        (x(257), format!("{}…", x(253))),
+        ("é".repeat(129), format!("{}…", "é".repeat(126))),
+    ] {
+        let skein_forge::api::Write::OpenPull { title: written, .. } = projected_words(title.as_bytes(), b"Words")
+        else {
+            panic!("open pull")
+        };
+        assert_eq!(written.as_ref(), opened.as_bytes(), "{} bytes", title.len());
+    }
+    let skein_forge::api::Write::OpenPull { title, .. } = projected_words(b"", b"Words") else { panic!("open pull") };
+    assert_eq!(title.as_ref(), b"Update repository", "an empty title opens as the default");
+}
+
+#[test]
 fn change_long_explicit_title_fits_the_byte_bound() {
     const WORDS: usize = 50; // Eight bytes per word exceed the pull's 256-byte title bound.
     let words = "Exports ".repeat(WORDS) + "widgets. Keep the full specification.";

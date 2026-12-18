@@ -500,6 +500,7 @@ pub struct StoryLimits {
     pub call_records: Option<u32>,
     pub brief: Option<engine::BriefLimits>,
     pub stall: Option<Duration>,
+    pub runner_wait: Option<Duration>,
     pub news: Option<Duration>,
     pub question_wait: Option<Duration>,
     pub spec_bytes: Option<u32>,
@@ -979,6 +980,7 @@ impl World {
             procedure_batch,
             brief,
             stall,
+            runner_wait,
             news,
             question_wait,
             spec_bytes,
@@ -1583,6 +1585,9 @@ impl World {
             if let Some(stall) = stall {
                 limits.forge.change_policy.stall = stall;
             }
+            if let Some(runner_wait) = runner_wait {
+                limits.forge.change_policy.runner_wait = runner_wait;
+            }
             if let Some(news) = news {
                 limits.waits.news = news;
             }
@@ -1603,6 +1608,12 @@ impl World {
                 // The deployment's own limits leave the story's question bound standing.
                 if let Some(questions) = questions {
                     limits.forge.change_policy.questions = questions;
+                }
+                if let Some(stall) = stall {
+                    limits.forge.change_policy.stall = stall;
+                }
+                if let Some(runner_wait) = runner_wait {
+                    limits.forge.change_policy.runner_wait = runner_wait;
                 }
                 // The forge connector adopts the repositories its makings end with.
                 limits.people.act_grants = limits.people.act_grants.max(1);
@@ -3272,6 +3283,7 @@ impl World {
                 questions: Some(self.env.limits.forge.change_policy.questions),
                 applications: Some(self.env.limits.forge.applications),
                 stall: Some(self.env.limits.forge.change_policy.stall),
+                runner_wait: Some(self.env.limits.forge.change_policy.runner_wait),
                 ..StoryLimits::default()
             },
             None,

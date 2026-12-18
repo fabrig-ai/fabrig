@@ -2,8 +2,7 @@
 
 2026-11-07. What of [tui.md](tui.md) gets built first, and in what order:
 its first pass (sections 4 and 5), and nothing past it. It designs
-nothing: each milestone writes its own design from the draft as it runs
-(`DESIGN.md`, section 3). The draft isn't settled in detail, so a
+nothing: each milestone writes its own design from the draft as it runs. The draft isn't settled in detail, so a
 milestone that meets a question the draft leaves open takes its section
 8 default, or the nearest thing, and says so in the draft's status.
 
@@ -34,7 +33,7 @@ milestone that meets a question the draft leaves open takes its section
 - **Its state** is section 3's table, kept current. When M3 has landed
   and the user has taken its frames, `tui.status.md` holds none of
   the lags of `tui.md`, sections 4 and 5, and this file goes with the draft
-  (`DESIGN.md`, section 3).
+ .
 
 ## 3. The milestones
 

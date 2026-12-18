@@ -89,7 +89,7 @@ an `all of them` command to rerun with `--keep-going`.
    each tree the branch touches; add `--write` to lower counts for what it removed.
    Counts only fall (`tools/old_forms/README.md`).
 6. **Citations:** `python3 -I -B tools/citations/citations.py --all`, at 0 broken.
-   Rules: `DESIGN.md`, 4; `tools/citations/README.md`.
+   Rules: `DESIGN.md`, 2; `tools/citations/README.md`.
 7. **The outward check:** `tools/tiers/one-process default -p fabrig-boundary`,
    part of item 4's focused suite. Rule: `tests/boundary/tests/repository/outward.rs`'s module doc and `AGENTS.md`, 1.
    The rule is absolute: any match fails, and the check has no inventory.

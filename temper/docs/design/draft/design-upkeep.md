@@ -26,7 +26,7 @@ Each line names the main commit its figures were read at: `1815554c04` (2026-11-
 
 ### 2.1 STATUS.md
 
-- **What was meant:** on 2026-11-02 the gaps moved to a status file beside each document. Each tree's `STATUS.md` was to become an index of those files under a one-paragraph summary (`DESIGN.md`, 4).
+- **What was meant:** on 2026-11-02 the gaps moved to a status file beside each document. Each tree's `STATUS.md` was to become an index of those files under a one-paragraph summary.
 - **temper's page:** 4 KB on 11-02 and 86 KB on 11-11. It was cut to 18.5 KB that day, and stands at 65,490 bytes at `b2fdead79c`, 46 bytes under the limit. 199 of the 695 landings on main from 11-11 12:00Z to `1815554c04` edited it.
 - **What it holds,** at `1815554c04`:
   - A summary of about 30 paragraphs (31.5 KB). It reads as a log of goals' work and names 30 goals.
@@ -51,7 +51,7 @@ At `b2fdead79c`, 13 of temper's drafts outside `draft/archive/` have a status th
 - `flake-regate`, `focused-pyramid`, `forge-reads-targeted`, `fuzzy-context`;
 - `gate-units`, `project-delete-cascade`, `project-open-superseded` and `queue-smooth`.
 
-`DESIGN.md`, 4, says such a draft is deleted or archived.
+The rules for keeping drafts said such a draft is deleted or archived.
 
 ### 2.4 What held
 
@@ -75,7 +75,7 @@ Read at `2f50ccd03d` (2026-11-28 12:46Z), against the third pass's landing, `c7f
 - **Where the text went:** the five trees' design documents, drafts and status files aside, grew 616 KB, to 13.8 MB, and gained 18 files. 467 KB went into documents that were already there, and 23 new documents took 255 KB. `journey-writer.md` went from 18,720 to 60,764 bytes in eight landings over two and a half days, as look requests and their render check were designed into its section 6, now 27 KB. jig's `domain/engine/vocabulary.md` went from 9,411 to 42,317 bytes, its section 2, the engine, at 30 KB. The text read is current design, not a log.
 - **Status files held:** 811 KB to 820 KB.
 - **Lines left behind:** 351 "where it went" lines in 92 files. No pass was told to remove the earlier passes' lines, as 4.2 asks.
-- **What the passes don't reach:** a new concept is designed into the nearest document's section, not a document of its own (`DESIGN.md`, 5). Nothing at the writer acts before the limit. A hot document goes from the mark to the limit in a few landings, faster than passes decided at the user's check-ins.
+- **What the passes don't reach:** a new concept is designed into the nearest document's section, not a document of its own. Nothing at the writer acts before the limit. A hot document goes from the mark to the limit in a few landings, faster than passes decided at the user's check-ins.
 
 ## 3. STATUS.md, a fixed page
 
@@ -111,13 +111,13 @@ Read at `2f50ccd03d` (2026-11-28 12:46Z), against the third pass's landing, `c7f
 
 ### 3.3 The check
 
-- **The gate:** in a tree that `sized.txt` lists, the citation checker refuses the tree's `docs/design/STATUS.md` when its text isn't the page `status.py --page TREE` prints. The refusal says "STATUS.md is a fixed page (DESIGN.md, 4): put the gap in its document's status file".
+- **The gate:** in a tree that `sized.txt` lists, the citation checker refuses the tree's `docs/design/STATUS.md` when its text isn't the page `status.py --page TREE` prints. The refusal says "STATUS.md is a fixed page (DESIGN.md, 1): put the gap in its document's status file".
 - **By path:** the check covers only the five trees' `docs/design/STATUS.md`. The mockups' `STATUS.md` keeps its own rules.
 
 ### 3.4 The rule's words
 
-- **`DESIGN.md`, 2:** the in-flight bullet no longer asks a goal for "`STATUS.md`'s summaries".
-- **`DESIGN.md`, 4:** its last bullet reads "Each tree's `docs/design/STATUS.md` is the fixed page `tools/citations/status.py --page TREE` prints: where the status files are and how to roll them up. No goal writes it."
+- **`DESIGN.md`'s status-files section:** the in-flight bullet no longer asks a goal for "`STATUS.md`'s summaries".
+- **`DESIGN.md`'s keeping section:** its last bullet reads "Each tree's `docs/design/STATUS.md` is the fixed page `tools/citations/status.py --page TREE` prints: where the status files are and how to roll them up. No goal writes it."
 - **fabrig's goal charter:** its **Status** bullet no longer asks for "`STATUS.md`'s summaries".
 - **temper's design README, 6:** the status files' line says that `STATUS.md` tells how to roll them up.
 - **A branch from before the rule:** a goal's branch may have written the page before it was fixed. That branch's own status files already record its gaps, since `DESIGN.md`, 2, has every goal write them. So at the merge, main's page stands, and the branch's page text is dropped.
@@ -133,13 +133,13 @@ Read at `2f50ccd03d` (2026-11-28 12:46Z), against the third pass's landing, `c7f
 
 ### 4.2 A split
 
-- **Along the document's concepts** (`DESIGN.md`, 5), with `tools/citations/move.py` and its map. Each piece comes out under 40 KB. A concept that can't be brought under 40 KB stays under the mark. One that can't be brought under the mark stays whole, and the change says why.
+- **Along the document's concepts** (`DESIGN.md`, 2), with `tools/citations/move.py` and its map. Each piece comes out under 40 KB. A concept that can't be brought under 40 KB stays under the mark. One that can't be brought under the mark stays whole, and the change says why.
 - **Text moves unchanged:** a split only moves text. No text is cut just to pass the limit. Text that is wrong, out of date, or not the design's to say (`design-economy.md`, 4.2) is removed for that reason, in a change of its own, so that each change is reviewed as what it is.
 - **What stays keeps its numbers:** the map names no `renumber` for the document left behind. Where a section left, one line names where it went, so a spec or a branch that still cites the old place can find it. The next pass removes those lines, under their headings, and points what still cites them at where the text went. Meanwhile the checker refuses a citation to a section that holds only such a line, saying where the text went, so none is written.
 - **Exceptions follow:** a literal's exception in `tools/citations/allow.txt` moves with it. `move.py` rewrites the exception's file to the literal's new place, as it rewrites citations.
 - **A long opening first:** before a document is split, an opening past 8 KB goes into numbered sections under headings of its own, its text unchanged, and a `renumber` entry of the map numbers them with the sections after them, so that every citation follows. Its pieces then move as any section does. A document under the mark with such an opening is numbered and not split.
-- **At the limit too:** a goal that meets the limit splits the same way, and the checker's refusal says so: "over the 65,536-byte limit: split it along its concepts, each piece under 40 KB (DESIGN.md, 5); don't cut text to fit".
-- **The shared notes file:** this one file holds every draft's reasons. It splits into a notes file beside each draft, `<draft>.notes.md`, and `DESIGN.md`, 4, then puts a draft's reasons there and nowhere else. No shared notes file is left to fill up. What the first pass left of it, its headings and their lines, goes with the fourth pass's cleanup of those lines.
+- **At the limit too:** a goal that meets the limit splits the same way, and the checker's refusal says so: "over the 65,536-byte limit: split it along its concepts, each piece under 40 KB (DESIGN.md, 2); don't cut text to fit".
+- **The shared notes file:** this one file holds every draft's reasons. It splits into a notes file beside each draft, `<draft>.notes.md`, and `DESIGN.md`'s keeping section then puts a draft's reasons there and nowhere else. No shared notes file is left to fill up. What the first pass left of it, its headings and their lines, goes with the fourth pass's cleanup of those lines.
 
 ### 4.3 The split pass
 
@@ -155,9 +155,9 @@ Read at `2f50ccd03d` (2026-11-28 12:46Z), against the third pass's landing, `c7f
 ### 4.4 The writer splits at the mark
 
 - **The refusal:** the citation checker refuses a change that takes a design document from at or under the mark at its base to over it, as it refuses one that crosses the limit. The base is the change's own: what the change started from at its delivery, and main at the goal's close. A check run with no base holds the limit alone, as now.
-- **Its words** say what to do: split the document along its concepts with `tools/citations/move.py`, each piece under 40 KB, or put a new concept in a document of its own (`DESIGN.md`, 5), and cut no text to fit. A split is a design edit, so an agent that may not edit design asks the goal's designer or coordinator for it, as it asks for any red it can't fix (`temper/docs/charters/fabrig/implementer.md`).
+- **Its words** say what to do: split the document along its concepts with `tools/citations/move.py`, each piece under 40 KB, or put a new concept in a document of its own (`DESIGN.md`, 2), and cut no text to fit. A split is a design edit, so an agent that may not edit design asks the goal's designer or coordinator for it, as it asks for any red it can't fix (`temper/docs/charters/fabrig/implementer.md`).
 - **Who meets it:** most often the goal's designer, whose change grows the document, and who splits it in that change. Where two goals' text adds up past the mark at a merge, the goal's close refuses it, and its coordinator has the split made by a change of the goal that names it.
-- **No charter or template text:** `DESIGN.md`, 5 and the refusal's words carry the rule. Fabrig's designer charter already sends the designer to `DESIGN.md` before it writes design (`temper/docs/charters/fabrig/designer.md`), and the room the engine checks for a first wake counts neither `DESIGN.md` nor `AGENTS.md`. So the goal charters, near that room on dev.fabrig.ai, are unchanged.
+- **No charter or template text:** `DESIGN.md`, 2 and the refusal's words carry the rule. Fabrig's designer charter already sends the designer to `DESIGN.md` before it writes design (`temper/docs/charters/fabrig/designer.md`), and the room the engine checks for a first wake counts neither `DESIGN.md` nor `AGENTS.md`. So the goal charters, near that room on dev.fabrig.ai, are unchanged.
 - **Lenient at first** (the user, 2026-11-29), so that no work in flight is refused for what it didn't do. Each of these is transitory, and 7.3 tightens it:
   - **A document already over the mark** at the base keeps the limit alone: it isn't refused for growing below the limit, and the roll-up lists it as due, as now. temper's `draft/jig-domain-api.md`, at 62 KB and still being written, is one.
   - **Drafts,** under `draft/`, and status, notes and execution files keep the limit alone, and the roll-up lists those past the mark, as now.
@@ -179,7 +179,7 @@ Read at `2f50ccd03d` (2026-11-28 12:46Z), against the third pass's landing, `c7f
 
 - **Due:** a draft in `draft/`, outside `draft/archive/`, whose status is done (3.2). The roll-up lists it.
 - **A milestone left:** the pass reads each listed draft's execution file. A draft whose execution file still has a milestone to run stays, and the pass's change names it: its status is missing a **Design lags** entry, and only a reader can tell.
-- **How it goes:** the split pass moves it to `draft/archive/` with `move.py`, or deletes it where nothing cites it (`DESIGN.md`, 4). Its execution file and its notes file go with it. A draft with **Design departs** entries is archived, not deleted, and they go with it: they say why the design reads otherwise.
+- **How it goes:** the split pass moves it to `draft/archive/` with `move.py`, or deletes it where nothing cites it. Its execution file and its notes file go with it. A draft with **Design departs** entries is archived, not deleted, and they go with it: they say why the design reads otherwise.
 - **Unread first:** a draft whose status is unread, as `cli-c8-tools`' is today, is brought to the form before it counts as done.
 
 ## 6. Order
