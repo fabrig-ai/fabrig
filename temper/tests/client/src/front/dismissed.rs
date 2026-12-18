@@ -1,41 +1,15 @@
 //! Distinct people in the dismissal stories (temper/docs/design/testing/tiers.md, 1.1).
-use super::{Joint, client, engine_limits, fixtures, translate};
+use super::{Joint, client, fixtures, translate};
 use jig_client_kit::harness::{ClientId, Observed};
 use jig_domain_people as people;
 use skein_lib::{Duration, ReplyTo, Token};
 use temper_engine_domain as engine;
-use temper_engine_domain_world::{direct::Driver, store::Store, walking};
+use temper_engine_domain_world::direct::Driver;
 
 const ROSTER_REQUEST: Token = Token::new(2101);
 const ROSTER_KEY: [u8; 16] = [81; 16];
 
 impl Joint {
-    /// Two seeded projects owned by one person, with two Home pages open at once.
-    #[must_use]
-    pub fn with_to_begin_people(seed: u64, limits: client::Limits) -> Self {
-        let mut bounds = engine_limits();
-        // Each live Home holds its session and Dashboard watches.
-        bounds.streams = 2;
-        bounds.people.sign_ins = 4;
-        bounds.people.initial_owners = 2;
-        bounds.authority.projects = 2;
-        bounds.people.projects = 3;
-        let configs = configurations(seed).map(|mut config| {
-            let policy = config.core.seed_projects.first().expect("seed project").policy.clone();
-            let mut projects = config.core.seed_projects.into_vec();
-            projects.push(jig_domain_core::SeedProject { number: 2, name: "Project-2".into(), policy });
-            config.core.seed_projects = projects.into_boxed_slice();
-            let mut owners = config.core.owners.into_vec();
-            owners.push(people::InitialOwner {
-                project: 2,
-                identity: owners.first().expect("seed owner").identity.clone(),
-            });
-            config.core.owners = owners.into_boxed_slice();
-            config
-        });
-        Self::with_engine(seed, &limits, Store::new(), configs, &bounds, 1)
-    }
-
     /// Wire sends of project 1's Home skip, including any duplicate attempt.
     #[must_use]
     pub fn dismissal_sends(&self) -> usize {
@@ -55,18 +29,6 @@ impl Joint {
         {
             self.dismissal_sends += 1;
         }
-    }
-
-    /// The joined stories speak the configured FORGE connector's wire number.
-    #[must_use]
-    pub fn with_dismissal_people(seed: u64, limits: client::Limits) -> Self {
-        Self::with_engine(seed, &limits, Store::new(), configurations(seed), &engine_limits(), 1)
-    }
-
-    /// Restart from the committed store with the fixture's connector configuration.
-    /// The offline interval and watch loss follow `FrontFault::Restart`.
-    pub fn restart_dismissal_people(&mut self, offline: Duration) {
-        self.restart_people(offline, configurations(self.seed));
     }
 
     pub(super) fn restart_people(&mut self, offline: Duration, configs: [engine::Config; 2]) {
@@ -144,16 +106,4 @@ impl Joint {
             "the second person is a project member"
         );
     }
-}
-
-fn configurations(seed: u64) -> [engine::Config; 2] {
-    std::array::from_fn(|_| {
-        let mut config = walking::config(seed);
-        config.core.connectors = Box::new([fixtures::FORGE]);
-        // These three-device stories use no goals; reserve the fixed engine watch table for dismissal facts.
-        let mut templates = config.core.defaults.templates.into_vec();
-        templates.retain(|template| template.number != jig_client::shapes::GOAL);
-        config.core.defaults.templates = templates.into_boxed_slice();
-        config
-    })
 }

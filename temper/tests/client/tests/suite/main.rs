@@ -39,9 +39,6 @@ mod tui;
 mod work;
 mod fuzzy {
     mod client;
-    mod density;
-    mod public_address;
-    mod tell;
 }
 
 mod change_page;
