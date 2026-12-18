@@ -1,14 +1,12 @@
 //! Adversarial scenarios: client/forge/deployment.md; client/pages/README.md and client/forge/records.md and client/forge/family.md, 7 and client/view.md, 1–2, and client/view-navigation.md, 1 and client/pages/welcome.md, 2
 //! ; client/web/addresses.md 1.
-use super::model::press;
-use jig_client_kit::harness::{ClientId, Fault, Until, World};
+use jig_client_kit::harness::{ClientId, Until, World};
 use skein_fake_person::{Find, Step as PersonStep};
 use skein_lib::Duration;
 use skein_ui::{Act, Role, State};
 use skein_world::domain::Verdict;
 use temper_client_domain::ChatsFilter;
 use temper_client_domain::{Address, Choice, Step};
-use temper_client_view::look;
 use temper_client_world::{app::Temper, fixtures as f, front::Joint};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge;
@@ -24,9 +22,6 @@ const BOT_ID: u64 = 1;
 // Enough for several 1–3 ms shell deliveries; below the 2 s request obligation.
 const PENDING_WINDOW: Duration = Duration::from_millis(100);
 const BOT: &[u8] = b"qa-bot";
-const FAILURE: &[u8] = b"preparing: fake disk full";
-// One writing request for one press, even when pressed twice before its answer.
-const ONE_SETUP: usize = 1;
 
 fn flow(choice: Option<Choice>) -> Address {
     Address::ConnectForge { forge: choice }
@@ -234,9 +229,6 @@ fn world_for(number: u16) -> Pages {
 fn connection(world: &mut Pages, number: u16, state: forge::Connection) {
     world.front().engine.send(engine::Event::Forge(Box::new(forge::Event::Connection { forge: number, state })));
 }
-fn fetched(world: &mut Pages, number: u16, fetched: forge::SetUpFetched) {
-    world.front().engine.send(engine::Event::Forge(Box::new(forge::Event::Fetched { forge: number, fetched })));
-}
 fn connected() -> forge::Connection {
     forge::Connection::Connected { id: BOT_ID, login: BOT.into() }
 }
@@ -264,15 +256,6 @@ fn rendered(nodes: &[skein_ui::Node]) -> String {
 fn text(world: &Pages, client: ClientId) -> String {
     rendered(world.tree(client).nodes())
 }
-fn no_flow_steps(world: &Pages, client: ClientId) {
-    assert!(
-        !world
-            .tree(client)
-            .nodes()
-            .iter()
-            .any(|node| node.role == Role::List && node.name.as_deref() == Some(b"Steps"))
-    );
-}
 fn pending(world: &mut Pages) {
     let _ = world.run(Until::Time(world.now().saturating_add(PENDING_WINDOW)));
 }
@@ -280,14 +263,6 @@ fn press_pending(world: &mut Pages, client: ClientId, button: &[u8]) {
     let button = node(world, client, Role::Button, button).id;
     world.act(client, button, Act::Press);
     pending(world);
-}
-fn answer_setup(world: &mut Pages, answer: forge::SetUpAnswer) {
-    let (number, request) = world.front().set_ups().last().copied().expect("one setup sent");
-    world.front().engine.send(engine::Event::Forge(Box::new(forge::Event::SetUpAnswered {
-        forge: number,
-        request,
-        answer,
-    })));
 }
 fn node<'a>(world: &'a Pages, client: ClientId, role: Role, name: &[u8]) -> &'a skein_ui::Node {
     world
@@ -447,82 +422,6 @@ fn elsewhere_welcome_after_restart_connects_retries_and_leaves_the_repository_un
 }
 
 #[test]
-fn setup_steps_show_the_reported_step_and_current_flow_step() {
-    for (state, current) in [
-        (forge::Connection::SettingUp { step: None }, None),
-        (forge::Connection::SettingUp { step: Some(forge::SetUpStep::Fetch) }, Some(0)),
-        (forge::Connection::SettingUp { step: Some(forge::SetUpStep::Prepare) }, Some(1)),
-        (forge::Connection::SettingUp { step: Some(forge::SetUpStep::Run) }, Some(2)),
-        (forge::Connection::Connecting, Some(3)),
-    ] {
-        let mut world = world();
-        connection(&mut world, OWNED, state);
-        let client = open(&mut world, at(OWNED));
-        follow(&mut world, client, vec![see(Role::Disclosure, b"Forgejo on this machine")]);
-        let words = text(&world, client);
-        let nodes = world.tree(client).nodes();
-        let progress = nodes
-            .iter()
-            .position(|node| {
-                node.role == Role::List && node.styles.as_slice().contains(&temper_client_view::look::CONNECT_LIVE)
-            })
-            .expect("setup progress list");
-        let progress = &nodes[progress..progress + usize::try_from(nodes[progress].size).expect("tree size")];
-        let items = progress.iter().enumerate().filter(|(_, node)| node.role == Role::Item).collect::<Vec<_>>();
-        let labels = [
-            if current > Some(0) { "Fetched Forgejo" } else { "Fetching Forgejo" },
-            "Preparing Forgejo",
-            "Starting Forgejo",
-            "Connecting as temper",
-            "Making the first repository",
-        ];
-        assert_eq!(items.len(), labels.len(), "{words}");
-        for (stage, ((index, item), label)) in items.iter().zip(labels).enumerate() {
-            let subtree = &progress[*index..*index + usize::try_from(item.size).expect("tree size")];
-            assert!(rendered(subtree).contains(label), "stage {stage}: {words}");
-            let under_way = current == Some(stage);
-            let later = current.is_none_or(|current| stage > current);
-            assert_eq!(item.states.as_slice().contains(&State::Current), under_way, "stage {stage}: {words}");
-            assert_eq!(item.styles.as_slice().contains(&temper_client_view::look::CONNECT_LATER), later);
-            for (status, expected) in [(b"under way".as_slice(), false), (b"done".as_slice(), false)] {
-                assert_eq!(
-                    subtree.iter().any(|node| node.role == Role::Status && node.name.as_deref() == Some(status)),
-                    expected,
-                    "stage {stage}: {words}"
-                );
-            }
-        }
-        if current.is_none() {
-            node(&world, client, Role::Status, b"under way");
-        }
-        no_flow_steps(&world, client);
-        assert!(world.front().set_ups().is_empty(), "opening a running setup must not ask again");
-    }
-}
-
-#[test]
-fn connecting_and_connected_rows_keep_their_rows_without_flow_steps() {
-    for (number, state, name) in [
-        (OWNED, forge::Connection::Connecting, b"Forgejo on this machine".as_slice()),
-        (GITHUB, forge::Connection::Connecting, b"GitHub"),
-        (REMOTE, forge::Connection::Connecting, b"Your Forgejo"),
-        (OWNED, connected(), b"Forgejo on this machine"),
-        (GITHUB, connected(), b"GitHub"),
-        (REMOTE, connected(), b"Your Forgejo"),
-    ] {
-        let mut world = world_for(number);
-        connection(&mut world, number, state);
-        let client = open(&mut world, at(number));
-        follow(
-            &mut world,
-            client,
-            vec![see(Role::Heading { level: 1 }, b"Where your code lives."), see(Role::Disclosure, name)],
-        );
-        no_flow_steps(&world, client);
-    }
-}
-
-#[test]
 fn forges_list_kept_unstarted_rows_and_omit_fakes() {
     let mut world = world_for(FAKE);
     connection(&mut world, OWNED, forge::Connection::NotSetUp);
@@ -541,300 +440,6 @@ fn forges_list_kept_unstarted_rows_and_omit_fakes() {
 }
 
 #[test]
-fn forges_rows_are_folded_and_keep_state_account_and_actions() {
-    for (state, words, action) in [
-        (forge::Connection::SettingUp { step: None }, "Setting up", "Remove"),
-        (forge::Connection::SettingUp { step: Some(forge::SetUpStep::Fetch) }, "Setting up: fetching", "Remove"),
-        (forge::Connection::SettingUp { step: Some(forge::SetUpStep::Prepare) }, "Setting up: preparing", "Remove"),
-        (forge::Connection::SettingUp { step: Some(forge::SetUpStep::Run) }, "Setting up: starting", "Remove"),
-        (
-            forge::Connection::SetUpFailed { why: FAILURE.into() },
-            "Set up failed: preparing: fake disk full",
-            "Try again",
-        ),
-        (forge::Connection::Connecting, "Connecting", "Remove"),
-        (connected(), "Connected as qa-bot", "Adopt a repository"),
-        (
-            forge::Connection::Stopped { reason: b"token refused".as_slice().into() },
-            "Stopped: token refused",
-            "Restart temper box: its preparation mends it",
-        ),
-    ] {
-        let mut world = world();
-        let connected = matches!(state, forge::Connection::Connected { .. });
-        let live = matches!(
-            state,
-            forge::Connection::SettingUp { .. } | forge::Connection::Connecting | forge::Connection::SetUpFailed { .. }
-        );
-        connection(&mut world, OWNED, state);
-        let client = open(&mut world, Address::Forges);
-        let row = node(&world, client, Role::Disclosure, b"Forgejo on this machine");
-        assert_eq!(row.states.as_slice().contains(&State::Expanded), live, "running and failed rows open");
-        let drawing = text(&world, client);
-        node(&world, client, Role::Term, b"Access");
-        node(&world, client, Role::Description, b"Site admin, with temper's own token");
-        if connected {
-            node(&world, client, Role::Term, b"Account");
-            node(&world, client, Role::Description, b"qa-bot \xc2\xb7 user 1");
-        }
-        // Restored forge records have no host-supplied versions or password path.
-        assert!(!drawing.contains("First password"));
-        assert!(!drawing.contains("Your first password is in"));
-        assert!(!drawing.contains("Runs"));
-        assert!(!drawing.contains("Forgejo 17.0.0"));
-        for expected in ["Forge 1 · Forgejo", words, action] {
-            assert!(drawing.contains(expected), "missing {expected}: {drawing}");
-        }
-        follow(
-            &mut world,
-            client,
-            vec![PersonStep::Go { address: flow(None) }, gone(Role::Region, b"Forgejo on this machine")],
-        );
-    }
-}
-
-#[test]
-fn managed_and_github_connected_rows_keep_their_names_and_accounts() {
-    let mut world = world_for(REMOTE);
-    connection(&mut world, REMOTE, connected());
-    connection(&mut world, GITHUB, connected());
-    let client = open(&mut world, Address::Forges);
-    follow(&mut world, client, vec![see(Role::Disclosure, b"Your Forgejo"), see(Role::Disclosure, b"GitHub")]);
-    let words = text(&world, client);
-    assert!(words.contains("qa-bot · user 1"), "Account line: {words}");
-}
-
-#[test]
-fn navigation_dot_names_and_colours_follow_real_rows_only() {
-    for (number, state, label, style) in [
-        (OWNED, forge::Connection::SettingUp { step: None }, b"a forge is setting up".as_slice(), look::NAV_LIMITED),
-        (GITHUB, forge::Connection::Connecting, b"a forge is setting up", look::NAV_LIMITED),
-        (REMOTE, forge::Connection::Connecting, b"a forge is setting up", look::NAV_LIMITED),
-        (OWNED, forge::Connection::SetUpFailed { why: FAILURE.into() }, b"a forge needs you", look::NAV_NEEDS),
-        (OWNED, forge::Connection::Stopped { reason: FAILURE.into() }, b"a forge needs you", look::NAV_NEEDS),
-    ] {
-        let mut world = world_for(number);
-        connection(&mut world, number, state);
-        let client = open(&mut world, Address::Chats { filter: ChatsFilter::All });
-        follow(
-            &mut world,
-            client,
-            vec![PersonStep::See {
-                find: Find::exactly_named(Role::Text, label).within(Box::new([skein_fake_person::Target::ExactRole {
-                    role: Role::Navigation,
-                    name: b"project-1".as_slice().into(),
-                }])),
-                within: f::WITHIN,
-            }],
-        );
-        let dot = node(&world, client, Role::Text, label);
-        let nodes = world.tree(client).nodes();
-        let (at, deployment) = nodes
-            .iter()
-            .enumerate()
-            .rev()
-            .find(|(_, node)| node.role == Role::Link && node.name.as_deref() == Some(b"Deployment"))
-            .expect("rail's Deployment link");
-        let size = usize::try_from(deployment.size).expect("Deployment subtree size");
-        assert!(nodes.iter().skip(at).take(size).any(|node| node.id == dot.id), "Deployment holds its mark");
-        assert!(dot.styles.as_slice().contains(&style), "wrong colour: {dot:?}");
-    }
-}
-
-#[test]
-fn failure_dot_wins_over_progress_then_clears_on_connect() {
-    let mut world = world();
-    connection(&mut world, OWNED, forge::Connection::SetUpFailed { why: FAILURE.into() });
-    connection(&mut world, GITHUB, forge::Connection::Connecting);
-    let client = open(&mut world, Address::Chats { filter: ChatsFilter::All });
-    follow(&mut world, client, vec![see(Role::Text, b"a forge needs you"), gone(Role::Text, b"a forge is setting up")]);
-    connection(&mut world, OWNED, connected());
-    connection(&mut world, GITHUB, connected());
-    world.front().engine.send(engine::Event::Forge(Box::new(forge::Event::Installation {
-        forge: GITHUB,
-        installation: 1,
-        state: Some(forge::Installation {
-            account: Some((1, b"qa-account".as_slice().into())),
-            suspended: false,
-            stray: false,
-        }),
-    })));
-    follow(
-        &mut world,
-        client,
-        vec![gone(Role::Text, b"a forge needs you"), gone(Role::Text, b"a forge is setting up")],
-    );
-}
-
-#[test]
-fn fake_failure_never_sets_navigation_dot() {
-    let mut world = world_for(FAKE);
-    connection(&mut world, FAKE, forge::Connection::SetUpFailed { why: FAILURE.into() });
-    let client = open(&mut world, Address::Chats { filter: ChatsFilter::All });
-    follow(
-        &mut world,
-        client,
-        vec![gone(Role::Text, b"a forge needs you"), gone(Role::Text, b"a forge is setting up")],
-    );
-}
-
-#[test]
-fn setup_press_is_single_and_disabled_until_box_answers() {
-    let mut world = world();
-    connection(&mut world, OWNED, forge::Connection::NotSetUp);
-    let client = open(&mut world, at(OWNED));
-    let button = node(&world, client, Role::Button, b"Set up a Forgejo here").id;
-    world.fault(Fault::DoublePress { client, node: button });
-    pending(&mut world);
-    assert_eq!(world.front().set_ups().len(), ONE_SETUP);
-    assert!(node(&world, client, Role::Button, b"Set up a Forgejo here").states.as_slice().contains(&State::Disabled));
-    answer_setup(&mut world, forge::SetUpAnswer::Refused(forge::SetUpRefusal::Busy));
-    follow(&mut world, client, vec![see(Role::Button, b"Set up a Forgejo here")]);
-}
-
-#[test]
-fn retry_press_is_single_and_disabled_until_box_answers() {
-    let mut world = world();
-    connection(&mut world, OWNED, forge::Connection::SetUpFailed { why: FAILURE.into() });
-    let client = open(&mut world, Address::Forges);
-    let button = node(&world, client, Role::Button, b"Try again").id;
-    world.fault(Fault::DoublePress { client, node: button });
-    pending(&mut world);
-    assert_eq!(world.front().set_ups().len(), ONE_SETUP);
-    assert!(node(&world, client, Role::Button, b"Try again").states.as_slice().contains(&State::Disabled));
-    answer_setup(&mut world, forge::SetUpAnswer::Refused(forge::SetUpRefusal::Busy));
-    follow(&mut world, client, vec![see(Role::Button, b"Try again")]);
-}
-
-#[test]
-fn every_box_refusal_is_shown_and_reenables_setup() {
-    for (refusal, words) in [
-        (forge::SetUpRefusal::NotOffered, "not offered"),
-        (forge::SetUpRefusal::NotUnderTheBox, "not under the box"),
-        (forge::SetUpRefusal::Busy, "busy"),
-    ] {
-        let mut world = world();
-        connection(&mut world, OWNED, forge::Connection::NotSetUp);
-        let client = open(&mut world, at(OWNED));
-        press_pending(&mut world, client, b"Set up a Forgejo here");
-        answer_setup(&mut world, forge::SetUpAnswer::Refused(refusal));
-        follow(&mut world, client, vec![see(Role::Button, b"Set up a Forgejo here")]);
-        let drawing = text(&world, client);
-        assert!(drawing.contains(words), "{refusal:?}: expected {words}: {drawing}");
-        assert!(
-            !node(&world, client, Role::Button, b"Set up a Forgejo here").states.as_slice().contains(&State::Disabled)
-        );
-    }
-}
-
-#[test]
-fn welcome_accepted_setup_moves_to_model_and_follows_its_forge() {
-    let mut world = world();
-    connection(&mut world, OWNED, forge::Connection::NotSetUp);
-    let client = open(&mut world, Address::Welcome { step: Step::Forge { forge: Some(Choice::Forge(OWNED)) } });
-    world.event(
-        client,
-        temper_client_domain::Event::Act {
-            action: temper_client_domain::Action::Forge(temper_client_domain::forge::Act::SetUpAtOnce { forge: OWNED }),
-        }
-        .into(),
-    );
-    pending(&mut world);
-    answer_setup(&mut world, forge::SetUpAnswer::SettingUp);
-    connection(&mut world, OWNED, forge::Connection::SettingUp { step: Some(forge::SetUpStep::Prepare) });
-    follow(
-        &mut world,
-        client,
-        vec![see(Role::Heading { level: 1 }, b"Connect a model"), see(Role::Disclosure, b"Each step")],
-    );
-    connection(&mut world, GITHUB, connected());
-    follow(&mut world, client, vec![see(Role::Disclosure, b"Each step")]);
-    assert!(text(&world, client).contains("Forgejo on this machine · work/hello · Setting up: preparing"));
-    connection(&mut world, OWNED, connected());
-    follow(
-        &mut world,
-        client,
-        vec![
-            PersonStep::Go { address: Address::Welcome { step: Step::Ready } },
-            see(Role::Heading { level: 1 }, b"Ready"),
-            see(Role::TextField, b"Your first project"),
-            see(Role::Disclosure, b"Each step"),
-            gone(Role::Heading { level: 2 }, b"Setting up Forgejo on this machine"),
-            gone(Role::Link, b"Later"),
-        ],
-    );
-    node(&world, client, Role::Paragraph, "Forgejo on this machine · work/hello · Connected as qa-bot (1)".as_bytes());
-    assert!(!node(&world, client, Role::Button, b"Create your project").states.as_slice().contains(&State::Disabled));
-    assert_eq!(world.front().set_ups().len(), ONE_SETUP);
-}
-
-#[test]
-fn running_setup_opened_in_second_tab_is_not_resent() {
-    let mut world = world();
-    connection(&mut world, OWNED, forge::Connection::SettingUp { step: Some(forge::SetUpStep::Run) });
-    let _first = open(&mut world, at(OWNED));
-    let second = world.client(f::PARTY, at(OWNED));
-    follow(&mut world, second, vec![see(Role::Disclosure, b"Forgejo on this machine")]);
-    assert_eq!(world.front().set_ups(), []);
-}
-
-#[test]
-fn strip_exclusions_and_forges_navigation_through_deployment_match_pages() {
-    for page in [
-        Address::Forges,
-        flow(None),
-        Address::Accounts,
-        Address::Welcome { step: Step::Forge { forge: None } },
-        Address::Welcome { step: Step::Model { way: None } },
-        Address::Welcome { step: Step::Ready },
-    ] {
-        let mut world = world();
-        let client = open(&mut world, page);
-        follow(&mut world, client, vec![gone(Role::Region, b"Setup"), gone(Role::Region, b"Playground")]);
-    }
-    for page in [Address::Forges, flow(None)] {
-        let mut world = world();
-        let client = open(&mut world, page);
-        follow(&mut world, client, vec![press(Role::Link, b"Deployment")]);
-        assert!(world.tree(client).nodes().iter().any(|n| n.role == Role::Link
-            && n.name.as_deref() == Some(b"Deployment")
-            && n.states.as_slice().contains(&State::Current)));
-        assert!(node(&world, client, Role::Link, b"Accounts").states.as_slice().contains(&State::Current));
-        follow(
-            &mut world,
-            client,
-            vec![press(Role::Link, b"Forges"), see(Role::Heading { level: 1 }, b"Where your code lives.")],
-        );
-    }
-}
-
-#[test]
-#[ignore = "needs: a non-owner identity; `configured(false, ..)` still signs in the deployment's owner, so the forges watch is served"]
-fn non_owner_forges_page_explains_the_watch_refusal() {
-    let mut world = configured(false, true, forge::Mode::Owned);
-    let client = open(&mut world, Address::Forges);
-    follow(&mut world, client, vec![see(Role::Link, b"Forges"), gone(Role::Button, b"Set up a Forgejo here")]);
-    assert!(text(&world, client).contains("role"), "forges refusal: {}", text(&world, client));
-}
-
-#[test]
-#[ignore = "needs: Joint per-subject forges watch ledger, hold/release and refused/ended injection; verify one session watch, no retry after terminal and headings before delivery"]
-fn session_watch_survives_pages_and_stays_terminal_without_retry() {
-    let mut world = world();
-    let client = open(&mut world, Address::Forges);
-    follow(
-        &mut world,
-        client,
-        vec![
-            PersonStep::Go { address: at(OWNED) },
-            PersonStep::Go { address: Address::Chats { filter: ChatsFilter::All } },
-        ],
-    );
-    // Hold first delivery: Forges must draw headings only. Refuse/end instead:
-    // no rows or stale dot/banner; navigating must not open another watch.
-}
-
-#[test]
 #[ignore = "needs: forges row wire fields carrying unreadable/mismatched record reasons; today's Connection::NotConnected has no reason"]
 fn unreadable_not_connected_row_is_listed_and_sets_red_dot() {
     let mut world = world();
@@ -845,120 +450,4 @@ fn unreadable_not_connected_row_is_listed_and_sets_red_dot() {
         client,
         vec![see(Role::Disclosure, b"Forgejo on this machine"), see(Role::Text, b"a forge needs you")],
     );
-}
-
-#[test]
-#[ignore = "needs: Joint browser reload retaining the address; its existing reload explicitly resets to Inbox as a terminal restart"]
-fn browser_reload_preserves_running_setup_without_resending() {
-    let mut world = world();
-    connection(&mut world, OWNED, forge::Connection::SettingUp { step: None });
-    let client = open(&mut world, at(OWNED));
-    world.reload(client);
-    follow(&mut world, client, vec![see(Role::Disclosure, b"Forgejo on this machine")]);
-    assert_eq!(world.front().set_ups(), []);
-}
-
-#[test]
-fn accounts_banner_stays_visible_without_the_setup_strip() {
-    for (page, _had_strip) in [
-        (Address::Home { project: 1 }, true),
-        (Address::Settings { project: 1 }, true),
-        (Address::Chats { filter: ChatsFilter::All }, true),
-        (f::inbox(), true),
-        (Address::Adopt { project: 1 }, true),
-        (Address::Forges, false),
-        (flow(None), false),
-    ] {
-        // No usable account: the accounts document is not usable.
-        let mut world = configured_accounts(
-            true,
-            true,
-            &[
-                forge::Configured {
-                    admin_connect: false,
-                    bot: Box::new([]),
-                    owned: None,
-                    git: Box::new([]),
-                    web: None,
-                    read_only: false,
-                    number: OWNED,
-                    kind: forge::Kind::Forgejo,
-                    mode: forge::Mode::Owned,
-                    asked: true,
-                },
-                forge::Configured {
-                    admin_connect: false,
-                    bot: Box::new([]),
-                    owned: None,
-                    git: Box::new([]),
-                    web: None,
-                    read_only: false,
-                    number: GITHUB,
-                    kind: forge::Kind::GitHub,
-                    mode: forge::Mode::Connected,
-                    asked: false,
-                },
-            ],
-            false,
-        );
-        let client = open(&mut world, page);
-        let nodes = world.tree(client).nodes();
-        let banner = nodes.iter().position(|node| {
-            node.text.as_slice().iter().any(|run| run.text.as_ref() == b"Agents need an LLM account to run.")
-        });
-        assert!(banner.is_some(), "client/view.md 1 requires the accounts banner: {}", text(&world, client));
-        let strip = nodes.iter().position(|node| node.role == Role::Region && node.name.as_deref() == Some(b"Setup"));
-        assert!(strip.is_none(), "the setup strip is absent");
-        if let Some(strip) = strip {
-            assert!(banner.expect("banner exists") < strip, "accounts banner precedes setup strip");
-        }
-    }
-}
-
-#[test]
-fn failed_setup_flow_keeps_reason_and_offers_one_retry() {
-    let mut world = world();
-    connection(&mut world, OWNED, forge::Connection::SetUpFailed { why: FAILURE.into() });
-    let client = open(&mut world, at(OWNED));
-    no_flow_steps(&world, client);
-    assert!(text(&world, client).contains("Set up failed: preparing: fake disk full"));
-    press_pending(&mut world, client, b"Try again");
-    assert_eq!(world.front().set_ups().len(), ONE_SETUP);
-    assert!(node(&world, client, Role::Button, b"Try again").states.as_slice().contains(&State::Disabled));
-    answer_setup(&mut world, forge::SetUpAnswer::Refused(forge::SetUpRefusal::Busy));
-    follow(&mut world, client, vec![see(Role::Button, b"Try again")]);
-}
-
-#[test]
-fn a_forge_row_says_how_far_its_fetch_has_gone() {
-    let mut world = world();
-    connection(&mut world, OWNED, forge::Connection::SettingUp { step: Some(forge::SetUpStep::Fetch) });
-    let client = open(&mut world, Address::Forges);
-    for (progress, words) in [
-        (
-            forge::SetUpFetched { binary: forge::SetUpBinary::Forgejo, done: 42_000_000, total: Some(100_000_000) },
-            "Forge 1 · Forgejo · Setting up: fetching Forgejo · 42%",
-        ),
-        (
-            forge::SetUpFetched { binary: forge::SetUpBinary::Forgejo, done: 67_000_000, total: Some(100_000_000) },
-            "Forge 1 · Forgejo · Setting up: fetching Forgejo · 67%",
-        ),
-        (
-            forge::SetUpFetched { binary: forge::SetUpBinary::Runner, done: 8_000_000, total: Some(10_000_000) },
-            "Forge 1 · Forgejo · Setting up: fetching its runner · 80%",
-        ),
-        (
-            forge::SetUpFetched { binary: forge::SetUpBinary::Runner, done: 41_999_999, total: None },
-            "Forge 1 · Forgejo · Setting up: fetching its runner · 41 MB",
-        ),
-    ] {
-        fetched(&mut world, OWNED, progress);
-        pending(&mut world);
-        let row = node(&world, client, Role::Disclosure, b"Forgejo on this machine");
-        assert_eq!(row.description.as_deref(), Some(words.as_bytes()));
-    }
-    connection(&mut world, OWNED, forge::Connection::SettingUp { step: Some(forge::SetUpStep::Prepare) });
-    pending(&mut world);
-    let row = node(&world, client, Role::Disclosure, b"Forgejo on this machine");
-    assert_eq!(row.description.as_deref(), Some("Forge 1 · Forgejo · Setting up: preparing".as_bytes()));
 }
