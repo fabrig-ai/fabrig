@@ -35,7 +35,7 @@ impl D {
         tree.into_iter().map(|(path, content)| raw::File { path, content }).collect()
     }
 
-    /// Commit the merge of `base` into the tip of `branch` and push it.
+    /// Commit the merge of `base` into the tip of `branch` and push it where the run may push: the branch it is for.
     fn merge_into(
         &mut self,
         attempt: (skein_lib::Token, u64, u64),

@@ -129,7 +129,7 @@ impl D {
     /// again, and the forges start again.
     pub fn restart(&mut self) {
         self.world.restart_same();
-        crate::hello(&mut self.world, self.spend);
+        crate::hello(&mut self.world, self.spend, self.closing);
         self.run_until_quiet();
     }
 

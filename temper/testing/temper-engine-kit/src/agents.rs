@@ -105,6 +105,7 @@ impl D {
             match job.kind.0 {
                 forge_top::LAND_KIND => self.land(&job),
                 forge_top::MERGE_KIND => self.merge(&job),
+                forge_top::CLOSE_KIND => self.close_check(&job),
                 other => panic!("no script for the job of kind {other}"),
             }
         }
@@ -133,6 +134,10 @@ impl D {
     fn goal(&mut self, run: &engine::Assignment) {
         self.answer_questions(run);
         self.release_spent(run);
+        self.write_report(run);
+        if self.repair(run) {
+            return;
+        }
         let Some(changes) = self.agents.goals.get(&run.task).cloned() else {
             let files = self.files.get(&run.task).cloned().unwrap_or_default();
             if files.is_empty() {

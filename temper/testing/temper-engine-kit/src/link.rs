@@ -78,7 +78,7 @@ impl D {
         let row = Box::new(forge_top::Stored::Forge(record));
         self.world.store.seed(Box::new([Record::Forge { row }]), Box::new([]));
         self.world.restart_same();
-        crate::hello(&mut self.world, self.spend);
+        crate::hello(&mut self.world, self.spend, self.closing);
         self.run_until_quiet();
     }
 
