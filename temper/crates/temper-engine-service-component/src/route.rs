@@ -50,7 +50,9 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
             crate::setup::public::manifest(engine, forge, request, back);
         }
         root::Request::AdoptAccess { forge, request, owner, name, expected } => {
-            crate::setup::public::adopt_access(engine, forge, request, owner, name, expected);
+            let event =
+                temper_engine_domain_forge_setup::setup::Event::Access { forge, request, owner, name, expected };
+            crate::setup::coordinator::step(engine, event);
         }
         root::Request::WelcomeRepository { forge, request, installation, account, login } => {
             crate::setup::public::welcome_repository(engine, forge, request, installation, account, login);

@@ -261,12 +261,9 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
         super::making::done(engine, token, outcome);
         return;
     }
-    if kind == Kind::Access {
-        engine.setup.core.runs_mut().remove(&token);
-        super::public::accessed(engine, token, Ok(()));
-        return;
-    }
-    if engine.setup.core.owns(token) && (kind == Kind::Reachable || kind == Kind::Check || kind == Kind::LocalCreate) {
+    if engine.setup.core.owns(token)
+        && (kind == Kind::Reachable || kind == Kind::Check || kind == Kind::LocalCreate || kind == Kind::Access)
+    {
         super::coordinator::step(engine, Event::Done { run: token, outcome });
         return;
     }
@@ -356,20 +353,6 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
     }
     if run.kind == Kind::Making {
         super::making::stopped(engine, token, failure);
-        return;
-    }
-    if run.kind == Kind::Access {
-        let forge = run.forge;
-        let why = access_failure(failure.step, failure.why);
-        engine.setup.core.runs_mut().remove(&token);
-        engine.notes.push(crate::Note::ForgeSetupStopped {
-            number: forge,
-            why: crate::SetupStopped::Stopped {
-                plan: crate::SetupPlan::Adopt,
-                step: crate::SetupStep { stage: failure.step, why: failure.why },
-            },
-        });
-        super::public::accessed(engine, token, Err(why));
         return;
     }
     if run.kind == Kind::Reachable {
@@ -1321,31 +1304,4 @@ pub(super) fn writes_failed(engine: &mut crate::engine::Engine) {
     engine.setup.writes = Map::with_capacity(
         engine.setup.env.limits.runs.checked_add(engine.setup.env.limits.forges).expect("setup writes"),
     );
-}
-
-// temper/docs/design/protocol/setup/reconcile.md, 4: the step disambiguates missing and refused.
-fn access_failure(step: reconcile::Stage, why: reconcile::Why) -> domain::AdoptionRefusal {
-    use reconcile::{Stage, Why};
-    if step == Stage::Admin {
-        return domain::AdoptionRefusal::NoAccess;
-    }
-    match why {
-        Why::Missing if step == Stage::Repository => domain::AdoptionRefusal::NotFound,
-        Why::Refused(_) if step == Stage::Repository => domain::AdoptionRefusal::NoAccess,
-        Why::Down | Why::TimedOut => domain::AdoptionRefusal::Unreachable,
-        Why::Busy => domain::AdoptionRefusal::InFlight,
-        Why::Missing
-        | Why::Refused(_)
-        | Why::NotAdmin
-        | Why::BotIsAdmin
-        | Why::OtherUser
-        | Why::OtherApp
-        | Why::Unmarked
-        | Why::Unknown
-        | Why::Crowded
-        | Why::Unexpected
-        | Why::Taken
-        | Why::Empty
-        | Why::KeyForm => domain::AdoptionRefusal::InvalidAnswer,
-    }
 }

@@ -2114,7 +2114,11 @@ fn forget_drops_the_forge_from_host_and_lifecycle() {
         })
     );
     let held = Token::new(93);
-    engine.setup.public.insert(held, public::Caller::Access { forge: 1, request: Token::new(91) }).unwrap();
+    engine
+        .setup
+        .public
+        .insert(held, public::Caller::Reachable { forge: 1, request: Token::new(91), welcome: None })
+        .unwrap();
     engine.setup.core.links_mut().hold_install(Time::ZERO, held, 1).unwrap();
     forget(engine, 1);
     assert!(engine.setup.no_callers());

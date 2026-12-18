@@ -4,7 +4,7 @@
 use alloc::boxed::Box;
 use skein_forge_setup::reconcile::{Failure, Stage, Why};
 use skein_lib::{List, Secret, Writer};
-use temper_engine_domain_forge_vocabulary::{AdminStop, SetupStage};
+use temper_engine_domain_forge_vocabulary::{AdminStop, AdoptionRefusal, SetupStage};
 use temper_protocol_records::Item;
 
 /// The longest words a stop gives, the bot's login cut to fit.
@@ -115,5 +115,48 @@ pub const fn admin_stop(failure: &Failure) -> AdminStop {
         | Why::Empty
         | Why::TimedOut
         | Why::KeyForm => AdminStop::Other,
+    }
+}
+
+/// What a failed access check tells the person: the step disambiguates a repository that is missing from one that
+/// is refused.
+#[must_use]
+pub const fn access_failure(step: Stage, why: Why) -> AdoptionRefusal {
+    if let Stage::Admin = step {
+        return AdoptionRefusal::NoAccess;
+    }
+    match why {
+        Why::Missing if is_repository(step) => AdoptionRefusal::NotFound,
+        Why::Refused(_) if is_repository(step) => AdoptionRefusal::NoAccess,
+        Why::Down | Why::TimedOut => AdoptionRefusal::Unreachable,
+        Why::Busy => AdoptionRefusal::InFlight,
+        Why::Missing
+        | Why::Refused(_)
+        | Why::NotAdmin
+        | Why::BotIsAdmin
+        | Why::OtherUser
+        | Why::OtherApp
+        | Why::Unmarked
+        | Why::Unknown
+        | Why::Crowded
+        | Why::Unexpected
+        | Why::Taken
+        | Why::Empty
+        | Why::KeyForm => AdoptionRefusal::InvalidAnswer,
+    }
+}
+
+const fn is_repository(step: Stage) -> bool {
+    match step {
+        Stage::Repository => true,
+        Stage::Admin
+        | Stage::Person
+        | Stage::Bot
+        | Stage::Token
+        | Stage::Org
+        | Stage::File
+        | Stage::App
+        | Stage::Installation
+        | Stage::State => false,
     }
 }

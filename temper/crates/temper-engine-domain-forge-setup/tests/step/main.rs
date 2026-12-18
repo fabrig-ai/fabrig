@@ -2,6 +2,8 @@
 extern crate alloc;
 
 #[cfg(test)]
+mod access;
+#[cfg(test)]
 mod admin;
 #[cfg(test)]
 mod forgejo;

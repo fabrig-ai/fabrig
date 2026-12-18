@@ -25,6 +25,19 @@ const TURN_NANOS: u64 = Duration::from_millis(1).as_nanos();
 // The shared host settles within 20,000 turns; no real time passes.
 const TURNS: u32 = 20_000;
 
+/// A person's adoption asks for the bot's access, as the root's `AdoptAccess` does.
+fn adopt_access(
+    engine: &mut crate::engine::Engine,
+    forge: u16,
+    request: Token,
+    owner: Box<[u8]>,
+    name: Box<[u8]>,
+    expected: Option<core::num::NonZeroU64>,
+) {
+    let event = Event::Access { forge, request, owner, name, expected };
+    coordinator::step(engine, event);
+}
+
 fn config() -> fixtures::ConfiguredEngine {
     let mut config = local_config(true, false);
     let entry = &mut config.setup[0];
@@ -1086,7 +1099,7 @@ fn a_managed_forge_reopened_from_its_record_keeps_its_first_repository_provider_
 fn an_adoption_without_admin_repository_scope_refuses_and_names_its_step() {
     let mut service = access_service(false);
     let engine = service.engine.as_mut().unwrap();
-    public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
+    adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
     let run = access_plan(&mut service, b"closed");
     assert_eq!(Plays::read(&mut service, run, I::AdminToken).unwrap().expose(), ADMIN);
     // A token without the repository scope stops the plan at its repository (skein/tests/forge/setup's access story
@@ -1116,14 +1129,7 @@ fn a_second_access_is_in_flight_and_can_retry_after_the_first_plan() {
     let mut service = access_service(false);
     let engine = service.engine.as_mut().unwrap();
     for request in [70, 71] {
-        public::adopt_access(
-            engine,
-            1,
-            Token::new(request),
-            b"other".as_slice().into(),
-            b"closed".as_slice().into(),
-            None,
-        );
+        adopt_access(engine, 1, Token::new(request), b"other".as_slice().into(), b"closed".as_slice().into(), None);
     }
     assert!(access_answered(engine, Some(Token::new(71)), domain::AdoptionRefusal::InFlight));
     let run = access_plan(&mut service, b"closed");
@@ -1207,7 +1213,7 @@ fn each_access_stop_answers_by_its_step_and_names_adopt() {
     for (step, why, expected) in cases {
         let engine = service.engine.as_mut().unwrap();
         while engine.notes.pop().is_some() {}
-        public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
+        adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
         let run = *engine.setup.core.runs().first().unwrap().0;
         lifecycle::stopped(
             engine,
@@ -1244,7 +1250,7 @@ fn access_local_ends_and_full_entrances_answer_without_leaving_a_caller() {
         (b"forge ended", domain::AdoptionRefusal::Unreachable),
     ] {
         let engine = service.engine.as_mut().unwrap();
-        public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
+        adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
         let run = *engine.setup.core.runs().first().unwrap().0;
         lifecycle::refused(engine, run, 1, reason.into());
         assert!(engine.setup.core.runs().is_empty() && engine.setup.no_callers());
@@ -1254,24 +1260,16 @@ fn access_local_ends_and_full_entrances_answer_without_leaving_a_caller() {
     for public_full in [false, true] {
         let engine = service.engine.as_mut().unwrap();
         if public_full {
-            for number in 0..engine.setup.public.capacity() {
-                engine
-                    .setup
-                    .public
-                    .insert(
-                        Token::new(u64::from(number)),
-                        public::Caller::Reachable { forge: 1, request: Token::new(0), welcome: None },
-                    )
-                    .unwrap();
-            }
+            // The coordinator's callers hold no room for another.
+            engine.setup.core.limit_callers(0);
         } else {
             engine.setup.env.limits.runs = 0;
         }
-        public::adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
+        adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
         assert!(access_answered(engine, None, domain::AdoptionRefusal::InFlight));
         while engine.events.pop().is_some() {}
         engine.setup.env.limits.runs = 4;
-        engine.setup.public = Map::with_capacity(engine.setup.public.capacity());
+        engine.setup.core.limit_callers(4);
     }
 }
 

@@ -6,7 +6,7 @@ use skein_forge_setup::host::{File, Plan};
 use skein_forge_setup::plan::{Failure, Outcome, Stage, Why};
 use skein_lib::Token;
 use temper_engine_domain_forge_setup::runs::Kind;
-use temper_engine_domain_forge_setup::setup::{Event, Facts, Note, Request, Setup};
+use temper_engine_domain_forge_setup::setup::{Event, Facts, Note, Plan as Stopped, Request, Setup};
 use temper_engine_domain_forge_vocabulary as vocabulary;
 use temper_engine_domain_forge_vocabulary::{AdminStop, ConnectAnswer, CreateStep, ForgeRefusal, SetupStage};
 use temper_protocol_records::Item;
@@ -140,8 +140,12 @@ fn a_create_stop_tells_the_first_repository_failed_notes_it_and_gives_the_bounde
     let vocabulary::Event::FirstFailed { forge: FORGE, step: CreateStep::Org } = failed.as_ref() else {
         panic!("the org step failed: {out:?}")
     };
-    let Some(Request::Note(Note::ForgeSetupStopped { number: FORGE, stage: Stage::Org, why: Why::Refused(403) })) =
-        out.get(1)
+    let Some(Request::Note(Note::ForgeSetupStopped {
+        number: FORGE,
+        plan: Stopped::Create,
+        stage: Stage::Org,
+        why: Why::Refused(403),
+    })) = out.get(1)
     else {
         panic!("the Create stop is noted: {out:?}")
     };
