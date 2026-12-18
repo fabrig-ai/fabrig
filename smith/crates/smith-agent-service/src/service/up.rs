@@ -1,6 +1,6 @@
 //! Upward passes from IO completions through components to the domain.
 //! Queued terminals and observations stay in the service; these passes never
-//! choose a domain outcome. Contract: smith/docs/design/protocol/agent.md, sections 4–6.
+//! choose a domain outcome.
 
 use super::down::drain_facts;
 use super::routing::route_io_event;

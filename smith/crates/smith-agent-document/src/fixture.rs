@@ -1,4 +1,4 @@
-//! Step-test fixtures (smith/docs/design/testing.md, section 7).
+//! Step-test fixtures.
 //! The standard product quantities shared by fixed and drawn startup stories.
 
 /// The standard product startup document for fixed and drawn configuration stories.

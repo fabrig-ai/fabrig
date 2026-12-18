@@ -1,7 +1,6 @@
 //! Declared deployment and model quantities retained at startup. This module
 //! knows no transport destinations or derived byte limits. `standard` supplies
 //! the standard deployment bundle; the service composes derivation separately.
-//! Contracts: smith/docs/design/protocol/limits.md, section 2; smith/docs/design/protocol/agent.md, section 4.
 
 use alloc::boxed::Box;
 use skein_lib::Duration;
@@ -100,7 +99,7 @@ pub struct Policy {
     pub exit_grace: Duration,
     /// Lead before access-token expiry at which the local host refreshes a sign-in record.
     pub refresh_lead: Duration,
-    /// Longest hold before projecting live bytes (smith/docs/design/protocol/limits.md 2.3).
+    /// Longest hold before projecting live bytes.
     pub live_interval: Duration,
 }
 
@@ -149,7 +148,7 @@ pub struct Configuration {
     pub endpoints: Box<[Endpoint]>,
 }
 
-/// The standard deployment and policy values of smith/docs/design/shell/settings.md, sections 2.3 and 2.5.
+/// The standard deployment and policy values.
 #[must_use]
 pub const fn standard() -> Profile {
     Profile {

@@ -1,6 +1,6 @@
 //! Scenario configuration and observations of Skein's independent LLM peer.
 //! Only real macOS peers reach the table of listeners held until adoption.
-//! The peer owns byte routing and its script. Contract: smith/docs/design/testing.md, sections 4 and 5.
+//! The peer owns byte routing and its script.
 use skein_fake_llm_domain::{self as domain, api};
 use skein_fake_llm_protocol::{documents, provider};
 use skein_fake_peers::{Limits, Transport, llm};

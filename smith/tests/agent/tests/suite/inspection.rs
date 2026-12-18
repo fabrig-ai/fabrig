@@ -1,4 +1,4 @@
-//! Smith's side of the host-call relation (smith/docs/design/testing.md, 6).
+//! Smith's side of the host-call relation.
 
 use skein_world::inspect::{Inspection, Moment, Related, check_tables, check_waits};
 use smith_agent_world::{Job, Settings, World};

@@ -1,4 +1,4 @@
-//! Check deadlines and root closure (domain/host.md, section 8).
+//! Check deadlines and root closure.
 use super::{Box, Checks, Queue, Time, kernel, local};
 
 impl Checks {

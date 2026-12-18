@@ -1,4 +1,4 @@
-//! Optional owner captures (smith/docs/design/protocol/agent.status.md).
+//! Optional owner captures.
 //! Keeps selected charter facts and rendered inputs, never grants or environments.
 //! `keep_dumps` enables capture; `pop_dump` drains starts, requests, then programs.
 

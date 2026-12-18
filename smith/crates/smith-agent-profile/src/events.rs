@@ -1,4 +1,4 @@
-//! Event bounds derived from configuration (smith/docs/design/protocol/events.md, sections 4–5).
+//! Event bounds derived from configuration.
 
 use skein_lib::Duration;
 use smith_protocol_events::sinks::{Capture, SinkLimits};

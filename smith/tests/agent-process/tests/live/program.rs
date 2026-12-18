@@ -1,5 +1,4 @@
-//! Opt-in checks of the real program's contracts (smith/docs/design/protocol/programs.md, 8;
-//! smith/docs/design/protocol/programs-claude-code.md, 1.3 and 1.7).
+//! Opt-in checks of the real program's contracts.
 use skein_lib::Duration;
 use skein_world::{Deadline, Expired};
 use std::{

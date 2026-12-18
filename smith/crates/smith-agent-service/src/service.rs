@@ -3,7 +3,6 @@
 //! The host effects face retains lower components without a root or channel.
 //! Both keep a file driver and queues for their requests and terminals. It never
 //! chooses a domain outcome or interprets a bearer token.
-//! Contract: smith/docs/design/protocol/agent.md, sections 4–6; smith/docs/design/protocol/README.md, section 6.
 
 use alloc::boxed::Box;
 
@@ -264,8 +263,7 @@ impl Service {
         }
     }
 
-    /// One destination IO gave up, and why, for the shell's operator line
-    /// (smith/docs/design/protocol/events.md, section 5.2).
+    /// One destination IO gave up, and why, for the shell's operator line.
     pub fn pop_given_up(&mut self) -> Option<smith_protocol_events::sinks::GivenUp> {
         match &mut self.stages.events {
             Some(events) => events.sinks().pop_given_up(),

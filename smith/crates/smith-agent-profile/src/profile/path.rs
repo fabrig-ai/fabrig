@@ -1,7 +1,6 @@
 //! Endpoint derivation keeps native limits and the shared history minima.
 //! It knows only numeric declarations, never credentials or transport addresses.
 //! `client` derives one endpoint; `path` composes their receiving maxima.
-//! Contract: smith/docs/design/protocol/limits-derivation.md, sections 1.1 and 1.2.
 
 use skein_llm::{self as shared, client};
 
@@ -77,10 +76,9 @@ fn declarations(profile: &Profile, endpoint: &Endpoint) -> Result<shared::Declar
 }
 
 // The native declaration bounds complete unescaped arguments, whereas the
-// deployment declares a content piece. Rule 2 of smith/docs/design/protocol/limits-derivation.md, section 1:
-// content and the longest path each expand by ESCAPE; fixed Write keys and
-// punctuation need room too. Round their bytes upward into the native declaration
-// so its existing checked escape factor covers the entire compact call.
+// deployment declares a content piece. Content and the longest path each expand
+// by ESCAPE; fixed Write keys and punctuation need room too. Round their bytes
+// upward into the native declaration so its existing checked escape factor covers the entire compact call.
 fn call_payload(profile: &Profile) -> Result<u32, Refusal> {
     let refusal = Refusal::Derived { limit: LimitName::deployment(Layer::Llm, "input") };
     let path = super::derive_tools(profile)?.path_bytes;

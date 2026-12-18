@@ -1,4 +1,4 @@
-//! Small local receiving limits and typed chat setup (domain/host.md, sections 6 and 8).
+//! Small local receiving limits and typed chat setup.
 //! The caller supplies the native agent profile; the preset owns only local policy bounds.
 use crate::{Config, Contract, Limits};
 use alloc::boxed::Box;

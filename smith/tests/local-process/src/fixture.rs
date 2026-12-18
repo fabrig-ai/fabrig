@@ -1,4 +1,4 @@
-//! Shared story frames for the local process worlds (testing-tiers.md, section 1).
+//! Shared story frames for the local process worlds.
 
 use crate::Placement;
 

@@ -1,4 +1,4 @@
-//! Counting-allocator driver for agent memory contracts (smith/docs/design/protocol/limits.md, sections 5 and 11).
+//! Counting-allocator driver for agent memory contracts.
 //! Containers are allocated before the meter; every entry point drains output and reclaims.
 
 use crate::TIGHT;

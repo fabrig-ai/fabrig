@@ -1,4 +1,4 @@
-//! Product startup and the selected local composition (shell/commands.md and shell/README.md, section 5).
+//! Product startup and the selected local composition.
 //! Resolution owns model/account selection; the shell opens named resources and
 //! carries one kernel from the stdin phase into the local host's run.
 use crate::{

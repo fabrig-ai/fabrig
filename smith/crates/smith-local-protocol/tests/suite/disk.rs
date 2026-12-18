@@ -1,5 +1,4 @@
 //! The real-directory Store/FileIo adapter for the fresh-journal recovery test.
-//! smith/docs/design/testing-tiers.md, 5.
 
 use skein_io::file_layer::step::down_until;
 use skein_io::{

@@ -1,4 +1,4 @@
-//! The child's token and settlement evidence (domain/host.md, sections 6 and 9).
+//! The child's token and settlement evidence.
 //! A token is held only between Started and Gone; a failure survives Gone.
 use crate::AgentFailure;
 use core::mem::replace;

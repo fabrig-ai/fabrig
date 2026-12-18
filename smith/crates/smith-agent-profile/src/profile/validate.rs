@@ -1,7 +1,6 @@
 //! The startup comparisons that use declared numbers and composed machine
 //! limits. No wire destinations or environment names are known here.
 //! `declarations` and `machine` return the first failed relationship.
-//! Contract: smith/docs/design/protocol/limits.md, section 4.
 
 use core::mem::size_of;
 
@@ -61,7 +60,6 @@ pub fn declarations(profile: &Profile, configuration: &Configuration) -> Result<
 }
 
 /// Refuse missing endpoint declarations before their bounds are derived.
-/// Contract: smith/docs/design/protocol/agent.md, section 4.
 pub fn configured_endpoints(configuration: &Configuration) -> Result<(), Refusal> {
     if configuration.endpoints.is_empty() {
         return Err(Refusal::Field { limit: LimitName::deployment(Layer::Declared, "endpoints") });
@@ -69,7 +67,6 @@ pub fn configured_endpoints(configuration: &Configuration) -> Result<(), Refusal
     Ok(())
 }
 
-// Contract: smith/docs/design/protocol/limits.md, section 4, `deadlines`.
 fn policy_deadlines(profile: &Profile) -> Result<(), Refusal> {
     let policy = profile.policy;
     let values = [

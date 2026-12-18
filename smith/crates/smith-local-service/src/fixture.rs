@@ -1,4 +1,4 @@
-//! Small local composition edges (protocol/limits-derivation.md, section 1.8).
+//! Small local composition edges.
 //! The caller supplies the native layers' receiving profiles.
 use crate::{Limits, ProcessLimits};
 

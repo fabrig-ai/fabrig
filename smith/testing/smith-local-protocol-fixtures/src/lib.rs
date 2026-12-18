@@ -1,5 +1,5 @@
-//! Small protocol receiving profiles (protocol/host.md, section 5).
-//! Shared fixtures (smith/docs/design/testing.md, section 7).
+//! Small protocol receiving profiles.
+//! Shared fixtures.
 
 #![forbid(unsafe_code)]
 

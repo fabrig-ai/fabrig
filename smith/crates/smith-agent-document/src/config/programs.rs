@@ -1,4 +1,4 @@
-//! Program declarations and endpoint bindings (smith/docs/design/protocol/agent.md, section 4).
+//! Program declarations and endpoint bindings.
 //! Keeps launch choices and adapter names only; it never opens or runs a program.
 
 use std::{
@@ -11,14 +11,14 @@ use smith_agent_profile::profile::{Layer, LimitName, Per, Refusal};
 
 use super::{ConfigurationRefusal, Endpoint};
 
-/// A program the agent may run as a backend (smith/docs/design/protocol/agent.md, section 4).
+/// A program the agent may run as a backend.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ProgramName {
     /// Claude Code, selected by the configuration for program sources.
     ClaudeCode,
 }
 
-/// A program's launch choices and directory of source configurations (smith/docs/design/protocol/programs.md, 4.2, and smith/docs/design/protocol/programs-claude-code.md, 1.1).
+/// A program's launch choices and directory of source configurations.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Program {
     pub path: PathBuf,

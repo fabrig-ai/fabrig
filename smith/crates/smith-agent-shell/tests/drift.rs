@@ -1,4 +1,4 @@
-//! This crate's generated translations (skein/docs/design/data/codec/README.md, 2).
+//! This crate's generated translations.
 
 #[cfg(test)]
 mod drift {

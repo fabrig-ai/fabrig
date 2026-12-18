@@ -1,4 +1,4 @@
-//! Per-chat layout marker (domain/host.md, section 8; protocol/host.md, 5.3).
+//! Per-chat layout marker.
 //! `layouts` computes fingerprints from embedded texts for the store to retain.
 //! `file` and `check` reuse that value; no schema parser is retained.
 use crate::local_store_v1::Record;

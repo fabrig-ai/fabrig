@@ -1,4 +1,4 @@
-//! Declared room and credential children for burst rows (smith/docs/design/domain/run.md, 5.3).
+//! Declared room and credential children for burst rows.
 use super::Case;
 use skein_lib::{Duration, List};
 
