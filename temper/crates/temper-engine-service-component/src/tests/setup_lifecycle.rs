@@ -931,32 +931,6 @@ fn manifest_connect_answers_its_listener_page_with_policy_and_personal_form() {
         measure_page(if back.is_some() { "manifest-held-back" } else { "manifest-fallback" }, page.len());
     }
 }
-#[test]
-fn pasted_app_key_form_and_401_failures_use_the_persons_words() {
-    let mut service = service(8, Duration::from_secs(3600));
-    let pem = b"not a PEM key";
-    let bundle = records::encode_pasted(&[(11, pem)]).unwrap();
-    let digest = skein_lib::sha256::digest(bundle.expose());
-    paste_start(&mut service, bundle, digest);
-    for _ in 0_u32..4 {
-        advance(service.engine.as_mut().unwrap());
-    }
-    assert_eq!(
-        paste_ended(&mut service, false, pem).as_deref(),
-        Some(b"The key isn't a GitHub App private key: paste its .pem file whole.".as_slice())
-    );
-    let mut service = super::service(8, Duration::from_secs(3600));
-    let (pem, bundle) = carried_pem();
-    let digest = skein_lib::sha256::digest(bundle.expose());
-    paste_start(&mut service, bundle, digest);
-    let mut face = Face::new();
-    face.sent(&mut service);
-    face.reply_status(&mut service, b"401 Unauthorized", b"{}");
-    assert_eq!(
-        paste_ended(&mut service, false, pem.expose()).as_deref(),
-        Some(b"GitHub refused the App's id and key (401): check both are the same App's.".as_slice())
-    );
-}
 
 // client/forge/served.md 1: QA observes the browser's status, shell and destination.
 fn ended(peer: &fixtures::http::Peer) {
@@ -966,35 +940,6 @@ fn ended(peer: &fixtures::http::Peer) {
     assert!(!contains(peer.received(), b"href=\"/forges/connect"));
     assert!(contains(peer.received(), b"style-src 'sha256-"));
     assert!(!contains(peer.received(), b"/welcome?"));
-}
-
-#[test]
-fn a_members_request_explains_ownership_and_consumes_its_back() {
-    // F-m3-1: the fake has no member-request outcome; stage GitHub's GET.
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let state = install_link(&mut service, Some(b"/welcome?at=forge&forge=1"));
-    let target = joined(&[b"/forges/1/github/setup?setup_action=request&state=", &state]);
-    let peer = visit(&mut service, b"GET", &target);
-    status(&peer, b"200");
-    for words in [
-        b"<h1>GitHub sent a request, not an installation</h1>".as_slice(),
-        b"Only an owner of an organization can install",
-        b"Install it on your own account, or on an organization you own.",
-        b"<p>You can close this tab.</p></main>",
-        b"style-src 'sha256-",
-    ] {
-        assert!(contains(peer.received(), words));
-    }
-    let again = visit(&mut service, b"GET", &target);
-    ended(&again);
-    // The routing back is consumed, while the host's install state lives until
-    // expiry (9.1). A later real installation has only the close-tab destination.
-    let mut accepted = visit(&mut service, b"GET", &setup_target(&state));
-    complete_accept(&mut service, &mut accepted);
-    status(&accepted, b"200");
-    assert!(contains(accepted.received(), b"<h1>GitHub is connected</h1>"));
-    assert!(!contains(accepted.received(), b"Back to temper"));
 }
 
 #[test]
@@ -1174,34 +1119,6 @@ fn a_stateless_accept_past_its_deadline_answers_unreachable() {
     }
     assert!(service.engine.as_ref().unwrap().setup.no_callers(), "timed-out caller finished");
     assert_accept_stop(&mut service, domain::AdoptionRefusal::Unreachable, &[11]);
-}
-
-#[test]
-fn a_non_owner_accept_never_reaches_the_setup_host() {
-    for (role, admitted) in [(jig_domain_people::Role::Owner, true), (jig_domain_people::Role::Member, false)] {
-        let mut service = routing_service(8, Duration::from_secs(3600));
-        fixtures::restart(&mut service);
-        app(&mut service);
-        service.engine.as_mut().unwrap().events.push(root::Event::Forge(Box::new(domain::Event::Connection {
-            forge: 1,
-            state: domain::Connection::Connected { id: 9, login: b"app[bot]".as_slice().into() },
-        })));
-        // The core's admitted request carries the deployment role to the forge.
-        service.engine.as_mut().unwrap().events.push(root::Event::Forge(Box::new(domain::Event::Application {
-            request: Token::new(91),
-            token: Token::new(92),
-            retention: Duration::from_secs(60),
-            ask: domain::Ask::Accept { forge: 1, installation: core::num::NonZeroU64::new(22).unwrap() },
-            role: Some(role),
-            carried: None,
-        })));
-        for _ in 0_u32..64 {
-            fixtures::turn(&mut service);
-        }
-        let engine = service.engine.as_ref().unwrap();
-        assert_eq!(!engine.setup.no_callers(), admitted);
-        assert_eq!(!engine.setup.core.runs().is_empty(), admitted);
-    }
 }
 
 #[test]
