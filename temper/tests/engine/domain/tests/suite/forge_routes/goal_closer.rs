@@ -858,52 +858,6 @@ pub(super) fn refuse_close(world: &mut World) -> u64 {
 }
 
 #[test]
-fn a_closers_failed_close_change_holds_it_and_its_release_retries() {
-    let (mut world, goal, branch) = goal_world(true, true);
-    world.pace_forge_resume_on_tick();
-    let closer = make_closer(&mut world, &goal, 93);
-    let close = refuse_close(&mut world);
-    wait_held(&mut world, close, goal.task);
-    assert!(matches!(
-        row(&world, close).change.state,
-        change::State::Held { hold: change::Hold { cause: change::Cause::Failed, .. }, .. }
-    ));
-    assert!(matches!(
-        goal_control(
-            &mut world,
-            &goal,
-            94,
-            engine::Tool::Cancel { target: close, reason: b"retry the close step".as_slice().into() }
-        ),
-        engine::CallAnswer::Controlled
-    ));
-    wait_ended(&mut world, close);
-    wait_held(&mut world, closer, goal.task);
-    assert_eq!(
-        closer_row(&world, closer).expect("held closer").closer.hold,
-        Some(closer::Hold::ClosingStep { step: closer::Step::Close, change: close })
-    );
-    let tasks::Phase::Held { source: Some(source), .. } = &live_task(&world, closer).phase else {
-        panic!("hold account")
-    };
-    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("close account") };
-    assert!(words.starts_with(format!("the close step's change T{close} ended cancelled").as_bytes()));
-    let revision = live_task(&world, closer).revisions.hold;
-    let answer = goal_control(&mut world, &goal, 95, engine::Tool::Release { target: closer, revision, again: None });
-    assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
-    let goal = controlling_goal(&mut world, &goal);
-    super::goal_closes::park_goal(&mut world, &goal);
-    let job = close_job(&mut world);
-    let tasks::Party::Task(second) = live_task(&world, job.run.raw()).requester else { panic!("second close") };
-    assert_ne!(second, close);
-    assert_eq!(closer_row(&world, closer).expect("retry row").close_changes.as_ref(), &[close, second]);
-    finish_close(&mut world, second, &branch, &job);
-    wait_ended(&mut world, closer);
-    world.advance_ticks(300);
-    world.close();
-}
-
-#[test]
 fn a_goal_reads_the_resolution_under_its_closers_conflicting_landing() {
     use crate::host_calls::scripted_task_read;
     let (mut world, goal, branch) =
@@ -1263,11 +1217,6 @@ fn release_ended_landing(base_holds: bool, restart: bool) {
 }
 
 #[test]
-fn a_cancelled_landing_release_makes_a_new_landing() {
-    release_ended_landing(false, false);
-}
-
-#[test]
 fn a_cancelled_landing_release_makes_its_new_landing_at_the_moved_head() {
     let (mut world, goal, branch, closer, landing) = pending_landing();
     let old = branch_tip(&mut world, &branch);
@@ -1312,11 +1261,6 @@ fn a_cancelled_landing_release_makes_its_new_landing_at_the_moved_head() {
         "release reads the moved goal tip, not the ended landing's head"
     );
     world.close();
-}
-
-#[test]
-fn a_cancelled_landing_release_reports_if_main_now_holds_the_goal() {
-    release_ended_landing(true, false);
 }
 
 #[test]

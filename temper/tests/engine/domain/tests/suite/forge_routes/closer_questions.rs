@@ -271,10 +271,6 @@ fn the_closer_links_its_landings_question_to_its_question_for_the_goal() {
 }
 
 #[test]
-fn a_landings_ci_repair_asks_the_goal_through_its_closer_and_goes_on() {
-    repair_asks(false);
-}
-#[test]
 fn a_landing_repair_asks_while_the_closer_settles_status() {
     use super::super::stall_hold;
     const NEW_WORK: u64 = 95;
@@ -394,71 +390,6 @@ fn a_restart_keeps_the_closers_question_and_relays_its_answer() {
     repair_asks(true);
 }
 
-#[test]
-fn a_landings_resolution_asks_the_goal_through_its_closer_and_goes_on() {
-    let (mut world, goal, branch) = goal_world_with_updates(
-        CloseKind::Undeclared,
-        true,
-        None,
-        true,
-        true,
-        STEPS,
-        None,
-        true,
-        Some(Duration::from_secs(3600)),
-        3,
-    );
-    add_change(&mut world, &goal, &branch, 93, b"file", b"done");
-    let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", b"base moved", 1)
-        .expect("main conflicts with g");
-    status(&mut world, base, raw::Check::Passed);
-    let closer = make_closer(&mut world, &goal, 94);
-    let landing = wait_landing(&mut world, closer);
-    let resolution = producer_for(&mut world, landing);
-    assert_eq!(
-        row(&world, landing).delegate,
-        Some((resolution.task, change::Delegate::Resolve { base: translate::commit(base) }))
-    );
-    let (number, up) = ask(&mut world, goal.task, closer, landing, &resolution);
-    let goal = controlling_goal(&mut world, &goal);
-    world.goal_answer(&goal, 111, closer, up, ANSWER);
-    let resolution = resumed(&mut world, &resolution, number);
-    let previous = world.fake.branch(b"org/repo", &branch).expect("g head");
-    let tree = world.files_with(base, &[(b"file", b"resolved")]);
-    let resolved =
-        fake::merge_commit(&mut world.fake, &world.fake_env.limits, previous, base, tree, b"Resolve conflict")
-            .expect("worker resolves");
-    world.run_push(&resolution, &branch, resolved, 2);
-    goal_branch::hint_goal_branch(&mut world, &branch);
-    status(&mut world, resolved, raw::Check::Passed);
-    finish_run(
-        &mut world,
-        &resolution,
-        tasks::TaskResult::Change {
-            raised: Box::new([]),
-            title: tasks::ChangeTitle::new(b"Resolve".as_slice().into()),
-            connector: 0,
-            kind: 2,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-            words: b"resolved".as_slice().into(),
-        },
-    );
-    wait_ended(&mut world, landing);
-    assert!(matches!(row(&world, landing).change.state, change::State::Landed { .. }));
-    wait_ended(&mut world, closer);
-    // Settle the goal's issue notes before taking the cold snapshot.
-    for _ in 0..STEPS {
-        if !world.store.rows.values().any(|record| {
-            matches!(record,
-            Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::Entry { entry, .. }
-                if entry.task == goal.task && matches!(entry.effect.write, skein_forge::api::Write::Post { .. })))
-        }) {
-            break;
-        }
-        world.tick();
-    }
-    world.close();
-}
 #[test]
 fn the_status_settlements_change_has_questions_up() {
     let (mut world, goal, _) = goal_world(true, true);

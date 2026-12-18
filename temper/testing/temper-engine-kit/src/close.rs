@@ -5,7 +5,7 @@ use jig_domain_host as host;
 use jig_domain_link::JobBound;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
-use skein_fake_forge_domain as fake;
+use skein_fake_forge_domain::{self as fake, api as raw};
 use std::fmt::Write as _;
 use temper_engine_domain as engine;
 use temper_engine_forge_world::translate;
@@ -58,6 +58,18 @@ impl D {
     /// the repair, then goes on.
     pub fn goal_repairs_and_releases(&mut self, goal: u64, path: &str, bytes: &str) {
         self.repairs.insert(goal, (path.to_owned(), bytes.to_owned(), true));
+    }
+
+    /// The owner moves main to the tip of this branch of the home repository: main holds the work the branch has.
+    pub fn main_takes(&mut self, branch: &str) {
+        let head = self.world.fake.branch(b"org/repo", branch.as_bytes()).expect("the branch to take");
+        let old = self.world.fake.branch(b"org/repo", b"main").expect("main");
+        let push = raw::Git::Push { branch: b"main".as_slice().into(), commit: head, expected: Some(old) };
+        assert_eq!(
+            self.world.external(crate::palette::OWNER, raw::Op::Git(push)),
+            raw::Answer::Pushed(raw::Pushed::Pushed),
+            "the owner moves main to the branch's tip"
+        );
     }
 
     /// The goal heard a held task's escalation and was told to repair: start the repair's change, release the held
