@@ -4,12 +4,13 @@
     clippy::disallowed_methods,
     reason = "ordinary tests inspect semantic subtrees and authentic document rows"
 )]
-use super::fixtures as f;
-use crate::look;
+use super::pages::{browser_page_view, page_view};
 use jig_client::{Down, Readable, UnlinkedRequest, contract as c};
 use skein_lib::{List, Queue, Token};
 use skein_ui::{Node, Role, State, Tree};
 use temper_client_domain::{self as d, Address};
+use temper_client_view::look;
+use temper_client_view_kit as f;
 
 fn drive(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
     let mut out = Queue::uncapped();
@@ -172,7 +173,7 @@ fn limits_census_describes_keyspaces_in_row_order() {
         ])),
     }));
     let (root, _) = limits_with(doc);
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
+    for view in [page_view(&root), browser_page_view(&root)] {
         let tree = view.tree();
         named(tree, Role::Heading { level: 2 }, "What the store holds");
         named(tree, Role::Paragraph, "As of commit 812; writes since commit 640, the store's last snapshot.");
@@ -215,13 +216,13 @@ fn limits_census_is_optional_and_hidden_without_role() {
             doc.census = Some(Box::new(c::StoreCensus { commit: 812, since: 640, keyspaces: List::with_capacity(0) }));
         }
         let (mut root, me_watch) = limits_with(doc);
-        for view in [f::page_view(&root), f::browser_page_view(&root)] {
+        for view in [page_view(&root), browser_page_view(&root)] {
             assert_eq!(census_section(view.tree()).is_some(), present);
         }
         let mut me = root.pages().me(root.client()).unwrap().clone();
         me.deployment_role = None;
         deliver(&mut root, me_watch, c::Delivery::Me(Box::new(me)));
-        for view in [f::page_view(&root), f::browser_page_view(&root)] {
+        for view in [page_view(&root), browser_page_view(&root)] {
             let tree = view.tree();
             named(tree, Role::Paragraph, "Limits are seen by the deployment’s owners.");
             assert!(census_section(tree).is_none());
@@ -243,7 +244,7 @@ fn limits_census_saturates_counts_and_sizes() {
         keyspaces: List::from_boxed(Box::new([census_keyspace(&[], "", 0, 0, &[]), row])),
     }));
     let (root, _) = limits_with(doc);
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
+    for view in [page_view(&root), browser_page_view(&root)] {
         check_census_lines(
             view.tree(),
             &[
@@ -359,7 +360,7 @@ fn deployment_pages_keep_their_read_states() {
                 deliver(&mut root, me_watch, c::Delivery::Me(Box::new(me)));
             }
         }
-        for view in [f::page_view(&root), f::browser_page_view(&root)] {
+        for view in [page_view(&root), browser_page_view(&root)] {
             let tree = view.tree();
             check(tree, case);
         }

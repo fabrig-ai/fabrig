@@ -3,12 +3,14 @@ pub use temper_fixtures::client_documents as documents;
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
 mod admin;
+mod adoption_again;
 mod approvals;
 mod approve;
 mod asked;
 mod copy;
 mod decided;
 mod deployment;
+mod dismissal_answers;
 mod dismissed;
 mod playground;
 mod told;
@@ -16,6 +18,8 @@ mod trials;
 mod unreleased;
 
 pub(crate) mod fixtures;
+mod forge_address;
+mod forge_edges;
 mod forge_ways;
 mod forges;
 mod form;

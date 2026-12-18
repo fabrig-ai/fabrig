@@ -1590,3 +1590,22 @@ pub(crate) fn using_text(root: &d::Domain) -> String {
         text.strip_prefix("Using ").unwrap_or(text).to_owned()
     }
 }
+
+#[test]
+fn the_accounts_banner_stays_without_the_setup_strip() {
+    for page in [
+        Address::Home { project: fixtures::PROJECT },
+        Address::Settings { project: fixtures::PROJECT },
+        Address::Chats { filter: d::ChatsFilter::All },
+        Address::Inbox { filter: d::address::Filter::ALL },
+        Address::Adopt { project: fixtures::PROJECT },
+        Address::Forges,
+        Address::ConnectForge { forge: None },
+    ] {
+        let (mut root, _) = banner(Some(false));
+        fixtures::root_event(&mut root, d::Event::Went { place: d::Place::Address(page.clone()) });
+        let view = fixtures::page_view(&root);
+        assert!(text(&root).contains("Agents need an LLM account to run."), "{page:?}");
+        assert!(fixtures::find(view.tree(), Role::Region, b"Setup").is_none(), "{page:?}: the setup strip is absent");
+    }
+}

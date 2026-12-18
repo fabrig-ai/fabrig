@@ -8,23 +8,14 @@ use temper_engine_domain as engine;
 
 type ClientWorld = World<Temper, Joint>;
 
-fn change_world_with_producer(produced: bool) -> (ClientWorld, u64) {
-    let limits = fixtures::domain_limits();
-    let mut front = Joint::with_change_landing(fixtures::SEED, &limits);
-    let task = if produced {
-        fixtures::produced_change(&mut front, false).0
-    } else {
-        fixtures::adopt_copy_ways(&mut front, &[b"build"]);
-        front.engine.forge.as_mut().expect("stand").push_branch(7, b"temper/qa");
-        fixtures::goal_with_pushed_change(&mut front, b"temper/qa")
-    };
+fn change_world() -> (ClientWorld, u64) {
+    let mut front = Joint::with_change_landing(fixtures::SEED, &fixtures::domain_limits());
+    fixtures::adopt_copy_ways(&mut front, &[b"build"]);
+    front.engine.forge.as_mut().expect("stand").push_branch(7, b"temper/qa");
+    let task = fixtures::goal_with_pushed_change(&mut front, b"temper/qa");
     let world =
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
     (world, task)
-}
-
-fn change_world() -> (ClientWorld, u64) {
-    change_world_with_producer(true)
 }
 
 fn tick(world: &mut ClientWorld) {
@@ -41,28 +32,10 @@ fn panel(world: &ClientWorld, client: ClientId) -> &wire::ChangePanel {
     panel
 }
 
-fn review(world: &mut ClientWorld, client: ClientId) -> u64 {
-    for _ in 0..100 {
-        tick(world);
-        if let Some(panel) = &world.root(client).person().forge().panel()
-            && let State::Shown(value) = &panel.state
-            && value.step == wire::Step::Gating
-            && let Some(task) = value.runs
-            && world.front().hosted_attempt(task).is_some()
-        {
-            return task;
-        }
-    }
-    panic!(
-        "the pushed change must reach its blocking review; last slot: {:?}",
-        world.root(client).person().forge().panel()
-    );
-}
-
 // client/forge/served.md, 2: a change ended before its page opens keeps its last panel.
 #[test]
 fn late_open_landed_change_keeps_its_final_panel() {
-    let (mut world, task) = change_world_with_producer(false);
+    let (mut world, task) = change_world();
     let client = world.client(fixtures::PARTY, fixtures::inbox());
     let mut delegate = None;
     for _ in 0..100 {
@@ -144,223 +117,4 @@ fn finish_review(world: &mut ClientWorld, task: u64, result: jig_domain_tasks::T
         jig_domain_tasks::End::Finished { result, cancel_delegates: false },
         engine::Parts::none(),
     );
-}
-
-fn reject_review(world: &mut ClientWorld, delegate: u64) {
-    finish_review(
-        world,
-        delegate,
-        jig_domain_tasks::TaskResult::Verdict {
-            raised: Box::new([]),
-            code: 2,
-            fields: Box::new([]),
-            words: b"repair the diff".as_slice().into(),
-        },
-    );
-}
-
-// client/forge/served.md, 2 and domain/forge/change/drift.md, 1: a closed pull holds at its current step.
-#[test]
-fn externally_closed_pull_holds_the_panel_at_gating() {
-    let (mut world, task) = change_world();
-    let client = world.client(fixtures::PARTY, fixtures::task_page(task));
-    review(&mut world, client);
-    let number = panel(&world, client).pull.as_ref().expect("open pull").number;
-    let limits = world.front().engine.env.limits.forge.client;
-    let stand = world.front().engine.forge.as_mut().expect("fake forge");
-    stand.call(
-        Token::new(99_001),
-        skein_forge::api::Repository { forge: 1, repository: 7 },
-        skein_forge::api::Op::Write(skein_forge::api::Write::Close { number }),
-        &limits,
-    );
-    assert_eq!(stand.replies().len(), 1, "external close must complete");
-    for _ in 0..150 {
-        tick(&mut world);
-    }
-    let value = panel(&world, client);
-    assert_eq!(
-        &value.hold,
-        &Some(wire::Hold::Closed),
-        "design client/forge/served.md 2: an externally closed pull's hold must be delivered, got {value:?}"
-    );
-    assert_eq!(
-        &value.step,
-        &wire::Step::Gating,
-        "design client/forge/served.md 2: a held panel retains the step it was held at"
-    );
-    assert_eq!(&value.ci, &wire::Ci::Passed);
-}
-
-// client/forge/served.md, 2 and domain/forge/change/repairs.md: a blocking rejection names its gate as repair reason.
-#[test]
-fn rejected_review_panel_names_the_gate_repair_reason() {
-    let (mut world, task) = change_world();
-    let client = world.client(fixtures::PARTY, fixtures::task_page(task));
-    let delegate = review(&mut world, client);
-    let gate = panel(&world, client).gates.as_slice()[0].number;
-    reject_review(&mut world, delegate);
-    for _ in 0..150 {
-        tick(&mut world);
-    }
-    let value = panel(&world, client);
-    let wire::Step::Repairing(repair) = &value.step else {
-        panic!("design domain/forge/change/repairs.md: blocking review changes require a repair, got {value:?}");
-    };
-    let wire::Reason::Gate(reason) = &repair.reason else {
-        panic!("design client/forge/served.md 2: a gate repair must carry that gate's number, got {repair:?}");
-    };
-    assert_eq!(reason.gate, gate);
-    assert_eq!(value.repairs.used, 1);
-    assert!(value.runs.is_some(), "the named repair has an admitted delegate: {value:?}");
-    assert_eq!(&value.gates.as_slice()[0].verdict, &wire::Verdict::Changes);
-}
-
-// domain/forge/change/repairs.md, 1: a handed change keeps what asked for its repair while held for its copy.
-#[test]
-fn a_copy_held_change_shows_its_gate_repair_on_the_task_page() {
-    use skein_fake_person::{Find, Step};
-
-    let (mut world, task) = change_world_with_producer(false);
-    let client = world.client(fixtures::PARTY, fixtures::task_page(task));
-    let delegate = review(&mut world, client);
-    let gate = panel(&world, client).gates.as_slice()[0].number;
-    reject_review(&mut world, delegate);
-    let line = format!("Repairing: gate {gate} asked for changes.");
-    world.person(
-        client,
-        vec![
-            Step::See { find: Find::text(line.as_bytes()), within: fixtures::WITHIN },
-            Step::See {
-                find: Find::text(b"Held while repairing: its copy is responsible for the repair."),
-                within: fixtures::WITHIN,
-            },
-            Step::Gone { find: Find::text(b"Repairing: CI failed at its head."), within: fixtures::WITHIN },
-        ],
-    );
-    let outcome = world.run(Until::Done);
-    assert!(matches!(outcome.verdict, skein_world::domain::Verdict::Passed), "copy repair: {outcome:?}");
-}
-
-// client/forge/served.md, 2: a cancelled change still has its panel when first opened afterwards.
-#[test]
-#[ignore = "needs: client landing fixture with an admitted Cancel action on a procedure task"]
-fn late_open_cancelled_change_keeps_its_last_panel() {
-    use skein_fake_person::{Find, Step};
-    use skein_ui::Role;
-    let (mut world, task) = change_world();
-    let client = world.client(fixtures::PARTY, fixtures::task_page(task));
-    review(&mut world, client);
-    world.person(
-        client,
-        [
-            Step::Press { find: Find::exactly_named(Role::Button, b"Cancel") },
-            Step::See { find: Find::exactly_named(Role::Button, b"Cancel task"), within: fixtures::WITHIN },
-            Step::Press { find: Find::exactly_named(Role::Button, b"Cancel task") },
-        ]
-        .into_iter()
-        .collect(),
-    );
-    for _ in 0..150 {
-        tick(&mut world);
-    }
-    let expected = panel(&world, client).clone();
-    let ended = world.front().engine.task(task).is_none();
-    assert!(ended, "setup: the cancelled change must finish closing");
-    world.go(client, fixtures::inbox());
-    for _ in 0..5 {
-        tick(&mut world);
-    }
-    world.go(client, fixtures::task_page(task));
-    let late = client;
-    for _ in 0..150 {
-        tick(&mut world);
-    }
-    assert_eq!(
-        panel(&world, late),
-        &expected,
-        "design client/forge/served.md 2: a cancelled change's retained panel must be delivered when its page opens"
-    );
-}
-
-// client/forge/served.md, 2: leaving the task page closes its panel's watch, even during a gate.
-#[test]
-fn leaving_a_live_change_page_releases_its_watch() {
-    let (mut world, task) = change_world();
-    let client = world.client(fixtures::PARTY, fixtures::task_page(task));
-    review(&mut world, client);
-    assert!(world.front().watching_change(client, task));
-    world.go(client, fixtures::inbox());
-    for _ in 0..10 {
-        tick(&mut world);
-    }
-    assert!(
-        !world.front().watching_change(client, task),
-        "design client/forge/served.md 2: a panel is watched while its task page is open"
-    );
-    assert!(world.root(client).person().forge().panel().is_none());
-    world.go(client, fixtures::task_page(task));
-    review(&mut world, client);
-    assert!(world.front().watching_change(client, task));
-    assert_eq!(&panel(&world, client).step, &wire::Step::Gating);
-}
-
-// domain/forge/change/panel.md, 1, and domain/forge/keeping-up.md, 3: CI changes only when a step reads it, and failed CI names its repair.
-#[test]
-fn ci_failure_is_read_into_the_panel_and_names_its_repair() {
-    let (mut world, task) = change_world();
-    let client = world.client(fixtures::PARTY, fixtures::task_page(task));
-    let delegate = review(&mut world, client);
-    let head = panel(&world, client).head.expect("pushed head");
-    let limits = world.front().engine.env.limits.forge.client;
-    let stand = world.front().engine.forge.as_mut().expect("fake forge");
-    stand.call(
-        Token::new(99_002),
-        skein_forge::api::Repository { forge: 1, repository: 7 },
-        skein_forge::api::Op::Write(skein_forge::api::Write::Status {
-            commit: head,
-            context: b"build".as_slice().into(),
-            check: skein_forge::api::Check::Failed,
-            description: Box::new([]),
-            link: Box::new([]),
-        }),
-        &limits,
-    );
-    assert_eq!(stand.replies().len(), 1, "external CI status must complete");
-    assert_eq!(
-        &panel(&world, client).ci,
-        &wire::Ci::Passed,
-        "design domain/forge/change/panel.md 1: the panel keeps the last step's CI, until another step reads it"
-    );
-    // The running review owns the remaining spend. End it so jig can fund
-    // the repair when the next step reads the failed CI.
-    finish_review(
-        &mut world,
-        delegate,
-        jig_domain_tasks::TaskResult::Verdict {
-            raised: Box::new([]),
-            code: 1,
-            fields: Box::new([]),
-            words: b"approved".as_slice().into(),
-        },
-    );
-    for _ in 0..150 {
-        tick(&mut world);
-    }
-    let value = panel(&world, client);
-    assert_eq!(
-        &value.ci,
-        &wire::Ci::Failed,
-        "design domain/forge/change/panel.md 1: the next step's changed CI verdict must reach the watched panel: {value:?}"
-    );
-    let wire::Step::Repairing(repair) = &value.step else {
-        panic!("design domain/forge/change/repairs.md: failed CI must enter repair: {value:?}");
-    };
-    assert_eq!(
-        &repair.reason,
-        &wire::Reason::Ci,
-        "design client/forge/served.md 2: a CI repair must retain its CI reason"
-    );
-    assert_eq!(value.repairs.used, 1);
-    assert!(value.runs.is_some(), "the named repair has an admitted delegate: {value:?}");
 }

@@ -14,6 +14,7 @@ use jig_client::{
 };
 use skein_lib::{Duration, List, Queue, Time, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w};
+mod answers;
 const FIRST: ObjectKey = f::QUESTION;
 const REPORT: ObjectKey = ObjectKey::PersonTask(f::TASK);
 const SECOND: ObjectKey = ObjectKey::Question { task: f::TASK, message: 4 };

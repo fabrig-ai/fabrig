@@ -61,7 +61,7 @@ impl D {
 impl D {
     /// The person dismisses the failed making of `org`/`name` on the forge, as the project it was made into asks:
     /// what the root answers, once the deployment is quiet.
-    pub fn dismiss_making(&mut self, forge: u16, org: &str, name: &str) -> forge_top::MakeAnswer {
+    pub fn dismiss_making_as_asked(&mut self, forge: u16, org: &str, name: &str) -> forge_top::MakeAnswer {
         let key = forge_top::MakingKey { forge, org: org.as_bytes().into(), name: name.as_bytes().into() };
         let into = self.world.root.making(&key).and_then(|row| row.into.as_ref().map(|into| into.project));
         let ask = forge_top::Ask::DismissMaking { forge, org: key.org, name: key.name, into };

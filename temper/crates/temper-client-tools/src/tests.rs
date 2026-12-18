@@ -5,6 +5,7 @@ mod dial;
 mod drift;
 pub(crate) mod fixtures;
 mod help;
+mod hold_commands;
 mod inbox;
 mod jig;
 mod json;

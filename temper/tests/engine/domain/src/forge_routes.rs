@@ -4249,6 +4249,7 @@ impl World {
                                 | engine::ApplicationAnswer::Accept(_)
                                 | engine::ApplicationAnswer::SetUp(_)
                                 | engine::ApplicationAnswer::Make(_)
+                                | engine::ApplicationAnswer::Dismiss(_)
                                 | engine::ApplicationAnswer::Reachable(_)),
                             ),
                     } => self.setup.answers.push((to.into_token(), answer)),

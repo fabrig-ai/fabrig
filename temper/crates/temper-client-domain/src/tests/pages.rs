@@ -28,6 +28,7 @@ mod paste;
 mod piece;
 mod project_pages;
 mod rail;
+mod reading_ends;
 mod ready_adoption;
 mod switcher;
 mod talk;
