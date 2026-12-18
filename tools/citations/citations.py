@@ -41,7 +41,7 @@ CODE_EXT = (".rs", ".py", ".sh", ".toml", ".js")
 SLASH_COMMENTS = (".rs", ".js")
 ALLOW = "tools/citations/allow.txt"
 SIZED = "tools/citations/sized.txt"
-LIMIT = 64 * 1024  # a design document's bytes (DESIGN.md, 5)
+LIMIT = 64 * 1024  # a design document's bytes (DESIGN.md, 2)
 MARK = 48 * 1024
 
 NUM = r"\d+(?:\.\d+)*"
@@ -690,7 +690,7 @@ def oversized(head, base=None):
 def show_sizes(big):
     for rel, size in big:
         print(f"{rel}: size {size:,} bytes, over the {LIMIT:,}-byte limit: split it along its concepts, "
-              "each piece under 40 KB (DESIGN.md, 5); don't cut text to fit")
+              "each piece under 40 KB (DESIGN.md, 2); don't cut text to fit")
 
 
 def mark_candidates(head):
@@ -708,7 +708,7 @@ def show_crossings(crossed, base):
     for rel, size in crossed:
         print(f"{rel}: size {size:,} bytes, past the {MARK:,}-byte mark, at or under it at {base}: "
               "split it along its concepts with tools/citations/move.py, each piece under 40 KB, "
-              "or put a new concept in a document of its own (DESIGN.md, 5); don't cut text to fit. "
+              "or put a new concept in a document of its own (DESIGN.md, 2); don't cut text to fit. "
               "A split is a design edit, so an agent that may not edit design asks the goal's designer "
               "or coordinator for it")
     if crossed:
@@ -717,7 +717,7 @@ def show_crossings(crossed, base):
 
 
 def fixed_pages(root, tracked, trees):
-    """Sized trees' tracked status pages must match the fixed page (DESIGN.md, 4)."""
+    """Sized trees' tracked status pages must match the fixed page (DESIGN.md, 1)."""
     paths = sorted((f"{tree}/docs/design/STATUS.md", tree) for tree in trees
                    if f"{tree}/docs/design/STATUS.md" in tracked)
     if not paths:
@@ -865,7 +865,7 @@ def main(argv):
             head_sizes = sizes(head_root, head_tracked, trees)
             wrong_pages = fixed_pages(head_root, head_tracked, trees)
             for rel in wrong_pages:
-                print(f"{rel}: STATUS.md is a fixed page (DESIGN.md, 4): "
+                print(f"{rel}: STATUS.md is a fixed page (DESIGN.md, 1): "
                       "put the gap in its document's status file")
             if wrong_pages:
                 print("citations: print each fixed page with "

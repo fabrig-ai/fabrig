@@ -132,7 +132,7 @@ them.
 
 The tree's functions that a `Words` method calls move down to a new module of the words,
 `words::fragments` (`words/fragments.rs`), "the fragments a `Words` method draws beyond its own
-text", the same subject as the tree's fragments seen from the words (`DESIGN.md`, 5):
+text", the same subject as the tree's fragments seen from the words:
 
 | From | To |
 |---|---|

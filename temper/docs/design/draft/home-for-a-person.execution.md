@@ -27,4 +27,4 @@
 
 ## 3. When it is done
 
-Every milestone landed, its walk taken after landing, and the drafts' statuses holding no lag, this file goes with its drafts (`DESIGN.md`, section 3).
+Every milestone landed, its walk taken after landing, and the drafts' statuses holding no lag, this file goes with its drafts.

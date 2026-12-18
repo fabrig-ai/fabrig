@@ -34,7 +34,7 @@ are named as theirs.
   14's settings it configures.
 - **Each milestone's state** is in section 3's table, kept current. When
   rung C passes, the drafts' statuses hold none of these entries, and this
-  file goes with the drafts (`DESIGN.md`, section 3).
+  file goes with the drafts.
 
 ## 2. How a milestone runs
 
@@ -320,7 +320,7 @@ section 14 it adds.
   passes.
 - **Done** when it has landed on main, as every milestone. Rung C, its
   walk, follows; when C passes and the three drafts' statuses are empty,
-  the drafts' own close-out follows (`DESIGN.md`, section 4).
+  the drafts' own close-out follows.
 
 ## 4. Order, and what runs side by side
 

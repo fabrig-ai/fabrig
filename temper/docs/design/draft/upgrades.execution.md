@@ -30,7 +30,7 @@ design is the documents it names, written before its changes.
   files and the forge's markers (10, 11), each read in every version it
   has, one today (`../protocol/README.md`, 7).
 - The draft's status keeps only the gaps that stand. This file goes
-  with the draft (`DESIGN.md`, section 3).
+  with the draft.
 
 ## 2. How a milestone runs
 

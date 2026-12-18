@@ -445,8 +445,8 @@ text form; another form refuses the change's start (2026-11-04).
 The close job's command (`../domain/forge/branches-closer.md`, 1; `../domain/worker/jobs.md`
 ): it settles, with no model, what a goal leaves in its branch once
 every change of it has ended, before the goal's landing takes the branch
-into its base. fabrig's settles the goal's in-flight status entries
-(fabrig's `DESIGN.md`, section 2); another project's may settle what it
+into its base. fabrig's settles the goal's in-flight status entries;
+another project's may settle what it
 keeps of a goal's work in its own files.
 
 - **The repository's `close` hook** (`hooks.md`, 4.2, 4.3 and 5):

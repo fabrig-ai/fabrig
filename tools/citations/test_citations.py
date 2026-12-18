@@ -486,7 +486,7 @@ class Citations(unittest.TestCase):
 
     def status_page(self):
         # The page cites these paths and sections even in a per-test repository.
-        self.write("DESIGN.md", "# Design\n\n## 2. Status files\n\n## 4. Keeping them\n")
+        self.write("DESIGN.md", "# Design\n\n## 1. Maps\n\n## 2. Shape\n")
         self.write("tools/citations/status.py", "")
         return runpy.run_path(str(SCRIPT.with_name("status.py")))["page"]("skein")
 
@@ -512,7 +512,7 @@ class Citations(unittest.TestCase):
                     result = self.run_check(*args)
                     self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                     self.assertEqual(result.stdout, f"{DESIGN}/STATUS.md: STATUS.md is a fixed page "
-                                     "(DESIGN.md, 4): put the gap in its document's status file\n")
+                                     "(DESIGN.md, 1): put the gap in its document's status file\n")
                     self.assertIn("python3 -I -B tools/citations/status.py --page TREE", result.stderr)
 
     def test_an_unsized_trees_page_is_not_fixed(self):
@@ -534,7 +534,7 @@ class Citations(unittest.TestCase):
     def test_a_sized_tree_without_a_page_needs_no_status_script(self):
         self.write("tools/citations/sized.txt", "skein\n")
         self.write("tools/citations/citations.py", SCRIPT.read_text())
-        self.write("DESIGN.md", "# Design\n\n## 5. Document limits\n")
+        self.write("DESIGN.md", "# Design\n\n## 2. Shape\n")
         self.write("skein/docs/design/data/kv.md", "# Key-value data\n")
         self.write("temper/docs/design/testing/reference-case.md", "# Reference case\n")
         self.commit("no page or status script")
@@ -560,7 +560,7 @@ class Citations(unittest.TestCase):
             self.assertEqual(result.stdout, f"{DESIGN}/c.md: size 49,206 bytes, past the 49,152-byte mark, "
                              "at or under it at HEAD~1: split it along its concepts with tools/citations/move.py, "
                              "each piece under 40 KB, or put a new concept in a document of its own "
-                             "(DESIGN.md, 5); don't cut text to fit. A split is a design edit, so an agent "
+                             "(DESIGN.md, 2); don't cut text to fit. A split is a design edit, so an agent "
                              "that may not edit design asks the goal's designer or coordinator for it\n")
             self.assertIn("citations: design documents crossing the 49,152-byte mark since HEAD~1: 1", result.stderr)
 
@@ -696,7 +696,7 @@ class Citations(unittest.TestCase):
         for result in self.with_base():
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertEqual(result.stdout, f"{DESIGN}/c.md: size 65,541 bytes, over the 65,536-byte limit: "
-                             "split it along its concepts, each piece under 40 KB (DESIGN.md, 5); "
+                             "split it along its concepts, each piece under 40 KB (DESIGN.md, 2); "
                              "don't cut text to fit\n")
 
     def test_a_document_already_over_the_limit_may_shrink_or_move_but_not_grow(self):

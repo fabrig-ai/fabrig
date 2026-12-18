@@ -10,7 +10,7 @@ entries were excluded; temper was not reviewed.
 
 Nothing below selects a conflicting contract, retires an answered question
 or treats a designed experiment as evidence that it ran. Each owner is the
-document whose designer settles it (`DESIGN.md`, 1).
+document whose designer settles it.
 
 ## 1. Counts
 

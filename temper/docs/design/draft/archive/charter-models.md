@@ -474,7 +474,7 @@ lines that name what it changes, each in a field's name, type path or value
    form can't set them until goal 3, so no temper deployment meets one
    before its room counts it. Its design:
    `jig/docs/design/domain/tasks/README.md`, 3, which is at 47.8 KB and so
-   splits its LLM choice into a document of its own first (`DESIGN.md`, 5);
+   splits its LLM choice into a document of its own first (`DESIGN.md`, 2);
    `jig/docs/design/domain/accounts-uses.md`, 1.3;
    `jig/docs/design/domain/engine/settings-catalogue.md`, 1;
    `jig/docs/design/domain/engine/overlays.md`, 1;
