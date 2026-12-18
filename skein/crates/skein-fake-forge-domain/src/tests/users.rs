@@ -247,3 +247,12 @@ fn an_image_keeps_hooks_without_their_secrets() {
         assert!(Domain::from_image(&calm(), &image[..end]).err().is_some(), "cut at {end}");
     }
 }
+
+#[test]
+fn a_token_is_found_by_its_secret() {
+    let mut h = world();
+    token(&mut h.domain, 1, b"api", b"secret-a").unwrap();
+    token(&mut h.domain, 1, b"git", b"secret-b").unwrap();
+    assert_eq!(h.domain.token_id(b"secret-b"), Some(2));
+    assert_eq!(h.domain.token_id(b"secret-c"), None);
+}

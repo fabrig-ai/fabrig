@@ -116,6 +116,13 @@ impl Domain {
         Some(token.user)
     }
 
+    /// The id of the token with this secret.
+    #[must_use]
+    pub fn token_id(&self, secret: &[u8]) -> Option<u64> {
+        let token = self.users.as_ref()?.tokens.get(&sha256::digest(secret))?;
+        Some(token.id)
+    }
+
     /// The user with this login.
     #[must_use]
     #[expect(clippy::manual_find, reason = "step code uses explicit traversal instead of closures")]

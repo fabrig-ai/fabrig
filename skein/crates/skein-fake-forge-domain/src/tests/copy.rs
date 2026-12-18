@@ -201,3 +201,36 @@ fn a_deleted_source_is_passed_over_by_pending_alarms() {
     assert!(h.hooks.is_empty());
     assert_eq!(h.domain.deliveries(), 0);
 }
+
+#[test]
+fn a_public_copy_needs_no_read_on_its_source_and_is_whole_at_once() {
+    let mut h = Harness::new(calm());
+    let commit = h.commit(FIRST, &[(b"second", b"contents")]);
+    h.push(ENGINE, b"work", commit).unwrap();
+    assert_eq!(h.domain.permission(REPOSITORY, STRANGER), Ok(Permission::None));
+    let id = crate::copy_repository(&mut h.domain, &h.env, REPOSITORY, b"org", b"copy", STRANGER).unwrap();
+    assert_ne!(id, 2);
+    assert_eq!(h.domain.repository_id(COPY), Some(id));
+    assert_eq!(h.domain.branch(COPY, MAIN), Some(FIRST));
+    assert_eq!(h.domain.branch(COPY, b"work"), Some(commit));
+    assert_eq!(h.domain.permission(COPY, STRANGER), Ok(Permission::Admin));
+    assert_eq!(h.domain.permission(REPOSITORY, STRANGER), Ok(Permission::None), "the source is as it was");
+    let again = crate::copy_repository(&mut h.domain, &h.env, REPOSITORY, b"org", b"copy", STRANGER);
+    assert_eq!(again, Err(Error::Exists));
+    let missing = crate::copy_repository(&mut h.domain, &h.env, b"org/none", b"org", b"other", STRANGER);
+    assert_eq!(missing, Err(Error::Missing(What::Repository)));
+}
+
+#[test]
+fn a_repository_deleted_by_name_is_gone_and_its_name_is_free() {
+    let mut config = calm();
+    config.limits.repositories = 3;
+    let mut h = Harness::new(config);
+    let id = crate::copy_repository(&mut h.domain, &h.env, REPOSITORY, b"org", b"copy", STRANGER).unwrap();
+    assert_eq!(crate::delete_repository(&mut h.domain, COPY), Ok(()));
+    assert_eq!(h.domain.repository_id(COPY), None);
+    assert_eq!(h.domain.metadata(COPY), Err(Error::Missing(What::Repository)));
+    assert_eq!(crate::delete_repository(&mut h.domain, COPY), Err(Error::Missing(What::Repository)));
+    let new = crate::copy_repository(&mut h.domain, &h.env, REPOSITORY, b"org", b"copy", STRANGER).unwrap();
+    assert_ne!(new, id, "a retired id is not reused");
+}

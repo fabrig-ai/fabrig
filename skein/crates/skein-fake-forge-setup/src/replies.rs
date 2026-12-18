@@ -346,16 +346,7 @@ pub(crate) fn forgejo(
                 Err(error) => refused(&error),
             }
         }
-        Request::Tokens { login, page } if caller.admin => {
-            let Some(owner) = domain.user_named(login) else { return Reply::Status(404) };
-            let size = page.limit.unwrap_or(DEFAULT_ITEMS).clamp(1, MAX_ITEMS);
-            let skip = usize_of(page.page.unwrap_or(1).max(1).saturating_sub(1)).saturating_mul(usize_of(size));
-            let mut rows = List::with_capacity(size);
-            for (id, name) in domain.tokens_of(owner.id).iter().skip(skip).take(usize_of(size)) {
-                rows.push(forgejo_document::Row::Token(token_document(*id, name, None))).expect("a page");
-            }
-            Reply::Rows(rows.into_boxed())
-        }
+        Request::Tokens { login, page } if caller.admin => tokens_reply(domain, secret, login, *page),
         Request::CreateToken { login, name, .. } if caller.admin => {
             let Some(owner) = id_of(domain, login) else { return Reply::Status(404) };
             let mut random = [0_u8; 20];
@@ -366,7 +357,8 @@ pub(crate) fn forgejo(
             }
             for (id, kept) in &domain.tokens_of(owner) {
                 if kept == name {
-                    let document = token_document(*id, name, Some(Secret::new(value)));
+                    let tail = bytes::copy_of(last_eight(&value));
+                    let document = token_document(*id, name, &tail, Some(Secret::new(value)));
                     return Reply::Document(Box::new(forgejo_document::Document::Token(document)));
                 }
             }
@@ -398,6 +390,9 @@ pub(crate) fn forgejo(
         Request::Branch { .. } | Request::Raw { .. } | Request::CreateFile { .. } => {
             crate::creation::answer(domain, env, &caller, request)
         }
+        Request::Migrate { .. } | Request::DeleteRepository { .. } if caller.admin => {
+            crate::copying::answer(domain, env, &caller, request)
+        }
         Request::Repository { .. }
         | Request::RepositoryById { .. }
         | Request::Permission { .. }
@@ -410,9 +405,26 @@ pub(crate) fn forgejo(
         | Request::CreateToken { .. }
         | Request::DeleteToken { .. }
         | Request::CreateOrg { .. }
-        | Request::CreateRepository { .. } => Reply::Status(403),
+        | Request::CreateRepository { .. }
+        | Request::Migrate { .. }
+        | Request::DeleteRepository { .. } => Reply::Status(403),
         _ => Reply::Status(404),
     }
+}
+
+/// A page of the user's tokens. Only the caller's own token is known by its last eight; the
+/// domain keeps no other's.
+fn tokens_reply(domain: &fake::Domain, secret: &Secret, login: &[u8], page: forgejo_request::Page) -> Reply {
+    let Some(owner) = domain.user_named(login) else { return Reply::Status(404) };
+    let size = page.limit.unwrap_or(DEFAULT_ITEMS).clamp(1, MAX_ITEMS);
+    let skip = usize_of(page.page.unwrap_or(1).max(1).saturating_sub(1)).saturating_mul(usize_of(size));
+    let mut rows = List::with_capacity(size);
+    let own = domain.token_id(secret.expose());
+    for (id, name) in domain.tokens_of(owner.id).iter().skip(skip).take(usize_of(size)) {
+        let tail = if own == Some(*id) { last_eight(secret.expose()) } else { &[] };
+        rows.push(forgejo_document::Row::Token(token_document(*id, name, tail, None))).expect("a page");
+    }
+    Reply::Rows(rows.into_boxed())
 }
 
 fn user_reply(user: &users::User) -> Reply {
@@ -431,8 +443,13 @@ fn org_reply(org: &users::Org) -> Reply {
     })))
 }
 
-fn token_document(id: u64, name: &[u8], value: Option<Secret>) -> forgejo_document::AccessToken {
-    forgejo_document::AccessToken { id, name: name.into(), scopes: Box::new([]), last_eight: Box::default(), value }
+fn token_document(id: u64, name: &[u8], last_eight: &[u8], value: Option<Secret>) -> forgejo_document::AccessToken {
+    forgejo_document::AccessToken { id, name: name.into(), scopes: Box::new([]), last_eight: last_eight.into(), value }
+}
+
+/// The last eight bytes of a token's secret, as Forgejo lists them.
+fn last_eight(secret: &[u8]) -> &[u8] {
+    secret.get(secret.len().saturating_sub(8)..).unwrap_or_default()
 }
 
 fn id_of(domain: &fake::Domain, login: &[u8]) -> Option<u64> {

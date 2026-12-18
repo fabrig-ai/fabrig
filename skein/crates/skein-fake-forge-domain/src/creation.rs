@@ -4,7 +4,7 @@ pub(crate) mod copy;
 
 use crate::{
     Config, Domain, Signature,
-    api::{Error, What},
+    api::{Answer, Error, What},
     git::{self, Object},
     store::{Repository, fits},
 };
@@ -97,6 +97,38 @@ pub fn create_empty_repository(domain: &mut Domain, config: &Config, name: &[u8]
     stored.permissions.insert(owner, crate::api::Permission::Admin).expect("owner room");
     let slot = domain.repositories.insert(stored).expect("repository room checked");
     domain.names.insert(copy_of(name), slot).expect("one name per repository");
+    Ok(())
+}
+
+/// Copies the public repository `source` whole into the private `owner/name`, at once: the branches and
+/// commits are the source's, `account` holds admin on the copy, and the source is not touched. Returns
+/// the copy's forge id. The protocol keeps its organization namespace; `account` is its owner's.
+///
+/// # Errors
+/// `Missing` for a source the domain does not have, `Exists` for a name taken, `TooLarge` and `Full`
+/// as the domain's copy refuses them.
+pub fn copy_repository(
+    domain: &mut Domain,
+    env: &Env<Config>,
+    source: &[u8],
+    owner: &[u8],
+    name: &[u8],
+    account: u64,
+) -> Result<u32, Error> {
+    let (from, to, _) = copy::admit(domain, env, source, account, owner, name, false)?;
+    let Answer::Copied { repository, .. } = copy::fill(domain, from, to)? else {
+        unreachable!("a copy answers Copied")
+    };
+    Ok(repository)
+}
+
+/// Frees the name of `repository` and retires it with its permissions; whoever asks may.
+///
+/// # Errors
+/// `Missing` for a repository the domain does not have.
+pub fn delete_repository(domain: &mut Domain, repository: &[u8]) -> Result<(), Error> {
+    let id = *domain.names.get(repository).ok_or(Error::Missing(What::Repository))?;
+    copy::drop_name(domain, id);
     Ok(())
 }
 
