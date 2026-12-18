@@ -1618,6 +1618,9 @@ impl World {
                 if let Some(questions) = questions {
                     limits.forge.change_policy.questions = questions;
                 }
+                if let Some(resolutions) = resolutions {
+                    limits.forge.change_policy.resolutions = resolutions;
+                }
                 if let Some(stall) = stall {
                     limits.forge.change_policy.stall = stall;
                 }

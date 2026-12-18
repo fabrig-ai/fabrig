@@ -35,6 +35,7 @@ mod making;
 mod palette;
 mod questions;
 mod reviews;
+mod rules;
 mod script;
 mod tiers;
 mod words;
