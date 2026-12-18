@@ -1,5 +1,7 @@
 //! Limits and one-act raises from Needs you (configuration/limit-settings.md, 7).
 #[cfg(test)]
+mod raise_tests;
+#[cfg(test)]
 mod tests;
 use super::{Pages, Request, accounts, inbox::Card};
 use crate::{Address, Limits, forge, owner::Owner};

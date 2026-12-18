@@ -53,6 +53,7 @@ mod told;
 mod views;
 mod waits;
 mod welcome;
+mod welcome_check_layout;
 mod welcome_copy;
 mod welcome_settled;
 mod words;

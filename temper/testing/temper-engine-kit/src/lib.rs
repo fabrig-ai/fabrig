@@ -74,6 +74,7 @@ mod steering;
 mod tiers;
 mod ways;
 mod words;
+mod workers;
 mod written;
 
 pub use accounts::{Kept, KeptSource, Provider, SourceKind};
@@ -119,6 +120,7 @@ pub use temper_engine_domain_forge::{
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
 pub use ways::{WayLine, Ways, WaysPreview, deploy_unread};
+pub use workers::{HostLine, WorkerLine};
 pub use written::deploy_writing;
 
 /// The home repository of the seed project.
