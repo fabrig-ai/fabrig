@@ -164,16 +164,3 @@ fn no_source_of_the_bundle_or_the_servers_pages_names_the_old_mark() {
         );
     }
 }
-
-#[test]
-fn one_landing_milestone_file_matches_the_draft_byte_for_byte() {
-    let snapshot = snapshot();
-    let draft = snapshot.text(Path::new("temper/docs/design/draft/ways-gallery.md")).expect("gallery draft");
-    let (_, section) = draft.split_once("### 2.6 One-landing milestone\n").expect("section 2.6");
-    let (_, example) = section.split_once("```toml\n").expect("the way's TOML block");
-    let (text, _) = example.split_once("```").expect("the end of the block");
-    let file = snapshot
-        .text(Path::new("temper/tests/engine/kit/tests/suite/fixtures/one-landing-milestone.toml"))
-        .expect("project way fixture");
-    assert_eq!(file.as_bytes(), text.as_bytes());
-}

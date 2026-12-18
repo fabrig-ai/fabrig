@@ -2,12 +2,8 @@
 */crates/*/reference/*-args.md
 */crates/*/reference/*-env.md
 */testing/*/reference/*-env.md
-temper/docs/design/testing/qa/setups.md temper-client-journeys-tool::committed_recipes
 temper/crates/temper-docs/help/**
-temper/docs/design/draft/reference-code-production.md temper-engine-service-startup::stock_reference
 smith/crates/smith-agent-document/src/config/document.rs temper-engine-domain-forge-vocabulary::profile_figures
-temper/docs/design/draft/ways-gallery.md
-temper/docs/design/protocol/setup/owned.md temper-fetch::owned_pins
 temper/crates/temper-client-shell-web/files/pages.css temper-engine-service-component::setup_style
 temper/crates/temper-docs/reference/README.md
 temper/crates/temper-client-tools/formats/**/*.md
@@ -27,7 +23,6 @@ skein/testing/skein-ui-fixtures/src/markdown/*.md
 skein/testing/skein-ui-fixtures/src/flow/*.md
 temper/docs/design/client/web/journeys/** temper-client-walk-lines::committed_journeys temper-client-walk-world::committed_scripts
 temper/docs/design/client/tui/journeys/** temper-client-walk-lines::committed_journeys temper-client-walk-world::committed_scripts
-temper/docs/design/domain/forge/status-agent.md temper-engine-service-stock
 temper/scripts/bundle.sh temper-client-gallery-tool::stylesheets
 temper/crates/temper-engine-service-stock/charters/**
 temper/crates/temper-engine-service-stock/src/stock/** temper-engine-service-stock
