@@ -28,9 +28,9 @@ fn words(text: &str) -> FindingRefusal {
 
 fn filing(kind: FindingKind, proof: Option<FindingProof>, why: Option<&str>) -> Result<ProofChoice, FindingRefusal> {
     let call = FileFinding { kind, proof, proof_why: why.map(|why| why.as_bytes().into()), ..call() };
-    domain().prepare_file_finding(&LIMITS, Wall::from_nanos(1), Filer::Party(7), call).map(|write| {
-        write.row.proof.expect("a filed finding keeps its proof")
-    })
+    domain()
+        .prepare_file_finding(&LIMITS, Wall::from_nanos(1), Filer::Party(7), call)
+        .map(|write| write.row.proof.expect("a filed finding keeps its proof"))
 }
 
 fn changing(kind: FindingKind, proof: FindingProof, why: &str) -> Result<Option<ProofChoice>, FindingRefusal> {
