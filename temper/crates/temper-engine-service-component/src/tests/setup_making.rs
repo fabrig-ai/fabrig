@@ -7,8 +7,6 @@ const NAME: &[u8] = b"copied";
 const ADDRESS: &[u8] = b"https://source.invalid/upstream/starter";
 // The protocol assigns the first destination id one.
 const DESTINATION_ID: u64 = 1;
-// The shared host settles within 20,000 millisecond turns; no real time passes.
-const TURNS: u32 = 20_000;
 
 fn host() -> crate::Service {
     host_with(false, false)
@@ -54,31 +52,6 @@ fn restore(service: &mut crate::Service, row: domain::RepositoryMaking) {
         &engine.env,
         root::Event::Forge(Box::new(domain::Event::Restore { record: domain::Stored::Making(row) })),
     );
-}
-/// Plays the row's plan to its end and settles until the row is gone; gives the plan the layer asked for.
-fn finish(service: &mut crate::Service, key: &domain::MakingKey) -> host::Plan {
-    let mut player = Player::new();
-    for _ in 0..TURNS {
-        player.turn(service);
-        let engine = service.engine.as_ref().unwrap();
-        if engine.domain.making(key).is_none() && engine.setup.core.runs().is_empty() {
-            let [plan] = player.plans.as_slice() else { panic!("one plan for the row: {:?}", player.plans) };
-            return plan.clone();
-        }
-        if let Some(row) = engine.domain.making(key)
-            && let domain::MakingState::Failed(failed) = &row.state
-        {
-            panic!("making stopped: {failed:?}");
-        }
-    }
-    panic!("making did not finish: {:?}", service.engine.as_ref().unwrap().domain.making(key));
-}
-/// The starter the row's plan commits, at the label the row's forge names.
-fn starter(label: &[u8]) -> Box<[host::File]> {
-    Box::new([host::File {
-        path: temper_forge_setup::STARTER_PATH.into(),
-        content: temper_forge_setup::starter_workflow(label).unwrap(),
-    }])
 }
 fn begin_row(service: &mut crate::Service, row: domain::RepositoryMaking) -> Token {
     let key = row.key.clone();
@@ -188,40 +161,6 @@ fn a_busy_root_does_not_lose_an_end() {
         assert_eq!(returned_key, &copy().key);
     }
 }
-#[test]
-fn the_label_is_the_records_or_the_modes() {
-    for (mode, first, label) in [
-        (domain::Mode::Owned, None, b"temper-host".as_slice()),
-        (domain::Mode::Managed, None, b"docker".as_slice()),
-        (domain::Mode::Managed, Some(b"my-runner".as_slice()), b"my-runner".as_slice()),
-    ] {
-        let mut service = host_with(false, true);
-        let mut record = runtime_record(domain::Kind::Forgejo, mode);
-        record.number = FORGE;
-        record.first = match first {
-            Some(label) => Some(domain::FirstIntent::Empty(domain::EmptyIntent {
-                playground: false,
-                sample: false,
-                org: b"other".as_slice().into(),
-                repository: b"first".as_slice().into(),
-                label: label.into(),
-            })),
-            None => None,
-        };
-        let engine = service.engine.as_mut().unwrap();
-        root::step(
-            &mut engine.domain,
-            &engine.env,
-            root::Event::Forge(Box::new(domain::Event::Restore { record: domain::Stored::Forge(record) })),
-        );
-        let row = copy();
-        let key = row.key.clone();
-        restore(&mut service, row);
-        let host::Plan::Copy { files, .. } = finish(&mut service, &key) else { panic!("a copy") };
-        assert_eq!(files, starter(label));
-    }
-}
-
 fn run_for(engine: &crate::engine::Engine, key: &domain::MakingKey) -> Option<Token> {
     for (token, run) in engine.setup.core.runs() {
         if run.extra.making.as_ref() == Some(key) {

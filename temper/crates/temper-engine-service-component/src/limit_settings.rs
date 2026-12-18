@@ -1,15 +1,14 @@
 //! Startup, admission and taking limits (temper/docs/design/protocol/configuration/limit-settings.md, 3–5).
 pub(crate) mod admission;
 pub(crate) mod reading;
-use crate::limits::Applies;
 use crate::store::Store;
 use alloc::boxed::Box;
 use jig_domain_core::{self as core, settings::Override};
 use jig_protocol_config::{Path, What};
-use skein_lib::{List, Map};
 use temper_engine_domain_forge::{self as forge, settings};
 pub use temper_engine_service_startup::startup::{LimitInputs, LimitKind, Resolved, resolve_limits};
 use temper_engine_service_startup::startup::{Problems, What as StartWhat};
+use temper_engine_service_startup::startup::{Take, take};
 
 #[derive(Debug)]
 pub struct LimitSettings {
@@ -47,122 +46,31 @@ impl crate::Engine {
         state.revision = revision;
         state.jig = jig;
         state.temper = temper;
-        if state.held {
+        let Some(taken) = take(
+            &state.inputs,
+            &state.in_force,
+            (&state.jig_taken, &state.temper_taken),
+            (&state.jig, &state.temper),
+            state.held,
+        ) else {
             return;
-        }
-        let Ok(next) = resolve_limits(&state.inputs, &state.jig, &state.temper) else { return };
-        let moved = Moved::between(&state.in_force, &next);
-        let (next, moved, jig_taken, temper_taken) = if moved.whole {
-            (next, moved, state.jig.clone(), state.temper.clone())
-        } else {
-            let jig = live_list(LimitKind::Jig, &state.jig_taken, &state.jig);
-            let temper = live_list(LimitKind::Temper, &state.temper_taken, &state.temper);
-            let Ok(next) = resolve_limits(&state.inputs, &jig, &temper) else { return };
-            let moved = Moved::between(&state.in_force, &next);
-            if moved.other || next.root != state.in_force.root.with_live_from(&next.root) {
-                return;
-            }
-            (next, moved, jig, temper)
         };
+        let Take { next, jig_taken, temper_taken, worker_live, other } = taken;
         if next.root != state.in_force.root {
-            if moved.other {
+            if other {
                 self.store.routes.raise_limits(&next.root.forge);
             }
             self.env.limits = next.root;
             temper_engine_domain::try_step(&mut self.domain, &self.env, temper_engine_domain::Event::LimitsRaised)
                 .expect("a durable limits take is always admitted");
         }
-        if moved.worker_live || moved.other {
-            self.workers.limits_taken(
-                self.env.now,
-                &state.in_force,
-                &next,
-                moved.worker_live,
-                revision,
-                &mut self.events,
-            );
+        if worker_live || other {
+            self.workers.limits_taken(self.env.now, &state.in_force, &next, worker_live, revision, &mut self.events);
         }
         state.jig_taken = jig_taken;
         state.temper_taken = temper_taken;
         state.in_force = next;
     }
-}
-
-struct Moved {
-    whole: bool,
-    worker_live: bool,
-    other: bool,
-}
-impl Moved {
-    fn between(before: &Resolved, next: &Resolved) -> Self {
-        let mut moved = Self { whole: true, worker_live: false, other: false };
-        for row in &jig_protocol_config::names::NAMES {
-            moved.figure(row.applies, (row.value)(&before.jig), (row.value)(&next.jig), true);
-        }
-        for row in &crate::limits::NAMES {
-            let worker = !temper_service_core::limits::engine_only_live(row.name.as_bytes());
-            moved.figure(row.applies, (row.value)(&before.temper), (row.value)(&next.temper), worker);
-        }
-        moved
-    }
-
-    fn figure(&mut self, applies: Applies, before: u64, next: u64, worker: bool) {
-        if before == next {
-            return;
-        }
-        match applies {
-            Applies::Live => self.worker_live |= worker,
-            Applies::AtOnce => {
-                self.other = true;
-                self.whole &= next > before;
-            }
-            Applies::NextStart => {
-                self.other = true;
-                self.whole = false;
-            }
-        }
-    }
-}
-
-fn live_name(kind: LimitKind, name: &[u8]) -> bool {
-    let applies = match kind {
-        LimitKind::Jig => {
-            let Some(row) = jig_protocol_config::names::find(name) else { return false };
-            row.applies
-        }
-        LimitKind::Temper => {
-            let Some(row) = crate::limits::find(name) else { return false };
-            row.applies
-        }
-    };
-    applies == Applies::Live
-}
-
-fn live_list(kind: LimitKind, taken: &[Override], durable: &[Override]) -> Box<[Override]> {
-    // The two sources contribute disjoint names; retain the setting's name order.
-    let count = u32::try_from(taken.len().saturating_add(durable.len())).expect("checked override counts");
-    let mut selected = Map::with_capacity(count);
-    for item in taken {
-        if !live_name(kind, &item.name) {
-            assert!(
-                selected.insert(item.name.as_ref(), item).expect("counted overrides").is_none(),
-                "override names are unique within one list"
-            );
-        }
-    }
-    for item in durable {
-        if live_name(kind, &item.name) {
-            assert!(
-                selected.insert(item.name.as_ref(), item).expect("counted overrides").is_none(),
-                "override names are unique within one list"
-            );
-        }
-    }
-    let mut list = List::with_capacity(selected.len());
-    for (_, item) in &selected {
-        list.push((*item).clone()).expect("counted overrides");
-    }
-    list.into_boxed()
 }
 
 impl Store {

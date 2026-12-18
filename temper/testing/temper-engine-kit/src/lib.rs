@@ -31,6 +31,7 @@ mod documents;
 mod findings;
 mod forgejo;
 mod github;
+mod github_setup;
 mod goals;
 mod identity;
 mod link;

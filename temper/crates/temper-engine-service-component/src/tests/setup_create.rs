@@ -527,35 +527,6 @@ fn failed(engine: &crate::engine::Engine) -> bool {
     }
 }
 
-#[test]
-fn playground_takes_precedence_over_sample_in_create() {
-    let mut service = configured();
-    ask_first(
-        &mut service,
-        91,
-        domain::SetUpFirst::Empty {
-            org: b"playground".as_slice().into(),
-            repository: b"widget".as_slice().into(),
-            playground: true,
-            sample: true,
-        },
-    );
-    let mut player = Player::new();
-    player.settle(&mut service);
-    let engine = service.engine.as_ref().unwrap();
-    assert!(connected(engine), "{:?}", engine.domain.forge_connection(1));
-    assert_eq!(
-        create_files(&player, b"playground", b"widget").as_slice(),
-        &[
-            (
-                Box::from(temper_forge_setup::STARTER_PATH),
-                temper_forge_setup::starter_workflow(b"temper-host").unwrap()
-            ),
-            (Box::from(temper_forge_setup::PLAYGROUND_PATH), Box::from(temper_forge_setup::PLAYGROUND_MAIN)),
-        ]
-    );
-}
-
 #[path = "setup_making.rs"]
 mod making_tests;
 

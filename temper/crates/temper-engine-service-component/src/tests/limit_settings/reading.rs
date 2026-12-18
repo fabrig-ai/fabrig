@@ -10,12 +10,6 @@ pub(super) fn page(state: &LimitSettings, after: Option<&[u8]>) -> w::LimitsAnsw
     answer
 }
 
-pub(super) fn read_named(state: &LimitSettings, name: &[u8]) -> w::LimitRow {
-    // Start the page immediately before the named row, not at the first limit.
-    let (_, after) = name.split_last().expect("nonempty limit name");
-    named(page(state, Some(after)).rows.as_slice(), name).clone()
-}
-
 fn rows(state: &LimitSettings) -> Vec<w::LimitRow> {
     let mut rows = Vec::new();
     let mut after = None;

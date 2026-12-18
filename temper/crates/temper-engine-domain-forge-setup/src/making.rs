@@ -12,6 +12,19 @@ use skein_lib::{Queue, Token};
 use temper_engine_domain_forge_vocabulary as forge;
 use temper_engine_domain_forge_vocabulary::{Connection, MakeFailure, MakeFrom, MakeStep, MakingFailed, MakingKey};
 
+/// The runner label of the starter workflow: the forge record's first repository's label, else the mode's own (`temper-host` where
+/// the box runs its own jobs, `docker` where the forge brings its runners).
+#[must_use]
+pub fn label(mode: forge::Mode, first: Option<&forge::First>) -> &[u8] {
+    match first {
+        Some(first) => &first.label,
+        None => match mode {
+            forge::Mode::Owned | forge::Mode::Fake => b"temper-host",
+            forge::Mode::Managed | forge::Mode::Connected => b"docker",
+        },
+    }
+}
+
 /// A waiting row, as the routing read it off the root: its key, what it makes from, and the files the first commit
 /// holds (the starter workflow, with the runner label of the forge's record or mode).
 #[derive(Clone, PartialEq, Eq, Debug)]
