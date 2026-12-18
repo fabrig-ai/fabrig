@@ -1,0 +1,17 @@
+# The owned setup's pinned builds, as temper-fetch's claude_code and ripgrep modules hold them; owned_pins.rs compares the two.
+# A binary's line names it and its pinned version; each line below it is a build: its platform, its SHA-256 and its size in bytes.
+
+# Anthropic's stable channel on 2026-11-05, each build from that release's manifest.json.
+claude-code 2.1.311
+linux-x64 86dc1fcc69498159eaf15f446613e847010f9036bfbbdffd4c49350be8489ada 293776752
+linux-arm64 2e2496c9a8065df93acb0fca2d341f59a6b8777649b2e025ab8c9bcd5eef61f3 293658808
+linux-x64-musl cd40dd327145ee47aa0deacd571801c1d782388f709d71242eee6b91de8ed11f 287442392
+linux-arm64-musl 172150e3f9ea07e8e2e2e29862d7d9a25f5c234d8e909e4063df237665bf09b9 285822152
+darwin-arm64 85d8c08707fcfd1e78ffa0204eefbc6ec9e4fe22f375fb2767ef85d957ed3161 276185504
+darwin-x64 d34e1cb82015b050471a97574aa6ea6f698ecf3a97a61c980961f43ad9f838f5 287420928
+
+# The project's release of 2026-11-22, each build the unpacked rg.
+ripgrep 16.0.0
+linux-amd64 a60f4ad2206cb0234c077d9789231fd8a0f9895ff2e2dbbb3d2c944dc14b2613 5220648
+linux-arm64 f2d163ba909715818890c754b4faef6cff0d67025b503577a4700f8177b8dc12 4371944
+darwin-arm64 de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24 3833536

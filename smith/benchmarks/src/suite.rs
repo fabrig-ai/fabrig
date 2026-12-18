@@ -144,15 +144,15 @@ pub fn read_suite_with(files: &dyn crate::files::Files, file: &Path) -> Result<S
 }
 
 /// Read frozen tasks from a catalogue and give each its kind/id name.
-pub fn catalogue(tasks: &Path, design: &Path) -> Result<Vec<CatalogueTask>, Refusal> {
-    catalogue_with(&crate::files::Native, tasks, design)
+pub fn catalogue(tasks: &Path, packages: &crate::Packages) -> Result<Vec<CatalogueTask>, Refusal> {
+    catalogue_with(&crate::files::Native, tasks, packages)
 }
 
 /// Walk and verify a frozen catalogue on the supplied filesystem.
 pub fn catalogue_with(
     files: &dyn crate::files::Files,
     tasks: &Path,
-    design: &Path,
+    packages: &crate::Packages,
 ) -> Result<Vec<CatalogueTask>, Refusal> {
     let mut manifests = Vec::new();
     crate::check::find_manifests(files, tasks, &mut manifests)?;
@@ -160,7 +160,7 @@ pub fn catalogue_with(
     let mut entries = Vec::new();
     let mut names = BTreeSet::new();
     for manifest in manifests {
-        let task = crate::check_task_with(files, &manifest, design)?;
+        let task = crate::check_task_with(files, &manifest, packages)?;
         let kind = match task.kind {
             Kind::Probe => "probes",
             Kind::Fixture => "fixtures",
@@ -367,11 +367,11 @@ fn task_exists(name: &str, tasks: &[CatalogueTask]) -> bool {
     })
 }
 
-/// Select guarded tasks cheapest first within the suite's aggregate budgets.
+/// Select the tasks that guard any of the named packages, cheapest first within the suite's aggregate budgets.
 /// Missing estimates are omitted with a reason, never treated as zero cost.
 #[must_use]
-pub fn choose_guards(suite: &Suite, tasks: &[CatalogueTask], sections: &[String]) -> GuardSelection {
-    choose_guards_with_costs(suite, tasks, sections, &BTreeMap::new())
+pub fn choose_guards(suite: &Suite, tasks: &[CatalogueTask], packages: &[String]) -> GuardSelection {
+    choose_guards_with_costs(suite, tasks, packages, &BTreeMap::new())
 }
 
 /// Select guards using matching committed medians before task estimates.
@@ -379,7 +379,7 @@ pub fn choose_guards(suite: &Suite, tasks: &[CatalogueTask], sections: &[String]
 pub fn choose_guards_with_costs(
     suite: &Suite,
     tasks: &[CatalogueTask],
-    sections: &[String],
+    packages: &[String],
     costs: &BTreeMap<String, crate::Estimate>,
 ) -> GuardSelection {
     let mut candidates = Vec::new();
@@ -387,7 +387,7 @@ pub fn choose_guards_with_costs(
         GuardSelection { selected: Vec::new(), omitted: Vec::new(), estimated_seconds: 0, estimated_tokens: 0 };
     let arms = skein_lib::len_u64(suite.arms.len().max(1));
     for entry in tasks {
-        if !entry.task.guards.iter().any(|guard| sections.contains(guard)) {
+        if !entry.task.guards.iter().any(|guard| packages.contains(guard)) {
             continue;
         }
         let names = std::iter::once(entry.name.clone())

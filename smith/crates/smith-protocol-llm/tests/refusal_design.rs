@@ -3,9 +3,11 @@
 #![cfg(test)]
 
 use skein_llm::{Invalid, Unsupported};
-use skein_scratch::paths::workspace;
 use smith_protocol_llm::Refusal;
-use std::fs;
+
+/// The refusal names' table, beside the crate.
+#[expect(clippy::disallowed_macros, reason = "the test embeds its package's refusal names as expected output")]
+const REFUSALS: &str = include_str!("../refusals.txt");
 
 #[test]
 #[expect(
@@ -13,7 +15,7 @@ use std::fs;
     clippy::disallowed_types,
     reason = "deterministic document parsing uses ordinary Rust"
 )]
-fn refusal_names_match_the_design_and_are_disjoint_from_skein() {
+fn refusal_names_match_their_table_and_are_disjoint_from_skein() {
     let causes = [
         Refusal::ChoiceNotServed,
         Refusal::ToolName,
@@ -58,15 +60,7 @@ fn refusal_names_match_the_design_and_are_disjoint_from_skein() {
         Unsupported::OutputCap.name(),
         Unsupported::Effort.name(),
     ];
-    let design =
-        fs::read_to_string(workspace().join("smith/docs/design/protocol/llm.md")).expect("read smith refusal design");
-    let table = design
-        .split("| Name | Refused when |")
-        .nth(1)
-        .expect("refusal table")
-        .split("Where it meets")
-        .next()
-        .expect("table end");
+    let table = REFUSALS.split("| Name | Refused when |").nth(1).expect("refusal table");
     let names: Vec<&[u8]> = table
         .lines()
         .filter_map(|line| line.trim().strip_prefix("| `"))
@@ -75,7 +69,7 @@ fn refusal_names_match_the_design_and_are_disjoint_from_skein() {
     assert_eq!(causes.len(), names.len());
     for (index, cause) in causes.into_iter().enumerate() {
         let name = cause.name();
-        assert_eq!(Some(&name), names.get(index), "design table row {index}");
+        assert_eq!(Some(&name), names.get(index), "refusal table row {index}");
         assert_ne!(name, b"");
         assert!(name.len() <= usize::try_from(skein_llm::CAUSE_BYTES).expect("cause bound fits usize"));
         assert!(name.iter().all(|byte| byte.is_ascii_lowercase() || *byte == b'-'));

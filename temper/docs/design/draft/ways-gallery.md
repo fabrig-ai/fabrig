@@ -320,47 +320,7 @@ findings = "ask-away"
 
 A milestone on a branch of its own: each goal lands into it, the branch catches up with main whenever main moves, and the whole lands at once, on an owner's approval. The gathering holds a branch, with a closer of its own landing it into the gathering's `into`.
 
-```toml
-# .temper/ways/one-landing-milestone.toml
-format = 1
-headline = "One big landing: goals gather on the milestone's branch"
-start = "milestone"
-
-[tasks.milestone]
-executor = "gathering"
-gathers = "goal"
-holds = ["branch"]
-lands = "whole"
-into = "base"
-gates = []
-catch_up = "after-each-landing"
-landing = { ci = true, up_to_date = true, approvals = [{ role = "owner", people = 1, freshness = "clean" }] }
-
-[tasks.goal]
-executor = { agent = "goal" }
-contract = "report"
-holds = ["branch"]
-lands = "whole"
-into = "parent"
-gates = ["review"]
-landing = { ci = true, up_to_date = true }
-delegates = { change = { at_most = 40 } }
-
-[tasks.change]
-executor = "change"
-into = "parent"
-producer = "build"
-gates = []
-landing = { ci = false, up_to_date = false }
-
-[tasks.build]
-executor = { agent = "implementer" }
-contract = "change"
-
-[tasks.review]
-executor = { agent = "reviewer" }
-contract = "verdict"
-```
+The way's file is `temper/tests/engine/kit/tests/suite/fixtures/one-landing-milestone.toml`.
 
 ## 3. Not ways
 

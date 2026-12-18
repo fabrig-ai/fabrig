@@ -1,6 +1,6 @@
 //! Offline checks keep no process state and never execute setup or graders.
 //! `check_tree` finds task manifests; `check_task` verifies prompts, frozen
-//! seeds and design guards, following ../../docs/design/benchmarks/README.md, section 5.2, and ../../docs/design/benchmarks/agents.md, section 1.1, and ../../docs/design/benchmarks/README.md, section 13.
+//! seeds and guards, following ../../docs/design/benchmarks/README.md, section 5.2, and ../../docs/design/benchmarks/agents.md, section 1.1, and ../../docs/design/benchmarks/README.md, section 13.
 
 mod events;
 mod seed;
@@ -16,18 +16,76 @@ use crate::task::{Kind, OutcomeCheck, Refusal, Task, read_task_with};
 // The shipped run budget in shell/settings.md, section 2.4.
 const RUN_DEFAULT_SECONDS: u64 = 3_600;
 
+/// The names of smith's packages, which a task's guards name.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Packages(BTreeSet<String>);
+
+impl Packages {
+    /// Read the package names of the smith tree at `smith`.
+    pub fn read(smith: &Path) -> Result<Self, Refusal> {
+        Self::read_with(&Native, smith)
+    }
+
+    /// Read the smith tree's package names on the supplied filesystem: the `[package]` name of the
+    /// `Cargo.toml` at its root, in `benchmarks/`, and in each directory under `crates/`, `testing/`
+    /// and `tests/`. An absent manifest or directory holds no package.
+    pub fn read_with(files: &dyn Files, smith: &Path) -> Result<Self, Refusal> {
+        let mut manifests = vec![smith.join("Cargo.toml"), smith.join("benchmarks/Cargo.toml")];
+        for group in ["crates", "testing", "tests"] {
+            let directory = smith.join(group);
+            if !files.try_exists(&directory).map_err(|error| Refusal::new(&directory, "packages", error.to_string()))? {
+                continue;
+            }
+            for entry in
+                files.read_dir(&directory).map_err(|error| Refusal::new(&directory, "packages", error.to_string()))?
+            {
+                let entry = entry.map_err(|error| Refusal::new(&directory, "packages", error.to_string()))?;
+                if entry.file_type().map_err(|error| Refusal::new(&directory, "packages", error.to_string()))?
+                    == FileKind::Directory
+                {
+                    manifests.push(entry.path().join("Cargo.toml"));
+                }
+            }
+        }
+        let mut names = BTreeSet::new();
+        for manifest in manifests {
+            if !files.try_exists(&manifest).map_err(|error| Refusal::new(&manifest, "packages", error.to_string()))? {
+                continue;
+            }
+            let document: toml::Table = crate::formats::read_document_with(files, &manifest)?;
+            if let Some(name) = document.get("package").and_then(|package| package.get("name")) {
+                let name = name.as_str().ok_or_else(|| Refusal::new(&manifest, "package.name", "expected a string"))?;
+                names.insert(name.to_owned());
+            }
+        }
+        Ok(Self(names))
+    }
+
+    /// Whether smith holds a package of this name.
+    #[must_use]
+    pub fn contains(&self, name: &str) -> bool {
+        self.0.contains(name)
+    }
+}
+
+impl<Name: Into<String>> FromIterator<Name> for Packages {
+    fn from_iter<Names: IntoIterator<Item = Name>>(names: Names) -> Self {
+        Self(names.into_iter().map(Into::into).collect())
+    }
+}
+
 /// Verify all task documents below a directory without running an agent.
-pub fn check_tree(directory: &Path, design: &Path) -> Result<usize, Refusal> {
-    check_tree_with(&Native, directory, design)
+pub fn check_tree(directory: &Path, packages: &Packages) -> Result<usize, Refusal> {
+    check_tree_with(&Native, directory, packages)
 }
 
 /// Verify a tree of task documents on the supplied filesystem.
-pub fn check_tree_with(files: &dyn Files, directory: &Path, design: &Path) -> Result<usize, Refusal> {
+pub fn check_tree_with(files: &dyn Files, directory: &Path, packages: &Packages) -> Result<usize, Refusal> {
     let mut manifests = Vec::new();
     find_manifests(files, directory, &mut manifests)?;
     manifests.sort();
     for manifest in &manifests {
-        check_task_with(files, manifest, design)?;
+        check_task_with(files, manifest, packages)?;
     }
     Ok(manifests.len())
 }
@@ -64,7 +122,8 @@ pub fn check_benchmark_tree_with(
     bundles: &Path,
 ) -> Result<ManifestCounts, Refusal> {
     let root = repository.join("benchmarks");
-    let tasks = crate::catalogue_with(files, &root.join("tasks"), &repository.join("docs/design"))?;
+    let packages = Packages::read_with(files, repository)?;
+    let tasks = crate::catalogue_with(files, &root.join("tasks"), &packages)?;
     crate::bundle::check_repository_bundles(files, &tasks, bundles)?;
     let agents = root.join("agents");
     let models = crate::read_model_tiers_with(files, &agents.join("models.toml"))?;
@@ -153,26 +212,20 @@ pub(crate) fn find_manifests(files: &dyn Files, directory: &Path, manifests: &mu
 }
 
 /// Verify one task's frozen inputs and return its parsed specification.
-pub fn check_task(file: &Path, design: &Path) -> Result<Task, Refusal> {
-    check_task_with(&Native, file, design)
+pub fn check_task(file: &Path, packages: &Packages) -> Result<Task, Refusal> {
+    check_task_with(&Native, file, packages)
 }
 
 /// Verify a task document, its guards and frozen seed on the supplied filesystem.
-pub fn check_task_with(files: &dyn Files, file: &Path, design: &Path) -> Result<Task, Refusal> {
-    check_task_inputs(
-        files,
-        file,
-        read_task_with(files, file)?,
-        |path| files.read_to_string(&design.join(path)),
-        |path| seed_digest_with(files, path),
-    )
+pub fn check_task_with(files: &dyn Files, file: &Path, packages: &Packages) -> Result<Task, Refusal> {
+    check_task_inputs(files, file, read_task_with(files, file)?, packages, |path| seed_digest_with(files, path))
 }
 
 pub(crate) fn check_task_inputs(
     files: &dyn Files,
     file: &Path,
     task: Task,
-    read_guard: impl Fn(&Path) -> std::io::Result<String>,
+    packages: &Packages,
     digest_seed: impl FnOnce(&Path) -> Result<String, Refusal>,
 ) -> Result<Task, Refusal> {
     if !valid_name(&task.id) {
@@ -253,7 +306,13 @@ pub(crate) fn check_task_inputs(
         calibration(file, &format!("variant[{index}].calibration"), &selected)?;
     }
     for (index, guard) in task.guards.iter().enumerate() {
-        check_guard(file, &format!("guards[{index}]"), guard, &read_guard)?;
+        if !packages.contains(guard) {
+            return Err(Refusal::new(
+                file,
+                &format!("guards[{index}]"),
+                format!("guarded package does not exist: {guard}"),
+            ));
+        }
     }
     if !valid_digest(&task.seed_sha256) {
         return Err(Refusal::new(file, "seed_sha256", "expected 64 lowercase hexadecimal digits"));
@@ -428,36 +487,6 @@ fn check_outcomes(file: &Path, key: &str, outcomes: &[OutcomeCheck]) -> Result<(
             }
         };
         check_path(file, &format!("{key}.path"), path)?;
-    }
-    Ok(())
-}
-
-fn check_guard(
-    file: &Path,
-    key: &str,
-    guard: &str,
-    read: &impl Fn(&Path) -> std::io::Result<String>,
-) -> Result<(), Refusal> {
-    let Some((name, section)) = guard.split_once(", section ") else {
-        return Err(Refusal::new(file, key, "expected '<design file>, section <number>'"));
-    };
-    check_path(file, key, Path::new(name))?;
-    let text = read(Path::new(name)).map_err(|error| Refusal::new(file, key, format!("{guard}: {error}")))?;
-    let found = text.lines().any(|line| {
-        let Some(heading) = line.strip_prefix('#') else {
-            return false;
-        };
-        let heading = heading.trim_start_matches('#').trim_start();
-        let Some(rest) = heading.strip_prefix(section) else {
-            return false;
-        };
-        rest.starts_with(". ") || rest.starts_with(' ')
-    });
-    if section.is_empty()
-        || !section.split('.').all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
-        || !found
-    {
-        return Err(Refusal::new(file, key, format!("guarded section does not exist: {guard}")));
     }
     Ok(())
 }
