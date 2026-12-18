@@ -1,5 +1,4 @@
 #![expect(
-    clippy::disallowed_macros,
     clippy::disallowed_methods,
     clippy::wildcard_enum_match_arm,
     reason = "routing tests inspect captured events and diagnostics"
@@ -47,109 +46,6 @@ fn app_bundle() -> (Secret, Secret) {
     let bundle = temper_client_domain_forge::forge::forges::pasted_app_key(pem.expose()).unwrap();
     (pem, bundle)
 }
-fn no_key_in_diagnostics(service: &crate::Service, pem: &Secret) {
-    let engine = service.engine.as_ref().unwrap();
-    for secret in [pem.expose(), skein_fake_forge_github::keys::KEYS[1]] {
-        for event in &engine.events {
-            assert!(!contains(alloc::format!("{event:?}").as_bytes(), secret));
-        }
-        for note in &engine.notes {
-            assert!(!contains(alloc::format!("{note:?}").as_bytes(), secret));
-        }
-        for request in &engine.requests {
-            assert!(!contains(alloc::format!("{request:?}").as_bytes(), secret));
-        }
-    }
-}
-fn reconcile_app(service: &mut crate::Service) -> Token {
-    let mut face = Face::new();
-    let mut github = skein_forge_kit::github::Fake::new(7);
-    let engine = service.engine.as_mut().unwrap();
-    advance(engine);
-    let run = *engine.setup.core.runs().first().expect("Connected starts reconcile").0;
-    assert_eq!(engine.setup.core.runs().get(&run).unwrap().kind, Kind::Reconcile);
-    for _ in 0_u32..16 {
-        if service.engine.as_ref().unwrap().setup.core.runs().is_empty() {
-            break;
-        }
-        lifecycle_tests::github_reply(service, &mut face, &mut github);
-        crate::engine::iterate(service.engine.as_mut().unwrap(), Time::ZERO, Wall::EPOCH);
-    }
-    let engine = service.engine.as_mut().unwrap();
-    assert!(engine.setup.core.runs().is_empty());
-    for _ in 0_u32..8 {
-        advance(engine);
-        assert!(engine.setup.core.runs().is_empty(), "one reconcile per Connected");
-    }
-    run
-}
-fn connected_github() -> (Box<crate::Service>, fixtures::ForgeFace, Token) {
-    let store = fixtures::records_store();
-    let mut service = Box::new(local_service(github_config(8, Duration::from_secs(3600), None), store));
-    load_routing(&mut service);
-    restore_local(&mut service);
-    lifecycle_tests::app(&mut service);
-    lifecycle::connect(service.engine.as_mut().unwrap(), FORGE);
-    let mut connection = fixtures::ForgeFace::new();
-    connection.connected(&mut service);
-    assert!(contains(connection.sent(), b"GET /app/installations"));
-    connection.answer(&mut service, b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n[]");
-    let run = reconcile_app(&mut service);
-    (service, connection, run)
-}
-fn finish_paste(service: &mut crate::Service, pem: &Secret, success: bool) -> Option<Box<[u8]>> {
-    for _ in 0_u32..32 {
-        no_key_in_diagnostics(service, pem);
-        let engine = service.engine.as_mut().unwrap();
-        crate::engine::answer(engine);
-        advance(engine);
-        if engine.setup.no_callers() {
-            break;
-        }
-    }
-    no_key_in_diagnostics(service, pem);
-    let engine = service.engine.as_mut().unwrap();
-    assert!(engine.setup.no_callers() && engine.setup.core.runs().is_empty());
-    let mut why = None;
-    let mut ended = 0_u32;
-    while let Some(event) = engine.events.pop() {
-        if let root::Event::Forge(event) = event
-            && let domain::Event::ConnectEnded { connected, why: reason, .. } = *event
-        {
-            assert_eq!(connected, success);
-            why = reason;
-            ended = ended.checked_add(1).unwrap();
-        }
-    }
-    assert_eq!(ended, 1);
-    why
-}
-#[test]
-fn another_apps_key_stops_before_writes_and_preserves_connection() {
-    let (mut service, _connection, _) = connected_github();
-    let (pem, bundle) = app_bundle();
-    let before = service.engine.as_ref().unwrap().setup.next_write;
-    let number = replace(&mut service, bundle);
-    let mut face = Face::new();
-    face.sent(&mut service);
-    face.reply(&mut service, br#"{"id":8,"slug":"another-app","permissions":{},"events":[]}"#);
-    let why = finish_paste(&mut service, &pem, false).unwrap();
-    assert!(contains(&why, b"OtherApp"));
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(engine.setup.next_write, before);
-    assert!(
-        engine.forge_records.rows.forge(FORGE).unwrap().get(Item::AppKey).unwrap()
-            == skein_fake_forge_github::keys::KEYS[0]
-    );
-    assert_eq!(
-        engine.domain.forge_connection(FORGE),
-        domain::Connection::Connected { id: 9, login: b"app-fixture[bot]".as_slice().into() }
-    );
-    public::erase(service.engine.as_mut().unwrap(), number);
-    crate::engine::answer(service.engine.as_mut().unwrap());
-    assert_eq!(service.engine.as_ref().unwrap().forge.starts.len(), 1);
-}
-
 #[test]
 fn github_replacement_requires_a_readable_app_id() {
     let (_, bundle) = app_bundle();

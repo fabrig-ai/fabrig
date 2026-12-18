@@ -4,7 +4,7 @@ use crate::{limits, settings, stock};
 use alloc::boxed::Box;
 use jig_domain_core::settings::Override;
 use jig_protocol_config::{self as config, Path, Segment};
-use skein_lib::{List, Writer, bytes};
+use skein_lib::{List, Map, Writer, bytes};
 use temper_service_core::derived::{self, Sources};
 
 /// Immutable startup facts, not either limit setting. The optional typed base
@@ -152,6 +152,133 @@ fn known(overrides: &[Override], kind: LimitKind, left_out: &mut List<LeftOut>) 
 /// observations, not applied. No engine or IO is constructed here.
 pub fn resolve_limits(inputs: &LimitInputs, jig: &[Override], temper: &[Override]) -> Result<Resolved, Problems> {
     checked_limits(inputs, jig, temper, true, None)
+}
+
+/// What a committed revision takes now: the resolved figures, the overrides
+/// that resolve to them, and which parts of the engine must hear of it.
+#[derive(Debug)]
+pub struct Take {
+    pub next: Resolved,
+    pub jig_taken: Box<[Override]>,
+    pub temper_taken: Box<[Override]>,
+    /// A live figure the workers use moved.
+    pub worker_live: bool,
+    /// A figure that applies at once, not only live, moved.
+    pub other: bool,
+}
+
+/// Decide which of the committed revision takes effect now. A revision that
+/// only raises or moves live figures is taken whole; otherwise only its live
+/// figures are taken, and the rest waits for the next start. `None` when
+/// nothing is taken: limits are held, the revision does not resolve, or a
+/// mixed revision's live part would change anything else.
+#[must_use]
+pub fn take(
+    inputs: &LimitInputs,
+    in_force: &Resolved,
+    taken: (&[Override], &[Override]),
+    durable: (&[Override], &[Override]),
+    held: bool,
+) -> Option<Take> {
+    if held {
+        return None;
+    }
+    let next = resolve_limits(inputs, durable.0, durable.1).ok()?;
+    let moved = Moved::between(in_force, &next);
+    if moved.whole {
+        return Some(Take {
+            next,
+            jig_taken: durable.0.into(),
+            temper_taken: durable.1.into(),
+            worker_live: moved.worker_live,
+            other: moved.other,
+        });
+    }
+    let jig = live_list(LimitKind::Jig, taken.0, durable.0);
+    let temper = live_list(LimitKind::Temper, taken.1, durable.1);
+    let next = resolve_limits(inputs, &jig, &temper).ok()?;
+    let moved = Moved::between(in_force, &next);
+    if moved.other || next.root != in_force.root.with_live_from(&next.root) {
+        return None;
+    }
+    Some(Take { next, jig_taken: jig, temper_taken: temper, worker_live: moved.worker_live, other: moved.other })
+}
+
+struct Moved {
+    whole: bool,
+    worker_live: bool,
+    other: bool,
+}
+impl Moved {
+    fn between(before: &Resolved, next: &Resolved) -> Self {
+        let mut moved = Self { whole: true, worker_live: false, other: false };
+        for row in &config::names::NAMES {
+            moved.figure(row.applies, (row.value)(&before.jig), (row.value)(&next.jig), true);
+        }
+        for row in &limits::NAMES {
+            let worker = !temper_service_core::limits::engine_only_live(row.name.as_bytes());
+            moved.figure(row.applies, (row.value)(&before.temper), (row.value)(&next.temper), worker);
+        }
+        moved
+    }
+
+    fn figure(&mut self, applies: limits::Applies, before: u64, next: u64, worker: bool) {
+        if before == next {
+            return;
+        }
+        match applies {
+            limits::Applies::Live => self.worker_live |= worker,
+            limits::Applies::AtOnce => {
+                self.other = true;
+                self.whole &= next > before;
+            }
+            limits::Applies::NextStart => {
+                self.other = true;
+                self.whole = false;
+            }
+        }
+    }
+}
+
+fn live_name(kind: LimitKind, name: &[u8]) -> bool {
+    let applies = match kind {
+        LimitKind::Jig => {
+            let Some(row) = config::names::find(name) else { return false };
+            row.applies
+        }
+        LimitKind::Temper => {
+            let Some(row) = limits::find(name) else { return false };
+            row.applies
+        }
+    };
+    applies == limits::Applies::Live
+}
+
+fn live_list(kind: LimitKind, taken: &[Override], durable: &[Override]) -> Box<[Override]> {
+    // The two sources contribute disjoint names; retain the setting's name order.
+    let count = u32::try_from(taken.len().saturating_add(durable.len())).expect("checked override counts");
+    let mut selected = Map::with_capacity(count);
+    for item in taken {
+        if !live_name(kind, &item.name) {
+            assert!(
+                selected.insert(item.name.as_ref(), item).expect("counted overrides").is_none(),
+                "override names are unique within one list"
+            );
+        }
+    }
+    for item in durable {
+        if live_name(kind, &item.name) {
+            assert!(
+                selected.insert(item.name.as_ref(), item).expect("counted overrides").is_none(),
+                "override names are unique within one list"
+            );
+        }
+    }
+    let mut list = List::with_capacity(selected.len());
+    for (_, item) in &selected {
+        list.push((*item).clone()).expect("counted overrides");
+    }
+    list.into_boxed()
 }
 
 /// A carrier that falls short of the derivation, with the figure it needs.

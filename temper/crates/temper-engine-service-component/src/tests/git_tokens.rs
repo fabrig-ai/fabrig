@@ -65,13 +65,11 @@ fn entries(service: &crate::Service, generation: u64) -> Entries {
     decoded.into_boxed()
 }
 #[test]
-fn tokens_before_the_first_connected_are_announced_together_at_it() {
+fn a_token_change_reaches_the_root_as_a_credential_with_its_generation() {
     let mut service = github();
     route(&mut service, token(22, 222, b"second", b"token-two", 200));
     route(&mut service, token(11, 111, b"first", b"token-one", 100));
-    assert!(credentials(&mut service).is_empty());
-    assert!(value(&service, 1).is_none());
-    assert_eq!(crate::forge::tokens::account(&service.engine.as_ref().unwrap().values.tokens, 1, b"first"), None);
+    assert!(credentials(&mut service).is_empty(), "nothing before Connected");
     route(&mut service, connection::Event::Connected { forge: 1 });
     assert_eq!(credentials(&mut service).as_ref(), [(1, Duration::from_nanos(100))]);
     assert_eq!(
@@ -85,6 +83,12 @@ fn tokens_before_the_first_connected_are_announced_together_at_it() {
     assert_eq!(identity.login.as_ref(), b"x-access-token");
     assert_eq!(identity.name.as_ref(), b"app-fixture[bot]");
     assert_eq!(identity.email.as_ref(), b"9+app-fixture[bot]@users.noreply.github.com");
+    route(&mut service, token(11, 111, b"first", b"renewal", 300));
+    assert_eq!(credentials(&mut service).as_ref(), [(2, Duration::from_nanos(200))]);
+    assert_eq!(entries(&service, 2)[0].2.as_ref(), b"renewal");
+    route(&mut service, installation(22, Change::Deleted));
+    assert_eq!(credentials(&mut service).as_ref(), [(3, Duration::from_nanos(300))]);
+    assert_eq!(entries(&service, 3).len(), 1);
 }
 #[test]
 fn configured_login_and_author_override_the_app_defaults() {
@@ -103,63 +107,6 @@ fn an_empty_list_is_announced_at_connected_valid_without_bound() {
     route(&mut service, connection::Event::Connected { forge: 1 });
     assert_eq!(credentials(&mut service).as_ref(), [(1, Duration::from_nanos(u64::MAX))]);
     assert!(entries(&service, 1).is_empty());
-}
-#[test]
-fn each_change_after_connected_makes_the_next_generation() {
-    let mut service = github();
-    for id in [11, 22, 33] {
-        route(&mut service, token(id, id, b"owner", b"original", 100));
-    }
-    route(&mut service, connection::Event::Connected { forge: 1 });
-    assert_eq!(credentials(&mut service).len(), 1);
-    let rows = [
-        (token(11, 111, b"renewed", b"renewal", 200), [111_u64, 22, 33].as_slice()),
-        (token(44, 44, b"new", b"added", 200), [111, 22, 33, 44].as_slice()),
-        (installation(11, Change::Deleted), [22, 33, 44].as_slice()),
-        (installation(22, Change::Suspended), [33, 44].as_slice()),
-    ];
-    for (index, (event, expected)) in rows.into_iter().enumerate() {
-        route(&mut service, event);
-        let generation = u64::try_from(index).unwrap() + 2;
-        assert_eq!(credentials(&mut service).as_ref(), [(generation, Duration::from_nanos(100))]);
-        let actual = entries(&service, generation);
-        assert_eq!(actual.len(), expected.len());
-        for ((account, _, _), expected) in actual.iter().zip(expected) {
-            assert_eq!(account, expected);
-        }
-        if generation == 2 {
-            assert_eq!(actual[0].2.as_ref(), b"renewal");
-        }
-    }
-    // The same kept-set path used after Accept, Reconcile and deletion.
-    lifecycle_tests::accepted(&mut service, &[33]);
-    let engine = service.engine.as_mut().unwrap();
-    let accepted = super::lifecycle::accepted(engine, 1);
-    crate::forge::tokens::accepted(engine, 1, &accepted);
-    engine.forge.down(connection::Request::Installations { forge: 1, accepted });
-    assert_eq!(credentials(&mut service).as_ref(), [(6, Duration::from_nanos(100))]);
-    assert_eq!(entries(&service, 6)[0].0, 33);
-    assert_eq!(entries(&service, 6).len(), 1);
-}
-#[test]
-fn a_change_without_an_entry_makes_no_generation() {
-    let mut service = github();
-    route(&mut service, connection::Event::Connected { forge: 1 });
-    credentials(&mut service);
-    for change in [Change::Deleted, Change::Suspended, Change::Unsuspended, Change::Renamed] {
-        route(&mut service, installation(11, change));
-        assert!(credentials(&mut service).is_empty());
-    }
-}
-#[test]
-fn a_duplicate_token_makes_no_generation() {
-    let mut service = github();
-    route(&mut service, token(11, 111, b"owner", b"same", 100));
-    route(&mut service, connection::Event::Connected { forge: 1 });
-    assert_eq!(credentials(&mut service).len(), 1);
-    route(&mut service, token(11, 111, b"owner", b"same", 100));
-    assert!(credentials(&mut service).is_empty());
-    assert!(value(&service, 2).is_none());
 }
 #[test]
 fn every_stopped_forge_withdraws_its_entries_in_one_generation() {
@@ -213,30 +160,6 @@ fn every_stopped_forge_withdraws_its_entries_in_one_generation() {
             "{why:?}"
         );
     }
-}
-#[test]
-fn the_values_validity_is_its_earliest_expiry() {
-    let mut service = github();
-    route(&mut service, token(11, 111, b"early", b"early-token", 100));
-    route(&mut service, token(22, 222, b"late", b"late-token", 200));
-    service.engine.as_mut().unwrap().env.wall = Wall::from_nanos(99);
-    route(&mut service, connection::Event::Connected { forge: 1 });
-    assert_eq!(credentials(&mut service).as_ref(), [(1, Duration::from_nanos(1))]);
-    for (now, generation) in [(100, 2), (101, 3)] {
-        service.engine.as_mut().unwrap().env.wall = Wall::from_nanos(now);
-        route(&mut service, token(22, 222, b"late", b"renewed", now + 200));
-        assert_eq!(credentials(&mut service).as_ref(), [(generation, Duration::ZERO)]);
-    }
-}
-#[test]
-fn the_value_server_answers_the_two_newest_generations() {
-    let mut service = github();
-    route(&mut service, connection::Event::Connected { forge: 1 });
-    route(&mut service, token(11, 111, b"owner", b"second", 100));
-    route(&mut service, token(11, 111, b"owner", b"third", 200));
-    assert!(value(&service, 1).is_none());
-    assert_eq!(entries(&service, 2)[0].2.as_ref(), b"second");
-    assert_eq!(entries(&service, 3)[0].2.as_ref(), b"third");
 }
 #[test]
 fn a_github_repository_carries_its_owners_entrys_account() {

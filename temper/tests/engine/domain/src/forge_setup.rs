@@ -335,13 +335,7 @@ fn making_fact(world: &World, forge: u16) -> Option<MakingFact> {
         let forges = world.root.forges();
         let record =
             forges.rows.iter().find(|record| record.number == row.key.forge).expect("making belongs to a kept forge");
-        let label = match &record.first {
-            Some(first) => first.label.as_ref(),
-            None => match record.mode {
-                forge_top::Mode::Owned | forge_top::Mode::Fake => b"temper-host".as_slice(),
-                forge_top::Mode::Managed | forge_top::Mode::Connected => b"docker".as_slice(),
-            },
-        };
+        let label = temper_engine_domain_forge_setup::making::label(record.mode, record.first.as_ref());
         let files = Box::new([host::File {
             path: temper_forge_setup::STARTER_PATH.into(),
             content: temper_forge_setup::starter_workflow(label).expect("admission checks the runner label"),
