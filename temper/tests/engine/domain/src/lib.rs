@@ -31,8 +31,8 @@ pub mod ends;
 pub mod fixtures;
 /// Requester-backed forge change fixture and delayed required-read control.
 pub mod forge_routes;
-pub mod forge_stand;
 pub mod forge_setup;
+pub mod forge_stand;
 pub mod kinds;
 pub mod oracle;
 pub mod starting;

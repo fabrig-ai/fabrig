@@ -12,15 +12,15 @@ use skein_forge_setup::{
     github::{given::Given, limits::Limits as GithubLimits},
     given::Given as ForgejoGiven,
     host::{self, Answer, Event as HostEvent, Need, Plan, Transport},
-    limits::Limits as ForgejoLimits,
     item::{self, Item as HostItem},
+    limits::Limits as ForgejoLimits,
 };
 use skein_lib::{Duration, Env, Map, Queue, Secret, Token};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
-use temper_engine_domain_forge_setup::{forgejo, installations::Change};
 use temper_engine_domain_forge_setup::setup::{Browser, Event, Facts, Forge as Fact, Limits, Request, Setup, Visit};
+use temper_engine_domain_forge_setup::{forgejo, installations::Change};
 use temper_protocol_records::Item;
 
 /// The kind of key a person pastes: the pasted bundle's PEM item.
@@ -621,7 +621,7 @@ pub fn gate(world: &World, forge: u16, name: &[u8]) -> Option<Result<u64, skein_
 impl World {
     /// A user of the fake Forgejo, with users turned on first: its id.
     pub fn forgejo_user(&mut self, login: &[u8], admin: bool) -> u64 {
-        let limits = users::Limits { users: 8, tokens: 32, name_bytes: 32 };
+        let limits = users::Limits { users: 8, tokens: 32, orgs: 4, name_bytes: 32 };
         // Users are enabled once: a second `enable` answers `Exists`.
         let _ = users::enable(&mut self.fake, limits);
         users::user(&mut self.fake, login, admin).expect("a user of the fake forge")
