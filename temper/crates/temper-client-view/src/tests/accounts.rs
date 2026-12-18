@@ -2410,6 +2410,14 @@ fn usage_warns_limits_and_disappears_when_no_window_is_held() {
     assert!(view.next_change().is_none());
 }
 
+/// Whether a sign-in that gave an account declined the plan's usage; none for a sign-in that failed.
+fn declined_plan(end: &c::AccountEnd) -> Option<bool> {
+    let (c::AccountEnd::Made { declined, .. } | c::AccountEnd::Renewed { declined, .. }) = end else {
+        return None;
+    };
+    Some(*declined)
+}
+
 fn row_sign_in_ended(end: c::AccountEnd) -> (d::Domain, crate::View) {
     let (mut root, watch) = super::connect_model::flow_fixture_at(d::WayKind::SignIn, d::Address::Accounts);
     let mut doc = card_document(b"openai", b"alice", c::AccountKind::SignIn);
@@ -2455,6 +2463,7 @@ fn row_sign_in_ended(end: c::AccountEnd) -> (d::Domain, crate::View) {
         c::AccountEnd::Made { declined, .. } | c::AccountEnd::Renewed { declined, .. } => !declined,
         c::AccountEnd::Refused { .. } | c::AccountEnd::Failed { .. } => false,
     };
+    doc.usable = declined_plan(&end) == Some(false);
     doc.last_end = Some(c::AccountLastEnd { source: SOURCE, end });
     deliver(&mut root, watch, doc);
     fixtures::build(&mut view, &root);
@@ -2488,5 +2497,6 @@ fn a_rows_sign_in_ends_with_its_words_and_offers_sign_in_again() {
             E::Refused { .. } | E::Failed { .. } => false,
         };
         assert_eq!(key, declined, "{end:?}");
+        assert_eq!(key, declined_plan(&end) == Some(true), "{end:?}");
     }
 }

@@ -533,6 +533,11 @@ fn a_returned_source_the_watch_still_holds_keeps_its_address() {
             panic!("no address is shown, yet {address:?} was: {out:?}");
         }
     }
+    let shown = out.iter().any(|request| {
+        let crate::Request::Show { .. } = request else { return false };
+        true
+    });
+    assert!(!shown, "{out:?}");
 }
 #[test]
 fn a_second_providers_sign_in_opens_and_points_its_own_tab_and_names_its_source() {
