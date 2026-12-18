@@ -19,24 +19,9 @@ use skein_forge_setup::item::Item as I;
 // it asks for, what it answers the plan's reads with, what it keeps from the plan's writes, and what it does at the
 // plan's Done or Stop: the records, the erase of the paste, the row's states, the access the connection starts from.
 const ADMIN: &[u8] = b"admin-token-placeholder-0123";
-/// The subject of a managed forge's admin stops, as its Given names the admin.
-const ADMIN_NAME: &[u8] = b"admin";
 const TURN_NANOS: u64 = Duration::from_millis(1).as_nanos();
 // The shared host settles within 20,000 turns; no real time passes.
 const TURNS: u32 = 20_000;
-
-/// A person's adoption asks for the bot's access, as the root's `AdoptAccess` does.
-fn adopt_access(
-    engine: &mut crate::engine::Engine,
-    forge: u16,
-    request: Token,
-    owner: Box<[u8]>,
-    name: Box<[u8]>,
-    expected: Option<core::num::NonZeroU64>,
-) {
-    let event = Event::Access { forge, request, owner, name, expected };
-    coordinator::step(engine, event);
-}
 
 fn config() -> fixtures::ConfiguredEngine {
     let mut config = local_config(true, false);
@@ -175,9 +160,6 @@ fn created_as(run: Token, id: u64) -> host::Event {
             branch: b"main".as_slice().into(),
         },
     }
-}
-fn stop(run: Token, step: Stage, subject: &[u8], why: Why) -> host::Event {
-    host::Event::Stop { run, failure: reconcile::Failure { forge: 1, step, subject: subject.into(), why } }
 }
 /// Settles what the end of the plays leaves to the root, the store and the forge component, with the connection
 /// answered once it starts; every plan started meanwhile ends `Done` and is returned for the test to refuse.
@@ -332,17 +314,6 @@ fn restart_admin_service(mut service: Box<crate::Service>) {
     assert!(player.created().is_empty(), "no Create after restart: {:?}", player.plans);
 }
 #[test]
-fn admin_connect_without_first_keeps_after_reconcile_and_connects() {
-    let mut service = service();
-    ask(&mut service, bundle(1, ADMIN), None);
-    let run = reconcile(&mut service);
-    end(&mut service, done(run));
-    let player = settle(&mut service, true);
-    assert!(player.plans.is_empty(), "no Create without a first repository: {:?}", player.plans);
-    assert_eq!(admin_record(&service), Some(ADMIN));
-    erased(&mut service, true);
-}
-#[test]
 fn bad_admin_bundle_erases_without_keeping_a_token() {
     for value in [bundle(11, ADMIN), bundle(1, b""), Secret::new(ADMIN.into())] {
         let mut service = service();
@@ -352,64 +323,6 @@ fn bad_admin_bundle_erases_without_keeping_a_token() {
         assert!(player.plans.is_empty(), "a bad paste starts no plan: {:?}", player.plans);
         erased(&mut service, false);
     }
-}
-#[test]
-fn refused_admin_token_erases_without_keeping_it() {
-    let mut service = service();
-    ask(&mut service, bundle(1, ADMIN), None);
-    let run = reconcile(&mut service);
-    end(&mut service, stop(run, Stage::Admin, ADMIN_NAME, Why::Refused(401)));
-    settle(&mut service, false);
-    erased(&mut service, false);
-    assert_eq!(
-        service.engine.as_ref().unwrap().domain.forges().rows[0].ended_stop,
-        Some(domain::AdminStop::Refused { status: 401, stage: domain::SetupStage::Admin })
-    );
-    assert!(contains(
-        service.engine.as_ref().unwrap().domain.forges().rows[0].ended.as_ref().unwrap(),
-        b"Refused(401)"
-    ));
-}
-#[test]
-fn not_admin_erases_without_keeping_the_token() {
-    let mut service = service();
-    ask(&mut service, bundle(1, ADMIN), None);
-    let run = reconcile(&mut service);
-    end(&mut service, stop(run, Stage::Admin, ADMIN_NAME, Why::NotAdmin));
-    settle(&mut service, false);
-    erased(&mut service, false);
-    assert_eq!(service.engine.as_ref().unwrap().domain.forges().rows[0].ended_stop, Some(domain::AdminStop::NotAdmin));
-    assert!(contains(service.engine.as_ref().unwrap().domain.forges().rows[0].ended.as_ref().unwrap(), b"NotAdmin"));
-}
-#[test]
-fn unmarked_bot_erases_without_keeping_the_token() {
-    let mut service = service();
-    ask(&mut service, bundle(1, ADMIN), None);
-    let run = reconcile(&mut service);
-    end(&mut service, stop(run, Stage::Bot, b"temper", Why::Unmarked));
-    settle(&mut service, false);
-    erased(&mut service, false);
-    assert_eq!(service.engine.as_ref().unwrap().domain.forges().rows[0].ended_stop, Some(domain::AdminStop::Unmarked));
-    assert!(contains(service.engine.as_ref().unwrap().domain.forges().rows[0].ended.as_ref().unwrap(), b"Unmarked"));
-}
-#[test]
-fn create_file_stop_marks_first_failed_and_erases_without_keeping_the_token() {
-    let mut service = service();
-    ask(&mut service, bundle(1, ADMIN), Some(first(b"docker")));
-    let run = reconcile(&mut service);
-    end(&mut service, done(run));
-    let run = create(&mut service, b"docker");
-    end(&mut service, stop(run, Stage::File, temper_forge_setup::STARTER_PATH, Why::Refused(413)));
-    settle(&mut service, false);
-    erased(&mut service, false);
-    assert_eq!(
-        service.engine.as_ref().unwrap().domain.forges().rows[0].ended_stop,
-        Some(domain::AdminStop::Refused { status: 413, stage: domain::SetupStage::File })
-    );
-    assert_eq!(
-        service.engine.as_ref().unwrap().domain.forges().rows[0].first.as_ref().unwrap().state,
-        domain::FirstState::Failed { step: domain::CreateStep::File }
-    );
 }
 #[test]
 fn restart_without_an_admin_record_offers_connect_and_sweeps_a_crashed_carry() {
@@ -497,21 +410,6 @@ fn runner_labels_are_checked_again_before_yaml_is_made() {
     erased(&mut service, false);
     assert!(player.plans.is_empty(), "no Create is asked with a hostile label: {:?}", player.plans);
     assert!(service.engine.as_ref().unwrap().setup.script.as_ref().unwrap().is_empty());
-}
-
-#[test]
-fn admin_create_makes_a_missing_organization_owned_by_the_verified_admin() {
-    let mut service = service();
-    ask(&mut service, bundle(1, ADMIN), Some(first(b"docker")));
-    let run = reconcile(&mut service);
-    end(&mut service, done(run));
-    let run = create(&mut service, b"docker");
-    end(&mut service, created(run));
-    settle(&mut service, true);
-    assert_eq!(admin_record(&service), Some(ADMIN));
-    // The organization is the plan's work: with no owner given, Create makes it for the verified admin.
-    assert!(given(&service).org_owner.is_none());
-    assert!(given(&service).orgs.is_empty());
 }
 
 fn pending(service: &mut crate::Service) -> Token {
@@ -602,28 +500,6 @@ fn a_failed_keep_ends_the_admin_caller_and_erases_before_the_engine_stops() {
     assert!(admin_record(&service).is_none());
 }
 #[test]
-fn an_ended_forge_finishes_the_admin_run_without_keeping_the_token() {
-    let mut service = service();
-    let run = pending(&mut service);
-    let engine = service.engine.as_mut().unwrap();
-    end_domain(engine);
-    engine.setup.above.push(host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
-    advance(engine);
-    assert!(engine.setup.no_callers());
-    assert!(engine.setup.core.runs().is_empty());
-    scan(engine);
-    // Run the real root's end and erase decision.
-    for _ in 0_u32..64 {
-        crate::engine::iterate(engine, Time::ZERO, Wall::EPOCH);
-        scan(engine);
-        if engine.store.erases > 0 && engine.domain.quiescent() {
-            break;
-        }
-    }
-    assert!(engine.domain.quiescent(), "end and erase decision settled");
-    erased(&mut service, false);
-}
-#[test]
 fn a_github_app_paste_cannot_decode_an_admin_bundle() {
     let mut service = routing_service(4, Duration::from_secs(60));
     let engine = service.engine.as_mut().unwrap();
@@ -692,46 +568,6 @@ fn a_managed_forge_on_this_host_is_served_the_listener() {
     assert!(given.org_owner.is_none());
     assert!(!engine.setup.waiting_for_webhooks);
     assert!(engine.setup.lifecycle.local(1).unwrap().webhooks);
-}
-
-#[test]
-fn admin_scope_refusals_reach_the_row_at_the_failed_stage() {
-    for (step, subject, stage) in [
-        (Stage::Admin, ADMIN_NAME, domain::SetupStage::Admin),
-        (Stage::Bot, b"temper".as_slice(), domain::SetupStage::Bot),
-    ] {
-        let mut service = service();
-        ask(&mut service, bundle(1, ADMIN), None);
-        let run = reconcile(&mut service);
-        end(&mut service, stop(run, step, subject, Why::Refused(403)));
-        settle(&mut service, false);
-        erased(&mut service, false);
-        assert_eq!(
-            service.engine.as_ref().unwrap().domain.forges().rows[0].ended_stop,
-            Some(domain::AdminStop::Refused { status: 403, stage })
-        );
-    }
-}
-
-#[test]
-fn admin_connect_refuses_a_first_organization_named_as_the_bot() {
-    let mut service = service();
-    let mut first = first(b"docker");
-    first.org = b"TeMpEr".as_slice().into();
-    ask(&mut service, bundle(1, ADMIN), Some(first));
-    // An admitted connect would be Connecting; admission's CarriedUnused goes to jig, not the store.
-    assert_eq!(service.engine.as_ref().unwrap().domain.forge_connection(1), domain::Connection::NotConnected);
-    let mut player = Player::new();
-    for _ in 0_u32..64 {
-        player.turn(&mut service);
-        let engine = service.engine.as_ref().unwrap();
-        assert!(engine.setup.staged.is_empty() && engine.setup.no_callers() && engine.setup.core.runs().is_empty());
-    }
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(engine.domain.forge_connection(1), domain::Connection::NotConnected);
-    assert!(engine.domain.forges().rows[0].first.is_none());
-    assert!(player.plans.is_empty(), "no plan is asked for the bot's name: {:?}", player.plans);
-    assert!(admin_record(&service).is_none());
 }
 
 #[test]
@@ -877,31 +713,6 @@ pub(super) fn access_answer(
         }
     }
     None
-}
-
-#[test]
-fn a_managed_adoption_on_this_host_grants_write_and_makes_one_hook_at_the_listener() {
-    let mut service = access_service(false);
-    // The hook is made at the listener the plan's Given holds (skein/tests/forge/setup's hooks and access stories);
-    // the managed forge keeps no secret yet, so the plan draws one and temper keeps it.
-    assert_eq!(given(&service).listener, Some(LISTENER));
-    adopt_private(&mut service, 70);
-    let run = access_plan(&mut service, b"closed");
-    assert!(service.engine.as_ref().unwrap().setup.core.runs().contains_key(&run));
-    let secret = play_access(&mut service, run, None);
-    assert_eq!(
-        service.engine.as_ref().unwrap().forge_records.rows.forge(1).unwrap().get(Item::WebhookSecret),
-        Ok(&*secret)
-    );
-    assert!(access_answer(service.engine.as_ref().unwrap(), None).is_none(), "not before the plan's Done");
-    Plays::end(&mut service, done(run));
-    assert_eq!(access_answer(service.engine.as_ref().unwrap(), None), Some(Ok(())));
-    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty());
-    // With its access answered, the adoption goes on to read the repository through the forge's connection.
-    pump(&mut service);
-    let Some(skein_io::Request::Connect { .. }) = service.engine.as_ref().unwrap().forge.io.iter().next() else {
-        panic!("the adoption's first read dials the forge")
-    };
 }
 
 // Neither opening configures a forge. The durable runtime row alone supplies its address, mode and bot.
@@ -1096,58 +907,6 @@ fn a_managed_forge_reopened_from_its_record_keeps_its_first_repository_provider_
 }
 
 #[test]
-fn an_adoption_without_admin_repository_scope_refuses_and_names_its_step() {
-    let mut service = access_service(false);
-    let engine = service.engine.as_mut().unwrap();
-    adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
-    let run = access_plan(&mut service, b"closed");
-    assert_eq!(Plays::read(&mut service, run, I::AdminToken).unwrap().expose(), ADMIN);
-    // A token without the repository scope stops the plan at its repository (skein/tests/forge/setup's access story
-    // an_admin_token_without_write_repository_stops_adopt_refused).
-    Plays::end(&mut service, stop(run, Stage::Repository, b"other/closed", Why::Refused(403)));
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(access_answer(engine, Some(Token::new(70))), Some(Err(domain::AdoptionRefusal::NoAccess)));
-    let mut named = false;
-    for note in &engine.notes {
-        if let crate::Note::ForgeSetupStopped { number: 1, why } = note {
-            assert_eq!(
-                *why,
-                crate::SetupStopped::Stopped {
-                    plan: crate::SetupPlan::Adopt,
-                    step: crate::SetupStep { stage: Stage::Repository, why: Why::Refused(403) }
-                }
-            );
-            named = true;
-        }
-    }
-    assert!(named);
-    assert!(engine.setup.core.runs().is_empty());
-    assert!(engine.setup.no_callers());
-}
-#[test]
-fn a_second_access_is_in_flight_and_can_retry_after_the_first_plan() {
-    let mut service = access_service(false);
-    let engine = service.engine.as_mut().unwrap();
-    for request in [70, 71] {
-        adopt_access(engine, 1, Token::new(request), b"other".as_slice().into(), b"closed".as_slice().into(), None);
-    }
-    assert!(access_answered(engine, Some(Token::new(71)), domain::AdoptionRefusal::InFlight));
-    let run = access_plan(&mut service, b"closed");
-    assert!(service.engine.as_ref().unwrap().setup.script.as_ref().unwrap().is_empty(), "one plan for two asks");
-    let secret = play_access(&mut service, run, None);
-    Plays::end(&mut service, done(run));
-    assert_eq!(access_answer(service.engine.as_ref().unwrap(), Some(Token::new(70))), Some(Ok(())));
-    assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty());
-    pump(&mut service);
-    // The first plan's end freed the forge: the same adoption asks again, and the plan finds the secret kept.
-    adopt_private(&mut service, 72);
-    let run = access_plan(&mut service, b"closed");
-    play_access(&mut service, run, Some(&secret));
-    Plays::end(&mut service, done(run));
-    assert_eq!(access_answer(service.engine.as_ref().unwrap(), None), Some(Ok(())));
-}
-
-#[test]
 fn a_managed_start_stop_names_repository_on_the_row_and_offers_connect() {
     let mut service = service();
     let engine = service.engine.as_mut().unwrap();
@@ -1191,98 +950,6 @@ fn a_managed_start_stop_names_repository_on_the_row_and_offers_connect() {
         domain::Connection::Connecting,
         "Connect is admitted"
     );
-}
-
-#[test]
-fn each_access_stop_answers_by_its_step_and_names_adopt() {
-    use domain::AdoptionRefusal as Refusal;
-    use reconcile::{Stage, Why};
-    let cases = [
-        (Stage::Admin, Why::Missing, Refusal::NoAccess),
-        (Stage::Admin, Why::Down, Refusal::NoAccess),
-        (Stage::Repository, Why::Missing, Refusal::NotFound),
-        (Stage::Repository, Why::Refused(404), Refusal::NoAccess),
-        (Stage::Repository, Why::Down, Refusal::Unreachable),
-        (Stage::Repository, Why::TimedOut, Refusal::Unreachable),
-        (Stage::State, Why::Busy, Refusal::InFlight),
-        (Stage::Repository, Why::Unknown, Refusal::InvalidAnswer),
-        (Stage::Bot, Why::Missing, Refusal::InvalidAnswer),
-        (Stage::Bot, Why::Refused(403), Refusal::InvalidAnswer),
-    ];
-    let mut service = service();
-    for (step, why, expected) in cases {
-        let engine = service.engine.as_mut().unwrap();
-        while engine.notes.pop().is_some() {}
-        adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
-        let run = *engine.setup.core.runs().first().unwrap().0;
-        lifecycle::stopped(
-            engine,
-            run,
-            reconcile::Failure { forge: 1, step, why, subject: b"other/closed".as_slice().into() },
-        );
-        assert!(engine.setup.core.runs().is_empty());
-        assert!(engine.setup.no_callers());
-        let mut answered = 0_u32;
-        while let Some(event) = engine.events.pop() {
-            if let root::Event::Forge(event) = event
-                && let domain::Event::AccessAnswered { answer, .. } = *event
-            {
-                assert_eq!(answer, Err(expected), "{step:?} {why:?}");
-                answered += 1;
-            }
-        }
-        assert_eq!(answered, 1);
-        assert!(engine.notes.iter().any(|note| match note {
-            crate::Note::ForgeSetupStopped {
-                number: 1,
-                why: crate::SetupStopped::Stopped { plan: crate::SetupPlan::Adopt, step: found },
-            } => found.stage == step && found.why == why,
-            _ => false,
-        }));
-    }
-}
-
-#[test]
-fn access_local_ends_and_full_entrances_answer_without_leaving_a_caller() {
-    let mut service = service();
-    for (reason, expected) in [
-        (b"setup host: busy".as_slice(), domain::AdoptionRefusal::InFlight),
-        (b"forge ended", domain::AdoptionRefusal::Unreachable),
-    ] {
-        let engine = service.engine.as_mut().unwrap();
-        adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
-        let run = *engine.setup.core.runs().first().unwrap().0;
-        lifecycle::refused(engine, run, 1, reason.into());
-        assert!(engine.setup.core.runs().is_empty() && engine.setup.no_callers());
-        assert!(access_answered(engine, None, expected));
-        while engine.events.pop().is_some() {}
-    }
-    for public_full in [false, true] {
-        let engine = service.engine.as_mut().unwrap();
-        if public_full {
-            // The coordinator's callers hold no room for another.
-            engine.setup.core.limit_callers(0);
-        } else {
-            engine.setup.env.limits.runs = 0;
-        }
-        adopt_access(engine, 1, Token::new(70), b"other".as_slice().into(), b"closed".as_slice().into(), None);
-        assert!(access_answered(engine, None, domain::AdoptionRefusal::InFlight));
-        while engine.events.pop().is_some() {}
-        engine.setup.env.limits.runs = 4;
-        engine.setup.core.limit_callers(4);
-    }
-}
-
-fn access_answered(engine: &crate::engine::Engine, request: Option<Token>, expected: domain::AdoptionRefusal) -> bool {
-    engine.events.iter().any(|event| match event {
-        root::Event::Forge(event) => match event.as_ref() {
-            domain::Event::AccessAnswered { request: found, answer, .. } => {
-                (request.is_none() || request == Some(*found)) && *answer == Err(expected)
-            }
-            _ => false,
-        },
-        _ => false,
-    })
 }
 
 #[test]

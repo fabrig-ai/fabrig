@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+temper-forge-setup.workspace = true
 jig-domain-contract.workspace = true
 temper-workload.workspace = true
 jig-core-kit.workspace = true
@@ -114,7 +115,6 @@ temper-fake-git.workspace = true
 temper-fake.workspace = true
 temper-playground.workspace = true
 temper-test-env.workspace = true
-temper-forge-setup.workspace = true
 temper-worker-checkout-world.workspace = true
 temper-worker-domain-checkout.workspace = true
 temper-worker-domain.workspace = true

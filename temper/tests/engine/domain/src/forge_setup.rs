@@ -6,7 +6,7 @@
 //! request it answers is done here, the plans on `FakeHost` over the fake forge's Apps, users and tokens. The record
 //! map, the carried values and the forges' kinds are the world's own; nothing here runs unless a forge was kept.
 use crate::forge_routes::World;
-use skein_fake_forge_domain::{self as fake, apps, users};
+use skein_fake_forge_domain::{self as fake, api as raw, apps, users};
 use skein_fake_forge_setup::FakeHost;
 use skein_forge_setup::{
     github::{given::Given, limits::Limits as GithubLimits},
@@ -27,6 +27,13 @@ use temper_protocol_records::Item;
 const PEM: u16 = 11;
 /// The bound of one forge's accepted installations.
 const INSTALLATIONS: u32 = 16;
+/// The admin token's item in a pasted bundle.
+const ADMIN: u16 = 1;
+/// The most bytes of a file the fake host commits: the starter workflow fits.
+const STARTER_BYTES: u32 = 4096;
+/// Where a managed forge's webhook listener is.
+const LISTENER: core::net::SocketAddr =
+    core::net::SocketAddr::V4(core::net::SocketAddrV4::new(core::net::Ipv4Addr::LOCALHOST, 7101));
 
 /// The tokens a Forgejo's paste carries: the item codes with their values.
 type Tokens = Box<[(u16, Secret)]>;
@@ -37,6 +44,8 @@ pub struct ForgeSetup {
     forges: BTreeSet<u16>,
     /// The numbers of the Forgejo forges kept so far.
     forgejos: BTreeSet<u16>,
+    /// The Forgejo forges kept in `Managed` mode: the ones an admin connects and a person adopts on.
+    managed: BTreeSet<u16>,
     host: FakeHost,
     env: Env<host::Limits>,
     setup: Setup,
@@ -70,12 +79,6 @@ pub struct ForgeSetup {
     repositories: u32,
     /// The tokens made on the fake forge's users.
     tokens: u64,
-}
-
-impl Default for ForgeSetup {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 fn host_limits() -> host::Limits {
@@ -153,6 +156,18 @@ fn forgejo_given(number: u16, bot: &[u8]) -> ForgejoGiven {
     }
 }
 
+/// A managed Forgejo's given, as the routing gives it: the bot of its record, the names its admin's plans make,
+/// no organizations yet and no person, and the listener its hooks call.
+fn managed_given(number: u16, bot: &forge_top::Bot) -> ForgejoGiven {
+    let mut given = forgejo_given(number, &bot.login);
+    given.bot_email.clone_from(&bot.email);
+    given.admin_name = b"admin".as_slice().into();
+    given.listener = Some(LISTENER);
+    given.limits.orgs = 4;
+    given.limits.repositories = 4;
+    given
+}
+
 fn coordinator() -> Setup {
     Setup::new(&Limits {
         runs: 4,
@@ -168,12 +183,16 @@ fn coordinator() -> Setup {
 
 impl ForgeSetup {
     #[must_use]
-    pub fn new() -> Self {
+    pub fn new(config: &fake::Config) -> Self {
         let limits = host_limits();
+        // The starter workflow a first repository's Create commits is larger than the world's stock files.
+        let mut config = config.clone();
+        config.limits.content_bytes = config.limits.content_bytes.max(STARTER_BYTES);
         Self {
             forges: BTreeSet::new(),
             forgejos: BTreeSet::new(),
-            host: FakeHost::new(&limits, 7),
+            managed: BTreeSet::new(),
+            host: FakeHost::new(&limits, &config, 7),
             env: Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits },
             setup: coordinator(),
             records: BTreeMap::new(),
@@ -276,7 +295,8 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             {
                 world.setup.keys.insert(run, key);
             }
-            if let Plan::Check { .. } = plan
+            // An admin's Reconcile holds the pasted token for its Create too: the run is the same.
+            if let Plan::Check { .. } | Plan::Reconcile { .. } = plan
                 && let Some(tokens) = world.setup.stashed_tokens.take()
             {
                 world.setup.held.insert(run, tokens);
@@ -288,7 +308,9 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             world.setup.records.insert((forge, item.code()), bytes);
             todo.push_back(Event::Kept { keep });
         }
-        Request::Connect { forge } => connect(world, forge, todo),
+        // A managed forge connects as the bot its records name, once its admin's token is kept: the carried token of
+        // the admin is erased apart, never queued for a connect after.
+        Request::Connect { forge } | Request::ConnectLocal { forge } => connect(world, forge, todo),
         Request::Installations { forge, accepted } => {
             world.setup.handed.insert(forge, accepted);
         }
@@ -314,7 +336,7 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             world.setup.records.insert((forge, item.code()), value.expose().to_vec());
             todo.push_back(Event::Kept { keep });
         }
-        Request::ConnectLocal { .. } | Request::TokenRemoved { .. } | Request::Note(_) => {}
+        Request::TokenRemoved { .. } | Request::Note(_) => {}
     }
 }
 
@@ -498,6 +520,87 @@ fn tokens(world: &mut World, forge: u16, request: Token, carried: &jig_domain_co
     world.setup.stashed_tokens = None;
 }
 
+/// A managed Forgejo's admin connects: the carried token read as the routing reads it and held for the run, the
+/// first repository's Create built, then the coordinator's event. The carried value is never queued for a connect
+/// after its erase: the forge connects when the admin's token is kept.
+fn admin(
+    world: &mut World,
+    forge: u16,
+    request: Token,
+    first: Option<forge_top::FirstAsk>,
+    carried: &jig_domain_core::Carried,
+) {
+    let facts = facts(world);
+    let (pasted, create) = if world.setup.setup.refusal(&facts, forge).is_some() {
+        world.setup.carried.remove(&carried.number);
+        (Err(b"".as_slice()), None)
+    } else {
+        match pasted_admin(&world.setup, carried) {
+            Ok(token) => {
+                world.setup.stashed_tokens = Some(Box::new([(ADMIN, token)]));
+                (Ok(()), first.map(|first| first_repository(forge, &first)))
+            }
+            Err(reason) => (Err(reason), None),
+        }
+    };
+    drive(world, vec![Event::Admin { forge, request, pasted, create }]);
+    world.setup.stashed_tokens = None;
+}
+
+/// The admin's token, read once the coordinator would take the paste.
+fn pasted_admin(setup: &ForgeSetup, carried: &jig_domain_core::Carried) -> Result<Secret, &'static [u8]> {
+    let value = carried_bytes(setup, carried)?;
+    let invalid = b"the pasted value is not a token".as_slice();
+    let values = match temper_protocol_records::decode_pasted(value) {
+        Ok(values) => values,
+        Err(temper_protocol_records::PastedError::Version) => {
+            return Err(temper_protocol_records::PastedError::Version.message());
+        }
+        Err(temper_protocol_records::PastedError::Unreadable) => return Err(invalid),
+    };
+    match values.into_vec().as_slice() {
+        [(ADMIN, token)] if !token.expose().is_empty() => Ok(token.clone()),
+        _ => Err(invalid),
+    }
+}
+
+/// The first repository's Create, as the routing builds it, or the words it is refused with.
+fn first_repository(forge: u16, first: &forge_top::FirstAsk) -> Result<Plan, &'static [u8]> {
+    let Some(content) = temper_forge_setup::starter_workflow(&first.label) else {
+        return Err(b"the runner label is invalid");
+    };
+    let plan = Plan::Create {
+        forge,
+        org: first.org.clone(),
+        repository: first.repository.clone(),
+        files: Box::new([host::File { path: temper_forge_setup::STARTER_PATH.into(), content }]),
+    };
+    let limits =
+        managed_given(forge, &forge_top::Bot { login: Box::new([]), name: Box::new([]), email: Box::new([]) }).limits;
+    assert!(
+        skein_forge_setup::given::check_create(&limits, host_limits().string_bytes, &plan).is_ok(),
+        "the first repository's names and starter fit a managed forge's Create"
+    );
+    Ok(plan)
+}
+
+/// A person's adoption asks the managed forge for the bot's access to the repository; any other forge gives it.
+pub fn access(
+    world: &mut World,
+    forge: u16,
+    request: Token,
+    owner: Box<[u8]>,
+    name: Box<[u8]>,
+    expected: Option<core::num::NonZeroU64>,
+) {
+    if world.setup.managed.contains(&forge) {
+        drive(world, vec![Event::Access { forge, request, owner, name, expected }]);
+        return;
+    }
+    let event = forge_top::Event::AccessAnswered { forge, request, answer: Ok(()) };
+    world.events.push_back(engine::Event::Forge(Box::new(event)));
+}
+
 /// What the root asks of the setup, for the forges kept; every other request is the world's to ignore.
 pub fn request(world: &mut World, request: engine::Request) {
     match request {
@@ -507,7 +610,12 @@ pub fn request(world: &mut World, request: engine::Request) {
                     host::Kind::GitHub(given(record.number, record.read_only))
                 }
                 forge_top::Kind::Forgejo if world.setup.forgejos.insert(record.number) => {
-                    host::Kind::Forgejo(forgejo_given(record.number, &record.bot.login))
+                    if record.mode == forge_top::Mode::Managed {
+                        world.setup.managed.insert(record.number);
+                        host::Kind::Forgejo(managed_given(record.number, &record.bot))
+                    } else {
+                        host::Kind::Forgejo(forgejo_given(record.number, &record.bot.login))
+                    }
                 }
                 forge_top::Kind::GitHub | forge_top::Kind::Forgejo => return,
             };
@@ -529,6 +637,11 @@ pub fn request(world: &mut World, request: engine::Request) {
             if world.setup.forgejos.contains(&forge) =>
         {
             tokens(world, forge, request, &carried, false);
+        }
+        engine::Request::Connect { forge, request, how: forge_top::How::ForgejoAdmin { first }, carried }
+            if world.setup.managed.contains(&forge) =>
+        {
+            admin(world, forge, request, first, &carried);
         }
         engine::Request::Replace { forge, request, carried } if world.setup.forges.contains(&forge) => {
             paste(world, forge, request, &carried, None);
@@ -595,11 +708,16 @@ pub fn tick(world: &mut World) {
 }
 
 /// What a call on a GitHub forge meets before the fake forge: the accepted installation of the forge's App on the
-/// repository's owner's account, as `skein-forge-connection` gates calls on installations. `None` for a forge that
-/// is not a GitHub one; else the bot the fake is called as, or the answer given at once.
+/// repository's owner's account, as `skein-forge-connection` gates calls on installations. A managed Forgejo's calls
+/// are made as its `User`, the bot its admin's connect made. `None` for any other forge; else the bot the fake is
+/// called as, or the answer given at once.
 #[must_use]
 pub fn gate(world: &World, forge: u16, name: &[u8]) -> Option<Result<u64, skein_forge::api::Error>> {
     let github = &world.setup;
+    if github.managed.contains(&forge) {
+        let user = item::user(github.record(forge, Item::User)?)?;
+        return Some(Ok(user.get()));
+    }
     if !github.forges.contains(&forge) {
         return None;
     }
@@ -639,6 +757,75 @@ impl World {
     /// Revoke the token with this secret: the forge refuses it from now on.
     pub fn forgejo_revoke(&mut self, secret: &[u8]) {
         users::revoke(&mut self.fake, secret).expect("users of the fake forge");
+    }
+
+    /// An organization of the fake Forgejo, owned by the user `owner`: its id.
+    pub fn forgejo_org(&mut self, name: &[u8], owner: u64) -> u64 {
+        users::org(&mut self.fake, name, owner).expect("an organization of the fake forge")
+    }
+
+    /// A repository `name` of the user `owner`, who holds its admin grant: its forge id.
+    pub fn forgejo_repository(&mut self, owner: u64, name: &[u8]) -> u64 {
+        let login = self.fake.user(owner).expect("a user of the fake forge").login.clone();
+        self.setup.repositories += 1;
+        let id = 1_000 + self.setup.repositories;
+        let mut full = login.to_vec();
+        full.push(b'/');
+        full.extend_from_slice(name);
+        fake::create_repository(&mut self.fake, &self.fake_env.limits, id, &full, name, owner)
+            .expect("a repository of the fake forge");
+        u64::from(id)
+    }
+
+    /// The user that owns the organization `name` of the fake Forgejo.
+    #[must_use]
+    pub fn forgejo_org_owner(&self, name: &[u8]) -> Option<u64> {
+        self.fake.org(name).map(|org| org.owner)
+    }
+
+    /// Whether the fake Forgejo has the repository `full` ("owner/name").
+    #[must_use]
+    pub fn forgejo_has(&self, full: &[u8]) -> bool {
+        self.fake.repository_id(full).is_some()
+    }
+
+    /// The files on the main branch of the fake Forgejo's repository `full`, by path.
+    #[must_use]
+    pub fn forgejo_files(&self, full: &[u8]) -> Vec<Box<[u8]>> {
+        let tip = self.fake.branch(full, b"main");
+        let Some(object) = tip.and_then(|tip| self.fake.object(tip)) else { return Vec::new() };
+        let mut paths = Vec::new();
+        for (path, _) in &object.tree {
+            paths.push(path.clone());
+        }
+        paths
+    }
+
+    /// What the user `login` holds on the fake Forgejo's repository `full`: none for an unknown user or repository.
+    #[must_use]
+    pub fn forgejo_grant(&self, full: &[u8], login: &[u8]) -> raw::Permission {
+        let Some(user) = self.fake.user_named(login) else { return raw::Permission::None };
+        self.fake.permission(full, user.id).unwrap_or(raw::Permission::None)
+    }
+
+    /// The content of the file `path` on main of the fake Forgejo's repository `full`.
+    #[must_use]
+    pub fn forgejo_file(&self, full: &[u8], path: &[u8]) -> Option<Vec<u8>> {
+        let tip = self.fake.branch(full, b"main")?;
+        self.fake.object(tip)?.tree.get(path).map(|content| content.to_vec())
+    }
+
+    /// The urls of the hooks on the fake Forgejo's repository `full`.
+    #[must_use]
+    pub fn forgejo_hooks(&self, full: &[u8]) -> Vec<Box<[u8]>> {
+        let Some(id) = self.fake.repository_id(full) else { return Vec::new() };
+        self.fake.repository_hooks(id).iter().map(|hook| hook.url.clone()).collect()
+    }
+
+    /// The url the managed Forgejo's hooks call: its listener's.
+    #[must_use]
+    pub fn forgejo_listener(&self, forge: u16) -> Box<[u8]> {
+        skein_forge_setup::reconcile::hook_url(LISTENER, forge).expect("a loopback listener")
     }
 
     /// An account of the fake forge, with Apps turned on first.

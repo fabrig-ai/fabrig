@@ -27,6 +27,8 @@ pub struct ForgeView {
     pub installations: Vec<(u64, forge_top::Installation)>,
     /// Why the forge's last connect or replacement ended without connecting it, in the words the row shows.
     pub ended: Option<Box<[u8]>>,
+    /// What an admin's connect that ended without connecting the forge tells the person to mend.
+    pub stop: Option<forge_top::AdminStop>,
     /// Whether the App was connected read-only: its hook is left as GitHub has it.
     pub read_only: bool,
 }
@@ -226,6 +228,7 @@ impl D {
             connection: row.connection.clone(),
             installations: row.installations.to_vec(),
             ended: row.ended.clone(),
+            stop: row.ended_stop,
             read_only: row.read_only,
         }
     }
@@ -271,12 +274,35 @@ impl D {
     /// number is `adopted_project`'s.
     pub fn adopt(&mut self, forge: u16, full: &str) -> forge_top::ApplicationOutcome {
         let (owner, name) = full.split_once('/').expect("an owner/name");
+        let (project, outcome) = self.adoption(forge, b"github.test", owner, name);
+        if let forge_top::ApplicationOutcome::Adopted(row) = &outcome {
+            self.world.github_credential(forge);
+            self.adopted.insert(full.to_string(), project);
+            self.repositories.push((full.to_string(), row.repository));
+            // The person who pushes and the worker, as on the home repository; the installation gates only what the
+            // engine calls.
+            for (user, permission) in [(1, raw::Permission::Admin), (2, raw::Permission::Write)] {
+                fake::grant(&mut self.world.fake, full.as_bytes(), user, permission);
+            }
+        }
+        outcome
+    }
+
+    /// The person's adoption of the repository `owner`/`name` of the forge at `host` as the first home of a project
+    /// of its own: the project, and the outcome once the deployment is quiet.
+    pub(crate) fn adoption(
+        &mut self,
+        forge: u16,
+        host: &[u8],
+        owner: &str,
+        name: &str,
+    ) -> (u32, forge_top::ApplicationOutcome) {
         let project = self.make_project(&format!("{owner}-{name}"));
         let request = forge_top::Adoption {
             project,
             home: true,
             forge,
-            host: Box::from(&b"github.test"[..]),
+            host: Box::from(host),
             owner: owner.as_bytes().into(),
             name: name.as_bytes().into(),
             prefix: format!("{owner}/").into_bytes().into(),
@@ -298,17 +324,7 @@ impl D {
         }));
         self.run_until_quiet();
         let outcome = self.world.adopted.last().cloned().expect("an outcome of the adoption");
-        if let forge_top::ApplicationOutcome::Adopted(row) = &outcome {
-            self.world.github_credential(forge);
-            self.adopted.insert(full.to_string(), project);
-            self.repositories.push((full.to_string(), row.repository));
-            // The person who pushes and the worker, as on the home repository; the installation gates only what the
-            // engine calls.
-            for (user, permission) in [(1, raw::Permission::Admin), (2, raw::Permission::Write)] {
-                fake::grant(&mut self.world.fake, full.as_bytes(), user, permission);
-            }
-        }
-        outcome
+        (project, outcome)
     }
 
     /// The project the adoption of the repository `full` ("owner/name") made for it.
