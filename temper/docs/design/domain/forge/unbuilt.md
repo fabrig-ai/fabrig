@@ -1,0 +1,61 @@
+# The forge connector: unbuilt
+
+What the forge connector's old documents and status files asked for that the code does not build, one item a line, with the document it came from. Adoption's and attention's items are in their own areas' `unbuilt.md`.
+
+- A new pull observation that would pass `forge.client.resources` gets no refusal: the connector saves no row for it and publishes no pull news (keeping-up.md and keeping-up.status.md).
+- Quiet on the forge, reads of CI: a change's gather reads its pull request with its head's CI and then the head's checks again, every pull read reads CI, and a commit's hint reads its pull request in the client beside the commit's news; the design reads each commit's CI once per gather (keeping-up.md, keeping-up.status.md and README.status.md).
+- Quiet on the forge, the repository's own facts: `Settings` is read from the forge each time, and a `PullFor` that finds none drops the component's row so the next call reads the repository again; the design reads them once and keeps them (keeping-up.md, keeping-up.status.md and README.status.md).
+- Quiet on the forge, shared reads: a landing's gather reads a branch once for each member naming it, and no fresh read one reader asks is shared with its fellows asking the same (keeping-up.md, keeping-up.status.md and README.status.md).
+- Containment read as a range: the change step's up-to-date and catch-up checks, a landing member's main and a lost run's observed head read a commit list or a comparison, where skein's forge vocabulary would give a `Range` read answering containment alone (keeping-up.status.md).
+- Review and pull-file pages sized by their bytes to hold as many real rows as fit, rather than sized for their largest row (README.status.md).
+- A goal's overlap with a landing reads the pull request's files with both sides, where it needs their paths alone (topics.status.md).
+- A hold parked until a landing: an explicit landing subscription with no paths receives a known landing as kept news, and does not wake the parked hold (topics.status.md).
+- An update's made head recorded as the change's own, and a let-go update judged against the base's tip it asked for rather than the tip read now, with stories of a goal's landing whose own update or close-out moves its branch, a push from outside during an update, and a stalled update (updates.status.md).
+- A result showing the three-thread real-process trial passing after update recovery on a real Forgejo, including the real forge's behaviour under a concurrent push (updates.status.md, README.status.md and queues.status.md).
+- A forge's own merge queue beyond a queued merge kept pending: `Pull.queued` and `dequeued` read, a queued change giving up temper's turn, an ejection making a repair, the change's panel showing its place in the forge's queue (queues.md and queues.status.md).
+- A branch a tier follows judged by its tiers: today its own CI's red still pauses its queue and makes a repair (queues.status.md).
+- No goal's issue reaching its forge with an empty title, as when a spec's first line is blank or a lone full stop (issues.status.md).
+- A goal's issue's milestones beyond the milestones themselves: the plan accepted, each revision and its reason, each change landed or held, and each report kept, posted as comments (issues.md and issues.status.md).
+- Questions on the forge, off by default: a person task asking in words, addressed to a party whose forge account adoption mapped, projected as an issue labelled `waiting-on-person` in the repository it concerns, answered by that account's first comment after the projection, edited or closed as the question moves or ends (issues.md and issues.status.md).
+- A real deployment's proof of the `landing-fixes-2` request: its branch cleanup, and the new brief avoiding the failed `read_job` it reported (branches.status.md).
+- A story running a goal's landing whose update into main conflicts, settled by the merge job and a resolution on the goal's branch; the code builds it, but no story runs the job or the resolution (branches.status.md).
+- A goal closer's relay with a batch of one: the relay's message room is `tasks.batch`, and with one place it can't send a held answer and its delivery notice together, so the change keeps making another step due without delivering either and the closer waits (branches-closer.status.md).
+- Participating objects beyond their news: outside contributions' issues and pull requests triaged and reviewed by a task, and a repository where temper may not merge, its ready change waiting for someone else's merge and its reviewers' requests for changes repaired (README.md and README.status.md).
+- Upstream contributions: a fork on the upstream's forge following upstream's main, a submission task shaping, describing and signing off the commits and accepted by a person before posting, and the posted pull request kept as a participating object (README.md and README.status.md).
+- Intake: issues others open on the forge as a source of goals (README.md).
+- A new project's `.temper` revision read at `forge.judge_projects` revision rows is neither queued nor refused (temper-dir.status.md).
+- The repository revision and its refusal on the clients' wire and pages, and the check before landing and the owners' sign-off on a change's panel; until then a change repairing on the check's fault shows as `gating` (temper-dir.md).
+- The owners' sign-off among a landing's kept sign-offs (temper-dir.md).
+- A rename out of `.temper/` seen by its paths: both forges give a renamed file at its new path alone, so a change that only moves a file out of `.temper/` touches nothing of it but `ci.toml` (temper-dir.md).
+- A settings change raising a bound the stock runs under judging the last good revision again at once, rather than at the next read or start (temper-dir-stock.md).
+- Past a tree walk's bound, a worker's `git diff` restricted to the patterns, for a project whose rules need an exact answer on a landing larger than the walk's bounds (tree-walk.md).
+- Areas' owners and the triager naming a standing role by its file's name (role-files.md).
+- The rules by path judged at each step, as the rules by branch are, once the two are one kind of rule (guards.md).
+- Fewer warm jobs where a repository has no warm hook, and a finding for a warm hook that fails at several heads running (warm-jobs.md).
+- A goal's page reading `.goal/` at its branch's tip while it runs and from its record after; a prepared landing's pull request body edited at landing to match the plan it lands; a merge style that rewrites commits handled for `.goal/` (goal-plan.md).
+- A dependency bump: a follow whose change moves the dependent to the dependency's newest landing, checked by the dependent's gates; and a dependency on another deployment's project, read through its public reads alone (dependencies.md).
+- A wait per resource after a restart, so a procedure waits for its own resources' fresh reads rather than its whole repository's (catching-up.md).
+- Question: whether a goal's projection and a verification tier's write join the outbox's line, which they now wait behind, coming last under long pressure (room.md).
+- Question: whether a landing's or a release's wait for room is said on a page, as a change's panel says its own (room.md).
+- Question: agent calls in the outbox's line, with jig renumbering a waiting effect; set aside by the user for now (room.md).
+- Question: two Forgejo behaviours no fact records: that CI after a clean update runs on exactly the head the update made, and where a merge lands when its pull request is retargeted after the fresh read before it (effects.md).
+- Question: a keyed creation (a review, a comment, an issue) whose answer a restart lost and that its find does not see by its deadline holds its task for a person; default so, only a goal's own branch is made again (effects.md).
+- Question: a late copy of a change's own update, once the change has moved on, can't be told from another's move and holds it; keeping the writer slot past a settled update would spare it; default it holds, measured after landing (updates.md).
+- Question: trying open changes against each other to warn both goals of a conflict before either lands (updates.md).
+- Question: when CI one landing after another binds a queue's throughput, batching landings, tested together and bisected when they fail (queues.md).
+- Question: whether a repair of the branch's own CI at a tip that has since passed falls under the rule a change's own head keeps; default as it stands (queues.md).
+- Question: several changes in a forge's merge queue at once, or the first keeping its turn until it lands or is ejected; default several, the forge's queue grouping them (queues.md).
+- Question: the update before entering a forge's merge queue, or entering at its head as it is to save a CI run; default as any first (queues.md).
+- Question: taking a cancelled change out of a forge's merge queue, which the vocabulary has no call for; default none, the cancel waits for the landing or the ejection; the alternative closes the pull request (queues.md).
+- Question: saved branches outside a task's saved set (a terminal the engine never heard, a repository no longer in the set, full holds at close) left on the forge; default manual deletion or the deployment's retention (branches.md).
+- Question: a person recording a red by ctl or the page; default none, a goal's run records them (reds.md).
+- Question: telling a goal of a red its landing ended, as news or in its activity; default not told (reds.md).
+- Question: a refused reds report sent again, with the engine deduplicating by its identity; default lost (reds.md).
+- Question: whether a dependency keeps a line of why, as a charter's words are kept (dependencies.md).
+- Question: which checks are CI on GitHub without required checks: the repository's Actions workflows' runs alone, which needs each row's App on skein's `Status`; until then every row is CI (keeping-up.md).
+- Question: whether the connector hears when a resource refused as forbidden is readable again, rather than reading it on a backoff (keeping-up.md).
+- Question: forge-read recovery with real agents: the owned-forge landing stories of real agents stand as the after-landing check; default keep them (README.md).
+- Question: checks without an LLM: a checks-only run on a worker, running the project's commands with no model (README.md).
+- Question: a person's approval given in the client also posted on the forge as the person, so the forge's protection requires it too; it needs the person's forge credential (README.md).
+- Question: a person's request for changes on a goal landing's pull request starting a repair as a change's does; default no, until a request asks (README.md).
+- Question: CI asked again at an unchanged head for an infrastructure fault inside a workflow's step, by a person's ask that reruns a change's failed jobs; default a new commit or a cancel (README.md).
