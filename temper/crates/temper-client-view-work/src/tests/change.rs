@@ -68,7 +68,7 @@ fn deliver(root: &mut Domain, watch: Token, panel: &w::ChangePanel) {
     );
 }
 
-fn parts(step: w::Step) -> w::ChangePanel {
+pub(super) fn parts(step: w::Step) -> w::ChangePanel {
     let mut parts = p::panel(TASK, step);
     parts.owner = Box::from(*b"acme");
     parts.name = Box::from(*b"shop");
@@ -85,7 +85,7 @@ fn panel(parts: w::ChangePanel) -> w::ChangePanel {
     parts
 }
 
-fn draw(parts: w::ChangePanel) -> Tree {
+pub(super) fn draw(parts: w::ChangePanel) -> Tree {
     let (mut root, watch, _) = opened();
     deliver(&mut root, watch, &panel(parts));
     draw_root(&root, &f::words())
@@ -115,11 +115,11 @@ fn position(bytes: &[u8], needle: &[u8]) -> Option<usize> {
     None
 }
 
-fn contains(tree: &Tree, value: &str) -> bool {
+pub(super) fn contains(tree: &Tree, value: &str) -> bool {
     position(&f::text(tree), value.as_bytes()).is_some()
 }
 
-fn joined(parts: &[&[u8]]) -> Box<[u8]> {
+pub(super) fn joined(parts: &[&[u8]]) -> Box<[u8]> {
     let mut length = 0_usize;
     for part in parts {
         length = length.checked_add(part.len()).unwrap();
@@ -135,7 +135,7 @@ fn task_name(task: u64) -> Box<[u8]> {
     joined(&[b"Task ", skein_lib::Decimal::of(task).as_bytes()])
 }
 
-fn styled(tree: &Tree, token: skein_ui::Style) -> Box<[usize]> {
+pub(super) fn styled(tree: &Tree, token: skein_ui::Style) -> Box<[usize]> {
     let mut found = List::with_capacity(u32::try_from(tree.nodes().len()).unwrap());
     for (index, node) in tree.nodes().iter().enumerate() {
         if node.styles.as_slice().contains(&token) {
@@ -153,7 +153,7 @@ fn queued(place: u32, names: &[u64]) -> w::Step {
     w::Step::Queued(w::Queued { place, ahead })
 }
 
-fn repair(reason: w::Reason) -> w::Step {
+pub(super) fn repair(reason: w::Reason) -> w::Step {
     w::Step::Repairing(w::Repairing { reason })
 }
 

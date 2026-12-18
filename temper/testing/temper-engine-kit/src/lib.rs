@@ -60,6 +60,7 @@ mod questions;
 mod roles;
 mod rules;
 mod script;
+mod silent_ci;
 mod sittings;
 mod starts;
 mod status;
