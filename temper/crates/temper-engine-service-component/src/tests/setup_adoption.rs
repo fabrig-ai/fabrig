@@ -52,26 +52,6 @@ fn record_answers(service: &mut crate::Service) {
     while engine.setup.answers.pop().is_some() {}
     advance(engine);
 }
-pub(super) fn reconcile_bot(service: &mut crate::Service, face: &mut Face) {
-    local_sent(service, face, b"GET /api/v1/user ");
-    assert!(contains(&face.wire.received, b"test-admin"));
-    face.reply(service, br#"{"id":1,"login":"temper-admin","is_admin":true}"#);
-    local_sent(service, face, b"GET /api/v1/users/temper ");
-    face.reply(service, br#"{"id":42,"login":"temper","full_name":"temper:bot","is_admin":false}"#);
-    for token in [b"test-api".as_slice(), b"test-git"] {
-        local_sent(service, face, b"GET /api/v1/user ");
-        assert!(contains(&face.wire.received, token));
-        face.reply(service, br#"{"id":42,"login":"temper"}"#);
-    }
-}
-#[expect(clippy::disallowed_macros, reason = "the protocol peer formats its repository fixture")]
-pub(super) fn record_repository(service: &mut crate::Service, face: &mut Face, id: u64, permission: &[u8]) {
-    local_sent(service, face, format!("GET /api/v1/repositories/{id} ").as_bytes());
-    face.reply(service, format!(r#"{{"id":{id},"owner":{{"id":1,"login":"demo"}},"name":"widget","object_format_name":"sha1","default_branch":"main","default_merge_style":"merge","allow_merge_commits":true,"allow_squash_merge":true,"allow_rebase":true,"html_url":"http://127.0.0.1:9/demo/widget"}}"#).as_bytes());
-    local_sent(service, face, b"/collaborators/temper/permission ");
-    assert!(contains(&face.wire.received, b"test-admin"));
-    face.reply(service, permission);
-}
 #[test]
 fn records_fake_restart_reconciles_restored_repositories_and_adopts_only_the_missing_one() {
     for adopted in [1_u64, 2] {

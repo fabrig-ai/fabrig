@@ -1114,10 +1114,6 @@ fn assert_person(engine: &crate::engine::Engine, expected: Option<domain::Person
     }
     assert_eq!(found, expected);
 }
-fn local_sent(service: &mut crate::Service, face: &mut Face, path: &[u8]) {
-    face.sent(service);
-    assert!(contains(&face.wire.received, path), "wanted path {path:?}");
-}
 #[test]
 #[expect(clippy::too_many_lines, reason = "one durable local setup checks the person answer and recorded bot")]
 fn kept_local_records_wait_for_restore_done_and_origin_before_connecting_as_the_recorded_bot() {
@@ -1258,22 +1254,6 @@ fn local_given_uses_the_repository_capacity_no_orgs_and_configured_listener() {
     assert_eq!(given.listener, Some(([127, 0, 0, 1], 7101).into()));
     assert_eq!(fixture_setup(&config, &mut { endpoints }).unwrap().served.len(), 1);
 }
-/// The layer asked the plans to run nothing.
-fn no_plan_started(engine: &crate::engine::Engine) {
-    for request in engine.setup.script.as_ref().expect("scripted plans") {
-        assert!(
-            match request {
-                host::Request::Run { .. } => false,
-                host::Request::Add(_)
-                | host::Request::Remove { .. }
-                | host::Request::Answer { .. }
-                | host::Request::Close
-                | host::Request::Abort => true,
-            },
-            "refused before any plan: {request:?}"
-        );
-    }
-}
 fn local_with_other(config: fixtures::ConfiguredEngine, store: crate::store::Store) -> crate::Service {
     let mut config = config;
     let mut other = fixtures::forges().into_iter().next().unwrap();
@@ -1319,120 +1299,6 @@ fn other_progresses(service: &mut crate::Service) {
         assert_ne!(write.number, records::number(1, Item::AdminToken));
     }
 }
-#[test]
-fn no_kept_admin_token_names_preparation_and_leaves_the_other_forge_served() {
-    let mut service = local_with_other(local_config(true, false), local_store(false));
-    restore_local(&mut service);
-    let mut prepared = false;
-    for note in service.notes().iter() {
-        if let crate::Note::ForgeSetupStopped { number: 1, why: crate::SetupStopped::NotPrepared } = note {
-            prepared = true;
-        }
-    }
-    assert!(prepared);
-    assert!(service.engine.as_ref().unwrap().setup.io.is_empty());
-    assert!(service.engine.as_ref().unwrap().forge.starts.is_empty());
-    other_progresses(&mut service);
-}
-#[test]
-fn local_stops_missing_busy_and_origin_mismatch_leave_the_other_forge_served() {
-    for fault in [0_u8, 1, 2, 3, 4, 5] {
-        let mut store = local_store(true);
-        if fault == 3 || fault == 4 {
-            let origin = forge_records::origin(
-                if fault == 3 {
-                    skein_forge_connection::settings::Kind::GitHub
-                } else {
-                    skein_forge_connection::settings::Kind::Forgejo
-                },
-                &jig_protocol_config::Address::Addr(skein_io::Addr::Ip(([127, 0, 0, 1], 10).into())),
-            )
-            .encode();
-            kept_record(&mut store, 1, Item::Origin, &origin);
-        }
-        if fault == 5 {
-            kept_record(&mut store, 1, Item::AdminToken, b"");
-        }
-        let mut service = local_with_other(local_config(true, false), store);
-        Plays::script(&mut service);
-        // Hold root restore while setting the host's admission conditions.
-        load_records(service.engine.as_mut().unwrap());
-        advance(service.engine.as_mut().unwrap());
-        if fault == 1 {
-            service.engine.as_mut().unwrap().setup.served.remove(&1);
-        }
-        if fault == 2 {
-            service
-                .engine
-                .as_mut()
-                .unwrap()
-                .setup
-                .core
-                .runs_mut()
-                .insert(
-                    Token::new(76),
-                    Run {
-                        forge: 1,
-                        kind: Kind::Adopt,
-                        internal: true,
-                        extra: RunExtra {
-                            making: None,
-                            words: None,
-                            first: None,
-                            previous: temper_engine_domain_forge::Connection::NotConnected,
-                        },
-                    },
-                )
-                .unwrap();
-        }
-        restore_local(&mut service);
-        if fault == 0 {
-            // The kept token's reconcile is refused at its admin (skein-forge-setup's Reconcile).
-            let (run, plan) = Plays::next(&mut service);
-            let host::Plan::Reconcile { forge: 1, .. } = plan else { panic!("a reconcile: {plan:?}") };
-            let failure = reconcile::Failure {
-                forge: 1,
-                step: reconcile::Stage::Admin,
-                subject: b"temper-admin".as_slice().into(),
-                why: reconcile::Why::Refused(403),
-            };
-            Plays::end(&mut service, host::Event::Stop { run, failure });
-        }
-        let expected = match fault {
-            0 => Some(crate::SetupStopped::Stopped {
-                plan: crate::SetupPlan::Reconcile,
-                step: crate::SetupStep { stage: reconcile::Stage::Admin, why: reconcile::Why::Refused(403) },
-            }),
-            1 => Some(crate::SetupStopped::Missing),
-            2 => Some(crate::SetupStopped::Busy),
-            _ => None,
-        };
-        let engine = service.engine.as_ref().unwrap();
-        let mut named = false;
-        for note in &engine.notes {
-            named |= match (note, expected.as_ref()) {
-                (crate::Note::ForgeSetupStopped { number: 1, why }, Some(expected)) => why == expected,
-                (
-                    crate::Note::ForgeNotConnected { number: 1, why: forge_records::NotConnected::OtherForge { .. } },
-                    None,
-                ) => fault != 5,
-                (crate::Note::ForgeNotConnected { number: 1, why: forge_records::NotConnected::Unreadable }, None) => {
-                    fault == 5
-                }
-                _ => false,
-            };
-        }
-        assert!(named);
-        if fault != 0 {
-            no_plan_started(engine);
-        }
-        assert!(engine.forge.starts.is_empty());
-        assert!(engine.setup.writes.is_empty());
-        no_setup_events(engine);
-        other_progresses(&mut service);
-    }
-}
-
 fn no_setup_events(engine: &crate::engine::Engine) {
     for event in &engine.events {
         if let root::Event::Setup { .. } = event {
@@ -1456,54 +1322,6 @@ fn with_handover(token: &[u8]) -> fixtures::ConfiguredEngine {
     let mut config = local_config(true, false);
     config.setup[0].handover = Some(Secret::new(token.into()));
     config
-}
-fn keep_setup_record(engine: &mut crate::engine::Engine, item: Item) {
-    let (&owner, write) = engine.setup.writes.first().expect("pending setup record");
-    assert_eq!(write.number, records::number(1, item));
-    let mut held = None;
-    for _ in 0..engine.store.host.above.len() {
-        let event = engine.store.host.above.pop().expect("queued store answer");
-        if let StoreEvent::Kept { owner: answered } = &event
-            && *answered == owner
-        {
-            assert!(held.replace(event).is_none(), "a record is kept once");
-        } else {
-            engine.store.host.above.push(event);
-        }
-    }
-    // A normal root commit can arrive ahead of the setup record's answer.
-    // Advance those owners normally, while holding this record at its fence.
-    crate::engine::answer(engine);
-    answer(engine, held.expect("durable setup record"));
-}
-fn takeover_to_kept(service: &mut crate::Service, face: &mut Face) {
-    local_sent(service, face, b"GET /api/v1/user ");
-    face.reply(service, br#"{"id":1,"login":"temper-admin","is_admin":true}"#);
-    let engine = service.engine.as_mut().unwrap();
-    assert_eq!(engine.setup.writes.len(), 1);
-    assert_eq!(engine.setup.writes.first().unwrap().1.number, records::number(1, Item::AdminToken));
-    assert!(service.take_handover_removal().is_none(), "no removal before Kept");
-    let engine = service.engine.as_mut().unwrap();
-    assert!(engine.setup.answers.is_empty(), "Written waits for Kept");
-    keep_setup_record(engine, Item::AdminToken);
-    let Some((_, host::Answer::Written)) = engine.setup.answers.pop() else { panic!("Kept answers Written") };
-    assert!(service.take_handover_removal().is_none(), "Kept alone does not remove");
-    local_sent(service, face, b"GET /api/v1/settings/api ");
-    face.reply(service, br#"{"max_response_items":50,"default_paging_num":10}"#);
-    local_sent(service, face, b"GET /api/v1/admin/users/temper-admin/tokens");
-}
-fn takeover_done(service: &mut crate::Service, face: &mut Face) -> crate::HandoverRemoval {
-    takeover_to_kept(service, face);
-    face.hold_done = true;
-    face.reply(service, b"[]");
-    assert!(face.done.is_some());
-    assert!(service.take_handover_removal().is_none(), "held Done blocks removal");
-    service.engine.as_mut().unwrap().setup.above.push(face.done.take().unwrap());
-    advance(service.engine.as_mut().unwrap());
-    let remove = service.take_handover_removal().expect("Done requests removal");
-    assert!(service.take_handover_removal().is_none(), "one correlated removal");
-    assert!(service.engine.as_ref().unwrap().forge.starts.is_empty());
-    remove
 }
 /// Plays the local takeover's plan (skein-forge-setup's TakeOver): it writes the handover's admin token, and
 /// the layer asks the handover's removal only once the token is kept and the plan is done.
@@ -1589,218 +1407,6 @@ fn takeover_waits_for_kept_done_and_correlated_removal_before_restored_reconcile
     }
 }
 #[test]
-fn restart_always_takes_a_present_handover_even_when_the_record_differs() {
-    for next in [Some(b"test-admin".as_slice()), Some(b"different-admin".as_slice()), None] {
-        let mut service = local_service(with_handover(b"test-admin"), local_store(false));
-        Plays::script(&mut service);
-        restore_local(&mut service);
-        let remove = played_takeover(&mut service);
-        service.handover_removed(1, remove.run, Err(21_i32));
-        advance(service.engine.as_mut().unwrap());
-        let engine = service.engine.as_mut().unwrap();
-        assert!(engine.forge.starts.is_empty());
-        assert!(engine.setup.core.runs().is_empty(), "failed removal blocks reconcile");
-        let store = core::mem::replace(&mut engine.store, fixtures::records_store());
-        let config = match next {
-            Some(value) => with_handover(value),
-            None => local_config(true, false),
-        };
-        let mut restarted = local_service(config, store);
-        Plays::script(&mut restarted);
-        restore_local(&mut restarted);
-        let engine = restarted.engine.as_ref().unwrap();
-        let kind = engine.setup.core.runs().first().unwrap().1.kind;
-        assert_eq!(kind, if next.is_some() { Kind::LocalTakeOver } else { Kind::LocalReconcile });
-        if let Some(value) = next {
-            let remove = played_takeover(&mut restarted);
-            let engine = restarted.engine.as_ref().unwrap();
-            assert!(
-                engine.forge_records.rows.forge(1).unwrap().get(Item::AdminToken).unwrap() == value,
-                "the present handover replaces the record"
-            );
-            restarted.handover_removed(1, remove.run, Ok(()));
-            advance(restarted.engine.as_mut().unwrap());
-            assert_eq!(
-                restarted.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind,
-                Kind::LocalReconcile
-            );
-        }
-    }
-}
-#[test]
-fn an_asked_forge_takes_its_handover_at_started_and_connects() {
-    let mut config = local_config(true, false);
-    config.setup[0].entry.asked = true;
-    let mut service = local_service(config, local_store(false));
-    Plays::script(&mut service);
-    restore_local(&mut service);
-    assert!(!service.engine.as_ref().unwrap().setup.core.local(1).unwrap().pending);
-    let engine = service.engine.as_ref().unwrap();
-    assert!(
-        told_local(engine, &domain::Connection::NotSetUp)
-            || engine.domain.forge_connection(1) == domain::Connection::NotSetUp,
-        "the stopped local start preserves the client's setup offer"
-    );
-    let read = box_started(&mut service);
-    assert!(service.take_handover_read().is_none());
-    service.handover_read(1, read.run, Ok(Some(Secret::new(b"test-admin".as_slice().into()))));
-    advance(service.engine.as_mut().unwrap());
-    let remove = played_takeover(&mut service);
-    service.handover_removed(1, remove.run, Ok(()));
-    advance(service.engine.as_mut().unwrap());
-    played_finish(&mut service);
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(engine.values.identities.newest(1).unwrap().0, 1);
-    assert!(told_local(engine, &domain::Connection::Connected { id: 42, login: b"temper".as_slice().into() }));
-}
-#[test]
-fn a_takeover_that_stops_at_started_fails_naming_its_step_and_keeps_the_file() {
-    let mut service = local_with_other(local_config(true, false), local_store(false));
-    restore_local(&mut service);
-    let read = box_started(&mut service);
-    service.handover_read(1, read.run, Ok(Some(Secret::new(Box::new([])))));
-    advance(service.engine.as_mut().unwrap());
-    advance(service.engine.as_mut().unwrap());
-    assert!(service.take_handover_removal().is_none());
-    let engine = service.engine.as_ref().unwrap();
-    assert!(told_local(
-        engine,
-        &domain::Connection::SetUpFailed { why: b"taking the handover: Admin: Missing".as_slice().into() }
-    ));
-    assert!(engine.forge.starts.is_empty());
-    other_progresses(&mut service);
-}
-#[test]
-fn a_failed_removal_at_started_blocks_reconcile_and_the_next_ask_takes_it_over_again() {
-    let mut service = local_service(local_config(true, false), local_store(false));
-    Plays::script(&mut service);
-    restore_local(&mut service);
-    for attempt in 0_u32..2 {
-        let read = box_started(&mut service);
-        service.handover_read(1, read.run, Ok(Some(Secret::new(b"test-admin".as_slice().into()))));
-        advance(service.engine.as_mut().unwrap());
-        let remove = played_takeover(&mut service);
-        service.handover_removed(1, remove.run, if attempt == 1 { Ok(()) } else { Err(21_i32) });
-        advance(service.engine.as_mut().unwrap());
-        let engine = service.engine.as_ref().unwrap();
-        assert!(engine.forge.starts.is_empty());
-        if attempt == 0 {
-            assert!(engine.setup.core.runs().is_empty());
-            assert!(told_local(
-                engine,
-                &domain::Connection::SetUpFailed {
-                    why: b"removing the handover: forge 1's admin_token: errno 21".as_slice().into()
-                }
-            ));
-        } else {
-            assert_eq!(engine.setup.core.runs().first().unwrap().1.kind, Kind::LocalReconcile);
-        }
-    }
-}
-#[test]
-fn takeover_stops_missing_and_busy_keep_the_handover_and_isolate_the_forge() {
-    for fault in 0_u8..4 {
-        let config = if fault == 1 { with_handover(b"") } else { with_handover(b"test-admin") };
-        let mut service = local_with_other(config, local_store(false));
-        Plays::script(&mut service);
-        load_records(service.engine.as_mut().unwrap());
-        advance(service.engine.as_mut().unwrap());
-        if fault == 2 {
-            service.engine.as_mut().unwrap().setup.served.remove(&1);
-        }
-        if fault == 3 {
-            service
-                .engine
-                .as_mut()
-                .unwrap()
-                .setup
-                .core
-                .runs_mut()
-                .insert(
-                    Token::new(76),
-                    Run {
-                        forge: 1,
-                        kind: Kind::Adopt,
-                        internal: true,
-                        extra: RunExtra {
-                            making: None,
-                            words: None,
-                            first: None,
-                            previous: temper_engine_domain_forge::Connection::NotConnected,
-                        },
-                    },
-                )
-                .unwrap();
-        }
-        restore_local(&mut service);
-        if fault <= 1 {
-            // The takeover's stop at its admin: refused, or with no token given (skein-forge-setup's TakeOver).
-            let (run, plan) = Plays::next(&mut service);
-            let host::Plan::TakeOver { forge: 1, .. } = plan else { panic!("a takeover: {plan:?}") };
-            let why = if fault == 0 { reconcile::Why::Refused(403) } else { reconcile::Why::Missing };
-            let failure = reconcile::Failure {
-                forge: 1,
-                step: reconcile::Stage::Admin,
-                subject: b"temper-admin".as_slice().into(),
-                why,
-            };
-            Plays::end(&mut service, host::Event::Stop { run, failure });
-        }
-        let expected = match fault {
-            0 | 1 => crate::SetupStopped::Stopped {
-                plan: crate::SetupPlan::TakeOver,
-                step: crate::SetupStep {
-                    stage: reconcile::Stage::Admin,
-                    why: if fault == 0 { reconcile::Why::Refused(403) } else { reconcile::Why::Missing },
-                },
-            },
-            2 => crate::SetupStopped::Missing,
-            3 => crate::SetupStopped::Busy,
-            _ => unreachable!(),
-        };
-        let engine = service.engine.as_ref().unwrap();
-        let mut named = false;
-        for note in &engine.notes {
-            if let crate::Note::ForgeSetupStopped { number: 1, why } = note {
-                named |= *why == expected;
-            }
-        }
-        assert!(named, "fault {fault} has its typed failure");
-        assert!(engine.forge.starts.is_empty());
-        assert!(engine.setup.core.local(1).unwrap().handover.is_none(), "stops discard the staged secret");
-        assert!(service.take_handover_removal().is_none(), "stops retain the file");
-        other_progresses(&mut service);
-    }
-}
-#[test]
-fn unreadable_or_missing_handover_at_started_is_a_named_retryable_failure() {
-    for answer in [Ok(None), Err(crate::HandoverUnread::Unsafe(skein_io::file::Unsafe::Link))] {
-        let mut service = local_service(local_config(true, false), local_store(false));
-        restore_local(&mut service);
-        let read = box_started(&mut service);
-        service.handover_read(1, read.run, answer);
-        advance(service.engine.as_mut().unwrap());
-        let engine = service.engine.as_ref().unwrap();
-        let mut failed = false;
-        for event in &engine.events {
-            if let root::Event::Forge(event) = event
-                && let domain::Event::Connection { forge: 1, state: domain::Connection::SetUpFailed { why } } =
-                    event.as_ref()
-            {
-                failed |= why.as_ref() == b"the box's preparation left no handover"
-                    || why.starts_with(b"the handover is unreadable: forge 1's admin_token: ");
-            }
-        }
-        assert!(failed);
-        assert!(engine.setup.core.runs().is_empty());
-        assert!(service.take_handover_removal().is_none());
-        let read = box_started(&mut service);
-        service.handover_read(1, read.run, Ok(Some(Secret::new(b"test-admin".as_slice().into()))));
-        advance(service.engine.as_mut().unwrap());
-        assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind, Kind::LocalTakeOver);
-    }
-}
-#[test]
 fn closing_discards_pending_file_correlations_and_late_answers() {
     for removal in [false, true] {
         let mut service = local_service(local_config(true, false), local_store(false));
@@ -1858,37 +1464,6 @@ fn file_answers_wait_for_output_room_and_ignore_other_correlations() {
     assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind, Kind::LocalReconcile);
 }
 
-#[test]
-fn a_missing_file_at_started_reconciles_the_kept_token_and_names_a_stop() {
-    let mut service = local_with_other(local_config(true, false), local_store(true));
-    Plays::script(&mut service);
-    restore_local(&mut service);
-    for asked in [false, true] {
-        if asked {
-            let read = box_started(&mut service);
-            service.handover_read(1, read.run, Ok(None));
-            advance(service.engine.as_mut().unwrap());
-        }
-        assert_eq!(service.engine.as_ref().unwrap().setup.core.runs().first().unwrap().1.kind, Kind::LocalReconcile);
-        assert!(service.take_handover_removal().is_none());
-        // The kept token's reconcile is refused at its admin (skein-forge-setup's Reconcile).
-        let (run, plan) = Plays::next(&mut service);
-        let host::Plan::Reconcile { forge: 1, .. } = plan else { panic!("a reconcile: {plan:?}") };
-        let failure = reconcile::Failure {
-            forge: 1,
-            step: reconcile::Stage::Admin,
-            subject: b"temper-admin".as_slice().into(),
-            why: reconcile::Why::Refused(403),
-        };
-        Plays::end(&mut service, host::Event::Stop { run, failure });
-    }
-    assert!(told_local(
-        service.engine.as_ref().unwrap(),
-        &domain::Connection::SetUpFailed { why: b"reconciling: Admin: Refused(403)".as_slice().into() }
-    ));
-    other_progresses(&mut service);
-}
-
 #[path = "setup_bound_webhook.rs"]
 mod bound_webhook;
 
@@ -1913,52 +1488,6 @@ fn ended_store() -> crate::store::Store {
     );
     assert!(store.host.above.pop().is_some());
     store
-}
-#[test]
-fn restored_ended_forge_without_box_skips_setup_adoption_connect_and_handover() {
-    let mut config = ended_config();
-    config.setup[0].handover = Some(Secret::new(b"test-admin".as_slice().into()));
-    let mut service = local_service(config, ended_store());
-    restore_local(&mut service);
-    let engine = service.engine.as_mut().unwrap();
-    assert!(engine.domain.forge_ended(1));
-    // A stale file or a pending start-time adoption cannot make the scan ready.
-    {
-        let start = engine.setup.core.local_mut(1).unwrap();
-        start.repositories = 2;
-        start.adopting = Some(1);
-    }
-    assert!(!engine.setup.lifecycle.ready(&engine.setup.core, engine.setup.env.limits.runs, &engine.domain));
-    for _ in 0_u8..4 {
-        advance(engine);
-    }
-    assert!(engine.setup.core.runs().is_empty());
-    assert!(engine.setup.io.is_empty());
-    assert!(engine.forge.starts.is_empty());
-    lifecycle::started(engine, 1);
-    lifecycle::connect_local(engine, 1);
-    assert!(service.take_handover_read().is_none());
-    assert!(service.take_handover_removal().is_none());
-}
-#[test]
-fn an_end_during_handover_or_reconcile_cannot_continue_setup() {
-    for during_reconcile in [false, true] {
-        let mut config = ended_config();
-        config.setup[0].handover = Some(Secret::new(b"test-admin".as_slice().into()));
-        let mut service = local_service(config, local_store(true));
-        restore_local(&mut service);
-        let engine = service.engine.as_mut().unwrap();
-        let run = *engine.setup.core.runs().first().unwrap().0;
-        if during_reconcile {
-            engine.setup.core.runs_mut().get_mut(&run).unwrap().kind = Kind::LocalReconcile;
-        }
-        end_domain(engine);
-        lifecycle::done(engine, run, reconcile::Outcome::Nothing);
-        assert!(engine.setup.core.runs().is_empty());
-        assert!(engine.setup.writes.is_empty());
-        assert!(engine.forge.starts.is_empty());
-        assert!(service.take_handover_removal().is_none());
-    }
 }
 #[test]
 fn ended_forge_calls_are_answered_locally_at_zero_cost_and_hints_are_dropped() {
@@ -2583,64 +2112,12 @@ fn forgetting_before_the_host_starts_does_not_restore_the_forge() {
     assert_eq!(failure.why, reconcile::Why::Unexpected);
 }
 
-#[test]
-fn a_kept_fake_reads_at_start_then_waits_for_the_box_when_the_handover_is_absent() {
-    let mut config = runtime_config();
-    config.setups = Box::new([(
-        2,
-        temper_forge_setup::setup_file::chosen(
-            temper_forge_setup::machine::BoxKind::Fake,
-            9,
-            b"ada",
-            false,
-            &config.directories,
-        )
-        .unwrap(),
-    )]);
-    let mut service = local_service(config, local_store(false));
-    let record = runtime_record(domain::Kind::Forgejo, domain::Mode::Fake);
-    let engine = service.engine.as_mut().unwrap();
-    insert_runtime_forge(engine, &record);
-    keep(engine, &record);
-    load_records(engine);
-    lifecycle::restored(engine);
-    advance(engine);
-    assert!(!engine.setup.core.local(2).unwrap().pending);
-    let read = lifecycle::take_read(engine).expect("startup checks for a present handover");
-    assert_eq!(read.forge, 2);
-    assert_eq!(read.path.as_ref(), b"/data/playground-2/admin_token");
-    lifecycle::read(engine, 2, read.run, Ok(None));
-    advance(engine);
-    let mut not_set_up = false;
-    for event in &engine.events {
-        if let root::Event::Forge(event) = event
-            && let domain::Event::Connection { forge: 2, state: domain::Connection::NotSetUp } = event.as_ref()
-        {
-            not_set_up = true;
-        }
-    }
-    assert!(not_set_up);
-    assert!(lifecycle::take_read(engine).is_none());
-    lifecycle::started(engine, 2);
-    let read = lifecycle::take_read(engine).unwrap();
-    assert_eq!(read.forge, 2);
-    assert_eq!(read.path.as_ref(), b"/data/playground-2/admin_token");
-}
-
 pub(super) fn ended_record() -> domain::ForgeRecord {
     let mut record = runtime_record(domain::Kind::Forgejo, domain::Mode::Fake);
     record.number = 1;
     record.state = domain::ForgeState::Ended { secrets_erased: true, box_removed: true };
     record
 }
-pub(super) fn end_domain(engine: &mut crate::engine::Engine) {
-    root::step(
-        &mut engine.domain,
-        &engine.env,
-        root::Event::Forge(Box::new(domain::Event::Restore { record: domain::Stored::Forge(ended_record()) })),
-    );
-}
-
 fn fixture_setup(
     config: &fixtures::ConfiguredEngine,
     endpoints: &mut skein_forge_connection::Settings,

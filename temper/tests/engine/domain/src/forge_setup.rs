@@ -47,6 +47,10 @@ type Tokens = Box<[(u16, Secret)]>;
 #[derive(Default)]
 struct Handover {
     content: Option<Secret>,
+    /// What the box's preparation leaves once the first read of it has found the file as it was.
+    later: Option<Secret>,
+    /// How many times the file has been read.
+    reads: u32,
     unreadable: Option<Unread>,
     removal: Option<i32>,
 }
@@ -100,6 +104,9 @@ pub struct ForgeSetup {
     handovers: BTreeMap<u16, Handover>,
     /// How many repositories the fake forge's seeding made, by forge: those the start adopts.
     seeded: BTreeMap<u16, u64>,
+    /// The local forges whose setup file names a sign-in: an owned forge restored with one reads its handover again
+    /// after its reconcile.
+    sign_ins: BTreeSet<u16>,
     /// The root has restored: the coordinator has been told so.
     restored: bool,
 }
@@ -247,6 +254,7 @@ impl ForgeSetup {
             started: BTreeSet::new(),
             handovers: BTreeMap::new(),
             seeded: BTreeMap::new(),
+            sign_ins: BTreeSet::new(),
             restored: false,
         }
     }
@@ -516,12 +524,17 @@ fn answer(github: &mut ForgeSetup, run: Token, need: Need) -> Answer {
 
 impl ForgeSetup {
     /// The handover file's content, or why it is unreadable.
-    fn read_handover(&self, forge: u16) -> Result<Option<Secret>, Unread> {
-        let Some(file) = self.handovers.get(&forge) else { return Ok(None) };
-        match file.unreadable {
+    fn read_handover(&mut self, forge: u16) -> Result<Option<Secret>, Unread> {
+        let Some(file) = self.handovers.get_mut(&forge) else { return Ok(None) };
+        file.reads += 1;
+        let found = match file.unreadable {
             Some(why) => Err(why),
             None => Ok(file.content.clone()),
+        };
+        if let Some(prepared) = file.later.take() {
+            file.content = Some(prepared);
         }
+        found
     }
 
     /// The handover file is removed, or the errno the story set fails it with.
@@ -720,7 +733,12 @@ fn local_start(setup: &ForgeSetup, record: &forge_top::ForgeRecord) -> local::Lo
         // A newly asked owned group is prepared only at the box's started; the others at their own start.
         pending: !restored || record.mode != forge_top::Mode::Owned,
         restored,
-        read_again: ReadAgain::No,
+        // A box's owned forge whose setup file names a sign-in reads its handover again after its reconcile.
+        read_again: if !restored && record.mode == forge_top::Mode::Owned && setup.sign_ins.contains(&record.number) {
+            ReadAgain::AfterReconcile
+        } else {
+            ReadAgain::No
+        },
         handover: None,
         file: local::FileStep::Idle,
         first,
@@ -1078,6 +1096,24 @@ impl World {
     /// the forge is kept.
     pub fn start_locally(&mut self, forge: u16) {
         self.setup.local.insert(forge);
+    }
+
+    /// The forge's setup file names a sign-in, so its start reads the handover a second time after its reconcile. Told
+    /// before the forge is kept.
+    pub fn sign_in_named(&mut self, forge: u16) {
+        self.setup.sign_ins.insert(forge);
+    }
+
+    /// The box's preparation leaves `token` in the forge's handover file after the next read of it has found it as it
+    /// was.
+    pub fn handover_prepared_later(&mut self, forge: u16, token: &[u8]) {
+        self.setup.handovers.entry(forge).or_default().later = Some(Secret::new(Box::from(token)));
+    }
+
+    /// How many times the forge's handover file has been read.
+    #[must_use]
+    pub fn handover_reads(&self, forge: u16) -> u32 {
+        self.setup.handovers.get(&forge).map_or(0, |file| file.reads)
     }
 
     /// The forge's handover file holds the admin's token, or is not there.

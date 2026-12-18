@@ -699,3 +699,40 @@ fn an_adoption_the_root_asked_for_ends_for_the_root_not_for_the_start() {
         assert!(setup.runs().is_empty());
     }
 }
+
+/// The facts of a forge whose end is kept.
+fn ended_facts() -> Facts {
+    let mut ended = forge("temper-bot");
+    ended.ended = true;
+    ended.local = Some(read_of(Admin::Valid, None));
+    facts_of(ended)
+}
+
+#[test]
+fn an_ended_forge_restored_starts_nothing() {
+    let (mut setup, _) = started(Source::Prepared, Trigger::Start, read_of(Admin::Valid, None));
+    let ended = ended_facts();
+    assert!(tick(&mut setup, &ended).is_empty(), "no read of its file");
+    assert!(setup.runs().is_empty());
+}
+
+#[test]
+fn a_forge_ended_while_its_file_is_read_takes_nothing_over() {
+    let (mut setup, facts) = started(Source::Prepared, Trigger::Start, read_of(Admin::Valid, None));
+    let run = reading(&tick(&mut setup, &facts));
+    let ended = ended_facts();
+    read_ended(&mut setup, &ended, run, Ok(Some(secret("admin-token"))));
+    assert!(tick(&mut setup, &ended).is_empty(), "no takeover for an ended forge");
+    assert!(setup.runs().is_empty());
+}
+
+#[test]
+fn a_forge_ended_during_its_reconcile_keeps_no_origin_and_connects_nothing() {
+    let (mut setup, facts) = started(Source::Prepared, Trigger::Start, read_of(Admin::Valid, None));
+    let run = reading(&tick(&mut setup, &facts));
+    read_ended(&mut setup, &facts, run, Ok(None));
+    let reconcile = reconciling(&tick(&mut setup, &facts));
+    let out = step(&mut setup, &ended_facts(), Event::Done { run: reconcile, outcome: Outcome::Nothing });
+    let [Request::Setup { .. }] = out.as_ref() else { panic!("nothing goes on but the stop: {out:?}") };
+    assert!(setup.runs().is_empty());
+}
