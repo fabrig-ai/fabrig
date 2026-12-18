@@ -6,8 +6,9 @@ use temper_one_process_world::{fixtures, restarts};
 #[test]
 fn a_unit_signal_interrupts_the_held_chat_and_reopens_the_same_disk() {
     let mut settings = fixtures::calm(fixtures::SEED);
-    // Give I/O a tick so a drain and cold opening cannot share the signal's instant.
-    settings.config.faults.latency = 1_000;
+    // Give some I/O a tick so a drain and cold opening cannot share the signal's instant; a late completion on
+    // every one costs half again the run.
+    settings.config.faults.latency = 10;
     settings.config.faults.latency_max = skein_lib::Duration::from_nanos(1);
     let outcome = restarts::unit_signalled(settings, 0);
     let signal = outcome.signal.expect("unit signalled");
@@ -32,9 +33,15 @@ fn a_unit_signal_interrupts_the_held_chat_and_reopens_the_same_disk() {
     assert_eq!(run.verdict, Verdict::Passed);
     assert!(run.drained, "service and every program drained");
     assert_eq!(run.restarts, 1);
+    assert_eq!(run.settings_revision, 2, "the hosted ctl change is retained");
+    assert_eq!(run.claims_settled_at_restart, 0);
     let stopped = run.stopped.expect("held run at the signal");
     assert_eq!((stopped.interrupted, stopped.tries[1].lost), (1, 0), "interrupted, not lost");
-    assert!(stopped.next.is_some_and(|next| next > stopped.attempt), "the next start takes the run again");
+    assert_eq!(stopped.tries[0], stopped.tries[1]);
+    assert_eq!(stopped.saved[0], stopped.saved[1]);
+    let next = stopped.next.expect("new attempt started");
+    assert!(next > stopped.attempt, "the next start takes the run again");
+    assert!(stopped.writers.iter().all(|&(attempt, lost)| attempt == next && !lost));
 }
 
 #[test]

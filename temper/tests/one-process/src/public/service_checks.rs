@@ -290,19 +290,7 @@ impl skein_world::Referee<Proc> for Judge {
         if let Some(why) = &self.finding {
             return Err(why.clone());
         }
-        for proc in procs {
-            if let Proc::Service(service) = proc {
-                if let Some(why) = &service.observer.inner.finding {
-                    return Err(why.clone());
-                }
-                if !self.stopping
-                    && let Some(end) = service.service.end()
-                {
-                    return Err(format!("public service ended before the reads settled: {end:?}"));
-                }
-            }
-        }
-
+        // The referee watches every step: the service is the first process, read in place.
         let [
             Proc::Service(service),
             Proc::Other(Extra::Native(HarnessProcess::Calls(caller))),
@@ -313,6 +301,14 @@ impl skein_world::Referee<Proc> for Judge {
         else {
             return Err(String::from("composition"));
         };
+        if let Some(why) = &service.observer.inner.finding {
+            return Err(why.clone());
+        }
+        if !self.stopping
+            && let Some(end) = service.service.end()
+        {
+            return Err(format!("public service ended before the reads settled: {end:?}"));
+        }
         self.ready = !self.stopping
             && proxy.ready()
             && (self.setup || caller.answers.len() == 2 || !self.handed)

@@ -43,16 +43,6 @@ fn a_refused_restore_ends_with_its_in_process_worker() {
     );
 }
 #[test]
-fn a_signal_mid_run_interrupts_a_chats_run_and_the_next_start_takes_it_again() {
-    let outcome = world::drain_mid_run(
-        fixtures::calm(fixtures::SEED),
-        world::Story::CopyChat { words: b"Hello", read_then_wait: true },
-        true,
-    );
-    assert_eq!(outcome.settings_revision, 2, "the hosted ctl change is retained");
-    assert_restarted_run(outcome);
-}
-#[test]
 fn a_signal_mid_run_interrupts_a_coding_run_and_the_next_start_takes_it_again() {
     let outcome = world::drain_mid_run(fixtures::calm(fixtures::SEED), world::Story::CodingAtStop, true);
     let stopped = assert_restarted_run(outcome);

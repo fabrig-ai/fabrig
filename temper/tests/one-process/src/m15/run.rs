@@ -39,20 +39,19 @@ pub(crate) fn review() -> Script {
         )]),
     }
 }
-fn provider(renew: bool) -> skein_fake_peers::llm::Peer {
-    let mut edits =
-        vec![call(b"read", br#"{"path":"README.md"}"#), call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#)];
-    if renew {
-        edits.push(call(b"wait", b"{}"));
-    }
-    edits.push(call(b"read", br#"{"path":"conflict.txt"}"#));
-    edits.push(call(b"read", br#"{"path":"README.md"}"#));
-    edits.push(call(
-        b"finish",
-        br#"{"form":"change","text":"","fields":{"title":"Fix the file","body":"The file is fixed."}}"#,
-    ));
+// The edit reads once for the initial credential, writes, waits across the renewal and delivers.
+fn provider() -> skein_fake_peers::llm::Peer {
+    let edits = Box::new([
+        call(b"read", br#"{"path":"README.md"}"#),
+        call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#),
+        call(b"wait", b"{}"),
+        call(
+            b"finish",
+            br#"{"form":"change","text":"","fields":{"title":"Fix the file","body":"The file is fixed."}}"#,
+        ),
+    ]);
     fixtures::scripted_provider(Box::new([
-        Script { pace: None, cue: b"@edit".as_slice().into(), turns: edits.into_boxed_slice() },
+        Script { pace: None, cue: b"@edit".as_slice().into(), turns: edits },
         review(),
     ]))
 }
@@ -117,7 +116,6 @@ struct Judge {
     store: Rc<RefCell<Store>>,
     forge: Rc<RefCell<Forge>>,
     app: u64,
-    renew: bool,
     calls: usize,
     answers: usize,
     context_cursor: usize,
@@ -184,7 +182,7 @@ impl Judge {
             checkpoint(service, &self.store.borrow())?;
             self.initial = true;
         }
-        if self.renew && self.initial && !self.refreshed && minted >= 4 && observer::tokens() as u64 == minted {
+        if self.initial && !self.refreshed && minted >= 4 && observer::tokens() as u64 == minted {
             if now < Time::from_nanos(5_000_000_000) {
                 return Err(String::from("the component's renewal timer fired"));
             }
@@ -211,10 +209,10 @@ impl Judge {
             self.refreshed = true;
             return Ok(());
         }
-        if self.initial && self.pushed && self.landed && (!self.renew || self.refreshed) && !self.browsing && self.store.borrow().rows.values().any(|row| matches!(row, temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ended(task))) if task.number == 1)) {
+        if self.initial && self.pushed && self.landed && self.refreshed && !self.browsing && self.store.borrow().rows.values().any(|row| matches!(row, temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ended(task))) if task.number == 1)) {
             match (&(observer::tokens() as u64), &(minted)) { (left, right) if left != right => { let finding = String::from("the observer holds every issued token"); return Err(format!("{finding}\n left: {left:?}\nright: {right:?}")); }, _ => {} }
             let Proc::Other(HarnessProcess::Calls(caller)) = &other[0] else { return Err(String::from("native caller")) };
-            check_install_and_git(caller, installations, git, self.renew)?;
+            check_install_and_git(caller, installations, git)?;
             checkpoint(service, &self.store.borrow())?;
             for proc in other.iter_mut() {
                 if let Proc::Other(HarnessProcess::Client(person)) = proc {
@@ -246,7 +244,6 @@ fn check_install_and_git(
     caller: &Caller,
     installations: &skein_fake_forge_github::installations::Installations,
     git: &skein_lib::Queue<skein_fake_forge_github::GitCall>,
-    renew: bool,
 ) -> Result<(), String> {
     let [visit] = caller.browsed.as_slice() else { return Err(String::from("one Install visit")) };
     if visit.call != INSTALL_CALL || visit.hops != [302, 200] {
@@ -276,7 +273,7 @@ fn check_install_and_git(
         if !(request.status == 200 || (!request.writes && request.status == 404)) {
             return Err(format!("only a git read may answer 404: {request:?}"));
         }
-        if renew && request.writes && identity.mint <= 2 {
+        if request.writes && identity.mint <= 2 {
             return Err(String::from("delivery uses the refreshed credential"));
         }
     }
@@ -371,17 +368,16 @@ impl skein_world::Referee<Proc> for Judge {
         self.finding.is_none() && (self.stopping)
     }
 }
-/// Observe an installed token through agent reading, editing and git delivery, optionally across renewal.
+/// Observe an installed token through agent reading, editing and git delivery across renewal.
 #[must_use]
-pub fn delivery(renew: bool) -> observer::Counts {
+pub fn delivery() -> observer::Counts {
     observer::start();
     github::set_active(true);
     stories::set(Story::Adopt);
     stories::setup_settings(world::Phase::Story);
     let store = Rc::new(RefCell::new(Store::new()));
     world::lower_store(Some(store.clone()));
-    let (forge, mut peer) =
-        github::peer_with_ci(if renew { TOKEN_LIFE } else { skein_fake_forge_github::installations::TOKEN_LIFE });
+    let (forge, mut peer) = github::peer_with_ci(TOKEN_LIFE);
     let (app, files) = observer::input(&mut peer);
     let transport = temper_fake_git_hosted::Typed::new(forge.clone(), &stories::forge_table());
     let mut disk = temper_playground::machine::fresh();
@@ -402,7 +398,6 @@ pub fn delivery(renew: bool) -> observer::Counts {
                 store,
                 forge,
                 app,
-                renew,
                 calls: 0,
                 answers: 0,
                 context_cursor: 0,
@@ -431,7 +426,7 @@ pub fn delivery(renew: bool) -> observer::Counts {
             Proc::Other(HarnessProcess::Calls(Box::new(Caller::scripted(root))))
         });
         world.spawn(|| Proc::Forge(Box::new(SignalHost::new(peer, None))));
-        world.spawn(|| Proc::Peer(Box::new(SignalHost::new(provider(renew), None))));
+        world.spawn(|| Proc::Peer(Box::new(SignalHost::new(provider(), None))));
         world.spawn_root(skein_sim::Handle::new(native.raw()), |root| {
             Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(
                 Person::pages(root, pages::task_steps()),
