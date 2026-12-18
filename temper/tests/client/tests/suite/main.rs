@@ -77,7 +77,6 @@ mod change_page;
 mod change_panel_edges;
 mod connect_model_edges;
 mod first_repository;
-mod first_run_hooks;
 mod forge_replace;
 mod forgejo_tokens;
 mod forges_edges;

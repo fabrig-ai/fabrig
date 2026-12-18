@@ -24,6 +24,7 @@ mod connect_choose;
 mod connect_forge;
 mod connect_model;
 mod deployment;
+mod failed_first_repository;
 pub(crate) mod fixtures;
 mod forges;
 mod frame;

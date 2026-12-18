@@ -3,6 +3,7 @@ pub use temper_fixtures::client_documents as documents;
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
 mod admin;
+mod adoption_again;
 mod approvals;
 mod approve;
 mod asked;
