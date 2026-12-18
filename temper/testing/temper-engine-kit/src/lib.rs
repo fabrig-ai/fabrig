@@ -1,7 +1,7 @@
 //! A ready deployment, built once per process and reopened per test, with the quiet-point checks off.
 //! Dedicated tests turn the checks on (skein/docs/foundation/testing-strategy.md, 1): a kit test spends
 //! its time on the story it tells, not on inspecting every quiet point again.
-use jig_domain_contract::ops::{Act as Acting, Actor, Op};
+use jig_domain_contract::ops::{Act as Acting, Actor};
 use jig_domain_contract::parts::{Ending, ResultValue};
 use jig_domain_core::documents::{Document, PhaseLine, QueryOrder, TaskQuery};
 use jig_domain_core::reads::{Answer, EndedGroup, EndedValue, Read};
@@ -22,6 +22,7 @@ mod accepts;
 mod agents;
 mod approval;
 mod authority;
+mod calls;
 mod cancel;
 mod catch_up;
 mod ci;
@@ -58,13 +59,15 @@ mod words;
 mod written;
 
 pub use authority::Allow;
+pub use calls::{Called, ChatDocument};
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
 pub use close::deploy_closing;
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use follows::{FOLLOWING, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following};
 pub use github::{App, Browser, ForgeView};
-pub use granted::Called;
+pub use granted::Granted;
 pub use identity::Awaiting;
+pub use jig_domain_contract::ops::Op;
 pub use jig_domain_contract::settings::Budgets;
 pub use jig_domain_people::Role;
 pub use link::{LinkAccountAnswer, LinkRefusal, Person};
@@ -78,6 +81,7 @@ pub use skein_forge::api::Error as ForgeError;
 pub use starts::deploy_staged;
 pub use status::Status;
 pub use steering::{Started, Steer, Steered};
+pub use temper_engine_domain::{CallAnswer, DocumentAction, DocumentOutcome, DocumentRefusal, Tool};
 pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
     MakingState, ReachableAnswer, SetUpAnswer,
@@ -145,6 +149,8 @@ pub struct D {
     /// The calls the chats' runs made as they steered.
     steered: Vec<Steered>,
     /// What the standing roles' tool calls were answered.
+    granted: Vec<Granted>,
+    /// The host calls the runs made by `Act::Call`.
     called: Vec<Called>,
     /// The way the next follow offered starts its changes in.
     follow_way: Option<Box<[u8]>>,
@@ -320,6 +326,7 @@ impl D {
             escalated: Vec::new(),
             plans: BTreeMap::new(),
             steered: Vec::new(),
+            granted: Vec::new(),
             called: Vec::new(),
             follow_way: None,
         };

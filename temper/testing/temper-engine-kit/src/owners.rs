@@ -1,14 +1,11 @@
 //! An owner's sign-off as the pages offer it: the ask that Needs you shows, taken and answered by the owner, and
 //! the roster that decides who may take it.
 use crate::palette::HOME;
-use crate::{D, Need, Person, Record, Role, TICKS};
-use jig_domain_contract::ops::{Act, Actor, Op};
-use jig_domain_contract::requests::ApplicationScope;
+use crate::{D, Need, Person, Record, Role};
+use jig_domain_contract::ops::Op;
 use jig_domain_core::documents::{ContractLine, Document, PersonTask};
 use jig_domain_core::reads::{Answer, Read};
 use jig_domain_people as people;
-use skein_lib::{ReplyTo, Token};
-use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
 
 impl D {
@@ -106,34 +103,6 @@ impl D {
 
     /// An act of the person in the home project, and the wait for its outcome.
     fn act_by(&mut self, person: Person, op: Op) -> Result<(), String> {
-        let key = self.next_key();
-        let before = self.world.web_replies.len();
-        self.world.send(engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new(Act::one(
-                Actor::Party {
-                    reply: ReplyTo::new(Token::new(u64::from(key))),
-                    sign_in: person.sign_in,
-                    key: [key; 16],
-                },
-                ApplicationScope::Project(HOME),
-                op,
-            )),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }));
-        for _ in 0..TICKS {
-            match self.world.web_replies.get(before) {
-                Some(people::Reply::Outcome(people::Outcome::Refused(why))) => return Err(format!("{why:?}")),
-                Some(people::Reply::Refused(why)) => return Err(format!("{why:?}")),
-                Some(people::Reply::Outcome(_)) => {
-                    self.run_until_quiet();
-                    return Ok(());
-                }
-                Some(reply) => panic!("the act got {reply:?}"),
-                None => self.world.tick(),
-            }
-        }
-        panic!("the act got no outcome");
+        self.try_act_as(person, Some(HOME), op).map(|_| ())
     }
 }

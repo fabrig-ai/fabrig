@@ -17,7 +17,7 @@ const BUDGET: u64 = 190_000;
 
 /// What a standing role's tool call (`Act::Start`, `Act::Propose`) was answered.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Called {
+pub enum Granted {
     /// The work was made: its task.
     Started(u64),
     /// The work waits for the person to accept it: the proposal's number, the task it will be, and whether the
@@ -57,8 +57,8 @@ impl D {
 
     /// What the standing roles' tool calls were answered, in order.
     #[must_use]
-    pub fn called(&self) -> &[Called] {
-        &self.called
+    pub fn granted(&self) -> &[Granted] {
+        &self.granted
     }
 
     /// The owner accepts the proposal `proposal` of the role `role`, as the role's page lets them.
@@ -89,14 +89,14 @@ impl D {
             batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
         };
         let number = self.call_number();
-        let called = match self.world.scripted_call(run, number, tool) {
+        let outcome = match self.world.scripted_call(run, number, tool) {
             engine::CallAnswer::Delegated(made) => {
                 let [member] = made.as_ref() else { panic!("one start: {made:?}") };
-                Called::Started(member.task)
+                Granted::Started(member.task)
             }
-            other => Called::Refused(format!("{other:?}")),
+            other => Granted::Refused(format!("{other:?}")),
         };
-        self.called.push(called);
+        self.granted.push(outcome);
         self.park(run);
     }
 
@@ -106,7 +106,7 @@ impl D {
         let tool =
             engine::Tool::Goal { words: words.as_bytes().into(), work, recipe: None, advisor: false, agree: false };
         let number = self.call_number();
-        let called = match self.world.scripted_call(run, number, tool) {
+        let outcome = match self.world.scripted_call(run, number, tool) {
             engine::CallAnswer::Proposed { proposal, holder } => {
                 let tasks::ProposalAction::Batch(batch) =
                     &live(&self.world, run.task).proposal.as_ref().expect("the pending proposal").action
@@ -114,15 +114,15 @@ impl D {
                     panic!("a batch proposal")
                 };
                 let owner = self.world.signed_in.map(|sign_in| self.party_of(sign_in));
-                Called::Proposed {
+                Granted::Proposed {
                     proposal,
                     task: batch[0].number,
                     owner: matches!((holder, owner), (tasks::ProposalHolder::Person(person), Some(owner)) if person == owner),
                 }
             }
-            other => Called::Refused(format!("{other:?}")),
+            other => Granted::Refused(format!("{other:?}")),
         };
-        self.called.push(called);
+        self.granted.push(outcome);
         self.park(run);
     }
 
