@@ -68,6 +68,13 @@ impl D {
             if self.scripted(&run, &name) {
                 continue;
             }
+            if matches!(
+                run.workspace.repositories.first().map(|item| &item.start),
+                Some(engine::ForgeStart::Merge { .. })
+            ) {
+                self.resolve(&run);
+                continue;
+            }
             let role =
                 self.roles.iter().find(|(charter, _)| charter.as_bytes() == name.as_ref()).map(|(_, role)| *role);
             match role.map_or(name.as_ref(), str::as_bytes) {
@@ -95,8 +102,11 @@ impl D {
         while !self.world.jobs.is_empty() {
             let job = self.world.jobs.remove(0);
             acted = true;
-            assert_eq!(job.kind.0, forge_top::LAND_KIND, "no script for the job of kind {}", job.kind.0);
-            self.land(&job);
+            match job.kind.0 {
+                forge_top::LAND_KIND => self.land(&job),
+                forge_top::MERGE_KIND => self.merge(&job),
+                other => panic!("no script for the job of kind {other}"),
+            }
         }
         acted
     }

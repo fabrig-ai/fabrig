@@ -21,6 +21,7 @@ use temper_engine_service_vocabulary::limits::land_bound;
 mod agents;
 mod approval;
 mod ci;
+mod conflict;
 mod forgejo;
 mod github;
 mod link;
@@ -117,6 +118,7 @@ static READY: OnceLock<Ready> = OnceLock::new();
 fn timing() -> StoryLimits {
     StoryLimits {
         land_job: true,
+        merge_kind: true,
         omit_landing_fixture: true,
         landing_deployment: Some(Box::new([])),
         forge_branches: Some(64),
