@@ -1,11 +1,8 @@
 //! A written change: the home's ways written by a job. The deployment whose worker takes the write job, the word
-//! that asks for the write, the job that commits the files, and the owner's sign-off the change waits for.
+//! that asks for the write, and the job that commits the files.
 use crate::palette::HOME;
-use crate::script::{Act, Need, Who};
+use crate::script::{Act, Who};
 use crate::{CHANNEL, D, Duration, deploy_with};
-use jig_domain_contract::ops::Op;
-use jig_domain_core::documents::{ContractLine, Document};
-use jig_domain_core::reads::{Answer, Read};
 use jig_domain_host as host;
 use jig_domain_people as people;
 use skein_fake_forge_domain::{self as fake, api as raw};
@@ -79,7 +76,10 @@ impl D {
             default: default.map(|name| Box::from(name.as_bytes())),
             files: files
                 .iter()
-                .map(|(path, bytes)| forge_top::DotTemperFile { path: path.as_bytes().into(), bytes: bytes.as_bytes().into() })
+                .map(|(path, bytes)| forge_top::DotTemperFile {
+                    path: path.as_bytes().into(),
+                    bytes: bytes.as_bytes().into(),
+                })
                 .collect(),
         };
         let adopted = self.world.adopted.len();
@@ -100,18 +100,6 @@ impl D {
             }
         }
         panic!("the write got no answer");
-    }
-
-    /// The owner signs the need off: takes the card and approves what it asks, as the sign-off page does.
-    pub fn sign_off(&mut self, need: &Need) {
-        self.act_on(need.task, Op::TakePerson { task: need.task });
-        let Answer::Document(document) = self.world.party_read(Read::PersonTask { task: need.task }) else {
-            panic!("no form for the sign-off {}", need.task)
-        };
-        let Document::PersonTask(form) = *document else { panic!("task {} is no card", need.task) };
-        let ContractLine::Approval { state, .. } = &form.contract else { panic!("task {} asks no approval", need.task) };
-        let result = people::PersonResult::Approved { state: state.clone(), words: None };
-        self.act_on(need.task, Op::AnswerPerson { task: need.task, revision: form.revision, result });
     }
 
     /// The write job: it ends failed or with no change if the test told it so, else commits the files asked of it
