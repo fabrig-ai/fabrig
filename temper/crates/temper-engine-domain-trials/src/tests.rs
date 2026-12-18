@@ -62,6 +62,24 @@ fn a_first_try_makes_a_task() {
 }
 
 #[test]
+fn a_later_account_is_tried_beside_the_first_and_each_keeps_its_row() {
+    for state in [State::Running, State::Answered { seconds: 2 }] {
+        let mut t = seed([row(ACCOUNT, ALICE, Some(TASK), 0, state)]);
+        let mut out = decide(&mut t, SECOND, try_it(OTHER, false));
+        assert_eq!(t.rows.as_slice(), &[row(ACCOUNT, ALICE, Some(TASK), 0, state), running(OTHER, None, SECOND)]);
+        made_and_changed(&mut out, OTHER);
+        // Trying it again judges that account alone.
+        let mut out = decide(&mut t, 2 * SECOND, try_it(ACCOUNT, true));
+        if state == State::Running {
+            assert!(out.is_empty());
+        } else {
+            made_and_changed(&mut out, ACCOUNT);
+            assert_eq!(t.rows.get(1), Some(&running(OTHER, None, SECOND)));
+        }
+    }
+}
+
+#[test]
 fn again_on_an_ended_row_replaces_it() {
     for state in [State::Answered { seconds: 2 }, State::Failed { why: Why::Refused }, State::Limited { reset: None }] {
         let mut t = seed([row(ACCOUNT, ALICE, Some(TASK), 0, state)]);
