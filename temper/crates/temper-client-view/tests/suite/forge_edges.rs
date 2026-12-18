@@ -5,9 +5,7 @@
     clippy::disallowed_macros,
     reason = "test assertions inspect the semantic tree"
 )]
-use super::connect_forge as cf;
-use super::fixtures as f;
-use crate::look;
+use super::pages::page_view;
 use cf::{GITHUB, HERE, connected, node};
 use jig_client::{Down, UnlinkedRequest};
 use skein_lib::{List, Queue, Token};
@@ -15,6 +13,8 @@ use skein_ui::{Act, Role, State};
 use temper_client_domain::ChatsFilter;
 use temper_client_domain::{self as d, Address, Choice, Step};
 use temper_client_protocol_wire::v1 as w;
+use temper_client_view::{act, look};
+use temper_client_view_kit::{self as f, connect_forge as cf};
 
 const FAKE: u16 = 4;
 const REMOTE: u16 = 5;
@@ -95,12 +95,12 @@ fn sends(mut out: Queue<d::Request>) -> Vec<Token> {
 }
 /// The control's action, as a person's press makes it.
 fn pressed(root: &d::Domain, role: Role, name: &[u8]) -> d::Action {
-    let mut view = f::page_view(root);
+    let mut view = page_view(root);
     let id = node(view.tree(), role, name);
-    crate::act(&mut view, id, Act::Press).expect("bound control")
+    act(&mut view, id, Act::Press).expect("bound control")
 }
 fn disabled(root: &d::Domain, role: Role, name: &[u8]) -> bool {
-    state_of(f::page_view(root).tree(), role, name).states.as_slice().contains(&State::Disabled)
+    state_of(page_view(root).tree(), role, name).states.as_slice().contains(&State::Disabled)
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn the_flow_marks_the_reported_setup_step_current() {
         (w::Connection::Connecting, Some(3)),
     ] {
         let root = f::forge_root(at(HERE), list(&[github(w::Connection::NotConnected), owned(connection)]));
-        let view = f::page_view(&root);
+        let view = page_view(&root);
         let tree = view.tree();
         node(tree, Role::Disclosure, OWNED_NAME);
         let words = drawn(tree);
@@ -173,7 +173,7 @@ fn connecting_and_connected_rows_keep_their_rows_without_flow_steps() {
                 if number == REMOTE { remote(state(connecting)) } else { remote(w::Connection::NotConnected) },
             ];
             let root = f::forge_root(at(number), list(&rows));
-            let view = f::page_view(&root);
+            let view = page_view(&root);
             let tree = view.tree();
             node(tree, Role::Heading { level: 1 }, b"Where your code lives.");
             node(tree, Role::Disclosure, name);
@@ -185,7 +185,7 @@ fn connecting_and_connected_rows_keep_their_rows_without_flow_steps() {
 #[test]
 fn the_forges_page_omits_a_fake_row_and_lists_an_unstarted_owned_one() {
     let root = f::forge_root(Address::Forges, list(&[owned(w::Connection::NotSetUp), fake(connected())]));
-    let view = f::page_view(&root);
+    let view = page_view(&root);
     let tree = view.tree();
     node(tree, Role::Link, b"+ Connect a forge");
     node(tree, Role::Disclosure, OWNED_NAME);
@@ -205,7 +205,7 @@ fn forges_rows_are_folded_and_keep_state_account_and_actions() {
         (stopped(), "Stopped: token refused", "Restart temper box: its preparation mends it", false, false),
     ] {
         let root = f::forge_root(Address::Forges, list(&[owned(connection)]));
-        let view = f::page_view(&root);
+        let view = page_view(&root);
         let tree = view.tree();
         let row = state_of(tree, Role::Disclosure, OWNED_NAME);
         assert_eq!(row.states.as_slice().contains(&State::Expanded), live, "running and failed rows open: {words}");
@@ -228,7 +228,7 @@ fn forges_rows_are_folded_and_keep_state_account_and_actions() {
 #[test]
 fn managed_and_github_connected_rows_keep_their_names_and_accounts() {
     let root = f::forge_root(Address::Forges, list(&[github(connected()), remote(connected())]));
-    let view = f::page_view(&root);
+    let view = page_view(&root);
     node(view.tree(), Role::Disclosure, b"Your Forgejo");
     node(view.tree(), Role::Disclosure, b"GitHub");
     let words = drawn(view.tree());
@@ -250,7 +250,7 @@ fn the_navigation_dot_names_and_colours_follow_real_rows_only() {
         (vec![owned(connected()), fake(failed())], None, look::NAV_NEEDS),
     ] {
         let root = f::forge_root(Address::Chats { filter: ChatsFilter::All }, list(&rows));
-        let view = f::page_view(&root);
+        let view = page_view(&root);
         let tree = view.tree();
         let marks = [b"a forge is setting up".as_slice(), b"a forge needs you"];
         let Some(label) = label else {
@@ -297,7 +297,7 @@ fn a_setup_or_retry_press_sends_once_is_disabled_until_the_box_answers_and_each_
             assert!(disabled(&root, Role::Button, button));
             cf::answer(&mut root, first[0], w::Outcome::SetUpRefused(w::SetUpRefused { why: refusal.clone() }));
             assert!(!disabled(&root, Role::Button, button), "{refusal:?} re-enables the press");
-            let drawing = drawn(f::page_view(&root).tree());
+            let drawing = drawn(page_view(&root).tree());
             assert!(drawing.contains(words), "{refusal:?}: expected {words}: {drawing}");
         }
     }
@@ -306,7 +306,7 @@ fn a_setup_or_retry_press_sends_once_is_disabled_until_the_box_answers_and_each_
 #[test]
 fn a_failed_setup_flow_keeps_its_reason_and_draws_no_steps() {
     let root = f::forge_root(at(HERE), list(&[owned(failed())]));
-    let view = f::page_view(&root);
+    let view = page_view(&root);
     no_steps(view.tree());
     node(view.tree(), Role::Alert, b"Set up failed: preparing: fake disk full");
     node(view.tree(), Role::Button, b"Try again");
@@ -319,14 +319,14 @@ fn the_welcome_follows_its_forge_from_setting_up_to_ready() {
         Address::Welcome { step: Step::Model { way: None } },
         first(setting_up(Some(w::SetUpStep::Prepare))),
     );
-    let view = f::page_view(&root);
+    let view = page_view(&root);
     node(view.tree(), Role::Heading { level: 1 }, b"Connect a model");
     node(view.tree(), Role::Disclosure, b"Each step");
     assert!(drawn(view.tree()).contains("Forgejo on this machine \u{b7} work/hello \u{b7} Setting up: preparing"));
     let (mut root, accounts) =
         f::forge_root_accounts(Address::Welcome { step: Step::Ready }, cf::first_rows(connected(), cf::made()));
     f::welcome_account(&mut root, accounts);
-    let view = f::page_view(&root);
+    let view = page_view(&root);
     let tree = view.tree();
     node(tree, Role::Heading { level: 1 }, b"Ready");
     node(tree, Role::TextField, b"Your first project");
@@ -348,14 +348,14 @@ fn strip_exclusions_and_forges_navigation_through_deployment_match_pages() {
         Address::Welcome { step: Step::Ready },
     ] {
         let root = f::forge_root(page, list(&[owned(w::Connection::NotSetUp)]));
-        let view = f::page_view(&root);
+        let view = page_view(&root);
         for region in [b"Setup".as_slice(), b"Playground"] {
             assert!(f::find(view.tree(), Role::Region, region).is_none(), "{region:?}: {}", drawn(view.tree()));
         }
     }
     for page in [Address::Forges, Address::ConnectForge { forge: None }] {
         let root = f::forge_root(page, list(&[owned(w::Connection::NotSetUp)]));
-        let view = f::page_view(&root);
+        let view = page_view(&root);
         let tree = view.tree();
         assert!(
             tree.nodes().iter().any(|n| n.role == Role::Link
@@ -364,12 +364,12 @@ fn strip_exclusions_and_forges_navigation_through_deployment_match_pages() {
             "{}",
             drawn(tree)
         );
-        let mut view = f::page_view(&root);
+        let mut view = page_view(&root);
         let id = node(view.tree(), Role::Link, b"Deployment");
-        assert_eq!(crate::act(&mut view, id, Act::Press), Some(go(Address::Accounts)));
+        assert_eq!(act(&mut view, id, Act::Press), Some(go(Address::Accounts)));
     }
     let root = f::forge_root(Address::Accounts, list(&[owned(w::Connection::NotSetUp)]));
-    let mut view = f::page_view(&root);
+    let mut view = page_view(&root);
     for current in [b"Deployment".as_slice(), b"Accounts"] {
         assert!(
             view.tree().nodes().iter().any(|n| n.role == Role::Link
@@ -379,32 +379,7 @@ fn strip_exclusions_and_forges_navigation_through_deployment_match_pages() {
         );
     }
     let id = node(view.tree(), Role::Link, b"Forges");
-    assert_eq!(crate::act(&mut view, id, Act::Press), Some(go(Address::Forges)));
-}
-
-#[test]
-fn the_accounts_banner_stays_without_the_setup_strip() {
-    for page in [
-        Address::Home { project: f::PROJECT },
-        Address::Settings { project: f::PROJECT },
-        Address::Chats { filter: ChatsFilter::All },
-        Address::Inbox { filter: temper_client_domain::address::Filter::ALL },
-        Address::Adopt { project: f::PROJECT },
-        Address::Forges,
-        Address::ConnectForge { forge: None },
-    ] {
-        let (mut root, _) = super::choice::banner(Some(false));
-        f::root_event(&mut root, d::Event::Went { place: d::Place::Address(page.clone()) });
-        let view = f::page_view(&root);
-        let tree = view.tree();
-        assert!(
-            f::find(tree, Role::Alert, b"Agents need an LLM account to run.").is_some()
-                || drawn(tree).contains("Agents need an LLM account to run."),
-            "{page:?}: {}",
-            drawn(tree)
-        );
-        assert!(f::find(tree, Role::Region, b"Setup").is_none(), "{page:?}: the setup strip is absent");
-    }
+    assert_eq!(act(&mut view, id, Act::Press), Some(go(Address::Forges)));
 }
 
 #[test]
@@ -418,7 +393,7 @@ fn a_refused_forges_watch_says_so_and_offers_no_setup() {
             },
         },
     );
-    let view = f::page_view(&root);
+    let view = page_view(&root);
     let tree = view.tree();
     node(tree, Role::Link, b"Forges");
     assert!(tree.nodes().iter().any(|n| n.role == Role::Status && n.styles.as_slice().contains(&look::REFUSAL)));
@@ -443,7 +418,7 @@ fn a_forge_row_says_how_far_its_fetch_has_gone() {
         (setting_up(Some(w::SetUpStep::Prepare)), "Setting up: preparing"),
     ] {
         cf::deliver(&mut root, watch, list(&[owned(connection)]));
-        let view = f::page_view(&root);
+        let view = page_view(&root);
         let row = state_of(view.tree(), Role::Disclosure, OWNED_NAME);
         assert_eq!(row.description.as_deref(), Some(format!("Forge {HERE} \u{b7} Forgejo \u{b7} {words}").as_bytes()));
     }

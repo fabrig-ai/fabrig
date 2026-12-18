@@ -25,7 +25,6 @@ mod connect_forge;
 mod connect_model;
 mod failed_first_repository;
 pub(crate) mod fixtures;
-mod forge_edges;
 mod forges;
 mod frame;
 mod goal;
