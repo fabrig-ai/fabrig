@@ -1,4 +1,4 @@
-//! Kept facts and requester authority (domain/tasks/lifecycle.md, 7, and domain/tasks/lifecycle-endings.md, 1–2).
+//! Kept facts and requester authority.
 use super::revisions::{Harness, LIMITS, task};
 use crate::{Domain, Event, Flags, Party, Stored};
 use alloc::boxed::Box;

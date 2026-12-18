@@ -1,4 +1,4 @@
-//! Stamping at the common creation path (jig/docs/design/domain/engine/project-charters.md, 3–4).
+//! Stamping at the common creation path.
 use super::revisions::{Harness, person_report, task, to};
 use crate::{
     Active, EndedBy, Event, Executor, Funder, Line, Party, PersonAddress, Phase, Reasons, Request, SessionEnd, Stored,

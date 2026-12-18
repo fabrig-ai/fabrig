@@ -1,4 +1,4 @@
-//! Note write and refusal values (jig/docs/design/domain/engine/briefs.md, 2).
+//! Note write and refusal values.
 
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -28,7 +28,7 @@ pub enum Scope {
     Goal { project: u32, goal: u64 },
     /// Resources matching a connector's pattern in a project.
     Resources { project: u32, connector: u16, pattern: Pattern },
-    /// A person's own preferences, in no project (jig/docs/design/domain/engine/briefs.md, 2.1).
+    /// A person's own preferences, in no project.
     Party { party: u64 },
 }
 
@@ -77,7 +77,7 @@ pub enum Refusal {
     Headline,
 }
 
-/// The lines a range write replaces (jig/docs/design/domain/engine/briefs.md, 2).
+/// The lines a range write replaces.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct LineRange {
     /// The 1-based first line replaced; with `remove` 0, any line past the last appends.

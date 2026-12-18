@@ -1,4 +1,4 @@
-//! Financial payer queries (domain/accounts-uses.md, 1.1; domain/authority-budgets.md, section 1).
+//! Financial payer queries.
 pub use jig_domain_contract::ops::Payer;
 
 use crate::{Domain, Funder};

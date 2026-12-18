@@ -1,4 +1,4 @@
-//! Durable live-room conditions and refusal order (jig/docs/design/domain/connectors-procedures.md, 1.2 and 1.4).
+//! Durable live-room conditions and refusal order.
 use crate::domain::{publish, record, task_mut, wake_procedure};
 use crate::{Active, CapacityAction, CapacityCause, Domain, Limits, Phase, Problem, Refusal, Request, TaskRecord};
 use skein_lib::{Env, Queue};

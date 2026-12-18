@@ -1,4 +1,4 @@
-//! A request's canonical original name context and tagged selectors (protocol/store/records.md, 1).
+//! A request's canonical original name context and tagged selectors.
 use crate::{Amendment, Authority, Member, PartyIntent, PolicyChange};
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::party::Models;
@@ -6,7 +6,7 @@ use jig_domain_contract::ops::{Amending, Batch, Op, Proposed};
 
 use crate::MODELS;
 pub const MODEL_NAME_BYTES: u32 = 4_096;
-/// The most bytes in a configured model's description (protocol/limits.md).
+/// The most bytes in a configured model's description.
 pub const MODEL_DESCRIPTION_BYTES: u32 = 512;
 
 #[must_use]

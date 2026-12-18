@@ -1,4 +1,4 @@
-//! A raised result precedes the requester's closer (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! A raised result precedes the requester's closer.
 use super::{CLOSER, ENDED, FIRST_RUN_SPEND, RUN_BUDGET, TASK, answer, begin, child, prepare, start, task_with_closer};
 use crate::tests::revisions::{Harness, to};
 use crate::{

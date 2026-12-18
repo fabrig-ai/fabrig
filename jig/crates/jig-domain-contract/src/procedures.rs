@@ -1,4 +1,4 @@
-//! Procedure steps, decisions and delegates (jig/docs/design/domain/connectors.md, 2).
+//! Procedure steps, decisions and delegates.
 
 use crate::ops::{
     Amend, Amendment, Authority, Cancel, Contract, Deadline, Executor, Flags, Grant, Hold, HoldSource, LlmChoice,
@@ -38,11 +38,11 @@ pub struct Delegate {
     pub contract: Contract,
     pub authority: Authority,
     /// When the delegate must end: its authority's wall, or a span after
-    /// the decision that makes it (domain/authority-budgets.md, 1). Named with no
+    /// the decision that makes it. Named with no
     /// wall ends with its creator's.
     pub deadline: Deadline,
     /// An agent child's LLM choice; none for the core to resolve its charter's default within
-    /// the child's authority, as at Create (domain/tasks/README.md, 3).
+    /// the child's authority, as at Create.
     pub llm: Option<LlmChoice>,
     /// Open connector grants narrowed with the allocated task number.
     pub symbolic_grants: Box<[Grant]>,
@@ -62,7 +62,7 @@ pub struct ProcedureStep {
     /// Replace this procedure task's specification words, within the specification byte bound.
     pub words: Option<Box<[u8]>>,
     /// Dependencies of the procedure's task its work started from; an amendment may never
-    /// remove them (jig/docs/design/domain/connectors-procedures.md, 1.1).
+    /// remove them.
     pub started_from: Box<[u64]>,
     pub ops: Box<[Op]>,
     pub notices: Box<[StepNotice]>,
@@ -85,7 +85,7 @@ pub struct StepNotice {
     pub words: Box<[u8]>,
 }
 
-/// A person task asking the procedure's requester about a question (domain/people/cards.md, 3).
+/// A person task asking the procedure's requester about a question.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StepCard {
     pub asker: u64,
@@ -102,7 +102,6 @@ pub enum StepEnd {
 }
 
 /// One procedure decision. Each step commits its task changes with the owner's state.
-/// (domain/tasks/lifecycle.md, section 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProcedureDecision {
     /// Replace this procedure task's specification words, within the specification byte bound.
@@ -113,7 +112,7 @@ pub struct ProcedureDecision {
     pub cancels: Box<[Cancel]>,
     pub messages: Box<[ProcedureMessage]>,
     pub proposals: Box<[Proposal]>,
-    /// Dependencies the procedure's work started from (domain/connectors-procedures.md, 1.1).
+    /// Dependencies the procedure's work started from.
     pub started_from: Box<[u64]>,
     pub end: StepEnd,
 }
@@ -230,7 +229,7 @@ pub enum Budget {
     AsAllowed { cap: Option<u64> },
 }
 
-/// What the connector needs to make a task (jig/docs/design/domain/engine/peers.md, 5.1).
+/// What the connector needs to make a task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SeedAsk {
     Repair {
@@ -280,8 +279,7 @@ pub enum Ask {
     Closing { context: Box<RunContext> },
     /// Notification: the task ended; `context.phase` carries the ending and any result.
     Ended { context: Box<RunContext> },
-    /// Notification: a delegate of this procedure task moved between phases; no answer
-    /// (jig/docs/design/domain/connectors-procedures.md, 1.8).
+    /// Notification: a delegate of this procedure task moved between phases; no answer.
     DelegateMoved { task: u64, context: Box<RunContext> },
     /// Notification: a live task after this connector's restore; no answer.
     Restored { context: Box<RunContext> },
@@ -449,7 +447,7 @@ pub struct PartyPerson {
     pub opens: (Option<OpenPeriod>, Option<CarvePool>),
 }
 
-/// A connector's control on jig's tasks (`jig/docs/design/domain/engine/peers.md`, 5).
+/// A connector's control on jig's tasks.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Control {
     Cancel(Cancel),
@@ -458,14 +456,14 @@ pub enum Control {
     Compound { project: u32, operations: List<Operation>, period: u64, pool_budget: u64, period_budget: u64 },
 }
 
-/// End a live task failed by its application (domain/tasks/lifecycle.md, 13).
+/// End a live task failed by its application.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Fail {
     pub task: u64,
     pub reason: Box<[u8]>,
 }
 
-/// Lift a task's hold and reset its failure counts (domain/tasks/lifecycle-holds.md, 1).
+/// Lift a task's hold and reset its failure counts.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Release {
     pub task: u64,
@@ -475,8 +473,7 @@ pub struct Release {
     pub message: Option<u64>,
 }
 
-/// An ended task's stored place, used while admitting an amendment or a party's batch
-/// (`jig/docs/design/domain/tasks/README.md`, 4). A stub supplies none of this evidence.
+/// An ended task's stored place, used while admitting an amendment or a party's batch. A stub supplies none of this evidence.
 #[derive(Clone, Copy, Hash, Debug, PartialEq, Eq)]
 pub struct DependencyPlace {
     pub number: u64,
@@ -487,7 +484,7 @@ pub struct DependencyPlace {
     pub status: Status,
 }
 
-/// One connector operation in a project's whole request (jig/docs/design/domain/engine/peers.md, 5).
+/// One connector operation in a project's whole request.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Operation {
     Cancel(Cancel),
@@ -508,7 +505,7 @@ pub enum Operation {
     },
 }
 
-/// Move a task to a person's tree (domain/tasks/changes.md).
+/// Move a task to a person's tree.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Move {
     pub task: u64,
@@ -556,7 +553,7 @@ pub struct CarvePool {
     pub budget: u64,
 }
 
-/// A person's task in no project (jig/docs/design/domain/authority.md, 6.1).
+/// A person's task in no project.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct PersonSeed {
     pub number: u64,
@@ -579,8 +576,7 @@ impl PersonSeed {
     }
 }
 
-/// Core-allocated connector work, funded by its project, a person's pool or its requesting task
-/// (jig/docs/design/domain/authority.md, 6–6.3).
+/// Core-allocated connector work, funded by its project, a person's pool or its requesting task.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct RepairSeed {
     pub number: u64,
@@ -600,7 +596,7 @@ impl RepairSeed {
     }
 
     /// Make an application-narrowed goal with its task's reservation, never cutting its budget
-    /// to fit (jig/docs/design/domain/authority.md, 6.3).
+    /// to fit.
     pub fn goal(
         self,
         task: u64,
@@ -658,8 +654,7 @@ impl RepairSeed {
         })
     }
 
-    /// Make a single work root beneath a task, with the start's narrowed authority and named spend
-    /// (jig/docs/design/domain/authority.md, 6.3).
+    /// Make a single work root beneath a task, with the start's narrowed authority and named spend.
     #[expect(clippy::too_many_arguments, reason = "the seed binds the work, resolved holdings and current enforcement")]
     pub fn work(
         self,
@@ -741,7 +736,7 @@ impl RepairSeed {
         })
     }
 
-    /// Ask a person as an application-made delegate (jig/docs/design/domain/authority.md, 6.3).
+    /// Ask a person as an application-made delegate.
     pub fn person(
         self,
         task: u64,
@@ -809,9 +804,9 @@ impl RepairSeed {
     }
 
     /// Root-made procedure delegate, checking its requester's room, depth and funding,
-    /// without requiring an agent-selectable delegation kind (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// without requiring an agent-selectable delegation kind.
     /// Its spend is the seed's budget cut to what the requester has left; a spend of 0 is
-    /// refused `Funding` only with budgets on (jig/docs/design/domain/authority-budgets.md, 2).
+    /// refused `Funding` only with budgets on.
     #[expect(clippy::too_many_arguments, reason = "the seed binds the delegate, its code and current enforcement")]
     pub fn delegate(
         self,

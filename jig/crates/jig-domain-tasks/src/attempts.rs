@@ -1,4 +1,4 @@
-//! Attempts follow the phase that names them (domain/tasks/lifecycle.md, 12.1).
+//! Attempts follow the phase that names them.
 use crate::{
     Active, AttemptRow, ClaimSources, Domain, Guide, Limits, OpenAttempt, Phase, Request, RunSources, Stored,
     TaskRecord,

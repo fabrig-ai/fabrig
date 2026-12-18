@@ -1,5 +1,5 @@
-//! Project index lines and their entries are erased a bounded page at a time
-//! (jig/docs/design/domain/engine/briefs.md, 2). The parent commits
+//! Project index lines and their entries are erased a bounded page at a time.
+//! The parent commits
 //! each page before its next load, and completion follows an empty page.
 
 use skein_lib::{Queue, Token};

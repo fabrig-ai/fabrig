@@ -54,7 +54,7 @@ pub enum EntryKind {
     Words { message: u64 },
 }
 
-/// Immutable proposal maker identity (client/domain/contract/requests.md, section 2).
+/// Immutable proposal maker identity.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Proposer {
     Task(u64),
@@ -72,7 +72,7 @@ pub enum ProposalChoice {
 }
 
 /// Semantic kind of a committed decision, returned to a caller or earlier
-/// loser of a race; carries no second task state (domain/people/acts.md, section 1).
+/// loser of a race; carries no second task state.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EscalationChoice {
     /// Hold released.
@@ -83,7 +83,7 @@ pub enum EscalationChoice {
     Passed,
 }
 
-/// The retry, refusal or retained fact carried by an answer (domain/people/acts.md, 1–3).
+/// The retry, refusal or retained fact carried by an answer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum OutcomeFamily {
     Again(Again),
@@ -98,7 +98,7 @@ pub enum OutcomeFamily {
 }
 
 /// Root's answer for one routed flight; people replies to each bounded waiter and saves
-/// final outcomes with the parent's task decision. (domain/people/acts.md, section 1).
+/// final outcomes with the parent's task decision.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Outcome {
     WorkerPauseAsked {
@@ -111,14 +111,13 @@ pub enum Outcome {
     AccountReading {
         count: u32,
     },
-    /// A restore's proposal and omitted settings (jig/docs/design/domain/engine/settings.md, 10).
+    /// A restore's proposal and omitted settings.
     Restored {
         proposal: u64,
         to: u32,
         left_out: Box<[Setting]>,
     },
-    /// The project is closed and its deletion kept; the rest completes on its own
-    /// (jig/docs/design/domain/people/acts.md, 2).
+    /// The project is closed and its deletion kept; the rest completes on its own.
     ProjectRemoved {
         project: u32,
     },
@@ -133,7 +132,7 @@ pub enum Outcome {
     BudgetsSet {
         budgets: crate::settings::Budgets,
     },
-    /// Live agent tasks moved to the newest, and those that finish on their revision (domain/engine/settings.md, 4).
+    /// Live agent tasks moved to the newest, and those that finish on their revision.
     MovedToNewest {
         newest: u32,
         moved: u32,
@@ -326,7 +325,7 @@ pub enum Outcome {
     ServiceReissued {
         party: u64,
     },
-    /// The project is public or private from this decision (jig/docs/design/domain/people/public-reading.md, 2).
+    /// The project is public or private from this decision.
     VisibilitySet {
         project: u32,
         public: bool,
@@ -347,7 +346,7 @@ pub enum AccountHostWhy {
     Failed,
 }
 
-/// Semantic outcome of a deployment act (domain/people/acts.md, 3).
+/// Semantic outcome of a deployment act.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ActStatus {
     Closed,
@@ -528,7 +527,7 @@ impl Outcome {
     }
 }
 
-/// Who may accept a proposal of a refused request (client/domain/contract/requests.md, 5).
+/// Who may accept a proposal of a refused request.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Accepter {
     /// No proposal of this request could be accepted.
@@ -559,18 +558,18 @@ pub enum Refusal {
         question: u64,
         by: QuestionAnswerer,
     },
-    /// The named worker has no admitted channel (domain/engine/workers.md, 5).
+    /// The named worker has no admitted channel.
     Unlinked {
         worker: u32,
     },
-    /// No delegate joins a concluded gathering (domain/tasks/gatherings.md, 3).
+    /// No delegate joins a concluded gathering.
     Concluded {
         at: Wall,
     },
     NoTerminal,
     LoginUnderWay,
     NotLending,
-    /// A revision below the history cutoff (jig/docs/design/domain/engine/settings.md, 10).
+    /// A revision below the history cutoff.
     Forgotten {
         oldest: u32,
     },
@@ -579,7 +578,7 @@ pub enum Refusal {
         setting: Setting,
         why: Box<[u8]>,
     },
-    /// A finish refused while the sign-in may still wait (accounts.md, section 5).
+    /// A finish refused while the sign-in may still wait.
     SignInRedirect {
         why: SignInRedirectWhy,
     },
@@ -591,23 +590,24 @@ pub enum Refusal {
         tasks: Box<[u64]>,
         more: u32,
     },
-    /// Another project holds this name under simple case folding, or a program source's name a declaration gives is taken (domain/accounts-sources.md, 1).
+    /// Another project holds this name under simple case folding, or a program source's name a declaration
+    /// gives is taken.
     NameTaken,
-    /// A holder's account move could not proceed (domain/accounts.md, section 6).
+    /// A holder's account move could not proceed.
     AccountMove {
         why: AccountMoveWhy,
     },
-    /// The bounded wait circle in traversal order (domain/tasks/holds.md, 7).
+    /// The bounded wait circle in traversal order.
     Circle {
         tasks: Box<[u64]>,
         cut: bool,
     },
-    /// An added prerequisite already failed or was cancelled (domain/tasks/changes.md).
+    /// An added prerequisite already failed or was cancelled.
     Dependency {
         dependency: u64,
         how: DependencyStatus,
     },
-    /// An answer is kept by its pending prerequisites (domain/tasks/lifecycle-endings.md, 1).
+    /// An answer is kept by its pending prerequisites.
     Kept {
         pending: Box<[u64]>,
     },
@@ -658,14 +658,13 @@ pub enum Refusal {
     NotOffered,
     /// The program source name remains reserved after its account is forgotten.
     ProgramNameReserved,
-    /// A plan's uses name another person, directly or through a project
-    /// (domain/accounts-uses.md, 1.2; domain/providers.md, 2.6 and 3.4).
+    /// A plan's uses name another person, directly or through a project.
     Provider,
     /// This party's key names another ask.
     KeyConflict,
-    /// The root's requester has nobody to hold its escalations (domain/people/acts.md, 1).
+    /// The root's requester has nobody to hold its escalations.
     NoEscalationHolder,
-    /// The task's LLM choice names this configured model, refused for `why` (domain/tasks/README.md, 3).
+    /// The task's LLM choice names this configured model, refused for `why`.
     Llm {
         model: u8,
         why: LlmWhy,
@@ -707,7 +706,7 @@ pub enum Malformed {
 pub enum Lack {
     /// A policy edit passes this ceiling; scalar values use their dimension's unit.
     Ceiling { holder: CeilingHolder, dimension: CeilingDimension, value: Option<u64>, asked: Option<u64> },
-    /// A placed hold waits for its owner (domain/tasks/lifecycle-holds.md, 2).
+    /// A placed hold waits for its owner.
     HoldOwner { hold: u64, owner: HoldOwner },
     /// No policy role may accept this kind of party proposal.
     Approver,
@@ -729,7 +728,7 @@ pub enum Lack {
     Tool,
     /// The note scope is absent.
     Scope,
-    /// A requested model is absent (domain/authority.md, sections 3 and 5).
+    /// A requested model is absent.
     Models,
     /// No verified reference permits this action.
     Reference,
@@ -876,7 +875,7 @@ pub enum Ending {
     Deleted,
 }
 
-/// A fixed table at its admission limit (client/domain/contract/answers.md, 1).
+/// A fixed table at its admission limit.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct TableFull {
     pub table: FullTable,
@@ -911,7 +910,7 @@ pub enum Again {
     NotReady,
 }
 
-/// The terminal phase of an added prerequisite (client/domain/contract/answers.md, 1).
+/// The terminal phase of an added prerequisite.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DependencyStatus {
     Done,
@@ -919,14 +918,14 @@ pub enum DependencyStatus {
     Cancelled,
 }
 
-/// Who placed a hold, independent of the tasks child (domain/tasks/lifecycle-holds.md, 2).
+/// Who placed a hold, independent of the tasks child.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HoldOwner {
     Party { person: u64 },
     Task { task: u64 },
 }
 
-/// The holder of a ceiling a policy edit passes (jig/docs/design/domain/authority.md, 6).
+/// The holder of a ceiling a policy edit passes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CeilingHolder {
     Rules,
@@ -948,7 +947,7 @@ pub enum CeilingDimension {
     Notes,
 }
 
-/// A core or application setting (jig/docs/design/domain/engine/settings.md, 1, jig/docs/design/domain/engine/settings-application.md, 1).
+/// A core or application setting.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Setting {
     Charter(u32),
@@ -961,7 +960,7 @@ pub enum Setting {
         scope: u32,
         number: u32,
     },
-    /// A project's own policy, an item of its scope (jig/docs/design/domain/engine/settings.md, 2).
+    /// A project's own policy, an item of its scope.
     ProjectPolicy {
         project: u32,
     },
@@ -971,7 +970,7 @@ pub enum Setting {
     Limits,
 }
 
-/// A check fault, including a connector's judgment (jig/docs/design/domain/engine/settings.md, 1, jig/docs/design/domain/engine/settings-application.md, 1).
+/// A check fault, including a connector's judgment.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SettingFault {
     Shape,
@@ -991,7 +990,7 @@ pub enum SettingFault {
     Cadence,
 }
 
-/// The charter member rejected by the settings check (domain/engine/settings.md, 9).
+/// The charter member rejected by the settings check.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SettingMember {
     /// The charter's document count.
@@ -1062,7 +1061,7 @@ pub struct Given {
     pub amount: u64,
 }
 
-/// A party's requested read position (domain/people/README.md, section 5).
+/// A party's requested read position.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Seen {
     /// Results committed through this position.
@@ -1091,7 +1090,7 @@ pub enum Moved {
 /// The reason a task is held, in the party's vocabulary.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HoldReason {
-    /// A configured bound refused the run's model call (domain/hosts/hub.md, 3).
+    /// A configured bound refused the run's model call.
     Exceeded(Exceeded),
     /// Its retry allowance was exhausted.
     Failures { class: FailureClass },
@@ -1117,7 +1116,7 @@ pub enum HoldReason {
     Deadline,
     /// It waited too long for its resource holds.
     HoldsWaited,
-    /// Joining a queue would close a circle of waits (domain/tasks/holds.md, 7).
+    /// Joining a queue would close a circle of waits.
     Circle,
     /// One of its waits reached its bound.
     Waited,
@@ -1202,7 +1201,7 @@ pub enum LlmWhy {
     Speed,
 }
 
-/// Why an explicit account cannot fund the prospective task (domain/accounts-uses.md, 1.3).
+/// Why an explicit account cannot fund the prospective task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AccountWhy {
     Unknown,
@@ -1211,7 +1210,7 @@ pub enum AccountWhy {
     Limited,
 }
 
-/// Why a holder's account move cannot proceed (domain/accounts.md, section 6).
+/// Why a holder's account move cannot proceed.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AccountMoveWhy {
     NotSignedIn,
@@ -1221,7 +1220,7 @@ pub enum AccountMoveWhy {
     Moving,
 }
 
-/// Why a finish was refused (client/domain/contract/answers.md, section 1).
+/// Why a finish was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SignInRedirectWhy {
     /// No sign-in of this party's waits for its redirect under that number.
@@ -1234,7 +1233,7 @@ pub enum SignInRedirectWhy {
     TooMany,
 }
 
-/// Why a name was refused (domain/model.md, 6.1).
+/// Why a name was refused.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum NameRule {
     Empty,

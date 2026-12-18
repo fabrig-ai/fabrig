@@ -1,4 +1,4 @@
-//! Account-sourced task hold notices (jig/docs/design/domain/engine/peers.md, 5.2).
+//! Account-sourced task hold notices.
 
 use crate::domain::{Domain, Task};
 use crate::{Hold, HoldSource, Phase, Request, TaskRecord, Was};

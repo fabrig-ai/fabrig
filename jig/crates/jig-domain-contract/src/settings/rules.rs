@@ -1,9 +1,9 @@
-//! Deployment authority settings (jig/docs/design/domain/authority.md, 3–6 and 10).
+//! Deployment authority settings.
 use crate::effects::Judge;
 use alloc::boxed::Box;
 use skein_lib::{Duration, Wall};
 
-/// Whether decisions judge spend against their budgets (domain/authority-budgets.md, 2).
+/// Whether decisions judge spend against their budgets.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Budgets {
     On,
@@ -11,7 +11,7 @@ pub enum Budgets {
 }
 
 /// Root-owned deployment configuration admitted by `Domain::new`; hard ceilings apply to every
-/// later check. (domain/authority.md, section 6, and domain/authority-checks.md, section 1.4).
+/// later check.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Rules {
     /// Deployment authority ceiling, admitted under `Limits`.
@@ -38,7 +38,7 @@ pub enum Guard {
 }
 
 /// One requirement on an exact effect kind and a resource pattern.
-/// The requirement's meaning belongs to its judging connector (domain/authority.md, section 10).
+/// The requirement's meaning belongs to its judging connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Requirement {
     pub connector: u16,
@@ -52,7 +52,7 @@ pub struct Requirement {
 
 /// What a task may do. Each collection is bounded before the root admits it.
 /// Root-supplied permission value, ordered componentwise; checked inputs must fit the configured
-/// collection and byte limits. (domain/authority.md, sections 3–5).
+/// collection and byte limits.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Authority {
     pub tools: Tools,
@@ -73,13 +73,12 @@ pub struct Authority {
 /// Up to 64 tool families, one bit each. Configuration assigns the bits,
 /// including each connector's read family; the root translates them.
 /// Configuration-selected tool-family bits; authority interprets no connector-specific family
-/// names. (domain/authority.md, sections 3–5).
+/// names.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Tools(/** Up to 64 configured family bits; inclusion is a bit-set subset test. */ pub u64);
 
 /// Up to 64 configured models, one bit each in configuration's order. The rules, a policy or
-/// a role that names fewer narrows them (domain/authority.md, sections 3
-/// and 6).
+/// a role that names fewer narrows them.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Models {
     /// Every model, including models configured later.
@@ -161,7 +160,6 @@ impl Models {
 
 /// Note scopes relative to the task: goal, project and deployment.
 /// Connector resource patterns are carried in `Authority::note_resources`.
-/// (domain/authority.md, sections 3–5).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Scopes(/** Scope bits: goal 1, project 2 and deployment 4. */ pub u8);
 
@@ -185,7 +183,6 @@ pub struct ResourceScope {
 
 /// An effect or read of one connector's kind on the resources a pattern covers.
 /// Permission for one connector's kind and the resources covered by its pattern.
-/// (domain/authority.md, sections 3–5).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Grant {
     pub connector: u16,
@@ -197,7 +194,6 @@ pub struct Grant {
 
 /// Exact base segments, followed by the terminal's matching rule.
 /// Owned resource coverage value; base and terminal bytes have the configured name limits.
-/// (domain/authority.md, sections 3–5).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Pattern {
     /// Exact base segments, bounded by the configured segment and byte limits.
@@ -207,7 +203,6 @@ pub struct Pattern {
 }
 
 /// Terminal coverage after the exact base; even an empty terminal is one literal segment.
-/// (domain/authority.md, sections 3–5).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Last {
     /// One additional segment exactly equal to this, with no descendants.
@@ -221,10 +216,10 @@ pub enum Last {
 
 /// Executors local to authority, numbered by configuration or project policy.
 /// Configuration or project-policy identifier for a permitted executor, with no executor state
-/// retained here. (domain/authority.md, sections 3–5).
+/// retained here.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Executor {
-    /// Permission to delegate to an application job kind (jig/docs/design/domain/authority.md, 3).
+    /// Permission to delegate to an application job kind.
     Job(u32),
     /// An agent running a configured charter.
     Charter(u32),
@@ -249,7 +244,7 @@ impl Executor {
 }
 
 /// Lifetime descendant capacity and executor permissions; direct creation also consumes a task slot
-/// and a depth level. (domain/authority.md, sections 3–5).
+/// and a depth level.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Delegation {
     /// Permitted executors, bounded by `Limits::executors` at admission; duplicates do not widen
@@ -262,7 +257,7 @@ pub struct Delegation {
 }
 
 /// Spend authority and latest permitted wall time; current spend and reservations are separate
-/// accounting inputs. (domain/authority.md, sections 3–5).
+/// accounting inputs.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Budget {
     /// Maximum allotment in the deployment's unit; authority does not choose that unit.
@@ -273,7 +268,6 @@ pub struct Budget {
 
 /// On one connector, granting `kind` also grants `implies`.
 /// Root-configured connector-kind inclusion pair, validated as part of `Implies`.
-/// (domain/authority.md, sections 4–5).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Implication {
     pub connector: u16,
@@ -286,7 +280,7 @@ pub struct Implication {
 /// consequences must be present. Cycles and duplicate entries are permitted.
 /// The private table can only be made by validating bounded configuration.
 /// Validated bounded connector-kind preorder; queries retain no connector state and emit no child
-/// events. (domain/authority.md, sections 4–5).
+/// events.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Implies {
     pairs: Box<[Implication]>,

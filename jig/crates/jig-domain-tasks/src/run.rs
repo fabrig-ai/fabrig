@@ -1,5 +1,5 @@
-//! Fenced run preparation, claims, activation terminals and holds
-//! (domain/tasks/lifecycle.md, section 2, and domain/tasks/lifecycle-holds.md, section 1, and domain/tasks/lifecycle.md, section 7, and domain/tasks/lifecycle-endings.md, section 1). Root supplies run
+//! Fenced run preparation, claims, activation terminals and holds.
+//! Root supplies run
 //! events; tasks checks lifecycle/result shape and emits bounded state changes.
 //! Priced inputs use combined accounting admission; exact replay is root-owned.
 pub(crate) mod ends;
@@ -478,7 +478,7 @@ pub(crate) fn result_bytes(result: &TaskResult) -> usize {
     words.max(result.raised().len())
 }
 
-/// Job terminals cannot park or ask the executor for another decision (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// Job terminals cannot park or ask the executor for another decision.
 pub(crate) fn refuses_job_end(executor: crate::Executor, end: &End) -> bool {
     if !crate::batch::matches_job(executor) {
         return false;
@@ -1127,12 +1127,11 @@ fn exceeded(domain: &mut Domain, number: u64, exceeded: crate::Exceeded) -> Phas
     Phase::Held { was: Was::Active(Active::Due), why, source: None }
 }
 
-/// Fixed durable notice text (domain/tasks/lifecycle.md, 2).
+/// Fixed durable notice text.
 pub(crate) const NOTHING_AWAITED_WORDS: &[u8] =
     b"Nothing more will come: your delegates have ended and no question waits. Finish with your result.";
 
-/// A closer awaits work itself, not its deferral's condition or a holding that ends with the task
-/// (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+/// A closer awaits work itself, not its deferral's condition or a holding that ends with the task.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NothingAwaitedFor {
     Closer,

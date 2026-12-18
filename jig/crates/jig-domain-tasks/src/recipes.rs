@@ -1,4 +1,4 @@
-//! The work root owns recipes and the lifetime edge counts (jig/docs/design/domain/tasks/recipes.md, 2–7).
+//! The work root owns recipes and the lifetime edge counts.
 use crate::domain::record;
 use crate::{
     Contract, Domain, EndedBy, Executor, InvalidRecipe, Limits, MoveRefusal, New, Parameter, Party, Recipe,

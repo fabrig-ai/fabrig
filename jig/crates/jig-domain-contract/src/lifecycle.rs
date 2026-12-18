@@ -1,4 +1,4 @@
-//! Connector restart and adoption values (jig/docs/design/domain/connectors.md, 2; engine/vocabulary.md, 2.6).
+//! Connector restart and adoption values.
 
 use crate::ops::{Role, party::Outcome};
 use crate::resources::Name;
@@ -13,7 +13,7 @@ pub enum RestartStage {
     Settled,
 }
 
-/// A project's durable adoption role (domain/model.md, 6.1; domain/connectors.md, 12).
+/// A project's durable adoption role.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AdoptionRole {
     Owned,
@@ -29,7 +29,7 @@ pub struct AdoptedParty {
     pub role: Role,
 }
 
-/// A connector's resource path, opaque to people (domain/connectors.md, section 12).
+/// A connector's resource path, opaque to people.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct ResourceName {
     pub connector: u16,
@@ -55,7 +55,7 @@ pub struct Adoption {
 }
 
 /// A provider and its stable subject identify one party. Display fields are not keys.
-/// The application numbers providers; no credential is retained (domain/people/README.md, section 3).
+/// The application numbers providers; no credential is retained.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct IdentityKey {
     /// The application's configured sign-in provider number.

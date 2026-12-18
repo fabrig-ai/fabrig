@@ -1,5 +1,4 @@
-//! Changed connector facts stay level-triggered through a pending step
-//! (jig/docs/design/domain/tasks/lifecycle.md, 3).
+//! Changed connector facts stay level-triggered through a pending step.
 use super::revisions::{Harness, task, to};
 use crate::{Active, Event, Executor, Phase, ProcedureDecision, StepEnd};
 

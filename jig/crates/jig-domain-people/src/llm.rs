@@ -1,4 +1,4 @@
-//! A task's LLM choice as a party names it, mirroring the tasks child's (domain/tasks/README.md, 3):
+//! A task's LLM choice as a party names it, mirroring the tasks child's:
 //! models and efforts by index in configuration's order. The root checks the choice when it
 //! makes or amends the task; this child only keeps it with the request.
 use core::mem::size_of;

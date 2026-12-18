@@ -1,4 +1,4 @@
-//! Party template overrides (jig/docs/design/protocol/configuration-templates.md, 1).
+//! Party template overrides.
 
 use crate::recipes::{TemplateBudget, TemplateDeadline};
 

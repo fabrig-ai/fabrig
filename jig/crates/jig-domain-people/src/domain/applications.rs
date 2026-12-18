@@ -1,4 +1,4 @@
-//! Application core parts and request admission (domain/people/acts.md, 1).
+//! Application core parts and request admission.
 use super::{Domain, asks, role};
 use crate::{ApplicationScope, Kind, Limits, Outcome, PartyIntent, Refusal, Request, Role};
 use alloc::boxed::Box;
@@ -6,7 +6,7 @@ use jig_domain_contract::ops::{Op, Proposed};
 use skein_lib::{Env, Id, Token};
 
 /// Judge a connector's core part as its admitted party, without allocating another key.
-/// The caller completes this part before the application flight (domain/people/acts.md, 1).
+/// The caller completes this part before the application flight.
 /// Explicit model selectors refuse `Lack::Models`: parts carry no model-name context yet.
 #[expect(clippy::result_large_err, reason = "the part returns the contract's outcome by value")]
 pub fn application_part(
@@ -159,7 +159,7 @@ pub(super) fn admission(domain: &Domain, person: u64, role: Option<Role>, intent
 }
 
 /// Whether this party is the holder an account request names: a person for their own, a first
-/// owner for the deployment's (domain/accounts.md, 3.2; domain/people/README.md, section 3). A service
+/// owner for the deployment's. A service
 /// holds no account and decides none of the deployment's.
 #[must_use]
 pub fn holds(domain: &Domain, person: u64, holder: crate::AccountHolder) -> bool {

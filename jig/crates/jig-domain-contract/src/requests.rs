@@ -1,4 +1,4 @@
-//! Values carried by an application request (jig/docs/design/domain/connectors.md, 2).
+//! Values carried by an application request.
 
 use crate::effects::OutboxOutcome;
 use crate::ops::{
@@ -9,7 +9,7 @@ use crate::procedures::DelegationContext;
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, ReplyTo, Token, Wall};
 
-/// Role scope named by an application's client (`client/domain/contract/watches.md`, 1.1).
+/// Role scope named by an application's client.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ApplicationScope {
     /// A party must hold a role in this project.
@@ -32,7 +32,7 @@ impl ApplicationScope {
     }
 }
 
-/// The part of a party's act compared under its key and kept with its answer (domain/operations.md, 1).
+/// The part of a party's act compared under its key and kept with its answer.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PartyIntent {
     pub scope: ApplicationScope,

@@ -1,4 +1,4 @@
-//! Values the core and its connectors exchange (jig/docs/design/domain/connectors.md, 2).
+//! Values the core and its connectors exchange.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
@@ -27,7 +27,7 @@ use resources::ResourceKind;
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Connector(pub u16);
 
-/// How a root admits an input (jig/docs/design/domain/engine/vocabulary.md, 2.1).
+/// How a root admits an input.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Class {
     /// Finishes or advances admitted work, taken at any backlog.
@@ -38,7 +38,7 @@ pub enum Class {
     Public,
 }
 
-/// What a connector declares to the engine at construction (jig/docs/design/domain/connectors.md, 2).
+/// What a connector declares to the engine at construction.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "each optional connector capability is independent")]
 pub struct Declaration {
@@ -56,7 +56,7 @@ pub struct Declaration {
     pub held_keys: u32,
 }
 
-/// Why the engine refuses construction (jig/docs/design/domain/engine/vocabulary.md, 2.1).
+/// Why the engine refuses construction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StartProblem {
     Membership(jig_domain_link::Problem),
@@ -84,7 +84,7 @@ impl Declaration {
     }
 }
 
-/// What the engine asks a connector (jig/docs/design/domain/engine/vocabulary.md, 2.5).
+/// What the engine asks a connector.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     Lifecycle(lifecycle::Ask),
@@ -98,7 +98,7 @@ pub enum Ask {
     Requests(requests::Ask),
 }
 
-/// What a connector says to the engine (jig/docs/design/domain/engine/vocabulary.md, 2.5).
+/// What a connector says to the engine.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Up {
     Lifecycle(lifecycle::Up),
@@ -117,7 +117,7 @@ pub enum Up {
     },
 }
 
-/// What the engine releases to a connector after a commit (jig/docs/design/domain/engine/vocabulary.md, 2.5).
+/// What the engine releases to a connector after a commit.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Released {
     /// Make the outbox entry; answered by `effects::Up::Outbox` or `projections::Up::Outbox`.

@@ -1,4 +1,4 @@
-//! The start's fixed-time and phase controls (domain/engine/restart.md).
+//! The start's fixed-time and phase controls.
 use super::{LIMITS, fixtures};
 use crate::*;
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};

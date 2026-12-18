@@ -1,4 +1,4 @@
-//! Project closure and retained deletion progress (jig/docs/design/domain/people/acts.md, 2).
+//! Project closure and retained deletion progress.
 use super::Domain;
 use crate::{DeletionStep, DeploymentIntent, KeptDeletion, Key, Outcome, OutcomeFamily, Request, Stored};
 use jig_domain_contract::ops::Op;
@@ -115,8 +115,7 @@ fn forget_census(domain: &mut Domain, project: u32) {
     }
 }
 
-/// Active removals survive row cleanup; party removals also keep ordinary answer retention
-/// (jig/docs/design/domain/people/acts.md, 2).
+/// Active removals survive row cleanup; party removals also keep ordinary answer retention.
 pub(super) fn kept_answer(domain: &Domain, outcome: &Outcome) -> bool {
     for (&project, _) in &domain.deletions {
         if *outcome == (Outcome::ProjectRemoved { project }) {

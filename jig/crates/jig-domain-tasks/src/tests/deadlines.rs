@@ -299,7 +299,7 @@ fn backoff_arms_only_the_retry_even_when_the_tasks_deadline_comes_first() {
     }
 }
 
-/// An open gap keeps moving the deadline; a claim commits its final age (executors.md, 6.3).
+/// An open gap keeps moving the deadline; a claim commits its final age.
 #[test]
 fn a_tasks_deadline_moves_with_its_open_and_closed_suspensions() {
     let mut h = running_at_a_wall();
@@ -343,7 +343,7 @@ fn a_tasks_deadline_moves_with_its_open_and_closed_suspensions() {
     assert_eq!(h.domain.deadline(999, Wall::EPOCH), None);
 }
 
-/// The task is activated again exactly at its worker window, even after restoration (executors.md, 6.4).
+/// The task is activated again exactly at its worker window, even after restoration.
 #[test]
 fn a_suspensions_window_rearms_on_restore_and_activates_once_at_its_end() {
     let mut h = running_at_a_wall();

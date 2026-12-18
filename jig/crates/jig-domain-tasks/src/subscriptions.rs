@@ -1,5 +1,4 @@
-//! Standing task and timer interests with merged inbox hints (domain/tasks/inbox.md, section 1,
-//! and domain/tasks/messages.md, section 4). Each subscription stays in its owner's task row.
+//! Standing task and timer interests with merged inbox hints. Each subscription stays in its owner's task row.
 //! Root assigns numbers and translates state/timer requests into messages in
 //! the same decision; connector topics are routed through the application.
 use crate::domain::{Domain, entrance, publish, record, refused, task_mut};
@@ -38,7 +37,7 @@ pub(crate) fn credit_replacing(
     let mut bytes = 0_usize;
     // A separate news event does not fill the subscription's merged slot.
     // A tracked goal keeps one merged core-news slot, numbered zero because
-    // externally assigned subscriptions are nonzero (domain/connectors.md, 8).
+    // externally assigned subscriptions are nonzero.
     if task.tracked.is_some() {
         let mut waiting = false;
         for word in &task.inbox {

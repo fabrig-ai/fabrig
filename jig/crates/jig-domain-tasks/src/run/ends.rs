@@ -1,9 +1,9 @@
-//! One rule for delegates, dependencies and ending authority (domain/tasks/lifecycle.md, 7, and domain/tasks/lifecycle-endings.md, 1–2 and domain/tasks/changes.md).
+//! One rule for delegates, dependencies and ending authority.
 use crate::domain::{Domain, record};
 use crate::{Active, End, EndedBy, Executor, Flags, Phase, TaskResult, Was};
 use alloc::boxed::Box;
 
-/// Whether an active task may go on, and why not (domain/tasks/lifecycle-endings.md, 1).
+/// Whether an active task may go on, and why not.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Kept {
     /// A dependency is pending.
@@ -18,7 +18,7 @@ pub(crate) struct Kept {
 }
 
 impl Domain {
-    /// A waiting effect reads the task's current kept state (domain/tasks/lifecycle-endings.md, 1).
+    /// A waiting effect reads the task's current kept state.
     #[must_use]
     pub fn waiting_effect_problem(&self, task: u64) -> Option<crate::Problem> {
         let row = record(self, task)?;
@@ -70,7 +70,7 @@ pub(crate) fn pending(dependencies: &[u64], flags: Flags) -> Kept {
     Kept { dependencies: !dependencies.is_empty(), question: None, flags, owes: false, agent_delegates: false }
 }
 
-/// The oldest unanswered question addressed to this task's requester (domain/tasks/lifecycle-endings.md, 1).
+/// The oldest unanswered question addressed to this task's requester.
 #[must_use]
 pub fn own_question(row: &crate::TaskRecord) -> Option<u64> {
     let mut first = None;
@@ -139,7 +139,7 @@ impl Kept {
         }
     }
 
-    /// Open tasks and Finite conversations park a raw finish (domain/hosts/charters.md, 4).
+    /// Open tasks and Finite conversations park a raw finish.
     pub(crate) fn discards(self, end: &End) -> bool {
         (self.open() || self.flags.result_conversation()) && finished(end)
     }
@@ -151,7 +151,7 @@ impl Kept {
         }
     }
 
-    /// The closer, not a run's judged finish, ends its task (domain/tasks/lifecycle-endings.md, 3).
+    /// The closer, not a run's judged finish, ends its task.
     pub(crate) fn parks_for_closer(self, end: &End) -> bool {
         match self.flags.ended_by {
             EndedBy::Closer(_) => finished(end),

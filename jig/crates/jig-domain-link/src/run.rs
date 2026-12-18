@@ -1,9 +1,9 @@
-//! Run assignments, retained turns and answers (jig/docs/design/domain/hosts/hub.md, 1).
+//! Run assignments, retained turns and answers.
 use crate::{Grant, KeptPart, ModelFailure};
 use alloc::boxed::Box;
 use skein_lib::{Duration, Token};
 
-/// The ask for live content: one boolean per kind (domain/hosts/README.md, section 2).
+/// The ask for live content: one boolean per kind.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct LiveAsk {
     pub text: bool,
@@ -14,7 +14,7 @@ impl LiveAsk {
     pub const NONE: LiveAsk = LiveAsk { text: false, reasoning: false, input: false };
 }
 
-/// A start's inbox message, oldest first (domain/hosts/README.md, section 7).
+/// A start's inbox message, oldest first.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct StartMessage {
     pub name: Token,
@@ -23,7 +23,7 @@ pub struct StartMessage {
     pub finish_requested: bool,
 }
 
-/// What the core gives the host for one run (domain/hosts/README.md, section 2).
+/// What the core gives the host for one run.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct RunAssignment {
     pub identity: [u8; 16],
@@ -40,7 +40,7 @@ pub struct RunAssignment {
     pub grants: Box<[Grant]>,
 }
 
-/// An assignment with the conversation state the agent consumes (domain/hosts/README.md, 2).
+/// An assignment with the conversation state the agent consumes.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Assignment {
     pub messages: Box<[StartMessage]>,
@@ -84,7 +84,6 @@ pub struct Turn {
 }
 
 /// The part of a run's budget that ran out, and its configured bound.
-/// See `jig/docs/design/domain/tasks/lifecycle.md`, 12.1.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum RunBound {
     Turns(u32),
@@ -222,7 +221,7 @@ pub enum Refusal {
     Invalid(Invalid),
 }
 
-/// The wire and both sides' versions (protocol/channel/wires.md, 6).
+/// The wire and both sides' versions.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Mismatch {
     pub wire: Box<[u8]>,
@@ -271,7 +270,7 @@ pub enum Invalid {
     Messages,
 }
 
-/// Why a hosted run failed (domain/hosts/hub.md): what the engine acts on.
+/// Why a hosted run failed: what the engine acts on.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Failure {
     /// Its workspace could not be prepared.
@@ -293,10 +292,10 @@ pub enum Preparation {
     Permanent { resource: Option<Token> },
 }
 
-/// Why a run failed, as it reports it (domain/hosts/hub.md).
+/// Why a run failed, as it reports it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum RunFailure {
-    /// A configured bound refused the run's model call (domain/hosts/hub.md, 3).
+    /// A configured bound refused the run's model call.
     Exceeded(Exceeded),
     /// The LLM could not do the work.
     Model,
@@ -315,7 +314,7 @@ pub enum RunFailure {
     Refused { account: u32 },
     /// The saved history cannot be resumed; prepare afresh with its tail.
     Transcript,
-    /// The run's program started without its agent's tools: a fault of its place (domain/hosts/hub.md, 3).
+    /// The run's program started without its agent's tools: a fault of its place.
     Untooled,
 }
 
@@ -345,7 +344,7 @@ pub enum Reason {
     Shutdown,
 }
 
-/// A message refusal carried by its next turn or answer (domain/hosts/hub.md, 4).
+/// A message refusal carried by its next turn or answer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Refused {
     pub name: Token,

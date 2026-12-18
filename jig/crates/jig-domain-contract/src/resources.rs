@@ -1,4 +1,4 @@
-//! Resource names, roles and holdings (jig/docs/design/domain/connectors.md, 2).
+//! Resource names, roles and holdings.
 
 use crate::ops::{Executor, Hold, HoldSource, Refusal, RunContext, Spec};
 use crate::requests::NamedTask;
@@ -29,7 +29,7 @@ pub enum HoldKind {
     Pooled { slots: u32, wait: bool },
 }
 
-/// A connector resource name opaque to the tasks hub (domain/tasks/holds.md, 1).
+/// A connector resource name opaque to the tasks hub.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Name {
     /// Connector number assigned by the application's root.
@@ -47,7 +47,7 @@ pub enum Holding {
     Slot { pool: Name, kind: u16 },
 }
 
-/// When jig holds this resource's idle holder (jig/docs/design/domain/tasks/holds.md, 5).
+/// When jig holds this resource's idle holder.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct IdleBound {
     /// A nonzero duration of uninterrupted idle time.
@@ -83,7 +83,7 @@ pub struct ResourceKind {
     pub hold: Rule,
 }
 
-/// Why a connector refuses a member's holdings (domain/tasks/holds.md, 1 and 2).
+/// Why a connector refuses a member's holdings.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HoldingsRefusal {
     /// The member names a symbol this connector does not offer it.
@@ -115,7 +115,7 @@ pub struct SavedResource {
     pub path: Box<[Box<[u8]>]>,
 }
 
-/// The one writer of an exclusively held resource (domain/tasks/holds.md, 3).
+/// The one writer of an exclusively held resource.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Writer {
     /// A claimed agent run, fenced by its attempt.

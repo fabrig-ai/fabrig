@@ -1,7 +1,7 @@
-//! A task's immutable identity and retention (domain/tasks/README.md, section 3 and domain/tasks/changes.md).
+//! A task's immutable identity and retention.
 
 pub use jig_domain_contract::ops::{Closer, EndedBy, Flags, Retention};
-/// Ending authority fits its executor and conversation (jig/docs/design/domain/tasks/lifecycle-endings.md, 2 and 3).
+/// Ending authority fits its executor and conversation.
 #[must_use]
 pub fn shaped(flags: Flags, executor: crate::Executor) -> bool {
     if crate::gathering::executor(executor) {

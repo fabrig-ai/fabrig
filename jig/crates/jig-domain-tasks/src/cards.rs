@@ -1,4 +1,4 @@
-//! A card and its question share a decision (jig/docs/design/domain/people/cards.md, 3–4).
+//! A card and its question share a decision.
 
 use crate::domain::{Domain, record};
 use crate::{

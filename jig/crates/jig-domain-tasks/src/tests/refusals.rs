@@ -55,7 +55,7 @@ fn merging_refused_news_retires_its_refusal_and_relays_the_new_hint() {
     assert!(relayed);
 }
 
-/// A repeat leaves the waiting news as it was (jig/docs/design/domain/tasks/inbox.md, 1).
+/// A repeat leaves the waiting news as it was.
 #[test]
 fn repeating_refused_news_keeps_the_waiting_hint_without_relay() {
     let words = b"a";
@@ -194,7 +194,7 @@ fn admitted_tasks_hold_the_part_their_batch_named() {
     }
 }
 
-/// A procedure makes its job with bounded bytes (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// A procedure makes its job with bounded bytes.
 #[test]
 fn a_procedures_batch_admits_a_job_with_its_spec_and_contract() {
     let mut h = procedure();
@@ -206,7 +206,7 @@ fn a_procedures_batch_admits_a_job_with_its_spec_and_contract() {
     assert_eq!(row.contract, member.contract);
 }
 
-/// Only procedures create jobs; jobs delegate nothing (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// Only procedures create jobs; jobs delegate nothing.
 #[test]
 fn a_job_is_refused_unless_a_procedure_makes_it() {
     for creator in [Party::Person(9), Party::Deployment { project: 1 }, Party::Task(1), Party::Task(2)] {
@@ -226,7 +226,7 @@ fn a_job_is_refused_unless_a_procedure_makes_it() {
     assert_eq!(admission(&mut h, Party::Task(2), task(3, &[])), Some(crate::Refusal::Executor));
 }
 
-/// A job spec is only nonzero-deadline bounded bytes (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// A job spec is only nonzero-deadline bounded bytes.
 #[test]
 fn a_job_without_its_spec_or_with_words_is_refused() {
     for fault in 0_u8..7 {
@@ -247,7 +247,7 @@ fn a_job_without_its_spec_or_with_words_is_refused() {
     }
 }
 
-/// Job contracts belong only to jobs within the bound (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// Job contracts belong only to jobs within the bound.
 #[test]
 fn a_job_contract_must_be_a_job_and_within_the_result_bound() {
     for fault in 0_u8..3 {
@@ -266,7 +266,7 @@ fn a_job_contract_must_be_a_job_and_within_the_result_bound() {
     }
 }
 
-/// A job is result-ended and never a conversation (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// A job is result-ended and never a conversation.
 #[test]
 fn a_job_is_never_a_conversation() {
     let mut h = procedure();
@@ -278,7 +278,7 @@ fn a_job_is_never_a_conversation() {
     assert_eq!(admission(&mut h, Party::Task(1), member), Some(crate::Refusal::Contract));
 }
 
-/// A spec's job bytes belong only to jobs (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// A spec's job bytes belong only to jobs.
 #[test]
 fn other_executors_refuse_a_job_spec() {
     for executor in [
@@ -293,7 +293,7 @@ fn other_executors_refuse_a_job_spec() {
     }
 }
 
-/// Restoration checks job shape and its linked procedure (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// Restoration checks job shape and its linked procedure.
 #[test]
 fn restoring_a_job_checks_its_spec_contract_and_creator() {
     let mut h = procedure();
@@ -393,7 +393,7 @@ fn running_job() -> Harness {
     h
 }
 
-/// Forbidden job terminals leave even a priced attempt live (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// Forbidden job terminals leave even a priced attempt live.
 #[test]
 fn a_job_refuses_parks_followups_and_exceeded_without_changing_its_attempt() {
     let mut h = running_job();
@@ -423,7 +423,7 @@ fn a_job_refuses_parks_followups_and_exceeded_without_changing_its_attempt() {
     }
 }
 
-/// A job claim reserves zero and has no LLM account (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// A job claim reserves zero and has no LLM account.
 #[test]
 fn a_job_claim_refuses_an_account_or_a_nonzero_budget() {
     let mut h = procedure();
@@ -450,7 +450,7 @@ fn a_job_claim_refuses_an_account_or_a_nonzero_budget() {
     }
 }
 
-/// A Job contract checks result form and bytes (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// A Job contract checks result form and bytes.
 #[test]
 fn a_job_result_is_bounded_bytes_or_a_failure() {
     let contract = crate::Contract::Job { bytes: 16 };
@@ -483,7 +483,7 @@ fn a_job_result_is_bounded_bytes_or_a_failure() {
     );
 }
 
-/// A job refusal pauses without consuming a try (jig/docs/design/domain/tasks/lifecycle.md, 3.1, and jig/docs/design/domain/tasks/lifecycle-holds.md, 1).
+/// A job refusal pauses without consuming a try.
 #[test]
 fn a_job_refusal_pauses_without_a_try() {
     let mut h = running_job();
@@ -504,7 +504,7 @@ fn a_job_refusal_pauses_without_a_try() {
     assert_eq!(row.last_answer(), Some(1));
 }
 
-/// Jobs share procedures' LLM and recurring refusals (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// Jobs share procedures' LLM and recurring refusals.
 #[test]
 fn a_job_refuses_an_llm_choice_and_recurrence() {
     let mut h = procedure();
@@ -528,7 +528,7 @@ fn a_job_refuses_an_llm_choice_and_recurrence() {
     assert_eq!(admission(&mut h, Party::Task(1), member), Some(crate::Refusal::Spec));
 }
 
-/// jig/docs/design/domain/tasks/lifecycle-holds.md, 1: a job's cause survives retry exhaustion and storage.
+/// A job's cause survives retry exhaustion and storage.
 #[test]
 fn a_jobs_failure_reason_reaches_its_retry_notice_and_hold() {
     let mut h = running_job();
@@ -568,7 +568,7 @@ fn a_jobs_failure_reason_reaches_its_retry_notice_and_hold() {
     assert_eq!(h.domain.task(2).unwrap().phase, held);
 }
 
-/// A shutdown interruption releases a job without backoff or a try (lifecycle.md, 2).
+/// A shutdown interruption releases a job without backoff or a try.
 #[test]
 fn a_job_recheck_releases_its_attempt_due_without_spending_a_try() {
     for cause in [crate::Cause::Unpriced, crate::Cause::Priced { cumulative: 0 }] {
@@ -594,7 +594,7 @@ fn a_job_recheck_releases_its_attempt_due_without_spending_a_try() {
     }
 }
 
-/// A suspended job commits its end and window without a failure or refusal (executors.md, 6.2).
+/// A suspended job commits its end and window without a failure or refusal.
 #[test]
 fn a_suspended_job_records_its_worker_without_spending_a_try() {
     for cause in [crate::Cause::Unpriced, crate::Cause::Priced { cumulative: 0 }] {
@@ -655,7 +655,7 @@ fn a_suspended_job_records_its_worker_without_spending_a_try() {
     }
 }
 
-/// The gap ends only on leaving due and preparing (executors.md, 6.2).
+/// The gap ends only on leaving due and preparing.
 #[test]
 fn a_suspension_survives_preparation_and_closes_at_the_next_claim_or_hold() {
     for held in [false, true] {
@@ -710,7 +710,7 @@ fn a_suspension_survives_preparation_and_closes_at_the_next_claim_or_hold() {
     }
 }
 
-/// Two consecutive missing runs on fresh workers count as lost (executors.md, 6.1).
+/// Two consecutive missing runs on fresh workers count as lost.
 #[test]
 fn consecutive_restarted_ends_spend_a_lost_try_but_other_ends_clear_the_mark() {
     for middle in [
@@ -770,7 +770,7 @@ fn consecutive_restarted_ends_spend_a_lost_try_but_other_ends_clear_the_mark() {
     }
 }
 
-/// Infrastructure owns its allowance, delay and reason (domain/tasks/lifecycle-holds.md, 1).
+/// Infrastructure owns its allowance, delay and reason.
 #[test]
 fn infrastructure_backs_off_twelve_times_then_holds_with_its_reason() {
     let mut h = running_job();

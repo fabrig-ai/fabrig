@@ -1,5 +1,4 @@
-//! Person-task lifecycle at the tasks hub (domain/tasks/lifecycle.md, section 5, and domain/tasks/lifecycle-endings.md, section 1;
-//! domain/people/README.md, section 7). Root authenticates people and role membership;
+//! Person-task lifecycle at the tasks hub. Root authenticates people and role membership;
 //! this child retains the role claim, initial wait, stall notice and current
 //! offer. Its alarm projects the active interval; on restart the root rechecks
 //! whether a personal offer needs another alarm. Claims and holds keep the wait.

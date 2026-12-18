@@ -1,4 +1,4 @@
-//! Attempt fencing through the hub's public step boundary (domain/hosts/hub.md, 5).
+//! Attempt fencing through the hub's public step boundary.
 use super::*;
 use crate::{LiveAsk, LiveKind, Piece};
 
@@ -10,7 +10,7 @@ fn assert_activity(record: LinkUp) {
     match record {
         LinkUp::Activity { .. } => {}
         other @ (LinkUp::Ask { .. }
-        // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+        // A paused worker leaves placement too.
         | LinkUp::Paused { .. }
         | LinkUp::Draining
         | LinkUp::Piece { .. }

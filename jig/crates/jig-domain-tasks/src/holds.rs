@@ -1,5 +1,5 @@
-//! Connector-configured, whole-set hold admission and bounded waiting
-//! (domain/tasks/holds.md, 2, 5, 6 and 7). Names are opaque; the hub orders tasks and
+//! Connector-configured, whole-set hold admission and bounded waiting.
+//! Names are opaque; the hub orders tasks and
 //! never interprets a connector's path.
 #![expect(
     clippy::result_large_err,
@@ -21,8 +21,8 @@ pub(crate) struct KindKey {
     pub kind: u16,
 }
 
-/// A report's order is refreshed even when its name is already cached
-/// (domain/tasks/holds.md, 2). Reports and pins are memory alone.
+/// A report's order is refreshed even when its name is already cached.
+/// Reports and pins are memory alone.
 #[derive(Hash, Debug)]
 pub struct Report {
     pub hold: HoldKind,
@@ -51,8 +51,8 @@ fn pinned(domain: &Domain, name: &Name) -> bool {
 }
 
 impl Domain {
-    /// Reserve the distinct names live tasks and waiting batches keep
-    /// (domain/tasks/holds.md, 2). A refusal changes no pins.
+    /// Reserve the distinct names live tasks and waiting batches keep.
+    /// A refusal changes no pins.
     pub fn pin_reports(&mut self, owner: Token, batch: &[New]) -> Result<(), crate::CapacityCause> {
         if self.report_pins.contains_key(&owner) {
             return Ok(());
@@ -184,7 +184,7 @@ pub(crate) fn slots(domain: &mut Domain, env: &Env<Limits>, pool: Name, slots: u
     crate::waits::pool_changed(domain);
 }
 
-/// A shrink or retained hold changes whom existing queues wait for (domain/tasks/holds.md, 7).
+/// A shrink or retained hold changes whom existing queues wait for.
 fn check_waiters(domain: &mut Domain, env: &Env<Limits>, resource: &Name, out: &mut Queue<Request>) {
     let mut waiters = List::with_capacity(env.limits.tasks);
     for ((_, waiter), ()) in domain.waits.waiters.range((resource.clone(), 0)..=(resource.clone(), u64::MAX)) {
@@ -546,7 +546,7 @@ fn priority(domain: &Domain, number: u64, bound: u32) -> Option<u32> {
 }
 
 /// Order goal-serving tasks first, lower priority number first, then earlier
-/// hold wait (or creation), then lower task number (domain/tasks/holds.md, 2).
+/// hold wait (or creation), then lower task number.
 pub(crate) fn earlier(domain: &Domain, left: u64, right: u64, limits: &Limits) -> bool {
     let lp = priority(domain, left, limits.tasks);
     let rp = priority(domain, right, limits.tasks);
@@ -623,13 +623,13 @@ fn place(domain: &Domain, limits: &Limits, number: u64, resource: &Name) -> u32 
 }
 
 /// A waiting task given a dependency leaves its queues, keeping when it began to wait: its
-/// bound stops while the dependency is pending (domain/tasks/holds.md, 2).
+/// bound stops while the dependency is pending.
 pub(crate) fn leave(domain: &mut Domain, number: u64) {
     domain.hold_alarms.cancel(number);
 }
 
 /// A task that left its queues comes back at its place once its dependencies are done again,
-/// its bound counted afresh from then (domain/tasks/holds.md, 2).
+/// its bound counted afresh from then.
 pub(crate) fn back(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
     let Some(row) = record(domain, number) else { return };
     if !queued(domain, row) {
@@ -652,8 +652,7 @@ pub(crate) fn back(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mu
     out.push(Request::Waiting { task: number, resource, place });
 }
 
-/// In a queue: waiting for holds once dependencies permit starting (domain/tasks/holds.md, 2;
-/// domain/connectors-procedures.md, 1.1).
+/// In a queue: waiting for holds once dependencies permit starting.
 pub(crate) fn queued(domain: &Domain, row: &TaskRecord) -> bool {
     row.phase == Phase::Waiting && row.hold_wait_since.is_some() && !row.holds_taken && domain.dependencies_ready(row)
 }

@@ -1,4 +1,4 @@
-//! Procedure delegates' phase changes (jig/docs/design/domain/connectors-procedures.md, 1.8).
+//! Procedure delegates' phase changes.
 use crate::domain::{Domain, Task, record};
 use crate::{Party, Phase, Request, Was};
 use jig_domain_contract::procedures::Ask;

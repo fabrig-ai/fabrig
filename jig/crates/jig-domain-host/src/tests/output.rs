@@ -1,4 +1,4 @@
-//! Job output at the hub boundary (jig/docs/design/protocol/channel/output.md, 3–4).
+//! Job output at the hub boundary.
 
 use super::{Harness, jobs};
 use crate::{Event, FromJob, JobEnding, LinkDown, LinkUp, Request, ToJob};

@@ -1,13 +1,13 @@
-/// The host child domain's limits (section 7), handed by its parent to every
+/// The host child domain's limits, handed by its parent to every
 /// step read-only.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Limits {
-    /// Grace for calls in flight at a parts-telling run's drained answer (hub.md, 7).
+    /// Grace for calls in flight at a parts-telling run's drained answer.
     pub drain_grace: skein_lib::Duration,
-    /// Application read payload bounds (domain/hosts/hub.md, 10).
+    /// Application read payload bounds.
     pub application_ask_bytes: u32,
     pub application_answer_bytes: u32,
-    /// The most bytes of one piece of live content (domain/hosts/hub.md, 5).
+    /// The most bytes of one piece of live content.
     pub piece_bytes: u32,
     /// Local program sources; their command lifecycle does not consume run slots.
     pub program_sources: u32,
@@ -60,7 +60,7 @@ pub struct Limits {
 }
 
 /// Calls in flight across slots, reserving one delivery per job even when
-/// runs admit no calls (jig/docs/design/domain/hosts/hub.md, 9).
+/// runs admit no calls.
 /// Returns `None` if the capacity does not fit a `u32`.
 pub(crate) fn calls(limits: &Limits) -> Option<u32> {
     limits.slots.checked_mul(limits.run_calls.max(1))

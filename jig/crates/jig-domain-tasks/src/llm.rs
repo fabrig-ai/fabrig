@@ -1,17 +1,15 @@
 //! An agent task's LLM choice: its main model and the models its runs' sub-agents may use, each
-//! with an effort and a speed (domain/tasks/models.md, 1). Tasks checks a choice as a batch or an amendment is
+//! with an effort and a speed. Tasks checks a choice as a batch or an amendment is
 //! checked: an agent task's only, each model configured, each effort among those its model
-//! declares, each model among its charter's and within its authority's models (domain/tasks/README.md, section 4 and domain/tasks/changes.md
-//! ; domain/authority-checks.md, section 1.1). It resolves a charter's default for the root
-//! (domain/tasks/models.md, 1). Each phase whose main falls to the charter needs a model
-//! within the task's authority (domain/tasks/models.md, 7).
+//! declares, each model among its charter's and within its authority's models. It resolves a
+//! charter's default for the root. Each phase whose main falls to the charter needs a model
+//! within the task's authority.
 //! The root may check a choice alone against its charter and authority's models at the newest
-//! revision, before asking for its batch (domain/tasks/README.md, section 4).
+//! revision, before asking for its batch.
 //!
 //! Model index `i` is catalogue setting `i + 1` and bit `i` of `Models`; a hole has no
 //! efforts and belongs to no charter. For a new choice, effort `e` names the `e`th effort the
-//! catalogue row declares; the bound charter must declare that name too
-//! (domain/engine/settings-catalogue.md, 1; `../../../docs/design/protocol/configuration-engine.md`, section 1).
+//! catalogue row declares; the bound charter must declare that name too.
 
 pub use jig_domain_contract::ops::{AccountWhy, LlmFault};
 
@@ -26,7 +24,7 @@ use crate::{
     Authority, DecidedLlm, DecidedLlmLater, DecidedModel, Executor, Models, Refusal, SAVED_EFFORTS, SavedEffort,
 };
 
-/// The bound of a model's configured name (domain/engine/settings-catalogue.md, 1).
+/// The bound of a model's configured name.
 pub const MODEL_NAME_BYTES: u32 = 4096;
 
 /// The names a catalogue position denotes in new choices. Charter versions keep their own declarations.
@@ -36,11 +34,10 @@ pub struct CatalogueModel {
     pub efforts: EffortLevels,
 }
 
-/// Most catalogue rows, the bits of `Models` (`../../../docs/design/protocol/configuration-engine.md`, section 1). A
-/// choice's sub-agents name at most this many.
+/// Most catalogue rows, the bits of `Models`. A choice's sub-agents name at most this many.
 pub const MODELS: u32 = 64;
 
-/// One model's declared effort names in order (domain/tasks/README.md, 3).
+/// One model's declared effort names in order.
 /// Each name takes its length byte and spelling, without padding to the longest allowed name.
 /// The catalogue and each charter version own their own lists.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -102,8 +99,7 @@ impl EffortLevels {
     }
 }
 
-/// One charter version's orders and the union of its offered models
-/// (domain/tasks/models.md, 7; domain/engine/settings-catalogue.md, 1).
+/// One charter version's orders and the union of its offered models.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CharterModels {
     /// The charter's number.
@@ -135,7 +131,7 @@ impl CharterModels {
         self.models.as_deref()?.first().copied()
     }
 
-    /// The first model of the first denied order that supplies an unnamed main (domain/tasks/models.md, 7).
+    /// The first model of the first denied order that supplies an unnamed main.
     pub(crate) fn denied_main(&self, allowed: Models, choice: Option<&LlmChoice>) -> Option<u8> {
         let first = self.models.as_deref()?;
         let (first_named, later_named) = match choice {
@@ -216,9 +212,9 @@ pub(crate) enum ChoiceSource<'a> {
     Kept(Option<&'a [SavedEffort]>),
 }
 
-/// Check `choice` for a task run by `executor` within `authority` (domain/tasks/README.md, section 4;
-/// domain/authority-checks.md, section 1.1). A refusal names the first model that fails and why. A choice
-/// beyond the authority is refused, not proposed: proposing a model's widening comes later.
+/// Check `choice` for a task run by `executor` within `authority`. A refusal names the first model
+/// that fails and why. A choice beyond the authority is refused, not proposed: proposing a model's
+/// widening comes later.
 pub(crate) fn check(
     domain: &Domain,
     executor: Executor,
@@ -522,7 +518,7 @@ fn first_effort(domain: &Domain, model: u8) -> Option<u8> {
 
 impl Domain {
     /// Check `choice` for an agent task of `charter` within `models`, at the newest
-    /// revision, as a batch checks it (domain/tasks/README.md, section 4): each model configured,
+    /// revision, as a batch checks it: each model configured,
     /// named once among the sub-agents, with an allowed effort and speed; each model one
     /// the charter allows and `models` allows. A refusal names the first model that fails.
     pub fn check_llm(&self, charter: u32, models: Models, choice: &LlmChoice) -> Result<(), Refusal> {
@@ -537,8 +533,8 @@ impl Domain {
         check_agent(self, charter, self.newest(), models, Some(choice), ChoiceSource::Fresh)
     }
 
-    /// The default LLM choice of an agent task of `charter` within `models`
-    /// (domain/tasks/models.md, 7): main is the first model of the first order within `models`,
+    /// The default LLM choice of an agent task of `charter` within `models`:
+    /// main is the first model of the first order within `models`,
     /// and the sub-agents the others of that order within `models`;
     /// each with its model's first declared effort, or the provider's default for a model that
     /// declares none. `None` when the charter is not configured or allows none of `models`.
@@ -561,7 +557,7 @@ impl Domain {
                 continue;
             }
             // The first effort is the fallback; core applies each charter model's named
-            // default (protocol/configuration-engine.md, 1) when it resolves a run's choice.
+            // default when it resolves a run's choice.
             let chosen = ModelEffort { model: *model, effort: first_effort(self, *model), speed: None };
             match main {
                 None => main = Some(chosen),
@@ -571,13 +567,12 @@ impl Domain {
         Some(LlmChoice { later: None, account: None, main: Some(main?), subagents: Some(subagents.into_boxed()) })
     }
 
-    /// Check the mains of a task with no choice (domain/tasks/models.md, 7).
+    /// Check the mains of a task with no choice.
     pub fn check_default_llm(&self, charter: u32, revision: u32, allowed: Models) -> Result<(), Refusal> {
         self.check_left_main(charter, revision, allowed, None)
     }
 
-    /// Check only a main left to the charter. An unknown charter is left to the executor check
-    /// (domain/tasks/models.md, 7).
+    /// Check only a main left to the charter. An unknown charter is left to the executor check.
     pub fn check_left_main(
         &self,
         charter: u32,
@@ -603,7 +598,7 @@ fn check_left_main(
 }
 
 /// Clearing the creator preference keeps the pin; an explicit different account supersedes it
-/// only in the admitted amendment (domain/accounts-uses.md, 1.3; domain/tasks/changes.md).
+/// only in the admitted amendment.
 pub(crate) fn replaces_account(kept: Option<u32>, choice: &LlmChoice) -> bool {
     match choice.account {
         Some(account) => kept.is_some() && kept != Some(account),

@@ -1,5 +1,5 @@
-//! Bounded people state, task-derived inbox counts, request admission and restoration
-//! (domain/people/README.md, sections 3–4 and domain/people/acts.md and domain/people/README.md, section 5). `step` handles root events; `fire` expires sign-ins.
+//! Bounded people state, task-derived inbox counts, request admission and restoration.
+//! `step` handles root events; `fire` expires sign-ins.
 //! The child keeps identities, roles, sign-ins and keyed outcomes, routes each
 //! admitted flight once and waits for `Decided`. Its bounded volatile need references
 //! count every live task projection independently of the entry cache. Root owns policy, task creation
@@ -46,7 +46,6 @@ enum Start {
 
 /// Bounded secret-free identities, sign-ins/deadlines, project holdings, completed keys and
 /// volatile flights and task-derived inbox references; knows no task content.
-/// (domain/people/README.md, sections 2–4 and domain/people/acts.md and domain/people/README.md, section 5).
 #[derive(Hash, Debug)]
 pub struct Domain {
     deletions: Map<u32, crate::KeptDeletion>,
@@ -73,11 +72,10 @@ pub struct Domain {
     alarms: Deadlines<u64>,
     expiries: Set<(Wall, u64)>,
     roles: Map<u32, Box<[Holding]>>,
-    /// The deployment's first owners, who decide its LLM accounts (accounts.md, 3.2) for as long
+    /// The deployment's first owners, who decide its LLM accounts for as long
     /// as it runs; their first sign-ins seed their roles only while `seeding`.
     owners: Box<[InitialOwner]>,
-    /// The deployment's first start, until the core begins a restore (protocol/configuration-engine.md,
-    /// 1: owners seed the first start only).
+    /// The deployment's first start, until the core begins a restore: owners seed the first start only.
     seeding: bool,
     answers: Map<RequestKey, Answered>,
     acted: Map<crate::ActKey, acts::Acted>,
@@ -94,13 +92,13 @@ pub struct Domain {
 }
 
 impl Domain {
-    /// Whether this number is marked deleted (jig/docs/design/domain/people/acts.md, 2).
+    /// Whether this number is marked deleted.
     #[must_use]
     pub fn deleted(&self, project: u32) -> bool {
         self.deleted.contains(&project)
     }
 
-    /// Kept deletions, restored at start (jig/docs/design/domain/people/acts.md, 2).
+    /// Kept deletions, restored at start.
     #[must_use]
     pub fn deletions(&self) -> &Map<u32, crate::KeptDeletion> {
         &self.deletions
@@ -237,7 +235,7 @@ impl Domain {
     }
 
     /// Earliest saved wall expiry; translate beside the original monotonic
-    /// deadline at the caller's current injected clocks (domain/people/README.md, section 3).
+    /// deadline at the caller's current injected clocks.
     #[must_use]
     pub fn next_wall_expiry(&self) -> Option<Wall> {
         let (expires, _) = self.expiries.first()?;
@@ -280,7 +278,7 @@ impl Domain {
         self.lost
     }
 
-    /// The next retained Answer outcome in key order for Link (jig/docs/design/domain/engine/restart.md).
+    /// The next retained Answer outcome in key order for Link.
     #[must_use]
     pub fn next_answer(&self, after: Option<RequestKey>) -> Option<(RequestKey, &Outcome)> {
         let next = match after {
@@ -363,7 +361,7 @@ impl Domain {
     }
 
     /// Ordinary project roles of a retained party, bounded by the role table; no admission changes.
-    /// The deployment’s roster is read separately through `role` (domain/people/README.md, 3).
+    /// The deployment’s roster is read separately through `role`.
     #[must_use]
     pub fn project_roles(&self, party: u64) -> Option<List<ProjectRole>> {
         self.identity(party)?;
@@ -394,7 +392,7 @@ impl Domain {
     }
 
     /// The member's identity name, or login when empty; none without a role or identity
-    /// or while people cannot be read (domain/people/README.md, 4).
+    /// or while people cannot be read.
     #[must_use]
     pub fn member_name(&self, project: u32, party: u64) -> Option<&[u8]> {
         for holding in self.project_members(project)? {
@@ -408,7 +406,7 @@ impl Domain {
 
     /// The party holding `owner` on the deployment's roster when no other party
     /// holds it; `None` with no owner, with several, or when the roster can't be
-    /// read (domain/people/README.md, 4). Allocates and changes nothing.
+    /// read. Allocates and changes nothing.
     #[must_use]
     pub fn sole_owner(&self) -> Option<u64> {
         let mut owner = None;
@@ -479,8 +477,8 @@ impl Domain {
         }
     }
 
-    /// End the first owners' seeding when the core begins restore (protocol/configuration-engine.md,
-    /// 1: owners seed the first start only); they stay the deployment's first owners.
+    /// End the first owners' seeding when the core begins restore: owners seed the first start only;
+    /// they stay the deployment's first owners.
     pub fn end_seeding(&mut self) {
         self.input();
         self.seeding = false;

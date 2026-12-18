@@ -1,4 +1,4 @@
-//! The start: load, then link, and a borrowed second sweep (jig/docs/design/domain/engine/restart.md).
+//! The start: load, then link, and a borrowed second sweep.
 mod fit;
 use super::{Answered, Domain, SignIn, Start, answer_expiry, deadline};
 use crate::{
@@ -13,8 +13,8 @@ impl Domain {
         self.restore_failure.clone()
     }
 
-    /// An event's projection lands on a whole census: from the link on
-    /// (jig/docs/design/domain/engine/settings-store.md, 1), never while loading.
+    /// An event's projection lands on a whole census: from the link on,
+    /// never while loading.
     pub(super) fn assert_projection_event(&self) {
         assert!(
             self.ready() || self.start == Start::Linked,
@@ -91,8 +91,7 @@ impl Domain {
             match answer.outcome.family() {
                 OutcomeFamily::ServiceMade(person) => link(self, &mut missing, source, person),
                 OutcomeFamily::RolesSet(project) => {
-                    // Until its own rows go, an answer links to the kept deletion
-                    // (jig/docs/design/domain/people/acts.md, 2).
+                    // Until its own rows go, an answer links to the kept deletion.
                     if !self.roles.contains_key(&project) && !self.deletions.contains_key(&project) && missing.is_none()
                     {
                         missing = Some(RestoreFailure {

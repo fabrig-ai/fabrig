@@ -1,4 +1,4 @@
-//! Durable finish graces for every task (domain/tasks/changes.md and domain/tasks/inbox.md, section 1).
+//! Durable finish graces for every task.
 use crate::domain::{Domain, publish, record, task_mut};
 use crate::{Change, Limits, MessageKind, Party, Phase, Refusal, Request, Word};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Live content, fenced at admission and at drain (domain/hosts/hub.md, section 5).
+//! Live content, fenced at admission and at drain.
 use skein_lib::{Env, Id, Token};
 
 use crate::hosted::Hosted;
@@ -37,7 +37,7 @@ pub(crate) fn pop_activity(domain: &mut Hub) -> Option<LinkUp> {
             | LinkUp::Usage { .. }
             | LinkUp::ListRead { .. }
             | LinkUp::Ask { .. }
-            // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+            // A paused worker leaves placement too.
             | LinkUp::Paused { .. }
             | LinkUp::Draining
             | LinkUp::Logins { .. }

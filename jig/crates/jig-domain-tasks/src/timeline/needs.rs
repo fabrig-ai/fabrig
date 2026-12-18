@@ -1,4 +1,4 @@
-//! Exposure snapshots and the task owner's accepted resolutions (domain/tasks/history.md, 2).
+//! Exposure snapshots and the task owner's accepted resolutions.
 use super::{TimelineKind, TimelineProgress, TimelineTask, prefix, titled_fact};
 use crate::{
     Active, Domain, Executor, Hold, Party, PersonAddress, Phase, ProposalKind, Request, Stored, TaskRecord, domain,

@@ -1,4 +1,4 @@
-//! Goal projection feeds and durable rows (jig/docs/design/domain/connectors.md, 2).
+//! Goal projection feeds and durable rows.
 
 use crate::effects::OutboxOutcome;
 use crate::ops::{Change, Endings, Executor, Numbers, Party, Phase};
@@ -66,7 +66,7 @@ impl ProjectionTask {
     }
 }
 
-/// The goal's changing facts, without its words (protocol/store/parts.md, 3).
+/// The goal's changing facts, without its words.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProjectionGoalHot {
     pub number: u64,
@@ -84,7 +84,7 @@ impl ProjectionGoalHot {
     }
 }
 
-/// The plan task's changing facts, without its words (protocol/store/parts.md, 3).
+/// The plan task's changing facts, without its words.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProjectionTaskHot {
     pub number: u64,

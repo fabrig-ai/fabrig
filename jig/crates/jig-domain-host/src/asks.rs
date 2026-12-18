@@ -1,4 +1,4 @@
-//! Application reads (jig/docs/design/domain/hosts/hub.md, 10). No retry or clock.
+//! Application reads. No retry or clock.
 use crate::{AskAnswer, Hub, Limits, LinkUp, Request};
 use alloc::boxed::Box;
 use skein_lib::{Env, Queue, Set, Token, length::len_u64};

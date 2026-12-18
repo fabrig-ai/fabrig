@@ -1,4 +1,4 @@
-//! Writer room at claim admission (domain/tasks/holds.md, 3).
+//! Writer room at claim admission.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

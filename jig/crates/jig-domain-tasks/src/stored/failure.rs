@@ -1,5 +1,4 @@
-//! Keyed configuration-fit failures retained during restoration
-//! (jig/docs/design/domain/engine/restart.md).
+//! Keyed configuration-fit failures retained during restoration.
 use crate::{Key, ModelEffort};
 
 /// The first live stored row that this configuration cannot retain.

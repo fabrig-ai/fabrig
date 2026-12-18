@@ -1,10 +1,10 @@
-//! The task's own procedure where nothing remains to await (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! The task's own procedure where nothing remains to await.
 use crate::domain::{Domain, publish, record, task_mut};
 use crate::{Active, Class, EndedBy, Funder, Hold, Limits, Party, Phase, Request, Was};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, Queue, Writer};
 
-/// Fixed words for the task's own closer (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+/// Fixed words for the task's own closer.
 pub const CLOSER_WORDS: &[u8] = b"Close your requester: nothing more will come.";
 
 fn funded_by_task(closer: &crate::TaskRecord, task: u64) -> bool {
@@ -43,8 +43,7 @@ pub(crate) fn yield_for_run(domain: &mut Domain, env: &Env<Limits>, task: u64, o
     }
 }
 
-/// An idle closer becomes due even if it is funded elsewhere or no funds remain to give
-/// (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+/// An idle closer becomes due even if it is funded elsewhere or no funds remain to give.
 pub(crate) fn take_available(domain: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     let Some(row) = record(domain, task) else { return };
     if row.phase != Phase::Active(Active::Idle) && row.phase != Phase::Waiting {

@@ -1,4 +1,4 @@
-//! A party’s model choices (jig/docs/design/domain/tasks/README.md, 3).
+//! A party’s model choices.
 
 use alloc::boxed::Box;
 
@@ -24,8 +24,7 @@ pub struct LlmChoice {
     pub later: Option<LlmLater>,
 }
 
-/// The choice every run whose reasons hold no `first` takes
-/// (jig/docs/design/domain/tasks/README.md, 3).
+/// The choice every run whose reasons hold no `first` takes.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LlmLater {
     pub main: Option<ModelEffort>,
@@ -33,7 +32,7 @@ pub struct LlmLater {
     pub subagents: Option<Box<[ModelEffort]>>,
 }
 
-/// A literal ALL or a frozen mask into its record's model-name context (jig/docs/design/protocol/store/records.md, 1).
+/// A literal ALL or a frozen mask into its record's model-name context.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Models {
     All,

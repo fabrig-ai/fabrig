@@ -1,5 +1,5 @@
-//! Person adoption of a live task, with one reservation transfer and requester-tree rewrite
-//! (domain/tasks/changes.md; domain/authority-budgets.md, section 1). Root authenticates the
+//! Person adoption of a live task, with one reservation transfer and requester-tree rewrite.
+//! Root authenticates the
 //! adopter and policy rights; this child checks every local row before changing any of them.
 #![expect(
     clippy::result_large_err,

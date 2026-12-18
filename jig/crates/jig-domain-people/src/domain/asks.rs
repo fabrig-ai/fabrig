@@ -1,4 +1,4 @@
-//! Request shape and payload validation (domain/people/acts.md, 1).
+//! Request shape and payload validation.
 use crate::{ApplicationScope, LimitKind, Limits, Malformed, NameRule, PartyIntent, Refusal, Seen};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{Amending, Batch, MessageKind, NotePlace, Op, Proposed, TASK_NAME_BYTES};

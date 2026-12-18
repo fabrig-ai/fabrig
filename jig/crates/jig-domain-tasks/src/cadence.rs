@@ -1,4 +1,4 @@
-//! A standing task’s turns (jig/docs/design/domain/tasks/cadence.md, 3).
+//! A standing task’s turns.
 //! The deadline is a projection; only the last turn in the task row advances the schedule.
 use crate::domain::{Domain, record, task_mut};
 use crate::{CadenceState, Limits, MessageKind, Phase, Request, Was, Word};
