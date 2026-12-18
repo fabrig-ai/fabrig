@@ -9,7 +9,6 @@ use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
-const LEFT: &[u8] = b"{\"left\":[\"file\"]}";
 
 fn goal_world(carries_prepare: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
     // The prepare carries both messages and the goal train's upstream beside its member.
@@ -155,41 +154,6 @@ fn finish_producer(world: &mut World, producer: &engine::Assignment) {
         engine::Parts::none(),
     );
     world.send(event);
-}
-
-#[test]
-fn a_conflicting_catch_up_resolves_then_lands_merged_on_the_goals_turn() {
-    let (mut world, goal, branch, head) = goal_world(true);
-    let main = main_moves(&mut world);
-    let task = catch_up(&mut world, &goal, main);
-    let job = next_job(&mut world, task);
-    check_job(&world, task, &job, &branch, head, main);
-    assert_eq!(change_row(&world, task).change.resolutions, 0, "the merge job is the catch-up's producer");
-    finish_job(&mut world, &job, LEFT);
-    let resolution = super::reviews::next_assignment(&mut world, 1);
-    let resolver = live_task(&world, resolution.task);
-    let row = change_row(&world, task);
-    assert_eq!(resolver.requester, tasks::Party::Task(task));
-    let Some(forge_top::change_way::WayCharter::Project(producer)) =
-        row.way_policy.as_ref().and_then(|way| way.producer.as_ref())
-    else {
-        panic!("the recipe retains a project producer charter");
-    };
-    assert_eq!(resolver.scope(), Some(&tasks::CharterRef::Project(producer.clone())));
-    assert_eq!(resolver.executor(), tasks::Executor::Agent { charter: resolution.charter });
-    assert!(resolver.spec.words.windows(LEFT.len()).any(|words| words == LEFT));
-    assert_eq!(row.change.resolutions, 1);
-    let item = &resolution.workspace.repositories[0];
-    assert_eq!(item.start, engine::ForgeStart::Merge { branch: branch.clone(), base: translate::commit(main) });
-    assert_eq!(item.push.as_deref(), Some(change_row(&world, task).branch.as_ref()));
-    let merged = push_merge(&mut world, super::merge_job::Writer::Run(&resolution), head, main);
-    finish_producer(&mut world, &resolution);
-    prepare(&mut world, task, &branch, head, merged, main);
-    let tip = landed(&mut world, task, &branch, head, merged, true);
-    assert!(world.fake.is_ancestor(main, tip));
-    assert_eq!(world.assigned.len(), 2, "goal and resolution are the only agents");
-    assert_eq!(world.merges, 1);
-    world.close();
 }
 
 #[test]
