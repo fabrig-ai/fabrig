@@ -182,7 +182,7 @@ to a file.
   `js-sys` and `web-sys`, pinned to exact versions, their dependencies,
   and the code their macros generate. Such a client, as an
   application's in a browser over skein's browser parts (skein's
-  ../design/ui/web/bundle.md, 1), has no kernel and no ring. No crate of it
+  ../design/ui/web/README.md), has no kernel and no ring. No crate of it
   writes `unsafe` of its own: a kit of the platform's parts forbids it,
   and the application's own shell holds only what the glue's macros
   generate, for its start and for bindings to its own JavaScript. Its
