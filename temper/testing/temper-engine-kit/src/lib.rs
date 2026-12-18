@@ -19,14 +19,17 @@ use temper_engine_domain_world::{protocol, starting, stock};
 use temper_engine_service_vocabulary::limits::land_bound;
 
 mod agents;
+mod approval;
 mod ci;
 mod forgejo;
 mod github;
+mod link;
 mod palette;
 mod script;
 
 pub use github::{App, Browser, ForgeView};
 pub use jig_domain_contract::settings::Budgets;
+pub use link::{LinkAccountAnswer, LinkRefusal, Person};
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::{Permission, Pull};
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};

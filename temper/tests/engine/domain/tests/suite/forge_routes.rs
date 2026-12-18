@@ -136,7 +136,6 @@ mod fabrig_ways;
 mod gallery;
 mod landing_file;
 mod owner_ask;
-mod person_links;
 mod restored_starts;
 mod role_topics;
 #[path = "roots_tools.rs"]
