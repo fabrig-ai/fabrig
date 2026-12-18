@@ -28,6 +28,7 @@ mod close;
 mod conflict;
 mod direct;
 mod documents;
+mod early;
 mod findings;
 mod forgejo;
 mod github;

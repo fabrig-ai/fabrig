@@ -41,6 +41,12 @@ pub enum Act {
     Wait,
     /// An implementer ends with its change but has pushed no head for the change to use.
     NoPush,
+    /// An implementer pushes its head, reports it checked and parks, as a producer that has more to do does: a
+    /// change waiting for this one starts from the head. It finishes, as by default, when it is told to go on.
+    PushChecked,
+    /// The run of a change that started early from its dependency's head cannot take that head: it conflicts with
+    /// the change's base. Only for `Who::Task(change)` of a change waiting for another.
+    Conflicted,
     /// The run ends failed, in these words.
     Fail(&'static str),
     /// An implementer pushes its head, as it does by default, and then ends failed, in these words.
@@ -204,6 +210,8 @@ impl D {
             ),
             Act::Wait => {}
             Act::NoPush => self.finish_with_change(run),
+            Act::PushChecked => self.push_checked(run),
+            Act::Conflicted => self.conflicted(run),
             Act::Fail(reason) => self.finish(run, tasks::TaskResult::Failure { reason: reason.as_bytes().into() }),
             Act::FailAfterPush(reason) => {
                 self.push_files(run);

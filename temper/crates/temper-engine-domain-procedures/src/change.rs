@@ -889,3 +889,6 @@ impl ChangeBuildRefused {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
