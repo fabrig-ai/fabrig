@@ -320,10 +320,6 @@ impl Layer {
             None => None,
         }
     }
-    /// The forge's one run: a live run of it, or its removal (protocol/setup/owned.md, 5).
-    pub(crate) fn busy(&self, forge: u16) -> bool {
-        self.core.busy(forge)
-    }
     pub(super) fn reading(&self, forge: u16) -> bool {
         self.core.runs().reading(forge)
     }
@@ -338,7 +334,8 @@ impl Layer {
     pub(crate) fn lifecycle_ready(&self, engine: &crate::engine::Engine) -> bool {
         !self.closing
             && self.component.is_some()
-            && (self.lifecycle.ready(&self.core, self.env.limits.runs, &engine.domain) || making::ready(engine))
+            && (self.lifecycle.ready(&self.core, self.env.limits.runs, &engine.domain)
+                || coordinator::making_ready(engine))
     }
 }
 /// Stop serving a removed forge, including events already queued by its host
@@ -656,7 +653,9 @@ pub(crate) fn advance(engine: &mut crate::engine::Engine) {
             }
             host::Event::Done { run, outcome } => lifecycle::done(engine, run, outcome),
             host::Event::Stop { run, failure } => lifecycle::stopped(engine, run, failure),
-            host::Event::Said { run, words } => making::said(engine, run, words),
+            host::Event::Said { run, words } => {
+                coordinator::step_without_facts(engine, Event::Said { run, words });
+            }
             host::Event::Closed => engine.setup.closed = true,
         }
         if engine.end.is_some() {

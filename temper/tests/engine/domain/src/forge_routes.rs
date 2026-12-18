@@ -2630,6 +2630,11 @@ impl World {
         self
     }
 
+    /// The next restart's root is a box's: it offers an owned forge's set up.
+    pub fn under_the_box(&mut self) {
+        self.restart_config.under_box = true;
+    }
+
     /// An owned forge on a box, before bootstrap (temper/docs/design/testing/checks.md, 4).
     #[must_use]
     pub fn with_box_setup(mut self) -> Self {
@@ -3504,6 +3509,7 @@ impl World {
         assert!(self.pending.is_empty(), "API answers precede a restart");
         self.idle_revision = None;
         self.checked_quiet = None;
+        self.setup.restarted();
         self.root =
             engine::Domain::new(crate::oracle::config::copy(&config), &self.env.limits).expect("restart config");
         self.restart_config = config;
@@ -4211,6 +4217,7 @@ impl World {
                                 answer @ (engine::ApplicationAnswer::Connect(_)
                                 | engine::ApplicationAnswer::Install(_)
                                 | engine::ApplicationAnswer::Accept(_)
+                                | engine::ApplicationAnswer::SetUp(_)
                                 | engine::ApplicationAnswer::Reachable(_)),
                             ),
                     } => self.setup.answers.push((to.into_token(), answer)),
@@ -4238,6 +4245,7 @@ impl World {
                 | engine::Request::Install { .. }
                 | engine::Request::Manifest { .. }
                 | engine::Request::Accept { .. }
+                | engine::Request::SetUp { .. }
                 | engine::Request::EraseCarried { .. }) => crate::forge_setup::request(self, request),
                 engine::Request::AdoptAccess { forge, request, owner, name, expected } => {
                     crate::forge_setup::access(self, forge, request, owner, name, expected);
@@ -4257,7 +4265,6 @@ impl World {
                 | engine::Request::ResetAct { .. }
                 | engine::Request::BoxRemove { .. }
                 | engine::Request::MakingCopied { .. }
-                | engine::Request::SetUp { .. }
                 | engine::Request::Bound { .. }
                 | engine::Request::Setup { .. }
                 | engine::Request::Party(_)

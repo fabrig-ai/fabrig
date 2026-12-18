@@ -1,6 +1,6 @@
 //! Kept repository rows meet the setup host (temper/docs/design/protocol/setup/owned-repositories.md, 2).
 use super::*;
-use crate::setup::making;
+use crate::setup::coordinator;
 
 const FORGE: u16 = 1;
 const ORG: &[u8] = b"work";
@@ -221,7 +221,7 @@ fn a_row_waits_for_its_forge_to_connect() {
     assert_eq!(engine.domain.making(&key).unwrap().state, domain::MakingState::Waiting);
     connect(&mut service);
     let engine = service.engine.as_mut().unwrap();
-    assert!(making::ready(engine));
+    assert!(coordinator::making_ready(engine));
     lifecycle::advance(engine);
     assert_eq!(engine.setup.core.runs().len(), WRITERS);
 }
@@ -234,7 +234,7 @@ fn an_excluded_forge_keeps_its_rows() {
     let engine = service.engine.as_mut().unwrap();
     engine.setup.served.remove(&FORGE);
     lifecycle::advance(engine);
-    assert!(!making::ready(engine));
+    assert!(!coordinator::making_ready(engine));
     assert!(engine.setup.core.runs().is_empty());
     assert_eq!(engine.domain.making(&key).unwrap().state, domain::MakingState::Waiting);
 }
@@ -491,10 +491,17 @@ fn a_long_copy_holds_a_restart_and_adoptions() {
 #[test]
 fn a_busy_making_waits_without_failing_the_row() {
     let mut service = host();
-    let (run, key) = held_row(&mut service);
+    let row = copy();
+    let key = row.key.clone();
+    let run = begin_row(&mut service, row);
     let engine = service.engine.as_mut().unwrap();
+    // The host forgets the run, as if it had stopped the plan Busy and kept nothing.
+    engine.setup.down(host::Request::Remove { forge: FORGE });
+    let config = engine.setup.served.get(&FORGE).unwrap().clone();
+    engine.setup.down(host::Request::Add(config));
+    while engine.setup.above.pop().is_some() {}
     lifecycle::stopped(engine, run, failure(reconcile::Why::Busy));
-    assert!(engine.setup.staged.contains_key(&run));
+    assert!(engine.setup.core.making_waiting(FORGE));
     assert!(engine.setup.core.runs().contains_key(&run));
     assert_eq!(engine.domain.making(&key).unwrap().state, domain::MakingState::Waiting);
     for event in &engine.events {
@@ -504,9 +511,9 @@ fn a_busy_making_waits_without_failing_the_row() {
             panic!("a Busy stop must wait");
         }
     }
-    assert!(making::ready(engine));
+    assert!(coordinator::making_ready(engine));
     lifecycle::advance(engine);
-    assert!(!engine.setup.staged.contains_key(&run));
+    assert!(!engine.setup.core.making_waiting(FORGE));
     let mut found = false;
     for event in &engine.setup.above {
         if let host::Event::Need { run: token, need: host::Need::Read(_) } = event

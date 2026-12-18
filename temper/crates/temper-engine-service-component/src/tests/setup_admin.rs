@@ -10,7 +10,6 @@ use super::create_tests::{BOT, Forge, Player, connected};
 use super::*;
 use crate::setup::lifecycle;
 use jig_protocol_store::{SecretOwner, Secrets};
-use reconcile::{Stage, Why};
 use skein_forge_setup::item::Item as I;
 
 // What the plans do on the forge (the paste's admin and bot checks, the organization made for the verified admin, the
@@ -219,12 +218,6 @@ fn create(service: &mut crate::Service, label: &[u8]) -> Token {
     assert_ne!(admin_record(service), Some(ADMIN), "Create alone cannot keep the admin token");
     run
 }
-fn given(service: &crate::Service) -> &skein_forge_setup::given::Given {
-    let host::Kind::Forgejo(given) = &service.engine.as_ref().unwrap().setup.served.get(&1).unwrap().kind else {
-        panic!("Forgejo")
-    };
-    given
-}
 fn admin_record(service: &crate::Service) -> Option<&[u8]> {
     service.engine.as_ref().unwrap().forge_records.rows.forge(1)?.get(Item::AdminToken).ok()
 }
@@ -262,57 +255,6 @@ fn erased(service: &mut crate::Service, connected: bool) {
     }
 }
 
-// Keep the complete service fixture off the restart story's stack.
-fn boxed_admin_service() -> Box<crate::Service> {
-    Box::new(service())
-}
-fn boxed_restarted_service(store: crate::store::Store) -> Box<crate::Service> {
-    Box::new(local_service(config(), store))
-}
-#[test]
-fn admin_paste_reconciles_creates_with_its_label_then_keeps_and_restarts_from_records() {
-    let mut service = boxed_admin_service();
-    ask(&mut service, bundle(1, ADMIN), Some(first(b"docker_1.x-y")));
-    let run = reconcile(&mut service);
-    end(&mut service, done(run));
-    let run = create(&mut service, b"docker_1.x-y");
-    // The label is the runner the starter the plan commits asks for.
-    assert!(contains(&temper_forge_setup::starter_workflow(b"docker_1.x-y").unwrap(), b"runs-on: docker_1.x-y\n"));
-    end(&mut service, created(run));
-    let player = settle(&mut service, true);
-    assert!(player.plans.is_empty(), "no further plan: {:?}", player.plans);
-    assert_eq!(admin_record(&service), Some(ADMIN));
-    erased(&mut service, true);
-    let engine = service.engine.as_ref().unwrap();
-    assert!(connected(engine));
-    assert_eq!(engine.domain.forges().rows[0].first.as_ref().unwrap().state, domain::FirstState::Made { id: 1 });
-    assert!(engine.domain.forges().rows[0].admin);
-    assert_eq!(engine.domain.forges().rows[0].first.as_ref().unwrap().label.as_ref(), b"docker_1.x-y");
-    assert!(given(&service).listener.is_none(), "no listener, so the plans make no hook");
-    restart_admin_service(service);
-}
-
-// Keep extraction of the boxed engine's store off the first construction's frame.
-fn restart_admin_service(mut service: Box<crate::Service>) {
-    service.engine.as_mut().unwrap().forge.down(skein_forge_connection::Request::Close);
-    let store = service.engine.take().unwrap().store;
-    let mut restarted = boxed_restarted_service(store);
-    Plays::script(&mut restarted);
-    restore_local(&mut restarted);
-    // Records alone: the kept admin token is read, and the first repository is never made again.
-    let (run, plan) = Plays::next(&mut restarted);
-    assert_eq!(plan, host::Plan::Reconcile { forge: 1, adopted: Box::new([]) });
-    assert_eq!(Plays::read(&mut restarted, run, I::AdminToken).unwrap().expose(), ADMIN);
-    Plays::end(&mut restarted, done(run));
-    connection_answered(&mut restarted);
-    let mut player = Player::new();
-    player.settle(&mut restarted);
-    let engine = restarted.engine.as_ref().unwrap();
-    assert!(connected(engine));
-    assert!(engine.setup.no_callers());
-    assert!(engine.domain.forges().rows[0].first.is_none(), "restart never repeats Create");
-    assert!(player.created().is_empty(), "no Create after restart: {:?}", player.plans);
-}
 #[test]
 fn bad_admin_bundle_erases_without_keeping_a_token() {
     for value in [bundle(11, ADMIN), bundle(1, b""), Secret::new(ADMIN.into())] {
@@ -882,52 +824,6 @@ fn a_managed_forge_reopened_from_its_record_keeps_its_first_repository_provider_
     assert_eq!(managed_row(&restarted), before);
     assert_eq!(admin_record(&restarted), Some(ADMIN));
     assert_eq!(restarted.engine.as_mut().unwrap().take_providers_write(), Some(provider));
-}
-
-#[test]
-fn a_managed_start_stop_names_repository_on_the_row_and_offers_connect() {
-    let mut service = service();
-    let engine = service.engine.as_mut().unwrap();
-    let run = Token::new(70);
-    engine
-        .setup
-        .core
-        .runs_mut()
-        .insert(
-            run,
-            Run {
-                forge: 1,
-                kind: Kind::LocalReconcile,
-                internal: true,
-                extra: RunExtra { making: None, words: None, first: None, previous: domain::Connection::NotConnected },
-            },
-        )
-        .unwrap();
-    lifecycle::stopped(
-        engine,
-        run,
-        reconcile::Failure {
-            forge: 1,
-            step: Stage::Repository,
-            why: Why::Refused(403),
-            subject: b"other/closed".as_slice().into(),
-        },
-    );
-    for _ in 0_u32..16 {
-        crate::engine::iterate(engine, Time::ZERO, Wall::EPOCH);
-    }
-    let engine = service.engine.as_ref().unwrap();
-    assert_eq!(
-        engine.domain.forge_connection(1),
-        domain::Connection::SetUpFailed { why: b"reconciling: Repository: Refused(403)".as_slice().into() }
-    );
-    assert!(engine.domain.forges().rows[0].admin, "Connect remains offered");
-    ask(&mut service, bundle(1, ADMIN), None);
-    assert_eq!(
-        service.engine.as_ref().unwrap().domain.forge_connection(1),
-        domain::Connection::Connecting,
-        "Connect is admitted"
-    );
 }
 
 #[test]

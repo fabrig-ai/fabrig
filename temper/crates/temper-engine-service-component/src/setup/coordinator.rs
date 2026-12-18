@@ -35,6 +35,7 @@ pub(super) fn facts(engine: &Engine) -> Facts {
             holds_app: lifecycle::has_app(engine, *number),
             mark: lifecycle::app_mark(engine, *number).kept,
             local: local_fact(engine, *number),
+            making: super::making::fact(engine, *number),
         };
         forges.insert(*number, fact).expect("one fact per configured forge");
     }
@@ -103,6 +104,11 @@ fn local_fact(engine: &Engine, forge: u16) -> Option<LocalFact> {
     Some(LocalFact { admin: Admin::Valid, origin, adopted })
 }
 
+/// Some forge has a row to retry, adopt or start now, which the coordinator reads off the engine's facts.
+pub(super) fn making_ready(engine: &Engine) -> bool {
+    super::making::pending(engine) && engine.setup.core.making_ready(&facts(engine))
+}
+
 /// Step the coordinator on the engine's facts, then do what it answers.
 pub(crate) fn step(engine: &mut Engine, event: Event) {
     let facts = facts(engine);
@@ -134,7 +140,8 @@ pub(super) fn tick(engine: &mut Engine, advancing: bool) {
     let wanted = advancing
         && engine.end.is_none()
         && (!engine.setup.core.installations().pending().is_empty()
-            || engine.setup.lifecycle.locals_due(&engine.setup.core, engine.setup.env.limits.runs, &engine.domain));
+            || engine.setup.lifecycle.locals_due(&engine.setup.core, engine.setup.env.limits.runs, &engine.domain)
+            || making_ready(engine));
     if !due && !wanted && !engine.setup.waiting_ready() {
         return;
     }
@@ -149,6 +156,7 @@ fn perform(engine: &mut Engine, request: Request) {
         Request::Run { run, plan } => {
             local_adopted(engine, &plan);
             link_paste(engine, run, &plan);
+            super::making::checked(engine, run, &plan);
             if let skein_forge_setup::host::Plan::Convert { forge, .. } = &plan {
                 converting(engine, run, *forge);
             }

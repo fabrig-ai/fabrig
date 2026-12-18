@@ -9,6 +9,7 @@ use crate::github::{self, Effect, Finished, Mark, OriginFor};
 use crate::installations::{self, Change, Installations, Next, Told};
 use crate::links::{self, BUSY_WHY, Due, Links, REQUEST_WHY, Visit as Waiting};
 use crate::local::{self, Local, Unread};
+use crate::making;
 use crate::reading;
 use crate::runs::{self, Extra, Kind, Run, Runs};
 use alloc::boxed::Box;
@@ -71,6 +72,8 @@ pub struct Forge {
     pub mark: bool,
     /// What the forge's records and the root say to its start, when it has one and its step is due; none else.
     pub local: Option<local::LocalFact>,
+    /// What the root's making rows ask of the forge, when the routing can make them.
+    pub making: Option<making::Fact>,
 }
 
 /// What a step reads: the facts of the forges that are configured, and of the engine.
@@ -192,6 +195,15 @@ pub enum Event {
     Stop {
         run: Token,
         failure: Failure,
+    },
+    /// The host says the words of a making run, which reach its row on the stop.
+    Said {
+        run: Token,
+        words: Box<[u8]>,
+    },
+    /// A making run's copy begins: the row says so.
+    Copying {
+        run: Token,
     },
     /// A run the routing refused or stopped for its own reasons ends: a live one is finished, otherwise its
     /// caller, if the coordinator holds it, is answered.
@@ -466,6 +478,7 @@ pub struct Setup {
     callers: Map<Token, Caller>,
     keeps: Map<u64, Keep>,
     pub(crate) locals: Map<u16, Local>,
+    pub(crate) held: Map<Token, making::Held>,
     next_keep: u64,
     next_run: u64,
     tag: u64,
@@ -495,6 +508,7 @@ impl Setup {
             callers: Map::with_capacity(limits.runs),
             keeps: Map::with_capacity(limits.runs.checked_add(limits.forges).expect("setup keeps")),
             locals: Map::with_capacity(limits.forges),
+            held: Map::with_capacity(limits.runs),
             next_keep: 1,
             next_run: 1,
             tag: limits.tag,
@@ -573,6 +587,7 @@ impl Setup {
         self.links.close();
         self.callers = Map::with_capacity(self.callers.capacity());
         self.locals = Map::with_capacity(self.locals.capacity());
+        self.held = Map::with_capacity(self.held.capacity());
     }
 
     /// The first moment the coordinator needs a step again.
@@ -607,6 +622,8 @@ impl Setup {
             }
             Event::Done { run, outcome } => self.done(facts, run, outcome, out),
             Event::Stop { run, failure } => self.stopped(facts, run, failure, out),
+            Event::Said { run, words } => self.making_said(run, words),
+            Event::Copying { run } => self.making_copying(run, out),
             Event::Ended { run, end, full } => self.end(facts, run, end, full, out),
             Event::Kept { keep } => self.kept(facts, keep, out),
             Event::Connected { forge } => self.installations.connected(forge),
@@ -1147,6 +1164,10 @@ impl Setup {
                 return;
             }
         };
+        if kind == Kind::Making {
+            self.making_done(token, outcome, out);
+            return;
+        }
         if kind == Kind::LocalTakeOver || kind == Kind::LocalReconcile || kind == Kind::Adopt {
             self.local_done(token, number, &outcome, out);
             return;
@@ -1272,6 +1293,10 @@ impl Setup {
             self.refused(facts, token, number, Box::from(ENDED), out);
             return;
         }
+        if kind == Kind::Making {
+            self.making_stopped(token, &failure, out);
+            return;
+        }
         if kind == Kind::LocalTakeOver || kind == Kind::LocalReconcile || kind == Kind::Adopt {
             self.local_run_stopped(facts, token, &failure, out);
             return;
@@ -1376,6 +1401,7 @@ impl Setup {
 
     fn finish(&mut self, facts: &Facts, token: Token, end: SetupEnd, out: &mut Queue<Request>) {
         let run = self.runs.remove(&token).expect("terminal setup run");
+        self.held.remove(&token);
         let stopped = match end {
             SetupEnd::Stopped { .. } => true,
             SetupEnd::Done { .. } => false,
@@ -1617,6 +1643,7 @@ impl Setup {
         if !facts.open || !facts.advancing {
             return;
         }
+        self.tick_making(facts, out);
         self.tick_locals(facts, out);
         for (number, fact) in &facts.forges {
             if !fact.github || fact.ended || out.room() < 4 || self.busy(*number) {
@@ -1689,6 +1716,7 @@ impl Setup {
         }
         for token in gone.into_boxed() {
             self.runs.remove(&token);
+            self.held.remove(&token);
         }
         let mut callers = skein_lib::List::with_capacity(self.callers.len());
         for (token, caller) in &self.callers {
