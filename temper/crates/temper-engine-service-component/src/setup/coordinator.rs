@@ -127,6 +127,7 @@ fn perform(engine: &mut Engine, request: Request) {
             }
         }
         Request::Connect { forge } => lifecycle::connect(engine, forge),
+        Request::ConnectLocal { forge } => lifecycle::connect_local(engine, forge),
         Request::Installations { forge, accepted } => {
             crate::forge::tokens::accepted(engine, forge, &accepted);
             engine.forge.down(connection::Request::Installations { forge, accepted });
@@ -145,6 +146,15 @@ fn perform(engine: &mut Engine, request: Request) {
             engine.notes.push(crate::Note::ForgeLacking { number, names: super::diagnostics::names(&names) });
         }
         Request::Note(Note::BoxLink { line }) => engine.notes.push(crate::Note::BoxLink { line }),
+        Request::Note(Note::ForgeSetupStopped { number, stage, why }) => {
+            engine.notes.push(crate::Note::ForgeSetupStopped {
+                number,
+                why: crate::SetupStopped::Stopped {
+                    plan: crate::SetupPlan::Create,
+                    step: crate::SetupStep { stage, why },
+                },
+            });
+        }
         Request::Browser { call, answer } => super::routes::browser(engine, call, answer),
     }
 }
@@ -157,11 +167,11 @@ fn converting(engine: &mut Engine, run: skein_lib::Token, forge: u16) {
     lifecycle::state(engine, forge, temper_engine_domain_forge::Connection::Connecting);
 }
 
-/// The run of a paste or of a Check is known once the coordinator names it: the carried row and its values
-/// follow it.
+/// The run of a paste, of a Check or of an admin's Reconcile is known once the coordinator names it: the carried
+/// row and its values follow it.
 fn link_paste(engine: &mut Engine, run: skein_lib::Token, plan: &skein_forge_setup::host::Plan) {
     use skein_forge_setup::host::Plan;
-    if let Plan::Paste { .. } | Plan::Check { .. } = plan
+    if let Plan::Paste { .. } | Plan::Check { .. } | Plan::Reconcile { .. } = plan
         && let Some(request) = engine.setup.stashed.take()
         && let Some(carry) = engine.setup.carries.get_mut(&request)
     {
@@ -169,7 +179,8 @@ fn link_paste(engine: &mut Engine, run: skein_lib::Token, plan: &skein_forge_set
     }
 }
 
-/// A connect's end releases its key and, when it connected, leaves its carried row to be erased.
+/// A connect's end releases its key and, when it connected, leaves its carried row to be erased. An admin's row
+/// is dropped: the admin connects through `ConnectLocal`, not after the erase.
 #[expect(clippy::wildcard_enum_match_arm, reason = "only a connect's answers matter here, of the root's many events")]
 fn carried(engine: &mut Engine, event: &temper_engine_domain_forge::Event) {
     use temper_engine_domain_forge::{ConnectAnswer, Event as Forge};
@@ -177,6 +188,7 @@ fn carried(engine: &mut Engine, event: &temper_engine_domain_forge::Event) {
         Forge::ConnectEnded { request, connected, .. } => {
             if let Some(carry) = engine.setup.carries.remove(request)
                 && *connected
+                && !carry.admin
             {
                 engine.setup.pastes.insert(carry.number, carry.forge).expect("one pending connect per forge");
             }

@@ -77,8 +77,6 @@ pub const fn is_github(kind: Kind) -> bool {
         | Kind::LocalRemoval
         | Kind::LocalReconcile
         | Kind::LocalCreate
-        | Kind::AdminReconcile
-        | Kind::AdminCreate
         | Kind::LocalConnect
         | Kind::Adopt
         | Kind::Reachable

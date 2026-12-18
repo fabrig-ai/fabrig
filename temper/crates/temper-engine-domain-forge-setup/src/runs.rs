@@ -23,8 +23,6 @@ pub enum Kind {
     LocalRemoval,
     LocalReconcile,
     LocalCreate,
-    AdminReconcile,
-    AdminCreate,
     LocalConnect,
     Adopt,
     Follow,

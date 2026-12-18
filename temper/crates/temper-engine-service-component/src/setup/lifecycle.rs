@@ -238,8 +238,6 @@ pub(super) enum Purpose {
     /// A keep the coordinator asked for: it hears `Kept`.
     Setup(u64),
     LocalOrigin(Token),
-    AdminOrigin(Token),
-    Admin(Token),
 }
 /// Whether the App's kept id and made mark are both valid and equal (temper/docs/design/protocol/setup/github.md, 2).
 pub(super) fn app_mark(engine: &crate::engine::Engine, forge: u16) -> github::Mark {
@@ -263,16 +261,12 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
         super::making::done(engine, token, outcome);
         return;
     }
-    if kind == Kind::AdminReconcile || kind == Kind::AdminCreate {
-        admin_done(engine, token, outcome);
-        return;
-    }
     if kind == Kind::Access {
         engine.setup.core.runs_mut().remove(&token);
         super::public::accessed(engine, token, Ok(()));
         return;
     }
-    if engine.setup.core.owns(token) && (kind == Kind::Reachable || kind == Kind::Check) {
+    if engine.setup.core.owns(token) && (kind == Kind::Reachable || kind == Kind::Check || kind == Kind::LocalCreate) {
         super::coordinator::step(engine, Event::Done { run: token, outcome });
         return;
     }
@@ -346,7 +340,6 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
     super::coordinator::step(engine, Event::Done { run: token, outcome });
 }
 pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure: reconcile::Failure) {
-    super::public::stopped(engine, token, &failure);
     let github = match engine.setup.core.runs().get(&token) {
         Some(run) => github::is_github(run.kind) || engine.setup.core.owns(token),
         None => engine.setup.core.owns(token),
@@ -384,7 +377,7 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
         super::public::reached(engine, token, temper_engine_domain_forge_setup::reading::stopped(failure.why));
         return;
     }
-    if run.kind == Kind::LocalCreate || run.kind == Kind::AdminCreate {
+    if run.kind == Kind::LocalCreate {
         create_stopped(engine, token, failure);
         return;
     }
@@ -425,11 +418,7 @@ fn finish(engine: &mut crate::engine::Engine, token: Token, end: root::SetupEnd)
 }
 pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
     match &purpose {
-        Purpose::Host(run)
-        | Purpose::HostSecret(run)
-        | Purpose::LocalOrigin(run)
-        | Purpose::AdminOrigin(run)
-        | Purpose::Admin(run) => {
+        Purpose::Host(run) | Purpose::HostSecret(run) | Purpose::LocalOrigin(run) => {
             if !engine.setup.core.runs().contains_key(run) {
                 return;
             }
@@ -437,16 +426,6 @@ pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
         Purpose::Setup(_) => {}
     }
     match purpose {
-        Purpose::AdminOrigin(run) => admin_create(engine, run),
-        Purpose::Admin(run) => {
-            let forge = engine.setup.core.runs().get(&run).expect("admin waits on Kept").forge;
-            if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
-                refused(engine, run, forge, Box::from(b"forge ended".as_slice()));
-                return;
-            }
-            connect_local(engine, forge);
-            finish(engine, run, root::SetupEnd::Done { forge, outcome: root::SetupOutcome::Done });
-        }
         Purpose::LocalOrigin(run) => {
             let active = engine.setup.core.runs_mut().remove(&run).expect("reconcile waits for Origin Kept");
             if engine.domain.forge_ended(active.forge) {
@@ -960,7 +939,6 @@ fn create_local(engine: &mut crate::engine::Engine, forge: u16) -> bool {
 #[expect(clippy::disallowed_macros, reason = "closed credential-free Create diagnostic")]
 fn create_stopped(engine: &mut crate::engine::Engine, token: Token, failure: reconcile::Failure) {
     let run = engine.setup.core.runs_mut().get_mut(&token).expect("stopped Create");
-    let admin = run.kind == Kind::AdminCreate;
     let forge = run.forge;
     let first = run.extra.first.take().expect("Create retains the admitted names");
     let step = match failure.step {
@@ -998,12 +976,8 @@ fn create_stopped(engine: &mut crate::engine::Engine, token: Token, failure: rec
         },
     });
     engine.events.push(root::Event::Forge(Box::new(domain::Event::FirstFailed { forge, step })));
-    if admin {
-        finish(engine, token, root::SetupEnd::Stopped { forge, reason: why });
-    } else {
-        engine.setup.core.runs_mut().remove(&token).expect("stopped local Create");
-        state(engine, forge, domain::Connection::SetUpFailed { why });
-    }
+    engine.setup.core.runs_mut().remove(&token).expect("stopped local Create");
+    state(engine, forge, domain::Connection::SetUpFailed { why });
 }
 fn adopt_local(engine: &mut crate::engine::Engine, forge: u16) {
     if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
@@ -1318,50 +1292,15 @@ fn missing_admin(engine: &mut crate::engine::Engine, forge: u16) {
         local_stopped(engine, forge, crate::SetupStopped::NotPrepared);
     }
 }
-fn keep_admin(engine: &mut crate::engine::Engine, run: Token) {
-    let forge = engine.setup.core.runs().get(&run).expect("admin run").forge;
-    if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
-        refused(engine, run, forge, Box::from(b"forge ended".as_slice()));
-        return;
-    }
-    let Some(super::public::Caller::Connect { pasted: Some(super::public::Pasted::Admin(value)), .. }) =
-        engine.setup.public.get(&run)
-    else {
-        unreachable!("admin run holds its paste")
-    };
-    let value = value.clone();
-    keep(engine, forge, Item::AdminToken, value.expose(), Purpose::Admin(run));
-}
-fn admin_create(engine: &mut crate::engine::Engine, token: Token) {
-    let run = engine.setup.core.runs_mut().get_mut(&token).expect("admin reconcile waits for Origin");
-    let forge = run.forge;
-    let Some(first) = &run.extra.first else {
-        keep_admin(engine, token);
-        return;
-    };
-    let Some(content) = temper_forge_setup::starter_workflow(&first.label) else {
-        refused(engine, token, forge, Box::from(b"the runner label is invalid".as_slice()));
-        return;
-    };
-    let plan = host::Plan::Create {
-        forge,
-        org: first.org.clone(),
-        repository: first.repository.clone(),
-        files: Box::new([host::File { path: temper_forge_setup::STARTER_PATH.into(), content }]),
-    };
-    run.kind = Kind::AdminCreate;
-    let local = engine.setup.lifecycle.local(forge).expect("managed configuration");
-    assert!(
-        skein_forge_setup::given::check_create(&local.limits, engine.setup.env.limits.string_bytes, &plan).is_ok(),
-        "Connect admission and starter profile prove Create inputs"
-    );
-    super::run_plan(engine, token, plan);
-}
 /// A failed store completion ends held callers before the service stops.
 pub(super) fn writes_failed(engine: &mut crate::engine::Engine) {
     let mut runs = List::with_capacity(engine.setup.core.runs().len());
     for (token, run) in engine.setup.core.runs() {
-        if run.kind == Kind::AdminReconcile || run.kind == Kind::AdminCreate || run.kind == Kind::Check {
+        let mut admin = false;
+        for (_, carry) in &engine.setup.carries {
+            admin = admin || carry.admin && carry.run == Some(*token);
+        }
+        if admin || run.kind == Kind::Check {
             runs.push(*token).expect("active admin runs");
         }
     }
@@ -1369,9 +1308,6 @@ pub(super) fn writes_failed(engine: &mut crate::engine::Engine) {
         let forge = engine.setup.core.runs().get(&token).expect("active run").forge;
         // A failed store stops iteration, so the root cannot route this end's erase.
         let mut number = None;
-        if let Some(super::public::Caller::Connect { number: held, .. }) = engine.setup.public.get(&token) {
-            number = Some(*held);
-        }
         for (_, carry) in &engine.setup.carries {
             if carry.run == Some(token) {
                 number = Some(carry.number);
@@ -1385,24 +1321,6 @@ pub(super) fn writes_failed(engine: &mut crate::engine::Engine) {
     engine.setup.writes = Map::with_capacity(
         engine.setup.env.limits.runs.checked_add(engine.setup.env.limits.forges).expect("setup writes"),
     );
-}
-
-fn admin_done(engine: &mut crate::engine::Engine, token: Token, outcome: reconcile::Outcome) {
-    let run = engine.setup.core.runs().get(&token).expect("ended admin run");
-    let (forge, kind) = (run.forge, run.kind);
-    if kind == Kind::AdminReconcile {
-        let Some(config) = configured(engine, forge) else { return };
-        let origin = forge_records::origin(connection::settings::Kind::Forgejo, &config.api).encode();
-        keep(engine, forge, Item::Origin, &origin, Purpose::AdminOrigin(token));
-        return;
-    }
-    if kind == Kind::AdminCreate {
-        let reconcile::Outcome::Created { id, .. } = outcome else { unreachable!("Create returns its repository") };
-        engine.events.push(root::Event::Forge(Box::new(domain::Event::FirstMade { forge, id: id.get() })));
-        keep_admin(engine, token);
-        return;
-    }
-    unreachable!("admin Done belongs to Reconcile or Create");
 }
 
 // temper/docs/design/protocol/setup/reconcile.md, 4: the step disambiguates missing and refused.
