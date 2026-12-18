@@ -8,7 +8,7 @@ use hearth_lib::encode::Item;
 use skein_lib::{List, bytes};
 
 #[test]
-fn a_framed_body_has_the_header_store_md_gives_byte_for_byte() {
+fn a_framed_body_has_its_header_byte_for_byte() {
     let body = hex("07 0000000000000001 04 0000000000000001 61 03 0000000000000001");
     let framed = frame::write(Kind::Store, &body, &SHIPPED).expect("28 bytes are within 4 KiB");
     let expected = hex(concat!(
@@ -20,7 +20,7 @@ fn a_framed_body_has_the_header_store_md_gives_byte_for_byte() {
 }
 
 #[test]
-fn store_md_3_2s_vectors_decode_to_their_items() {
+fn the_known_vectors_decode_to_their_items() {
     let rows = [
         (
             "06 0000000000000002 04 0000000000000008 6865617274682f31 04 0000000000000005 656d707479",
@@ -56,7 +56,7 @@ const BAD_HEADERS: &[(&str, Unreadable)] = &[
     ("6865617274680072 0001 0001 00000000 0000000000000000 00", Unreadable::Length { length: 0, after: 1 }),
 ];
 #[test]
-fn a_header_unlike_store_md_6_1s_makes_the_frame_unreadable() {
+fn an_unexpected_header_makes_the_frame_unreadable() {
     for (header, error) in BAD_HEADERS {
         assert_eq!(frame::body(&hex(header), Kind::Store, &SHIPPED), Err(*error), "header {header}");
     }
@@ -83,7 +83,7 @@ const MALFORMED: &[(&str, Malformed)] = &[
     ("03 00000000000000", Malformed::Truncated),
 ];
 #[test]
-fn bytes_that_are_not_one_value_of_store_md_3_1_are_malformed() {
+fn bytes_that_are_not_one_encoded_value_are_malformed() {
     for (body, error) in MALFORMED {
         assert_eq!(items(&hex(body), &SHIPPED), Err(*error), "body {body}");
     }

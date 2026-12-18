@@ -11,7 +11,7 @@ fn assert_refusal(files: &[File], message: &[u8]) {
 }
 
 #[test]
-fn a_reserved_command_line_key_prints_as_render_md_shows() {
+fn a_reserved_command_line_key_prints_as_reserved() {
     assert_refusal(core::slice::from_ref(&f::WAIT), b"tasks/motd/task.json:1:23: x1-prod: motd: \"rootwait\" is reserved: tiny-initramfs would wait for ever for a missing root\n");
 }
 

@@ -43,7 +43,7 @@ const LAYER_NAMES: &[(&[u8], Kind, Shape)] = &[
     (b"notes", Kind::File, Shape::Stray),
 ];
 #[test]
-fn the_names_store_md_2_1_lists_in_layers_are_not_strays() {
+fn the_fixed_names_in_layers_are_not_strays() {
     for &(name, kind, shape) in LAYER_NAMES {
         assert_eq!(crate::store::names::shape(Directory::Layers, name, kind), shape, "{name:?} {kind:?}");
     }

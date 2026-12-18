@@ -12,7 +12,7 @@ use render::diff::{Line as HunkLine, *};
 use skein_lib::bytes::copy_of;
 
 #[test]
-fn a_changed_file_prints_its_hunks_as_render_md_shows() {
+fn a_changed_file_prints_its_hunks() {
     let printed = form::print(Form::Text, &Record::Change(fixtures::wg0_changed()), None, &limits::SHIPPED);
     assert_eq!(printed.as_deref(), Ok(fixtures::WG0_TEXT.as_bytes()), "three lines of context");
 }

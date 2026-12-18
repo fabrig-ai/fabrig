@@ -36,7 +36,7 @@ fn no_merge_result_holds_null() {
     });
 }
 #[test]
-fn merge_equals_format_md_4_1s_pseudocode() {
+fn merge_equals_the_reference_merge() {
     inputs::cases(|seed, target, patch| {
         inputs::reference_agrees(&target, &patch, seed);
         inputs::reference_agrees(&target, &inputs::EMPTY, seed);

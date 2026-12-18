@@ -5,7 +5,7 @@ use crate::{
 };
 
 #[test]
-fn six_layers_compose_debian_in_format_md_3_2s_order() {
+fn six_layers_compose_debian_in_their_order() {
     let (documents, target) = fixtures::debian_layers(SixLayers {
         fleet: Some("fleet"),
         base: Some("base"),

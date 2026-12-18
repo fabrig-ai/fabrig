@@ -5,7 +5,7 @@ use crate::{
     records::Record,
 };
 #[test]
-fn boot_parameters_and_mutability_print_as_render_md_9_2_shows() {
+fn boot_parameters_and_mutability_print_in_their_fixed_form() {
     assert!(
         skein_lib::bytes::find(
             &fixtures::packages_text(fixtures::boot_spec()),

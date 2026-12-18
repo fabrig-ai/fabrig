@@ -11,7 +11,7 @@ use render::parts::config::{Node, TreeEntry};
 use skein_lib::bytes::copy_of;
 
 #[test]
-fn a_spec_prints_its_meta_and_config_as_render_md_shows() {
+fn a_spec_prints_its_meta_and_config() {
     let printed = form::print(Form::Text, &Record::Spec(fixtures::x1_prod()), None, &limits::SHIPPED);
     assert_eq!(printed.as_deref(), Ok(fixtures::X1_PROD_TEXT.as_bytes()), "the text form's lines");
 }

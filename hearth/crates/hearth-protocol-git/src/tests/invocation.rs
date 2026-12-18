@@ -4,7 +4,7 @@ use crate::{
 };
 const ID: &[u8] = b"ce013625030ba8dba906f756967f9e9ca394464a";
 #[test]
-fn each_command_s_vector_is_render_md_2_2_s_word_for_word() {
+fn each_command_s_vector_is_fixed_word_for_word() {
     let revision = invocation::revision(b"refs/heads/a").expect("valid ref");
     let commit = Oid::parse(ID).expect("valid id");
     let before = [0_u8; 32];

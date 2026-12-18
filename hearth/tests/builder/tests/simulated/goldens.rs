@@ -105,7 +105,7 @@ const SYNTAX: &[(&str, &str)] = &[
     ("dirname", "| dirname"),
 ];
 #[test]
-fn templates_cover_every_statement_and_filter_format_md_names() {
+fn templates_cover_every_statement_and_filter() {
     let root = golden::directory("templates").join("tasks/syntax/tree/etc/syntax");
     let mut templates: Vec<_> = fs::read_dir(root)
         .expect("syntax templates")
@@ -154,7 +154,7 @@ const X1_RENDER_LINES: &str = concat!(
     "  journal    /var/log/journal\n",
 );
 #[test]
-fn x1_prod_prints_render_md_9_2s_lines() {
+fn x1_prod_prints_its_spec_lines() {
     let text = fs::read(golden::directory("fleet").join("expected/x1-prod")).expect("x1-prod expectation");
     assert_eq!(golden::mask12(&fixtures::lines_starting(&text, X1_FIELDS)), X1_RENDER_LINES);
 }

@@ -33,7 +33,7 @@ fn digest(hex: &[u8; 64]) -> Digest {
     Digest(bytes)
 }
 #[test]
-fn the_keys_are_store_md_3_3_s() {
+fn the_keys_match_their_known_digests() {
     let keys = keys(CLOSURE, PACKAGES, SOFTWARE, CONFIG);
     assert_eq!(keys.empty, digest(b"8f43cea6a4bf9d3aec62c882bdafeab30cc6d71acc9b0b984b7f2fd8f70975d3"), "H(\"empty\")");
     assert_eq!(

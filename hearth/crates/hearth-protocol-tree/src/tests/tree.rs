@@ -78,7 +78,7 @@ fn changes(parent: Option<Digest>, tree: Digest, list: &[(Op, &[u8], Option<&Ent
 // of Python written from the canonical encoding alone, which also reproduces the
 // empty layer's root entry vector.
 #[test]
-fn the_empty_layers_root_entry_hashes_to_store_md_3_2s_vector() {
+fn the_empty_layers_root_entry_hashes_to_its_vector() {
     assert_eq!(
         tree_digest(&[root()]),
         digest_of_hex("6022d1fbc6ad38d08d2ae02cefc21e7e6af5a35e6be9d115f0ba267fdb0d005a"),

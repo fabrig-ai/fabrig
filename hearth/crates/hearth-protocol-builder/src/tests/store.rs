@@ -147,7 +147,7 @@ const TOP_NAMES: &[(&[u8], Shape)] = &[
     (b"store.record.skein-0123456789abcdeF", Shape::Stray),
 ];
 #[test]
-fn the_top_names_store_md_2_1s_fixed_names_and_the_records_temporary() {
+fn the_top_classes_its_fixed_names_and_the_records_temporary() {
     for &(name, shape) in TOP_NAMES {
         assert_eq!(crate::store::names::shape(Directory::Top, name, skein_io::kernel::Kind::File), shape, "{name:?}");
     }

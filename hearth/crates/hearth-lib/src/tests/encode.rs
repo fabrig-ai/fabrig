@@ -2,7 +2,7 @@ use super::fixtures::{encode, hex, text};
 use crate::encode::{DEPTH, Digest, Encoder, Item};
 
 #[test]
-fn a_list_of_texts_encodes_as_store_md_writes_it() {
+fn a_list_of_texts_encodes_byte_for_byte() {
     let value = [Item::List(2), text(b"hearth/1"), text(b"empty")];
     let expected = hex("06 0000000000000002 04 0000000000000008 6865617274682f31 04 0000000000000005 656d707479");
     assert_eq!(encode(&value), expected, "encode(list [bytes hearth/1, bytes empty])");
