@@ -8,6 +8,7 @@ mod choice;
 mod confirm;
 mod delegation;
 mod document;
+mod document_reopen;
 mod model_forge;
 mod models;
 mod new_chat;
