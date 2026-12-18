@@ -35,6 +35,7 @@ mod making;
 mod offers;
 mod owners;
 mod palette;
+mod plans;
 mod questions;
 mod reviews;
 mod rules;
@@ -113,6 +114,8 @@ pub struct D {
     reports: BTreeMap<u64, String>,
     /// The file a goal's repair commits when a held task escalates to it.
     repairs: BTreeMap<u64, (String, String, bool)>,
+    /// The plan documents goals save before they start their changes, as (name, text).
+    plans: BTreeMap<u64, (String, String)>,
 }
 
 /// A task as its page shows it.
@@ -183,7 +186,8 @@ fn ready_with(timing: StoryLimits) -> Ready {
     let defaults = starting::stock_defaults();
     let spend = defaults.rules.maximum_run_spend;
     let closing = timing.close_kind.is_some();
-    let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), timing);
+    let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), timing)
+        .with_forge_pages(b"https://forge.test/");
     world.quiet_checks(false);
     let mut ready = D::over(starting::adopted(world));
     ready.run_until_quiet();
@@ -287,6 +291,7 @@ impl D {
             refusals: Vec::new(),
             reports: BTreeMap::new(),
             repairs: BTreeMap::new(),
+            plans: BTreeMap::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d

@@ -7,7 +7,6 @@ use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::documents::{ContractLine, Document, PersonTask};
 use jig_domain_core::reads::{Answer, Read};
 use jig_domain_people as people;
-use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
 
@@ -64,23 +63,7 @@ impl D {
         let roster = Record::Core(jig_domain_core::Record::People(people::Stored::Roles { project: HOME, holdings }));
         world.store.seed(Box::new([roster]), Box::new([]));
         world.restart_same();
-        crate::hello(world, self.spend);
-        self.run_until_quiet();
-    }
-
-    /// A forge user asks for changes to the pull of the home repository, and the deployment hears of it.
-    pub fn request_changes(&mut self, pull: u64, user: u64) {
-        let world = &mut self.world;
-        fake::grant(&mut world.fake, b"org/repo", user, raw::Permission::Write);
-        let review = raw::Write::Review {
-            number: pull,
-            verdict: Some(raw::Verdict::RequestChanges),
-            body: b"Please revise.".as_slice().into(),
-        };
-        assert!(matches!(world.external(user, raw::Op::Write(review)), raw::Answer::Reviewed(_)));
-        let change = skein_forge::api::Change::Item(pull);
-        let hint = skein_forge::api::Hint { repository: temper_engine_forge_world::REPO, change, key: None };
-        world.send(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })));
+        crate::hello(world, self.spend, self.closing);
         self.run_until_quiet();
     }
 
