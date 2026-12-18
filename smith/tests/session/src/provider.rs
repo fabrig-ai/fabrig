@@ -1,10 +1,8 @@
-//! Contracts: smith/docs/design/domain/session-world.md;
-//! skein/docs/foundation/testing-strategy.md, 2.2.
+//! Contract: skein/docs/foundation/testing-strategy.md, 2.2.
 
 //! Smith application argument menu, separate from Skein's provider-neutral fake.
 //! These retained source fixtures know checkout paths and commands; the generic
 //! fake only selects bounded opaque menu entries.
-//! Contract: smith/docs/design/drawn-agent.md, sections 2–4 and 6.
 
 mod counting;
 pub(crate) use counting::{Counting, report};

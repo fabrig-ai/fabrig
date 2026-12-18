@@ -878,7 +878,7 @@ fn a_store_that_finds_nothing_on_its_path_is_not_found_and_the_kit_forgets_the_f
 
 #[test]
 fn a_session_keeps_its_first_file_after_seventeen_reads() {
-    // A batch of 101 files exercises independent per-file admission (smith/docs/design/domain/tools.md, section 4).
+    // A batch of 101 files exercises independent per-file admission.
     const READ_FILES: u8 = 17;
     let mut h = Harness::new(derived_limits());
     let kit = h.open(1, authority(ALL));

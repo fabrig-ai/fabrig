@@ -1,4 +1,4 @@
-//! Negative controls for the session's append-only window contract (smith/docs/design/domain/session-world.md).
+//! Negative controls for the session's append-only window contract.
 
 use smith_session_world::bytes;
 

@@ -176,7 +176,7 @@ fn a_job_stop_has_the_write_effect() {
     assert_eq!(crate::effect(&call), crate::Effect::Write);
 }
 
-// The last cell and the last call place are exercised independently (tools.md, section 5).
+// The last cell and the last call place are exercised independently.
 const ONE_JOB: u32 = 1;
 const ONE_CALL: u32 = 1;
 const TWO_CALLS: u32 = 2;

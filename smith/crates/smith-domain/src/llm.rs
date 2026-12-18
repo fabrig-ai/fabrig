@@ -10,7 +10,7 @@
 //! typed call, or into the [`Problem`] that keeps it from being one, and
 //! renders what comes of a call as the text the LLM reads.
 //!
-//! Contract: smith/docs/design/domain/session.md, section 4; skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
+//! Contract: skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
 
 use alloc::boxed::Box;
 
@@ -52,7 +52,6 @@ pub struct Prompt {
 }
 
 /// The conversation whose prompt the root sends to the protocol.
-/// Contract: smith/docs/design/domain/run.md, section 5.3; smith/docs/design/protocol/llm.md, section 4.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Asker {
     /// The run's main conversation, which may be granted sub-agents.
@@ -256,7 +255,7 @@ pub enum Said {
 /// A tool call, as the protocol layer decoded it.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Decoded {
-    /// A program-owned built-in call; the program reports its result later (smith/docs/design/protocol/programs-claude-code.md, 1.3–1.5).
+    /// A program-owned built-in call; the program reports its result later.
     Builtin { effect: tools::Effect },
     /// A call to one of the tools a session owns.
     Owned { call: tools::Call },

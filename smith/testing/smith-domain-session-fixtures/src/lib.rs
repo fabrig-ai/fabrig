@@ -1,6 +1,4 @@
 //! Small session admission limits for deterministic worlds and inline tests.
-//! Contract: smith/docs/design/domain/session.md, sections 3 and 6.
-//! Shared fixtures: smith/docs/design/testing.md, section 7.
 #![no_std]
 
 extern crate alloc;

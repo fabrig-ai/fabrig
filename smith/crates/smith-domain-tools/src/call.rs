@@ -7,7 +7,7 @@
 //! it. What an outcome holds, such as how much of a file comes back, is the
 //! tools' decision.
 //!
-//! Contract: smith/docs/design/domain/tools.md, sections 3 and 4; skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
+//! Contract: skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
 
 use alloc::boxed::Box;
 
@@ -212,7 +212,6 @@ pub enum Effect {
 }
 
 /// The material whose size the tools refused; carried by a `TooLarge` terminal.
-/// Contract: smith/docs/design/domain/tools.md, section 4.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SizePart {
     /// A loaded file exceeded the whole-file byte bound.

@@ -1,4 +1,4 @@
-//! A waiting writer owns one opening under its run's lease (smith/docs/design/domain/run.md, 5.3).
+//! A waiting writer owns one opening under its run's lease.
 
 use super::{
     Ask, Asked, BUDGET, Domain, Env, Event, Families, LIMITS, Limits, Meter, Queue, Read, ReplyTo, Request, Time,

@@ -1,5 +1,5 @@
 //! The smith agent's tools child domain
-//! (skein/docs/foundation/programming-model.md, section 4.5; smith/docs/design/domain/tools.md, sections 1–5): what a session does to the
+//! (skein/docs/foundation/programming-model.md, section 4.5): what a session does to the
 //! workspace. It reads, lists, searches, writes and edits files, and runs
 //! commands, for the calls a session's LLM makes.
 //!
@@ -29,7 +29,7 @@
 //! results, authentication, forge state or CI. Output needs no room reservation.
 //! The parent returns each started operation's
 //! one terminal, including a cancellation terminal when cancellation wins
-//! (smith/docs/design/domain/tools.md, sections 4–6; skein/docs/foundation/programming-model.md, sections 5.2
+//! (skein/docs/foundation/programming-model.md, sections 5.2
 //! and 7).
 
 #![cfg_attr(not(test), no_std)]

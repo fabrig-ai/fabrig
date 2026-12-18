@@ -1,4 +1,4 @@
-//! Concrete session history (smith/docs/design/domain/session.md, section 3). Encoding these
+//! Concrete session history. Encoding these
 //! versioned values into bytes belongs to the protocol layer, never the domain.
 
 use crate::{
@@ -23,8 +23,8 @@ pub struct Origin {
     pub position: u32,
 }
 
-/// Charter rates per `unit` tokens; a completion rounds its combined charge once
-/// (smith/docs/design/domain/session.md, section 6). The opener sends them; overflow ends pricing.
+/// Charter rates per `unit` tokens; a completion rounds its combined charge once. The opener sends them; overflow ends
+/// pricing.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Prices {
     /// Integer price for fresh input tokens per unit.
@@ -116,11 +116,11 @@ pub struct Opening {
     /// A cut answer to drive before asking another completion.
     pub cut: Option<Cut>,
     /// The name of the one call this opener may have withheld when the conversation
-    /// last closed (session.md, 3), restored as withheld; `None` withholds none.
+    /// last closed, restored as withheld; `None` withholds none.
     pub withheld: Option<Box<[u8]>>,
 }
 
-/// A classified cut answer and the results already told (domain/turn-parts.md, 5).
+/// A classified cut answer and the results already told.
 #[derive(PartialEq, Eq, Debug)]
 pub struct Cut {
     /// Whole turns preceding the cut answer, retained if its parts are unusable.
@@ -170,7 +170,7 @@ pub enum Backend {
     Program { name: Box<[u8]> },
 }
 
-/// What a window's opening turn records (smith/docs/design/protocol/transcript.md, sections 2 and 3).
+/// What a window's opening turn records.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Opener {
     /// Exact supplied system text; absent when the archived record did not retain it.
@@ -180,8 +180,7 @@ pub struct Opener {
     pub backend: Backend,
 }
 
-/// The session's turn kind, including the affinity of each window opener
-/// (smith/docs/design/protocol/transcript.md, sections 2 and 3).
+/// The session's turn kind, including the affinity of each window opener.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Kind {
     /// The conversation's first settled completion, opening its first window.
@@ -301,7 +300,7 @@ impl TurnDisplay {
     }
 }
 
-/// A turn's answer, one call result, or a sub-agent's window (domain/turn-parts.md, section 2).
+/// A turn's answer, one call result, or a sub-agent's window.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PartKind {
     /// The conversation's completion answered.
@@ -406,7 +405,7 @@ fn messages_bytes(messages: &[Message]) -> Option<u64> {
     Some(bytes)
 }
 
-/// Whether an answer's concrete messages follow the supplied window (turn-parts.md, 5).
+/// Whether an answer's concrete messages follow the supplied window.
 #[must_use]
 pub fn cut_follows(history: &Transcript, answer: &Turn, limits: &crate::Limits) -> bool {
     crate::session::cut_follows(history, answer, limits)
