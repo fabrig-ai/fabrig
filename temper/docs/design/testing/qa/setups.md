@@ -83,19 +83,7 @@ and adds to them is `places.md`.
   configured offers it (`triage.md`, 3) and its walk is a ctl session
   (`../../client/recipe.md`, 5.1; `../../client/drive.md`, 2.6). A root,
   since `welcome`'s and `project-landing`'s checks are web lines.
-  Its `recipe`, whole:
-
-  ```text
-  recipe 1
-  ctl project make Hello --key qa-hello-project
-  ctl forge connect forgejo-admin {forgejo.admin} --first work/hello --project Hello --api {forgejo.api} --git {forgejo.git} --git-program {git} --key qa-hello
-  ctl forge list --until made:1
-  ctl account add-key 1 {model.key} --key qa-model
-  ctl account list --until usable
-  check
-  ctl project show Hello
-  ctl account list --until usable
-  ```
+  Its `recipe` is `temper/crates/temper-qa-tool/setups/ctl-hello/recipe`.
 
 - **The fake model as the person's account:** provider 1, OpenAI, whose
   endpoint the box's fake model serves; its key the box's fake model
@@ -131,24 +119,7 @@ and adds to them is `places.md`.
   request of 2026-11-30): from `hello-made`'s Hello on a fresh box, by
   ctl alone, its chain holding no `scripts.json`, so that the box's
   generated scripts answer, strict, their copy chat among them
-  (`../../protocol/setup/box-backends.md`, 1). Its `recipe`, whole:
-
-  ```text
-  recipe 1
-  after "hello-made"
-  ctl forge connect forgejo-admin {forgejo.admin} --first work/hello --project Hello --api {forgejo.api} --git {forgejo.git} --git-program {git} --key qa-hello
-  ctl forge list --until made:1
-  ctl account add-key 1 {model.key} --key qa-model
-  ctl account list --until usable
-  ctl way list --project Hello
-  ctl chat start --project Hello --as-allowed --key qa-copy-chat "Add a copy note to hello."
-  ctl task show 1 --until offered --timeout 300
-  ctl task accept 1 1 --as-allowed --key qa-copy-accept
-  check
-  ctl change show 2 --until landed --timeout 900
-  ctl landing history --project Hello --change 2
-  ctl task show 1
-  ```
+  (`../../protocol/setup/box-backends.md`, 1). Its `recipe` is `temper/crates/temper-qa-tool/setups/chat-landed/recipe`.
 
   Task 1 is the chat, started with no `--template`, so it holds a copy
   of `work/hello` (`../../domain/copies/README.md`, 2). Its first turn

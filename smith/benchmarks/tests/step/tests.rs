@@ -4,12 +4,12 @@ use skein_fake_machine::Item;
 use smith_bench::{
     CatalogueTask, Kind, ModelTiers, PinnedConfiguration, Refusal, Suite, read_configuration_with,
     testing::task::{
-        check_task_with, guard_headings, parse_document, parse_task, probe_cases, sample_catalogue, seed_digest_with,
+        check_task_with, guard_packages, parse_document, parse_task, probe_cases, sample_catalogue, seed_digest_with,
         validate_suite_with,
     },
 };
 use smith_bench_fixtures::files::Tree;
-use std::{io, os::unix::ffi::OsStrExt, path::Path};
+use std::{os::unix::ffi::OsStrExt, path::Path};
 
 const DOCUMENT: &str = include_str!("../recorded/empty-seed-probe.toml");
 const SUITE: &str = include_str!("../recorded/suites/sample.toml");
@@ -34,17 +34,8 @@ fn recorded_seed(root: &Path) -> Tree {
 
 pub(super) fn check_probe(file: &Path, document: &str, seed: &[Item]) -> Result<smith_bench::Task, Refusal> {
     let task = parse_task(file, document)?;
-    let headings = guard_headings([&task]);
-    check_task_with(
-        file,
-        task,
-        |path| headings.get(path).cloned().ok_or_else(|| io::ErrorKind::NotFound.into()),
-        |root| seed_digest_with(&seed_tree(root, seed), root),
-    )
-}
-
-fn read_guard(path: &Path) -> io::Result<String> {
-    std::fs::read_to_string(crate::common::design().join(path))
+    let packages = guard_packages([&task]);
+    check_task_with(file, task, &packages, |root| seed_digest_with(&seed_tree(root, seed), root))
 }
 
 fn read_pin(path: &Path) -> Result<PinnedConfiguration, Refusal> {
@@ -67,8 +58,10 @@ impl Fixtures {
     fn new() -> Self {
         let file = Path::new("tests/recorded/tasks/valid/task.toml");
         let task = parse_task(file, include_str!("../recorded/tasks/valid/task.toml")).expect("task document");
-        let task = check_task_with(file, task, read_guard, |root| seed_digest_with(&recorded_seed(root), root))
-            .expect("recorded task");
+        let task = check_task_with(file, task, &crate::common::packages(), |root| {
+            seed_digest_with(&recorded_seed(root), root)
+        })
+        .expect("recorded task");
         Self {
             suite: parse_document(Path::new("suite.toml"), SUITE).expect("recorded suite"),
             tasks: sample_catalogue(file.into(), task),
@@ -86,7 +79,7 @@ fn a_task_retains_all_of_its_typed_parts() {
     let document = format!(
         r#"{DOCUMENT}
 title = "Recorded probe"
-guards = ["domain/tools.md, section 3"]
+guards = ["smith-domain-tools"]
 behaviours = ["read"]
 effort = "low"
 setup = [["cargo", "test", "--offline"]]
@@ -193,7 +186,7 @@ fn seed_digest_matches_the_committed_known_bytes() {
 fn a_calibration_requires_ten_distinct_passes() {
     let file = Path::new("tests/recorded/tasks/bad-calibration/task.toml");
     let task = parse_task(file, include_str!("../recorded/tasks/bad-calibration/task.toml")).expect("task document");
-    let error = check_task_with(file, task, read_guard, |root| {
+    let error = check_task_with(file, task, &crate::common::packages(), |root| {
         let tree = seed_tree(
             root,
             &[Item::file(b"README.md", include_bytes!("../recorded/tasks/bad-calibration/seed/README.md"))],
@@ -327,7 +320,7 @@ fn guards_are_cheapest_first_and_report_budget_and_unknown_costs(fixtures: &Fixt
     tasks.extend([expensive, fast, overflow]);
     let mut suite = fixtures.suite.clone();
     suite.max_wall_seconds = 10;
-    let chosen = smith_bench::choose_guards(&suite, &tasks, &["benchmarks/README.md, section 5.2".into()]);
+    let chosen = smith_bench::choose_guards(&suite, &tasks, &["smith-bench".into()]);
     assert_eq!(chosen.selected, ["probes/fast", "probes/fast/short"]);
     assert_eq!((chosen.estimated_seconds, chosen.estimated_tokens), (8, 80));
     assert!(chosen.omitted.contains(&("probes/recorded".into(), "cost unavailable".into())));

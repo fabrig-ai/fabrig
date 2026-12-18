@@ -56,7 +56,8 @@ selects packages, and whoever changes a rule. How it is run and what callers rea
   fabrig-boundary nor anything above skein and smith. The step hands it the files from the
   snapshot.
 - A prose input a check compares is declared in `.config/gate/read-by-tests.txt`, so that a change
-  to it alone runs the step (smith's design, GitHub's facts, the journeys and the like).
+  to it alone runs the step (the journeys and the like). smith's benchmark manifests and GitHub's
+  fact list (`skein/tests/forge/github/fact-names.txt`) are code inputs and need no line.
 
 ## Edges
 

@@ -57,7 +57,7 @@ Other commands:
 cargo run -p smith-bench -- check [TASKS_DIRECTORY]
 cargo run -p smith-bench -- validate [TASK]...
 cargo run -p smith-bench -- attempt PREPARED_REQUEST [--repository REPOSITORY]
-cargo run -p smith-bench -- guards --suite SUITE [--tasks TASKS_DIRECTORY] SECTION...
+cargo run -p smith-bench -- guards --suite SUITE [--tasks TASKS_DIRECTORY] PACKAGE...
 cargo run -p smith-bench -- summarise RESULTS_DIRECTORY SUITE TIER single SEED
 cargo run -p smith-bench -- baseline benchmarks/summaries/RUN.json NAME [--group AGENT CONFIGURATION_SHA256 MODEL EFFORT]
 cargo nextest run -p smith-bench
@@ -67,11 +67,18 @@ cargo nextest run -p smith-bench
 `CARGO_MANIFEST_DIR`. If you run the binary directly, set that variable for
 commands that use the crate or its smith tree. `build` and `attempt` with
 `--repository REPOSITORY` use the named smith tree without it; `attempt`
-checks the prepared task's guards under that tree's `docs/design/`. `parity`
+checks the prepared task's guards against that tree's packages. `parity`
 uses only the supplied summary and commit.
 
 `check` validates tasks, suites, model tiers, prices, pins, summaries and
-baselines. Tasks freeze their seed digest and complete prompt. Suite
+baselines. Tasks freeze their seed digest and complete prompt. A task's
+`guards` name the smith packages whose behaviour it guards, so that a later
+failure names what is at stake and a change can choose the probes to run.
+A guard is a smith package's name: the `[package]` name of the `Cargo.toml`
+at the smith tree's root, in `benchmarks/`, or in a directory under
+`crates/`, `testing/` or `tests/`; `check` refuses a guard that names none.
+Behaviour that spans several crates names each of them, and a probe of the
+harness itself names `smith-bench`. Suite
 names are `<kind>/<id>[/<variant>]`; behaviour selections resolve through
 the task catalogue. Pins freeze each agent's provider, version and exact
 configuration bytes. Unknown fields and unresolved model tiers refuse
@@ -93,7 +100,7 @@ fixtures/03-planner`; each repeated `--include` must name a task or
 variant listed under the suite's `when_asked`. Compare runs reserve two
 hours and eight million tokens for all three fixtures.
 
-`guards` lists affordable tasks guarding the named design sections,
+`guards` lists affordable tasks guarding the named packages,
 cheapest first, and explains omissions. Estimates reserve repetitions,
 agents, arms and a failure rerun. Matching committed medians replace
 estimates; missing costs remain unavailable.

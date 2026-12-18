@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use smith_bench::files::Native;
-use smith_bench::testing::task::stage_authored_design;
+use smith_bench::testing::task::authored_packages;
 use smith_bench::{AttemptResult, CatalogueTask, Task};
 use smith_bench_fixtures::common as fixtures;
 
@@ -13,8 +13,8 @@ pub fn repository() -> PathBuf {
     skein_scratch::paths::package()
 }
 
-pub fn design() -> PathBuf {
-    fixtures::design(&repository())
+pub fn packages() -> smith_bench::Packages {
+    fixtures::packages()
 }
 
 pub fn offline_recorded(name: &str) -> PathBuf {
@@ -38,8 +38,6 @@ pub fn task(name: &str) -> Task {
 }
 
 pub fn authored_catalogue(tasks: &Path) -> Vec<CatalogueTask> {
-    let scratch = skein_scratch::Scratch::new("bench-design");
-    let design = scratch.path().join("design");
-    stage_authored_design(&Native, tasks, &design).expect("authored guard headings");
-    smith_bench::catalogue(tasks, &design).expect("frozen catalogue")
+    let packages = authored_packages(&Native, tasks).expect("authored guard packages");
+    smith_bench::catalogue(tasks, &packages).expect("frozen catalogue")
 }

@@ -41,11 +41,9 @@ fn main() -> ExitCode {
 fn dispatch(arguments: &[String]) -> Result<ExitCode, Fault> {
     Ok(match arguments {
         [command, request, flag, tree] if command == "attempt" && flag == "--repository" => {
-            attempt_command(Path::new(request), &Path::new(tree).join("docs/design"))
+            attempt_command(Path::new(request), Path::new(tree))
         }
-        [command, request] if command == "attempt" => {
-            attempt_command(Path::new(request), &default_repository()?.join("docs/design"))
-        }
+        [command, request] if command == "attempt" => attempt_command(Path::new(request), &default_repository()?),
         [command, rest @ ..] if matches!(command.as_str(), "probe" | "calibrate" | "fix" | "suite") => {
             ExitCode::from(smith_bench::probe::command(&default_repository()?, command, rest)?.code())
         }
@@ -54,9 +52,7 @@ fn dispatch(arguments: &[String]) -> Result<ExitCode, Fault> {
         }
         [command, commit] if command == "build" => build_command(&default_repository()?, commit),
         [command] if command == "check" => check_all(&default_repository()?),
-        [command, directory] if command == "check" => {
-            check(Path::new(directory), &default_repository()?.join("docs/design"))
-        }
+        [command, directory] if command == "check" => check(Path::new(directory), &default_repository()?),
         [command, summary, flag, commit] if command == "parity" && flag == "--commit" => {
             parity_command(Path::new(summary), commit)
         }
@@ -65,7 +61,7 @@ fn dispatch(arguments: &[String]) -> Result<ExitCode, Fault> {
         }
         [command, names @ ..] if command == "validate" => {
             let benchmark = benchmark_directory()?;
-            validate_command(&benchmark.join("tasks"), &repository(&benchmark).join("docs/design"), names)
+            validate_command(&benchmark.join("tasks"), repository(&benchmark), names)
         }
         [command, results, suite, tier, design, seed, options @ ..] if command == "summarise" => report_output(
             summarize_command(&benchmark_directory()?, Path::new(results), suite, tier, design, seed, options),
@@ -83,19 +79,19 @@ fn dispatch(arguments: &[String]) -> Result<ExitCode, Fault> {
                 Some((agent, configuration, model, effort)),
             ))
         }
-        [command, flag, suite, tasks_flag, directory, sections @ ..]
-            if command == "guards" && flag == "--suite" && tasks_flag == "--tasks" && !sections.is_empty() =>
+        [command, flag, suite, tasks_flag, directory, packages @ ..]
+            if command == "guards" && flag == "--suite" && tasks_flag == "--tasks" && !packages.is_empty() =>
         {
-            guards(&benchmark_directory()?, Path::new(suite), Some(Path::new(directory)), sections)?
+            guards(&benchmark_directory()?, Path::new(suite), Some(Path::new(directory)), packages)?
         }
-        [command, flag, suite, sections @ ..] if command == "guards" && flag == "--suite" && !sections.is_empty() => {
-            guards(&benchmark_directory()?, Path::new(suite), None, sections)?
+        [command, flag, suite, packages @ ..] if command == "guards" && flag == "--suite" && !packages.is_empty() => {
+            guards(&benchmark_directory()?, Path::new(suite), None, packages)?
         }
         _ => {
             eprintln!(concat!(
                 "usage: smith-bench check [TASKS_DIRECTORY]\n",
                 "       smith-bench validate [TASK]...\n",
-                "       smith-bench guards --suite SUITE [--tasks TASKS_DIRECTORY] SECTION...\n",
+                "       smith-bench guards --suite SUITE [--tasks TASKS_DIRECTORY] PACKAGE...\n",
                 "       smith-bench summarise RESULTS SUITE TIER DESIGN SEED [BASELINE] [--baseline-run SUMMARY] [--landed SUMMARY]...\n",
                 "       smith-bench parity SUMMARY --commit SHA\n",
                 "       smith-bench change SUMMARY\n",
@@ -259,9 +255,9 @@ fn check_all(repository: &Path) -> ExitCode {
     }
 }
 
-fn guards(benchmark: &Path, file: &Path, tasks: Option<&Path>, sections: &[String]) -> Result<ExitCode, Fault> {
-    let design = repository(benchmark).join("docs/design");
-    let selection = guarded_tasks(benchmark, &design, file, tasks, sections)?;
+fn guards(benchmark: &Path, file: &Path, tasks: Option<&Path>, packages: &[String]) -> Result<ExitCode, Fault> {
+    let smith = smith_bench::Packages::read(repository(benchmark))?;
+    let selection = guarded_tasks(benchmark, &smith, file, tasks, packages)?;
     for name in selection.selected {
         println!("{name}");
     }
@@ -274,14 +270,14 @@ fn guards(benchmark: &Path, file: &Path, tasks: Option<&Path>, sections: &[Strin
 
 fn guarded_tasks(
     root: &Path,
-    design: &Path,
+    smith: &smith_bench::Packages,
     file: &Path,
     tasks_directory: Option<&Path>,
-    sections: &[String],
+    packages: &[String],
 ) -> Result<smith_bench::GuardSelection, smith_bench::Refusal> {
     let suite = smith_bench::read_suite(file)?;
     let default_tasks = root.join("tasks");
-    let tasks = smith_bench::catalogue(tasks_directory.unwrap_or(&default_tasks), design)?;
+    let tasks = smith_bench::catalogue(tasks_directory.unwrap_or(&default_tasks), smith)?;
     let agents = root.join("agents");
     let models = smith_bench::read_model_tiers(&agents.join("models.toml"))?;
     smith_bench::validate_suite(file, &suite, &tasks, &agents, &models)?;
@@ -300,11 +296,11 @@ fn guarded_tasks(
     }
     let costs = smith_bench::committed_costs(&suite, &tasks, &summaries, &agents, &models)
         .map_err(|error| smith_bench::Refusal::new(file, "summaries", error.detail))?;
-    Ok(smith_bench::choose_guards_with_costs(&suite, &tasks, sections, &costs))
+    Ok(smith_bench::choose_guards_with_costs(&suite, &tasks, packages, &costs))
 }
 
-fn check(directory: &Path, design: &Path) -> ExitCode {
-    match smith_bench::check_tree(directory, design) {
+fn check(directory: &Path, smith: &Path) -> ExitCode {
+    match smith_bench::Packages::read(smith).and_then(|packages| smith_bench::check_tree(directory, &packages)) {
         Ok(count) => {
             println!("checked {count} tasks");
             ExitCode::SUCCESS
@@ -316,8 +312,11 @@ fn check(directory: &Path, design: &Path) -> ExitCode {
     }
 }
 
-fn attempt_command(request: &Path, design: &Path) -> ExitCode {
-    match smith_bench::run::attempt_file(request, design) {
+fn attempt_command(request: &Path, smith: &Path) -> ExitCode {
+    match smith_bench::Packages::read(smith)
+        .map_err(smith_bench::Fault::from)
+        .and_then(|packages| smith_bench::run::attempt_file(request, &packages))
+    {
         Ok(recorded) => {
             println!("{}", recorded.directory.join("result.json").display());
             ExitCode::from(smith_bench::judge(&recorded.result).code())
@@ -329,9 +328,16 @@ fn attempt_command(request: &Path, design: &Path) -> ExitCode {
     }
 }
 
-fn validate_command(tasks: &Path, design: &Path, names: &[String]) -> ExitCode {
+fn validate_command(tasks: &Path, smith: &Path, names: &[String]) -> ExitCode {
+    let packages = match smith_bench::Packages::read(smith) {
+        Ok(packages) => packages,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::from(2);
+        }
+    };
     if names == ["probes/credentials"] {
-        return match smith_bench::validate::credentials(tasks, design) {
+        return match smith_bench::validate::credentials(tasks, &packages) {
             Ok(()) => {
                 println!("probes/credentials: offline pair controls passed; no provider used");
                 ExitCode::SUCCESS
@@ -342,7 +348,7 @@ fn validate_command(tasks: &Path, design: &Path, names: &[String]) -> ExitCode {
             }
         };
     }
-    match smith_bench::validate::validate(tasks, design, names) {
+    match smith_bench::validate::validate(tasks, &packages, names) {
         Ok(results) => {
             for result in &results {
                 println!("{} seed={} reference={}", result.task, grade_end(&result.seed), grade_end(&result.reference));

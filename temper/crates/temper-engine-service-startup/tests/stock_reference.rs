@@ -1,15 +1,13 @@
 //! The stock coding charter and its reference configuration (tools/repository-step/design.md, 3).
 #![cfg(test)]
 
-use std::fs;
-
 use jig_protocol_config as config;
 use temper_engine_service_stock::stock;
 
 #[expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,
-    reason = "the test selects the charter and formats its run figures to compare with the committed document"
+    reason = "the test selects the charter and formats its run figures to compare with the committed reference row"
 )]
 #[test]
 fn reference_coding_run_matches_stock() {
@@ -24,16 +22,9 @@ fn reference_coding_run_matches_stock() {
         .expect("read the stock init engine");
     let stock = stock::with_models(engine.llm.models, engine.limits.core.tasks.result_bytes);
     let coding = &stock.charters.iter().find(|charter| charter.number == 2).expect("coding charter 2").policy;
-    let root = skein_scratch::paths::workspace();
-    let reference = fs::read_to_string(root.join("temper/docs/design/draft/reference-code-production.md"))
-        .expect("read the reference code production draft");
-    let configuration = reference.split_once("## 14. Configuration\n").expect("reference configuration").1;
-    let row = configuration
-        .split("\n## ")
-        .next()
-        .expect("configuration section")
+    let row = include_str!("stock_reference.txt")
         .lines()
-        .find(|line| line.starts_with("| the coding agent's charter |"))
+        .find(|line| !line.starts_with('#'))
         .expect("reference coding-charter row");
     let run = format!(
         "retain the stock run: {} turns and {} s, with a reserve of {} turn and {} s",
@@ -42,5 +33,5 @@ fn reference_coding_run_matches_stock() {
         coding.reserve_turns,
         coding.reserve_time.as_nanos() / 1_000_000_000,
     );
-    assert!(row.replace(',', "").contains(&run.replace(',', "")), "coding charter must {run}; documented row: {row}");
+    assert!(row.replace(',', "").contains(&run.replace(',', "")), "coding charter must {run}; reference row: {row}");
 }
