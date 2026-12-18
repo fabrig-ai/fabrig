@@ -4,6 +4,7 @@ mod acts;
 mod calls;
 mod chat_document;
 mod choice;
+mod choice_reset;
 mod copy;
 mod drift;
 pub(crate) mod fixtures;

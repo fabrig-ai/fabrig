@@ -1,4 +1,11 @@
 //! Compact runs in a committed window extended by earlier pages (temper/docs/design/client/pages/tasks.md, 4).
+#![expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    clippy::arithmetic_side_effects,
+    reason = "an ordinary Rust test generates and inspects pages with std collections and iterators"
+)]
 use super::{FIRST, SEEDS, World, down, fixture};
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::{List, Queue, Rng, Token, Wall};

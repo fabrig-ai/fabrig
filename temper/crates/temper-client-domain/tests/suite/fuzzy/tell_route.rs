@@ -1,4 +1,11 @@
 //! Tell's three routing steps (client/pages/needs-you.md, 1, Where it goes).
+#![expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::print_stderr,
+    reason = "an ordinary Rust driver over generated documents, not step code; each failing seed is printed"
+)]
 use skein_lib::{List, Rng};
 use temper_client_domain::{
     Address,
@@ -161,7 +168,10 @@ fn sweep(seed: u64) -> Vec<Goes> {
             let first = document
                 .areas
                 .iter()
-                .find(|area| matches!(&area.holder, Some(w::Holder::Task(held)) if held.number == task))
+                .find(|area| match &area.holder {
+                    Some(w::Holder::Task(held)) => held.number == task,
+                    Some(w::Holder::Party(_) | w::Holder::Role(_)) | None => false,
+                })
                 .expect("a destination area belongs to the page's task");
             assert_eq!(name.as_ref(), first.name.as_ref(), "first in document order");
             assert_eq!(holder, &Holder::Task(task));

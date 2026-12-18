@@ -1,6 +1,16 @@
 //! Density over client deliveries and acts (temper/docs/design/client/pages/README.md,
 //! A page's parts; temper/docs/design/draft/surfaces.md, 12 and 14).
 //! To begin's inputs: temper/docs/design/client/pages/home-to-begin.md, 1.
+#![expect(
+    clippy::arithmetic_side_effects,
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::match_like_matches_macro,
+    clippy::print_stderr,
+    clippy::std_instead_of_alloc,
+    clippy::wildcard_enum_match_arm,
+    reason = "an ordinary Rust driver over generated deliveries, not step code; each failing seed is printed"
+)]
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::{Duration, Env, List, Queue, RequestEnvelope, Rng, Time, Token, Wall};
 use std::collections::BTreeSet;
@@ -11,7 +21,7 @@ use temper_client_domain::{
     pages::{self, all_home, home, needs, parts},
 };
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_client_world::fixtures;
+use temper_client_view_kit as fixtures;
 
 const SEEDS: u64 = 64;
 // Set to Some(the reported seed) to replay only that world's deliveries and acts.
@@ -348,7 +358,7 @@ impl World {
             .filter(|account| {
                 account.holder == c::AccountHolder::Party(me.party.number)
                     && account.sources.get(0).is_some_and(|source| {
-                        matches!(source.kind, c::AccountKind::SignIn | c::AccountKind::Program)
+                        (source.kind == c::AccountKind::SignIn || source.kind == c::AccountKind::Program)
                             && (source.state == c::AccountState::SignInAgain || source.expiring)
                     })
             })
@@ -610,13 +620,20 @@ impl World {
         }
     }
 
+    fn on_project_home(&self) -> bool {
+        match self.root.pages().address() {
+            Address::Home { .. } => true,
+            _ => false,
+        }
+    }
+
     fn project_count(&self, project: u32) -> u32 {
         pages::rail::facts(&self.root, project, self.env.wall).needs
     }
 
     fn open(&self) -> Vec<c::ObjectKey> {
         let Some(inbox) = self.root.pages().inbox() else {
-            assert!(matches!(self.root.pages().address(), Address::Home { .. }), "card pages own an inbox");
+            assert!(self.on_project_home(), "card pages own an inbox");
             return Vec::new();
         };
         self.root
@@ -823,14 +840,14 @@ fn check_cards(world: &World, open: &[c::ObjectKey], count: u32) {
     let mut expected = Vec::new();
     if inbox.known() {
         for card in &inbox.cards {
-            if matches!(
-                card.group,
+            let asks = match card.group {
                 c::InboxGroup::Questions
-                    | c::InboxGroup::Proposals
-                    | c::InboxGroup::Escalations
-                    | c::InboxGroup::PersonTasks
-            ) && !world.answered.contains(&card.object)
-            {
+                | c::InboxGroup::Proposals
+                | c::InboxGroup::Escalations
+                | c::InboxGroup::PersonTasks => true,
+                _ => false,
+            };
+            if asks && !world.answered.contains(&card.object) {
                 expected.push(card.object);
             }
         }
@@ -848,7 +865,7 @@ fn check_cards(world: &World, open: &[c::ObjectKey], count: u32) {
         assert_eq!(open.iter().filter(|found| *found == object).count(), 1, "open object {object:?} occurs once");
     }
     assert_eq!(usize::try_from(count).expect("bounded density fixture"), open.len(), "parts' open count");
-    if matches!(world.root.pages().address(), Address::AllHome) {
+    if *world.root.pages().address() == Address::AllHome {
         let cards = open.iter().take(3).count();
         let more = usize::try_from(count.saturating_sub(3)).expect("small more count");
         assert_eq!(cards + more, expected.len(), "Home's three cards and N more count every open object");
@@ -1018,6 +1035,8 @@ fn generate(seed: u64) -> World {
     let mut rng = Rng::new(seed);
     let projects = u32::try_from(rng.between(1, 4)).expect("bounded density fixture");
     let mut limits = fixtures::domain_limits();
+    limits.client.domain.projects = 4;
+    limits.client.domain.rows = 4;
     limits.client.domain.handles = READS;
     limits.client.domain.reads = READS;
     limits.client.domain.watches = READS;
@@ -1083,7 +1102,7 @@ fn generate(seed: u64) -> World {
 
 fn sweep(seed: u64, words: &temper_client_view::words::Words) -> BTreeSet<&'static str> {
     let mut world = generate(seed);
-    let bounds = fixtures::view_bounds(&world.env.limits, words);
+    let bounds = temper_client_view::Limits::of(&world.env.limits, words).expect("density view bound fits");
     let mut view = temper_client_view::View::new(&bounds, &world.env.limits, words.clone(), fixtures::FORGE);
     world.observed.insert(match world.projects {
         1 => "one project",

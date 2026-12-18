@@ -33,3 +33,4 @@ jig-client-protocol-link.workspace = true
 jig-client-test-records.workspace = true
 skein-forge-client.workspace = true
 skein-world.workspace = true
+jig-client-kit.workspace = true

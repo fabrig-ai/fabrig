@@ -1,5 +1,13 @@
 //! Team's parts and moves (temper/docs/design/client/pages/README.md, Team;
 //! temper/docs/design/draft/surfaces.md, 12 and 14).
+#![expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    clippy::arithmetic_side_effects,
+    reason = "an ordinary Rust test generates and inspects facts with std collections and iterators"
+)]
+extern crate alloc;
 use jig_client::contract as c;
 use jig_client_kit::stories;
 use skein_lib::{List, Rng, Wall};
@@ -102,7 +110,7 @@ fn oracle(
 
 // Sets ignore document order; the first person of each party owns its role.
 fn shared_role(project: &c::Project) -> Option<c::HeldRole> {
-    let mut parties = std::collections::BTreeSet::new();
+    let mut parties = alloc::collections::BTreeSet::new();
     let mut roles = Vec::new();
     let mut shared = None;
     for member in &project.members {
@@ -131,7 +139,7 @@ fn random_rule(rng: &mut Rng) -> c::WakeRule {
         _ => c::WakeRule::Batch { count: random_count(rng), age: Duration::from_secs(rng.between(1, 7200)) },
     }
 }
-fn random_wakes(rng: &mut Rng) -> skein_lib::List<team::wakes::Row> {
+fn random_wakes(rng: &mut Rng) -> List<team::wakes::Row> {
     use skein_lib::{Duration, Wall};
     use team::wakes::{Interest, Row};
     let policy = c::WakePolicy {
@@ -164,7 +172,7 @@ fn random_wakes(rng: &mut Rng) -> skein_lib::List<team::wakes::Row> {
         })
         .collect::<Vec<_>>();
     let subscriptions = c::Subscriptions { entries: List::from_boxed(entries.clone().into_boxed_slice()) };
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = alloc::collections::BTreeSet::new();
     let expected = entries
         .iter()
         .filter_map(|entry| {
@@ -182,9 +190,10 @@ fn random_wakes(rng: &mut Rng) -> skein_lib::List<team::wakes::Row> {
                     let count = u32::try_from(
                         entries
                             .iter()
-                            .filter(
-                                |e| matches!(e.kind, c::SubscriptionKind::Topic { connector: c, .. } if c == connector),
-                            )
+                            .filter(|e| match e.kind {
+                                c::SubscriptionKind::Topic { connector: c, .. } => c == connector,
+                                c::SubscriptionKind::Timer { .. } | c::SubscriptionKind::Task { .. } => false,
+                            })
                             .count(),
                     )
                     .expect("bounded topics");
@@ -394,7 +403,6 @@ fn sweep(seed: u64) -> bool {
 fn team_parts_follow_their_rules() {
     let mut shared = 0;
     for seed in 1..=SEEDS {
-        eprintln!("seed {seed}: Team parts sweep");
         shared += u32::from(sweep(seed));
     }
     assert!(shared > 0, "the sweep reaches a shared built-in role");
@@ -411,7 +419,7 @@ fn random_owner(rng: &mut Rng) -> (w::AreaOwner, Option<w::Holder>) {
         }
         _ => (w::AreaOwner::Charter(w::AreaCharter { number: 15 }), w::Holder::Task(w::HolderTask { number })),
     };
-    let standing = matches!(owner, w::AreaOwner::Role(_)) || rng.chance(750);
+    let standing = if let w::AreaOwner::Role(_) = owner { true } else { rng.chance(750) };
     (owner, if standing { Some(holder) } else { None })
 }
 fn random_areas(rng: &mut Rng) -> Option<team::Areas> {
@@ -462,8 +470,8 @@ fn check_areas(facts: &team::Facts, parts: &team::Parts) {
         expected,
         "each area once, in order, then Anything else"
     );
-    let listed: std::collections::BTreeSet<_> = facts.roles.iter().map(|role| role.task).collect();
-    let mut reached = std::collections::BTreeMap::<u64, u32>::new();
+    let listed: alloc::collections::BTreeSet<_> = facts.roles.iter().map(|role| role.task).collect();
+    let mut reached = alloc::collections::BTreeMap::<u64, u32>::new();
     for row in &parts.area_rows {
         let expected = match &row.holder {
             Some(w::Holder::Task(task)) if listed.contains(&task.number) => Some(task.number),
@@ -502,8 +510,8 @@ fn random_sessions(rng: &mut Rng) -> List<team::Session> {
     let mut rows = List::with_capacity(8);
     for _ in 0..rng.between(0, 8) {
         rows.push(team::Session {
-            start: skein_lib::Wall::from_nanos(rng.next_u64()),
-            end: if rng.chance(500) { Some(skein_lib::Wall::from_nanos(rng.next_u64())) } else { None },
+            start: Wall::from_nanos(rng.next_u64()),
+            end: if rng.chance(500) { Some(Wall::from_nanos(rng.next_u64())) } else { None },
             words: if rng.chance(500) { Some(b"Finished words".as_slice().into()) } else { None },
             spent: rng.next_u64(),
         })
@@ -560,7 +568,7 @@ fn random_changes(rng: &mut Rng) -> Option<w::ChangesPanel> {
 fn signed_oracle(changes: Option<&w::ChangesPanel>, party: u64) -> Option<team::Signed> {
     let changes = changes?;
     let in_week = |at| at <= WALL.as_nanos() && WALL.as_nanos() - at <= 7 * DAY;
-    let tasks: std::collections::BTreeSet<_> = changes
+    let tasks: alloc::collections::BTreeSet<_> = changes
         .landed_default
         .iter()
         .filter(|row| in_week(row.at) && row.signed.iter().any(|signer| signer.party == party))

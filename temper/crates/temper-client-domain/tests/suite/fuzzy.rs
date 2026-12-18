@@ -1,4 +1,8 @@
+mod public_address;
+mod rail_and_work;
 mod row_words;
+mod team;
+mod tell_route;
 
 use super::task_output::driver::*;
 use jig_client::contract as c;

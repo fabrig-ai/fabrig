@@ -10,6 +10,7 @@ mod placed_hold_client;
 mod placed_holds;
 mod provider;
 mod reads;
+mod reloads;
 mod requests;
 mod settings;
 mod sign_in;

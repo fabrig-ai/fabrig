@@ -20,6 +20,7 @@ use temper_engine_service_vocabulary::limits::land_bound;
 
 mod accepts;
 mod accounts;
+mod activity;
 mod adoption_rows;
 mod agents;
 mod approval;
@@ -62,6 +63,7 @@ mod open_chats;
 mod owners;
 mod palette;
 mod parts;
+mod person_cards;
 mod persons;
 mod plans;
 mod project_repositories;
@@ -81,6 +83,7 @@ mod status;
 mod steering;
 mod tiers;
 mod ways;
+mod welcome;
 mod withdrawals;
 mod words;
 mod workers;
@@ -131,6 +134,7 @@ pub use temper_engine_domain_forge::{
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
 pub use ways::{WayLine, Ways, WaysPreview, deploy_unread};
+pub use welcome::{welcome_item, welcome_proposal, welcome_reset};
 pub use workers::{HostLine, WorkerLine};
 pub use written::deploy_writing;
 

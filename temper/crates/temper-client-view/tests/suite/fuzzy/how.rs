@@ -1,16 +1,24 @@
 //! Parts follow their facts, drawings keep every stop and columns keep every subject
 //! (temper/docs/design/client/pages/settings.md, 2; temper/docs/design/draft/surfaces.md, 12).
+#![expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    clippy::arithmetic_side_effects,
+    reason = "an ordinary Rust test generates and inspects pages with std collections and iterators"
+)]
 mod landings;
 use skein_lib::{List, Rng};
 use skein_ui::{Builder, Role};
-use std::collections::BTreeSet;
+extern crate alloc;
+use alloc::collections::BTreeSet;
 use temper_client_domain::{
     forge,
     pages::how::{self, Facts, Line, Path, Read},
 };
 use temper_client_protocol_wire::v1 as w;
 use temper_client_view::paths;
-use temper_client_world::fixtures;
+use temper_client_view_kit as fixtures;
 use temper_protocol_reaches::{
     Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERNS, PathSet, SETS, Subject, WORDS_BYTES,
 };
@@ -172,9 +180,9 @@ fn check_drawing(path: &w::BranchPath, bounds: &skein_ui::Limits, seed: u64, ste
         let over = if stop.over.is_empty() {
             String::new()
         } else {
-            format!(" ({})", std::str::from_utf8(&stop.over).expect("small words"))
+            format!(" ({})", core::str::from_utf8(&stop.over).expect("small words"))
         };
-        let expected = format!("{}, {actor}{needed}{over}", std::str::from_utf8(&stop.words).expect("stop words"));
+        let expected = format!("{}, {actor}{needed}{over}", core::str::from_utf8(&stop.words).expect("stop words"));
         assert_eq!(
             *line,
             expected.as_bytes(),
@@ -233,14 +241,13 @@ fn sweep(
 
 #[test]
 fn parts_and_drawing_follow_only_the_current_facts() {
-    let limits = forge::wire_limits(&fixtures::domain_limits().forge).expect("world wire limits");
     let domain = fixtures::domain_limits();
-    let bounds = fixtures::view_bounds(&domain, &fixtures::phrasebooks(&domain)).tree;
+    let limits = forge::wire_limits(&domain.forge).expect("wire limits");
+    let bounds = temper_client_view::Limits::of(&domain, &fixtures::words()).expect("view bounds").tree;
     let mut drawing = landings::Drawing::new();
     let mut combinations = BTreeSet::new();
     let mut lengths = BTreeSet::new();
     for seed in 1..=SEEDS {
-        eprintln!("seed {seed}: replay with sweep({seed})");
         drawing.check(seed, &limits);
         sweep(seed, &limits, &bounds, &mut combinations, &mut lengths);
     }
@@ -417,7 +424,6 @@ fn settings_order(classes: &Classes) -> Vec<Line> {
     lines
 }
 
-#[derive(Default)]
 struct ReachesCoverage {
     decide: BTreeSet<bool>,
     // MustAsk present, Ask present: includes the empty column.
@@ -458,9 +464,8 @@ fn reaches_sweep(seed: u64, coverage: &mut ReachesCoverage) {
 
 #[test]
 fn what_reaches_you_places_each_subject_once() {
-    let mut coverage = ReachesCoverage::default();
+    let mut coverage = ReachesCoverage { decide: BTreeSet::new(), ask: BTreeSet::new() };
     for seed in 1..=SEEDS {
-        eprintln!("seed {seed}: replay with reaches_sweep({seed})");
         reaches_sweep(seed, &mut coverage);
     }
     assert_eq!(coverage.decide, BTreeSet::from([false, true]), "with and without a Decide line");
