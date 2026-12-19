@@ -1,4 +1,4 @@
-//! Forge protocol component (forge/connection.md, sections 2 and 3, and forge/connection-calls.md, section 1, and forge/connection-machines.md, sections 1 and 2).
+//! Forge protocol component.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -6,7 +6,7 @@ mod app;
 pub mod boundary;
 pub mod component;
 mod connection;
-/// Fixtures for the crate's step tests (forge/connection.md, 10).
+/// Fixtures for the crate's step tests.
 #[cfg(test)]
 mod fixtures;
 pub mod grow;

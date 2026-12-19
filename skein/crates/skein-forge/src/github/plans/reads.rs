@@ -1,4 +1,4 @@
-//! The reads whose GitHub requests and documents are complete (forge/github-operations.md, 1.1).
+//! The reads whose GitHub requests and documents are complete.
 use super::{
     Body, Heard, failure,
     plan::{Bounds, Exchange, Step},

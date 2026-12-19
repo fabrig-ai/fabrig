@@ -1,7 +1,7 @@
-//! A merge held by the forge's queue (forge/client-effects.md, 1.7).
+//! A merge held by the forge's queue.
 use super::{Domain, Env, Error, Limits, Outcome, Phase, Queue, Request, State, Time, Writing, api};
 
-/// When the next look at a queued pull request is due (7.7).
+/// When the next look at a queued pull request is due.
 #[derive(Hash, Debug)]
 pub(super) struct Look {
     /// The time the armed look is due: `wait` sets it on every wait.

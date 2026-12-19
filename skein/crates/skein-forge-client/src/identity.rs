@@ -1,4 +1,4 @@
-//! Deployment keys and authenticated forge writers (forge/client.md, section 6).
+//! Deployment keys and authenticated forge writers.
 //!
 //! The client's configuration names the key framing and the writers known
 //! at start; the owner gives others at runtime, and the domain's table holds
@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use skein_forge::api;
 use skein_lib::{List, usize_of};
 
-/// Frame the owner's namespace and opaque effect identity (forge/client-effects.md, 1.1).
+/// Frame the owner's namespace and opaque effect identity.
 #[must_use]
 pub fn effect_key(namespace: &[u8], identity: &[u8], max: u32) -> Option<Box<[u8]>> {
     let total = 3_usize.checked_add(namespace.len())?.checked_add(identity.len())?;
@@ -97,7 +97,7 @@ pub(crate) fn writer(d: &Domain, repo: api::Repository, author: u64) -> bool {
     d.writers.get(&repo.forge) == Some(&author)
 }
 
-/// How a writer given or restored stands against its forge's (7.1).
+/// How a writer given or restored stands against its forge's.
 pub(crate) enum Given {
     New,
     Held,

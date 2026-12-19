@@ -1,9 +1,9 @@
-//! Malformed document fields (skein/docs/design/forge/dialects.md, 1.4).
+//! Malformed document fields.
 use skein_json::tokenizer;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Malformed {
     Json(tokenizer::Error),
-    /// A JSON document past the component's body bound (forge/forgejo.md, 1.3).
+    /// A JSON document past the component's body bound.
     DocumentTooLong {
         limit: u32,
         size: u64,

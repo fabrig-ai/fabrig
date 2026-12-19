@@ -1,4 +1,4 @@
-//! Listed and learned origins for a job log's one redirect (forge/connection-calls.md, 1.5).
+//! Listed and learned origins for a job log's one redirect.
 use super::{Base, Common, Component, GitHubCall, GitHubForge, Side, Waiting, find};
 use crate::{
     Event, Fact, Limits,

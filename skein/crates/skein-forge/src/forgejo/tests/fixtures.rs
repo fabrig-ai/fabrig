@@ -120,7 +120,7 @@ pub const REPO: crate::api::Repository = crate::api::Repository { forge: 1, repo
 
 pub const START_USER: u64 = 7;
 pub const TOKEN: &[u8] = b"secret";
-/// A canned server's positive page cap (forge/dialects.md, section 1.1).
+/// A canned server's positive page cap.
 pub const PAGE_CAP: u32 = 50;
 
 pub fn credential() -> crate::credential::Credential {
@@ -128,7 +128,7 @@ pub fn credential() -> crate::credential::Credential {
 }
 
 pub fn api_settings(cap: u32) -> Document {
-    // Explicit paging uses max_response_items, not the default (forge/forgejo.md, 1.1).
+    // Explicit paging uses max_response_items, not the default.
     const DEFAULT_PAGING_NUM: u32 = 30;
     Document::ApiSettings(crate::forgejo::document::ApiSettings {
         max_response_items: cap,
@@ -163,7 +163,7 @@ use crate::forgejo::plans::{
     tables::Tables,
 };
 use crate::forgejo::request::Method;
-/// The protocol fixtures' small bounds (forge/forgejo.md, section 1.1, and forge/README.md, section 9).
+/// The protocol fixtures' small bounds.
 pub const ROWS: u32 = 8;
 pub const ANSWER_BYTES: u32 = 65_536;
 pub const BODY_BYTES: u32 = 1045;

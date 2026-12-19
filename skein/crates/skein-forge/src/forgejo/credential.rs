@@ -1,4 +1,4 @@
-//! Forgejo's authorization field (forge/forgejo.md, section 1.1, and forge/README.md, section 7).
+//! Forgejo's authorization field.
 use crate::credential::Credential;
 use skein_lib::{Secret, Writer};
 

@@ -1,4 +1,4 @@
-//! Forgejo's owner-provided values and plans (forge/setup/forgejo.md, 1).
+//! Forgejo's owner-provided values and plans.
 mod access;
 mod admin;
 pub mod adopt;
@@ -15,7 +15,7 @@ use crate::plan::{self, Event, Why};
 use alloc::boxed::Box;
 use skein_forge::forgejo::document::{Document, Row};
 
-/// The answers this dialect's plans read (forge/setup/forgejo.md, 1.2).
+/// The answers this dialect's plans read.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum Reply {
     Document(Box<Document>),
@@ -24,7 +24,7 @@ pub(crate) enum Reply {
     Status(u16),
     Down,
 }
-/// A plan's reply, or why it ends at its current stage and subject (4.2).
+/// A plan's reply, or why it ends at its current stage and subject.
 pub(crate) fn reply(event: Event) -> Result<Reply, Why> {
     match event {
         Event::Reply(reply) => match reply {

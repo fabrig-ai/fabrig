@@ -1,4 +1,4 @@
-//! Browser state kept across restarts (testing/fakes/github.md, 1.7).
+//! Browser state kept across restarts.
 use super::{Record, Store};
 use crate::{
     Limits,

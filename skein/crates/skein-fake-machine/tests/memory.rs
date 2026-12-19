@@ -1,4 +1,4 @@
-//! A synced file retains its contents once (testing/simulator.md, 3.3).
+//! A synced file retains its contents once.
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;
 

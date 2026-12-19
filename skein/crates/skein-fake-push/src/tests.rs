@@ -1,4 +1,4 @@
-//! Step checks of testing/fakes/push.md, 3, one fault per request.
+//! Step checks, one fault per request.
 #![expect(clippy::disallowed_types, reason = "tests edit bounded request fixtures")]
 #![expect(clippy::disallowed_methods, reason = "tests inspect and edit bounded request fixtures using ordinary Rust")]
 use crate::{RECEIVED, Request, Script, Service};

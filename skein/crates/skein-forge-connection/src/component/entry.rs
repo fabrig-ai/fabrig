@@ -1,4 +1,4 @@
-//! One configured forge and its dialect's state (skein/docs/design/forge/connection-machines.md, 1.1).
+//! One configured forge and its dialect's state.
 use super::{OwnPlan, Start, github_logs::Origins, initial};
 use crate::{Limits, settings::Forge};
 use alloc::boxed::Box;
@@ -35,7 +35,7 @@ pub(crate) struct GitHubForge {
 }
 
 impl Dialect {
-    /// The forge's own exchange goes with its connection (forge/connection-machines.md, 1.1).
+    /// The forge's own exchange goes with its connection.
     pub(crate) fn forget_exchange(&mut self) {
         match self {
             Self::Forgejo { exchange, .. } => *exchange = crate::connection::forgejo::Exchange::new(),

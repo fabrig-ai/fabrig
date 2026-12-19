@@ -531,7 +531,7 @@ pub fn head_settings(name: &str, tls: bool, agent_bytes: usize) -> Settings {
     settings
 }
 
-// forge/vocabulary.md 1.7 fixed widths, with the fixture's string/body/inner bounds.
+// Fixed widths, with the fixture's string/body/inner bounds.
 pub const ROW_ITEMS: u32 = 2971;
 pub const ROW_REVIEWS: u32 = 1691;
 pub const ROW_STATUSES: u32 = 544;

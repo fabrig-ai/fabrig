@@ -1,4 +1,4 @@
-//! Capacity limits and representability checks (forge/client.md, section 5).
+//! Capacity limits and representability checks.
 //!
 //! The limits bound retained calls, live rows and in-flight writes. This
 //! module retains no state and knows no task policy. `valid` rejects
@@ -38,12 +38,12 @@ pub struct Limits {
     /// How long Forgejo may settle mergeability and a hinted job's CI.
     pub settle: Duration,
     /// How long a repository hears after its last hint, its timed reads
-    /// falling back to this window meanwhile (forge/client.md, 4.1).
+    /// falling back to this window meanwhile.
     /// Zero stretches nothing.
     pub fallback: Duration,
     pub facts: u32,
 }
-/// The settled stop's bound (forge/client-effects.md, 1.8), saturating at the longest span.
+/// The settled stop's bound, saturating at the longest span.
 #[must_use]
 pub fn stop_bound(limits: &Limits) -> Duration {
     limits.lifetime.saturating_add(limits.clock_margin).saturating_mul(2)

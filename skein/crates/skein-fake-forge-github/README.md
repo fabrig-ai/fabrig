@@ -2,7 +2,7 @@
 
 GitHub's protocol layer over `skein-fake-forge-domain`, at the dialect's
 pin. Other REST routes answer `404`; other GraphQL documents answer with
-`errors`. The contract is [fake-forge.md, section 10](../../docs/design/fake-forge.md#10-githubs-layer).
+`errors`.
 
 A shared `Service` owns App authentication, installations, browser pages,
 repository routes and the blob request record. Each bounded `Server`

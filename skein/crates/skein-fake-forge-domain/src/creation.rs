@@ -1,4 +1,4 @@
-//! Repository and contents creation in the shared git store (testing/fakes/forgejo.md, 1).
+//! Repository and contents creation in the shared git store.
 #[path = "copy.rs"]
 pub(crate) mod copy;
 

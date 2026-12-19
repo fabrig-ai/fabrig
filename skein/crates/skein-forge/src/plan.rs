@@ -1,8 +1,8 @@
-//! What a plan's exchange can end in, in both dialects (forge/dialects.md, 1.4).
+//! What a plan's exchange can end in, in both dialects.
 use crate::api;
 
-/// Whether a broken exchange could have reached the server (forge/vocabulary.md, 1.4,
-/// "Unavailable is provable only before the first byte").
+/// Whether a broken exchange could have reached the server:
+/// Unavailable is provable only before the first byte.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Failure {
     /// The server never saw the request: no byte written (a refused connect, a failed

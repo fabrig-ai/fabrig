@@ -1,4 +1,4 @@
-//! Admission and stack bounds for the host (forge/setup/README.md, 4.3).
+//! Admission and stack bounds for the host.
 use super::settings::{self, Kind, Settings, Transport};
 use alloc::boxed::Box;
 use skein_forge::{forgejo::limits as docs, github as dialect};
@@ -7,11 +7,11 @@ use skein_json::{tokenizer, writer};
 pub struct Limits {
     /// The most configured forges, with unique numbers.
     pub forges: u32,
-    /// Run slots, including ended runs whose connections are settling (6.5).
+    /// Run slots, including ended runs whose connections are settling.
     pub runs: u32,
-    /// One-time states retained across all forges, nonzero (forge/setup/github.md, 1.7).
+    /// One-time states retained across all forges, nonzero.
     pub states: u32,
-    /// The longest token or secret item (6.4), at least 64 bytes.
+    /// The longest token or secret item, at least 64 bytes.
     pub token_bytes: u32,
     /// The most bytes of response heads, their framing included.
     pub head_bytes: u32,
@@ -316,7 +316,7 @@ fn header_value(value: &[u8]) -> bool {
 }
 
 // Metadata is retained in full by the dialect; the wanted access must fit
-// without truncating a subscription or a permission name (5.6, step 2).
+// without truncating a subscription or a permission name.
 fn app_metadata(l: &Limits) -> Result<(), Unusable> {
     let inner = u32::try_from(dialect::setup::PERMISSIONS.len().max(dialect::setup::EVENTS.len()))
         .expect("wanted metadata count fits");

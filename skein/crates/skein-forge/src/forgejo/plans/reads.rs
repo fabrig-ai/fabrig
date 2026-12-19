@@ -1,4 +1,4 @@
-//! JSON read states and their running answer bound (skein/docs/design/forge/vocabulary.md, 1.7, skein/docs/design/forge/forgejo-operations.md, 1, skein/docs/design/forge/forgejo.md, 1.4).
+//! JSON read states and their running answer bound.
 use crate::forgejo::plans::{
     Body, Heard,
     plan::{Bounds, Exchange, Step},
@@ -424,10 +424,7 @@ impl Plan {
         clippy::too_many_lines,
         reason = "streaming states validate their decoder-selected row kind and charge it before retaining it"
     )]
-    #[expect(
-        clippy::wildcard_enum_match_arm,
-        reason = "the exchange's decoder picks the kind: forge/dialects.status.md, 1.2"
-    )]
+    #[expect(clippy::wildcard_enum_match_arm, reason = "the exchange's decoder picks the kind")]
     fn row(
         &mut self,
         mut state: State,

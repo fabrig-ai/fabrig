@@ -1578,7 +1578,7 @@ fn an_ended_runs_settling_connection_holds_the_next_send_until_closed() {
     }
     assert_eq!(w.up.pop(), Some(stop(1, 1, Why::Refused(401))));
     assert_eq!(w.io.pop(), Some(skein_io::Request::Close { entity: owner }));
-    // The plans admit the run; its send waits in the transport while the slot is held (4.3).
+    // The plans admit the run; its send waits in the transport while the slot is held.
     w.run(2, 2);
     assert_eq!(w.up.pop(), Some(owner_read(2)));
     w.answer(2, Answer::Read(Some(fixtures::secret(fixtures::ADMIN))));

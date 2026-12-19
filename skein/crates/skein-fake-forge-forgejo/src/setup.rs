@@ -1,5 +1,4 @@
-//! Setup's protocol state, separate from repository permissions
-//! (skein/docs/design/testing/fakes/forgejo.md, section 1).
+//! Setup's protocol state, separate from repository permissions.
 use crate::{Config, Limits, response::Reply};
 use alloc::boxed::Box;
 use skein_forge::forgejo::{

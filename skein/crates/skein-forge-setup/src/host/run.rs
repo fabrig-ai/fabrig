@@ -1,4 +1,4 @@
-//! One bounded plan and its outstanding owner or forge need (6.3).
+//! One bounded plan and its outstanding owner or forge need.
 use super::{
     Answer, Forge, Kind, Need, Plan, Repository,
     states::{Purpose, States},
@@ -212,7 +212,7 @@ impl Run {
                     let Ok(machine) = Convert::new(given, code.expose()) else {
                         return Err(super::about(forge, &plan, Why::Unexpected));
                     };
-                    // The owner answers the browser only after all four Written replies (5.2).
+                    // The owner answers the browser only after all four Written replies.
                     Machine::Convert(machine)
                 }
                 Plan::Paste { app, .. } => {
@@ -331,7 +331,7 @@ impl Run {
         };
         self.step(event, out);
     }
-    /// The transport's final reply to the run's send: it has waited out a forge that was down (4.3).
+    /// The transport's final reply to the run's send: it has waited out a forge that was down.
     pub fn reply(&mut self, reply: Reply, out: &mut Queue<reconcile::Need>) {
         self.answered = true;
         self.send = None;
@@ -346,7 +346,7 @@ impl Run {
     }
 }
 
-/// Selects the whole-run cut before the plan moves into its machine (4.4 and 4.10).
+/// Selects the whole-run cut before the plan moves into its machine.
 pub(crate) fn deadline_why(plan: &Plan) -> Why {
     match plan {
         Plan::Copy { .. } => Why::TimedOut,
@@ -365,7 +365,7 @@ pub(crate) fn deadline_why(plan: &Plan) -> Why {
     }
 }
 
-/// Selects the whole-run deadline before the plan moves into its machine (4.4 and 4.10).
+/// Selects the whole-run deadline before the plan moves into its machine.
 pub(crate) fn deadline(forge: &Forge, plan: &Plan, now: Time) -> Time {
     let times = forge.times();
     let duration = match plan {

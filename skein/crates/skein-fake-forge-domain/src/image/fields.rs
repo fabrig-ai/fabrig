@@ -1,4 +1,4 @@
-//! Field encodings of the lasting domain vocabulary (testing/fakes/forge.md, 2.7).
+//! Field encodings of the lasting domain vocabulary.
 use super::Refusal;
 use super::codec::{self, Sink, bytes, count, duration, flag, optional_time, time, u32, u64};
 use crate::{Limits, actions, api, git, store};

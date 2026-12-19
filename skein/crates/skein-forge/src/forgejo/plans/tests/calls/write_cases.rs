@@ -1,4 +1,4 @@
-//! Literal write exchanges from forge/forgejo-operations.md, section 1.
+//! Literal write exchanges.
 use super::{Answer, BRANCH, Error, HEAD, ISSUE, PULL};
 use crate::api::{self, Write};
 use crate::forgejo::tests::fixtures::Run;
@@ -34,7 +34,7 @@ pub(in super::super) struct WriteCase {
     pub users: &'static [(u64, &'static [u8])],
     pub bodies: &'static [Option<&'static [u8]>],
 }
-// forge/forgejo.md, 1.4: Forgejo's state-edit refusal for a merged pull request.
+// Forgejo's state-edit refusal for a merged pull request.
 const MERGED_REFUSAL: &[u8] = br#"{"message":"cannot change state of this pull request, it was already merged"}"#;
 const CLOSED_ITEM: &[u8] = br#"{"number":7,"state":"closed","pull_request":{"merged":true},"user":{"id":2,"login":"writer"},"labels":[],"updated_at":"1970-01-01T00:00:00Z","title":"t","body":"b"}"#;
 const OPEN_ITEM: &[u8] = br#"{"number":7,"state":"open","user":{"id":2,"login":"writer"},"labels":[],"updated_at":"1970-01-01T00:00:00Z","title":"t","body":"b"}"#;
@@ -321,7 +321,7 @@ pub(super) fn failures() -> [FailureCase; 47] {
     ]
 }
 
-// The three pre-POST stages in forge/forgejo-operations.md 1, counting the request at which the call fails.
+// The three pre-POST stages, counting the request at which the call fails.
 const HEAD_REQUESTS: usize = 1;
 const BASE_REQUESTS: usize = 2;
 const COMPARE_REQUESTS: usize = 3;

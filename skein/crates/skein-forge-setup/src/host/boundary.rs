@@ -1,4 +1,4 @@
-//! The owner's plans, answers and retained items (forge/setup/README.md, 4.3).
+//! The owner's plans, answers and retained items.
 use crate::{
     github::manifest::Target,
     item::Item,
@@ -7,13 +7,13 @@ use crate::{
 use alloc::boxed::Box;
 use core::num::{NonZeroU32, NonZeroU64};
 use skein_lib::{Secret, Token};
-/// An owner-provided file placed only when absent (forge/setup/forgejo.md, 1.9).
+/// An owner-provided file placed only when absent.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct File {
     pub path: Box<[u8]>,
     pub content: Box<[u8]>,
 }
-/// The repository a plan gives the bot access to (forge/setup/forgejo.md, 1.5).
+/// The repository a plan gives the bot access to.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Repository {
     Id(NonZeroU64),
@@ -21,31 +21,31 @@ pub enum Repository {
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Plan {
-    /// The browser page for creating a GitHub App (5.1).
+    /// The browser page for creating a GitHub App.
     Manifest { forge: u16, target: Target },
-    /// Converts a manifest callback, retaining its items before Done (5.2).
+    /// Converts a manifest callback, retaining its items before Done.
     Convert { forge: u16, code: Secret, state: Box<[u8]> },
-    /// Connects or replaces a pasted App while preserving identity (5.8).
+    /// Connects or replaces a pasted App while preserving identity.
     Paste { forge: u16, app: NonZeroU64 },
-    /// The App install link with an Accept-purpose state (5.4 and 5.7).
+    /// The App install link with an Accept-purpose state.
     Install { forge: u16 },
-    /// Verifies and retains an installation (5.4): admitted by the state its
-    /// Install drew (5.7), or, with none, by the owner, for its person's own
+    /// Verifies and retains an installation: admitted by the state its
+    /// Install drew, or, with none, by the owner, for its person's own
     /// act under their sign-in.
     Accept { forge: u16, installation: NonZeroU64, state: Option<Box<[u8]>> },
-    /// Reconcile either kind; GitHub requires an empty adopted set (5.6).
+    /// Reconcile either kind; GitHub requires an empty adopted set.
     Reconcile { forge: u16, adopted: Box<[u64]> },
-    /// A connected Forgejo's two tokens, checked (4.6).
+    /// A connected Forgejo's two tokens, checked.
     Check { forge: u16 },
-    /// The handed admin token, held only until the run ends (4.7).
+    /// The handed admin token, held only until the run ends.
     TakeOver { forge: u16, admin_token: Secret },
-    /// The bot's access to the repository given by id or path (4.5).
+    /// The bot's access to the repository given by id or path.
     Adopt { forge: u16, repository: Repository },
-    /// Makes a first repository, its access and missing files (4.9).
+    /// Makes a first repository, its access and missing files.
     Create { forge: u16, org: Box<[u8]>, repository: Box<[u8]>, files: Box<[File]> },
-    /// Copies a public repository, its access and missing files (4.10).
+    /// Copies a public repository, its access and missing files.
     Copy { forge: u16, org: Box<[u8]>, repository: Box<[u8]>, from: Box<[u8]>, files: Box<[File]> },
-    /// One picker page, from 1 (4.8). Forgejo takes no installation.
+    /// One picker page, from 1. Forgejo takes no installation.
     /// Reads only: the host forwards no Write for it.
     Reachable { forge: u16, installation: Option<u64>, page: NonZeroU32 },
     /// The observed account of Welcome's explicitly named installation, read only.
@@ -127,7 +127,7 @@ pub(super) enum Dialect {
     GitHub,
     Both,
 }
-/// Runtime forge membership (skein/docs/design/forge/setup/README.md, 4.3).
+/// Runtime forge membership.
 #[derive(Clone, Debug)]
 #[cfg_attr(
     not(target_arch = "wasm32"),

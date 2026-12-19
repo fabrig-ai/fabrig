@@ -1,4 +1,4 @@
-//! Installation state kept on the wall clock (testing/fakes/github.md, 1.7).
+//! Installation state kept on the wall clock.
 use super::{Grant, Installation, Installations, Issued, Kind, LOGIN_BYTES, Reach, Scope, TOKEN_BYTES};
 use crate::image::{
     Refusal,

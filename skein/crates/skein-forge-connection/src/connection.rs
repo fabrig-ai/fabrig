@@ -1,4 +1,4 @@
-//! Forge connection (forge/connection.md, section 3, and forge/connection-machines.md, section 2), on skein/docs/design/net/link.md, 3.
+//! Forge connection, on `skein_link`'s transport.
 use alloc::boxed::Box;
 use skein_forge::decode;
 pub(crate) use skein_forge::plan::Failure;
@@ -39,7 +39,7 @@ use conditional::Conditional;
 pub(crate) mod forgejo;
 pub(crate) mod github;
 
-/// One movement of the stack (forge/connection-machines.md, 2.1).
+/// One movement of the stack.
 pub(crate) enum Moved {
     Within,
     Nothing,
@@ -76,13 +76,13 @@ struct JsonBody {
     below: bool,
     ended: bool,
 }
-/// Whether a connection still belongs to a configured forge (skein/docs/design/forge/connection.md, 3.1).
+/// Whether a connection still belongs to a configured forge.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Membership {
     Configured,
     Removed,
 }
-/// Whose a connection is (forge/connection-machines.md, 1.2).
+/// Whose a connection is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Use {
     /// The calls' pool.
@@ -92,7 +92,7 @@ pub(crate) enum Use {
     /// A GitHub forge's own connection, outside the calls' count.
     Reserved,
 }
-/// A connection's phases hold their exchange (skein/docs/design/forge/connection-machines.md, 2.1).
+/// A connection's phases hold their exchange.
 enum State {
     // Redirect draining survives its ending.
     Closed { closing: bool, ended: Option<Ended>, draining: bool },
@@ -683,8 +683,7 @@ impl Connection {
             Receiving::Tail { remaining, .. } => (env.limits.chunk, *remaining),
             Receiving::Json | Receiving::Empty => return,
         };
-        // Unsized raw bodies take what has arrived within their retention room
-        // (skein/docs/design/forge/connection.md, 3.2).
+        // Unsized raw bodies take what has arrived within their retention room.
         let read = match remaining {
             Some(left) => Read::Fill(room.min(u32::try_from(left).unwrap_or(u32::MAX)).max(1)),
             None => Read::Arrived { max: room.max(1) },

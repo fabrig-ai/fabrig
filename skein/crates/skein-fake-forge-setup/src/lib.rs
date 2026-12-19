@@ -1,5 +1,5 @@
 //! A fake setup host: `skein-forge-setup`'s host protocol without HTTP, playing GitHub's plans in
-//! memory over the fake forge's Apps (skein/docs/design/forge/setup/github.md, 1).
+//! memory over the fake forge's Apps.
 //!
 //! The real plan machines run as they are. Each send they make is answered from the domain's Apps
 //! and installations; each item read and write goes up as a need for the owner, as the real host

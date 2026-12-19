@@ -1,4 +1,4 @@
-//! Transient read projections, never write state (testing/fakes/forge.md, 2.3–2.4).
+//! Transient read projections, never write state.
 
 use skein_lib::{Env, Id, Time};
 

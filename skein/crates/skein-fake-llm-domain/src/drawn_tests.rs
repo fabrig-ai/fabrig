@@ -1,4 +1,4 @@
-//! Named draws and answer capture (skein/docs/design/testing/fakes/drawn-agent.md, 3–4).
+//! Named draws and answer capture.
 use alloc::boxed::Box;
 
 use skein_lib::{Duration, Env, List, Queue, ReplyTo, Time, Token, Wall, bytes::copy_of};

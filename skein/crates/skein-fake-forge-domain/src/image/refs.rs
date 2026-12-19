@@ -1,4 +1,4 @@
-//! Full refs and commit dates in the fake forge's image (skein/docs/design/testing/fakes/forge.md, 2.7).
+//! Full refs and commit dates in the fake forge's image.
 use super::{
     Refusal,
     codec::{Sink, bytes, count, require, u64},

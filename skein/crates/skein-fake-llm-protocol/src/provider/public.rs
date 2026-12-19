@@ -1,4 +1,4 @@
-//! Public Responses request rules (testing/fakes/llm.md, 3.1; llm/wire.md, 1.8).
+//! Public Responses request rules.
 use crate::documents::Error;
 use skein_json::{Document, Kind};
 

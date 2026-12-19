@@ -1,4 +1,4 @@
-//! Actions runs and jobs retained separately for commit CI and dispatches (testing/fakes/forge.md, 2.3).
+//! Actions runs and jobs retained separately for commit CI and dispatches.
 use crate::api::{Answer, Check, Cue, Error, JobRef, What};
 use crate::domain::Domain;
 use crate::store::Repository;
@@ -24,13 +24,13 @@ pub enum Conclusion {
     Cancelled,
 }
 
-/// Why a pending job has not started (forge/job-state.md, 5).
+/// Why a pending job has not started.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum JobWait {
     Runner,
     Needs,
 }
-/// A run's identity and current outcome (forge/forgejo-operations.md, 1).
+/// A run's identity and current outcome.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Run {
     pub id: u64,

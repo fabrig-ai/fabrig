@@ -1,4 +1,4 @@
-//! The plans apart from their transport (skein/docs/design/forge/setup/README.md, 4.3): a run's admission,
+//! The plans apart from their transport: a run's admission,
 //! deadline, states, draws and items. Each send goes up as a value and its reply comes down as one.
 use super::{
     Event, Kind, Limits, Plan, Request, Settings, Unusable, about, bounds, configured, limits, run::Run, states,
@@ -17,10 +17,10 @@ pub struct Outgoing {
     pub call: Call,
     /// Its credential.
     pub auth: Auth,
-    /// A GitHub picker's welcome proof is asked for (`github.md`, 1.9).
+    /// A GitHub picker's welcome proof is asked for.
     pub welcome: bool,
     /// The run has had no answer yet: the transport waits out a forge that is down or answers 5xx
-    /// (`forgejo.md`, 1.4) rather than replying.
+    /// rather than replying.
     pub retry: bool,
 }
 
@@ -32,7 +32,7 @@ pub enum Out {
     Cancel { run: Token },
 }
 
-/// A service's setup plans without their transport: one writing run and one Reachable per forge (6.3).
+/// A service's setup plans without their transport: one writing run and one Reachable per forge.
 pub struct Runs {
     pub(super) settings: Settings,
     pub(super) crypto: CryptoRng,
@@ -44,7 +44,7 @@ pub struct Runs {
     closing: bool,
 }
 impl Runs {
-    /// Checks the limits and settings as the host does (4.1).
+    /// Checks the limits and settings as the host does.
     pub fn new(limits: &Limits, settings: Settings, crypto: CryptoRng) -> Result<Self, Unusable> {
         limits::check(limits, &settings)?;
         Ok(Self::checked(limits, settings, crypto))
@@ -113,7 +113,7 @@ impl Runs {
         }
         self.drive(env, up);
     }
-    /// A forge's words for a run's refused send, said before the stop they lead to (4.3).
+    /// A forge's words for a run's refused send, said before the stop they lead to.
     pub fn said(&mut self, run: Token, words: Box<[u8]>, up: &mut Queue<Out>) {
         if let Some(live) = self.live.get(&run)
             && live.send.is_some()
@@ -193,7 +193,7 @@ impl Runs {
             },
         }
     }
-    /// Removes only this forge's work and callback authority (4.3).
+    /// Removes only this forge's work and callback authority.
     fn remove(&mut self, forge: u16, up: &mut Queue<Out>) {
         self.closing_tokens.clear();
         for (token, run) in &self.live {
@@ -216,7 +216,7 @@ impl Runs {
             }
         }
     }
-    /// Ends every run unheard (6.3).
+    /// Ends every run unheard.
     fn close(&mut self, up: &mut Queue<Out>) {
         self.closing = true;
         self.states.clear();
@@ -283,14 +283,14 @@ impl Runs {
         cut(token, run, why, up, &mut self.plan_out);
     }
 }
-/// Ends a run at once with the given why, its send cancelled and its stop pending (6.3).
+/// Ends a run at once with the given why, its send cancelled and its stop pending.
 fn cut(token: Token, run: &mut Run, why: Why, up: &mut Queue<Out>, out: &mut Queue<reconcile::Need>) {
     if run.send.is_some() {
         up.push(Out::Cancel { run: token });
     }
     run.halt(why, out);
 }
-/// A removed or aborted run says the end it held, or else the stop of its halt (4.3).
+/// A removed or aborted run says the end it held, or else the stop of its halt.
 fn end(token: Token, mut run: Run, up: &mut Queue<Out>, out: &mut Queue<reconcile::Need>) {
     match &run.pending {
         Some(reconcile::Need::Done(_) | reconcile::Need::Stop(_)) => {}

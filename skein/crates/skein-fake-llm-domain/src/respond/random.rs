@@ -1,5 +1,4 @@
-//! Random calls keep their tool, body and slot picks until the whole batch fits
-//! (skein/docs/design/testing/fakes/drawn-agent.md, 2).
+//! Random calls keep their tool, body and slot picks until the whole batch fits.
 
 use alloc::boxed::Box;
 use skein_lib::{List, Rng, len_u64, usize_of};

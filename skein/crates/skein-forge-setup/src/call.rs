@@ -1,4 +1,4 @@
-//! A send's dialect and credential (forge/setup/forgejo.md, 1.2).
+//! A send's dialect and credential.
 use skein_forge::{forgejo, github};
 use skein_lib::Secret;
 
@@ -19,7 +19,7 @@ impl From<github::request::Request> for Call {
     }
 }
 
-/// How a `Send` is authorised; secrets' `Debug` shows their length only (4.2).
+/// How a `Send` is authorised; secrets' `Debug` shows their length only.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Auth {
     /// `Authorization: token <value>`: a Forgejo token.

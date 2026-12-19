@@ -1,4 +1,4 @@
-//! A named artifact, its run commit, and one bounded ZIP (forge/forgejo-operations.md, 1).
+//! A named artifact, its run commit, and one bounded ZIP.
 use super::{
     Body, Heard,
     plan::{Bounds, Step},
@@ -65,7 +65,7 @@ impl Plan {
     #[expect(
         clippy::wildcard_enum_match_arm,
         clippy::manual_let_else,
-        reason = "the exchange's decoder picks the kind: forge/dialects.status.md, 1.2"
+        reason = "the exchange's decoder picks the kind"
     )]
     fn received(&mut self, row: d::Row, bounds: Bounds) -> Result<(), api::Error> {
         let value = match row {

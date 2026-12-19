@@ -1,4 +1,4 @@
-//! Faults in the forge's own words (testing/fakes/forge.md, 2.4).
+//! Faults in the forge's own words.
 
 use alloc::boxed::Box;
 use skein_lib::bytes::copy_of;

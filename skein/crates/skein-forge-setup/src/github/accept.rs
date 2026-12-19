@@ -1,4 +1,4 @@
-//! Verify one installation before retaining its id (forge/setup/github.md, 1.4).
+//! Verify one installation before retaining its id.
 use super::{
     app,
     given::{self, Given, Refused},
@@ -24,7 +24,7 @@ enum Phase {
     Written,
     Ended,
 }
-/// The host admits and takes the state before this machine begins (5.7).
+/// The host admits and takes the state before this machine begins.
 #[derive(Debug)]
 pub struct Accept {
     forge: u16,

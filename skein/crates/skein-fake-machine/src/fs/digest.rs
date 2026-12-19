@@ -1,7 +1,7 @@
 use super::Machine;
 
 impl Machine {
-    /// A digest of every field of the fake filesystem (testing/service-tiers.md, 1).
+    /// A digest of every field of the fake filesystem.
     #[must_use]
     pub fn state_digest(&self) -> [u8; 32] {
         skein_lib::state_digest(self)

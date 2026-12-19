@@ -1,4 +1,4 @@
-//! Linked slot draws and line-ended captures (skein/docs/design/testing/fakes/drawn-agent.md, 2).
+//! Linked slot draws and line-ended captures.
 
 use super::{
     CONFIG, Domain, Slot, arguments, call, copy_of, history, menu, no_scripts, query, refused, slot, text, user,
@@ -119,7 +119,7 @@ fn empty_after_ends_at_line_feed_or_part_end() {
 
 #[test]
 fn line_ended_values_stop_at_the_256_byte_limit() {
-    const MAX_VALUE: usize = 256; // drawn-agent.md, 2
+    const MAX_VALUE: usize = 256;
     let slot = slot(b"message", b"Sent message ", b"", b"missing");
     let prefix = slot.before.clone();
     let menu = menu(b"{{message}}", Box::new([slot]));

@@ -1,4 +1,4 @@
-//! One call's exchanges and its single terminal answer (forge/vocabulary.md, 1.2).
+//! One call's exchanges and its single terminal answer.
 use super::{Heard, reads, tables::Tables, writes};
 use crate::{api, github::request};
 use alloc::boxed::Box;

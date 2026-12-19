@@ -1,4 +1,4 @@
-//! The App's delivery log values (forge/github.md, 9.3).
+//! The App's delivery log values.
 use crate::api;
 use alloc::boxed::Box;
 use skein_lib::Wall;
@@ -21,7 +21,7 @@ pub struct Row {
 }
 
 /// Which work a log row asks the puller to consider.
-/// `Repositories` carries no installation: the log row has none (9.3),
+/// `Repositories` carries no installation: the log row has none,
 /// so its installation comes from reading the delivery whole.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Kind {
