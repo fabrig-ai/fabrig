@@ -44,7 +44,8 @@ fn start(repository: &Repository, revision: Option<Stored>) -> Domain {
 fn repositories_name_the_forge_host_the_owner_and_name_and_the_landing_branch_of_their_project() {
     let repository = owned_repository();
     let forge = start(&repository, None);
-    let [identity] = repositories(&forge, repository.project).into_vec().try_into().expect("one repository");
+    let identities = repositories(&forge, repository.project);
+    let [identity] = &*identities else { panic!("one repository, found {}", identities.len()) };
     assert_eq!(identity.host.as_ref(), repository.host.as_ref());
     assert_eq!((identity.owner.as_ref(), identity.name.as_ref()), (b"owner".as_slice(), b"repo".as_slice()));
     assert_eq!(identity.landing.as_ref(), b"main");
