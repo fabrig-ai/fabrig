@@ -324,6 +324,11 @@ real-hearth = [
     "hearth-builder-world",
 ]
 
+restarts-temper = [
+    "temper-engine-forge-world",
+    "temper-system-world",
+]
+
 worlds-jig = [
     "jig-core-world",
 ]
@@ -382,5 +387,6 @@ real-smith = [
     { package = "smith-fake-claude", bin = "fake-claude" },
 ]
 real-temper = []
+restarts-temper = []
 worlds-jig = []
 worlds-temper = []
