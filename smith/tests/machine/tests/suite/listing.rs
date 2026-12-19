@@ -1,6 +1,5 @@
 //! Observed rg selection for listings and searches, and public tree-listing entry points.
 //! The fixtures keep file selection in rg and tree construction in the machine.
-//! Contract: smith/docs/design/domain/tools.md, sections 3 and 5.
 
 use skein_io::kernel;
 use skein_lib::{Env, Queue, Time, Token, Wall};

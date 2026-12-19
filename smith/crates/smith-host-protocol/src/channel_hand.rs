@@ -1,5 +1,4 @@
-//! Checked delivery evidence and list failures that have no structural channel map
-//! (smith/docs/design/protocol/channel.md, sections 3–5; protocol/host.md, section 2).
+//! Checked delivery evidence and list failures that have no structural channel map.
 use crate::generated::channel;
 use alloc::boxed::Box;
 use skein_codec::Reason;

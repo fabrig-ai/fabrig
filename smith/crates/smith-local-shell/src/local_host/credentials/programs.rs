@@ -1,4 +1,4 @@
-//! Transfer program bindings after memory admission (shell/credentials.md, section 1).
+//! Transfer program bindings after memory admission.
 use crate::credentials::{Location, Source, program_source};
 use skein_io::kernel::Fd;
 use skein_lib::List;

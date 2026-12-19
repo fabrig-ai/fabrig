@@ -1,6 +1,6 @@
 //! The framed agent's lost host and the run's one cancellation grace.
 //! The first loss withdraws the channel and cancels the run; no peer can
-//! extend the grace. Contract: smith/docs/design/domain/host.md, section 4.
+//! extend the grace.
 
 use super::{Failure, Frame, Stages, Teardown, admission, teardown};
 use alloc::boxed::Box;
@@ -31,7 +31,7 @@ impl Host {
     }
 }
 
-/// The host is gone: start cancel, grace, drop (domain/host.md, section 4).
+/// The host is gone: start cancel, grace, drop.
 /// A later loss keeps the first failure.
 pub(super) fn host_lost(service: &mut Stages, failure: Failure) {
     if service.host.gone() {

@@ -1,4 +1,4 @@
-//! Durable credit for interleaved parts and turns (smith/docs/design/domain/turn-parts.md, section 3).
+//! Durable credit for interleaved parts and turns.
 //! Pending records retain their bodies until the host has room. Acknowledgements
 //! release their own prefix; the answer follows every pending record. A lost
 //! channel discards its unsent records and lets the runtime take the answer.

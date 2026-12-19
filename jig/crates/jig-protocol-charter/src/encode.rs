@@ -1,5 +1,4 @@
-//! Write the Smith charter codec from the shared charter
-//! (smith's `protocol/charter.md`, section 5).
+//! Write the Smith charter codec from the shared charter.
 //! The configured endpoint table supplies names; the charter keeps numbers.
 
 use crate::generated::charter as mapped;

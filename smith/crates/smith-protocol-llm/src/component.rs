@@ -6,7 +6,6 @@
 //! acquisition, or provider wire grammar. `from_domain`, `from_below`, `fire`
 //! and `reclaim` route one bounded pass; `close` ends the retained pool.
 //! Accepted calls have one typed terminal.
-//! Contract: protocol/llm.md, sections 1, 6 to 10.
 
 use alloc::boxed::Box;
 use core::fmt;
@@ -240,7 +239,7 @@ pub fn component_valid(limits: &ComponentLimits, endpoints: &Endpoints) -> bool 
 }
 
 impl Component {
-    /// Keeps rendered bodies for the owner (smith/docs/design/protocol/agent.status.md).
+    /// Keeps rendered bodies for the owner.
     pub fn keep_bodies(&mut self) {
         self.connection.keep_bodies();
     }

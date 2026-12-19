@@ -1,4 +1,4 @@
-//! The run's retained write holder (smith/docs/design/domain/run.md, section 5.3, and smith/docs/design/domain/run-delivery.md, section 1.1).
+//! The run's retained write holder.
 //! It follows from the existing call schedule: acquisition asserts the
 //! schedule, never waits, and the call's terminal releases it. It knows no
 //! paths or locks. A later document changes who may hold it (section 15).

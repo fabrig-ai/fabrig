@@ -57,7 +57,7 @@ pub(super) fn derive_limits() -> agent::Limits {
     let profile = profile();
     let configuration = declarations(0);
     let mut limits = agent::profile::derive(&profile, &configuration).expect("tiny profile derives");
-    // Worlds may lower or specialize a derived limit (smith/docs/design/protocol/limits.md, section 2.2).
+    // Worlds may lower or specialize a derived limit.
     limits.domain.run.models = 2;
     limits.domain.configured_endpoint_bytes = 4096;
     limits.llm.connection.endpoints = 1;

@@ -1,4 +1,4 @@
-//! Cross-agent summary basis (../../../docs/design/benchmarks/results.md, section 2).
+//! Cross-agent summary basis.
 
 use super::recorded_result;
 

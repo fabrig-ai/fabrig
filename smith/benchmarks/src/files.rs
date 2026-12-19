@@ -1,5 +1,5 @@
 //! The harness's filesystem face: native calls in a run, a laid tree in a step
-//! test (smith/docs/design/benchmarks/README.md, 13). It keeps no paths or
+//! test. It keeps no paths or
 //! contents; callers decide what to admit, bound, sort and publish.
 
 use std::fs;

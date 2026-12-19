@@ -1,7 +1,7 @@
 //! Admission limits and checked capacities. This module retains no runtime state.
 //! `valid` checks limit compatibility and representable capacities, without knowing live ownership.
 //!
-//! Contract: smith/docs/design/domain/tools.md, section 4; skein/docs/foundation/programming-model.md, sections 4.4, 4.5 and 6.3.
+//! Contract: skein/docs/foundation/programming-model.md, sections 4.4, 4.5 and 6.3.
 
 use skein_lib::Duration;
 
@@ -191,7 +191,6 @@ impl Field {
 }
 
 /// Derive this layer from declarations, refusing checked arithmetic overflow.
-/// Contract: smith/docs/design/protocol/limits.md, section 2, and smith/docs/design/protocol/limits-derivation.md, section 1.
 pub fn derive(inputs: &Derivation) -> Result<Limits, Field> {
     if inputs.conversations == 0 {
         return Err(Field::Kits);

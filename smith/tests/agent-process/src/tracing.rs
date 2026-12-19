@@ -1,6 +1,6 @@
 //! Output-pressure interposition around the shipped agent and diagnostic bridge.
 //! It retains only kernel completions and observations; startup records, roots,
-//! deadlines and settlement belong to `Agent` (smith/docs/design/testing.md, 4).
+//! deadlines and settlement belong to `Agent`.
 
 use skein_io::kernel::{self, Complete, Submit};
 use skein_lib::{List, Queue, Time, Wall};

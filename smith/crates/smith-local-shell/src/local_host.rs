@@ -1,4 +1,4 @@
-//! Shared local shell pass (protocol/host.md, sections 5.3–5.6). It keeps
+//! Shared local shell pass. It keeps
 //! chat and token file owners, the terminal writer, and kernel routing. It
 //! knows no simulator or workspace state. `Local::within_memory` takes all directories
 //! and terminal descriptors; `Host::iterate` performs the service and shell
@@ -138,7 +138,6 @@ impl Local {
     }
 
     /// Configure the shell and its selected front before stream adoption.
-    /// Contract: protocol/limits.md, section 4.
     pub fn within_memory(
         config: service::Config,
         lower: Option<agent::Config>,
@@ -821,8 +820,7 @@ impl Host for Local {
         }
         self.writer_up();
         service::iterate(&mut self.service, now, wall);
-        // Each destination given up is named once, with why (protocol/events.md,
-        // section 5.2); the agent shell prints the same line.
+        // Each destination given up is named once, with why; the agent shell prints the same line.
         while let Some(given_up) = self.service.pop_given_up() {
             drop(writeln!(self.errors, "smith: {}", smith_agent_shell::given_up_line(given_up)));
         }

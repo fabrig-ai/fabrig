@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn each_ending_answers_as_hosts_md_says() {
+fn each_child_ending_answers_its_check_or_failure() {
     let detail = b"stderr only";
     for ask in [SourceAsk::Check, SourceAsk::SignOut] {
         for (ended, reason) in [

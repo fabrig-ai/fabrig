@@ -1,4 +1,4 @@
-//! Program fault sweeps (`smith/docs/design/faults.md`, 3 and 5).
+//! Program fault sweeps.
 
 use skein_world::{
     streams::{Stream, Streams},

@@ -1,8 +1,7 @@
 //! Summaries keep every terminal, observation count and explicit measurement gap.
 //! `summarise` reads only versioned attempt results, samples audits with its seed
 //! and compares like task inputs; `baseline` freezes one configuration and tier.
-//! Drift asks for another comparison, never declares a regression
-//! (../../docs/design/benchmarks/README.md, section 5.4, and ../../docs/design/benchmarks/results.md, sections 1 and 2).
+//! Drift asks for another comparison, never declares a regression.
 
 mod compare;
 

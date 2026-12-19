@@ -1,4 +1,4 @@
-//! Provider-to-machine job stories (smith/docs/design/domain/session-world.md).
+//! Provider-to-machine job stories.
 
 use skein_fake_llm_domain::api::{Line, Script, Turn};
 use skein_lib::{Duration, Time};

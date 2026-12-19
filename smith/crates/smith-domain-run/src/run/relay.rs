@@ -1,6 +1,6 @@
 //! One host relay from admission through retries to its terminal.
 //! State retains the immutable call name, input, deadline and uncertainty; it knows
-//! no host policy. Contract: smith/docs/design/domain/run.md, section 5.2.
+//! no host policy.
 
 use alloc::boxed::Box;
 use core::mem;

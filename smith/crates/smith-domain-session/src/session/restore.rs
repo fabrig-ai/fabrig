@@ -1,5 +1,4 @@
 //! Validation and restoration of concrete transcripts. This module knows no live peer identity; restore checks the bounded history before opening a kit.
-//! Contract: smith/docs/design/domain/session.md, sections 3, 4 and 6.
 
 use super::{
     Block, Box, Conversation, Decoded, Limits, List, Message, Returned, Role, compaction, content_cost, len, mem,

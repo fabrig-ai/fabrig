@@ -1,5 +1,4 @@
 //! Open provider failures at the real client/session boundary.
-//! Contract: temper/docs/design/draft/failure-worlds.md, sections 3.3 and 7.
 use skein_fake_llm_domain::api::{Cut, Line, Strike};
 use skein_lib::Duration;
 use smith_domain::{llm, run, tools};

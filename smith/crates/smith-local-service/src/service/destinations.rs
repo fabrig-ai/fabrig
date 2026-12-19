@@ -1,5 +1,5 @@
 //! Product destinations belong to the chosen process's producer, never its child.
-//! Adoption retains only IO tokens; startup follows adoption (protocol/events.md, sections 2 and 5.2).
+//! Adoption retains only IO tokens; startup follows adoption.
 use super::Service;
 use skein_io::kernel;
 use skein_lib::Time;

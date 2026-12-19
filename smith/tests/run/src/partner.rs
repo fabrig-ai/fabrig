@@ -1,5 +1,4 @@
-//! Contracts: smith/docs/design/domain/run.md, 12;
-//! skein/docs/foundation/testing-strategy.md, 2.2.
+//! Contract: skein/docs/foundation/testing-strategy.md, 2.2.
 
 //! A scripted conversation partner: what the run's conversations would be,
 //! the session child domain and the LLM behind it, played from a seed.

@@ -1,6 +1,5 @@
-//! Accepted names, the sent prefix, the read fence and one unread report
-//! (domain/host.md, sections 4 and 9.1). Both agent kinds call admission,
-//! sending, fence and terminal reporting. This state knows no message text,
+//! Accepted names, the sent prefix, the read fence and one unread report.
+//! Both agent kinds call admission, sending, fence and terminal reporting. This state knows no message text,
 //! process, provider or host policy.
 
 use alloc::boxed::Box;

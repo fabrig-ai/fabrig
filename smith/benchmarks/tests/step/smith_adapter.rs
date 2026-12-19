@@ -1,4 +1,4 @@
-//! Replaying controls (smith/docs/design/testing-tiers.md).
+//! Replaying controls.
 
 use crate::common;
 use rendering::{Fixture, LOGIN, authored_task, probe_directory, read_probe};

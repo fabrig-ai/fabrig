@@ -1,4 +1,4 @@
-//! Display-free copies for resume (smith/docs/design/protocol/transcript.md, section 4).
+//! Display-free copies for resume.
 //! This codec helper keeps no state and knows no endpoints or storage policy.
 
 #![cfg_attr(not(test), no_std)]

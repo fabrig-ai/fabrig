@@ -1,5 +1,4 @@
-//! Host's agent channel opening, Start and final answer (protocol/channel.md, sections 2, 3 and 5;
-//! domain/host.md, section 3).
+//! Host's agent channel opening, Start and final answer.
 //!
 //! The component keeps Skein's framed channel, its run phase, transcript
 //! position and configured endpoint names. It never decides host policy or
@@ -28,7 +27,7 @@ extern crate alloc;
 mod generated {
     #[expect(
         clippy::trivially_copy_pass_by_ref,
-        reason = "generated to-record functions uniformly borrow input (skein/docs/design/data/codec/maps.md, 4.1)"
+        reason = "generated to-record functions uniformly borrow input"
     )]
     pub mod channel {
         include!("generated/channel.rs");

@@ -1,4 +1,4 @@
-//! The agent capability's parent face (domain/host.md, sections 2, 3 and 9).
+//! The agent capability's parent face.
 //! This stateless vocabulary owns commands and notices, without process
 //! mechanics. A parent sends Spawn and receives Gone after retained rights
 //! settle; Started binds an agent independently of Admitted.

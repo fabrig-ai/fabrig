@@ -1,5 +1,5 @@
 //! Limit validity for local policy and its selected child agent
-//! (domain/host.md, sections 6 and 8; programming-model.md, section 6.3).
+//! (programming-model.md, section 6.3).
 //! Keeps only receiving limits, never chat state or lower IO. `valid` checks
 //! notice and inbox bounds; `AgentLimits::inline` derives the single child.
 
@@ -74,7 +74,7 @@ impl AgentLimits {
     }
 }
 
-/// Largest terminal line that fits the run's rendered message bound (domain/host.md, section 8).
+/// Largest terminal line that fits the run's rendered message bound.
 #[must_use]
 pub fn max_line_bytes(message_bytes: u32) -> Option<u32> {
     let label_bytes = u32::try_from(crate::person::LABEL.len()).ok()?;

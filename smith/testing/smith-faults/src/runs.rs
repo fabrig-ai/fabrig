@@ -1,4 +1,4 @@
-//! Recorded observations and the retry/end table (`smith/docs/design/faults.md`, 4).
+//! Recorded observations and the retry/end table.
 
 use std::collections::BTreeMap;
 

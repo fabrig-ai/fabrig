@@ -1,5 +1,4 @@
-//! Cross-process bounds from the agent's own limits (smith/docs/design/protocol/limits.md,
-//! section 4). These pure queries know no run, provider activity or host policy.
+//! Cross-process bounds from the agent's own limits. These pure queries know no run, provider activity or host policy.
 use crate::Limits;
 use skein_lib::Duration;
 
@@ -24,7 +23,7 @@ pub fn teardown_bound(limits: &Limits) -> Option<Duration> {
 }
 
 /// The most an agent takes to exit once its host is gone: the link's
-/// cancel grace plus its exit grace (smith/docs/design/protocol/limits.md, section 7).
+/// cancel grace plus its exit grace.
 /// `None` when the sum overflows.
 #[must_use]
 pub fn orphan_exit(host: &smith_host_domain::Limits) -> Option<Duration> {

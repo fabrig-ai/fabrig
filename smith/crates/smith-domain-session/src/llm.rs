@@ -9,7 +9,7 @@
 //! parses: it keeps a call's input as the bytes the LLM wrote, to send back
 //! verbatim, beside what was decoded from it.
 //!
-//! Contract: smith/docs/design/domain/session.md, section 4; skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
+//! Contract: skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
 
 use alloc::boxed::Box;
 
@@ -117,7 +117,7 @@ mod tests;
 /// A tool call, as the protocol layer decoded it.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Decoded {
-    /// A program-owned built-in call; the program reports its result later (smith/docs/design/protocol/programs-claude-code.md, 1.3–1.5).
+    /// A program-owned built-in call; the program reports its result later.
     Builtin { effect: tools::Effect },
     /// A call to one of the tools the session owns.
     Owned { call: tools::Call },
@@ -176,7 +176,7 @@ pub enum Returned {
     Withdrawn,
 }
 
-/// Why a concrete tool call ran nothing (smith/docs/design/domain/session.md, section 5).
+/// Why a concrete tool call ran nothing.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum NotRun {
     /// A previous failed call stopped this completion's remaining changes.
@@ -249,14 +249,14 @@ pub struct Message {
 }
 
 /// The opener's run identity and conversation ordinal, retained across windows
-/// and resumes (smith/docs/design/domain/session.md, section 2).
+/// and resumes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Affinity {
     pub key: [u8; 16],
     pub thread: u32,
 }
 
-/// Why the session asks for a completion (smith/docs/design/domain/session-context.md, section 1.2).
+/// Why the session asks for a completion.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Purpose {
     /// An ordinary completion, guarded when its window has a reported last prompt.
@@ -265,7 +265,7 @@ pub enum Purpose {
     Compaction { room: u64 },
 }
 
-/// What the protocol layer checks before an ordinary request (smith/docs/design/domain/session-context.md, section 1.1).
+/// What the protocol layer checks before an ordinary request.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Guard {
     /// The conversation's line, in tokens.
@@ -345,7 +345,7 @@ impl Prompt {
     }
 }
 
-/// The session's name for a pending completion (smith/docs/design/domain/session.md, sections 3–4).
+/// The session's name for a pending completion.
 /// Retries keep the sequence and advance only the retry; accepted completions
 /// advance the transcript sequence before another completion begins.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -465,7 +465,7 @@ pub enum Stop {
     Refusal,
 }
 
-/// Raw provider counts (smith/docs/design/domain/session.md, section 6); absence stays distinct
+/// Raw provider counts; absence stays distinct
 /// from reported zero in facts and concrete history. Reasoning is within output.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Usage {
@@ -510,8 +510,7 @@ pub enum Evidence {
     Response { status: Option<u16> },
 }
 
-/// The protocol's elapsed call phase, carried losslessly in timeout terminals
-/// (smith/docs/design/protocol/llm.md, sections 6 and 10).
+/// The protocol's elapsed call phase, carried losslessly in timeout terminals.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum CompletionPhase {
     /// The connection's socket admission deadline.
@@ -526,7 +525,7 @@ pub enum CompletionPhase {
     Whole,
 }
 
-/// Bounded provider evidence, kept outside history and content-free facts (smith/docs/design/domain/session.md, section 4).
+/// Bounded provider evidence, kept outside history and content-free facts.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Report {
     /// HTTP status reported apart from transport evidence, such as a program result's status.
@@ -537,7 +536,7 @@ pub struct Report {
 }
 
 impl Report {
-    /// Three provider fields, each at the vocabulary's 128-byte bound (smith/docs/design/protocol/limits.md, 2.4).
+    /// Three provider fields, each at the vocabulary's 128-byte bound.
     pub const BYTES: u64 = 3 * 128;
 
     /// No provider evidence was supplied.

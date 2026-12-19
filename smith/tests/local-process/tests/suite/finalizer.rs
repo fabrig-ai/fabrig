@@ -1,4 +1,4 @@
-//! `smith exec`'s output and private chat through the shipped Local (smith/docs/design/shell/commands.md, 2–3).
+//! `smith exec`'s output and private chat through the shipped Local.
 use skein_fake_machine::Is;
 use skein_io::kernel::Exit;
 use smith_events::{Event, Status};

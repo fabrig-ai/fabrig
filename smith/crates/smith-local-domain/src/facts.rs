@@ -1,4 +1,4 @@
-//! Content-free observations of the local host (domain/host.md, section 9).
+//! Content-free observations of the local host.
 
 use skein_lib::Token;
 use smith_domain::run::CallName;

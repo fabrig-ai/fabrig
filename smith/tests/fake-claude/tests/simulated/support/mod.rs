@@ -1,5 +1,4 @@
-//! A parent invoking the sign-in fake through pipes in a simulated world
-//! (smith/docs/design/protocol/programs.md, section 8; smith/docs/design/testing.md, section 4).
+//! A parent invoking the sign-in fake through pipes in a simulated world.
 
 pub mod print;
 pub mod relay;

@@ -1,5 +1,5 @@
 //! Opening the host and agent halves over in-memory pipes and a socket-like
-//! stream (protocol/channel.md, sections 2 and 10). The composed story routes
+//! stream. The composed story routes
 //! a real host Start and agent answer through both domains and both halves.
 
 use smith_charter::Record;

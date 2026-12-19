@@ -1,5 +1,4 @@
 //! Real agent restarts at the answer, check and command boundaries.
-//! Contract: smith's domain/turn-parts.md, 7.
 use crate::{
     fixtures,
     processes::Proc,

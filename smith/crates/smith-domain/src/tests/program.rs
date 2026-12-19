@@ -1,4 +1,4 @@
-//! Program routing at the root (smith/docs/design/protocol/programs.md, 2, smith/docs/design/protocol/programs-claude-code.md, 1.7).
+//! Program routing at the root.
 use super::*;
 
 fn program() -> Harness {

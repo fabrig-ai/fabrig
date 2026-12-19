@@ -3,7 +3,7 @@
 //! Original spawn tokens stay live until IO settles; cancelled terminals and
 //! bounded unread output stay until read or close. Provider ids are never known.
 //! Same-job reads reach the machine one at a time.
-//! Contract: smith/docs/design/domain/tools.md, section 5; skein/docs/foundation/programming-model.md, sections 5.2 and 6.3.
+//! Contract: skein/docs/foundation/programming-model.md, sections 5.2 and 6.3.
 
 use crate::command::{Kept, SelectedTimeout};
 use crate::domain::Domain;
@@ -57,13 +57,13 @@ pub(crate) struct JobRead {
 }
 
 impl Jobs {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_reserved(&self) -> &Set<Id<Flight>> {
         &self.reserved
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_held(&self) -> &Map<u32, Job> {
         &self.held
@@ -191,7 +191,7 @@ impl Jobs {
 }
 
 impl Job {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_ended(&self) -> bool {
         match self.state {
@@ -200,7 +200,7 @@ impl Job {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_owner(&self) -> Id<Flight> {
         self.owner

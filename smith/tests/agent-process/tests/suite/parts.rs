@@ -1,5 +1,4 @@
 //! A native agent goes on after the host keeps its answer part.
-//! Contract: smith/docs/design/domain/turn-parts.md, section 3.
 use skein_fake_llm_domain::api::Line;
 use skein_lib::{Duration, Reader};
 use smith_agent_process_world::{World, charter};

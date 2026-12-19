@@ -1,5 +1,4 @@
-//! Hosted sign-in stories over skein's fake filesystem (smith/docs/design/protocol/programs.md,
-//! section 8; smith/docs/design/testing.md, section 4).
+//! Hosted sign-in stories over skein's fake filesystem.
 
 use crate::support;
 

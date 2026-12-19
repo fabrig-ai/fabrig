@@ -1,5 +1,5 @@
 //! Harness failures retain their kind and exact detail, never persisted kind data.
-//! Preparation labels follow the ends in smith/docs/design/benchmarks/results.md, 1.3.
+//! Preparation labels follow the attempt's ends.
 
 use crate::isolate::SetupStep;
 

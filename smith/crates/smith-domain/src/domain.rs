@@ -5,8 +5,7 @@
 //! It retains the run and session children, conversation and credential
 //! bindings and issued renewal policies, pending starts, turn handoffs, unsent completions waiting for
 //! acknowledgements or renewable grants, uncapped handoff queues, notices and facts awaiting the owner. [`step`],
-//! [`fire`] and [`resume`] are its entries (smith/docs/design/domain/run.md, section 2, smith/docs/design/domain/run-start.md, section 1, smith/docs/design/domain/run.md, sections 9, 12
-//! ; smith/docs/design/domain/session.md, sections 3–5). It never knows provider
+//! [`fire`] and [`resume`] are its entries. It never knows provider
 //! wire syntax, encoded turn size, credential secrets, forge state or host delivery policy.
 //! Facts are kept losslessly in uncapped queues and drained by their queued count.
 //!
@@ -144,7 +143,7 @@ pub struct Flight {
 }
 
 impl Flight {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_answered(&self) -> bool {
         match self.answer {
@@ -229,25 +228,25 @@ impl Ready {
 }
 
 impl Domain {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_run(&self) -> &run::Domain {
         &self.run
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_session(&self) -> &session::Domain {
         &self.session
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_completions(&self) -> &Map<Token, IssuedCompletion> {
         &self.completions
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_flights(&self) -> &Map<Token, Flight> {
         &self.flights

@@ -1,4 +1,4 @@
-//! The start's live ask crosses both real channel halves (protocol/channel.md, section 3).
+//! The start's live ask crosses both real channel halves.
 
 use skein_channel::StreamMode;
 use smith_channel::CEILINGS;

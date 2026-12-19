@@ -1,5 +1,4 @@
 //! Accepted calls wait below the session, with one terminal and no failed admission.
-//! Contract: protocol/limits.md, section 6; protocol/llm.md, section 6.
 
 use skein_lib::Token;
 use smith_domain::llm;

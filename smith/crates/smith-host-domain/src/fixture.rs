@@ -1,4 +1,4 @@
-//! Small supervision bounds for deterministic worlds (domain/host.md, section 10).
+//! Small supervision bounds for deterministic worlds.
 use crate::{Delivered, Limits};
 use skein_lib::Duration;
 

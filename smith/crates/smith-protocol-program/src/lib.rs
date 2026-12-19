@@ -1,4 +1,4 @@
-//! Lazy program conversations and source commands (protocol/programs.md, 3–4, and protocol/programs-claude-code.md, 1, and protocol/programs.md, 9).
+//! Lazy program conversations and source commands.
 //! `backend::Backend` owns startup files, MCP calls, program pipes and turns;
 //! `Command` settles source commands, and `relay` bridges authenticated MCP IO.
 //! Login contents and host policy stay outside this crate.
@@ -35,14 +35,14 @@ pub use status::{
 
 pub use usage::usage_result;
 
-/// The agent binary mode that execs a program to die with its agent (protocol/programs-claude-code.md, 1.1).
+/// The agent binary mode that execs a program to die with its agent.
 pub const PROGRAM_CHILD_FLAG: &str = "--program-child";
 
-/// The program child failed before exec (protocol/programs-claude-code.md, 1.1).
+/// The program child failed before exec.
 pub const PROGRAM_CHILD_SETUP_FAILED: u8 = 125;
 
-/// The program child's exec failed for a reason other than a missing program (protocol/programs-claude-code.md, 1.1).
+/// The program child's exec failed for a reason other than a missing program.
 pub const PROGRAM_CHILD_EXEC_FAILED: u8 = 126;
 
-/// The program child's exec found no program (protocol/programs-claude-code.md, 1.1).
+/// The program child's exec found no program.
 pub const PROGRAM_CHILD_MISSING: u8 = 127;

@@ -1,4 +1,4 @@
-//! Configuration values without run state (smith/docs/design/shell/README.md, sections 2.1 and 2.6).
+//! Configuration values without run state.
 
 use crate::ProgramBackend;
 use alloc::boxed::Box;
@@ -26,7 +26,7 @@ pub struct Limits {
     pub file_entries: u32,
     pub file_bytes: u32,
     pub file_timeout: Duration,
-    /// Longest hold before projecting live bytes (smith/docs/design/protocol/limits.md 2.3).
+    /// Longest hold before projecting live bytes.
     pub live_interval: Duration,
     /// Backlog watermark and maximum entries drained per iteration at each stage.
     pub queue: u32,
@@ -60,7 +60,7 @@ impl Link {
 }
 
 /// All startup inputs except the inherited descriptors, which the shell
-/// adopts after constructing the service (smith/docs/design/protocol/agent.md, section 4).
+/// adopts after constructing the service.
 #[derive(Debug)]
 pub struct Config {
     pub limits: Limits,

@@ -1,5 +1,4 @@
-//! Translate the core charter into Smith's without adding policy
-//! (smith's `domain/run-start.md`, section 1).
+//! Translate the core charter into Smith's without adding policy.
 //! A Finite report takes delivery only with the policy's modify grant and
 //! the root's workspace delivery fact, and save only in conversation.
 //! Its outcome keeps the contract's forms.

@@ -1,6 +1,6 @@
 //! A whole agent service on Skein's simulated kernel, with a scripted host
 //! speaking the real channel schema. The fake machine owns any filesystem and
-//! child-process effects. Contract: smith/docs/design/protocol/agent.md, sections 4–6.
+//! child-process effects.
 
 use skein_channel::{Role, StreamMode};
 use skein_fake_channel::ScriptedPeer;
@@ -198,7 +198,7 @@ fn derive_limits() -> agent::Limits {
 fn derive_with_profile(profile: &agent::profile::Profile) -> agent::Limits {
     let configuration = declarations(0);
     let mut limits = agent::profile::derive(profile, &configuration).expect("tiny profile derives");
-    // Worlds may lower or specialize a derived limit (smith/docs/design/protocol/limits.md, section 2.2).
+    // Worlds may lower or specialize a derived limit.
     limits.domain.run.models = 2;
     limits.domain.configured_endpoint_bytes = 4096;
     limits.llm.connection.endpoints = 1;
@@ -327,7 +327,7 @@ pub fn host() -> ScriptedPeer {
 fn host_with_limits(mut limits: channel::Limits) -> ScriptedPeer {
     let schema = channel::schema_for_start(&limits.bodies, limits.start_bytes).expect("joint Start schema");
     // The scripted host sends the initiator's kinds, with the same joint
-    // Start as the agent receives (smith/docs/design/protocol/limits-derivation.md, section 1, rule 6).
+    // Start as the agent receives.
     let mut largest = 0;
     for kind in &schema.kinds {
         match kind.direction {

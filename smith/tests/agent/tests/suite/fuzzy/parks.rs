@@ -1,5 +1,4 @@
-//! A session's park, observed through the host that can wake it again
-//! (smith/docs/design/parks.md, 2–3).
+//! A session's park, observed through the host that can wake it again.
 use skein_fake_checkout::{Checkout, Exit};
 use skein_fake_llm_domain::api::{Line, Part, Script, Turn};
 use skein_lib::{Duration, Time, Token};

@@ -1,4 +1,4 @@
-//! Replaying controls (smith/docs/design/testing-tiers.md).
+//! Replaying controls.
 
 use smith_events_fixtures::golden;
 use std::path::Path;
@@ -509,7 +509,7 @@ fn smoke_listing_is_a_minimum_and_shell_stays_exact() {
                 })
                 .expect("authored tool cardinality")
         };
-        assert_eq!(count("list"), smith_bench::Count::AtLeast(1), "benchmarks/catalogue.md 1 requires a listing");
+        assert_eq!(count("list"), smith_bench::Count::AtLeast(1), "a listing is required");
         assert!(!count("list").holds(0));
         assert!(count("list").holds(1));
         assert!(count("list").holds(2));

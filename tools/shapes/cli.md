@@ -40,7 +40,7 @@ PATH is the `--worlds` path as given, its unprintable characters escaped.
 
 ## The vocabulary
 
-Read from `smith/testing/smith-shapes/vocabulary.txt`, in the form `smith/docs/design/shapes.md`
+Read from `smith/testing/smith-shapes/vocabulary.txt`, in the form `smith/docs/design/testing/shapes.md`
 gives: ASCII, a version line `NAME/N`, then one line each for `tool`, `answer`, `reference`,
 `class`, `end`, `begin` and `wake`, in that order, each its field's name and its words,
 space-separated, ending with a line feed. Each field but `reference` holds `unknown`;

@@ -1,6 +1,6 @@
 //! IO terminals and kernel submissions routed to their original owners.
 //! The service retains owner and operation routes; this stage never interprets
-//! domain outcomes. Contract: smith/docs/design/protocol/agent.md, sections 4–6.
+//! domain outcomes.
 
 use super::teardown::{Step, Teardown};
 use super::{COMPONENT_TAG, Frame, Owner, Stages, USAGE_OWNER, face, program, teardown};

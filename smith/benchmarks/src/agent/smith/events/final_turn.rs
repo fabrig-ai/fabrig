@@ -1,6 +1,5 @@
 //! A capped child's returned text is joined to its last native request.
-//! Tool choice and captured answer are observations, never inferred from turns
-//! (benchmarks/catalogue.md, section 1; protocol/events.md, sections 3.5 and 3.6).
+//! Tool choice and captured answer are observations, never inferred from turns.
 
 use std::collections::BTreeMap;
 

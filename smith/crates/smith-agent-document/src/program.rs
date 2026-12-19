@@ -1,5 +1,4 @@
-//! A program source's sign-in on the person's terminal (smith/docs/design/protocol/programs.md,
-//! 4.1 and 4.2): its private directories and its command. Keeps no login;
+//! A program source's sign-in on the person's terminal: its private directories and its command. Keeps no login;
 //! `prepare` checks directories and `sign_in` leaves execution to the caller.
 
 use std::{
@@ -9,10 +8,7 @@ use std::{
     process::Stdio,
 };
 
-#[expect(
-    clippy::disallowed_types,
-    reason = "The caller owns terminal sign-in, outside hosted process I/O (protocol/programs.md, 4.1)."
-)]
+#[expect(clippy::disallowed_types, reason = "The caller owns terminal sign-in, outside hosted process I/O.")]
 use std::process::Command;
 
 use skein_io::kernel::{Kind, Stat};
@@ -31,7 +27,7 @@ pub enum Refusal {
     Io { path: PathBuf, error: std::io::Error },
 }
 
-/// What makes an existing directory unsafe (`skein/docs/design/runtime/io/files.md`, 11).
+/// What makes an existing directory unsafe.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsafe {
     /// A symbolic link, not a directory reached directly.
@@ -152,10 +148,7 @@ fn made(path: &Path, result: std::io::Result<()>) -> Result<(), Refusal> {
 
 /// Build `<program> auth login` in the filtered terminal environment with inherited streams.
 #[must_use]
-#[expect(
-    clippy::disallowed_types,
-    reason = "The caller execs or waits on terminal sign-in (protocol/programs.md, 4.1)."
-)]
+#[expect(clippy::disallowed_types, reason = "The caller execs or waits on terminal sign-in.")]
 pub fn sign_in(program: &Path, configuration: &Path, base: impl IntoIterator<Item = (OsString, OsString)>) -> Command {
     let mut command = Command::new(program);
     command.env_clear();

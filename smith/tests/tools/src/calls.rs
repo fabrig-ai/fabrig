@@ -29,7 +29,7 @@ pub fn write(at: &[u8], content: &[u8]) -> Call {
     Call::Write { path: path(at), content: content.into() }
 }
 
-/// Remove one current file or empty directory (smith/docs/design/domain/tools.md, section 3).
+/// Remove one current file or empty directory.
 #[must_use]
 pub fn remove(at: &[u8]) -> Call {
     Call::Remove { path: path(at) }

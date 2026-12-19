@@ -1,6 +1,6 @@
 //! The ordinary request's encoded addition, checked before submission.
 //! No history or estimate is retained here; the session supplies the last
-//! reported prompt and its line. Contract: protocol/llm.md, section 6.
+//! reported prompt and its line.
 
 use alloc::boxed::Box;
 use core::mem;

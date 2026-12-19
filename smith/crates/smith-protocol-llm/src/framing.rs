@@ -1,7 +1,7 @@
 //! Startup measures provider punctuation with empty tool text.
 //! Only a byte count leaves this module; no credential or destination is kept.
 //! `prompt_allowance` prices the configured tool inventory and fixed routing
-//! fields. Contract: protocol/limits.md, section3.2.
+//! fields.
 
 use alloc::boxed::Box;
 

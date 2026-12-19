@@ -1,4 +1,4 @@
-//! Run observations for fault sweeps (smith/docs/design/faults.md, 3–5).
+//! Run observations for fault sweeps.
 //! Response identities and retries come from the production event projection,
 //! not from provider request counts. Only the host's run and account names are supplied.
 use std::collections::BTreeMap;

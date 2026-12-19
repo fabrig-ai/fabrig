@@ -1,5 +1,4 @@
-//! Process-group execution until skein supplies contained trees
-//! (protocol/agent.md, sections 2 and 3; domain/tools.md, section 5).
+//! Process-group execution until skein supplies contained trees.
 //! Commands may yield; their ends are answered after both pipes and the child close.
 
 mod check_clock;
@@ -35,7 +34,7 @@ pub(crate) enum Purpose {
     Check,
 }
 
-/// The outstanding process-group stop stage (protocol/agent.md, section 2).
+/// The outstanding process-group stop stage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stop {
     /// Running, or naturally exited while IO settles it.

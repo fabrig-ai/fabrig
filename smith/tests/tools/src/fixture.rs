@@ -1,6 +1,6 @@
 //! The checkout the tests run on: temper's repository at /work/temper, with what a
 //! checkout holds that the tools must handle with care, and the programs its
-//! commands run. Its namespace follows smith/docs/design/domain/tools.md, section 2.
+//! commands run.
 
 use skein_fake_checkout::{Checkout, Exit, Program};
 use smith_domain_tools::{self as tools, Authority, Directory, Grants, Outcome};

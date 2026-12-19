@@ -1,4 +1,4 @@
-//! Start admission and ownership checks (domain/host.md, section 3).
+//! Start admission and ownership checks.
 //! No state changes or process effects occur before these checks succeed.
 use crate::{AnsweredCall, Delivery, Invalid, Limits, Start};
 

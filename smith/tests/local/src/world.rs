@@ -1,5 +1,5 @@
 //! A typed local host over a durable fake store and the shared scripted
-//! agent-provider translation (domain/host.md, sections 8–10).
+//! agent-provider translation.
 
 mod headless;
 

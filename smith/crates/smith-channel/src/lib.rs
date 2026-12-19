@@ -1,19 +1,18 @@
 //! Bounded channel records and the version-fourteen kind table. This crate keeps no
 //! runtime state and knows no domain, credentials or host policy. Generated
 //! records, encoders and decoders handle bodies; [`schema`] advertises
-//! their largest permitted encodings. Contracts: `protocol/channel.md`,
-//! sections 2-4 and 6-8.
+//! their largest permitted encodings.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
 extern crate alloc;
 
-/// The current family schema text (skein/docs/design/data/codec/golden.md, section 1).
+/// The current family schema text.
 #[expect(clippy::disallowed_macros, reason = "the owner embeds its current schema text once")]
 pub const CHANNEL_SCHEMA: &str = include_str!("../schema/channel-v14.schema");
 
-/// The current family schema text (skein/docs/design/data/codec/golden.md, section 1).
+/// The current family schema text.
 #[expect(clippy::disallowed_macros, reason = "the owner embeds its current schema text once")]
 pub const PIECES_SCHEMA: &str = include_str!("../schema/pieces-v1.schema");
 
@@ -59,7 +58,7 @@ pub use v14::{
 
 pub use v14::{ListAnswer, ListAsk, ListFailed, ListFailure, ListRefused, ListRow, ListRows};
 
-/// This crate's spoken family and layout (temper/docs/design/protocol/wires.md, 3.1).
+/// This crate's spoken family and layout.
 pub mod wire {
     /// The family named by the current schema's header.
     pub const FAMILY: &str = "smith-channel";

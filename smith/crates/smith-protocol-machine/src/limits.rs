@@ -1,5 +1,4 @@
-//! Bounded machine ownership (programming-model.md, section 6.3;
-//! protocol/agent.md, section 2).
+//! Bounded machine ownership (programming-model.md, section 6.3).
 
 use skein_json::tokenizer;
 use skein_lib::Duration;

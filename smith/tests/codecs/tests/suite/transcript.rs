@@ -1,4 +1,4 @@
-//! Turn wire boundaries and the store schema (protocol/transcript.md, sections 2, 6, 7 and 12).
+//! Turn wire boundaries and the store schema.
 
 use crate::support::fixed_values::FixedValues;
 use smith_transcript::Record;

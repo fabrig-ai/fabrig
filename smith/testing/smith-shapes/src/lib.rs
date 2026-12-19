@@ -1,5 +1,5 @@
-//! The `smith/3` completion vocabulary and its per-case reach (smith/docs/design/shapes.md,
-//! 2–5). A shape retains only allowlisted words, not provider or workspace data.
+//! The `smith/3` completion vocabulary and its per-case reach. A shape
+//! retains only allowlisted words, not provider or workspace data.
 
 pub mod workspace;
 

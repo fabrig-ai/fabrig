@@ -1,6 +1,6 @@
 use super::*;
 
-/// The inspected families require a startup finding only when mounted (smith/docs/design/protocol/agent.md, 2).
+/// The inspected families require a startup finding only when mounted.
 #[test]
 fn inspect_over_a_workspace_without_rg_is_refused_before_admission() {
     let mut harness = Harness::with_rg(LIMITS, false);

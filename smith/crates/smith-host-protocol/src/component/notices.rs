@@ -1,4 +1,4 @@
-//! Decode bounded account notices for the host (protocol/channel.md, section 4).
+//! Decode bounded account notices for the host.
 use crate::{Error, Received, generated::channel};
 use alloc::boxed::Box;
 use skein_lib::Reader;

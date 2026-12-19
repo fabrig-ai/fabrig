@@ -1,4 +1,4 @@
-//! Startup resource counts for the local shell (protocol/limits-derivation.md, section 1, and protocol/limits.md, section 4).
+//! Startup resource counts for the local shell.
 //! Keeps the selected sources and fronts until construction, knows no resource
 //! descriptors, and derives kernel operation counts before resource adoption.
 use super::{Local, configuration_failure, derivation_refusal};

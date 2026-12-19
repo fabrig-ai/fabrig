@@ -1,6 +1,5 @@
 //! Bounded discovery retains paths and parent evidence from rollout openings alone.
 //! It walks without following links and never reads credentials or a state database.
-//! Contract: smith/docs/design/benchmarks/agents.md, 1.3.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

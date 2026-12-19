@@ -1,5 +1,4 @@
-//! Successive jobs through the component, IO and simulated child pipes
-//! (smith/docs/design/protocol/agent.md, 2; testing-strategy.md, 2.4).
+//! Successive jobs through the component, IO and simulated child pipes (testing-strategy.md, 2.4).
 //! The shell fixture knows only its authored output and sleep; the component
 //! owns yields, retained output, deadlines, cancellation and settlement.
 

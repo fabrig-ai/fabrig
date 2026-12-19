@@ -1,4 +1,4 @@
-//! Program budget admission and settlement (smith/docs/design/protocol/programs-claude-code.md 1.7).
+//! Program budget admission and settlement.
 use super::*;
 use crate::{CompletionPermit, Most};
 

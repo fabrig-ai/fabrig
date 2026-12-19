@@ -1,5 +1,4 @@
 //! Concrete history and resumed session contracts.
-//! Contract: smith/docs/design/domain/session.md, sections 3, 4 and 6.
 
 use super::*;
 

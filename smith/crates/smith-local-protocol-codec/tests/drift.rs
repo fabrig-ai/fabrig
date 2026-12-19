@@ -1,4 +1,4 @@
-//! This family's generated records and bounds (skein/docs/design/data/codec/golden.md, 1).
+//! This family's generated records and bounds.
 
 #[cfg(test)]
 mod drift {

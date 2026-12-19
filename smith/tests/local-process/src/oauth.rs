@@ -1,6 +1,6 @@
 //! The scripted browser follows HTTP redirects; Skein owns the issuer.
 //! It keeps GET and callback state and received observations, never local
-//! service state. Contract: testing.md, sections 4 and 5.
+//! service state.
 pub use skein_fake_peers::oauth::Peer;
 use skein_io::{self as io, kernel};
 use skein_lib::stream::{Down, Read, Up};

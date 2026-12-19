@@ -1,5 +1,4 @@
-//! A host list read beside the shipped list child and an independent fake provider
-//! (smith/docs/design/protocol/host.md, 2; smith/docs/design/protocol/agent.md, 6.1).
+//! A host list read beside the shipped list child and an independent fake provider.
 //! Skein's shared world owns scheduling, child lifetime, replay and teardown.
 
 use skein_fake_peers::llm::{Observation, Peer};

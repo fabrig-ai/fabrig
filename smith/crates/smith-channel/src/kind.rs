@@ -1,4 +1,4 @@
-//! Version-fourteen kind identities (smith/docs/design/protocol/channel.md, sections 3–4).
+//! Version-fourteen kind identities.
 
 use alloc::boxed::Box;
 

@@ -1,6 +1,6 @@
-//! Resume admission and recoverable teardown (protocol/programs-claude-code.md 1.8).
+//! Resume admission and recoverable teardown.
 //! Reuses the stopped invocation's storage; never reads the session database.
-//! A resumed assistant wait identifies a parked held turn (smith/docs/design/protocol/programs-claude-code.md 1.9).
+//! A resumed assistant wait identifies a parked held turn.
 use super::Complete;
 use super::{Backend, State, tail};
 use smith_domain::llm;

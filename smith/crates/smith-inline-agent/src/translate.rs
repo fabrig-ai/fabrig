@@ -1,4 +1,4 @@
-//! Total parent/root translations (domain/host.md, section 9.4).
+//! Total parent/root translations.
 //! Translations move values into the root; its admission checks decide their
 //! semantics. It knows no codec, policy interpretation or credential values.
 

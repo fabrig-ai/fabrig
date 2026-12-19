@@ -94,7 +94,7 @@ fn world_with_history(refused: bool, story: Story, saved: smith_domain::Transcri
         Story::Keep => Box::new([finish.clone(), finish]),
         Story::Compact => Box::new([finish, summary]),
         Story::ReadThenCompact => {
-            // The first read is cut to what fits below the line (smith/docs/design/domain/session-context.md, 1.1); the second finds no room left, so
+            // The first read is cut to what fits below the line; the second finds no room left, so
             // its result crosses the line and the next turn is the compaction.
             Box::new([finish, read.clone(), read, summary])
         }

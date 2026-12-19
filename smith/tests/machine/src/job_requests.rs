@@ -1,4 +1,4 @@
-//! Job requests shared by simulated and real stories (smith/docs/design/testing.md, 7).
+//! Job requests shared by simulated and real stories.
 
 use skein_lib::{Duration, Time, Token};
 use smith_domain::tools;

@@ -1,4 +1,4 @@
-//! Startup stream admission (smith/docs/design/protocol/programs-claude-code.md, sections 1.1 and 1.5).
+//! Startup stream admission.
 //! Retains no stream state; checks complete init lines and encodes user and control input.
 
 use crate::mcp::{self, json};
@@ -99,7 +99,7 @@ pub(super) fn inventory(document: &Document) -> Option<Inventory> {
     None
 }
 
-/// Claude Code's system/init (`protocol/programs-claude-code.md`, 1.5) hides the
+/// Claude Code's system/init hides the
 /// permission-prompt tool even though it remains callable. Accept it absent
 /// or listed once, alongside every declared server tool.
 pub(super) fn checked_init(document: &Document, inventory: &Inventory, tools: &[mcp::Tool]) -> Result<(), Handshake> {

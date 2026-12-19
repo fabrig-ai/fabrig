@@ -3,7 +3,7 @@
 //! its charter, and it is copied into the session, and from there into its
 //! kit, when the session opens.
 //!
-//! Contract: smith/docs/design/domain/tools.md, sections 2 and 4; skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
+//! Contract: skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
 
 use alloc::boxed::Box;
 
