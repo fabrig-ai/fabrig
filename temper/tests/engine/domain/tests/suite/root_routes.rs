@@ -4114,9 +4114,6 @@ fn restart_refuses_live_tasks_or_claims_past_lowered_limits_without_dropping_the
 #[path = "root_routes/ended_read.rs"]
 mod ended_read;
 
-#[path = "root_routes/proposal_archive.rs"]
-mod proposal_archive;
-
 mod held_director;
 #[path = "root_routes/second_edition.rs"]
 mod second_edition;
@@ -4249,12 +4246,6 @@ mod stopped_owner;
 
 #[path = "root_routes/open_chat.rs"]
 pub(crate) mod open_chat;
-
-#[path = "root_routes/exceeded.rs"]
-mod exceeded;
-
-#[path = "root_routes/transcript_unread.rs"]
-mod transcript_unread;
 
 #[path = "root_routes/held_restart.rs"]
 mod held_restart;

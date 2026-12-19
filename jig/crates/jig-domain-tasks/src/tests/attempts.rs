@@ -99,6 +99,30 @@ fn a_failure_within_its_tries_updates_the_hosted_run() {
 }
 
 #[test]
+fn a_run_that_meets_a_bound_holds_its_task_open_with_no_try_and_no_second_activation() {
+    use crate::{Bound, EndedBy, Exceeded, Flags, Hold, Retention, Tries, Was};
+    let bound = Exceeded { bound: Bound::Reasoning, value: 2048 };
+    let chat = Flags { conversation: true, listed: true, retention: Retention::Kept, ended_by: EndedBy::Requester };
+    for flags in [Flags::PLAIN, chat] {
+        let mut h = Harness::new();
+        let mut new = task(1, &[]);
+        new.flags = flags;
+        h.make([new].into());
+        claim(&mut h, 1, 10);
+        start(&mut h, 1, 11);
+        end(&mut h, 1, 12, End::Exceeded(bound));
+        let row = h.domain.task(1).expect("held task");
+        assert_eq!(row.phase, Phase::Held { was: Was::Active(Active::Due), why: Hold::Exceeded(bound), source: None });
+        assert_eq!(row.tries(), Tries::NONE);
+        let run = row.run().expect("hosted run");
+        assert_eq!((run.refusals, &run.retry_notice), (0, &None));
+        assert_eq!(row.attempt, 1);
+        assert_eq!(h.domain.next_deadline(), None, "nothing is due to run it again");
+        assert!(!h.stored.contains_key(&Key::Ended(1)), "the hold ends nothing");
+    }
+}
+
+#[test]
 fn a_failed_run_keeps_cut_commands_in_start_order() {
     use crate::{Class, Line, RunStop};
     const TASK: u64 = 1;

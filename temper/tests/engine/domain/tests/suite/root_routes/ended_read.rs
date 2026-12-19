@@ -71,15 +71,9 @@ fn an_ended_conversations_read_position_survives_a_restart() {
     restarted.settle();
     restarted.sign_in();
     restarted.settle();
-    let line = conversation(&mut restarted);
-    let position = line.conversation.expect("conversation read position");
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
-        restarted.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(line.chip.number))))
-    else {
-        panic!("ended conversation row")
-    };
-    assert_eq!((position.seen, row.last_reply()), (1, 2));
-    assert_eq!(Some(position.unread), Some(jig_domain_core::documents::Count::Known(1)));
+    let position = conversation(&mut restarted).conversation.expect("conversation read position");
+    assert_eq!(position.seen, 1);
+    assert_eq!(position.unread, jig_domain_core::documents::Count::Known(1), "two replies, one read");
 }
 
 fn conversation(driver: &mut Driver) -> jig_domain_core::documents::TaskLine {

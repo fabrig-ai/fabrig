@@ -824,6 +824,31 @@ fn a_failed_run_uses_the_default_end_unless_the_application_read_it() {
     }
 }
 
+#[test]
+fn a_hosts_bound_reaches_the_committed_run_end_as_the_tasks_bound() {
+    for (from, bound) in [
+        (link::Bound::Reasoning, tasks::Bound::Reasoning),
+        (link::Bound::Metadata, tasks::Bound::Metadata),
+        (link::Bound::Items, tasks::Bound::Items),
+        (link::Bound::Answer, tasks::Bound::Answer),
+        (link::Bound::Tools, tasks::Bound::Tools),
+        (link::Bound::HistoryItems, tasks::Bound::HistoryItems),
+        (link::Bound::History, tasks::Bound::History),
+        (link::Bound::Window, tasks::Bound::Window),
+        (link::Bound::Output, tasks::Bound::Output),
+    ] {
+        let (mut engine, env, attempt) = assigned();
+        let ending = link::Ending::Failed {
+            failure: link::Failure::Run(link::RunFailure::Exceeded(link::Exceeded { bound: from, value: 2048 })),
+            detail: Box::new([]),
+            work: work(),
+            model: None,
+        };
+        drop(host(&mut engine, &env, FIRST, host::In::Ended(Box::new(run_answer(attempt, ending, 0, None)))));
+        assert_eq!(recorded(&engine).end, tasks::End::Exceeded(tasks::Exceeded { bound, value: 2048 }), "{bound:?}");
+    }
+}
+
 const CONNECTOR: Connector = Connector(8);
 const OWNER: Token = Token::new(56);
 const DEADLINE: Duration = Duration::from_secs(30);
@@ -861,6 +886,149 @@ fn staged(attempt: Token, name: &[u8]) -> host::In {
 
 fn call_key(attempt: Token) -> crate::CallKey {
     crate::CallKey { task: RUN.raw(), attempt: attempt.raw(), completion: 1, position: 0 }
+}
+
+fn withdraw(attempt: Token, proposal: u64) -> host::In {
+    call(
+        attempt,
+        b"w1",
+        true,
+        host::Decoded::Act { completion: 1, position: 0, op: Box::new(ops::Op::Withdraw { proposal }), carrying: None },
+    )
+}
+
+fn decided_history(proposal: u64, proposer: u64, state: tasks::ProposalState) -> Record {
+    Record::Tasks(tasks::Stored::History(tasks::History {
+        task: RUN.raw(),
+        revision: 1,
+        by: tasks::Party::Task(RUN.raw()),
+        change: tasks::Change::Proposed,
+        reason: Box::default(),
+        proposal: Some(Box::new(tasks::Proposal {
+            number: proposal,
+            proposer,
+            project: 1,
+            action: tasks::ProposalAction::Release { task: 1 },
+            reason: Box::default(),
+            as_holder: false,
+            state,
+        })),
+        at: Wall::EPOCH,
+        amendment: None,
+    }))
+}
+
+fn call_part(out: &Queue<Request>) -> Option<crate::CallPart> {
+    for output in out {
+        if let Request::Write(crate::Write::Save(Record::Core(CoreRecord::Call(record)))) = output {
+            return Some(record.part.clone());
+        }
+    }
+    None
+}
+
+#[test]
+fn a_withdrawal_of_a_proposal_that_left_the_live_task_answers_from_its_decided_row() {
+    use crate::engine::store;
+    const PROPOSAL: u64 = 7;
+    let me = RUN.raw();
+    let party = tasks::Party::Person(1);
+    let decided = |outcome| Some(crate::CallPart::ProposalDecided { proposal: PROPOSAL, outcome });
+    let unknown = Some(crate::CallPart::ProposalRefused(tasks::Problem {
+        task: Some(me),
+        why: tasks::Refusal::Unknown,
+        blocked_by: None,
+        recipe: None,
+        capacity: None,
+        deferral: None,
+    }));
+    for (name, row, expected) in [
+        (
+            "accepted",
+            Some(decided_history(PROPOSAL, me, tasks::ProposalState::Accepted { by: party })),
+            decided(tasks::ProposalOutcome::Accepted),
+        ),
+        (
+            "rejected",
+            Some(decided_history(PROPOSAL, me, tasks::ProposalState::Rejected { by: party, reason: Box::default() })),
+            decided(tasks::ProposalOutcome::Rejected),
+        ),
+        (
+            "withdrawn",
+            Some(decided_history(PROPOSAL, me, tasks::ProposalState::Withdrawn)),
+            decided(tasks::ProposalOutcome::Withdrawn),
+        ),
+        ("not kept", None, unknown.clone()),
+        (
+            "another proposer's",
+            Some(decided_history(PROPOSAL, me + 1, tasks::ProposalState::Withdrawn)),
+            unknown.clone(),
+        ),
+        ("another number", Some(decided_history(PROPOSAL + 1, me, tasks::ProposalState::Withdrawn)), unknown),
+    ] {
+        let (mut engine, env, attempt) = assigned();
+        let out = host(&mut engine, &env, FIRST, withdraw(attempt, PROPOSAL));
+        let mut load = None;
+        for output in &out {
+            if let Request::Held(Peer::Store(store::Out::Load { load: token, range })) = output {
+                assert_eq!(*range, store::Range::Proposal { task: me, proposal: PROPOSAL }, "{name}");
+                load = Some(*token);
+            }
+        }
+        let Some(load) = load else { panic!("{name}: the decided proposal is loaded by its number: {out:?}") };
+        let records: Box<[Record]> = match row {
+            Some(row) => Box::new([row]),
+            None => Box::new([]),
+        };
+        let out = step(
+            &mut engine,
+            &env,
+            Event::Store(store::In::Loaded {
+                load,
+                result: store::Answer::Rows(store::Rows::Records { records, more: false }),
+            }),
+        );
+        let part = call_part(&out);
+        assert_eq!(part, expected, "{name}");
+    }
+}
+
+fn act(attempt: Token, position: u32, name: &[u8], op: ops::Op) -> host::In {
+    call(attempt, name, true, host::Decoded::Act { completion: 1, position, op: Box::new(op), carrying: None })
+}
+
+fn live_subscriptions(engine: &Engine) -> Box<[tasks::Subscription]> {
+    test_access::core(engine).tasks.task(RUN.raw()).expect("the run's task").subscriptions.clone()
+}
+
+const TIMER: tasks::SubscriptionKind =
+    tasks::SubscriptionKind::Timer { at: Wall::from_nanos(30_000_000_000), period: None };
+
+#[test]
+fn a_timers_returned_subscription_is_the_number_its_task_keeps() {
+    let (mut engine, env, attempt) = assigned();
+    let out = host(&mut engine, &env, FIRST, act(attempt, 0, b"s1", ops::Op::Subscribe { kind: TIMER }));
+    let Some(crate::CallPart::Subscribed { subscription }) = call_part(&out) else {
+        panic!("the timer's number is answered: {:?}", call_part(&out))
+    };
+    let named = [tasks::Subscription { number: subscription, kind: TIMER }];
+    assert_eq!(live_subscriptions(&engine).as_ref(), named);
+}
+
+#[test]
+fn naming_a_timers_subscription_removes_it_from_its_task() {
+    const NUMBER: u64 = 5;
+    let (mut engine, env, attempt) = assigned();
+    let arm = tasks::Event::Subscribe {
+        reads_project: false,
+        reply_to: ReplyTo::new(Token::new(1)),
+        task: RUN.raw(),
+        subscription: tasks::Subscription { number: NUMBER, kind: TIMER },
+    };
+    tests::send_task(test_access::core_mut(&mut engine), &env.limits, arm);
+    assert_eq!(live_subscriptions(&engine).len(), 1);
+    let out = host(&mut engine, &env, FIRST, act(attempt, 0, b"s2", ops::Op::Unsubscribe { subscription: NUMBER }));
+    assert!(live_subscriptions(&engine).is_empty(), "{out:?}");
 }
 
 #[test]
