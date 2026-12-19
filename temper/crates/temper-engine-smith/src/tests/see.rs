@@ -672,6 +672,27 @@ fn project_landing_rule_names_the_file_in_its_heading() {
 }
 
 #[test]
+fn a_project_reads_the_stocks_two_landing_rules_in_their_stored_forms() {
+    let rules = temper_engine_domain_forge::settings::Held::stock_project(7);
+    // Each rule's number, its pattern as the run reads it, and whether CI, being up to date and a pull request hold.
+    for (number, rule, last, flags) in
+        [(1_u32, &rules[0], r#"{"exact":"6d61696e"}"#, true), (2, &rules[1], r#"{"open":"74656d706572"}"#, false)]
+    {
+        let answer = SeeAnswer::LandingRule { rule: Box::new(rule.clone()), commit: file_commit() };
+        let (text, error) = rendered(&format!("settings landing-rule {number} project"), 0, answer, SEE_PART);
+        assert!(!error, "{text}");
+        let (heading, body) = text.split_once('\n').expect("rule heading");
+        assert_eq!(heading, format!("landing-rule {number} --project 7, from .temper/landing.toml at 0123456789ab"));
+        let value: serde_json::Value = serde_json::from_str(body.lines().next().expect("rule value")).unwrap();
+        let expected = serde_json::json!({
+            "pattern": {"segments": ["6272616e6368"], "last": serde_json::from_str::<serde_json::Value>(last).unwrap()},
+            "enforce": true, "ci": flags, "up_to_date": flags, "pull_request": flags, "gates": [], "approvals": [],
+        });
+        assert_eq!(value, expected, "stock rule {number}");
+    }
+}
+
+#[test]
 fn see_project_areas_shows_the_source_or_proposes_the_written_file() {
     use temper_engine_domain::{SeeAreaSource, SeeAreas};
     use temper_engine_domain_forge::{

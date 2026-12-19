@@ -1324,6 +1324,7 @@ fn a_settings_inventory_names_the_callers_project_members_and_model_offer() {
     let [model] = facts.models.as_ref() else { panic!("one model offered to the payer: {:?}", facts.models) };
     assert_eq!((model.name.as_ref(), model.provider.as_ref()), (b"scripted".as_slice(), b"Fake".as_slice()));
     assert_eq!(model.efforts.as_ref(), [Box::from(b"low".as_slice()), Box::from(b"high".as_slice())]);
+    assert_eq!(model.effort.as_deref(), Some(b"low".as_slice()), "the model's default effort is told");
 }
 
 #[test]

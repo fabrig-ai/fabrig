@@ -340,6 +340,34 @@ fn settings_pages_price_escapes_cut_long_lines_and_keep_utf8_offsets() {
 }
 
 #[test]
+fn a_settings_note_that_is_not_a_settings_file_answers_with_the_decoders_words() {
+    let call = |body: &'static [u8]| {
+        (
+            body,
+            engine::Call {
+                completion: 1,
+                position: 0,
+                tool: engine::Tool::ProposeSettingsNote {
+                    against: 1,
+                    note: 8,
+                    revision: 3,
+                    reason: b"whole".as_slice().into(),
+                },
+            },
+        )
+    };
+    for (body, call) in [call(b"{"), call(b"not JSON at all")] {
+        let crate::Decoded::Answered(answer) = crate::settings_note(call, body, &[]).expect("a note's decoder answer")
+        else {
+            panic!("a malformed note is answered, not decoded")
+        };
+        let (words, error) = answer.into_parts();
+        assert!(error);
+        assert!(skein_lib::bytes::find(&words, b"invalid JSON").is_some(), "{words:?}");
+    }
+}
+
+#[test]
 fn a_large_settings_decoder_error_is_bounded_host_feedback() {
     let key = "x".repeat(65_536 - 128);
     let input =
@@ -1265,6 +1293,11 @@ fn settings_parts_answers_use_the_contracts_words_and_error_flag() {
         (
             P::Approvals { why: b"project 1: refused.".as_slice().into() },
             "propose_settings: not proposed, as acceptance would refuse it: project 1: refused.",
+            true,
+        ),
+        (
+            P::Retired { why: b"kind 10, a project's words, is retired".as_slice().into() },
+            "propose_settings: not proposed, as acceptance would refuse it: kind 10, a project's words, is retired",
             true,
         ),
     ] {

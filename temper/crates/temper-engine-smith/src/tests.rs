@@ -3554,6 +3554,7 @@ fn a_refused_message_says_where_its_requester_is() {
             "Authority refused: task reference; tool family message. Your brief's [Requested by ...] line names your requester; [This task: N] is you. If it says [Requested by person N], they have no task to message: ask with delegate, a person task addressed to person N.",
         ),
         (vec![Finding::Reference], b"read_task".as_slice(), "Authority refused: task reference"),
+        (vec![Finding::Tool], b"withdraw".as_slice(), "Authority refused: tool family decide"),
     ] {
         let denied = engine::CallAnswer::ToolDenied { answer: Answer::Refuse, findings: findings.into() };
         let rendered = crate::answer_for_tool(&denied, tool, 1024, crate::ForgeReadBounds::STOCK);
