@@ -1,4 +1,4 @@
-//! The TUI's own state beside the client root (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md and temper/docs/design/client/sign-in.md, 1.1).
+//! The TUI's own state beside the client root.
 use crate::{BoxEnd, BoxLine, BoxStage, Row, Scheme, Tab, limits, theme::ThemeChoice};
 use alloc::boxed::Box;
 use jig_client::contract::{ObjectKey, TurnName};
@@ -6,7 +6,7 @@ use skein_lib::{Duration, List, Lru, Map, Queue, Secret, Set, Wall, bytes::copy_
 use temper_client_domain::{Address, Domain};
 use temper_client_view_parts::shared::NeedTarget;
 
-/// The thinking preference kept in the TUI's small store (temper/docs/design/client/tui/pages/config.md, 2).
+/// The thinking preference kept in the TUI's small store.
 pub const THINKING_KEY: &[u8] = b"thinking";
 
 const LAUNCHPAD_WAIT: Duration = Duration::from_secs(3);
@@ -119,7 +119,7 @@ pub struct Tui {
     waiting_pick: Option<crate::WaitingPick>,
     proposals_aside: List<ObjectKey>,
 }
-/// The launchpad's seating, kept with its pick (temper/docs/design/client/tui/pages/launchpad.md, 7).
+/// The launchpad's seating, kept with its pick.
 #[derive(Debug)]
 struct Tabs {
     project: Option<u32>,
@@ -133,14 +133,14 @@ impl Tabs {
     }
 }
 
-/// A TUI chat before its first message (temper/docs/design/client/tui/pages/README.md, 2).
+/// A TUI chat before its first message.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum ComposerPlace {
     Ask,
     NewChat,
 }
 
-/// Which box owns unsent words (temper/docs/design/client/tui/pages/README.md, 1).
+/// Which box owns unsent words.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum BoxKey {
     Launchpad,
@@ -149,14 +149,14 @@ pub enum BoxKey {
     Place { place: ComposerPlace },
 }
 
-/// The login lent until its end (client/tui/box.md, Lending its terminal).
+/// The login lent until its end.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Lending {
     pub number: u32,
     pub name: Box<[u8]>,
     pub unlend: bool,
 }
-/// The box's state, given up winning (temper/docs/design/client/tui/box.md).
+/// The box's state, given up winning.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BoxState<'a> {
     Running,
@@ -166,7 +166,7 @@ pub enum BoxState<'a> {
     Stopped { end: BoxEnd },
     GaveUp { step: &'a [u8] },
 }
-/// The sign-in from the engine's link (temper/docs/design/client/tui/pages/README.md).
+/// The sign-in from the engine's link.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Local {
     Idle,
@@ -191,7 +191,7 @@ pub enum Refusal {
     NotALink,
     OtherAddress { address: Box<[u8]> },
 }
-/// A chat confirmed closed here, until its answer or another screen (client/tui/pages/chat.md, 1).
+/// A chat confirmed closed here, until its answer or another screen.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Closing {
     pub task: u64,
@@ -211,7 +211,7 @@ pub struct Draft {
     pub pastes: crate::paste::Pastes,
 }
 
-/// The terminal's local file commands, path box and downloads pane (temper/docs/design/client/tui/pages/README.md, 2).
+/// The terminal's local file commands, path box and downloads pane.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum FileInput {
     Commands,
@@ -226,7 +226,7 @@ pub enum PathPhase {
     Refused,
 }
 
-/// A one-line notice on the quiet line (temper/docs/design/client/tui/pages/README.md).
+/// A one-line notice on the quiet line.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Notice {
     Started { name: Box<[u8]> },
@@ -274,7 +274,7 @@ pub enum Told {
     Handshake {
         failed: Option<Handshake>,
     },
-    /// A chat before its first words, over the root's page (client/tui/pages/README.md, 2).
+    /// A chat before its first words, over the root's page.
     Place {
         place: Option<ComposerPlace>,
     },
@@ -307,7 +307,7 @@ pub enum Told {
     Window {
         first: usize,
     },
-    /// The forges document's printed-link sign-in (client/tui/box-web.md, 1).
+    /// The forges document's printed-link sign-in.
     Linked {
         linked: bool,
     },
@@ -446,7 +446,7 @@ pub enum Told {
         open: bool,
     },
 }
-/// The last TLS failure's words (temper/docs/design/client/tui/host.md, 1).
+/// The last TLS failure's words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Handshake {
     Untrusted,
@@ -572,8 +572,7 @@ impl Tui {
         self.bare_word_aside
     }
 
-    /// Keep a dismissed list aside until the launchpad's box stops holding a bare word
-    /// (temper/docs/design/client/tui/pages/launchpad.md, 7, *Commands from a bare word*).
+    /// Keep a dismissed list aside until the launchpad's box stops holding a bare word.
     pub fn sync_bare_word(&mut self, root: &Domain) {
         if !self.bare_word_aside || self.place.is_some() || home_project(root).is_none() {
             return;
@@ -726,7 +725,7 @@ impl Tui {
     pub const fn box_written(&self) -> u64 {
         self.box_written
     }
-    /// The terminal and build facts of the two-line header (client/tui/pages/header.md).
+    /// The terminal and build facts of the two-line header.
     pub fn header(&mut self, plain: bool, version: Box<[u8]>) {
         self.plain = plain;
         self.version = version;
@@ -1468,7 +1467,7 @@ impl Tui {
     }
 }
 
-/// The needs already shown during this walk (temper/docs/design/client/tui/pages/README.md).
+/// The needs already shown during this walk.
 #[derive(Debug)]
 pub struct Walk {
     shown: List<NeedTarget>,

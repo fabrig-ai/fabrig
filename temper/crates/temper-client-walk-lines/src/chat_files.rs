@@ -1,4 +1,4 @@
-//! The chat-files journey's local input, staged before the terminal starts (temper/docs/design/client/tui/journeys.md, 9).
+//! The chat-files journey's local input, staged before the terminal starts.
 
 use crate::walk::{Client, Walk};
 

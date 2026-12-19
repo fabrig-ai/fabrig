@@ -1,4 +1,4 @@
-//! The two-line header (temper/docs/design/client/tui/pages/header.md).
+//! The two-line header.
 use super::text;
 use crate::{
     look,

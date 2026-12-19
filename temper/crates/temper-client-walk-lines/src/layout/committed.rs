@@ -1,4 +1,4 @@
-//! Checks of journey sources (temper/docs/design/client/journey-walks.md, 6).
+//! Checks of journey sources.
 
 use std::{fs, io, path::Path};
 

@@ -1,4 +1,4 @@
-//! The candidates to retire (temper/docs/design/client/journey-writer.md, 4, step 5).
+//! The candidates to retire.
 
 use std::collections::BTreeSet;
 

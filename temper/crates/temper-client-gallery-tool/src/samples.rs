@@ -1,4 +1,4 @@
-//! The promised names (client/web/gallery.md, 2), sorted for the gallery index.
+//! The promised names, sorted for the gallery index.
 use crate::driver::step;
 use jig_client::contract as c;
 use skein_lib::{Queue, Token};
@@ -19,7 +19,7 @@ pub enum World {
     FirstRun { step: u8 },
     Bare,
 }
-/// Confirmation states named by client/root.md, 1.6.
+/// Confirmation states.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Confirmation {
     CloseWork,
@@ -102,7 +102,7 @@ impl Sample {
     pub fn now(&self) -> skein_lib::Wall {
         crate::worlds::sample_now(self.world, self.name)
     }
-    /// Opens a page-owned disclosure in the static print (client/web/gallery.md).
+    /// Opens a page-owned disclosure in the static print.
     #[must_use]
     pub fn open_disclosure(&self) -> Option<&[u8]> {
         match self.name {
@@ -123,7 +123,7 @@ impl Sample {
             _ => None,
         }
     }
-    /// Opens the named menu through the page part in the static print (client/web/gallery.md).
+    /// Opens the named menu through the page part in the static print.
     #[must_use]
     pub fn open_menu(&self) -> Option<&[u8]> {
         match self.name {
@@ -1189,276 +1189,6 @@ fn model_sample(name: &'static str, kind: temper_client_domain::WayKind, then: T
     };
     Sample { name, world: World::Reference, address: Address::ConnectModel { way: Some(way) }, then }
 }
-fn special_mockup(name: &str) -> Option<String> {
-    if matches!(name, "needs-list" | "needs-list-second" | "needs-tell" | "needs-approval-first" | "night-needs") {
-        return Some("../whole-story/needs.html".to_owned());
-    }
-    if name.starts_with("needs-") || name == "inbox-solo" || name == "inbox-reference" || name == "inbox-empty" {
-        return Some("../greenfield/needs.html".to_owned());
-    }
-    match name {
-        "team" | "night-team" => return Some("../whole-story/team/team.html".to_owned()),
-        "tell-area" => return Some("../whole-story/needs.html".to_owned()),
-        "tell-page" => return Some("../whole-story/phone-tell.html".to_owned()),
-        "team-role" | "night-team-role" => return Some("../whole-story/team.html".to_owned()),
-        "all-home"
-        | "all-home-nothing-new"
-        | "all-home-one-project"
-        | "night-all-home"
-        | "home-step-stock"
-        | "home-step-scale" => return Some("../whole-story/home.html".to_owned()),
-        "home-step-pair" => return Some("../whole-story/pair/home.html".to_owned()),
-        "home-step-team" => return Some("../whole-story/team/home.html".to_owned()),
-        "how-team" | "night-how-team" => return Some("../web/whole-story/team/how.html".to_owned()),
-        "how-approve" => return Some("../web/whole-story/pair/how.html".to_owned()),
-        "how" | "how-draft" | "how-yours" | "how-card" | "night-how" | "how-reaches" | "night-how-reaches"
-        | "how-rules" | "how-rules-card" | "how-follows" | "night-how-follows" | "how-files" => {
-            return Some("../web/whole-story/how.html".to_owned());
-        }
-        "accounts-added" | "accounts-renewed" => return Some("accounts.html?world=reference&bare".to_owned()),
-        "home-decided" => {
-            return Some("../greenfield/home.html".to_owned());
-        }
-        "changes" | "changes-one" | "changes-empty" => return Some("changes.html".to_owned()),
-        "changes-landed-only" => return Some("changes.html?project=hello".to_owned()),
-        "forges-github-install" => return Some("forges.html?world=first-run-github&step=3&bare".to_owned()),
-        "forge-admin-details" => {
-            return Some("connect-forge.html?world=first-run-elsewhere&step=2&forge=3&bare".to_owned());
-        }
-        "forge-setup-failed" | "welcome-setup-failed" => {
-            return Some("connect-forge.html?world=first-run&step=6&forge=3&bare#other-states".to_owned());
-        }
-        "welcome-model-claude" => {
-            return Some("welcome.html?at=model&way=claude".to_owned());
-        }
-        "welcome-model-claude-terminal" => return Some("../web/claude-sign-in/01-model.html".to_owned()),
-        "welcome-model-claude-signing-in" => return Some("../web/claude-sign-in/02-signing-in.html".to_owned()),
-        "welcome-model-claude-signed-in" => return Some("../web/claude-sign-in/04-signed-in.html".to_owned()),
-        "welcome-model-claude-no-terminal" => return Some("../web/claude-sign-in/05-no-terminal.html".to_owned()),
-        "welcome-model-key-details" => {
-            return Some("welcome.html?world=first-run&step=0&at=model&way=key&bare".to_owned());
-        }
-        "welcome-model-away"
-        | "welcome-model-signing-in"
-        | "welcome-model-signin-ready"
-        | "welcome-model-connected" => {
-            return Some("welcome.html?at=model".to_owned());
-        }
-        "github-app-details" => {
-            return Some("connect-forge.html?world=first-run-github&step=1&forge=2&bare".to_owned());
-        }
-        "github-install" => return Some("connect-forge.html?world=first-run-github&step=3&forge=2&bare".to_owned()),
-        "github-picker" => return Some("connect-forge.html?world=first-run-github&step=4&forge=2&bare".to_owned()),
-        "github-adopted" => return Some("connect-forge.html?world=first-run-github&step=5&forge=2&bare".to_owned()),
-        "welcome-forge-under-way" | "welcome-forge-connected" | "welcome-forge-github" => {
-            return Some("welcome.html?at=forge".to_owned());
-        }
-        "welcome-forge-choose" => return Some("welcome.html?world=first-run&step=0&at=forge&bare".to_owned()),
-        "welcome-sheet-copies" | "welcome-sheet-copies-refused" | "welcome-sheet-nothing" | "welcome-forge-details" => {
-            return Some("welcome.html?world=first-run&step=0&at=forge&forge=3&bare".to_owned());
-        }
-        "welcome-model-choose" => return Some("welcome.html?world=first-run&step=0&at=model&bare".to_owned()),
-        "welcome-ready-checking"
-        | "welcome-ready-not-yet"
-        | "welcome-ready-copies"
-        | "welcome-ready-none"
-        | "welcome-ready-signing" => {
-            return Some("welcome.html?at=ready".to_owned());
-        }
-        "welcome-ready-under-way" => return Some("welcome.html?world=first-run-real&step=3&at=ready&bare".to_owned()),
-        "welcome-ready-adopted" => return Some("welcome.html?world=first-run-real&step=4&at=ready&bare".to_owned()),
-        _ => {}
-    }
-    None
-}
-#[must_use]
-#[expect(clippy::too_many_lines, reason = "one address table maps the gallery pages to their mockups")]
-pub fn mockup(sample: &Sample) -> Option<String> {
-    match sample.name {
-        "work-goals" | "work-changes" => {
-            return Some("../web/whole-story/work.html".to_owned());
-        }
-        // Dashboard is not pictured by the standalone Work mockups.
-        "work" | "work-pair" | "night-work" | "rail-new-change" => return None,
-        _ => {}
-    }
-
-    if sample.name.starts_with("approve-") || sample.name == "welcome-model-claude-not-finished" {
-        return None;
-    }
-    if sample.name.starts_with("goal-") {
-        let goal = match sample.name {
-            "goal-needs-question" | "goal-closed" => "welcome-stall",
-            "goal-planning" | "goal-failed" => "forge-cards",
-            "goal-landed" | "goal-landed-open" => "pane-chat-line",
-            _ => "first-run-projects",
-        };
-        return Some(format!("../greenfield/goal.html?g={goal}"));
-    }
-    if matches!(sample.name, "task-solo-T3" | "task-reference-T12") {
-        return Some("../greenfield/goal.html".to_owned());
-    }
-    if sample.name == "chat-new-first-run-1" {
-        return None;
-    }
-    if sample.name.starts_with("goals-") {
-        return Some(if sample.world == Reference {
-            "goals.html?project=fabrig".to_owned()
-        } else {
-            "goals.html?project=hello".to_owned()
-        });
-    }
-    if let Then::Paste(frame) = sample.then {
-        return Some(format!(
-            "connect-model.html?world=first-run&step=0&way=chatgpt&paste={}&elsewhere=1&bare",
-            frame.mockup()
-        ));
-    }
-    if let Some(reference) = special_mockup(sample.name) {
-        return Some(reference);
-    }
-    if sample.then == Then::GoogleSignIn {
-        return Some("sign-in.html?world=google-sign-in&bare".to_owned());
-    }
-    if sample.then != Then::Shown {
-        if !matches!(sample.address, Address::ConnectModel { .. }) {
-            return None;
-        }
-        // The mockup draws these endings in the first run after ChatGPT is connected.
-        // It draws no sign-in under way, key Ready, or lost key answer.
-        let anchor = match sample.then {
-            Then::SignInReady => "",
-            Then::Declined => "#other-states-declined",
-            Then::Renewed => "#other-states-renewed",
-            Then::SignInRefused => "#other-states-refused",
-            Then::Models { .. }
-            | Then::Hosts { .. }
-            | Then::Shown
-            | Then::DraftEmpty
-            | Then::Mode(_)
-            | Then::Working
-            | Then::DelegatedGoal
-            | Then::HeldChange
-            | Then::Paused
-            | Then::HeldTask
-            | Then::SignedOut
-            | Then::GoogleSignIn
-            | Then::OutOfDate
-            | Then::Closing
-            | Then::Sheet(_)
-            | Then::Rejecting
-            | Then::Held
-            | Then::TaskPaused
-            | Then::Releasing
-            | Then::SigningIn
-            | Then::Paste(_)
-            | Then::AccountRefused => return None,
-        };
-        return Some(format!("connect-model.html?world=first-run&step=5&way=chatgpt&bare{anchor}"));
-    }
-    let world = match sample.world {
-        World::Reference => "reference".to_owned(),
-        World::Solo => "solo".to_owned(),
-        World::FirstRun { step } => format!("first-run&step={step}"),
-        World::Bare | World::WholeStory => return None,
-    };
-    let (page, task) = match sample.address {
-        Address::NewChat => return Some("chat.html?id=new".to_owned()),
-        Address::Chats { .. } => ("chats", None),
-        Address::Chat { task } => ("chat", Some(task)),
-        Address::AllHome | Address::Inbox { .. } | Address::InboxDetail { .. } => ("inbox", None),
-        Address::Told | Address::Remembered | Address::Members | Address::Limits | Address::Accounts => {
-            ("accounts", None)
-        }
-        Address::ConnectModel { .. } => ("connect-model", None),
-        Address::Welcome { .. } => ("welcome", None),
-        Address::Task { task, .. } => ("task", Some(task)),
-        Address::ConnectForge { .. } => ("connect-forge", None),
-        Address::Forges => ("forges", None),
-        Address::Work { .. }
-        | Address::Goals { .. }
-        | Address::Waits { .. }
-        | Address::Tasks { .. }
-        | Address::WorkOverview { .. }
-        | Address::Changes { .. }
-        | Address::Team { .. }
-        | Address::Talk { .. }
-        | Address::Home { .. }
-        | Address::Settings { .. }
-        | Address::Models { .. }
-        | Address::Builders { .. }
-        | Address::Role { .. }
-        | Address::Rule { .. }
-        | Address::Repositories { .. }
-        | Address::Ask { .. }
-        | Address::Tell { .. }
-        | Address::Adopt { .. } => {
-            return None;
-        }
-    };
-    let task = match task {
-        Some(task) => format!("&task=T{task}"),
-        None => String::new(),
-    };
-    let forge = match sample.address {
-        Address::ConnectForge { forge: Some(temper_client_domain::Choice::Forge(number)) } => {
-            format!("&forge={number}")
-        }
-        Address::AllHome
-        | Address::Inbox { .. }
-        | Address::InboxDetail { .. }
-        | Address::Chats { .. }
-        | Address::NewChat
-        | Address::Told
-        | Address::Remembered
-        | Address::Members
-        | Address::Limits
-        | Address::Accounts
-        | Address::ConnectModel { .. }
-        | Address::Forges
-        | Address::ConnectForge {
-            forge:
-                None
-                | Some(
-                    temper_client_domain::Choice::GitHub
-                    | temper_client_domain::Choice::Owned
-                    | temper_client_domain::Choice::Managed
-                    | temper_client_domain::Choice::Elsewhere,
-                ),
-        }
-        | Address::Welcome { .. }
-        | Address::Chat { .. }
-        | Address::Talk { .. }
-        | Address::Task { .. }
-        | Address::Work { .. }
-        | Address::Home { .. }
-        | Address::WorkOverview { .. }
-        | Address::Changes { .. }
-        | Address::Team { .. }
-        | Address::Settings { .. }
-        | Address::Models { .. }
-        | Address::Builders { .. }
-        | Address::Role { .. }
-        | Address::Rule { .. }
-        | Address::Repositories { .. }
-        | Address::Goals { .. }
-        | Address::Waits { .. }
-        | Address::Tasks { .. }
-        | Address::Ask { .. }
-        | Address::Tell { .. }
-        | Address::Adopt { .. } => String::new(),
-    };
-    let way = if let Address::ConnectModel { way: Some(way) } = sample.address {
-        match way.kind {
-            temper_client_domain::WayKind::SignIn => "&way=chatgpt",
-            temper_client_domain::WayKind::Key => "&way=key",
-            temper_client_domain::WayKind::Program => "&way=program",
-        }
-    } else {
-        ""
-    };
-    Some(format!("{page}.html?world={world}{task}{forge}{way}&bare"))
-}
 fn goal_domain(sample: &Sample) -> Domain {
     let base = match sample.name {
         "goal-amending" | "goal-closing" | "goal-toast" | "goal-sending" => "goal-running",
@@ -2110,7 +1840,7 @@ fn account_editor(root: &mut Domain, sample: &Sample, out: &mut Queue<Request>) 
         }
     }
 }
-// The terminal login frames share the connected Forgejo fixture (client/web/gallery.md, 2).
+// The terminal login frames share the connected Forgejo fixture.
 fn claude_login(root: &mut Domain, name: &str, watch: Token, out: &mut Queue<Request>) {
     let mut doc = temper_client_domain::pages::accounts::document(root.client()).expect("Claude accounts").clone();
     doc.usable = false;
@@ -2403,24 +2133,6 @@ fn account(root: &mut Domain, then: Then, out: &mut Queue<Request>) {
         paste(root, frame, out);
     }
 }
-impl PasteFrame {
-    fn mockup(self) -> &'static str {
-        match self {
-            Self::Waiting => "waiting",
-            Self::Written => "written",
-            Self::TooLong => "too-long",
-            Self::Sending => "sending",
-            Self::Finishing => "finishing",
-            Self::Address => "address",
-            Self::State => "state",
-            Self::TooMany => "too-many",
-            Self::Ended => "not-waiting",
-            Self::Expired => "expired",
-            Self::Lost => "lost",
-            Self::Unsent => "unsent",
-        }
-    }
-}
 fn paste(root: &mut Domain, frame: PasteFrame, out: &mut Queue<Request>) {
     use PasteFrame as F;
     use temper_client_domain::pages::connect_model::Act as A;
@@ -2494,7 +2206,7 @@ fn paste(root: &mut Domain, frame: PasteFrame, out: &mut Queue<Request>) {
 }
 
 // Hand-made Home deliveries: the first-run world has no accepted settings or
-// first chat, and keeps Ready's repository under its setup scenario (client/web/gallery.md, 2).
+// first chat, and keeps Ready's repository under its setup scenario.
 #[expect(
     clippy::too_many_lines,
     reason = "one hand-made Home fixture answers each open and read through the public event path"
@@ -3247,7 +2959,7 @@ fn home_inbox(name: &str, project: Option<u32>, goals_source: Option<&Domain>, c
     use skein_lib::List;
     let mut rows = if project.is_none_or(|project| project == 1) { home_needs(name) } else { List::with_capacity(0) };
     let mut selection = project.map(|_| List::with_capacity(rows.len()));
-    // In a project's needs watch the rows bring their cards and goal selection (needs-you-state.md, 1).
+    // In a project's needs watch the rows bring their cards and goal selection.
     if let Some(selection) = &mut selection {
         for row in rows.iter_mut() {
             let c::InboxObject::Question { message } = row.object else { unreachable!("Home sample question") };

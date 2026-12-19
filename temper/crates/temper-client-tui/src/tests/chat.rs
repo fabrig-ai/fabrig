@@ -1,4 +1,4 @@
-//! Chat entries and hand-written frames (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/theme.md).
+//! Chat entries and hand-written frames.
 use super::{fixtures as f, goldens, printed as p};
 use crate::{
     Scheme, Told, Tui, look,
@@ -2190,7 +2190,7 @@ fn a_silent_park_names_the_commands_it_cut_short() {
     }
 }
 
-// The measured bounds in run-end.md, 1, plus the spend example's budget.
+// The run end's measured bounds, plus the spend example's budget.
 const ONE_HOUR: c::RunBound = c::RunBound::Time(Duration::from_secs(3_600));
 const EIGHT_HOURS: c::RunBound = c::RunBound::Time(Duration::from_secs(8 * 3_600));
 const FORTY_FIVE_MINUTES: c::RunBound = c::RunBound::Time(Duration::from_secs(45 * 60));
@@ -3029,7 +3029,7 @@ fn a_live_run_draws_its_argument_on_a_faint_branch() {
 fn a_live_call_times_whole_seconds_then_whole_minutes() {
     let root = live_run(current_call(b"see", LIVE_TASK, Some(RUN_BEGAN)));
     let tui = run_tui();
-    // The 2 s threshold and the switch to whole minutes (client/tui/pages/chat.md, 1).
+    // The 2 s threshold and the switch to whole minutes.
     for (millis, expected) in [
         (1000, CALL_ROW),
         (1999, CALL_ROW),
@@ -3190,7 +3190,7 @@ fn toggling_calls_shows_the_whole_see_result_then_the_run_line_again() {
 
 #[test]
 fn shown_result_lines_and_wraps_hang_five_columns_in() {
-    // The width of the wrapped result in pages/chat.md, 1, with room for the foot.
+    // The width of the wrapped result, with room for the foot.
     const SIZE: skein_ui_screen::Size = skein_ui_screen::Size { columns: 120, rows: RUN_FRAME.rows };
     const FIRST: &str = "task 19179, A task's record keeps one part per kind of executor · a goal · idle. Each kind has a private state and its own lifecycle.";
     const SECOND: &str = "report: The design is written and four steps are being built in order: the executor part with a person's and a procedure's state, then a hosted run, then an …";

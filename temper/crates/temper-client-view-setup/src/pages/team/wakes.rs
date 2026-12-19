@@ -1,4 +1,4 @@
-//! Rules and wake rows on the role card (client/pages/team.md, 1).
+//! Rules and wake rows on the role card.
 use super::{paragraph, text};
 use crate::{
     bindings::Bindings,

@@ -1,6 +1,6 @@
 [package]
 name = "temper-client-shell"
-description = "The deployment's client: the TUI and temper ctl (protocol/binaries.md)"
+description = "The deployment's client: the TUI and temper ctl"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -8,7 +8,7 @@ use skein_ui::Role;
 
 use temper_client_domain::{Address, GoalsFilter, pages::goals::State};
 
-// The mock's row has six landed tasks out of nine (client/pages/README.md).
+// The mock's row has six landed tasks out of nine.
 
 pub(super) use super::fixtures::goals::{TEXT_BYTES, line, template};
 
@@ -75,7 +75,7 @@ impl Page {
             {
                 assert_eq!(page.watch.replace(*watch), None);
             }
-            // temper/docs/design/client/pages/needs-you-state.md, 1, The project's needs.
+            // The project's needs.
             if let temper_client_domain::Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
@@ -260,7 +260,7 @@ fn a_lost_ended_read_keeps_the_ended_rows() {
     let ended = page_line(RUNNING_TASK, State::Closed);
     page.live(&[], false);
     page.ended(core::slice::from_ref(&ended), false);
-    // temper/docs/design/client/forge/parts.md, 6: equal ended marks don't reread; a growing mark does.
+    // Equal ended marks don't reread; a growing mark does.
     page.live(&[], false);
     assert_eq!(page.ended_read(), None);
     page.live_at(&[], false, 1);

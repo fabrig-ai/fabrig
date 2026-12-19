@@ -1,4 +1,4 @@
-//! A turn's changes in the conversation (temper/docs/design/client/tui/pages/copy.md, 10).
+//! A turn's changes in the conversation.
 use super::{
     final_component,
     row::{CountLabel, Counts, Span, ink, line_width, paragraph, plain, prefix, span},

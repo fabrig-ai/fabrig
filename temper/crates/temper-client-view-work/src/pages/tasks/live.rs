@@ -1,4 +1,4 @@
-//! Live workers of the Work page, in the census' order and words (temper/docs/design/client/pages/piece.md, 2).
+//! Live workers of the Work page, in the census' order and words.
 use super::{Census, facts, key, list, text};
 use crate::{
     bindings::{self, Bindings},

@@ -1,5 +1,5 @@
 //! A socket-only ctl host. Its conversations have no directory, kept records,
-//! tool runner or output stream (temper/docs/design/protocol/setup/box-connect.md, 3).
+//! tool runner or output stream.
 use super::Error;
 use crate::{limits, transport::Memory};
 use jig_client::{self as client, contract as c};

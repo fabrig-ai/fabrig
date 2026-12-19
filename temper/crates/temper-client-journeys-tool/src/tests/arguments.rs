@@ -1,4 +1,4 @@
-//! Print arguments and outcomes (temper/docs/design/client/web/journeys.md, 6).
+//! Print arguments and outcomes.
 use super::{Memory, OUT, build, snapshot, welcome_lines, words, write_lines};
 use crate::run::{Outcome, print_arguments, print_command};
 use std::{cell::Cell, io, path::Path};
@@ -30,7 +30,7 @@ fn a_stale_recording_prints_no_line_of_its_own() {
         assert!(!text.contains("\"/jig"), "a stale refusal exposes no exchange path");
     }
     let expected = format!(
-        "temper-client-journeys: {name} is stale at turn 1, line {exchange_line}: recorded exchange, asked exchange; record it again (client/web/journeys.md, 8); nothing was written\n"
+        "temper-client-journeys: {name} is stale at turn 1, line {exchange_line}: recorded exchange, asked exchange; record it again; nothing was written\n"
     );
     assert!(answer.stderr == expected, "the stale refusal names the turn, line and record kinds alone");
 }

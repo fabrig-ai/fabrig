@@ -1,5 +1,4 @@
-//! Skill preflight and installation (temper/docs/design/client/ctl/command-line.md, 1.1;
-//! temper/docs/design/protocol/setup/box-connect.md, 4).
+//! Skill preflight and installation.
 use super::path;
 use crate::{
     directory::copy::{Copy as FileCopy, SKILL_LEAF, Target, folder_failed},

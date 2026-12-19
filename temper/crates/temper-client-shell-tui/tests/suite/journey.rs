@@ -1,4 +1,4 @@
-//! A recording through the shipped host, replayed and proved to its end (client/tui/journeys.md, 4).
+//! A recording through the shipped host, replayed and proved to its end.
 use temper_client_shell_tui::journey::{Facts, Recorder, Replay, lines, prove};
 pub(super) mod fixture;
 use fixture::{linked_walk_duties, replay_stale, same_frames, written};

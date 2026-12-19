@@ -1,4 +1,4 @@
-//! Random landing documents and the shared drawing (client/pages/settings.md, 2).
+//! Random landing documents and the shared drawing.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

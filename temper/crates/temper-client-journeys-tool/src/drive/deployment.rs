@@ -1,4 +1,4 @@
-//! Pure deployment documents and plans (testing/qa/deployment.md, 2–6).
+//! Pure deployment documents and plans.
 use super::{Input, Plan, Program, options::parse_ports};
 use crate::line::{BoxValue, Document};
 use sha2::{Digest, Sha256};
@@ -238,7 +238,7 @@ impl Plan {
             self.options.bundle.clone(),
         )
     }
-    /// Forgejo, model, engine, worker, in start order (deployment.md, 5).
+    /// Forgejo, model, engine, worker, in start order.
     #[must_use]
     pub fn deployment_programs(&self) -> [Program; 4] {
         let scratch = &self.options.scratch;

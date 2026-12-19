@@ -1,4 +1,4 @@
-//! Local attachments in the terminal's foot (temper/docs/design/client/tui/pages/README.md, 2, File commands).
+//! Local attachments in the terminal's foot.
 use super::{Word, Words, look, text};
 use crate::{FileInput, PathPhase, Tui, limits, words::file_display};
 use alloc::boxed::Box;

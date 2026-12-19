@@ -1,4 +1,4 @@
-//! Whole-story deliveries (temper/docs/design/client/web/gallery.md, 2; client/pages/README.md).
+//! Whole-story deliveries.
 use super::{Then, World, base_task, doc, offers};
 use crate::driver::down;
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};

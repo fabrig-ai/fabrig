@@ -1,4 +1,4 @@
-//! The copy's watches, offers and changes (temper/docs/design/client/tui/pages/copy.md, 2, 4–7 and 10).
+//! The copy's watches, offers and changes.
 use super::*;
 use root::pages::chat::document::Mode;
 use skein_ui_screen::Focus;
@@ -338,7 +338,7 @@ fn a_copy_opening_without_a_record_recovers_its_offer() {
     assert_eq!(reopened.stream, REPLACEMENT);
     assert_ne!(reopened.watch, first.watch);
     first_landing_below_the_box(&text(&mut host));
-    // The list stands in the quiet line's place (temper/docs/design/client/tui/pages/README.md, 1).
+    // The list stands in the quiet line's place.
     empty(&host.report(Report::Key(Key::Escape)));
     link_foot(&mut host, "● Live");
 }
@@ -461,7 +461,7 @@ const BASE_PATH: &str = "src/io.c";
 const NEXT_BASE_PATH: &str = "src/next.c";
 const TURN_PATH: &str = "tests/retry.c";
 const SHORT_DIFF: u32 = 1; // One added line fits comfortably at half.
-const RETRY_FIRST: Duration = Duration::from_secs(1); // copy.md, 10, Which answer stands.
+const RETRY_FIRST: Duration = Duration::from_secs(1); // Which answer stands.
 const COPY_HINT: &str = "1 file changed · Ctrl-o";
 const TURN_SUMMARY: &str = "± Changed 1 file: retry.c +1 · Ctrl-o shows it";
 

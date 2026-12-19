@@ -1,4 +1,4 @@
-//! Model’s line, its states and controls (temper/docs/design/client/pages/README.md).
+//! Model’s line, its states and controls.
 #![expect(clippy::disallowed_methods, reason = "tests inspect semantic trees and decoded controls")]
 use super::{connect_model as model, fixtures as f};
 use crate::pages::model_check::{self, Answer, First, State};

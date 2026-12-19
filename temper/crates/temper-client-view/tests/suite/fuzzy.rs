@@ -1,4 +1,4 @@
-//! Seeded chunk and run cuts in the job output text (temper/docs/design/client/pages/task-output.md, 8).
+//! Seeded chunk and run cuts in the job output text.
 #![expect(clippy::disallowed_types, reason = "the test collects complete byte streams and decodes them with std")]
 use jig_client::contract as c;
 use jig_client::output::{Line, lines};

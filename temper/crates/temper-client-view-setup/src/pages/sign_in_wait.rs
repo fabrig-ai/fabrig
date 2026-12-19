@@ -1,4 +1,4 @@
-//! The page while a plan's sign-in waits (temper/docs/design/client/pages/README.md).
+//! The page while a plan's sign-in waits.
 use super::{accounts as account_view, welcome_model};
 use crate::{
     accounts::{
@@ -19,7 +19,7 @@ use temper_client_view_parts::away::{self, Form, Note};
 #[path = "../tests/sign_in_wait.rs"]
 mod tests;
 
-/// Whether the browser refused the press's tab (temper/docs/design/client/pages/README.md).
+/// Whether the browser refused the press's tab.
 #[must_use]
 pub const fn tab_refused(page: &ConnectModel) -> bool {
     page.tab_refused()

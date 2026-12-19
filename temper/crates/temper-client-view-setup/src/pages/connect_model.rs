@@ -117,7 +117,7 @@ pub(super) fn choice(
         b.close();
     }
 }
-/// Shared plan cards (temper/docs/design/client/pages/README.md, `ConnectModel` and Model).
+/// Shared plan cards.
 fn cards(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, ways: &skein_lib::List<Way>) {
     let Some(me) = accounts::current_me(root.client()) else { return };
     let mut plans = skein_lib::List::with_capacity(ways.len());

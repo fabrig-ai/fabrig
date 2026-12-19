@@ -23,7 +23,7 @@ fn help(text: &str) -> bool {
         && !text.contains("OUT")
         && text.contains("-h, --help")
         && text.contains("--version")
-        && text.ends_with("Read temper/docs/design/client/web/gallery.md, section 1.\n")
+        && text.ends_with("Read temper/docs/design/client/web/README.md.\n")
 }
 
 #[derive(Clone, Copy, Debug)]

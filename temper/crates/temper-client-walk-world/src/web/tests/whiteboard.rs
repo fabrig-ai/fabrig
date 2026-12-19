@@ -1,4 +1,4 @@
-//! The hosted Whiteboard's numbered forge lifecycle (temper/docs/design/playground.md, 9).
+//! The hosted Whiteboard's numbered forge lifecycle.
 use super::{WITHIN, press};
 use crate::{Native, facts, web::Page};
 use skein_fake_machine::How;

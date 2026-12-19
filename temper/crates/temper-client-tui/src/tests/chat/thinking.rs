@@ -1,4 +1,4 @@
-//! The conversation and working row in thinking.md, 1–2.
+//! The conversation and working row while a model thinks.
 use super::*;
 use skein_ui_screen::{Focus, Size};
 

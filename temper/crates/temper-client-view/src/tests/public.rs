@@ -1,4 +1,4 @@
-//! Anonymous view checks (temper/docs/design/client/web/public.md, 4).
+//! Anonymous view checks.
 use super::fixtures;
 use crate::sign_in::Ways;
 use skein_ui::Role;

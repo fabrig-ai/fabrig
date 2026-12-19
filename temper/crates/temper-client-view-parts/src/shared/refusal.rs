@@ -1,4 +1,4 @@
-//! Send refusals (temper/docs/design/client/tui/pages/chat.md, 2; temper/docs/design/client/pages/README.md).
+//! Send refusals.
 use crate::cards::CardWords as _;
 use crate::{cards::P, words::Words};
 use alloc::boxed::Box;
@@ -7,7 +7,7 @@ use skein_lib::List;
 use skein_ui::phrases::Hole;
 use temper_client_domain::{Address, Domain, pages::chat::Sending};
 
-/// Words beneath the composer's last send (temper/docs/design/client/tui/pages/chat.md, 2).
+/// Words beneath the composer's last send.
 /// Explanatory paragraphs follow the status with a space between them.
 #[must_use]
 pub fn refusal(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
@@ -30,7 +30,7 @@ pub fn refusal(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
     Some(joined)
 }
 
-/// A send's status and its explanatory paragraph (temper/docs/design/client/pages/README.md).
+/// A send's status and its explanatory paragraph.
 #[derive(Debug)]
 pub struct Feedback {
     pub head: Box<[u8]>,
@@ -131,7 +131,7 @@ pub fn core_refusal_words(bytes: &[u8], client: &jig_client::DomainLimits, words
     Some(refused(&refusal, words, false).words())
 }
 
-/// A failed send in jig's words (temper/docs/design/client/pages/README.md).
+/// A failed send in jig's words.
 #[must_use]
 pub fn outcome_feedback(outcome: &Outcome, words: &Words, answer: bool) -> Option<Feedback> {
     let head = match outcome {
@@ -159,7 +159,7 @@ pub fn answer_feedback(outcome: &Outcome, words: &Words) -> Feedback {
         None => Feedback { head: words.say_card(P::RequestNotKept, &[]), refused: false, after: None },
     }
 }
-/// Start and message feedback; question feedback stays beside its list (temper/docs/design/client/pages/README.md).
+/// Start and message feedback; question feedback stays beside its list.
 #[must_use]
 pub fn composer_refusals(root: &Domain, w: &Words) -> List<Feedback> {
     let mut feedback = List::with_capacity(2);
@@ -223,7 +223,7 @@ pub fn composer_refusals(root: &Domain, w: &Words) -> List<Feedback> {
     feedback
 }
 
-/// A card's failed outcome in the view's words, without its browser frame (client/tui/pages/talk.md, 1).
+/// A card's failed outcome in the view's words, without its browser frame.
 #[must_use]
 pub fn outcome_refusal(outcome: &Outcome, words: &Words) -> Option<Box<[u8]>> {
     let feedback = outcome_feedback(outcome, words, true)?;

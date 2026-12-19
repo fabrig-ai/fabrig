@@ -1,4 +1,4 @@
-//! A size-bounded window fits the derived page bounds (client/view.md, 4).
+//! A size-bounded window fits the derived page bounds.
 use super::fixtures as f;
 pub(super) use super::fixtures::limits_helpers::repeated;
 use jig_client::{contract as c, thread::Thread};

@@ -1,4 +1,4 @@
-//! The list's short lines and the same needs' detail facts (temper/docs/design/client/pages/needs-you.md, 1).
+//! The list's short lines and the same needs' detail facts.
 use super::{MergedNeed, address, ask};
 use crate::{
     bindings::{self, Bindings},

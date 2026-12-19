@@ -1,4 +1,4 @@
-//! First-run pages (temper/docs/design/client/pages/README.md).
+//! First-run pages.
 use crate::cards::CardWords as _;
 use crate::{
     bindings::Bindings,
@@ -71,7 +71,7 @@ fn control(b: &mut Builder, w: &Words, bindings: &mut Bindings, word: Word, act:
 fn go(b: &mut Builder, w: &Words, bindings: &mut Bindings, word: Word, step: Step) {
     control(b, w, bindings, word, Act::Go { address: Address::Welcome { step } });
 }
-/// The welcome's steps, in its frame's top bar (3.5).
+/// The welcome's steps, in its frame's top bar.
 pub fn steps(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, current: Step) {
     use temper_client_domain::pages::welcome;
     let model = welcome::model_too_large(root).is_none() && welcome::model_counts(root) == Some(true);
@@ -493,7 +493,7 @@ fn ready_lead(b: &mut Builder, root: &Domain, w: &Words) {
     b.close();
 }
 /// Ready's form: the offered or written name, then Create, which makes
-/// the project and opens it (3.5).
+/// the project and opens it.
 fn first_project(
     b: &mut Builder,
     root: &Domain,

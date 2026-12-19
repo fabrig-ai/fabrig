@@ -1,4 +1,4 @@
-//! Shared setup items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared setup items.
 use crate::{
     accounts::words::{self, Word as W},
     words::Words,
@@ -125,7 +125,7 @@ pub fn unloaded(b: &mut Builder, w: &Words, at: c::AccountPlace, why: c::Account
     );
 }
 
-/// An account's heading as the accounts page draws it (5.5, An account).
+/// An account's heading as the accounts page draws it.
 pub(crate) fn account_heading(root: &Domain, w: &Words, row: &c::AccountLine) -> Box<[u8]> {
     let supplied = provider_name(row.provider_name.as_ref()).unwrap_or(b"");
     let shown = crate::choice::provider_shown(root, row.provider, supplied, w);
@@ -149,7 +149,7 @@ pub fn first_usable_kind(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
     first_usable(root, w, false)
 }
 
-/// Home's first usable source and the kinds of accounts the person holds (3.5, More accounts).
+/// Home's first usable source and the kinds of accounts the person holds.
 #[must_use]
 pub fn home_accounts(root: &Domain) -> (bool, crate::words::Word) {
     use crate::words::Word;
@@ -215,7 +215,7 @@ pub(crate) fn usable_account(root: &Domain) -> Option<(&c::AccountLine, &c::Acco
     None
 }
 
-/// Account and identity words shared by Ready and a trial's selected account (domain/trial.md, 6.1).
+/// Account and identity words shared by Ready and a trial's selected account.
 #[must_use]
 pub fn account_words(
     root: &Domain,

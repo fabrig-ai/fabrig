@@ -1,4 +1,4 @@
-//! The build script's logic on samples (client/web/bundle.md, 1), in both builds.
+//! The build script's logic on samples, in both builds.
 #[path = "../build/steps.rs"]
 mod steps;
 

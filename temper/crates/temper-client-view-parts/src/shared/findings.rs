@@ -1,4 +1,4 @@
-//! Finding refusals shared with Tell (temper/docs/design/client/pages/needs-you.md, 1).
+//! Finding refusals shared with Tell.
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, bytes};

@@ -1,4 +1,4 @@
-//! Builds the browser's bundle and writes the list `src/lib.rs` includes (client/web/bundle.md, 1), unless
+//! Builds the browser's bundle and writes the list `src/lib.rs` includes, unless
 //! `TEMPER_INTERNAL_BUNDLE` is `none`.
 use std::{
     env, fs,

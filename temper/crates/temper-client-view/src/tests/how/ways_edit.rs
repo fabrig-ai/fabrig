@@ -1,5 +1,5 @@
 //! How work runs' live order edit, preview and Save controls.
-//! Chat hand-offs to the project's copy (temper/docs/design/client/pages/ask-temper.md, 1).
+//! Chat hand-offs to the project's copy.
 use super::{Act, Address, Down, List, Queue, Role, Token, Up, c, d, event, f, pages, up, view, w, wire};
 use jig_client::{Answered, Ask, Family, Readable, Readout, Retry, UnlinkedRequest};
 use skein_lib::{RequestEnvelope, RequestKey};

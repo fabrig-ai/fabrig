@@ -1,4 +1,4 @@
-//! Local preparation for chat transfers (temper/docs/design/domain/copies/files.md, 5.2 and 5.3).
+//! Local preparation for chat transfers.
 use super::{OneShot, Parsed};
 use temper_client_tools::{
     chat_files,

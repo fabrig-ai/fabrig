@@ -1,5 +1,5 @@
-//! A project's first page (temper/docs/design/client/pages/README.md).
-//! A stopped try (temper/docs/design/domain/trial.md, 6.3).
+//! A project's first page.
+//! A stopped try.
 pub(crate) use crate::common::home::{kicker, need_words, needs_count, needs_sentence, number_word};
 use crate::common::home::{landed_sentence, top_line};
 mod landing;
@@ -32,7 +32,7 @@ use temper_client_domain::{
 };
 use temper_client_protocol_wire::v1::PointTone;
 
-/// A project's first page (temper/docs/design/client/pages/README.md).
+/// A project's first page.
 #[expect(
     clippy::too_many_arguments,
     reason = "Home draws page controls and a trial retry with their respective bindings"
@@ -284,7 +284,7 @@ fn brief_point(b: &mut Builder, w: &Words, point: &[u8], tone: &PointTone) {
     }
 }
 
-/// The writing form can carry a run's time after its words (temper/docs/design/client/pages/home-writing.md, 1).
+/// The writing form can carry a run's time after its words.
 fn writing_byline(b: &mut Builder, w: &Words, status: &Status, times: &mut Times) {
     b.open(Role::Paragraph);
     b.style(look::HOME_BYLINE);

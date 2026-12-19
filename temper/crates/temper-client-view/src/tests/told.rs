@@ -1,4 +1,4 @@
-//! Telling you's rows and refusal lines (temper/docs/design/client/pages/told.md).
+//! Telling you's rows and refusal lines.
 #![expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "ordinary view tests inspect semantic nodes")]
 use super::fixtures as f;
 use jig_client::{Down, Up, contract as c};

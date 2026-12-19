@@ -1,4 +1,4 @@
-//! A numbered playground group hosted by the box peer (temper/docs/design/playground.md, 9).
+//! A numbered playground group hosted by the box peer.
 use skein_io::kernel::{Complete, Done, Exit, Fd, Op, Pipe, Reason, Signal, Spawn, Submit, Target, Way};
 use skein_lib::{Queue, Time, Token, Wall};
 use skein_shell::Host;

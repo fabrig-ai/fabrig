@@ -1,4 +1,4 @@
-//! Needs you's list and count (temper/docs/design/client/tui/pages/launchpad.md, 5).
+//! Needs you's list and count.
 use super::{Entry, Launchpad, add_tick, cut, item, push, span, tail_row};
 use crate::{
     Row, Tab, look,

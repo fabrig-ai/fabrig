@@ -1,4 +1,4 @@
-//! The standing role's lag and the reader's caught-up follow (client/web/gallery.md, team-role).
+//! The standing role's lag and the reader's caught-up follow.
 use super::{List, w};
 
 const AFTER: [u8; 32] =

@@ -1,4 +1,4 @@
-//! The look commands' git argument lists (temper/docs/design/client/journey-writer.md, 7).
+//! The look commands' git argument lists.
 
 use std::{cell::RefCell, collections::BTreeSet, fmt::Write as _};
 

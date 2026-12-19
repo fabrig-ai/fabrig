@@ -1,4 +1,4 @@
-//! Stops and their words (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Stops and their words.
 
 use super::{Layout, Position, judgement};
 use crate::{

@@ -528,7 +528,7 @@ fn specification_facts(b: &mut Builder, document: &c::SpecificationDocument, wor
     }
 }
 
-/// One settings card in a conversation or Needs you (client/pages/settings.md, 2).
+/// One settings card in a conversation or Needs you.
 /// Ended cards retain their original proposal's words and read their recorded decision.
 pub fn settings(
     b: &mut Builder,
@@ -659,7 +659,7 @@ fn settings_actions(
     }
 }
 
-/// What a settings card draws, from a live proposal or its retained record (client/pages/settings.md, 2).
+/// What a settings card draws, from a live proposal or its retained record.
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "a chat reads the proposal key while the card draws its other facts")]
 pub struct SettingsFacts<'a> {
@@ -892,7 +892,7 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
     b.close();
     owned_approval(b, root, facts.key.number, words);
 }
-/// The boundary of an owned forge's approval (client/pages/settings.md, 2).
+/// The boundary of an owned forge's approval.
 pub fn owned_approval(b: &mut Builder, root: &temper_client_domain::Domain, number: u64, words: &Words) {
     if root.forge().owned_approval(number) {
         b.open(Role::Paragraph);
@@ -913,7 +913,7 @@ fn model_review(items: &[c::ReviewItem], setting: c::Setting) -> Option<&c::Revi
     }
     None
 }
-/// A model proposal names the change in the person's terms (domain/agent/agents.md, 1).
+/// A model proposal names the change in the person's terms.
 fn model_item(item: &c::ReviewItem, words: &Words) -> Option<Box<[u8]>> {
     let c::Setting::Model(_) = item.setting else { return None };
     let before = review_model(&item.now);
@@ -992,7 +992,7 @@ fn setting_line(b: &mut Builder, value: &[u8]) {
     b.close();
     b.close();
 }
-/// The table's subjects in the settings order (client/pages/settings.md, 2, The card in a chat).
+/// The table's subjects in the settings order.
 pub(crate) fn class_objects(
     words: &Words,
     classes: &temper_protocol_reaches::Classes,
@@ -1204,7 +1204,7 @@ fn settings_title(root: &temper_client_domain::Domain, facts: &SettingsFacts<'_>
     words.say(Word::SettingsProposalTitle, &[super::name(&names)])
 }
 
-/// A proposal's line keeps its actions outside its folded facts (client/pages/README.md).
+/// A proposal's line keeps its actions outside its folded facts.
 pub(crate) fn terminal(
     b: &mut Builder,
     root: &temper_client_domain::Domain,
@@ -1228,7 +1228,7 @@ pub(crate) fn terminal(
     b.close();
 }
 
-/// A proposal's terminal heading (temper/docs/design/client/pages/README.md).
+/// A proposal's terminal heading.
 pub(crate) fn line(card: &temper_client_domain::pages::inbox::Card, _words: &Words) -> Option<Box<[u8]>> {
     let title = title(card)?;
     if let Some(tasks) = batch(card.page.as_ref().expect("proposal title has a page"))
@@ -1239,7 +1239,7 @@ pub(crate) fn line(card: &temper_client_domain::pages::inbox::Card, _words: &Wor
     Some(title)
 }
 
-/// A chat card's whole title (temper/docs/design/client/tui/pages/chat.md, 1, a card).
+/// A chat card's whole title.
 pub(crate) fn title(card: &temper_client_domain::pages::inbox::Card) -> Option<Box<[u8]>> {
     let page = card.page.as_ref()?;
     let c::ReadValue::Proposal(proposal) = page else { return None };

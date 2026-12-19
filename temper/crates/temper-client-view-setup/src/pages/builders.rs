@@ -1,4 +1,4 @@
-//! Deployment's Workers tab (temper/docs/design/client/pages/workers.md, 1).
+//! Deployment's Workers tab.
 use super::settings::{self, Tab};
 use crate::{
     bindings::Bindings,

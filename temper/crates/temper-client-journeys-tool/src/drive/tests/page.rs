@@ -1,4 +1,4 @@
-//! Page trouble policy, without a browser (client/drive.md, 2.3, 2.5 and 3.7).
+//! Page trouble policy, without a browser.
 use super::*;
 
 const PAGE: &str = "http://127.0.0.1:8367/sign-in";

@@ -1,4 +1,4 @@
-//! Thin session io over the browser harness (client/drive.md, 5).
+//! Thin session io over the browser harness.
 use super::{Action, Answer, Event, Exit, Machine, Options, Process};
 use crate::EnvironmentEntry;
 use skein_fake_person::{Face, Find, Found};

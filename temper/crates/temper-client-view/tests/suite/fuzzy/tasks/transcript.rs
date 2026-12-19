@@ -1,4 +1,4 @@
-//! Compact runs in a committed window extended by earlier pages (temper/docs/design/client/pages/tasks.md, 4).
+//! Compact runs in a committed window extended by earlier pages.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

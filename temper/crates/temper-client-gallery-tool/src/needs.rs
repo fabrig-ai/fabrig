@@ -1,4 +1,4 @@
-//! Needs you's question states, through public documents and acts (client/web/gallery.md, 2).
+//! Needs you's question states, through public documents and acts.
 use crate::{
     driver,
     samples::{Sample, Then, World},

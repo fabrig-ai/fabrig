@@ -1,4 +1,4 @@
-//! Goal history stays in the thread, not in the chat bar (client/pages/goal.md, 3).
+//! Goal history stays in the thread, not in the chat bar.
 #![expect(clippy::disallowed_methods, reason = "ordinary tests inspect semantic trees and prints")]
 use super::{documents, fixtures as f};
 use crate::look;

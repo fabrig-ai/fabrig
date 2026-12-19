@@ -1,4 +1,4 @@
-//! A goal's header, needs, report and side (temper/docs/design/client/pages/goal.md, 2, temper/docs/design/client/pages/task.md, 4, temper/docs/design/client/view.md, 6).
+//! A goal's header, needs, report and side.
 use super::ask::{self, Kind};
 use crate::cards::CardWords as _;
 use crate::{
@@ -805,7 +805,7 @@ fn delegate_line(chip: &c::Chip, open: &[&Card]) -> Option<goal::Line> {
     goal::line(chip, yours)
 }
 
-/// The latest page is newest first; a goal keeps only the reader's words (5.8).
+/// The latest page is newest first; a goal keeps only the reader's words.
 fn sent(b: &mut Builder, root: &Domain, page: &temper_client_domain::pages::task::Task, words: &Words) {
     let Some(me) = root.pages().me(root.client()) else { return };
     let mut lines = List::uncapped();

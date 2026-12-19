@@ -1,6 +1,6 @@
 [package]
 name = "temper-client-bundle"
-description = "The browser's bundle, built and embedded at temper's build (client/web/bundle.md, 1)"
+description = "The browser's bundle, built and embedded at temper's build"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,7 +15,7 @@ doctest = false
 [dependencies]
 skein-shell.workspace = true
 
-# No build dependencies: the script runs cargo for the module and the bundler (client/web/bundle.md, 1).
+# No build dependencies: the script runs cargo for the module and the bundler.
 
 [lints.rust] # binary
 unsafe_code = "forbid"

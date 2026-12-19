@@ -1,4 +1,4 @@
-//! The pages of a project’s work (temper/docs/design/client/view-crates.md, 2).
+//! The pages of a project’s work.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]

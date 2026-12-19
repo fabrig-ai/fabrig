@@ -1,4 +1,4 @@
-//! Root obligations pass unchanged to the native client shell (client/line.md, 2).
+//! Root obligations pass unchanged to the native client shell.
 use jig_client_protocol_link as link;
 use skein_lib::Secret;
 use temper_client_domain as client;

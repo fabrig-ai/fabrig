@@ -1,4 +1,4 @@
-//! Shared wait wording (temper/docs/design/client/pages/waits.md, 2).
+//! Shared wait wording.
 use super::fixtures as f;
 use crate::words::Times;
 use jig_client::contract::{

@@ -1,4 +1,4 @@
-//! The TUI's offered commands (temper/docs/design/client/tui/pages/README.md, 2).
+//! The TUI's offered commands.
 use super::fixtures as f;
 use jig_client::contract as c;
 use skein_lib::List;

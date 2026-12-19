@@ -1,4 +1,4 @@
-//! The selected task's facts and transcript (temper/docs/design/client/pages/tasks.md, 3).
+//! The selected task's facts and transcript.
 use super::{Census, button, facts, key, question, text, transcript};
 use crate::{
     accounts::words::join,

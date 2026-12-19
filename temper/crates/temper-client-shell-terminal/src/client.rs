@@ -1,4 +1,4 @@
-//! Root, view, link and native transport as one host (client/line.md, 2).
+//! Root, view, link and native transport as one host.
 use crate::{
     limits,
     route::{self, Down, Duty},

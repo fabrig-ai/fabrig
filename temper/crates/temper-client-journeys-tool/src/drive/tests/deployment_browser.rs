@@ -1,4 +1,4 @@
-//! Full deployment sessions over injected events (deployment.md, 5–7).
+//! Full deployment sessions over injected events.
 use super::*;
 
 const ORIGIN: &[u8] = b"http://127.0.0.1:4101";

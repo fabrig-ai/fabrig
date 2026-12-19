@@ -1,4 +1,4 @@
-//! Navigation effects before and after the DOM patches (temper/docs/design/client/web/addresses.md, 1).
+//! Navigation effects before and after the DOM patches.
 use crate::host::Viewport;
 use jig_client::thread::{Reading, Thread, window::End};
 use skein_ui::{Node, Role, Tree};

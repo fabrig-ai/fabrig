@@ -1,4 +1,4 @@
-//! Work's live Waits page (temper/docs/design/client/pages/waits.md, 1).
+//! Work's live Waits page.
 use super::{changes::count_named, work};
 use crate::{
     bindings::{self, Bindings},

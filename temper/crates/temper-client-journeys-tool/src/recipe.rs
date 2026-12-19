@@ -1,4 +1,4 @@
-//! Recipes, their root-first chains and walk lines (client/recipe.md, 2–6).
+//! Recipes, their root-first chains and walk lines.
 use crate::line::{Line, Record, Tui, Web};
 use sha2::{Digest, Sha256};
 use std::{fmt, path::Path};
@@ -78,7 +78,7 @@ struct Recipe {
     steps: Vec<RecipeLine>,
     check: Vec<RecipeLine>,
 }
-/// The root's configuration chooses the chain's session (client/recipe.md, 2).
+/// The root's configuration chooses the chain's session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Box,

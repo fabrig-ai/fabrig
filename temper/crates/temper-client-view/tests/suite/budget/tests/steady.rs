@@ -1,4 +1,4 @@
-//! Equal and changed deliveries on open pages (temper/docs/design/client/pages/work.md, 1, While open).
+//! Equal and changed deliveries on open pages.
 use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 use temper_client_view_kit::engine::{owned, streamed};

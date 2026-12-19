@@ -1,5 +1,4 @@
-//! The TUI's terminal, owned by the walker
-//! (temper/docs/design/client/tui/journeys.md, 8.2).
+//! The TUI's terminal, owned by the walker.
 //! A shell waits for one line before exec: the master is resized before the
 //! TUI can read its screen size. All output is drained on this same thread.
 use skein_fake_person_browser::harness::session::Pump;

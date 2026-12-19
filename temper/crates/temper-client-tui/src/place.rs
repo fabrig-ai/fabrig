@@ -1,4 +1,4 @@
-//! The engine's place (temper/docs/design/client/tui/directory.md, 1).
+//! The engine's place.
 use crate::Origin;
 use alloc::boxed::Box;
 use skein_lib::{

@@ -1,4 +1,4 @@
-//! Client-only setup dispatch (temper/docs/design/protocol/setup/box-connect.md, 1).
+//! Client-only setup dispatch.
 use crate::{CLIENT, Capture};
 use skein_shell::{Argument, Clock, Command, Reach, Set, Switch};
 use std::path::PathBuf;

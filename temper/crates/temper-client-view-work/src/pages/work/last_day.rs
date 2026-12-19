@@ -1,4 +1,4 @@
-//! The recent landing rows on Dashboard (temper/docs/design/client/pages/work.md, 1).
+//! The recent landing rows on Dashboard.
 use super::{
     Address, Bindings, Builder, Hole, Role, Run, Shell, TimeForm, Times, Word, Words, link, look, section, text, work,
 };

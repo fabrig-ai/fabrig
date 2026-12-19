@@ -1,4 +1,4 @@
-//! Changes uses Work's grammar (temper/docs/design/client/forge/pages.md, Changes; temper/docs/design/client/pages/task.md, 3).
+//! Changes uses Work's grammar.
 use super::fixtures as f;
 
 use crate::{

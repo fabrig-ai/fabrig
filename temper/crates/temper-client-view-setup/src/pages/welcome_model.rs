@@ -1,4 +1,4 @@
-//! The welcome's Model shapes (temper/docs/design/client/pages/README.md).
+//! The welcome's Model shapes.
 use super::{accounts, connect_model as model, sign_in_wait};
 use crate::{
     accounts::{Bindings, Meaning},

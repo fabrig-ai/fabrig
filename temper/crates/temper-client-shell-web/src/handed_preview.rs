@@ -1,4 +1,4 @@
-//! One guarded read at a time, with no chat host, live stream or store (temper/docs/design/client/web/handed-preview.md, 1–3).
+//! One guarded read at a time, with no chat host, live stream or store.
 use jig_client::contract::ReadNone;
 use jig_client_protocol_link::{Message, translate::reads};
 use jig_client_protocol_wire::{self as j, Record as _};

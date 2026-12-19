@@ -1,4 +1,4 @@
-//! A role's or a rule's page (temper/docs/design/client/pages/README.md).
+//! A role's or a rule's page.
 use super::settings::{self, Tab};
 use crate::{
     bindings::Bindings,

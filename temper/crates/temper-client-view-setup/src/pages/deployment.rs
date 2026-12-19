@@ -1,4 +1,4 @@
-//! Deployment's read-only pages (temper/docs/design/client/pages/settings.md, 1).
+//! Deployment's read-only pages.
 #[cfg(test)]
 mod tests;
 use super::settings::{self, Tab};

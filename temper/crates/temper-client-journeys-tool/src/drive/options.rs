@@ -1,4 +1,4 @@
-//! Preflight and pure program plans (client/drive.md, 2.1–2.3).
+//! Preflight and pure program plans.
 use crate::EnvironmentEntry;
 use std::{
     ffi::{OsStr, OsString},
@@ -206,8 +206,7 @@ impl Plan {
         }
         self.dying_with_session(program, "terminate")
     }
-    /// Exec on the session's loop thread, preserving the process identity and its pipes
-    /// (`temper/docs/design/testing/fixture-lifetime.md`, 1 and 2).
+    /// Exec on the session's loop thread, preserving the process identity and its pipes.
     pub(super) fn dying_with_session(&self, mut program: Program, signal: &str) -> Program {
         if cfg!(target_os = "linux") {
             let mut args = vec![

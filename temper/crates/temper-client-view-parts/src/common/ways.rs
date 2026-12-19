@@ -1,5 +1,4 @@
-//! The ways rail (temper/docs/design/client/pages/settings-workflow.md, 1,
-//! and temper/docs/design/client/pages/chat/conversation.md, 3).
+//! The ways rail.
 use crate::{
     look,
     words::{Word, Words},

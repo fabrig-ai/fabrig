@@ -1,4 +1,4 @@
-//! The limit and cut facts named at a run's end (temper/docs/design/client/tui/pages/run-end.md, 1 and 3).
+//! The limit and cut facts named at a run's end.
 use super::{Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract as c;

@@ -1,4 +1,4 @@
-//! Host event translations (temper/docs/design/client/tui/host.md, 1).
+//! Host event translations.
 use super::*;
 use temper_client_view::shared::NeedTarget;
 

@@ -188,8 +188,7 @@ pub fn limits() -> Limits {
             exchanges: 8,
         };
 
-        // The TUI's host asks for every chat's opening whole
-        // (temper/docs/design/client/tui/pages/chat.md, 1, *Reading back*).
+        // The TUI's host asks for every chat's opening whole.
         Limits {
             forge: forge::Limits { field_bytes: 256, checks: 8 },
             client,

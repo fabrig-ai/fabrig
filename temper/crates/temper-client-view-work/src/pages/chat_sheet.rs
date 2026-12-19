@@ -1,4 +1,4 @@
-//! A chat's start fact (temper/docs/design/client/pages/goal.md, 3).
+//! A chat's start fact.
 use crate::{
     bindings::Bindings,
     look,

@@ -1,4 +1,4 @@
-//! The project's frame (temper/docs/design/client/view.md, 1, and temper/docs/design/client/view-navigation.md, 1).
+//! The project's frame.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

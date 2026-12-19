@@ -1,4 +1,4 @@
-//! Load and check external input before DIRECTORY opens (client/ctl/command-line.md, 1.2).
+//! Load and check external input before DIRECTORY opens.
 use super::{Class, Down, OneShot, Parsed, Read, Time, Up, arguments, io, limits};
 use temper_client_tools::{
     chat_files, help,

@@ -1,4 +1,4 @@
-//! Copy a stock or gallery way without an engine act (temper/docs/design/client/ctl/ways.md, 3).
+//! Copy a stock or gallery way without an engine act.
 use super::{OneShot, Parsed, root};
 use crate::directory::copy::{Copy, Destination, Kind, Target, Written};
 use skein_io::{file, kernel::Error};

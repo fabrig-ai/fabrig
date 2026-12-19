@@ -1,10 +1,10 @@
-//! The browser's bundle as temper's build made it (client/web/bundle.md, 1).
+//! The browser's bundle as temper's build made it.
 //! `FILES` holds each file's path from the bundle's root (`index.html`, then `<digest>/...`) and its bytes,
 //! in a directory read's order; `DIGEST` names the digest directory. Built with `TEMPER_INTERNAL_BUNDLE=none`, `FILES`
 //! is empty and `DIGEST` is `None`.
 #![no_std]
 
-/// The bundle's build variable (temper/docs/design/cli/README.md, 8).
+/// The bundle's build variable.
 pub const INTERNAL_BUNDLE: skein_shell::Variable = skein_shell::Variable {
     name: "TEMPER_INTERNAL_BUNDLE",
     set: skein_shell::Set::Internal,

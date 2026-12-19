@@ -1,4 +1,4 @@
-//! Every recording field (client/web/journey-redaction.md).
+//! Every recording field.
 use super::{Framing, Line};
 use jig_client_shell_web::adapter::Heard;
 use skein_ui::Act;

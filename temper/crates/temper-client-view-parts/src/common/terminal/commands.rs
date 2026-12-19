@@ -1,4 +1,4 @@
-//! Shared commands items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared commands items.
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use temper_client_domain::{
@@ -141,7 +141,7 @@ fn help() -> Box<[u8]> {
     out.finish()
 }
 
-/// A terminal note (temper/docs/design/client/pages/README.md, The terminal's notes).
+/// A terminal note.
 pub(crate) fn note(note: &Note) -> Box<[u8]> {
     match note {
         Note::Help => help(),

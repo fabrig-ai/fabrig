@@ -1,4 +1,4 @@
-//! Shared setup items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared setup items.
 use crate::words::{Times, Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract as c;
@@ -37,7 +37,7 @@ pub struct Trial {
     pub state: State,
 }
 
-/// A failed or limited trial for Home (domain/trial.md, 6.3).
+/// A failed or limited trial for Home.
 #[must_use]
 pub fn stopped(root: &Domain, w: &Words, times: &mut Times) -> Option<(Box<[u8]>, u32)> {
     if root.forge().trial_asked().is_some() {

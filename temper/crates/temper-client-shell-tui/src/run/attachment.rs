@@ -1,4 +1,4 @@
-//! The chat's local file effects (temper/docs/design/client/tui/host.md, 1, A chat's files).
+//! The chat's local file effects.
 use crate::host::{Report, Save};
 use skein_io::{
     file::{Event, Expect, Request},

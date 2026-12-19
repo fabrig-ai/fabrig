@@ -1,4 +1,4 @@
-//! A forge's progress stays visible in its collapsed row (client/forge/deployment.md).
+//! A forge's progress stays visible in its collapsed row.
 use super::fixtures as f;
 use temper_client_protocol_wire::v1 as w;
 

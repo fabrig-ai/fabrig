@@ -1,4 +1,4 @@
-//! A front host reads Ctrl+C at a drawn point in a chat's life (temper/docs/design/client/tui/box.md, 7 and 11).
+//! A front host reads Ctrl+C at a drawn point in a chat's life.
 use crate::journey::fixture::{printed_link, signed_in, stream_bytes, watch_where};
 use jig_client::{Event, Message, Request, Streamed};
 use jig_client_protocol_wire::{self as w, Record as _};

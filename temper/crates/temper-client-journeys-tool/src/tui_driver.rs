@@ -1,4 +1,4 @@
-//! Shared terminal walk mechanics (client/tui/journeys.md, 8.1–8.2).
+//! Shared terminal walk mechanics.
 use skein_ui_screen_terminal::Key;
 use std::{
     ffi::{OsStr, OsString},
@@ -9,7 +9,7 @@ use std::{
 };
 use temper_client_shell_tui::limits;
 pub(crate) mod terminal;
-/// Isolated terminal settings (client/drive.md, 5).
+/// Isolated terminal settings.
 pub(crate) fn environment(
     given: &[crate::EnvironmentEntry],
     scratch: &Path,

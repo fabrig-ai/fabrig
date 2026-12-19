@@ -1,4 +1,4 @@
-//! Shared card words and parts (temper/docs/design/client/pages/README.md).
+//! Shared card words and parts.
 pub use crate::common::ask::{Asked, Kind, funds, need_kind, question, read, title_in_from};
 use crate::common::ask::{person_in_words, read_parts};
 use crate::{
@@ -80,7 +80,7 @@ pub(crate) fn primary_first(asked: &mut Asked<'_>) {
         parsed.choices.get_mut(..=primary).expect("primary is a choice").rotate_right(1);
     }
 }
-/// Context, evidence and the way to finish reading a cut question (client/pages/README.md).
+/// Context, evidence and the way to finish reading a cut question.
 pub(crate) fn whole_parts(b: &mut Builder, asked: &Asked<'_>, w: &Words, bindings: &mut Bindings) {
     if let Some(parsed) = &asked.parsed {
         if !parsed.context.is_empty() {

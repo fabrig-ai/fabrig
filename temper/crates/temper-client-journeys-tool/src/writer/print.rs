@@ -1,4 +1,4 @@
-//! The writer's paths and report (temper/docs/design/client/journey-writer.md, 2 and 4).
+//! The writer's paths and report.
 use super::{Stop, decimal, fail};
 
 pub(super) fn paths(status: &[u8]) -> Result<Vec<u8>, Stop> {

@@ -1,4 +1,4 @@
-//! Held launchpad reads (temper/docs/design/client/tui/pages/loading.md, 2).
+//! Held launchpad reads.
 use super::*;
 use root::pages::launchpad::Part;
 use temper_client_tui::look;

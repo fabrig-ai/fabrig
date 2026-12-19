@@ -1,4 +1,4 @@
-//! The pane's live path (client/pages/chat/document.md, 1).
+//! The pane's live path.
 use super::*;
 use jig_client::{Event, Up, Watchable};
 use skein_lib::{List, Token};

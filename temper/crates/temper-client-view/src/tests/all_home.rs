@@ -1,4 +1,4 @@
-//! All projects' words, parts and actions (temper/docs/design/client/pages/home.md, 1, Home on All projects).
+//! All projects' words, parts and actions.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

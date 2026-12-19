@@ -1,4 +1,4 @@
-//! The role's sessions after its wakes (client/pages/team.md, 1).
+//! The role's sessions after its wakes.
 use super::{paragraph, text};
 use crate::{
     look,

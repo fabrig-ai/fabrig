@@ -1,4 +1,4 @@
-//! Landing mechanics without forge addresses or configured names (client/forge/README.md, 9.3).
+//! Landing mechanics without forge addresses or configured names.
 use super::{Draw, Word};
 use skein_ui::{Builder, Role, phrases::Hole};
 use temper_client_domain::forge::words::ChangeWord as W;

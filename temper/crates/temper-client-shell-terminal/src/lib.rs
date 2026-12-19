@@ -1,4 +1,4 @@
-//! temper's native client and terminal shell (client/README.md, section 2).
+//! temper's native client and terminal shell.
 #![forbid(unsafe_code)]
 #[cfg(test)]
 extern crate self as temper_client_shell_terminal;

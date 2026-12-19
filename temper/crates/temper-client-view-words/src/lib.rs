@@ -1,4 +1,4 @@
-//! The view’s vocabulary, look, paths and limits (temper/docs/design/client/view-crates.md, 2).
+//! The view’s vocabulary, look, paths and limits.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

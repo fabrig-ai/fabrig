@@ -1,5 +1,5 @@
 //! A deterministic replay over the SVG's measured segment lengths and typed
-//! stop events (temper/docs/design/client/web/look-settings.md, 1).
+//! stop events.
 pub(super) const DOTS: usize = 6;
 pub(super) const STOPS: usize = 32;
 const PACE: f64 = 0.34;

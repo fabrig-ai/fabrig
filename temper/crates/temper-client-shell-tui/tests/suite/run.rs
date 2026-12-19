@@ -1288,7 +1288,7 @@ impl CommittedChat {
         } else if let w::Subject::Inbox(inbox) = subject
             && inbox.project == Some(self.task.project)
         {
-            // Work's project needs watch has no rows in this story (work.md, 1).
+            // Work's project needs watch has no rows in this story.
             Some(w::DeliveryValue::Inbox(w::Inbox {
                 party: 7,
                 needs: Box::default(),

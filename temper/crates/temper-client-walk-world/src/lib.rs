@@ -1,4 +1,4 @@
-//! The native journey world (temper/docs/design/client/journey-walks.md, 3.2).
+//! The native journey world.
 
 pub mod box_peer;
 pub mod facts;

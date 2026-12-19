@@ -1,4 +1,4 @@
-//! Kept tabs on Home in either mode (temper/docs/design/client/pages/home.md, 1.1).
+//! Kept tabs on Home in either mode.
 use super::*;
 use jig_client_test_records as records;
 use skein_lib::Duration;

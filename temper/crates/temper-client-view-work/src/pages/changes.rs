@@ -1,4 +1,4 @@
-//! A project's queues and recent landings (temper/docs/design/client/forge/pages.md, Changes).
+//! A project's queues and recent landings.
 use super::work::{self, flight, last_day, piece};
 use crate::{
     bindings::Bindings,
@@ -46,7 +46,7 @@ fn branch_named(panel: &w::ChangesPanel) -> Option<&[u8]> {
     let name = name.unwrap_or(&panel.landing);
     if name.is_empty() { None } else { Some(name) }
 }
-/// The landing line's facts (temper/docs/design/client/forge/pages.md, Changes).
+/// The landing line's facts.
 #[derive(Debug)]
 pub struct LandingFacts<'a> {
     pub queued: u64,

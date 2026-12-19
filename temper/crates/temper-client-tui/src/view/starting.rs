@@ -1,4 +1,4 @@
-//! The starting screen follows a box set up before (temper/docs/design/client/tui/box-startup.md, 2).
+//! The starting screen follows a box set up before.
 use super::{download, foot, front, text};
 use crate::{
     BoxStage, Tui, look,

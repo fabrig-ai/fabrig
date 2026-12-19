@@ -1,4 +1,4 @@
-//! A job's output region (temper/docs/design/client/pages/task-output.md, 2–5, 7).
+//! A job's output region.
 use crate::{
     bindings::Bindings,
     look,

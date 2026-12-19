@@ -1,4 +1,4 @@
-//! The copy's offers and their answers (temper/docs/design/client/tui/pages/copy.md, 4–7).
+//! The copy's offers and their answers.
 use super::foot::{self, OptionItem, Options};
 use crate::{
     Event, Told, Tui, look,
@@ -27,7 +27,7 @@ pub(super) struct RepositoryName {
     pub branch: Option<Box<[u8]>>,
 }
 
-// The first line and the changes pane name the same home repository and base (copy.md, 3 and 10).
+// The first line and the changes pane name the same home repository and base.
 pub(super) fn repository(root: &Domain, chat: &Chat) -> Option<RepositoryName> {
     let project = match chat.task(root.client()) {
         Some(task) => task.project,

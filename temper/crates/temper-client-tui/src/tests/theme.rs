@@ -628,7 +628,7 @@ fn relative_luminance(colour: Rgb) -> f64 {
 
 #[expect(clippy::disallowed_types, clippy::float_arithmetic, reason = "WCAG 2 computes fractional contrast")]
 fn assert_contrast(scheme: Scheme, bg: Rgb, colours: &[(&str, Rgb)]) {
-    // The minimum in temper/docs/design/client/tui/theme.md, section 1.
+    // The minimum contrast.
     const MIN_CONTRAST: f64 = 4.5;
     for &(name, colour) in colours {
         let ink = relative_luminance(colour);

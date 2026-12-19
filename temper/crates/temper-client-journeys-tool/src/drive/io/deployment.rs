@@ -1,4 +1,4 @@
-//! Private deployment files; all writes are beneath scratch (testing/qa/deployment.md, 3–6).
+//! Private deployment files; all writes are beneath scratch.
 use super::super::{
     Plan,
     deployment::{self, Preparation, Values},

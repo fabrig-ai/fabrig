@@ -1,4 +1,4 @@
-//! The preference rows (temper/docs/design/client/tui/pages/config.md, 1).
+//! The preference rows.
 use super::{Entry, Launchpad, columns, cut, ink, item, padded, span};
 use crate::{
     Preference, Row, Tui, look,

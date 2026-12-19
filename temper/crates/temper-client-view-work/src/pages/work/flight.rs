@@ -1,4 +1,4 @@
-//! Compact Work lines and their opened detail (temper/docs/design/client/pages/work.md, 1).
+//! Compact Work lines and their opened detail.
 use super::{
     Address, Bindings, Box, Builder, Domain, Hole, Role, Run, Shell, Style, TimeForm, Times, Word, Words, link, look,
 };

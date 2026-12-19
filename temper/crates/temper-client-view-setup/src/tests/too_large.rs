@@ -1,4 +1,4 @@
-//! Setup parts use the refusal held by their own watch (temper/docs/design/client/view.md, 4).
+//! Setup parts use the refusal held by their own watch.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,

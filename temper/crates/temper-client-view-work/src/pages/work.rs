@@ -1,4 +1,4 @@
-//! Work, Dashboard sections and the Goals heading (temper/docs/design/client/pages/work.md, 1).
+//! Work, Dashboard sections and the Goals heading.
 pub(super) mod flight;
 pub(super) mod last_day;
 pub mod piece;

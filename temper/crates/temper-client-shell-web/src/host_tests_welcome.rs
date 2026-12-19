@@ -1,4 +1,4 @@
-//! The welcome's printed address: a raw spelling is replaced, never pushed (client/web/addresses.md, 1).
+//! The welcome's printed address: a raw spelling is replaced, never pushed.
 use super::*;
 use view::sign_in::Ways;
 

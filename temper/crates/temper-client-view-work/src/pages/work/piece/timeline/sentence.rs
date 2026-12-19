@@ -1,4 +1,4 @@
-//! Phrasebook sentences from the public, typed Work timeline (temper/docs/design/draft/piece-page.md, 4.2).
+//! Phrasebook sentences from the public, typed Work timeline.
 use super::super::{first_line, link_address};
 use crate::{
     bindings::Bindings,

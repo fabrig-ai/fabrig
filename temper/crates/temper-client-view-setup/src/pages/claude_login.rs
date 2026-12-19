@@ -1,4 +1,4 @@
-//! The terminal login note shared by Model and `ConnectModel` (client/pages/welcome.md, 1).
+//! The terminal login note shared by Model and `ConnectModel`.
 use crate::{
     accounts::{
         Bindings, Meaning,

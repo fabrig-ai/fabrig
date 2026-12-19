@@ -1,4 +1,4 @@
-//! Both shells draw the same session parts (client/pages/team.md, 1).
+//! Both shells draw the same session parts.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! The TUI's host and its loop (temper/docs/design/client/tui/host.md, 1, and temper/docs/design/client/tui/README.md, 4).
+//! The TUI's host and its loop.
 #![forbid(unsafe_code)]
 
 pub mod host;

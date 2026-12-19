@@ -1,4 +1,4 @@
-//! The stock's words, shared by How work runs and Needs you (temper/docs/design/domain/forge/temper-dir-stock.md, 4).
+//! The stock's words, shared by How work runs and Needs you.
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use skein_ui::phrases::Hole;

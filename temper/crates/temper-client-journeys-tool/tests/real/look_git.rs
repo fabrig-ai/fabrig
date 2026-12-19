@@ -1,4 +1,4 @@
-//! The look commands' git argument lists on real git (temper/docs/design/client/journey-writer.md, 7).
+//! The look commands' git argument lists on real git.
 
 use std::{
     collections::BTreeSet,

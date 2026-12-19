@@ -1,4 +1,4 @@
-//! TUI originals and fields (temper/docs/design/client/tui/journeys.md, 5).
+//! TUI originals and fields.
 use super::{FileRead, Framing, Kind, Line, Originals, Sent, Streamed, Unreadable};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
@@ -353,8 +353,7 @@ fn decimal(bytes: &[u8]) -> Box<[u8]> {
 impl EncodedForm {
     pub(super) fn occurrences(&self, field: &[u8]) -> Vec<(usize, usize)> {
         if !self.decimal {
-            // The welcome and /sign-in note wrap links at their own column
-            // (temper/docs/design/client/tui/journeys.md, 8.3).
+            // The welcome and /sign-in note wrap links at their own column.
             let mut joined = Vec::new();
             let mut positions = Vec::new();
             let mut offset = 0_usize;

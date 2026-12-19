@@ -1,4 +1,4 @@
-//! Shared approval items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared approval items.
 use crate::{
     forge_sign_in::Forges,
     words::{Word, Words},

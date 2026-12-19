@@ -1,4 +1,4 @@
-//! The host's world, with fake bytes and no terminal (temper/docs/design/client/tui/journeys.md, 7).
+//! The host's world, with fake bytes and no terminal.
 use super::*;
 use crate::host::{Duties, Host, Report};
 use jig_client::{Message, Request};

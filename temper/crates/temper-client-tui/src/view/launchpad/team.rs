@@ -1,4 +1,4 @@
-//! Team's launchpad rows (temper/docs/design/client/tui/pages/launchpad.md, 7).
+//! Team's launchpad rows.
 use super::{Entry, Launchpad, columns, cut, ink, item, padded, span};
 use crate::{
     Row, look,

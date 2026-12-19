@@ -1,5 +1,4 @@
-//! The settings rail's scene and its private drawing data
-//! (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! The settings rail's scene and its private drawing data.
 use crate::{
     look, paths,
     words::{Word, Words},

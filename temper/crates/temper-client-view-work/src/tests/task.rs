@@ -119,7 +119,7 @@ fn a_plans_items_are_nested_under_their_supplied_parent() {
     assert!(fixtures::find(&tree, Role::TreeItem, b"Task 9").is_none());
 }
 
-// README 5.8: "a live root's own delegates stay under it, in the tree's order".
+// "a live root's own delegates stay under it, in the tree's order".
 #[test]
 fn a_later_grandchild_nests_under_its_parent_not_after_its_parents_sibling() {
     let delivery = plan_rows(&[(12, 9, 1), (13, 9, 1), (14, 12, 2)]);
@@ -131,7 +131,7 @@ fn a_later_grandchild_nests_under_its_parent_not_after_its_parents_sibling() {
     assert!(index_of(&tree, Role::TreeItem, b"Task 14") < index_of(&tree, Role::TreeItem, b"Task 13"));
 }
 
-// README 5.8: "a live root's own delegates stay under it, in the tree's order".
+// "a live root's own delegates stay under it, in the tree's order".
 #[test]
 fn a_plans_deeper_delegates_follow_parents_even_when_children_arrive_first() {
     for rows in [
@@ -151,7 +151,7 @@ fn a_plans_deeper_delegates_follow_parents_even_when_children_arrive_first() {
     }
 }
 
-// README 5.8: "An ended delegate is drawn before the first live root with a higher number";
+// "An ended delegate is drawn before the first live root with a higher number";
 // "a live root's own delegates stay under it, in the tree's order".
 #[test]
 fn an_ended_delegate_follows_the_whole_subtree_of_the_live_root_before_it() {
@@ -167,14 +167,14 @@ fn an_ended_delegate_follows_the_whole_subtree_of_the_live_root_before_it() {
     assert_tree_items(tree, &[b"Task 12", b"Task 15", b"Task 13", b"Task 14"]);
 }
 
-// README 5.8: "Its delegates are the plan's roots"; "in the tree's order".
+// "Its delegates are the plan's roots"; "in the tree's order".
 #[test]
 fn a_plan_row_with_its_parent_outside_the_window_stays_at_the_plan_level() {
     let tree = plan(&plan_rows(&[(12, 9, 1), (14, 30, 2)]));
     assert_plan_roots(&tree, &[b"Task 12", b"Task 14"]);
 }
 
-// README 5.8: "a live root's own delegates stay under it, in the tree's order".
+// "a live root's own delegates stay under it, in the tree's order".
 #[test]
 fn a_plans_siblings_keep_their_supplied_order_even_out_of_number_order() {
     let tree = plan(&plan_rows(&[(18, 9, 1), (16, 12, 1), (12, 9, 1), (14, 12, 1)]));
@@ -1368,7 +1368,7 @@ const FAILED_RUN: c::RunEnd = c::RunEnd::Failed { class: c::HoldFailure::Run, in
 
 #[test]
 fn the_run_log_names_the_limit_that_stopped_it() {
-    // The time and turn limits in run-end.md, 1 and 3, and a spent budget.
+    // The time and turn limits, and a spent budget.
     const ONE_HOUR: c::RunBound = c::RunBound::Time(Duration::from_secs(3_600));
     const TURN_LIMIT: c::RunBound = c::RunBound::Turns(64);
     const SPEND_LIMIT: c::RunBound = c::RunBound::Spend(1_000_000);

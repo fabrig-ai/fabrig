@@ -1,4 +1,4 @@
-//! Fixed journey inputs (temper/docs/design/client/journey-walks.md, 3.2).
+//! Fixed journey inputs.
 
 use skein_lib::{Secret, Wall};
 use temper_fake::{backends, credential, llm, oauth};

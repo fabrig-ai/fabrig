@@ -1,4 +1,4 @@
-//! Person tasks on the selected detail, in both shells (temper/docs/design/client/pages/tasks.md, 3.1).
+//! Person tasks on the selected detail, in both shells.
 use super::{
     SECOND, World, census_summary, contains, detail_watch, document, down, f, handles, has_style, node_at, row,
     running, said_in_order, shown_address, take_read, tasks_address, terminal_text, way,

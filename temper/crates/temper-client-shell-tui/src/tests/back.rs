@@ -1,5 +1,5 @@
-//! Returning to the launchpad (temper/docs/design/client/tui/pages/launchpad.md, 7)
-//! and paging a conversation (temper/docs/design/client/tui/pages/chat.md, 1, Reading back).
+//! Returning to the launchpad
+//! and paging a conversation.
 use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 

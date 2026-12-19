@@ -1,4 +1,4 @@
-//! How work runs and Deployment's frames (temper/docs/design/client/pages/README.md, Settings and Deployment).
+//! How work runs and Deployment's frames.
 pub(crate) use crate::common::settings::{
     FlowTab, FlowWay, Tab, button_to, open, open_alone, path, project_name, quiet_band, section_head, text, way_path,
 };

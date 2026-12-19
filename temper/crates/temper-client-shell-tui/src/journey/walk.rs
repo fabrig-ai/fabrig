@@ -1,4 +1,4 @@
-//! Read a recording’s last browse address (temper/docs/design/client/drive.md, 5).
+//! Read a recording’s last browse address.
 use super::{Line, Unreadable, lines};
 
 /// Read the last browse address, including saves without one.

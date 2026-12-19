@@ -1,4 +1,4 @@
-//! Giving, sending and saving a chat's files (temper/docs/design/client/tui/host.md, 1).
+//! Giving, sending and saving a chat's files.
 use super::{copy, copy_start, *};
 use crate::host::Save;
 use root::pages::chat::files::{AttachmentNotice, FILE_BYTES};

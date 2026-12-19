@@ -1,4 +1,4 @@
-//! The first block of a standing role's conversation (temper/docs/design/client/tui/pages/talk.md, 1).
+//! The first block of a standing role's conversation.
 use super::{foot, launchpad, text, too_large};
 use crate::{
     look,

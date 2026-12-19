@@ -3,7 +3,7 @@ use crate::tests::fixtures::small_store;
 use skein_lib::Duration;
 use temper_client_tools::limits::{MCP_ACTS, MCP_LINE_BYTES, MCP_STARTS, MCP_WAITS};
 
-const START_WINDOW: Duration = Duration::from_secs(1); // mcp.md, 9: starts in any second.
+const START_WINDOW: Duration = Duration::from_secs(1); // Starts in any second.
 const HELP: &str = "help";
 const READ: &str = "read";
 const ACT: &str = "act";

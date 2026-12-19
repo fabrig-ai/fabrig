@@ -1,5 +1,5 @@
-//! Walk lines and page printers (temper/docs/design/client/journey-walks.md, 3.1).
-//! Drive's lines, sharing the journeys' field codec (client/drive.md, 3–5).
+//! Walk lines and page printers.
+//! Drive's lines, sharing the journeys' field codec.
 use skein_ui::{Act, Role};
 use skein_ui_screen_terminal::Key;
 use temper_client_shell_web::journey::{Field, Fields, read_fields};
@@ -42,7 +42,7 @@ pub enum Forge {
     Commit { repository: Box<[u8]>, branch: Option<Box<[u8]>>, message: Box<[u8]>, paths: Vec<Box<[u8]>> },
     Checks { repository: Box<[u8]> },
 }
-/// A deployment's configuration change (client/drive.md, 3.8).
+/// A deployment's configuration change.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Deployment {
     Patch { document: Document, path: Box<[u8]> },
@@ -61,13 +61,13 @@ impl Document {
             Self::Worker => "worker",
         }
     }
-    /// Relative to the scratch directory (testing/qa/deployment.md, 3).
+    /// Relative to the scratch directory.
     #[must_use]
     pub fn path(self) -> std::path::PathBuf {
         std::path::Path::new("config").join(self.name()).join(temper_config_shell::FILE)
     }
 }
-/// Names substituted only in ctl arguments (client/drive.md, 3.4).
+/// Names substituted only in ctl arguments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BoxValue {
     Api,

@@ -1,4 +1,4 @@
-//! A task's next-run refusal (temper/docs/design/client/pages/accounts-words.md, 1).
+//! A task's next-run refusal.
 use super::{TimeForm, Times, Word as W, Words};
 use alloc::boxed::Box;
 use jig_client::contract as c;
@@ -97,7 +97,7 @@ fn bound_words(kind: c::HostKind) -> (W, W) {
     }
 }
 
-/// Bound figures keep their units and the fleet's largest offer (temper/docs/design/client/pages/accounts-words.md, 1).
+/// Bound figures keep their units and the fleet's largest offer.
 fn bound_refusal(
     w: &Words,
     times: &mut Times,

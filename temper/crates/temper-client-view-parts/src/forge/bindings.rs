@@ -1,4 +1,4 @@
-//! One bounded table for the last tree, with typed form input (client/view.md, 2).
+//! One bounded table for the last tree, with typed form input.
 use alloc::boxed::Box;
 use skein_lib::{List, Token};
 use skein_ui::{Act, Binding};
@@ -33,7 +33,7 @@ pub enum Meaning {
     SetupField(forge::forges::SetupField),
     Copies,
 }
-/// The row owning the settings' last request (client/pages/settings.md, 2).
+/// The row owning the settings' last request.
 #[derive(Debug)]
 struct Entry {
     token: Token,

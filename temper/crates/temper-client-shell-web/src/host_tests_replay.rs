@@ -1,4 +1,4 @@
-//! Replay holds the mount while the new sign-in uses the welcome's ordinary offer (temper/docs/design/playground.md, 6).
+//! Replay holds the mount while the new sign-in uses the welcome's ordinary offer.
 use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 

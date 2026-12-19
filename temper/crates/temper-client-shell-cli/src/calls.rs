@@ -1,4 +1,4 @@
-//! Calls hosted on the owner's loop, with no standard streams (temper/docs/design/client/ctl/mcp.md, 5 and 8).
+//! Calls hosted on the owner's loop, with no standard streams.
 use crate::{
     arguments::{self, Class},
     directory::{Directory, Identity},

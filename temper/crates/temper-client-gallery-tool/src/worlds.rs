@@ -1,5 +1,4 @@
 //! Mockup documents, answered through the same windows as the engine.
-//! First-run records follow temper/docs/design/client/forge/deployment.md; temper/docs/design/client/pages/README.md and temper/docs/design/client/forge/family.md, 7.
 use temper_fixtures::client_documents as documents;
 pub(crate) mod chat_cards;
 mod chat_work;
@@ -314,7 +313,7 @@ pub(super) fn world(w: World, address: Address, then: Then) -> (Domain, Option<T
         Reference | Solo | FirstRun { .. } | World::Bare => world_in_layout(w, address, then, false, None, None, false),
     }
 }
-/// Approval cards reached through the root's events (client/web/gallery.md, 2).
+/// Approval cards reached through the root's events.
 pub(super) fn approve_world(name: &str) -> Domain {
     use jig_client::{Approval, ApprovalCode, ApprovalKind, ApprovalState, Decided, Loopback};
     use temper_client_domain::{Action, Place, approve::Act};
@@ -423,7 +422,7 @@ fn agent_work_task() -> c::Task {
     task.chip.details.details.run_since = Some(Wall::from_nanos(chat_work::AT));
     task
 }
-// client/web/gallery.md, 2: Prover's open talk shares the agent-work page's world.
+// Prover's open talk shares the agent-work page's world.
 fn role_talk_task() -> c::Task {
     let mut task = agent_work_task();
     task.chip.task = 52;
@@ -524,7 +523,7 @@ pub(super) fn linked_chat_world(w: World, address: Address) -> Domain {
     )
     .0
 }
-/// First-run Ask leaves only the way of working unfinished (client/web/gallery.md, 2).
+/// First-run Ask leaves only the way of working unfinished.
 pub(super) fn to_begin_world(w: World, address: Address, then: Then) -> Domain {
     world_in_layout(w, address, then, false, None, Some("ask-first-run"), false).0
 }
@@ -534,7 +533,7 @@ pub(super) fn asking_world(w: World, address: Address, then: Then) -> (Domain, O
 pub(super) fn goals_world(w: World, address: Address, name: &str) -> Domain {
     world_in_layout(w, address, Then::Shown, false, Some(name), None, false).0
 }
-/// The browser reports its own facts; the watch supplies two real device rows (client/pages/told.md).
+/// The browser reports its own facts; the watch supplies two real device rows.
 pub(super) fn told_world(name: &str) -> Domain {
     use temper_client_domain::pages::told::{Act, Browser, Duty, Permission, Refusal, Report};
     let mut root = world_from(
@@ -613,7 +612,7 @@ fn told_devices(root: &mut Domain, watch: Token, out: &mut Queue<Request>) {
     );
 }
 
-/// Remembered states use the person's party documents and public acts (client/pages/remembered.md).
+/// Remembered states use the person's party documents and public acts.
 pub(super) fn remembered_world(name: &str) -> Domain {
     use temper_client_domain::pages::{Act, remembered::Act as R};
     let mut root = world_from(
@@ -2250,7 +2249,7 @@ fn tools_line(calls: &[(&str, u32)], made: &[u64], proposes: bool, number: u32) 
     turn_line(&blocks, number, None, false)
 }
 // BEGIN WORLD DATA
-/// Goals' owner facts and report headlines (temper/docs/design/client/web/gallery.md, 2).
+/// Goals' owner facts and report headlines.
 struct GoalFacts {
     number: u64,
     title: &'static str,
@@ -2692,7 +2691,7 @@ fn goal_inbox(
     c::InboxPage { rows, selection: Some(selection), before: None, after: None, cut: false }
 }
 
-/// The goal page's mock records (temper/docs/design/client/web/gallery.md, 2).
+/// The goal page's mock records.
 struct GoalPage {
     facts: GoalFacts,
     brief: &'static str,
@@ -3141,7 +3140,7 @@ fn document(w: World, number: u64) -> c::Task {
         t.goal = Some(number);
         t.flags.conversation = false;
         t.flags.listed = true;
-        // A goal offers amend, stop and cancel (client README 3.5, the Task row).
+        // A goal offers amend, stop and cancel.
         t.acts = offers(&[c::ActKind::Amend, c::ActKind::Stop, c::ActKind::Cancel]);
     }
     t.kept_account = if has_playground(w) || f.change { None } else { Some(f.account) };
@@ -3954,7 +3953,7 @@ fn activity(w: World, task: u64) -> c::ActivityPage {
             events.push(tools_line(&[("read", 4), ("shell", 1)], &[], false, 1)).expect("world activity");
             events.push(agent_line("Errors carry their line now, and an embedded newline moves it on. The column next: counted from the start of its line, quotes included.", 2, None)).expect("world activity");
             events.push(tools_line(&[("edit", 3), ("shell", 2)], &[], false, 3)).expect("world activity");
-            // Its last mockup turn is live; static gallery states show committed turns only (client/web/gallery.md, 1).
+            // Its last mockup turn is live; static gallery states show committed turns only.
         }
         (Solo, 10) => {
             events.push(agent_line("That changes `report`'s output and its tests, and lands into main, so I've proposed it as a goal of yours, with a budget of its own.", 2, Some(1))).expect("world activity");
@@ -4009,7 +4008,7 @@ fn activity(w: World, task: u64) -> c::ActivityPage {
     }
     c::ActivityPage { rows, after: None, before: None, cut: false }
 }
-/// Held facts for the usage gallery; no account read is simulated (client/pages/accounts-words.md, 1, Usage).
+/// Held facts for the usage gallery; no account read is simulated.
 #[expect(
     clippy::type_complexity,
     reason = "literal gallery windows keep their served rate beside the held fact fields"
@@ -5003,7 +5002,7 @@ fn plan_tree(w: World, task: u64, window: u32, then: Then) -> c::Delivery {
         for number in facts(w, parent).children {
             let f = facts(w, *number);
             // The owner tree contains live tasks; T5's retained result is
-            // not a plan row (client/pages/goal.md, 2).
+            // not a plan row.
             if f.phase != c::Phase::Done && f.phase != c::Phase::Ended {
                 descendants.push((*number, parent, depth + 1));
                 pending.push((*number, depth + 1));
@@ -5076,7 +5075,7 @@ fn deployment(w: World) -> c::Deployment {
     }
 }
 
-/// Mockup world clocks, without reading the host's clock (client/web/gallery.md, 2).
+/// Mockup world clocks, without reading the host's clock.
 pub(super) fn now(w: World) -> Wall {
     let minutes = match w {
         FirstRun { step } => match step {
@@ -5167,7 +5166,7 @@ fn adopt_owned_sample(root: &mut Domain, watch: Token, out: &mut Queue<Request>)
     forges_watched(root, FirstRun { step: 7 }, watch, None, out);
 }
 
-/// Sample clocks keep the mock’s dates and relative ages (client/web/gallery.md, 2).
+/// Sample clocks keep the mock’s dates and relative ages.
 pub(super) fn sample_now(world: World, name: &str) -> Wall {
     match name {
         name if name.starts_with("all-home") || name == "night-all-home" || name.starts_with("home-step-") => {
@@ -5193,7 +5192,7 @@ pub(super) fn sample_now(world: World, name: &str) -> Wall {
     }
 }
 
-/// The changes subject is supplied by the sample, independently of the engine (client/forge/records.md).
+/// The changes subject is supplied by the sample, independently of the engine.
 pub(super) fn changes_world(name: &str) -> Domain {
     use jig_client::{Down, Readable, Up, Watchable};
     use temper_client_protocol_wire::{self as wire, v1 as v};
@@ -5390,7 +5389,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
     }
 }
 
-/// Home's computed facts (client/pages/README.md), delivered by its status watch.
+/// Home's computed facts, delivered by its status watch.
 pub(super) fn empty_summary() -> c::ProjectSummary {
     c::ProjectSummary { names: List::with_capacity(0), queued: 0, idle: 0, waiting: 0, closing: 0, paused: 0, stuck: 0 }
 }
@@ -5620,7 +5619,7 @@ fn settings_chat_frame(me: &mut c::Me) {
     templates.push(way).expect("default way");
     member.templates = templates;
 }
-/// The Builders sample's three supplied connection states (client/web/gallery.md, 2).
+/// The Builders sample's three supplied connection states.
 fn builders() -> List<c::Host> {
     let mut rows = List::with_capacity(3);
     for (channel, name, connected, draining) in
@@ -5669,7 +5668,7 @@ fn worker_settings(since: Wall) -> List<c::WorkerState> {
     rows
 }
 
-/// Home's copies share Ready's intent; the watch supplies progress and adoptions (client/pages/README.md).
+/// Home's copies share Ready's intent; the watch supplies progress and adoptions.
 pub(super) fn home_copies(
     mut row: temper_client_protocol_wire::v1::ForgeRow,
     state: &str,
@@ -5720,7 +5719,7 @@ pub(super) fn home_copies(
     row
 }
 
-/// Home’s Add sheet is page state reached through its own button (client/pages/README.md).
+/// Home’s Add sheet is page state reached through its own button.
 pub(super) fn home_add_sheet(root: &mut Domain, copies: bool) {
     step(
         root,
@@ -5928,7 +5927,7 @@ pub(super) fn decided_deliveries(root: &mut Domain, watch: Token, name: &str, pr
     );
 }
 
-/// The Models samples use only the accounts' supplied offer (client/pages/README.md, The `Models` tab).
+/// The Models samples use only the accounts' supplied offer.
 fn models_frame(me: &mut c::Me, one_account: bool, state: super::samples::ModelState) {
     use super::samples::ModelState;
     if state == ModelState::Member {

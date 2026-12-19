@@ -1,4 +1,4 @@
-//! Account English has its own phrase IDs (client/pages/accounts-words.md, 1).
+//! Account English has its own phrase IDs.
 use crate::words::Words;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};
@@ -753,7 +753,7 @@ fn literal_number(word: Word) -> u16 {
     unreachable!("closed account words")
 }
 
-/// The navigation reads only supplied own-account facts (client/view-navigation.md, 1).
+/// The navigation reads only supplied own-account facts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mark {
     Needs,
@@ -770,7 +770,7 @@ pub fn mark(root: &temper_client_domain::Domain) -> Option<Mark> {
         if account.holder != AccountHolder::Party(party) || (playground.is_some() && account.provider == playground) {
             continue;
         }
-        // The deciding source is the first supplied in order (client/view-navigation.md, 1).
+        // The deciding source is the first supplied in order.
         // The accounts page also reads source.state directly; cuts add no inferred state.
         let Some(source) = account.sources.get(0) else { continue };
         if source.attention {

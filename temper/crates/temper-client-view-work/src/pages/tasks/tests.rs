@@ -1,5 +1,4 @@
-//! The census shortens the same account that the task's held card reads
-//! (temper/docs/design/domain/forge/change/repairs-releases.md, 2).
+//! The census shortens the same account that the task's held card reads.
 use super::{Bindings, Census, TasksView};
 use crate::tests::fixtures as f;
 use jig_client::contract as c;

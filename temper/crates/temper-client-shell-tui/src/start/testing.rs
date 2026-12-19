@@ -1,4 +1,4 @@
-//! Fixtures for TUI starts and directories (temper/docs/design/client/tui/README.md, 4; temper/docs/design/client/tui/directory.md, 1).
+//! Fixtures for TUI starts and directories.
 use temper_client_tui::Origin;
 
 #[must_use]

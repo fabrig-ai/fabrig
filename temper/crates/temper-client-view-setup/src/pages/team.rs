@@ -1,5 +1,4 @@
-//! Team's page (temper/docs/design/client/pages/team.md, 1;
-//! temper/docs/design/client/web/look.md, Team's look).
+//! Team's page.
 mod areas;
 mod sessions;
 pub(crate) mod wakes;

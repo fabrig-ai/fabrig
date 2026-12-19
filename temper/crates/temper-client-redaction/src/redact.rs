@@ -1,9 +1,9 @@
-//! Pure recording redaction (temper/docs/design/client/web/journey-redaction.md).
+//! Pure recording redaction.
 use crate::Originals;
 use skein_lib::bytes::find_from;
 use std::collections::BTreeMap;
 
-/// Whether a length prefix counts a field's bytes (client/web/journey-redaction.md).
+/// Whether a length prefix counts a field's bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Framing {
     Framed,

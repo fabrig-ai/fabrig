@@ -1,4 +1,4 @@
-//! Tell temper's two placements and single filing (client/pages/needs-you.md, 1).
+//! Tell temper's two placements and single filing.
 #![expect(clippy::disallowed_methods, reason = "ordinary tests inspect semantic subtrees and hand-built deliveries")]
 use super::fixtures as f;
 

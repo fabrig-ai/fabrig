@@ -1,4 +1,4 @@
-//! Newly landed look requests, after the print (temper/docs/design/client/journey-writer.md, 4, step 5).
+//! Newly landed look requests, after the print.
 
 use std::{fmt::Write as _, os::unix::ffi::OsStrExt as _};
 

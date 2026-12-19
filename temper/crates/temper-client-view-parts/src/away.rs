@@ -1,4 +1,4 @@
-//! A page waits while another tab does its part (client/forge/deployment.md, GitHub's way, in a new tab).
+//! A page waits while another tab does its part.
 use crate::{
     accounts::words::{self, Word as W},
     look,

@@ -1,4 +1,4 @@
-//! The document beside a chat (temper/docs/design/client/pages/README.md).
+//! The document beside a chat.
 use crate::{
     bindings::Bindings,
     look,

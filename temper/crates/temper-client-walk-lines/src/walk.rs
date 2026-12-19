@@ -1,4 +1,4 @@
-//! Walk files and root-first chains (temper/docs/design/client/journey-walks.md, 3.1; 2.2–2.3).
+//! Walk files and root-first chains.
 use crate::{
     line::{Line, Record, Tui, Web},
     named,

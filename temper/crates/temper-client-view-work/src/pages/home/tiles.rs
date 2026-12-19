@@ -1,4 +1,4 @@
-//! Dashboard's tiles (temper/docs/design/client/pages/home.md, 1.1, Its tiles).
+//! Dashboard's tiles.
 use super::{Bindings, Shell, TimeForm, Times, Word, Words, look};
 use crate::accounts::words::join;
 use alloc::boxed::Box;

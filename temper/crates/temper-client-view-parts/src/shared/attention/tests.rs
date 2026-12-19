@@ -180,7 +180,7 @@ fn repairs_word_ci_and_name_the_gate() {
 
 #[test]
 fn red_counts_use_words_below_ten_and_then_digits() {
-    // Singular, the word range's ends, its first decimal, and the example above it (parts.md, 5).
+    // Singular, the word range's ends, its first decimal, and the example above it.
     let counts: [(u32, &[u8]); 5] = [
         (1, b"One red after landing owed."),
         (2, b"Two reds after landing owed."),

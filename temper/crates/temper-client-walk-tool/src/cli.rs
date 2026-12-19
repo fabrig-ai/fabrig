@@ -1,4 +1,4 @@
-//! The walk tool's table (temper/docs/design/testing/tools.md, 3 and 4).
+//! The walk tool's table.
 use skein_shell::{Argument, Command, Fallback, Front, Reach, Set, Setting, Settings, Table};
 use std::{
     ffi::OsStr,
@@ -54,7 +54,7 @@ pub const TABLE: Table = Table {
     commands: &[PRINT, PAGES],
     settings: &[],
     variables: &[],
-    more: "temper-client-walk COMMAND --help prints a command; read temper/docs/design/client/journey-walks-world.md, section 1, and temper/docs/design/client/journey-walks.md, section 5.",
+    more: "temper-client-walk COMMAND --help prints a command; read temper/docs/design/client/README.md.",
 };
 
 pub fn main(version: &'static str, commit: &'static str) -> ExitCode {

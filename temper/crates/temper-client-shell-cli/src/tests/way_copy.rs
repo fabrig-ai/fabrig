@@ -299,7 +299,7 @@ fn charter_reads(case: &Case) -> Vec<u32> {
 
 fn judge(case: &Case) -> Verdict {
     const HEAD: [u8; 32] = [0x53; 32];
-    const FILE_BYTES: u32 = 65_536; // temper/docs/design/protocol/temper-dir.md, 3.
+    const FILE_BYTES: u32 = 65_536;
     const CHARTER_FILES: u32 = 3;
     const BOUNDS: Bounds = Bounds {
         role_budget: 10_000,

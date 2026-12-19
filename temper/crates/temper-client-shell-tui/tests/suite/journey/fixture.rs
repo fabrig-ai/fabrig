@@ -1,4 +1,4 @@
-//! Journey fixtures for this binary (temper/docs/design/client/tui/journeys.md, 7).
+//! Journey fixtures for this binary.
 //! Library tests and the suite keep separate copies of their own types (tools/crates/design.md, 3.2).
 mod client;
 pub(super) use client::{delivery_report, terminal_document, watch};

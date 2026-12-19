@@ -298,47 +298,6 @@ fn gallery_chat_clocks_are_separate_leaves_under_the_speakers() {
 }
 
 #[test]
-fn model_samples_link_the_mockup_state_that_draws_them() {
-    let mut rows = [
-        ("connect-model-choose", Some("connect-model.html?world=reference&bare")),
-        ("connect-model-connected", Some("connect-model.html?world=reference&bare")),
-        ("connect-model-key-details", Some("connect-model.html?world=reference&way=key&bare")),
-        ("connect-model-program-details", Some("connect-model.html?world=reference&way=program&bare")),
-        ("connect-model-signing-in", None),
-        ("accounts-added", Some("accounts.html?world=reference&bare")),
-        (
-            "connect-model-declined",
-            Some("connect-model.html?world=first-run&step=5&way=chatgpt&bare#other-states-declined"),
-        ),
-        ("accounts-renewed", Some("accounts.html?world=reference&bare")),
-        (
-            "connect-model-refused",
-            Some("connect-model.html?world=first-run&step=5&way=chatgpt&bare#other-states-refused"),
-        ),
-        ("connect-model-key-lost", None),
-        ("welcome-model-claude-terminal", Some("../web/claude-sign-in/01-model.html")),
-        ("welcome-model-claude-signing-in", Some("../web/claude-sign-in/02-signing-in.html")),
-        ("welcome-model-claude-signed-in", Some("../web/claude-sign-in/04-signed-in.html")),
-        ("welcome-model-claude-no-terminal", Some("../web/claude-sign-in/05-no-terminal.html")),
-        ("welcome-model-claude-not-finished", None),
-    ];
-    rows.sort_by_key(|row| row.0);
-    let models: Vec<_> = samples::samples()
-        .into_iter()
-        .filter(|sample| {
-            sample.name.starts_with("connect-model-")
-                || sample.name.starts_with("welcome-model-claude-")
-                || matches!(sample.name, "accounts-added" | "accounts-renewed")
-        })
-        .collect();
-    assert_eq!(models.len(), rows.len(), "every model sample has a row");
-    for (sample, (name, expected)) in models.iter().zip(rows) {
-        assert_eq!(sample.name, name);
-        assert_eq!(samples::mockup(sample).as_deref(), expected, "{name}");
-    }
-}
-
-#[test]
 fn connection_samples_assign_priority_and_progress_to_the_bundled_nodes() {
     use temper_client_view::look;
     for (name, expected) in [

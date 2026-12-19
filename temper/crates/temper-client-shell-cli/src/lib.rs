@@ -1,4 +1,4 @@
-//! One-shot command host over the tools' root (client/ctl/README.md, 4).
+//! One-shot command host over the tools' root.
 #![forbid(unsafe_code)]
 pub mod arguments;
 pub(crate) mod bound;

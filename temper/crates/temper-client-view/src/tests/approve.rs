@@ -1,4 +1,4 @@
-//! The approval column and frame (temper/docs/design/client/pages/README.md and temper/docs/design/client/view.md, 1 and 6).
+//! The approval column and frame.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,

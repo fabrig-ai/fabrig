@@ -1,4 +1,4 @@
-//! The browser's file effects at the host seam (temper/docs/design/client/pages/chat/files.md, 4.1).
+//! The browser's file effects at the host seam.
 use skein_lib::List;
 use skein_ui_web::files::{self, Bound, File, Read};
 use temper_client_domain::{Event, Given, Saved};

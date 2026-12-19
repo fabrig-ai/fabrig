@@ -1,4 +1,4 @@
-//! The shared question of a follow's owner ask (temper/docs/design/client/forge/README.md, 4.2).
+//! The shared question of a follow's owner ask.
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use skein_lib::bytes::hex_digit;

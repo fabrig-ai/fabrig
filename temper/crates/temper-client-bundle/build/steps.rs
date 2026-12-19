@@ -1,5 +1,4 @@
-//! The build script's logic, plain functions over their inputs, tested on samples by `tests/steps.rs`
-//! (client/web/bundle.md, 1).
+//! The build script's logic, plain functions over their inputs, tested on samples by `tests/steps.rs`.
 use std::ffi::OsStr;
 
 /// What `TEMPER_INTERNAL_BUNDLE` asks for.
@@ -67,7 +66,7 @@ pub struct Command {
     pub directory: PathBuf,
 }
 
-/// The nested cargo builds and bundler, in execution order (client/web/bundle.md, 1).
+/// The nested cargo builds and bundler, in execution order.
 pub fn commands(cargo: &OsStr, root: &Path, target: &Path, out: &Path, profile: (&str, &str)) -> [Command; 3] {
     let nested = target.join("bundle");
     let build = |args: &[&str]| Command {

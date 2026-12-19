@@ -1,4 +1,4 @@
-//! The web's standing offers (temper/docs/design/client/pages/chat/README.md, 1).
+//! The web's standing offers.
 use crate::{
     bindings::Bindings,
     look,

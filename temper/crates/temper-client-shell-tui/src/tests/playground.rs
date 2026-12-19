@@ -1,4 +1,4 @@
-//! A playground started elsewhere while the front is live (client/tui/box.md, The playground).
+//! A playground started elsewhere while the front is live.
 use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 

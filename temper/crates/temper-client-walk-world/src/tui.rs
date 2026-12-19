@@ -1,4 +1,4 @@
-//! The shipped terminal on the walk's world (temper/docs/design/client/journey-walks.md, 3.3).
+//! The shipped terminal on the walk's world.
 mod files;
 
 use crate::{facts, web::Failed};

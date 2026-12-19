@@ -1,6 +1,5 @@
 //! temper's frame and forge words as checked English data.
-//! Trial endings: temper/docs/design/domain/trial.md, 6.4.
-//! Playground and forge setup words (temper/docs/design/client/forge/deployment.md; temper/docs/design/client/pages/README.md and temper/docs/design/client/pages/welcome.md, 2).
+//! Playground and forge setup words.
 pub mod accounts;
 pub mod cards;
 pub mod forge;
@@ -2168,7 +2167,7 @@ pub enum Word {
     HandedFilePreview,
     HandedFileDropped,
     ChatWorking,
-    /// A model writing its answer, on the shared running line (client/tui/pages/README.md).
+    /// A model writing its answer, on the shared running line.
     RunningWork,
     RunningUntooled,
     ConnectForge,
@@ -3044,134 +3043,134 @@ pub enum Word {
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
-// Eleven amendment editor phrases (client/pages/task.md, 4), and five added
-// dependency mark phrases (5.8).
+// Eleven amendment editor phrases, and five added
+// dependency mark phrases.
 // Two names for navigation and cards.
-// Five chats heading, filter and empty phrases (client/pages/README.md).
-// An empty plan's line (5.8) and a waiting agent's Message note (5.11).
-// The composer's line and its chooser replace seven choice phrases (5.5).
-// A task's name over its words in a chat (client/pages/README.md).
-// Forty-seven time form, calendar and placement phrases (5.12).
+// Five chats heading, filter and empty phrases.
+// An empty plan's line and a waiting agent's Message note.
+// The composer's line and its chooser replace seven choice phrases.
+// A task's name over its words in a chat.
+// Forty-seven time form, calendar and placement phrases.
 // The change panel adds 86 forge phrases (2000–2085).
-// Three empty and partial ended-children phrases (5.10).
-// A chat's numbered composer placeholder (3.5).
-// Twelve inbox count, filter, empty and update-line phrases (3.5).
-// Twenty-nine closed-chat, confirmation and refusal phrases (3.5 and 3.6).
+// Three empty and partial ended-children phrases.
+// A chat's numbered composer placeholder.
+// Twelve inbox count, filter, empty and update-line phrases.
+// Twenty-nine closed-chat, confirmation and refusal phrases.
 // Nine of jig's phrases for a hold on a configured bound.
-// The flow's three state words (5.2).
-// The Accounts navigation's two state words (5.3).
-// ConnectForge's and the welcome's forge words (client/forge/deployment.md).
+// The flow's three state words.
+// The Accounts navigation's two state words.
+// ConnectForge's and the welcome's forge words.
 // The Forges page, navigation dot and setup strip, with owned Runs and password (27 phrases).
-// Thirty-one model-flow phrases (client/pages/accounts-words.md, 1).
-// The account rows' nineteen literal and two shaped phrases (client/pages/accounts-words.md, 1).
+// Thirty-one model-flow phrases.
+// The account rows' nineteen literal and two shaped phrases.
 // The setup fields and first repository add eleven phrases.
-// Seven playground start status, failure and retry phrases (5.6).
+// Seven playground start status, failure and retry phrases.
 // The Model step adds four forge phrases and twenty-two segments.
 // The browser sign-in heading and Google link add two phrases.
-// Ready names the first project and its request endings (client/pages/README.md).
+// Ready names the first project and its request endings.
 // Account moves add four account literals and one task-wait phrase.
 // The Authorize place and page-owned forge sign-in add twelve phrases.
 // The owned row's Runs and first-password lines add two words and three phrases.
 // A failed setup's step adds five phrases.
-// A task document's reading line and eight lasting read ends (client/pages/README.md).
+// A task document's reading line and eight lasting read ends.
 // The paste of a sign-in's address adds sixteen phrases and twenty-one segments.
 // M1's Model details add eight phrases and sixteen segments.
 // The welcome's Forgejo card adds three literal phrases and segments.
 // Eighteen playground, removal and forge choice literals.
 pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The post-landing panel has ten phrases and eighteen segments.
-// The row's Replace adds seven phrases and nine segments (client/forge/deployment.md).
-// The banner's setup link and project switcher add two literal phrases (5.1 and 5.6).
+// The row's Replace adds seven phrases and nine segments.
+// The banner's setup link and project switcher add two literal phrases.
 // Restore's forgotten refusal adds one phrase and two segments.
-// The welcome's "Continue" to Ready adds one literal phrase (client/pages/README.md).
-// The welcome's Model cards add two phrases of one hole and three segments each (3.5).
+// The welcome's "Continue" to Ready adds one literal phrase.
+// The welcome's Model cards add two phrases of one hole and three segments each.
 // The welcome's temper box line, its Model cards' notes and its forge line's detail
 // add seven phrases and ten segments; its ticked forge line's old phrase, one phrase
-// and five segments, is gone (client/pages/README.md).
-// The welcome's Forgejo sheet adds twelve literal phrases and segments (3.5).
+// and five segments, is gone.
+// The welcome's Forgejo sheet adds twelve literal phrases and segments.
 // Ready's first project adds three literal phrases and two of a hole; its
-// checklist's forge status and model account phrases are gone (3.5).
-// The chats page with no welcome and no project adds one literal phrase (3.5).
-// Model’s connected login and first repository are separate detail phrases (3.5).
-// Home and Settings add two phrases, each with one hole and three segments (3.5).
-// The rail adds four literals and one counted entry (client/view-navigation.md, 1).
+// checklist's forge status and model account phrases are gone.
+// The chats page with no welcome and no project adds one literal phrase.
+// Model’s connected login and first repository are separate detail phrases.
+// Home and Settings add two phrases, each with one hole and three segments.
+// The rail adds four literals and one counted entry.
 // Five switcher phrases describe repository rows in both shells.
-// Home adds 35 phrases for its steps, intro and connected lines (3.5).
-// Everyday Home adds twenty-one phrases (3.5).
-// To begin replaces seven phrases with nine for the card, notes and Skip (3.5).
-// More accounts adds six phrases (client/pages/README.md).
-// Removing Connected removes seven phrases (client/pages/README.md).
-// Ask temper adds seven literal phrases (client/pages/README.md).
-// Ask temper tag adds one literal phrase (3.5).
-// Welcome's resumed setup adds one literal phrase (client/pages/README.md).
-// Forge status adds two phrases and removes View (client/pages/README.md).
-// The Ask temper opening replaces one phrase with nineteen (client/pages/README.md).
-// Settings, Needs you and the chat document include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
-// The rail names its navigation, new box and switcher (client/view-navigation.md, 1).
-// Last landing adds two phrases (client/pages/README.md).
-// The waiting page removes five phrases across its words and accounts (client/pages/README.md).
-// The try adds thirteen phrases and removes the host-check note (client/pages/README.md).
-// The command’s Copy adds three literal phrases (client/pages/README.md).
-// The pane names its running step and region and removes the box’s words (client/pages/README.md, The try).
-// The composer picker replaces fourteen phrases with thirteen (client/pages/README.md).
-// Repository making rows use eight phrases and eighteen segments (client/pages/README.md).
-// Landing searches show the probe, both bounds and blamed prefixes (domain/landing-search.md, 8).
-// Landing waits add 17 literal phrases (client/web/public.md, 3).
-// Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
-// Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
-// Four answer refusal phrases (client/pages/needs-you-state.md, 1).
-// An unreadable run end can include the recorded reason (client/pages/task.md, 2).
-// The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
-// A watch refused for size adds two literals and its details phrase (client/view.md, 4).
-// Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
-// Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
+// Home adds 35 phrases for its steps, intro and connected lines.
+// Everyday Home adds twenty-one phrases.
+// To begin replaces seven phrases with nine for the card, notes and Skip.
+// More accounts adds six phrases.
+// Removing Connected removes seven phrases.
+// Ask temper adds seven literal phrases.
+// Ask temper tag adds one literal phrase.
+// Welcome's resumed setup adds one literal phrase.
+// Forge status adds two phrases and removes View.
+// The Ask temper opening replaces one phrase with nineteen.
+// Settings, Needs you and the chat document include their literal phrases.
+// The rail names its navigation, new box and switcher.
+// Last landing adds two phrases.
+// The waiting page removes five phrases across its words and accounts.
+// The try adds thirteen phrases and removes the host-check note.
+// The command’s Copy adds three literal phrases.
+// The pane names its running step and region and removes the box’s words.
+// The composer picker replaces fourteen phrases with thirteen.
+// Repository making rows use eight phrases and eighteen segments.
+// Landing searches show the probe, both bounds and blamed prefixes.
+// Landing waits add 17 literal phrases.
+// Nine attention phrases.
+// Four project Home decision phrases.
+// Four answer refusal phrases.
+// An unreadable run end can include the recorded reason.
+// The picker's Speed adds five phrases.
+// A watch refused for size adds two literals and its details phrase.
+// Home's landing queue names the batch, steps and waiting.
+// Tasks names the pairs, the compact total and the phase meanings.
 // Close-check attention adds three phrases.
-// Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-// Choosing ways adds 30 phrases (client/pages/settings-workflow.md, 1).
-// The ways rail adds eight phrases (client/web/look-settings.md, 1).
-// Project name refusals add seven literal phrases (client/view-navigation.md, 1).
-// A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-// The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-// The stock notice and the repository not-taken note add seven phrases (client/pages/settings-workflow.md, 1).
+// Seven job-kind literals for the Tasks rows.
+// Choosing ways adds 30 phrases.
+// The ways rail adds eight phrases.
+// Project name refusals add seven literal phrases.
+// A decision's linked row and facts add fourteen phrases.
+// The Tasks scrollport's name and Latest add two literals.
+// The stock notice and the repository not-taken note add seven phrases.
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
-// To begin has two steps (client/pages/home-to-begin.md, 1).
+// To begin has two steps.
 const PHRASES: u32 = 3741;
-// Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
-// Overturn adds its button and three toast phrases (client/pages/README.md).
-// Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
-// Ready's empty-name line has two literals and a Name hole, two more segments (3.5).
-// Ready's repository lead adds one phrase and three segments (3.5).
+// Settings and Needs you include their literal phrases.
+// Overturn adds its button and three toast phrases.
+// Start goal’s asking choice and the goal’s following word: six phrases.
+// Ready's empty-name line has two literals and a Name hole, two more segments.
+// Ready's repository lead adds one phrase and three segments.
 // Four literals and the counted entry's two literals and Number hole add seven segments.
 // The switcher phrases add twenty-one literal and hole segments.
 // Home adds 87 literal and hole segments.
-// Everyday Home adds forty-five literal and hole segments (3.5).
-// To begin removes four segments with its shorter words and new card phrases (3.5).
-// More accounts adds eight literal and hole segments (3.5).
-// Removing Connected removes twenty-three literal and hole segments (3.5).
-// Ask temper adds seven literal segments (client/pages/README.md).
-// Ask temper tag adds one literal segment (3.5).
-// Welcome's resumed setup adds one literal segment (client/pages/README.md).
-// Forge status adds four segments and removes View (3.5).
-// The Ask temper opening adds twenty literal and hole segments (3.5).
-// Settings, Needs you and the chat document include their literal segments (client/pages/README.md, client/pages/settings.md, 2).
+// Everyday Home adds forty-five literal and hole segments.
+// To begin removes four segments with its shorter words and new card phrases.
+// More accounts adds eight literal and hole segments.
+// Removing Connected removes twenty-three literal and hole segments.
+// Ask temper adds seven literal segments.
+// Ask temper tag adds one literal segment.
+// Welcome's resumed setup adds one literal segment.
+// Forge status adds four segments and removes View.
+// The Ask temper opening adds twenty literal and hole segments.
+// Settings, Needs you and the chat document include their literal segments.
 // The agent check refusal names its charter, adding two segments.
-// The rail menu adds six literal segments (client/view-navigation.md, 1).
-// The unsent answer toast adds one literal phrase and segment (3.5).
-// Last landing adds four segments (client/pages/README.md).
-// The waiting page removes eleven literal and hole segments (client/pages/README.md).
-// The try adds twenty-three segments and removes one host-check segment (3.5).
-// The command’s Copy adds three literal segments (client/pages/README.md).
-// The composer picker removes the bar and explicit-apply phrase segments (3.5).
-// Landing waits add 17 literal segments (client/web/public.md, 3).
+// The rail menu adds six literal segments.
+// The unsent answer toast adds one literal phrase and segment.
+// Last landing adds four segments.
+// The waiting page removes eleven literal and hole segments.
+// The try adds twenty-three segments and removes one host-check segment.
+// The command’s Copy adds three literal segments.
+// The composer picker removes the bar and explicit-apply phrase segments.
+// Landing waits add 17 literal segments.
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
-// Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
-// The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
-// The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-// Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
+// Answer refusal adds eight literal and hole segments.
+// The picker's Speed adds seven literal and hole segments.
+// The sheet's previous and next buttons add two literal segments.
+// Tasks adds 21 literal and hole segments.
 // Close-check attention adds five literal and hole segments.
-// Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
+// Seven job-kind literal segments for the Tasks rows.
 // A question path adds its node words, join and judgement segments.
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
@@ -9110,7 +9109,7 @@ fn phrase_id(number: u16, connector: u16) -> PhraseId {
     let owner = if number >= 100 { crate::look::owner() } else { temper_client_domain::forge::words::owner(connector) };
     PhraseId { owner, number }
 }
-/// The shell whose words the view says (client/web/sign-in.md, 1).
+/// The shell whose words the view says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shell {
     Terminal,
@@ -9122,7 +9121,7 @@ pub enum Shell {
     reason = "the vocabulary is read-only so its capacities can be checked once; shell facts remain public"
 )]
 pub struct Words {
-    /// The shell's minutes east of universal time (temper/docs/design/client/view.md, 6).
+    /// The shell's minutes east of universal time.
     pub zone_minutes: i32,
     pub shell: Shell,
     pub(crate) book: Phrasebook,
@@ -9137,7 +9136,7 @@ pub struct Words {
     classes: Option<u32>,
     follows: Option<u32>,
 }
-// The shipped receiving text bound in both shells (temper/docs/design/client/view.md, 4).
+// The shipped receiving text bound in both shells.
 const STOCK_TEXT: u32 = 512;
 const STOCK_CAPACITIES: (u32, u32, u32) = (4281, 6474, 266_404);
 
@@ -9145,19 +9144,18 @@ const STOCK_CAPACITIES: (u32, u32, u32) = (4281, 6474, 266_404);
 // clock: 256 bytes holds its longest three-sentence explanation whole.
 const REFUSAL_BYTES: u32 = 256;
 const SET_UP_FAILURE_BYTES: u32 = temper_client_domain::forge::forges::FAILURE_BYTES;
-// A warm row's wire bytes may need UTF-8 replacement (client/pages/workers.md, 1).
+// A warm row's wire bytes may need UTF-8 replacement.
 const BASE_REPOSITORY_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS.warm_base_repository.saturating_mul(3);
 const BASE_FAILURE_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS.warm_failed_words.saturating_mul(3);
-// Switcher paths join two Name holes, a slash, " +", and ten u32 digits (client/view-navigation.md, 1).
+// Switcher paths join two Name holes, a slash, " +", and ten u32 digits.
 fn switcher_repository_bytes(joined: u32) -> Result<u32, Invalid> {
     joined.checked_mul(2).ok_or(Invalid::Overflow)?.checked_add(13).ok_or(Invalid::Overflow)
 }
-// Thirty-two 64-byte project names, each with room for the five-byte conjunction
-// (client/pages/settings.md, 2).
+// Thirty-two 64-byte project names, each with room for the five-byte conjunction.
 const SETTINGS_PROJECT_NAMES_BYTES: u32 = 2208;
-// Twenty items, six implicit kinds and six implicit sets, each within 200 bytes with words (client/pages/settings.md, 2).
+// Twenty items, six implicit kinds and six implicit sets, each within 200 bytes with words.
 const CLASSES_OBJECTS_BYTES: u32 = 6400;
-// Six 40-byte set names, four commas and the last conjunction (client/forge/README.md, 4.1).
+// Six 40-byte set names, four commas and the last conjunction.
 const APPROVAL_SET_NAMES_BYTES: u32 = 253;
 const FOLLOW_WORDS: [Word; 12] = [
     Word::HowFollowMain,
@@ -9360,7 +9358,7 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
     if number == Word::WaitDeferred.number() && name && last {
         return HoleBound::Fixed(200);
     }
-    // Home's landed count is a number word or a decimal u64 (client/pages/home.md, 1.1).
+    // Home's landed count is a number word or a decimal u64.
     if (number == Word::HomeSittingLandedMany.number()
         || number == Word::HomeBriefLandedMany.number()
         || (number == Word::HomeReadLandedMany.number() && !last))
@@ -9368,7 +9366,7 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
     {
         return HoleBound::Fixed(20);
     }
-    // A goal's reds retain wire-bounded titles, tiers and drop reasons (client/pages/goal.md, 2).
+    // A goal's reds retain wire-bounded titles, tiers and drop reasons.
     if name {
         let bounds = temper_client_protocol_wire::v1::CEILINGS;
         if number == Word::GoalRedLine.number() {
@@ -9427,7 +9425,7 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
     if (number == Word::NeedsLimit.number() || number == Word::NeedsLimitRaise.number()) && name {
         return HoleBound::Fixed(64);
     }
-    // Sixteen area names and Anything else, joined in a role's card head (team.md, 1).
+    // Sixteen area names and Anything else, joined in a role's card head.
     if number == Word::TeamOwnsSince.number() {
         return HoleBound::AtLeast(
             temper_client_protocol_wire::v1::CEILINGS
@@ -9492,7 +9490,7 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
     if number == Word::SettingsProposalTitle.number() {
         return HoleBound::Fixed(SETTINGS_PROJECT_NAMES_BYTES);
     }
-    // A work argument admits 256 bytes plus a from-line suffix and its number (3.5).
+    // A work argument admits 256 bytes plus a from-line suffix and its number.
     if name
         && word_in(
             number,
@@ -9525,7 +9523,7 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
     {
         return HoleBound::Fixed(288);
     }
-    // The toast wraps the outgoing choice or the reply label (3.5).
+    // The toast wraps the outgoing choice or the reply label.
     if number == Word::ToastAnswered.number() {
         return HoleBound::fixed(temper_client_protocol_wire::CUE_BYTES.checked_add(14));
     }
@@ -9535,7 +9533,7 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
     if number == Word::AnsweredReply.number() {
         return HoleBound::Fixed(temper_client_protocol_wire::CUE_BYTES);
     }
-    // Changes names the wire's complete branch (client/forge/records.md, 9).
+    // Changes names the wire's complete branch.
     if word_in(number, &[Word::ChangesRed, Word::ChangesIntoBranch]) || number == Word::ChangesMoved.number() && !last {
         return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.changes_panel_landing);
     }
@@ -9561,7 +9559,7 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
         return HoleBound::Fixed(18); // "waiting " and a u32 count.
     }
 
-    // The branch is a wire name; the activity and its short span are closed words (client/pages/home.md, 1.1).
+    // The branch is a wire name; the activity and its short span are closed words.
     if number == Word::HomeTileMovedNow.number() || number == Word::HomeTileMoved.number() && !last {
         return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.project_status_branch);
     }
@@ -9569,7 +9567,7 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
         return HoleBound::Fixed(12); // "ending round", "gate running", or a short span.
     }
 
-    // Copy titles retain every 100-byte org, slash, 100-byte name, comma and space (3.5).
+    // Copy titles retain every 100-byte org, slash, 100-byte name, comma and space.
     if number == Word::HomeCopiesIn.number() && !last {
         return HoleBound::fixed(temper_client_protocol_wire::FIRST_COPIES.checked_mul(203));
     }
@@ -9616,7 +9614,7 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
     ) {
         return HoleBound::Fixed(SET_UP_FAILURE_BYTES);
     }
-    // Bound clauses hold grouped u64 figures, charter names and a clock, independent of document text (5.5).
+    // Bound clauses hold grouped u64 figures, charter names and a clock, independent of document text.
     if name
         && word_in(
             number,
@@ -10025,7 +10023,7 @@ fn offer_literals(word: Word) -> Option<u32> {
 }
 
 impl Words {
-    /// The shell's minutes east of universal time (temper/docs/design/client/view.md, 6).
+    /// The shell's minutes east of universal time.
     pub fn set_zone_minutes(&mut self, zone_minutes: i32) {
         self.zone_minutes = zone_minutes;
     }
@@ -10039,7 +10037,7 @@ impl Words {
         i64::try_from(self.local_nanos(at).div_euclid(i128::from(DAY))).expect("wall and i32 minutes' days fit i64")
     }
 
-    /// The configured playground model's identifier has its own display name (client/pages/welcome.md, 2).
+    /// The configured playground model's identifier has its own display name.
     #[must_use]
     pub fn model_name(&self, name: &[u8]) -> Box<[u8]> {
         if name == SCRIPTED_MODEL { self.say(Word::PlaygroundModelName, &[]) } else { copy_of(name) }
@@ -10169,7 +10167,7 @@ impl Words {
     ) -> Box<[u8]> {
         jig_client::words::job_wait(&self.book, self.language, worker, kind, why, figures)
     }
-    /// Describe a project name refusal by its rule (temper/docs/design/client/view-navigation.md, 1).
+    /// Describe a project name refusal by its rule.
     #[must_use]
     pub fn say_refusal(&self, refusal: &jig_client::contract::Refusal, holes: &[Hole]) -> Box<[u8]> {
         use jig_client::contract::{Malformed, NameRule, Refusal};
@@ -10230,7 +10228,7 @@ impl Words {
     pub(crate) fn ways_pushed_capacity(&self) -> Option<u32> {
         self.book().capacity(Word::WaysPushed.id(self.connector))
     }
-    /// Grouped classes occur only in Settings and a proposal's items (client/pages/settings.md, 2).
+    /// Grouped classes occur only in Settings and a proposal's items.
     pub(crate) fn classes_capacity(&self) -> Option<u32> {
         if self.connector == self.capacity_connector { self.classes } else { self.walk_classes_capacity() }
     }
@@ -10241,7 +10239,7 @@ impl Words {
         }
         Some(most)
     }
-    /// Landing boxes are priced only on How work runs (client/pages/settings.md, 2).
+    /// Landing boxes are priced only on How work runs.
     pub(crate) fn follows_capacity(&self) -> Option<u32> {
         if self.connector == self.capacity_connector { self.follows } else { self.walk_follows_capacity() }
     }
@@ -13349,7 +13347,7 @@ fn chat_clock(at: skein_lib::Wall) -> [u8; 12] {
     ]
 }
 
-/// Client times (client/view.md, 6) and Home's last-look span (3.5).
+/// Client times and Home's last-look span.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimeForm {
     Ago,
@@ -13378,8 +13376,7 @@ impl Times {
     pub fn new(now: skein_lib::Wall) -> Self {
         Self { now, next: None }
     }
-    /// Whole seconds for the draft's live path, ticking only in a browser
-    /// (client/pages/chat/document.md, 1).
+    /// Whole seconds for the draft's live path, ticking only in a browser.
     pub fn doing(&mut self, words: &Words, what: Box<[u8]>, since: skein_lib::Wall) -> Box<[u8]> {
         const SECOND: u64 = 1_000_000_000;
         let seconds = self.now.as_nanos().saturating_sub(since.as_nanos()).checked_div(SECOND).expect("nonzero second");
@@ -13395,8 +13392,7 @@ impl Times {
         }
         words.say(Word::DraftDoing, &[Hole::Name(what), Hole::Number(seconds)])
     }
-    /// Home's writing time follows the run's second or minute boundaries
-    /// (temper/docs/design/client/pages/home-writing.md, 1).
+    /// Home's writing time follows the run's second or minute boundaries.
     pub fn writing(&mut self, words: &Words, since: skein_lib::Wall) -> Box<[u8]> {
         const SECOND: u64 = 1_000_000_000;
         let now = self.now.as_nanos();
@@ -13411,7 +13407,7 @@ impl Times {
         }
         words.say(word, &[Hole::Number(elapsed.div_euclid(unit))])
     }
-    /// A trial's reset is a view wake, not a request (temper/docs/design/domain/trial.md, 6.1 and 6.4).
+    /// A trial's reset is a view wake, not a request.
     pub fn trial_reset(&mut self, words: &Words, reset: skein_lib::Wall) -> Option<Box<[u8]>> {
         if self.now >= reset {
             return None;
@@ -13455,7 +13451,7 @@ impl Times {
         self.next = [self.next, next].into_iter().flatten().min();
         text
     }
-    /// Public rows use full units with the same span, ago and reconsideration rules (client/web/public.md, 3).
+    /// Public rows use full units with the same span, ago and reconsideration rules.
     pub fn public_time(&mut self, words: &Words, form: TimeForm, at: skein_lib::Wall) -> Box<[u8]> {
         let text = self.say(words, form, at);
         let minutes = self.now.as_nanos().saturating_sub(at.as_nanos()).checked_div(MINUTE).expect("nonzero minute");
@@ -13536,7 +13532,7 @@ impl Words {
         let hours = minutes.checked_sub(remainder).expect("whole hours precede minutes");
         self.say(Word::PublicTimeParts, &[Hole::Name(self.looked_span(hours)), Hole::Name(self.looked_span(remainder))])
     }
-    /// Whole wake spans use the largest exact unit (client/pages/team.md, 1).
+    /// Whole wake spans use the largest exact unit.
     #[must_use]
     pub fn wake_span(&self, span: skein_lib::Duration) -> Box<[u8]> {
         let nanos = span.as_nanos();
@@ -13613,7 +13609,7 @@ impl Words {
     pub fn turn_clock(&self, at: skein_lib::Wall) -> Box<[u8]> {
         self.clock_nanos(self.local_nanos(at))
     }
-    /// The local clock of a committed call (temper/docs/design/client/pages/tasks.md, 3).
+    /// The local clock of a committed call.
     #[must_use]
     pub fn call_clock(&self, at: skein_lib::Wall) -> Box<[u8]> {
         let seconds = self.local_nanos(at).div_euclid(1_000_000_000).rem_euclid(60);
@@ -13740,7 +13736,7 @@ fn next_tick(
     Some(skein_lib::Wall::from_nanos(nanos))
 }
 
-/// Grouped counts and spend (temper/docs/design/client/pages/accounts-words.md, 1).
+/// Grouped counts and spend.
 #[must_use]
 pub fn grouped(value: u64) -> Box<[u8]> {
     let digits = skein_lib::Decimal::of(value);

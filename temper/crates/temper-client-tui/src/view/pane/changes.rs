@@ -1,4 +1,4 @@
-//! A chat's copy changes (temper/docs/design/client/tui/pages/copy.md, 10).
+//! A chat's copy changes.
 use super::super::{copy, foot::width, working};
 use crate::{
     look,

@@ -1,4 +1,4 @@
-//! A path's drawing and textual fallback (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! A path's drawing and textual fallback.
 
 use skein_lib::{List, Reader, Writer, usize_of};
 use skein_ui::{Builder, DrawingKind, Role, Run};

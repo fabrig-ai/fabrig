@@ -1,4 +1,4 @@
-//! The shared decided region (temper/docs/design/client/pages/home-decisions.md, 1).
+//! The shared decided region.
 use crate::{
     accounts::words::join,
     bindings::{self, Bindings},

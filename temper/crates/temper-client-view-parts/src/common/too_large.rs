@@ -1,4 +1,4 @@
-//! A page part refused at its receiving bound (temper/docs/design/client/view.md, 4).
+//! A page part refused at its receiving bound.
 use crate::{
     cards::text,
     shared::too_large_details,

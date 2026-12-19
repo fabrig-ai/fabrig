@@ -1,4 +1,4 @@
-//! Team's hand-made deliveries (temper/docs/design/client/web/gallery.md, 2).
+//! Team's hand-made deliveries.
 mod follows;
 mod sessions;
 use super::{Address, Domain, List, c, doc, started};

@@ -1,4 +1,4 @@
-//! Follows occupy each owner's row and the card's left column (client/pages/team.md, 1).
+//! Follows occupy each owner's row and the card's left column.
 #![expect(clippy::disallowed_methods, reason = "ordinary tests inspect semantic subtrees")]
 use super::{fixtures as f, team::draw};
 use crate::{bindings::Bindings, look, words::Times};

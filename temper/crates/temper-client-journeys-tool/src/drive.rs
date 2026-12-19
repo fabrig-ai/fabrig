@@ -1,4 +1,4 @@
-//! The complete event/action session policy, without io (client/drive.md, 2–6).
+//! The complete event/action session policy, without io.
 use crate::line::{Line, Record, Tui, Web};
 use skein_browser::boundary::Trouble;
 use skein_fake_person::{Doing, Find};

@@ -1,4 +1,4 @@
-//! The person's own preferences (temper/docs/design/client/pages/remembered.md).
+//! The person's own preferences.
 use super::settings;
 use crate::{
     bindings::Bindings,
@@ -15,7 +15,7 @@ use temper_client_domain::{
     },
 };
 
-// Both deployment profiles admit twelve party lines (client/pages/remembered.md).
+// Both deployment profiles admit twelve party lines.
 const PARTY_ENTRIES: u32 = 12;
 
 pub fn main(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, times: &mut Times) {

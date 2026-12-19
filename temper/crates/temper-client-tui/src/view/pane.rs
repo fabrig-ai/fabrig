@@ -1,4 +1,4 @@
-//! The pane beside a chat (temper/docs/design/client/tui/pages/design-session.md, 1).
+//! The pane beside a chat.
 use super::text;
 use crate::{
     look, marked,

@@ -1,4 +1,4 @@
-//! The box's welcome and the browser's steps followed (temper/docs/design/client/tui/box.md).
+//! The box's welcome and the browser's steps followed.
 use super::{download, foot, front, text};
 use crate::{
     Tui, look,

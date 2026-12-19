@@ -1,4 +1,4 @@
-//! Lazy TUI startup, approval, saves and teardown (client/drive.md, 3.3).
+//! Lazy TUI startup, approval, saves and teardown.
 use super::{Action, Event, LOOK, Machine, POLL, Phase};
 use crate::{
     line::{Line, Record, Tui},

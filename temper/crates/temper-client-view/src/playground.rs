@@ -1,4 +1,4 @@
-//! The browser playground's frame and dialogs (temper/docs/design/client/pages/welcome.md, 2).
+//! The browser playground's frame and dialogs.
 use crate::{
     bindings,
     forge::bindings::{Bindings, Meaning},

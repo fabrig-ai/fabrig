@@ -1,4 +1,4 @@
-//! The outside pages' column (temper/docs/design/client/view-crates.md, 3.2).
+//! The outside pages' column.
 use crate::{
     look,
     words::{Word, Words},
@@ -29,7 +29,7 @@ pub fn words(b: &mut Builder, words: &Words, word: Word, holes: &[Hole]) {
 }
 
 /// The Welcome step's paragraph under the cards: what temper box is for,
-/// and where running temper on a server is told (client/pages/welcome.md, 1).
+/// and where running temper on a server is told.
 pub fn box_line(builder: &mut Builder, words: &Words) {
     let name = words.say(Word::WelcomeBoxName, &[]);
     let line = words.say(Word::WelcomeBoxLine, &[]);

@@ -1,5 +1,4 @@
-//! The frame and the column outside a project
-//! (temper/docs/design/client/view.md, 1; temper/docs/design/client/web/look.md).
+//! The frame and the column outside a project.
 pub(crate) use crate::column::{column, words};
 use crate::{
     look,
@@ -7,7 +6,7 @@ use crate::{
 };
 use skein_ui::{Builder, Role, Run, Style};
 
-/// The top bar outside a project (temper/docs/design/client/view.md, 1).
+/// The top bar outside a project.
 #[expect(clippy::collapsible_if, reason = "the welcome keeps its deployment content separate from the shared end")]
 pub(crate) fn top(
     b: &mut Builder,
@@ -90,8 +89,7 @@ fn status(b: &mut Builder, said: &[u8], style: Option<Style>) {
     b.close();
 }
 
-/// `me` is being read where the page needs it: the page draws the top bar alone
-/// (temper/docs/design/client/view.md, 1).
+/// `me` is being read where the page needs it: the page draws the top bar alone.
 pub(crate) fn reading_me(root: &temper_client_domain::Domain, words: &Words, ways: &crate::sign_in::Ways) -> bool {
     crate::column::unavailable(root).is_none()
         && root.authorization().is_none()
@@ -100,12 +98,12 @@ pub(crate) fn reading_me(root: &temper_client_domain::Domain, words: &Words, way
         && root.pages().me(root.client()).is_none()
 }
 
-/// The deployment has answered and the person has no project (client/pages/README.md).
+/// The deployment has answered and the person has no project.
 pub(crate) fn no_project(root: &temper_client_domain::Domain) -> bool {
     temper_client_domain::pages::welcome::no_project(root)
 }
 
-/// The first project's form or the welcome's acts (temper/docs/design/client/pages/README.md).
+/// The first project's form or the welcome's acts.
 pub(crate) fn no_project_main(
     b: &mut Builder,
     root: &temper_client_domain::Domain,

@@ -1,4 +1,4 @@
-//! Stop-word spacing (temper/docs/design/client/web/look-settings.md, 1).
+//! Stop-word spacing.
 use super::{layout, paths, topology::Band};
 use skein_lib::{List, usize_of};
 use skein_ui::scene::Anchor;

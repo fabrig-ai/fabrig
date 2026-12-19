@@ -1,4 +1,4 @@
-//! A refusal replaces only its watch's part (temper/docs/design/client/view.md, 4).
+//! A refusal replaces only its watch's part.
 use super::{Fixture, NOW, ended_page, f, has, limits, line, milestone_line, subtree_text, way_root};
 use crate::{
     bindings::Bindings,

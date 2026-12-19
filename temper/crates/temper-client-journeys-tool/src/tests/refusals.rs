@@ -1,4 +1,4 @@
-//! Refusals expose positions and kinds alone (client/web/journeys-recordings.md, 1.7, and client/web/journeys.md, 6).
+//! Refusals expose positions and kinds alone.
 use super::{Memory, OUT, build, snapshot, welcome_lines, write_lines};
 use crate::run::{Outcome, print_command};
 use jig_client_protocol_wire as w;

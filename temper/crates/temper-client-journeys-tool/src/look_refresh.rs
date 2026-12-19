@@ -1,5 +1,4 @@
-//! Refresh the requests stack (temper/docs/design/client/web/journeys.md, 7;
-//! temper/docs/design/client/journey-writer-requests.md, 1).
+//! Refresh the requests stack.
 
 use std::{
     borrow::Cow, collections::BTreeMap, ffi::OsStr, fmt::Write as _, os::unix::ffi::OsStrExt as _, path::PathBuf,

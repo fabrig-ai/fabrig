@@ -1,4 +1,4 @@
-//! The model and effort at the composer (client/pages/README.md).
+//! The model and effort at the composer.
 use super::{
     Act, Address, Bindings, Box, Builder, Domain, Hole, Role, State, W, Words, account_link, account_row, c, can_send,
     changeable, choice, control, line, model_shown, provider_shown, shown,
@@ -158,7 +158,7 @@ pub fn closed_choice<'a>(
     })
 }
 
-/// The model and effort the next run takes (client/pages/README.md).
+/// The model and effort the next run takes.
 #[must_use]
 pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]> {
     let me = temper_client_domain::pages::accounts::current_me(root.client());
@@ -213,8 +213,7 @@ pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]
     }
     line
 }
-/// The current speed: the choice's, else the model's default in the offer, else standard
-/// (temper/docs/design/client/pages/chat/composer.md, 1, "Speed").
+/// The current speed: the choice's, else the model's default in the offer, else standard.
 pub(super) fn current_speed<'a>(chosen: Option<&'a c::LlmChoice>, model: Option<&'a c::MeModel>) -> &'a [u8] {
     if let Some(chosen) = chosen
         && let Some(main) = &chosen.main
@@ -240,7 +239,7 @@ pub fn offered_model<'a>(models: Option<&'a skein_lib::List<c::MeModel>>, name: 
     }
     None
 }
-/// One model and effort in the picker's shown names (client/pages/README.md): the offered
+/// One model and effort in the picker's shown names: the offered
 /// name, "Claude " before an `anthropic` model's, and no effort for the playground's.
 fn shown_line(
     root: &Domain,
@@ -279,7 +278,7 @@ pub(super) fn shown_choice(
     }
     name
 }
-/// What a page with no composer says it ran on (client/pages/README.md); none until its
+/// What a page with no composer says it ran on; none until its
 /// conversation is read to its end.
 #[must_use]
 pub fn ran_line(root: &Domain, task: &c::Task, thread: &Thread, w: &Words) -> Option<Box<[u8]>> {
@@ -634,7 +633,7 @@ pub fn terminal_speeds(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut
         terminal_option(b, root, choice, true, bindings);
     }
 }
-/// "Speed", shown only while the chosen model declares speeds (temper/docs/design/client/pages/chat/composer.md, 1).
+/// "Speed", shown only while the chosen model declares speeds.
 fn speeds_at(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
     let choices = speed_choices(root);
     if choices.is_empty() {
@@ -674,7 +673,7 @@ fn model_preference(draft: &choice::Draft, heading: Option<u32>, multi: bool) ->
     if multi || draft.model_account().is_some() { heading } else { None }
 }
 
-// Account groups follow their first appearance in the offer (client/pages/README.md, The work's account and model).
+// Account groups follow their first appearance in the offer.
 fn model_groups(
     draft: &choice::Draft,
     me: &c::Me,
@@ -733,7 +732,7 @@ pub(super) fn group_accounts(models: &skein_lib::List<c::MeModel>, provider: Opt
     }
     accounts
 }
-/// The options of the terminal model list (temper/docs/design/client/pages/README.md).
+/// The options of the terminal model list.
 pub(crate) fn model_choices(root: &Domain, w: &Words) -> Box<[crate::shared::Choice]> {
     let Some(me) = temper_client_domain::pages::accounts::current_me(root.client()) else { return Box::default() };
     let draft = root.pages().choice();
@@ -774,7 +773,7 @@ pub(crate) fn model_choices(root: &Domain, w: &Words) -> Box<[crate::shared::Cho
     }
     choices.into_boxed()
 }
-/// The options of the terminal effort list (temper/docs/design/client/pages/README.md).
+/// The options of the terminal effort list.
 pub(crate) fn effort_choices(root: &Domain) -> Box<[crate::shared::Choice]> {
     let Some(me) = temper_client_domain::pages::accounts::current_me(root.client()) else { return Box::default() };
     let draft = root.pages().choice();
@@ -799,7 +798,7 @@ pub(crate) fn effort_choices(root: &Domain) -> Box<[crate::shared::Choice]> {
     }
     choices.into_boxed()
 }
-/// "standard", then the chosen model's speeds by name in the offer's order; none where the model declares none (temper/docs/design/client/pages/chat/composer.md, 1, "Speed").
+/// "standard", then the chosen model's speeds by name in the offer's order; none where the model declares none.
 pub(crate) fn speed_choices(root: &Domain) -> Box<[crate::shared::Choice]> {
     let Some(me) = temper_client_domain::pages::accounts::current_me(root.client()) else { return Box::default() };
     let draft = root.pages().choice();

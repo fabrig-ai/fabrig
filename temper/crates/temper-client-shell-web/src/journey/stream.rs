@@ -1,4 +1,4 @@
-//! Joined recording streams (client/web/journeys-recordings.md, 1.2 and client/web/journey-redaction.md).
+//! Joined recording streams.
 use super::Line;
 use jig_client_shell_web::adapter::Heard;
 use skein_lib::base64::{self, Alphabet};
@@ -9,7 +9,7 @@ pub struct Event {
     pub line: u32,
     pub record: Box<[u8]>,
 }
-/// Stream text outside data payloads and bare framing (client/web/journey-redaction.md).
+/// Stream text outside data payloads and bare framing.
 pub struct Plain {
     pub line: u32,
     pub bytes: Box<[u8]>,

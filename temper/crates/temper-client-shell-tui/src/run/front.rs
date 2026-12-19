@@ -1,4 +1,4 @@
-//! The run's children and pipes (temper/docs/design/client/tui/box.md, The box's start and Its exit).
+//! The run's children and pipes.
 use super::Front;
 use crate::host::Stop;
 use skein_io::{

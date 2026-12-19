@@ -1,4 +1,4 @@
-//! Setup pages (temper/docs/design/client/view-crates.md, 2.1).
+//! Setup pages.
 pub mod account_programs;
 pub mod accounts;
 pub mod builders;

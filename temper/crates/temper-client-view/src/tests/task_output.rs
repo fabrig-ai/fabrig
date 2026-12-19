@@ -1,4 +1,4 @@
-//! The job's output region, driven by delivered task documents and read answers (task-output.md, 2–5, 7).
+//! The job's output region, driven by delivered task documents and read answers.
 use super::fixtures::{self, task as f};
 use crate::look;
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};

@@ -1,4 +1,4 @@
-//! The signed TUI host's wake (temper/docs/design/client/tui/README.md, 4).
+//! The signed TUI host's wake.
 use super::*;
 
 const OLD_STREAM: [u8; 16] = [7; 16];

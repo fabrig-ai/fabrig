@@ -1,4 +1,4 @@
-//! Tests staged for the words (temper/docs/design/client/view-crates.md, 4.3).
+//! Tests staged for the words.
 mod accounts;
 mod cards;
 mod connect_forge;

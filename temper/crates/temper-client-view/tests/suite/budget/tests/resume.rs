@@ -1,4 +1,4 @@
-//! Pages shown again after letting go of the stream (temper/docs/design/client/pages/work.md, 1, Shown again).
+//! Pages shown again after letting go of the stream.
 use super::*;
 use jig_client::{Event as ClientEvent, Link, Message, Request as WireRequest, Streamed};
 use skein_lib::sha256::digest;

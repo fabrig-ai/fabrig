@@ -1,4 +1,4 @@
-//! The last document's requests, waves and quiet spell (client/drive.md, 3.2).
+//! The last document's requests, waves and quiet spell.
 use super::{Action, Machine, Phase, QUIET, resource};
 use skein_lib::Time;
 

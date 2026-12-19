@@ -1,4 +1,4 @@
-//! Telling you in Deployment's column (temper/docs/design/client/pages/told.md).
+//! Telling you in Deployment's column.
 use super::{remembered::text, settings};
 use crate::{
     bindings::Bindings,

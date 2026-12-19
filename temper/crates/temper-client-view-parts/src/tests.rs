@@ -1,4 +1,4 @@
-//! Tests staged for the parts (temper/docs/design/client/view-crates.md, 4.3).
+//! Tests staged for the parts.
 mod accounts;
 pub(crate) mod cards;
 mod catching_up;

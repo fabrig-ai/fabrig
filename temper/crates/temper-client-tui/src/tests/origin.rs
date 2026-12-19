@@ -1,4 +1,4 @@
-//! Origins at the TUI's text boundary (client/tui/README.md, 1).
+//! Origins at the TUI's text boundary.
 use crate::{Origin, Unaddressed};
 use core::net::{Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV6};
 use skein_lib::bytes::{concat, copy_of};

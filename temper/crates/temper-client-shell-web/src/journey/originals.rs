@@ -1,14 +1,14 @@
-//! The originals of a recording (temper/docs/design/client/web/journeys-recordings.md, 1.3 and temper/docs/design/client/web/journey-redaction.md).
+//! The originals of a recording.
 use super::{Kind, Line, Originals};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use skein_lib::Reader;
 use skein_ui::Act;
 
-/// How an event shows a secret's length (client/web/journeys-recordings.md, 1.3).
+/// How an event shows a secret's length.
 pub const SECRET_EVENT: &[u8] = b"Secret { len: ";
 
-/// Read the originals of a recording's lines and the given texts (client/web/journey-redaction.md).
+/// Read the originals of a recording's lines and the given texts.
 #[must_use]
 pub fn originals(lines: &[Line], given: &[Box<[u8]>]) -> Originals {
     collect(lines, given, true)

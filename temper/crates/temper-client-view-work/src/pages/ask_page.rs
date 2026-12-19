@@ -1,4 +1,4 @@
-//! Ask temper before its first words (temper/docs/design/client/pages/README.md).
+//! Ask temper before its first words.
 use crate::cards::CardWords as _;
 use crate::{
     bindings::Bindings,

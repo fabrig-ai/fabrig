@@ -1,4 +1,4 @@
-//! The Chats page (temper/docs/design/client/pages/README.md and temper/docs/design/client/view.md, 1 and temper/docs/design/client/pages/welcome.md, 2).
+//! The Chats page.
 pub use crate::common::chats::{active, outcome_text, status_words, words_not_begun, working};
 use crate::{
     bindings::Bindings,

@@ -1,4 +1,4 @@
-//! The first paint's inputs (client/web/look.md).
+//! The first paint's inputs.
 use std::fs;
 
 fn input(name: &str) -> String {

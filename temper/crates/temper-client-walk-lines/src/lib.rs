@@ -1,4 +1,4 @@
-//! Walk lines and page printers (temper/docs/design/client/journey-walks.md, 3.1).
+//! Walk lines and page printers.
 
 pub mod chat_files;
 pub mod layout;
@@ -7,7 +7,7 @@ pub mod print;
 pub mod tui_print;
 pub mod walk;
 
-/// Whether NAME is a journey's name, `[a-z][a-z0-9-]*` (client/web/journeys.md, 5.1).
+/// Whether NAME is a journey's name, `[a-z][a-z0-9-]*`.
 #[must_use]
 pub fn named(name: &str) -> bool {
     let mut bytes = name.bytes();

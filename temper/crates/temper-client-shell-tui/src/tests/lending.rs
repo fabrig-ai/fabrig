@@ -1,4 +1,4 @@
-//! The offer and login duties, without a terminal or child (client/tui/box.md, Lending its terminal).
+//! The offer and login duties, without a terminal or child.
 use super::*;
 use jig_client::contract::LoginExit;
 

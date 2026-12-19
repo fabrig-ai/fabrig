@@ -1,6 +1,6 @@
-//! Walk lines and page printers (temper/docs/design/client/journey-walks.md, 3.1).
-//! Static pages and the files beside them (client/web/journeys.md, 5.2 and 5.3),
-//! with page-local generated ids (client/web/journeys.md, 5.3).
+//! Walk lines and page printers.
+//! Static pages and the files beside them,
+//! with page-local generated ids.
 
 use skein_ui::{NodeId, Role};
 use std::{borrow::Cow, collections::BTreeMap, fmt::Write, fs, io, path::Path};
@@ -14,7 +14,7 @@ pub const STYLESHEETS: [&str; 4] = [
     "../overlay.css",
 ];
 
-/// A page as the person saw it, at one mark (client/web/journeys-recordings.md, 1.4).
+/// A page as the person saw it, at one mark.
 pub struct Mark {
     pub html: String,
     pub heading: Vec<u8>,
@@ -124,7 +124,7 @@ fn lines(html: &str) -> String {
     format!("<!doctype html>\n{}\n", html.replace('>', "\n>"))
 }
 
-/// The files beside the journeys, written at each print (client/web/journeys.md, 5.2):
+/// The files beside the journeys, written at each print:
 /// `skein-ui.css`, `journey.js`, and `overlay.css` made empty when missing and never written otherwise.
 /// # Errors
 /// Returns a filesystem error when the stylesheet, script or a missing overlay cannot be written.
@@ -146,7 +146,7 @@ pub(crate) fn beside_files() -> [(&'static str, Cow<'static, [u8]>); 2] {
 /// The pages' script, written beside the journeys.
 pub const SCRIPT: &str = include_str!("../journey.js");
 
-/// The main region's level-1 heading, as in the gallery (client/web/gallery.md, 1).
+/// The main region's level-1 heading, as in the gallery.
 #[must_use]
 pub fn heading(tree: &skein_ui::Tree) -> Vec<u8> {
     let nodes = tree.nodes();

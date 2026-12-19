@@ -1,5 +1,4 @@
-//! UI rendering of the domain's adoption phrases, with the browser's out-of-date words
-//! (temper/docs/design/client/forge/family.md, 4).
+//! UI rendering of the domain's adoption phrases, with the browser's out-of-date words.
 use crate::words::Words;
 use alloc::boxed::Box;
 use skein_ui::{Builder, Run, phrases::Hole};

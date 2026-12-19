@@ -1,4 +1,4 @@
-//! The list in the waiting band's place (temper/docs/design/client/tui/pages/waiting.md, 2).
+//! The list in the waiting band's place.
 use super::state_ink;
 use crate::{
     WaitingPick, look,

@@ -1,4 +1,4 @@
-//! The vocabulary tests keep their own fixtures, without the kit (view-crates.md, 4.2).
+//! The vocabulary tests keep their own fixtures, without the kit.
 use skein_lib::{Duration, RequestLimits};
 use temper_client_domain::{Limits, forge};
 

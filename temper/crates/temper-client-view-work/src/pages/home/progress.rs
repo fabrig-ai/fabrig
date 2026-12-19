@@ -1,4 +1,4 @@
-//! Brief's Progress list (temper/docs/design/client/pages/home.md, 1.1, Progress).
+//! Brief's Progress list.
 use super::{
     Act, Bindings, Facts, Shell, TimeForm, Times, Word, Words, empty_shape, join_names, look, open_section_head, text,
     tiles::work_words,
@@ -99,7 +99,7 @@ pub(super) fn draw(
     b.close();
 }
 
-/// A name, bar and count in each ruled row (temper/docs/design/client/pages/home-writing.md, 1).
+/// A name, bar and count in each ruled row.
 fn pale_rows(b: &mut Builder) {
     for _row in 0..PALE_ROWS {
         b.open(Role::Slot);

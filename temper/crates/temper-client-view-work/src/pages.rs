@@ -1,4 +1,4 @@
-//! Work pages (temper/docs/design/client/view-crates.md, 2.1).
+//! Work pages.
 pub mod agent;
 pub mod all_home;
 pub mod approval;

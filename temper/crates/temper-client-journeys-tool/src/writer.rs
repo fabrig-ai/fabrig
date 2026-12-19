@@ -1,4 +1,4 @@
-//! The journeys' one writer (temper/docs/design/client/journey-writer.md, 4).
+//! The journeys' one writer.
 use std::{
     ffi::OsStr,
     os::unix::ffi::OsStrExt as _,

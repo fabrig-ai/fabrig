@@ -1,4 +1,4 @@
-//! The browser's copy watch, offers and accept answers (client/pages/chat/README.md, 1).
+//! The browser's copy watch, offers and accept answers.
 use super::fixtures as f;
 use jig_client::{Answered, Down, Family, FullTable, Retry, TableFull, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, RequestEnvelope, Time, Token, Wall};

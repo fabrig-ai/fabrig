@@ -1,4 +1,4 @@
-//! A milestone's page (temper/docs/design/client/pages/milestone.md, 3).
+//! A milestone's page.
 use super::{
     goal,
     goals::{self, Names},

@@ -1,4 +1,4 @@
-//! The browser's Work timeline (temper/docs/design/client/pages/piece.md, 4).
+//! The browser's Work timeline.
 mod sentence;
 
 use super::{View, look, section};

@@ -1,4 +1,4 @@
-//! Tell temper's two placements and single filing (temper/docs/design/client/pages/needs-you-tell.md, 1).
+//! Tell temper's two placements and single filing.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,

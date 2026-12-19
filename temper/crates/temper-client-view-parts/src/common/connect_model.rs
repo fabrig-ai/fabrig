@@ -1,4 +1,4 @@
-//! Shared setup items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared setup items.
 use crate::{
     accounts::words::{self, Word as W},
     look,
@@ -67,7 +67,7 @@ pub(crate) fn description(b: &mut Builder, words: &[u8]) {
     b.close();
 }
 
-/// The whole command for NAME (client/forge/records.md, *The printed command*).
+/// The whole command for NAME.
 #[must_use]
 pub fn printed_command(root: &Domain, w: &Words, name: &[u8]) -> Box<[u8]> {
     let (environment, answered) = match root.pages().connect_model() {

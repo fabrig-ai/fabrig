@@ -273,7 +273,7 @@ fn every_open_row_counts_even_when_only_eight_cards_are_read() {
     }
 }
 
-// Home's try survives leaving Ready (temper/docs/design/domain/trial.md, 6.3).
+// Home's try survives leaving Ready.
 fn trial_home(beginning: bool) -> d::Domain {
     let (mut root, accounts) = home_root(forge_rows(true), !beginning, !beginning);
     super::accounts::deliver(
@@ -4604,7 +4604,7 @@ fn dashboard_links_all_four_tiles_with_work_going_to_history() {
 const QUEUE_ADDRESS: Address = Address::Changes { project: f::PROJECT };
 const QUEUE_LABEL: &str = "Landing queue";
 const LANDED_LABEL: &str = "Landed, last 24 h";
-const QUEUE_ROW_LIMIT: u32 = 32; // ChangesPanel's row limit in small (forge/records.md, 9).
+const QUEUE_ROW_LIMIT: u32 = 32; // ChangesPanel's row limit in small.
 const QUEUE_FIRST_TASK: u64 = TILE_WORK + 2;
 
 fn queue_dashboard() -> f::home::DashboardEntry {

@@ -1276,7 +1276,7 @@ fn wire_piece(pieces: &mut Vec<u8>, bytes: &[u8]) {
 }
 
 fn playground_me(client: &jig_client::DomainLimits) -> w::Me {
-    // The box can fill the client's short template list and its document text (client/view.md, 4).
+    // The box can fill the client's short template list and its document text.
     let mut templates = Vec::new();
     let template_name = vec![b'x'; usize::try_from(client.text).expect("document text bound")];
     for (offset, name) in (0..client.rows).zip(std::iter::repeat(template_name.as_slice())) {

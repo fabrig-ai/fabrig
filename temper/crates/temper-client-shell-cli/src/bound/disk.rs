@@ -1,4 +1,4 @@
-//! Descriptor-relative startup operations (temper/docs/design/protocol/setup/box-connect.md, 3).
+//! Descriptor-relative startup operations.
 use super::UNSAFE;
 use rustix::{
     fs::{self, AtFlags, FileType, Mode, OFlags},

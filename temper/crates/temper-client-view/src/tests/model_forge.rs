@@ -1,4 +1,4 @@
-//! Model's forge pane (temper/docs/design/client/pages/README.md).
+//! Model's forge pane.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,

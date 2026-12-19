@@ -1,4 +1,4 @@
-//! A change waiting on a forge review (temper/docs/design/client/forge/README.md, 4.1).
+//! A change waiting on a forge review.
 use super::ask;
 use crate::common::approval::forge;
 pub(crate) use crate::common::approval::{address, question, review_words};
@@ -90,7 +90,7 @@ pub(crate) fn sentences(row: &Row, me: u64, w: &Words) -> Box<[Box<[u8]>]> {
     }
     lines.into_boxed()
 }
-/// Who has signed and who can still sign (client/forge/README.md, 4.1).
+/// Who has signed and who can still sign.
 pub(crate) fn who(row: &Row, me: u64, w: &Words) -> Option<Box<[u8]>> {
     if row.counted == 0 && row.yours == Yours::Counts {
         return None;

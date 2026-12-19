@@ -149,7 +149,7 @@ impl Signing {
             startup,
         })
     }
-    // client/ctl/README.md, 7: one address line followed by the 40 credential bytes.
+    // One address line followed by the 40 credential bytes.
     pub(crate) fn service(
         bytes: &[u8],
         parent: Fd,
