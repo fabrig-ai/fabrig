@@ -616,7 +616,25 @@ mod tests {
                 true,
                 Some(("landing", "a landing branch")),
             ),
+            (
+                "a source branch",
+                ChangeCall { branch: Some(temper_engine_domain_boundary::ChangeBranch::Mine), ..base() },
+                true,
+                Some(("branch", "a source branch")),
+            ),
             ("a merge", ChangeCall { merge: Some([1; 32]), ..base() }, true, Some(("merge", "a merge"))),
+            (
+                "a repair commit",
+                ChangeCall { repairs: Some([2; 32]), ..base() },
+                true,
+                Some(("repairs", "a repair commit")),
+            ),
+            (
+                "the producer before the llm choice",
+                ChangeCall { producer: Some(1), llm_present: true, ..base() },
+                true,
+                Some(("producer", "a producer")),
+            ),
             ("an empty plan named", ChangeCall { after_present: true, ..base() }, true, Some(("after", "after"))),
             ("a plan of a start only", ChangeCall { after_present: true, ..base() }, false, None),
         ] {

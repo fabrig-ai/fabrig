@@ -106,7 +106,7 @@ pub use catch_up::{HELD, PLAIN, deploy_catching_up};
 pub use chat_pages::{ChatWork, Made, WorkQuestion};
 pub use choices::{Heard as ResultHeard, Wanted, Whom};
 pub use close::deploy_closing;
-pub use delegation::CHECKED;
+pub use delegation::{CHECKED, RoleMember};
 pub use directors::{Bound, DIRECTED, Heard};
 pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact, legacy_fact};
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};

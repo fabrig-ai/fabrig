@@ -208,7 +208,7 @@ pub fn refused(why: Refusal) -> ChangeRefused {
     reason = "tests build fixtures and compare texts with iterators, strings and vectors"
 )]
 mod tests {
-    use super::{allowed, apply, check_grant, creation, disallowed};
+    use super::{allowed, apply, check_grant, creation, disallowed, grant as role_grant, outside};
     use crate::change::ChangeRefused;
     use alloc::string::String;
     use temper_engine_domain_boundary::{ChangeCall, RoleWork};
@@ -216,6 +216,7 @@ mod tests {
     use temper_protocol_ways::{Grant, read_grant};
 
     const ASK: &str = "; the standing role asks its person to decide or start the work";
+    const RECIPE: &str = "recipe: a standing role is in no work; omit recipe and use way";
 
     fn grant(words: &[u8]) -> Option<Grant> {
         read_grant(words).expect("a valid grant")
@@ -238,6 +239,7 @@ mod tests {
         let given = grant(b"Watch\n\nWays: fast, deliver\nMay set: ci, priority, producer\n");
         let change = || ChangeCall::words(b"Fix".as_slice().into(), None);
         let producer = ChangeCall { producer: Some(1), ..change() };
+        let llm = ChangeCall { llm_present: true, ..change() };
         let both = RoleWork { ci: Some(true), up_to_date: Some(true), ..named(b"fast") };
         for (what, grant, work, recipe, call, expected) in [
             ("a way and no grant", None, named(b"fast"), false, None, Some("way: this standing role has no grant")),
@@ -266,6 +268,39 @@ mod tests {
                 Some("up_to_date: the grant does not give this value"),
             ),
             ("a given value", given.clone(), RoleWork { ci: Some(true), ..named(b"fast") }, false, None, None),
+            (
+                "a value a grant of ways lacks",
+                grant(b"Watch\n\nWays: fast, deliver, missing, gather\nMay set: producer\n"),
+                RoleWork { ci: Some(true), ..named(b"fast") },
+                false,
+                None,
+                Some("ci: the grant does not give this value"),
+            ),
+            (
+                "no grant: a producer",
+                None,
+                RoleWork::default(),
+                false,
+                Some(&producer),
+                Some("producer: the grant does not give this value"),
+            ),
+            (
+                "no grant: a model choice",
+                None,
+                RoleWork::default(),
+                false,
+                Some(&llm),
+                Some("llm: the grant does not give this value"),
+            ),
+            (
+                "a model choice a grant gives",
+                grant(b"Watch\n\nWays: fast\nMay set: llm\n"),
+                named(b"fast"),
+                false,
+                Some(&llm),
+                None,
+            ),
+            ("no grant: a recipe", None, RoleWork::default(), true, None, Some(RECIPE)),
             ("a producer the grant gives", given.clone(), named(b"fast"), false, Some(&producer), None),
             (
                 "a producer a grant lacks",
@@ -283,14 +318,7 @@ mod tests {
                 None,
                 Some("deadline: the grant does not give this value"),
             ),
-            (
-                "a recipe",
-                given,
-                named(b"fast"),
-                true,
-                None,
-                Some("recipe: a standing role is in no work; omit recipe and use way"),
-            ),
+            ("a recipe", given, named(b"fast"), true, None, Some(RECIPE)),
         ] {
             let expected = expected.map(|words| alloc::format!("{words}{ASK}"));
             assert_eq!(refusal(check_grant(grant.as_ref(), &work, recipe, call)), expected, "{what}");
@@ -309,6 +337,58 @@ mod tests {
             words,
             alloc::format!("way `change` is not in the grant; granted ways: fast, deliver, missing, gather{ASK}")
         );
+    }
+
+    #[test]
+    fn a_start_member_only_a_role_may_name_is_refused_in_its_own_words() {
+        let approvals = Some(Box::<[_]>::default());
+        for (what, work, expected) in [
+            ("a way", named(b"nested"), Some("way")),
+            ("an into", RoleWork { into: Some(7), ..RoleWork::default() }, Some("into")),
+            ("a ci", RoleWork { ci: Some(false), ..RoleWork::default() }, Some("ci")),
+            ("an up_to_date", RoleWork { up_to_date: Some(true), ..RoleWork::default() }, Some("up_to_date")),
+            ("approvals", RoleWork { approvals, ..RoleWork::default() }, Some("approvals")),
+            ("a priority", RoleWork { priority: Some(1), ..RoleWork::default() }, Some("priority")),
+            (
+                "a deadline",
+                RoleWork { deadline: Some(skein_lib::Duration::from_secs(5)), ..RoleWork::default() },
+                Some("deadline"),
+            ),
+            ("the way before any value", RoleWork { ci: Some(true), ..named(b"nested") }, Some("way")),
+            ("no member", RoleWork::default(), None),
+        ] {
+            let expected = expected.map(|member| {
+                alloc::format!(
+                    "{member}: a standing role starts a way with this member; a person starts one with temper ctl"
+                )
+            });
+            assert_eq!(refusal(outside(&work)), expected, "{what}");
+        }
+    }
+
+    /// A standing role's run, its grant the words it was given.
+    fn standing(words: &[u8]) -> jig_domain_core_vocabulary::tasks::RunContext {
+        let mut row = temper_engine_step_kit::goal_hold::holder(Box::new([]));
+        row.ended_by = jig_domain_core_vocabulary::tasks::EndedBy::Standing;
+        row.spec.words = words.into();
+        row
+    }
+
+    #[test]
+    fn a_grant_that_does_not_read_is_refused_by_its_line_before_any_way_is_checked() {
+        let row = standing(b"Watch\n\nWays: missing\nMay tighten: llm\n");
+        let fault = alloc::format!("line 4: `May tighten:` names `llm`, which only `May set:` gives{ASK}");
+        assert_eq!(refusal(role_grant(&row).map(|_| ())), Some(fault.clone()));
+        let context = crate::delegates::delegation(&row);
+        let batch = Box::new([temper_engine_domain_boundary::StartCall {
+            wake_mark: false,
+            call: ChangeCall { work: named(b"missing"), ..ChangeCall::words(b"Fix".as_slice().into(), None) },
+            advisor: None,
+            agree: None,
+        }]);
+        let refused = crate::start_work::role_starts(&row, &context, batch);
+        assert_eq!(refusal(refused.map(|_| ())), Some(fault));
+        assert!(role_grant(&standing(b"Watch")).expect("no grant reads").is_none(), "a role without a grant is fine");
     }
 
     #[test]

@@ -1011,6 +1011,18 @@ mod tests {
     }
 
     #[test]
+    fn a_named_way_the_offer_leaves_out_is_refused_in_its_project_naming_the_offer() {
+        let (row, ways) = catalogue(b"offer = ['land','ship','fix','build']\n");
+        let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+        let fix = super::named(b"acme", &catalog, b"fix").expect("fix is offered");
+        assert_eq!(fix.name.as_ref(), b"fix");
+        let Err(Refusal::Words(words)) = super::named(b"acme", &catalog, b"missing") else {
+            panic!("a refusal in words")
+        };
+        assert_eq!(words.as_ref(), b"way `missing` isn't offered in acme; it offers land, ship, fix, build");
+    }
+
+    #[test]
     fn a_role_starts_the_first_granted_way_in_grant_order_never_a_landing_exit() {
         let (row, ways) = catalogue(b"offer = ['land','ship','fix','build']\n");
         let catalog = Catalog::Own { ways, row: &row, source: Box::default() };

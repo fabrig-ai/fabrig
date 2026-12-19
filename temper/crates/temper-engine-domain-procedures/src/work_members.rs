@@ -555,7 +555,7 @@ fn handed_parameters(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 #[cfg(test)]
 #[expect(clippy::disallowed_types, reason = "tests compare texts with strings")]

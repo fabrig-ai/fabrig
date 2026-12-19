@@ -14,6 +14,8 @@ mod fuzzy;
 mod landing;
 #[path = "resolution/recipe_choice.rs"]
 mod recipe_choice;
+#[path = "resolution/tool_recipes.rs"]
+mod tool_recipes;
 #[path = "resolution/ways_preview.rs"]
 mod ways_preview;
 

@@ -1,5 +1,12 @@
+#![expect(
+    clippy::disallowed_types,
+    clippy::disallowed_macros,
+    reason = "tests build fixtures and compare texts with strings"
+)]
+
 use super::{Making, Refusal, Requester, authority, check_deadline, core, tasks};
-use jig_domain_core_vocabulary::authority as offered;
+use alloc::string::String;
+use jig_domain_core_vocabulary::{authority as offered, people};
 use skein_lib::{Duration, Wall};
 use temper_engine_domain_ways::WorkDeadline;
 use temper_engine_domain_ways::work::{MemberValues, creation, fill};
@@ -129,5 +136,104 @@ fn a_task_under_a_parent_takes_the_parents_end_when_it_is_the_earlier_and_ignore
         let member = fill(&recipe, values).delegate;
         assert_eq!((member.authority.budget.deadline, bound_by), expected, "{case}");
         assert_eq!(member.deadline, tasks::Deadline::Named, "{case}: the request's wall is the first task's alone");
+    }
+}
+
+pub(crate) fn member(deadline: tasks::Deadline, wall: Option<Wall>) -> core::Delegate {
+    let mut member = temper_engine_step_kit::goal_hold::holder(Box::new([]));
+    member.authority.budget.deadline = wall;
+    core::Delegate {
+        wake_mark: false,
+        charter: None,
+        recipe: None,
+        recipes: None,
+        executor: tasks::Executor::Agent { charter: 5 },
+        charter_scope: tasks::CharterScope::Project,
+        spec: tasks::Spec {
+            asks: false,
+            job: None,
+            words: Box::new([]),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract: tasks::Contract::Report { words: 1 },
+        authority: member.authority,
+        deadline,
+        llm: None,
+        symbolic_grants: Box::new([]),
+        dependencies: Box::new([]),
+        wake: None,
+        tracked: None,
+        label: 0,
+        flags: tasks::Flags::PLAIN,
+        budget: people::Budget::Named,
+    }
+}
+
+fn judged(
+    member: &core::Delegate,
+    (wall, bound): (u64, u64),
+    parent: Option<u64>,
+    person_start: bool,
+) -> Option<String> {
+    let at = |seconds| Wall::from_nanos(Duration::from_secs(seconds).as_nanos());
+    let (wall, bound) = (at(wall), at(bound));
+    match check_deadline(b"nest", b"inner", member, wall, bound, parent, person_start) {
+        Ok(()) => None,
+        Err(Refusal::Words(words)) => Some(String::from_utf8_lossy(&words).into_owned()),
+        Err(other) => panic!("a refusal in words: {other:?}"),
+    }
+}
+
+#[test]
+fn a_recipe_deadline_past_its_parents_end_is_refused_naming_both_walls_and_the_remedy() {
+    let span = |seconds| member(tasks::Deadline::Span(Duration::from_secs(seconds)), None);
+    let named =
+        |wall: u64| member(tasks::Deadline::Named, Some(Wall::from_nanos(Duration::from_secs(wall).as_nanos())));
+    let past = "deadline: way `nest`'s `inner` asks 1970-01-01T00:05:30Z, later than 1970-01-01T00:02:00Z";
+    for (what, member, parent, person_start, expected) in [
+        (
+            "a span past the parent's end",
+            span(300),
+            Some(10),
+            false,
+            Some(alloc::format!("{past}, when task 10 ends; its recipe's deadline must end by then")),
+        ),
+        (
+            "a person's start past the end it was given",
+            span(300),
+            Some(10),
+            true,
+            Some(alloc::format!("{past}, when task 10 ends; start it with --deadline no later than that")),
+        ),
+        (
+            "a span past what the role allows",
+            span(300),
+            None,
+            false,
+            Some(alloc::format!("{past}, the latest your role allows; its recipe's deadline must end by then")),
+        ),
+        ("a span inside the end", span(60), Some(10), false, None),
+        ("a span ending at the end", span(90), Some(10), false, None),
+        (
+            "a named wall past the end",
+            named(330),
+            Some(10),
+            false,
+            Some(alloc::format!("{past}, when task 10 ends; its recipe's deadline must end by then")),
+        ),
+        ("a named wall inside the end", named(100), Some(10), false, None),
+        (
+            "no deadline where one is bound",
+            member(tasks::Deadline::Named, None),
+            Some(10),
+            false,
+            Some(String::from(
+                "deadline: way `nest`'s `inner` asks no deadline, later than 1970-01-01T00:02:00Z, when task 10 ends; its recipe's deadline must end by then",
+            )),
+        ),
+    ] {
+        // The call is made at 30 s, and the parent ends at 120 s.
+        assert_eq!(judged(&member, (30, 120), parent, person_start), expected, "{what}");
     }
 }
