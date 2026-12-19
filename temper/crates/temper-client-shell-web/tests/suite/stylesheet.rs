@@ -373,7 +373,7 @@ fn wait_rows_touch_without_moving_filters_or_more_waits() {
 
 #[test]
 fn control_focus_uses_the_same_ring_on_controls_and_their_proxies() {
-    let (_, focus) = CSS.split_once("/* Browser focus (").expect("shared browser focus rules");
+    let (_, focus) = CSS.split_once("/* Browser focus.").expect("shared browser focus rules");
     for selector in [
         "#app :where(:focus-visible:not(.temper-terminal, .temper-terminal *, [tabindex=\"-1\"]:not([role=menuitem], [role=treeitem])))",
         "#app .temper-connect-sources input:focus-visible + label",
