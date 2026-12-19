@@ -3,11 +3,11 @@ use crate::engine::{Peer, Request, application};
 use crate::settings as s;
 use crate::tests::*;
 
-const OWNER: u64 = 1;
+pub(super) const OWNER: u64 = 1;
 const OTHER: u64 = 2;
-const SIGN_IN: u64 = 10;
+pub(super) const SIGN_IN: u64 = 10;
 const OTHER_SIGN_IN: u64 = 11;
-const PROJECT: u32 = 1;
+pub(super) const PROJECT: u32 = 1;
 const POLICY: u32 = 1;
 const PERIOD: u64 = 1;
 const PERIOD_BUDGET: u64 = 1000;
@@ -20,7 +20,11 @@ const OUTPUTS: u32 = 128;
 fn project_core(project_owner: u64, deployment_owners: &[u64]) -> (Core, Limits) {
     project_core_with_limits(project_owner, deployment_owners, &limits())
 }
-fn project_core_with_limits(project_owner: u64, deployment_owners: &[u64], limits: &Limits) -> (Core, Limits) {
+pub(super) fn project_core_with_limits(
+    project_owner: u64,
+    deployment_owners: &[u64],
+    limits: &Limits,
+) -> (Core, Limits) {
     let limits = *limits;
     let (owner, _) = core();
     let mut configured = config(41);
@@ -82,7 +86,7 @@ fn project_core_with_limits(project_owner: u64, deployment_owners: &[u64], limit
     );
     (core, limits)
 }
-fn fixture() -> (Core, Limits) {
+pub(super) fn fixture() -> (Core, Limits) {
     project_core(OWNER, &[OWNER, OTHER])
 }
 fn replacement(core: &Core) -> ConfiguredPolicy {
@@ -97,7 +101,7 @@ fn item(value: ConfiguredPolicy) -> s::Item {
         edit: s::Edit::Set(s::Value::Policy(Box::new(value))),
     }
 }
-fn send(core: &mut Core, limits: &Limits, event: CoreEvent) -> Box<[Output]> {
+pub(super) fn send(core: &mut Core, limits: &Limits, event: CoreEvent) -> Box<[Output]> {
     let mut out = step(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, event);
     let mut result = List::with_capacity(OUTPUTS);
     while let Some(request) = out.pop() {
@@ -156,7 +160,13 @@ fn propose_with_reason(
         }
     })
 }
-fn ask(core: &mut Core, limits: &Limits, sign_in: u64, key: u8, ask: jig_domain_people::PartyIntent) -> Box<[Output]> {
+pub(super) fn ask(
+    core: &mut Core,
+    limits: &Limits,
+    sign_in: u64,
+    key: u8,
+    ask: jig_domain_people::PartyIntent,
+) -> Box<[Output]> {
     send(
         core,
         limits,
@@ -175,7 +185,7 @@ fn ask(core: &mut Core, limits: &Limits, sign_in: u64, key: u8, ask: jig_domain_
         },
     )
 }
-fn outcome(output: &[Output]) -> people::Outcome {
+pub(super) fn outcome(output: &[Output]) -> people::Outcome {
     for request in output {
         if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) = held
