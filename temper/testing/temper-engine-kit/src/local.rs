@@ -94,11 +94,6 @@ impl D {
         self.world.handover_reads(forge)
     }
 
-    /// The forge's handover file cannot be read: the kernel refuses it with `errno`. Told before the forge is kept.
-    pub fn handover_unreadable(&mut self, forge: u16, errno: i32) {
-        self.world.handover_unreadable(forge, errno);
-    }
-
     /// Whether the forge's handover file is still there.
     #[must_use]
     pub fn handover_present(&self, forge: u16) -> bool {

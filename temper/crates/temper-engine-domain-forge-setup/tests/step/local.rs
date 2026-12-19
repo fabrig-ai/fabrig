@@ -295,16 +295,21 @@ fn a_fake_start_without_a_handover_is_not_set_up() {
 
 #[test]
 fn an_unreadable_file_stops_and_discards_what_the_start_held() {
-    let words = "the handover is unreadable: forge 3's admin_token: TooLarge";
-    for (trigger, state) in [(Trigger::Asked, failed(words)), (Trigger::Start, Connection::NotConnected)] {
-        let (mut setup, facts) = started(Source::Prepared, trigger, read_of(Admin::Valid, None));
-        let run = reading(&tick(&mut setup, &facts));
-        read_ended(&mut setup, &facts, run, Err(Unread::TooLarge));
-        let out = tick(&mut setup, &facts);
-        assert_eq!(shape(&out).as_ref(), ["note", "state"]);
-        assert_eq!(stop_of(&out), &Stop::Unreadable { why: Unread::TooLarge });
-        assert_eq!(states(&out).as_ref(), [state], "{trigger:?}");
-        assert!(start(&setup).handover.is_none() && start(&setup).file.idle());
+    for (why, words) in [
+        (Unread::TooLarge, "the handover is unreadable: forge 3's admin_token: TooLarge"),
+        (Unread::Kernel(13), "the handover is unreadable: forge 3's admin_token: Kernel(13)"),
+    ] {
+        for (trigger, state) in [(Trigger::Asked, failed(words)), (Trigger::Start, Connection::NotConnected)] {
+            let (mut setup, facts) = started(Source::Prepared, trigger, read_of(Admin::Valid, None));
+            let run = reading(&tick(&mut setup, &facts));
+            read_ended(&mut setup, &facts, run, Err(why));
+            let out = tick(&mut setup, &facts);
+            // No removal is asked: the unreadable file is left where it is.
+            assert_eq!(shape(&out).as_ref(), ["note", "state"], "{why:?}");
+            assert_eq!(stop_of(&out), &Stop::Unreadable { why });
+            assert_eq!(states(&out).as_ref(), [state], "{why:?} {trigger:?}");
+            assert!(start(&setup).handover.is_none() && start(&setup).file.idle());
+        }
     }
 }
 

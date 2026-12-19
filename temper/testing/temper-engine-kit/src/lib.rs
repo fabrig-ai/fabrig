@@ -135,7 +135,7 @@ pub use temper_engine_domain_forge::{
     MakingState, ReachableAnswer, SetUpAnswer,
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
-pub use ways::{Ways, deploy_unread};
+pub use ways::{WayLine, Ways};
 pub use welcome::{welcome_item, welcome_proposal, welcome_reset};
 pub use workers::{HostLine, WorkerLine};
 pub use written::deploy_writing;
