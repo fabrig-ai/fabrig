@@ -1,5 +1,7 @@
 //! A raised result precedes the requester's closer.
-use super::{CLOSER, ENDED, FIRST_RUN_SPEND, RUN_BUDGET, TASK, answer, begin, child, prepare, start, task_with_closer};
+use super::{
+    CLOSER, ENDED, FIRST_RUN_SPEND, LIVE, RUN_BUDGET, TASK, answer, begin, child, prepare, start, task_with_closer,
+};
 use crate::tests::revisions::{Harness, to};
 use crate::{
     Active, Cancel, End, Ending, Event, Key, MessageKind, Party, Phase, Request, ResultKind, ResultsWake, Stored,
@@ -85,6 +87,21 @@ fn a_last_raised_result_wakes_before_the_closer_is_made() {
     answer(&mut h, TASK, 0, End::Parked);
     h.send(Event::CloserBatch { task: TASK, number: CLOSER });
     assert_eq!(h.domain.task(TASK).expect("requester after the fence").closer, Some(CLOSER));
+}
+
+#[test]
+fn a_raised_result_wakes_the_requester_while_another_delegate_is_live() {
+    for results in [ResultsWake::Never, ResultsWake::LastOrFailure] {
+        let mut h = parked_requester(results);
+        child(&mut h, TASK, LIVE, DELEGATE_BUDGET);
+        deliver_report(&mut h, RAISED);
+        let row = h.domain.task(TASK).expect("requester with a live delegate");
+        assert_eq!(row.phase, DUE, "{results:?}");
+        assert_eq!(row.inbox.first().expect("unread result").raised(), RAISED);
+        assert!(row.delegates.contains(&LIVE));
+        h.send(Event::CloserBatch { task: TASK, number: CLOSER });
+        assert!(h.domain.task(CLOSER).is_none(), "{results:?}: no closer while the requester has live work");
+    }
 }
 
 #[test]

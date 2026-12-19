@@ -1,5 +1,7 @@
 use super::*;
 
+mod closes;
+
 fn facts() -> Facts {
     Facts {
         report: ReportRead::Read(ReportFields::empty()),
