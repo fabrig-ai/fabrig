@@ -311,6 +311,34 @@ fn making_a_goal_records_documents_in_its_creation_decision() {
     assert_eq!(d.dot_goal(&name(GOAL_BRANCH)), DotGoal::Documents);
 }
 
+/// Making a goal asks the forge for its branch and the base alone: no `.goal` file or listing, whether or not the
+/// project keeps one.
+#[test]
+#[expect(clippy::disallowed_types, reason = "the test builds its words and rows from owned text")]
+fn making_a_goal_asks_for_no_dot_goal_plan() {
+    let mut d = fresh_with_home_read();
+    take(&mut d);
+    let mut asked = Vec::new();
+    let (call, op) = fixtures::next_call(&mut d);
+    asked.push(op);
+    fixtures::answer(&mut d, call, Err(Error::Missing));
+    let (call, op) = fixtures::next_call(&mut d);
+    asked.push(op);
+    answer_landing(&mut d, &env(), call, TIP);
+    outputs(&mut d, Event::Committed { entry: TAKING });
+    fixtures::answer_next(&mut d, Ok(Answer::Items { cut: false, items: Box::new([]), more: false, now: env().now }));
+    let (_, op) = fixtures::next_call(&mut d);
+    asked.push(op);
+    assert_eq!(
+        asked,
+        [
+            Op::Read(Read::Branch { branch: GOAL_BRANCH.into() }),
+            Op::Read(Read::Branch { branch: b"main".as_slice().into() }),
+            Op::Write(Write::CreateBranch { branch: GOAL_BRANCH.into(), commit: TIP }),
+        ]
+    );
+}
+
 #[test]
 fn a_restart_before_the_entry_makes_the_goal_at_the_new_tip() {
     const NEW_TIP: Commit = [5; 32];

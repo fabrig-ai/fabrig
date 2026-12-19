@@ -205,6 +205,8 @@ pub struct D {
     escalated: Vec<u64>,
     /// The plan documents goals save before they start their changes, as (name, text).
     plans: BTreeMap<u64, (String, String)>,
+    /// The plan each goal last saved: the fake forge's commit of it and its text.
+    saved_plans: BTreeMap<u64, (u64, String)>,
     /// The calls the chats' runs made as they steered.
     steered: Vec<Steered>,
     /// What the standing roles' tool calls were answered.
@@ -384,6 +386,7 @@ impl D {
             named: Vec::new(),
             escalated: Vec::new(),
             plans: BTreeMap::new(),
+            saved_plans: BTreeMap::new(),
             steered: Vec::new(),
             granted: Vec::new(),
             called: Vec::new(),
