@@ -3474,6 +3474,27 @@ fn a_prepare_asked_twice_before_a_restart_holds_at_its_next_absence() {
 }
 
 #[test]
+fn an_exhausted_prepare_job_holds_its_landing_not_its_member() {
+    let mut d = preparing_landing();
+    let mut heard = preparing_heard(Some(policy::Preparation::Failed));
+    heard.failure = b"push refused".as_slice().into();
+    outputs(&mut d, Event::StepLanding { task: 61, entry: 91, heard });
+    read_preparing_member(&mut d);
+    let mut decision = None;
+    for request in read_absent_prefix(&mut d) {
+        if let Request::LandingDecision { task: 61, decision: found, .. } = request {
+            decision = Some(found);
+        }
+    }
+    assert_eq!(decision, Some(policy::Decision::Hold(policy::Hold::Prepare)));
+    let row = d.landing.rows.get(&61).expect("held round");
+    assert!(matches!(row.landing.phase, policy::Phase::Held { why: policy::Hold::Prepare, .. }));
+    assert_eq!(d.landing_hold_words(61).as_deref(), Some(b"prepare job: push refused".as_slice()));
+    let change = d.changes.get(&fixtures::CHANGE).expect("member change");
+    assert!(matches!(change.change.state, temper_engine_domain_forge_change::State::Ready { .. }));
+}
+
+#[test]
 fn a_start_at_a_stale_round_reads_no_members_prefix() {
     let mut d = preparing_landing();
     d.landing.rows.get_mut(&61).expect("round").landing.round.ending = Some(policy::RoundEnd::Stale);
