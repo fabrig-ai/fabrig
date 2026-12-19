@@ -1501,6 +1501,54 @@ fn link_account_refuses_before_asking_the_service() {
     }
 }
 
+fn finishing(d: &mut Domain, code: &[u8]) -> Box<[Request]> {
+    outputs(
+        d,
+        Event::LinkAccount {
+            request: LINK_REQUEST,
+            token: LINK_REQUEST,
+            person: Some(LINK_PERSON),
+            call: LinkAccount { forge: LINK_FORGE, code: Some(code.into()) },
+        },
+    )
+}
+
+fn finished(d: &mut Domain, evidence: LinkEvidence) -> Box<[Request]> {
+    outputs(d, Event::LinkFinished { forge: LINK_FORGE, request: LINK_REQUEST, answer: evidence })
+}
+
+#[test]
+fn a_finish_with_an_unknown_code_or_another_persons_is_refused_and_links_no_one() {
+    const USER: u64 = 9;
+    let forge = ForgeRecord { link_client: Some(LINK_CLIENT.into()), ..records::record(LINK_FORGE) };
+    let unknown = LinkAccountAnswer::Refused(LinkRefusal::UnknownCode);
+    let user = |person| LinkEvidence::User { person, user: USER, login: b"ada".as_slice().into() };
+    // A code the service never gave or has spent, and one it gave to another person.
+    for evidence in [LinkEvidence::Unknown, user(LINK_PERSON + 1)] {
+        let mut d = links(Some(forge.clone()));
+        let asked = finishing(&mut d, b"code");
+        assert_eq!(
+            asked.as_ref(),
+            [Request::LinkFinish {
+                forge: LINK_FORGE,
+                person: LINK_PERSON,
+                request: LINK_REQUEST,
+                code: b"code".as_slice().into()
+            }]
+        );
+        let out = finished(&mut d, evidence);
+        link_refused(&d, &out, unknown.clone());
+        assert_eq!(d.linked_user(LINK_FORGE, LINK_PERSON), None);
+        assert_eq!(d.linked_person(LINK_FORGE, USER), None);
+    }
+    // The code given to this person links them.
+    let mut d = links(Some(forge));
+    finishing(&mut d, b"code");
+    let out = finished(&mut d, user(LINK_PERSON));
+    assert!(out.iter().any(|request| matches!(request, Request::Save { .. })), "a person's own code links: {out:?}");
+    assert_eq!(d.linked_user(LINK_FORGE, LINK_PERSON), Some(USER));
+}
+
 fn kept_link_client(d: &mut Domain, client: Option<&[u8]>) -> ForgeRecord {
     let out = link_client(d, PartyRole::Owner, client);
     let [

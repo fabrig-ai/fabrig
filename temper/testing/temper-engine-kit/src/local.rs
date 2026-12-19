@@ -18,15 +18,6 @@ impl D {
         self.keep_local(forge_top::Mode::Owned, true, forge_top::ForgeState::Kept)
     }
 
-    /// An owned forge of a box whose end is kept, with `handover` its preparation left in the handover file: the
-    /// number it has. An ended forge has no box to start.
-    pub fn ended_box_forge(&mut self, handover: &str) -> u16 {
-        self.world.under_the_box();
-        self.world.handover_file(LOCAL, Some(handover.as_bytes()));
-        let state = forge_top::ForgeState::Ended { secrets_erased: true, box_removed: true };
-        self.keep_local(forge_top::Mode::Owned, true, state)
-    }
-
     /// An owned forge of a box is kept as `owned_box_forge` keeps it, and its setup file names a sign-in: once its
     /// reconcile is behind it, the handover is read a second time, and a handover found then is taken over.
     pub fn owned_box_forge_with_sign_in(&mut self, handover: Option<&str>) -> u16 {

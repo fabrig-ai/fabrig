@@ -26,7 +26,6 @@ mod agents;
 mod approval;
 mod ask_proposals;
 mod ask_reaches;
-mod asking;
 mod authority;
 mod calls;
 mod cancel;
@@ -52,7 +51,6 @@ mod github;
 mod github_setup;
 mod goals;
 mod granted;
-mod host_reads;
 mod identity;
 mod kept_keys;
 mod link;
@@ -98,7 +96,6 @@ mod written;
 pub use accounts::{Kept, KeptSource, Provider, SourceKind};
 pub use ask_proposals::{Decision, chat_instructions};
 pub use ask_reaches::project_areas_item;
-pub use asking::{Facts, Member, Repository};
 pub use authority::Allow;
 pub use calls::Called;
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
@@ -112,7 +109,6 @@ pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use follows::{FOLLOWING, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following};
 pub use github::{App, Browser, ForgeView};
 pub use granted::Granted;
-pub use host_reads::moved_spec;
 pub use identity::Awaiting;
 pub use jig_domain_contract::ops::{Cadence, Op};
 pub use jig_domain_contract::settings::Budgets;
@@ -211,8 +207,6 @@ pub struct D {
     granted: Vec<Granted>,
     /// The host calls the runs made by `Act::Call`.
     called: Vec<Called>,
-    /// The facts the runs' reads were told, by `Act::Call` of a `See`.
-    reads: Vec<Facts>,
     /// The way the next follow offered starts its changes in.
     follow_way: Option<Box<[u8]>>,
 }
@@ -398,7 +392,6 @@ impl D {
             steered: Vec::new(),
             granted: Vec::new(),
             called: Vec::new(),
-            reads: Vec::new(),
             follow_way: None,
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));

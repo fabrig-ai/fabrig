@@ -220,12 +220,6 @@ impl D {
         }
     }
 
-    /// The connection of the forge's row, or none where the root lists no row for it.
-    pub fn connection_of(&mut self, number: u16) -> Option<forge_top::Connection> {
-        let forges = self.world.root.forges();
-        forges.rows.iter().find(|row| row.number == number).map(|row| row.connection.clone())
-    }
-
     /// The forge's row as the root shows it.
     pub fn forge(&mut self, number: u16) -> ForgeView {
         let forges = self.world.root.forges();

@@ -77,21 +77,6 @@ impl D {
         now
     }
 
-    /// The owner rejects the settings proposal `proposal` of the run `task`, in these words: nothing changes.
-    pub fn reject_settings_proposal(&mut self, task: u64, proposal: u64, reason: &str) {
-        let before = self.settings_revision();
-        self.decide_settings_proposal(
-            task,
-            proposal,
-            people::ProposalDecision::Reject { reason: reason.as_bytes().into() },
-        );
-        assert_eq!(
-            self.settings_revision(),
-            before,
-            "the rejected proposal {proposal} of task {task} changed settings"
-        );
-    }
-
     fn decide_settings_proposal(&mut self, task: u64, proposal: u64, decision: people::ProposalDecision) {
         let running = matches!(decision, people::ProposalDecision::Accept).then_some(people::Running::Stays);
         let op = Op::DecideProposal { proposer: people::Proposer::Task(task), proposal, decision, running };
