@@ -433,7 +433,7 @@
   confidential source above, for which the same Forgejo is started again
   once on its database, since a running Forgejo keeps the sources it
   loaded at its start, its secret on no output, the member made,
-  the links-only restart (`../draft/dogfood-hacks.md`, 2.8) and the
+  the links-only restart (`../../development/dogfood-hacks.md`, 2.8) and the
   admin's connect. The box's one click is a test of its own
   (`a_box_signs_its_person_in_to_its_owned_forgejo_with_one_click`).
   It aims at 2 s, as a world's story

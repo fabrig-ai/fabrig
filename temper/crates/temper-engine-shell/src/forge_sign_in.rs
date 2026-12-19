@@ -22,7 +22,7 @@ use temper_forge_setup_shell::command;
 use temper_forge_setup_shell::process as host;
 use temper_service_shell::jig_directories;
 
-/// A dogfood hack's switch (temper/docs/design/draft/dogfood-hacks.md, 2.8).
+/// A dogfood hack's switch (temper/docs/development/dogfood-hacks.md, 2.8).
 pub(crate) fn first_sign_in(environment: &[EnvironmentEntry]) -> sign_in::FirstSignIn {
     if NO_REGISTRATION.value(environment).is_some() {
         sign_in::FirstSignIn::LinksOnly

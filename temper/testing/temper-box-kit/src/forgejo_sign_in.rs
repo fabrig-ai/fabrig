@@ -488,7 +488,7 @@ fn through_temper(
 }
 
 /// The real settings' registration and password-linking proof
-/// (temper/docs/design/draft/dogfood-hacks.md, 2.8).
+/// (temper/docs/development/dogfood-hacks.md, 2.8).
 fn no_registration(
     browser: &mut Browser,
     temper: std::net::SocketAddr,

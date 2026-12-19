@@ -11,7 +11,7 @@ use skein_lib::{
 };
 
 /// What a person's first sign-in through temper does on their forge
-/// (temper/docs/design/protocol/openid-provider.md, 4; temper/docs/design/draft/dogfood-hacks.md, 2.8).
+/// (temper/docs/design/protocol/openid-provider.md, 4; temper/docs/development/dogfood-hacks.md, 2.8).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FirstSignIn {
     /// Makes their account.

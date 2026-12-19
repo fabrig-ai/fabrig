@@ -1,29 +1,31 @@
 # Dogfood hacks
 
-Draft, 2026-11-05, at the user's request that day. **A plan adding a temporary change adds its entry here, in the same landing.** This is the list of what was done to run our own development on temper quickly, and the starting point of a cleanup after v0.1.0: each entry says what would replace it, even if only as a question.
+A running register, begun 2026-11-05 at the user's request that day, and kept among the design's drafts until 2026-12-19. **A plan adding a temporary change adds its entry here, in the same landing, and a change to a hack's state updates its entry's State line.** This is the list of what was done to run our own development on temper quickly, and the starting point of a cleanup after v0.1.0: each entry says what would replace it, even if only as a question.
 
 The aim that excuses all of it, the user's: match what the pipeline we develop with today does, so that the two can be benchmarked fairly and we can switch with no loss of performance. Hack-ish is fine at reasonable cost. What's hard or costly goes to the user first, with its cost and the gap left without it.
 
 ## 1. In one page
 
 - **A hack is off by default, or lives outside this repository.** No person running temper meets one unless they turn it on. None is a shipped default.
-- **Each entry says:** what it does and its switch or file; why it exists; what it costs or risks; what the pipeline does there; what a real design might be.
-- **Outside this repository** means the deployment's own tooling. This repository names none of it (`AGENTS.md`, 1), so this draft says what each does and not what it is called.
+- **Each entry says:** what it does and its switch or file; why it exists; what it costs or risks; what the pipeline does there; what a real design might be; and its state: in use or gone, and where it differs from what the design says.
+- **No design describes a hack in use, by intent:** each is temporary and lives here until a real design replaces it.
+- **Outside this repository** means the deployment's own tooling. This repository names none of it (`AGENTS.md`, 1), so this register says what each does and not what it is called.
 - **Section 3 holds what's still left out,** each with its gap, for the user to weigh.
 
 ## 2. The hacks
 
 ### 2.1 A workspace kept between workstreams
 
-- **What:** `TEMPER_WORKSPACE_REUSE` on the worker, unset by default. A new workstream that takes an idle workspace with the same repositories keeps the clone, and fetches and checks out in place. After a worker's restart, a workspace whose directory already holds those repositories is reused too. Any value counts as set; it's read once, at the worker's start. On main (`../domain/worker/README.status.md`).
-- **Why:** a checkout otherwise starts empty for each workstream (`../domain/worker/checkouts.md`), so every file is new to cargo, and each crate recompiles. Kept, a new piece of work rebuilds only what changed.
-- **Cost and risk:** a run can write its `.git`. With no contained trees (`../domain/worker/README.md`, section 8), its hooks reach later workstreams, and the worker's own git runs them, with push credentials in reach. Acceptable for one trusted person only. Old objects also pile up in a clone.
+- **What:** `TEMPER_WORKSPACE_REUSE` on the worker, unset by default. A new workstream that takes an idle workspace with the same repositories keeps the clone, and fetches and checks out in place. After a worker's restart, a workspace whose directory already holds those repositories is reused too. Any value counts as set; it's read once, at the worker's start.
+- **Why:** a checkout otherwise starts empty for each workstream (`../design/domain/worker/checkout/README.md`), so every file is new to cargo, and each crate recompiles. Kept, a new piece of work rebuilds only what changed.
+- **Cost and risk:** a run can write its `.git`. With no contained trees, its hooks reach later workstreams, and the worker's own git runs them, with push credentials in reach. Acceptable for one trusted person only. Old objects also pile up in a clone.
 - **The pipeline:** a fixed set of long-lived checkouts, each claimed by one run, fetched and reset in place.
 - **A real design:** the checkout's cache keyed by repository, not workstream, once contained trees make `.git` read-only and hooks are off for the worker's git. Possibly no switch at all then.
+- **State:** gone for good. The switch, `TEMPER_INTERNAL_WORKSPACE_REUSE` since its rename, was removed, and no workspace is kept between workstreams: a repository whose project lands the warm hook has each hold's workspace copied from its base, which no run writes, and any other is made from nothing (`../design/domain/worker/checkout/README.md`). The user's choice, 2026-12-16.
 
 ### 2.2 `cargo` on the worker's PATH
 
-- **What:** a wrapper outside this repository, first on `PATH` through the agent's `environment` (`../protocol/configuration/README.md`). For a command inside `workspaces/<id>/`, it sets `CARGO_TARGET_DIR` to a directory of that workspace's own, outside the worker's root; and it runs the real cargo through our build admission.
+- **What:** a wrapper outside this repository, first on `PATH` through the agent's `environment` (`../design/protocol/configuration/README.md`). For a command inside `workspaces/<id>/`, it sets `CARGO_TARGET_DIR` to a directory of that workspace's own, outside the worker's root; and it runs the real cargo through our build admission.
 - **Why:** a target kept outside the checkout survives the worker's `git clean -ffdxq`, a workspace made again, a restart and a wiped data directory. The admission gives a run's cargo what the pipeline's builds have: a limit on builds at once, a wait for disk, reclaiming idle targets, a lane's CPU weight, a memory kill reported as infrastructure, and a compile cache.
 - **Cost and risk:**
   - it rests on `<id>` staying the same for a workspace, held by a test of 2.1;
@@ -33,6 +35,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
   - **its disk is a pool of its own:** it reclaims its own idle targets only, and the pipeline's reclaim frees only the pipeline's, so a machine's disk budget counts both by hand: about 35 GB a workspace, and `checkout.workspaces` bounds how many.
 - **The pipeline:** every build goes through the same admission by hand, with the claim held for the whole run.
 - **A real design:** temper knows a repository's build. A worker with a build's disk budget, its places and its sweep as settings; or a question: does temper own this, or does a deployment always bring its own?
+- **State:** in use.
 
 ### 2.3 What the agent's `environment` holds
 
@@ -41,6 +44,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **Cost and risk:** a copy of the machine's own environment that can drift from it, and a test tier's variables must be copied too.
 - **The pipeline:** the machine's user units read one file.
 - **A real design:** a project's build environment as a setting a person can see, with secrets kept out.
+- **State:** in use.
 
 ### 2.4 A worker on a build machine, as its user
 
@@ -52,6 +56,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
   - both are acceptable for one trusted person's work only.
 - **The pipeline:** assigns runs to machines by ssh, with its places counted, under the same user and with the same exposure.
 - **A real design:** a worker's own user and contained trees, with clusters.
+- **State:** in use. Its line on 2.1 is out of date: 2.1 is gone, and `core.hooksPath=/dev/null` holds a hook off in every git the worker runs anyway.
 
 ### 2.5 The deployed binary
 
@@ -59,7 +64,8 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **Why:** no CPU or compile-cache space spent on release builds, and 32 to 43 s from a warm target.
 - **Cost and risk:** a slower engine and worker than a release, so **a benchmark's figures carry that.** Compare like with like.
 - **The pipeline:** runs no engine of ours; what it runs is a script.
-- **A real design:** the release's binary, once releases exist (`../release.md`).
+- **A real design:** the release's binary, once releases exist (`../design/release.md`).
+- **State:** in use.
 
 ### 2.6 A store change means a redeploy
 
@@ -68,6 +74,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **Cost and risk:** the deployment's history goes at each such change, so nothing that anyone needs lives only there. Restarts stay off the tested path.
 - **The pipeline:** keeps its state in plain files of its own, which a change of temper doesn't touch.
 - **A real design:** `upgrades.md`.
+- **State:** in use.
 
 ### 2.7 Things fed from outside
 
@@ -76,11 +83,12 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **Cost and risk:** rotation across many accounts isn't checked, and the status reader may tie itself to `ctl`'s words.
 - **The pipeline:** a shelf of logins lent per run, a status page of its own, the repositories on a public forge.
 - **A real design:** each a question for after v0.1.0.
+- **State:** in use.
 
 ### 2.8 An owned forge that registers no one through temper
 
-- **What:** `TEMPER_FORGE_NO_REGISTRATION`, read where `temper forge prepare` and `temper forge sign-in` run, unset by default; an empty value counts as unset and any other, `0` too, as set. Set, a forge `application.sign_in.forges` names gets `[oauth2_client] ENABLE_AUTO_REGISTRATION = false` in its `app.ini`, with `USERNAME` and `ACCOUNT_LINKING = login` as ever, and no `[service] ALLOW_ONLY_EXTERNAL_REGISTRATION = true`; a forge it doesn't name gets what it gets unset. An account already linked keeps signing in, one that a first sign-in made before the switch among them. With `DISABLE_REGISTRATION`, Forgejo's link page keeps an empty signup form wrapper with no registration fields; both `/user/link_account_signup` and `/user/sign_up` refuse a registration POST with 403 and make no account. `temper forge sign-in` prints the same settings. Unset, both give the bytes of `../protocol/setup/owned.md`, 2, and `../protocol/setup/owned-sign-in.md`, 1.
-- **Why:** the user wants registration off on the deployment's forge (2026-11-05). `DISABLE_REGISTRATION` is already true, but a member's first sign-in through temper makes their account (`../protocol/openid-provider.md`, 4). temper mints for a member alone, so a stranger makes none today (`../protocol/sign-in.md`, section 3); making one stays the default, since a deployment's other people need it.
+- **What:** `TEMPER_FORGE_NO_REGISTRATION`, read where `temper forge prepare` and `temper forge sign-in` run, unset by default; an empty value counts as unset and any other, `0` too, as set. Set, a forge `application.sign_in.forges` names gets `[oauth2_client] ENABLE_AUTO_REGISTRATION = false` in its `app.ini`, with `USERNAME` and `ACCOUNT_LINKING = login` as ever, and no `[service] ALLOW_ONLY_EXTERNAL_REGISTRATION = true`; a forge it doesn't name gets what it gets unset. An account already linked keeps signing in, one that a first sign-in made before the switch among them. With `DISABLE_REGISTRATION`, Forgejo's link page keeps an empty signup form wrapper with no registration fields; both `/user/link_account_signup` and `/user/sign_up` refuse a registration POST with 403 and make no account. `temper forge sign-in` prints the same settings. Unset, both give the bytes of `../design/protocol/openid-provider.md`, 4.
+- **Why:** the user wants registration off on the deployment's forge (2026-11-05). `DISABLE_REGISTRATION` is already true, but a member's first sign-in through temper makes their account (`../design/protocol/openid-provider.md`, 4). temper mints for a member alone, so a stranger makes none today (`../design/protocol/sign-in.md`, section 3); making one stays the default, since a deployment's other people need it.
 - **Cost and risk:**
   - a member with no account gets no further on the forge than its link page until the forge's admin makes one, and then needs its password once, to link it;
   - every preparation writes `app.ini` whole and reads the variable anew, so one run without it turns auto-registration back on at Forgejo's next start, with no word of it. Whatever prepares the forge sets it every time; a `temper box` hands its own environment to its prepare step;
@@ -89,6 +97,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
   - what these settings do is shown at Forgejo 17.0.1 alone, by the process tier's Forgejo sign-in story; a new pin runs it again.
 - **The pipeline:** has no such sign-in: its forge is a public one, whose accounts are its own.
 - **A real design:** a setting on the owned forge, beside `application.sign_in.forges`, with this as its value: whether a first sign-in makes an account or only links one.
+- **State:** in use, its switch named `TEMPER_INTERNAL_FORGE_NO_REGISTRATION` since the command lines' rename. `../design/protocol/openid-provider.md`, 4 gives auto-registration and `ALLOW_ONLY_EXTERNAL_REGISTRATION` as the only settings and says nothing of the switch, by intent, until a real design replaces it; `../design/testing/process-tier.md` names the links-only leg it adds to the Forgejo sign-in story. It departs from its request: the request of 2026-11-05 has no `ALLOW_ONLY_EXTERNAL_REGISTRATION` so that `DISABLE_REGISTRATION` also closes the form Forgejo's link page would offer. At Forgejo 17.0.1 it doesn't: with these settings the page still serves a form for `/user/link_account_signup`, with no control in it. So this entry and the story hold that request's "no way to register" as no control in that form, both POSTs answering 403 and no account made; the story fails if a control appears. The plan's requester decided it, 2026-11-05: no custom template, since keeping one costs more than an empty wrapper is worth. Nothing records the user weighing it.
 
 ### 2.9 CI that runs our gate on a build machine
 
@@ -97,6 +106,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **Cost and risk:** about 35 GB, one job at a time, outside the pipeline's disk pool, so the machine's budget counts it by hand. The workflow file is out of step with the repository's index, which the next base stops needing.
 - **The pipeline:** its merge queue runs this gate on a machine of its own, with its checks in order.
 - **A real design:** a question: what a deployment's CI on a build machine looks like, and how it keeps a warm build of its own.
+- **State:** in use.
 
 ### 2.10 A comparison's charters
 
@@ -106,6 +116,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **The pipeline:** its cutter and foreman have a shell, and its tick is code. Its run ends after asking a question, where temper's parks, so the coding charter's two lines on that say `wait`: the one place these words can't match.
 - **A real design:** a question: whether a planner writes through a change at all, and how stock charters take what the comparison shows.
 - **Per wake:** once `per-wake.md` is built, the comparison's goal charter is generated in its parts, the pipeline's cut as the cut and its answerer as the questions, each charter holding only the rules its role acts on (`per-wake.md`, sections 6 and 7).
+- **State:** in use.
 
 ### 2.11 Briefs on the worker's disk
 
@@ -114,6 +125,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **Cost and risk:** it works on one worker alone, and a change to the file changes runs with no settings revision to show it.
 - **The pipeline:** it starts each run with a pointer to a brief on disk, in the same way.
 - **A real design:** none: the brief is the pipeline's and goes with it.
+- **State:** in use.
 
 ### 2.12 Reading what a run was sent
 
@@ -122,6 +134,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **Cost and risk:** the trace and session files hold whatever the run was sent, so repository text and anything an agent read, on the worker's disk. The trace's delivery is best effort, so a count of its runs against the task list is part of reading it.
 - **The pipeline:** its runs keep their own session records on the machine that ran them.
 - **A real design:** a question: what a deployment's operators may read of a run's prompts.
+- **State:** in use.
 
 ### 2.13 Each model request kept in a file
 
@@ -140,6 +153,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
   - no test runs the variable from a worker through a real agent process to a file: the worlds cover each half, and the next comparison's run is the proof.
 - **The pipeline:** keeps each call's rendered brief as a plain file beside its report. What a CLI then sends on the wire isn't kept there.
 - **A real design:** a question: what a deployment's operators may read of a run's prompts.
+- **State:** in use, its switch named `TEMPER_INTERNAL_DUMP_LLM` since the command lines' rename. The worker's map, `../design/domain/worker/README.md`, names only the question it leaves; the hooks it adds sit in skein's model client and its fake, and in smith's agent and program protocols. On Claude Code it reads what the program is given, not what the program sends.
 
 ### 2.14 A goal's result reaches `main` by hand
 
@@ -148,14 +162,16 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **Cost and risk:** a second gate on work already checked, one commit where temper's history held several, and someone's hands on each landing. A refusal, or a red after landing, gets a repair from neither side: whoever carried it over answers for it. The copy drifts from `main` by what the pipeline lands meanwhile, so the diff can conflict when it's applied.
 - **The pipeline:** its trunks land through the same queue directly, their commits kept.
 - **A real design:** temper landing on this repository's `main` itself, with 2.9's CI as the gate, once new plans start in temper by default. This entry goes then.
+- **State:** in use.
 
 ### 2.15 Every OpenAI request asks for Ultrafast
 
 - **What:** the development deployment's agent, built with a patch outside this repository, adds `"service_tier": "ultrafast"` to every request of OpenAI's Responses dialect, whatever its run chose. Made ready on 2026-11-21, for the user's yes.
-- **Why:** the user's, to make implementers faster at once, while [archive/model-speeds.md](archive/model-speeds.md) is built.
+- **Why:** the user's, to make implementers faster at once, while the model-speeds draft (`archive/model-speeds.md`) is built.
 - **Cost and risk:** temper still charges each completion at the model's configured prices. Where those are a model's standard ones, a goal's spend and its budget count about a third of what Ultrafast costs until 2027-02-28, and a sixth from then. A model outside Ultrafast's list, or an account or region that refuses it, fails every OpenAI completion. Each build of the agent needs the patch again.
 - **The pipeline:** runs its models at their standard speed.
-- **A real design:** [archive/model-speeds.md](archive/model-speeds.md): a speed chosen per model choice, sent where chosen and charged as served. This entry goes once every worker's agent is built without the patch and the deployment's own setting has taken over (`archive/model-speeds.md`, section 9).
+- **A real design:** the model-speeds draft: a speed chosen per model choice, sent where chosen and charged as served. This entry goes once every worker's agent is built without the patch and the deployment's own setting has taken over (that draft, section 9).
+- **State:** in use.
 
 ## 3. Left out, with its gap
 
@@ -174,4 +190,4 @@ For the user to weigh; each can become an entry.
 - Which machine runs the worker (2.4)?
 - Does any entry become a real feature before the switch, rather than after v0.1.0?
 - Does `ENABLE_INTERNAL_SIGNIN = false` leave the link page's password form (2.8), so that internal sign-in can go off once every account is linked? Nothing has run it.
-- What may a deployment's operators read of a run's prompts (2.12, 2.13)? `../domain/worker/README.md`, section 10 holds the question.
+- What may a deployment's operators read of a run's prompts (2.12, 2.13)? `../design/domain/worker/README.md` holds the question.

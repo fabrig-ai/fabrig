@@ -363,7 +363,7 @@ impl Worker {
             self.notes.push(Note::FiguresWaiting { figures: plan.waiting.into_boxed() });
         }
     }
-    /// Give each agent the dump directory (temper/docs/design/draft/dogfood-hacks.md, 2.13).
+    /// Give each agent the dump directory (temper/docs/development/dogfood-hacks.md, 2.13).
     pub fn dump_llm(&mut self, directory: &[u8]) {
         self.environment = Box::new([skein_lib::bytes::concat(&[b"TEMPER_INTERNAL_DUMP_LLM=", directory])]);
     }

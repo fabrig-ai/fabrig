@@ -98,7 +98,7 @@ impl Service {
         }
     }
 
-    /// Give each agent the dump directory (temper/docs/design/draft/dogfood-hacks.md, 2.13).
+    /// Give each agent the dump directory (temper/docs/development/dogfood-hacks.md, 2.13).
     pub fn dump_llm(&mut self, directory: &[u8]) {
         if let Some(worker) = &mut self.worker {
             worker.dump_llm(directory);
