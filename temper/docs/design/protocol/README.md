@@ -18,10 +18,9 @@ and [a repository's `.temper/`](temper-dir/README.md).
   timer and its one attempt. Nothing is parsed in a domain.
 - **jig's layer, composed.** jig ships the store, the workers' channel,
   LLM accounts, the clients' component and configuration; temper's
-  services own them as children beside smith's, skein's and its own, and
-  route between them, io and the roots as jig's reference service does.
-  temper adds the forge component (skein's forge kit, with its webhooks'
-  listener) and the setup host, the git component, its parts on jig's
+  services own them as children and route between them as jig's
+  reference service does. temper adds the forge component (skein's
+  forge kit) and the setup host, the git component, its parts on jig's
   channel, its families in jig's store, its git identities, its host
   tools, and the clients' listener with its wire.
 - **Generated records.** temper's records on the channel, in the store
@@ -35,33 +34,33 @@ and [a repository's `.temper/`](temper-dir/README.md).
 - **The binaries:** `temper-box`, the whole product for trying temper;
   a deployment's `temper-engine`, `temper-worker` and `temper-agent`, a
   binary per process; and the client, `temper` (the terminal and `temper
-  ctl`). Each has its own command table, refuses a document of another
-  shape by its nearest, and links only its package's dependencies.
+  ctl`). Each has its own command table and links only its package's
+  dependencies.
 - **Two halves, one composition.** The engine's service and the worker's
   are each a component and a service alone; `temper-service` drives both
-  on one process for standalone. Each binary's shell formats its own
-  lines.
+  on one process for standalone.
 - **Agents and git are child processes,** each in a process group of its
   own, which a stop signals whole. A worker holds no store.
 - **Secrets never reach a domain.** A domain names a credential by
   number and generation; values live in the protocol layer's tables and
-  in jig's secrets' store: LLM accounts as jig keeps them, each forge's
-  records under temper's tag, from which its access and its git
-  identity are made.
+  in jig's secrets' store, each forge's records under temper's tag.
 - **The engine makes no LLM call.** Runs are on workers, each in an
   agent process: smith's agent over its direct backend or a program's
   (Claude Code). temper's host tools, the charter and a run's result are
   translated in one place, the engine's.
 - **Frozen wires, kept stores.** Each wire's version is frozen once a
-  build ships it; a mismatch costs no task. A store change keeps older
-  stores opening down to the floor; a checkpoint is a deployment's state
-  at one commit, restorable by a later build.
+  build ships it; a mismatch costs no task. A stored family changes by
+  defaults, former names and jobs, never a version move, and older
+  stores open down to the floor. An upgrade works on a copy, a new
+  generation made active once it restores as any start does; `upgrade
+  --check` rehearses it, and `upgrade --back` goes back before the new
+  generation's first commit. A checkpoint is a deployment's state at
+  one commit, restorable by a later build.
 - **People's sign-in:** Google's OpenID on a deployment's public
   address, and a box's own OpenID provider for its owned Forgejo.
 - **Documentation compiled in:** `temper-docs` holds every help page as
-  data, one table of six kinds, read by `temper help`, agents'
-  `read_docs` and Ask temper's `see help`, each page checked against the
-  code it describes.
+  data, one table of six kinds, read by `temper help`, agents and Ask
+  temper, each page checked against the code it describes.
 
 ## Invariants
 
@@ -69,9 +68,10 @@ and [a repository's `.temper/`](temper-dir/README.md).
   vocabulary defines; there are no retries below the domain.
 - A document of no known shape, or of another binary's, is refused
   naming the path that departs from its nearest shape.
-- No worker outlives its engine in standalone: a stop drains the engine,
-  then cancels the worker's runs, settling their claims as interrupted so
-  that no task spends a try.
+- Every stop settles its effects in flight first. No worker outlives
+  its engine in standalone: a stop drains the engine, then cancels the
+  worker's runs, settling their claims as interrupted so that no task
+  spends a try.
 - Each process has its own configuration, data and cache directories.
 - An agent's environment holds no credential; a git identity's value
   reaches a worker by grant alone.
@@ -81,8 +81,7 @@ and [a repository's `.temper/`](temper-dir/README.md).
 
 ## Edges
 
-- **jig:** the layer's shape, the service parts, the store, the channel,
-  accounts, the clients' component and configuration
+- **jig:** the layer's parts
   ([jig's protocol map](../../../../jig/docs/design/protocol/README.md)).
 - **smith:** the agent shell, its host protocol and programs.
 - **skein:** io and the shell, command tables, the forge kit, HTTP,
@@ -110,6 +109,8 @@ and [a repository's `.temper/`](temper-dir/README.md).
 - Names resolve at start (GitHub's at first need); a restart resolves
   them again.
 - Help is compiled in and English only; no site renders it.
+- The records upgrade, the formats on disk don't: skein-kv's frames and
+  the transcripts' framing keep their versions.
 
 ## In the code
 

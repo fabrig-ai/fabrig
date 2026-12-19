@@ -40,6 +40,13 @@ section 8 give them. temper's sit beside them:
   a build opens. Registered layouts come from the store's registry;
   fixed forms and small files have their own readers and tests:
 
+  - **Identities survive every upgrade:** the deployment's id, which
+    names its branches and its keys' markers on the forge; the
+    installation's id; every number the domains give (tasks, attempts,
+    messages, sources, accounts, issued program names), so that none
+    is given twice; and the commit position, which an upgrade carries
+    on through ordinary commits. A worker holds no authoritative state:
+    what it acknowledged is in the engine or on the forge.
   - **The forges' secrets from a schema:** temper's family
     `temper-secrets` (`temper-protocol-records`, `schema/secrets-v1.schema`),
     a versioned record per row of jig's secrets' store under temper's tag
@@ -67,7 +74,7 @@ section 8 give them. temper's sit beside them:
     and a purpose's tag keeps its meaning for good, a new meaning taking
     a new tag (forge/README.md, section 3). The marker's wrapper and the bot's
     marker are fixed forms.
-  - **Small files** (`../draft/upgrades.md`, section 10): the forge's setup
+  - **Small files:** the forge's setup
     `state`, versioned JSON, is read in its supported versions
     and written in the current at its next write; the
     preparation writes it before the engine starts, so it follows the
@@ -81,7 +88,7 @@ section 8 give them. temper's sit beside them:
     (jig's `protocol/store/records.md`, 3), so going back finds the engine's
     as they were; the preparation's `state` and an owned Forgejo's data
     are the forge's, and going back past a preparation that migrated it
-    needs its dump (`../draft/upgrades.md`, 3.2 and 11).
+    needs its dump.
   - **The bytes' pin is skein's `every`** (`skein/docs/design/data/codec/golden.md`,
     1). Each schema's drift compares its records with the committed code;
     round trips, fuzzing and memory tests build their values,

@@ -270,6 +270,15 @@ start afresh. Staging is made again at dev's build for each drill.
   current text, not older map versions. The codec's drift test checks
   it; tests build their values, with the bytes pinned
   by skein's `every` (`skein/docs/design/data/codec/golden.md`, 1).
+- **What every change keeps.** An added field's value is true of every
+  old record: a field old records hold no evidence for is an `option`,
+  none for them, since unknown is not zero. A change of meaning that
+  moves no layout is a written job, held by its review and a scenario.
+  Every number and counter is kept, so the next number given after an
+  upgrade is one no record holds; keyed requests' answers, connectors'
+  keyed outcomes and decisions are kept, so a request sent again is
+  answered as before; a job that changes what an index derives from
+  rebuilds that index from its records.
 - **Formats outside the registry are fixed at their versions.** A
   landing changing one designs how dev.fabrig.ai's store gets there:
   an executor, conversion at read, or registration (`CODING.md`, 1).

@@ -3,3 +3,4 @@
 skein/docs/foundation/cli.md temper/docs/design/draft/archive/crate-graph.md # temper's crate-graph draft was archived and then deleted; the foundation is kept as it stands.
 skein/docs/foundation/cli.md temper/docs/design/draft/archive/own-files.md # temper's own-files draft was archived and then deleted; the foundation is kept as it stands.
 skein/docs/foundation/notes.md draft/archive/crate-graph.md # temper's crate-graph draft was archived and then deleted; the foundation is kept as it stands.
+temper/docs/design/* * # temper's design is converting area by area and areas delete documents others cite; the tree map's change fixes every citation and removes this line.

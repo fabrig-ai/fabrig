@@ -15,6 +15,8 @@
 - The engine's refusal words reaching a worker's own output through jig's worker link, which keeps only the reason's code. (cluster.md)
 - The cluster's workers with several slots each. (cluster.md)
 - temper on a real Mac, by the checklist, with a person; and the first-run demo in a browser on macOS. (the macos draft)
+- The process tier's upgrade drill between two released builds: stop, start the newer binary and go back, with an owned Forgejo's migration; it needs that pair of builds. (the upgrades draft)
+- A configuration member removed or renamed accepted for one release with a warning naming its replacement, then refused as unknown; today an unknown member refuses the start at once. (the upgrades draft)
 - Question: whether names that differ only in case are refused everywhere, on macOS only, or a case-sensitive volume is required. (the macos draft)
 - Question: whether `CLAUDE_CONFIG_DIR` keeps two Claude logins apart under macOS's Keychain; until a real Mac answers, one Claude account per macOS user. (the macos draft)
 - Question: a launchd agent for the box on macOS, as systemd is arranged on Linux. (the macos draft)
@@ -63,6 +65,7 @@
 - A bad part dropping only itself at every stage that reads it: a resume's kept parts, an answer's checkout, saved state and preparation. (the one-bad-item draft)
 - A list of a deployment's checkpoints from a command. (checkpoints.md)
 - Indexes for the forge's client parts, once panels are served. (store.md)
+- The notice for a client's kept requests dropped at a version change saying each may have been made, since its outcome may have been committed before the stop; today it says only that they were not sent. (the upgrades draft)
 - Question: where a delivery's evidence is encoded, by the side that hands the core the delivery by default. (channel.md)
 - Question: workspace items crossing as records of their own after the assignment, should workspaces grow to many repositories. (channel.md)
 - Question: retention of the `Landed` rows, which grow with history until the forge's `landings` limit. (store.md)
@@ -72,6 +75,12 @@
 - Question: what an ended task's summary holds, and whether older summaries move to a log by month should they weigh too much. (the store-shape draft)
 - Question: how often staging drills, per build deployed to dev.fabrig.ai or per landing of a stored change; and whether each new kind of stored record joins staging's workload. (the staged-upgrades draft)
 - Question: the client's words for unreadable. (the one-bad-item draft)
+- Question: when temper's first release is; the floor does not wait for it. (the upgrades draft)
+- Question: old transcript turns patched on every read, as today, or a task's file rewritten once if reading old turns proves slow. (the upgrades draft)
+- Question: a client's kept requests of another version patched by the client's binary rather than dropped with a notice. (the upgrades draft)
+- Question: how skein-kv's frames and snapshot, or the transcripts' framing, change when one first must; by default a tool of their owner's, run before the records' upgrade, as `pg_upgrade` runs before an application migrates. (the upgrades draft)
+- Question: whether the clients' wire shows an escalation's rejecter as a task or a person, moving its version; today its chip names the decider's number alone. (the store-starts draft)
+- Question: whether a start holds a task it cannot link rather than refusing the whole store. (the store-starts draft)
 
 ## Credentials and sign-in
 
