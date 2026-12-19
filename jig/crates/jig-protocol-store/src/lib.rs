@@ -1,4 +1,4 @@
-//! The engine's store component (protocol/store/README.md, sections 2 and 3).
+//! The engine's store component.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
@@ -14,10 +14,10 @@ pub use jig_protocol_store_records::codec;
 mod commits;
 pub use census::{CENSUS_EVERY, Keyspaces};
 
-/// The oldest store this build serves (protocol/store/records.md, 3).
+/// The oldest store this build serves.
 pub const FLOOR: u32 = 1;
 mod checkpoint_open;
-/// The build to open older stores with before this build (protocol/store/records.md, 3).
+/// The build to open older stores with before this build.
 pub const FLOOR_BRIDGE: &str = "3d1c717d379e";
 mod directory;
 pub mod ended;
@@ -66,8 +66,7 @@ use crate::tasks_v13::Record as _;
 use alloc::boxed::Box;
 use skein_lib::{Env, Queue, Time, Wall};
 
-/// The binary's level of each owner, `None` where its set records none
-/// (jig/docs/design/protocol/store/opening-rehearsal.md, 1, and jig/docs/design/protocol/store/records.md, 3).
+/// The binary's level of each owner, `None` where its set records none.
 #[must_use]
 pub fn levels(sets: &OwnerSets) -> codec::component::Levels {
     upgrade::admission::binary(sets)
@@ -76,18 +75,18 @@ pub fn levels(sets: &OwnerSets) -> codec::component::Levels {
 mod startup_limits;
 pub use startup_limits::{InstallRefusal, runtime_limits, runtime_limits_reusing};
 
-/// The store component's bounds (protocol/store/README.md, section 8).
+/// The store component's bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Limits {
     pub checkpoints: checkpoints::Checkpoints,
     pub core: jig_domain_core_vocabulary::Limits,
     pub store: skein_kv::Limits,
     pub secrets: skein_kv::Limits,
-    /// The clients component's carried values at once (protocol/store/secrets.md).
+    /// The clients component's carried values at once.
     pub held: u32,
-    /// The store's commit edge (protocol/store/records.md, 4).
+    /// The store's commit edge.
     pub commits: sizes::Commits,
-    /// Point gets available to a party page's joins (protocol/store/README.md, 8).
+    /// Point gets available to a party page's joins.
     pub joins: u32,
     pub fetch: u64,
     pub queue: u32,
@@ -97,14 +96,14 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// The generated families' bounds, derived from the component's source (protocol/store/README.md, 8).
+    /// The generated families' bounds, derived from the component's source.
     #[must_use]
     pub fn codec_view(&self) -> Option<codec::View> {
         codec::limits(&self.core)
     }
 }
 
-/// An admitted store's limits and their generated family bounds (protocol/store/README.md, 8).
+/// An admitted store's limits and their generated family bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Checked {
     limits: Limits,
@@ -123,14 +122,14 @@ impl Checked {
     }
 }
 
-/// Stores made by the caller, kept across a world's crash (protocol/store/testing.md, 1).
+/// Stores made by the caller, kept across a world's crash.
 #[derive(Debug)]
 pub struct Stores {
     pub store: skein_kv::Store,
     pub secrets: skein_kv::Store,
 }
 
-/// The component's open and stopped states (protocol/store/commits.md, 1 and protocol/store/opening.md).
+/// The component's open and stopped states.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Phase {
     Closed,
@@ -159,7 +158,7 @@ pub struct Store {
     directory: directory::Directory,
     secret_state: secrets::State,
     transcripts: transcripts::State,
-    /// The installation's identifier (protocol/store/keys.md 1.4): drawn by the shell and
+    /// The installation's identifier: drawn by the shell and
     /// kept by an empty store's first commit, or restored from the store.
     installation: [u8; 16],
     owner_sets: OwnerSets,
@@ -169,7 +168,7 @@ pub struct Store {
     wires: &'static [Wire],
     /// Accepted opening keys, including commits not yet durable.
     opening_keys: skein_lib::Map<Box<[u8]>, ()>,
-    /// This start's first Wires commit, and its durability (protocol/store/records.md 3).
+    /// This start's first Wires commit, and its durability.
     mark: Mark,
     // Keep the key-only diagnostic off service construction stacks.
     start_open_failure: Option<Box<restore::OpenFailure>>,
@@ -178,7 +177,7 @@ pub struct Store {
     restoring: Option<Box<restoring::State>>,
     checkpoint_open: Option<checkpoint_open::State>,
     named_checkpoints: Box<checkpoints::named::Named>,
-    /// Keep the census rule off service construction stacks (protocol/store/growth.md, 1.3).
+    /// Keep the census rule off service construction stacks.
     census: Box<census::State>,
     view: Box<view::State>,
     checkpoint: Box<checkpoints::taking::Taking>,
@@ -208,7 +207,7 @@ impl Mark {
     }
 }
 
-/// A worker wire's name and version (protocol/store/records.md, 3).
+/// A worker wire's name and version.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Wire {
     pub name: &'static str,
@@ -216,7 +215,7 @@ pub struct Wire {
 }
 
 /// Proof that the store's four file drivers were seeded: io's `Store` names
-/// its temporaries from a driver's randomness and refuses unseeded (protocol/store/opening.md 1).
+/// its temporaries from a driver's randomness and refuses unseeded.
 /// It proves four drivers were seeded, not that they are the four the shell
 /// serves the store with.
 #[derive(Clone, Copy, Debug)]
@@ -235,7 +234,7 @@ pub fn seed(drivers: [&mut skein_io::file_layer::FileIo; 4], seed: u64) -> Seede
 }
 
 impl Store {
-    /// Rows at the binary's layouts while a job page is out (protocol/store/jobs.md, 3).
+    /// Rows at the binary's layouts while a job page is out.
     /// Keys are whole for jig's jobs and relative to the application's tag for its jobs.
     pub fn job_read(
         &mut self,
@@ -357,7 +356,7 @@ impl Store {
         Checked { limits: self.limits, codec: self.codec_limits }
     }
 
-    /// Whether the pending upgrade registered a value type absent from its source (protocol/store/layouts.md, 5).
+    /// Whether the pending upgrade registered a value type absent from its source.
     /// A new layout of a previously registered type does not count.
     #[must_use]
     pub fn introduced_value_type(&self, family: &'static str, number: u16) -> bool {
@@ -365,12 +364,12 @@ impl Store {
         pending.introduced.as_slice().contains(&(family, number))
     }
 
-    /// Today's models, before a commit that holds them (domain/engine/settings-catalogue.md, 1).
+    /// Today's models, before a commit that holds them.
     pub fn catalogue(&mut self, names: Box<[jig_domain_core_vocabulary::settings::ModelName]>) {
         self.names = names;
     }
 
-    /// The first open failure, with no stored values (protocol/store/secrets.md).
+    /// The first open failure, with no stored values.
     #[must_use]
     pub fn start_open_failure(&self) -> Option<&restore::OpenFailure> {
         self.start_open_failure.as_deref()
@@ -389,7 +388,7 @@ impl Store {
         }
     }
 
-    /// The build writing the floor row (protocol/store/records.md, 3), cut at 64 UTF-8 bytes.
+    /// The build writing the floor row, cut at 64 UTF-8 bytes.
     pub fn build_name(&mut self, name: &'static str) {
         let mut end = name.len().min(64);
         while !name.is_char_boundary(end) {
@@ -398,20 +397,20 @@ impl Store {
         self.build_name = name.get(..end).expect("character boundary");
     }
 
-    /// Supplies the owners' static families, jobs, levels and frames (protocol/store/opening-owners.md 1).
+    /// Supplies the owners' static families, jobs, levels and frames.
     pub fn owner_sets(&mut self, sets: OwnerSets) {
         self.directory.reset_admission();
         self.owner_sets = sets;
     }
 
-    /// Optional parsed schemas for every step of an open that reads a text (protocol/store/opening-owners.md, 1).
+    /// Optional parsed schemas for every step of an open that reads a text.
     /// Only an exact text match is used; other texts are parsed by this open.
     pub fn prepared_schemas(&mut self, schemas: &'static [skein_codec::schema::Schema]) {
         self.directory.reset_admission();
         self.prepared_schemas = schemas;
     }
 
-    /// Supplies the application's census names with its owner sets (protocol/store/growth.md, 1.3).
+    /// Supplies the application's census names with its owner sets.
     pub fn keyspaces(&mut self, names: Keyspaces) {
         for (index, &(tag, name)) in names.families.iter().enumerate() {
             assert!(name.len() <= 48, "census name is at most 48 bytes");
@@ -433,7 +432,7 @@ impl Store {
         self.census.names = names;
     }
 
-    /// The start's wires (protocol/store/records.md 3), at most 16 with names of at most
+    /// The start's wires, at most 16 with names of at most
     /// 32 bytes. Refused input is not retained. No wires means an empty row.
     #[must_use]
     pub fn wires(&mut self, wires: &'static [Wire]) -> bool {
@@ -458,7 +457,7 @@ impl Store {
         }
     }
 
-    /// Whether this start's first Wires commit is durable (protocol/store/records.md 3).
+    /// Whether this start's first Wires commit is durable.
     #[must_use]
     pub fn mark_durable(&self) -> bool {
         match self.mark {
@@ -489,7 +488,7 @@ impl Store {
     }
 }
 
-/// A bounded page of stored inputs read while a job page is outstanding (protocol/store/jobs.md, 3).
+/// A bounded page of stored inputs read while a job page is outstanding.
 #[derive(Debug)]
 pub struct JobRead {
     pub rows: Box<[skein_kv::Row]>,
@@ -560,7 +559,7 @@ fn decoded_records_bound(limits: &Limits, codec: &codec::View) -> Option<u64> {
         .checked_mul(2)
 }
 
-/// The memory component's requests (protocol/store/opening.md).
+/// The memory component's requests.
 pub fn down(store: &mut Store, env: &Env<Limits>, request: Request, above: &mut Queue<Event>, below: &mut Below) {
     startup_limits::observe(store, &request);
     store.census.now = env.now;

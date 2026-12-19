@@ -1,6 +1,5 @@
 //! LLM choices and `me`'s models. Request and preview indices use the catalogue's order;
-//! task documents supply the resolved effort's name. Speeds are always named
-//! (client/domain/contract/requests.md, 2; client/domain/contract/documents.md, 1; domain/tasks/README.md, 3).
+//! task documents supply the resolved effort's name. Speeds are always named.
 use super::w;
 use crate::Model;
 use crate::generated::client as mapped;
@@ -12,8 +11,7 @@ use jig_domain_core_vocabulary::people as p;
 use jig_domain_core_vocabulary::tasks as t;
 use skein_lib::{List, Reader, bytes};
 
-/// The current catalogue in numbered positions, including empty rows for holes
-/// (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+/// The current catalogue in numbered positions, including empty rows for holes.
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 pub fn catalogue(models: &[jig_domain_core_vocabulary::settings::CatalogueModel]) -> Box<[Model]> {
@@ -450,7 +448,7 @@ fn unknown_model() -> w::Problem {
 
 /// A choice naming a model or an effort configuration lacks is refused before the core sees the
 /// ask, as a project mismatch is: by the model's name, and for a compound request the place of its
-/// operation (client/domain/contract/requests.md, 2, and client/domain/contract/answers.md, 1).
+/// operation.
 pub(crate) fn refused(
     record: &w::Ask,
     models: &[Model],

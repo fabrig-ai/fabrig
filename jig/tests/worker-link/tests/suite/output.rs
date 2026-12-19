@@ -1,4 +1,4 @@
-//! Output receipts and retries on the worker's link (protocol/channel/output.md, 6).
+//! Output receipts and retries on the worker's link.
 use jig_domain_host as host;
 use jig_domain_link as link;
 use jig_protocol_worker_link::{Event, Request};

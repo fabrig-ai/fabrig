@@ -1,4 +1,4 @@
-//! Single-turn admission with joined evidence (jig/docs/design/protocol/store/transcripts.md, 3).
+//! Single-turn admission with joined evidence.
 use super::{Below, Event, Party, Queue, Read, Store, Token, TranscriptRead, TurnRecord, domain, fire, prepare, reads};
 use jig_domain_core_vocabulary::engine::store as engine_store;
 pub(crate) fn start(

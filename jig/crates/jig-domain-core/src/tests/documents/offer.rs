@@ -1,4 +1,4 @@
-//! The offer and previews share run selection (domain/engine/views.md, 1; domain/accounts-uses.md, 1.3).
+//! The offer and previews share run selection.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

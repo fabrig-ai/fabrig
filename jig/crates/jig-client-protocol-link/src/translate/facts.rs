@@ -1,4 +1,4 @@
-//! Field-for-field client contract translation (protocol/client/wire.md, 1, and protocol/client/README.md, 3).
+//! Field-for-field client contract translation.
 use crate::Limits;
 use crate::translate::{piece_problem, too_large};
 use alloc::boxed::Box;

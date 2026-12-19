@@ -1,4 +1,4 @@
-//! Forge brief planning and its live bindings (jig/docs/design/domain/engine/briefs.md, 1.4).
+//! Forge brief planning and its live bindings.
 use super::{
     DOCUMENT_KINDS, document_source, document_title, forge_brief_budget, forge_brief_kind, forge_brief_name,
     forge_kind_number,

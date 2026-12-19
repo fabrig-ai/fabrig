@@ -1,4 +1,4 @@
-//! Admitted continuations and separate news at the root's watermark (domain/root.md, 3).
+//! Admitted continuations and separate news at the root's watermark.
 use jig_domain_contract::{self as contract, Up, topics};
 use jig_domain_core as core;
 use jig_domain_core::engine::Peer;

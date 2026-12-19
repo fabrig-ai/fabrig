@@ -1,4 +1,4 @@
-//! Connector-owned facts, verdicts and drift (domain/connectors.md, sections 7 and 11).
+//! Connector-owned facts, verdicts and drift.
 use skein_lib::{Env, List, Queue, Token};
 
 use crate::domain::{Domain, resource_spec};

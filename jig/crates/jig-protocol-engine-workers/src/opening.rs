@@ -1,4 +1,4 @@
-//! Ordered authentication, wires and link-only room and capacity checks (protocol/channel/README.md, 4.1).
+//! Ordered authentication, wires and link-only room and capacity checks.
 use crate::{
     Component, Statement,
     statement::{self, Fitted},
@@ -64,7 +64,7 @@ impl Component {
         }
     }
 }
-/// The authenticated opening's unequal rooms (protocol/channel/README.md, 4.1).
+/// The authenticated opening's unequal rooms.
 pub(crate) fn output_room_words(engine: u32, worker: u32) -> Box<[u8]> {
     use skein_lib::{Decimal, Writer};
     let engine = Decimal::of(u64::from(engine));

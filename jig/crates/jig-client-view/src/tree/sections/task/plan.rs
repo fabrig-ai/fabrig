@@ -1,4 +1,4 @@
-//! Bounded iterative tree presentation, with held counts on folds (pages.md, 5.2).
+//! Bounded iterative tree presentation, with held counts on folds.
 use crate::JigBindings;
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;

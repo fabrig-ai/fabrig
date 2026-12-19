@@ -1,4 +1,4 @@
-//! Bounded owner page pieces (protocol/client/wire.md, 1).
+//! Bounded owner page pieces.
 use super::super::{owner, pieces, task, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

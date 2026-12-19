@@ -1,4 +1,4 @@
-//! Owned questions and answers (domain/authority-checks.md, section 1, and domain/authority.md, section 9).
+//! Owned questions and answers.
 
 use alloc::boxed::Box;
 pub use jig_domain_contract::effects::{
@@ -10,7 +10,7 @@ use skein_lib::Wall;
 use crate::{Authority, Executor, Judge, Numbers, ProposalKind, ResourceScope, Tools};
 
 /// Pure check result and optional replacement funding snapshot; the root commits allowed numbers
-/// together with the action once. (domain/authority-budgets.md, section 1, and domain/authority-checks.md, section 1).
+/// together with the action once.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Checked {
     /// Strictest answer after all applicable checks.
@@ -21,7 +21,7 @@ pub struct Checked {
 }
 
 /// Root-translated directly created task's executor and complete authority, admitted under batch
-/// and authority limits. (domain/authority-checks.md, section 1.1).
+/// and authority limits.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Delegate {
     /// Executor permission that the creator must have.
@@ -33,7 +33,7 @@ pub struct Delegate {
 }
 
 /// Root-gathered creation question over one coherent creator and funding snapshot; no tasks or
-/// reservations are retained here. (domain/authority-checks.md, section 1.1).
+/// reservations are retained here.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BatchAsk {
     pub project: u32,
@@ -50,7 +50,7 @@ pub struct BatchAsk {
 }
 
 /// Root-gathered permission and authentic-fact question for one pinned effect; this value makes no
-/// connector call. (domain/authority-checks.md, section 1.2).
+/// connector call.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct EffectAsk {
     pub project: u32,
@@ -75,7 +75,7 @@ pub struct Given {
 }
 
 /// Root-gathered run admission snapshot; no claim, worker, clock or account state is held by this
-/// question. (domain/authority-checks.md, section 1.3).
+/// question.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RunAsk {
     pub project: u32,
@@ -101,7 +101,7 @@ pub struct RunAsk {
 }
 
 /// Root-translated person action after membership verification; authority returns a decision over
-/// values, not task mutations. (domain/authority-checks.md, section 1.4).
+/// values, not task mutations.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum PersonRequest {
     /// Check role permission and all-or-nothing batch funding.
@@ -110,7 +110,7 @@ pub enum PersonRequest {
         Box<[Delegate]>,
     ),
     /// A party's batch beneath a task, checked within the role without its pool,
-    /// then within the task's remaining (jig/docs/design/domain/authority-checks.md, 1.4).
+    /// then within the task's remaining.
     Delegate { creator: Authority, tasks: Box<[Delegate]> },
     /// The complete future authority/allotment to fund, not an unchecked delta. Check role
     /// permission and the complete future allotment.
@@ -137,7 +137,7 @@ pub enum PersonRequest {
 }
 
 impl PersonRequest {
-    /// Funding already covered for a widening (domain/authority-budgets.md, section 1, and domain/authority-checks.md, section 1.4).
+    /// Funding already covered for a widening.
     #[must_use]
     pub fn funding_credit(&self) -> u64 {
         match self {
@@ -156,7 +156,7 @@ impl PersonRequest {
 }
 
 /// Root-gathered person-role question with the funding snapshot and separate available
-/// lifetime capacity. (domain/authority-checks.md, section 1.4).
+/// lifetime capacity.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PersonAsk {
     pub project: u32,
@@ -171,7 +171,7 @@ pub struct PersonAsk {
 }
 
 /// Root-translated tool-call requirements beyond its configured family bit; serving the call
-/// remains with the root. (domain/authority-checks.md, section 1.5).
+/// remains with the root.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Call {
     /// Family permission alone is checked here.
@@ -201,7 +201,7 @@ pub enum NoteScope {
 }
 
 /// Root-gathered call permission question over one configured family and admitted
-/// authority/resource values. (domain/authority-checks.md, section 1.5).
+/// authority/resource values.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CallAsk {
     pub project: u32,
@@ -214,7 +214,7 @@ pub struct CallAsk {
 }
 
 /// Owned proposed action used for needs and acceptance checks; caller bounds its payloads and
-/// commits acceptance with execution. (domain/authority.md, section 9).
+/// commits acceptance with execution.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Action {
     /// Propose an all-or-nothing creation batch.
@@ -234,7 +234,7 @@ pub enum Action {
 }
 
 /// Root-verified eligible proposal accepter with current funding and task capacity; standing and
-/// distance are not discovered here. (domain/authority.md, section 9).
+/// distance are not discovered here.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Holder {
     /// The caller has verified that this task stands above the proposer. Ancestor task whose

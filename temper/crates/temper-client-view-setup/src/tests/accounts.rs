@@ -40,7 +40,7 @@ fn sign_in_ends_preserve_their_typed_details() {
 }
 #[test]
 fn a_full_key_table_names_the_table_and_its_room() {
-    // Figure sent by the accounts component (jig/docs/design/protocol/llm.md, 5.1).
+    // Figure sent by the accounts component.
     const DRIVER_ACCOUNTS: u32 = 16;
     let full = jig_client::TableFull { table: jig_client::FullTable::KeySources, figure: DRIVER_ACCOUNTS };
     let end = c::AccountEnd::Refused { refusal: c::AccountRefusal::NotKept { why: c::AccountKeyFailure::Full(full) } };

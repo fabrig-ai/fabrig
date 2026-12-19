@@ -204,7 +204,7 @@ pub fn a_backward_wall_correction_keeps_reply_paging_whole_after_restart() {
     world.close();
 }
 
-/// Description filters walk up to the examined-key bound (jig/docs/design/protocol/store/loads.md, 3).
+/// Description filters walk up to the examined-key bound.
 pub fn scoped_description_search_pages_durable_notes_after_restart() {
     use jig_domain_notes as notes;
     use skein_lib::{List, Wall};

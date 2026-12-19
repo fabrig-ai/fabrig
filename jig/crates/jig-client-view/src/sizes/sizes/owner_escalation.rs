@@ -1,4 +1,4 @@
-//! Held-task card projection (client/domain/view.md, section 10).
+//! Held-task card projection.
 //! Typed occupied object keys share one residual Task-chip budget. Repeated
 //! references still render repeatedly; embedded Person results remain whole.
 use super::{Config, chip_nodes, frame_of_card, markdown};

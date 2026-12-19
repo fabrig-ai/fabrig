@@ -1,5 +1,5 @@
-//! Public offers and payer readiness (client/domain/contract/documents.md, 1, and client/domain/contract/watches.md, 1.1).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Public offers and payer readiness.
+//! Closed at once.
 
 use super::{DocumentLimits, Text};
 use alloc::boxed::Box;
@@ -31,7 +31,7 @@ pub struct ProviderOffer {
     /// Whole optional public HTTPS manage target, at most 2,048 bytes.
     pub manage_usage: Option<Box<[u8]>>,
 }
-/// One model of the party's offer (jig/docs/design/domain/engine/views.md, 1).
+/// One model of the party's offer.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Offered {
     pub model: u8,

@@ -1,6 +1,6 @@
 //! Stock way goals close without an agent's judgement after their work lands
 //! (temper/docs/design/protocol/configuration/stock.md;
-//! temper/docs/design/domain/forge/branches-closer.md, 1; jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! temper/docs/design/domain/forge/branches-closer.md, 1).
 use super::close_change::{CLOSE_COUNTS, CLOSE_FAILURE, finish_with, refusal_with};
 use super::goal_branch::{self, branch_tip, stock_defaults};
 use super::goal_closer::{

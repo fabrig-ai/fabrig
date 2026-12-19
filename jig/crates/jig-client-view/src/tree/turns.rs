@@ -1,4 +1,4 @@
-//! A chronological log of committed activity and provisional turns (view.md, 9).
+//! A chronological log of committed activity and provisional turns.
 //! Reads the conversation owner's windows, word snapshots and call folds. The
 //! same task/attempt/turn key names live and committed text; no stream facts are
 //! committed by the view. Call objects use shared cards and parts leave slots.

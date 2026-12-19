@@ -1,4 +1,4 @@
-//! Dev's build's layouts and task logs through a writing open (protocol/store/layouts.md, 8).
+//! Dev's build's layouts and task logs through a writing open.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_macros,
@@ -25,7 +25,7 @@ mod answers;
 mod holdings;
 mod layouts;
 
-// Verbatim schema texts of the build at 13efa774615022299aea9ed57b2577df517494ad.
+// Schema texts of the build at 13efa774615022299aea9ed57b2577df517494ad, verbatim but for their comments.
 pub(super) const CORE_SCHEMA: &str = include_str!("fixtures/dev-core-v6.schema");
 const TEXTS: [(&str, &str); 10] = [
     ("jig-store-component", include_str!("fixtures/dev-component-v3.schema")),

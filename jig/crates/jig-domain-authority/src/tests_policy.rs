@@ -1,5 +1,4 @@
-//! Independent check cells, fitting laws and bounded policy memory
-//! (domain/authority.md, section 5, and domain/authority-checks.md, section 1, and domain/authority.md, sections 9 and 11).
+//! Independent check cells, fitting laws and bounded policy memory.
 
 use alloc::boxed::Box;
 
@@ -27,7 +26,7 @@ const NO_LACKS: crate::Lacks = crate::Lacks {
     models: false,
 };
 
-// One deficit for each independent component compared by fits (domain/authority.md, 5).
+// One deficit for each independent component compared by fits.
 const FITTING_DEFICITS: [Lack; 9] = [
     Lack::Tools,
     Lack::Grants,
@@ -1560,7 +1559,7 @@ fn never_started_authority_accepts_policy() {
     assert!(domain.policy(1).is_some());
 }
 
-/// Project 0 has no policy; only run admission takes the rules' ceiling (6.1).
+/// Project 0 has no policy; only run admission takes the rules' ceiling.
 #[test]
 fn a_projectless_run_uses_rules_and_never_acquires_a_write_grant() {
     const CEILING_SPEND: u64 = 30;

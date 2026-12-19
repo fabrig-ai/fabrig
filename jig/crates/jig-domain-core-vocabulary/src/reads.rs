@@ -1,4 +1,4 @@
-//! Read admission and retained answer bounds (jig/docs/design/domain/engine/README.md, 3).
+//! Read admission and retained answer bounds.
 pub mod ended;
 pub mod indexed;
 pub mod model_read;
@@ -18,7 +18,7 @@ use skein_lib::{List, Map, Wall};
 pub use task_text::{TaskText, TaskTextField};
 pub use vocabulary::*;
 
-/// Which physical rows a read scope loads (protocol/store/keys.md, 1.3, and protocol/store/loads.md, 3).
+/// Which physical rows a read scope loads.
 /// Cursor admission is separate: notes lines are joined to entry rows before paging.
 #[must_use]
 pub fn admits(party: u64, scope: &Scope, key: &crate::Key) -> bool {

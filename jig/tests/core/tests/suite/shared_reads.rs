@@ -1,4 +1,4 @@
-//! Party and run reads share their input and answer vocabulary (domain/operations.md, 4).
+//! Party and run reads share their input and answer vocabulary.
 
 use crate::settings_support as support;
 use jig_core_world::world::{Setup, World};

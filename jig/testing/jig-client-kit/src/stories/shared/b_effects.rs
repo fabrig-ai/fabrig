@@ -1,4 +1,4 @@
-//! Words and held conversations through the public tree (jig/docs/design/client/domain/testing.md, 4–6).
+//! Words and held conversations through the public tree.
 use super::b_conversations::{CHAT, WAIT, finish, ready, start_chat};
 use crate::{ClientId, Front, FrontFault, Test, World};
 use skein_fake_person::{Find, Step};

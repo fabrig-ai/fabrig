@@ -1,6 +1,6 @@
 //! Deployment facts and connector part references, only for its admitted page.
 //! Hosts, accounts and capacity are whole owner documents. No connector value is
-//! kept. See client/domain/pages.md, 7, and client/domain/root.md, 6.
+//! kept.
 use crate::{Request, Ui};
 use alloc::boxed::Box;
 use jig_client::contract::{ApplicationPart, Deployment};

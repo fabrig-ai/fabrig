@@ -1,4 +1,4 @@
-//! Account moves use the once path and the ordinary written request (client/domain/client/requests.md).
+//! Account moves use the once path and the ordinary written request.
 use super::fixtures::STOP;
 use crate::{
     Ask, Event, accounts,

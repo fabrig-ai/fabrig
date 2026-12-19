@@ -1,4 +1,4 @@
-//! Live rows' writes, joins and missing parts (protocol/store/parts.md, 2 and 5).
+//! Live rows' writes, joins and missing parts.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

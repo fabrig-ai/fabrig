@@ -1,4 +1,4 @@
-//! Startup construction at the provider's configuration paths (protocol/client/openid.md).
+//! Startup construction at the provider's configuration paths.
 use super::Provider;
 use crate::{Path, Problem, Segment, What};
 use alloc::boxed::Box;

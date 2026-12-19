@@ -1,4 +1,4 @@
-//! One accepted stream and its opening (protocol/channel/worker-link.md, 1.3).
+//! One accepted stream and its opening.
 use crate::{Loss, Statement, component::conversion::Conversion};
 use alloc::boxed::Box;
 use jig_protocol_worker_wire::{Kind, layouts::Peer};

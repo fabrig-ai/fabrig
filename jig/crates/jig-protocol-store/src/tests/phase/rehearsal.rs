@@ -1,4 +1,4 @@
-//! The switch and wires belong to the scratch; transcripts never do (protocol/store/opening-rehearsal.md, 1).
+//! The switch and wires belong to the scratch; transcripts never do.
 use super::*;
 
 #[test]

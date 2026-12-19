@@ -1,4 +1,4 @@
-//! History reads through the serving view (protocol/store/logs.md, 4).
+//! History reads through the serving view.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_macros,

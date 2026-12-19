@@ -1,4 +1,4 @@
-//! The platform half; transport and same-origin fetch are skein's (../../../jig/docs/design/protocol/browser/loop.md, 1.1).
+//! The platform half; transport and same-origin fetch are skein's.
 use crate::{
     look::Phrases,
     sign_in::{self, Route},

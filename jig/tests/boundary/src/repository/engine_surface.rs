@@ -1,4 +1,4 @@
-//! Keep the production engine's surface closed (jig/docs/design/domain/engine/peers.md, 5.2).
+//! Keep the production engine's surface closed.
 
 use super::production;
 use crate::{Files, manifest::source_files, names::engine_core_read};

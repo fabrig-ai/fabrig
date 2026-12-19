@@ -1,4 +1,4 @@
-//! One shared card frame in every place (client/domain/objects.md, section 2).
+//! One shared card frame in every place.
 //! The place changes context only. Card state and terminal facts are owned by
 //! the domain; this module neither changes them nor judges offered acts.
 use crate::JigBindings;

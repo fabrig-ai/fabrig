@@ -1,4 +1,4 @@
-//! Kept answers across registered layouts (jig/docs/design/protocol/store/records.md, 1).
+//! Kept answers across registered layouts.
 use super::{layouts::*, *};
 use jig_protocol_store_kit::task_word;
 

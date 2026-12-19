@@ -1,4 +1,4 @@
-//! Count a project's live tasks without constructing task lines (jig/docs/design/domain/engine/views.md, 7).
+//! Count a project's live tasks without constructing task lines.
 
 use super::{Missing, ProjectSummary, SummaryName, summary_task_bound};
 use crate::{Core, Limits};

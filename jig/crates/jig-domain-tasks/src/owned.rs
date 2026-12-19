@@ -1,5 +1,4 @@
-//! Pure borrowed durable-row heap measurement for root journal/load admission
-//! (domain/tasks/README.md, section 2; domain/engine/decisions.md, sections 1.3 and 1.6).
+//! Pure borrowed durable-row heap measurement for root journal/load admission.
 //! Measures existing ownership without allocating or cloning; shape admission
 //! remains with tasks and authority decisions remain with root policy checks.
 use crate::{
@@ -162,8 +161,8 @@ pub fn terminal_bytes(end: &End) -> Option<u64> {
     }
 }
 
-/// Bytes one batch's task records and owned fields hold in all, including recurring templates
-/// (domain/tasks/README.md, sections 4 and 6). Returns `None` on overflow.
+/// Bytes one batch's task records and owned fields hold in all, including recurring templates.
+/// Returns `None` on overflow.
 #[must_use]
 pub fn batch_bytes(batch: &[crate::New]) -> Option<u64> {
     let mut total = bytes(size_of_val(batch))?;
@@ -371,8 +370,8 @@ fn ending_bytes(ending: &Ending) -> Option<u64> {
     }
 }
 
-/// Largest deep phase footprint admitted by stored task fits and accounting
-/// (jig/docs/design/domain/engine/restart.md). Includes a cancellation's partial
+/// Largest deep phase footprint admitted by stored task fits and accounting.
+/// Includes a cancellation's partial
 /// result and a held closing phase's source, but excludes the inline phase slot.
 #[must_use]
 pub fn phase_bound(limits: &crate::Limits) -> Option<u64> {

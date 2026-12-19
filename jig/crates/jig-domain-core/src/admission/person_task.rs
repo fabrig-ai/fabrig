@@ -1,5 +1,4 @@
-//! Authenticated person-task standing and task handoff
-//! (domain/engine/vocabulary.md, section 1.4; domain/people/acts.md).
+//! Authenticated person-task standing and task handoff.
 
 use alloc::boxed::Box;
 use jig_domain_people as people;

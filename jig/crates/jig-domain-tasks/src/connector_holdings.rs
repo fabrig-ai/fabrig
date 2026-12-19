@@ -1,4 +1,4 @@
-//! Connector assignments and their numbered entries (jig/docs/design/domain/tasks/holdings.md, 2–6 and 8).
+//! Connector assignments and their numbered entries.
 use crate::deferrals::{self, UntilCheck};
 use crate::domain::{Domain, publish, record, task_mut};
 use crate::questions::holdings::pace;

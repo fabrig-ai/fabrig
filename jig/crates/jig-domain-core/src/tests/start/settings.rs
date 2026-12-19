@@ -1,4 +1,4 @@
-//! Stored settings and policy fits precede linking (domain/engine/restart.md, domain/engine/settings-store.md, 1).
+//! Stored settings and policy fits precede linking.
 use crate::tests::new_core;
 use crate::{
     CoreRecord, HeldLimit, Limits, Restored,

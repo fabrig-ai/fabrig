@@ -1,4 +1,4 @@
-//! Wire projections of owner proposal facts (client/domain/testing.md, 4).
+//! Wire projections of owner proposal facts.
 use super::super::{c, list, try_pieces, w};
 use super::{
     wire_address_change, wire_amendment_state, wire_authority_document, wire_chip_hold, wire_document_text,

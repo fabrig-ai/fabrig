@@ -1,4 +1,4 @@
-//! The reason, start and way out of the current hold (domain/tasks/lifecycle-holds.md, 3).
+//! The reason, start and way out of the current hold.
 
 use crate::{
     Bound, Class, Domain, Hold, HoldSource, Holding, InvalidWrite, InvalidWrites, Name, Phase, Status, TaskRecord,

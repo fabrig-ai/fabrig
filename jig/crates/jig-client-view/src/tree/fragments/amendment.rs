@@ -1,5 +1,5 @@
-//! Standalone amendment settings (client/domain/objects.md, 4 and 11;
-//! view.md, 7 and 10). Context comes from the enclosing owner document.
+//! Standalone amendment settings.
+//! Context comes from the enclosing owner document.
 use crate::words::Words;
 use crate::words::amendment_words::AmendmentPhrase as P;
 use skein_ui::phrases::Hole;

@@ -1,4 +1,4 @@
-//! Public answer reservations (jig/docs/design/client/domain/contract/README.md, section 10).
+//! Public answer reservations.
 
 use crate::Record;
 use crate::public_v1;

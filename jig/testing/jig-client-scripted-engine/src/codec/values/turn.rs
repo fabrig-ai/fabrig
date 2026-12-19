@@ -1,4 +1,4 @@
-//! Wire projections of turn facts (client/domain/testing.md, 4).
+//! Wire projections of turn facts.
 use super::super::{bytes, c, empty_pieces, list, w};
 use super::wire_object_key;
 pub(in crate::codec) fn wire_call(value: &c::Call) -> Result<w::Call, w::Problem> {

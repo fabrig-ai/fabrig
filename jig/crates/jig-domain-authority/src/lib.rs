@@ -1,6 +1,5 @@
 //! What a task may do, as an owned value with a preorder, its carved funding,
-//! and the rules each action passes (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1, and domain/authority-checks.md, section 1, and domain/authority.md, sections 9–10;
-//! programming-model.md, 4.5).
+//! and the rules each action passes (programming-model.md, 4.5).
 //!
 //! Pure policy over values supplied by the engine's root: resource coverage,
 //! authority order and accounting over snapshots. [`Domain`] holds only the
@@ -15,14 +14,13 @@
 //!
 //! Entry contracts: `check_*` borrow admitted snapshots, return one answer
 //! and append findings to uncapped queues; the root supplies connector verdicts
-//! and commits allowed numbers with actions exactly once (domain/authority-budgets.md, section 1, and domain/authority-checks.md, section 1, and domain/authority.md, section 9
-//! ). `at_most`, coverage and accounting functions are pure value queries,
+//! and commits allowed numbers with actions exactly once. `at_most`, coverage and
+//! accounting functions are pure value queries,
 //! not child event protocols. Callers bound owned inputs before these queries;
 //! `needs` copies bounded data and its output is counted by the caller.
 //! `step` alone updates the policy table and emits one terminal `PolicyFact`
-//! per event into an uncapped queue (domain/authority.md, section 6).
-//! `stored_finding_limit` bounds each retained denial value; callers bound question payloads
-//! (domain/authority.md, section 11).
+//! per event into an uncapped queue.
+//! `stored_finding_limit` bounds each retained denial value; callers bound question payloads.
 //! This child never authenticates people, discovers task standing or funding
 //! links, executes effects, or recognizes duplicate settlements.
 #![cfg_attr(not(test), no_std)]
@@ -54,7 +52,7 @@ mod tests_party;
 mod tests_policy;
 mod value;
 
-/// No project or policy (jig/docs/design/domain/authority.md, 6.1).
+/// No project or policy.
 pub const NO_PROJECT: u32 = 0;
 
 pub use allowed::as_allowed;

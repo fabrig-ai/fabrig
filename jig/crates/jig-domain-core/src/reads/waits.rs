@@ -1,4 +1,4 @@
-//! A project's waits, scanned from live state (jig/docs/design/client/domain/contract/reads.md, 1.2).
+//! A project's waits, scanned from live state.
 use super::{Answer, Cursor, WaitPage, WaitPlace, WaitPosition, WaitQuery, WaitRow, Why};
 use crate::{Bound, Core, Limits, Wait, WaitKind, WaitObject, documents};
 use alloc::{boxed::Box, collections::BTreeMap};

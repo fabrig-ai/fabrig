@@ -282,7 +282,7 @@ impl World {
                     jig_domain_host::LinkDown::Acknowledge { run, attempt } => {
                         self.trace.push(Trace::Acknowledged(*run, *attempt));
                     }
-                    // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
+                    // Paused over the link.
                     jig_domain_host::LinkDown::Pause { .. }
                     | jig_domain_host::LinkDown::PartKept { .. }
                     | jig_domain_host::LinkDown::OutputKept { .. }

@@ -1,6 +1,5 @@
-//! Task-derived inbox census, one shared recent prefix, and explicit read marks
-//! (`domain/people/README.md`, section 5). Owner rows rebuild volatile counts after
-//! positions restore. Ended conversations retain positions until the owner forgets them.
+//! Task-derived inbox census, one shared recent prefix, and explicit read marks. Owner rows
+//! rebuild volatile counts after positions restore. Ended conversations retain positions until the owner forgets them.
 mod moving;
 pub(super) use moving::move_chat;
 
@@ -27,7 +26,7 @@ pub(crate) struct Recent {
 }
 
 impl Domain {
-    /// The person who must answer this received question (domain/people/README.md, 5).
+    /// The person who must answer this received question.
     #[must_use]
     pub fn question_person(&self, task: u64, question: u64) -> Option<u64> {
         let needs = self.needs.get(&NeedSource::Task(task))?;
@@ -202,7 +201,7 @@ impl Domain {
         Some(counts)
     }
 
-    /// Exact task-derived needs in one project (domain/people/README.md, section 8).
+    /// Exact task-derived needs in one project.
     #[must_use]
     pub fn project_needs(&self, person: u64, project: u32) -> u32 {
         let mut count = 0_u32;
@@ -299,7 +298,7 @@ impl Domain {
         Some(chat.party)
     }
 
-    /// Live read positions for the core's join after its task census (domain/engine/restart.md).
+    /// Live read positions for the core's join after its task census.
     #[must_use]
     pub fn read_conversations(&self) -> &Map<(u64, u64), u64> {
         &self.conversations_seen
@@ -942,8 +941,7 @@ pub(super) fn replace_waiting(
     }
 }
 
-/// Tell only newly reached needs; a refreshed timestamp is not a new need
-/// (domain/people/README.md, section 8).
+/// Tell only newly reached needs; a refreshed timestamp is not a new need.
 fn arrivals(domain: &Domain, source: NeedSource, old: &[Entry], out: &mut Queue<Request>) {
     let Some(needs) = domain.needs.get(&source) else { return };
     for &need in needs {

@@ -1,4 +1,4 @@
-//! Check fallible map plans before the open can write (jig/docs/design/protocol/store/layouts.md, 5.6).
+//! Check fallible map plans before the open can write.
 use crate::registry::{Layouts, ReadWork, RowKey, head};
 use crate::{OpenRefusal, Refusals, Store, Unplanned, pages, restore};
 use alloc::boxed::Box;

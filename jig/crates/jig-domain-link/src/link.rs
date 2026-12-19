@@ -1,4 +1,4 @@
-//! The engine link's vocabulary (domain/hosts/README.md, section 2, and domain/hosts/hub.md, section 1).
+//! The engine link's vocabulary.
 use crate::{
     AskAnswer, Assignment, CountKind, Grant, JobAssignment, JobEnding, ListOutcome, Login, Operation, Output, Part,
     PauseMode, PauseState, Phase, RunAnswer, SignOutResult, SourceName, Turn, UsageOutcome, UsageWindow,
@@ -8,7 +8,7 @@ use skein_lib::{Duration, Token};
 
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum LinkDown {
-    /// The engine's pause ask (jig/docs/design/protocol/channel/pause.md, 2).
+    /// The engine's pause ask.
     Pause {
         mode: PauseMode,
     },
@@ -93,7 +93,7 @@ pub enum LinkDown {
 }
 
 impl LinkDown {
-    /// Whether this message starts work rather than settling admitted work (domain/hosts/hub.md).
+    /// Whether this message starts work rather than settling admitted work.
     #[must_use]
     pub const fn new_work(&self) -> bool {
         match self {
@@ -127,7 +127,7 @@ pub enum LinkUp {
         attempt: Token,
         bytes: Box<[u8]>,
     },
-    /// The worker's pause state (jig/docs/design/protocol/channel/pause.md, 2).
+    /// The worker's pause state.
     Paused {
         state: PauseState,
     },
@@ -137,7 +137,7 @@ pub enum LinkUp {
         number: u64,
         bytes: Box<[u8]>,
     },
-    /// The host has started to shut down (domain/hosts/hub.md, 7).
+    /// The host has started to shut down.
     Draining,
     Usage {
         run: Token,
@@ -158,7 +158,7 @@ pub enum LinkUp {
         attempt: Token,
         answer: JobEnding,
     },
-    /// A piece of live content (domain/hosts/hub.md, 5).
+    /// A piece of live content.
     Piece {
         run: Token,
         attempt: Token,
@@ -240,7 +240,7 @@ pub enum LinkUp {
 }
 
 impl LinkUp {
-    /// Calls start new work; other reports give notices or settle hosted work (domain/hosts/hub.md).
+    /// Calls start new work; other reports give notices or settle hosted work.
     #[must_use]
     pub const fn new_work(&self) -> bool {
         match self {
@@ -274,7 +274,7 @@ pub enum Relayed {
     Busy,
 }
 
-/// A model read (jig/docs/design/protocol/channel/records.md, 2).
+/// A model read.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum ModelAnswer {
     Llm(Box<[u8]>),
@@ -282,7 +282,7 @@ pub enum ModelAnswer {
     Busy,
 }
 
-/// A piece's kind (domain/hosts/hub.md, 5); input names its call by the provider's id.
+/// A piece's kind; input names its call by the provider's id.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum LiveKind {
     Text,
@@ -290,7 +290,7 @@ pub enum LiveKind {
     Input { call: Box<[u8]>, tool: Box<[u8]> },
 }
 
-/// A piece of a run's live content, with the agent's numbers (domain/hosts/hub.md, 5).
+/// A piece of a run's live content, with the agent's numbers.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Piece {
     pub turn: u32,

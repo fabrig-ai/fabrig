@@ -1,4 +1,4 @@
-//! Serve the core's start script through its ports (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
+//! Serve the core's start script through its ports.
 
 use super::{Action, AfterCommit, ApplicationWhy, Failure, Phase, RestoreRange, Resumed, SweepInput};
 use crate::engine::{Peer, Request};

@@ -51,7 +51,7 @@ fn a_channel_cascade_settles_before_the_next_entrance() {
     ));
 }
 
-/// Buffered jobs and runs preserve order through seeded channel cascades (jig/docs/design/protocol/channel/records.md, 4).
+/// Buffered jobs and runs preserve order through seeded channel cascades.
 #[test]
 fn jobs_mixed_with_runs_keep_their_order() {
     use jig_domain_host as host;
@@ -78,7 +78,7 @@ fn jobs_mixed_with_runs_keep_their_order() {
                         host::LinkUp::JobAnswer { .. } => 1,
                         host::LinkUp::Answer { .. } => 2,
                         host::LinkUp::ListRead { .. }
-                        // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+                        // A paused worker leaves placement too.
                         | host::LinkUp::Paused { .. }
                         | host::LinkUp::UsageRead { .. }
                         | host::LinkUp::Draining

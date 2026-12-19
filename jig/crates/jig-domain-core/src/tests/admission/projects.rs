@@ -1,4 +1,4 @@
-//! Project numbers fit the public u32 space without spending a refused number (domain/model.md, 6.1).
+//! Project numbers fit the public u32 space without spending a refused number.
 use crate::tests::new_core;
 use crate::tests::*;
 const POLICY: u32 = 1;

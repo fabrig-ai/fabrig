@@ -1,4 +1,4 @@
-//! Project funding names the ceiling and its remedy (jig/docs/design/domain/authority.md, 6).
+//! Project funding names the ceiling and its remedy.
 use super::{Parts, ShellCall, Text, Value, c, next_step, project_fund, rows};
 use skein_lib::bytes::concat;
 

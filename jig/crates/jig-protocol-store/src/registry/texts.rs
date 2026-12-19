@@ -1,6 +1,6 @@
 //! Planning takes each text from the shell or parses it, computes each layout
 //! and finds each text's held texts once. It releases them when the plans are
-//! made (jig/docs/design/protocol/store/layouts.md, 7).
+//! made.
 use super::{Digest, Layouts, Text};
 use crate::{OpenRefusal, OwnerSets, upgrade::schemas::find};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Core-owned address fields (protocol/store/keys.md, section 1.1).
+//! Core-owned address fields.
 use jig_domain_core_vocabulary::people::Proposer;
 use jig_domain_core_vocabulary::{CallKey, CoreKey, PartKey, ProjectionKey};
 use skein_kv::{KeyReader, KeyWriter};

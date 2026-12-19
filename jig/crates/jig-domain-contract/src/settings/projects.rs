@@ -1,11 +1,11 @@
-//! Canonical project templates and charter sets (domain/engine/settings.md, 2; domain/engine/project-charters.md, 2).
+//! Canonical project templates and charter sets.
 use super::{CharterPart, parts_owned_bytes};
 use crate::ops::{Cadence, Contract, Flags, LlmChoice, party::TemplateExecutor};
 use crate::recipes::{Symbol, TemplateBudget, TemplateDeadline};
 use alloc::boxed::Box;
 use skein_lib::{Duration, len_u64};
 
-/// The application's numbered defaults for one shape of work (protocol/configuration-templates.md, 1).
+/// The application's numbered defaults for one shape of work.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Template {
     pub name: Option<Box<[u8]>>,
@@ -21,9 +21,9 @@ pub struct Template {
     pub label: u32,
     pub grace: Option<Duration>,
     /// The LLM choice a task filled from it carries, with each model's effort and optional speed;
-    /// none for its charter's default (protocol/configuration-templates.md, 1; domain/tasks/README.md, 3).
+    /// none for its charter's default.
     pub llm: Option<LlmChoice>,
-    /// Connectors' symbols a task filled from this template holds (protocol/configuration-templates.md, 3).
+    /// Connectors' symbols a task filled from this template holds.
     pub resources: Box<[Symbol]>,
     pub cadence: Option<Cadence>,
 }
@@ -46,7 +46,7 @@ pub struct ProjectCharter {
     pub runs: Option<RunNames>,
 }
 
-/// The two names a charter gives its runs (jig/docs/design/domain/engine/settings.md, 1).
+/// The two names a charter gives its runs.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RunNames {
     pub first: Box<[u8]>,

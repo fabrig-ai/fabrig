@@ -1,7 +1,7 @@
 use super::*;
 pub const SERVICE: u64 = 7;
 pub const REISSUED_SERVICE: u64 = 9;
-// A party number and 32 random bytes (protocol/client/sign-in.md).
+// A party number and 32 random bytes.
 pub const SERVICE_CREDENTIAL_BYTES: usize = 40;
 pub fn credential() -> Secret {
     let settings = settings();

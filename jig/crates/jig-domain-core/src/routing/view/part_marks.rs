@@ -1,4 +1,4 @@
-//! Part input commits mark matching queries and inbox needs, never task activity (domain/engine/views.md, 2).
+//! Part input commits mark matching queries and inbox needs, never task activity.
 
 use crate::{Core, documents::Subject, reads::watches::PartInput};
 use jig_domain_notes as notes;

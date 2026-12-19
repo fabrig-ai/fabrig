@@ -1,4 +1,4 @@
-//! Pool-funded automatic work (jig/docs/design/domain/authority.md, 6.2).
+//! Pool-funded automatic work.
 use super::*;
 use crate::engine::{self, Class, Engine, Event, Request};
 use crate::test_access;

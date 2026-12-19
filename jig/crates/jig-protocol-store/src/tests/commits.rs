@@ -1,4 +1,4 @@
-//! Commits answered only after the same skein-kv number (protocol/store/commits.md, 1).
+//! Commits answered only after the same skein-kv number.
 use super::fixtures;
 use crate::{CommitCheck, CommitFailure, Event, Phase, Request, Store, Write, codec, keys};
 use alloc::boxed::Box;

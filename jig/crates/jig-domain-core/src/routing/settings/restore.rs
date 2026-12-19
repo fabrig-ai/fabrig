@@ -1,4 +1,4 @@
-//! A paged proposal of what later revisions replaced (jig/docs/design/domain/engine/settings.md, 10).
+//! A paged proposal of what later revisions replaced.
 use crate::engine::Request;
 use crate::engine::store as engine_store;
 use crate::routing::{

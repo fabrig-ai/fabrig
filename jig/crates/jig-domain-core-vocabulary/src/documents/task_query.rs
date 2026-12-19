@@ -1,5 +1,5 @@
-//! Fixed query keys and one bounded live scan per document (domain/engine/views.md, 2).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Fixed query keys and one bounded live scan per document.
+//! Closed at once.
 
 use super::{Cursor, DocumentLimits, ExecutorKind, TaskLine};
 use jig_domain_tasks as tasks;
@@ -41,8 +41,7 @@ pub struct TaskQuery {
     pub parts: List<super::PartAsk>,
 }
 /// The keys a joined ended record or summary can answer without ancestry.
-/// The store selects with these and the engine rechecks before making a line
-/// (jig/docs/design/protocol/store/loads.md, 3).
+/// The store selects with these and the engine rechecks before making a line.
 #[derive(Debug)]
 pub struct EndedKeys {
     project: u32,

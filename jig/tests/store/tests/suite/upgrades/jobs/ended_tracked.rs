@@ -1,4 +1,4 @@
-//! Upgrade a store from before the tracked index (jig/docs/design/protocol/store/jobs.md, 3 and 6).
+//! Upgrade a store from before the tracked index.
 use super::ended_work::{ended, ending, policy};
 use jig_domain_core::{Key, Record};
 use jig_domain_people as people;

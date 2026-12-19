@@ -1,4 +1,4 @@
-//! Bounded family pages and dense activity in either direction (protocol/store/loads.md, 3 and 4).
+//! Bounded family pages and dense activity in either direction.
 use super::{Failure, Spent, empty, indexed, joins};
 use crate::{Cursor, Row, Store, intervals, keys, pages, restore};
 use jig_domain_core_vocabulary::engine::store::{Answer, Rows};

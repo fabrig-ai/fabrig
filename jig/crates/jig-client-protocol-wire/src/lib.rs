@@ -1,4 +1,4 @@
-//! The client contract's records for both ends (protocol/client/wire.md, section 1, and protocol/client/versions.md, section 1).
+//! The client contract's records for both ends.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -25,7 +25,7 @@ pub mod public_v1;
 mod public;
 pub use public::{PublicIndexBounds, public_bounds, public_limits};
 
-/// The independently versioned public wire (client/domain/contract/README.md, section 10).
+/// The independently versioned public wire.
 pub const PUBLIC_VERSION: u16 = public_v1::VERSION;
 /// The public wire's family fingerprint.
 pub use public_v1::LAYOUT as PUBLIC_LAYOUT;

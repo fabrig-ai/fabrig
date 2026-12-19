@@ -1,4 +1,4 @@
-//! A versioned turn with lengths and CRC-32C (jig/docs/design/protocol/store/transcripts.md, 1 and 6).
+//! A versioned turn with lengths and CRC-32C.
 use crate::{
     Store, codec,
     registry::{self, Frame},
@@ -6,7 +6,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
 use skein_lib::{Reader, Writer};
-// Leading length, CRC-32C and trailing length, each four bytes (protocol/store/transcripts.md 1).
+// Leading length, CRC-32C and trailing length, each four bytes.
 pub(crate) const WRAPPER_BYTES: u32 = 12;
 // The runtime codec narrows writes, not committed frames read after a restart.
 pub(crate) const TRANSCRIPT_CEILING: u32 = crate::core_v6::CEILINGS.turn_record_transcript;

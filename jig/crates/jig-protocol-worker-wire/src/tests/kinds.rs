@@ -1,4 +1,4 @@
-//! The schema owns numbers, directions and records (protocol/channel/wires.md, 4).
+//! The schema owns numbers, directions and records.
 use crate::{KINDS, Kind};
 use skein_channel::Direction;
 use skein_codec::schema::{Shape, VariantIx};

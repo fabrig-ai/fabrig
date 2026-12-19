@@ -1,4 +1,4 @@
-//! The universal task page and executor sections (client/domain/pages.md, 5).
+//! The universal task page and executor sections.
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;
 use crate::{JigBindings, tree::cards};

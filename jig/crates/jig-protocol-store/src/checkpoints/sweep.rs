@@ -1,4 +1,4 @@
-//! Checkpoint temporaries, independently of the opening lane (protocol/store/checkpoints.md, 7).
+//! Checkpoint temporaries, independently of the opening lane.
 use super::{CheckpointName, DIRECTORY};
 use crate::{
     Arrived, Root,

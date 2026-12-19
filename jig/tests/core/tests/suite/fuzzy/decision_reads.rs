@@ -1,4 +1,4 @@
-//! Offer fences across every restart moment (`jig/docs/design/domain/testing.md`, 5).
+//! Offer fences across every restart moment.
 
 use crate::decision_reads::{Restart, decision_restart_cases};
 

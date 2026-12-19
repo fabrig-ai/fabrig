@@ -1,4 +1,4 @@
-//! Faults at a world's chosen clock instant; client/domain/testing.md, 7.
+//! Faults at a world's chosen clock instant.
 //! Busy/not-ready arm one unmade attempt; loss preserves the key; restart drops
 //! undurable snapshots and provisional text, retaining durable answers by key.
 use crate::{Application, Engine, Envelope, Up};

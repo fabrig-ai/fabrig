@@ -1,4 +1,4 @@
-//! Connector news classes (jig/docs/design/domain/connectors.md, 2).
+//! Connector news classes.
 
 use crate::ops::{CallKey, DeferUntil, DeferralRefusal, SubscriptionKind, Word};
 use alloc::boxed::Box;

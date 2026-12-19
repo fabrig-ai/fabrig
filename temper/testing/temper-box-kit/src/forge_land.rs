@@ -1106,8 +1106,7 @@ impl LiveModel<'_> {
         }
     }
     /// The stock row read after startup: the selected model's own, or the
-    /// provider's dearest, whose figures a model taken by name copies
-    /// (jig's `domain/engine/settings-catalogue.md`, 1).
+    /// provider's dearest, whose figures a model taken by name copies.
     const fn number(self) -> &'static str {
         match self {
             Self::ChatGpt { .. } => "6",

@@ -1,4 +1,4 @@
-//! Passive ended object sayings (client/domain/view.md, 7).
+//! Passive ended object sayings.
 use crate::Owner;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};

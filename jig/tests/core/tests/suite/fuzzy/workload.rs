@@ -1,4 +1,4 @@
-//! Workload sweeps (`jig/docs/design/domain/testing-workloads.md`, 7).
+//! Workload sweeps.
 use jig_core_kit::{bounds, open, parks, people, workload};
 use skein_world::{
     streams::Streams,

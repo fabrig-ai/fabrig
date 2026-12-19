@@ -1,4 +1,4 @@
-//! Turn parts cross only channels that have their kinds (channel/records.md, 5).
+//! Turn parts cross only channels that have their kinds.
 use jig_domain_host as host;
 use jig_protocol_worker_link::{Event, Request};
 use jig_protocol_worker_wire as wire;

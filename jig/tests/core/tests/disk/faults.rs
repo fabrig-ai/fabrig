@@ -1,4 +1,4 @@
-//! File-operation cuts over the simulated disk (domain/testing.md, 9).
+//! File-operation cuts over the simulated disk.
 use crate::fault_support::{chat, commit_saving};
 use jig_core_world::world::{Cut, Setup, World};
 use jig_domain_contract::ops;

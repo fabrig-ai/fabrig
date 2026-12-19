@@ -1,4 +1,4 @@
-//! Sign-ins at their pending bound (`jig/docs/design/domain/testing-workloads.md`, 7).
+//! Sign-ins at their pending bound.
 
 use jig_engine_clients_kit::{bounds::PENDING_EXCHANGES, open, workload};
 use skein_world::{

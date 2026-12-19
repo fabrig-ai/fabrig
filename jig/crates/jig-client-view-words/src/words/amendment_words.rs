@@ -1,4 +1,4 @@
-//! Closed amendment-state sayings (client/domain/view.md, 7).
+//! Closed amendment-state sayings.
 //! Phrase IDs 7100..7110 name amendment facts, independent of request editing.
 use crate::Owner;
 use alloc::boxed::Box;

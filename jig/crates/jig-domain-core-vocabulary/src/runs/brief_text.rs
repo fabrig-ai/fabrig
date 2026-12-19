@@ -1,4 +1,4 @@
-//! Brief section vocabulary (jig/docs/design/domain/engine/briefs.md, 1).
+//! Brief section vocabulary.
 
 /// Limits for rendering one core-owned brief section.
 #[derive(Clone, Copy, Debug)]
@@ -12,7 +12,7 @@ pub struct BriefTextLimits {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BriefPart {
     Spec,
-    /// Received open questions not carried by the run's start (domain/engine/briefs.md, 1.2).
+    /// Received open questions not carried by the run's start.
     Waiting {
         carried: u32,
     },
@@ -20,9 +20,9 @@ pub enum BriefPart {
     Delegates,
     Attempts,
     TranscriptTail,
-    /// Whole requester preferences (domain/engine/briefs.md, 2.1).
+    /// Whole requester preferences.
     Preferences,
-    /// A standing task's Now (domain/tasks/standing.md, 6).
+    /// A standing task's Now.
     Now,
     Holdings,
 }

@@ -1,4 +1,4 @@
-//! Task facts at the decision that tells a peer (jig/docs/design/domain/engine/peers.md, 5.2).
+//! Task facts at the decision that tells a peer.
 use crate::domain::{Domain, record};
 use crate::placed::Owner;
 use crate::{DelegateState, Executor, Party, Phase, Recipes, Request, RunContext, TaskRecord, Was, Word};

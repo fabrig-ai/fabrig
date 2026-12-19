@@ -383,7 +383,7 @@ fn no_notices(rows: &[Request]) {
                 panic!("unexpected notice: {up:?}")
             }
             host::LinkUp::ListRead { .. }
-            // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
+            // Paused over the link.
             | host::LinkUp::Paused { .. }
             | host::LinkUp::UsageRead { .. }
             | host::LinkUp::Draining

@@ -1,5 +1,4 @@
-//! Results read after the fleet's fence (protocol/channel/owners.md, section 1.1;
-//! domain/hosts/charters.md). The routing maps these into domain values.
+//! Results read after the fleet's fence. The routing maps these into domain values.
 use crate::generated::charter::field_to_domain;
 use alloc::boxed::Box;
 use skein_lib::{List, Reader};

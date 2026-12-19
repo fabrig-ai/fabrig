@@ -1,4 +1,4 @@
-//! Wire projections of queries facts (client/domain/testing.md, 4).
+//! Wire projections of queries facts.
 use super::super::{c, facts, list, try_pieces, w};
 use super::{wire_budget, wire_count, wire_cursor, wire_phase_counts, wire_requester, wire_task_flags};
 pub(in crate::codec) fn wire_task_page(value: &c::TaskPage, limits: &w::Limits) -> Result<w::TaskPage, w::Problem> {

@@ -1,4 +1,4 @@
-//! The real store in domain worlds (protocol/store/testing.md, 1).
+//! The real store in domain worlds.
 #![forbid(unsafe_code)]
 mod disk;
 pub use disk::Disk as Directory;

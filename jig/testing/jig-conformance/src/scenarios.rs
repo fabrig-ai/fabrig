@@ -1,4 +1,4 @@
-//! Shared adversarial stories (`domain/testing.md`, 5). These name jig's work
+//! Shared adversarial stories. These name jig's work
 //! and faults; an application binds each action to its own kinds and resources.
 use crate::referee::Violation;
 use crate::{Application, Cut, Fixture, Harness, Outcome};

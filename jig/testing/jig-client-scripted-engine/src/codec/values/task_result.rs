@@ -1,4 +1,4 @@
-//! Wire projections of task result facts (client/domain/testing.md, 4).
+//! Wire projections of task result facts.
 use super::super::{c, facts, w};
 use super::wire_result_document;
 pub(in crate::codec) fn wire_task_result(

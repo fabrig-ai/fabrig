@@ -1,4 +1,4 @@
-//! Secrets' durability, paging and restart sweep (protocol/store/secrets.md).
+//! Secrets' durability, paging and restart sweep.
 use super::fixtures;
 use crate::{CARRIED, CarriedKind, Event, Phase, Request, Restore, SecretOwner, SecretValue, Secrets, Store};
 use alloc::boxed::Box;

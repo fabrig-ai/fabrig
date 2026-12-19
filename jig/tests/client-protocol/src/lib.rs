@@ -1,4 +1,4 @@
-//! Client stories through native HTTP bytes (protocol/client/testing.md, 1).
+//! Client stories through native HTTP bytes.
 #![forbid(unsafe_code)]
 pub mod public;
 pub mod public_path;

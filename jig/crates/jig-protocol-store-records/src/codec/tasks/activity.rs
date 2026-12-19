@@ -1,4 +1,4 @@
-//! Durable task values translated exhaustively (protocol/store/records.md, 1).
+//! Durable task values translated exhaustively.
 use super::Context;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;

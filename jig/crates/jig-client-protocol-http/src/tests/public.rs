@@ -1,4 +1,4 @@
-//! Public calls and freshness (jig/docs/design/protocol/client/default-http.md, 5).
+//! Public calls and freshness.
 use super::{fixtures::mapping, *};
 use skein_lib::List;
 const LAYOUT: [u8; 32] = [

@@ -1,5 +1,4 @@
-//! Generic delegate executor and symbolic-grant decisions owned by the core
-//! (domain/engine/vocabulary.md, 1.4, and domain/engine/settings.md, 3).
+//! Generic delegate executor and symbolic-grant decisions owned by the core.
 #![expect(
     clippy::result_large_err,
     reason = "bounded owner refusal keeps exact revision and capacity facts inline instead of allocating on refusal"
@@ -140,7 +139,7 @@ impl Core {
         Err(Why::Denied { answer: checked.answer, findings: reasons.into_boxed() })
     }
     /// A delegate's models are its creator's, as a batch names none; a procedure's delegates take
-    /// those it keeps, though it names none itself (domain/authority.md, sections 3 and 5).
+    /// those it keeps, though it names none itself.
     pub(crate) fn take_models(&self, task: u64, batch: &mut [Delegate]) {
         let models = self.kept_models(task);
         for member in batch {
@@ -148,7 +147,7 @@ impl Core {
         }
     }
     /// A delegate naming no deadline ends with its creator's: its
-    /// deadline is never later (domain/authority.md, 5, and domain/authority-budgets.md, 1).
+    /// deadline is never later.
     pub(crate) fn take_deadline(&self, task: u64, batch: &mut [Delegate]) {
         let Some(context) = self.tasks.delegation(task) else { return };
         for member in batch {
@@ -415,7 +414,7 @@ impl Core {
     }
 }
 
-/// A closer is a procedure the task's own delegation must name (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+/// A closer is a procedure the task's own delegation must name.
 pub(crate) fn missing_closer(flags: tasks::Flags, authority: &tasks::Authority) -> Option<tasks::Closer> {
     match flags.ended_by {
         tasks::EndedBy::Result | tasks::EndedBy::Requester | tasks::EndedBy::Standing => None,
@@ -485,8 +484,7 @@ pub fn resolved_delegate_authority(
 /// One delegation waiting for the task child's durable creation reply.
 pub type Delegating = (CallKey, Box<[tasks::Stub]>, Option<jig_domain_people::Given>, Box<[tasks::Executor]>);
 
-/// A procedure's job takes its application's bounds and may name a current worker
-/// (jig/docs/design/domain/engine/executors.md, 5; domain/engine/fleet.md, 2).
+/// A procedure's job takes its application's bounds and may name a current worker.
 pub(crate) fn job_member(
     jobs: &[jig_domain_link::JobBound],
     current: &crate::settings::Current,

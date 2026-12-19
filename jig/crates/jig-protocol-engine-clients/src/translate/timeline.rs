@@ -1,4 +1,4 @@
-//! Public history over the Jig wire (jig/docs/design/domain/tasks/history.md, 3).
+//! Public history over the Jig wire.
 use super::w;
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
@@ -11,7 +11,7 @@ use jig_domain_core_vocabulary::{
 };
 use skein_lib::{List, Reader, Writer, length::len_u64};
 
-// The timeline cursor is the store row key (history.md, 3).
+// The timeline cursor is the store row key.
 const PREFIX: &[u8] = &[1, 1, 35];
 const SIZE: usize = PREFIX.len() + 4 * 8;
 

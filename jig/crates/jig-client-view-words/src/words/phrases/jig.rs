@@ -1,4 +1,4 @@
-//! Jig's closed words and typed holes (client/domain/view.md, section 7).
+//! Jig's closed words and typed holes.
 use crate::Owner;
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -305,7 +305,7 @@ pub enum JigPhrase {
     TasksMissing,
     /// Agent.
     Agent,
-    /// A job and its kind (0), jig/docs/design/client/domain/contract/documents.md, 7.
+    /// A job and its kind (0).
     Job,
     /// Procedure.
     Procedure,

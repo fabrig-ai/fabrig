@@ -1,4 +1,4 @@
-//! Wire projections of refusals facts (client/domain/testing.md, 4).
+//! Wire projections of refusals facts.
 use super::super::{bytes, c, facts, list, w};
 use super::{
     wire_account_why, wire_admission_limit, wire_chip_executor, wire_llm_why, wire_malformed, wire_refusal_full,

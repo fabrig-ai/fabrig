@@ -1,4 +1,4 @@
-//! Link pauses keep the hub up (jig/docs/design/domain/hosts/hub.md, 7).
+//! Link pauses keep the hub up.
 use super::*;
 use crate::{FromAgent, ToAgent};
 use jig_domain_link::{PauseMode, PauseState};

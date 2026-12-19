@@ -1,5 +1,4 @@
-//! Core rows and released outputs translated into referee evidence
-//! (`jig/docs/design/domain/testing.md`, 5–6).
+//! Core rows and released outputs translated into referee evidence.
 pub mod acceptance;
 pub mod intents;
 pub mod naming;
@@ -329,7 +328,7 @@ pub struct Observer {
     settled_calls: BTreeSet<(u64, u64, u64)>,
     claims: BTreeSet<(u64, u64)>,
     // Durable fresh marks fence these attempts: their traffic is acknowledged
-    // and discarded without a turn or terminal row (domain/engine/executors-transcripts.md, 1 and domain/engine/fleet.md).
+    // and discarded without a turn or terminal row.
     crossed: BTreeSet<(u64, u64)>,
     cancelled: BTreeSet<(u64, u64)>,
     discarded: BTreeSet<(u64, u64)>,
@@ -464,7 +463,7 @@ impl Observer {
     }
 
     /// Observe an inbound act, before the root may decide it. `store` runs
-    /// only for an act whose check reads a row (`jig/docs/design/domain/testing.md`, 5).
+    /// only for an act whose check reads a row.
     pub fn inbound<'a>(
         &mut self,
         store: impl FnOnce() -> Store<'a>,

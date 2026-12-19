@@ -1,5 +1,5 @@
-//! A party's batch loads ended places, then repeats admission on current state
-//! (jig/docs/design/domain/tasks/README.md, section 4). Inputs and holdings have
+//! A party's batch loads ended places, then repeats admission on current state.
+//! Inputs and holdings have
 //! already returned; connector-report retries enter this same judgement.
 use crate::{
     Core, Limits, Output,

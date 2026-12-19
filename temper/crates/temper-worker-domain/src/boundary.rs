@@ -3,8 +3,7 @@
 //!
 //! Five peers are behind it, and each record names which by its variant:
 //!
-//! - The engine, over jig's worker link (jig's `domain/hosts/hub.md`, 1;
-//!   jig's `protocol/channel/worker-link.md`, section 1), which dials, redials, keeps the
+//! - The engine, over jig's worker link, which dials, redials, keeps the
 //!   grace and the relays across channels, and tells the domain what it
 //!   notices: a channel [`Event::Ready`], [`Event::Lost`], the grace passed
 //!   ([`Event::GracePassed`]), a turn to send again ([`Event::Resend`]), a
@@ -17,7 +16,7 @@
 //!   engine acknowledges it, and the root sends them again right after every
 //!   hello. A refusal goes once, and holds no slot.
 //! - The protocol layer's routing, which decodes and encodes smith's
-//!   payloads by hand-out (jig's `domain/hosts/hub.md`, 8), keeping no state:
+//!   payloads by hand-out, keeping no state:
 //!   a [`Request::Decode`] is answered by one [`Event::Decoded`] and a
 //!   [`Request::Encode`] by one [`Event::Encoded`], each in the order it went
 //!   out; a [`Request::Fact`] by one [`Event::Activity`], best effort, as
@@ -143,8 +142,7 @@ pub enum Event {
         outcome: jig_domain_link::ListOutcome,
     },
     /// From the engine: an assignment, jig's record, with temper's workspace
-    /// items with their per-repository saved-work branches (jig's `protocol/channel/owners.md`,
-    /// 1.2). The record's workspace, if it has one, names the workstream the
+    /// items with their per-repository saved-work branches. The record's workspace, if it has one, names the workstream the
     /// checkout is keyed by; the root names the items to the hub itself.
     Assign {
         assignment: host::Assignment,
@@ -209,7 +207,7 @@ pub enum Event {
     Process(Box<agent::process::Event>),
     /// A piece of a run's live content from its agent's channel, named by
     /// the agent's token: progress for its watchdog, and the hub's to send
-    /// up (jig's `domain/hosts/hub.md`, 5).
+    /// up.
     Live {
         agent: Token,
         piece: host::Piece,
@@ -342,7 +340,7 @@ pub enum Request {
         cookie: u64,
         bytes: Box<[u8]>,
     },
-    /// Read an endpoint without taking a run slot or workspace (jig's domain/hosts/README.md, 5.1).
+    /// Read an endpoint without taking a run slot or workspace.
     ReadUsage {
         read: u64,
         source: SourceName,
@@ -356,7 +354,7 @@ pub enum Request {
     CancelRead {
         read: u64,
     },
-    /// Run one bounded program sign-in/sign-out command below the root (jig's domain/hosts/README.md, 5.1).
+    /// Run one bounded program sign-in/sign-out command below the root.
     Source {
         owner: Token,
         name: SourceName,

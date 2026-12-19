@@ -1,4 +1,4 @@
-//! Transcript frames, queued commits and durable places (protocol/store/transcripts.md).
+//! Transcript frames, queued commits and durable places.
 pub(crate) mod cut;
 pub(crate) mod drop;
 pub mod frame;

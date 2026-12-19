@@ -1,4 +1,4 @@
-//! A host `message` defers the question its caller holds (jig/docs/design/domain/tasks/deferrals.md, 3).
+//! A host `message` defers the question its caller holds.
 use super::{goal_questions, *};
 use jig_domain_core::{
     Bound, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject,

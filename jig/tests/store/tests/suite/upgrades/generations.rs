@@ -63,7 +63,7 @@ fn clean_first_start(world: &mut World) {
 
 #[test]
 fn first_start_is_empty_and_durable() {
-    // protocol/store/README.md 2: The first start makes generation 1's manifest; the maps are empty until the root's first commit.
+    // The first start makes generation 1's manifest; the maps are empty until the root's first commit.
     let mut world = World::unopened(802);
     assert_eq!(world.open_switched(), Some(0));
     clean_first_start(&mut world);
@@ -78,7 +78,7 @@ fn first_start_is_empty_and_durable() {
 
 #[test]
 fn largest_generation_fits_the_active_limit() {
-    // protocol/store/opening.md 1.2: active loads up to 21 bytes of decimal digits and a newline.
+    // Active loads up to 21 bytes of decimal digits and a newline.
     let mut world = active_generation(u64::MAX);
     assert_eq!(world.open_switched(), Some(0));
     assert_eq!(world.active(), b"18446744073709551615\n");
@@ -115,7 +115,7 @@ fn strays_gone(world: &mut World) {
 
 #[test]
 fn recursive_cleanup_restarts_directory_pages() {
-    // protocol/store/opening.md 1.5: List each directory from its first page until empty, then remove it deepest first.
+    // List each directory from its first page until empty, then remove it deepest first.
     let mut world = stray_fixture();
     for number in 0..160 {
         world.lay(&[file(&format!("generations/4/deep/file-{number:03}"), b"partial")]);

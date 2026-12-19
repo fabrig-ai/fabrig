@@ -1,4 +1,4 @@
-//! Channel-wide safety and liveness (protocol/channel/testing.md, 1).
+//! Channel-wide safety and liveness.
 use crate::{
     processes::Proc,
     world::{Store, answer_parties, answer_store, check_diagnostics, terminal, worker_wire},

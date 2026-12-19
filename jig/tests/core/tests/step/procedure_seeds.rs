@@ -1,4 +1,4 @@
-//! Deployment procedures spend at the effect (jig/docs/design/domain/authority.md, 6, and jig/docs/design/domain/authority-budgets.md, 1).
+//! Deployment procedures spend at the effect.
 use crate::first_support::{effect_kind, open_first, with_effects};
 use core::effects::connector;
 use jig_core_world::fixtures::{CONNECTOR, PROJECT};

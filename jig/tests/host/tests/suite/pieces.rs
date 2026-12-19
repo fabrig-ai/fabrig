@@ -1,4 +1,4 @@
-//! Live pieces through the existing scripted agent and engine peers (domain/hosts/hub.md, 5, and domain/hosts/README.md, 9).
+//! Live pieces through the existing scripted agent and engine peers.
 use jig_domain_host::{FromAgent, LinkUp, LiveAsk, LiveKind, Piece};
 use jig_domain_link::Phase;
 use jig_host_world::turn_world::World;
@@ -25,7 +25,7 @@ fn pieces(world: &World) -> Vec<(Token, Token, Piece)> {
         .filter_map(|record| match record {
             LinkUp::Piece { run, attempt, piece } => Some((*run, *attempt, piece.clone())),
             LinkUp::ListRead { .. }
-            // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+            // A paused worker leaves placement too.
             | LinkUp::Guides { .. }
             | LinkUp::Paused { .. }
             | LinkUp::UsageRead { .. }

@@ -1,4 +1,4 @@
-//! The two opening purposes (protocol/channel/figures.md, 7).
+//! The two opening purposes.
 use jig_engine_workers_world::{World, fixtures as f};
 use jig_protocol_engine_workers::{Event, Loss, Request};
 use jig_protocol_worker_wire as w;
@@ -112,7 +112,7 @@ fn figures_take_no_place_and_replace_no_live_link() {
     assert_eq!(world.root().len(), root_count, "no hello or lost channel reaches the fleet");
     assert!(world.openings()[openings..].iter().all(|r| matches!(r, Request::FiguresTaken { .. })));
 }
-// A derived engine room and a worker's different stock room (figures.md, 3).
+// A derived engine room and a worker's different stock room.
 const ENGINE_ROOM: u32 = 1_048_576;
 const WORKER_ROOM: u32 = ENGINE_ROOM + 4096;
 

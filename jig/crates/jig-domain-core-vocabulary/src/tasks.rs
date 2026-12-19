@@ -1,4 +1,4 @@
-//! The tasks child's values at the engine boundary (jig/docs/design/domain/engine/README.md, 3).
+//! The tasks child's values at the engine boundary.
 
 pub use jig_domain_tasks::{
     ANSWER_NOTICE_BYTES, AccountWhy, Active, ActivityLine, Added, AddressChange, AgentPart, Amendment,

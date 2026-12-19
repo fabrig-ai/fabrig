@@ -303,7 +303,7 @@ impl Domain {
         tasks
     }
 
-    /// The first required restored link whose target is absent (jig/docs/design/domain/engine/restart.md).
+    /// The first required restored link whose target is absent.
     #[must_use]
     pub fn missing_link(&self, tasks: &skein_lib::Set<u64>) -> Option<MissingLink> {
         if self.restore_fit_failure().is_some() {

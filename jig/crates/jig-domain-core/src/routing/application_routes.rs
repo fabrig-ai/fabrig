@@ -1,6 +1,5 @@
-//! Connector-owned keyed requests and their synchronous party parts
-//! (`domain/connectors-facts.md`, section 1.5; `domain/model.md`, section 5).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Connector-owned keyed requests and their synchronous party parts.
+//! Closed at once.
 
 use crate::engine::{Peer, Request};
 use crate::{
@@ -21,7 +20,7 @@ use skein_lib::{Env, Map, Queue, Token};
 
 type Keys = Map<(u64, [u8; 16]), [u8; 32]>;
 
-/// The application's keyed requests (jig/docs/design/domain/engine/state.md, 2).
+/// The application's keyed requests.
 #[derive(Hash, Debug)]
 pub(crate) struct Application {
     keys: Map<u16, Keys>,

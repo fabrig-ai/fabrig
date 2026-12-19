@@ -1,5 +1,4 @@
-//! The engine routes one decision through the core and its ports
-//! (`jig/docs/design/domain/engine/vocabulary.md`, 2).
+//! The engine routes one decision through the core and its ports.
 
 pub use jig_domain_core_vocabulary::engine::*;
 

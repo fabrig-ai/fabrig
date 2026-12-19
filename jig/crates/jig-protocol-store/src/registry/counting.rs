@@ -1,4 +1,4 @@
-//! Test-only per-planning tally (jig/docs/design/protocol/store/layouts.md, 7).
+//! Test-only per-planning tally.
 #![expect(clippy::disallowed_types, reason = "the test tally isolates each test thread")]
 use super::Digest;
 use alloc::collections::BTreeMap;

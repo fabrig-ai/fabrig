@@ -1,4 +1,4 @@
-//! Funding and resource values shared by tasks rows (protocol/store/records.md, 1).
+//! Funding and resource values shared by tasks rows.
 use super::Context;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;
@@ -319,7 +319,7 @@ pub fn read_authority(value: wire::Authority, limits: &wire::Limits) -> Result<d
     check_authority(&value, limits)?;
     Ok(value)
 }
-/// Translate an agent task's LLM choice, if any (domain/tasks/README.md, section 3).
+/// Translate an agent task's LLM choice, if any.
 pub(super) fn llm(source: Option<&domain::LlmChoice>) -> Result<Option<wire::LlmChoice>, wire::Problem> {
     match source {
         Some(value) => Ok(Some(mapped::llm_choice_to_record(value)?)),

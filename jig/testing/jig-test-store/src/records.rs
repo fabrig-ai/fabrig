@@ -1,4 +1,4 @@
-//! Total translations of the test connector records (protocol/store/README.md, 7).
+//! Total translations of the test connector records.
 use crate::{Undecodable, v2 as w};
 use alloc::boxed::Box;
 use jig_test_connector as d;

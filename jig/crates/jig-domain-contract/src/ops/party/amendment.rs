@@ -1,4 +1,4 @@
-//! Party amendments and authority values (jig/docs/design/domain/people/acts.md, 1).
+//! Party amendments and authority values.
 
 use super::{LlmChoice, Models, PersonAddress};
 use alloc::boxed::Box;
@@ -17,7 +17,7 @@ pub struct Amendment {
     pub wake: Option<WakePolicy>,
     pub dependencies: Option<Box<[u64]>>,
     pub authority: Option<Authority>,
-    /// Replace the agent task's LLM choice from its next run (jig/docs/design/domain/tasks/README.md, 3).
+    /// Replace the agent task's LLM choice from its next run.
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
     pub cadence: Option<crate::ops::Cadence>,
@@ -79,7 +79,7 @@ pub enum WakeRule {
         count: u32,
         age: Duration,
     },
-    /// At most once in `span` from the task's last run's start (jig/docs/design/domain/tasks/messages.md, 3).
+    /// At most once in `span` from the task's last run's start.
     Paced {
         span: Duration,
     },

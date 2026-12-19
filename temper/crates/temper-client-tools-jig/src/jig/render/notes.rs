@@ -1,4 +1,4 @@
-//! Whole scoped notes (jig/docs/design/client/domain/contract/reads.md, 1).
+//! Whole scoped notes.
 use super::{Limits, Parts, Printed, Text, lists};
 use crate::jig::call::Call;
 use alloc::boxed::Box;

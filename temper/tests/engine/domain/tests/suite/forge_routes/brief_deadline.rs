@@ -1,5 +1,5 @@
 //! Slow forge sections still start runs (temper/docs/design/domain/forge/change/repairs.md,
-//! “A forge section is sized by its cutoff”; jig/docs/design/domain/engine/briefs.md, 1).
+//! “A forge section is sized by its cutoff”).
 use super::*;
 
 const STEPS: u32 = 600; // Usual 100 ms ticks cover discovery and the shipped 30 s brief.

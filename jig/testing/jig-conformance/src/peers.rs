@@ -1,4 +1,4 @@
-//! Scripted peers played at the engine's ports (`jig/docs/design/domain/testing.md`, 5.1).
+//! Scripted peers played at the engine's ports.
 use crate::core::{self, Observer};
 use crate::referee::{Observed, Promise, Violation};
 use engine::engine::{application, host, party as port};

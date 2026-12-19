@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_tasks::{RunContext, Word};
 use skein_lib::{List, Map};
 
-/// Live preparations and due tasks (`jig/docs/design/domain/engine/state.md`, section 2).
+/// Live preparations and due tasks.
 #[derive(Hash, Debug)]
 pub(crate) struct Preparation {
     contexts: Map<u64, Box<RunContext>>,
@@ -19,7 +19,7 @@ pub(crate) struct Preparation {
     due: Map<u64, bool>,
 }
 
-/// One task's wait for notes (`jig/docs/design/domain/engine/briefs.md`, section 2.2).
+/// One task's wait for notes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum NoteBrief {
     Operation,

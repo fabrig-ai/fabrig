@@ -1,5 +1,4 @@
-//! Fleet and account outputs translated for the root, with sibling continuations
-//! (`domain/engine/vocabulary.md`, section 1.4).
+//! Fleet and account outputs translated for the root, with sibling continuations.
 
 use crate::engine::hosts::HostWork;
 use crate::engine::{
@@ -43,8 +42,7 @@ pub(crate) fn append_tasks(core: &mut Core, env: &Env<Limits>, event: tasks::Eve
 }
 
 /// The release's withdrawals keep their records in its decision. A run's activation or
-/// relay is the start's to make from those records, after the durable Wires
-/// (jig/docs/design/domain/engine/settings-store.md, 1).
+/// relay is the start's to make from those records, after the durable Wires.
 fn release_outputs(mut child: Queue<tasks::Request>) -> Queue<tasks::Request> {
     let mut out = Queue::uncapped();
     for _ in 0..child.len() {
@@ -635,7 +633,7 @@ pub(crate) fn tag_account(
                 );
             }
             // The accounts' component starts a party's sign-in and revokes a signed-out
-            // record (accounts.md, 3.3 and section 5), as it grants and releases.
+            // record, as it grants and releases.
             request @ (accounts::Request::Component(_) | accounts::Request::Signing(_) | accounts::Request::Closed) => {
                 if let accounts::Request::Signing(
                     accounts::Signing::Return { source } | accounts::Signing::Forget { source },
@@ -647,7 +645,7 @@ pub(crate) fn tag_account(
                 }
                 out.push(Output::Port(Request::Now(Peer::Account(request))));
             }
-            // The accounts family (protocol/store/keys.md, 1.4 item 9) keeps each record in the
+            // The accounts family keeps each record in the
             // decision that changes it.
             accounts::Request::Save { record } => {
                 out.push(Output::Port(Request::Write(Write::Save(Record::Accounts(record)))));

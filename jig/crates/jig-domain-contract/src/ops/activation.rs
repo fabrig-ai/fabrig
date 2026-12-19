@@ -12,7 +12,7 @@ use alloc::boxed::Box;
 use skein_lib::{Duration, Wall};
 
 /// Stable call identity supplied by a run and scoped by the root's task and
-/// claim (domain/engine/decisions.md, section 1.4, and domain/engine/executors-tools.md, section 1).
+/// claim.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct CallKey {
     pub task: u64,
@@ -24,7 +24,7 @@ pub struct CallKey {
 }
 
 /// A value a client's request carried, kept in the secrets' store before
-/// the core sees the request (`protocol/client/README.md`, section 3): the core
+/// the core sees the request: the core
 /// gets its number and digest, never the value.
 #[derive(Clone, Copy, Hash, Debug, PartialEq, Eq)]
 pub struct Carried {
@@ -53,8 +53,7 @@ pub enum EscalationHolder {
     },
 }
 
-/// The task or person that decided an escalation while its task remains held
-/// (domain/tasks/proposals.md, "An escalation's decider has its kind").
+/// The task or person that decided an escalation while its task remains held.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EscalationDecider {
     /// The live ancestor task that decided.
@@ -77,8 +76,7 @@ pub enum Scope {
     Project,
 }
 
-/// Why a run runs, and the reasons a charter's part is for: one bit each
-/// (jig/docs/design/domain/tasks/messages.md, 6; jig/docs/design/protocol/store/records.md).
+/// Why a run runs, and the reasons a charter's part is for: one bit each.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Reasons(pub u32);
 
@@ -197,16 +195,15 @@ pub enum Payer {
     Project(u32),
 }
 
-/// Owned task facts as read by the decision that makes the snapshot. Not stored or sent
-/// (jig/docs/design/domain/engine/peers.md, 5.2).
+/// Owned task facts as read by the decision that makes the snapshot. Not stored or sent.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent task facts, not alternatives of a single state")]
 pub struct RunContext {
-    /// A standing task's wake, rather than a retry or continuation (standing.md, 5.1).
+    /// A standing task's wake, rather than a retry or continuation.
     pub session_wake: bool,
     /// Kinds waking it, excluding entries and words that are always offered.
     pub session_kinds: Reasons,
-    /// Why this run runs (jig/docs/design/domain/tasks/messages.md, 6).
+    /// Why this run runs.
     pub reasons: Reasons,
     pub ended_by: EndedBy,
     pub flags: Flags,
@@ -262,10 +259,9 @@ pub struct RunContext {
     /// `pending`.
     pub dependencies: Box<[u64]>,
     /// The dependencies an amendment added, with when and by whom, for the brief's account of
-    /// what the task waited for (domain/engine/briefs.md, section 1).
+    /// what the task waited for.
     pub added: Box<[Added]>,
-    /// Pending dependencies keeping the task, the oldest first; a procedure steps knowing them
-    /// (domain/tasks/lifecycle-endings.md, 1; domain/connectors-procedures.md, 1.1).
+    /// Pending dependencies keeping the task, the oldest first; a procedure steps knowing them.
     pub pending: Box<[u64]>,
     /// Resources whose next activation resumes saved state.
     pub saved: Box<[SavedResource]>,
@@ -307,7 +303,7 @@ pub struct RunContext {
     pub subscriptions: Box<[Subscription]>,
 }
 
-/// A work root named by a procedure context (jig/docs/design/domain/engine/peers.md, 5.2).
+/// A work root named by a procedure context.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WorkRootContext {
     pub task: u64,
@@ -329,7 +325,7 @@ pub struct AncestorContext {
     pub flags: Flags,
 }
 
-/// The live-task count a procedure batch waits for (domain/connectors-procedures.md, 1.2).
+/// The live-task count a procedure batch waits for.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LiveRoom {
     Deployment,
@@ -395,7 +391,7 @@ pub enum DueReason {
     Changed,
 }
 
-/// A dependency an amendment added to a live task (domain/tasks/changes.md).
+/// A dependency an amendment added to a live task.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Added {
     pub task: u64,
@@ -418,7 +414,7 @@ pub struct DelegateState {
     pub gathering_delegates: Box<[DelegateLine]>,
 }
 
-/// The facts one plan line names (jig/docs/design/domain/engine/briefs.md, 1).
+/// The facts one plan line names.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct DelegateLine {
     pub task: u64,
@@ -461,7 +457,7 @@ impl DelegateLine {
 }
 
 /// Revisions of the individual things a party decides, independent of history,
-/// spend and executor progress (client/domain/contract/documents.md, section 2).
+/// spend and executor progress.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Revisions {
     /// Moves when a hold begins or its reason changes, never when it passes up.
@@ -535,7 +531,7 @@ pub enum RetryNotice {
 }
 
 /// Task's per-class failure counters, updated with saturation; counts describe history rather
-/// than a retry permission. (domain/tasks/lifecycle-holds.md, section 1).
+/// than a retry permission.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Tries {
     pub transient: u32,
@@ -570,7 +566,7 @@ impl Tries {
     }
 }
 
-/// Lifetime ended descendants' outcomes, saturating (domain/tasks/README.md, section 3).
+/// Lifetime ended descendants' outcomes, saturating.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Endings {
     pub done: u32,

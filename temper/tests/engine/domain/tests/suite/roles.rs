@@ -1,6 +1,5 @@
 //! Authenticated Owner/Policy role administration, atomic live reroute, keyed
-//! races and specific independent-evidence negatives
-//! (jig's domain/people/acts.md, section 1).
+//! races and specific independent-evidence negatives.
 
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;

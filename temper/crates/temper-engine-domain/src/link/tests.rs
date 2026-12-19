@@ -118,8 +118,7 @@ fn review_model(kind: host::ModelFailureKind, evidence: host::ModelEvidence) -> 
     }
 }
 
-// A busy job offer needs the same items on the next host
-// (jig's `domain/engine/executors.md`, 5).
+// A busy job offer needs the same items on the next host.
 #[test]
 fn every_offer_of_a_job_attempt_carries_its_items_until_it_answers() {
     let (mut domain, env, task) = review_root();

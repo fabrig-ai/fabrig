@@ -1,4 +1,4 @@
-//! Stock creation offers fit their receivers (jig/docs/design/client/domain/contract/documents.md, 3).
+//! Stock creation offers fit their receivers.
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core::test_access;
 use jig_domain_core::{

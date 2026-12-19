@@ -1,4 +1,4 @@
-//! History routing at the byte commit edge (protocol/store/logs.md, 3).
+//! History routing at the byte commit edge.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_macros,

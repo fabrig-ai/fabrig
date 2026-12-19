@@ -1,10 +1,10 @@
-//! Job output held for the engine (jig/docs/design/protocol/channel/output.md, 3–4).
+//! Job output held for the engine.
 
 use crate::{Hub, LinkUp, Request, ToJob};
 use jig_domain_link::{Output, OutputPart};
 use skein_lib::{Queue, Token, length};
 
-// protocol/channel/output.md, 4: a largest end needs 67 bytes with its frame header.
+// A largest end needs 67 bytes with its frame header.
 const OVERHEAD: u64 = 67;
 const RUN_BYTES: u64 = 8;
 const LABEL_BYTES: usize = 256;

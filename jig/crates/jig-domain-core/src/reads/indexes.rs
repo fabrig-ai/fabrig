@@ -1,4 +1,4 @@
-//! Core-owned task indexes, saved in the owner's decision (protocol/store/loads.md 4).
+//! Core-owned task indexes, saved in the owner's decision.
 use crate::engine::Request;
 use crate::{Core, Output, Record, Write};
 use jig_domain_tasks as tasks;

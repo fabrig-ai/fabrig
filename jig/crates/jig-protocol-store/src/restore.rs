@@ -1,4 +1,4 @@
-//! Restart pages, including the inbox census joins (protocol/store/loads.md, 2).
+//! Restart pages, including the inbox census joins.
 mod diagnostic;
 pub use diagnostic::{
     Arithmetic, Cause, DecodeFailure, Failure, HistoryFailure, JoinFailure, OpenFailure, RangeFailure, RowSite,
@@ -40,7 +40,7 @@ pub(crate) fn restore(
     }
 }
 
-/// Restore completes people's inventory before arming its sweep (protocol/store/secrets.md).
+/// Restore completes people's inventory before arming its sweep.
 fn finish(
     store: &mut Store,
     env: &Env<Limits>,

@@ -1,4 +1,4 @@
-//! A resumed start fitted to its room (jig/docs/design/protocol/channel/testing.md, 1).
+//! A resumed start fitted to its room.
 use super::fixtures::{self, SIZES_LARGE, SIZES_ONE_SLOT, repeated};
 use crate::fit::{Fitted, cut_words, fit};
 use crate::v22::Record;
@@ -191,8 +191,7 @@ fn a_resumed_start_is_fitted_to_its_room() {
 
 #[test]
 fn the_smallest_resumed_start_is_measured() {
-    // Stock core call records, call name, wire tool ceiling and answer bytes
-    // (jig/docs/design/protocol/channel/README.md, 10).
+    // Stock core call records, call name, wire tool ceiling and answer bytes.
     for (count, name, tool, answer, expected) in [(32, 64, 64, 69_632, 6821), (128, 64, 64, 135_168, 27_205)] {
         let limits = sizes::limits(&sizes::Sizes {
             answered: count,

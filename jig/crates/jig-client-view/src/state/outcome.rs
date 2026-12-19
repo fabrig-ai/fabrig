@@ -1,4 +1,4 @@
-//! Routing facts from retained outcomes (client/domain/contract/answers.md, 1).
+//! Routing facts from retained outcomes.
 //! Classification never rewrites the whole durable answer or joins missing facts.
 use jig_client::contract::{DocumentOutcome, Made, Outcome};
 

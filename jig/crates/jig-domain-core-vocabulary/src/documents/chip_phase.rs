@@ -1,4 +1,4 @@
-//! Nonrecursive chip facts (`client/domain/objects.md`, 3 and 5). Durable
+//! Nonrecursive chip facts. Durable
 //! lifecycle clocks remain distinct from best-effort engine receipt clocks.
 
 pub use jig_domain_contract::parts::{ChipDetails, ChipObservation, ChipWork};
@@ -81,7 +81,7 @@ pub fn from_row(
     })
 }
 
-/// Facts no longer kept have their row-only empty values (protocol/store/retention.md, 7).
+/// Facts no longer kept have their row-only empty values.
 pub fn from_summary(limits: &Limits, summary: &tasks::TaskSummary) -> ChipDetails {
     ChipDetails {
         dependencies: List::with_capacity(0),

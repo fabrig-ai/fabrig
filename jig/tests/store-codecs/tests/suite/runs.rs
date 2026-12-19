@@ -1,4 +1,4 @@
-//! Main endpoint proofs and their registered default (protocol/store/layouts.md, 6).
+//! Main endpoint proofs and their registered default.
 use jig_domain_core as core;
 use jig_protocol_store::{
     codec,

@@ -1,4 +1,4 @@
-//! Same-step child pages under both bounds (protocol/store/loads.md, 1, and protocol/store/README.md, 7).
+//! Same-step child pages under both bounds.
 use crate::{Cursor, Event, Load, Phase, Row, Store, intervals, pages};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{Record, engine::store};

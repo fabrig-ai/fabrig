@@ -1,4 +1,4 @@
-//! Jig's owner set (jig/docs/design/protocol/store/opening-owners.md, 1).
+//! Jig's owner set.
 use jig_protocol_store::{KeptFamily, KeptMap, OwnerSet};
 
 /// The component, core, children and secrets; Moved is held inside Carried.

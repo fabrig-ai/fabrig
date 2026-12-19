@@ -1,4 +1,4 @@
-//! Hosted run lifecycle (domain/hosts/hub.md). An accepted run prepares a
+//! Hosted run lifecycle. An accepted run prepares a
 //! workspace, starts its agent, then serves calls and turns until it stops.
 //! The host waits for agent exit and each in-flight delivery before saving,
 //! releasing, and answering. The same tail follows cancellation or a fault.
@@ -36,7 +36,7 @@ pub(crate) struct Hosted {
     contract: Option<u16>,
     grants: Box<[Grant]>,
     refreshed: bool,
-    /// A live run asked to stop at its turn's end (domain/hosts/hub.md, 7).
+    /// A live run asked to stop at its turn's end.
     drained: bool,
     tell_parts: bool,
     refusals: crate::refusals::Refusals,
@@ -669,7 +669,7 @@ fn called_named(domain: &mut Hub, env: &Env<Limits>, owner: Token, call: CallNam
     conclude(domain, id, out);
 }
 
-/// The hello's report makes every held relay one the link may have carried (hub.md, 6).
+/// The hello's report makes every held relay one the link may have carried.
 pub(crate) fn carried(domain: &mut Hub) {
     for (_, entry) in &domain.hosted {
         for id in &entry.relays {
@@ -1408,7 +1408,7 @@ fn phase(state: &State) -> Phase {
     }
 }
 
-/// Tell agents whether the engine link can renew their grants (hub.md, 6).
+/// Tell agents whether the engine link can renew their grants.
 pub(crate) fn renewals(domain: &Hub, held: bool, out: &mut Queue<Request>) {
     for (_, entry) in &domain.hosted {
         match entry.state {
@@ -1476,7 +1476,7 @@ fn refused(assignment: &RunAssignment, refusal: Refusal, _runtime: &Runtime, out
     refuse(assignment, refusal, out);
 }
 
-/// Parts share the turns' room and telling order (domain/hosts/hub.md, 4).
+/// Parts share the turns' room and telling order.
 pub(crate) fn parted(
     domain: &mut Hub,
     env: &Env<Limits>,

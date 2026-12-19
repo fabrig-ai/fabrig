@@ -1,5 +1,4 @@
-//! The set stamped at task creation, and the live agents that hold it
-//! (jig/docs/design/domain/engine/project-charters.md, 3 and 4).
+//! The set stamped at task creation, and the live agents that hold it.
 
 use crate::domain::{record, task_mut};
 use crate::{CharterRef, Domain, EndedBy, Executor, Request, SessionEnd, Stored, TaskRecord};

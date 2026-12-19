@@ -1,4 +1,4 @@
-//! Party words are UTF-8 at request admission (client/domain/contract/documents.md, 3).
+//! Party words are UTF-8 at request admission.
 use crate::{EscalationDecision, NoteChange, PersonResult, ProposalDecision};
 use jig_domain_contract::ops::{Amending, Batch, Op, Proposed};
 use skein_lib::bytes::is_utf8;

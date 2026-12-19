@@ -62,7 +62,7 @@ fn refresh_capacity(limits: &Limits) -> Option<u32> {
         .checked_add(crate::incidents::capacity(limits)?)
 }
 
-/// Configured connector vocabulary (jig/docs/design/examples.md, 3–6).
+/// Configured connector vocabulary.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Vocabulary {
     pub environment_parameter: u32,

@@ -1,4 +1,4 @@
-//! Held loads serialize marks over one ended conversation (domain/people/README.md, 5).
+//! Held loads serialize marks over one ended conversation.
 use crate::{Core, Limits, Output, routing::Work};
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, Token};

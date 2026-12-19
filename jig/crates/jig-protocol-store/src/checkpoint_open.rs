@@ -1,4 +1,4 @@
-//! A checkpoint-only open drains its owned file handles on Close (checkpoints.md, 5).
+//! A checkpoint-only open drains its owned file handles on Close.
 use crate::{Below, Event, Io, Root, Store, file_handles::Owned};
 use skein_lib::{Queue, Token};
 

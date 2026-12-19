@@ -1,5 +1,5 @@
 //! Volatile party inbox projections from the task child's durable rows.
-//! The core routes these sibling facts on save and restore (domain/engine/vocabulary.md, 1.4).
+//! The core routes these sibling facts on save and restore.
 
 pub use jig_domain_core_vocabulary::inbox::*;
 
@@ -15,7 +15,7 @@ use skein_lib::{List, Map, Queue};
 
 use crate::{Core, Limits};
 
-/// The inbox's live projections and restart census (jig/docs/design/domain/engine/state.md, 2).
+/// The inbox's live projections and restart census.
 #[derive(Hash, Debug)]
 pub(crate) struct Inbox {
     question_activity: Map<(u64, u64), tasks::ActivityLine>,
@@ -784,7 +784,7 @@ fn matches_ended(phase: &tasks::Phase) -> bool {
 }
 
 impl Core {
-    /// Projects on a reader's settings row (jig/docs/design/domain/engine/settings-proposals.md, 1).
+    /// Projects on a reader's settings row.
     pub(crate) fn settings_row_projects(&self, party: u64, key: (people::Proposer, u32)) -> List<u32> {
         let Some(proposal) = self.settings.proposals().get(&key) else { return List::with_capacity(0) };
         let mut projects = proposal.projects();

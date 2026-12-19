@@ -1,5 +1,5 @@
 //! The core's held outputs, each released after its decision commits
-//! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
+//! (`testing/jig-test-domain/src/routes.rs`).
 use super::{Decision, Delivery, Domain, Env, Limits, emit};
 use alloc::boxed::Box;
 use jig_domain_core::engine::party;

@@ -1,5 +1,4 @@
-//! Judge output against the live claim; settle it with that claim's proof
-//! (jig/docs/design/protocol/channel/output.md, 5).
+//! Judge output against the live claim; settle it with that claim's proof.
 use crate::engine::{Request, hosts::HostWork};
 use crate::{Core, CoreRecord, Output, OutputProof, OutputRecord, Record, Write};
 use jig_domain_link::{self as wire, OutputPart};

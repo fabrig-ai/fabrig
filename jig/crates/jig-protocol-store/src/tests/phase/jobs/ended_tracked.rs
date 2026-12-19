@@ -1,4 +1,4 @@
-//! A tracked-index backfill indexes summaries, then removes forgotten tasks (jig/docs/design/protocol/store/jobs.md, 3).
+//! A tracked-index backfill indexes summaries, then removes forgotten tasks.
 use super::{ended_work::commit, page as job_page, *};
 use jig_domain_core_vocabulary::{Record, people, tasks};
 use skein_lib::Wall;

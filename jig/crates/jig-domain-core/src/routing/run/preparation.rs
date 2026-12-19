@@ -1,5 +1,5 @@
 //! Run admission, briefs and workspace preparation across the task, brief,
-//! notes and account children (`domain/engine/vocabulary.md`, section 1.4, and `domain/engine/executors-transcripts.md`, section 1).
+//! notes and account children.
 
 use super::briefs::{OptionalSelection, OptionalWrites};
 use crate::engine::application;
@@ -96,7 +96,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
             },
         );
     }
-    // A task's earlier tries do not close this window (jig/docs/design/domain/engine/executors-transcripts.md, 1).
+    // A task's earlier tries do not close this window.
     let moved =
         transcript.moved || window_moved(core, task, &allowance.choice.accounts, &allowance.choice.policy.model);
     let mut resume = !moved
@@ -143,7 +143,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
             resume = false;
         }
     }
-    // Keep the verdict before replacing the proof and consuming its window (domain/engine/executors-transcripts.md, 1).
+    // Keep the verdict before replacing the proof and consuming its window.
     let earlier_window = transcript.window.is_some()
         || match core.runs.proof(task) {
             Some(proof) => proof.window.is_some(),
@@ -677,7 +677,7 @@ pub(crate) fn plan_brief(
     super::briefs::plan(core, env, work, task, wanted)
 }
 
-/// A saved window resumes only on its main model's endpoint (jig/docs/design/domain/engine/executors-transcripts.md, 1).
+/// A saved window resumes only on its main model's endpoint.
 fn window_moved(core: &Core, task: u64, accounts: &[authority::AccountBinding], main: &crate::Model) -> bool {
     let Some(proof) = core.runs.proof(task) else { return false };
     if proof.window.is_none() {
@@ -865,7 +865,7 @@ pub(crate) fn clear_failed_preparation(core: &mut Core, task: u64, out: &mut Que
     core.discard_transcript(task);
 }
 
-/// One classification and log route for every brief failure (domain/engine/briefs.md, 1.1).
+/// One classification and log route for every brief failure.
 pub(crate) fn preparation_failure(task: u64, failure: brief::GatherFailure, out: &mut Queue<Output>) -> tasks::Event {
     let reason = failure.reason();
     let fate = failure.fate;
@@ -955,7 +955,7 @@ fn transcript_unread(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queu
         core.begin_transcript(task, previous_attempt, None);
         work.push(Work::StartBrief { task });
     } else if core.runs.take_transcript(task).is_some() {
-        // An unread open window counts once and closes in that decision (domain/engine/executors-transcripts.md, 1).
+        // An unread open window counts once and closes in that decision.
         core.runs.close_window(task);
         let mut out = route_preparation_failed(
             core,

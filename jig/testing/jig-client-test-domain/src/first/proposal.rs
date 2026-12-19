@@ -1,4 +1,4 @@
-//! The application's proposal confirmation and public client request (testing.md, 4).
+//! The application's proposal confirmation and public client request.
 use super::{Request, Side};
 use alloc::boxed::Box;
 use jig_client::{

@@ -1,4 +1,4 @@
-//! Finished task and tree watches reuse the bounded durable task load (client/domain/contract/watches.md, 1.2).
+//! Finished task and tree watches reuse the bounded durable task load.
 use crate::ended_groups::{Key, Marks};
 use crate::engine::store as engine_store;
 use crate::{
@@ -14,10 +14,10 @@ use skein_lib::{Deadlines, Duration, Env, Id, List, Map, Queue, Set, Slab, Time,
 
 use super::application_watch::TaskWatches;
 
-// Paced snapshots use the core's monotonic clock (jig/docs/design/domain/engine/views.md, 7).
+// Paced snapshots use the core's monotonic clock.
 const SUMMARY_PACE: Duration = Duration::from_secs(2);
 
-/// The core's watched subjects and last-reported facts (jig/docs/design/domain/engine/state.md, 2).
+/// The core's watched subjects and last-reported facts.
 #[derive(Hash, Debug)]
 pub(crate) struct Watches {
     /// Subjects owned by the parent; the child echoes each watch token.
@@ -307,7 +307,7 @@ impl Watches {
         true
     }
 
-    /// A rate changes only documents that carry its holder's account facts (domain/accounts-lists.md, 1).
+    /// A rate changes only documents that carry its holder's account facts.
     pub(crate) fn touch_account_rate(&mut self, holder: jig_domain_accounts::Holder) {
         for (name, watched) in &self.view_names {
             if watched.watchers == 0 {
@@ -582,7 +582,6 @@ fn tree(core: &Core, limits: &Limits, range: &Range, raw: &[Row], more: bool) ->
 }
 
 /// A watch's authenticated owner and concrete construction inputs.
-/// `client/domain/contract/watches.md`, sections 1.1 and 1.2.
 #[derive(Hash, Debug)]
 pub(crate) struct WatchBinding {
     /// The party whose document is constructed.

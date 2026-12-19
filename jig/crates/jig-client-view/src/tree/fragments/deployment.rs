@@ -1,4 +1,4 @@
-//! Deployment facts and bounded live diagnostics (pages.md, 7; view.md, 7).
+//! Deployment facts and bounded live diagnostics.
 //! Supplied clocks, loss counters and identities stay independent.
 pub(crate) mod accounts;
 pub(crate) mod hello;

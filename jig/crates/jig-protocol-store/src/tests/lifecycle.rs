@@ -1,4 +1,4 @@
-//! Attempt, hold and deployment defaults (domain/tasks/lifecycle.md, 12; jig/docs/design/domain/engine/waits.md, 7).
+//! Attempt, hold and deployment defaults.
 use super::fixtures;
 use crate::tasks_v13::Record as _;
 use crate::{codec::core as core_codec, codec::tasks, tasks_v13 as wire};

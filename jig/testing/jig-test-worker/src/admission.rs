@@ -1,5 +1,4 @@
-//! Worker admission and its dependency predicates (skein/docs/foundation/programming-model.md, 7.1–7.2;
-//! jig/docs/design/domain/hosts/README.md, 4).
+//! Worker admission and its dependency predicates (skein/docs/foundation/programming-model.md, 7.1–7.2).
 use crate::{Domain, Event};
 use jig_domain_host::LinkDown;
 use skein_lib::Token;
@@ -178,7 +177,7 @@ fn named_assignment(link: &LinkDown) -> Option<(Token, Token)> {
         | LinkDown::TurnKept { run, attempt, .. }
         | LinkDown::Acknowledge { run, attempt }
         | LinkDown::Grant { run, attempt, .. } => Some((*run, *attempt)),
-        // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
+        // Paused over the link.
         LinkDown::Pause { .. }
         | LinkDown::ReadUsage { .. }
         | LinkDown::ReadList { .. }

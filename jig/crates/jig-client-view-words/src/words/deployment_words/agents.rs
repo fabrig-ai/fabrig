@@ -1,4 +1,4 @@
-//! The agent capability that refused a hello (domain/engine/fleet.md).
+//! The agent capability that refused a hello.
 use skein_ui::phrases::HoleKind;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AgentPhrase {

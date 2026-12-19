@@ -1,4 +1,4 @@
-//! The engine's in-process parties' port (`jig/docs/design/domain/engine/peers.md`, 1).
+//! The engine's in-process parties' port.
 
 use super::Class;
 use crate::{Carrying, WatchRefusal, reads};
@@ -88,7 +88,7 @@ pub enum In {
     StreamDelivered {
         watcher: Token,
     },
-    /// An unsigned public read (jig/docs/design/protocol/client/public-reads.md).
+    /// An unsigned public read.
     PublicRead {
         reply: ReplyTo,
         read: crate::PublicRead,
@@ -155,16 +155,16 @@ pub enum Out {
     },
     /// An ended task's result is delivered to its person requester.
     Result { person: u64, task: u64, words: Box<[u8]> },
-    /// A task-derived need reached this party, released after its decision is durable
-    /// (domain/people/README.md, section 8). The application's use is its own.
+    /// A task-derived need reached this party, released after its decision is durable.
+    /// The application's use is its own.
     NeedArrived { party: u64, project: u32, project_name: Option<Box<str>>, task: u64, needs: u32 },
     /// A request's carried value went unused (refused, sent again, joined
     /// or stopped): the clients' component erases it, if its own decode
-    /// kept it, before the request's answer (`protocol/store/secrets.md`).
+    /// kept it, before the request's answer.
     CarriedUnused { number: u64 },
     /// End one source sign-out; None means the channel could not confirm it.
     SourceSignedOut { to: ReplyTo, channel: Token, name: SourceName, result: Option<SignOutResult> },
-    /// A public read's answer after durability (jig/docs/design/domain/people/public-reading.md, 10).
+    /// A public read's answer after durability.
     PublicRead { reply: ReplyTo, answer: crate::PublicAnswer },
     /// Assemble the connector-owned document prepared for this delivery in the same decision.
     ApplicationDelivery { watcher: Token, connector: u16, subject: Token },

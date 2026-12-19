@@ -1,11 +1,10 @@
-//! Opaque settled answers (domain/engine/executors-transcripts.md, 1, and domain/engine/executors-tools.md, 1;
-//! domain/hosts/README.md, 2). Protocol decoding and rendering remain with the root.
+//! Opaque settled answers. Protocol decoding and rendering remain with the root.
 
 use crate::{CallKey, Limits};
 use alloc::boxed::Box;
 use skein_lib::length::len_u64;
 
-/// The original host tool and answer; its name is its key's (protocol/store/records.md, 1).
+/// The original host tool and answer; its name is its key's.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct SettledCall {
     /// Core-issued order of this settled answer; the protocol supplies zero.
@@ -14,7 +13,7 @@ pub struct SettledCall {
     pub answer: SettledAnswer,
 }
 
-/// A settled answer and its original key, carried together on replay (protocol/store/records.md, 1).
+/// A settled answer and its original key, carried together on replay.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Settled {
     pub key: CallKey,

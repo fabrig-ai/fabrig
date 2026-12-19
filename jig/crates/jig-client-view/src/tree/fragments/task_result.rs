@@ -1,4 +1,4 @@
-//! Whole result documents and exact task endings stay distinct (pages.md, 5.2).
+//! Whole result documents and exact task endings stay distinct.
 use crate::{JigBindings, words::Words};
 use skein_ui::Builder;
 

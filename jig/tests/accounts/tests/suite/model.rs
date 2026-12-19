@@ -1,4 +1,4 @@
-//! Accounts as accounts.md, 3 has them: numbered, held, with sources each in its own state, and
+//! Accounts: numbered, held, with sources each in its own state, and
 //! kept by the store: each change saved in the step that makes it, and restored at the start.
 use jig_accounts_world::{
     ALICE, BOB, LIMITS, PROVIDER, World, account, commit, provider, providers, save, source, want,

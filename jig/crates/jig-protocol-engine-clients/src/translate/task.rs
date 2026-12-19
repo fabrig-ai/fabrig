@@ -1,4 +1,4 @@
-//! Whole owner facts encoded without clipping (protocol/client/wire.md, 1).
+//! Whole owner facts encoded without clipping.
 use super::{chips, owner, refusals};
 use super::{pieces, problem, w};
 use crate::generated::client as mapped;

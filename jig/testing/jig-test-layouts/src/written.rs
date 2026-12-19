@@ -1,5 +1,4 @@
-//! Shared written pass for the store job and wire tests (jig/docs/design/protocol/store/jobs.md, 6;
-//! jig/docs/design/protocol/channel/layouts.md, 8).
+//! Shared written pass for the store job and wire tests.
 
 use crate::layouts::{WRITTEN_NUMBER, WRITTEN_TEXT};
 use alloc::boxed::Box;

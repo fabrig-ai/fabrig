@@ -1,6 +1,6 @@
 //! Copy this entry-point shape. Every child hand-off belongs to the admitted
 //! decision, and its synchronous route finishes before the next entrance
-//! (domain/root.md, 3–4; skein's `programming-model.md`, 7.2).
+//! (skein's `programming-model.md`, 7.2).
 use crate::{Event, Limits, Output, Store, Timer, Write};
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
@@ -47,7 +47,7 @@ pub(crate) enum StartState {
 }
 
 /// Children, one journal, and opaque child-requested continuation bindings.
-/// No root-owned record is stored (domain/root.md, 2).
+/// No root-owned record is stored.
 #[derive(Debug)]
 #[expect(
     clippy::struct_excessive_bools,

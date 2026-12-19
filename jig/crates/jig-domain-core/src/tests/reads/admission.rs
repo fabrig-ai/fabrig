@@ -1,4 +1,4 @@
-//! Waiting reads at the engine's read lane (`jig/docs/design/domain/engine/decisions.md`, 1.3).
+//! Waiting reads at the engine's read lane.
 use crate::engine::{self, Admit, Engine, Event, Peer, Request, application, party, store};
 use crate::reads::{Answer, Read, Reader, Scope, Standing, Why};
 use crate::tests::{loads, watch_core};

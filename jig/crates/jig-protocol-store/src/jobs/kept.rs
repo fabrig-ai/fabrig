@@ -1,4 +1,4 @@
-//! Done rows are component records, kept by their own family (protocol/store/layouts.md, 3).
+//! Done rows are component records, kept by their own family.
 use crate::{Job, OpenRefusal, Owner, Store, keys, open, registry_v1};
 use alloc::boxed::Box;
 use skein_codec::Record as _;

@@ -1,5 +1,4 @@
-//! Exact, content-free room refusals (client/domain/pages.md, section 7;
-//! domain/tasks/README.md, section 6). Only the owner check which found no room
+//! Exact, content-free room refusals. Only the owner check which found no room
 //! attaches a cause. The bounded live history changes neither admission nor
 //! diagnostic draining, and retains no payload or reply right.
 pub use jig_domain_contract::ops::{Capacity, CapacityAction, CapacityCause};

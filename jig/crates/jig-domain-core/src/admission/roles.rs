@@ -1,5 +1,4 @@
-//! Core-owned role and funding admission for authenticated parties
-//! (domain/engine/README.md, section 3, and domain/engine/vocabulary.md, section 1.4).
+//! Core-owned role and funding admission for authenticated parties.
 
 use jig_domain_authority as authority;
 use jig_domain_people as people;
@@ -29,8 +28,7 @@ impl Core {
             return Err(people::Refusal::NotOffered);
         }
         let holding = role.expect("checked member");
-        // Project 0 has no policy; its person's task is the application's
-        // (jig/docs/design/domain/authority.md, 6.1).
+        // Project 0 has no policy; its person's task is the application's.
         if project == people::DEPLOYMENT {
             return Err(people::Refusal::Role { held: Some(holding) });
         }
@@ -341,7 +339,7 @@ impl Core {
     }
 }
 
-/// Project roles' precedence for placed holds (domain/tasks/lifecycle-holds.md, 2).
+/// Project roles' precedence for placed holds.
 pub(crate) const fn rank(role: people::Role) -> u8 {
     match role {
         people::Role::Owner => 3,

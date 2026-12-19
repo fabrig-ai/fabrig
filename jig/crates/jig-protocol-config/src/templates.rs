@@ -1,4 +1,4 @@
-//! Configured defaults for client shapes of work (jig/docs/design/protocol/configuration-templates.md, 1 and 3).
+//! Configured defaults for client shapes of work.
 use crate::{Limits, Path, Problems, What, check, read};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people::{Symbol, TemplateBudget, TemplateDeadline, TemplateExecutor};
@@ -393,8 +393,7 @@ fn priority(document: &Document, at: u32, path: &Path, problems: &mut Problems) 
     Ok(Some(value.ok_or(What::Bound)?))
 }
 
-/// A template's LLM choice leaves each unnamed member to its charter
-/// (protocol/configuration-templates.md, 1; domain/tasks/models.md, 1).
+/// A template's LLM choice leaves each unnamed member to its charter.
 fn choice(
     document: &Document,
     at: u32,
@@ -430,7 +429,7 @@ fn choice(
     Ok(Some(tasks::LlmChoice { account: None, main: first.main, subagents: first.subagents, later }))
 }
 
-/// Both choices name and resolve their models alike (protocol/configuration-templates.md, 1).
+/// Both choices name and resolve their models alike.
 fn choice_models(
     object: &mut read::Object,
     document: &Document,
@@ -474,8 +473,7 @@ fn choice_models(
     }
     Ok(tasks::LlmLater { main: main?, subagents: Some(subagents.into_boxed()) })
 }
-/// One model a template's choice names, with its effort and optional speed
-/// (jig/docs/design/protocol/configuration-templates.md, 1).
+/// One model a template's choice names, with its effort and optional speed.
 fn model_effort(
     document: &Document,
     at: u32,
@@ -562,7 +560,7 @@ fn model_speed(
     skein_lib::Name::from_checked(&name)
 }
 /// Refuse each model a template's choice names that its charter does not: its main model or one
-/// of its alternatives (protocol/configuration-engine.md, 1, and protocol/configuration-templates.md, 1).
+/// of its alternatives.
 fn charters_models(
     charter: &Charter,
     choice: &tasks::LlmChoice,

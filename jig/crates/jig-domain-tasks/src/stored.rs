@@ -1,5 +1,4 @@
-//! Load bounded live rows, refuse missing links, then rebuild derived state
-//! (jig/docs/design/domain/engine/restart.md; jig/docs/design/domain/tasks/README.md, 7).
+//! Load bounded live rows, refuse missing links, then rebuild derived state.
 //! Retained rows stay in root storage. A fit refusal remains sticky.
 use crate::domain::{Domain, Startup, Task, activate, publish, record, schedule_alarm, snapshot, task_mut};
 use crate::{
@@ -222,7 +221,7 @@ fn links(domain: &Domain, task: &TaskRecord) -> Result<(), crate::RestoreCause> 
         retained_link(domain, *target)?;
     }
     // Completed dependencies and retained inputs are store-read identities;
-    // only waiting_on consumes a live dependency here (domain/tasks/lifecycle-endings.md, 1).
+    // only waiting_on consumes a live dependency here.
 
     if let Some(proposal) = &task.proposal {
         match proposal.state {
@@ -459,7 +458,7 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
                 if let Some(word) = forced {
                     crate::wake::after_message(domain, env, number, None, word, out);
                 }
-                // Judge the idle task's closer again, without a run between (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+                // Judge the idle task's closer again, without a run between.
                 crate::closer::ask(domain, number, out);
             }
             Phase::Active(Active::BackingOff { .. }) => publish(domain, env, number, out),

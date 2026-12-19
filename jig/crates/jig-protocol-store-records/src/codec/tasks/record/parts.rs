@@ -1,4 +1,4 @@
-//! A stored field outside its executor's part must be at its written value (jig/docs/design/domain/tasks/record.md, 3).
+//! A stored field outside its executor's part must be at its written value.
 use super::{mapped, wire};
 use wire::paths;
 

@@ -1,4 +1,4 @@
-//! An older build's layouts row is opaque and preserved (protocol/store/records.md, 3).
+//! An older build's layouts row is opaque and preserved.
 use super::*;
 
 #[test]

@@ -1,4 +1,4 @@
-//! Transfer a leaver's standing work in the roster decision (jig/docs/design/domain/tasks/standing.md, 3).
+//! Transfer a leaver's standing work in the roster decision.
 use super::{children::append_tasks, flight::Internal};
 use crate::{Core, Family, Limits, Output, fresh};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Bounded whole settings input (client/ctl/results.md, 4; jig's client/domain/contract/requests.md, 2).
+//! Bounded whole settings input (client/ctl/results.md, 4).
 mod formats;
 
 use crate::{

@@ -1,4 +1,4 @@
-//! Admitted effort names through settings edits and the next turn (jig/docs/design/domain/engine/settings.md, 4).
+//! Admitted effort names through settings edits and the next turn.
 
 use super::{effort_fixture, entry, host, set, start_with};
 use crate::settings::{
@@ -158,7 +158,7 @@ impl Talk {
         let llm = document.llm.expect("admitted choice");
         assert_eq!(llm.account, None);
         // The task document shows the next activation's choice, flattening `later`
-        // after the first turn (jig/docs/design/client/domain/contract/documents.md, 1).
+        // after the first turn.
         let (first, later) = match self.choice.expected() {
             (_, Some(later)) if later_turn => (later, None),
             groups => groups,

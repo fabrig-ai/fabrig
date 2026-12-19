@@ -1,4 +1,4 @@
-//! Application settings items, judgments and defaults (jig/docs/design/domain/connectors.md, 2; engine/vocabulary.md, 2.6).
+//! Application settings items, judgments and defaults.
 
 use alloc::boxed::Box;
 use skein_lib::Token;
@@ -27,7 +27,7 @@ pub struct ToolFamilies {
     pub recall: rules::Tools,
     pub read: rules::Tools,
     pub settings: u64,
-    /// An application's tools for a run that explains to its person (authority.md, 3).
+    /// An application's tools for a run that explains to its person.
     pub ask: rules::Tools,
 }
 
@@ -104,8 +104,7 @@ pub enum PartyKind {
     Service,
 }
 
-/// A default a connector stored that the application no longer gives
-/// (jig/docs/design/domain/engine/settings-application.md, 1; jig/docs/design/domain/connectors.md, section 17).
+/// A default a connector stored that the application no longer gives.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct DroppedDefault {
     pub kind: u32,
@@ -113,8 +112,7 @@ pub struct DroppedDefault {
     pub number: u32,
 }
 
-/// A connector's judgment of one item (jig/docs/design/domain/engine/settings-application.md, 1;
-/// jig/docs/design/domain/connectors.md, section 17).
+/// A connector's judgment of one item.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Judged {
     Accept { size: u32, charters: Box<[u32]> },
@@ -122,8 +120,7 @@ pub enum Judged {
     Refuse { why: Box<[u8]> },
 }
 
-/// A connector's default metadata (jig/docs/design/domain/engine/settings-application.md, 1;
-/// jig/docs/design/domain/connectors.md, section 17).
+/// A connector's default metadata.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DefaultState {
     pub kind: u32,
@@ -134,7 +131,7 @@ pub struct DefaultState {
     pub differs: bool,
 }
 
-/// An edit whose value stays with its connector (jig/docs/design/domain/engine/settings-application.md, 1).
+/// An edit whose value stays with its connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Edit {
     Set(Box<[u8]>),
@@ -142,7 +139,7 @@ pub enum Edit {
     Reset,
 }
 
-/// One application setting handed to its connector (jig/docs/design/domain/engine/settings-application.md, 1).
+/// One application setting handed to its connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Item {
     pub kind: u32,
@@ -151,7 +148,7 @@ pub struct Item {
     pub edit: Edit,
 }
 
-/// An application item a restore proposes (jig/docs/design/domain/engine/settings.md, 10; jig/docs/design/domain/connectors.md, 17).
+/// An application item a restore proposes.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Restored {
     pub kind: u32,
@@ -160,7 +157,7 @@ pub struct Restored {
     pub edit: RestoredEdit,
 }
 
-/// Where a restore takes an application's value (jig/docs/design/domain/engine/settings.md, 10; jig/docs/design/domain/connectors.md, 17).
+/// Where a restore takes an application's value.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum RestoredEdit {
     Set { revision: u64 },
@@ -168,8 +165,7 @@ pub enum RestoredEdit {
     Reset,
 }
 
-/// Facts owned by a settings handoff, taken within the decision
-/// (jig/docs/design/domain/engine/peers.md, 5.2).
+/// Facts owned by a settings handoff, taken within the decision.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Facts {
     /// The revision the current values represent; the base revision for a judgement.

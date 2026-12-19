@@ -1,5 +1,4 @@
-//! Shared scenarios at ops' root, host capability and production boundaries
-//! (`jig/docs/design/domain/testing.md`, 5).
+//! Shared scenarios at ops' root, host capability and production boundaries.
 use super::{Config, Ops, Outside, Story, core, infra, obs, production, root};
 use jig_conformance::scenarios::{Action, Scenario, ScenarioApplication};
 use jig_conformance::{

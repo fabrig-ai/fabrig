@@ -1419,7 +1419,7 @@ fn the_question_bound_wins_over_a_meeting_at_equality() {
 
 #[test]
 fn the_question_bound_wins_over_a_due_reminder() {
-    const PACE_SECONDS: u64 = 30 * 60; // holdings.md, 6
+    const PACE_SECONDS: u64 = 30 * 60;
     const WATCH: u64 = 19_902;
     let paced_at = plus(T, PACE_SECONDS);
     for (seed, bound) in [(17252, paced_at), (17253, before(paced_at))] {

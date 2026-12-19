@@ -1,5 +1,4 @@
-//! The notes child's store and caller vocabulary (jig's domain/engine/decisions.md, section 1.6, and domain/engine/briefs.md, section 2
-//! ). The parent commits writes and returns bounded loads.
+//! The notes child's store and caller vocabulary. The parent commits writes and returns bounded loads.
 
 use crate::{LineChange, LineRange};
 use alloc::boxed::Box;
@@ -48,7 +47,7 @@ pub enum Record {
 }
 
 impl Record {
-    /// The durable address of this entry or scope line (domain/engine/decisions.md, 1.6).
+    /// The durable address of this entry or scope line.
     #[must_use]
     pub fn key(&self) -> Key {
         match self {
@@ -72,7 +71,7 @@ pub enum Range {
 }
 
 impl Range {
-    /// Whether this range admits the given key (jig/docs/design/protocol/store/keys.md, 1.3).
+    /// Whether this range admits the given key.
     #[must_use]
     pub fn contains(&self, key: &Key) -> bool {
         match self {
@@ -159,7 +158,7 @@ pub enum CharterRefusal {
 /// Events from the parent and the store.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Event {
-    /// Drop project notes (jig/docs/design/domain/engine/briefs.md, 2).
+    /// Drop project notes.
     DropProject { owner: Token, project: u32 },
     /// Erase notes in goal scopes owned by tasks of this charter.
     EraseCharter { owner: Token, charter: u32 },
@@ -184,7 +183,7 @@ pub enum Event {
 /// Requests to the parent, including writes in the current decision.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Request {
-    /// Project notes are dropped (jig/docs/design/domain/engine/briefs.md, 2).
+    /// Project notes are dropped.
     ProjectDropped { owner: Token },
     /// Determine which of the page's distinct goal scopes belong to the charter.
     CheckCharter { owner: Token, charter: u32, scopes: List<Scope> },

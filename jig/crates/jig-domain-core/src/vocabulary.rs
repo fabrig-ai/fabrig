@@ -1,4 +1,4 @@
-//! The core's own decision vocabulary (`domain/engine/peers.md`, 7).
+//! The core's own decision vocabulary.
 
 pub use jig_domain_core_vocabulary::vocabulary::*;
 
@@ -17,7 +17,7 @@ use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{List, ReplyTo, Token};
 
-/// Core-owned continuations drained within one decision (jig/docs/design/domain/engine/vocabulary.md, 1.3).
+/// Core-owned continuations drained within one decision.
 #[derive(Debug)]
 #[expect(
     clippy::large_enum_variant,
@@ -139,7 +139,7 @@ pub enum CoreEvent {
     StoreCensus(Box<crate::documents::StoreCensus>),
     /// A connector input already admitted by its port.
     Connector(u16, jig_domain_contract::Up),
-    /// An act made outside a port (domain/operations.md, 1 and 6).
+    /// An act made outside a port.
     Act {
         act: Box<ops::Act>,
         carrying: Option<Carrying>,

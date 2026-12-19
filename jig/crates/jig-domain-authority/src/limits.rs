@@ -1,4 +1,4 @@
-//! Admission, queue room and owned policy memory (domain/authority.md, 6, and domain/authority-budgets.md, 1, and domain/authority-checks.md, 1, and domain/authority.md, 9–10).
+//! Admission, queue room and owned policy memory.
 
 use alloc::boxed::Box;
 use core::mem::size_of;
@@ -6,7 +6,7 @@ use core::mem::size_of;
 use crate::{Authority, Executor, Grant, Implication, Name, Pattern, Requirement, ResourceScope};
 
 /// Root-configured capacities for policy state and admitted questions; owned values do not enforce
-/// these bounds until admission. (domain/authority.md, section 6, and domain/authority-budgets.md, section 1, and domain/authority-checks.md, section 1, and domain/authority.md, sections 9–11).
+/// these bounds until admission.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Limits {
     /// Maximum live project policies.
@@ -94,8 +94,7 @@ pub(crate) fn pattern_within(pattern: &Pattern, limits: &Limits) -> bool {
     }
 }
 
-/// Whether a charter document's resource name fits the authority's pattern bounds
-/// (domain/engine/settings.md, 9).
+/// Whether a charter document's resource name fits the authority's pattern bounds.
 #[must_use]
 pub fn name_within(name: &Name, limits: &Limits) -> bool {
     name_within_segments(&name.segments, limits)
@@ -150,7 +149,7 @@ pub(crate) fn requirements_within(requirements: &[Requirement], limits: &Limits)
     true
 }
 
-/// The rules' owned heap, separately priced by the settings overlay (domain/engine/settings.md, 8).
+/// The rules' owned heap, separately priced by the settings overlay.
 #[must_use]
 pub fn rules_bound(limits: &Limits) -> Option<u64> {
     authority_heap(limits)?

@@ -1,4 +1,4 @@
-//! The authority child's values at the engine boundary (jig/docs/design/domain/engine/README.md, 3).
+//! The authority child's values at the engine boundary.
 
 pub use jig_domain_authority::{
     AccountBinding, Answer, Authority, Budget, Delegation, Effect, EffectAccess, Executor, ExecutorFinding, Finding,

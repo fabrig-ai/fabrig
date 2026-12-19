@@ -1,4 +1,4 @@
-//! Each range's intervals against its predicate (protocol/store/keys.md, 1.3).
+//! Each range's intervals against its predicate.
 const PARTY: u64 = 1;
 const TASK: u64 = 2;
 use super::fixtures;

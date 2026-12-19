@@ -1,4 +1,4 @@
-//! Revisions and charter versions retained by live work (domain/engine/settings.md, 3 and 8).
+//! Revisions and charter versions retained by live work.
 use crate::engine::Request;
 use crate::{
     Charter, Core, CoreKey, CoreRecord, Limits, Output, Write,

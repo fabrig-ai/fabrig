@@ -1,4 +1,4 @@
-//! Page-carried immutable activity and opaque turns (protocol/client/wire.md, 1).
+//! Page-carried immutable activity and opaque turns.
 use super::{chips, objects::question_answer, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

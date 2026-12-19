@@ -1,4 +1,4 @@
-//! Arrivals and losses at current holdings (jig/docs/design/domain/tasks/deferrals.md, 3–5).
+//! Arrivals and losses at current holdings.
 use super::{Location, credit_for, first_asker, slot};
 use crate::domain::{record, task_mut};
 use crate::{
@@ -33,7 +33,7 @@ fn unmet_deferral(holding: Option<&HoldingState>) -> Option<&Deferral> {
     if deferral.met.is_none() { Some(deferral) } else { None }
 }
 
-/// The subscriptions installed by current unmet deferrals (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+/// The subscriptions installed by current unmet deferrals.
 pub(crate) fn unmet_subscriptions(domain: &Domain, row: &TaskRecord) -> Set<u64> {
     let mut subscriptions = Set::with_capacity(u32::MAX);
     for position in &row.question_lines {

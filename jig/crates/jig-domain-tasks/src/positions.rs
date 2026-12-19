@@ -1,4 +1,4 @@
-//! Positions for single reads, retained with the task (protocol/store/README.md, 10.7).
+//! Positions for single reads, retained with the task.
 use crate::{
     Change, Domain, History, HoldingState, Limits, MessageFamily, Party, Proposal, ProposalState, Request, Spoken,
     Stored, TaskRecord, Word,

@@ -1,4 +1,4 @@
-//! Task output reads (`jig/docs/design/client/domain/contract/output.md`, 3 and 4).
+//! Task output reads.
 //! A retained owner and its output share a read slot, but each load has its own reply name.
 use super::{
     Answer, Cursor, Destination, OutputFrom, OutputPage, Pending, ProcessPage, Range, Read, ReadTo, Scope, Why,

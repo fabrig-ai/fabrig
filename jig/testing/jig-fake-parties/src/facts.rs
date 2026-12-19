@@ -1,4 +1,4 @@
-//! Independent answer facts at the party face (client/domain/contract/answers.md, section 1).
+//! Independent answer facts at the party face.
 use skein_lib::Wall;
 
 /// A setting named independently of the engine's vocabulary.
@@ -377,7 +377,7 @@ pub enum Bound {
     Output,
 }
 
-/// The holder of a ceiling a policy edit passes (jig/docs/design/domain/authority.md, 6).
+/// The holder of a ceiling a policy edit passes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CeilingHolder {
     Rules,

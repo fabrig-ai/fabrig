@@ -2,7 +2,7 @@ use crate::{Carried, Event, judgements::Pending};
 use alloc::boxed::Box;
 use skein_lib::{Time, Wall};
 
-/// The core's state for one decision (jig/docs/design/domain/engine/state.md, 2).
+/// The core's state for one decision.
 #[derive(Hash, Debug)]
 pub(crate) struct Decision {
     pending_entrance: Option<Box<Event>>,

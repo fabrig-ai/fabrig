@@ -1,4 +1,4 @@
-//! Controls from a declared connector take the task entrance (jig/docs/design/domain/engine/peers.md, 5).
+//! Controls from a declared connector take the task entrance.
 
 use crate::engine::{self, Class, Engine, Event, Peer, Request};
 use crate::test_access;

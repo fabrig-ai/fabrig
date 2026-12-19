@@ -1,4 +1,4 @@
-//! The scripted root's restart order, jig/docs/design/domain/connectors.md, section 14.
+//! The scripted root's restart order.
 
 use jig_domain_core::test_access;
 use std::collections::{BTreeMap, BTreeSet};

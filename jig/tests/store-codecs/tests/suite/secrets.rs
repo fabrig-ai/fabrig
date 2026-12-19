@@ -1,4 +1,4 @@
-//! Secrets family ceilings stay those of their producers (protocol/store/secrets.md).
+//! Secrets family ceilings stay those of their producers.
 use jig_protocol_store::secrets_v1::CEILINGS;
 use skein_oauth::v3::Record;
 #[test]

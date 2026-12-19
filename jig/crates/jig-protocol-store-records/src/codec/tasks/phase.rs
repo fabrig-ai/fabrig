@@ -1,4 +1,4 @@
-//! Task lifecycle values and bounded creation templates (protocol/store/records.md, 1).
+//! Task lifecycle values and bounded creation templates.
 use super::Context;
 use super::value;
 use crate::generated::tasks as mapped;

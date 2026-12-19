@@ -49,7 +49,7 @@ pub const HEADER: Deployment = Deployment {
 };
 
 /// The installation's identifier these worlds draw: an empty store keeps it,
-/// and a reopened one answers the one it kept (jig's configuration.md, 7).
+/// and a reopened one answers the one it kept.
 const INSTALLATION: [u8; 16] = [0; 16];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,7 +134,7 @@ enum Mirror {
 type JobSpecWriter = Box<dyn FnMut(&[u8]) -> Box<[u8]>>;
 
 /// Numbered root transactions and, in a live world, their durable typed mirror.
-/// Today's catalogue survives reopening (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+/// Today's catalogue survives reopening.
 #[expect(clippy::struct_excessive_bools, reason = "store faults, generation, and verifier mode are independent")]
 pub struct Store {
     pub applied: u64,
@@ -861,7 +861,7 @@ impl Store {
                         self.missing.push((record, target));
                         continue;
                     }
-                    // These read helpers do not consume the census (jig jig/docs/design/protocol/store/growth.md, 1.3).
+                    // These read helpers do not consume the census.
                     engine::StoreInput::Census(..) | engine::StoreInput::Committed { .. } => continue,
                     reply @ (engine::StoreInput::Checkpointed { .. }
                     | engine::StoreInput::CheckpointRefused { .. }
@@ -924,7 +924,7 @@ impl Store {
                     ) => {
                         unreachable!("start requests use the bounded page and switch adapter");
                     }
-                    // These read helpers do not consume the census (jig jig/docs/design/protocol/store/growth.md, 1.3).
+                    // These read helpers do not consume the census.
                     engine::StoreInput::Census(..) | engine::StoreInput::Committed { .. } => continue,
                     engine::StoreInput::Checkpointed { .. }
                     | engine::StoreInput::CheckpointRefused { .. }
@@ -1088,7 +1088,7 @@ impl Store {
             | Event::Closed { .. } => {
                 unreachable!("an engine store never rehearses or goes back")
             }
-            // This world does not consume the census (jig/docs/design/protocol/store/growth.md, 1.3).
+            // This world does not consume the census.
             Event::Census { .. } => {}
             Event::Committed { number, .. } => {
                 let writes = match std::mem::replace(&mut self.mirror, Mirror::Idle) {
@@ -1340,7 +1340,7 @@ pub fn with_start_mark(mut rows: BTreeMap<Key, Record>) -> BTreeMap<Key, Record>
 
 /// Writer/store oracle for selected families, exclusive walk order and page
 /// continuation. Census owners can repeat; its cursor names an index instead
-/// (temper/docs/design/domain/root-restart.md, 1.1; jig/docs/design/domain/engine/world.md, 1).
+/// (temper/docs/design/domain/root-restart.md, 1.1).
 ///
 /// # Errors
 /// Returns the violated family, ordering or continuation obligation.

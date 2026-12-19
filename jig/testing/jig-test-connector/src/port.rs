@@ -1,4 +1,4 @@
-//! The test connector's side of the engine port (jig/docs/design/domain/connectors.md, 2).
+//! The test connector's side of the engine port.
 
 use crate::{Domain, Effect, Event, Limits, Path, Record, RecordKey, Request, SystemRequest};
 use alloc::boxed::Box;

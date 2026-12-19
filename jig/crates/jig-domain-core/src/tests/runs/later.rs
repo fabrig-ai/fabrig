@@ -1,4 +1,4 @@
-//! A task's next run and document follow its activation (jig/docs/design/domain/tasks/README.md, 3).
+//! A task's next run and document follow its activation.
 #![expect(clippy::disallowed_methods, reason = "the fixture inspects provider and document selections")]
 use super::first_usable::{fixture, install_charter, key, placed_fixture, with_later};
 use super::run_choice::{account, granted, host};

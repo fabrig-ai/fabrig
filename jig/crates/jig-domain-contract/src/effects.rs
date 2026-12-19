@@ -1,4 +1,4 @@
-//! Effect identities, descriptions and verdicts (jig/docs/design/domain/connectors.md, 2).
+//! Effect identities, descriptions and verdicts.
 
 use crate::ops::{AuthorityExecutor, CallKey, Ending, Party, Proposal};
 use crate::resources::SavedResource;
@@ -97,7 +97,7 @@ pub enum OutboxOutcome {
 
 /// Ordered from least to most strict: deciding never clears a fact failure.
 /// Terminal result of one pure check, ordered by severity; it neither executes the action nor
-/// commits a durable decision. (domain/authority-checks.md, section 1).
+/// commits a durable decision.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Answer {
     /// Checks permit the action; the caller still owns execution and atomic commitment.
@@ -111,8 +111,7 @@ pub enum Answer {
     Refuse,
 }
 
-/// Authority layer that supplied a ceiling or permission for a finding. (domain/authority.md, section 6, and domain/authority-checks.md, section 1
-/// ).
+/// Authority layer that supplied a ceiling or permission for a finding.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Source {
     /// The acting or creating task's authority.
@@ -126,7 +125,7 @@ pub enum Source {
 }
 
 /// Fixed-size reason emitted by a pure check into caller-reserved bounded room; multiple
-/// independent reasons may accompany one answer. (domain/authority-checks.md, section 1, and domain/authority.md, sections 9–10).
+/// independent reasons may accompany one answer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Finding {
     /// Input shape or payload exceeds admission limits.
@@ -225,7 +224,7 @@ pub struct EffectResource {
 
 /// A read or effect of one connector, pinned to the state it names.
 /// Root-translated connector read or effect with a literal resource and exact state pin, bounded on
-/// admission. (domain/authority-checks.md, section 1.2).
+/// admission.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Effect {
     pub connector: u16,
@@ -258,7 +257,7 @@ pub enum Verdict {
 /// Every independent component that failed; a check can name all of them
 /// in one bounded finding without losing the stricter answer.
 /// Independent component deficits summarized in one fixed-size value; ordering is permission
-/// inclusion, not structural equality. (domain/authority.md, sections 4–5).
+/// inclusion, not structural equality.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "these are independent component deficits, not lifecycle state")]
 pub struct Lacks {
@@ -297,7 +296,6 @@ impl Lacks {
 }
 
 /// A judge selected by policy. Its parameters name configuration held by that connector.
-/// (domain/authority.md, section 10).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Judge {
     pub connector: u16,
@@ -308,7 +306,7 @@ pub struct Judge {
 /// A connector's resource path. Bytes and segment boundaries are literal:
 /// empty segments are permitted, with no parsing or normalization here.
 /// Owned literal resource segments; callers admit segment count and bytes before value queries
-/// that do not perform admission themselves. (domain/authority.md, sections 3–5).
+/// that do not perform admission themselves.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Name {
     /// Literal ordered segments, bounded by `Limits::segments` and `Limits::segment_bytes` when
@@ -363,7 +361,7 @@ impl EffectOrigin {
 }
 
 /// Root-verified writer-hold relationship for a run's written resource; authority performs no
-/// ownership discovery. (domain/authority-checks.md, section 1.3).
+/// ownership discovery.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Writer {
     /// Hold belongs to the running task.
@@ -377,7 +375,7 @@ pub enum Writer {
 }
 
 /// One workspace resource and its connector-verified writer relationship, admitted under run write/name
-/// limits. (domain/authority-checks.md, section 1.3).
+/// limits.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Write {
     /// Written resource and required connector kind, including saved workspace writes.

@@ -1,4 +1,4 @@
-//! Deployment settings, defaults and revisions (domain/engine/settings.md).
+//! Deployment settings, defaults and revisions.
 
 pub use crate::routing::settings::dispatch::model_item;
 pub use jig_domain_core_vocabulary::settings::*;
@@ -39,7 +39,7 @@ type ProposalKey = (people::Proposer, u32);
 type ProposalInput = Result<Box<Proposal>, people::Malformed>;
 type ChangeInput = (Result<Box<Change>, people::Refusal>, u32, bool);
 
-/// The core's settings state (jig/docs/design/domain/engine/state.md, 2).
+/// The core's settings state.
 #[derive(Hash, Debug)]
 pub struct State {
     configured: crate::Settings,
@@ -221,7 +221,7 @@ impl State {
     }
 }
 
-/// One paged restore and its connector continuations (jig/docs/design/domain/engine/settings.md, 10).
+/// One paged restore and its connector continuations.
 #[derive(Hash, Debug)]
 pub(crate) struct Restoring {
     // Page state is allocated only while a party is restoring a settings revision.

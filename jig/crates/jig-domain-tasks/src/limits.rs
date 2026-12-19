@@ -1,13 +1,12 @@
-//! Root-configured admission and edge limits (domain/tasks/README.md, section 5).
+//! Root-configured admission and edge limits.
 use crate::{Class, Retries};
 
 /// Maximum fields in one verdict, equal to the `list 512` ceiling in
-/// `jig/crates/jig-protocol-store-settings/schema/settings-v3.schema`
-/// (domain/tasks/README.md, section 6).
+/// `jig/crates/jig-protocol-store-settings/schema/settings-v3.schema`.
 pub const VERDICT_FIELDS: u32 = 512;
 
 /// Immutable root-configured limits for live task state, finite sources, owned semantic payloads
-/// and retry policies; validate through `valid` before construction. (domain/tasks/README.md, section 5).
+/// and retry policies; validate through `valid` before construction.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Limits {
     /// Placed holds in the deployment, including lifted holds kept for their tasks.
@@ -40,7 +39,7 @@ pub struct Limits {
     /// Maximum directly created tasks in one atomic nonempty `Make` batch.
     pub batch: u32,
     /// Maximum bytes one batch's tasks hold in all, as `batch_bytes` measures them, a recurring
-    /// member's template's tasks among them (domain/tasks/README.md, sections 4 and 6).
+    /// member's template's tasks among them.
     pub batch_bytes: u32,
     /// Maximum immutable dependency identities per task; also bounds its remaining live
     /// `waiting_on` subset.
@@ -63,7 +62,7 @@ pub struct Limits {
     pub grace: skein_lib::Duration,
     /// Wall-clock bound before a task waiting for holds is held for review.
     pub hold_wait: skein_lib::Duration,
-    /// Maximum tasks a circle of waits names in a refusal or a hold (domain/tasks/holds.md, 7).
+    /// Maximum tasks a circle of waits names in a refusal or a hold.
     pub circle: u32,
     /// Shape bound for retained input identities checked by the root before delegation.
     pub inputs: u32,
@@ -75,7 +74,7 @@ pub struct Limits {
     /// retain one bounded reason plus one bounded partial result.
     pub result_bytes: u32,
     /// Messages a run's inbox takes: the most its start carries, and the most relayed
-    /// and unread (domain/tasks/inbox.md, 1). At most `inbox_messages`.
+    /// and unread. At most `inbox_messages`.
     pub run_inbox: u32,
     /// Maximum whole unread word messages kept by one live task.
     pub inbox_messages: u32,
@@ -95,9 +94,9 @@ pub struct Limits {
     pub contract_choices: u32,
     /// Maximum number of configured agent charters.
     pub charters: u32,
-    /// Maximum documents per charter (domain/engine/settings.md, 9).
+    /// Maximum documents per charter.
     pub charter_documents: u32,
-    /// Bounds parts per charter (jig/docs/design/protocol/limits.md).
+    /// Bounds parts per charter.
     pub charter_parts: u32,
     /// Maximum resource grants per task authority carrier.
     pub authority_grants: u32,
@@ -123,7 +122,7 @@ const _: () = assert!(
 );
 
 impl Limits {
-    /// The largest retained word, including fixed notices (jig/docs/design/protocol/store/records.md, 1).
+    /// The largest retained word, including fixed notices.
     #[must_use]
     pub fn word_bytes(&self) -> u32 {
         self.spoken_words_bytes().max(self.result_bytes)
@@ -208,7 +207,7 @@ pub(crate) fn charter_capacity(limits: &Limits, kept: crate::Kept) -> Option<u32
     limits.charters.checked_mul(2)?.checked_add(kept.versions)
 }
 
-/// The nested effort allocations, including both tables during replacement (domain/engine/settings.md, 8).
+/// The nested effort allocations, including both tables during replacement.
 fn effort_tables_bound(limits: &Limits, kept: crate::Kept) -> Option<usize> {
     use alloc::boxed::Box;
     use jig_domain_contract::settings::{EFFORT_BYTES, EFFORTS};

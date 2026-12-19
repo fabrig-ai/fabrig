@@ -1,6 +1,6 @@
 //! The testing application's root. It owns two numbered test connectors and
 //! one commit door; the core owns every cross-child decision. The root only
-//! translates connector values and wraps records (`domain/root.md`, 3–4).
+//! translates connector values and wraps records.
 //!
 //! | State | Input | Next state | Output |
 //! | --- | --- | --- | --- |
@@ -58,11 +58,11 @@ pub enum Write {
         task: u64,
         record: core::OutputRecord,
     },
-    /// Drop a task transcript whole (jig/docs/design/domain/people/acts.md, 2; jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1).
+    /// Drop a task transcript whole.
     DropTranscript {
         task: u64,
     },
-    /// Drop a task history log whole (jig/docs/design/protocol/store/logs.md, 3 and 9).
+    /// Drop a task history log whole.
     DropHistory {
         task: u64,
     },
@@ -200,11 +200,11 @@ pub use jig_domain_core::Assignment;
 #[derive(Debug)]
 pub enum Request {
     Workers(Box<[core::settings::WorkerSetting]>),
-    /// The store's names, replaced before the catalogue decision commits (domain/engine/settings-catalogue.md, 1).
+    /// The store's names, replaced before the catalogue decision commits.
     StoreCatalogue {
         names: Box<[core::settings::ModelName]>,
     },
-    /// The clients' catalogue, after the store's replacement (domain/engine/settings-catalogue.md, 1).
+    /// The clients' catalogue, after the store's replacement.
     ClientsCatalogue {
         models: Box<[core::settings::CatalogueModel]>,
     },
@@ -260,7 +260,7 @@ pub enum Event {
     },
     /// A protocol-decoded application value with its independently computed
     /// digest, and the number and digest of a value it carried, already kept
-    /// in the secrets' store (`protocol/client/README.md`, section 3).
+    /// in the secrets' store.
     Application {
         reply_to: ReplyTo,
         sign_in: u64,
@@ -352,7 +352,7 @@ impl Event {
     }
 }
 
-/// The journal's sizes (`domain/root.md` 4, 10).
+/// The journal's sizes.
 #[derive(Clone, Copy, Debug)]
 pub struct JournalSizes {
     /// Commits in flight at once: the store's `sizes::Commits::in_flight` and the watermark's first term.
@@ -378,14 +378,14 @@ pub struct Limits {
     /// entries (skein's `programming-model.md`, 7.1); a pacing limit,
     /// not a memory one.
     pub watermark: u32,
-    /// Public admission watermark (jig/docs/design/domain/root.md, 10).
+    /// Public admission watermark.
     pub public_watermark: u32,
     /// At most this many synchronous child continuations per decision.
     pub routes: u32,
 }
 
 /// The watermark's default: the journal's commits plus the outputs its
-/// door holds (`domain/root.md` 10).
+/// door holds.
 #[must_use]
 pub fn default_watermark(journal: &JournalSizes) -> u32 {
     journal.commits.checked_add(journal.door).expect("journal commits plus door outputs fit")
@@ -469,7 +469,7 @@ impl Domain {
     }
 
     /// Retain holdings reports and answers so a world can delay, lose or interleave
-    /// connector traffic (jig/docs/design/domain/tasks/holds.md, 2).
+    /// connector traffic.
     /// Delay selected resource observations while still answering holdings in the decision.
     pub fn delay_holding_reports(&mut self, number: u16, choices: Box<[bool]>) {
         numbered(self, number).delay_holding_reports(choices);
@@ -581,7 +581,7 @@ impl Domain {
         core::test_access::core(&self.engine)
     }
 
-    /// Let a world supply connector release answers (jig/docs/design/domain/people/acts.md, 2).
+    /// Let a world supply connector release answers.
     pub fn script_project_releases(&mut self) {
         self.first.script_project_releases();
         self.second.script_project_releases();
@@ -601,7 +601,7 @@ impl Domain {
         core::test_access::core(&self.engine).settings.current()
     }
 
-    /// Read the newest value through its owning connector (connectors.md, 17).
+    /// Read the newest value through its owning connector.
     pub fn setting(
         &mut self,
         env: &Env<Limits>,
@@ -638,8 +638,7 @@ impl Domain {
         &mut self.journal
     }
 
-    /// Stop this start at the switch, before its mark or any external effects
-    /// (`jig/docs/design/domain/testing-fakes.md`, 1).
+    /// Stop this start at the switch, before its mark or any external effects.
     pub fn rehearse(&mut self) {
         self.rehearsing = true;
     }
@@ -687,7 +686,7 @@ impl Domain {
         &core::test_access::core(&self.engine).accounts
     }
 
-    /// Pieces whose kind or offset the core cannot keep (domain/engine/views.md).
+    /// Pieces whose kind or offset the core cannot keep.
     #[must_use]
     pub const fn pieces_dropped(&self) -> u64 {
         core::test_access::host_pieces_dropped(&self.engine)

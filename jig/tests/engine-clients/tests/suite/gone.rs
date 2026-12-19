@@ -1,4 +1,4 @@
-//! A caller gone releases its connection without cancelling its work (protocol/client/wire.md, 2.2).
+//! A caller gone releases its connection without cancelling its work.
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use jig_engine_clients_world::fixtures::{self, Peer};

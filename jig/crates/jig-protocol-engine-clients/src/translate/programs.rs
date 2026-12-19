@@ -1,4 +1,4 @@
-//! Secret-free program facts (domain/accounts-sources.md, 1; client/domain/contract/documents.md, 1).
+//! Secret-free program facts.
 use super::{pieces, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

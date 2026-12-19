@@ -1,4 +1,4 @@
-//! The accounts composition and its ordering (jig/docs/design/protocol/llm.md, 5).
+//! The accounts composition and its ordering.
 use crate::{finishes, installation, keys, moves, party, records, restart, table, translate};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::accounts as domain;
@@ -70,7 +70,7 @@ impl StoreState {
         self.requests.push(Effect::Store { exchange, request });
     }
 }
-/// The driver starts after the start mark is durable (llm.md, 5.4).
+/// The driver starts after the start mark is durable.
 enum Phase {
     Loading { crypto: CryptoRng },
     Running,
@@ -82,8 +82,8 @@ enum Erasing {
     SignOut { confirmed: bool },
     Removing,
 }
-/// Owns the accounts protocol ordering, the OAuth driver and the credential table
-/// (jig/docs/design/protocol/llm.md, 5). Owner request tokens remain opaque.
+/// Owns the accounts protocol ordering, the OAuth driver and the credential table.
+/// Owner request tokens remain opaque.
 #[expect(missing_debug_implementations, reason = "owns driver state and secret records")]
 pub struct Component {
     driver: Option<driver::Component>,
@@ -808,7 +808,7 @@ impl Component {
                 let _unkept = self.moves.adopted(source, false);
                 events.push(domain::Event::Adopted { source, kept: false });
             }
-            // The map census belongs to the root, not secrets (protocol/store/growth.md, 1.3).
+            // The map census belongs to the root, not secrets.
             store::Event::Census { .. }
             | store::Event::Checkpointed { .. }
             | store::Event::CheckpointRefused { .. }
@@ -1010,7 +1010,7 @@ impl Component {
         }
     }
     /// The store's answers: the records it holds, and whether each write was
-    /// kept (protocol/store/secrets.md).
+    /// kept.
     #[expect(clippy::too_many_lines, reason = "secrets routing exhaustively excludes checkpoint terminals")]
     fn answers(&mut self, store: &mut StoreState, values: &mut table::Table, events: &mut Queue<domain::Event>) {
         for _ in 0..store.answers.len() {
@@ -1084,7 +1084,7 @@ impl Component {
                 store::Event::Carried { .. } => {
                     unreachable!("the accounts only load and replace their records")
                 }
-                // The map census belongs to the root, not secrets (protocol/store/growth.md, 1.3).
+                // The map census belongs to the root, not secrets.
                 store::Event::Census { .. }
                 | store::Event::Checkpointed { .. }
                 | store::Event::CheckpointRefused { .. }

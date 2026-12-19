@@ -1,8 +1,8 @@
-//! Project visibility (jig/docs/design/domain/people/public-reading.md, 2).
+//! Project visibility.
 use crate::Core;
 use skein_lib::Map;
 
-/// Which projects are public (jig/docs/design/domain/people/public-reading.md, 2).
+/// Which projects are public.
 #[derive(Hash, Debug)]
 pub(crate) struct Visibility {
     public: Map<u32, ()>,

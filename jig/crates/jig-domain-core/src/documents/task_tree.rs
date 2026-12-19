@@ -1,5 +1,5 @@
-//! Task pages, live trees and goal lines (`client/domain/pages.md`, 5 and 6.2).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Task pages, live trees and goal lines.
+//! Closed at once.
 //! Copies bounded rows from their owners. Trees fold every unshown live row into
 //! phase counts; held counts cover the whole subtree. Goal progress uses retained
 //! goal projections, including ended rows. Nothing here mutates a task or policy.
@@ -217,7 +217,7 @@ fn proposal(row: &tasks::TaskRecord) -> Option<ProposalRef> {
     }
 }
 
-/// Only the pool's person may read a projectless Task (jig/docs/design/domain/authority.md, 6.1).
+/// Only the pool's person may read a projectless Task.
 pub(crate) fn person_funded(row: &tasks::TaskRecord, party: u64) -> bool {
     row.project == jig_domain_people::DEPLOYMENT
         && match row.funder {
@@ -665,7 +665,7 @@ pub(super) fn dependency_facts(core: &Core, limits: &Limits, row: &tasks::TaskRe
     }
     facts
 }
-/// A retained ended root has no live subtree (client/domain/contract/watches.md, 1.2).
+/// A retained ended root has no live subtree.
 pub(crate) fn ended_tree(core: &Core, limits: &Limits, party: u64, row: &tasks::TaskRecord) -> Result<Tree, Missing> {
     if !(core.open_project(row.project) && core.people.role(party, row.project).is_some() || person_funded(row, party))
     {

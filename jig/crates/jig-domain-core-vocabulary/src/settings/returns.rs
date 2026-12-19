@@ -1,4 +1,4 @@
-//! A stock model returns for its name (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+//! A stock model returns for its name.
 use super::{Current, Edit, Item, Setting, Value, check, preview::Preview};
 use crate::Model;
 use alloc::boxed::Box;

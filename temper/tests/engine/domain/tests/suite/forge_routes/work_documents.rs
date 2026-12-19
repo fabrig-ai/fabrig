@@ -166,7 +166,7 @@ fn refused(words: &[u8]) -> wire::Answer {
 }
 
 fn await_report(world: &mut World, run: &engine::Assignment) -> u64 {
-    // The goal has work left while its holder parks (jig's tasks/lifecycle-endings.md, 3).
+    // The goal has work left while its holder parks.
     let answer = world.scripted_call(
         run,
         97,

@@ -1,4 +1,4 @@
-//! Durability before exchanges, and layout-checked restoration (protocol/client/small-store.md, 1).
+//! Durability before exchanges, and layout-checked restoration.
 use crate::component::Gathered;
 use crate::{Fact, Limits, Link, Message, Record, Request, translate};
 use alloc::boxed::Box;

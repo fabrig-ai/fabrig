@@ -1,4 +1,4 @@
-//! Checked result metadata words (client/domain/view.md, 7).
+//! Checked result metadata words.
 //! IDs 6200..6222 belong to this vocabulary within the reserved 6200..6260 range.
 use crate::Owner;
 use alloc::boxed::Box;

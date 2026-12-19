@@ -1,4 +1,4 @@
-//! Front construction for seeded person stories (jig/docs/design/client/domain/testing.md, 4–5).
+//! Front construction for seeded person stories.
 use super::b_seed::Facts;
 use jig_fake_workers::{Call, Script, Worker};
 

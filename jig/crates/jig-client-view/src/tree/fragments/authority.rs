@@ -1,4 +1,4 @@
-//! Standalone owner authority fragments (client/domain/view.md, 7 and 10).
+//! Standalone owner authority fragments.
 //! Retains literal boundaries; words are selected checked language data.
 use crate::words::Words;
 use crate::words::authority_words::AuthorityPhrase;

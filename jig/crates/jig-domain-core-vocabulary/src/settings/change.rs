@@ -1,4 +1,4 @@
-//! Settings edit shape admission (domain/engine/settings.md, 1–2).
+//! Settings edit shape admission.
 use super::{Edit, Failure, Fault, Item, Setting};
 use crate::Limits;
 

@@ -1,4 +1,4 @@
-//! One whole-set check, also used after restoring stored changes (domain/engine/settings.md, 1).
+//! One whole-set check, also used after restoring stored changes.
 
 use crate::{
     Limits, Settings,

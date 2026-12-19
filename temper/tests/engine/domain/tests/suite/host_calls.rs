@@ -711,7 +711,7 @@ fn task_report_selectors_render_complete_retained_continuations() {
 }
 
 // temper/docs/design/draft/reference-code-production.md, 8;
-// temper/docs/design/protocol/configuration/reference.md; jig/docs/design/domain/people/README.md, 7.
+// temper/docs/design/protocol/configuration/reference.md.
 type PersonWorld = temper_engine_domain_world::forge_routes::World;
 
 // temper/docs/design/protocol/configuration/reference.md: the closer reads CI selection;

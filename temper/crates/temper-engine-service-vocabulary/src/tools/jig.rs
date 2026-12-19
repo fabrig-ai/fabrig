@@ -1,5 +1,5 @@
 //! The part of temper's versioned tool vocabulary that translates directly to
-//! jig's operations and reads (jig/docs/design/domain/engine/decoding.md, 3).
+//! jig's operations and reads.
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{Op, Proposed, party::Proposer};
 use jig_domain_core::tasks::{MessageKind, ProposalAction};

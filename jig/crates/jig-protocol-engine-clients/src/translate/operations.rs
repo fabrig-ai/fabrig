@@ -132,7 +132,7 @@ fn operation_project(value: &w::Operation) -> u32 {
 }
 
 /// Unoffered acts and project mismatches are typed refusals before the core sees them.
-/// Job admission: jig/docs/design/client/domain/contract/documents.md, 7.
+/// Job admission.
 pub(crate) fn refused(record: &w::Ask, limits: &w::Limits) -> Result<Option<w::KeyedAnswer>, w::Problem> {
     let tasks = match record {
         w::Ask::Create(value) => Some(value.tasks.as_ref()),

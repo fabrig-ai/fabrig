@@ -1,4 +1,4 @@
-//! Wire projections of effects facts (client/domain/testing.md, 4).
+//! Wire projections of effects facts.
 use super::super::{c, w};
 use super::wire_impact;
 pub(in crate::codec) fn wire_effect(value: &c::Effect) -> w::Effect {

@@ -1,4 +1,4 @@
-//! Text answers from the core's parts (protocol/channel/owners.md, section 1.3).
+//! Text answers from the core's parts.
 use crate::{Problem, Rendered, Why};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::authority;
@@ -644,7 +644,7 @@ fn inbox_busy(
     )
 }
 
-// The client's dependency phrases in one line (domain/tasks/lifecycle-endings.md, section 1, and domain/tasks/holds.md, section 7).
+// The client's dependency phrases in one line.
 fn dependency_list(
     problem: &jig_domain_core_vocabulary::tasks::Problem,
     plain: &[u8],
@@ -953,7 +953,7 @@ fn hold_owner(task: u64, hold: u64, revision: u64, owner: &jig_domain_core_vocab
     )
 }
 
-/// A proposal read's one-line host answer (domain/engine/executors-tools.md, 1).
+/// A proposal read's one-line host answer.
 #[must_use]
 pub fn proposal_read(answer: &core::ProposalRead) -> Rendered {
     match answer {

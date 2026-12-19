@@ -1,4 +1,4 @@
-//! Deployment, initial identities and connector numbers (protocol/configuration-engine.md, 1).
+//! Deployment, initial identities and connector numbers.
 use crate::{CodecBound, Directories, Directory, Path, Problem, Problems, What, check, read};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{
@@ -222,7 +222,7 @@ pub(crate) fn items(document: &Document, at: u32, max: u32, path: &Path, problem
         }
     }
 }
-/// The first failed capacity dependency, after all scalar overrides (protocol/limits.md).
+/// The first failed capacity dependency, after all scalar overrides.
 #[rustfmt::skip]
 pub(crate) fn capacity(limits: &jig_domain_core_vocabulary::Limits) -> Option<(&'static [u8], What)> {
     let tasks = &limits.tasks;
@@ -549,7 +549,7 @@ fn requirement_refs(
     }
 }
 
-/// Check the effective core limits that will be handed to the store (protocol/limits.md).
+/// Check the effective core limits that will be handed to the store.
 ///
 /// This probes the people family and the combined store codec without changing any
 /// limits. Scalar refusals name the field that fails at the envelope's next byte.

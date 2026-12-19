@@ -1,4 +1,4 @@
-//! Fixtures that drive the core world (`jig/docs/design/domain/testing.md`, 2).
+//! Fixtures that drive the core world.
 use crate::world::Setup;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
@@ -575,7 +575,7 @@ pub fn configure_resources(world: &mut crate::world::World) {
     }
 }
 
-/// A procedure with one declared job kind (jig/docs/design/domain/engine/executors.md, 5).
+/// A procedure with one declared job kind.
 #[must_use]
 pub fn job_world(seed: u64, ceiling: bool) -> (crate::world::World, u64) {
     job_world_with_store(seed, ceiling, jig_protocol_store::OwnerSets::NONE, None)

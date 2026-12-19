@@ -1,4 +1,4 @@
-//! A holder's shared reminder and deferral clock (jig/docs/design/domain/tasks/holdings.md, 6).
+//! A holder's shared reminder and deferral clock.
 use super::{conditions, credit_for, first_asker};
 use crate::domain::{Alarm, record, task_mut};
 use crate::{

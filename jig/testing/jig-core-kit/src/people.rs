@@ -1,4 +1,4 @@
-//! People's workload acts (`jig/docs/design/domain/testing-workloads.md`, 2).
+//! People's workload acts.
 use skein_world::faults::Kind;
 
 pub const FAMILY: &str = "people and parties";

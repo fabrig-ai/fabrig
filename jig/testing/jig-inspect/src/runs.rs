@@ -1,4 +1,4 @@
-//! Places and continuations kept beside the task child (jig/docs/design/domain/testing-fakes.md, 1.1).
+//! Places and continuations kept beside the task child.
 
 use jig_domain_core::{CallKey, CallPart, Core};
 use jig_domain_tasks::{Ending, Phase, Was};

@@ -1,4 +1,4 @@
-//! Generation copy, cleanup and power loss at equal levels (protocol/store/opening.md, 2 and 4).
+//! Generation copy, cleanup and power loss at equal levels.
 use jig_store_world::{
     World,
     upgrade_fixtures::{self, BASE, Records, SETS},
@@ -23,7 +23,7 @@ pub(crate) fn second_generation() -> World {
 
 #[test]
 fn manifest_is_opaque_and_unchanged_at_open() {
-    // protocol/store/README.md 2: nothing at open reads the manifest; it is the operator's record.
+    // Nothing at open reads the manifest; it is the operator's record.
     let mut world = World::unopened(SEED);
     world.lay(&[
         Item::directory(b"generations"),
@@ -42,7 +42,7 @@ fn manifest_is_opaque_and_unchanged_at_open() {
 
 #[test]
 fn stray_cleanup_restarts_listing_and_keeps_previous() {
-    // protocol/store/opening.md 1 step 5: directories are listed again from their first page until empty; active and previous stay.
+    // Directories are listed again from their first page until empty; active and previous stay.
     const STRAY_FILES: u32 = 35; // More than the world's 32-entry directory page.
     let mut world = pending(&Records::story());
     world.open_switched().expect("upgrade opens");
@@ -64,7 +64,7 @@ fn stray_cleanup_restarts_listing_and_keeps_previous() {
 
 #[test]
 fn first_start_recovers_after_every_disk_mutation() {
-    // protocol/store/opening.md 4: after each first-start write, sync and rename the next start opens one whole generation.
+    // After each first-start write, sync and rename the next start opens one whole generation.
     let mut trace = World::unopened(SEED);
     trace.trace_writes();
     trace.open_switched().expect("traced first start");

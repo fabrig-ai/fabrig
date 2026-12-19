@@ -1,4 +1,4 @@
-//! A read waits for room in the order asked (`jig/docs/design/domain/engine/decisions.md`, 1.3).
+//! A read waits for room in the order asked.
 
 use super::{
     Answer, Destination, Pending, Read, ReadTo, Reader, Standing, Why, person, run_task, settings, start_with, terminal,

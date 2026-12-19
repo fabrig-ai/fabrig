@@ -1,4 +1,4 @@
-//! The upgrade phase on a simulated disk (protocol/store/opening.md 2 and 4).
+//! The upgrade phase on a simulated disk.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

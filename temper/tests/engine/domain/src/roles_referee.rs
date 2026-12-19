@@ -1,6 +1,6 @@
 //! Independent role-administration obligations over submitted transactions and
 //! durable replies. The observer owns the outside roster/holder expectations;
-//! it never reads root or child state (jig's domain/people/acts.md, section 1).
+//! it never reads root or child state.
 
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -9,11 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use temper_engine_domain::{Key, Record, Write};
 
 /// One independently expected successful roster replacement, including the
-/// exact task rows permitted to change (jig's domain/engine/decisions.md, section 1.1).
+/// exact task rows permitted to change.
 #[derive(Clone, Hash, Debug)]
 pub struct Replacement {
-    /// Complete project roster supplied by the outside owner (jig's
-    /// domain/people/README.md, section 4).
+    /// Complete project roster supplied by the outside owner.
     pub holdings: Box<[people::Holding]>,
 
     /// Exact expected Waiting rows; every other task field remains byte-for-byte
@@ -38,8 +37,7 @@ pub struct Referee {
     rows: BTreeMap<Key, Record>,
     asks: BTreeMap<Token, Obligation>,
     terminals: BTreeSet<Token>,
-    /// Number of successful atomic role replacements observed
-    /// (jig's domain/people/acts.md, section 1).
+    /// Number of successful atomic role replacements observed.
     pub replacements: u32,
 }
 
@@ -51,7 +49,7 @@ impl Referee {
     }
 
     /// Register one authenticated outside call before dispatch; duplicate keys
-    /// may have distinct reply rights (jig's domain/people/acts.md, section 1).
+    /// may have distinct reply rights.
     pub fn ask(
         &mut self,
         to: Token,
@@ -71,8 +69,7 @@ impl Referee {
     ///
     /// # Errors
     /// Names missing cohort members, unauthorized changes, duplicate writes,
-    /// altered funding, or a task field differing from the scripted expectation
-    /// (jig's domain/engine/decisions.md, section 1.1).
+    /// altered funding, or a task field differing from the scripted expectation.
     #[expect(
         clippy::too_many_lines,
         reason = "one independent atomic-cohort check names each specific violated contract"
@@ -430,8 +427,7 @@ impl Referee {
     ///
     /// # Errors
     /// Rejects unsolicited/duplicate replies, wrong wrappers/outcomes, replies
-    /// before durability, or admission refusals that replaced an existing key
-    /// (jig's domain/people/acts.md, section 1; jig's domain/engine/decisions.md, section 1.2).
+    /// before durability, or admission refusals that replaced an existing key.
     pub fn replied(
         &mut self,
         rows: &BTreeMap<Key, Record>,
@@ -474,8 +470,7 @@ impl Referee {
         Ok(())
     }
 
-    /// All registered terminal rights were consumed exactly once
-    /// (jig's domain/people/acts.md, section 1).
+    /// All registered terminal rights were consumed exactly once.
     #[must_use]
     pub fn done(&self) -> bool {
         self.asks.is_empty()

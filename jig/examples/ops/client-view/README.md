@@ -26,6 +26,5 @@ revision, independent of the document stream's revision and observed
 backend lease. Proposed effect descriptions and actual outbox entries
 remain distinct owner documents.
 
-The roots follow `client/domain/root.md`, sections 3–10; this view follows
-`client/domain/view.md`, sections 3–7 and 10. New applications keep the shape
-and replace their own vocabulary without adding root policy.
+New applications keep the shape and replace their own vocabulary without
+adding root policy.

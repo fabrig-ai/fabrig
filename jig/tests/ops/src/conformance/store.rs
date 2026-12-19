@@ -1,6 +1,5 @@
 //! Whole-task transcript drops at the fake store's durable boundary
-//! and the engine's read port (jig/docs/design/protocol/store/transcripts.md, 5;
-//! jig/docs/design/domain/testing.md, 5.1).
+//! and the engine's read port.
 use super::{core, root};
 use jig_conformance::{Durable, core as conformance};
 use jig_domain_core::engine::store as engine;

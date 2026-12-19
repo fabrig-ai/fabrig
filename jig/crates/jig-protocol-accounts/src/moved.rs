@@ -1,4 +1,4 @@
-//! A moved record's file (protocol/llm.md, 5.6): one account, opaque and versioned.
+//! A moved record's file: one account, opaque and versioned.
 use crate::v1;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::accounts::{DISPLAY, SUBJECT};

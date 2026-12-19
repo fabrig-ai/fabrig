@@ -1,4 +1,4 @@
-//! Policy snapshots (jig/docs/design/domain/authority.md, 6).
+//! Policy snapshots.
 
 use crate::translate::{authority_to_people, grant_to_authority, grant_to_people, requirement_to_people};
 use alloc::boxed::Box;

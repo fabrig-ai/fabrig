@@ -1,4 +1,4 @@
-//! The standing task's own scope and required Now (domain/tasks/standing.md, 6).
+//! The standing task's own scope and required Now.
 use crate::{run_helpers, settings_support as support};
 use jig_core_world::{
     client_peer::ClientPeer,

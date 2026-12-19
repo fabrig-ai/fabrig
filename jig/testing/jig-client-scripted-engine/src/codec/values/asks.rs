@@ -1,4 +1,4 @@
-//! Wire projections of asks facts (client/domain/testing.md, 4).
+//! Wire projections of asks facts.
 use super::super::{c, list, w};
 use super::{
     wire_document_outcome, wire_note_scope, wire_outcome_moved_to_newest, wire_outcome_settings_changed,

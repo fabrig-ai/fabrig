@@ -1,4 +1,4 @@
-//! Ended positions are supplied for one decision, never retained (domain/people/README.md, 5).
+//! Ended positions are supplied for one decision, never retained.
 use crate::domain::{Pending, answer_decided};
 use crate::{Domain, Key, Limits, Outcome, Request, Seen, Stored};
 use jig_domain_contract::ops::Op;

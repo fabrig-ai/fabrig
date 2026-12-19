@@ -1,4 +1,4 @@
-//! Policies in force, changed only by bounded events (domain/authority.md, 6).
+//! Policies in force, changed only by bounded events.
 
 use alloc::boxed::Box;
 use jig_domain_contract::{ModelMoves, ops, settings::Budgets};
@@ -9,7 +9,7 @@ use crate::order::at_most_but_models;
 use crate::{Limits, Models, Policy, Requirement, Role, Rules, stored_finding_limit};
 
 /// Bounded live project-policy table and immutable deployment rules; contains no task ledger,
-/// connector state or authentication. (domain/authority.md, sections 2 and 6).
+/// connector state or authentication.
 #[derive(Hash, Debug)]
 pub struct Domain {
     rules: Rules,
@@ -27,10 +27,10 @@ enum Start {
     Linked,
 }
 
-/// Root-issued policy-table mutation (domain/authority.md, sections 2 and 6).
+/// Root-issued policy-table mutation.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Event {
-    /// Replace rules without revalidating existing projects (domain/engine/settings.md, 2).
+    /// Replace rules without revalidating existing projects.
     Rules(Box<Rules>),
     /// A returned stock model moves its number in every live project policy.
     ModelsMoved(Box<ModelMoves>),
@@ -51,7 +51,6 @@ pub enum Event {
 }
 
 /// Terminal policy admission reason; refused updates preserve the previous policy.
-/// (domain/authority.md, sections 2 and 6).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PolicyRefusal {
     /// An owned candidate collection or byte field exceeds its configured bound.
@@ -65,7 +64,7 @@ pub enum PolicyRefusal {
 }
 
 /// One terminal in-memory policy lifecycle output per event; persistence and decision durability
-/// belong to the root. (domain/authority.md, sections 2 and 6).
+/// belong to the root.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PolicyFact {
     /// A previously absent project was installed.
@@ -95,13 +94,13 @@ pub enum PolicyFact {
 }
 
 impl Domain {
-    /// Begin loading before any restore or ordinary mutation (domain/engine/restart.md).
+    /// Begin loading before any restore or ordinary mutation.
     pub fn start_restore(&mut self) {
         assert!(self.start == Start::NotStarted, "authority start begins once before input");
         self.start = Start::Loading;
     }
 
-    /// Seal loading, preserving the first keyed fit failure (domain/engine/restart.md).
+    /// Seal loading, preserving the first keyed fit failure.
     pub fn start_link(&mut self) -> Result<(), (u32, PolicyRefusal)> {
         assert!(self.start == Start::Loading, "authority link follows loading once");
         self.start = Start::Linked;

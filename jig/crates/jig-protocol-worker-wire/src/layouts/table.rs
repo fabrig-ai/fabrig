@@ -1,4 +1,4 @@
-//! Kind numbers and bounds from the worker's text (jig/docs/design/protocol/channel/wires.md, 4).
+//! Kind numbers and bounds from the worker's text.
 use super::{plans::other_root, words};
 use crate::{kinds, v22, wire};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! LLM keys and moved records travel by carried number only (domain/accounts.md, section 5).
+//! LLM keys and moved records travel by carried number only.
 use crate::engine::{Peer, Request};
 use crate::{Carried, Core, Limits, Output, routing::Work};
 use alloc::boxed::Box;
@@ -46,7 +46,7 @@ pub(crate) fn start(
     crate::routing::application_routes::first(unused, routed)
 }
 
-/// A carried account change's cleanup is fixed at admission (protocol/store/secrets.md).
+/// A carried account change's cleanup is fixed at admission.
 #[derive(Clone, Copy, Hash, Debug, PartialEq, Eq)]
 pub(crate) struct Flight {
     pub number: u64,

@@ -1,4 +1,4 @@
-//! The engine's wait records as supplied to clients (jig/docs/design/client/domain/contract/documents.md, 1).
+//! The engine's wait records as supplied to clients.
 use super::{Chip, Cursor, EscalationHolder, TaskRunWait, Text, WaitedFor};
 use alloc::boxed::Box;
 use skein_lib::{List, Wall};

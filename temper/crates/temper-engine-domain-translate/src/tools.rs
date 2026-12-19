@@ -469,7 +469,7 @@ pub enum ProposedAction {
     Release { task: u64, hold: u64, revision: u64 },
 }
 
-/// The forms of `message` (jig/docs/design/domain/tasks/deferrals.md, 3).
+/// The forms of `message`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum MessageForm {
     Words,

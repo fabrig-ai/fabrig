@@ -1,4 +1,4 @@
-//! Take outbox numbers at the point the forge needs them (jig/docs/design/domain/engine/peers.md, 5.1).
+//! Take outbox numbers at the point the forge needs them.
 
 use super::{ChangeStep, Domain, Env, Limits, Token, Work, change_step, forge, forge_issues, holds, relay};
 use alloc::boxed::Box;

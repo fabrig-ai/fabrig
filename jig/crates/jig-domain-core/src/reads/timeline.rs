@@ -1,4 +1,4 @@
-//! Completion checks and titles at the read (jig/docs/design/domain/tasks/history.md, 3).
+//! Completion checks and titles at the read.
 use super::{Answer, Destination, Position, Range, Scope, TimelinePage, TimelineRows, Why};
 use crate::{Core, Key, Limits, Output, Record, engine::store};
 use alloc::boxed::Box;

@@ -370,8 +370,7 @@ pub fn produce(world: &mut crate::forge_routes::World, change: u64, producer: &e
     world.send(event);
 }
 
-/// Restore through the same party entrance as a settings proposal
-/// (jig/docs/design/domain/engine/settings.md, 10).
+/// Restore through the same party entrance as a settings proposal.
 #[must_use]
 pub fn restore(sign_in: u64, revision: u32, key: u8) -> engine::Event {
     engine::Event::Party(engine::PartyInput::Act {

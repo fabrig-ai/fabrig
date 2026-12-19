@@ -1,4 +1,4 @@
-//! Small figures for tests (jig/docs/design/protocol/limits.md).
+//! Small figures for tests.
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_brief as brief;
@@ -122,7 +122,7 @@ pub(super) const FLEET: fleet::Limits = fleet::Limits {
     turns: 32,
     // Above the stop bound on the link profile with a 300 s engine-away grace:
     // max(5 + 15 + 300, 180) + max(5, 1) + 1 = 326 s. The engine-away grace
-    // dominates the bound; keep a margin (jig/docs/design/domain/engine/fleet.md).
+    // dominates the bound; keep a margin.
     grace: Duration::from_secs(360),
     restart_wait: Duration::from_millis(1_200_000),
     facts: 32,
@@ -321,7 +321,7 @@ pub(super) const IO: skein_io::Limits = skein_io::Limits {
 };
 // The root adds 18 positions to core's 18,572. Joined direct/holder terminals
 // raise fleet max_out 21 -> 25 and core room by 8 * 4 = 32 positions.
-// Close cancels each of Small's two pending sign-ins (protocol/llm.md, 5.2).
+// Close cancels each of Small's two pending sign-ins.
 // Account moves count 18 core route positions for their emitted outputs.
 // Retained-revision release adds 2 * 4 heads + 16 versions + one extent = 25.
 // Core routes plus 18 connector slots. The extra index writes also cover a one-task cleanup.
@@ -386,7 +386,7 @@ pub(super) const DRIVER: skein_oauth_accounts::Limits = skein_oauth_accounts::Li
     exchanges: 4,
     listeners: CORE.accounts.sign_ins.checked_mul(2).expect("a listener and a settling one per sign-in"),
     // A full answer at the client's bounds, 13,407 bytes (redirect_room),
-    // with room to grow (jig's protocol/limits.md).
+    // with room to grow.
     redirect_bytes: REDIRECT,
     server: skein_http::server::Limits {
         // The request line at the redirect bound, BROWSER_FIELDS for a browser's fields
@@ -462,8 +462,7 @@ pub(super) const STORE_KV: skein_kv::Limits = skein_kv::Limits {
     key: 2079,
     // check_commits prices settings history, including named speeds in model choices, providers,
     // limit overrides, charter scope in template creations, setting names and replaced values
-    // at CORE's effective capacities
-    // (jig/docs/design/protocol/store/records.md, 4).
+    // at CORE's effective capacities.
     value: 40_009_028,
     // A log append and two places per journal write, four creation rows and an orphan erase: 3 * 20,819 + 5.
     ops: 62_462,

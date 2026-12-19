@@ -1,4 +1,4 @@
-//! Wire asks into party acts (client/domain/contract/requests.md).
+//! Wire asks into party acts.
 use super::Untranslatable;
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
@@ -610,7 +610,7 @@ fn pattern_bytes(value: &p::Pattern, fixed: usize) -> Option<u64> {
 
 fn account_change(value: w::AccountChange) -> Result<p::AccountChange, Untranslatable> {
     Ok(match value {
-        // These receive typed interim refusals before core translation (domain/terminal-login.md, 5).
+        // These receive typed interim refusals before core translation.
         w::AccountChange::LoginProgram(row) => {
             p::AccountChange::LoginProgram { provider: row.provider, name: row.name }
         }

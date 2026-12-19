@@ -1,4 +1,4 @@
-//! Account list boundaries (jig/docs/design/protocol/channel/records.md, 1).
+//! Account list boundaries.
 use super::fixtures::repeated;
 use crate::v22::Record;
 use crate::{self as wire, v22};

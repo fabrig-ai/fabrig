@@ -1,4 +1,4 @@
-//! The checkpoint's single-flight file lane and bounded prefix copier (protocol/store/checkpoints.md, 4.5–4.8).
+//! The checkpoint's single-flight file lane and bounded prefix copier.
 use super::taking::{Cut, OWNER, Session};
 use crate::{Arrived, Below, CheckpointRefusal, Root, Store, generations};
 use alloc::boxed::Box;

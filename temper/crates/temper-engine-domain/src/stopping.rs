@@ -1,5 +1,5 @@
-//! Routing the engine's drain without deciding connector work (jig's
-//! `domain/engine/restart.md`, 5; `testing/jig-test-domain/src/stopping.rs`).
+//! Routing the engine's drain without deciding connector work
+//! (`testing/jig-test-domain/src/stopping.rs`).
 use crate::boundary::Event;
 use crate::domain::Domain;
 use alloc::boxed::Box;

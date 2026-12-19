@@ -1,5 +1,5 @@
 //! The connector's documents and one revision-naming keyed request. Application
-//! values and forms stay here, never in jig's requests (root.md, sections 6–7).
+//! values and forms stay here, never in jig's requests.
 use jig_client::contract::{
     ApplicationPart, EntranceRefusal, ObjectKey, Part, PartKey, PartKind, ProposalKey, Revision,
 };
@@ -49,8 +49,7 @@ impl Document {
         }
     }
 }
-/// Application-owned jig references composed beside a connector object
-/// (jig/docs/design/client/domain/testing.md, 4).
+/// Application-owned jig references composed beside a connector object.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageComposition {
     pub lead: ObjectKey,
@@ -155,7 +154,7 @@ pub fn subject(part: &ApplicationPart, scope: Scope) -> Option<Subject> {
     Some(Subject { scope, kind })
 }
 
-/// The explicit held-task account only (client/domain/root.md, section 6).
+/// The explicit held-task account only.
 /// A resource origin is a distinct reference and cannot supply this identity.
 #[must_use]
 pub fn owner_hold(part: &Part) -> Option<ApplicationPart> {
@@ -173,7 +172,7 @@ pub fn owner_hold(part: &Part) -> Option<ApplicationPart> {
     }
 }
 
-/// A connector-owned effect reference keeps its numbered namespace (root.md, 6).
+/// A connector-owned effect reference keeps its numbered namespace.
 #[must_use]
 pub fn owner_effect(part: &Part) -> Option<ApplicationPart> {
     match part.kind {

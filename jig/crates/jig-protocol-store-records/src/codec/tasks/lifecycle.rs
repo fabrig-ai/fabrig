@@ -1,4 +1,4 @@
-//! Attempt and hold rows (domain/tasks/lifecycle.md, 12.1 and 12.2).
+//! Attempt and hold rows.
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;
 use jig_domain_core_vocabulary::tasks as domain;

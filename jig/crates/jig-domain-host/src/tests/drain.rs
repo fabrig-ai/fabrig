@@ -1,4 +1,4 @@
-//! Turn-end shutdown (jig/docs/design/domain/hosts/hub.md, 7).
+//! Turn-end shutdown.
 use super::*;
 use crate::{FromAgent, ToAgent};
 

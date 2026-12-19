@@ -1,4 +1,4 @@
-//! jig/docs/design/protocol/channel/output.md, 7: one job, two interruptions, one durable output log.
+//! One job, two interruptions, one durable output log.
 use jig_domain_core::OutputRecord;
 use jig_domain_link::OutputPipe::{Stderr, Stdout};
 use jig_domain_link::{OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputGap, OutputPart, OutputRun};

@@ -1,4 +1,4 @@
-//! Atomic output appends and their as-yet undurable places (jig/docs/design/protocol/store/output.md, 3).
+//! Atomic output appends and their as-yet undurable places.
 use super::{place_key, stored};
 use crate::{CommitCheck, Store, codec::component::OutputPlace, logs, view};
 use jig_domain_core_vocabulary::{OutputPart, OutputRecord};

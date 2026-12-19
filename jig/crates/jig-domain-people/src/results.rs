@@ -1,4 +1,4 @@
-//! Bounded unread result and reply references (domain/people/README.md, 5).
+//! Bounded unread result and reply references.
 pub use jig_domain_contract::ops::party::Seen;
 
 use crate::Entry;

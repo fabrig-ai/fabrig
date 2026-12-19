@@ -1,4 +1,4 @@
-//! People outcomes: two record refusal tags, one domain shape (jig/docs/design/domain/operations.md, 5).
+//! People outcomes: two record refusal tags, one domain shape.
 use crate::generated::people as mapped;
 use crate::people_v17 as wire;
 use alloc::boxed::Box;

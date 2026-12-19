@@ -1,4 +1,4 @@
-//! Files synced before turns become durable (protocol/store/transcripts.md, 1 and 2).
+//! Files synced before turns become durable.
 use super::fixtures::{self, Answer, LIVE};
 use crate::{Arrived, Below, Event, Io, Phase, Store};
 use alloc::boxed::Box;

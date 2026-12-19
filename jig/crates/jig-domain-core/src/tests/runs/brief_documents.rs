@@ -1,4 +1,4 @@
-//! Charter documents follow the run's revision (domain/engine/briefs.md, section 1, and domain/engine/settings.md, sections 3 and 9).
+//! Charter documents follow the run's revision.
 use super::briefs::{SERVING, plan_fixture, prepare, section, tree_with_sections};
 use crate::engine::Request;
 use crate::routing::run::briefs::Sections;

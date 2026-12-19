@@ -153,7 +153,7 @@ const HOLDER: u64 = 9;
 const ESCALATION: u64 = 1;
 const DEADLINE: Wall = Wall::from_nanos(1_000_000_000);
 const LATER: Wall = Wall::from_nanos(2_000_000_000);
-const WORDS_AT_BOUND: usize = 512; // jig/docs/design/domain/tasks/lifecycle-holds.md, 1
+const WORDS_AT_BOUND: usize = 512;
 const WORDS: &[u8] = b"Waited 24 h for news since 2026-11-24T06:07Z: subscriptions 3 and 5.";
 
 #[test]

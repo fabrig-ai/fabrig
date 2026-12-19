@@ -1,4 +1,4 @@
-//! Checked composition of child, queue, and table capacities (root.md, 3).
+//! Checked composition of child, queue, and table capacities.
 use crate::first;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {

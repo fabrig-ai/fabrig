@@ -1,5 +1,4 @@
 //! Incremental observations equal a fresh reading of the append-only evidence.
-//! Contract: jig/docs/design/protocol/channel/testing.md, 1.
 use jig_channel_world::{fixtures, restarts::State};
 use jig_protocol_worker_wire::{self as wire, Record};
 use skein_fake_llm_domain::api;

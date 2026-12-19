@@ -1,4 +1,4 @@
-//! Decode attested calls and render their terminals outside the root (protocol/channel/owners.md, 1.3).
+//! Decode attested calls and render their terminals outside the root.
 use alloc::boxed::Box;
 use core::engine::host::{self, Hosting};
 use jig_domain_core as core;

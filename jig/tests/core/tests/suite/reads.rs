@@ -381,7 +381,7 @@ fn a_question_read_after_its_task_ended_finds_both_lines_by_key() {
         ),
     );
     // The person answers the recipient today; its requester answer releases
-    // the asking task before both runs finish (domain/tasks/lifecycle-endings.md, 1).
+    // the asking task before both runs finish.
     self::message(&mut world, task, sender, 2, tasks::MessageKind::Answer { question: message }, b"the answer");
     finish_chat(&mut world, sender);
     let run = (task, run_key(&world, task, 0).attempt);

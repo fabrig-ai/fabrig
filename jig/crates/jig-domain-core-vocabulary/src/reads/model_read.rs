@@ -1,4 +1,4 @@
-//! A page of a run's models beyond the named (domain/hosts/charters.md, 3).
+//! A page of a run's models beyond the named.
 //!
 //! The line writer is shared by the engine's page boundary and the application's
 //! rendering, so a change to the words cannot split a line at the answer bound.

@@ -1,4 +1,4 @@
-//! Offers kept, from delivered documents, visible builds and keyed answers (testing.md, 6.3).
+//! Offers kept, from delivered documents, visible builds and keyed answers.
 use super::{ClientId, JudgeOf};
 use crate::harness::DraftOutcome;
 use jig_client::{
@@ -225,8 +225,7 @@ impl Offers {
         };
         match (offer, outcome) {
             (Fall::Within, DraftOutcome::Made) => {}
-            // AsAllowed is resolved against the live pool, not its delivered snapshot
-            // (jig/docs/design/client/domain/contract/requests.md, 2, and jig/docs/design/client/domain/contract/documents.md, 3).
+            // AsAllowed is resolved against the live pool, not its delivered snapshot.
             (Fall::Within, DraftOutcome::NoBudget) if as_allowed => {}
             (Fall::Proposable(to), DraftOutcome::Proposed(proposal)) => {
                 if let Some(recipient) = self.recipients.get(&proposal) {

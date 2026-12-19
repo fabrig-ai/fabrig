@@ -1,4 +1,4 @@
-//! Backfill from a fixture with no index type or job (jig/docs/design/protocol/store/jobs.md, 3 and 6).
+//! Backfill from a fixture with no index type or job.
 use jig_domain_core::{Key, Record};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;

@@ -1,4 +1,4 @@
-//! Checked committed-outcome phrases (client/domain/view.md, 7).
+//! Checked committed-outcome phrases.
 //! IDs 6400..6475 belong to this owner vocabulary. Language data is
 //! composed into the caller's checked Words; no language is chosen here.
 use crate::Owner;

@@ -1,4 +1,4 @@
-//! Strict configuration values and operator problems (protocol/configuration.md, 1 and 9).
+//! Strict configuration values and operator problems.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -50,8 +50,7 @@ pub use address::Address;
 pub use document::{DocumentLimits, document};
 pub use forms::{digest, secret};
 pub use problem::{CodecBound, PROBLEMS, Path, Problem, Problems, Segment, What};
-/// Where an engine's settings defaults come from (configuration.md, 1;
-/// domain/engine/settings.md, 1, and domain/engine/settings-store.md, 1).
+/// Where an engine's settings defaults come from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Defaults {
     /// The document's `charters`, `templates`, `policies` and `rules`.
@@ -61,7 +60,7 @@ pub enum Defaults {
     /// All defaults, including providers, passed by the application.
     PassedProviders,
 }
-/// The engine's protocol configuration (protocol/configuration-engine.md, 1).
+/// The engine's protocol configuration.
 #[derive(Clone, Debug)]
 pub struct Engine {
     /// With `Passed`, the four settings fields are empty until `pass` gives them.
@@ -102,7 +101,7 @@ pub fn engine(
     engine_over(document, at, directories, defaults, fixed, &stock())
 }
 
-/// Parse jig's engine member over an application's base (protocol/limits.md, the stock).
+/// Parse jig's engine member over an application's base.
 #[expect(clippy::too_many_lines, reason = "one ordered read before the engine whole-check")]
 #[expect(clippy::manual_map, reason = "step code uses no closures")]
 pub fn engine_over(

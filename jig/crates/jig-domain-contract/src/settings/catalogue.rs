@@ -1,14 +1,14 @@
-//! Model settings shared with application judgements (domain/engine/settings-catalogue.md, 1).
+//! Model settings shared with application judgements.
 use crate::ops::STANDARD_SPEED;
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
-/// The most efforts a configured model declares (protocol/configuration-engine.md, 1).
+/// The most efforts a configured model declares.
 pub const EFFORTS: u32 = 16;
 /// The most bytes in an effort's name.
 pub const EFFORT_BYTES: u32 = 32;
 
-/// A faster speed and its prices in the model's unit (domain/engine/settings-catalogue.md, 1).
+/// A faster speed and its prices in the model's unit.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Speed {
     pub name: Box<[u8]>,
@@ -20,18 +20,18 @@ pub struct Speed {
     pub output_price: u64,
 }
 
-/// One configured model and its deployment-unit prices (domain/agent/charter.md, 5).
+/// One configured model and its deployment-unit prices.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Model {
     pub provider: u32,
     pub dialect: u32,
     pub endpoint: u32,
-    /// The endpoint's backend, when it takes program sources (protocol/configuration-engine.md, 1).
+    /// The endpoint's backend, when it takes program sources.
     pub program: Option<Box<[u8]>>,
     pub name: Box<[u8]>,
     /// The input tokens a conversation's window may hold on this model.
     pub window: u32,
-    /// Prompt cache life in milliseconds; zero for none (domain/tasks/standing.md, 5.3).
+    /// Prompt cache life in milliseconds; zero for none.
     pub cache_life_ms: u32,
     /// The most output tokens one completion may have, thinking included.
     pub output: u32,
@@ -42,11 +42,11 @@ pub struct Model {
     pub output_price: u64,
     pub price_unit: u32,
     /// The efforts the model declares, by name in its order; a task's LLM choice names one by
-    /// index, and none for a model that declares none (domain/tasks/README.md, 3).
+    /// index, and none for a model that declares none.
     pub efforts: Box<[Box<[u8]>]>,
     /// On a configured model and a charter's, the default a task given no LLM choice takes,
-    /// one of `efforts` by name, or `None` for its first (protocol/configuration-engine.md, 1).
-    /// On a run's charter, its task's choice's (domain/engine/executors.md, 1), or `None` for the LLM
+    /// one of `efforts` by name, or `None` for its first.
+    /// On a run's charter, its task's choice's, or `None` for the LLM
     /// provider's default when the model declares no efforts.
     pub effort: Option<Box<[u8]>>,
     /// The faster speeds the model declares, at most four, in the order given.
@@ -58,7 +58,7 @@ pub struct Model {
 }
 
 impl Model {
-    /// An unoccupied catalogue position (domain/engine/settings-catalogue.md, 1).
+    /// An unoccupied catalogue position.
     #[must_use]
     pub fn hole() -> Self {
         Self {
@@ -113,8 +113,8 @@ impl Model {
         }
     }
 
-    /// The explicit name to use if this model runs at standard
-    /// (domain/engine/executors.md, 1). An `OpenAI` project may default to a faster speed.
+    /// The explicit name to use if this model runs at standard.
+    /// An `OpenAI` project may default to a faster speed.
     #[must_use]
     pub fn standard_speed_override(&self) -> Option<&'static [u8]> {
         const OPENAI: u32 = 3;
@@ -125,7 +125,7 @@ impl Model {
         }
     }
 
-    /// The default effort a task given no LLM choice takes (domain/tasks/README.md, 3).
+    /// The default effort a task given no LLM choice takes.
     #[must_use]
     pub fn default_effort(&self) -> Option<&[u8]> {
         match &self.effort {
@@ -145,7 +145,7 @@ pub enum ModelSource {
     Person,
 }
 
-/// One whole model setting (jig/docs/design/domain/engine/settings.md, 1).
+/// One whole model setting.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CatalogueModel {
     pub number: u32,

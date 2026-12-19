@@ -1,5 +1,5 @@
 #![expect(clippy::trivially_copy_pass_by_ref, reason = "fixture translations borrow source facts uniformly")]
-//! Wire fixtures for link translation tests (protocol/client/wire.md, 1).
+//! Wire fixtures for link translation tests.
 use crate::Limits;
 use crate::translate::settings::*;
 use crate::translate::too_large;

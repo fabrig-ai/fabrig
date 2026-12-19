@@ -1,4 +1,4 @@
-//! Configuration limits for tests (jig/docs/design/protocol/limits.md, the stock).
+//! Configuration limits for tests (the stock).
 #![forbid(unsafe_code)]
 
 mod small;

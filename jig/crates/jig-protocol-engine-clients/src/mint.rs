@@ -1,4 +1,4 @@
-//! Application-verified identities mint credentials only after durability (protocol/client/sign-in.md).
+//! Application-verified identities mint credentials only after durability.
 use super::{
     Box, Component, Env, Kept, Limits, Queue, ReplyTo, Request, SecretOwner, SecretsRequest, Token, Waiting, closing,
     people, routes, sign_in, w,

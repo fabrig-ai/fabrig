@@ -1,4 +1,4 @@
-//! Admitted-page and codec-frame invariants (protocol/store/commits.md, 1; transcripts.md, 1, 2 and 6).
+//! Admitted-page and codec-frame invariants.
 //! Exact page guards and atomic refusal are covered at the store unit seam in tests/transcripts.rs.
 
 use jig_domain_core as core;
@@ -16,7 +16,7 @@ const SEED: u64 = 0x0051_414d_3162;
 const READER: Token = Token::new(714);
 const ATTEMPT: u64 = 1;
 const PRIOR: &[u8] = b"durable before refusal";
-// protocol/store/transcripts.md 1 declares transcript: bytes 33554432 in the current codec.
+// The transcripts declare transcript: bytes 33554432 in the current codec.
 const CODEC_TRANSCRIPT_CEILING: u32 = 33_554_432;
 const DURABLE: u64 = 2;
 const REFUSED: u64 = 3;

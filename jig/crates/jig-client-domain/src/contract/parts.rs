@@ -1,4 +1,4 @@
-//! Application parts of task rows (jig/docs/design/client/domain/contract/parts.md, 3).
+//! Application parts of task rows.
 
 use super::NotServed;
 use crate::boundary::Family;

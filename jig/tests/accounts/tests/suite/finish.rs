@@ -1,4 +1,4 @@
-//! The starter alone may finish a waiting sign-in (accounts.md, section 5).
+//! The starter alone may finish a waiting sign-in.
 use jig_accounts_world::{LIMITS, World, provider, providers};
 use jig_domain_accounts::{
     Answer, Change, End, Event, Failure, Holder, Refusal, Request, SignInRedirectWhy as Why, Signing,

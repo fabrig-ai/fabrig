@@ -1,4 +1,4 @@
-//! Renewal by use over HTTP with real people (jig/docs/design/protocol/client/sign-in.md, 7).
+//! Renewal by use over HTTP with real people.
 use jig_client::{Asker, Handle, Link, Readable, Readout, contract as c};
 use jig_client_protocol_world::{client::Story, fixtures};
 use skein_lib::{Duration, Wall};

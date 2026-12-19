@@ -1,4 +1,4 @@
-//! Whole project policies changed and proposed (jig/docs/design/domain/engine/settings.md, 2, jig/docs/design/domain/engine/settings-proposals.md, 1).
+//! Whole project policies changed and proposed.
 use crate::engine::{Peer, Request, application};
 use crate::settings as s;
 use crate::tests::*;

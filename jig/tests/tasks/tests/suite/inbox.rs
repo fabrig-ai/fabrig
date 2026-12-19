@@ -307,7 +307,7 @@ fn release_after_a_deadline_amendment_does_not_reuse_a_handled_message_reason() 
     assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
     assert!(world.record(1).inbox.is_empty());
     // The tasks world drives only child timers; the core's bound alarm
-    // sends this hold without a deadline activation (jig/docs/design/domain/tasks/lifecycle-holds.md, 1).
+    // sends this hold without a deadline activation.
     let source = Box::new(HoldSource::Wait { words: b"Deadline passed while waiting for news.".as_slice().into() });
     world.send(Event::HoldFrom { task: 1, why: Hold::Deadline, source: source.clone() });
     let held = Phase::Held { was: Was::Active(Active::Idle), why: Hold::Deadline, source: Some(source) };

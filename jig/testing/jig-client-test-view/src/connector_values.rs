@@ -1,4 +1,4 @@
-//! Whole read-only owner fragments (client/domain/root.md, 6–7; view.md, 7).
+//! Whole read-only owner fragments.
 //! Original request scope and owner identities remain separate; no form or
 //! permission is inferred from an Object or from a procedure's current state.
 use crate::connector_values_words::{ALL, Word};

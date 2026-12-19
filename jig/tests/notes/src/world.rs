@@ -1,4 +1,4 @@
-//! A parent and store for the notes child (domain/engine/briefs.md, section 2).
+//! A parent and store for the notes child.
 
 use std::collections::{BTreeMap, VecDeque};
 

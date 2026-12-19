@@ -1,4 +1,4 @@
-//! Total vocabulary and configuration translations (jig's domain/root.md, 6).
+//! Total vocabulary and configuration translations.
 use crate::Call;
 use crate::domain::Domain;
 use crate::limits::Limits;

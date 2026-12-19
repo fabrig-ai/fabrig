@@ -1,4 +1,4 @@
-//! A watch owns its triage and lead associations (`examples.md`, 5 and 7.1).
+//! A watch owns its triage and lead associations.
 //! A triage returns closed facts; no result explanation is read. Every selected
 //! step is saved before its delegate outcome, and lead associations outlive W.
 //!

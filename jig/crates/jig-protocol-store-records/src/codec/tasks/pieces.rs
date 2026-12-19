@@ -1,4 +1,4 @@
-//! Byte-summed pieces retain the domain's byte sum (skein/docs/design/data/codec/README.md, 3; protocol/store/records.md, 1).
+//! Byte-summed pieces retain the domain's byte sum (skein/docs/design/data/codec/README.md, 3).
 use super::{Box, Reader, domain, wire};
 use crate::generated::tasks as mapped;
 use skein_lib::List;

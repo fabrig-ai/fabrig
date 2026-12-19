@@ -1,4 +1,4 @@
-//! Keep: supplied owner facts and revision-bound forms (root.md, 6–9).
+//! Keep: supplied owner facts and revision-bound forms.
 //! Replace: environments, procedure panels, effects and drift.
 use crate::{
     bindings::{Bindings, Meaning},

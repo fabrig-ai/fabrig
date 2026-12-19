@@ -598,7 +598,7 @@ fn configured_agent_needs_name_their_bytes_and_limit() {
     }
 }
 
-// Current people-v13 envelope, protocol/limits.md.
+// Current people-v13 envelope.
 const POLICY_MAX: u64 = 43_695;
 const AMENDMENT_MAX: u32 = 135_168;
 const LARGE_POLICY: u64 = 65_536;

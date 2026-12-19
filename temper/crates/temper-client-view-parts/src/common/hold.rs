@@ -154,7 +154,7 @@ fn after_colon(words: &[u8]) -> Option<&[u8]> {
 }
 
 // Jig's prose is not a connector account, including when its bounded read ends
-// before the clock (jig/docs/design/domain/tasks/lifecycle-holds.md, 3).
+// before the clock.
 fn generated_prefix(reason: c::HoldCategory) -> &'static [u8] {
     use c::HoldCategory as H;
     match reason {

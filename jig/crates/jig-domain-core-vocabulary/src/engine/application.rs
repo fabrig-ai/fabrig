@@ -1,4 +1,4 @@
-//! The application's in-process port (`jig/docs/design/domain/engine/peers.md`, 3).
+//! The application's in-process port.
 
 use super::Class;
 use crate::{
@@ -39,9 +39,9 @@ pub enum In {
         root: u64,
         recipes: Box<tasks::Recipes>,
     },
-    /// Refuse new decisions while the service drains (domain/engine/restart.md, 5).
+    /// Refuse new decisions while the service drains.
     Stopping,
-    /// Place nothing while taking every commit (domain/engine/restart.md, 5).
+    /// Place nothing while taking every commit.
     Settling,
     /// An application asks for one admitted recurring core procedure.
     StartRecurring {
@@ -49,7 +49,7 @@ pub enum In {
         authority: tasks::Authority,
         template: tasks::RecurringTemplate,
     },
-    /// A person's task in no project (jig/docs/design/domain/authority.md, 6.1).
+    /// A person's task in no project.
     PersonTask {
         seed: Box<crate::PersonSeed>,
         executor: tasks::Executor,
@@ -153,7 +153,7 @@ pub struct FundingPeriod {
     pub period_spend: u64,
 }
 
-/// In-process reads for the application's own decisions (peers.md, 1).
+/// In-process reads for the application's own decisions.
 #[derive(Hash, Debug)]
 pub enum Read {
     /// As the named payer in no project. A missing or foreign account answers `NotTheirs`.
@@ -198,7 +198,7 @@ pub enum Facts {
     DeploymentCharterBases(Box<[CharterBase]>),
 }
 
-/// A question the conversation can name in an answer (engine/vocabulary.status.md, 2.3).
+/// A question the conversation can name in an answer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct AnswerableQuestion {
     pub number: u64,
@@ -326,9 +326,9 @@ pub enum Out {
         project: u32,
         period: FundingPeriod,
     },
-    /// Replace the admission table whole (domain/engine/workers.md, 4).
+    /// Replace the admission table whole.
     Workers(Box<[WorkerSetting]>),
-    /// Keep current providers for the next start (domain/engine/llm-providers.md, 5).
+    /// Keep current providers for the next start.
     Providers(Box<[ProviderSetting]>),
     /// The accepted head of a live settings decision, including non-model edits.
     SettingsHead {
@@ -347,7 +347,7 @@ pub enum Out {
         to: ReplyTo,
         outcome: people::Outcome,
     },
-    /// A read for a numbered party, released like the party's own read (peers.md, 1).
+    /// A read for a numbered party, released like the party's own read.
     Read {
         reply: ReplyTo,
         answer: Box<crate::reads::Answer>,
@@ -361,7 +361,7 @@ pub enum Out {
     TaskWatch(TaskWatch),
     /// Every earlier commit is durable when the journal releases this terminal.
     Drained,
-    /// A settled stop has durably kept its restart word (domain/engine/restart.md, 5).
+    /// A settled stop has durably kept its restart word.
     Restarting {
         wait: Duration,
     },
@@ -399,7 +399,7 @@ pub enum Out {
         notes: u64,
         result: Result<(), EraseCharterNotesFailure>,
     },
-    /// A brief failed, for the application's log (`domain/engine/briefs.md`, 1.1).
+    /// A brief failed, for the application's log.
     BriefFailed {
         task: u64,
         failure: brief::GatherFailure,

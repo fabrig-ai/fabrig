@@ -1,4 +1,4 @@
-//! Client domain world and reusable shell harness (client/domain/testing.md, 4).
+//! Client domain world and reusable shell harness.
 #![forbid(unsafe_code)]
 pub const PROJECT: u32 = 1;
 pub const TASK: u64 = 9;

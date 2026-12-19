@@ -1,4 +1,4 @@
-//! Parties' reads through the memory component (protocol/store/loads.md, 3).
+//! Parties' reads through the memory component.
 mod summaries;
 mod timeline;
 use super::fixtures::{self, ALICE, CHILD, GOAL, GRANDCHILD};

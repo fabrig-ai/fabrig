@@ -1,4 +1,4 @@
-//! The default HTTP mapping's engine end (protocol/client/default-http.md, 2 and 4; protocol/service-parts.md, 1.6).
+//! The default HTTP mapping's engine end.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -20,10 +20,10 @@ pub use public::public_path;
 #[derive(Debug)]
 pub struct Settings {
     pub prefix: Box<[u8]>,
-    /// The application's link page (protocol/client/default-http.md, 1 and 4).
+    /// The application's link page.
     pub page: Option<Box<[u8]>>,
     pub max_age: u32,
-    /// The public name a TLS proxy serves the application at, as `Host` names it (protocol/client/default-http.md, 3).
+    /// The public name a TLS proxy serves the application at, as `Host` names it.
     pub public: Option<Box<[u8]>>,
 }
 pub use kit::Via;
@@ -93,7 +93,7 @@ impl Mount {
         }
         count
     }
-    /// Remaining calls in the head's room (jig/docs/design/protocol/client/default-http.md, 5).
+    /// Remaining calls in the head's room.
     #[must_use]
     pub fn room_for(&self, head: &http::Call) -> u32 {
         if public::under(&self.settings.prefix, head) {
@@ -102,7 +102,7 @@ impl Mount {
             self.room()
         }
     }
-    /// A service's refusal without reserving a mounted call (jig/docs/design/protocol/client/default-http.md, 5).
+    /// A service's refusal without reserving a mounted call.
     #[must_use]
     pub fn refusal(&self, head: &http::Call) -> http::Response {
         let mut response = if public::under(&self.settings.prefix, head) {
@@ -356,7 +356,7 @@ pub fn link_path(settings: &Settings, secret: &Secret) -> Box<[u8]> {
 #[cfg(test)]
 mod tests;
 
-/// The application's printed-link page adds this policy (protocol/browser/serving.md, 1.2).
+/// The application's printed-link page adds this policy.
 #[must_use]
 pub fn link_page() -> skein_http::Header {
     skein_http::Header { name: Box::from(b"referrer-policy".as_slice()), value: Box::from(b"no-referrer".as_slice()) }

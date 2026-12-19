@@ -1,4 +1,4 @@
-//! A current joint account/source/host check (domain/accounts-uses.md, 1.3; domain/engine/executors.md, 1).
+//! A current joint account/source/host check.
 use crate::{Core, RunPolicy};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
@@ -208,8 +208,7 @@ impl Core {
     }
 
     /// Retain alternatives with compatible grants and check their host support.
-    /// Selection and claim rebuild the same model/grant view for every task
-    /// (domain/hosts/charters.md, 4).
+    /// Selection and claim rebuild the same model/grant view for every task.
     fn compatible_models(
         &self,
         task: u64,

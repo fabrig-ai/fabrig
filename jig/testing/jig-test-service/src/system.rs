@@ -1,4 +1,4 @@
-//! The test application's fault-free system, answered in memory (service.md, 7).
+//! The test application's fault-free system, answered in memory.
 use jig_test_connector::{
     ApplyResult, Effect, Fact, Form, Key, Looked, Origin, Path, Recovery, SystemEvent, SystemRequest,
 };

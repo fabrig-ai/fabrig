@@ -1,4 +1,4 @@
-//! Keep core children private to their family (jig/docs/design/domain/testing.md, 4).
+//! Keep core children private to their family.
 
 use super::production;
 use crate::Files;

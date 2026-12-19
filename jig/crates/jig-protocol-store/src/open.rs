@@ -1,4 +1,4 @@
-//! The format row and header checked before restart (protocol/store/records.md, 3 and protocol/store/opening.md).
+//! The format row and header checked before restart.
 use crate::upgrade::admission;
 use crate::{Event, Family, Older, OpenRefusal, Phase, Store, codec, format, keys, restore};
 use alloc::boxed::Box;
@@ -75,7 +75,7 @@ pub(crate) fn open(store: &mut Store, owner: Token, above: &mut Queue<Event>, be
     if let Err(why) = compared {
         return refuse(store, owner, why, above);
     }
-    // Compare the families' versions before reading the registry (protocol/store/records.md, 3).
+    // Compare the families' versions before reading the registry.
     let wanted = format::current(store.application.version, found.deployment);
     if let Err(why) = format::check_versions(&found, &wanted) {
         return refuse(store, owner, why, above);
@@ -142,7 +142,7 @@ pub(crate) fn open(store: &mut Store, owner: Token, above: &mut Queue<Event>, be
     }
 }
 
-/// The floor precedes planning and rehearsal decoding (protocol/store/records.md, 3).
+/// The floor precedes planning and rehearsal decoding.
 fn floor(store: &mut Store, owner: Token, above: &mut Queue<Event>) -> bool {
     let key = keys::encode_own(&keys::Own::Floor, store.limits.store.key).expect("floor key fits");
     let bytes = match get_open(store, owner, key.clone()) {
@@ -262,7 +262,7 @@ fn ready(
     }
     store.directory.admitted_schemas = None;
     if store.directory.upgrade_levels.is_none() {
-        // Serving codecs read the catalogue after the registry's commit and jobs (protocol/store/opening.md, 2).
+        // Serving codecs read the catalogue after the registry's commit and jobs.
         if let Err(failure) = crate::catalogue::catalogue(store) {
             store.open_failed(restore::OpenFailure::Data(failure));
             corrupt(store, owner, above);

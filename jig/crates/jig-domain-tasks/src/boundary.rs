@@ -1,5 +1,4 @@
-//! Root-to-tasks semantic inputs and tasks-to-root persistence/lifecycle outputs
-//! (domain/tasks/README.md, sections 2–4 and domain/tasks/lifecycle.md).
+//! Root-to-tasks semantic inputs and tasks-to-root persistence/lifecycle outputs.
 //! Inputs have no protocol bytes or connector events. Root authorizes them,
 //! owns exact transport replay and commits related rows/effects atomically.
 pub use jig_domain_contract::ops::{
@@ -23,14 +22,14 @@ pub use jig_domain_contract::topics::{NewsClass, Subscription};
 use skein_lib::{List, ReplyTo, Wall};
 
 /// A connector's procedure whose tasks, made with a pending dependency, are active and
-/// kept rather than waiting (jig/docs/design/domain/connectors-procedures.md, 1.1).
+/// kept rather than waiting.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct KeptStart {
     pub connector: u16,
     pub code: u32,
 }
 
-/// What a connector's procedure reads (jig/docs/design/domain/connectors-procedures.md, 1.1).
+/// What a connector's procedure reads.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ProcedureTakes {
     pub connector: u16,
@@ -39,7 +38,7 @@ pub struct ProcedureTakes {
     pub questions: bool,
 }
 
-/// The shared inbox classification (domain/tasks/messages.md, section 1, and domain/tasks/inbox.md, section 1, and domain/tasks/messages.md, section 3).
+/// The shared inbox classification.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum MessageFamily {
     Spoken(Spoken),
@@ -67,7 +66,7 @@ pub enum Hint {
     News { subscription: u64, class: NewsClass },
 }
 
-/// Control messages entering through reserved inbox room (domain/tasks/inbox.md, 1).
+/// Control messages entering through reserved inbox room.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Slot {
     EffectNotMade,
@@ -79,7 +78,7 @@ pub enum Slot {
     PersonStalled,
 }
 
-/// Messages with separately priced inbox slots (jig/docs/design/domain/tasks/lifecycle-endings.md, 1, and jig/docs/design/domain/tasks/inbox.md, 1).
+/// Messages with separately priced inbox slots.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Separate {
     Amendment,
@@ -118,7 +117,7 @@ pub struct QuestionRelay {
     pub words: Box<[u8]>,
 }
 
-/// A holding's projected, core-numbered delivery (jig/docs/design/domain/tasks/deferrals.md, 5).
+/// A holding's projected, core-numbered delivery.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HoldingEntryKind {
     Reminder,
@@ -186,7 +185,7 @@ pub struct Stub {
     pub result: skein_lib::Token,
 }
 
-/// The task's open suspension on the engine's wall clock (domain/engine/executors.md, 6.2).
+/// The task's open suspension on the engine's wall clock.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Suspension {
     pub worker: u32,
@@ -221,7 +220,7 @@ pub struct PersonAnswer {
     pub at: Wall,
 }
 
-/// One committed turn's reply reference (domain/people/README.md, section 5).
+/// One committed turn's reply reference.
 /// Retained hints form the newest (wall time, reply ordinal) prefix, independently of `last_reply`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ReplyHint {
@@ -232,7 +231,7 @@ pub struct ReplyHint {
     pub at: Wall,
 }
 
-/// Settings revisions retained live and ended (domain/engine/settings.md, 3).
+/// Settings revisions retained live and ended.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct SettingsRevision {
     /// The newest revision when the task was made, whatever its parent's.
@@ -241,14 +240,14 @@ pub struct SettingsRevision {
     pub run: Option<u32>,
 }
 
-/// A parked `news` interval (domain/engine/waits.md, 3).
+/// A parked `news` interval.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct NewsWait {
     pub since: Wall,
     pub quiet_wakes: u32,
 }
 
-/// A task's executor and the state only that executor can hold (jig/docs/design/domain/tasks/record.md, 1–2).
+/// A task's executor and the state only that executor can hold.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::large_enum_variant, reason = "inline parts shrink the record without a separate allocation")]
 pub enum ExecutorPart {
@@ -258,7 +257,7 @@ pub enum ExecutorPart {
     Job(JobPart),
 }
 
-/// A standing task’s schedule and durable turn cursor (domain/tasks/cadence.md, 3).
+/// A standing task’s schedule and durable turn cursor.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CadenceState {
     pub cadence: Cadence,
@@ -272,15 +271,14 @@ pub struct AgentPart {
     pub scope: Option<crate::CharterRef>,
     /// Agent instruction replacement; absent uses the configured charter default.
     pub instructions: Option<Box<[u8]>>,
-    /// An agent task's LLM choice, kept as given and changed only by an amendment
-    /// (domain/tasks/README.md, section 3 and domain/tasks/changes.md).
+    /// An agent task's LLM choice, kept as given and changed only by an amendment.
     pub llm: Option<crate::LlmChoice>,
     /// The choice's own effort names; absent for an unbound positional choice or no choice.
     pub effort_names: Option<Box<[crate::SavedEffort]>>,
     /// Main account from the last successful checked claim, independent of its preference.
     pub kept_account: Option<u32>,
     /// The task's LLM choice changed while this Open run was live: the next message for it
-    /// stops the run rather than reach it (domain/tasks/changes.md).
+    /// stops the run rather than reach it.
     pub llm_changed: bool,
     /// Committed cumulative expense of the current attempt; a `new` `Claim` resets only this
     /// attempt baseline, not total direct spend.
@@ -289,7 +287,7 @@ pub struct AgentPart {
     pub run_reserved: u64,
     pub run: HostedRun,
     pub talk: Option<crate::Talk>,
-    /// The standing task's current session (jig/docs/design/domain/tasks/standing.md, 7).
+    /// The standing task's current session.
     pub session: Option<crate::Session>,
     pub cadence: Option<CadenceState>,
     /// The live closer-ended task’s most recent judged finish.
@@ -310,13 +308,11 @@ pub struct AgentPart {
     pub connector_holdings: Box<[ConnectorHolding]>,
     /// Latest newly admitted contiguous turn in the current attempt; `new` `Claim` starts at zero.
     pub turn: u32,
-    /// Directing words and answers taken by a run but not recorded, in increasing message order
-    /// (jig/docs/design/domain/tasks/inbox.md, 1).
+    /// Directing words and answers taken by a run but not recorded, in increasing message order.
     pub unrecorded: Box<[crate::KeptMessage]>,
     /// Some attempt of this task committed a turn, so its next preparation must read its transcript.
     pub ever_turned: bool,
     /// Stored idle-wake watermark; it wakes nothing.
-    /// (jig/docs/design/domain/tasks/lifecycle.md, 2).
     pub words_woken: u64,
 }
 
@@ -324,13 +320,13 @@ pub struct AgentPart {
 pub struct ProcedurePart {
     pub connector: u16,
     pub code: u32,
-    /// The first concluding party and decision (domain/tasks/gatherings.md, 3).
+    /// The first concluding party and decision.
     pub concluded: Option<crate::Concluded>,
     /// Durable core recurring template and last considered period.
     pub recurring: Option<Box<RecurringState>>,
-    /// Dependencies started from, in first-marked order, each once (domain/connectors-procedures.md, 1.1).
+    /// Dependencies started from, in first-marked order, each once.
     pub started_from: Box<[u64]>,
-    /// A procedure batch refused for live task room (domain/connectors-procedures.md, 1.2).
+    /// A procedure batch refused for live task room.
     pub room_wait: Option<crate::RoomWait>,
 }
 
@@ -351,14 +347,14 @@ pub struct JobPart {
     pub run: HostedRun,
 }
 
-/// State retained across a hosted task's attempts (jig/docs/design/domain/tasks/record.md, 2).
+/// State retained across a hosted task's attempts.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HostedRun {
-    /// Whether this activation continues across retries and kept parks (standing.md, 5.1).
+    /// Whether this activation continues across retries and kept parks.
     pub activation_open: bool,
-    /// Why this activation runs (jig/docs/design/domain/tasks/messages.md, 6).
+    /// Why this activation runs.
     pub reasons: crate::Reasons,
-    /// The kinds the claimed attempt is offered (jig/docs/design/domain/tasks/messages.md, 6).
+    /// The kinds the claimed attempt is offered.
     pub offered: crate::Reasons,
     /// First matching task start report: root reports placement or adoption, not agent or tool start.
     /// Retained through holds and the terminal; a new claim clears it.
@@ -378,9 +374,9 @@ pub struct HostedRun {
     pub invalid_result: Option<InvalidResult>,
     /// Saturating pre-execution refusal counter used for pauses rather than failure tries.
     pub refusals: u32,
-    /// Current attempt (domain/tasks/lifecycle.md, 12.1).
+    /// Current attempt.
     pub open_attempt: Option<crate::OpenAttempt>,
-    /// Worker and window kept until leaving due and preparing (domain/engine/executors.md, 6.2).
+    /// Worker and window kept until leaving due and preparing.
     pub suspension: Option<Suspension>,
     /// Nanoseconds spent in closed suspensions.
     pub suspended: u64,
@@ -481,7 +477,7 @@ impl TaskPurpose {
 }
 
 /// Owned durable task state emitted to root storage; root uses `RunContext` for preparation and
-/// does not maintain a mutable copy of this ledger. (domain/tasks/README.md, section 3 and domain/tasks/lifecycle.md).
+/// does not maintain a mutable copy of this ledger.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the stored task facts change independently")]
 pub struct TaskRecord {
@@ -497,13 +493,13 @@ pub struct TaskRecord {
     pub wake_mark: bool,
     /// The question this application-made person task serves, if it is a card.
     pub card: Option<crate::CardLink>,
-    /// The live closer's task number (jig/docs/design/domain/tasks/README.md, 3, and jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// The live closer's task number.
     pub closer: Option<u64>,
     /// Whether Jig generated this task as a closer, independent of the requester's live link.
     pub purpose: TaskPurpose,
-    /// The placed hold holding this task, whatever its phase says (domain/tasks/lifecycle-holds.md, 2).
+    /// The placed hold holding this task, whatever its phase says.
     pub placed: Option<u64>,
-    /// Settings read by this task and its run (domain/engine/settings.md, 3).
+    /// Settings read by this task and its run.
     pub settings: SettingsRevision,
     pub charters: u64,
     /// Opaque application label, immutable after creation.
@@ -577,14 +573,14 @@ pub struct TaskRecord {
     /// Source of the current allotment, kept separate from requester ancestry.
     pub funder: Funder,
     /// Admitted dependency identities, bounded by `Limits::dependencies`: those named at creation,
-    /// then those amendments added, the oldest first (domain/tasks/changes.md).
+    /// then those amendments added, the oldest first.
     pub dependencies: Box<[u64]>,
     /// The dependencies an amendment added, each with when and by whom, in their order among
     /// `dependencies`.
     pub added: Box<[Added]>,
     /// `Exact` still-live subset of dependencies, bounded by `Limits::dependencies`; removed once
     /// per dependency end in the same decision. A waiting task waits for them; an active one is
-    /// kept by them (domain/tasks/lifecycle-endings.md, 1). Restoration checks fit and required links.
+    /// kept by them. Restoration checks fit and required links.
     pub waiting_on: Box<[u64]>,
     /// Resources currently held or awaited; a connector may pass a failed delegate's hold to its tree root during release.
     pub holdings: Box<[Holding]>,
@@ -595,7 +591,7 @@ pub struct TaskRecord {
     pub hold_wait_since: Option<Wall>,
     /// When the wait bound counts from, if not from `hold_wait_since`: a task that left its
     /// queues for a dependency added or a circle comes back at its place, its bound counted
-    /// afresh (domain/tasks/holds.md, 2 and 7).
+    /// afresh.
     pub hold_bound_since: Option<Wall>,
     /// Current live direct delegates, bounded by `Limits::delegates`; requester ending waits until
     /// they are gone.
@@ -1078,7 +1074,7 @@ pub enum Stored {
     /// Current bounded live task state, emitted on mutation and admitted once at startup.
     Live(/** Owned boxed live task row; fit and link checks precede activation. */ Box<TaskRecord>),
     Work(Box<crate::WorkRecord>),
-    /// The live task's cold part, put only when its fields change (protocol/store/parts.md, 2).
+    /// The live task's cold part, put only when its fields change.
     LiveCold {
         number: u64,
         spec: Box<Spec>,
@@ -1150,7 +1146,7 @@ impl Stored {
 }
 
 /// Lifecycle acknowledgement classification, not an exact payload replay proof; exact transport
-/// replay is the root's responsibility. (domain/tasks/lifecycle.md, section 7).
+/// replay is the root's responsibility.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Accepted {
     /// This event newly admitted the task transition or turn.
@@ -1161,7 +1157,7 @@ pub enum Accepted {
 }
 
 /// Root-issued semantic task/finance inputs after authorization and transport fencing;
-/// notifications have no reply destination and may be ignored if stale. (domain/tasks/README.md, section 4 and domain/tasks/lifecycle.md).
+/// notifications have no reply destination and may be ignored if stale.
 #[derive(PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(
     target_pointer_width = "64",
@@ -1170,20 +1166,19 @@ pub enum Accepted {
 pub enum Event {
     /// Release tasks held for budget when the deployment stops enforcing spend.
     ReleaseBudgetHolds,
-    /// Record a live task's kept words. Root checks that the caller is its run
-    /// (jig/docs/design/domain/tasks/inbox.md, 1).
+    /// Record a live task's kept words. Root checks that the caller is its run.
     RecordWords {
         reply_to: ReplyTo,
         task: u64,
         messages: Box<[u64]>,
     },
-    /// Root-authorized concluding word (domain/tasks/gatherings.md, 3).
+    /// Root-authorized concluding word.
     Conclude {
         reply_to: ReplyTo,
         by: u64,
         task: u64,
     },
-    /// Close project rows (jig/docs/design/domain/tasks/changes.md).
+    /// Close project rows.
     CloseProject {
         project: u32,
     },
@@ -1192,7 +1187,7 @@ pub enum Event {
         reply_to: ReplyTo,
         hold: crate::PlacedHold,
     },
-    /// Root-checked lift naming the placed hold revision (domain/tasks/lifecycle-holds.md, 2).
+    /// Root-checked lift naming the placed hold revision.
     Lift {
         reply_to: ReplyTo,
         by: Party,
@@ -1200,18 +1195,17 @@ pub enum Event {
         revision: u64,
         with_tasks: bool,
     },
-    /// Move eligible live agent tasks on `from`, or every older revision, to the newest (domain/engine/settings.md, 4).
+    /// Move eligible live agent tasks on `from`, or every older revision, to the newest.
     MoveToNewest {
         from: Option<u32>,
     },
     /// Remap live rows after a stock return and, if `moving`, advance compatible tasks
-    /// in the same step (domain/engine/settings-catalogue.md, 1).
+    /// in the same step.
     ModelsMoved {
         moves: Box<jig_domain_contract::ModelMoves>,
         moving: bool,
     },
-    /// Replace held charter versions and name the newest settings after a commit or start
-    /// (domain/engine/settings.md, 2 and 3).
+    /// Replace held charter versions and name the newest settings after a commit or start.
     Charters {
         newest: u32,
         charters: Box<[crate::CharterModels]>,
@@ -1301,7 +1295,7 @@ pub enum Event {
         period: u64,
         numbers: Box<[u64]>,
     },
-    /// Root supplies the fresh identity of the task's own closer (domain/tasks/lifecycle-endings.md, 3).
+    /// Root supplies the fresh identity of the task's own closer.
     CloserBatch {
         task: u64,
         number: u64,
@@ -1381,7 +1375,7 @@ pub enum Event {
         by: Party,
         operation: crate::Cancel,
     },
-    /// Application-only failure of a live task and cancellation of its subtree (domain/tasks/lifecycle.md, 13).
+    /// Application-only failure of a live task and cancellation of its subtree.
     Fail {
         reply_to: ReplyTo,
         by: Party,
@@ -1485,7 +1479,7 @@ pub enum Event {
         project: u32,
         operation: Message,
     },
-    /// Admit a question offered to the addressed task's person (domain/people/README.md, 5).
+    /// Admit a question offered to the addressed task's person.
     PersonQuestion {
         reply_to: ReplyTo,
         project: u32,
@@ -1645,7 +1639,7 @@ pub enum Event {
         budget: u64,
     },
     /// Change the open period's budget after root authorization, its reservations and
-    /// spending kept (domain/authority-budgets.md, 1); emits the ledger's `Save` plus `Done`, or one
+    /// spending kept; emits the ledger's `Save` plus `Done`, or one
     /// `Refused` with no mutation.
     ResizePeriod {
         reply_to: ReplyTo,
@@ -1679,8 +1673,8 @@ pub enum Event {
         /// from this attempt's reserved run allowance.
         cumulative: u64,
     },
-    /// A run's successful write of its own Now, in the note's saving decision
-    /// (jig/docs/design/domain/tasks/standing.md, 6). Stale/nonstanding attempts are ignored.
+    /// A run's successful write of its own Now, in the note's saving decision.
+    /// Stale/nonstanding attempts are ignored.
     NowWritten {
         task: u64,
         attempt: u64,
@@ -1699,12 +1693,11 @@ pub enum Event {
     Make {
         /// The core verified that the task tree's requester reads its project at admission.
         reads_project: bool,
-        /// Party behind a Delegate; reach and history are theirs, topology remains the creator's
-        /// (jig/docs/design/domain/tasks/README.md, 4).
+        /// Party behind a Delegate; reach and history are theirs, topology remains the creator's.
         maker: Option<u64>,
         /// Root-issued destination owed one `Made` or `Refused` terminal for the whole batch.
         reply_to: ReplyTo,
-        /// Loaded ended places for a person creator (jig/docs/design/domain/tasks/README.md, 4).
+        /// Loaded ended places for a person creator.
         places: Box<[crate::DependencyPlace]>,
         /// Root-verified creator/requester of every `new` task; task creator and `funding`
         /// ancestry are checked separately.
@@ -1713,8 +1706,7 @@ pub enum Event {
         /// checks precede mutation.
         batch: Box<[New]>,
     },
-    /// Make the application's own delegate beneath a task, without a party or a run asking for it
-    /// (jig/docs/design/domain/tasks/recipes.md, 4).
+    /// Make the application's own delegate beneath a task, without a party or a run asking for it.
     MakeCard(crate::MakingCard),
     MakeApplicationDelegate {
         reads_project: bool,
@@ -1747,9 +1739,9 @@ pub enum Event {
     Claim {
         /// The session verdict prepared at a standing task's wake, committed only by this claim.
         session_end: Option<crate::SessionEnd>,
-        /// The prepared run's reasons (jig/docs/design/domain/tasks/messages.md, 6).
+        /// The prepared run's reasons.
         reasons: crate::Reasons,
-        /// The kinds its preparation offers (jig/docs/design/domain/tasks/messages.md, 6).
+        /// The kinds its preparation offers.
         offered: crate::Reasons,
         /// Destination owed one `Done` or `Refused` terminal.
         reply_to: ReplyTo,
@@ -1957,7 +1949,7 @@ pub enum Event {
         task: u64,
         question: u64,
     },
-    /// Root numbers the notice that a kept task goes on (domain/tasks/lifecycle-endings.md, 1, and domain/tasks/messages.md, 1).
+    /// Root numbers the notice that a kept task goes on.
     MetNotice {
         task: u64,
         dependency: u64,
@@ -1973,11 +1965,11 @@ pub enum Event {
         record: Stored,
     },
     /// From the parent, once every record its checks read is restored,
-    /// the connectors' among them, and before the store switches
-    /// (domain/engine/restart.md): the whole set's checks, its links, stubs,
+    /// the connectors' among them, and before the store switches:
+    /// the whole set's checks, its links, stubs,
     /// writers, waits and funders. A broken set fails the start; a
     /// waiter left on a circle of waits is held, its writes landing in
-    /// the copy (domain/tasks/holds.md, 7).
+    /// the copy.
     Check,
     /// Replay bounded activations/adoptions/closing outputs after `Check` passed.
     /// Before `Check`, refuses as out of order. Repetition after ready/failed is ignored.
@@ -1985,12 +1977,11 @@ pub enum Event {
 }
 
 /// Tasks-to-root persistence, lifecycle and terminal reply outputs; root groups resulting
-/// saves/erases with effects and delays outward replies until durability. (domain/tasks/lifecycle.md).
+/// saves/erases with effects and delays outward replies until durability.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
     Card(Result<u64, crate::CardRefusal>),
-    /// Numbers recorded, and numbers naming none of this task's unrecorded words or answers
-    /// (jig/docs/design/domain/tasks/inbox.md, 1).
+    /// Numbers recorded, and numbers naming none of this task's unrecorded words or answers.
     WordsRecorded {
         reply_to: ReplyTo,
         task: u64,
@@ -2134,11 +2125,11 @@ pub enum Request {
         generation: u64,
         news: jig_domain_contract::topics::HoldingNews,
     },
-    /// Make the idle task's closer instead of numbering a notice (domain/tasks/lifecycle-endings.md, 3).
+    /// Make the idle task's closer instead of numbering a notice.
     CloserDue {
         task: u64,
     },
-    /// Root supplies one message number for the notice that a kept task goes on (domain/tasks/lifecycle-endings.md, 1, and domain/tasks/messages.md, 1).
+    /// Root supplies one message number for the notice that a kept task goes on.
     MetDue {
         task: u64,
         dependency: u64,
@@ -2389,7 +2380,7 @@ pub enum ResourceAccess {
     Unavailable,
 }
 
-/// The generic inbox inputs consumed by a connector procedure (domain/tasks/messages.md, 1).
+/// The generic inbox inputs consumed by a connector procedure.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ProcedureInput {
     News,
@@ -2470,7 +2461,7 @@ pub fn procedure_input(kind: MessageKind) -> Option<ProcedureInput> {
     }
 }
 
-/// Whether this message asks an agent to finish (domain/hosts/README.md, section 7).
+/// Whether this message asks an agent to finish.
 #[must_use]
 pub fn finish_requested(word: &Word) -> bool {
     message_family(&word.kind) == MessageFamily::Separate(Separate::FinishRequested)

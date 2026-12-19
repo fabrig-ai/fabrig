@@ -1,5 +1,4 @@
-//! Total sibling translations into party answer facts
-//! (client/domain/contract/answers.md, section 1; domain/people/acts.md, section 1).
+//! Total sibling translations into party answer facts.
 //! The core reads the current live record for an ending; no retained archive
 //! is retained here. Unknown names disclose no object. Retry answers are unsaved.
 use crate::{Core, routing::Work};
@@ -100,7 +99,7 @@ fn task_refusal(core: &Core, problem: tasks::Problem) -> Result<people::Refusal,
         tasks::Refusal::Executor => {
             people::Refusal::Authority { proposable: None, lacking: people::Lack::TaskKind { executor: None } }
         }
-        // A refused model reaches the party by its index, which the client's engine names (domain/tasks/README.md, 3).
+        // A refused model reaches the party by its index, which the client's engine names.
         tasks::Refusal::Llm { model, why } => people::Refusal::Llm { model, why: llm_why(why) },
         tasks::Refusal::Account { account, why } => people::Refusal::Account {
             account,

@@ -1,5 +1,4 @@
-//! Preparation failures keep their class and reason through backoff and restart
-//! (`jig/docs/design/domain/engine/briefs.md`, 1.1).
+//! Preparation failures keep their class and reason through backoff and restart.
 use super::*;
 use jig_domain_brief::{GatherFailure, GatherFate};
 use skein_lib::Duration;

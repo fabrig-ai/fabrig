@@ -1,4 +1,4 @@
-//! Calls, exchanges, and durable sign-in sequencing (protocol/client/sign-in.md).
+//! Calls, exchanges, and durable sign-in sequencing.
 use crate::{
     Event, FirstLink, Kept, Limits, Request, SecretOwner, SecretsAnswer, SecretsRequest, Settings,
     exchange::Exchange,
@@ -702,7 +702,7 @@ impl Component {
     fn reply(&mut self, env: &Env<Limits>, exchange: Token, reply: people::Reply, out: &mut Queue<Request>) {
         let Some(reply) = self.renewal_reply(env, exchange, reply, out) else { return };
         // The core names a value it leaves unused before its answer; one
-        // still here is the request's to use (protocol/store/secrets.md).
+        // still here is the request's to use.
         self.pending.carried.remove(&exchange);
         let Some(waiting) = self.pending.exchanges.remove(&exchange) else {
             return;
@@ -759,7 +759,7 @@ impl Component {
         }
     }
     /// Erases the value `exchange`'s decode kept, which its request will
-    /// not use (protocol/store/secrets.md).
+    /// not use.
     fn unused(&mut self, exchange: Token, out: &mut Queue<Request>) {
         if let Some(Some(number)) = self.pending.carried.remove(&exchange)
             && !self.aborting()

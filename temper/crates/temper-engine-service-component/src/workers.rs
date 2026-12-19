@@ -1,4 +1,4 @@
-//! The workers' host and temper's typed root handoff (jig/docs/design/protocol/service-parts.md, 1.3).
+//! The workers' host and temper's typed root handoff.
 //! Worker figures and link timers: temper/docs/design/protocol/configuration/figures.md, 2,
 //! and temper/docs/design/protocol/configuration/limit-settings.md, 5.2.
 use crate::{FiguresRevision, assignment::Encoding, limit_settings::Resolved, settings::Forge, values::Values};
@@ -23,8 +23,7 @@ pub fn application(
     temper_protocol_worker_wire::application(limits, schemas)
 }
 
-// The service calls the wire owner's function before taking another output
-// (jig/docs/design/protocol/channel/layouts.md, 7).
+// The service calls the wire owner's function before taking another output.
 fn convert(
     kit::host::Converting { wire, mode, from, to, value, bound }: kit::host::Converting<'_>,
 ) -> Result<Box<[u8]>, Refusal> {
@@ -523,7 +522,7 @@ pub fn parts(up: &host::LinkUp, parts: &[Part], limits: &wire::Limits) -> Option
             host::Ending::Refused(_) => (None, None),
         },
         host::LinkUp::ListRead { .. }
-        // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+        // A paused worker leaves placement too.
         | host::LinkUp::Guides { .. }
         | host::LinkUp::Paused { .. }
         | host::LinkUp::UsageRead { .. }

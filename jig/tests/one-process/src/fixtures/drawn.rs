@@ -1,4 +1,4 @@
-//! The answered chat's script, authority and small model menu (service-testing.md, 1).
+//! The answered chat's script, authority and small model menu.
 use jig_channel_kit::fixtures as channel;
 use skein_fake_llm_domain::Domain;
 use skein_fake_llm_domain::api::{Bounds, Capture, Finish, Line, Menu, Rules, Script, Scripts, Seeds, Slot, Turn};

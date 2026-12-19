@@ -1,4 +1,4 @@
-//! Stored rows exercise keyed fit diagnostics (domain/engine/restart.md).
+//! Stored rows exercise keyed fit diagnostics.
 use super::*;
 use crate::{RestoreBound as B, RestoreCause as C, RestoreFailure, RestoreLlmWhy as Why};
 use skein_lib::length::{len_u64, usize_of};
@@ -607,7 +607,7 @@ fn word(kind: crate::MessageKind, size: usize) -> crate::Word {
     }
 }
 
-// A kept procedure notice can exceed LIMITS.message_bytes (jig/docs/design/domain/tasks/inbox.md, 1).
+// A kept procedure notice can exceed LIMITS.message_bytes.
 const STORED_WORDS_BYTES: u32 = 256;
 
 #[test]

@@ -51,7 +51,7 @@ impl Layouts {
         let app = replace(&app, "enum Shape { common, engine_only }", "enum Shape { worker_only, common }");
         Self {
             engine: TEXTS.map(parse),
-            // smith-pieces is kept as written (wires.md, 3).
+            // smith-pieces is kept as written.
             worker: [parse(&frames), parse(TEXTS[1]), parse(&charter), parse(&transcript), parse(&app)],
         }
     }

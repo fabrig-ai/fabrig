@@ -1,4 +1,4 @@
-//! Project names and configured-policy creation (domain/people/acts.md, 1–3; domain/model.md, 6.1).
+//! Project names and configured-policy creation.
 use super::{deletion::Deletions, visibility::Visibility};
 use crate::{Core, Family, Limits, acts, admission::policy, fresh};
 use alloc::boxed::Box;
@@ -6,7 +6,7 @@ use jig_domain_authority as authority;
 use jig_domain_people as people;
 use skein_lib::{List, Map, Queue};
 
-/// The core's project state (jig/docs/design/domain/engine/state.md, 2).
+/// The core's project state.
 #[derive(Hash, Debug)]
 pub struct Projects {
     numbers: List<u32>,
@@ -235,7 +235,7 @@ pub(crate) struct Made {
 }
 
 impl Core {
-    /// Whether a project takes requests (jig/docs/design/domain/people/acts.md, 2, "Closed at once").
+    /// Whether a project takes requests.
     #[must_use]
     pub fn open_project(&self, project: u32) -> bool {
         self.projects.open(project)

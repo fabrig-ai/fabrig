@@ -1,6 +1,6 @@
 //! Temper's engine root composes jig's core and the forge connector.
 //! Routing, translation, assembly and the store adapters follow
-//! jig's domain/root.md; skein-lib's journal is the only output path.
+//! jig's root; skein-lib's journal is the only output path.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

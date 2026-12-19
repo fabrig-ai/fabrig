@@ -1,4 +1,4 @@
-//! A requester's new LLM choice belongs to the next turn (domain/tasks/changes.md).
+//! A requester's new LLM choice belongs to the next turn.
 use super::*;
 use jig_domain_tasks::{Change, LlmChoice, ModelEffort, Why};
 

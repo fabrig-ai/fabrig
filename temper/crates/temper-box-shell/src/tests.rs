@@ -31,7 +31,7 @@ fn reference_matches(name: &str, rendered: &str) {
     }
 }
 
-// jig/docs/design/protocol/client/sign-in.md; temper/docs/design/protocol/setup/box-supervision.md, 1.
+// temper/docs/design/protocol/setup/box-supervision.md, 1.
 #[test]
 fn the_box_footer_hours_agree_with_the_small_profile() {
     let span = jig_protocol_config_fixtures::small().clients.link_span;

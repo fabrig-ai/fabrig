@@ -1,4 +1,4 @@
-//! Value-type declarations are refused before any open writes (protocol/store/layouts.md, 2).
+//! Value-type declarations are refused before any open writes.
 use super::*;
 use crate::{Converts, Job, KeptFamily, KeptMap, KeyRange, Keys, Owner, OwnerSet, OwnerSets, ValueType};
 

@@ -1,5 +1,4 @@
-//! Store requests and application records routed through the host
-//! (jig/docs/design/protocol/service.md, 3–5).
+//! Store requests and application records routed through the host.
 use alloc::boxed::Box;
 use jig_protocol_store as protocol;
 use jig_test_domain as root;
@@ -18,7 +17,7 @@ pub(super) struct Store {
     pub(super) opened: bool,
     pub(super) pending: bool,
     /// The installation's identifier: the drawn one until the store opens,
-    /// then the one it keeps (protocol/store/keys.md 1.4).
+    /// then the one it keeps.
     pub(super) installation: [u8; 16],
     /// The configured models the component names a role's models by, for a test's memory store.
     #[cfg(test)]

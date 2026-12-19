@@ -646,8 +646,7 @@ fn the_largest_hello_fits_the_room_on_each_stock_profile() {
     }
 }
 
-// Both real sides keep a resumed producer going within io's room
-// (jig/docs/design/protocol/channel/liveness.md, 1, and jig/docs/design/protocol/channel/README.md, 10, and jig/docs/design/protocol/channel/testing.md, 1).
+// Both real sides keep a resumed producer going within io's room.
 #[test]
 fn a_resumed_start_fits_the_room_on_each_stock_profile() {
     use jig_domain_host as host;

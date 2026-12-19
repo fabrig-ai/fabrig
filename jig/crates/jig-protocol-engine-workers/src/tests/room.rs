@@ -1,4 +1,4 @@
-//! The stream's room and starts refused locally (jig/docs/design/protocol/channel/liveness.md, 1, and jig/docs/design/protocol/channel/README.md, 10, and jig/docs/design/protocol/channel/testing.md, 1).
+//! The stream's room and starts refused locally.
 use super::fixtures;
 use crate::{Bound, Component, Event, Limits, Request, Unsent, host};
 use jig_domain_host as hub;
@@ -303,7 +303,7 @@ fn a_channels_closed_entrance_answers_the_current_record_once() {
                     why: words.as_bytes().into()
                 }))
             ),
-            // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+            // A paused worker leaves placement too.
             other @ (hub::LinkUp::Paused { .. }
             | hub::LinkUp::Draining
             | hub::LinkUp::UsageRead { .. }

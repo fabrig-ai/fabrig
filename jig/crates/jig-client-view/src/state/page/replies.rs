@@ -1,7 +1,7 @@
 //! Reply cards use whole committed conversation lines, including inbox-only
 //! receipts. The displayed window owns its names across watch and read slides;
-//! no reply position, title or first words are invented. See pages.md, 3 and 4,
-//! and objects.md, 8. Task documents and card policy stay in the shared objects.
+//! no reply position, title or first words are invented.
+//! Task documents and card policy stay in the shared objects.
 use crate::{
     Request, Ui,
     state::objects::{Context, Source},

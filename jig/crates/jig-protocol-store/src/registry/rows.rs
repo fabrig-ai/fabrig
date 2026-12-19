@@ -1,11 +1,11 @@
-//! Registry rows and their commit operations (protocol/store/layouts.md, 3 and 5).
+//! Registry rows and their commit operations.
 use super::{Digest, Frame, Layouts, Order, Range, Row, RowKey, Text, Type, Unkeyed, texts};
 use crate::{KeptFamily, OpenRefusal, Store, ValueType, keys, registry_v1 as wire};
 use alloc::boxed::Box;
 use skein_codec::Record as _;
 use skein_lib::{List, Map, Reader};
 
-/// Loading precedes the same registration refusal in a start and a rehearsal (layouts.md, 5.1).
+/// Loading precedes the same registration refusal in a start and a rehearsal.
 pub(super) fn open(store: &mut Store, layouts: &mut Layouts, empty: bool) -> Result<bool, OpenRefusal> {
     load(store, layouts)?;
     let mut registered = false;

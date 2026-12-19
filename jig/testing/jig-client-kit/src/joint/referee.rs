@@ -1,6 +1,5 @@
 //! Independent protocol obligations from actual shell consumption and root inputs.
-//! Durable business rules remain the harness's Rules and the core observer
-//! (client/domain/testing.md, section 6).
+//! Durable business rules remain the harness's Rules and the core observer.
 use skein_lib::Token;
 use std::collections::BTreeSet;
 
@@ -25,7 +24,7 @@ impl Referee {
             self.acknowledged += 1;
         }
     }
-    /// The engine restarted cold; its core holds no watch to tell (protocol/client/README.md, 5).
+    /// The engine restarted cold; its core holds no watch to tell.
     pub fn restarted(&mut self) {
         self.consumed.clear();
     }

@@ -1,5 +1,4 @@
-//! Settled exchanges, their credit and each member's reply (jig/docs/design/protocol/client/README.md, 10;
-//! jig/docs/design/protocol/client/wire.md, 2.3).
+//! Settled exchanges, their credit and each member's reply.
 use crate::{
     BATCH_BYTES, Link, Message, Request,
     component::{Gathered, unsent},
@@ -53,8 +52,8 @@ impl Link {
         }
         Admission::Ready
     }
-    /// Drop a held read unsent; public only to compose the link with jig-client
-    /// (protocol/client/README.md, 10). Sent reads keep their exchange to its terminal.
+    /// Drop a held read unsent; public only to compose the link with jig-client.
+    /// Sent reads keep their exchange to its terminal.
     pub fn cancel_read(&mut self, read: Token) {
         for _ in 0..self.gathered.len() {
             let pending = self.gathered.pop().expect("counted gathered transport");

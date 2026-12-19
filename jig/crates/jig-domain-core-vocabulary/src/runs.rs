@@ -1,4 +1,4 @@
-//! Run vocabulary (jig/docs/design/domain/engine/README.md, 3).
+//! Run vocabulary.
 
 pub mod brief_text;
 pub mod conversation;

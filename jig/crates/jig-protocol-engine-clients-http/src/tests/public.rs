@@ -1,4 +1,4 @@
-//! Public HTTP step tests (jig/docs/design/protocol/client/default-http.md, 5 and jig/docs/design/protocol/client/public-reads.md).
+//! Public HTTP step tests.
 use super::{fixtures as f, *};
 pub(super) const PATH: &[u8] = b"/jig/v1/public/0/000123456789abcdefff00000000000000000000000000000000000000000001/1";
 const LAYOUT: [u8; 32] = [

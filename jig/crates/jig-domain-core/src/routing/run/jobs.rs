@@ -1,5 +1,4 @@
-//! Job preparation and claims, without agent state
-//! (jig/docs/design/domain/engine/executors.md, 5; jig/docs/design/domain/engine/fleet.md, 2).
+//! Job preparation and claims, without agent state.
 
 use alloc::boxed::Box;
 use jig_domain_authority as authority;

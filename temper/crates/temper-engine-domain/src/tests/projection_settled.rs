@@ -1,5 +1,5 @@
 //! Explicit connector terminals belong to core bookkeeping even for live tasks
-//! (`temper/docs/design/domain/forge/issues.md`; `jig/docs/design/domain/connectors.md`, 8).
+//! (`temper/docs/design/domain/forge/issues.md`).
 
 use jig_domain_contract as contract;
 use jig_domain_core as core;

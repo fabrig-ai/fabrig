@@ -1,4 +1,4 @@
-//! Pure action checks and proposal needs (domain/authority-checks.md, section 1, and domain/authority.md, section 9).
+//! Pure action checks and proposal needs.
 
 use alloc::boxed::Box;
 
@@ -665,8 +665,7 @@ fn run_funding(domain: &Domain, ask: &RunAsk, ceiling: &Authority, answer: &mut 
     }
 }
 
-/// A job's claim check (jig/docs/design/domain/engine/executors.md, 5;
-/// jig/docs/design/domain/authority-checks.md, 1.3): its deadline, credentials and
+/// A job's claim check: its deadline, credentials and
 /// workspace writes, without an account, budget, reserve or model.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct JobAsk {
@@ -945,7 +944,7 @@ pub fn check_request_with_standing(
             batch(domain, policy, &role.authority, (drawn, ask.tasks_left), tasks, why, None)
         }
         PersonRequest::Delegate { creator, tasks } => {
-            // A party supplies authority, the task supplies funding (jig/docs/design/domain/authority-checks.md, 1.4).
+            // A party supplies authority, the task supplies funding.
             let role_numbers =
                 crate::Numbers { budget: role.authority.budget.spend, spent: 0, spent_below: 0, reserved: 0 };
             let role_check = batch(
@@ -1233,7 +1232,7 @@ mod job_tests {
     use crate::tests_fixtures::{authority, domain, domain_with, numbers};
 
     /// A job checks the same writes and deadlines as a run, with no spend or
-    /// account evidence (jig/docs/design/domain/engine/executors.md, 5).
+    /// account evidence.
     #[test]
     #[expect(clippy::too_many_lines, reason = "the check's independent inputs share one comparison fixture")]
     fn a_jobs_writes_are_checked_as_a_runs_without_an_account_or_budget() {

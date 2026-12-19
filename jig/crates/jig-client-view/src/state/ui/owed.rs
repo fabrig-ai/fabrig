@@ -1,4 +1,4 @@
-//! Cards with nowhere else to show on the page (client/domain/view.md, 4.1).
+//! Cards with nowhere else to show on the page.
 use crate::{
     Ui,
     state::{address::TaskSection, objects::Object, page::Section},

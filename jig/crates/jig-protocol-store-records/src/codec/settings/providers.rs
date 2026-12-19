@@ -1,4 +1,4 @@
-//! Socket and host addresses at the settings boundary (jig/docs/design/domain/engine/llm-providers.md, 6).
+//! Socket and host addresses at the settings boundary.
 use crate::settings_v3 as wire;
 use jig_domain_core_vocabulary::settings::providers as p;
 pub(crate) fn provider_address_to_record(value: &p::EndpointAddress) -> wire::ProviderAddress {

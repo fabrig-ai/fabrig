@@ -1,4 +1,4 @@
-//! Domain records translated to generated store families (protocol/store/records.md, 1).
+//! Domain records translated to generated store families.
 pub mod accounts;
 pub mod component;
 pub mod convert;
@@ -16,7 +16,7 @@ use alloc::boxed::Box;
 use jig_domain_core_vocabulary as domain;
 use job_specs::JobSpecs;
 
-/// Generated family bounds derived from the component's limits (protocol/store/README.md, 8).
+/// Generated family bounds derived from the component's limits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct View {
     pub settings: crate::settings_v3::Limits,
@@ -35,7 +35,7 @@ pub fn limits(domain: &domain::Limits) -> Option<View> {
 }
 
 /// The catalogue's names in number order: settings and the people family keep
-/// indexed models by name (protocol/store/records.md, 1).
+/// indexed models by name.
 #[must_use]
 pub fn names(models: &[domain::Model]) -> Box<[domain::settings::ModelName]> {
     domain::settings::model_names(models)

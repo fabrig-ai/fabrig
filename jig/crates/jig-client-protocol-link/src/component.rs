@@ -1,8 +1,8 @@
-//! Requests keep their own attempts; reads and watches can share an exchange (protocol/client/wire.md, 2.3).
-//! A family's admission refusal uses jig's wire (client/domain/contract/requests.md, 3).
-//! Transport admission counts unfinished exchanges (jig/docs/design/protocol/client/README.md, 10).
-//! The link gathers transport work until settling (protocol/client/wire.md, 2.3).
-//! Stream bounds and order refusals differ from unreadable records (protocol/client/versions.md, 1).
+//! Requests keep their own attempts; reads and watches can share an exchange.
+//! A family's admission refusal uses jig's wire.
+//! Transport admission counts unfinished exchanges.
+//! The link gathers transport work until settling.
+//! Stream bounds and order refusals differ from unreadable records.
 use crate::{Event, Fact, Limits, Message, Request, Streamed, Undecodable, Unusable, hello, translate};
 use alloc::boxed::Box;
 use jig_client_domain::contract::{Delivery, TooLarge, WatchEvent};
@@ -45,7 +45,7 @@ pub(super) enum ExchangeKind {
     SignIn,
     SignOut { generation: u64 },
     // `carrying`: an exchange carrying a value either way, sent once and never held
-    // behind the store (protocol/client/README.md, 3, and protocol/client/small-store.md, 1).
+    // behind the store.
     Attempt { carrying: bool, key: RequestKey },
     Read { turn: Option<(u64, u64, u32)>, retry: Option<Readable>, thinking: bool },
     WatchOpen { name: u64 },

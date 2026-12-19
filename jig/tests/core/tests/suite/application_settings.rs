@@ -1,4 +1,4 @@
-//! Both settings owners across changes, proposals and a release (connectors.md, 15, 17).
+//! Both settings owners across changes, proposals and a release.
 
 use crate::settings_support::*;
 use jig_core_world::{

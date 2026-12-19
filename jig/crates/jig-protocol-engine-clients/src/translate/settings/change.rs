@@ -1,4 +1,4 @@
-//! Whole settings asks into core values (client/domain/contract/requests.md, 2).
+//! Whole settings asks into core values.
 use super::super::{Untranslatable, asks, operations, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

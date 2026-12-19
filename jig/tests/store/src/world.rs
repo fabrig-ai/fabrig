@@ -1,4 +1,4 @@
-//! Four file drivers over the simulated crashing machine (protocol/store/testing.md, 1).
+//! Four file drivers over the simulated crashing machine.
 use crate::{model::Model, root};
 use jig_domain_core::engine::store as engine_store;
 mod checkpoint;
@@ -72,9 +72,9 @@ pub struct World {
     transcript_sync: Option<u32>,
     next: u64,
     pub model: Model,
-    /// The identifier the shell draws for the next start (configuration.md 7).
+    /// The identifier the shell draws for the next start.
     pub drawn: [u8; 16],
-    /// The installation's identifier the last open answered (protocol/store/keys.md 1.4).
+    /// The installation's identifier the last open answered.
     pub installation: [u8; 16],
     pub pending: bool,
 }
@@ -766,7 +766,7 @@ impl World {
             let mut answer = None;
             for event in events {
                 match event {
-                    // This store world has no census consumer (protocol/store/growth.md, 1.3).
+                    // This store world has no census consumer.
                     Event::Census { .. } => {}
                     Event::Ran { of, job, rows, commits, .. } => self.ran.push((of, job, rows, commits)),
                     Event::Page { .. } | Event::PageRefused { .. } => {
@@ -1029,7 +1029,7 @@ impl World {
     }
 
     /// Rewrite any file beneath the root: an operator's rewrite of `active`
-    /// (protocol/store/README.md 2, "Strays"), or a test laying kept bytes in place of the store's.
+    /// (a stray), or a test laying kept bytes in place of the store's.
     pub fn rewrite(&mut self, path: &[u8], bytes: &[u8]) {
         use skein_fake_machine::How;
         let root = self.machine.reopen_root(0);
@@ -1054,7 +1054,7 @@ impl World {
     }
 
     /// The deployment's sorted paths, kinds and permission modes for its
-    /// layout golden (protocol/store/README.md, 2, and protocol/store/testing.md, 1), excluding the deployment root.
+    /// layout golden, excluding the deployment root.
     #[must_use]
     pub fn layout_entries(&mut self) -> Vec<(Vec<u8>, bool, u32)> {
         use skein_fake_machine::{How, Is};
@@ -1357,7 +1357,7 @@ impl World {
     }
 }
 
-// The model observes durable rows, not telemetry (protocol/store/growth.md, 1.3).
+// The model observes durable rows, not telemetry.
 fn answers(above: &mut Queue<Event>) -> Vec<Event> {
     let mut events = Vec::new();
     while let Some(event) = above.pop() {

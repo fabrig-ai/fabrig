@@ -1,4 +1,4 @@
-//! Compact ended rows (protocol/store/retention.md, 3–4).
+//! Compact ended rows.
 use super::value;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as w;

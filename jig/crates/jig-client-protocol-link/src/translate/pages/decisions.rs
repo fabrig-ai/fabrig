@@ -1,4 +1,4 @@
-//! Whole pages and single documents (protocol/client/wire.md, 1, and protocol/client/README.md, 4).
+//! Whole pages and single documents.
 use super::{
     Limits, List, Reader, Wall, authority_fields, c, opaque, specification_fields, task_contract_document_fields,
     text_at, too_large, w,

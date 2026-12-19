@@ -1,4 +1,4 @@
-//! Bounded retention, after publication and before held measurement (checkpoints.md, 4.7).
+//! Bounded retention, after publication and before held measurement.
 use super::{
     CheckpointName, files,
     taking::{Cut, OWNER},

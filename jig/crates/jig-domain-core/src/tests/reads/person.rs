@@ -1,4 +1,4 @@
-//! Person reads admit one project and recheck retained ownership (domain/engine/executors-tools.md, 1).
+//! Person reads admit one project and recheck retained ownership.
 use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
 use crate::engine::{Peer, Request};

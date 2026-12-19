@@ -119,7 +119,7 @@ pub struct ChipDetails {
     pub resources_observed: bool,
     pub procedure: Option<Part>,
     pub live_delegates: u32,
-    /// Connectors the task waits on (domain/engine/views.md, 3), unknown in an unjoined stored closing row.
+    /// Connectors the task waits on, unknown in an unjoined stored closing row.
     pub closing_connectors: Option<List<u16>>,
     pub ending: Option<Ending>,
     pub ended_at: Option<Wall>,
@@ -152,8 +152,7 @@ pub enum Ending {
     Cancelled { reason: Text, result: Option<ResultValue>, by: Party, at: Wall },
 }
 
-/// Dependency facts from its owning task and the prerequisite's live row or stub
-/// (client/domain/contract/documents.md, 1; domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md).
+/// Dependency facts from its owning task and the prerequisite's live row or stub.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Dependency {
     pub number: u64,
@@ -192,7 +191,7 @@ pub struct HoldPhaseLine {
     pub hold_wait_since: Option<Wall>,
 }
 
-/// A placed hold and the reader's ownership admission (client/domain/contract/documents.md, 6).
+/// A placed hold and the reader's ownership admission.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PlacedLine {
     pub number: u64,
@@ -288,7 +287,7 @@ impl OrdinaryDelegates {
     pub const ZERO: Self = Self { done: 0, running: 0, waiting: 0, total: 0 };
 }
 
-/// One record for every task list (client/domain/contract/documents.md, 1).
+/// One record for every task list.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TaskLine {
     pub chip: Chip,
@@ -305,7 +304,7 @@ pub struct TaskLine {
     pub wait: Option<Wait>,
     pub nearest: Option<Nearest>,
     pub phases: PhaseCounts,
-    /// Direct delegates ended done (jig/docs/design/client/domain/contract/documents.md, 1).
+    /// Direct delegates ended done.
     pub delegates_done: u32,
     /// Direct delegates live or ended, cancelled ones left out.
     pub delegates_total: u32,
@@ -325,9 +324,9 @@ pub struct TaskLine {
 /// What a task waits on, computed for each document and never stored.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum WaitsOn {
-    /// Its oldest unanswered question to its requester (domain/engine/views.md, 3).
+    /// Its oldest unanswered question to its requester.
     Question { number: u64 },
-    /// Pending prerequisites, oldest first, bounded by document lines (domain/engine/views.md, 3).
+    /// Pending prerequisites, oldest first, bounded by document lines.
     Dependencies { pending: List<u64>, count: u32 },
     /// The oldest waiting entry and the number of waiting entries in the subtree.
     Party { whom: Whom, entries: u32, task: u64, kind: EntryKind },
@@ -340,14 +339,14 @@ pub enum WaitsOn {
 }
 
 impl PhaseCounts {
-    /// Ended goals use their stored subtree census (protocol/store/loads.md, 3).
+    /// Ended goals use their stored subtree census.
     #[must_use]
     pub const fn from_endings(endings: Endings) -> Self {
         Self { done: endings.done, failed: endings.failed, cancelled: endings.cancelled, ..Self::ZERO }
     }
 }
 
-/// One episode of waiting (jig/docs/design/domain/engine/waits.md, 2).
+/// One episode of waiting.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Wait {
     pub task: u64,
@@ -359,7 +358,7 @@ pub struct Wait {
     pub deferral: Option<WaitDeferral>,
 }
 
-/// A holder's deferral of the question a wait is for (jig/docs/design/domain/engine/waits.md, 2).
+/// A holder's deferral of the question a wait is for.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WaitDeferral {
     pub until: DeferUntil,

@@ -1,4 +1,4 @@
-//! A host's charter allowance and brief room (jig/docs/design/domain/engine/peers.md, 5.1).
+//! A host's charter allowance and brief room.
 use super::wake_models;
 use crate::{Charter, ToolFamilies};
 use jig_domain_tasks::Reasons;

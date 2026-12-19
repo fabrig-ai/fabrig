@@ -1,4 +1,4 @@
-//! Project record sizes into skein's schema (protocol/channel/README.md, 4.1).
+//! Project record sizes into skein's schema.
 use crate::{MAGIC, VERSION, v22};
 use skein_channel::{Direction, Kind as ChannelKind, Role, Schema, Term};
 use skein_lib::List;
@@ -63,8 +63,7 @@ impl Kind {
         unreachable!("every worker record has one kind rule")
     }
 
-    /// Whether the engine sends this kind only where the worker has it
-    /// (jig/docs/design/protocol/channel/layouts.md, 4.1).
+    /// Whether the engine sends this kind only where the worker has it.
     #[must_use]
     pub fn optional_at_worker(self) -> bool {
         match self {

@@ -1,4 +1,4 @@
-//! Ordered keys and owner tags (protocol/store/keys.md, sections 1.1 and 1.2).
+//! Ordered keys and owner tags.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as domain;
 use skein_kv::{KeyReader, KeyWriter};
@@ -15,7 +15,7 @@ pub use own::Own;
 pub const COMPONENT: u8 = 0;
 pub const JIG: u8 = 1;
 pub const APPLICATION: u8 = 2;
-/// Owner tags and their census prefix lengths (protocol/store/keys.md, 1.2, and protocol/store/growth.md, 1.3).
+/// Owner tags and their census prefix lengths.
 pub(crate) const TAGS: &[(u8, u8)] = &[(COMPONENT, 2), (JIG, 3), (APPLICATION, 2)];
 
 /// Names beside the key writers, one per family prefix (6.3).
@@ -128,7 +128,7 @@ pub fn decode_own(bytes: &[u8]) -> Option<Own> {
     }
     Some(key)
 }
-/// Registry order key (protocol/store/layouts.md, 3), at its own tag.
+/// Registry order key, at its own tag.
 #[must_use]
 pub fn order(family: &str, number: u16, limit: u32) -> Option<Box<[u8]>> {
     let mut writer = KeyWriter::new(limit);
@@ -213,7 +213,7 @@ pub fn of_application(bytes: &[u8]) -> Option<&[u8]> {
     Some(key)
 }
 
-/// Log-held ranges, including milestones which no writer puts (protocol/store/logs.md, 2).
+/// Log-held ranges, including milestones which no writer puts.
 pub(crate) const LOGGED: &[crate::KeyRange] = &[
     crate::KeyRange { from: &[1, 0, 5], to: &[1, 0, 6] },
     crate::KeyRange { from: &[1, 0, 6, 0], to: &[1, 0, 6, 1] },
@@ -223,7 +223,7 @@ pub(crate) const LOGGED: &[crate::KeyRange] = &[
     crate::KeyRange { from: &[1, 1, 22], to: &[1, 1, 24] },
 ];
 
-/// The task whose history log holds this key (protocol/store/logs.md, 2).
+/// The task whose history log holds this key.
 #[must_use]
 pub fn logged(key: &[u8]) -> Option<u64> {
     let (task, tail) = logged_prefix(key)?;

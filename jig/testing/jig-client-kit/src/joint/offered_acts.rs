@@ -1,5 +1,5 @@
 //! Offered Task acts are checked against the admitted source packet and
-//! the public card, not private domain state (client/domain/testing.md, 6).
+//! the public card, not private domain state.
 use super::*;
 use skein_fake_person::{Face, Found, TreeFace};
 

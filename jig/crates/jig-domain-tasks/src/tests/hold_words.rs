@@ -1,4 +1,4 @@
-//! Held records explain themselves (domain/tasks/lifecycle-holds.md, 3).
+//! Held records explain themselves.
 
 use super::revisions::{Harness, task, to};
 use crate::{

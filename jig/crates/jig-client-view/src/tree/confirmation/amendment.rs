@@ -1,4 +1,4 @@
-//! Bounded typed amendment fields; no authority judgment (client/domain/view-state.md, 5).
+//! Bounded typed amendment fields; no authority judgment.
 use crate::state::clock::deadline;
 use crate::tree::cards::proposal;
 use crate::tree::fragments::proposed_task;

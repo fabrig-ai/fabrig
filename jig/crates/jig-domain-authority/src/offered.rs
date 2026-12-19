@@ -1,4 +1,4 @@
-//! The actor's operation table (jig/docs/design/domain/operations.md, 3).
+//! The actor's operation table.
 
 use jig_domain_contract::ops::{Actor, Amending, Batch, MessageKind, NotePlace, Op, Proposed, party};
 

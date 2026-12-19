@@ -1,6 +1,4 @@
-//! Typed document vocabulary and checked allocation bounds
-//! (`jig/docs/design/domain/engine/README.md`, 3; `client/domain/contract/documents.md`
-//! and `client/domain/contract/watches.md`, 1; `domain/engine/views.md`).
+//! Typed document vocabulary and checked allocation bounds.
 //!
 //! Text and lists state their loss. Chips retain owner phase clocks, readiness,
 //! retries, resource references and endings. Engine receipt clocks in fenced
@@ -194,7 +192,7 @@ pub enum Subject {
     },
 }
 
-/// Watch routing categories (`client/domain/contract/watches.md`, section 1).
+/// Watch routing categories.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SubjectShape {
     Application { scope: ApplicationScope, connector: u16, subject: skein_lib::Token },
@@ -204,8 +202,7 @@ pub enum SubjectShape {
     Other,
 }
 
-/// Changes that mark subjects without consulting live child state
-/// (`client/domain/contract/watches.md`, section 1.2).
+/// Changes that mark subjects without consulting live child state.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Touch {
     Party(u64),
@@ -314,7 +311,7 @@ impl Subject {
     }
 }
 
-/// The subjects a watch may name (`protocol/client/README.md`, section 5).
+/// The subjects a watch may name.
 /// Own subjects take their party from the authenticated sign-in in the core.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Watched {
@@ -347,26 +344,26 @@ pub enum Missing {
 }
 
 /// A held project role and the current funding facts available to the party.
-/// Each project has its kept name (domain/model.md, 6.1); unopened pools have no ledger.
+/// Each project has its kept name; unopened pools have no ledger.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FrameProjectRole {
-    /// Catalogue models beyond the chat charter's bounds (domain/engine/settings-catalogue.md, 1).
+    /// Catalogue models beyond the chat charter's bounds.
     pub left_out: u32,
     pub project: u32,
     pub role: people::Role,
     pub name: Text,
     pub pool: Option<Ledger>,
-    /// Direct creating bounds for this party and project (client/domain/contract/documents.md, 3).
+    /// Direct creating bounds for this party and project.
     pub creating: Option<crate::acts::Creating>,
-    /// The catalogue models the party's tasks here may use (domain/authority.md, section 3).
+    /// The catalogue models the party's tasks here may use.
     pub models: jig_domain_authority::Models,
     /// Configured templates with this project's policy overrides applied.
     pub templates: List<crate::Template>,
-    /// Current usable models and accounts (domain/engine/views.md, 1).
+    /// Current usable models and accounts.
     pub offer: List<Offered>,
     /// Effective templates' current previews, without account reservations.
     pub defaults: List<(u32, tasks::LlmChoice)>,
-    /// Whether the project is public (jig/docs/design/domain/people/public-reading.md, 2).
+    /// Whether the project is public.
     pub public: bool,
     /// A mark of the project's members and their roles.
     pub members: u64,
@@ -380,8 +377,7 @@ pub struct FrameCharter {
 }
 
 /// Party identity, current roles, bounded counts and contract configuration.
-/// Deployment membership is supplied independently of the bounded project rows
-/// (`client/domain/contract/README.md`, section 2 and `client/domain/contract/documents.md` and `client/domain/contract/watches.md`, section 1.1).
+/// Deployment membership is supplied independently of the bounded project rows.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Frame {
     pub budgets: jig_domain_contract::settings::Budgets,
@@ -549,7 +545,7 @@ pub fn chip_from_row(limits: &Limits, row: &tasks::TaskRecord) -> Result<Chip, M
     small::chip_from_row(limits, row, None)
 }
 
-/// A list-only chip from retained summary facts (protocol/store/retention.md, 7).
+/// A list-only chip from retained summary facts.
 #[must_use]
 pub fn chip_from_summary(limits: &Limits, summary: &tasks::TaskSummary) -> Chip {
     small::chip_from_summary(limits, summary)

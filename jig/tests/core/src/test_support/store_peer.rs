@@ -1,9 +1,9 @@
-//! Opaque store evidence shared by controls and domain stories (jig/docs/design/domain/testing.md, 9).
+//! Opaque store evidence shared by controls and domain stories.
 use jig_domain_core as core;
 use jig_test_domain::{self as root, Write};
 use skein_lib::Wall;
 
-// The last task with a turns log (jig/docs/design/protocol/store/output.md, 1).
+// The last task with a turns log.
 const LAST_LOG_TASK: u64 = (1_u64 << 62) - 1;
 
 #[must_use]

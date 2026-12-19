@@ -499,7 +499,7 @@ pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 /// Control (a goal's `change` names its plan's members; temper/docs/design/domain/agent/tools-change.md, 1),
 /// Note and Recall (a chat keeps its document, a goal writes its report; temper/docs/design/domain/agent/agents.md, 3),
 /// Read (the forge's reads), Settings (Ask temper proposes)
-/// and Ask (Ask temper reads by address), jig's families (jig's `domain/authority.md`);
+/// and Ask (Ask temper reads by address), jig's families;
 /// protocol/configuration/stock.md.
 const CHAT_TOOLS: authority::Tools = authority::Tools(1 | 2 | 4 | 128 | 256 | 512 | 1024 | ToolFamilies::JIG.ask.0);
 
@@ -938,7 +938,7 @@ fn reviewer(models: &[CatalogueModel]) -> Charter {
     value.policy.agents = false;
     value
 }
-// temper/docs/design/protocol/configuration/stock.md; jig/docs/design/domain/tasks/messages.md, 6.
+// temper/docs/design/protocol/configuration/stock.md.
 const COORDINATOR_WAKE: WakePolicy = WakePolicy {
     words: WakeRule::Immediate,
     notices: WakeRule::Immediate,

@@ -1,4 +1,4 @@
-//! Length-prefixed kept parts (jig/docs/design/protocol/channel/records.md, 5).
+//! Length-prefixed kept parts.
 //! The byte envelope keeps the record's worst case within the codec's u32 bound.
 use crate::v22::{self as wire, Record};
 use alloc::boxed::Box;

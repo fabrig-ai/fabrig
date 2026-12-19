@@ -1,7 +1,6 @@
-//! Connector reports drive named hold admission (domain/connectors.md, 3.3;
-//! domain/tasks/holds.md, 2). An unreported batch retains its reply and bounded
+//! Connector reports drive named hold admission. An unreported batch retains its reply and bounded
 //! payload without creating tasks or reserving funding. Current project roles
-//! narrow every effect and workspace check (domain/authority.md, 6). Reports retry the
+//! narrow every effect and workspace check. Reports retry the
 //! complete batch against current state. Uncommitted requests are retried by
 //! their sender after restart; this table is never restored from the store.
 use crate::{
@@ -228,7 +227,7 @@ pub(crate) fn resume(core: &mut Core, work: &mut Queue<Work>) {
     }
 }
 
-/// Earliest deadline among uncommitted batches (domain/tasks/holds.md, 2).
+/// Earliest deadline among uncommitted batches.
 pub(crate) fn next_deadline(core: &Core) -> Option<Time> {
     let mut next: Option<Time> = None;
     for (_, flight) in core.flights.iter() {
@@ -270,7 +269,7 @@ pub(crate) struct Key {
     pub name: tasks::Name,
 }
 
-/// A connector's stored adoption, re-reported at restart (domain/connectors.md, 12 and 14).
+/// A connector's stored adoption, re-reported at restart.
 #[derive(Clone, Copy, Hash, Debug)]
 pub(crate) struct Adoption {
     pub role: connector::AdoptionRole,

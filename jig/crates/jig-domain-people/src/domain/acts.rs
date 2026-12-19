@@ -1,4 +1,4 @@
-//! Connector-scoped deployment flights and retained outcomes (domain/people/acts.md, 3).
+//! Connector-scoped deployment flights and retained outcomes.
 use super::{Domain, Pending, answer_expiry, answer_reservations, deadline};
 use crate::{
     ActKey, ActKind, Again, DeploymentIntent, Key, LimitKind, Limits, Outcome, OutcomeFamily, Refusal, Request, Stored,

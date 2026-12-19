@@ -1,4 +1,4 @@
-//! Admission and disarming of holding deferrals (jig/docs/design/domain/tasks/deferrals.md, 3 and 6).
+//! Admission and disarming of holding deferrals.
 
 use crate::domain::{Domain, entrance, record, task_mut};
 use crate::{

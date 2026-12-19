@@ -1,4 +1,4 @@
-//! Hostile cursor bytes (jig/docs/design/protocol/client/README.md, 4; skein/docs/design/data/codec/golden.md, 1).
+//! Hostile cursor bytes (skein/docs/design/data/codec/golden.md, 1).
 use jig_protocol_engine_clients::cursor_v2::{CEILINGS, Held, LAYOUT, Record};
 use skein_lib::{
     Reader, Rng,

@@ -1,4 +1,4 @@
-//! Exhaustive routing of the root's journal, with values kept in their owners (service.md, 4).
+//! Exhaustive routing of the root's journal, with values kept in their owners.
 use crate::{Engine, PartyOutput, clients, stop};
 use alloc::boxed::Box;
 use jig_domain_contract as jig;

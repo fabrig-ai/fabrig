@@ -1,4 +1,4 @@
-//! Routes for watches and delivered views (`jig/docs/design/domain/engine/vocabulary.md`, 1.4).
+//! Routes for watches and delivered views.
 
 pub(crate) mod marks;
 pub(crate) mod part_marks;

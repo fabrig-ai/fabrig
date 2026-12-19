@@ -1,4 +1,4 @@
-//! Small requester trees for party reads (protocol/store/loads.md, 3).
+//! Small requester trees for party reads.
 use super::{core_rows, ended_task};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{self as core, Record};

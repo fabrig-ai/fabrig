@@ -1,4 +1,4 @@
-//! The start's volatile projections and keyed fit evidence (jig/docs/design/domain/engine/restart.md).
+//! The start's volatile projections and keyed fit evidence.
 use crate::{Entry, Key, NeedSource, ReplyRef, ResultRef};
 use alloc::boxed::Box;
 

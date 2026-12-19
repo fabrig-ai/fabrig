@@ -1,4 +1,4 @@
-//! An abandoned answer refunds its reservation (jig/docs/design/protocol/client/public-reads.md).
+//! An abandoned answer refunds its reservation.
 use super::{checks::PROXY, forge_target, proxy::Proxy, service_checks, visitor::Visitor};
 use crate::fixtures;
 use skein_http::Method;

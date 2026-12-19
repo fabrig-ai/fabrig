@@ -1,5 +1,4 @@
-//! Core-owned held-recipient selection and restore validation
-//! (domain/engine/README.md, section 3, and domain/engine/vocabulary.md, section 1.4).
+//! Core-owned held-recipient selection and restore validation.
 
 use jig_domain_authority as authority;
 use jig_domain_people as people;
@@ -69,8 +68,7 @@ fn recipient(
     recipient_after(core, limits, context, requester_role, None)
 }
 
-/// A job's requesting procedure hears its hold through its next step
-/// (jig/docs/design/domain/engine/executors.md, 5).
+/// A job's requesting procedure hears its hold through its next step.
 fn job_requester(core: &Core, task: u64, requester: &tasks::TaskRecord) -> bool {
     let Some(job) = core.tasks.task(task) else { return false };
     match job.executor() {

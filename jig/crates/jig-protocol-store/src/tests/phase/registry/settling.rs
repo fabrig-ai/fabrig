@@ -1,4 +1,4 @@
-//! Serving rewrites and registry retirement (protocol/store/settling.md, 6).
+//! Serving rewrites and registry retirement.
 use super::*;
 use jig_test_layouts::layouts::FIRST;
 

@@ -1,4 +1,4 @@
-//! Wire projections of admission limits facts (client/domain/testing.md, 4).
+//! Wire projections of admission limits facts.
 use super::super::{c, w};
 pub(in crate::codec) fn wire_admission_limit(value: &c::AdmissionLimit) -> w::AdmissionLimit {
     match value {

@@ -1,4 +1,4 @@
-//! Holdings through both directions of registered store open (jig/docs/design/domain/tasks/holdings.md, 9).
+//! Holdings through both directions of registered store open.
 use super::{layouts::*, *};
 use skein_lib::Wall;
 

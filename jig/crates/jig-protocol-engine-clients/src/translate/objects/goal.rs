@@ -1,4 +1,4 @@
-//! Whole single-read owner documents (protocol/client/wire.md, 1, and protocol/client/README.md, 4).
+//! Whole single-read owner documents.
 use super::super::{owner, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

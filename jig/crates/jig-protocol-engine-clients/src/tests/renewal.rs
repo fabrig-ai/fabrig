@@ -5,7 +5,7 @@ use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::{self as core, engine::party::In, people, reads};
 use skein_lib::{Duration, Reader, ReplyTo, Secret, Token, Wall};
 
-// Fourteen days, at a nonzero wall time: protocol/client/sign-in.md, section 7.
+// Fourteen days, at a nonzero wall time.
 const NOW: Wall = Wall::from_nanos(10_000_000_000);
 const LIFETIME: Duration = Duration::from_secs(1_209_600);
 const AT_THRESHOLD: Wall = Wall::from_nanos(NOW.as_nanos() + LIFETIME.as_nanos());
@@ -162,7 +162,7 @@ fn the_renewal_table_stops_at_the_sign_ins_limit() {
 
 #[test]
 fn retries_double_to_a_minute_without_an_exchange() {
-    const DELAYS: [u64; 8] = [1, 2, 4, 8, 16, 32, 60, 60]; // sign-in.md, section 7.
+    const DELAYS: [u64; 8] = [1, 2, 4, 8, 16, 32, 60, 60];
     for again in [people::Again::Busy, people::Again::NotReady] {
         let mut world = at_wall();
         let (owner, mut renew) = due_renewal(&mut world);

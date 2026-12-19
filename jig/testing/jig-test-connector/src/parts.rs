@@ -1,4 +1,4 @@
-//! The testing application's row-part connector (domain/engine/views.md, 2).
+//! The testing application's row-part connector.
 //! Owner 7: task number, a deliberately small kind, busy, requested version and nothing.
 
 use alloc::boxed::Box;

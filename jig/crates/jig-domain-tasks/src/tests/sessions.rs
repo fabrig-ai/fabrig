@@ -1,4 +1,4 @@
-//! Wake-only session ends (jig/docs/design/domain/tasks/standing.md, 5).
+//! Wake-only session ends.
 use crate::{Reasons, Session, SessionEnd, SessionWake, context_bound, quiet_span, session_end};
 use skein_lib::{Duration, Wall};
 

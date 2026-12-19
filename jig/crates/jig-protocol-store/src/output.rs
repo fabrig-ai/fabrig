@@ -1,4 +1,4 @@
-//! Output records at their registered layout (protocol/store/output.md, 7).
+//! Output records at their registered layout.
 pub(crate) mod read;
 pub(crate) mod write;
 use crate::{Store, codec, keys, registry::Frame};

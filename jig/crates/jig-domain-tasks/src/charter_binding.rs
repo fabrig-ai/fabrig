@@ -1,5 +1,4 @@
-//! The core resolves project charter names; the child admits and records the result
-//! (jig/docs/design/domain/engine/project-charters.md, 4).
+//! The core resolves project charter names; the child admits and records the result.
 use crate::{CharterRef, Executor};
 
 /// A resolved binding alongside a batch member, not part of the creation it requested.

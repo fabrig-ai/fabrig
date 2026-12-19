@@ -1,4 +1,4 @@
-//! Moves run entirely at the child's boundary (accounts.md, section 6).
+//! Moves run entirely at the child's boundary.
 use jig_accounts_world::{
     ALICE, ALICE_PARTY, BOB, BOB_PARTY, LIMITS, PROVIDER, World, account, answer, commit, provider, providers, refused,
     save, source, want,

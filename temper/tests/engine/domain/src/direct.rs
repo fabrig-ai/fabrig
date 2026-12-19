@@ -287,7 +287,7 @@ impl Driver {
     }
 
     /// Offer one input through admission; an input the journal cannot take
-    /// is handed back to the world, which keeps it (jig's `domain/root.md`, 3).
+    /// is handed back to the world, which keeps it.
     pub fn send(&mut self, event: engine::Event) {
         let event = self.protocol.arrival(event, &self.root, &self.env.limits);
         if crate::waits_for_start(&self.root, &event) {

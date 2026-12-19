@@ -1,4 +1,4 @@
-//! People's actions and visible results (jig/docs/design/client/domain/testing.md, 4–6).
+//! People's actions and visible results.
 use crate::{ClientId, Front, Test, Until, World, harness::Seed};
 use jig_client_test_domain::Address as RootAddress;
 use jig_client_view::address::{Address, TaskSection};

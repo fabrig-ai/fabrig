@@ -1,4 +1,4 @@
-//! Joint client and engine stories (jig/docs/design/client/domain/testing.md, 5).
+//! Joint client and engine stories.
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 

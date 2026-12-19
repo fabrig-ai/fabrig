@@ -1,5 +1,5 @@
-//! Deliberate boundary corruptions for the outside referee (`domain/testing.md`,
-//! 5–6; `domain/root.md`, 11). They change inputs and released outputs; the
+//! Deliberate boundary corruptions for the outside referee. They change inputs
+//! and released outputs; the
 //! referee still receives only independent peer observations and durable rows.
 use crate::{Config, Delivery, Testing, env};
 use jig_conformance::{Application, Clock, Input, Output};

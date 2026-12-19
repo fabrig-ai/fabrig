@@ -1,4 +1,4 @@
-//! Wake causality across holdings and restores (jig/docs/design/domain/tasks/deferrals.md, 4 and 5).
+//! Wake causality across holdings and restores.
 use super::{World, core, root, tasks};
 use skein_lib::Time;
 use skein_world::faults::{FaultLedger, Struck};

@@ -1,4 +1,4 @@
-//! Served template and creating facts (protocol/configuration-templates.md, 1; client/domain/contract/documents.md, 1).
+//! Served template and creating facts.
 use super::{objects, pieces, problem, task, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Kept project deletion (jig/docs/design/domain/people/acts.md, 2).
+//! Kept project deletion.
 use crate::engine::Request;
 use crate::{Core, Key, Limits, Output, Write, vocabulary::Work};
 use alloc::boxed::Box;

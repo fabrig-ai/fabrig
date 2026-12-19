@@ -113,7 +113,7 @@ fn budget_questions_and_answers_reach_each_owners_queries_once() {
     each_query(&agent, b::ANSWER, 1);
     let a = b::latest(&root, a.task);
     let agent = run(&mut root, &a, finish());
-    // The owner keeps the answer until it records it (jig/docs/design/domain/tasks/inbox.md, 1).
+    // The owner keeps the answer until it records it.
     each_query(&agent, b::ANSWER, 1);
     let director = b::latest(&root, director.task);
     let agent = run(&mut root, &director, finish());

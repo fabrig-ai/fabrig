@@ -1,4 +1,4 @@
-//! Model speed declarations (jig/docs/design/protocol/configuration-engine.md, 1).
+//! Model speed declarations.
 use crate::{Path, Problems, What, check, read};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::catalogue::{SPEED_ALIASES, SPEED_NAME_BYTES, SPEEDS, speeds_fit};

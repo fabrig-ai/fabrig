@@ -1,4 +1,4 @@
-//! Acts decoded by the view, owned by this domain; client/domain/client/vocabulary.md, 1.1.
+//! Acts decoded by the view, owned by this domain.
 //! Object acts carry parameters and confirmations; page acts carry filters.
 use crate::state::{address::Address, fields::Purpose};
 use alloc::boxed::Box;

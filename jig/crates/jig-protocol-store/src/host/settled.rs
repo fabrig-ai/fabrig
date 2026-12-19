@@ -1,4 +1,4 @@
-//! The two map requests of a settled close (jig/docs/design/protocol/store/README.md, 8).
+//! The two map requests of a settled close.
 use crate::{Below, Event, Limits, Request, Store, checkpoints::taking, directory};
 use skein_io::file;
 use skein_lib::{Env, Queue, Token};

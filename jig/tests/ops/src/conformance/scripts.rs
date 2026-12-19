@@ -1,4 +1,4 @@
-//! Scripted worker roles and their task-spec cues (domain/testing.md, 5.1).
+//! Scripted worker roles and their task-spec cues.
 use jig_client_test_domain::DIALECT;
 use jig_domain_link::{Bounds, EndpointBound};
 use skein_lib::{Duration, List, Writer};

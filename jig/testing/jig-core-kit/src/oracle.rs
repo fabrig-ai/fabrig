@@ -1,5 +1,4 @@
-//! The cold restart oracle (`jig/docs/design/domain/engine/restart.md` and `jig/docs/design/domain/engine/world.md`, section 1).
-//! Wait projections follow `jig/docs/design/domain/engine/waits.md`, sections 4 and 6.
+//! The cold restart oracle.
 use crate::{reads, world::World};
 use jig_domain_accounts as accounts;
 use jig_domain_core::{self as core, documents::Document};
@@ -93,7 +92,7 @@ impl World {
         self.broken = true;
     }
 
-    /// The restart oracle (domain/engine/world.md 1): settle, snapshot what the parties were last
+    /// The restart oracle: settle, snapshot what the parties were last
     /// answered and the store's retained rows, restart cold, read back, and compare
     /// through `durable`. Panics naming the first difference (document, field, key).
     pub fn close(&mut self) {
@@ -150,7 +149,7 @@ impl World {
         let found_header = deployment(&recovered)?;
         expected_header.commits = found_header.commits;
         // A cold start discharges the restart word once none of its claims
-        // remains held (domain/engine/restart.md, Held across starts).
+        // remains held across starts.
         if found_header.restart_wait_ms.is_none() {
             expected_header.restart_wait_ms = None;
         }
@@ -173,7 +172,7 @@ impl World {
                 let key = root::Key::Core(key);
                 refreshed_move(records.get(&key), recovered.get(&key))
             });
-            // Dropped transcripts leave attempt places for bounded later commits (transcripts.md, 5).
+            // Dropped transcripts leave attempt places for bounded later commits.
             let orphan = match keys::decode_own(key) {
                 Some(keys::Own::Attempt { task, .. }) => {
                     let owner =
@@ -264,7 +263,7 @@ impl World {
         (parties, tasks)
     }
 
-    /// A restart runs the due Forgotten pass (jig/docs/design/protocol/store/retention.md, 6.4).
+    /// A restart runs the due Forgotten pass.
     fn forgotten_due(&self, records: &BTreeMap<root::Key, root::Record>) -> BTreeSet<u64> {
         let wall = self.clocks().1;
         records
@@ -370,7 +369,7 @@ fn deployment(records: &BTreeMap<root::Key, root::Record>) -> Result<core::Deplo
     Ok(*row)
 }
 
-// accounts.md 6: restart cancels an in-flight move; the first refreshed grant clears its Moving hold.
+// Restart cancels an in-flight move; the first refreshed grant clears its Moving hold.
 fn refreshed_move(before: Option<&root::Record>, after: Option<&root::Record>) -> bool {
     let (
         Some(root::Record::Core(core::Record::Accounts(before))),
@@ -389,9 +388,9 @@ fn refreshed_move(before: Option<&root::Record>, after: Option<&root::Record>) -
     false
 }
 
-/// Only a due task's remains may disappear (protocol/store/retention.md, 6.4).
+/// Only a due task's remains may disappear.
 fn forgotten_remains(key: &[u8], forgotten: &BTreeSet<u64>, records: &BTreeMap<root::Key, root::Record>) -> bool {
-    // Log extents carry a log number, not a domain key (protocol/store/logs.md, 1).
+    // Log extents carry a log number, not a domain key.
     if let Some(suffix) = key.strip_prefix(&jig_protocol_store::logs::EXTENTS) {
         return <[u8; 8]>::try_from(suffix).is_ok_and(|bytes| {
             let log = u64::from_be_bytes(bytes);
@@ -454,21 +453,21 @@ fn forgotten_remains(key: &[u8], forgotten: &BTreeSet<u64>, records: &BTreeMap<r
 /// Every exception names its rebuilding step; other keys are durable.
 fn rebuilt(key: &[u8]) -> Option<&'static str> {
     if keys::decode_own(key) == Some(keys::Own::Wires) {
-        return Some("domain/engine/restart.md, Switch commits this start's wires");
+        return Some("the restart's switch commits this start's wires");
     }
     if matches!(
         keys::decode(key),
         Some(core::Key::People(people::Key::SignIn(_) | people::Key::Answer(_) | people::Key::Acted(_)))
     ) {
-        return Some("domain/engine/restart.md step 1, the sweep erases expired people's rows");
+        return Some("the restart's sweep erases expired people's rows");
     }
     if matches!(keys::decode(key), Some(core::Key::Core(core::CoreKey::Settings(_)))) {
-        // close supplies the same defaults. Step 2 therefore makes no release
+        // close supplies the same defaults. The restart therefore makes no release
         // revision, and the comparison below still requires byte equality.
-        return Some("domain/engine/restart.md step 2, a release's settings revision only when defaults change");
+        return Some("the restart makes a release's settings revision only when defaults change");
     }
     if keys::decode(key) == Some(core::Key::Core(core::CoreKey::Deployment)) {
-        Some("domain/engine/restart.md, Switch advances the commit position")
+        Some("the restart's switch advances the commit position")
     } else {
         None
     }
@@ -531,7 +530,7 @@ fn durable(document: &mut Document) {
         // Engine 6 step 3 adopts runs afresh; the dead host's receipt is not retained.
         Document::Task(row) => {
             row.chip.details.observation = None;
-            // client/domain/contract/documents.md 1: run_wait and an omitted choice derive from
+            // run_wait and an omitted choice derive from
             // current source and host availability, absent after a cold restart.
             // The retained inventory still compares every stored choice, including named ones.
             row.run_wait = None;
@@ -572,7 +571,7 @@ fn durable(document: &mut Document) {
 }
 
 /// Keep durable wait episodes and report whether first or nearest projected a
-/// volatile one (jig/docs/design/domain/engine/waits.md, 4).
+/// volatile one.
 fn durable_waits(row: &mut core::documents::Task) -> (bool, bool) {
     use core::WaitKind;
     use core::documents::{ChipWork, PhaseLine, WaitsOn};
@@ -611,7 +610,7 @@ fn report_or_news(kind: core::WaitKind) -> bool {
     procedure_wait(kind) || kind == core::WaitKind::News
 }
 
-// A cold start may lose a report until its connector catches up (jig/docs/design/domain/engine/waits.md, 7).
+// A cold start may lose a report until its connector catches up.
 // Drop the report and its news fallback, keeping the durable lines even if a
 // report had pushed them past the cut. Replace only the projections they won.
 fn without_report(row: &core::documents::Task, tail: &[core::Wait]) -> core::documents::Task {

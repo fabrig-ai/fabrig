@@ -1,4 +1,4 @@
-//! Structural engine limits, without fabricated amounts; client/domain/contract/answers.md, 1.
+//! Structural engine limits, without fabricated amounts.
 /// The exact category supplied by engine admission.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AdmissionLimit {

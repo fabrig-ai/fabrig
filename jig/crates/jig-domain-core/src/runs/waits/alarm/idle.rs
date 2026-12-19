@@ -1,4 +1,4 @@
-//! Bounds declared on write holdings (jig/docs/design/domain/tasks/holds.md, 5).
+//! Bounds declared on write holdings.
 
 use alloc::boxed::Box;
 use jig_domain_tasks::{self as tasks, Active, Hold, HoldSource, Holding, Phase, TaskRecord};

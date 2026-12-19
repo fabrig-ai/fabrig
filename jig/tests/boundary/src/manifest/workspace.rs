@@ -1,4 +1,4 @@
-//! The workspace graph fixture for kit independence (jig/docs/design/domain/testing-fakes.md, 1).
+//! The workspace graph fixture for kit independence.
 
 use crate::Files;
 use std::path::Path;

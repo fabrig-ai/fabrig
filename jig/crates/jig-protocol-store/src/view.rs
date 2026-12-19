@@ -1,4 +1,4 @@
-//! One held, rerunnable read over map rows and fetched history (protocol/store/logs.md, 4).
+//! One held, rerunnable read over map rows and fetched history.
 mod fetch;
 mod rows;
 use crate::{Below, Cursor, Event, Get, Limits, Load, OutputRead, Phase, Restore, Store, Write, output};

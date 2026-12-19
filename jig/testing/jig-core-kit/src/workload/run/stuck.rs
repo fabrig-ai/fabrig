@@ -1,4 +1,4 @@
-//! Stuck cases in the parks workload (`jig/docs/design/domain/testing-workloads.md`, 4).
+//! Stuck cases in the parks workload.
 use super::{Bound, Driver, Expect, Kind, Sweep, TaskKind, Workload, World, answer, ended, parks, row, tasks};
 use crate::parks as faults;
 use jig_domain_contract::ops;
@@ -70,8 +70,8 @@ pub(super) fn draw(
     }
     let kind = choices[pick(rng, choices.len())];
     Some(if kind == faults::STUCK_IN_A_CIRCLE {
-        // Draw one to three, then cap at eligible goals and the profile
-        // (jig/docs/design/domain/testing-workloads.md, 4). Each pair costs
+        // Draw one to three, then cap at eligible goals and the profile.
+        // Each pair costs
         // two live tasks and two vertices of the walk.
         // At the planning fixture's five tasks this admits at most two pairs.
         let pairs = (limits.tasks.min(limits.project_tasks).min(limits.tree_tasks) / 2) as usize;

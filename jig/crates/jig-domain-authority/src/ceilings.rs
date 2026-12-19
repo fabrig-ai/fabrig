@@ -1,9 +1,9 @@
-//! Policy ceilings before the open period's room (jig/docs/design/domain/authority.md, 6).
+//! Policy ceilings before the open period's room.
 use jig_domain_contract::settings::Budgets;
 
 use crate::{Authority, Implies, Policy, Rules};
 
-/// The holder of a ceiling a policy edit passes (jig/docs/design/domain/authority.md, 6).
+/// The holder of a ceiling a policy edit passes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CeilingHolder {
     Rules,

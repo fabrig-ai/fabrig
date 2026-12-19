@@ -1,4 +1,4 @@
-//! Different receiving bounds in one shell loop (client/domain/testing.md, 4).
+//! Different receiving bounds in one shell loop.
 use crate::{Scripted, Settings, Test, World, scripted::Family, test};
 use jig_client_domain::contract::{DocumentText, ObjectKey, ReadValue, Text};
 use jig_client_scripted_engine::{Bounds, Script, Truth};

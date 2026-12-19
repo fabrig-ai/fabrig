@@ -1,5 +1,4 @@
 //! Whole committed documents, made by the engine and owned by this client.
-//! See client/domain/contract/documents.md, and client/domain/objects.md, 3–8.
 //! List capacities and Text byte bounds are validated by the protocol before entry;
 //! the working set keeps only what its own configured limits admit.
 use super::{
@@ -36,8 +35,7 @@ pub struct ChipPhaseFacts {
     pub details: Box<super::ChipDetails>,
 }
 
-/// The settings revisions an agent task's runs read their charter from
-/// (client/domain/contract/documents.md, 1; domain/engine/settings.md, 3).
+/// The settings revisions an agent task's runs read their charter from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TaskSettings {
     /// The revision the task records.
@@ -48,14 +46,14 @@ pub struct TaskSettings {
     pub newest: u32,
 }
 
-/// The first concluding party and decision (domain/tasks/gatherings.md, 3).
+/// The first concluding party and decision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Concluded {
     pub by: u64,
     pub at: Wall,
 }
 
-/// Directing words no run has recorded (client/domain/contract/documents.md, 1).
+/// Directing words no run has recorded.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct UnreadWords {
     pub message: u64,
@@ -80,7 +78,7 @@ pub struct Task {
     pub label: u32,
     pub flags: super::TaskFlags,
     pub last_activity: Wall,
-    /// When the task was made: its record's `created_at` (jig/docs/design/client/domain/contract/documents.md, 1).
+    /// When the task was made: its record's `created_at`.
     pub made: Wall,
     pub waits_on: super::WaitsOn,
     /// The line's first wait, which may be a descendant's.
@@ -124,7 +122,7 @@ pub struct Task {
     pub resources: List<super::ResourceLine>,
     pub budget: super::Budget,
     pub authority: super::AuthorityDocument,
-    /// Tasks left over the subtree's life, excluding itself (jig/docs/design/client/domain/contract/documents.md, 1).
+    /// Tasks left over the subtree's life, excluding itself.
     pub tasks_left: u32,
     pub hold: Option<Box<super::ChipHold>>,
     pub proposals: List<ProposalKey>,
@@ -144,7 +142,7 @@ pub struct Task {
     pub output: Option<super::OutputFrontier>,
 }
 
-/// Whole separately supplied task context (client/domain/contract/documents.md, 1).
+/// Whole separately supplied task context.
 /// Absence supplies no runtime, impact, spend, panel or writer-slot facts.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TaskContext {
@@ -175,7 +173,7 @@ pub struct SpendLine {
     pub spent: u64,
 }
 
-/// Allocated offer slots for the closed act vocabulary (client/domain/contract/documents.md, 3).
+/// Allocated offer slots for the closed act vocabulary.
 /// Offers are independent of paged rows; their nested values keep their own bounds.
 pub const MAX_OFFERED_ACTS: u32 = 27;
 
@@ -226,7 +224,7 @@ pub enum ActKind {
     ChangePolicy,
     /// Rename a project.
     Rename,
-    /// Remove a project (jig/docs/design/domain/people/acts.md, 2).
+    /// Remove a project.
     RemoveProject,
     /// Change roles.
     SetRoles,
@@ -547,7 +545,7 @@ pub struct ReadPosition {
     pub through: u64,
 }
 
-/// Whole recurring template and retained period facts (pages.md, section 6).
+/// Whole recurring template and retained period facts.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Recurring {
     pub chip: Chip,
@@ -610,10 +608,10 @@ pub struct ArchivedTurn {
     pub turn: TurnRead,
 }
 /// What a line weighs in a window: its bytes, and this for it and for each
-/// message, block, object and part it holds (client/domain/client/conversations.md).
+/// message, block, object and part it holds.
 pub const LINE_ROOM: u32 = 64;
 impl DecodedActivityLine {
-    /// Retained payload bytes and structural room (client/domain/client/conversations.md).
+    /// Retained payload bytes and structural room.
     #[must_use]
     pub fn weight(&self) -> u64 {
         let mut weight = u64::from(LINE_ROOM).saturating_add(activity_weight(&self.source.line));
@@ -781,7 +779,7 @@ pub struct LiveDelegate {
     pub takeover_budget: u64,
 }
 
-/// A task query's live window (jig/docs/design/client/domain/contract/watches.md, 1.2).
+/// A task query's live window.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Tasks {
     pub rows: List<TaskLine>,
@@ -893,14 +891,14 @@ fn part_weight(part: &ApplicationPart) -> u64 {
     weight
 }
 
-/// A standing task's talk (domain/tasks/standing.md, 7).
+/// A standing task's talk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Talk {
     pub party: u64,
     pub opened: Wall,
     pub last: Wall,
 }
-/// A standing task's current session (domain/tasks/standing.md, 7).
+/// A standing task's current session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Session {
     pub first: u64,

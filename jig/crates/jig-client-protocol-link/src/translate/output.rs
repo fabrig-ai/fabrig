@@ -1,4 +1,4 @@
-//! Process pages and output records with opaque cursors (jig/docs/design/client/domain/contract/output.md, 6).
+//! Process pages and output records with opaque cursors.
 use super::{Limits, documents, w};
 use crate::generated::client;
 use jig_client_domain::contract as c;

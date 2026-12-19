@@ -1,4 +1,4 @@
-//! Names are reserved per kind, independently of what the settings offer (domain/engine/settings.md, 1).
+//! Names are reserved per kind, independently of what the settings offer.
 use super::{Current, Edit, Failure, Fault, Item, Setting, Value, check::edit};
 use alloc::boxed::Box;
 use skein_lib::List;

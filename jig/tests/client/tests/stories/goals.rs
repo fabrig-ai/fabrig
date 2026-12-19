@@ -1,4 +1,4 @@
-//! Scripted refusal and replacement-offer mechanics (client/domain/testing.md, 4).
+//! Scripted refusal and replacement-offer mechanics.
 use jig_client_world::{Until, stories::goals};
 use skein_fake_person::{Find, Step};
 use skein_lib::Duration;

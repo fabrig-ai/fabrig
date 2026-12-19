@@ -84,7 +84,6 @@ fn room_override(value: u64) -> jig_domain_core_vocabulary::settings::Override {
 
 #[test]
 fn output_room_is_a_next_start_byte_limit() {
-    // jig/docs/design/protocol/channel/output.md, 4.
     const STOCK_BYTES: u64 = 1_048_576;
     const SMALLEST_ROOM: u64 = 1;
     let stock = crate::stock();

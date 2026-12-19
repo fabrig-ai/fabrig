@@ -1,5 +1,4 @@
-//! The authenticated roles are setup; every business act is a person on the view
-//! (domain/people/README.md, 10; client/domain/testing.md, 5–6).
+//! The authenticated roles are setup; every business act is a person on the view.
 use super::*;
 
 fn receiving_limits() -> jig_client_test_domain::Limits {

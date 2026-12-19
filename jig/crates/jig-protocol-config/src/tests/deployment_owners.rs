@@ -1,4 +1,4 @@
-//! First owners hold the deployment's roles (domain/people/README.md, 3).
+//! First owners hold the deployment's roles.
 
 #![expect(
     clippy::disallowed_types,

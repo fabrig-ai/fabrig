@@ -1,5 +1,4 @@
-//! Revocation before admission, during a connector read, and during durability
-//! (jig/docs/design/domain/people/public-reading.md, 10).
+//! Revocation before admission, during a connector read, and during durability.
 use super::{World, delegate, delete, delete_event, move_ask, move_out, read, untrack, untrack_ask, visibility};
 use jig_domain_contract as jig;
 use jig_domain_core as core;

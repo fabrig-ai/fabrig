@@ -1,4 +1,4 @@
-//! Starting conversations with delegated work (jig/docs/design/client/domain/testing.md, 4–5).
+//! Starting conversations with delegated work.
 use super::b_seed::{Facts, inbox_source, install};
 use crate::{Scripted, joint::engine::Driver};
 use jig_client_domain::contract as c;

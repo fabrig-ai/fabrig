@@ -1,4 +1,4 @@
-//! Scope patterns preserve each escaped segment (protocol/store/keys.md, 1.1).
+//! Scope patterns preserve each escaped segment.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::notes::{Key, Last, Pattern, Scope};
 use skein_kv::{KeyReader, KeyWriter};

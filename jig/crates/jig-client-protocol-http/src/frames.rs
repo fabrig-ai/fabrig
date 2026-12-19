@@ -1,4 +1,4 @@
-//! A batch's answer cut as each frame completes (jig/docs/design/protocol/client/default-http.md, 6).
+//! A batch's answer cut as each frame completes.
 use crate::Limits;
 use alloc::boxed::Box;
 use jig_client_protocol_link::Heard;

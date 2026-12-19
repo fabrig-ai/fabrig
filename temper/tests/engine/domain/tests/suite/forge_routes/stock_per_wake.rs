@@ -1,4 +1,4 @@
-//! The stock's parts selected by jig from a durable wake snapshot (domain/tasks/messages.md, 6).
+//! The stock's parts selected by jig from a durable wake snapshot.
 use super::*;
 
 fn worker(model: &engine::Model, event: &mut engine::Event) {

@@ -1,4 +1,4 @@
-//! Parked tasks and the wakes that can still move them (jig/docs/design/domain/tasks/stuck.md, 2–6).
+//! Parked tasks and the wakes that can still move them.
 use crate::domain::record;
 use crate::questions::holdings::pace;
 use crate::{

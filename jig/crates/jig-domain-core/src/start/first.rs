@@ -1,5 +1,4 @@
-//! Configuration's first-start project seed and the deployment's roles
-//! (protocol/configuration-engine.md, 1, and protocol/configuration.md, 7; domain/people/README.md, 3).
+//! Configuration's first-start project seed and the deployment's roles.
 
 use crate::engine::Request;
 use alloc::boxed::Box;

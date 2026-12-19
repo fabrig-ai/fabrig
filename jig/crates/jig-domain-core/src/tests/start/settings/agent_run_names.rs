@@ -1,4 +1,4 @@
-//! Startup run names are checked as configuration and never written as settings (jig/docs/design/domain/engine/settings.md, 1).
+//! Startup run names are checked as configuration and never written as settings.
 use super::*;
 use crate::start::AgentRunNamesFault as Fault;
 use crate::{Record as Stored, RunNames, Write};

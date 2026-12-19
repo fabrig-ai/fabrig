@@ -1,4 +1,4 @@
-//! The reference engine and worker service, composed on one loop (service.md, 7 and 10).
+//! The reference engine and worker service, composed on one loop.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

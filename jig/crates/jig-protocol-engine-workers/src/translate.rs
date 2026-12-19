@@ -1,5 +1,5 @@
-//! Total translations of the worker records (protocol/channel/README.md, section 3, and protocol/channel/owners.md, section 1.4).
-//! Jobs use their own records (jig/docs/design/protocol/channel/records.md, 4).
+//! Total translations of the worker records.
+//! Jobs use their own records.
 use crate::generated::worker_wire as mapped;
 use alloc::boxed::Box;
 use jig_domain_host as host;
@@ -960,7 +960,7 @@ fn reset_wall(reset: Option<u64>) -> Option<skein_lib::Wall> {
     Some(wall_to_domain(reset?))
 }
 
-// The output log and the link use wall milliseconds (protocol/channel/output.md, 2).
+// The output log and the link use wall milliseconds.
 pub(crate) fn output_wall_to_domain(millis: u64) -> Result<skein_lib::Wall, skein_codec::Reason> {
     Ok(skein_lib::Wall::from_nanos(millis.checked_mul(1_000_000).ok_or(skein_codec::Reason::Bound)?))
 }

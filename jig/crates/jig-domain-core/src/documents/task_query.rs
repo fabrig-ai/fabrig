@@ -1,6 +1,6 @@
-//! Fixed query keys and one bounded live scan per document (domain/engine/views.md, 2).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
-//! Tail invalidation for cut project watches (jig/docs/design/client/domain/contract/watches.md, 1.2).
+//! Fixed query keys and one bounded live scan per document.
+//! Closed at once.
+//! Tail invalidation for cut project watches.
 
 use crate::{
     Core, Limits,

@@ -1,5 +1,4 @@
-//! Assemble or render the engine's host outputs at their journal mark
-//! (`jig/docs/design/domain/engine/peers.md`, 4).
+//! Assemble or render the engine's host outputs at their journal mark.
 use super::{CallAnswer, Decision, Delivery, Domain, Env, Limits, emit, forge_route, relay_call};
 use alloc::boxed::Box;
 use jig_domain_core::{

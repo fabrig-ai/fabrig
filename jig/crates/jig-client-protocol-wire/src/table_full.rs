@@ -1,4 +1,4 @@
-//! The table names clients say (client/domain/contract/answers.md, 1).
+//! The table names clients say.
 use crate::FullTable;
 
 impl FullTable {

@@ -1,4 +1,4 @@
-//! Private-file byte forms (configuration.md, 9); startup owns reading them.
+//! Private-file byte forms; startup owns reading them.
 use crate::{Path, Problems, What, check};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks::Cadence;

@@ -1,4 +1,4 @@
-//! One read per exchange with opaque cursor bytes (protocol/client/README.md, 4).
+//! One read per exchange with opaque cursor bytes.
 use super::{Undecodable, documents, objects, output, pages};
 use crate::Limits;
 use crate::generated::client;

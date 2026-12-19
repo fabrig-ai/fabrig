@@ -1,4 +1,4 @@
-//! Clock projection and ordered timer selection (jig/docs/design/domain/engine/vocabulary.md, 1.1).
+//! Clock projection and ordered timer selection.
 use crate::tests::new_core;
 use crate::tests::{fixtures::TASK_ALARM_AT, *};
 use jig_domain_link::{Form, Scheme};

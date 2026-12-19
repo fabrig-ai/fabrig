@@ -1,11 +1,11 @@
-//! Agent admission and model eligibility for configured charters (domain/engine/fleet.md).
+//! Agent admission and model eligibility for configured charters.
 pub use jig_domain_contract::ops::AgentShortfall;
 
 use crate::{Bounds, Figures, HostKind, Kinds};
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, length::len_u64};
 
-/// A charter version's name (domain/engine/settings.md, 3).
+/// A charter version's name.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Version {
     pub charter: u32,
@@ -37,7 +37,7 @@ pub struct ModelNeed {
     pub window: u32,
     pub output: u32,
 }
-/// Needs past the fleet's owned byte bound (domain/engine/fleet.md).
+/// Needs past the fleet's owned byte bound.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct NeedsPast {
     /// Owned bytes, or `u64::MAX` when accounting exceeds a `u64`.
@@ -79,7 +79,7 @@ pub(crate) fn owned_bytes(needs: &Needs) -> Option<u64> {
 /// bounds if any charter applies. Missing endpoints narrow placement eligibility;
 /// only models on endpoints the host declares have their window checked here.
 /// The host fits a model's output to its endpoint when it starts the run.
-/// This is the same decision used for hello admission (domain/engine/fleet.md).
+/// This is the same decision used for hello admission.
 #[must_use]
 pub fn shortfall(needs: &Needs, bounds: &Bounds, kind: HostKind) -> Option<AgentShortfall> {
     let mut applicable = false;
@@ -284,7 +284,7 @@ pub(crate) fn allows_models(endpoints: &[crate::EndpointBound], models: &[ModelN
     true
 }
 
-/// Endpoint evidence uses the core catalogue's count ceiling (protocol/limits.md).
+/// Endpoint evidence uses the core catalogue's count ceiling.
 pub const CATALOGUE_MODELS: u32 = 64;
 pub const CATALOGUE_NAME_BYTES: u32 = 4096;
 

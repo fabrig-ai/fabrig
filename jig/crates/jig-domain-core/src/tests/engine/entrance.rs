@@ -1,4 +1,4 @@
-//! Settings and roster facts at the application's entrance (domain/engine/peers.md, 5.2).
+//! Settings and roster facts at the application's entrance.
 use super::*;
 use crate::engine::party;
 use crate::settings::{self as s, Changed, Edit, Item, Setting, Value};

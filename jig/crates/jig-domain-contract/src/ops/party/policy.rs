@@ -1,4 +1,4 @@
-//! Party policy amendments (jig/docs/design/domain/people/acts.md, 2).
+//! Party policy amendments.
 
 use super::{Authority, Grant, Pattern, TemplateOverride};
 use crate::effects::Judge;
@@ -20,7 +20,7 @@ pub enum PolicyChange {
     Permissions { mappings: Box<[PermissionRole]> },
     /// Replace the project's template overrides.
     Templates { overrides: Box<[TemplateOverride]> },
-    /// Replace one role's spend per period alone (jig/docs/design/domain/authority-budgets.md, 1).
+    /// Replace one role's spend per period alone.
     RoleSpend { role: u32, period_spend: u64 },
 }
 

@@ -1,0 +1,83 @@
+# The core: unbuilt
+
+What the core's old documents, their status files and the draft notes-memory.md asked for that the code does not build, one item a line, with the document it came from.
+
+- The engine's own slots run by an application's worker root with smith's `smith-inline-agent`: the fleet takes its own worker's number (`own_worker`), but no jig or temper root composes that agent (the core's README.status.md, fleet.md and fleet.status.md).
+- The fleet's two-claim placement balance (fleet.md and fleet.status.md).
+- A claimed run put together as it leaves for its host: the engine holding the host's assignment with its connectors' parts and the root taking them as it goes into the journal, so that the claimed run no longer crosses `Peer::Hosting` and `Event::Hosting`; it waits for a workspace's plan to name the workstream its run continues (vocabulary.md and vocabulary.status.md).
+- Kits and worlds set up through the ports and seeded stored records and driven by the ports alone, so that the tests' exclusive access to the core (`test_access`, `core_mut`, `step_core`) goes (vocabulary.md and vocabulary.status.md).
+- The rest of a connector's declaration: its reads, topics, parts, procedures, symbols, settings and requests as declared kinds, the settings and part kinds moving there from `Config`; a start refused for a kind its configuration names that no connector declared; checks that read an effect kind's resource kinds, its pricing and a resource kind's path shape (vocabulary.md).
+- The asks of the connectors' capabilities the core does not make yet, each added to the connectors' port with the first connector that needs it (vocabulary.md).
+- The people and accounts children's values that cross the edge whole (a party's reply, the accounts' events and requests, a deployment act's outcome) moved into the contract or the ports' own values (peers.md).
+- A connector's call as its own capability's: its effect or read described by that capability once taken up, the core's named answers (an application's decision of its own tool) gone as an input a root makes, and the connector keeping its staged part itself rather than its root (decoding.md and decoding.status.md).
+- `jig-domain-core` cut into crates along its parts, so that it comes under the library size bound (state.md and the core's README.md).
+- A count kept per kind of flight for admission's bounds, rather than a walk of the slab (continuations.md).
+- No reply right at all on the fleet's start and adoption, a turn's admission and a pool's first period, which carry one the core discards or takes back at once (continuations.md).
+- A type of its own for a people request's token and for a flight's id (continuations.md).
+- A share per reader of the one queue of reads waiting for room, so that one reader asking many reads cannot fill it (decisions.md).
+- Public reads waiting for room in their own table, rather than answered busy at once (decisions.md).
+- An admission price against `journal.writes` for a project's whole deletion commit (its state writes, the project's close and its cancellations), where the price covers its settings proposals' withdrawals alone (decisions.status.md and settings-proposals.status.md).
+- A plan's own deadline: a connector that never answers `Plan` keeps its task preparing until the task moves or ends (briefs.md).
+- Section kinds declared by a connector, each with its fixed name, in place of its saying only that it plans (briefs.md).
+- A plan refused with why, told to the connector whose plan was out of bounds, rather than taken as no plan (briefs.md).
+- A brief's lineage and calls sections, which `jig-domain-brief` names and the core never plans, and the waiting section's proposals and escalations, which reach a run as inbox entries instead (briefs.status.md).
+- A failed read of a dependency's result (busy, no row, another task's or project's row, one not ended) told apart, rather than all counted transient with the one reason "a dependency's result could not be read", naming neither the task nor what was read (briefs.status.md).
+- A brief's transcript tail that keeps a private tool's calls private: `jig-protocol-transcript` renders `call TOOL:` with its input and its result's summary whole, outside the turn's private section, so every party reads it (briefs.status.md).
+- A party naming their own scope and another party's entry refused as unknown, rather than as moved with that entry's revision; a run's `NoteDelete` or revision of another scope's entry is answered the same way (briefs.status.md).
+- A check holding `core.brief_core_budgets.preferences` above `notes.party_entries` lines of `notes.party_bytes`, so that no deployment's overrides fail every asking brief of a full scope; and a test of a preferences gather that fails for room, refusal or fit (briefs.status.md).
+- The briefs' wait for notes bounded by the live tasks and pausing when full: its table is bounded by `brief.briefs`, and a wait that finds it full aborts the engine (briefs.md and briefs.status.md).
+- A kind on each note (lesson, preference, working, document), the index grouped by kind, and `recall` and a party's search taking a kind (notes-memory.md and notes-memory.status.md).
+- A person's preferences written and read by every run working for them, one whose task or a task above it the person requested, rather than by the asking runs of the person's own tasks alone (notes-memory.md and notes-memory.status.md).
+- A task's own scope for its working notes: its index first in every brief, never evicted while the task lives, erased with the task, a note worth keeping copied by its run into a lesson; only a standing task's Now is kept so (notes-memory.md and notes-memory.status.md).
+- Documents shown by tasks other than chats, and a document that matures proposed as an effect, a file in a repository (notes-memory.md and briefs.md).
+- Question: whether and when the rest of notes-memory.md is taken up (preferences beyond the asking runs, working notes for any task but a standing one, documents for a task that isn't a chat); the user's, kept to track the idea (notes-memory.md and notes-memory.status.md).
+- Question: a person's preferences across the deployment or per project, and confirmed before they are kept or seen kept and corrected; settled for temper's Ask temper as across the deployment, kept when the person asks (notes-memory.md).
+- Question: whether a working note replaces part of the summary smith's compaction writes, or sits beside it (notes-memory.md).
+- Question: whether a delegate works for the person two tasks up and reads their preferences, and whether a run's own `note` and `recall` name a party's scope; default an asking run of the person's own task alone (the core's README.md).
+- Question: a line range on `recall`, which returns a note's whole body; added only if a walk shows it is needed (the core's README.md).
+- The tools `move`, `succeed`, `hold` and `lift` (executors-tools.md and executors-tools.status.md).
+- A run's task query that names a person requester reading its ended part within the run's project: it reads the person's index across projects, and a page that loads another project's row answers unknown whole, where a party's read drops that row (executors-tools.status.md).
+- An inbox page filtered by the run's project taking its `next` cursor after the filter, not from the last entry of the person's whole inbox (executors-tools.status.md).
+- What a turn's calls to the engine made (the tasks a delegation made, a proposal, a decision's object, what an effect made, a note) written beside the turn as it commits, from the parts of the answers committed for them; the turn's record holds its transcript alone (executors-transcripts.md and executors-transcripts.status.md).
+- Question: a `later` on a run's `delegate` and `amend`, for a planning agent that needs a delegate's later runs on other models; today only a party's request or a template gives one (the core's README.md).
+- Question: whether lost contact and the engine's own slots suspend an attempt, as a worker's stop does, rather than end it interrupted; default no (executors.md).
+- Question: whether a suspended task's delegates are bounded by the moved deadline, as its own runs are; default unchanged (executors.md).
+- Question: a window of its own for a suspended attempt's return to its worker, apart from the restart wait; default one figure for both (executors.md).
+- Question: whether an agent's answer that reaches its hub before the hub hears its own stop is the stop's; it stays the run's own failure until an agent with a live host leaves its stop to its host (executors.md).
+- Question: a fresh attempt's tail kept when the attempt is lost before its first turn, by a proof that keeps the tail's window apart from the current one; default not, since it costs context alone (the core's README.md).
+- Question: a capacity answer for a transcript's window load with no slot; today the activation stays due while no load is free, until the user says (the core's README.md).
+- Question: how the resume limit is sized against a charter's models' windows, and how long the store keeps earlier windows' turns, which no run is sent (the core's README.md).
+- A provider's list read past the fleet's `fleet.reads` table refused busy, where its push asserts, and removing an account cancelling its read in the fleet (fleet.status.md).
+- The start checking that an application's base gives `fleet.reads` at least `accounts.accounts` places (fleet.status.md).
+- A hello's hosted entries past `fleet.slots` each cancelled and answered: up to twice the limit the fleet cancels only live entries and neither acknowledges nor cancels answered ones, and past twice it drops them all without reply (fleet.status.md).
+- A one-use token that makes a worker's secret and gives the engine its digest, so that no operator copies a digest (workers.md).
+- Question: a worker's places proposed from its machine's CPUs and memory rather than typed; default typed (workers.md).
+- Question: whether a place where a program started without its tools is kept from every task, and named in the deployment's document, should such faults strike every run there; today only the failing task is kept off it (the core's README.md).
+- Question: whether other init faults of a program (a granted built-in missing, one not granted listed) count as the place's rather than the run's own failure (the core's README.md).
+- A configuration refusal, by name, for an application's declared kinds past the configured limits before construction, where the settings' construction expects them to fit (settings-application.status.md).
+- A proposal of settings held by the scope it names: one naming a project's policy or an application's items of a project decided by that project's owners and listed in their inbox, where every such proposal waits for the deployment's owners (settings-proposals.status.md).
+- Pending reasons past `people.words` served in a proposal's review by a continuation, rather than cut with the loss stated (settings-proposals.status.md).
+- A provider's list read that changes only the omitted count marking `me`, so that the settings show the new count (settings-catalogue.status.md).
+- The core world's eleven restore stories (`jig/tests/core/tests/suite/settings_restore.rs`) unignored and passing (settings.status.md).
+- Question: whether accepting a proposal of settings must refuse it as full and leave it pending where held revisions or charter versions would pass their limits; with one charter slot it is answered accepted (settings.status.md and settings-proposals.status.md).
+- Question: whether admission may discount the proposer's own pending set at `settings.proposals` for a replacement; default the full bound, refusing the fresh proposal (the core's README.md).
+- Question: a settings change whose charters' needs pass `fleet.needs_bytes` refused at its admission, rather than accepted with the next start refused as `NeedsPastLimit` (the core's README.md).
+- Question: a catalogue number that no held revision and no live task reads given again, should providers' lists use up the 64 (the core's README.md).
+- Question: a provider list's later pages, and a known name's window, efforts or shown name followed as its list changes; default one request and the first read's figures (the core's README.md).
+- Question: what a model is good at as structured capabilities a planning agent could filter on, rather than a description (the core's README.md).
+- Question: a release's removed default that a stored change names kept as a change of its own, rather than the start refused naming both (the core's README.md).
+- Question: an application's settings pinned by a task's revision, should one shape what a running task is given; default never pinned (the core's README.md).
+- Question: delegates on their parent's revision, as a change's option, so that a goal's subtree keeps the settings its plan was made under; today they take the newest (the core's README.md).
+- Question: an account added while a provider's removal waits for the next start; default stranded, out of every offer, for its holder to remove (llm-providers.md).
+- Question: a settings document saying which providers wait for the next start; default the field's line says a change applies then (llm-providers.md).
+- An overlay that drops a line of its charter's default; an overlay only adds text, so a deployment must set the charter whole (overlays.md).
+- Overlays for a template, a policy or the rules; only a charter takes one (overlays.md).
+- A call the agent runs in its own process (one of smith's own tools, a sub-agent, a save or delivery its hub serves) named in its run's slot, which needs smith's channel to report a call begun and ended with its name, tool and input (views.md and views.status.md).
+- Calls counted as each starts and named side by side, rather than the latest alone, with a slot per call in the run's document and on the client's wire (views.md).
+- Question: kinds for a closing task's waits on its run, its effects and its releases, whose bound is their phase's (waits.md).
+- Question: wait bounds learned from how long each kind of wait takes on a deployment, rather than fixed figures (waits.md).
+- Question: a live run that waits again after each wake keeping its *since* across its quiet waits, as a park keeps it (waits.md).
+- Question: a limit on watchers per subject, a bound on a large tree's watch, and the tasks child keeping what a task waits on along its lineage should the per-delivery pass prove slow (the core's README.md).
+- Question: whether a brief's store loads and its connectors' gathering share one budget, cancelling a brief while it gathers, and how a missing section shows in what the agent reads (the core's README.md).
+- Question: a record whose link cannot be made at a start left out of the live state and named in the start's notes, rather than the start refused naming it; and a tool that repairs such a store (the core's README.md).
+- Question: more than one engine per deployment; the store being the engine's alone is what would change first (the core's README.md).

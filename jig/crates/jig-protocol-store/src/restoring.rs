@@ -1,4 +1,4 @@
-//! Restoring over a stopped deployment (protocol/store/restoring.md, 4).
+//! Restoring over a stopped deployment.
 use crate::{
     Arrived, Below, CheckpointName, CheckpointRefusal, Event, Limits, Phase, RestoreRefusal, Restored, Root, Store,
     checkpoints,
@@ -478,7 +478,7 @@ fn close_failure(state: &mut State, error: Option<Error>) {
         );
     }
 }
-/// The source is compared as soon as the safety open decodes its format row (restoring.md, 4.2).
+/// The source is compared as soon as the safety open decodes its format row.
 pub(crate) fn deployment(store: &mut Store, id: [u8; 16]) -> bool {
     let Some(state) = &mut store.restoring else {
         return true;

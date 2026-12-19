@@ -1,4 +1,4 @@
-//! Child entry points and their shared ordering (jig/docs/design/domain/engine/README.md, 3, and jig/docs/design/domain/engine/vocabulary.md, 1.4).
+//! Child entry points and their shared ordering.
 
 use crate::{Core, Limits};
 use jig_domain_accounts as accounts;
@@ -12,8 +12,7 @@ use jig_domain_views as views;
 use skein_lib::{Env, Queue};
 
 impl Core {
-    /// Waits by reading use the current root requester's role, never the executor's
-    /// (jig/docs/design/domain/tasks/messages.md, 5).
+    /// Waits by reading use the current root requester's role, never the executor's.
     pub(crate) fn task_reads_project(&self, task: u64) -> bool {
         let Some(row) = self.tasks.task(task) else { return false };
         if !self.open_project(row.project) {

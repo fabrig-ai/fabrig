@@ -1,4 +1,4 @@
-//! Versions and deployment checked at open (protocol/store/records.md, 3).
+//! Versions and deployment checked at open.
 use crate::boundary::{Family, OpenRefusal};
 use crate::codec::component;
 use crate::upgrade::admission::{self, Levels};
@@ -6,7 +6,7 @@ use crate::{Older, Owner};
 
 pub(crate) const NONE: Levels = Levels { skein: None, smith: None, jig: None, application: None };
 
-/// Ahead wins over Unleveled, which wins over Behind, each upstream first (protocol/store/records.md, 3).
+/// Ahead wins over Unleveled, which wins over Behind, each upstream first.
 pub(crate) fn compare(found: Levels, wanted: Levels) -> Result<(), OpenRefusal> {
     const OWNERS: [Owner; 4] = [Owner::Skein, Owner::Smith, Owner::Jig, Owner::Application];
     for owner in OWNERS {

@@ -1,5 +1,4 @@
-//! A task's next-run wait, separate from its creator preference and its committed account
-//! (client/domain/contract/documents.md, 1; domain/accounts-uses.md, 1.3).
+//! A task's next-run wait, separate from its creator preference and its committed account.
 
 use crate::{Core, RunWait};
 use jig_domain_accounts as accounts;

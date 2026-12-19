@@ -1,4 +1,4 @@
-//! Notice outcomes without a visible card (client/domain/client/README.md, 10).
+//! Notice outcomes without a visible card.
 use crate::JigBindings;
 use crate::tree::cards::common;
 use crate::words::Words;

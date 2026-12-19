@@ -1,4 +1,4 @@
-//! Public wire bounds and closure (jig/docs/design/client/domain/contract/README.md, section 10).
+//! Public wire bounds and closure.
 use crate::Record as _;
 #[path = "public/fixtures.rs"]
 mod fixtures;
@@ -78,7 +78,7 @@ fn one_more_entry_is_refused_by_each_public_list_limit() {
 
 #[test]
 fn bounds_past_a_ceiling_are_refused() {
-    // client/domain/contract/README.md, section 10: goals, ended and lines 256; depth 64; projects 4096.
+    // Goals, ended and lines 256; depth 64; projects 4096.
     for bounds in [
         PublicIndexBounds { goals: 257, ..PROPOSED },
         PublicIndexBounds { ended: 257, ..PROPOSED },

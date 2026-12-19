@@ -1,4 +1,4 @@
-//! Joined task facts for connector rows and in-process pages (jig/docs/design/domain/engine/peers.md, 5.2).
+//! Joined task facts for connector rows and in-process pages.
 
 use super::goal;
 use crate::{Core, Limits, documents, reads::Row};

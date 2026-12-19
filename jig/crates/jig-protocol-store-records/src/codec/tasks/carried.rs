@@ -1,4 +1,4 @@
-//! Values carried by core rows in their own family (protocol/store/records.md, 1).
+//! Values carried by core rows in their own family.
 use super::{Context, JobSpecs};
 use crate::generated::tasks as mapped;
 use crate::tasks_v13::{self as wire, Record};

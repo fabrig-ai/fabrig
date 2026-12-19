@@ -1,4 +1,4 @@
-//! The live inbox and pending decisions in message-number order (domain/tasks/inbox.md, 1 and domain/tasks/proposals.md).
+//! The live inbox and pending decisions in message-number order.
 use crate::Word;
 use crate::domain::{Domain, record};
 

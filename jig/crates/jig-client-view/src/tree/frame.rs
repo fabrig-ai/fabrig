@@ -1,4 +1,4 @@
-//! Shared facts and application navigation (client/domain/pages.md, section 2).
+//! Shared facts and application navigation.
 //! Reads the committed frame and page summary, never computes roles or authority.
 //! All interactive nodes use the last tree's token table; application navigation
 //! remains in its owner slot. Build under an already open page.

@@ -1,4 +1,4 @@
-//! Layouts kept for the serving open (protocol/store/layouts.md, 3–7).
+//! Layouts kept for the serving open.
 use crate::codec::job_specs::JobSpecs;
 pub(crate) use crate::codec::layouts::ReadWork;
 use crate::{Job, JobLayout, OpenRefusal, Owner, Store};
@@ -429,7 +429,7 @@ pub(crate) fn read(store: &mut Store, key: &[u8], value: &mut Box<[u8]>) {
 }
 
 /// The deployment header is read after plans are checked but before the
-/// registry's writes, to establish the open's numbers (protocol/store/layouts.md, 5).
+/// registry's writes, to establish the open's numbers.
 pub(crate) fn header(store: &mut Store, key: &[u8], value: &mut Box<[u8]>) {
     owned(store, key, value, true);
 }

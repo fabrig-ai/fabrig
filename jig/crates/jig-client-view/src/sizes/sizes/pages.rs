@@ -1,4 +1,4 @@
-//! Full windows and nested documents bound every page (view.md, 10).
+//! Full windows and nested documents bound every page.
 //! Counts include the shared cards and loading slot fallbacks. `slot_nodes`
 //! is the sum of the owners' fragment bounds for the page, including navigation.
 use super::{authority, card_nodes, chip_nodes, markdown};

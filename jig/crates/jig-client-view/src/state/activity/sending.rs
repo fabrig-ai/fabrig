@@ -1,6 +1,6 @@
 //! Conversation words use the original admitted intent, never a later composer edit.
 //! The draft owner clears that edit on its durable receipt; this module only keeps
-//! the submitted words and their read position. See client/domain/client/conversations.md.
+//! the submitted words and their read position.
 use crate::{Ui, state::intents::Intent};
 use jig_client::contract::{Answer, Ask, Limit, MeParty, Text};
 use skein_lib::{Id, Token};

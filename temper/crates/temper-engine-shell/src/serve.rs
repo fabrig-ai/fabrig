@@ -521,7 +521,7 @@ fn seeds_with(
     let mut deployment = [0_u8; 16];
     deployment.copy_from_slice(drawn.expose().get(..16).expect("32-byte seed"));
     // Drawn at every start; the service keeps it at the first and restores
-    // the kept one at every later start (jig's configuration.md 7).
+    // the kept one at every later start.
     let drawn = draw_crypto().map_err(|errno| format!("installation id: errno {errno}"))?;
     let mut installation = [0_u8; 16];
     installation.copy_from_slice(drawn.expose().get(..16).expect("32-byte seed"));

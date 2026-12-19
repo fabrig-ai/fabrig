@@ -1,5 +1,4 @@
-//! Resolve the owners of one notes page and answer the application's walk
-//! (jig/docs/design/domain/engine/briefs.md, 2.3).
+//! Resolve the owners of one notes page and answer the application's walk.
 
 use super::route_notes;
 use crate::engine::{Peer, Request, application, store};

@@ -42,7 +42,7 @@ mod records {
                 LinkUp::Output { .. } => return None,
                 LinkUp::Ask { .. } => Record::Ask,
                 LinkUp::UsageRead { .. } | LinkUp::ListRead { .. } => Record::ListRead,
-                // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+                // A paused worker leaves placement too.
                 LinkUp::Paused { .. } => panic!("pause has its own scenario"),
                 LinkUp::Draining => Record::Draining,
                 LinkUp::Logins { .. } => Record::Logins,

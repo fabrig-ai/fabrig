@@ -1,4 +1,4 @@
-//! Parties' bounded durable reads and joins (protocol/store/loads.md, 3).
+//! Parties' bounded durable reads and joins.
 mod archived;
 mod erasure;
 mod indexed;

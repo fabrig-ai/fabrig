@@ -103,7 +103,7 @@ pub(crate) fn delegates(value: Node<'_>) -> Result<Box<[engine::Delegate]>, Prob
     Ok(out.into_boxed())
 }
 
-/// Whether a host spec amendment omits its parameter replacement (domain/tasks/changes.md).
+/// Whether a host spec amendment omits its parameter replacement.
 pub(crate) fn keeps_parameters(value: Node<'_>) -> Result<bool, Problem> {
     match value.field(b"spec")? {
         Some(spec) => Ok(spec.field(b"parameters")?.is_none()),
@@ -300,7 +300,7 @@ pub(crate) fn authority(value: Node<'_>) -> Result<tasks::Authority, Problem> {
     };
     Ok(tasks::Authority {
         tools,
-        // A delegate names no models: the core gives it its creator's (domain/authority.md, 3).
+        // A delegate names no models: the core gives it its creator's.
         models: tasks::Models::NONE,
         grants,
         delegation: tasks::Delegation {

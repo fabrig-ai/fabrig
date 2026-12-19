@@ -1,4 +1,4 @@
-//! Component rows (protocol/store/records.md, section 3, and protocol/store/transcripts.md, section 1).
+//! Component rows.
 use alloc::boxed::Box;
 use skein_kv::{KeyReader, KeyWriter};
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]

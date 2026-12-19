@@ -1,4 +1,4 @@
-//! Factual direct bounds and the policy holder for supported widening drafts (domain/authority-checks.md, 1).
+//! Factual direct bounds and the policy holder for supported widening drafts.
 use crate::{
     Core, Limits,
     acts::{Admission, Beyond, Bounds, Recipient, standing},
@@ -525,7 +525,7 @@ fn amendment_name(person: u64, requester: tasks::Party, name: &[u8]) -> Result<(
     }
 }
 
-/// What a widening already holds, under the funding rule (domain/authority-budgets.md, 1).
+/// What a widening already holds, under the funding rule.
 fn amendment_credit(source: tasks::Funder, funder: tasks::Funder, numbers: tasks::Numbers) -> u64 {
     if source == funder { numbers.budget } else { numbers.spent.saturating_add(numbers.spent_below) }
 }
@@ -536,7 +536,7 @@ fn unproposable() -> people::Refusal {
     people::Refusal::Authority { lacking: people::Lack::Approver, proposable: Some(people::Accepter::Nobody) }
 }
 
-/// Only a newly admitted proposal needs an accepting policy role (domain/tasks/proposals.md).
+/// Only a newly admitted proposal needs an accepting policy role.
 pub(crate) fn proposal_has_recipient(core: &Core, holder: tasks::ProposalHolder) -> bool {
     let (project, kind) = match holder {
         tasks::ProposalHolder::Policy { project, kind } => (project, kind),

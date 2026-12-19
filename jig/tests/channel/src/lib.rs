@@ -1,2 +1,2 @@
-//! Joint workers channel on the simulated kernel (protocol/channel/testing.md, 1).
+//! Joint workers channel on the simulated kernel.
 pub use jig_channel_kit::*;

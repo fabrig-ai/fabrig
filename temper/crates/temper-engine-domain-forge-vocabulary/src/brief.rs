@@ -1,5 +1,5 @@
-//! Forge-owned brief sections, gathered from current provider facts
-//! (jig's domain/connectors.md, section 9). Pull sections stop at their cutoff
+//! Forge-owned brief sections, gathered from current provider facts.
+//! Pull sections stop at their cutoff
 //! (temper/docs/design/domain/forge/change/repairs.md, A resolution).
 use crate::{BriefRead, brief_words::bounds};
 use alloc::boxed::Box;

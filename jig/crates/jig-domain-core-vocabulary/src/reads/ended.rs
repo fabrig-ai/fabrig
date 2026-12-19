@@ -1,4 +1,4 @@
-//! The single index serving a task query's ended group (protocol/store/loads.md, 3).
+//! The single index serving a task query's ended group.
 use crate::{
     Key,
     documents::{PhaseClass, TaskQuery},

@@ -1,4 +1,4 @@
-//! Census loading before people's durable opening (domain/engine/restart.md, domain/engine/views.md, 4).
+//! Census loading before people's durable opening.
 use crate::tests::new_core;
 use crate::{
     CoreRecord, Limits, Record, Restored,

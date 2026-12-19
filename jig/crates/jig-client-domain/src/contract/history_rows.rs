@@ -1,4 +1,4 @@
-//! Whole history rows in source page order (client/domain/contract/reads.md, 1).
+//! Whole history rows in source page order.
 use super::{AttemptLine, HistoryLine, HoldLine};
 use alloc::boxed::Box;
 

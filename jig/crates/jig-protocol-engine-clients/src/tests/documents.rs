@@ -190,7 +190,7 @@ fn an_inbox_with_both_groups_becomes_its_record() {
 #[test]
 fn an_inbox_entry_33_goals_deep_encodes_at_the_wire_ceiling() {
     use skein_lib::{Reader, Writer};
-    // The standard task depth plus the task itself (client/domain/pages.md, 3).
+    // The standard task depth plus the task itself.
     const STANDARD_GOALS: u32 = 33;
     let mut source = fixtures::inbox_document();
     let selection = source.selection.as_mut().unwrap().get_mut(0).unwrap();
@@ -540,8 +540,7 @@ fn an_owner_is_offered_remove_project_and_a_member_is_not() {
     use jig_domain_core_vocabulary::acts::{Act, Admission, Offered};
     use skein_lib::{List, Reader};
     let limits = fixtures::wire_limits();
-    // The protocol preserves the party-specific offers supplied by the core
-    // (jig/docs/design/domain/people/acts.md, 2).
+    // The protocol preserves the party-specific offers supplied by the core.
     for owner in [true, false] {
         let mut project = fixtures::project_document();
         project.acts = List::with_capacity(2);

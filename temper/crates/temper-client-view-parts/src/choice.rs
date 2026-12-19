@@ -908,7 +908,7 @@ fn untooled(
         w.say(W::WaitUntooledNext, &[Hole::Name(worker)]),
     )
 }
-/// A worker reference for suspended attempts and their waits (jig's engine/executors.md, 6.2).
+/// A worker reference for suspended attempts and their waits.
 #[must_use]
 pub fn run_worker(root: Option<&Domain>, w: &Words, number: u32) -> Box<[u8]> {
     if let Some(root) = root

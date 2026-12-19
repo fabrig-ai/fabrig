@@ -1,4 +1,4 @@
-//! Level-triggered subjects and one-terminal watches; client/domain/contract/watches.md, 1.
+//! Level-triggered subjects and one-terminal watches.
 //! Deliveries replace the previous document. Run text alone is offset based and
 //! provisional, and never resets text belonging to an earlier turn.
 use super::{Chip, CurrentCall, LiveCall, Me, Task, Text, TurnName};
@@ -44,7 +44,7 @@ pub enum Subject {
     Deployment,
     /// The signed-in party's accounts.
     Accounts,
-    /// A terminal offered for a program's login (domain/terminal-login.md, 5).
+    /// A terminal offered for a program's login.
     Terminal {
         terminal: u64,
     },
@@ -86,7 +86,7 @@ pub enum Delivery {
     Summary(ProjectSummary),
 }
 
-/// A project's whole live task census (client/domain/contract/documents.md, 1).
+/// A project's whole live task census.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectSummary {
     pub names: List<SummaryName>,

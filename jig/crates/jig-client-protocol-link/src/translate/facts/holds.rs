@@ -1,4 +1,4 @@
-//! Field-for-field client contract translation (protocol/client/wire.md, 1, and protocol/client/README.md, 3).
+//! Field-for-field client contract translation.
 use super::{Child, active_run, part, party, prior_phase, take_closing, take_ending};
 use crate::Limits;
 use crate::generated::client;
@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn retry_reasons_round_trip_through_wire_and_client_facts() {
-        const REASON_BYTES: usize = 128; // client-v35's retry reason bound (domain/engine/briefs.md, 1.1).
+        const REASON_BYTES: usize = 128; // client-v35's retry reason bound.
         let limits = &w::CEILINGS;
         let reason = Some(bytes::copy_of(&[b'x'; REASON_BYTES]));
         let expected = Some(c::DocumentText::complete(

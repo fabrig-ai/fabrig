@@ -1,7 +1,7 @@
-//! Keep: checked child sums and both slot passes (view.md, 10).
+//! Keep: checked child sums and both slot passes.
 //! Replace: application family and connector node bounds.
 use crate::{drawing, words::Words};
-/// Every task section is visible together (examples.md, 8).
+/// Every task section is visible together.
 #[must_use]
 pub fn arrangement() -> jig_client_view::page::Arrangement {
     use jig_client_view::address::TaskSection::{Activity, Budget, History, Overview, Panels, Plan};

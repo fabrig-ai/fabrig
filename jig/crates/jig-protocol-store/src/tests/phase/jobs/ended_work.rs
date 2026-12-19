@@ -1,4 +1,4 @@
-//! The ended-work job reads ordered ranges in bounded pages (jig/docs/design/protocol/store/jobs.md, 3 and 6).
+//! The ended-work job reads ordered ranges in bounded pages.
 use super::{page as job_page, *};
 use jig_domain_core_vocabulary::{Key, Record, people, tasks};
 use skein_lib::Wall;

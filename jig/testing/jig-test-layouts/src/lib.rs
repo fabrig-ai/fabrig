@@ -1,4 +1,4 @@
-//! Registry, record and frame fixtures (jig/docs/design/protocol/store/opening-owners.md, 1).
+//! Registry, record and frame fixtures.
 #![no_std]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -12,7 +12,7 @@ pub mod layouts;
 pub mod records;
 pub mod written;
 
-/// Fixture key ranges (protocol/store/keys.md, 1.2).
+/// Fixture key ranges.
 pub mod keys {
     // Whole map keys in jig's slot.
     pub const NOTES_FROM: &[u8] = &[0x02, b'n'];
@@ -20,7 +20,7 @@ pub mod keys {
     pub const NOTES_ROOT: &str = "Note";
 
     // Application keys are relative to tag 2.
-    // Relative to the application's secrets prefix (protocol/store/secrets.md, protocol/store/opening-owners.md, 1).
+    // Relative to the application's secrets prefix.
     pub const TOKENS_FROM: &[u8] = &[];
     pub const TOKENS_TO: &[u8] = &[0x80];
     pub const TOKENS_ROOT: &str = "Token";

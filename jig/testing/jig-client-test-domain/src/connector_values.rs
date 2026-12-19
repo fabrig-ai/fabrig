@@ -1,4 +1,4 @@
-//! Whole owner values for parts and family objects (client/domain/root.md, 6–7).
+//! Whole owner values for parts and family objects.
 //! The subject is supplied by the original scoped read/watch; these values do
 //! not reconstruct it from a page, a numeric effect reference or display bytes.
 use crate::family::Subject;

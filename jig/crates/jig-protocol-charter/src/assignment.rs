@@ -1,5 +1,4 @@
-//! Assemble the core's run charter with jig's contract policy
-//! (jig/docs/design/domain/hosts/charters.md; domain/engine/executors.md, 1).
+//! Assemble the core's run charter with jig's contract policy.
 
 use crate::{
     Budget, ChangeRule, Charter, Contract, FieldRule, Items, Llm, Mode, Model, Prices, Reserve, Section, Speed,
@@ -10,12 +9,11 @@ use jig_domain_core_vocabulary as core;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Decimal, List};
 
-/// Maximum contract text and field bytes other than a change's `body`
-/// (jig/docs/design/domain/hosts/charters.md).
+/// Maximum contract text and field bytes other than a change's `body`.
 pub const CONTRACT_TEXT_MAX: u32 = 1024;
-/// Delivery requires passing checks (jig/docs/design/domain/hosts/charters.md).
+/// Delivery requires passing checks.
 pub const CONTRACT_CHECKS_MUST_PASS: bool = true;
-/// Every run can wait (jig/docs/design/domain/hosts/charters.md, 4).
+/// Every run can wait.
 pub const WAIT_GRANTED: bool = true;
 pub(super) const NO_CHANGE: &[u8] = b"no_change";
 

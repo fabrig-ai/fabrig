@@ -1,4 +1,4 @@
-//! Task lines count ordinary delegates by what runs for them (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! Task lines count ordinary delegates by what runs for them.
 use crate::tests::*;
 use fixtures::{make_batch, restore};
 

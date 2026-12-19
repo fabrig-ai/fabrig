@@ -1,4 +1,4 @@
-//! Normal jig phrasebooks compose every exact owner fragment (view.md, 7).
+//! Normal jig phrasebooks compose every exact owner fragment.
 //! Composition happens while languages load, never while a page renders.
 use alloc::boxed::Box;
 use skein_lib::List;

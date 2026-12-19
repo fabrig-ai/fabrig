@@ -1,4 +1,4 @@
-//! Party proposal shape and durable withdrawal (domain/tasks/proposals.md).
+//! Party proposal shape and durable withdrawal.
 use crate::{
     Domain, Limits, PersonAction, PersonProposal, PersonProposalState, ProposalOutcome, Refusal, Request, Stored,
 };
@@ -77,7 +77,7 @@ pub(crate) fn withdraw(
         Some(row) => row.proposer == proposer,
         None => false,
     };
-    // A release withdraws restored settings before task adoption (domain/engine/settings-store.md, 1).
+    // A release withdraws restored settings before task adoption.
     let restoring_settings = to.is_none()
         && match domain.startup {
             crate::domain::Startup::Restoring | crate::domain::Startup::Checked => true,

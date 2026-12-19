@@ -1,5 +1,5 @@
 //! A standing task's Now, gathered before its notes index and placed whole
-//! after its task (`jig/docs/design/domain/tasks/standing.md`, section 6).
+//! after its task.
 
 use super::{Call, calls::call_decision};
 use crate::{

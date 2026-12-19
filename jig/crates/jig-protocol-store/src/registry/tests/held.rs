@@ -1,4 +1,4 @@
-//! Judgments of rows taken as held (jig/docs/design/protocol/store/layouts.md, 5.3).
+//! Judgments of rows taken as held.
 use super::{FAMILY, SET, assert_counts, counting};
 use crate::{
     Converts, HeldLayout, HeldLayouts, Job, JobLayout, JobSpecRoot, KeptFamily, Layouts, OwnerSet, OwnerSets,

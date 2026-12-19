@@ -1,4 +1,4 @@
-//! Checked subtree sayings (client/domain/view.md, 7). IDs8300–8321.
+//! Checked subtree sayings. IDs8300–8321.
 use crate::Owner;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};

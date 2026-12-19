@@ -1,5 +1,4 @@
-//! Whole party-specific offers (`client/domain/contract/documents.md`, 3;
-//! `client/domain/objects.md`, 11). The acts owner supplies every judgment.
+//! Whole party-specific offers. The acts owner supplies every judgment.
 
 pub use jig_domain_core_vocabulary::documents::offers::*;
 

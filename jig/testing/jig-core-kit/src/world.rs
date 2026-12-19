@@ -41,7 +41,7 @@ pub(crate) mod testing {
     }
 }
 
-/// Startup of the core world (`jig/docs/design/domain/engine/world.md`, section 1).
+/// Startup of the core world.
 #[derive(Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "startup options control independent fixture behavior")]
 pub struct Setup {
@@ -148,8 +148,7 @@ pub struct World {
     restart_check: Option<(u64, bool)>,
     iteration: u64,
     inspections: u64,
-    /// Workload faults, including table saturation at every checked quiet point
-    /// (jig/docs/design/domain/testing-workloads.md, 5).
+    /// Workload faults, including table saturation at every checked quiet point.
     pub fault_ledger: Option<skein_world::faults::FaultLedger>,
     holding_wakes: Option<holding_wakes::Ledger>,
     pub(crate) restart_config: (Rc<root::Config>, root::Limits),
@@ -295,7 +294,7 @@ pub struct World {
 }
 
 impl World {
-    /// A scripted worker declares the job kinds it can host (domain/engine/executors.md, 5).
+    /// A scripted worker declares the job kinds it can host.
     pub fn job_hello(&mut self, channel: Token, worker: u32, kinds: Box<[JobBound]>) {
         let mut bounds = jig_test_profile::fixtures::bounds();
         bounds.endpoints = Box::new([]);
@@ -320,7 +319,7 @@ impl World {
         });
     }
 
-    /// Answer through the job's host link (jig/docs/design/domain/engine/executors.md, 5).
+    /// Answer through the job's host link.
     pub fn answer_job(&mut self, channel: Token, task: Token, attempt: Token, ending: jig_domain_host::JobEnding) {
         use core::engine::host::Answer;
         self.send(crate::protocol::ended(channel, task, attempt, Answer::Job(Box::new(ending))));

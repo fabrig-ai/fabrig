@@ -1,5 +1,5 @@
-//! Faults injected into independent boundary referees for each promise in
-//! jig's domain/model.md, section 11. The same referees observe the passing
+//! Faults injected into independent boundary referees for each promise of
+//! jig's model. The same referees observe the passing
 //! worlds.
 
 use jig_domain_people::Role;

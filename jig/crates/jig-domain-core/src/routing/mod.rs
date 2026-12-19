@@ -1,5 +1,4 @@
-//! Route child work to completion within one decision, producing marked engine outputs
-//! (`jig/docs/design/domain/engine/vocabulary.md`, 1.4 and 2.3).
+//! Route child work to completion within one decision, producing marked engine outputs.
 
 #![expect(clippy::mod_module_files, reason = "the route split keeps dispatch in routing/mod.rs")]
 
@@ -58,7 +57,7 @@ use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
-/// Only a widening replaces the funder (jig/docs/design/domain/authority-budgets.md, 1).
+/// Only a widening replaces the funder.
 pub(crate) fn amendment_funder(
     core: &Core,
     before: &tasks::Authority,

@@ -1,4 +1,4 @@
-//! Operations admitted in order and committed together; client/domain/contract/requests.md, 4.
+//! Operations admitted in order and committed together.
 use super::{Amendment, Revision, Text};
 use alloc::boxed::Box;
 use skein_lib::Duration;
@@ -28,7 +28,7 @@ pub enum Malformed {
     Name(NameRule),
 }
 
-/// The name rule that failed (domain/model.md, 6.1).
+/// The name rule that failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NameRule {
     Empty,
@@ -79,13 +79,13 @@ pub struct TaskFlags {
     pub retention: Retention,
     pub ended_by: EndedBy,
 }
-/// A connector's resource named after the task (protocol/configuration-templates.md, 3).
+/// A connector's resource named after the task.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Symbol {
     pub connector: u16,
     pub symbol: u16,
 }
-/// The phase and fixed period of a standing task’s turns (domain/tasks/cadence.md, 2).
+/// The phase and fixed period of a standing task’s turns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Cadence {
     pub anchor: skein_lib::Wall,
@@ -135,20 +135,20 @@ pub enum ProposeAction {
     Amendment { task: u64, revision: Revision, change: Box<Amendment> },
 }
 
-/// The immutable authority that may end a task (domain/tasks/lifecycle-endings.md, 2).
+/// The immutable authority that may end a task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EndedBy {
     /// Its run's judged result ends it.
     Result,
     /// Only its requester ends it; a run's raw finish parks it (5.8).
     Requester,
-    /// A named procedure closes an agent task (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// A named procedure closes an agent task.
     Closer(Closer),
-    /// A standing agent task ends only by cancel (jig/docs/design/domain/tasks/standing.md, 2).
+    /// A standing agent task ends only by cancel.
     Standing,
 }
 
-/// The procedure named to close a task (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+/// The procedure named to close a task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Closer {
     pub connector: u16,

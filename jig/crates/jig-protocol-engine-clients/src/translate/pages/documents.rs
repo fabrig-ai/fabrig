@@ -1,4 +1,4 @@
-//! Each original page's whole owner rows (protocol/client/wire.md, 1).
+//! Each original page's whole owner rows.
 use super::super::{activity, history, inbox, objects, w};
 use super::rows;
 use crate::generated::client as mapped;

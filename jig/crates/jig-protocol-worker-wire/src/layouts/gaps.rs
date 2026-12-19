@@ -1,4 +1,4 @@
-//! Refusals a worker's Keep plans can make (jig/docs/design/protocol/channel/layouts.md, 5.4).
+//! Refusals a worker's Keep plans can make.
 use super::{Cause, Nested, Peer, Value, table, words};
 use crate::{Carried, KINDS};
 use alloc::boxed::Box;

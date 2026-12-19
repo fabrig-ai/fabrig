@@ -1,4 +1,4 @@
-//! The accounts child's values at the engine boundary (jig/docs/design/domain/engine/README.md, 3).
+//! The accounts child's values at the engine boundary.
 
 pub use jig_domain_accounts::{
     ADDRESS, AccountFact, Bound, DISPLAY, Deadline, End, Event, FactValue, FactWindow, Failure, FromComponent,

@@ -1,5 +1,4 @@
-//! Task acknowledgements, holdings, and keyed terminals
-//! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
+//! Task acknowledgements, holdings, and keyed terminals.
 
 use crate::engine::Request;
 use crate::engine::hosts::HostWork;

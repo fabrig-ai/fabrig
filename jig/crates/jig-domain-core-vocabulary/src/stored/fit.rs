@@ -1,4 +1,4 @@
-//! Retained call payload bounds, independent of admission (domain/engine/restart.md).
+//! Retained call payload bounds, independent of admission.
 use crate::{Limits, stored::CallPart};
 use jig_domain_notes as notes;
 

@@ -11,7 +11,7 @@ const ENDING: OutputEnding = OutputEnding::Cancelled;
 const MOST_PROCESSES: u32 = 4;
 const MOST_CHUNK: u32 = 16;
 const MOST_READ: usize = 48; // Three chunks at MOST_CHUNK.
-const RUNS: usize = 65_536; // The wire's runs ceiling (jig/docs/design/protocol/channel/output.md, 2).
+const RUNS: usize = 65_536; // The wire's runs ceiling.
 
 #[test]
 fn drawn_reads_and_takings_tile_each_process_stream() {

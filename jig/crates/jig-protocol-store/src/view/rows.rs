@@ -1,4 +1,4 @@
-//! The three serving read edges share this view (protocol/store/layouts.md, 4).
+//! The three serving read edges share this view.
 use super::{State, Task, covered};
 use crate::{Store, keys, logs, pages, restore};
 use alloc::boxed::Box;

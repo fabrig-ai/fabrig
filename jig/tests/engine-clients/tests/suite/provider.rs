@@ -1,4 +1,4 @@
-//! The application's page and endpoint routes around the real clients' component (protocol/client/openid.md).
+//! The application's page and endpoint routes around the real clients' component.
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core as core;

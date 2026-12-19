@@ -1,4 +1,4 @@
-//! Sections are whole regions, shown only where the domain names them (view.md, 4.1).
+//! Sections are whole regions, shown only where the domain names them.
 use crate::{JigBindings, words::Words};
 use skein_ui::Builder;
 

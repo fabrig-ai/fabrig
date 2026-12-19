@@ -1,4 +1,4 @@
-//! Seed retained transcript places for tests of the file writer (protocol/store/logs.md, 5).
+//! Seed retained transcript places for tests of the file writer.
 use jig_protocol_store::core_v6::Record as _;
 use jig_protocol_store::{Limits, OwnerSets, Write, codec, format, keys};
 use jig_store_world::{World, root};

@@ -1,5 +1,4 @@
-//! Complete close-disposal identities and their owner funding
-//! (`jig/docs/design/client/domain/objects.md`, 11).
+//! Complete close-disposal identities and their owner funding.
 
 use crate::{Core, Limits, documents::Missing};
 pub use jig_domain_core_vocabulary::documents::live_delegates::*;

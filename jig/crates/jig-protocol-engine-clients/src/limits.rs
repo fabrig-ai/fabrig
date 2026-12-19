@@ -1,4 +1,4 @@
-//! Connection and exchange admission (protocol/client/README.md, section 10 and protocol/client/openid.md).
+//! Connection and exchange admission.
 use jig_client_protocol_wire::Record as _;
 use skein_lib::Duration;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -19,7 +19,7 @@ pub struct Limits {
     pub exchanges_per_client: u32,
     pub reads_per_client: u32,
     pub openings_per_client: u32,
-    /// A message's bytes, owned by the component (protocol/client/wire.md, 2.2, and protocol/client/README.md, 10).
+    /// A message's bytes, owned by the component.
     pub message_bytes: u32,
     pub wire: jig_client_protocol_wire::Limits,
     pub link_span: Duration,
@@ -63,7 +63,7 @@ pub fn valid(limits: &Limits) -> bool {
         && provider_bounds(&provider_limits(limits)).is_some()
 }
 
-// Every member's largest answer fits the batch's reply envelope (protocol/client/wire.md, 2.1).
+// Every member's largest answer fits the batch's reply envelope.
 fn batch_reply_fits(limits: &jig_client_protocol_wire::Limits) -> bool {
     use jig_client_protocol_wire as w;
     for bound in [
@@ -96,7 +96,7 @@ fn provider_bounds(limits: &skein_oauth_issuer::Limits) -> Option<u32> {
     limits.request_bytes.checked_add(1)
 }
 
-/// Issuer bounds shared with configuration's startup helper (protocol/client/openid.md).
+/// Issuer bounds shared with configuration's startup helper.
 #[must_use]
 pub fn provider_limits(limits: &Limits) -> skein_oauth_issuer::Limits {
     skein_oauth_issuer::Limits {
@@ -110,7 +110,7 @@ pub fn provider_limits(limits: &Limits) -> skein_oauth_issuer::Limits {
     }
 }
 
-/// Public reading's admission (jig/docs/design/domain/people/public-reading.md, 5).
+/// Public reading's admission.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PublicLimits {
     pub reads: u32,
@@ -131,8 +131,7 @@ impl PublicLimits {
     }
 }
 
-/// Whole first deliveries for every watch beside the in-flight hello, including stream-event tags
-/// (jig/docs/design/protocol/client/README.md, 10).
+/// Whole first deliveries for every watch beside the in-flight hello, including stream-event tags.
 #[must_use]
 pub fn stream_queue_bytes(watches: u32, wire: &jig_client_protocol_wire::Limits) -> Option<u32> {
     let delivery = jig_client_protocol_wire::Delivery::encoded_bound(wire)?.checked_add(1)?;

@@ -1,4 +1,4 @@
-//! Whole live document facts (protocol/client/wire.md, 1, and protocol/client/README.md, 5).
+//! Whole live document facts.
 use super::{chips, pieces, task, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
@@ -29,10 +29,7 @@ pub fn writing(value: &views::Writing) -> Result<w::RunText, w::Problem> {
         },
     })
 }
-#[expect(
-    clippy::disallowed_methods,
-    reason = "protocol/client/README.md 5: this protocol owner validates retained input UTF-8"
-)]
+#[expect(clippy::disallowed_methods, reason = "this protocol owner validates retained input UTF-8")]
 pub fn writing_call(value: &views::WritingCall) -> Result<Option<w::WritingCall>, w::Problem> {
     let mut skip: usize = 0;
     if value.from != 0 {

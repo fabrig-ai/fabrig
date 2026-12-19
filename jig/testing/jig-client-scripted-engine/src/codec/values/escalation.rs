@@ -1,4 +1,4 @@
-//! Wire projections of owner escalation facts (client/domain/testing.md, 4).
+//! Wire projections of owner escalation facts.
 use super::super::{c, try_pieces, w};
 use super::{wire_offered, wire_task};
 pub(in crate::codec) fn wire_escalation(

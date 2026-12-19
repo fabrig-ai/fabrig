@@ -1,4 +1,4 @@
-//! Local reference-root fixtures (`jig/docs/design/domain/testing.md`, 2).
+//! Local reference-root fixtures.
 use alloc::boxed::Box;
 use jig_domain_link::{Bounds, EndpointBound};
 use jig_ops_domain_infrastructure as infra;

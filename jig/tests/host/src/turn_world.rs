@@ -1,5 +1,4 @@
-//! A peer world for the worker host (domain/hosts/hub.md, sections 4-7, and domain/hosts/README.md, section 9
-//! ). The parent plays a workspace and agent; the engine's
+//! A peer world for the worker host. The parent plays a workspace and agent; the engine's
 //! fake store commits turns before acknowledging them. The link may lose
 //! contact and replays the host's retained turns before its held answer.
 
@@ -664,7 +663,7 @@ impl World {
                 | LinkUp::AccountRefused { .. }
                 | LinkUp::UsageRead { .. }
                 | LinkUp::ListRead { .. }
-                // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+                // A paused worker leaves placement too.
                 | LinkUp::Guides { .. }
                 | LinkUp::Paused { .. }
                 | LinkUp::Draining

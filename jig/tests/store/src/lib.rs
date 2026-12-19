@@ -1,4 +1,4 @@
-//! The component's simulated crashing disk world (protocol/store/testing.md, 1).
+//! The component's simulated crashing disk world.
 #![forbid(unsafe_code)]
 pub mod frame_reads;
 pub mod model;

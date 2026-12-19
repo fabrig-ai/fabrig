@@ -1,5 +1,4 @@
-//! Task model choices and next-run waits (jig/docs/design/client/domain/contract/documents.md, 1;
-//! client/ctl/areas-accounts.md, 1).
+//! Task model choices and next-run waits (client/ctl/areas-accounts.md, 1).
 use super::{Cut, Text, accounts};
 use crate::jig::{
     call::{Call, Value},

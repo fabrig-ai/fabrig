@@ -1,4 +1,4 @@
-//! Wire projections of owner amendment facts (client/domain/testing.md, 4).
+//! Wire projections of owner amendment facts.
 use super::super::{c, list, w};
 use super::{
     wire_authority_document, wire_document_text, wire_person_address, wire_specification_document, wire_wake_policy,

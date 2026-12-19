@@ -1,4 +1,4 @@
-//! Admission bounds for a hosted run (domain/hosts/hub.md, section 2).
+//! Admission bounds for a hosted run.
 //! Workspace items belong to the application and stay opaque here.
 
 use crate::limits::Limits;

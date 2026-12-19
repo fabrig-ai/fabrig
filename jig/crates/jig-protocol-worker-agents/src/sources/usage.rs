@@ -1,5 +1,4 @@
-//! Inspection and the usage child share the check's resources and deadline
-//! (jig/docs/design/domain/hosts/README.md, 5.1).
+//! Inspection and the usage child share the check's resources and deadline.
 use super::{Resources, binding_error, bounded, directory_name, reason};
 use alloc::boxed::Box;
 use jig_domain_host::sources;

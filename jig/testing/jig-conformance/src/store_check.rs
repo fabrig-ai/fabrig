@@ -1,5 +1,4 @@
-//! Commit selection and findings for cold store checks
-//! (`jig/docs/design/domain/testing-fakes.md`, 1).
+//! Commit selection and findings for cold store checks.
 
 use skein_lib::Rng;
 use skein_world::streams::{Stream, Streams};

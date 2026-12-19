@@ -1,4 +1,4 @@
-//! The core's configured charter requirements for fleet admission (domain/engine/fleet.md).
+//! The core's configured charter requirements for fleet admission.
 
 use crate::Limits;
 pub use jig_domain_core_vocabulary::settings::fleet_needs::*;

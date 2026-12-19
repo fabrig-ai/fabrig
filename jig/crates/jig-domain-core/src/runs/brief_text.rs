@@ -1,5 +1,4 @@
-//! The core's bounded task, dependency, attempt and transcript sections
-//! (domain/engine/briefs.md, section 1).
+//! The core's bounded task, dependency, attempt and transcript sections.
 
 pub use jig_domain_core_vocabulary::runs::brief_text::*;
 

@@ -1,5 +1,4 @@
-//! Translations between the core's child vocabularies
-//! (jig/docs/design/domain/engine/README.md, 3; jig/docs/design/domain/authority.md, 2–4).
+//! Translations between the core's child vocabularies.
 
 use alloc::boxed::Box;
 use jig_domain_authority as authority;

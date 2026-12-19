@@ -1,4 +1,4 @@
-//! A live chip carries the summary's agent kind (jig/docs/design/domain/engine/views.md, 7).
+//! A live chip carries the summary's agent kind.
 
 use super::*;
 use crate::engine::party as wire_party;

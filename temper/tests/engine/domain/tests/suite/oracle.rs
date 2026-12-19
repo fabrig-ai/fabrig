@@ -1,4 +1,4 @@
-//! Oracle controls (jig/docs/design/domain/engine/world.md, 1).
+//! Oracle controls.
 use jig_domain_core::engine::store as engine_store;
 use temper_engine_domain::Key;
 use temper_engine_domain_world::{direct::Driver, store::Store};

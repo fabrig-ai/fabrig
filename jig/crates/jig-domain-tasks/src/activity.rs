@@ -1,4 +1,4 @@
-//! Immutable task activity in commit order (domain/engine/decisions.md, sections 1.4 and 1.5, and domain/engine/executors-transcripts.md, section 1).
+//! Immutable task activity in commit order.
 //! Only the last position is live. Messages retain their original admission,
 //! before unread hints merge; history and lifecycle rows are named for demand loads.
 use crate::{MessageFamily, MessageKind, Party, Request, Stored, TaskRecord, Word};
@@ -76,8 +76,7 @@ pub enum Line {
         end: crate::SessionEnd,
     },
     /// The run finished done while its task was kept, and parked: the
-    /// dependencies it waits for, at most `Limits.dependencies`
-    /// (domain/tasks/lifecycle-endings.md, 1; domain/engine/executors.md).
+    /// dependencies it waits for, at most `Limits.dependencies`.
     Kept {
         attempt: u64,
         pending: Box<[u64]>,
@@ -85,7 +84,7 @@ pub enum Line {
     },
 }
 
-/// Why a resumable charter began fresh with an earlier window (domain/engine/executors-transcripts.md, 1).
+/// Why a resumable charter began fresh with an earlier window.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Fresh {
     Moved,
@@ -95,13 +94,13 @@ pub enum Fresh {
     Session,
 }
 
-/// Maximum bytes retained from a standing run's result (jig/docs/design/domain/tasks/standing.md, 7).
+/// Maximum bytes retained from a standing run's result.
 pub const STOOD_WORDS: u32 = 512;
 
-/// Maximum bytes retained from a Now's first line (jig/docs/design/domain/tasks/standing.md, 7).
+/// Maximum bytes retained from a Now's first line.
 pub const NOW_LINE: u32 = 512;
 
-/// Maximum Unicode scalar values in a run’s Now headline (standing.md, 6).
+/// Maximum Unicode scalar values in a run’s Now headline.
 pub const NOW_HEADLINE: u32 = 80;
 
 /// Which proposal a decision line names, and whether it records its making.

@@ -1,4 +1,4 @@
-//! A private store survives opening public reading (jig/docs/design/domain/people/public-reading.md, 2).
+//! A private store survives opening public reading.
 use super::{checks::PROXY, jig_target, proxy::Proxy, requests, service, service_checks, visitor::Visitor};
 use crate::{
     ctl::{Caller, Command},

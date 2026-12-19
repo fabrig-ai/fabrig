@@ -51,7 +51,7 @@ fn a_removed_key_is_withdrawn_and_erased() {
 #[test]
 fn a_full_source_table_leaves_the_new_key_carried() {
     use jig_domain_accounts::{FullTable, TableFull};
-    const ACCOUNTS: u32 = 1; // Both tables use the driver's accounts limit (protocol/llm.md, 5.1).
+    const ACCOUNTS: u32 = 1; // Both tables use the driver's accounts limit.
     const FIRST: u32 = 7;
     const NEW: u32 = 8;
     let mut limits = jig_protocol_accounts_world::fixtures::limits();

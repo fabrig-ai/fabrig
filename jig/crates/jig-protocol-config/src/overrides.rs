@@ -1,11 +1,11 @@
-//! Named limits and strict profile selection (jig/docs/design/protocol/limits.md).
+//! Named limits and strict profile selection.
 use crate::{Limits, Path, Problem, Problems, Segment, What, profile, read, stock};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::Override;
 use skein_json::{Document, document::Kind};
 use skein_lib::{Duration, List, bytes};
 
-/// Every overridable limit by its dotted name (protocol/channel/figures.md, 2).
+/// Every overridable limit by its dotted name.
 #[must_use]
 pub fn list(limits: &Limits) -> List<(&'static str, u64)> {
     let mut values = List::uncapped();
@@ -799,7 +799,7 @@ fn set_link(limits: &mut crate::Link, field: &[u8], value: u64) -> Result<(), Wh
     Ok(())
 }
 
-/// Best-known limits and the problems found while reading them (protocol/limits.md).
+/// Best-known limits and the problems found while reading them.
 #[must_use]
 #[derive(Debug)]
 pub struct Parsed {
@@ -814,13 +814,13 @@ pub fn parse(document: &Document, at: u32, path: &Path) -> Parsed {
     parse_over(document, at, path, &stock())
 }
 
-/// Read the limits member over a base (protocol/limits.md, the stock).
+/// Read the limits member over a base.
 /// An absent or standard profile reads the base; problems retain the best-known limits.
 pub fn parse_over(document: &Document, at: u32, path: &Path, base: &Limits) -> Parsed {
     read_over(document, at, path, base).0
 }
 
-/// Apply settings overrides by the document reader's names and checks (limits.md, limits as settings).
+/// Apply settings overrides by the document reader's names and checks: limits as settings.
 pub fn with_overrides(base: &Limits, overrides: &[Override]) -> Result<Limits, Problems> {
     if overrides.is_empty() {
         return Ok(*base);
@@ -1137,7 +1137,7 @@ fn valid(limits: &Limits, name: &[u8], fits: &mut Fits) -> bool {
 /// The accounts' driver listens for each sign-in at once, at least one, on two sockets each beside
 /// its exchanges', and a sign-in waits within a deadline above zero (skein's oauth/accounts.md, 7).
 /// Its outgoing URL fits ADDRESS, its redirect bound holds `redirect_room`, and its server head
-/// holds `listener_head` for that redirect bound (jig/docs/design/protocol/limits.md).
+/// holds `listener_head` for that redirect bound.
 pub(crate) fn driver_fits(driver: &skein_oauth_accounts::Limits) -> bool {
     let Some(listening) = driver.listeners.checked_mul(2) else {
         return false;

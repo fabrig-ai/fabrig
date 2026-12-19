@@ -1,4 +1,4 @@
-//! Account moves through the public client against the real root (testing.md, 5).
+//! Account moves through the public client against the real root.
 use super::{engine::Driver, fixture::clock, session::Session};
 use crate::harness::ClientId;
 use jig_client::{self as client, contract as c};

@@ -1,5 +1,5 @@
 //! Ended keys and history places in successful engine journal writes and syncs
-//! (jig/docs/design/protocol/store/logs.md, 3; skein/docs/design/data/kv.md, 3 and 4).
+//! (skein/docs/design/data/kv.md, 3 and 4).
 use skein_io::kernel::{Complete, Done, Op};
 use skein_lib::{Queue, Reader};
 use std::collections::BTreeMap;

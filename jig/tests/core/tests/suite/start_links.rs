@@ -1,4 +1,4 @@
-//! Starts retain durable diagnostic answers (jig/docs/design/domain/engine/restart.md).
+//! Starts retain durable diagnostic answers.
 
 use jig_core_kit::fixtures::start::{Exchange, Start};
 use jig_core_world::{

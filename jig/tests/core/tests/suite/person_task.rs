@@ -1,4 +1,4 @@
-//! A person's projectless task reaches a worker and restores (authority.md, 6.1).
+//! A person's projectless task reaches a worker and restores.
 use jig_core_world::world::{Setup, World};
 use jig_core_world::{fixtures::CONNECTOR, watches};
 use jig_domain_contract::{Ask, Connector, Up, procedures};

@@ -232,7 +232,7 @@ impl engine::Engine {
     pub fn setup_page(&self, forge: u16, state: &[u8], now: Time) -> Option<&[u8]> {
         self.setup.page(forge, state, now)
     }
-    /// The binary's build name for the store floor (jig's protocol/store/records.md, 3).
+    /// The binary's build name for the store floor.
     /// The shell supplies the immutable hold before starting the loop.
     pub fn hold_landings(&mut self, held: bool) {
         self.domain.hold_landings(held);

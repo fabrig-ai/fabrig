@@ -1,4 +1,4 @@
-//! The forge keeps the held facts beside refusals (jig/docs/design/client/domain/client/watches.md, 1).
+//! The forge keeps the held facts beside refusals.
 use super::{Request, Side, dismissed, me, model, ways};
 use crate::tests::fixtures as f;
 use jig_client::{Client, Down, Event, Family, Link, Told, TooLarge, UnlinkedRequest, Up, Watchable, contract as c};

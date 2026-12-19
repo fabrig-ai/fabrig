@@ -1,19 +1,18 @@
-//! Party request payloads (jig/docs/design/domain/people/acts.md, 1–2).
+//! Party request payloads.
 
 use super::{Pattern, Role};
 use alloc::boxed::Box;
 
-/// Whose LLM account a party's account request is for (jig/docs/design/domain/accounts.md, 3.2).
+/// Whose LLM account a party's account request is for.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AccountHolder {
     /// The asking person's own; a service holds no account.
     Own,
-    /// The deployment's, decided by its first owners (jig/docs/design/domain/people/README.md, section 3).
+    /// The deployment's, decided by its first owners.
     Deployment,
 }
 
 /// One person's authoritative project role; a roles record permits at most one holding per person.
-/// (jig/docs/design/domain/people/README.md, section 4).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Holding {
     /// Deployment person number, checked for restored references when restoration finishes.
@@ -32,7 +31,7 @@ pub enum NoteScope {
     Goal { goal: u64 },
     /// Guidance for one connector resource pattern in the request's project.
     Resources { connector: u16, pattern: Pattern },
-    /// A person's own preferences, in no project (jig/docs/design/domain/engine/briefs.md, 2.1).
+    /// A person's own preferences, in no project.
     Party { party: u64 },
 }
 
@@ -67,7 +66,7 @@ pub enum ProposalDecision {
 }
 
 /// Authenticated person's held-chat choice. Rejection words are bounded by
-/// people words; root also checks child/journal bounds (jig/docs/design/domain/people/acts.md, section 1).
+/// people words; root also checks child/journal bounds.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum EscalationDecision {
     /// Lift the held chat's cause and rejudge it under current conditions.
@@ -81,14 +80,14 @@ pub enum EscalationDecision {
     Pass,
 }
 
-/// A payer an LLM account may serve (jig/docs/design/domain/accounts-uses.md, 1.2).
+/// A payer an LLM account may serve.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Use {
     Party(u64),
     Project(u32),
 }
 
-/// Holder changes to LLM accounts (jig/docs/design/domain/accounts.md, section 5).
+/// Holder changes to LLM accounts.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum AccountChange {
     LoginProgram {
@@ -153,14 +152,14 @@ pub enum AccountChange {
     MoveIn {
         digest: [u8; 32],
     },
-    /// Finish the party's sign-in under `source`, carrying its browser's address as a key is (jig/docs/design/domain/accounts.md, section 5).
+    /// Finish the party's sign-in under `source`, carrying its browser's address as a key is.
     FinishSignIn {
         source: u32,
         digest: [u8; 32],
     },
 }
 
-/// A program's terminal status (jig/docs/design/domain/terminal-login.md, 4).
+/// A program's terminal status.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LoginExit {
     Exited { code: u8 },
@@ -168,7 +167,7 @@ pub enum LoginExit {
     NotStarted,
 }
 
-/// Whether an accepted settings revision moves running work (jig/docs/design/domain/engine/settings.md, 2).
+/// Whether an accepted settings revision moves running work.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Running {
     Stays,

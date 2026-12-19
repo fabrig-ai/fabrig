@@ -1,4 +1,4 @@
-//! Whole provider values at the codec edge (jig/docs/design/domain/engine/llm-providers.md, 6).
+//! Whole provider values at the codec edge.
 use jig_client_protocol_wire as wire;
 use jig_domain_core_vocabulary::settings::providers as p;
 use skein_codec::Reason;

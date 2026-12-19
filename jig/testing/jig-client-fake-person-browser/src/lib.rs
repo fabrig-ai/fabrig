@@ -1,4 +1,4 @@
-//! Application-named browser-shell stories (protocol/browser/testing.md).
+//! Application-named browser-shell stories.
 use skein_fake_person::Find;
 
 pub mod attacks;

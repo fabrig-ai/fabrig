@@ -1,5 +1,4 @@
-//! A charter's goal scopes, one page and one decision at a time
-//! (jig/docs/design/domain/engine/briefs.md, 2.3).
+//! A charter's goal scopes, one page and one decision at a time.
 
 use skein_lib::{List, Queue, Token};
 

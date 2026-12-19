@@ -1,4 +1,4 @@
-//! Concrete integer JSON for the client contract (jig/docs/design/client/domain/contract/documents.md).
+//! Concrete integer JSON for the client contract.
 use skein_json::writer::Encoder;
 pub(super) fn encode_hold_reason(value: &jig_client::contract::HoldReason, out: &mut Encoder, budget: &mut super::Cut) {
     match value {

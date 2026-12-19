@@ -1,4 +1,4 @@
-//! A pending owner job upgrades a copy, not its source (protocol/store/jobs.md, 1–3).
+//! A pending owner job upgrades a copy, not its source.
 use jig_protocol_store::{Event, Owner, Request, Write, codec::component::Manifest};
 use jig_store_world::{
     root,

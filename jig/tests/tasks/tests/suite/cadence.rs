@@ -1,4 +1,4 @@
-//! A standing task’s scheduled turns (jig/docs/design/domain/tasks/cadence.md, 3 and 5).
+//! A standing task’s scheduled turns.
 use super::standing_lifecycle::{cancel, read, standing};
 use jig_core_kit::{fixtures, stories::per_wake as story, world::World as CoreWorld};
 use jig_domain_contract::{

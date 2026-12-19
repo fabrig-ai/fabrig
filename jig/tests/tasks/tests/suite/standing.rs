@@ -1,4 +1,4 @@
-//! Standing creation forms (jig/docs/design/domain/tasks/standing.md, 2 and 7).
+//! Standing creation forms.
 use jig_domain_tasks::{self as tasks, EndedBy, Executor, Party, Problem, Refusal};
 use jig_tasks_world::{LIMITS, Reply, World, task};
 

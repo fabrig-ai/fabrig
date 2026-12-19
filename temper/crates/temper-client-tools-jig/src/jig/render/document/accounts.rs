@@ -674,7 +674,7 @@ mod tests {
 
     #[test]
     fn an_account_refusal_names_the_full_key_table() {
-        // Figure sent by the accounts component (jig/docs/design/protocol/llm.md, 5.1).
+        // Figure sent by the accounts component.
         const DRIVER_ACCOUNTS: u32 = 16;
         let full = jig_client::TableFull { table: jig_client::FullTable::KeySources, figure: DRIVER_ACCOUNTS };
         let refusal = c::AccountRefusal::NotKept { why: c::AccountKeyFailure::Full(full) };

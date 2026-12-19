@@ -1,4 +1,4 @@
-//! Bounded source text reads (jig/docs/design/client/domain/contract/reads.md, 1).
+//! Bounded source text reads.
 
 use super::{Answer, Why};
 use crate::{Core, Limits};

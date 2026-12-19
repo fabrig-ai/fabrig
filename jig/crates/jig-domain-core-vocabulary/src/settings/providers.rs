@@ -1,4 +1,4 @@
-//! Provider settings (jig/docs/design/domain/engine/llm-providers.md, 1–5).
+//! Provider settings.
 use super::{Current, Edit, Failure, Fault, Item, Setting};
 use alloc::boxed::Box;
 pub use jig_domain_accounts::ProviderList;
@@ -25,9 +25,9 @@ pub struct Provider {
     /// Its name for showing.
     pub name: Box<[u8]>,
     pub number: u32,
-    /// The endpoint its added models take (protocol/configuration-engine.md, 1).
+    /// The endpoint its added models take.
     pub endpoint: Option<Box<[u8]>>,
-    /// The program-free endpoint its sign-ins and keys take (protocol/configuration-engine.md, 1).
+    /// The program-free endpoint its sign-ins and keys take.
     pub direct: Option<Box<[u8]>>,
     pub list: Option<ProviderList>,
     pub signed_in_plan: bool,
@@ -463,7 +463,7 @@ pub fn check_set(current: &Current, defaults: bool, items: &[Item]) -> Result<()
     }
     Ok(())
 }
-/// Heap bound for every provider's own fields and the shared endpoint count (section 2).
+/// Heap bound for every provider's own fields and the shared endpoint count.
 #[must_use]
 pub fn set_bound() -> Option<u64> {
     let boxed = u64::try_from(size_of::<Box<[u8]>>()).ok()?;
@@ -508,10 +508,7 @@ enum LabelByte {
     Other,
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "configuration parses an address's IPv6 literal (protocol/configuration-engine.md, 1)"
-)]
+#[expect(clippy::disallowed_methods, reason = "configuration parses an address's IPv6 literal")]
 pub fn public_authority(authority: &[u8]) -> bool {
     if let Some(rest) = authority.strip_prefix(b"[") {
         let Some(end) = skein_lib::bytes::find(rest, b"]") else {

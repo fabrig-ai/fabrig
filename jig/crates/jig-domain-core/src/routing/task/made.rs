@@ -1,5 +1,4 @@
-//! Created batches routed to their owner, retaining accepted proposal evidence
-//! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
+//! Created batches routed to their owner, retaining accepted proposal evidence.
 
 use crate::engine::Request;
 use crate::{

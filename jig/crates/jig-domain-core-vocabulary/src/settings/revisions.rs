@@ -1,4 +1,4 @@
-//! Revision history keys (domain/engine/settings-store.md, 1).
+//! Revision history keys.
 
 /// A held revision's key and the history row it enters as.
 #[must_use]

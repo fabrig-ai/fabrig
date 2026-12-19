@@ -1,5 +1,4 @@
-//! Sparse entrance facts without invented names, words or bounds (jig's
-//! client/domain/contract/answers.md, 1).
+//! Sparse entrance facts without invented names, words or bounds.
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core::people as p;

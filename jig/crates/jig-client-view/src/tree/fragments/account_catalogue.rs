@@ -1,4 +1,4 @@
-//! Reusable rows for configured offers and authorized payer readiness (pages.md, 7 and 11).
+//! Reusable rows for configured offers and authorized payer readiness.
 use crate::tree::fragments::deployment::{field_number, text};
 use crate::words::Words;
 use crate::words::deployment_words::{AccountPhrase as A, DeploymentPhrase as P};

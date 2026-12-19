@@ -1,5 +1,4 @@
-//! Agent task reads use task relationships or the root requester's current project role
-//! (jig/docs/design/domain/engine/executors-tools.md, 1).
+//! Agent task reads use task relationships or the root requester's current project role.
 
 use super::{Answer, Destination, Pending, Range, RunReadKind, Scope, TaskTextField};
 use crate::engine::host::Assemble;
@@ -11,7 +10,7 @@ pub use jig_domain_core_vocabulary::reads::run_task::*;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
-/// The application-named task text and answer room (domain/engine/executors-tools.md, 1).
+/// The application-named task text and answer room.
 #[derive(Clone, Copy, Hash, Debug)]
 pub(super) struct Read {
     pub task: u64,

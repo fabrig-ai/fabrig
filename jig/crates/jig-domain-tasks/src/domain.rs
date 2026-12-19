@@ -1,5 +1,5 @@
-//! Live task and finite-source ownership, step dispatch and retry scheduling
-//! (domain/tasks/README.md, section 2 and domain/tasks/lifecycle.md and domain/tasks/README.md, section 5). Root supplies authorized events
+//! Live task and finite-source ownership, step dispatch and retry scheduling.
+//! Root supplies authorized events
 //! and iteration time, routes outputs and owns durability/transport proofs.
 //! A procedure keeps the transient inbox prefix offered to its current step;
 //! restoring reoffers its durable unread inbox. Tasks never performs IO or keeps
@@ -73,7 +73,7 @@ pub(crate) enum Startup {
 
 /// Bounded live task arena, indexed waits, retry timers, finite period/pool ledgers,
 /// configured charters and deterministic retry randomness. Keeps bounded retained stubs,
-/// transport receipt, connector state or mutable root shadow ledger. (domain/tasks/README.md, sections 2 and 4 and domain/tasks/lifecycle.md and domain/tasks/README.md, section 5).
+/// transport receipt, connector state or mutable root shadow ledger.
 #[derive(Hash, Debug)]
 pub struct Domain {
     pub(crate) budgets: jig_domain_contract::settings::Budgets,
@@ -165,13 +165,13 @@ pub fn view_phase(phase: &Phase) -> u32 {
 }
 
 impl Domain {
-    /// First keyed fit failure (jig/docs/design/domain/engine/restart.md).
+    /// First keyed fit failure.
     #[must_use]
     pub fn restore_failure(&self) -> Option<crate::RestoreFailure> {
         self.restore_failure.clone()
     }
 
-    /// Total live agent tasks, across settings revisions (domain/engine/settings.md, 3).
+    /// Total live agent tasks, across settings revisions.
     #[must_use]
     pub const fn live_agent_tasks(&self) -> u32 {
         self.live_agents
@@ -300,7 +300,7 @@ impl Domain {
     /// Create restoring state from validated `limits`, deterministic `seed`, unique configured
     /// charter versions bounded by `limits.charters * 2 + kept.versions`, and `efforts`, each
     /// configured model's effort names in declared order, by catalogue position, at most
-    /// `MODELS` rows (domain/tasks/README.md, section 3). Panics on invalid/unrepresentable limits or
+    /// `MODELS` rows. Panics on invalid/unrepresentable limits or
     /// malformed charter configuration; no task becomes active until `Restore`/`Check`/`Restored`
     /// completes.
     #[must_use]
@@ -382,7 +382,7 @@ impl Domain {
         }
     }
 
-    /// Configure procedures that start kept (jig/docs/design/domain/connectors-procedures.md, 1.1).
+    /// Configure procedures that start kept.
     pub fn set_procedure_takes(&mut self, takes: Box<[crate::ProcedureTakes]>) {
         self.procedure_takes = takes;
     }
@@ -421,7 +421,7 @@ impl Domain {
         }
     }
 
-    /// Dependencies do not delay a configured kept start (domain/connectors-procedures.md, 1.1).
+    /// Dependencies do not delay a configured kept start.
     pub(crate) fn dependencies_ready(&self, row: &TaskRecord) -> bool {
         row.waiting_on.is_empty() || self.starts_kept(row.executor())
     }
@@ -477,7 +477,7 @@ impl Domain {
     }
 
     /// Install the kinds the parent checked at Link and return both durable rows, without
-    /// republishing the task or changing its last-change wall (domain/engine/settings-store.md, 1).
+    /// republishing the task or changing its last-change wall.
     #[must_use]
     pub fn restore_delegation(&mut self, number: u64, kinds: Box<[crate::AuthorityExecutor]>) -> (Stored, Stored) {
         assert!(self.checked(), "bringing delegation follows the link check and precedes activation");
@@ -504,14 +504,14 @@ impl Domain {
         }
     }
 
-    /// The task's deadline, moved by closed suspensions and the open gap at `wall`
-    /// (domain/engine/executors.md, 6.3). Authority and ancestor deadlines stay unchanged.
+    /// The task's deadline, moved by closed suspensions and the open gap at `wall`.
+    /// Authority and ancestor deadlines stay unchanged.
     #[must_use]
     pub fn deadline(&self, task: u64, wall: Wall) -> Option<Wall> {
         deadline(record(self, task)?, wall)
     }
 
-    /// Worker and window of the task's open suspension (domain/engine/executors.md, 6.2).
+    /// Worker and window of the task's open suspension.
     #[must_use]
     pub fn suspension(&self, task: u64) -> Option<crate::Suspension> {
         record(self, task)?.suspension()
@@ -523,7 +523,7 @@ impl Domain {
     }
 
     /// Reservation a new requester must fund, including this task's live reservations
-    /// but excluding spend already charged (domain/authority-budgets.md, 1).
+    /// but excluding spend already charged.
     #[must_use]
     pub fn takeover_budget(&self, number: u64) -> Option<u64> {
         crate::funders::remaining(record(self, number)?.numbers)
@@ -820,13 +820,13 @@ impl Domain {
         crate::escalation::context(self, task)
     }
 
-    /// The oldest inbox word or pending decision numbered past `after` (domain/tasks/inbox.md, 1).
+    /// The oldest inbox word or pending decision numbered past `after`.
     #[must_use]
     pub fn next_waiting(&self, task: u64, after: Option<u64>) -> Option<crate::Word> {
         crate::waiting::next(self, task, after)
     }
 
-    /// Whether the selected restoration checks completed before activation (domain/engine/restart.md).
+    /// Whether the selected restoration checks completed before activation.
     #[must_use]
     pub fn checked(&self) -> bool {
         self.startup == Startup::Checked
@@ -1676,7 +1676,7 @@ pub(crate) fn activate(domain: &Domain, number: u64, out: &mut Queue<Request>) {
 }
 
 impl Domain {
-    /// Fence the inbox at the procedure's hand-off (domain/tasks/lifecycle.md, 3).
+    /// Fence the inbox at the procedure's hand-off.
     pub fn offer_procedure(&mut self, context: &crate::RunContext) {
         assert!(self.procedure_due(context.task).is_some(), "only a due procedure can be offered");
         let task = task_mut(self, context.task).expect("offered procedure is live");
@@ -1730,7 +1730,7 @@ impl Domain {
         }
     }
 
-    /// Financial numbers a run can claim (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// Financial numbers a run can claim.
     /// Before a run, a closer funded by this task yields its unused reservation on claim;
     /// this projects that release and returns `None` if the balance cannot be read.
     /// A closer funded elsewhere does not change the task's numbers.
@@ -1990,7 +1990,7 @@ pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     }
 }
 
-/// Compare before observe replaces the last published record (protocol/store/parts.md, 2).
+/// Compare before observe replaces the last published record.
 pub(crate) fn save_cold(task: &Task, out: &mut Queue<Request>) {
     let changed = match task.published.as_deref() {
         None => true,
@@ -2495,7 +2495,7 @@ fn validate_charters(
 }
 
 impl Domain {
-    /// The person conversation served by a directly requested delegate (domain/tasks/README.md, 2, and domain/tasks/messages.md, 1).
+    /// The person conversation served by a directly requested delegate.
     #[must_use]
     pub fn served_chat(&self, task: u64) -> Option<u64> {
         let row = self.task(task)?;

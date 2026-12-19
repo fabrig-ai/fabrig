@@ -1,4 +1,4 @@
-//! A listed conversation's close (jig/docs/design/domain/people/cards.md, 5).
+//! A listed conversation's close.
 use crate::domain::{Domain, publish, record, task_mut};
 use crate::{Executor, Limits, MessageKind, Party, QuestionCredit, QuestionOffer, Request};
 use skein_lib::{Env, List, Queue, Set};

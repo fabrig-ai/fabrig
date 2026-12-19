@@ -1,4 +1,4 @@
-//! Client attempts and envelopes (protocol/client/README.md, 2, 3 and 10).
+//! Client attempts and envelopes.
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -26,7 +26,7 @@ mod store;
 pub mod translate;
 mod watches;
 pub use boundary::*;
-/// The kept name of the preceding client's stream (protocol/client/small-store.md, 1).
+/// The kept name of the preceding client's stream.
 pub const STREAM_KEY: &[u8] = b"stream";
 pub use component::Link;
 pub use limits::{BATCH_BYTES, Limits, Unusable};

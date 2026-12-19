@@ -75,7 +75,7 @@ fn assert_same(expected: &Moved, actual: &Moved) {
     assert_eq!(expected.record.earliest_refresh_at, actual.record.earliest_refresh_at);
 }
 
-// The version plus six length prefixes (protocol/llm.md, 5.6).
+// The version plus six length prefixes.
 const HEADER: u32 = 2;
 const PARTS: usize = 6;
 const OUTER_CAPS: [(&str, u32); 5] = [

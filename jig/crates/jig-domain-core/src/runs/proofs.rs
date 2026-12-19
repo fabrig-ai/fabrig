@@ -1,4 +1,4 @@
-//! Live run proofs and their restoration bounds (`jig/docs/design/domain/engine/restart.md` and `jig/docs/design/domain/engine/executors.md`).
+//! Live run proofs and their restoration bounds.
 use crate::engine::{Peer, Request, host::Assemble};
 use crate::{Core, CoreKey, Key, Output, RunProof, TerminalRecord, start};
 use alloc::boxed::Box;

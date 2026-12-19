@@ -1,4 +1,4 @@
-//! Compose the frame, owner's page, and two slot passes (root.md, section 9).
+//! Compose the frame, owner's page, and two slot passes.
 use crate::{
     Action, Limits,
     bindings::{self, Bindings},

@@ -1,5 +1,4 @@
-//! Pending person work, supplied contracts and shown results
-//! (client/domain/objects.md, 7; view.md, 7 and 10).
+//! Pending person work, supplied contracts and shown results.
 use crate::words::Words;
 use crate::words::person_task_words::PersonPhrase as P;
 use crate::words::phrases::jig::JigPhrase;

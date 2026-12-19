@@ -1,4 +1,4 @@
-//! Wire projections of task hold facts (client/domain/testing.md, 4).
+//! Wire projections of task hold facts.
 use super::super::{bytes, c, w};
 use super::wire_hold_owner;
 pub(in crate::codec) fn wire_placed_line(value: &c::PlacedHold) -> w::PlacedLine {

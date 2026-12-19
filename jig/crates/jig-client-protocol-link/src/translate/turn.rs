@@ -1,4 +1,4 @@
-//! Complete single-turn admission before allocating its owned envelope (client/domain/client/README.md, 6).
+//! Complete single-turn admission before allocating its owned envelope.
 use super::Undecodable;
 use crate::Limits;
 use crate::generated::client;

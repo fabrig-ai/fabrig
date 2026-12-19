@@ -1,4 +1,4 @@
-//! Whole secret-free accounts documents (client/domain/contract/documents.md, 1; domain/accounts.md, 3, and domain/accounts-uses.md, 1, and domain/accounts.md, 5).
+//! Whole secret-free accounts documents.
 use super::{owner, pieces, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

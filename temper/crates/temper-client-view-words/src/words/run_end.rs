@@ -5,7 +5,7 @@ use jig_client::contract as c;
 use skein_lib::{Duration, List, bytes::copy_of};
 use skein_ui::phrases::Hole;
 
-/// The `ActivityRunEnded.cut` item ceiling (jig/docs/design/protocol/client/wire.md, 1).
+/// The `ActivityRunEnded.cut` item ceiling.
 pub const DESCRIPTION_BYTES: u32 = 256;
 /// One decimal u64 and " minute", the longest unit.
 pub(super) const LIMIT_LABEL_BYTES: u32 = 27;

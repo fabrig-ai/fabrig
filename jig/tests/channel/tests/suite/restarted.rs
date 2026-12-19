@@ -1,5 +1,4 @@
-//! A process replacement and a same-process reconnect at the core/fleet boundary
-//! (jig/docs/design/domain/engine/executors.md, 6.5).
+//! A process replacement and a same-process reconnect at the core/fleet boundary.
 use jig_core_kit::{
     fixtures,
     world::{Setup, World},

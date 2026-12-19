@@ -1,9 +1,9 @@
-//! Checked store admission bounds (protocol/store/records.md, 4, and protocol/store/commits.md, 1, and protocol/store/README.md, 8).
+//! Checked store admission bounds.
 use crate::tasks_v13::Record as _;
 use crate::{accounts_v2, codec, component_v3, core_v6, notes_v1, openings_v3, people_v17, settings_v3, tasks_v13};
 use jig_domain_core_vocabulary as core;
 
-/// Decoded byte allowance for a two-row restart page (protocol/store/loads.md, 2).
+/// Decoded byte allowance for a two-row restart page.
 /// Application rows count untagged keys and values; jig rows and joined
 /// census owners count their encoded values, each within this row bound.
 #[must_use]
@@ -12,7 +12,7 @@ pub fn restore_bytes(limits: &crate::Limits) -> Option<u64> {
 }
 
 /// Largest current full turn frame for the admitted transcript byte bound,
-/// including metadata and either framing (protocol/store/logs.md, 5; transcripts.md, 1 and 6).
+/// including metadata and either framing.
 /// Reject an out-of-codec bound or arithmetic overflow; never clamp it.
 #[must_use]
 pub fn frame(domain: &core::Limits, transcript_bytes: u32) -> Option<u32> {
@@ -26,8 +26,7 @@ pub fn frame(domain: &core::Limits, transcript_bytes: u32) -> Option<u32> {
 }
 
 /// Settings history with replaced values, framing and the model-name table,
-/// or a whole project charter set (protocol/store/records.md, 4;
-/// jig/docs/design/domain/engine/project-charters.md, 6 and 8).
+/// or a whole project charter set.
 #[must_use]
 pub fn settings_value(domain: &core::Limits) -> Option<u32> {
     let history =
@@ -56,7 +55,7 @@ fn project_charter_value(domain: &core::Limits) -> Option<u64> {
 }
 
 /// Largest whole manifest: 88 fixed bytes, plus a length and two counts
-/// beside each family's name (protocol/store/README.md, 2, and protocol/store/opening-owners.md, 1, and protocol/store/README.md, 8).
+/// beside each family's name.
 pub const MANIFEST_BYTES: u32 = {
     let family = 20_u32.checked_add(component_v3::CEILINGS.count_family).expect("manifest family fits u32");
     let counts = component_v3::CEILINGS.manifest_counts.checked_mul(family).expect("manifest counts fit u32");
@@ -79,7 +78,7 @@ pub struct Sizes {
     pub commit: u32,
 }
 
-/// What the KV limits take from checked sizes (protocol/store/records.md, 4).
+/// What the KV limits take from checked sizes.
 /// The page's bytes and the snapshot ceiling are the owner's.
 #[must_use]
 pub fn fill(kv: &mut skein_kv::Limits, sizes: &Sizes) -> Option<()> {
@@ -93,7 +92,7 @@ pub fn fill(kv: &mut skein_kv::Limits, sizes: &Sizes) -> Option<()> {
     Some(())
 }
 
-/// The store's commit edge (protocol/store/records.md, 4): commits it queues at
+/// The store's commit edge: commits it queues at
 /// once and writes in one commit.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Commits {
@@ -114,8 +113,8 @@ pub enum SizeRefusal {
     Ceiling,
 }
 
-/// Refuse a file driver's whole-file bound below the manifest's worst case
-/// (protocol/store/README.md, 8). The shell uses this bound to make its drivers.
+/// Refuse a file driver's whole-file bound below the manifest's worst case.
+/// The shell uses this bound to make its drivers.
 pub fn whole(bound: u32) -> Result<(), SizeRefusal> {
     if bound < MANIFEST_BYTES {
         return Err(SizeRefusal::Whole { needs: MANIFEST_BYTES, has: bound });
@@ -123,8 +122,8 @@ pub fn whole(bound: u32) -> Result<(), SizeRefusal> {
     Ok(())
 }
 
-/// Whether upgrade planning or execution owns the current step's retained state
-/// (protocol/store/opening.md, 2, and protocol/store/README.md, 8). Observers sample both sides of a call
+/// Whether upgrade planning or execution owns the current step's retained state.
+/// Observers sample both sides of a call
 /// so its entry and exit transitions are priced as part of the upgrade too.
 #[must_use]
 pub fn is_upgrading(store: &crate::Store) -> bool {
@@ -199,7 +198,7 @@ fn largest(
         .max(application.key.checked_add(1)?)
         .max(openings_v3::CEILINGS.worker_opening_worker.checked_mul(2)?.checked_add(4)?);
     // Tasks price additions and kept lines at dependencies, circle holds at circle;
-    // people prices the same refusal names through codec::limits (protocol/store/records.md, 1).
+    // people prices the same refusal names through codec::limits.
     // Transcript bodies are frames in files; this sizes map values only.
     let mut map_core = limits.core;
     map_core.turn_record_transcript = 0;

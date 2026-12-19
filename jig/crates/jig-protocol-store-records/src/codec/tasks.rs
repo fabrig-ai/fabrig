@@ -1,4 +1,4 @@
-//! Tasks rows translated to their generated family (protocol/store/records.md, 1).
+//! Tasks rows translated to their generated family.
 pub mod activity;
 pub use activity::{message_kind_to_domain, message_kind_to_record};
 pub mod carried;
@@ -23,7 +23,7 @@ pub use jig_protocol_store_tasks::admitted_limits;
 pub const JOB_SPEC_CEILING: u32 = wire::CEILINGS.job_spec_bytes;
 use skein_lib::Reader;
 
-/// Fixed item sizes without any collection or byte payload (protocol/store/records.md, 1).
+/// Fixed item sizes without any collection or byte payload.
 #[cfg(test)]
 pub(crate) const EMPTY: wire::Limits = wire::Limits {
     exposure_also: 0,

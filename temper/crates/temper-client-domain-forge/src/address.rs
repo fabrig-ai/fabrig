@@ -394,7 +394,7 @@ pub fn project_name(me: &Me, project: u32) -> Option<&[u8]> {
     None
 }
 
-/// Look up a parsed name as jig compares names (jig/docs/design/domain/model.md, 6.1).
+/// Look up a parsed name as jig compares names.
 #[must_use]
 pub fn project_named(me: &Me, name: &[u8]) -> Option<u32> {
     for row in &me.projects {
@@ -930,7 +930,7 @@ fn parse_way(query: &[u8]) -> Option<ModelWay> {
     Some(ModelWay { provider: provider?, kind, source: if kind == WayKind::SignIn { source } else { None } })
 }
 
-/// A public page, its identifiers public ones (jig/docs/design/domain/people/public-reading.md, 8).
+/// A public page, its identifiers public ones.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Public {
     Projects,

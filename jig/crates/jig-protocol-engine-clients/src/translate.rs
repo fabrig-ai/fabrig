@@ -1,4 +1,4 @@
-//! Total translations of the core's client vocabulary (protocol/client/wire.md, 1).
+//! Total translations of the core's client vocabulary.
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use skein_lib::{List, Writer};
@@ -35,7 +35,7 @@ pub(crate) mod watches;
 pub use crate::generated::client::table_full_to_record;
 pub use cursor::{decode, encode, encode_window};
 pub use objects::document;
-/// Translate a task line without application parts (domain/engine/views.md, 2).
+/// Translate a task line without application parts.
 pub use queries::line as task_line;
 
 fn problem(reason: skein_codec::Reason) -> w::Problem {

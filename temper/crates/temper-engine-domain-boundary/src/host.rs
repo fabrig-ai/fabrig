@@ -86,7 +86,7 @@ pub struct TakenFile {
 
 /// Root to protocol after the decision commits: render a decided call's
 /// answer, or carry a workspace delivery's settled answer to its host, which
-/// the hub's link names only as text (jig's `domain/hosts/README.md`, 2).
+/// the hub's link names only as text.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum HostDelivery {
     /// A push admission's answer, after its write record has committed.

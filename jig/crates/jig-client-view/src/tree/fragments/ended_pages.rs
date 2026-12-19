@@ -1,5 +1,5 @@
-//! Retained page fragments (client/domain/pages.md, 5.2 and 6.5; view.md,
-//! 7 and 10). The source owns row order, optional clocks and all counters.
+//! Retained page fragments.
+//! The source owns row order, optional clocks and all counters.
 //! Brief delegate identity does not manufacture a Result card; a funding
 //! record does not supply pools, task rows or an amount left.
 use crate::JigBindings;

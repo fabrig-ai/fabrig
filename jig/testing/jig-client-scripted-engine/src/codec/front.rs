@@ -1,4 +1,4 @@
-//! The same receiving admission as the client's link (protocol/client/wire.md, 1, and protocol/client/README.md, 10).
+//! The same receiving admission as the client's link.
 use super::{c, encoded, values, w};
 use crate::{Bounds, Invalid};
 use jig_client_protocol_link::{Limits, translate};

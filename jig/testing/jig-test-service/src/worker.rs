@@ -1,4 +1,4 @@
-//! One worker root and its channels, with values below the domain (service.md, 6).
+//! One worker root and its channels, with values below the domain.
 use crate::{Agent, Files, worker_route};
 use alloc::boxed::Box;
 use jig_protocol_accounts::table::{Scheme, Table, Value};
@@ -15,7 +15,7 @@ use smith_host_protocol as host;
 const KERNEL_HANDOFF_ENTRIES: u32 = 2_108;
 
 /// Complete the worker's back-and-forth hand-offs across payload translation
-/// before the next entrance (domain/hosts/hub.md, 8; service.md, 6).
+/// before the next entrance.
 const PAYLOAD_HAND_OFF_ROUNDS: u32 = 4;
 
 /// Shell-prepared directories, one descriptor for each worker in document order.

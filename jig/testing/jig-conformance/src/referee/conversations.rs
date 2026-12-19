@@ -1,4 +1,4 @@
-//! A conversation's attempts share one first attempt (domain/engine/executors.md, 1).
+//! A conversation's attempts share one first attempt.
 use super::{Promise, Violation, require};
 use std::collections::BTreeMap;
 

@@ -1,4 +1,4 @@
-//! The core's driver, peers and referee (jig/docs/design/domain/testing-fakes.md, 1).
+//! The core's driver, peers and referee.
 
 #![forbid(unsafe_code)]
 

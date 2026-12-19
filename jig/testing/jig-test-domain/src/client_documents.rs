@@ -5,7 +5,7 @@ use jig_domain_core as core;
 use jig_domain_core::engine::party;
 use skein_lib::{Decision, Env, Queue, ReplyTo};
 
-/// Refuse excess public work immediately (jig/docs/design/domain/people/public-reading.md, 5).
+/// Refuse excess public work immediately.
 pub(crate) fn public_busy(domain: &mut Domain, reply: ReplyTo) {
     // Refusals bypass the journal's held queue.
     domain.now.push(crate::Request::Deliver(Delivery::Party(party::Out::PublicRead {

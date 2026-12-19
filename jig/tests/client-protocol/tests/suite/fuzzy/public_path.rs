@@ -1,5 +1,4 @@
-//! Canonical public targets over seeded bytes
-//! (jig/docs/design/protocol/client/default-http.md, 5 and jig/docs/design/protocol/client/public-reads.md).
+//! Canonical public targets over seeded bytes.
 use jig_client_protocol_world::public_path::sweep;
 use skein_world::this_test;
 

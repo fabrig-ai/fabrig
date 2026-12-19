@@ -8,7 +8,7 @@ use skein_lib::{Duration, List, Writer};
 mod owner;
 pub use owner::*;
 
-/// The stream's first record, with its implicit me delivery (protocol/client/wire.md, 2).
+/// The stream's first record, with its implicit me delivery.
 #[must_use]
 pub fn opened(hello: w::Hello, me: w::Me) -> w::StreamEvent {
     opened_with_layouts(hello, me, &[])

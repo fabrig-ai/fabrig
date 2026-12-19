@@ -28,8 +28,7 @@ pub use temper_engine_domain_boundary::{
 pub(crate) use temper_engine_domain_boundary::routing::{GoalWords, Work};
 
 /// A claimed job's workspace items, kept for every offer of its attempt: a
-/// worker that answers busy has the same attempt placed again (jig's
-/// `domain/engine/executors.md`, 5). They go when the attempt answers or its
+/// worker that answers busy has the same attempt placed again. They go when the attempt answers or its
 /// assignment is dropped, as the link's job does.
 #[derive(Hash, Debug)]
 pub(crate) struct JobWorkspace {

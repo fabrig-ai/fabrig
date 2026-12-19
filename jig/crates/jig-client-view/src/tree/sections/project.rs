@@ -1,4 +1,4 @@
-//! Project sections compose shared cards and connector parts (pages.md, 6).
+//! Project sections compose shared cards and connector parts.
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;
 use crate::{JigBindings, tree::cards};

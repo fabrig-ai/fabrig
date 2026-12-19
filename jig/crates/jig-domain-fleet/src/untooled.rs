@@ -1,4 +1,4 @@
-//! Task-local program places, until their channel or login changes (domain/engine/fleet.md).
+//! Task-local program places, until their channel or login changes.
 use crate::{Domain, SourceName, channel::Channel};
 use skein_lib::{List, Token};
 

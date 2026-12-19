@@ -1,4 +1,4 @@
-//! Summaries preserve a bounded task line, never the full payload (protocol/store/retention.md, 3).
+//! Summaries preserve a bounded task line, never the full payload.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_macros,

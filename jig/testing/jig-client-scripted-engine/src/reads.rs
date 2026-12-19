@@ -1,4 +1,4 @@
-//! Retained rows and scoped opaque cursors; client/domain/contract/reads.md, 1.
+//! Retained rows and scoped opaque cursors.
 use crate::{Bounds, Engine, Invalid, Up};
 use jig_client_domain::contract::{
     ActivityPage, Cursor, DecodedActivityLine, EndedDelegate, EndedPage, FundingRecord, HistoryPage, HistoryRow,

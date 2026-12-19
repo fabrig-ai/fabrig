@@ -1,4 +1,4 @@
-//! Every deletion commit ends as the uncut run does (`jig/docs/design/domain/testing.md`, 5).
+//! Every deletion commit ends as the uncut run does.
 
 use crate::deletion::{a_cut_deletion_ends_the_same, uncut_deletion};
 use jig_core_world::world::Cut;

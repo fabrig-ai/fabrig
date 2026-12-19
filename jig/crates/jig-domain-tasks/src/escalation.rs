@@ -1,5 +1,5 @@
 //! Held person-chat decisions, independent of root authentication, policy and
-//! transport history (domain/tasks/proposals.md).
+//! transport history.
 
 pub use jig_domain_contract::ops::{EscalationDecider, EscalationHolder};
 

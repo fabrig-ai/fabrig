@@ -1,4 +1,4 @@
-//! Meeting and losing a condition (jig/docs/design/domain/tasks/deferrals.md, 3–5).
+//! Meeting and losing a condition.
 use super::*;
 use crate::questions::pace::{PACE, TICK, paced_reminder, wait_for_pace};
 

@@ -1,4 +1,4 @@
-//! Owned representation bounds, independent of admission judgments (jig/docs/design/domain/engine/restart.md).
+//! Owned representation bounds, independent of admission judgments.
 use crate::{DeploymentIntent, Identity, Key, Limits, Outcome, PartyIntent, Refusal, RestoreBound, RestoreCause};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{Amending, Batch, NotePlace, Op, Proposed};

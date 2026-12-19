@@ -1,4 +1,4 @@
-//! The clients child and secret-free root handoffs (protocol/client/README.md, 2 and protocol/client/sign-in.md; service.md, 3).
+//! The clients child and secret-free root handoffs.
 use crate::{Seeds, family};
 use alloc::boxed::Box;
 use jig_client_test_protocol_wire::VERSION;
@@ -97,7 +97,7 @@ pub(super) fn to_root(request: kit::Request) -> Routed {
         kit::Request::Secrets(value) => Routed::Secrets(value),
         kit::Request::Transport(message) => Routed::Transport(message),
         kit::Request::Link { secret } => Routed::Link(secret),
-        // The reference service keeps no local link (protocol/service.md, 7).
+        // The reference service keeps no local link.
         kit::Request::StreamFailed { .. }
         | kit::Request::WatchFailed { .. }
         | kit::Request::LocalLink { .. }

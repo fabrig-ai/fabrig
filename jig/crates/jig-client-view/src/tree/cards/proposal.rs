@@ -1,4 +1,4 @@
-//! Proposal action, funding and history in words (client/domain/objects.md, section 4).
+//! Proposal action, funding and history in words.
 use crate::JigBindings;
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;

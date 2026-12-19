@@ -1,4 +1,4 @@
-//! Level-triggered watches over native HTTP (jig/docs/design/client/domain/contract/watches.md, 1.2).
+//! Level-triggered watches over native HTTP.
 use jig_client::{Answered, Ask, Asker, Handle, Key, Latest, Link, Outcome, Readable, State, Watchable, contract as c};
 use jig_client_protocol_world::{client::Story, fixtures};
 use jig_domain_core::{MadePart, PartFailure, PartsAsk};

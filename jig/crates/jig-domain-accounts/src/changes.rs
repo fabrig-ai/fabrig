@@ -1,4 +1,4 @@
-//! Holder-owned account changes (accounts.md, section 5).
+//! Holder-owned account changes.
 use crate::{Answer, Bound, Change, Domain, Holder, Key, Kind, Limits, Refusal, Request, Signing, USES, Use};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Map, Queue, Token};
@@ -16,8 +16,7 @@ pub(crate) struct Removing {
     pub(crate) failed_hosts: Map<crate::Worker, crate::ProgramFailure>,
 }
 
-/// A deleted project's explicit use leaves shared lists in order
-/// (jig/docs/design/domain/accounts-uses.md, 1.2; jig/docs/design/domain/accounts-uses.md, 1.2).
+/// A deleted project's explicit use leaves shared lists in order.
 /// A sole use stays: its number is never reused, and an empty list would cover every payer.
 pub(crate) fn forget_project(domain: &mut Domain, project: u32, out: &mut Queue<Request>) {
     let payer = Use::Project(project);
@@ -430,7 +429,7 @@ pub(crate) fn refuse(request: Token, refusal: Refusal, out: &mut Queue<Request>)
     out.push(Request::Answer { request, answer: Answer::Refused { refusal } });
 }
 
-/// Facts go in the decision that erases their account (domain/accounts-lists.md, 1).
+/// Facts go in the decision that erases their account.
 fn erase_facts(domain: &mut Domain, account: u32, out: &mut Queue<Request>) {
     drop(domain.rates.remove(&account));
     if domain.said.remove(&account).is_some() {

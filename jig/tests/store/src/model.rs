@@ -1,4 +1,4 @@
-//! Independent whole-commit prefixes (protocol/store/testing.md, 1).
+//! Independent whole-commit prefixes.
 use jig_domain_core as core;
 use jig_domain_core_vocabulary::{OutputBegin, OutputEnd, OutputPart, OutputRecord};
 use jig_protocol_store::{OutputProcess, Write};
@@ -139,7 +139,7 @@ impl Model {
         self.acknowledged = number;
     }
 
-    /// An upgrading open's commits are the store's own (protocol/store/opening.md 2): the
+    /// An upgrading open's commits are the store's own: the
     /// acknowledged prefix moves to its last as the root wrote it, and the
     /// fixtures' model, not this one, checks the records' bytes.
     pub fn upgraded(&mut self, last: u64) {

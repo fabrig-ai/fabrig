@@ -1,4 +1,4 @@
-//! Public admission and the journal callback (jig/docs/design/domain/root.md, 3 and 10).
+//! Public admission and the journal callback.
 
 #![expect(
     clippy::disallowed_macros,

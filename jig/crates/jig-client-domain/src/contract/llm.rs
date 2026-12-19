@@ -1,5 +1,5 @@
-//! A task's LLM choice and the models a party may choose, named as configuration names them
-//! (client/domain/contract/requests.md, 2, and client/domain/contract/documents.md, 1; domain/tasks/README.md, 3). The engine maps the names.
+//! A task's LLM choice and the models a party may choose, named as configuration names them.
+//! The engine maps the names.
 use super::Text;
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -10,20 +10,18 @@ pub struct ModelEffort {
     pub model: Text,
     /// One of the efforts the model declares; `None` is its LLM provider's default.
     pub effort: Option<Text>,
-    /// By name, `standard`, or `None` (domain/tasks/README.md, 3).
+    /// By name, `standard`, or `None`.
     pub speed: Option<Text>,
 }
 
-/// The choice for runs after the first activation
-/// (jig/docs/design/client/domain/contract/documents.md, 1).
+/// The choice for runs after the first activation.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LlmLater {
     pub main: Option<ModelEffort>,
     /// `None` leaves this member to the charter; an empty list names none.
     pub subagents: Option<List<ModelEffort>>,
 }
-/// What an agent task's runs' LLMs are: its main model and those its sub-agents may use
-/// (jig/docs/design/client/domain/contract/documents.md, 1).
+/// What an agent task's runs' LLMs are: its main model and those its sub-agents may use.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LlmChoice {
     /// Creator preference, separate from the task's last successfully claimed account.
@@ -34,8 +32,7 @@ pub struct LlmChoice {
     pub later: Option<LlmLater>,
 }
 
-/// Which shown members of the task's resolved LLM choice came from its charter
-/// (jig/docs/design/client/domain/contract/documents.md, 1).
+/// Which shown members of the task's resolved LLM choice came from its charter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[expect(clippy::struct_excessive_bools, reason = "each shown LLM member has independent charter provenance")]
 pub struct CharterGave {
@@ -72,14 +69,14 @@ pub struct MeModel {
     /// Accounts that can run it, in selection order.
     pub accounts: List<u32>,
     pub picker: bool,
-    /// The faster speeds it is served at, in the model's order (settings-catalogue.md, 1).
+    /// The faster speeds it is served at, in the model's order.
     pub speeds: List<super::SettingSpeed>,
     /// Its default speed by name; `None` for the provider's standard.
     pub speed: Option<Text>,
 }
 
 /// Amounts per `unit` tokens in the deployment's spend unit. Without a separate cache-write
-/// price, cache writes are priced at input (client/domain/contract/documents.md, 1).
+/// price, cache writes are priced at input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ModelPrices {
     pub input: u64,
@@ -89,7 +86,7 @@ pub struct ModelPrices {
     pub unit: u32,
 }
 
-/// Why a named model was refused (domain/tasks/README.md, 4 and domain/tasks/changes.md).
+/// Why a named model was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LlmWhy {
     /// The model is not configured.
@@ -108,7 +105,7 @@ pub enum LlmWhy {
     Speed,
 }
 
-/// Why an explicit account cannot fund the prospective task (domain/accounts-uses.md, 1.3).
+/// Why an explicit account cannot fund the prospective task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AccountWhy {
     Unknown,
@@ -126,7 +123,7 @@ pub enum TaskRunWait {
     Refused(TaskWaitRefused),
     Worker { worker: u32, until: skein_lib::Wall },
 }
-/// The engine's current refusal explanation (client/domain/contract/documents.md, 1).
+/// The engine's current refusal explanation.
 /// Hello is an observed volatile fleet fact, kept only in the current document.
 /// It does not change task phase.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

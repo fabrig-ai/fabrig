@@ -1,4 +1,4 @@
-//! Wire projections of history rows facts (client/domain/testing.md, 4).
+//! Wire projections of history rows facts.
 use super::super::{c, w};
 use super::{wire_attempt_line, wire_history_line, wire_hold_line};
 pub(in crate::codec) fn wire_history_row(

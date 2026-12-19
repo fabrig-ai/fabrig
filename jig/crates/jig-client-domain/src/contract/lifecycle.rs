@@ -1,4 +1,4 @@
-//! Attempts and held phases (client/domain/contract/reads.md, 1).
+//! Attempts and held phases.
 use super::{ChipEnding, HoldCategory, Part, PriorPhase, RunEnd};
 use alloc::boxed::Box;
 use skein_lib::Wall;

@@ -1,4 +1,4 @@
-//! Field-for-field document values (client/domain/contract/documents.md and client/domain/contract/reads.md, 1, and client/domain/contract/watches.md, 1).
+//! Field-for-field document values.
 use super::{Limits, List, Wall, application_part_piece, c, object_key_fields, text, too_large, w};
 use crate::generated::client;
 

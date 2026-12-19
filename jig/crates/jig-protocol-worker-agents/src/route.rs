@@ -1,4 +1,4 @@
-//! Smith payloads are translated in the worker layer (jig/docs/design/protocol/channel/owners.md, 1.1 and 1.4).
+//! Smith payloads are translated in the worker layer.
 use crate::generated::channel;
 use alloc::boxed::Box;
 use jig_domain_host as hub;
@@ -9,7 +9,7 @@ use smith_host_domain as smith;
 use smith_host_protocol::Limits;
 use smith_protocol_channel::Endpoints;
 
-/// What a settled delivery's evidence is (jig/docs/design/protocol/channel/owners.md, 1.2).
+/// What a settled delivery's evidence is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Evidence {
     /// The bytes are a receipt's or a refusal's words, as they stand.
@@ -438,7 +438,7 @@ fn exited(exit: Option<skein_io::kernel::Exit>) -> Option<smith::Exit> {
     }
 }
 
-/// Translate a settled agent list answer without exposing its credential (protocol/channel/records.md, 1).
+/// Translate a settled agent list answer without exposing its credential.
 #[must_use]
 pub fn list_outcome(outcome: smith::ListOutcome) -> jig_domain_link::ListOutcome {
     use jig_domain_link::{ListFailure, ListOutcome, ListedModel};

@@ -1,4 +1,4 @@
-//! A rehearsal stays runnable across job commits and KV snapshots (protocol/store/jobs.md, 2–3).
+//! A rehearsal stays runnable across job commits and KV snapshots.
 use super::*;
 use crate::{Job, JobAnswer, JobWrite, KeyRange, Keys, Owner, OwnerSet, OwnerSets, Write};
 use jig_domain_core_vocabulary as core;

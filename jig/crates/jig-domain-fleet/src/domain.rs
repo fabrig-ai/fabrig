@@ -26,7 +26,7 @@ pub struct Domain {
     pub(crate) channels: Slab<Channel>,
     pub(crate) needs: crate::Needs,
     pub(crate) needs_restored: bool,
-    /// One per channel, in hello order; the root bounds channels (domain/engine/fleet.md).
+    /// One per channel, in hello order; the root bounds channels.
     pub(crate) held_hellos: Queue<channel::HeldHello>,
     pub(crate) own_position: Option<u32>,
     /// Latest actual refusals, independent of history and cleared only by same-kind admission.
@@ -120,7 +120,7 @@ impl Domain {
         None
     }
 
-    /// The document's pause is taking when this worker is not linked (workers.md, 6).
+    /// The document's pause is taking when this worker is not linked.
     #[must_use]
     pub fn worker_pause(&self, worker: u32) -> jig_domain_link::PauseState {
         match self.worker_channel(worker) {
@@ -131,7 +131,7 @@ impl Domain {
         }
     }
 
-    /// Link observations survive channel retirement, not an engine restart (workers.md, 6).
+    /// Link observations survive channel retirement, not an engine restart.
     #[must_use]
     pub fn worker_link(&self, name: &[u8]) -> (bool, Option<skein_lib::Wall>) {
         for position in 0..self.worker_names.len() {
@@ -253,7 +253,7 @@ impl Domain {
     }
 
     /// Read-only bounded placement over this run's requirements, preserving affinity.
-    /// `worker`, when present, restricts it to that worker's position (executors.md, 6.4).
+    /// `worker`, when present, restricts it to that worker's position.
     #[must_use]
     pub fn probe(
         &self,
@@ -274,7 +274,7 @@ impl Domain {
     }
 
     /// The first host's refusal when no eligible host taking work covers the task.
-    /// `worker` limits the check to that position (jig/docs/design/domain/engine/fleet.md, 2).
+    /// `worker` limits the check to that position.
     #[must_use]
     pub fn job_refusal(
         &self,
@@ -286,7 +286,7 @@ impl Domain {
     }
 
     /// Latest observed refusal of an allowed kind, while no admitted, connected,
-    /// non-draining host of any allowed kind exists (domain/engine/fleet.md).
+    /// non-draining host of any allowed kind exists.
     /// Slot use and model eligibility do not affect suppression. Engine wins equal
     /// wall times. These two inline facts live only until same-kind admission or restart.
     #[must_use]
@@ -317,7 +317,7 @@ impl Domain {
         latest
     }
 
-    /// Bounds keeping every admitted allowed host from this version (domain/engine/fleet.md).
+    /// Bounds keeping every admitted allowed host from this version.
     #[must_use]
     pub fn bounds_refusal(&self, version: crate::Version, kinds: crate::Kinds) -> Option<crate::BoundsRefusal> {
         let mut workers = None;
@@ -461,7 +461,7 @@ impl Domain {
     }
 
     /// The reply bound the hello of the host in contact holding this live
-    /// claim named (jig/docs/design/domain/engine/fleet.md): `None` where
+    /// claim named: `None` where
     /// it named none, or the claim is adrift, waiting, a job's or not the live one.
     #[must_use]
     pub fn reply_bound(&self, run: Token, attempt: Token) -> Option<u32> {

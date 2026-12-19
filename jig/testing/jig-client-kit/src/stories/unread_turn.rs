@@ -1,4 +1,4 @@
-//! One malformed archive among committed turns (client/domain/testing.md, 4).
+//! One malformed archive among committed turns.
 use super::{chat_ready, text};
 use crate::{Scripted, Test, World, test::list};
 use jig_client_domain::contract::*;

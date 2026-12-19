@@ -148,7 +148,7 @@ fn messages_to(driver: &Driver, run: &engine::Assignment) -> Vec<(u64, Box<[u8]>
             | host::LinkDown::ModelGiven { .. }
             | host::LinkDown::TurnKept { .. }
             | host::LinkDown::Acknowledge { .. }
-            // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
+            // Paused over the link.
             | host::LinkDown::Pause { .. }
             | host::LinkDown::Cancel { .. }
             | host::LinkDown::AssignJob { .. }
@@ -2007,7 +2007,7 @@ fn a_person_deletes_a_note_only_in_its_authorized_scope_and_after_commit() {
 }
 
 // A call past the named-answer room is answered busy by the hub's relay, as
-// the root's hub calls are (jig's `domain/hosts/hub.md`, 4).
+// the root's hub calls are.
 #[test]
 fn a_pending_note_reserves_its_named_answer_until_the_store_returns() {
     let mut bound = limits();
@@ -2032,8 +2032,7 @@ fn a_pending_note_reserves_its_named_answer_until_the_store_returns() {
     let unavailable = engine::Call { completion: 1, position: 3121, tool: engine::Tool::Unavailable };
     driver.call(Token::new(7), assignment.task, assignment.attempt, 3121, unavailable);
     driver.settle();
-    // A call waiting for a call record is answered busy, to ask again
-    // (jig's `domain/engine/decisions.md`, 1.1).
+    // A call waiting for a call record is answered busy, to ask again.
     assert!(downs(&driver).into_iter().any(|down| matches!(down,
         host::LinkDown::Relayed { call, answer: host::Relayed::Busy, .. } if call.as_ref() == 3121_u64.to_be_bytes()
     )));
@@ -2110,7 +2109,7 @@ fn proposal_waits_at(driver: &Driver, task: u64, holder: tasks::ProposalHolder) 
 /// A run's amendment of a delegate's words or authority, with its reason.
 
 // A pending proposal is a virtual inbox entry that reaches the live run as
-// the hub's message, named by its proposal (jig's `domain/hosts/README.md`, 2).
+// the hub's message, named by its proposal.
 #[test]
 fn a_proposal_reaches_its_covering_task_and_is_accepted() {
     let (mut driver, parent) = batch_fixture_with(3, 2);
@@ -2379,8 +2378,7 @@ fn a_recurring_procedure_uses_the_root_period_route() {
     authority.delegation.tasks = 2;
     authority.delegation.depth = 1;
     authority.budget.spend = 30;
-    // The deployment's one model, which the template's members take
-    // (jig's domain/authority.md, section 5).
+    // The deployment's one model, which the template's members take.
     authority.models = tasks::Models::Named(1);
     driver.send(engine::Event::Party(engine::PartyInput::StartRecurring {
         project: 1,
@@ -3249,7 +3247,7 @@ fn a_call_asked_twice_across_a_restart_is_decided_once() {
         Some(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Call(record)))) if record.part == jig_domain_core::CallPart::Unavailable
     ));
     // A call is the hub's relay now: its decision and its settled answer
-    // each take a call number (D15; jig's `domain/hosts/hub.md`, 4).
+    // each take a call number (D15).
     assert_eq!(driver.store.header().calls, 2);
     assert_eq!(driver.answered(71), Some(&engine::CallAnswer::Unavailable));
     assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
@@ -3298,8 +3296,7 @@ fn a_lost_attempt_is_told_of_the_calls_committed_after_its_last_turn() {
 }
 
 // The backlog watermark hands the call back to the world instead of answering
-// it busy; the world offers it again after progress (D6; jig's
-// `domain/root.md`, 3).
+// it busy; the world offers it again after progress (D6).
 #[test]
 fn calls_under_backpressure_are_handed_back_and_decided_once_on_retry() {
     let (mut driver, assignment) = running_fixture();
@@ -3722,7 +3719,7 @@ fn restored_waiting_keeps_its_committed_holder_despite_current_membership() {
     let mut changed = held_driver(store);
     changed.settle();
     assert!(!changed.stopped);
-    // A restart preserves the committed holder, entry and routing time (jig's domain/tasks/README.md, 7).
+    // A restart preserves the committed holder, entry and routing time.
     let original = held_waiting_store();
     for (key, row) in &original.rows {
         if let Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(_))) = row {
@@ -3836,7 +3833,7 @@ fn coalesced_history_waiters_survive_simultaneous_io_completion_under_full_journ
     driver.fill_to_watermark();
     driver.advance(false);
     driver.advance(false);
-    // Store answers are always taken (D6; jig's `domain/root.md`, 3).
+    // Store answers are always taken (D6).
     assert!(!driver.events.iter().any(|event| matches!(event, engine::Event::Store(_))), "both loads were taken");
     assert!(!driver.root.quiescent());
     assert!(
@@ -4210,7 +4207,7 @@ fn held_cohort() -> (Driver, [u64; 2], [u64; 2], Vec<tasks::TaskRecord>) {
 }
 
 // The backlog watermark hands the ask back to the world, saving no keyed answer
-// (D6; jig's `domain/root.md`, 3); the world offers it again after progress.
+// (D6); the world offers it again after progress.
 // Rerouting keeps each hold's revision, so a roster change cannot exhaust
 // one: that overflow case goes with the mechanism.
 #[test]

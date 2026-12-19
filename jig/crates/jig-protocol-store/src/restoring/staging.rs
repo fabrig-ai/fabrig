@@ -1,4 +1,4 @@
-//! A record-driven generation and transcript tree, never writing live files (restoring.md, 4.4–4.5).
+//! A record-driven generation and transcript tree, never writing live files.
 use super::{join, roll::STAGED};
 use crate::{
     Arrived, Root,

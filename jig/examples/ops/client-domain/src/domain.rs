@@ -85,7 +85,7 @@ pub fn fire(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 }
 
 /// `child_records_dispatched`: child records, facts and shows precede transport,
-/// preserving each partition's order (jig/docs/design/client/domain/root.md, 3).
+/// preserving each partition's order.
 fn children_first(out: &mut Queue<Request>) {
     let mut client = Queue::uncapped();
     for _ in 0..out.len() {
@@ -106,7 +106,7 @@ fn children_first(out: &mut Queue<Request>) {
         out.push(request);
     }
 }
-/// Settle once after routing the iteration (jig/docs/design/client/domain/root.md, 3).
+/// Settle once after routing the iteration.
 pub fn settle(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut client = Queue::uncapped();
     root.client.settle(env.now, env.wall, &mut client);

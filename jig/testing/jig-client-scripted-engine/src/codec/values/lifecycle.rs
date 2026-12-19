@@ -1,4 +1,4 @@
-//! Wire projections of attempts and holds (client/domain/testing.md, 4).
+//! Wire projections of attempts and holds.
 use super::super::{c, facts, w};
 use super::{wire_hold_category, wire_part, wire_prior_phase, wire_run_end};
 pub(in crate::codec) fn wire_attempt_line(value: &c::AttemptLine) -> w::AttemptLine {

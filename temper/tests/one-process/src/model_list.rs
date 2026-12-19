@@ -1,5 +1,4 @@
-//! A list through the real worker and hosted agent, without run accounting
-//! (jig/docs/design/domain/engine/settings-catalogue.md, 2).
+//! A list through the real worker and hosted agent, without run accounting.
 use crate::{
     referee::{Store, client::Received},
     world::{HarnessProcess, Proc},

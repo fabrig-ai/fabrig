@@ -1,4 +1,4 @@
-//! Whole, versioned records at both ends of the family wire (protocol/client/README.md, 8).
+//! Whole, versioned records at both ends of the family wire.
 use crate::v1::{self as w, Record};
 use alloc::boxed::Box;
 use skein_lib::Reader;

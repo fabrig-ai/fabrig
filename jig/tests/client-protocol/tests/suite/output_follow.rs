@@ -1,4 +1,4 @@
-//! Following committed process output (jig/docs/design/client/domain/contract/output.md, 4–5).
+//! Following committed process output.
 use jig_client::{Asker, Handle, Latest, Link, Readable, Readout, State, Watchable, contract as c};
 use jig_client_protocol_world::{
     client::{Job, Story},

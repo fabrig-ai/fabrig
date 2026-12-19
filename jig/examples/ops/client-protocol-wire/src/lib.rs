@@ -1,4 +1,4 @@
-//! Ops' family records, shared by its client and engine (examples.md, 8).
+//! Ops' family records, shared by its client and engine.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

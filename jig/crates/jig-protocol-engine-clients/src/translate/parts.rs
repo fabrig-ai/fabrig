@@ -1,4 +1,4 @@
-//! Query parts are checked at admission and restored in place on every row (client/domain/contract/parts.md, 2–3).
+//! Query parts are checked at admission and restored in place on every row.
 use super::w;
 use crate::generated::client as mapped;
 use jig_domain_core_vocabulary::{documents as d, reads};

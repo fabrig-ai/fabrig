@@ -1,5 +1,4 @@
-//! The set enters whole and is kept by the project and its live agents
-//! (jig/docs/design/domain/engine/project-charters.md, 2–4 and 6).
+//! The set enters whole and is kept by the project and its live agents.
 use super::*;
 use crate::engine::application;
 use crate::engine::{Peer, Request};

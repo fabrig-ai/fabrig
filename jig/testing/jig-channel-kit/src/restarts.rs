@@ -1,5 +1,4 @@
 //! Real agent restarts at the answer, check and command boundaries.
-//! Contract: protocol/channel/records.md, 5.
 use crate::{
     fixtures,
     processes::Proc,

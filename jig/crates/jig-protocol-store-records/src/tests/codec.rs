@@ -1,4 +1,4 @@
-//! The notes family's translation both ways (protocol/store/records.md 1).
+//! The notes family's translation both ways.
 use super::fixtures;
 use crate::codec::{accounts, component, notes};
 use crate::tasks_v13::Record;
@@ -1676,7 +1676,7 @@ fn retained_people_answers_keep_dependency_refusal_facts() {
 fn a_stored_project_name_is_bounded_and_utf8() {
     use crate::people_v17 as wire;
     use skein_lib::{Reader, Writer};
-    // protocol/store/keys.md, 1.4: the name is UTF-8 text, at most 64 bytes.
+    // The name is UTF-8 text, at most 64 bytes.
     const NAME_BOUND: usize = 64;
     let limits = people_limits();
     let at = "a".repeat(NAME_BOUND);
@@ -1910,7 +1910,7 @@ fn a_nothing_awaited_notice_survives_storage_with_small_caller_limits() {
     assert_eq!(crate::codec::tasks::decode(&bytes, &limits, &[]), Ok(row));
 }
 
-/// Application job values survive total store translations (jig/docs/design/protocol/store/records.md, 1).
+/// Application job values survive total store translations.
 #[test]
 fn job_values_round_trip_with_opaque_bytes_and_deadlines() {
     use crate::codec::tasks::{activity, phase, value as translate};
@@ -1954,7 +1954,7 @@ fn job_values_round_trip_with_opaque_bytes_and_deadlines() {
     assert_eq!(activity::read_message_kind(encoded, &limits), Ok(job));
 }
 
-/// The worker setting number is part of the stored job spec (jig/docs/design/protocol/store/job-specs.md, 2).
+/// The worker setting number is part of the stored job spec.
 #[test]
 fn job_specs_round_trip_with_and_without_a_worker() {
     use crate::codec::tasks::value as translate;
@@ -1974,7 +1974,7 @@ fn job_specs_round_trip_with_and_without_a_worker() {
     }
 }
 
-/// The preceding layout supplies no worker (jig/docs/design/protocol/store/job-specs.md, 2).
+/// The preceding layout supplies no worker.
 #[test]
 fn a_job_spec_at_the_previous_layout_defaults_to_any_host() {
     use crate::{codec::tasks::value as translate, tasks_v13 as wire};
@@ -2009,7 +2009,7 @@ fn a_job_spec_at_the_previous_layout_defaults_to_any_host() {
     assert_eq!(translate::read_spec(restored, &limits), Ok(spec));
 }
 
-/// The spec's application bytes obey their own bound (jig/docs/design/protocol/store/records.md, 1).
+/// The spec's application bytes obey their own bound.
 #[test]
 fn job_spec_bytes_one_past_the_bound_are_refused() {
     use crate::{codec::tasks::value as translate, tasks_v13 as w};
@@ -2031,7 +2031,7 @@ fn job_spec_bytes_one_past_the_bound_are_refused() {
     );
 }
 
-/// People's delegations retain job kinds (jig/docs/design/protocol/store/records.md, 1).
+/// People's delegations retain job kinds.
 #[test]
 fn job_delegation_kinds_round_trip_in_people() {
     let mut policy = fixtures::people_policy();
@@ -2112,7 +2112,7 @@ fn a_visibility_set_outcome_round_trips_as_kept() {
     }
 }
 
-/// The three choices bound later sub-agents by MODELS (jig/docs/design/protocol/store/records.md).
+/// The three choices bound later sub-agents by MODELS.
 fn later_subagents_obey_the_models_bound_in_every_family() {
     use skein_lib::{Reader, Writer};
     // ModelEffort is one model byte and absent-effort and absent-speed tags; a list adds a u32 count.

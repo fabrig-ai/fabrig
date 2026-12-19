@@ -1,4 +1,4 @@
-//! Public component stories (jig/docs/design/protocol/client/public-reads.md).
+//! Public component stories.
 use jig_client_protocol_wire::Record as _;
 use jig_client_protocol_wire::{self as wire, public_v1 as w};
 use jig_domain_core as core;

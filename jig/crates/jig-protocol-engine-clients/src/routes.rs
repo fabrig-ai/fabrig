@@ -1,4 +1,4 @@
-//! Method and route dispatch (protocol/client/wire.md, section 2).
+//! Method and route dispatch.
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;

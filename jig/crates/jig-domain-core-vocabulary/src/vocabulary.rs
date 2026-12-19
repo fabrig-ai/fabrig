@@ -1,4 +1,4 @@
-//! The core's vocabulary toward its root (`domain/engine/vocabulary.md`, section 1).
+//! The core's vocabulary toward its root.
 
 pub use crate::engine::store::Write;
 pub use jig_domain_contract::ops::Carried;
@@ -41,8 +41,7 @@ pub struct Assignment {
     pub grants: Box<[jig_domain_link::Grant]>,
 }
 
-/// A run claimed with all its workspace parts, before the root takes them
-/// (`domain/engine/preparation.md`, 5).
+/// A run claimed with all its workspace parts, before the root takes them.
 #[derive(Hash, Debug)]
 pub struct Claimed {
     pub task: u64,
@@ -77,7 +76,7 @@ pub enum ClaimedRun {
     },
 }
 
-/// Why an unkeyed watch was not admitted (`client/domain/contract/watches.md`, 1.2).
+/// Why an unkeyed watch was not admitted.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum WatchRefusal {
     /// Its sign-in is absent or expired.
@@ -102,7 +101,7 @@ pub struct Limits {
     pub settings: crate::settings::Limits,
     /// Configured templates and overrides per project policy.
     pub templates: u32,
-    /// Store map bytes at or above which new party work is refused (protocol/store/growth.md, 1.2).
+    /// Store map bytes at or above which new party work is refused.
     pub fill_mark: u64,
     /// Number of numbered connectors retained by the core.
     pub connectors: u32,
@@ -146,7 +145,7 @@ pub struct Limits {
     pub views: views::Limits,
 }
 
-/// Ended work's horizons (jig/docs/design/protocol/store/retention.md, 2).
+/// Ended work's horizons.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct RetentionLimits {
     pub turns: skein_lib::Duration,
@@ -154,7 +153,7 @@ pub struct RetentionLimits {
     pub summaries: skein_lib::Duration,
 }
 
-/// Public index bounds (jig/docs/design/domain/people/public-reading.md, 9).
+/// Public index bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PublicIndexLimits {
     pub goals: u16,
@@ -177,11 +176,11 @@ pub struct CoreBriefBudgets {
     pub plan: u32,
     /// Maximum note index text in one brief.
     pub notes: u32,
-    /// Whole preferences of the run's requester (domain/engine/briefs.md, 2.1).
+    /// Whole preferences of the run's requester.
     pub preferences: u32,
-    /// A standing task's Now body (domain/tasks/standing.md, 6).
+    /// A standing task's Now body.
     pub now: u32,
-    /// A task's connector holdings (domain/engine/briefs.md, 1.5).
+    /// A task's connector holdings.
     pub holdings: u32,
 }
 
@@ -293,7 +292,7 @@ pub enum Timer {
     WaitBounds,
     /// Task deadlines and standing work.
     Tasks,
-    /// Missing batch reports reach their bound (domain/tasks/holds.md, 2).
+    /// Missing batch reports reach their bound.
     Resources,
     /// Host, call and attempt deadlines.
     Fleet,
@@ -301,7 +300,7 @@ pub enum Timer {
     Brief,
     /// Account refresh or retry.
     Account,
-    /// Ended work's serialized retention pass (protocol/store/retention.md, 5).
+    /// Ended work's serialized retention pass.
     Retention,
     /// Effect answers whose absolute wall deadline has passed.
     Answers,

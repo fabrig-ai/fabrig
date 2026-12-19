@@ -1,5 +1,5 @@
 //! Limit validity and per-value policy and settings carriers for the core
-//! (`domain/engine/decisions.md`, section 1.6, and `domain/engine/briefs.md`, section 2, and `domain/engine/settings.md`, section 9; programming-model.md, 6.3).
+//! (programming-model.md, 6.3).
 
 use alloc::boxed::Box;
 use core::mem::size_of;
@@ -16,16 +16,15 @@ use skein_lib::{List, length::len_u64};
 
 use crate::Limits;
 
-/// Maximum bytes in a charter document's path (domain/engine/settings.md, 9).
+/// Maximum bytes in a charter document's path.
 pub const DOCUMENT_PATH_BYTES: u32 = 256;
-/// Maximum bytes in a charter document's heading (domain/engine/settings.md, 9).
+/// Maximum bytes in a charter document's heading.
 pub const DOCUMENT_HEADING_BYTES: u32 = 80;
-/// The most sections the core plans of its own (domain/engine/briefs.md, section 1, and domain/engine/settings.md, section 9).
+/// The most sections the core plans of its own.
 pub const CORE_SECTIONS: u32 = 8;
 pub use jig_domain_contract::parts::DOCUMENT_PRIORITY;
 
-/// Whether a brief's sections hold the core's own most and a charter's documents
-/// (domain/engine/settings.md, 9).
+/// Whether a brief's sections hold the core's own most and a charter's documents.
 #[must_use]
 pub fn brief_holds_documents(sections: u32, charter_documents: u32) -> bool {
     match CORE_SECTIONS.checked_add(charter_documents) {
@@ -36,7 +35,7 @@ pub fn brief_holds_documents(sections: u32, charter_documents: u32) -> bool {
 
 /// The bytes a charter owns beyond its struct: its policy's, as `policy_owned_bytes`,
 /// its parts' as `parts_owned_bytes`, and its documents' structs, name segments, paths
-/// and headings (jig/docs/design/domain/tasks/messages.md, 6; domain/engine/settings.md, 9).
+/// and headings.
 #[must_use]
 pub fn charter_owned_bytes(charter: &crate::Charter) -> Option<u64> {
     let mut bytes = policy_owned_bytes(&charter.policy)?
@@ -56,7 +55,7 @@ pub fn charter_owned_bytes(charter: &crate::Charter) -> Option<u64> {
     Some(bytes)
 }
 
-/// Deep owned allocations of an overlay, excluding its struct (domain/engine/overlays.md, 7).
+/// Deep owned allocations of an overlay, excluding its struct.
 #[must_use]
 pub fn overlay_owned_bytes(overlay: &crate::settings::Overlay) -> Option<u64> {
     let mut bytes = len_u64(overlay.instructions.len()).checked_add(parts_owned_bytes(&overlay.parts)?)?;
@@ -126,14 +125,14 @@ const _: () = assert!(
 
 /// The bytes a run's policy from `policy`, a charter's, owns whatever its task's LLM choice: its
 /// models, and its largest once more for a main model its sub-agents name again, each with its
-/// longest declared effort chosen (domain/engine/executors.md, 1).
+/// longest declared effort chosen.
 #[must_use]
 pub fn policy_owned_bytes(policy: &crate::RunPolicy) -> Option<u64> {
     PolicyBytes::policy(policy)?.total()
 }
 
 /// Count every list of the stored policy, including room for the run's main
-/// model when its sub-agents name it again (domain/engine/settings-catalogue.md, 1).
+/// model when its sub-agents name it again.
 #[derive(Clone, Copy)]
 pub(crate) struct PolicyBytes {
     bytes: u64,
@@ -200,7 +199,7 @@ impl PolicyBytes {
     }
 }
 
-/// Stored overlay policy and parts, bounded as a charter's (domain/engine/overlays.md, 7).
+/// Stored overlay policy and parts, bounded as a charter's.
 #[must_use]
 pub fn overlay_policy_bytes(overlay: &crate::settings::Overlay) -> Option<u64> {
     let mut size = PolicyBytes::new(&overlay.instructions)?;

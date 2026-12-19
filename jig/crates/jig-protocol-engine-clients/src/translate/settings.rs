@@ -1,4 +1,4 @@
-//! Settings' whole values and bounded history on the client wire (client/domain/contract/reads.md, 1).
+//! Settings' whole values and bounded history on the client wire.
 use super::{me, objects, owner, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

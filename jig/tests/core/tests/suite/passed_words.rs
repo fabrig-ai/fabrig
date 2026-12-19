@@ -1,5 +1,4 @@
-//! Run calls feed the person's inbox through the holding task, not a seeded word
-//! (`jig/docs/design/domain/tasks/messages.md`, 5; `jig/docs/design/domain/people/README.md`, 5).
+//! Run calls feed the person's inbox through the holding task, not a seeded word.
 use crate::parties::{
     delegation::{A, G, answer_gathering_question, deployment_gathering, question_world},
     words::{count, done, read_words, seen},

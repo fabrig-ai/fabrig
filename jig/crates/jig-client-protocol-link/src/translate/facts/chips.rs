@@ -1,4 +1,4 @@
-//! Field-for-field client contract translation (protocol/client/wire.md, 1, and protocol/client/README.md, 3).
+//! Field-for-field client contract translation.
 use super::parties::{actor, decision};
 use super::parts::resource_line_piece;
 use super::{

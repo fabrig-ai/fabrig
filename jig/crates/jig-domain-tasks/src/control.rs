@@ -1,4 +1,4 @@
-//! Root-authorized changes to live tasks (domain/tasks/lifecycle-holds.md, section 1 and domain/tasks/changes.md).
+//! Root-authorized changes to live tasks.
 //! The child keeps only current state; root owns durable call decisions and
 //! commits every emitted save before any worker sees a control outcome.
 use crate::compound::Staged;
@@ -129,7 +129,7 @@ fn settings(task: &crate::TaskRecord) -> Settings {
     }
 }
 
-/// Attempt and hold history (domain/tasks/lifecycle.md, 12.1 and 12.2).
+/// Attempt and hold history.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AttemptRow {
     pub task: u64,
@@ -157,7 +157,7 @@ pub const BUILD_BYTES: usize = 64;
 pub const GUIDE_TEXT_BYTES: usize = 256;
 pub const GUIDES: u32 = 64;
 
-/// A guide read from a run's workspace (domain/tasks/lifecycle.md, 12.1).
+/// A guide read from a run's workspace.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Guide {
     pub workspace: Box<str>,
@@ -168,7 +168,7 @@ pub struct Guide {
     pub whole: bool,
 }
 
-/// What a run was told from (domain/tasks/lifecycle.md, 12.1).
+/// What a run was told from.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RunSources {
     pub build: Box<str>,
@@ -437,7 +437,7 @@ pub(crate) fn force_result(domain: &mut Domain, env: &Env<Limits>, plan: ForceRe
     unreachable!("force result checked against the current inbox");
 }
 
-/// Check the whole dependency list at every mutable phase (domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md).
+/// Check the whole dependency list at every mutable phase.
 pub(crate) fn check_amend(
     domain: &Domain,
     staged: &Staged,
@@ -555,8 +555,7 @@ struct Reaching {
     dependency: u64,
 }
 
-/// Live reach stays as for a batch; ended reach follows stored requesters
-/// (`domain/tasks/changes.md`).
+/// Live reach stays as for a batch; ended reach follows stored requesters.
 fn dependency_reached(
     domain: &Domain,
     staged: &Staged,
@@ -950,7 +949,7 @@ fn drops_failed_dependencies(domain: &Domain, before: &[u64], amendment: &Amendm
 }
 
 /// A new choice is checked as a batch's is, against the task's resulting authority; a kept one
-/// again when the amendment changes the authority's models (domain/tasks/changes.md). It is for
+/// again when the amendment changes the authority's models. It is for
 /// the next run: the run in flight keeps its own models.
 fn check_llm(
     domain: &Domain,
@@ -1234,7 +1233,7 @@ pub(crate) fn allowed(domain: &Domain, number: u64, by: Party, bound: u32) -> bo
 
 impl Domain {
     /// For an admitted task control target, the gathering whose authority and funds
-    /// a widening through it uses (jig/docs/design/domain/tasks/gatherings.md, 6).
+    /// a widening through it uses.
     #[must_use]
     pub fn amendment_gathering(&self, task: u64, by: u64) -> Option<&crate::TaskRecord> {
         let gathering = crate::gathering::requester(self, task)?;
@@ -1282,8 +1281,7 @@ fn control_entrance(
     Ok(to)
 }
 
-// A connector can lift an unavailable resource account, but not a placed hold
-// (`jig/docs/design/domain/tasks/changes.md`, *Who may*).
+// A connector can lift an unavailable resource account, but not a placed hold.
 fn connector_resource_hold(task: &crate::TaskRecord) -> bool {
     if task.placed.is_some() {
         return false;
@@ -1296,7 +1294,7 @@ fn connector_resource_hold(task: &crate::TaskRecord) -> bool {
     false
 }
 
-// A procedure's own hold, which its connector may find gone (jig/docs/design/domain/tasks/changes.md).
+// A procedure's own hold, which its connector may find gone.
 fn own_hold(task: &crate::TaskRecord) -> bool {
     match task.executor() {
         crate::Executor::Procedure { .. } => {}
@@ -1711,8 +1709,7 @@ pub(crate) fn returned_phase(
 }
 
 /// Judge ended prerequisites in list order. A task may settle failed or cancelled, but
-/// it ends done after its dependencies (domain/tasks/lifecycle.md, 1 and 7, and
-/// domain/tasks/lifecycle-holds.md, 1).
+/// it ends done after its dependencies.
 #[expect(clippy::manual_find, reason = "step code scans dependencies without closures")]
 pub(crate) fn failed_dependency(domain: &Domain, phase: &Phase, dependencies: &[u64]) -> Option<u64> {
     match phase {
@@ -1741,7 +1738,7 @@ fn ended_unsuccessfully(domain: &Domain, dependency: u64) -> bool {
     }
 }
 
-/// Rejudge a release before resuming it (domain/tasks/lifecycle-holds.md, 1, and domain/tasks/holds.md, 7).
+/// Rejudge a release before resuming it.
 pub(crate) fn return_to_waits(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
     let row = record(domain, number).expect("released task");
     if let Some(task) = failed_dependency(domain, &row.phase, &row.dependencies) {

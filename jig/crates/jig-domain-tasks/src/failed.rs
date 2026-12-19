@@ -1,5 +1,4 @@
-//! Failed endings and run exhaustion say why, within their reason bounds
-//! (jig/docs/design/domain/tasks/lifecycle.md, 2 and 7).
+//! Failed endings and run exhaustion say why, within their reason bounds.
 use crate::{Ending, Executor, Limits, TaskResult};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Writer, bytes::utf8_prefix, length::usize_of};

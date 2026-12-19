@@ -687,9 +687,7 @@ impl OneShot {
                     self.gathered.push(request);
                 }
                 root::Request::Unlinked { .. } => {
-                    unreachable!(
-                        "a linked root asks no unlinked request (jig's client/domain/client/vocabulary.md, 1.4)"
-                    )
+                    unreachable!("a linked root asks no unlinked request")
                 }
                 root::Request::Ready => self.ready(),
                 root::Request::Record { number, record } => {

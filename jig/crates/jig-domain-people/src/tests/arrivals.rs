@@ -1,4 +1,4 @@
-//! A need's arrival (domain/people/README.md, section 8).
+//! A need's arrival.
 use super::*;
 
 fn question(message: u64) -> Entry {

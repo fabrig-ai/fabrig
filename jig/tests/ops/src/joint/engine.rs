@@ -1,5 +1,4 @@
-//! Real Ops domain on the conformance loop, retaining scripted non-person peers
-//! (client/domain/testing.md, 5; examples.md, 10).
+//! Real Ops domain on the conformance loop, retaining scripted non-person peers.
 use crate::conformance::Store;
 use crate::conformance::{self, Config, Entrance, Ops, Systems as OpsSystems};
 use jig_client_kit::harness::Observed;

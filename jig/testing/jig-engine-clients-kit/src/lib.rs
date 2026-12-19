@@ -1,4 +1,4 @@
-//! The engine clients' peer (jig/docs/design/domain/testing-fakes.md, 1).
+//! The engine clients' peer.
 pub mod bounds;
 pub mod fixtures;
 pub mod open;

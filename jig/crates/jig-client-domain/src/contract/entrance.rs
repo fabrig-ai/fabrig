@@ -1,4 +1,4 @@
-//! Checked application admission facts; client/domain/root.md, sections 4 and 6.
+//! Checked application admission facts.
 //! An application final answer can keep these facts without variable allocations.
 use super::{CurrentHold, Decision, Ending, Lacking, Moved, Refusal};
 

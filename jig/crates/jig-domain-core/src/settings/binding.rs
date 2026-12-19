@@ -1,5 +1,4 @@
-//! Resolve a creation's requested charter before checking its effective executor
-//! (jig/docs/design/domain/engine/project-charters.md, 4 and 6).
+//! Resolve a creation's requested charter before checking its effective executor.
 use super::{Overlay, overlays::instruction_join, preview::Preview};
 use crate::{Charter, Core, Limits, ProjectCharter};
 use alloc::boxed::Box;

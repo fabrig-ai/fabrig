@@ -1,5 +1,4 @@
-//! Escalation choices and held-recipient routing
-//! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
+//! Escalation choices and held-recipient routing.
 
 use crate::engine::application;
 use crate::engine::{Peer, Request};

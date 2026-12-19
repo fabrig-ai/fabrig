@@ -1,4 +1,4 @@
-//! One HTTP server and its bounded request and response (protocol/client/wire.md, 2).
+//! One HTTP server and its bounded request and response.
 use crate::{Limits, Request, dispatch::Route};
 use alloc::boxed::Box;
 use core::{net::IpAddr, str::FromStr};
@@ -22,7 +22,7 @@ pub(crate) struct Call {
     pub body_kind: http::Body,
     pub credential: Option<skein_lib::Secret>,
     pub browser: bool,
-    /// Whether the credential came by the cookie (protocol/client/default-http.md, 3).
+    /// Whether the credential came by the cookie.
     pub cookie: bool,
     pub via: crate::Via,
     pub source: Option<IpAddr>,
@@ -34,11 +34,8 @@ pub(crate) struct Call {
     pub streaming: bool,
     pub reply_owed: bool,
 }
-/// A source is descriptive, never a check (protocol/client/default-http.md, 3).
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the HTTP transport reads proxy IP text as UTF-8 (protocol/client/default-http.md, 3)"
-)]
+/// A source is descriptive, never a check.
+#[expect(clippy::disallowed_methods, reason = "the HTTP transport reads proxy IP text as UTF-8")]
 pub(crate) fn source(via: crate::Via, head: &http::Call, peer: Option<IpAddr>) -> Option<IpAddr> {
     match via {
         crate::Via::Listener => peer,

@@ -1,5 +1,4 @@
-//! Party acts judged from current engine facts (`client/domain/contract/requests.md`, section 2, and `client/domain/contract/documents.md`, section 3
-//! ; `domain/people/acts.md`, section 1).
+//! Party acts judged from current engine facts.
 //! No state, drafts, keys or document cache is retained. A request and a
 //! document use the same judgments. Draft-dependent acts carry numerical and
 //! listed bounds; the client compares its form with these engine facts.
@@ -20,8 +19,7 @@ use skein_lib::Wall;
 pub(crate) use standing::role;
 
 /// The policy roles addressed for one proposal kind, or none when nobody decides it.
-/// Reads only the authority child; also used by applications' settings admission walks
-/// (`domain/tasks/proposals.md`, where proposals wait).
+/// Reads only the authority child; also used by applications' settings admission walks.
 #[must_use]
 pub fn policy_recipient(
     authority: &jig_domain_authority::Domain,

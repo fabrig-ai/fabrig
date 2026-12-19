@@ -1,4 +1,4 @@
-//! Parked-run workload faults (`jig/docs/design/domain/testing-workloads.md`, 2).
+//! Parked-run workload faults.
 use skein_world::faults::Kind;
 
 pub const FAMILY: &str = "runs that park, resume and move";

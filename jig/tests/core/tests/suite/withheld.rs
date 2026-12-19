@@ -1,4 +1,4 @@
-//! Live calls and private turn and call parts (`jig/docs/design/domain/engine/views.md`, 6; `jig/docs/design/domain/engine/briefs.md`, 2.1).
+//! Live calls and private turn and call parts.
 use crate::settings_support as support;
 use jig_core_world::{
     client_peer::ClientPeer,

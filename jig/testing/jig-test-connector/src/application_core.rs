@@ -1,4 +1,4 @@
-//! Facts returned for a connector's party part (domain/connectors-facts.md, 1.5).
+//! Facts returned for a connector's party part.
 use skein_lib::Wall;
 
 /// A final reason a keyed request was refused.
@@ -205,7 +205,7 @@ pub enum Moved {
 /// The reason a task is held, in the party's vocabulary.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HoldReason {
-    /// A configured bound refused the run's model call (domain/hosts/hub.md, 3).
+    /// A configured bound refused the run's model call.
     Exceeded(Exceeded),
     /// A queue join would close a circle of waits.
     Circle,

@@ -1,4 +1,4 @@
-//! Workers' authenticated openings (protocol/store/records.md 3 and protocol/store/opening-rehearsal.md 1).
+//! Workers' authenticated openings.
 use crate::{WorkerOpening, generated::openings as maps, openings_v3 as wire};
 use alloc::boxed::Box;
 use jig_domain_link::JobKind;

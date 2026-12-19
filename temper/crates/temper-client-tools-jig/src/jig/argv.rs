@@ -935,7 +935,7 @@ fn check_amend(call: &Call, limits: &Limits) -> Result<(), Usage> {
     Ok(())
 }
 
-/// A standing task's anchor and fixed period (jig's domain/tasks/cadence.md, 2).
+/// A standing task's anchor and fixed period.
 #[must_use]
 pub fn cadence(text: &[u8]) -> Option<jig_client::contract::Cadence> {
     let cadence = jig_domain_contract::ops::text::read_cadence(text, true).ok()?;

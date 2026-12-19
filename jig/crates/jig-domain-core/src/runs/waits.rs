@@ -1,4 +1,4 @@
-//! Task waits and their readings (jig/docs/design/domain/engine/waits.md, 4).
+//! Task waits and their readings.
 pub use jig_domain_core_vocabulary::runs::waits::*;
 
 pub(crate) mod alarm;
@@ -18,7 +18,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, Token, Wall};
 
-/// Memory-only connector reports and bound alarms (`jig/docs/design/domain/engine/state.md`, section 2).
+/// Memory-only connector reports and bound alarms.
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     reported: Map<u64, Box<[Reported]>>,
@@ -68,7 +68,7 @@ pub(crate) const STARTUP_KINDS: [WaitKind; 8] = [
 ];
 
 impl Core {
-    /// A kind's floor, none until it is set (jig/docs/design/domain/engine/waits.md, 7).
+    /// A kind's floor, none until it is set.
     #[must_use]
     pub fn wait_floor(&self, kind: WaitKind) -> Option<Wall> {
         if let Some(at) = self.counters.deployment.wait_floor(kind) {

@@ -1,4 +1,4 @@
-//! Wire projections of owner project facts (client/domain/testing.md, 4).
+//! Wire projections of owner project facts.
 use super::super::{c, facts, list, pieces, try_pieces, w};
 use super::{
     wire_authority_document, wire_document_text, wire_funder, wire_grant, wire_held_role, wire_numbers, wire_offered,

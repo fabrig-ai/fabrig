@@ -1,4 +1,4 @@
-//! Translate the task-owned effort vocabulary (jig/docs/design/protocol/store/records.md, 1).
+//! Translate the task-owned effort vocabulary.
 
 use super::{domain, mapped, wire};
 use alloc::boxed::Box;

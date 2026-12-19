@@ -1,4 +1,4 @@
-//! Store rows enter through the start that owns their child routing (jig/docs/design/domain/engine/restart.md).
+//! Store rows enter through the start that owns their child routing.
 pub use jig_domain_core_vocabulary::start::restore::*;
 
 use crate::{Core, Limits, Queue, Record, Restored, start::Phase};
@@ -41,7 +41,7 @@ impl Core {
                     self.restore_policy(&env.limits, project, name, value)
                 }
                 Record::People(people::Stored::Public { project }) => {
-                    // Public keys follow policy keys in the people restore walk (protocol/store/keys.md, 1.4).
+                    // Public keys follow policy keys in the people restore walk.
                     if project == 0
                         || self.authority.policy(project).is_none()
                         || !self.projects.visibility_mut().publish(project)

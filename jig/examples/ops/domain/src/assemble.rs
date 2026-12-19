@@ -1,5 +1,5 @@
 //! Take an output's application parts in the decision that owns them.
-//! Peers with no application parts leave unread (jig/docs/design/domain/root.md, 7).
+//! Peers with no application parts leave unread.
 use crate::{ClientDocument, Domain, Event, Output};
 use alloc::boxed::Box;
 use jig_domain_core as core;

@@ -1,4 +1,4 @@
-//! The test connector's domain world (domain/connectors.md, section 15).
+//! The test connector's domain world.
 //!
 //! A scripted root commits connector records at the end of each step and only
 //! then releases outbox entries or system calls. Its fake system is below the

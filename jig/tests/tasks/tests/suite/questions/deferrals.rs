@@ -1,4 +1,4 @@
-//! Admission and disarming, independent of condition arrivals (jig/docs/design/domain/tasks/deferrals.md, 3 and 6).
+//! Admission and disarming, independent of condition arrivals.
 
 use super::*;
 use skein_lib::Duration;

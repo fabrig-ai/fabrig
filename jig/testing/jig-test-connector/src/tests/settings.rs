@@ -1,4 +1,4 @@
-//! The connector's settings rules (jig/docs/design/domain/connectors.md, section 17).
+//! The connector's settings rules.
 use super::run;
 use crate::{
     Domain, Event, Record, RecordKey, Request, RestoredEdit, RestoredItem, SettingDefault, SettingEdit, SettingItem,

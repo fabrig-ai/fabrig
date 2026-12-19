@@ -20,7 +20,7 @@ use temper_engine_domain_world::{
 
 const SEED: u64 = 9761;
 const SETTINGS_TEMPLATE: u32 = 12;
-// Restoration keeps two archived revisions; pruning keeps one (jig's domain/engine/settings-store.md, 1).
+// Restoration keeps two archived revisions; pruning keeps one.
 const HISTORY: u32 = 2;
 const PRUNED_HISTORY: u32 = 1;
 // Holds stock charter 5's shared instructions and four parts through restoration.

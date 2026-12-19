@@ -1,5 +1,5 @@
 //! Delayed shell acknowledgements remain tied to the platform move that made
-//! them (client/domain/view.md, 11; client/domain/testing.md, 4).
+//! them.
 use super::{ClientId, Settings, Until, World};
 use crate::{
     harness::{Front, FrontFault, Observed},

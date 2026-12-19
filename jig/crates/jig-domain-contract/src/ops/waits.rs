@@ -101,7 +101,7 @@ pub enum TaskRunWait {
     Refused(TaskWaitRefused),
 }
 
-/// A derived explanation, never a durable task state (domain/engine/fleet.md).
+/// A derived explanation, never a durable task state.
 /// Hello keeps the fleet's observed receipt time and cause until admission or restart.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum TaskWaitRefused {
@@ -161,7 +161,7 @@ pub enum HelloRefusal {
     StopBound { grace: Duration },
 }
 
-/// What each side holds of an agent's shortfall (domain/engine/fleet.md):
+/// What each side holds of an agent's shortfall:
 /// in the bound's own unit, a duration in milliseconds.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Figures {
@@ -184,7 +184,7 @@ pub enum AgentShortfall {
     Unacknowledged,
 }
 
-/// Why a host cannot cover an application's job kind (domain/engine/fleet.md, 2).
+/// Why a host cannot cover an application's job kind.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum JobShort {
     Kind,
@@ -200,7 +200,7 @@ pub struct JobShortfall {
     pub figures: Option<Figures>,
 }
 
-/// Every host taking work falls short of this job (domain/engine/fleet.md, 2).
+/// Every host taking work falls short of this job.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct JobRefusal {
     pub worker: Option<u32>,

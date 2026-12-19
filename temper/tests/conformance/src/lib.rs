@@ -1,6 +1,6 @@
 //! Temper's engine on jig's crash harness and outside referee.
 //! The forge observes native API calls, and store snapshots are independent of
-//! root state (jig's domain/testing.md, sections 5–6).
+//! root state.
 mod boundary;
 mod config;
 #[path = "../tests/support/heap_ceilings.rs"]

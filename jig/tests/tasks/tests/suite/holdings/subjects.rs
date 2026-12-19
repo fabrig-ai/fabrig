@@ -1,4 +1,4 @@
-//! `message` by holding subject (jig/docs/design/domain/tasks/deferrals.md, 3 and 4).
+//! `message` by holding subject.
 
 use jig_core_kit::world::{Setup, World};
 use jig_domain_contract::{Ask, Connector, Up, topics};

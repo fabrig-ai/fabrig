@@ -1,4 +1,4 @@
-//! Open failures and first causes (protocol/store/opening.md, 1–2).
+//! Open failures and first causes.
 use super::{fixtures, owners::SETS};
 use crate::{Event, OpenRefusal, Request, Restore, Store, Write, keys, restore};
 use skein_lib::{List, Queue, Token};

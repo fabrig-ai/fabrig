@@ -1,4 +1,4 @@
-//! Bounded world storage keeps its own checked envelope (testing.md, section 6).
+//! Bounded world storage keeps its own checked envelope.
 use crate::Limits;
 use jig_client_view::Owner;
 use skein_lib::{Duration, Token};

@@ -1,4 +1,4 @@
-//! Project deletion retains financial history (jig/docs/design/domain/tasks/changes.md).
+//! Project deletion retains financial history.
 use jig_domain_tasks::{
     self as tasks, Cause, Event, Funder, Key, Mode, Owner, Party, PlacedHold, RecurringOverlap, Scope, Stored,
 };

@@ -1,4 +1,4 @@
-//! A charter's live holder by label, told as it changes (jig/docs/design/domain/engine/peers.md, 5.2).
+//! A charter's live holder by label, told as it changes.
 
 use crate::{Core, Output, engine::Request};
 use jig_domain_contract::{Ask, Connector, effects};
