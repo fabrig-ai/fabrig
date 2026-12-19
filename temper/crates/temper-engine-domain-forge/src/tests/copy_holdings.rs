@@ -267,3 +267,90 @@ fn a_landing_repair_that_keeps_its_head_owes_a_new_gate_run() {
     let linked = copy.change.unwrap();
     assert_eq!((linked.offer, linked.commit, linked.wake), (2, Some(HEAD), None));
 }
+
+#[test]
+fn a_chat_leaving_while_its_change_is_held_for_it_ends_the_hold_and_leaves_the_change_to_temper() {
+    let (mut domain, mut row) = waiting();
+    row.change = change::hold_copy(row.change, CHAT, HEAD, change::Repair::Ci, b"2 checks failed", env().wall).change;
+    outputs(&mut domain, Event::Restore { record: Stored::Change(Box::new(row.clone())) });
+    let held = domain.change(row.task).expect("held change").clone();
+    assert!(
+        matches!(&held.change.state, change::State::Held { hold, .. } if hold.cause == (change::Cause::Copy { holder: CHAT }))
+    );
+    assert_eq!(copy_repair::live_holder(&domain, &held), Some(CHAT), "the chat repairs it while it is there");
+
+    let mut out = Queue::uncapped();
+    copy_branch::released(&mut domain, &env(), CHAT, &mut out);
+
+    assert!(domain.copy(CHAT).is_none(), "the chat's copy leaves with it");
+    let freed = domain.change(row.task).expect("the change stays").clone();
+    assert!(
+        matches!(freed.change.state, change::State::WaitingCopy { holder: CHAT, head: HEAD, .. }),
+        "the hold ends and the change waits where it was: {:?}",
+        freed.change.state
+    );
+    assert_eq!(copy_repair::live_holder(&domain, &freed), None, "no chat is left to repair it: temper does");
+    let mut woken = false;
+    for request in &out {
+        woken |= *request == Request::WakeProcedure { task: row.task };
+    }
+    assert!(woken, "the change's procedure is woken to take the repair itself");
+}
+
+#[test]
+fn a_persons_yes_starts_the_repair_holding_the_chat_hears_then_defers_and_a_closing_chat_settles() {
+    use crate::{Class, News, Subscriber, Topic};
+    use jig_domain_contract::{ops::DeferUntil, topics::HoldingNews};
+    let (mut domain, mut row) = waiting();
+    row.person = Some(1);
+    row.change = change::hold_copy(row.change, CHAT, HEAD, change::Repair::Ci, b"2 checks failed", env().wall).change;
+    domain.copies.get_mut(&CHAT).expect("linked chat").repair_holding = None;
+    outputs(&mut domain, Event::Restore { record: Stored::Change(Box::new(row.clone())) });
+    let held = domain.change(row.task).expect("held change").clone();
+    let kind = crate::CopyHoldingKind::Repair(row.task);
+    let topic = Topic::Copy { holder: CHAT };
+    let subscriber = Subscriber {
+        task: CHAT,
+        number: 1,
+        topic: topic.clone(),
+        own_change: None,
+        goal_tasks: None,
+        paths: Box::default(),
+        named: false,
+    };
+    domain.subscriptions.insert((CHAT, topic), subscriber).unwrap();
+
+    let mut out = Queue::uncapped();
+    copy_repair::yes(&mut domain, env().wall, &held, &mut out);
+    let kept = domain.copy(CHAT).unwrap().repair_holding.clone().expect("the yes starts a holding");
+    assert_eq!((kept.holding.generation, &kept.holding.state), (1, &HoldingState::Delivered));
+    let text = crate::commit_text(&HEAD);
+    let start = skein_lib::bytes::concat(&[b"Person 1 asks you to repair it at ", &text, b": "]);
+    assert!(kept.line.starts_with(&start));
+    let mut offered = false;
+    let mut woken = false;
+    for request in &out {
+        offered |= matches!(request, Request::Up(Up::Topics(topics::Up::Hold { task: CHAT, subject, generation: 1, wakes: true, .. })) if *subject == kind.subject());
+        woken |= matches!(request, Request::News { task: CHAT, topic: Topic::Copy { holder: CHAT }, class: Class::Wakes, news: News::Copy { words, .. }, .. } if words.starts_with(format!("Person 1 asks you to repair change {} at ", row.task).as_bytes()));
+    }
+    assert!(offered, "jig is offered the holding under its subject, waking the chat");
+    assert!(woken, "the chat is told in its words, waking it");
+
+    let heard = Wall::from_nanos(7);
+    let mut out = Queue::uncapped();
+    domain.copy_holding_notice(CHAT, kind, 1, HoldingNews::Heard { attempt: 3, at: heard }, &mut out);
+    let state = domain.copy(CHAT).unwrap().repair_holding.as_ref().unwrap().holding.clone();
+    assert_eq!((state.state, state.due), (HoldingState::Heard { attempt: 3, at: heard }, None));
+
+    let until = DeferUntil::Task { task: CHAT };
+    let news = HoldingNews::Deferred { attempt: 3, until, words: b"waiting for checks".as_slice().into() };
+    domain.copy_holding_notice(CHAT, kind, 1, news, &mut out);
+    let deferred = &domain.copy(CHAT).unwrap().repair_holding.as_ref().unwrap().holding.state;
+    assert_eq!(deferred, &HoldingState::Deferred { until, words: b"waiting for checks".as_slice().into() });
+
+    let mut out = Queue::uncapped();
+    copy_branch::released(&mut domain, &env(), CHAT, &mut out);
+    assert!(domain.copy(CHAT).is_none());
+    let settle = Request::Up(Up::Topics(topics::Up::Settle { task: CHAT, generation: 1, subject: kind.subject() }));
+    assert!(out.into_boxed().contains(&settle), "closing the chat settles its repair holding");
+}
