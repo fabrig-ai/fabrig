@@ -8,7 +8,7 @@
 //! forge step's, in `tests::acceptance`, and the route's, in `closer_route::tests::recheck`; the decision's atomic
 //! commit is the world's, which keeps it. It keeps what the person sees: the hold names both findings and stands
 //! after the first goes back, the goal lands in main once the second has, and both findings are the triager's.
-use temper_engine_kit::{Act, Ask, FindingState, GOAL, Holder, Who, deploy_triaged};
+use temper_engine_kit::{Act, Ask, FindingCall, FindingState, GOAL, Holder, Tool, Who, deploy_triaged};
 
 #[test]
 fn a_goal_that_returns_its_routed_findings_goes_on_to_land() {
@@ -25,13 +25,19 @@ fn a_goal_that_returns_its_routed_findings_goes_on_to_land() {
     assert!(String::from_utf8_lossy(&held).contains("neither claimed nor returned: finding 1/1, finding 1/2"));
     assert_eq!(d.file(b"main", b"added.md"), None, "the goal has not landed");
 
-    d.next(Who::Charter("goal"), Act::Return { finding: 1, why: "not this goal's" });
+    d.next(
+        Who::Charter("goal"),
+        Act::Call(vec![Tool::Finding(FindingCall::Return { number: 1, why: b"not this goal's".as_slice().into() })]),
+    );
     d.tell(goal, "Hand the first finding back.");
     d.run_until_quiet();
     assert_eq!(d.task(closer).hold.as_deref(), Some(&*held), "the second finding still holds it");
     assert_eq!(d.file(b"main", b"added.md"), None, "the goal has not landed");
 
-    d.next(Who::Charter("goal"), Act::Return { finding: 2, why: "nor this one" });
+    d.next(
+        Who::Charter("goal"),
+        Act::Call(vec![Tool::Finding(FindingCall::Return { number: 2, why: b"nor this one".as_slice().into() })]),
+    );
     d.tell(goal, "Hand the second finding back.");
     d.run_until_quiet();
     assert_eq!(d.task(closer).hold, None, "the last finding going back released it");

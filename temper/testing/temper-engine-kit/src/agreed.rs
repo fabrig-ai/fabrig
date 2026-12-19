@@ -55,6 +55,12 @@ impl D {
         }
     }
 
+    /// Set which files the goal will ask its changes to make when it next runs.
+    pub fn goals_make(&mut self, goal: u64, files: &[(&str, &str)]) {
+        let files = files.iter().map(|(path, bytes)| (path.as_bytes().into(), bytes.as_bytes().into())).collect();
+        self.files.insert(goal, files);
+    }
+
     /// The tool call by which a run answers the question `question` that `asker` put to it.
     #[must_use]
     pub fn answer_call(&self, asker: u64, question: u64, words: &str) -> Tool {

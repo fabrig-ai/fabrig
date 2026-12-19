@@ -488,6 +488,46 @@ fn procedure_with_question(direct_answers: bool) -> (Core, Limits) {
 }
 
 #[test]
+fn words_to_a_procedure_task_are_not_offered_whatever_its_phase() {
+    let subject = Subject::Task { task: PROCEDURE_TASK };
+    let scope = jig_domain_contract::requests::ApplicationScope::Project(1);
+    for phase in [tasks::Phase::Waiting, tasks::Phase::Active(tasks::Active::Idle)] {
+        let (mut core, limits) = tree_core();
+        sign_in(&mut core, &limits);
+        let funder = tasks::Funder::Period { project: 1, period: 1 };
+        let task = new_row(&core, PROCEDURE_TASK, funder, None);
+        fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([task]));
+        let mut row = core.tasks.task(PROCEDURE_TASK).expect("task row").clone();
+        row.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 1, code: 1 });
+        row.phase = phase.clone();
+        fixtures::restore(&mut core, &limits, Box::new([row]));
+        assert_eq!(
+            offers::admit(&core, &limits, 1, Act::Message, &subject, Wall::EPOCH),
+            Admission::Refused(people::Refusal::NotOffered),
+            "{phase:?}"
+        );
+        assert_eq!(
+            ask_now(
+                &mut core,
+                &limits,
+                1,
+                jig_domain_people::PartyIntent::one(
+                    scope,
+                    ops::Op::Message {
+                        task: PROCEDURE_TASK,
+                        words: b"Keep the heading.".as_slice().into(),
+                        kind: ops::MessageKind::Words,
+                    },
+                )
+            ),
+            people::Outcome::refused(people::Refusal::NotOffered),
+            "{phase:?}"
+        );
+        assert!(core.tasks.task(PROCEDURE_TASK).expect("task row").inbox.is_empty(), "{phase:?}");
+    }
+}
+
+#[test]
 fn a_procedures_requester_can_answer_only_its_open_question_with_direct_answers_on() {
     const MESSAGE_BYTES: u32 = 106_462;
     let subject = Subject::Question { task: PROCEDURE_TASK, message: PROCEDURE_QUESTION };

@@ -14,19 +14,7 @@ fn a_clean_updates_red_names_its_failing_check() {
     d.hold_landings(true);
     let change = d.work(&CHANGE, Ask::words("Add a file").file("first.md", "one"));
     d.run_until_quiet();
-    {
-        let world = d.world();
-        skein_fake_forge_domain::advance(
-            &mut world.fake,
-            &world.fake_env,
-            b"org/repo",
-            b"main",
-            b"other.md",
-            b"base",
-            1,
-        )
-        .expect("the owner advances main");
-    }
+    d.push(b"main", "other.md", "base");
     d.ci_fails(change, 1);
     d.hold_landings(false);
     d.run_until_quiet();

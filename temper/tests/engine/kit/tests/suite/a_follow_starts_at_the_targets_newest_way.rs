@@ -37,7 +37,7 @@ fn a_follow_starts_at_the_targets_newest_way() {
         d.add_target_way(&files);
     }
     let owner = d.owner();
-    d.offer_follow_in(owner, FollowStart::Code, "port");
+    d.offer_follow(owner, FollowStart::Code, Some("port"));
     d.script_as("port", "implementer");
     d.push(b"main", "src/handoff.c", "int x;\n");
     d.run_until_quiet();

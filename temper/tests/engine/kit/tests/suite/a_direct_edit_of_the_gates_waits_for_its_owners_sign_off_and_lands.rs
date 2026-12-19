@@ -48,19 +48,20 @@ fn a_direct_edit_of_the_gates_waits_for_its_owners_sign_off_and_lands() {
     assert!(words.contains(CI), "the card names the file: {words}");
     assert!(!d.task(change).done, "the change waits for the owner");
     assert!(d.signed(change).is_empty(), "no one has signed");
-    d.sign_off(&first);
+    let owner = d.owner();
+    d.sign_off(owner, &first).expect("the owner answers the first ask");
     d.run_until_quiet();
     assert!(!d.task(change).done, "the answer to the old head lands nothing");
     assert_eq!(d.file(b"main", CI.as_bytes()), None, "nothing is in main");
     let second = card(&mut d);
     assert_ne!(head(&second), head(&first), "the change took the moved branch and is asked about its new head");
-    d.sign_off(&second);
+    d.sign_off(owner, &second).expect("the owner approves the new head");
     d.run_until("the change ends", |d| d.task(change).done);
     // The goal's own pull into main touches the same file, so its owner is asked once more.
     d.run_until_quiet();
     let last = card(&mut d);
     assert!(String::from_utf8_lossy(&last.words).contains("pull request #"), "the goal's pull is asked");
-    d.sign_off(&last);
+    d.sign_off(owner, &last).expect("the owner approves the goal's pull");
     d.run_until("the goal lands", |d| d.task(goal).done);
     let view = d.task(change);
     assert!(view.done, "the change ended done: {:?}", view.result);

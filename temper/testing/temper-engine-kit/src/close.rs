@@ -17,8 +17,6 @@ const SETTLED: &[u8] = br#"{"settled":["status"]}"#;
 const NOTHING: &[u8] = br#"{"settled":[]}"#;
 /// The commit tree a refusal names; the engine takes it as it comes.
 const TREE: &str = "2222222222222222222222222222222222222222";
-/// The description of the goal's report note.
-const REPORT_DESCRIPTION: &str = "report: the goal's work so far.";
 /// The test counts a refusal is made against.
 const COUNTS: [u8; 32] = [0x33; 32];
 
@@ -49,22 +47,40 @@ impl D {
         self.quiet_closes.push(goal);
     }
 
-    /// The goal's first run writes this report, as its note, before it starts any change: what it says of what it
-    /// asked and what it left.
+    /// The goal, when a held task escalates to it, starts a change for this file and parks: its next wake only.
+    /// With `releases` the goal also releases the held task once it has started the repair, and the task waits for
+    /// the repair, then goes on; without, the task stays held, and work that lands in the goal's branch supersedes
+    /// a held close.
+    pub fn goal_repairs(&mut self, goal: u64, path: &str, bytes: &str, releases: bool) {
+        self.repairs.insert(goal, (path.to_owned(), bytes.to_owned(), releases));
+    }
+
+    /// Have the goal record this report in a goal note the next time it runs.
     pub fn goal_reports(&mut self, goal: u64, report: &str) {
         self.reports.insert(goal, report.to_owned());
     }
 
-    /// The goal, when a held task escalates to it, starts a change for this file and parks, leaving the task held: its
-    /// next wake only. Work that lands in the goal's branch supersedes a held close.
-    pub fn goal_repairs(&mut self, goal: u64, path: &str, bytes: &str) {
-        self.repairs.insert(goal, (path.to_owned(), bytes.to_owned(), false));
-    }
-
-    /// Like `goal_repairs`, and the goal releases the held task once it has started the repair: the task waits for
-    /// the repair, then goes on.
-    pub fn goal_repairs_and_releases(&mut self, goal: u64, path: &str, bytes: &str) {
-        self.repairs.insert(goal, (path.to_owned(), bytes.to_owned(), true));
+    pub(crate) fn write_report(&mut self, run: &engine::Assignment) {
+        let Some(report) = self.reports.remove(&run.task) else { return };
+        let number = self.call_number();
+        let answer = self.world.scripted_call(
+            run,
+            number,
+            engine::Tool::Note {
+                entry: notes::New {
+                    name: 0,
+                    scope: notes::Scope::Goal { project: 1, goal: run.task },
+                    description: b"report: the goal's work so far.".as_slice().into(),
+                    body: report.as_bytes().into(),
+                    references: skein_lib::List::with_capacity(1),
+                    author: notes::Author::Task { task: run.task, attempt: run.attempt },
+                },
+                recalled: None,
+                headline: None,
+                records: Box::new([]),
+            },
+        );
+        assert!(matches!(answer, engine::CallAnswer::NoteWritten { .. }), "the goal's report was not written: {answer:?}");
     }
 
     /// The owner moves main to the tip of this branch of the home repository: main holds the work the branch has.
@@ -116,33 +132,6 @@ impl D {
         let tree = |commit| &self.world.fake.object(commit).expect("a commit of the fake forge").tree;
         let goal = tree(tip);
         tree(main).iter().all(|(path, content)| goal.get(path) == Some(content))
-    }
-
-    /// Write the report the test gave the goal, once, as the goal's note.
-    pub(crate) fn write_report(&mut self, run: &engine::Assignment) {
-        let Some(report) = self.reports.remove(&run.task) else { return };
-        let number = self.call_number();
-        let answer = self.world.scripted_call(
-            run,
-            number,
-            engine::Tool::Note {
-                entry: notes::New {
-                    name: 0,
-                    scope: notes::Scope::Goal { project: 1, goal: run.task },
-                    description: REPORT_DESCRIPTION.as_bytes().into(),
-                    body: report.as_bytes().into(),
-                    references: skein_lib::List::with_capacity(1),
-                    author: notes::Author::Task { task: run.task, attempt: run.attempt },
-                },
-                recalled: None,
-                headline: None,
-                records: Box::new([]),
-            },
-        );
-        assert!(
-            matches!(answer, engine::CallAnswer::NoteWritten { .. }),
-            "the goal's report was not written: {answer:?}"
-        );
     }
 
     /// The close job: refuse the goal's branch if the test told it to; say it is outdated when main holds

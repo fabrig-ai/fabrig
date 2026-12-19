@@ -18,8 +18,7 @@ fn a_card_taken_and_handed_back_is_answered_by_another_of_its_role() {
     let [ask] = needs.as_slice() else { panic!("one ask in Needs you: {needs:?}") };
     d.take_ask(first, ask).expect("the first owner takes the ask");
     d.hand_back(first, ask).expect("and hands it back");
-    d.take_ask(second, ask).expect("the second owner takes it");
-    d.sign_off_as(second, ask).expect("and signs it off");
+    d.sign_off(second, ask).expect("the second owner takes it and signs it off");
     d.run_until_quiet();
     assert!(d.task(change).done, "the change landed on the second's sign-off: {:?}", d.task(change).phase);
 }

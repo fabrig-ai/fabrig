@@ -1,10 +1,8 @@
 //! A project that follows another's landings: a second project owns a target repository and takes the home
 //! repository as context; its owner offers the follow, and each landing in the source makes a change in the target.
 //! The follow's page shows its queue; its owner (or an owner of the project) starts, holds, skips and merges.
-use crate::{D, OnceLock, Person, Ready, Record, TICKS, open, timing};
-use jig_domain_contract::ops::{Act, Actor, Op};
-use jig_domain_core::documents::Document;
-use jig_domain_core::reads::{Answer, EndedValue, Read};
+use crate::{D, OnceLock, Person, Ready, Record, open, timing};
+use jig_domain_contract::ops::Op;
 use jig_domain_core::settings as core_settings;
 use jig_domain_people as people;
 use skein_fake_forge_domain::{self as fake, api as raw};
@@ -17,7 +15,13 @@ use temper_engine_domain_world::{starting, stock};
 use temper_engine_forge_world as forge_world;
 
 pub use forge_top::FollowState;
-pub use settings::FollowStart;
+pub use settings::{FollowOwner, FollowStart};
+
+impl From<Person> for FollowOwner {
+    fn from(person: Person) -> Self {
+        FollowOwner::Person(person.party)
+    }
+}
 
 /// The project that follows: it owns the target and takes the home repository as context.
 pub const FOLLOWING: u32 = 2;
@@ -27,9 +31,6 @@ pub const TARGET: &str = "org/vsr-rs";
 const TARGET_REPOSITORY: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 3 };
 /// The settings kind of a follow.
 const KIND: u32 = 12;
-/// The stock charter a standing role acts by, and what it may spend over its life.
-const STANDING: u32 = 14;
-const ROLE_BUDGET: u64 = 95_000;
 /// The source's paths a follow hears.
 const PATHS: &[&[u8]] = &[b"src"];
 
@@ -198,58 +199,17 @@ impl D {
             kept.retain(|holding| holding.person != person.party);
             kept.push(people::Holding { person: person.party, role: *role });
         }
-        self.following_act(by, Op::SetRoles { holdings: kept.into() })
+        let op = Op::SetRoles { holdings: kept.into() };
+        let done = self.act_in(by.sign_in, people::ApplicationScope::Project(FOLLOWING), op);
+        done.map(|_| self.run_until_quiet())
     }
 
-    /// The person acts in the following project, and the wait for its outcome.
-    fn following_act(&mut self, by: Person, op: Op) -> Result<(), String> {
-        let key = self.next_key();
-        let before = self.world.web_replies.len();
-        self.world.send(engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new(Act::one(
-                Actor::Party { reply: ReplyTo::new(Token::new(u64::from(key))), sign_in: by.sign_in, key: [key; 16] },
-                people::ApplicationScope::Project(FOLLOWING),
-                op,
-            )),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }));
-        for _ in 0..TICKS {
-            match self.world.web_replies.get(before) {
-                Some(people::Reply::Outcome(people::Outcome::Refused(why))) => return Err(format!("{why:?}")),
-                Some(people::Reply::Refused(why)) => return Err(format!("{why:?}")),
-                Some(people::Reply::Outcome(_)) => {
-                    self.run_until_quiet();
-                    return Ok(());
-                }
-                Some(reply) => panic!("the act got {reply:?}"),
-                None => self.world.tick(),
-            }
-        }
-        panic!("the act got no outcome");
-    }
-
-    /// The owner of the deployment offers follow 1 of the following project, and it is accepted: `owner` makes its
-    /// changes start by `start`. The source is the home repository's main, the paths under `src`; the target is
-    /// `org/vsr-rs`'s main, checked by its `test.yml`. Returns the follow's number.
-    pub fn offer_follow(&mut self, owner: Person, start: FollowStart) -> u32 {
-        self.offer_follow_owned(settings::FollowOwner::Person(owner.party), start)
-    }
-
-    /// Like `offer_follow`, but the follow's owner is the standing role `role` (`seat_follow_role`): its changes are
-    /// funded from the role's budget, and the role is asked what their producers ask.
-    pub fn offer_role_follow(&mut self, role: u64, start: FollowStart) -> u32 {
-        self.offer_follow_owned(settings::FollowOwner::Task(role), start)
-    }
-
-    /// Like `offer_follow`, but its changes start in the target's way `way`, as the follow's settings name it.
-    pub fn offer_follow_in(&mut self, owner: Person, start: FollowStart, way: &str) -> u32 {
-        self.follow_way = Some(way.as_bytes().into());
-        self.offer_follow_owned(settings::FollowOwner::Person(owner.party), start)
-    }
-
-    fn offer_follow_owned(&mut self, owner: settings::FollowOwner, start: FollowStart) -> u32 {
+    /// The owner of the deployment offers follow 1 of the following project, and it is accepted: `owner` (a person,
+    /// or the standing role `FollowOwner::Task(role)` seated by `seat_standing_role`, whose budget funds its changes
+    /// and which is asked what their producers ask) makes its changes start by `start`, in the target's way `way` as
+    /// the follow's settings name it, or in its default. The source is the home repository's main, the paths under
+    /// `src`; the target is `org/vsr-rs`'s main, checked by its `test.yml`. Returns the follow's number.
+    pub fn offer_follow(&mut self, owner: impl Into<FollowOwner>, start: FollowStart, way: Option<&str>) -> u32 {
         let follow = settings::Follow {
             source: settings::FollowSource {
                 repository: forge_world::REPO,
@@ -257,9 +217,9 @@ impl D {
                 paths: PATHS.iter().map(|path| Box::from(*path)).collect(),
             },
             target: settings::FollowTarget { repository: TARGET_REPOSITORY, branch: b"main".as_slice().into() },
-            owner,
+            owner: owner.into(),
             start,
-            way: self.follow_way.take(),
+            way: way.map(|way| way.as_bytes().into()),
             check: settings::FollowCheck {
                 workflow: b"test.yml".as_slice().into(),
                 artifact: b"results".as_slice().into(),
@@ -268,37 +228,6 @@ impl D {
         };
         self.change_follow(Some(follow));
         1
-    }
-
-    /// The owner makes a standing role in the following project, as its roles page does, and it parks: it may
-    /// own a follow. Returns its task.
-    pub fn seat_follow_role(&mut self) -> u64 {
-        let ask = self.world.standing(FOLLOWING, STANDING, ROLE_BUDGET, b"Watch the source and answer its ports");
-        let Some(Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-            ask.ops.into_boxed().into_iter().next()
-        else {
-            panic!("the standing role's creation")
-        };
-        let owner = self.owner();
-        let op = Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) };
-        self.following_act(owner, op).expect("the standing role was made");
-        let role = self
-            .world
-            .store
-            .rows
-            .values()
-            .filter_map(|record| match record {
-                Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(row)))
-                    if row.executor() == jig_domain_tasks::Executor::Agent { charter: STANDING } =>
-                {
-                    Some(row.number)
-                }
-                _ => None,
-            })
-            .max()
-            .expect("the standing role was made");
-        self.projects.insert(role, FOLLOWING);
-        role
     }
 
     /// Commit files under `.temper/` on the target's main, as its owner does, and wait for the following project's
@@ -425,27 +354,5 @@ impl D {
         let refusal = self.world.follow_answers.last().expect("the follow's answer").clone();
         self.run_until_quiet();
         refusal.map_or(Ok(()), |words| Err(String::from_utf8_lossy(&words).into_owned()))
-    }
-
-    /// The words of a task, as its page shows them.
-    pub fn task_words(&mut self, task: u64) -> Box<[u8]> {
-        match self.world.party_read(Read::Task { task }) {
-            Answer::Document(document) => {
-                let Document::Task(page) = *document else { panic!("task {task}'s read is not a task page") };
-                page.words.bytes
-            }
-            Answer::Ended(ended) => {
-                let EndedValue::Task { document, .. } = ended.value else { panic!("task {task}'s ending is no task") };
-                document.words.bytes
-            }
-            other => panic!("no page for task {task}: {other:?}"),
-        }
-    }
-
-    /// The commit the home repository's main points at, as a follow's acts name it.
-    #[must_use]
-    pub fn source_head(&self) -> [u8; 32] {
-        let tip = self.world.fake.branch(b"org/repo", b"main").expect("the source's main");
-        temper_engine_forge_world::translate::commit(tip)
     }
 }

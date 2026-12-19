@@ -14,7 +14,7 @@ fn a_landing_held_for_repairs_wakes_its_goal_once_and_the_goals_new_work_lands()
     let goal = d.work(&GOAL, Ask::words("Add a file").file("added.md", "one"));
     // The landing's first head and its one repair are red; the fix the goal then makes passes.
     d.ci_fails(goal, 3);
-    d.goal_repairs_and_releases(goal, "repair.md", "fixed");
+    d.goal_repairs(goal, "repair.md", "fixed", true);
     d.run_until_quiet();
     let view = d.task(goal);
     assert!(view.done, "the goal ended done: {:?}", view.result);

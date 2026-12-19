@@ -272,4 +272,86 @@ mod tests {
         restore_holder_base(&mut domain, &env, &resource, &holder);
         assert_eq!(domain.forge.close_base(provider, &branch, &env.limits.forge), None);
     }
+
+    const CHANGE_TEXT: &[u8] = b"into = 'base'\nquestions = 'none'\nhanded = true\ngates = []\nrules = []\nlanding = { ci = false, up_to_date = false, approvals = [] }\n";
+    const PIN: [u8; 32] = [0x73; 32];
+
+    /// What a start handed to the work: nothing, an offered commit, or a source branch, in a repository.
+    type Handed = fn(&mut tasks::Recipes, u64, &[u8]);
+
+    fn keep(recipes: &mut tasks::Recipes, tag: u64, source: &[u8]) {
+        branch::keep_repository(recipes, tag);
+        branch::keep_source(recipes, source);
+    }
+
+    fn nothing(_: &mut tasks::Recipes, _: u64, _: &[u8]) {}
+
+    fn pinned(recipes: &mut tasks::Recipes, _: u64, _: &[u8]) {
+        branch::pin_branch(recipes, PIN);
+    }
+
+    fn both(recipes: &mut tasks::Recipes, tag: u64, source: &[u8]) {
+        branch::pin_branch(recipes, PIN);
+        keep(recipes, tag, source);
+    }
+
+    fn foreign(recipes: &mut tasks::Recipes, tag: u64, source: &[u8]) {
+        keep(recipes, tag.saturating_add(1), source);
+    }
+
+    #[test]
+    fn a_goals_start_is_the_source_the_offered_commit_or_nothing_and_a_foreign_repository_is_refused() {
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        let repository = owned_repository(1);
+        let provider = repository.provider;
+        let tag = forge::tag(provider.forge, provider.repository);
+        let branch = forge::routing::tree_branch(
+            &repository,
+            goal_hold::HOLDER,
+            b'g',
+            goal_hold::HOLDER,
+            None,
+            env.limits.forge.name_bytes,
+        )
+        .expect("the goal's managed branch");
+        let name = forge::Name {
+            forge: provider.forge,
+            repository: provider.repository,
+            what: forge::routing::branch_what(&branch, env.limits.forge.name_bytes).expect("goal branch name"),
+        };
+        domain.forge.restore_begin(env.wall);
+        forge::step(
+            &mut domain.forge,
+            &crate::translate::environment_forge(&env),
+            forge::Event::Restore { record: forge::Stored::Repository(repository) },
+            &mut Queue::uncapped(),
+        );
+        let at_pin = skein_lib::bytes::concat(&[b"person-edit:", &forge::commit_text(&PIN)]);
+        let source = |branch: &[u8], at| Some(forge::GoalBase::Source { project: 1, branch: branch.into(), at });
+        let rows: [(&str, Handed, &[u8], Option<forge::GoalBase>); 6] = [
+            ("nothing handed: the landing tip", nothing, b"", None),
+            ("an offered commit", pinned, b"", Some(forge::GoalBase::Offered(PIN))),
+            ("a source branch", keep, b"person-edit", source(b"person-edit", None)),
+            ("a source branch at a commit", keep, &at_pin, source(b"person-edit", Some(PIN))),
+            ("a source before an offered commit", both, b"person-edit", source(b"person-edit", None)),
+            (
+                "a source in another repository",
+                foreign,
+                b"person-edit",
+                Some(forge::GoalBase::Refused(b"its start belongs to another repository".as_slice().into())),
+            ),
+        ];
+        for (what, hand, from, expected) in rows {
+            let mut holder = goal_hold::holder(Box::new([tasks::Parameter::Bytes {
+                name: temper_engine_domain_ways::RECIPE_CHANGE,
+                value: CHANGE_TEXT.into(),
+            }]));
+            hand(holder.recipes.as_deref_mut().expect("the work's recipes"), tag, from);
+            assert_eq!(goal_base(&domain, &env, &holder, &name), expected, "{what}");
+        }
+        let mut unbound = goal_hold::holder(Box::new([]));
+        unbound.recipe = None;
+        let refused = Some(forge::GoalBase::Refused(b"its holder has no branch recipe".as_slice().into()));
+        assert_eq!(goal_base(&domain, &env, &unbound, &name), refused, "a holder with no branch recipe");
+    }
 }

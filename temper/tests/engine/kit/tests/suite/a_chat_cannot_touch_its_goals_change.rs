@@ -13,7 +13,7 @@ fn a_chat_cannot_touch_its_goals_change() {
     d.run_until_quiet();
     let milestone = d.accept_offer(chat, 1);
     let [goal] = d.children(milestone)[..] else { panic!("one goal") };
-    d.goals_make(goal, &[("a.md", "layout")]);
+    d.commit_files(goal, &[("a.md", "layout")]);
     d.next(Who::Charter("implementer"), Act::Wait); // the change stays live
     d.run_until("the goal made its change", |d| !d.children(goal).is_empty());
     let change = d.children(goal)[0];

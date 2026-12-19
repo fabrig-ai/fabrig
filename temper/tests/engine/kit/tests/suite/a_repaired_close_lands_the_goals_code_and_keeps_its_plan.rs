@@ -11,9 +11,9 @@ use temper_engine_kit::{Ask, GOAL, deploy_closing};
 fn a_repaired_close_lands_the_goals_code_and_keeps_its_plan() {
     let mut d = deploy_closing();
     let goal = d.work(&GOAL, Ask::words("Build the feature").file("feature.rs", "code"));
-    d.goal_plans(goal, "plan.md", "How the feature goes.\n");
+    d.save_document(goal, "plan.md", "How the feature goes.\n");
     d.close_refuses(goal, &["test A::rules rule_00"]);
-    d.goal_repairs_and_releases(goal, "repair.md", "fixed");
+    d.goal_repairs(goal, "repair.md", "fixed", true);
     d.run_until_quiet();
     let view = d.task(goal);
     assert!(matches!(view.phase, PhaseLine::Ended) && view.done, "the goal ended done: {view:?}");

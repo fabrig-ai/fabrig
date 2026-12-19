@@ -7,7 +7,7 @@ fn restarted_with_its_records_and_no_file_an_owned_forge_reconciles_and_connects
     let mut d = deploy();
     let root = d.forgejo_user("root", true);
     let token = d.forgejo_token(root, "handover");
-    let forge = d.owned_box_forge(Some(&token));
+    let forge = d.owned_box_forge(Some(&token), false);
     let Connection::Connected { id, login } = d.forge(forge).connection else { panic!("connected before the restart") };
     assert!(!d.handover_present(forge), "the file is gone");
     d.restart();

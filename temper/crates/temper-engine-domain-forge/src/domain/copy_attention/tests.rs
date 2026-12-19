@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Answered, AttendAnswer, CopyOffer, CopyRecord, Event, FinishHook, Limits};
+use crate::{Answered, AttendAnswer, CopyExitOffer, CopyOffer, CopyRecord, Event, FinishHook, Limits};
 use skein_lib::{Duration, Token};
 
 const PARTY: u64 = 7;
@@ -119,4 +119,121 @@ fn standing_offers_cut_by_keep_time_not_chat_number() {
         assert_eq!(row.way.as_deref(), Some(b"land".as_slice()));
         assert_eq!(row.prompt.as_deref(), Some(b"It lands at once.".as_slice()));
     }
+}
+
+fn answer_to(domain: &mut Domain, party: u64, chat: u64, authorized: bool) -> (AttendAnswer, u32) {
+    let env = skein_lib::Env { wall: START, ..crate::tests::env() };
+    let mut out = Queue::uncapped();
+    let call = Attend { chat, leave: false };
+    crate::step(domain, &env, Event::Attend { request: REQUEST, token: ANSWER, party, authorized, call }, &mut out);
+    let Some(Answered::Attend(answer)) = domain.application_answer(ANSWER) else { panic!("an attend answer") };
+    (answer, out.len())
+}
+
+#[test]
+fn an_attend_is_unknown_unless_it_comes_from_the_chats_person_and_the_chat_has_a_copy() {
+    const COPY: u64 = 3;
+    const ORDINARY: u64 = 4;
+    for (rule, chat, authorized, answer) in [
+        ("the chat's person attends its copy", COPY, true, AttendAnswer::Attended),
+        ("another party is not the chat's person", COPY, false, AttendAnswer::Unknown),
+        ("an ordinary task holds no copy", ORDINARY, true, AttendAnswer::Unknown),
+    ] {
+        let mut domain = domain();
+        domain.copies.insert(COPY, CopyRecord::new(COPY, 1, [0; 32])).unwrap();
+        let (got, requests) = answer_to(&mut domain, PARTY, chat, authorized);
+        assert_eq!(got, answer, "{rule}");
+        // An unknown chat is answered and nothing more: no lease, no mark.
+        assert_eq!(domain.attended(PARTY, chat, START), answer == AttendAnswer::Attended, "{rule}");
+        assert_eq!(requests, if answer == AttendAnswer::Attended { 2 } else { 1 }, "{rule}");
+    }
+}
+
+#[test]
+fn a_lease_ends_by_expiry_or_leaving_and_each_attending_after_either_marks_the_copy_again() {
+    const CHAT: u64 = 1;
+    let mut domain = domain();
+    domain.copies.insert(CHAT, CopyRecord::new(CHAT, 1, [0; 32])).unwrap();
+    let marked = Request::Marked { tasks: Box::new([copy_subject(CHAT), OFFERS_SUBJECT]) };
+    let done = Request::ApplicationDone { request: REQUEST, token: ANSWER };
+    // (rule, seconds after the start, whether it leaves, whether it marks the copy, attended at that wall)
+    for (rule, wall, leave, marks, attended) in [
+        ("attending begins the lease", 0, false, true, true),
+        ("attending again within it only renews", 30, false, false, true),
+        ("the renewal ran the lease from its own wall", 119, false, false, true),
+        ("an expired lease reads as absent, and attending begins another", 300, false, true, true),
+        ("leaving ends the lease and marks the copy", 301, true, true, false),
+        ("leaving a lease already left marks nothing", 302, true, false, false),
+        ("attending after leaving begins another", 303, false, true, true),
+    ] {
+        let requests = attend(&mut domain, CHAT, leave, later(wall));
+        assert_eq!(requests.contains(&marked), marks, "{rule}");
+        assert!(requests.contains(&done) || marks, "{rule}");
+        assert_eq!(domain.attended(PARTY, CHAT, later(wall)), attended, "{rule}");
+    }
+    // The lease is the root's alone: a domain made anew, as after a restart, holds none.
+    assert!(!self::domain().attended(PARTY, CHAT, later(303)));
+}
+
+#[test]
+fn offers_list_each_standing_exit_with_its_title_prompt_and_attendance_and_leave_out_a_started_one() {
+    const FIRST: u64 = 1;
+    const SECOND: u64 = 2;
+    let mut domain = domain();
+    let landing = CopyOffer { number: 1, title: b"The first chat's edit".as_slice().into(), ..offer(later(1)) };
+    let handover = CopyOffer {
+        number: 2,
+        title: b"Hand over the draft".as_slice().into(),
+        way: Some(b"change".as_slice().into()),
+        prompt: b"It lands after CI, once up to date, after its review.".as_slice().into(),
+        ..offer(later(3))
+    };
+    let mut first = CopyRecord::new(FIRST, 1, [0; 32]);
+    first.next_offer = 3;
+    first.offer = Some(landing);
+    first.offers = Box::new([CopyExitOffer { offer: handover.clone(), saves_after: 0 }]);
+    domain.copies.insert(FIRST, first).unwrap();
+    let mut second = CopyRecord::new(SECOND, 1, [0; 32]);
+    second.next_offer = 2;
+    second.offer = Some(CopyOffer { title: b"The second chat's edit".as_slice().into(), ..offer(later(2)) });
+    domain.copies.insert(SECOND, second).unwrap();
+    let chats = [FIRST, SECOND];
+    let rows = |domain: &Domain, party| {
+        let offers = domain.offers(party, &chats, later(4));
+        assert!(!offers.cut);
+        let mut rows = List::uncapped();
+        for row in &offers.rows {
+            let shown = (row.chat, row.number, row.way.clone(), row.title.clone(), row.prompt.clone(), row.attended);
+            rows.push(shown).unwrap();
+        }
+        rows.into_boxed()
+    };
+    let landing_prompt: Option<Box<[u8]>> = Some(b"It lands at once.".as_slice().into());
+    let handover_prompt: Option<Box<[u8]>> =
+        Some(b"It lands after CI, once up to date, after its review.".as_slice().into());
+    let way = |name: &[u8]| -> Option<Box<[u8]>> { Some(name.into()) };
+    let expected = |attended: bool| -> Box<[_]> {
+        Box::new([
+            (FIRST, 1, way(b"land"), b"The first chat's edit".as_slice().into(), landing_prompt.clone(), attended),
+            (SECOND, 1, way(b"land"), b"The second chat's edit".as_slice().into(), landing_prompt.clone(), false),
+            (FIRST, 2, way(b"change"), b"Hand over the draft".as_slice().into(), handover_prompt.clone(), attended),
+        ])
+    };
+    assert_eq!(rows(&domain, PARTY), expected(false), "the offers by keep time, none attended");
+    attend(&mut domain, FIRST, false, later(4));
+    assert_eq!(rows(&domain, PARTY), expected(true), "attending a chat marks each of its offers");
+    for row in &rows(&domain, PARTY + 1) {
+        assert!(!row.5, "attendance is the party's own");
+    }
+
+    // The handover is accepted: its offer starts work and is no longer a standing offer.
+    let mut first = domain.copies.get(&FIRST).unwrap().clone();
+    first.offers = Box::new([CopyExitOffer {
+        offer: CopyOffer { state: CopyOfferState::Started { task: 9 }, ..handover },
+        saves_after: 0,
+    }]);
+    domain.copies.insert(FIRST, first).unwrap();
+    let left = rows(&domain, PARTY);
+    let [one, other] = left.as_ref() else { panic!("two standing offers are left: {left:?}") };
+    assert_eq!([(one.0, one.1), (other.0, other.1)], [(FIRST, 1), (SECOND, 1)]);
 }

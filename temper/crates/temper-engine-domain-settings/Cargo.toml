@@ -30,6 +30,7 @@ temper-protocol-ways.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 [dev-dependencies]
 jig-tasks-kit.workspace = true
+jig-test-profile.workspace = true
 
 [lints]
 workspace = true

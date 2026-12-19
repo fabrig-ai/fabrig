@@ -58,6 +58,7 @@ pub struct Ask {
     pub(crate) at: Option<u64>,
     pub(crate) after: Vec<u64>,
     pub(crate) project: Option<u32>,
+    pub(crate) repository: Option<forge::DraftRepository>,
 }
 
 impl Ask {
@@ -73,6 +74,7 @@ impl Ask {
             at: None,
             after: Vec::new(),
             project: None,
+            repository: None,
         }
     }
 
@@ -112,6 +114,13 @@ impl Ask {
     #[must_use]
     pub const fn project(mut self, project: u32) -> Self {
         self.project = Some(project);
+        self
+    }
+
+    /// The repository the work is asked to run in, as `--repository OWNER/NAME` names it.
+    #[must_use]
+    pub fn repository(mut self, owner: impl AsRef<[u8]>, name: impl AsRef<[u8]>) -> Self {
+        self.repository = Some(forge::DraftRepository { owner: owner.as_ref().into(), name: name.as_ref().into() });
         self
     }
 
@@ -155,6 +164,7 @@ impl D {
                 call.project = project;
                 call.words = std::mem::take(&mut ask.words);
                 call.into = ask.into;
+                call.repository = ask.repository.take();
                 call.from = from;
                 call.after = std::mem::take(&mut ask.after).into();
                 if let Some(budget) = ask.budget {

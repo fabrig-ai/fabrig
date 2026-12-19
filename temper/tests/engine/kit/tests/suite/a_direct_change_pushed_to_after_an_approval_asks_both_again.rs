@@ -45,8 +45,7 @@ fn a_direct_change_pushed_to_after_an_approval_asks_both_again() {
     d.run_until_quiet();
     let change = d.children(goal).into_iter().find(|child| d.task(*child).recipe.is_some()).expect("the change");
     let first = ask(&mut d, change, &[]);
-    d.take_ask(ana, &first).expect("a maintainer takes the ask");
-    d.sign_off_as(ana, &first).expect("and approves it");
+    d.sign_off(ana, &first).expect("a maintainer takes the ask and approves it");
     let second = ask(&mut d, change, &[first.task]);
     let branch = d.branch_of(change).expect("the change's branch");
     d.push(&branch, "moved.md", "external push");
@@ -58,12 +57,10 @@ fn a_direct_change_pushed_to_after_an_approval_asks_both_again() {
     assert!(d.take_ask(sam, &second).is_err(), "the card of the old head is withdrawn");
     let fresh = ask(&mut d, change, &[first.task, second.task]);
     assert!(d.signed(change).is_empty(), "the first approval stood for the old head");
-    d.take_ask(ana, &fresh).expect("the first maintainer is asked again");
-    d.sign_off_as(ana, &fresh).expect("and approves");
+    d.sign_off(ana, &fresh).expect("the first maintainer is asked again and approves");
     let next = ask(&mut d, change, &[first.task, second.task, fresh.task]);
     assert!(!d.task(change).done, "one approval of two lands nothing");
-    d.take_ask(sam, &next).expect("the second maintainer takes the ask");
-    d.sign_off_as(sam, &next).expect("and approves");
+    d.sign_off(sam, &next).expect("the second maintainer takes the ask and approves");
     d.run_until("the goal lands", |d| d.task(goal).done);
     assert!(d.task(change).done, "the change landed: {:?}", d.task(change).result);
     assert_eq!(d.file(b"main", b"first.md").as_deref(), Some(b"one".as_slice()));

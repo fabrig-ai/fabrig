@@ -8,6 +8,9 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Duration, List, Map, Queue, Token, Wall, bytes, sha256};
 
+#[cfg(test)]
+mod tests;
+
 const PIECE: u32 = 65_536;
 const SENT_HISTORY: u32 = 64;
 const SENT_LINES: u32 = 80;

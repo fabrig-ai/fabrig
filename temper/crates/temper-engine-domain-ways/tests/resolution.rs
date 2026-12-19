@@ -14,6 +14,10 @@ mod fuzzy;
 mod landing;
 #[path = "resolution/recipe_choice.rs"]
 mod recipe_choice;
+#[path = "resolution/tool_recipes.rs"]
+mod tool_recipes;
+#[path = "resolution/ways_preview.rs"]
+mod ways_preview;
 
 use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
@@ -25,7 +29,7 @@ use skein_lib::Duration;
 use temper_engine_domain_forge_vocabulary::GOAL_BRANCH_SYMBOL;
 use temper_engine_domain_ways::{
     RECIPE_CHANGE, RECIPE_DOING, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline,
-    WorkValues, resolve,
+    WorkValues, loosens, resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject};
 use temper_protocol_temper_dir::{
@@ -34,7 +38,7 @@ use temper_protocol_temper_dir::{
     write_classes, write_llm,
 };
 
-use temper_protocol_ways::{Combine, Share};
+use temper_protocol_ways::{Combine, Share, read_grant};
 
 const FORGE: u16 = 27;
 const REQUESTER: PersonAddress = PersonAddress::Person(830);
@@ -292,6 +296,44 @@ contract = 'change'";
         let offer = capture_delegate_exit(&way, &work, Box::default(), None, budgets, false).unwrap();
         assert_eq!((offer.spend, offer.prompt.as_ref()), (spend, prompt));
         assert!(offer.recipe.is_empty() && offer.recipe_digest.is_some());
+    }
+}
+
+#[test]
+fn a_landings_reservation_is_its_recipes_own_budget_or_nothing_where_the_recipe_names_none() {
+    use jig_domain_core_vocabulary::{people, tasks};
+    use temper_engine_domain_ways::work::budget;
+
+    const GOAL_ASKED: u64 = 700;
+    let at_once = |budget: &str| {
+        format!(
+            "headline = 'Land it'\nstart = 'accept'\ntakes = ['diff']\n[tasks.accept]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\n{budget}gates = []\nlanding = {{ ci = false, up_to_date = false }}\n"
+        )
+    };
+    let given = Some(TemplateBudget::Amount(0));
+    let room = Room::new();
+    // A preliminary landing is accepted with a zero amount; the work after it is accepted with the person's.
+    for (budgeted, asked, expected) in [
+        ("budget = 1.05\n", given, (people::Budget::Named, 105)),
+        ("", given, (people::Budget::Named, 0)),
+        ("budget = 1.05\n", Some(TemplateBudget::Amount(GOAL_ASKED)), (people::Budget::Named, 105)),
+        ("", Some(TemplateBudget::Amount(GOAL_ASKED)), (people::Budget::Named, GOAL_ASKED)),
+        ("", None, (people::Budget::AsAllowed { cap: None }, 100)),
+    ] {
+        let way = read_way(b"land", at_once(budgeted).as_bytes()).unwrap();
+        let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
+        let recipe = work.recipes.named(&work.start).expect("the resolution includes its start");
+        let mut authority = tasks::Authority {
+            tools: tasks::Tools(0),
+            models: tasks::Models::All,
+            grants: Box::new([]),
+            delegation: tasks::Delegation { kinds: Box::new([]), tasks: 16, depth: 4 },
+            budget: tasks::Budget { spend: 100, deadline: None },
+            notes: tasks::Scopes(0),
+            note_resources: Box::new([]),
+        };
+        let kind = budget(&mut authority, recipe, asked);
+        assert_eq!((kind, authority.budget.spend), expected, "recipe `{budgeted}` asked {asked:?}");
     }
 }
 
@@ -703,11 +745,12 @@ fn change_text_records_only_the_recipe_share_and_own_priority() {
         combine: Some(Combine::Squash),
     };
     let branch_share = Share { alone: true, with: None, at_most: None, combine: None };
-    for (file, row, asked, priority, share) in [
-        (with_policy.as_str(), b"change".as_slice(), Some(7), Some(3), Some(share.clone())),
-        (root_change.as_str(), b"change", Some(7), Some(7), Some(share)),
-        (with_policy.as_str(), b"goal", Some(7), None, Some(branch_share)),
-        (PROJECT, b"change", None, None, None),
+    // A requested priority tracks a tracked start and is recorded by a change; it never tracks a change.
+    for (file, row, asked, priority, share, tracked) in [
+        (with_policy.as_str(), b"change".as_slice(), Some(7), Some(3), Some(share.clone()), None),
+        (root_change.as_str(), b"change", Some(7), Some(7), Some(share), None),
+        (with_policy.as_str(), b"goal", Some(7), None, Some(branch_share), Some(7)),
+        (PROJECT, b"change", None, None, None, None),
     ] {
         let way = read_way(b"release", file.as_bytes()).expect("way with a landing recipe");
         let values = WorkValues { priority: asked, ..WorkValues::EMPTY };
@@ -718,6 +761,7 @@ fn change_text_records_only_the_recipe_share_and_own_priority() {
         .expect("resolved recipe");
         let recorded = change(&work, row);
         assert_eq!((recorded.priority, recorded.share), (priority, share), "{row:?}, requested {asked:?}");
+        assert_eq!(recipe(&work, row).template.tracked, tracked, "{row:?}, requested {asked:?}");
     }
 }
 
@@ -810,6 +854,29 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
             catch_up: CatchUp::WhenNeeded,
         }
     );
+}
+
+#[test]
+fn a_projects_chat_recipe_is_the_chat_alone_by_the_charter_it_names_and_wakes_only_as_written() {
+    const WRITTEN: &[u8] = b"offer = ['deliver']\n[chat]\nexecutor = { agent = 'guide' }\nholds = ['copy']\nconversation = true\nwakes = ['words']\n";
+    let room = Room::new();
+    for (text, charter, wakes) in [(WRITTEN, b"guide".as_slice(), true), (b"offer = ['deliver']\n", b"chat", false)] {
+        let ways = read_ways_toml(text).expect("a catalogue");
+        let input = Resolving {
+            stock: false,
+            ways: Some(&ways),
+            revision: 8,
+            charters: &[name(charter)],
+            ..room.input(b"chat", &WorkValues::EMPTY)
+        };
+        let work = temper_engine_domain_ways::resolve_chat(&input, &ways.chat).expect("the chat resolves");
+        assert_eq!((work.start.as_ref(), work.recipes.revision), (b"chat".as_slice(), 8));
+        assert_eq!(work.recipes.recipes.len(), 1, "no landing exit is recorded: only the chat");
+        let chat = recipe(&work, b"chat");
+        assert_eq!(chat.template.executor, RecipeExecutor::Agent(RecipeCharter::Project(name(charter))));
+        assert!(chat.parameters.is_empty());
+        assert_eq!(chat.template.wake.is_some(), wakes, "{text:?}");
+    }
 }
 
 #[test]
@@ -1061,6 +1128,31 @@ fn a_tracked_conversation_uses_its_shape_deadline_and_the_goal_priority() {
 }
 
 #[test]
+fn a_starts_deadline_replaces_its_recipes_span_only_as_a_span_and_otherwise_leaves_the_wall_to_the_offer() {
+    let room = Room::new();
+    let way = read_way(
+        b"deliver",
+        b"headline = 'Get it done'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'draft' }\ntracked = true\ndeadline = 60\n",
+    )
+    .unwrap();
+    let charters = project_charters();
+    let own = TemplateDeadline::Span(Duration::from_secs(60));
+    let thirty = Duration::from_secs(30);
+    for (asked, expected) in [
+        (None, own),
+        (Some(WorkDeadline::Named), TemplateDeadline::Given),
+        (Some(WorkDeadline::At(skein_lib::Wall::from_nanos(thirty.as_nanos()))), TemplateDeadline::Given),
+        (Some(WorkDeadline::None), TemplateDeadline::Given),
+        (Some(WorkDeadline::Span(thirty)), TemplateDeadline::Span(thirty)),
+    ] {
+        let values = WorkValues { deadline: asked, ..WorkValues::EMPTY };
+        let input = Resolving { stock: false, charters: &charters, ..room.input(&way.name, &values) };
+        let work = resolve(&input, &way).unwrap();
+        assert_eq!(recipe(&work, b"goal").template.deadline, expected, "{asked:?}");
+    }
+}
+
+#[test]
 fn recipes_take_task_values_and_only_the_start_takes_its_overrides() {
     let room = Room::new();
     let text = br#"headline = "A conversation"
@@ -1183,4 +1275,39 @@ fn missing_charters_and_oversize_change_text_are_refused() {
     assert_eq!(resolve(&input, &way), Ok(with_rules));
     input.text_bytes = input.text_bytes.saturating_sub(1);
     assert_eq!(resolve(&input, &way), Err(Unresolved::TooLarge));
+}
+
+#[test]
+fn a_roles_grant_may_tighten_a_landing_value_but_never_loosen_it() {
+    let room = Room::new();
+    let milestone = stock(b"milestone");
+    let tighten = |words: &[u8]| read_grant(words).expect("a valid grant").expect("a grant");
+    let may_tighten = tighten(b"Watch\n\nWays: milestone\nMay tighten: ci, up_to_date\n");
+    let may_set = tighten(b"Watch\n\nWays: milestone\nMay set: ci\n");
+    for (what, values, grant, expected) in [
+        ("no value names nothing", WorkValues::EMPTY, &may_tighten, None),
+        (
+            "ci off under a granted tightening",
+            WorkValues { ci: Some(false), ..WorkValues::EMPTY },
+            &may_tighten,
+            Some(b"ci: false would loosen true for base landing of recipe `goal`".as_slice()),
+        ),
+        (
+            "up_to_date off under a granted tightening",
+            WorkValues { up_to_date: Some(false), ..WorkValues::EMPTY },
+            &may_tighten,
+            Some(b"up_to_date: false would loosen true for base landing of recipe `goal`".as_slice()),
+        ),
+        ("ci on is a tightening", WorkValues { ci: Some(true), ..WorkValues::EMPTY }, &may_tighten, None),
+        (
+            "a grant that sets the value may loosen it",
+            WorkValues { ci: Some(false), ..WorkValues::EMPTY },
+            &may_set,
+            None,
+        ),
+    ] {
+        let input = room.input(&milestone.name, &values);
+        let words = loosens(&input, &milestone, grant);
+        assert_eq!(words.as_deref(), expected, "{what}");
+    }
 }

@@ -375,6 +375,62 @@ mod tests {
     }
 
     #[test]
+    fn a_batch_over_no_home_or_an_unread_home_is_refused_whole() {
+        use super::super::copy::tests::fixture;
+        use temper_engine_step_kit::project_charters::PROJECT;
+        for (home, words) in [
+            (false, b".temper/: this project has no home repository".as_slice()),
+            (true, b".temper/: the home's tree isn't read yet"),
+        ] {
+            let (forge, _) = fixture(home, None);
+            let batch = WaysBatchRead {
+                project: PROJECT,
+                offer: Box::new([b"change".as_slice().into()]),
+                default: None,
+                files: Box::default(),
+            };
+            let refused = prepare(&forge, batch).expect_err("a home that cannot be judged");
+            assert_eq!(refused.faults.as_ref(), [Box::<[u8]>::from(words)].as_slice(), "home {home}");
+            assert_eq!((refused.ways.len(), refused.past, refused.exits.len()), (0, 0, 0), "home {home}");
+        }
+    }
+
+    #[test]
+    fn a_bad_way_is_named_with_its_fault_and_the_other_ways_are_still_drawn() {
+        use super::super::copy::tests::{
+            BUILD_WORDS, CHANGE, CHANGE_PATH, REVIEW_WORDS, SHIP, SHIP_PATH, boxed_files, charter_bases, facts,
+            fixture, stock_change,
+        };
+        use jig_domain_core_vocabulary::people::Kind;
+        let good = stock_change();
+        let bad = bytes::concat(&[b"extra = true\n", good]);
+        let files: [(&[u8], &[u8]); 4] = [
+            (CHANGE_PATH, good),
+            (SHIP_PATH, &bad),
+            (b".temper/charters/implementer.md", BUILD_WORDS),
+            (b".temper/charters/reviewer.md", REVIEW_WORDS),
+        ];
+        let (forge, _) = fixture(true, Some(&[]));
+        let facts = facts();
+        let inputs = project_ways::inputs(&facts, &forge, 1, Kind::Person, &[], None, None);
+        let read = WaysBatchRead {
+            project: 1,
+            offer: Box::new([CHANGE.into(), SHIP.into()]),
+            default: None,
+            files: boxed_files(&files),
+        };
+        let composed = prepare(&forge, read).unwrap().compose(&charter_bases());
+        let answer = draw(&forge, composed, &inputs, &facts);
+        let [change, ship] = answer.ways.as_ref() else { panic!("both offered ways have rows: {answer:?}") };
+        assert!(change.path.is_some() && change.faults.is_empty(), "the good way is drawn: {change:?}");
+        assert!(ship.path.is_none(), "the bad way is not drawn");
+        let [fault] = ship.faults.as_ref() else { panic!("the bad way names its one fault: {ship:?}") };
+        assert_eq!(fault.as_ref(), b".temper/ways/ship.toml:1: unknown key `extra`");
+        assert!(answer.faults.is_empty(), "the batch has no fault of its own: {:?}", answer.faults);
+        assert_eq!(answer.past, 0);
+    }
+
+    #[test]
     fn a_batch_counts_judgement_faults_past_the_sixteenth_and_omits_the_rest() {
         use super::super::copy::tests::{
             BUILD_WORDS, CHANGE, CHANGE_PATH, FAULTS, REVIEW_WORDS, SHIP, SHIP_PATH, boxed_files, charter_bases, facts,

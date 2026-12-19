@@ -1,7 +1,7 @@
 //! The workers an owner configures in the deployment's settings, and what the deployment's document says of them
-//! beside the hosts that have joined: a worker added, revised and removed by number, and refused where its name
+//! beside its accounts and the hosts that have joined: a worker added, revised and removed by number, and refused where its name
 //! can't be one.
-use crate::D;
+use crate::{D, Kept};
 use jig_domain_contract::ops::{Act as Acting, Actor, Op};
 use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::documents::{Document, Watched, Window};
@@ -31,6 +31,17 @@ pub struct HostLine {
     pub channel: u64,
     pub name: Option<String>,
     pub connected: bool,
+}
+
+/// The deployment document as its owner reads it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DeploymentShown {
+    /// The deployment's own accounts and the people's, as the settings show them.
+    pub accounts: Vec<Kept>,
+    /// The workers the settings keep.
+    pub workers: Vec<WorkerLine>,
+    /// The hosts that joined.
+    pub hosts: Vec<HostLine>,
 }
 
 impl D {
@@ -85,8 +96,9 @@ impl D {
         }
     }
 
-    /// The deployment document as its owner reads it: the workers the settings keep, and the hosts that joined.
-    pub fn deployment_workers(&mut self) -> (Vec<WorkerLine>, Vec<HostLine>) {
+    /// The deployment document as its owner reads it: the accounts it keeps, the workers the settings keep, and the
+    /// hosts that joined.
+    pub fn deployment_shown(&mut self) -> DeploymentShown {
         let watcher = Token::new(9_000 + u64::from(self.next_key()));
         self.world.send(engine::Event::Party(engine::PartyInput::Watch {
             watcher,
@@ -123,6 +135,6 @@ impl D {
                 connected: host.connected,
             })
             .collect();
-        (workers, hosts)
+        DeploymentShown { accounts: crate::accounts::deployment_kept(document.accounts.as_slice()), workers, hosts }
     }
 }

@@ -4,14 +4,14 @@
 //! A port of the engine half of `chat_draft.rs`'s `a_goal_asks_its_person_and_the_answer_under_needs_you_wakes_it`;
 //! the page that draws the whole question and presses its choice is the client's (`temper-client-view`'s needs
 //! tests).
-use temper_engine_kit::{Act, Ask, GOAL, Heard, NeedKind, Who, deploy};
+use temper_engine_kit::{Act, Ask, GOAL, Heard, NeedKind, Wanted, Who, Whom, deploy};
 
 #[test]
 fn a_goals_card_to_its_person_is_answered_in_needs_you_and_wakes_it() {
     let mut d = deploy();
     let goal = d.work(&GOAL, Ask::words("Ask the person which colour."));
-    let card =
-        d.person_card(goal, "Which colour?\n\nSaw: Both colours work.\nChoice: Blue (recommended)\nChoice: Green");
+    let words = "Which colour?\n\nSaw: Both colours work.\nChoice: Blue (recommended)\nChoice: Green";
+    let card = d.ask_call(Whom::Owner, words, Wanted::Words(4_096));
     d.next(Who::Task(goal), Act::Call(vec![card]));
     d.run_until_quiet();
     let needs = d.needs();

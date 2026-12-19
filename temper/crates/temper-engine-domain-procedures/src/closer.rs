@@ -923,6 +923,49 @@ landing = { ci = true, up_to_date = true, approvals = [] }
         assert_unknown(fixture.resolve());
     }
 
+    #[test]
+    fn a_nested_goals_closer_lands_into_its_parents_held_branch_and_a_top_goals_into_the_base() {
+        const PARENT: u64 = 9;
+        const NESTED: &[u8] = br#"into = "parent"
+questions = "up"
+gates = []
+rules = []
+landing = { ci = true, up_to_date = true, approvals = [] }
+"#;
+        let mut fixture = Landing::new();
+        fixture.forge = change::tests::adopted();
+        // The goal below, task 10, is held at `temper/9/g10` by the work of the goal 9 above it.
+        let mut parent = goal_hold::holder(Box::new([]));
+        parent.task = PARENT;
+        parent.root = PARENT;
+        let mut child =
+            goal_hold::holder(Box::new([tasks::Parameter::Bytes { name: RECIPE_CHANGE, value: NESTED.into() }]));
+        child.root = PARENT;
+        child.requester = tasks::Party::Task(PARENT);
+        let name = |branch: &[u8]| forge::Name {
+            forge: fixture.repository.provider.forge,
+            repository: fixture.repository.provider.repository,
+            what: branch_what(branch, fixture.env.limits.forge.name_bytes).expect("goal branch name"),
+        };
+        let limits = fixture.env.limits.forge;
+        for (entry, task, branch, holder) in
+            [(1, PARENT, b"temper/9/g9".as_slice(), parent), (2, 10, b"temper/9/g10", child)]
+        {
+            let held = name(branch);
+            let event = forge::Event::Hold { entry, task, resource: held.clone(), from: None };
+            forge::step(&mut fixture.forge, &fixture.env.with(limits), event, &mut Queue::uncapped());
+            let resource = forge::routing::hub_name(CONNECTOR, &held, &fixture.env.limits.tasks).expect("resource");
+            fixture.forge.resource_taken(resource, Box::new(holder));
+        }
+        fixture.context.lineage.first_mut().expect("goal ancestor").requester = tasks::Party::Task(PARENT);
+        let (forge, env, repository) = (&fixture.forge, &fixture.env, &fixture.repository);
+        let nested = landing(forge, CONNECTOR, env, &fixture.context, 10, repository, Some(b"temper/9/g10"))
+            .expect("a goal below another lands into the one above");
+        assert_eq!((nested.base.as_ref(), nested.text.as_deref()), (b"temper/9/g9".as_slice(), Some(NESTED)));
+        let top = Landing::new().resolve().expect("a top goal lands into the repository's landing branch");
+        assert_eq!(top.base.as_ref(), b"main");
+    }
+
     fn assert_unknown(result: Result<BranchLanding, ChangeRefused>) {
         let Err(ChangeRefused::Refusal(why)) = result else { panic!("expected a refusal: {result:?}") };
         assert_eq!(why, tasks::Refusal::Unknown);

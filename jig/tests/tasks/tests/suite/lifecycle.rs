@@ -520,6 +520,30 @@ fn every_failure_class_holds_after_its_retry_budget() {
     }
 }
 
+/// A run that crashes is tried again after a backoff, and the task is held once the crashes pass its tries.
+#[test]
+fn a_run_failing_transiently_is_retried_then_held_past_its_tries() {
+    let mut w = World::new(5, LIMITS);
+    w.make(Party::Person(1), vec![task(1, &[])]);
+    let tries = LIMITS.retries.run.retries;
+    for attempt in 1..=u64::from(tries) {
+        w.claim(1, attempt);
+        w.terminal(1, End::Failed(Class::Run));
+        assert!(matches!(w.record(1).phase, Phase::Active(Active::BackingOff { .. })), "attempt {attempt} is retried");
+        assert_eq!(w.record(1).tries().run, u32::try_from(attempt).unwrap());
+        w.advance();
+        assert!(w.activations.contains(&1), "attempt {attempt} is tried again after its backoff");
+    }
+    let last = u64::from(tries) + 1;
+    w.claim(1, last);
+    w.terminal(1, End::Failed(Class::Run));
+    assert_eq!(
+        w.record(1).phase,
+        Phase::Held { was: Was::Active(Active::Due), why: Hold::Failures(Class::Run), source: None }
+    );
+    assert_eq!(w.record(1).tries().run, tries + 1);
+}
+
 #[test]
 fn a_delegate_failing_past_its_tries_is_held_and_released_finishes() {
     let mut w = World::new(105, LIMITS);

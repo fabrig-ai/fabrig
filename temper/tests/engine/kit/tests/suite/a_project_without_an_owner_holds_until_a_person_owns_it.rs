@@ -30,7 +30,7 @@ fn a_project_without_an_owner_holds_until_a_person_owns_it() {
     let needs = d.needs();
     let [ask] = needs.as_slice() else { panic!("the owner is asked: {needs:?}") };
     assert_eq!(ask.kind, NeedKind::Card);
-    d.sign_off(ask);
+    d.sign_off(owner, ask).expect("the owner signs off");
     assert!(d.task(change).done, "the change landed: {:?}", d.task(change).phase);
     d.close();
 }

@@ -2,7 +2,7 @@
 //! that asks for the write, and the job that commits the files.
 use crate::palette::HOME;
 use crate::script::{Act, Who};
-use crate::{CHANNEL, D, Duration, deploy_with};
+use crate::{CHANNEL, D, Duration, Person, deploy_with};
 use jig_domain_host as host;
 use jig_domain_people as people;
 use skein_fake_forge_domain::{self as fake, api as raw};
@@ -10,6 +10,7 @@ use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
 use temper_engine_domain_boundary::WaysBatchRead;
 use temper_engine_domain_forge::{self as forge_top, WRITE_KIND};
+use temper_engine_domain_world::forge_routes::StoryLimits;
 use temper_engine_domain_world::protocol;
 use temper_engine_service_vocabulary::limits::write_bound;
 use temper_protocol_worker_wire::v1::{self, Record as _};
@@ -20,12 +21,19 @@ const FORGE_OWNER: u64 = 7;
 /// A deployment of its own whose worker takes the write job, and whose project's ways are written by it.
 #[must_use]
 pub fn deploy_writing() -> D {
-    let mut d = deploy_with(|limits| {
+    deploy_writing_with(|_| ())
+}
+
+/// The same, with the limits `limits` changes as well: a project that keeps its people's roles, for one.
+#[must_use]
+pub fn deploy_writing_with(limits: impl FnOnce(&mut StoryLimits)) -> D {
+    let mut d = deploy_with(|story| {
         // The world configures its jobs in the order it lists them: the write job's kind goes before the land job's.
-        limits.land_job = false;
-        limits.write_job = true;
-        limits.create_branches = true;
-        limits.settings_owner = Some(forge_top::user_key(1, FORGE_OWNER));
+        story.land_job = false;
+        story.write_job = true;
+        story.create_branches = true;
+        story.settings_owner = Some(forge_top::user_key(1, FORGE_OWNER));
+        limits(story);
     });
     // A first write installs the stock charter text in full.
     let limits = &mut d.world.fake_env.limits.limits;
@@ -69,6 +77,42 @@ impl D {
     /// The owner asks to write the home's ways: the ways offered, the default among them and the files of
     /// `.temper/` they change (the rest the world composes from the stock). Returns the written change.
     pub fn write_ways(&mut self, offer: &[&str], default: Option<&str>, files: &[(&str, &str)]) -> u64 {
+        match self.try_write_ways(offer, default, files) {
+            Ok(task) => task,
+            Err(why) => panic!("the write was not opened: {why:?}"),
+        }
+    }
+
+    /// The owner asks to write the home's ways, as `write_ways` does: the change written, or the refusal in
+    /// words, one for each fault of the batch, where the save opens nothing.
+    pub fn try_write_ways(
+        &mut self,
+        offer: &[&str],
+        default: Option<&str>,
+        files: &[(&str, &str)],
+    ) -> Result<u64, Vec<String>> {
+        let sign_in = self.world.signed_in.expect("deployment owner signed in");
+        self.save_ways(sign_in, offer, default, files)
+    }
+
+    /// The person asks to write the home's ways, as `try_write_ways` does for the owner.
+    pub fn try_write_ways_as(
+        &mut self,
+        person: Person,
+        offer: &[&str],
+        default: Option<&str>,
+        files: &[(&str, &str)],
+    ) -> Result<u64, Vec<String>> {
+        self.save_ways(person.sign_in, offer, default, files)
+    }
+
+    fn save_ways(
+        &mut self,
+        sign_in: u64,
+        offer: &[&str],
+        default: Option<&str>,
+        files: &[(&str, &str)],
+    ) -> Result<u64, Vec<String>> {
         let key = self.next_key();
         let batch = WaysBatchRead {
             project: HOME,
@@ -82,21 +126,31 @@ impl D {
                 })
                 .collect(),
         };
-        let adopted = self.world.adopted.len();
+        let reply = Token::new(u64::from(key));
+        let (answers, adopted) = (self.world.work_answers.as_ref().map_or(0, Vec::len), self.world.adopted.len());
         self.world.send(engine::Event::Party(engine::PartyInput::Application {
             scope: people::ApplicationScope::Own,
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: self.world.signed_in.expect("deployment owner signed in"),
+            reply_to: ReplyTo::new(reply),
+            sign_in,
             key: [key; 16],
             digest: [key; 32],
             carried: None,
             request: engine::Application::WriteWays(Box::new(batch)),
         }));
         for _ in 0..crate::TICKS {
-            match self.world.adopted.get(adopted) {
-                Some(forge_top::ApplicationOutcome::Opened { task }) => return *task,
-                Some(other) => panic!("the write was not opened: {other:?}"),
-                None => self.world.tick(),
+            let adopted = self.world.adopted.get(adopted);
+            if let Some(forge_top::ApplicationOutcome::Opened { task }) = adopted {
+                return Ok(*task);
+            }
+            let answered =
+                self.world.work_answers.as_ref().and_then(|all| all[answers..].iter().find(|(to, _)| *to == reply));
+            match (answered, adopted) {
+                (Some((_, engine::ApplicationAnswer::WaysRefused { faults, .. })), _) => {
+                    return Err(faults.iter().map(|fault| String::from_utf8_lossy(fault).into_owned()).collect());
+                }
+                (Some((_, other)), _) => return Err(vec![format!("{other:?}")]),
+                (None, Some(other)) => return Err(vec![format!("{other:?}")]),
+                (None, None) => self.world.tick(),
             }
         }
         panic!("the write got no answer");

@@ -10,6 +10,7 @@ use skein_lib::{ReplyTo, Token};
 use std::num::NonZeroU64;
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
+pub use temper_engine_domain_forge::{CreateStep, FirstState};
 pub use temper_engine_domain_forge_setup::setup::Browser;
 use temper_engine_domain_forge_setup::setup::Visit;
 
@@ -29,8 +30,29 @@ pub struct ForgeView {
     pub ended: Option<Box<[u8]>>,
     /// What an admin's connect that ended without connecting the forge tells the person to mend.
     pub stop: Option<forge_top::AdminStop>,
-    /// Whether the App was connected read-only: its hook is left as GitHub has it.
-    pub read_only: bool,
+    /// The App a GitHub forge is connected as, where it holds one.
+    pub app: Option<App>,
+    /// The first repository the row names, where one was asked at set up.
+    pub first: Option<FirstRow>,
+}
+
+/// The first repository a forge's row names, with how its making stands.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FirstRow {
+    /// The repository asked, "org/name".
+    pub full: String,
+    pub state: FirstState,
+}
+
+/// What GitHub tells a forge of one of its installations.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum InstallationChange {
+    /// The App is uninstalled from the account.
+    Uninstalled,
+    /// The installation is suspended.
+    Suspended,
+    /// The installation's suspension is lifted.
+    Unsuspended,
 }
 
 impl D {
@@ -56,48 +78,24 @@ impl D {
         id
     }
 
-    /// Uninstall the App from the account, and let its App's forges hear of it.
-    pub fn uninstall(&mut self, installation: u64) {
-        self.world.github_uninstall(installation);
-        self.run_until_quiet();
-    }
-
-    /// Suspend the installation, and let its App's forges hear of it.
-    pub fn suspend(&mut self, installation: u64) {
-        self.world.github_suspend(installation);
-        self.run_until_quiet();
-    }
-
-    /// Lift the suspension of the installation, and let its App's forges hear of it.
-    pub fn unsuspend(&mut self, installation: u64) {
-        self.world.github_unsuspend(installation);
+    /// GitHub changes the installation, and its App's forges hear of it.
+    pub fn installation_changed(&mut self, installation: u64, change: InstallationChange) {
+        match change {
+            InstallationChange::Uninstalled => self.world.github_uninstall(installation),
+            InstallationChange::Suspended => self.world.github_suspend(installation),
+            InstallationChange::Unsuspended => self.world.github_unsuspend(installation),
+        }
         self.run_until_quiet();
     }
 
     /// A person pastes the App's key to connect a new GitHub forge: its number, once the deployment is quiet.
     pub fn paste_app(&mut self, app: App) -> u16 {
-        let forge = self.paste(forge_top::Making::New(forge_top::ForgeAsk::GitHub), app, app, false);
+        let forge = self.paste_key(None, app, app);
         assert!(
             matches!(self.forge(forge).connection, forge_top::Connection::Connected { .. }),
             "the paste connected the forge"
         );
         forge
-    }
-
-    /// The same, connecting the App read-only: its hook is left as GitHub has it.
-    pub fn paste_read_only_app(&mut self, app: App) -> u16 {
-        self.paste(forge_top::Making::New(forge_top::ForgeAsk::GitHub), app, app, true)
-    }
-
-    /// A person pastes the key of `key_of` as `app`'s, which GitHub refuses: the forge made for it, left unconnected
-    /// with its words.
-    pub fn paste_a_key_of_another_app(&mut self, app: App, key_of: App) -> u16 {
-        self.paste(forge_top::Making::New(forge_top::ForgeAsk::GitHub), app, key_of, false)
-    }
-
-    /// A person pastes `app`'s key again on the forge they made, to connect it.
-    pub fn paste_app_again(&mut self, forge: u16, app: App) {
-        self.paste(forge_top::Making::Kept(forge), app, app, false);
     }
 
     /// A person replaces the key of the connected App on the forge by the key of `key_of`: the forge reconnects as the
@@ -117,16 +115,6 @@ impl D {
         self.run_until_quiet();
     }
 
-    /// The App's webhook URL on GitHub.
-    pub fn app_hook(&self, app: App) -> Option<Box<[u8]>> {
-        self.world.github_hook(app.id)
-    }
-
-    /// The App's owner points its webhook at `url`.
-    pub fn set_app_hook(&mut self, app: App, url: &str) {
-        self.world.github_set_hook(app.id, url.as_bytes());
-    }
-
     /// The pasted key of `key_of`, kept for a request to carry.
     fn carry(&mut self, key_of: App) -> jig_domain_core::Carried {
         let key = FakeHost::key(key_of.id);
@@ -135,19 +123,21 @@ impl D {
         jig_domain_core::Carried { number, digest }
     }
 
-    /// A paste of `key_of`'s key for `app`: the forge it was for, once the deployment is quiet.
-    fn paste(&mut self, forge: forge_top::Making, app: App, key_of: App, read_only: bool) -> u16 {
+    /// A person pastes the key of `key_of` as `app`'s, on the forge they made (`forge`) or on a new one: the forge it
+    /// was for, once the deployment is quiet. GitHub refuses the key of another App: the forge is left unconnected
+    /// with its words.
+    pub fn paste_key(&mut self, forge: Option<u16>, app: App, key_of: App) -> u16 {
         let carried = self.carry(key_of);
         let before = self.forge_numbers();
-        let how = forge_top::How::GitHubApp { app: NonZeroU64::new(app.id).expect("an App id"), read_only };
-        let kept = if let forge_top::Making::Kept(forge) = &forge { Some(*forge) } else { None };
-        let ask = forge_top::Ask::Connect { forge, how };
+        let how = forge_top::How::GitHubApp { app: NonZeroU64::new(app.id).expect("an App id"), read_only: false };
+        let making = forge.map_or(forge_top::Making::New(forge_top::ForgeAsk::GitHub), forge_top::Making::Kept);
+        let ask = forge_top::Ask::Connect { forge: making, how };
         let answer = self.apply(engine::Application::Forge(ask), Some(carried));
         assert!(
             matches!(answer, engine::ApplicationAnswer::Connect(forge_top::ConnectAnswer::Connecting)),
             "the paste was taken: {answer:?}"
         );
-        if let Some(forge) = kept {
+        if let Some(forge) = forge {
             return forge;
         }
         let made: Vec<u16> = self.forge_numbers().into_iter().filter(|forge| !before.contains(forge)).collect();
@@ -181,11 +171,6 @@ impl D {
         *forge
     }
 
-    /// The App the forge is connected as.
-    pub fn forge_app(&mut self, forge: u16) -> App {
-        App { id: self.world.github_forge_app(forge).unwrap_or_else(|| panic!("forge {forge} holds no App")) }
-    }
-
     /// A person asks the forge for the link to install its App, leaving the browser to return to `back`: the link's
     /// state, which GitHub's setup URL carries back.
     pub fn install_link(&mut self, forge: u16, back: Option<&str>) -> Box<[u8]> {
@@ -196,11 +181,12 @@ impl D {
         }
     }
 
-    /// GitHub sends the browser back to the forge's setup URL after the person installed the App as
-    /// `installation`, with the state of the link they followed: what the browser is answered.
-    pub fn visit_setup(&mut self, forge: u16, installation: u64, state: &[u8]) -> Browser {
-        let installation = NonZeroU64::new(installation).expect("an installation id");
-        let visit = Visit::Setup { installation: Some(installation), state: Some(state.into()), request: false };
+    /// GitHub sends the browser back to the forge's setup URL with the state of the link the person followed: after
+    /// they installed the App as `installation`, or, with none, after an organization member's request, which is not
+    /// an installation. What the browser is answered.
+    pub fn visit_setup(&mut self, forge: u16, installation: Option<u64>, state: &[u8]) -> Browser {
+        let installation = installation.map(|id| NonZeroU64::new(id).expect("an installation id"));
+        let visit = Visit::Setup { installation, state: Some(state.into()), request: installation.is_none() };
         self.browse(forge, visit)
     }
 
@@ -220,12 +206,6 @@ impl D {
         }
     }
 
-    /// The connection of the forge's row, or none where the root lists no row for it.
-    pub fn connection_of(&mut self, number: u16) -> Option<forge_top::Connection> {
-        let forges = self.world.root.forges();
-        forges.rows.iter().find(|row| row.number == number).map(|row| row.connection.clone())
-    }
-
     /// The forge's row as the root shows it.
     pub fn forge(&mut self, number: u16) -> ForgeView {
         let forges = self.world.root.forges();
@@ -235,7 +215,11 @@ impl D {
             installations: row.installations.to_vec(),
             ended: row.ended.clone(),
             stop: row.ended_stop,
-            read_only: row.read_only,
+            app: self.world.github_forge_app(number).map(|id| App { id }),
+            first: row.first.as_ref().map(|first| FirstRow {
+                full: format!("{}/{}", String::from_utf8_lossy(&first.org), String::from_utf8_lossy(&first.repository)),
+                state: first.state,
+            }),
         }
     }
 
@@ -265,22 +249,13 @@ impl D {
         names
     }
 
-    /// The owner asks to welcome the one repository the installation reaches: what the root answers, once the
-    /// deployment is quiet.
-    pub fn welcome(&mut self, forge: u16, installation: u64) -> forge_top::ReachableAnswer {
-        let ask = forge_top::Ask::WelcomeRepository { forge, installation };
-        match self.apply(engine::Application::Forge(ask), None) {
-            engine::ApplicationAnswer::Reachable(answer) => answer,
-            other => panic!("welcome's answer: {other:?}"),
-        }
-    }
-
     /// The person adopts the repository `full` ("owner/name") of the GitHub forge as the home of a new project of its
     /// own, as the first home of a project: the adoption's outcome, once the deployment is quiet. The project's
     /// number is `adopted_project`'s.
     pub fn adopt(&mut self, forge: u16, full: &str) -> forge_top::ApplicationOutcome {
         let (owner, name) = full.split_once('/').expect("an owner/name");
-        let (project, outcome) = self.adoption(forge, b"github.test", owner, name);
+        let project = self.make_project(&format!("{owner}-{name}"));
+        let outcome = self.adoption_of(forge, b"github.test", project, true, owner, name);
         if let forge_top::ApplicationOutcome::Adopted(row) = &outcome {
             self.world.github_credential(forge);
             self.adopted.insert(full.to_string(), project);
@@ -292,45 +267,6 @@ impl D {
             }
         }
         outcome
-    }
-
-    /// The person's adoption of the repository `owner`/`name` of the forge at `host` as the first home of a project
-    /// of its own: the project, and the outcome once the deployment is quiet.
-    pub(crate) fn adoption(
-        &mut self,
-        forge: u16,
-        host: &[u8],
-        owner: &str,
-        name: &str,
-    ) -> (u32, forge_top::ApplicationOutcome) {
-        let project = self.make_project(&format!("{owner}-{name}"));
-        let request = forge_top::Adoption {
-            project,
-            home: true,
-            forge,
-            host: Box::from(host),
-            owner: owner.as_bytes().into(),
-            name: name.as_bytes().into(),
-            prefix: format!("{owner}/").into_bytes().into(),
-            role: forge_top::Role::Owned,
-            landing: Box::from(&b"main"[..]),
-            ci: true,
-            checks: Box::new([]),
-        };
-        let key = self.next_key();
-        self.world.adopted.clear();
-        self.world.send(engine::Event::Party(engine::PartyInput::Application {
-            scope: people::ApplicationScope::Project(project),
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: self.world.signed_in.expect("deployment owner signed in"),
-            key: [key; 16],
-            digest: [key; 32],
-            carried: None,
-            request: engine::Application::Forge(forge_top::Ask::Adopt(request)),
-        }));
-        self.run_until_quiet();
-        let outcome = self.world.adopted.last().cloned().expect("an outcome of the adoption");
-        (project, outcome)
     }
 
     /// The project the adoption of the repository `full` ("owner/name") made for it.
@@ -369,12 +305,7 @@ impl D {
 
     /// Whether the forge's row lists the repository `full` ("owner/name") as adopted.
     pub fn is_adopted(&mut self, forge: u16, full: &str) -> bool {
-        let (owner, name) = full.split_once('/').expect("an owner/name");
-        let view = self.world.root.forges();
-        let row = view.rows.iter().find(|row| row.number == forge).unwrap_or_else(|| panic!("no forge {forge}"));
-        row.repositories
-            .iter()
-            .any(|adopted| adopted.owner.as_ref() == owner.as_bytes() && adopted.name.as_ref() == name.as_bytes())
+        !self.adopted_into(forge, full).is_empty()
     }
 
     /// The mark of the adopted repository `full`: what its calls now meet at once, as the installations gate them

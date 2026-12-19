@@ -10,9 +10,9 @@ fn a_members_request_is_explained_and_its_way_back_is_spent() {
     let kit = d.github_repository("acme", "kit");
     let forge = d.paste_app(app);
     let state = d.install_link(forge, Some("/welcome?at=forge&forge=1"));
-    assert_eq!(d.visit_setup_request(forge, &state), Browser::Request);
-    assert_eq!(d.visit_setup_request(forge, &state), Browser::Ended(None), "the request spent the link");
+    assert_eq!(d.visit_setup(forge, None, &state), Browser::Request);
+    assert_eq!(d.visit_setup(forge, None, &state), Browser::Ended(None), "the request spent the link");
     let installation = d.install(app, account, &[kit]);
-    assert_eq!(d.visit_setup(forge, installation, &state), Browser::Connected, "no way back is left to go to");
+    assert_eq!(d.visit_setup(forge, Some(installation), &state), Browser::Connected, "no way back is left to go to");
     assert!(d.forge(forge).installations.iter().all(|(_, shown)| !shown.stray), "the installation is accepted");
 }

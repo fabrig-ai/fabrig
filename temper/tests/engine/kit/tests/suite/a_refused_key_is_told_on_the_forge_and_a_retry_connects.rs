@@ -8,12 +8,12 @@ fn a_refused_key_is_told_on_the_forge_and_a_retry_connects() {
     let account = d.github_account("acme");
     let app = d.github_app(account, "acme-app");
     let other = d.github_app(account, "other-app");
-    let forge = d.paste_a_key_of_another_app(app, other);
+    let forge = d.paste_key(None, app, other);
     let view = d.forge(forge);
     assert!(!matches!(view.connection, Connection::Connected { .. }), "not connected: {:?}", view.connection);
     let reason = String::from_utf8_lossy(view.ended.as_deref().expect("the row tells why")).into_owned();
     assert_eq!(reason, "GitHub refused the App's id and key (401): check both are the same App's.");
-    d.paste_app_again(forge, app);
+    d.paste_key(Some(forge), app, app);
     let view = d.forge(forge);
     let Connection::Connected { login, .. } = &view.connection else { panic!("connected: {:?}", view.connection) };
     assert_eq!(login.as_ref(), b"acme-app[bot]");

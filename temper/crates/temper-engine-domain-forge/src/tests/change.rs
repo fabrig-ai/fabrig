@@ -1737,6 +1737,36 @@ fn change_paragraph_keeps_title_punctuation_and_whole_body() {
     assert_eq!(body.as_ref(), words);
 }
 
+/// The pull is titled by what the producer sent, never by the words its brief opened with.
+#[test]
+#[expect(clippy::disallowed_types, reason = "the test builds its words and rows from owned text")]
+fn a_producers_title_is_its_pulls_whatever_its_brief_opened_with() {
+    use temper_engine_domain_forge_change as change;
+    for (brief, title) in [
+        (b"CSV has landed on main (PR #2, acd48a6). Add JSON export.".as_slice(), b"Add JSON export".as_slice()),
+        (b"In src/main.rs (which has `const TABLE`), add CSV export.", b"Add CSV export"),
+        (b"Context. Add a versioned export.", b"Add v1.2. JSON export! Keep CSV."),
+    ] {
+        let mut d = delegate_waiting(change::State::Producing { requested: true }, change::Delegate::Produce);
+        outputs(
+            &mut d,
+            Event::ProducedTitle {
+                task: fixtures::CHANGE,
+                child: 52,
+                title: title.into(),
+                report: b"pushed".as_slice().into(),
+            },
+        );
+        let kept = d.change(fixtures::CHANGE).expect("change").title.clone();
+        assert_eq!(kept.as_ref(), title, "{}", String::from_utf8_lossy(brief));
+        let skein_forge::api::Write::OpenPull { title: opened, body, .. } = projected_words(&kept, brief) else {
+            panic!("open pull")
+        };
+        assert_eq!(opened.as_ref(), title, "{}", String::from_utf8_lossy(brief));
+        assert_eq!(body.as_ref(), brief);
+    }
+}
+
 #[test]
 fn a_pull_opens_with_its_title_fitted_to_the_bound_or_the_default_when_empty() {
     let x = |count: usize| "x".repeat(count);

@@ -248,6 +248,42 @@ fn ways_wire_reports_the_start_executor_and_its_inputs() {
 }
 
 #[test]
+fn ways_wire_carries_each_ways_ignored_lines_and_fits_the_enclosing_read() {
+    // The longest line a way file keeps, at 160 bytes.
+    let long = skein_lib::bytes::concat(&[&[b'x'; 157], "…".as_bytes()]);
+    let dropped = Box::<[u8]>::from(b"build: model no-such: the deployment holds no such model".as_slice());
+    let gates = Box::<[u8]>::from(b"review: model extra: charter reviewer's settings offer no such model".as_slice());
+    let way = |name: &[u8], ignored: Box<[Box<[u8]>]>| root::OfferedWorkWay {
+        name: name.into(),
+        start: Some(b"agent".as_slice().into()),
+        inputs: Box::new([]),
+        takes: Box::new([]),
+        headline: b"Go".as_slice().into(),
+        line: Some(long.clone()),
+        default: false,
+        ignored,
+    };
+    let value = root::WorkWays {
+        state: root::WorkWaysState::Stock,
+        refused: None,
+        offered: Box::new([way(b"give", Box::new([dropped.clone()])), way(b"clean", Box::new([]))]),
+        ignored: Box::new([gates.clone()]),
+    };
+    let bytes = family::forge_read(root::ForgeReadAnswer::Ways(Box::new(value)), b"", &w::CEILINGS).unwrap();
+    let ways = w::Ways::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
+    let (give, clean) = (ways.offered.get(0).unwrap(), ways.offered.get(1).unwrap());
+    assert_eq!(ways.ignored.as_slice(), [gates]);
+    assert_eq!(give.ignored.as_slice(), [dropped]);
+    assert_eq!(clean.ignored.as_slice().len(), 0);
+    assert_eq!(give.line.as_deref(), Some(long.as_ref()));
+    assert!(
+        w::Ways::encoded_bound(&w::CEILINGS).unwrap()
+            <= u64::from(jig_client_protocol_wire::v44::CEILINGS.owned_record),
+        "even 64 offers with all ignored lines must fit the enclosing read"
+    );
+}
+
+#[test]
 fn retired_opening_never_reaches_application_dispatch() {
     let old = b"\x00\x2f\x18\x00\x00\x00\x01\0\x00\x00\x00\x06docs/x\0\0\x00\x00\x00\x03Fix\0\x01";
     let refusal = forge_request_bytes(old.as_slice().into()).expect_err("no application for the retired request");

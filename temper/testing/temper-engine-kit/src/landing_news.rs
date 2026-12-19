@@ -46,7 +46,7 @@ impl D {
         let mut news = Vec::new();
         let mut before = None;
         loop {
-            let Answer::Page(page) = self.world().party_read(Read::Activity { task, before }) else {
+            let Answer::Page(page) = self.world.party_read(Read::Activity { task, before }) else {
                 panic!("task {task}'s activity is no page")
             };
             for row in &page.rows {

@@ -1,15 +1,11 @@
 //! Tool calls through the owned work record, the core's admission and the fake forge.
 use super::*;
-use engine::{ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, RoleWork, Tool, WorkApproval, WorkFreshness};
+use engine::{ChangeCall, RoleWork, Tool, WorkApproval, WorkFreshness};
 use jig_domain_core::test_access;
 use temper_engine_domain::ways::RECIPE_CHANGE;
 
 #[path = "use_tools/branch_base.rs"]
 mod branch_base;
-#[path = "use_tools/briefs.rs"]
-mod briefs;
-#[path = "use_tools/milestones.rs"]
-mod milestones;
 #[path = "use_tools/role_control.rs"]
 mod role_control;
 #[path = "use_tools/start.rs"]
@@ -224,161 +220,6 @@ pub(in crate::forge_routes) fn milestone_goal_with_relay() -> (World, u64, engin
     (world, milestone, goal, change)
 }
 
-#[test]
-fn a_milestone_goal_refuses_a_goal_without_an_agent_edge() {
-    let (mut world, _, run) = milestone_goal();
-    let before = world.root.deployment().tasks;
-    refused_tool(
-        &mut world,
-        &run,
-        91,
-        goal_tool(Some(b"build"), false),
-        b"in way `milestone`, name one of the recipes this task can start: none",
-    );
-    world.oracle_settle();
-    assert_eq!(world.root.deployment().tasks, before, "the refused goal allocates no task");
-}
-
-#[test]
-fn a_milestone_goal_changes_by_its_only_change_recipe() {
-    let (mut world, milestone, run) = milestone_goal();
-    let goal = run.task;
-    let branch = format!("temper/{milestone}/g{goal}");
-    let text = recipe_text(&world, goal, b"change");
-    let first = ChangeCall { name: Some(b"first".as_slice().into()), ..change(None) };
-    let second = ChangeCall { after: Box::new([ChangeAfter::Name(b"first".as_slice().into())]), ..change(None) };
-    let answer = world.scripted_call(&run, 91, Tool::Change { changes: Box::new([first, second]) });
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("{answer:?}") };
-    assert_eq!(made.len(), 2);
-    let home = world.root.project_temper_revision(PROJECT).unwrap().home;
-    for made in &made {
-        let row = live_task(&world, made.task);
-        assert_eq!((row.work, row.recipe.as_deref()), (milestone, Some(b"change".as_slice())));
-        let parameters = &row.spec.parameters;
-        assert_eq!(row.spec.words.as_ref(), WORDS);
-        assert_eq!(bytes_parameter(parameters, forge_top::WAY_CHANGE), text.as_ref());
-        assert_eq!(bytes_parameter(parameters, 2), branch.as_bytes());
-        let tasks::Executor::Procedure { connector, .. } = row.executor() else { panic!("a change procedure") };
-        assert!(parameters.contains(&tasks::Parameter::Resource {
-            name: 1,
-            connector,
-            resource: forge_top::tag(home.forge, home.repository),
-        }));
-        no_parameter(parameters, 11);
-        no_parameter(parameters, 14);
-    }
-    assert_eq!(live_task(&world, made[1].task).dependencies.as_ref(), &[made[0].task]);
-    world.oracle_settle();
-}
-
-#[test]
-fn way_tools_refuse_recipe_deadlines_past_their_parent() {
-    // Both the inner goal and the change into its parent ask for five minutes.
-    let way =
-        std::str::from_utf8(NESTED).unwrap().replace("into = \"parent\"\n", "into = \"parent\"\ndeadline = 300\n");
-    let (mut world, run) = nested_with(way.as_bytes(), Some(CEILING));
-    let before = world.root.deployment().tasks;
-    let first_call = Time::from_nanos(EARLIER.as_nanos());
-    for (number, recipe, tool, at, asked) in [
-        (91, "inner", goal_tool(Some(b"inner"), false), first_call, "1970-01-01T00:05:30Z"),
-        (
-            92,
-            "change",
-            one_change(change(Some(b"change"))),
-            first_call.saturating_add(Duration::from_secs(1)),
-            "1970-01-01T00:05:31Z",
-        ),
-    ] {
-        world.advance_to(at);
-        let parent = run.task;
-        let words = format!(
-            "deadline: way `nest`'s `{recipe}` asks {asked}, later than 1970-01-01T00:02:00Z, when task {parent} ends; its recipe's deadline must end by then"
-        );
-        refused_tool(&mut world, &run, number, tool, words.as_bytes());
-        assert_eq!(world.root.deployment().tasks, before, "the refused tool call makes no task");
-    }
-    world.oracle_settle();
-}
-
-#[test]
-fn a_change_in_a_way_selects_an_edge_and_cannot_choose_another_branch() {
-    let (mut world, run) = nested();
-    let text = recipe_text(&world, run.task, b"other");
-    refused_tool(
-        &mut world,
-        &run,
-        92,
-        one_change(change(None)),
-        b"in way `nest`, name one of the recipes this task can start: change, other",
-    );
-    refused_tool(
-        &mut world,
-        &run,
-        93,
-        one_change(ChangeCall {
-            landing: Some(ChangeLanding::Branch(b"another".as_slice().into())),
-            ..change(Some(b"other"))
-        }),
-        b"the recipe decides where",
-    );
-    refused_tool(
-        &mut world,
-        &run,
-        94,
-        one_change(ChangeCall { branch: Some(ChangeBranch::Mine), ..change(Some(b"other")) }),
-        b"closer lands its held branch",
-    );
-    let tip = world.fake.branch(b"org/repo", b"main").expect("base tip");
-    let commit = translate::commit(tip);
-    let task =
-        delegated(&mut world, &run, 95, one_change(ChangeCall { merge: Some(commit), ..change(Some(b"other")) }));
-    let row = live_task(&world, task);
-    assert_eq!(row.recipe.as_deref(), Some(b"other".as_slice()));
-    assert_eq!(bytes_parameter(&row.spec.parameters, forge_top::WAY_CHANGE), text.as_ref());
-    assert_eq!(bytes_parameter(&row.spec.parameters, 2), b"main");
-    assert_eq!(bytes_parameter(&row.spec.parameters, 16), forge_top::commit_text(&commit).as_ref());
-    world.oracle_settle();
-}
-
-#[test]
-fn a_way_goal_uses_its_edge_and_an_advisor_is_a_leaf() {
-    let (mut world, run) = nested();
-    let child = delegated(&mut world, &run, 91, goal_tool(Some(b"inner"), false));
-    let row = live_task(&world, child);
-    let recipe = test_access::core(world.root.test_engine()).work(run.task).unwrap().named(b"inner").unwrap();
-    assert_eq!((row.work, row.recipe.as_deref()), (run.task, Some(b"inner".as_slice())));
-    assert_eq!(row.scope().cloned(), Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
-    assert_eq!(row.executor(), live_task(&world, run.task).executor());
-    assert_eq!(
-        (&row.contract, row.flags, row.label),
-        (&recipe.template.contract, recipe.template.flags, recipe.template.label)
-    );
-    assert_eq!(row.spec.words.as_ref(), WORDS);
-    let child_run = assigned(&mut world, child);
-    let branch = format!("temper/{}/g{child}", run.task);
-    assert!(world.fake.branch(b"org/repo", branch.as_bytes()).is_some(), "the recipe supplies the branch holding");
-    refused_tool(
-        &mut world,
-        &child_run,
-        92,
-        one_change(change(None)),
-        b"in way `nest`, name one of the recipes this task can start: none",
-    );
-    let response = world.scripted_call(&run, 93, goal_tool(None, false));
-    let engine::CallAnswer::DelegationRefused(problem) = response else { panic!("{response:?}") };
-    let words = problem.recipe.expect("jig reports the exhausted edge");
-    assert!(skein_lib::bytes::find(&words, b"inner").is_some());
-    assert!(skein_lib::bytes::find(&words, b"at_most").is_some(), "{}", String::from_utf8_lossy(&words));
-    let advisor = delegated(&mut world, &run, 94, goal_tool(None, true));
-    let row = live_task(&world, advisor);
-    assert_eq!((row.work, row.recipe.as_deref()), (run.task, None));
-    assert_eq!(row.flags, tasks::Flags::PLAIN);
-    let context = test_access::core(world.root.test_engine()).tasks.delegation(advisor).unwrap();
-    assert_eq!(context.authority.delegation.depth, 0);
-    assert!(context.authority.delegation.kinds.is_empty());
-    world.oracle_settle();
-}
-
 fn modelled_way() -> String {
     std::str::from_utf8(NESTED)
         .expect("the nested way fixture is UTF-8")
@@ -489,36 +330,6 @@ fn finish_nested_goal(world: &mut World, goal: &engine::Assignment) -> u64 {
         row.authority.delegation.depth,
         world.call_errors
     )
-}
-
-#[test]
-fn a_standing_role_uses_the_project_defaults_without_setting_values() {
-    let mut world = method_world(
-        unadopted(),
-        &[
-            (WAY_FILE, b"offer = ['give', 'deliver']\ndefault = 'deliver'\n"),
-            (CHARTER, CHARTER_WORDS),
-            (b".temper/ways/give.toml", GIVE),
-            (b".temper/ways/deliver.toml", GOAL),
-        ],
-    );
-    worker(&mut world);
-    let role = role(&mut world);
-    role_refused(&mut world, &role, 91, goal_tool(Some(b"goal"), false), b"use way");
-    for (call, flags, member) in [
-        (92, change(Some(b"change")), b"use way".as_slice()),
-        (93, ChangeCall { producer: Some(1), ..change(None) }, b"producer: the grant"),
-        (95, ChangeCall { llm_present: true, ..change(None) }, b"llm: the grant"),
-    ] {
-        role_refused(&mut world, &role, call, one_change(flags), member);
-    }
-    for (call, tool) in
-        [(96, goal_tool(None, false)), (97, one_change(ChangeCall::words(b"Read the project".as_slice().into(), None)))]
-    {
-        let task = delegated(&mut world, &role, call, tool);
-        assert_role_work(&world, role.task, task, b"deliver");
-    }
-    world.oracle_settle();
 }
 
 pub(in crate::forge_routes) fn plain_chat(world: &mut World, key: u8, words: &[u8]) -> engine::Assignment {
@@ -647,35 +458,6 @@ fn a_role_starts_its_granted_change_goal_and_default() {
 }
 
 #[test]
-fn role_start_refusals_name_the_grant_before_checking_the_way() {
-    let mut world = granted_world(b"change");
-    let bad = role_with(&mut world, 151, 25_000, b"Watch\n\nWays: missing\nMay tighten: llm\n");
-    role_refused(&mut world, &bad, 91, role_change(named_way(b"missing")), b"line 4: `May tighten:` names `llm`");
-    let none = role_with(&mut world, 152, 25_000, b"Watch");
-    let value = RoleWork { ci: Some(true), ..named_way(b"fast") };
-    role_refused(&mut world, &none, 92, role_change(value.clone()), b"way: this standing role has no grant");
-    let role =
-        role_with(&mut world, 153, 25_000, b"Watch\n\nWays: fast, deliver, missing, gather\nMay set: producer\n");
-    role_refused(&mut world, &role, 93, role_change(value), b"ci: the grant does not give this value");
-    role_refused(
-        &mut world,
-        &role,
-        94,
-        role_change(named_way(b"change")),
-        b"way `change` is not in the grant; granted ways: fast, deliver, missing, gather;",
-    );
-    role_refused(&mut world, &role, 96, role_change(named_way(b"missing")), b"way `missing` isn't offered");
-    role_refused(
-        &mut world,
-        &role,
-        97,
-        one_change(ChangeCall { producer: Some(1), work: named_way(b"deliver"), ..change(None) }),
-        b"producer: way `deliver` starts with an agent; only a change takes a producer",
-    );
-    world.oracle_settle();
-}
-
-#[test]
 fn a_role_can_set_change_options_and_only_tighten_its_base_rule() {
     let mut world = method_world(
         unadopted(),
@@ -775,28 +557,6 @@ fn a_qualified_roles_named_and_unnamed_changes_both_keep_stock_recipes() {
     world.oracle_settle();
 }
 
-#[test]
-fn a_goal_in_a_way_cannot_supply_a_roles_start_members() {
-    let (mut world, run) = nested();
-    for (i, work, member) in [
-        (0, named_way(b"nested"), b"way: ".as_slice()),
-        (1, RoleWork { ci: Some(false), ..RoleWork::default() }, b"ci: "),
-        (2, RoleWork { up_to_date: Some(true), ..RoleWork::default() }, b"up_to_date: "),
-        (3, RoleWork { approvals: Some(Box::new([])), ..RoleWork::default() }, b"approvals: "),
-    ] {
-        for (call, tool) in [(91 + i * 2, role_change(work.clone())), (92 + i * 2, role_goal(work))] {
-            refused_tool(
-                &mut world,
-                &run,
-                call,
-                tool,
-                &skein_lib::bytes::concat(&[member, b"a standing role starts a way"]),
-            );
-        }
-    }
-    world.oracle_settle();
-}
-
 fn llm_choice(model: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
         main: Some(tasks::ModelEffort { model, effort: Some(0), speed: None }),
@@ -804,21 +564,6 @@ fn llm_choice(model: u8) -> tasks::LlmChoice {
         account: None,
         subagents: Some(Box::new([])),
     }
-}
-
-#[test]
-fn a_roles_kept_tools_refuse_recipes_and_start_its_default_way() {
-    let mut world = world();
-    worker(&mut world);
-    let role = role(&mut world);
-    let refusal = b"recipe: a standing role is in no work; omit recipe and use way";
-    role_refused(&mut world, &role, 91, one_change(change(Some(b"change"))), refusal);
-    role_refused(&mut world, &role, 92, goal_tool(Some(b"goal"), false), refusal);
-    for (call, tool) in [(93, goal_tool(None, false)), (94, one_change(change(None)))] {
-        let task = delegated(&mut world, &role, call, tool);
-        assert_role_work(&world, role.task, task, b"change");
-    }
-    world.oracle_settle();
 }
 
 #[test]

@@ -4,7 +4,8 @@ use temper_engine_kit::deploy;
 #[test]
 fn an_owner_reads_the_workers_the_settings_keep_apart_from_the_hosts_that_joined() {
     let mut d = deploy();
-    let (workers, hosts) = d.deployment_workers();
+    let shown = d.deployment_shown();
+    let (workers, hosts) = (shown.workers, shown.hosts);
     let [worker] = workers.as_slice() else { panic!("one configured worker: {workers:?}") };
     assert_eq!(worker.name, "worker");
     assert!(worker.linked, "the joined host is that worker");

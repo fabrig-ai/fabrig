@@ -1,8 +1,6 @@
 //! The scripted CI: each new branch head of the home repository with no `build` verdict passes, unless a test
 //! asked for the heads of a task's branch to fail first, or to stay queued for a runner.
 use crate::D;
-use jig_domain_core::documents::Document;
-use jig_domain_core::reads::{Answer, EndedValue, Read};
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use temper_engine_domain as engine;
@@ -38,17 +36,7 @@ impl D {
     /// failed and what the red follows. None when the change has asked for no repair.
     pub fn repair_words(&mut self, change: u64) -> Option<Box<[u8]>> {
         for task in self.children(change).into_iter().rev() {
-            let words = match self.world.party_read(Read::Task { task }) {
-                Answer::Document(document) => match *document {
-                    Document::Task(page) => page.words.bytes,
-                    _ => continue,
-                },
-                Answer::Ended(ended) => match ended.value {
-                    EndedValue::Task { document, .. } => document.words.bytes,
-                    _ => continue,
-                },
-                _ => continue,
-            };
+            let words = self.task(task).words;
             if words.starts_with(b"Repair") {
                 return Some(words);
             }

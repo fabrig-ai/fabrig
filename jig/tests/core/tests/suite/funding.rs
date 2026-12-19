@@ -226,6 +226,58 @@ fn changed_role() -> people::PolicyRole {
     }
 }
 
+/// What a chat is given is read when it is decided: lowering the role's spend leaves the earlier chat its grant
+/// and gives the later chat the lowered one.
+#[test]
+fn a_policy_change_applies_to_later_decisions_only() {
+    let mut limits = jig_test_profile::limits();
+    limits.engine.tasks.tasks = 4;
+    limits.engine.tasks.project_tasks = 4;
+    let mut world =
+        World::new(Setup { seed: 607, configuration: Some(jig_test_profile::config(607)), limits, ..Setup::default() });
+    let first = jig_core_world::fixtures::chat(&world, 1, b"first".as_slice().into());
+    ask(&mut world, 14, first);
+    let Some(people::Reply::Outcome(people::Outcome::Created { first, .. })) = world.people_answers.last().cloned()
+    else {
+        panic!("first chat made")
+    };
+    let given = jig_core_world::fixtures::live_row(&world, first).numbers.budget;
+    assert!(given > 1, "a grant that can be lowered");
+    let lowered = given / 2;
+    let mut role = changed_role();
+    role.authority.spend = lowered;
+    role.period_spend = 500;
+    ask(
+        &mut world,
+        15,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy { change: people::PolicyChange::Role(role) },
+        ),
+    );
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::PolicyChanged { project: 1 }))
+    );
+    let later = jig_core_world::fixtures::chat(&world, 1, b"later".as_slice().into());
+    ask(&mut world, 16, later);
+    let Some(people::Reply::Outcome(people::Outcome::Created { first: later, .. })) =
+        world.people_answers.last().cloned()
+    else {
+        panic!("later chat made {:?}", world.people_answers.last())
+    };
+    assert_eq!(
+        jig_core_world::fixtures::live_row(&world, first).numbers.budget,
+        given,
+        "the earlier chat keeps its grant"
+    );
+    assert_eq!(
+        jig_core_world::fixtures::live_row(&world, later).numbers.budget,
+        lowered,
+        "the later chat is given the lowered spend"
+    );
+}
+
 #[test]
 fn a_raised_project_funds_its_next_chat() {
     let mut config = jig_test_profile::config(604);

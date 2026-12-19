@@ -83,6 +83,40 @@ fn producer_start_lines_are_cut_from_the_end_without_cutting_change_words() {
     }
 }
 
+/// What a change's producer is told: the change's words, then its scope beside the branches, then its current
+/// spec; a bound with no room for them leaves the words alone.
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test builds its words and rows from owned text")]
+fn a_producer_is_told_the_change_task_lands_what_it_delivers_when_its_bound_has_room() {
+    const SCOPE: &[u8] =
+        b"Finishing with your change checks it and the host pushes it; the change task opens the pull request, \
+waits for CI and merges it. Finish with your change once it is done; only the change task reports landing after merge.";
+    const SPEC_LINE: &[u8] = b"\nIts current spec is your spec's words above.";
+    let row = change_row(None);
+    let beside = row.base.len() + row.branch.len();
+    for (words, bound, told) in [
+        (b"Small fix".to_vec(), 4096_usize, true),
+        (vec![b'x'; 2048], 4096, true),
+        (vec![b'x'; 512 - beside - 1], 512, false),
+        (vec![b'x'; 512 - beside], 512, false),
+    ] {
+        let spoken = super::production_words(
+            (0, &words),
+            &row,
+            &super::forge_change::Questions::default(),
+            u32::try_from(bound).unwrap(),
+        )
+        .expect("a producer's words");
+        if told {
+            assert!(spoken.starts_with(&word_parts(&[&words, b"\n\n", SCOPE])), "{} bytes", words.len());
+            assert!(spoken.ends_with(SPEC_LINE), "{} bytes", words.len());
+            assert!(spoken.len() + beside <= bound, "{} bytes", words.len());
+        } else {
+            assert_eq!(spoken.as_ref(), words.as_slice(), "{} bytes: the words alone", words.len());
+        }
+    }
+}
+
 #[test]
 fn commit_text_uses_lowercase_digits_at_the_identifier_width() {
     for (commit, digits) in COMMITS {

@@ -16,7 +16,7 @@ fn a_stalled_change_in_a_goal_reaches_its_goal() {
     d.run_until_quiet();
     let [change] = d.children(goal)[..] else { panic!("the goal's change: {:?}", d.children(goal)) };
     let before = d.runs(goal);
-    let limits = d.world().env.limits;
+    let limits = *d.limits();
     d.pass(limits.forge.change_policy.stall.saturating_add(Duration::from_secs(60)));
     let hold = d.task(change).hold.expect("the change is held");
     assert!(String::from_utf8_lossy(&hold).to_lowercase().contains("stall"), "the hold names the stall");

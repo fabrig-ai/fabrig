@@ -33,8 +33,7 @@ fn a_direct_rule_asks_two_distinct_people_before_landing() {
     let change = d.children(goal).into_iter().find(|child| d.task(*child).recipe.is_some()).expect("the change");
     let first = ask(&mut d, change, &[]);
     assert!(d.take_ask(owner, &first).is_err(), "the owner holds no maintainer's role");
-    d.take_ask(ana, &first).expect("a maintainer takes the ask");
-    d.sign_off_as(ana, &first).expect("and approves it");
+    d.sign_off(ana, &first).expect("a maintainer takes the ask and approves it");
     d.run_until_quiet();
     assert!(!d.task(change).done, "one approval of two lands nothing");
     assert_eq!(d.file(b"main", b"first.md"), None, "nothing is in main");
@@ -42,9 +41,8 @@ fn a_direct_rule_asks_two_distinct_people_before_landing() {
     let again = d.take_ask(ana, &second).expect_err("the same maintainer is not asked twice");
     let again = told(&again);
     assert_eq!(again, "you have approved this head already");
-    assert!(d.sign_off_as(ana, &second).is_err(), "nor may they approve it");
-    d.take_ask(sam, &second).expect("the other maintainer takes it");
-    d.sign_off_as(sam, &second).expect("and approves it");
+    assert!(d.sign_off(ana, &second).is_err(), "nor may they approve it");
+    d.sign_off(sam, &second).expect("the other maintainer takes it and approves it");
     d.run_until("the goal lands", |d| d.task(goal).done);
     assert!(d.task(change).done, "the change landed on the second maintainer: {:?}", d.task(change).result);
     assert_eq!(d.file(b"main", b"first.md").as_deref(), Some(b"one".as_slice()));

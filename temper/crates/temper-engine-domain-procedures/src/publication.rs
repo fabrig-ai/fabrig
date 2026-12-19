@@ -588,3 +588,139 @@ pub fn saved(forge: &forge::Domain, connector: u16, record: &core::Record) -> Op
     }
     Some(Outcome::Reconcile { token, row })
 }
+
+#[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::disallowed_macros,
+    reason = "tests build fixtures and compare texts with strings and vectors"
+)]
+mod tests {
+    use super::*;
+    use skein_lib::{Queue, Time, Wall};
+    use temper_engine_step_kit::start::limits;
+
+    const TASK: u64 = 12;
+    const TOKEN: u64 = 5;
+    const PROPOSED: [u8; 32] = [2; 32];
+
+    fn branches(names: &[&[u8]]) -> Answer {
+        Answer::Branches(names.iter().map(|name| Box::from(*name)).collect())
+    }
+
+    /// What the Save asked, the forge's answer, and what the Save does with it.
+    type Row = (Observation, Option<forge::WaysTarget>, Result<Answer, Error>, &'static str);
+
+    /// A forge keeping the Save of task 12, written to `ways-1` once it proposes a head.
+    fn saving(target: Option<forge::WaysTarget>) -> forge::Domain {
+        let mut forge = change::tests::adopted();
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits() };
+        let outcome = forge::ApplicationOutcome::WaysWriting(Box::new(forge::WaysWriting {
+            task: TASK,
+            files: [1; 32],
+            repository: skein_forge::api::Repository { forge: 1, repository: 1 },
+            base: None,
+            target,
+            problem: None,
+        }));
+        let record = forge::Stored::Application { token: TOKEN, until: Wall::from_nanos(u64::MAX), outcome };
+        forge::step(&mut forge, &env.with(env.limits.forge), forge::Event::Restore { record }, &mut Queue::uncapped());
+        forge
+    }
+
+    fn proposed() -> forge::WaysTarget {
+        let proposal = forge::WaysProposal { attempt: 1, commit: PROPOSED };
+        forge::WaysTarget {
+            branch: b"ways-1".as_slice().into(),
+            job: Some(9),
+            proposal: Some(proposal),
+            settling: false,
+        }
+    }
+
+    /// What the Save does with the forge's answer: the branch it takes or the head it pins, or the words it ends or
+    /// holds with.
+    fn judged(outcome: Option<Outcome>) -> String {
+        let words = |outcome: &forge::ApplicationOutcome| {
+            if let forge::ApplicationOutcome::WaysWriteFailed(failed) = outcome {
+                format!("ends: {}", String::from_utf8_lossy(&failed.words))
+            } else if let forge::ApplicationOutcome::WaysWriting(row) = outcome {
+                format!("holds: {}", String::from_utf8_lossy(row.problem.as_deref().expect("a problem")))
+            } else {
+                panic!("an unexpected outcome: {outcome:?}")
+            }
+        };
+        match outcome {
+            Some(Outcome::Keep { row, .. }) => match (row.target, row.base) {
+                (Some(target), _) => format!("takes {}", String::from_utf8_lossy(&target.branch)),
+                (None, Some(_)) => "pins the tip".into(),
+                (None, None) => panic!("kept with nothing taken"),
+            },
+            Some(Outcome::Finish(done)) => words(&done.outcome),
+            Some(Outcome::Reconcile { .. }) => panic!("a read never reconciles"),
+            None => "nothing".into(),
+        }
+    }
+
+    #[test]
+    fn a_save_reads_the_forge_to_take_the_next_ways_branch_or_to_end_in_words() {
+        let missing = Err(Error::Missing);
+        let rows: Vec<Row> = vec![
+            (Observation::Branches, None, Ok(branches(&[])), "takes ways-1"),
+            // The next number follows the highest, in decimal, and names that are no number are not counted.
+            (
+                Observation::Branches,
+                None,
+                Ok(branches(&[b"ways-2", b"ways-10", b"ways-not-a-number", b"main"])),
+                "takes ways-11",
+            ),
+            (Observation::Branches, None, Ok(branches(&[b"ways-", b"ways-3x", b"ways-007"])), "takes ways-8"),
+            (
+                Observation::Branches,
+                None,
+                Ok(branches(&[b"ways-18446744073709551615"])),
+                "ends: ways branch numbers are exhausted",
+            ),
+            (
+                Observation::Branches,
+                None,
+                Err(Error::TooLarge(skein_forge::api::Excess::unnamed())),
+                "ends: the forge could not list all ways branches for Save",
+            ),
+            (Observation::Tip, None, Ok(Answer::Commit([3; 32])), "pins the tip"),
+            (Observation::Tip, None, missing.clone(), "ends: the forge could not pin the landing tip for Save"),
+            (
+                Observation::Reconcile,
+                Some(proposed()),
+                Ok(Answer::Commit(PROPOSED)),
+                "holds: The publication reply for ways-1 was lost: its proposed head is present, but that does not confirm creation",
+            ),
+            (
+                Observation::Reconcile,
+                Some(proposed()),
+                Ok(Answer::Commit([4; 32])),
+                "holds: The publication reply for ways-1 was lost: the branch is at a different head",
+            ),
+            (
+                Observation::Reconcile,
+                Some(proposed()),
+                missing,
+                "holds: The publication reply for ways-1 was lost: the branch is absent",
+            ),
+            (
+                Observation::Reconcile,
+                Some(proposed()),
+                Err(Error::Forbidden),
+                "holds: The publication reply for ways-1 was lost: the branch could not be checked",
+            ),
+            // Nothing to reconcile before a head is proposed.
+            (Observation::Reconcile, None, Err(Error::Forbidden), "nothing"),
+        ];
+        for (which, target, result, expected) in rows {
+            let forge = saving(target);
+            let outcome = answered(&forge, TASK, which, result.clone());
+            assert_eq!(judged(outcome), expected, "{which:?} answered {result:?}");
+        }
+    }
+}

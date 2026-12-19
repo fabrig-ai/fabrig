@@ -4,7 +4,7 @@ use skein_lib::{List, Queue, Time, Wall};
 use temper_engine_step_kit::{project_charters::owned_repository, start::limits};
 
 /// A forge whose project 5 has `org/repo` (forge 1) and `org/extra` (forge 3), and whose project 6 has another.
-fn adopted() -> forge::Domain {
+pub(crate) fn adopted() -> forge::Domain {
     let mut limits = limits();
     limits.forge.repositories = 4;
     limits.forge.client.repositories = 4;
@@ -80,4 +80,48 @@ fn a_refused_read_lists_the_project_repositories_alone() {
     assert_eq!(read_repositories(&forge, 5), names(&[b"org/repo", b"org/extra"]));
     assert_eq!(read_repositories(&forge, 6), names(&[b"org/other"]));
     assert!(read_repositories(&forge, 7).is_empty());
+}
+
+#[test]
+fn a_changes_after_names_a_task_or_an_earlier_change_of_its_call_and_a_name_is_used_once() {
+    let call = |name: Option<&[u8]>, after: &[boundary::ChangeAfter]| {
+        #[expect(clippy::manual_map, reason = "step code matches an optional name without closures")]
+        let named = match name {
+            Some(name) => Some(Box::from(name)),
+            None => None,
+        };
+        boundary::ChangeCall {
+            name: named,
+            after: after.into(),
+            ..boundary::ChangeCall::words(b"Polish".as_slice().into(), None)
+        }
+    };
+    let judged =
+        |change: &boundary::ChangeCall, earlier: &[boundary::ChangeCall]| match change_dependencies(change, earlier) {
+            Ok(found) => Ok(found),
+            Err(ChangeRefused::Refusal(why)) => Err(why),
+            Err(ChangeRefused::Words(words)) => panic!("a refusal in words: {words:?}"),
+        };
+    let found = |dependencies: &[Dependency]| Ok(Box::<[Dependency]>::from(dependencies));
+    let named = |name: &[u8]| boundary::ChangeAfter::Name(name.into());
+    let first = call(Some(b"first"), &[]);
+    let second = call(Some(b"second"), &[named(b"first")]);
+    let third = call(None, &[named(b"second"), boundary::ChangeAfter::Task(9), named(b"first")]);
+    assert_eq!(judged(&first, &[]), found(&[]));
+    assert_eq!(judged(&second, core::slice::from_ref(&first)), found(&[Dependency::Batch(0)]));
+    assert_eq!(
+        judged(&third, &[first.clone(), second]),
+        found(&[Dependency::Batch(1), Dependency::Existing(9), Dependency::Batch(0)]),
+        "in the order named, by the place of each name in the call"
+    );
+    assert_eq!(
+        judged(&call(Some(b"second"), &[named(b"first")]), &[]),
+        Err(tasks::Refusal::Dependencies),
+        "a name no earlier change has"
+    );
+    assert_eq!(
+        judged(&call(Some(b"first"), &[]), core::slice::from_ref(&first)),
+        Err(tasks::Refusal::Duplicate),
+        "a name of the call is used once"
+    );
 }
