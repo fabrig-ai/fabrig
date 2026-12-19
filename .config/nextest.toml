@@ -704,7 +704,6 @@ default-filter = """
       | test(=forge_routes::work::copies::sent_files::a_keyed_start_replays_the_same_answer_after_restart)
       | test(=forge_routes::work::copies::sent_files::a_surviving_attempt_can_fetch_its_file_after_restart)
       | test(=forge_routes::work::copies::sent_files::an_unheard_sent_file_is_signalled_then_raised)
-      | test(=forge_routes::work::copies::sent_files::the_sent_record_keeps_the_newest_sixty_four_receipts)
       | test(=forge_routes::work::copies::watch::a_copy_watch_follows_work_whose_question_stays_with_its_chat)
       | test(=forge_routes::work::copies::watch::the_copy_and_offers_watches_close_at_the_start_of_the_stock_grace)
     ))

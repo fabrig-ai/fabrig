@@ -90,6 +90,9 @@ pub enum Act {
     Answer(&'static str),
     /// A goal's run hands the finding routed to it back to its owner, in these words, and parks.
     Return { finding: u32, why: &'static str },
+    /// A chat's run reads each file its person sent that its workspace lists, tells it received them
+    /// (`D::files_received`), and reports as it does by default.
+    Receive,
 }
 
 /// A question a scripted run asked.
@@ -259,6 +262,7 @@ impl D {
             Act::Answer(words) => self.answer_heard(run, words),
             Act::Start { way, words } => self.call_start(run, way, words),
             Act::Propose { way, words } => self.call_propose(run, way, words),
+            Act::Receive => self.receive_files(run),
             Act::Leave => unreachable!("a merge job's act is never taken by a run"),
         }
         true

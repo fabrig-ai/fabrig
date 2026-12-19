@@ -31,6 +31,7 @@ mod authority;
 mod calls;
 mod cancel;
 mod catch_up;
+mod chat_files;
 mod chat_list;
 mod chat_pages;
 mod choices;
@@ -105,6 +106,7 @@ pub use asking::{Facts, Member, Repository};
 pub use authority::Allow;
 pub use calls::{Called, ChatDocument};
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
+pub use chat_files::{ChatFile, FILE_PIECE, FileState, Receipt, Sending};
 pub use chat_list::{ChatLine, ChatsWatch};
 pub use chat_pages::{ChatWork, Made, WorkQuestion};
 pub use choices::{Heard as ResultHeard, Wanted, Whom};
@@ -219,6 +221,8 @@ pub struct D {
     called: Vec<Called>,
     /// The facts the runs' reads were told, by `Act::Call` of a `See`.
     reads: Vec<Facts>,
+    /// What each chat's runs found of the files they received, as (chat, receipt).
+    received: Vec<(u64, chat_files::Receipt)>,
     /// The way the next follow offered starts its changes in.
     follow_way: Option<Box<[u8]>>,
 }
@@ -395,6 +399,7 @@ impl D {
             granted: Vec::new(),
             called: Vec::new(),
             reads: Vec::new(),
+            received: Vec::new(),
             follow_way: None,
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
