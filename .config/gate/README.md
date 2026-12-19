@@ -238,18 +238,18 @@ Each list has one entry per line; `#` starts a comment line.
 ## The repository's hooks and fixture readers
 
 - **`.temper/hooks/deliver`** checks the delivery in the worker workspace
-  without compiling Rust; the close builds and tests the changed packages,
-  their immediate consumers and named integration targets
-  (`tools/pre-pr/README.md`). `.temper/hooks/finish` links to `deliver`.
-  A checker-only Gate runs the checker's Python suite
-  (`tools/pre-pr/README.md`). A goal is checked once, by its close,
-  before it reaches the landing's gate.
+  without compiling Rust (`tools/pre-pr/README.md`). `.temper/hooks/finish`
+  links to `deliver`. A checker-only Gate runs the checker's Python suite
+  (`tools/pre-pr/README.md`). A goal's close runs the gate's two Clippy
+  commands before the goal reaches the landing's gate.
 
 - **`.temper/hooks/merge`:** the reference's merge job, `tools/merge/merge.py`.
 - **`.temper/hooks/close`:** fabrig's close command. It writes a result that
-  settles nothing, `{"settled":[]}`, then runs only the delivery check's close
-  scope, `tools/pre-pr/pre_pr.py --close`, which checks the goal
-  (`tools/pre-pr/cli.md`).
+  settles nothing, `{"settled":[]}`, then runs the two Clippy commands above as
+  the gate runs them, warnings denied by Cargo's `build.warnings` and
+  `CARGO_INCREMENTAL=0`. A lint fails the close: where temper asks for a typed
+  refusal, it writes one naming `gate.clippy`, `gate.clippy-wasm32` or both and
+  exits 3; otherwise it exits 1.
 - **`.temper/hooks/warm`:** fetches locked dependencies and builds the base
   with `cargo nextest run --workspace --no-run` and the two Clippy commands
   above. A change to it takes the

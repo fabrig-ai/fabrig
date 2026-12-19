@@ -443,9 +443,8 @@ text form; another form refuses the change's start (2026-11-04).
 The close job's command (`../../domain/forge/README.md`; `../../domain/worker/README.md`
 ): it settles, with no model, what a goal leaves in its branch once
 every change of it has ended, before the goal's landing takes the branch
-into its base. fabrig's settles the goal's in-flight status entries;
-another project's may settle what it
-keeps of a goal's work in its own files.
+into its base. fabrig's settles nothing; another project's may settle
+what it keeps of a goal's work in its own files.
 
 - **The repository's `close` hook** (`hooks.md`, 4.2, 4.3 and 5):
   `.temper/hooks/close` at the goal's branch's tip, a path in the goal's
@@ -476,19 +475,9 @@ keeps of a goal's work in its own files.
   reaches a forge. temper commits the tree as it left it, with one parent, the
   tip, its message `Settle goal G's status`, and pushes it as the close
   change's head; an unchanged tree is no commit.
-- **fabrig's, on a tag:** a tag naming no change of the request,
-  another goal's or one of another form, is kept: its entry stays as it
-  is, the command succeeds, and its result lists the tag as kept, within
-  the bound and counted past it. A tag
-  followed by sentence punctuation (`[in flight: change 161].`) is a tag
-  all the same: its entry is deleted when its change landed, and
-  otherwise the tag alone goes, with the space before it, the
-  punctuation staying.
 - **A close may check what it settles,** as fabrig's `.temper/hooks/close`
-  does: it settles, then runs pre-PR's close check over the staged tree. The check's verdict is the close's:
-  passed, refused by the goal's own failures, or not judged, the check
-  having broken, or having found the goal
-  outdated for main's published counts.
+  does: it runs the gate's Clippy over the goal's tip. The check's verdict is
+  the close's: passed, or refused by the goal's own failures.
 - **`result.json`, exit 0:** `{"settled": [PATH]}`, the files it staged,
   in index order, cut to the kind's result bound with `"more": N` as
   `merge`'s are (4.1). Nothing staged with exit 0 is success: the close

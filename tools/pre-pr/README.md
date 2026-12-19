@@ -3,8 +3,8 @@
 ## Purpose
 
 `pre_pr.py` is fabrig's project check. temper's `deliver` and `finish` hooks run it on a
-worker's checkout before a push, the `close` hook runs it on a goal's assembled checkout before
-the goal lands, and an agent runs it by hand before pushing (`CODING.md`). It judges what a
+worker's checkout before a push, and an agent runs it by hand before pushing (`CODING.md`).
+The `close` hook no longer runs it: it runs the gate's Clippy (`.config/gate/README.md`). It judges what a
 change changed against its base, from the checkout alone, so that what the landing's gate would
 refuse is caught before the push, at a fraction of the gate's cost. Its command line, outputs
 and the hooks' contract are [`cli.md`](cli.md).
@@ -116,8 +116,8 @@ python3 -I -B tools/pre-pr/test_pre_pr.py
 
 ## Contracts
 
-- [`cli.md`](cli.md): the command line, its environment, exits and outputs, and the `deliver`,
-  `finish` and `close` hooks.
+- [`cli.md`](cli.md): the command line, its environment, exits and outputs, and the `deliver`
+  and `finish` hooks.
 
 ## Open questions
 

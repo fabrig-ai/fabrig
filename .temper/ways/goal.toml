@@ -1,10 +1,10 @@
 headline = "Goal"
-line = "Small pieces in parallel waves on one branch; the designer hears only departures, failures and questions; lands whole."
+line = "Build one goal on its own branch and land it when done."
 start = "goal"
 takes = ["diff", "words", "documents"]
 
 [tasks.goal]
-executor = { agent = "goal", model = "claude-opus-5-5", effort = "high" }
+executor = { agent = "goal" }
 contract = "report"
 holds = ["branch"]
 lands = "whole"
@@ -20,7 +20,7 @@ producer = "build"
 landing = { ci = false, up_to_date = false }
 
 [tasks.build]
-executor = { agent = "implementer", model = "claude-sonnet-5-5", effort = "high" }
+executor = { agent = "implementer" }
 contract = "change"
 doing = "implementing"
 

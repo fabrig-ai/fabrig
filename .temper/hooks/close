@@ -1,11 +1,42 @@
 #!/bin/sh
-# Close: from the job directory, take close <request.json> and check the goal; status files stay as they are.
-# Exit 0 passes, 1 fails; with TEMPER_CLOSE_REFUSAL=3, the check exits 3 for a
-# typed refusal and 2 if not judged. A pass's result settles nothing; the check
-# replaces it with a refusal or an outdated finding. A result it cannot write exits 1.
+# Close: from the job directory, take close <request.json>. It settles nothing and
+# runs the Gate's two clippy passes over the goal's tip as the Gate runs them
+# (.config/gate/README.md, the gate's items 2 and 3): warnings denied by Cargo's
+# build.warnings, as the warm hook notes, and CARGO_INCREMENTAL=0, as the Gate step sets.
+# Exit 0 passes, its result {"settled":[]}. A lint fails the close: where
+# TEMPER_CLOSE_REFUSAL=3 asks for a typed refusal, it writes one naming each failed
+# pass by the Gate's name and exits 3; otherwise it exits 1. A result it cannot
+# write exits 1 without checking.
 set -eu
 cd "$(dirname "$0")/../.."
 if [ -n "${TEMPER_JOB:-}" ]; then
     printf '{"settled":[]}\n' > "$TEMPER_JOB/result.json" || exit 1
 fi
-exec python3 -I -B tools/pre-pr/pre_pr.py --close
+# A close job's PATH lacks the worker's Rust tools: they sit in its user's home.
+if ! command -v cargo >/dev/null 2>&1; then
+    home=$(python3 -I -c 'import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)')
+    PATH=$home/.cargo/bin:$PATH
+    CARGO_HOME=${CARGO_HOME:-$home/.cargo}
+    RUSTUP_HOME=${RUSTUP_HOME:-$home/.rustup}
+    export PATH CARGO_HOME RUSTUP_HOME
+fi
+CARGO_BUILD_WARNINGS=deny
+CARGO_INCREMENTAL=0
+export CARGO_BUILD_WARNINGS CARGO_INCREMENTAL
+failed=
+cargo clippy --workspace --all-targets || failed='"gate.clippy"'
+# The same package list and parsing as the Gate's wasm32 rerun command.
+wasm_packages=$(sed -n -e 's/#.*//' -e 's/^[[:space:]]*\([^[:space:]][^[:space:]]*\).*/-p \1/p' .config/gate/wasm32.txt)
+set -f
+cargo clippy --target wasm32-unknown-unknown $wasm_packages || failed=${failed:+$failed,}'"gate.clippy-wasm32"'
+if [ -z "$failed" ]; then
+    exit 0
+fi
+if [ "${TEMPER_CLOSE_REFUSAL:-}" = 3 ] && [ -n "${TEMPER_JOB:-}" ]; then
+    head=$(git rev-parse HEAD)
+    tree=$(git rev-parse 'HEAD^{tree}')
+    printf '{"refused":{"head":"%s","tree":"%s","base":null,"counts":null,"failures":[%s]}}\n' \
+        "$head" "$tree" "$failed" > "$TEMPER_JOB/result.json" || exit 1
+    exit 3
+fi
+exit 1
