@@ -11,6 +11,9 @@ What the old documents, status files and drafts of what reaches a person, waits 
 - The pilot: vsr-rs, a line-by-line Rust port, following vsr's main in `src/` and `include/`, owned by a standing role, its check running vsr's tests at the followed commit against vsr-rs through `include/vsr.h`'s C interface, and fabrig depending on vsr-rs (follows).
 - A follow of a source on another deployment, or on a forge the deployment doesn't keep, read through its public reads alone (follows.md and the follows draft).
 - A follow started at an old commit, with the history before it as a backlog (follows.md and the follows draft).
+- Bounds learned from how long each kind of wait takes on a deployment, rather than a fixed figure per kind (the bounded-waits draft).
+- A wait-for graph drawn on a page, for a person following a stuck tree of tasks (the bounded-waits draft).
+- Bounds that count only the time a wait could have moved, so a gate starved of held capacity spends none of its bound (the bounded-waits draft).
 - Question: whether a role's session may produce a small follow change itself, rather than a producer for each (follows.md and the follows draft).
 - Question: whether a follow tells a person owner of each hold of its changes, beside the project's escalation role that jig's escalation reaches (follows.md).
 - Question: a person's follow task refilled each period, as a standing task's budget is; a standing role tops its own up by amendment (follows.md).

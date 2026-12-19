@@ -44,6 +44,11 @@ follows. The connector's map is [`../README.md`](../README.md).
   words. A making and a release keep their bounds in the forge itself.
 - **Behind an outage:** a wait on a forge in an outage has no bound; when
   it ends the bound returns, moved later by the gap.
+- **No bound, with a reason:** a wait behind another task (a turn, the
+  outbox's earlier entries, a dependency) is bounded by that task's own
+  waits; an operator's hold, a follow watching for its source's next
+  landing (*standing*) and a tier's running run (*no deadline*) have no
+  bound and show their age.
 - **A follow** (settings kind 12): a source branch of a repository its
   project adopts as context, path prefixes, a target, an owner (a person
   or a standing role), how its changes start, and its check. Each
@@ -94,6 +99,12 @@ follows. The connector's map is [`../README.md`](../README.md).
   reads as nothing landed.
 - A brief per person, at most hourly, rather than one a project: a run is
   small and only a person who looks starts one.
+- A bound counts from a wait's *since*, which only a step that advances
+  moves: a read again at a deadline is a poll, not an end, so a wait
+  that reads without advancing still reaches its bound.
+- At its bound a wait holds with words naming what it waited for, rather
+  than retrying: past a generous bound it has stopped for a reason
+  someone must see.
 - Wait clocks of landings, closers, releases and room are not stored: a
   restart starts them again, sparing a stored field each.
 - A follow's changes are made by code, not by its owner, so a procedure
