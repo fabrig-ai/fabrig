@@ -50,9 +50,11 @@ temper-sign-in-callback = { max-threads = 1 }
 # prefix up to its second `::`) where a whole module stays out, by test name elsewhere, the failing tests
 # apart; the engine domain world's kept list, the `not (...)` under its names, stays at the gate whichever
 # of the names matches it.
-#   engine domain world, 565 of 2,172 left-out tests stay out: those past the layer's per-test reference (a
-#     count less the binary's start of more than 0.2 s, 876 M instructions), 550 of 559, the 9 others being
-#     what slimmed stories' rows rely on; and the 15 that fail, named after the modules. 1,607 come back.
+#   engine domain world, of its 2,100 tests (listed 2026-12-19), 1,415 are at the gate and 685 stay out: the
+#     44 fuzzy ones, 157 restart and fault tests (97 outside forge_routes::, 60 in it; each area keeping its
+#     plainest one, the user's decision of 2026-12-18, Free Ekanayaka) and 484 left out before: those past the
+#     layer's per-test reference (a count less the binary's start of more than 0.2 s, 876 M instructions)
+#     but for what slimmed stories' rows rely on, and the failing tests, named after the modules.
 #   one-process world, 28 of 100 stay out: 20 past its 2 s reference (8.8 G), none failing, and 8 restart
 #     and fault tests, each area keeping its plainest one (the user's decision of 2026-12-18, Free Ekanayaka:
 #     extensive crash and fault testing runs outside the gate). 72 come back, among them the long story
@@ -77,7 +79,11 @@ temper-sign-in-callback = { max-threads = 1 }
 # surviving a restart; the restart oracle, `close()` at a test's end, stays on everywhere. Each world's moves
 # are named in a clause of its own (engine domain, engine forge, system) or in its block above (one-process,
 # client), and apply whatever the blocks' kept lists keep. They run after landing in worlds-temper and
-# restarts-temper.
+# restarts-temper. Tests moved, and the CPU the gate no longer spends on them (each binary's moved tests run
+# alone in one process as the gate runs a binary, tools/tiers/one-process under the after-landing profile, on
+# the 8-core Linux x86_64 machine of 2026-12-19): engine domain world 157 (14.7 s), engine forge world 128
+# (15.0 s; 473 at the gate before, 345 after), system world 5 (0.7 s; 86 before, 81), one-process world 8
+# (9.6 s; 80 before, 72), client world 0 (nothing to measure; 31 stay); 298 tests, 40.0 s in all.
 default-filter = """
 (
   (package(/^skein-/) | package(=forgejo-conformance) | package(=github-conformance))
@@ -637,7 +643,6 @@ default-filter = """
       | test(=forge_routes::work::copies::delegate::the_stock_copy_chats_steering_grant_still_admits_only_the_answers_form)
       | test(=forge_routes::work::copies::delegate::decision_brief::a_copy_chat_lists_the_open_work_questions_by_the_table_that_judges_them)
       | test(=forge_routes::work::copies::delegate::a_question_without_a_started_offer_is_not_of_the_chats_work)
-      | test(=forge_routes::work::copies::a_kept_chat_gets_the_stock_shell_on_its_next_run_after_upgrade)
       | test(=forge_routes::work::copies::land_first::a_chats_landing_wait_is_listed_while_parked_until_landing)
       | test(=forge_routes::work::copies::landing_repair::a_landing_failure_wakes_its_chat_with_both_failures_and_the_accepted_repair_regates)
       | test(=forge_routes::work::copies::preparation::a_copy_waits_for_worker_room_and_both_confirmed_refs)
@@ -661,12 +666,8 @@ default-filter = """
       | test(=ways::a_chat_reads_the_same_ways_as_ask_temper)
       | test(=ways::a_goals_delegate_reads_ways_for_the_goals_requester)
       | test(=ways::the_copy_form_refuses_a_goal_without_a_copy)
-      | test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time)
-      | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_added_run_after_the_switch)
-      | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_dropped_run_after_the_switch)
       | test(=forge_routes::kept_specs::a_spec_that_decodes_at_no_layout_is_assigned_as_it_was_stored)
       | test(=forge_routes::landing::a_landing_completes_with_production_owner_sets)
-      | test(=forge_routes::landing::a_receipt_from_before_the_switch_reads_at_the_current_layout)
       | test(=forge_routes::landing::restarts::a_landing_released_while_its_prepare_lives_waits_then_asks_once)
       | test(=forge_routes::raised_closer::a_raised_closer_lands_in_the_same_period)
       | test(=forge_routes::raised_closer::a_raised_closer_lands_after_the_period_renews)
