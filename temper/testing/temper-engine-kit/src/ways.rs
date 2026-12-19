@@ -68,7 +68,6 @@ pub fn deploy_unread() -> D {
     let mut world =
         World::configured_stock_limits_with(&defaults, &stock::box_model(), &crate::box_limits(), crate::timing())
             .with_forge_pages(b"https://forge.test/");
-    world.quiet_checks(false);
     let max_bytes = temper_protocol_ways::judgement::FILE_BYTES.min(world.env.limits.forge.client.answer_bytes);
     world.scripted_forge_reads.push((
         skein_forge::api::Read::File { head: translate::commit(1), path: b".temper".as_slice().into(), max_bytes },

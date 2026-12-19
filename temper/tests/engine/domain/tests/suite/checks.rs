@@ -796,6 +796,139 @@ fn a_resource_held_change_with_an_ended_producer_has_no_live_wake() {
     );
 }
 
+// A change whose producer pushed its branch and ended, then opens: the forge refuses the read of its pull,
+// as it does while the repository's installation is suspended, and jig holds the change on the forge's account.
+fn refused_opening() -> (World, u64) {
+    let (mut world, _, producer, _) = temper_engine_domain_world::forge_routes::change_world(true, 1000, None);
+    let tasks::Party::Task(change) =
+        test_access::core(world.root.test_engine()).tasks.task(producer.task).expect("producer").requester
+    else {
+        panic!("change requester")
+    };
+    let branch = world.root.forge().change(change).expect("change row").branch.clone();
+    let base = world.root.forge().change(change).expect("change row").base.clone();
+    world.scripted_forge_reads.push((
+        skein_forge::api::Read::PullFor { head: branch.clone(), base: base.clone() },
+        Err(skein_forge::api::Error::Forbidden),
+    ));
+    let tip = world.fake.branch(b"org/repo", &base).expect("base");
+    world.external(
+        2,
+        skein_fake_forge_domain::api::Op::Git(skein_fake_forge_domain::api::Git::Create {
+            branch: branch.clone(),
+            commit: tip,
+        }),
+    );
+    let head =
+        skein_fake_forge_domain::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
+            .expect("push");
+    let event = world.protocol.answer(
+        skein_lib::Token::new(7),
+        producer.task,
+        producer.attempt,
+        5,
+        tasks::End::Finished {
+            result: tasks::TaskResult::Change {
+                raised: Box::new([]),
+                title: tasks::ChangeTitle::new(b"Change".as_slice().into()),
+                connector: 0,
+                kind: 2,
+                resource: forge::tag(1, 2),
+                words: b"pushed".as_slice().into(),
+            },
+            cancel_delegates: false,
+        },
+        engine::Parts {
+            copy: None,
+            pushed: Box::new([forge::Pushed {
+                tag: producer.workspace.repositories[0].tag,
+                commit: temper_engine_forge_world::translate::commit(head),
+                checked: true,
+            }]),
+            ..engine::Parts::none()
+        },
+    );
+    world.send(event);
+    for _ in 0..1000 {
+        world.tick();
+        if matches!(
+            test_access::core(world.root.test_engine()).tasks.task(change).map(|row| row.phase.clone()),
+            Some(tasks::Phase::Held { why: tasks::Hold::ResourceUnavailable, .. })
+        ) {
+            break;
+        }
+    }
+    // The read refused here is the producing step's; freeze the same change at its opening step, where the
+    // suspension's story holds it, with the account hold standing.
+    freeze_without_delegate(&mut world, change, temper_engine_domain_forge_change::State::Opening { requested: true });
+    (world, change)
+}
+
+fn freeze_without_delegate(world: &mut World, change: u64, state: temper_engine_domain_forge_change::State) {
+    let mut row = world.root.forge().change(change).expect("change row").clone();
+    row.change.state = state;
+    row.delegate = None;
+    row.pending = None;
+    engine::step(
+        &mut world.root,
+        &world.env,
+        engine::Event::Forge(Box::new(forge::Event::Restore { record: forge::Stored::Change(Box::new(row)) })),
+    );
+    engine::fire(&mut world.root, &world.env);
+}
+
+#[test]
+fn a_change_whose_opening_read_the_forge_refused_waits_for_its_persons_release() {
+    use jig_domain_core::tasks::HoldSource;
+    let (world, change) = refused_opening();
+    let row = test_access::core(world.root.test_engine()).tasks.task(change).expect("held change").clone();
+    let tasks::Phase::Held { why: tasks::Hold::ResourceUnavailable, source: Some(source), .. } = &row.phase else {
+        panic!("the change is held as unavailable: {:?}", row.phase)
+    };
+    assert!(matches!(source.as_ref(), HoldSource::Account { entry: None, .. }), "{source:?}");
+    assert!(world.root.inspection_limit_hold(change).is_none(), "no limit account names a wake");
+    let mut inspection = Inspection::new("engine", temper_engine_inspect::KINDS);
+    temper_engine_inspect::inspect(&world.root, &mut inspection);
+    let wait = inspection.waits().iter().find(|wait| wait.waiter == format!("task {change}")).expect("change wait");
+    assert_eq!(wait.kind, "change: opening");
+    assert_eq!(wait.wakes, vec![Wake::Party("person".into())]);
+    assert_eq!(Checks::new(71).quiet(&world.root, world.env.now, 1), Ok(()));
+}
+
+#[test]
+fn an_opening_hold_without_the_forges_account_has_no_live_wake() {
+    // The same step and hold kind, but no account of the forge's refusal behind it: nothing names a release.
+    let (mut world, change, _) = held_producing(tasks::Hold::ResourceUnavailable);
+    freeze_without_delegate(&mut world, change, temper_engine_domain_forge_change::State::Opening { requested: true });
+    let finding = Checks::new(71).quiet(&world.root, world.env.now, 1).expect_err("no release path is named");
+    assert_eq!(
+        finding,
+        format!(
+            "seed 71: at {} ns, iteration 1: engine task {change}: waits on change: opening with no live wake: []",
+            world.env.now.as_nanos()
+        )
+    );
+}
+
+#[test]
+fn a_refused_read_at_another_step_still_has_no_live_wake() {
+    // The person's release is named for the opening step alone.
+    let (mut world, change) = refused_opening();
+    freeze_without_delegate(
+        &mut world,
+        change,
+        temper_engine_domain_forge_change::State::Producing { requested: false },
+    );
+    let finding = Checks::new(71).quiet(&world.root, world.env.now, 1).expect_err("no release path is named");
+    assert_eq!(
+        finding,
+        format!(
+            "seed 71: at {} ns, iteration 1: engine task {change}: waits on change: producing with no live wake: []",
+            world.env.now.as_nanos()
+        )
+    );
+}
+
 #[test]
 fn a_person_stopped_change_with_an_ended_producer_has_a_release_wake() {
     let (world, change, producer) = held_producing(tasks::Hold::Stopped);

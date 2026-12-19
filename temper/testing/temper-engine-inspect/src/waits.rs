@@ -80,6 +80,7 @@ fn change_wait(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> 
     } else {
         let mut wakes = change_wakes(view, row);
         person_release(view, task, &mut wakes);
+        refusal_release(view, row, &mut wakes);
         // Containment detaches a merge from the change before its withdrawal
         // settles. The release still waits for that outbox entry's answer.
         for entry in view.forge.inspection_settling_entries(task) {
@@ -158,6 +159,25 @@ fn person_release(view: &View<'_>, task: u64, wakes: &mut Vec<Wake>) {
     };
     let wake = Wake::Party("person".into());
     if released && !wakes.contains(&wake) {
+        wakes.push(wake);
+    }
+}
+
+// An opening read the forge refused holds the change as an unavailable resource on the forge's account, with
+// no limit to raise: its words tell the person to restore access and release, and the release reads afresh.
+// A kept limit account names its own wakes instead, and no other state or hold takes this one.
+fn refusal_release(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow, wakes: &mut Vec<Wake>) {
+    if change_kind(&row.change.state) != Some("change: opening") {
+        return;
+    }
+    let Some(root) = view.root else { return };
+    let Some(task) = test_access::core(root.test_engine()).tasks.task(row.task) else { return };
+    let tasks::Phase::Held { why: tasks::Hold::ResourceUnavailable, source: Some(source), .. } = &task.phase else {
+        return;
+    };
+    let tasks::HoldSource::Account { entry: None, .. } = source.as_ref() else { return };
+    let wake = Wake::Party("person".into());
+    if task.placed.is_none() && root.inspection_limit_hold(row.task).is_none() && !wakes.contains(&wake) {
         wakes.push(wake);
     }
 }
