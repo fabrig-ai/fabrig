@@ -110,6 +110,60 @@ fn a_change_refusal_keeps_the_named_producer_words() {
 }
 
 #[test]
+fn an_amendment_names_the_fields_it_sets_and_the_tracking_it_carries() {
+    use jig_domain_core::tasks;
+    let empty = || tasks::Amendment {
+        wake_mark: None,
+        cadence: None,
+        name: None,
+        tracked: None,
+        addressed: None,
+        instructions: None,
+        release: None,
+        spec: None,
+        wake: None,
+        dependencies: None,
+        authority: None,
+        llm: None,
+        reason: Box::new([]),
+    };
+    let llm = tasks::LlmChoice {
+        account: None,
+        main: Some(tasks::ModelEffort { model: 0, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
+        later: None,
+    };
+    let spec = tasks::Spec {
+        job: None,
+        asks: false,
+        words: b"new words".as_slice().into(),
+        parameters: Box::new([]),
+        inputs: Box::new([]),
+    };
+    let rows: [(fn(&mut tasks::Amendment, &tasks::LlmChoice, &tasks::Spec), u8); 5] = [
+        (|_, _, _| {}, 0),
+        (|amendment, llm, _| amendment.llm = Some(llm.clone()), crate::Changed::LLM),
+        (|amendment, _, spec| amendment.spec = Some(spec.clone()), crate::Changed::SPEC),
+        (|amendment, _, _| amendment.instructions = Some(b"go".as_slice().into()), crate::Changed::INSTRUCTIONS),
+        (|amendment, _, _| amendment.dependencies = Some(Box::new([])), crate::Changed::DEPENDENCIES),
+    ];
+    for (set, fields) in rows {
+        let mut amendment = empty();
+        set(&mut amendment, &llm, &spec);
+        assert_eq!(crate::Changed::amendment(&amendment), crate::Changed { tracked: None, fields });
+    }
+    // Several fields at once name each, and an amendment's tracking rides beside them.
+    let mut amendment = empty();
+    amendment.llm = Some(llm);
+    amendment.spec = Some(spec);
+    amendment.tracked = Some(tasks::Tracking::Tracked { priority: 1 });
+    assert_eq!(
+        crate::Changed::amendment(&amendment),
+        crate::Changed { tracked: amendment.tracked, fields: crate::Changed::LLM | crate::Changed::SPEC }
+    );
+}
+
+#[test]
 fn a_rendered_read_answers_its_call_without_replacing_a_settled_mutation_answer() {
     const NAME: &[u8] = b"one call";
     const MUTATION: &[u8] = b"mutation answer";

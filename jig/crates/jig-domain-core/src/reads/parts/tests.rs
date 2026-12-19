@@ -35,7 +35,16 @@ const BUDGET: u64 = 500; // Enough for all twenty 10-unit child tasks.
 const ONE_WATCH_ROW: u32 = 1; // Each watch selects one row.
 
 fn fixture(executor: tasks::Executor, priorities: &[Option<u32>]) -> (Engine, Env<crate::Limits>) {
-    let (mut engine, env) = with_parent(executor, jig_domain_contract::settings::Budgets::On, limits());
+    fixture_reading(executor, priorities, false)
+}
+
+fn fixture_reading(
+    executor: tasks::Executor,
+    priorities: &[Option<u32>],
+    records: bool,
+) -> (Engine, Env<crate::Limits>) {
+    let (mut engine, env) =
+        with_parent_reading(executor, jig_domain_contract::settings::Budgets::On, limits(), records);
     let mut delegates = List::with_capacity(env.limits.tasks.delegates);
     for (at, &tracked) in priorities.iter().enumerate() {
         let number = delegate_number(at);
@@ -59,7 +68,17 @@ fn fixture(executor: tasks::Executor, priorities: &[Option<u32>]) -> (Engine, En
 fn with_parent(
     executor: tasks::Executor,
     budgets: jig_domain_contract::settings::Budgets,
+    limits: crate::Limits,
+) -> (Engine, Env<crate::Limits>) {
+    with_parent_reading(executor, budgets, limits, false)
+}
+
+/// The same parent, its part kind reading its connector's records or not.
+fn with_parent_reading(
+    executor: tasks::Executor,
+    budgets: jig_domain_contract::settings::Budgets,
     mut limits: crate::Limits,
+    records: bool,
 ) -> (Engine, Env<crate::Limits>) {
     let many = u32::try_from(MANY).unwrap();
     limits.tasks.tasks = many.checked_add(1).unwrap(); // One parent and all of its delegates.
@@ -71,7 +90,9 @@ fn with_parent(
     limits.tasks.inbox_messages = limits.tasks.tasks;
     limits.tasks.inbox_bytes = limits.tasks.result_bytes.checked_mul(limits.tasks.inbox_messages).unwrap();
     let mut configured = config(41);
-    configured.parts = Box::new([inbox_kind(configured.connectors[0])]);
+    let mut kind = inbox_kind(configured.connectors[0]);
+    kind.inputs.records = records;
+    configured.parts = Box::new([kind]);
     configured.budgets = budgets;
     let mut core = core_with_config(configured, &limits);
     send_task(&mut core, &limits, tasks::Event::Check);
@@ -367,6 +388,25 @@ fn rerouting_a_held_descendant_refreshes_the_ancestors_watched_part() {
         row_facts(&refreshed).descendants.as_slice(),
         [Descendant { decision: Some(HoldDecision::OutsideProject), ..*before }]
     );
+}
+
+#[test]
+fn a_record_kept_for_a_watched_task_asks_for_its_part_again() {
+    let (mut engine, env) = fixture_reading(GATHERING, &[None], true);
+    let watcher = Token::new(14);
+    let query = parent_query(&engine);
+    let (connector, first) = watch_query(&mut engine, &env, query, watcher);
+    deliver_part(&mut engine, &env, watcher, connector, first.token);
+    // Nothing is asked again while nothing is marked.
+    let mut quiet = Queue::uncapped();
+    engine::finish(&mut engine, &env, &mut quiet);
+    assert!(!quiet.iter().any(|request| matches!(request, Request::Ask(_, Ask::Parts(_)))));
+    let marked = jig_domain_contract::Up::Parts(parts::Up::Marked { tasks: List::from_boxed(Box::new([PARENT])) });
+    engine::step(&mut engine, &env, Event::Connector(connector, marked), &mut Queue::uncapped());
+    let mut refresh = Queue::uncapped();
+    engine::finish(&mut engine, &env, &mut refresh);
+    let (_, refreshed) = ask(refresh);
+    assert_eq!(row_facts(&refreshed).task, PARENT);
 }
 
 #[test]

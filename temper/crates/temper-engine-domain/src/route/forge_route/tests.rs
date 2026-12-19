@@ -2245,6 +2245,32 @@ fn a_finding_blame_mark_reaches_the_core_as_a_milestone_parts_mark() {
 }
 
 #[test]
+fn a_saved_milestone_row_marks_its_task_parts_once() {
+    use super::{Decision, Work, forge};
+    let (mut domain, env) = two_forges();
+    let row = forge::MilestoneRow {
+        project: 1,
+        task: 812,
+        name: b"Store shape".as_slice().into(),
+        last_landing: None,
+        ended: None,
+    };
+    let mut out = skein_lib::Queue::uncapped();
+    out.push(forge::Request::Save { read_afresh: None, release: None, record: forge::Stored::Milestone(row) });
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::outputs(&mut domain, &env, &mut decision, &mut out);
+    let mut marked = Vec::new();
+    while let Some(work) = domain.work.pop() {
+        if let Work::Connector(Connector(connector), Up::Parts(jig_domain_contract::parts::Up::Marked { tasks })) = work
+        {
+            assert_eq!(connector, domain.config.forge_connector);
+            marked.extend(tasks.as_slice().iter().copied());
+        }
+    }
+    assert_eq!(marked, [812], "the saved row marks its milestone's parts, and no other task's");
+}
+
+#[test]
 fn a_closer_figure_change_marks_the_goal_and_only_its_direct_milestone() {
     use super::{Decision, forge, forge_change};
     use jig_domain_contract::ops::AncestorContext;

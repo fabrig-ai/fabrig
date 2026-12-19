@@ -16,11 +16,11 @@ const SPAN: u64 = 259_200;
 const AT: u64 = SINCE + SPAN;
 const WORDS: &[u8] = b"release it to keep it, or cancel it to close it.";
 
-fn wall(seconds: u64) -> Wall {
+pub(super) fn wall(seconds: u64) -> Wall {
     Wall::from_nanos(Duration::from_secs(seconds).as_nanos())
 }
 
-fn at(limits: &Limits, seconds: u64) -> Env<Limits> {
+pub(super) fn at(limits: &Limits, seconds: u64) -> Env<Limits> {
     Env { limits: *limits, now: Time::from_nanos(wall(seconds).as_nanos()), wall: wall(seconds) }
 }
 
@@ -28,11 +28,11 @@ fn bound(span: u64, words: &[u8]) -> resources::IdleBound {
     resources::IdleBound { span: Duration::from_secs(span), words: words.into() }
 }
 
-fn reply() -> ReplyTo {
+pub(super) fn reply() -> ReplyTo {
     ReplyTo::new(Token::new(1))
 }
 
-fn task(core: &mut Core, env: &Env<Limits>, event: tasks::Event) -> Queue<Output> {
+pub(super) fn task(core: &mut Core, env: &Env<Limits>, event: tasks::Event) -> Queue<Output> {
     step(core, env, CoreEvent::Tasks(event))
 }
 
@@ -78,7 +78,7 @@ fn pair(initial: Option<resources::IdleBound>) -> (Core, Limits, resources::Name
     (core, limits, resource)
 }
 
-fn claim(core: &mut Core, env: &Env<Limits>, attempt: u64) {
+pub(super) fn claim(core: &mut Core, env: &Env<Limits>, attempt: u64) {
     drop(task(core, env, tasks::Event::Prepare { reply_to: reply(), task: TASK }));
     drop(task(
         core,
@@ -102,7 +102,7 @@ fn claim(core: &mut Core, env: &Env<Limits>, attempt: u64) {
     assert_eq!(phase(core), &tasks::Phase::Active(tasks::Active::Running { attempt }));
 }
 
-fn park(core: &mut Core, env: &Env<Limits>, attempt: u64) {
+pub(super) fn park(core: &mut Core, env: &Env<Limits>, attempt: u64) {
     drop(task(
         core,
         env,
@@ -123,7 +123,7 @@ fn park(core: &mut Core, env: &Env<Limits>, attempt: u64) {
     assert!(row.run().unwrap().open_attempt.is_none());
 }
 
-fn phase(core: &Core) -> &tasks::Phase {
+pub(super) fn phase(core: &Core) -> &tasks::Phase {
     &core.tasks.task(TASK).unwrap().phase
 }
 

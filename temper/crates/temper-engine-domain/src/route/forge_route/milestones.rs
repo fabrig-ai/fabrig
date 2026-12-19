@@ -92,3 +92,76 @@ fn end(
         spent: numbers.spent.checked_add(numbers.spent_below).expect("task accounting fits"),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_lib::Wall;
+
+    const AT: Wall = Wall::from_nanos(77);
+    // Two goals done, one failed, and nothing cancelled: the counts a milestone ends with.
+    const COUNTS: tasks::Endings = tasks::Endings { done: 2, failed: 1, cancelled: 0 };
+    // What the milestone itself spent, and what the goals below it settled into it.
+    const NUMBERS: tasks::Numbers = tasks::Numbers { budget: 400, spent: 4, spent_below: 5, reserved: 3 };
+
+    fn done() -> tasks::Phase {
+        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: b"concluded".as_slice().into(),
+        }))
+    }
+
+    fn cancelled() -> tasks::Phase {
+        tasks::Phase::Ended(tasks::Ending::Cancelled {
+            by: tasks::Party::Person(1),
+            at: AT,
+            reason: Box::new([]),
+            result: None,
+        })
+    }
+
+    #[test]
+    fn an_ended_gathering_keeps_its_counts_and_the_spend_of_itself_and_below_by_how_it_ended() {
+        let all_done = tasks::Endings { done: 3, failed: 0, cancelled: 0 };
+        for (phase, counts, outcome) in [
+            (done(), all_done, forge::MilestoneOutcome::Complete),
+            (done(), COUNTS, forge::MilestoneOutcome::Ended),
+            (
+                tasks::Phase::Ended(tasks::Ending::Failed { reason: Box::new([]) }),
+                COUNTS,
+                forge::MilestoneOutcome::Ended,
+            ),
+            (cancelled(), COUNTS, forge::MilestoneOutcome::Closed),
+        ] {
+            let ended = end(&phase, counts, AT, NUMBERS).expect("an ended gathering has its end");
+            assert_eq!(
+                ended,
+                forge::MilestoneEnd {
+                    at: AT,
+                    outcome,
+                    done: counts.done,
+                    failed: counts.failed,
+                    closed: counts.cancelled,
+                    // Its own spend 4 and the 5 settled below it, never its reserved 3.
+                    spent: 9,
+                },
+                "{phase:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_gathering_not_ended_has_no_end_whatever_it_has_counted() {
+        for phase in [
+            tasks::Phase::Waiting,
+            tasks::Phase::Active(tasks::Active::Idle),
+            tasks::Phase::Held {
+                was: tasks::Was::Active(tasks::Active::Idle),
+                why: tasks::Hold::Deadline,
+                source: None,
+            },
+        ] {
+            assert_eq!(end(&phase, COUNTS, AT, NUMBERS), None, "{phase:?}");
+        }
+    }
+}

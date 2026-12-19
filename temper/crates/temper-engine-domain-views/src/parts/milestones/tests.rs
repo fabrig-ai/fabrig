@@ -312,6 +312,172 @@ fn attention_names_the_oldest_failed_goals_end() {
 }
 
 #[test]
+fn attention_names_the_goal_held_since_longest_then_the_lower_number() {
+    const EARLIER: Wall = Wall::from_nanos(101);
+    const LATER: Wall = Wall::from_nanos(102);
+    const LOWER: u64 = 2;
+    const HIGHER: u64 = 3;
+    let placed = |since| TaskHold { why: tasks::Hold::Placed { hold: 1 }, since };
+    let stuck = |since| TaskHold { why: tasks::Hold::EffectFailed, since };
+    let (row, goal) = lines();
+    let (forge, _) = forge();
+    // Rows: the holds of goal 3 then goal 2, and the goal whose hold the part names.
+    for (holds, named) in [
+        // The earlier start wins whichever number holds it.
+        ([placed(EARLIER), placed(LATER)], (HIGHER, EARLIER)),
+        ([placed(LATER), placed(EARLIER)], (LOWER, EARLIER)),
+        // The same start goes to the lower number.
+        ([placed(EARLIER), placed(EARLIER)], (LOWER, EARLIER)),
+        // A placed hold alone is paused: it cannot mask a stuck hold, however much older.
+        ([placed(EARLIER), stuck(LATER)], (LOWER, LATER)),
+    ] {
+        let (mut memory, mut facts) = facts(2, &goal, &[MOVING, MOVING]);
+        let mut descendants = List::with_capacity(2);
+        for (task, hold) in [(HIGHER, holds[0]), (LOWER, holds[1])] {
+            let descendant =
+                jig_domain_contract::parts::Descendant { task, hold: Some(hold), decision: None, live_goal: None };
+            descendants.push(descendant).unwrap();
+        }
+        facts.descendants = descendants;
+        let Some(w::Attention::Held(held)) = part(&mut memory, &forge, &row, &facts).attention else {
+            panic!("a held goal needs a person: {holds:?}")
+        };
+        assert_eq!((held.task, held.since), (named.0, named.1.as_nanos()), "{holds:?}");
+    }
+}
+
+fn keep_milestone(
+    forge: &mut forge::Domain,
+    env: &Env<forge::Limits>,
+    project: u32,
+    ended: Option<forge::MilestoneEnd>,
+) {
+    let row = forge::MilestoneRow {
+        project,
+        task: MILESTONE,
+        name: b"Store shape".as_slice().into(),
+        last_landing: Some(forge::MilestoneLanding { at: Wall::from_nanos(31), goal: FIRST_GOAL, change: 91 }),
+        ended,
+    };
+    forge::step(forge, env, forge::Event::Milestone { row }, &mut Queue::uncapped());
+}
+
+#[test]
+fn a_milestones_totals_come_from_its_kept_end_or_else_from_its_live_facts() {
+    const ENDED: Wall = Wall::from_nanos(90);
+    let end = forge::MilestoneEnd {
+        at: ENDED,
+        outcome: forge::MilestoneOutcome::Ended,
+        done: 2,
+        failed: 1,
+        closed: 0,
+        spent: 9,
+    };
+    let landing = Some(forge::MilestoneLanding { at: Wall::from_nanos(31), goal: FIRST_GOAL, change: 91 });
+    let (_, goal) = lines();
+    // The live facts count one goal done, one failed and one still live, for 6 spent.
+    let live = |facts: &mut TaskFacts| {
+        facts.ended = EndedCounts { done: 1, failed: 1, cancelled: Some(0) };
+        facts.live_delegates = 1;
+        facts.spent = 6;
+    };
+    for (kept, ended_at, expected) in [
+        // A kept end outranks the live facts: nothing is live and the end's figures stand.
+        (
+            Some((PROJECT, Some(end.clone()))),
+            None,
+            Some(forge::MilestoneTotals {
+                task: MILESTONE,
+                done: 2,
+                failed: 1,
+                closed: 0,
+                live: 0,
+                ended: Some(ENDED),
+                last_landing: landing.clone(),
+                spent: 9,
+                reds: 0,
+            }),
+        ),
+        // A kept row not yet ended adds the live facts to its last landing.
+        (
+            Some((PROJECT, None)),
+            None,
+            Some(forge::MilestoneTotals {
+                task: MILESTONE,
+                done: 1,
+                failed: 1,
+                closed: 0,
+                live: 1,
+                ended: None,
+                last_landing: landing.clone(),
+                spent: 6,
+                reds: 0,
+            }),
+        ),
+        // Before any row is kept, the facts alone give the totals, and the task's own end is the end.
+        (
+            None,
+            Some(ENDED),
+            Some(forge::MilestoneTotals {
+                task: MILESTONE,
+                done: 1,
+                failed: 1,
+                closed: 0,
+                live: 1,
+                ended: Some(ENDED),
+                last_landing: None,
+                spent: 6,
+                reds: 0,
+            }),
+        ),
+        // A milestone of another project is none of this project's, ended or not.
+        (Some((PROJECT + 1, None)), None, None),
+        (Some((PROJECT + 1, Some(end))), None, None),
+    ] {
+        let (mut forge, env) = forge();
+        if let Some((project, ended)) = kept {
+            keep_milestone(&mut forge, &env, project, ended);
+        }
+        let (_, mut facts) = facts(0, &goal, &[]);
+        live(&mut facts);
+        assert_eq!(crate::milestones::read(&forge, PROJECT, MILESTONE, ended_at, &facts), expected);
+    }
+}
+
+#[test]
+fn nothing_but_a_gathering_read_under_its_own_number_has_milestone_totals() {
+    let (_, goal) = lines();
+    let (forge, _) = forge();
+    let (_, mut facts) = facts(1, &goal, &[]);
+    assert!(crate::milestones::read(&forge, PROJECT, MILESTONE, None, &facts).is_some());
+    // Another task than the facts describe, a task that is no gathering, and a count that is not kept.
+    assert_eq!(crate::milestones::read(&forge, PROJECT, 999, None, &facts), None, "no such milestone");
+    facts.ended.cancelled = None;
+    assert_eq!(crate::milestones::read(&forge, PROJECT, MILESTONE, None, &facts), None, "no cancelled count");
+    facts.ended.cancelled = Some(0);
+    facts.executor = AGENT;
+    assert_eq!(crate::milestones::read(&forge, PROJECT, MILESTONE, None, &facts), None, "an agent is not a milestone");
+}
+
+#[test]
+fn the_part_names_when_its_milestone_was_concluded_and_each_goals_report_headline() {
+    const CONCLUDED: Wall = Wall::from_nanos(55);
+    let (row, goal) = lines();
+    let (forge, _) = forge();
+    for (concluded, whole) in [(None, None), (Some(CONCLUDED), Some(CONCLUDED.as_nanos()))] {
+        let (mut memory, mut facts) = facts(2, &goal, &[MOVING, MOVING]);
+        facts.concluded_at = concluded;
+        // The second goal's report opens with the headline its line carries.
+        memory.entry(PROJECT, FIRST_GOAL + 1).notes =
+            Some(Notes { report: Some((b"Goal landed".as_slice().into(), NOW)), document: None });
+        let part = part(&mut memory, &forge, &row, &facts);
+        assert_eq!(part.whole, whole);
+        let headlines: Vec<_> = part.goals.iter().map(|goal| goal.headline.as_deref()).collect();
+        assert_eq!(headlines, [None, Some(b"Goal landed".as_slice())]);
+    }
+}
+
+#[test]
 fn a_task_that_is_no_milestone_has_no_milestone_part() {
     let (_, goal) = lines();
     let (forge, _) = forge();

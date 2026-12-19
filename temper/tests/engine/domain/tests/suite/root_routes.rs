@@ -5,8 +5,6 @@ mod planning;
 
 #[path = "root_routes/milestones.rs"]
 mod milestones;
-#[path = "root_routes/pace.rs"]
-mod pace;
 #[path = "root_routes/parts.rs"]
 pub(crate) mod parts;
 #[path = "root_routes/qa.rs"]
@@ -4242,7 +4240,6 @@ fn an_empty_deployment_recovers_after_its_first_start_commit() {
 
 #[path = "root_routes/added_dependencies.rs"]
 mod added_dependencies;
-mod stopped_owner;
 
 #[path = "root_routes/open_chat.rs"]
 pub(crate) mod open_chat;

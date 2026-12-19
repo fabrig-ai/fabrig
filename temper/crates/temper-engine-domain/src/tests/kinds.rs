@@ -1667,6 +1667,40 @@ fn forge_reads_refuse_the_same_missing_membership_and_sign_in_as_settings() {
 }
 
 #[test]
+fn a_milestone_read_is_refused_without_a_role_a_sign_in_or_the_scope_of_its_project() {
+    use jig_domain_core::reads::Why;
+    use jig_domain_people::{ApplicationScope, Role};
+    let milestone = |project| crate::ForgeRead::Milestone { project, task: 999 };
+    // A member of the project reads no task of it that is not there as none; every other row is refused.
+    let none = Delivery::ForgeRead { reply: READ_REPLY, answer: crate::ForgeReadAnswer::Milestone(None) };
+    for (role, sign_in, scope, project, expected) in [
+        (Some(Role::Observer), READ_SIGN_IN, ApplicationScope::Project(PROJECT), PROJECT, none),
+        // A person with no role in the project reads no milestone of it.
+        (None, READ_SIGN_IN, ApplicationScope::Project(PROJECT), PROJECT, task_read_refused(Why::Unknown)),
+        (None, READ_SIGN_IN, ApplicationScope::Deployment, PROJECT, task_read_refused(Why::Unknown)),
+        (
+            Some(Role::Owner),
+            READ_SIGN_IN + 1,
+            ApplicationScope::Project(PROJECT),
+            PROJECT,
+            task_read_refused(Why::SignedOut),
+        ),
+        // The milestone's project is the scope's.
+        (
+            Some(Role::Owner),
+            READ_SIGN_IN,
+            ApplicationScope::Project(PROJECT),
+            PROJECT + 1,
+            task_read_refused(Why::Unknown),
+        ),
+        (Some(Role::Owner), READ_SIGN_IN, ApplicationScope::Own, PROJECT, task_read_refused(Why::Unknown)),
+    ] {
+        let (mut domain, env) = reader_in(role, PROJECT);
+        assert_eq!(read_forge(&mut domain, &env, sign_in, scope, milestone(project)), expected, "{role:?} {scope:?}");
+    }
+}
+
+#[test]
 fn forge_reads_wait_for_the_preceding_settings_commit() {
     use jig_domain_people::{ApplicationScope, Role};
     let (mut domain, env) = reader(Some(Role::Observer));

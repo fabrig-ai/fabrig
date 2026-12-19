@@ -1548,6 +1548,27 @@ fn creation_binds_names_and_replacement_compares_them_not_tokens() {
     }
 }
 
+#[test]
+fn an_amendment_to_another_model_without_effort_replaces_the_choice_and_moves_the_spec_once() {
+    const LOW: u8 = 1;
+    let initial = crate::LlmChoice {
+        main: Some(crate::ModelEffort { model: EFFORT_MODEL, effort: Some(LOW), speed: None }),
+        ..settings_choice(EFFORT_MODEL)
+    };
+    let mut h = effort_amendment(HELD_LEVELS, HELD_LEVELS, initial);
+    let before = h.domain.task(EFFORT_TASK).unwrap().revisions.spec;
+    let to = settings_choice(OTHER_MODEL);
+    // The same amendment twice moves the spec once.
+    for moved in [before + 1, before + 1] {
+        let mut change = amendment();
+        change.llm = Some(to.clone());
+        h.amend(EFFORT_TASK, change);
+        let row = h.domain.task(EFFORT_TASK).unwrap();
+        assert_eq!(row.llm(), Some(&to));
+        assert_eq!(row.revisions.spec, moved);
+    }
+}
+
 fn selected_effort(position: u8, name: &[u8]) -> crate::SavedEffort {
     crate::SavedEffort {
         model: EFFORT_MODEL,

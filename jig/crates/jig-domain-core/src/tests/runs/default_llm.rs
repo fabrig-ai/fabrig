@@ -125,6 +125,39 @@ fn a_clear_takes_charter_members_on_the_next_run() {
     assert_eq!(policy.alternatives[0].effort.as_deref(), Some(b"medium".as_slice()));
 }
 
+#[test]
+fn an_amended_effort_is_the_next_runs_effort() {
+    let mut core = task_with_default(Some(chosen(1)), Some("medium"), None);
+    let limits = limits();
+    assert_eq!(core.chosen_policy(TASK).model.effort.as_deref(), Some(b"medium".as_slice()));
+    // Raised, lowered and raised again: each amendment is the next run's and no other.
+    for (effort, name) in [(2, b"high".as_slice()), (0, b"low"), (2, b"high")] {
+        let message = core.tasks.task(TASK).unwrap().last_message.checked_add(1).unwrap();
+        send_task(
+            &mut core,
+            &limits,
+            tasks::Event::Amend {
+                reads_project: false,
+                reply_to: ReplyTo::new(Token::new(1)),
+                by: tasks::Party::Person(1),
+                places: Box::default(),
+                operation: tasks::Amend {
+                    funder: None,
+                    task: TASK,
+                    message,
+                    stop_run: false,
+                    amendment: Box::new(tasks::Amendment {
+                        llm: Some(chosen(effort)),
+                        ..fixtures::unchanged(b"change the effort")
+                    }),
+                },
+            },
+        );
+        assert_eq!(core.tasks.task(TASK).unwrap().llm(), Some(&chosen(effort)));
+        assert_eq!(core.chosen_policy(TASK).model.effort.as_deref(), Some(name));
+    }
+}
+
 fn chosen(effort: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,

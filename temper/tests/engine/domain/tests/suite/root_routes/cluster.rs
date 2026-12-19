@@ -280,24 +280,6 @@ fn a_fenced_attempts_late_traffic_changes_no_turn_and_its_worker_takes_new_work(
     assert_eq!(turns(&driver, first.task), [(retry.attempt, FIRST_TURN, REPLY.into())]);
 }
 
-#[test]
-fn a_late_workers_hello_takes_the_task_waiting_for_a_slot() {
-    let (mut driver, first) = chat_on_first_worker();
-    let occupied = live(&driver, first.task).clone();
-    let next = start_chat(&mut driver, NEXT_CHAT);
-    let waiting = chip(&mut driver, next);
-    assert_eq!(live(&driver, next).phase, tasks::Phase::Active(tasks::Active::Due));
-    assert!(live(&driver, next).open_attempt().is_none());
-    assert!(waiting.details.attempt.is_none());
-    assert!(waiting.details.observation.is_none());
-    assert_eq!(placements(&driver), [(FIRST, first.task, first.attempt)]);
-
-    link_other(&mut driver);
-    let placed = driver.last_assignment();
-    assert_eq!(placements(&driver), [(FIRST, first.task, first.attempt), (OTHER, next, placed.attempt)]);
-    assert_eq!(live(&driver, first.task), &occupied, "the first run keeps its slot");
-}
-
 fn worker_name(driver: &mut Driver, channel: Token) -> Box<[u8]> {
     let documents::Document::Deployment(deployment) = document(driver, reads::Read::Deployment) else {
         panic!("deployment document");
