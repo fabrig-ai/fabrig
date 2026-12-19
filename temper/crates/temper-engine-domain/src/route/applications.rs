@@ -538,6 +538,63 @@ mod tests {
     }
 
     #[test]
+    fn a_device_registration_is_routed_as_a_persons_only_for_a_person_party() {
+        for (kind, person) in [(PartyKind::Person, true), (PartyKind::Service, false)] {
+            let (mut domain, env) = crate::tests::resume_fixture::root();
+            let owner = Token::new(97);
+            let call = forge::AddDevice {
+                endpoint: b"http://push.test:4000/push/service".as_slice().into(),
+                p256dh: [4; 65],
+                auth: [7; 16],
+                label: b"service".as_slice().into(),
+            };
+            domain.application = Some((owner, Application::AddDevice(call.clone())));
+            let facts = PartyFacts {
+                login: Box::new([]),
+                kind,
+                deployment_role: None,
+                project_roles: Box::new([]),
+                creating_offer: None,
+                roster: None,
+            };
+            let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+            admitted(
+                &mut domain,
+                Token::new(1),
+                Token::new(2),
+                owner,
+                Duration::from_secs(1),
+                None,
+                7,
+                facts,
+                &[],
+                &env,
+                &mut decision,
+            );
+            let Some(Work::Forge(forge::Event::AddDevice { party, person: routed, call: sent, .. })) =
+                domain.work.pop()
+            else {
+                panic!("the registration reaches the forge")
+            };
+            assert_eq!((party, routed, sent), (7, person, call), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn a_dial_and_an_overturn_are_judged_in_the_project_they_name_whatever_scope_they_came_with() {
+        let named = [
+            Application::SetDial { project: 2, position: forge::DialPosition::HandsOff },
+            Application::Overturn { project: 2, number: 1 },
+            Application::Looked { project: 2, act: forge::LookAct::Look },
+        ];
+        for request in named {
+            for came_with in [ApplicationScope::Project(1), ApplicationScope::Own, ApplicationScope::Deployment] {
+                assert_eq!(application_scope(&request, came_with), ApplicationScope::Project(2), "{request:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_try_leaves_a_carried_value_unused() {
         let (mut domain, env) = crate::tests::resume_fixture::root();
         let carried = core::Carried { number: (1_u64 << 63) | 0x60, digest: [96; 32] };
