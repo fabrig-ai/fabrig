@@ -1,4 +1,4 @@
-//! An exchange's life (http.md, 5.5): reuse by each rule, a response given
+//! An exchange's life: reuse by each rule, a response given
 //! before the request body is read, the stream ending or failing in each
 //! state, a close in each state, and what the server waits for.
 

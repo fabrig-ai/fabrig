@@ -1,4 +1,4 @@
-//! A tab opened, pointed with its opener cut, and let go (skein/docs/design/ui/web/effects.md, section 1).
+//! A tab opened, pointed with its opener cut, and let go.
 
 #[derive(Default)]
 pub struct Tab {

@@ -1,5 +1,4 @@
-//! The UTC proleptic Gregorian calendar shared by views and phrases
-//! (skein/docs/design/ui/README.md, 9).
+//! The UTC proleptic Gregorian calendar shared by views and phrases.
 
 use skein_lib::Wall;
 

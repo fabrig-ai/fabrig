@@ -1,5 +1,5 @@
-//! Version 2's report and printed line texts (playground.md, 6.1).
-//! The visitor reads no exchange in pieces (playground.md, 4); their reports print as failures.
+//! Version 2's report and printed line texts.
+//! The visitor reads no exchange in pieces; their reports print as failures.
 use crate::{bridge, fetch};
 use skein_lib::{Writer, base64, usize_of};
 use std::fmt::Write;

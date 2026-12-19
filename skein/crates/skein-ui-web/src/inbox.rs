@@ -1,4 +1,4 @@
-//! Reports are taken in order, without re-entering a turn (ui/web/README.md, 4.3).
+//! Reports are taken in order, without re-entering a turn.
 //! Reports left after a turn call it again while it keeps taking them.
 
 use std::cell::{Cell, RefCell};

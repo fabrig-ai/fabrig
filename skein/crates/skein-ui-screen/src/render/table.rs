@@ -1,4 +1,4 @@
-//! Shared columns and ruled rows (skein/docs/design/ui/screen.md, 5.5).
+//! Shared columns and ruled rows.
 
 use skein_lib::List;
 use skein_ui::{Role, Tree};

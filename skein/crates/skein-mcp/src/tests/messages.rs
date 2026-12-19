@@ -1,4 +1,4 @@
-//! The two eras in every stream state (skein/docs/design/net/mcp.md, 4–6 and 12).
+//! The two eras in every stream state.
 
 use alloc::boxed::Box;
 

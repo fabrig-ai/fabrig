@@ -1,4 +1,4 @@
-//! Owned LLM vocabulary and typed refusals (llm/vocabulary.md, sections 1 and 1.5).
+//! Owned LLM vocabulary and typed refusals.
 //! Prompts and completions keep caller-owned bytes; replay remains opaque.
 //! These values know no transport, timer or retry policy; Client admission
 //! and terminals carry the cap and bound unchanged.
@@ -89,7 +89,7 @@ pub struct Tool {
     /// A JSON Schema object describing the tool's argument object.
     pub schema: Json,
 }
-/// The caller's tool policy for one call (llm/vocabulary.md, section 1.2).
+/// The caller's tool policy for one call.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ToolChoice {
     /// The provider may select any offered tool.
@@ -100,7 +100,7 @@ pub enum ToolChoice {
     Only(Box<[Box<[u8]>]>),
 }
 
-/// Caller-owned cache routing identity, repeated unchanged through a conversation (llm/vocabulary.md, section 1.1).
+/// Caller-owned cache routing identity, repeated unchanged through a conversation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Affinity {
     pub key: [u8; 16],
@@ -205,7 +205,7 @@ pub enum Delta {
         text: Box<[u8]>,
     },
 }
-/// A local admission or receiving cap named in a failure (llm/vocabulary.md, section 1.5).
+/// A local admission or receiving cap named in a failure.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Cap {
     /// The configured bound on encoded request body.
@@ -283,10 +283,10 @@ impl Error {
     }
 }
 
-/// Maximum byte length of an admission cause name (llm/admission.md, section 1).
+/// Maximum byte length of an admission cause name.
 pub const CAUSE_BYTES: u32 = 24;
 
-/// The rule a malformed request broke (llm/admission.md, section 2).
+/// The rule a malformed request broke.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Invalid {
     /// The model name is empty.
@@ -360,7 +360,7 @@ impl Invalid {
     }
 }
 
-/// What the request asks that its dialect cannot carry (llm/admission.md, section 2).
+/// What the request asks that its dialect cannot carry.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Unsupported {
     /// Replay belongs to another provider.
@@ -405,7 +405,7 @@ pub enum Error {
     },
 }
 
-/// The owner's deadline that passed (llm/vocabulary.md, section 1.5; llm/connection.md, section 6).
+/// The owner's deadline that passed.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Phase {
     /// The socket did not connect in time.
@@ -510,7 +510,7 @@ impl Endpoint {
         }
     }
 }
-/// The scheme a route uses to present a credential (llm/vocabulary.md, section 1.6).
+/// The scheme a route uses to present a credential.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Scheme {
     /// A bearer token, sent in the authorization field.

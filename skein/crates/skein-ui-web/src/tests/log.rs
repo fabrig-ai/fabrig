@@ -1,4 +1,4 @@
-//! The session log's folds and versioned text (playground.md, 6.1).
+//! The session log's folds and versioned text.
 use crate::{
     bridge::{Printed, Stream},
     fetch::Report,
@@ -21,7 +21,7 @@ fn printed(stream: Stream) -> Printed {
 
 #[test]
 fn the_digest_is_the_designs() {
-    // Written directly from playground.md, 6.1, independently of the log writer.
+    // Written directly, independently of the log writer.
     let reports = sha256::digest(b"answered id=7 status=200 body=b2s=\n");
     let lines = sha256::digest(b"error process=cA== line=eA==\n");
     let mut bytes = Vec::from(reports);

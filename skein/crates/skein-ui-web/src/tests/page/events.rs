@@ -1741,7 +1741,7 @@ enum OptionsStep {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one table holds the field's options and their keys (ui/web/patches.md, 1)")]
+#[expect(clippy::too_many_lines, reason = "one table holds the field's options and their keys")]
 fn a_fields_options_take_its_keys() {
     use OptionsStep::{Blur, Click, ComposingKey, Keep, Key, Remove, ShiftEnter};
     let down = Key(b"ArrowDown");

@@ -1,4 +1,4 @@
-//! Paths and entry scroll, independent of the application's codec (ui/web/README.md, 7).
+//! Paths and entry scroll, independent of the application's codec.
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 

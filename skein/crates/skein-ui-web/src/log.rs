@@ -1,11 +1,11 @@
-//! The session log's text and its keeping (playground.md, 6).
+//! The session log's text and its keeping.
 use crate::{bridge, fetch};
 use skein_lib::{Time, Wall, sha256::Sha256, usize_of};
 
 mod reader;
 mod text;
 
-/// A digest of what the world said between two inputs (playground.md, 6.1).
+/// A digest of what the world said between two inputs.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Said(pub [u8; 32]);
 
@@ -15,20 +15,20 @@ impl std::fmt::Debug for Said {
     }
 }
 
-/// An input as its log line ends (playground.md, 6.1): `exchange id=…`,
+/// An input as its log line ends: `exchange id=…`,
 /// `abandon id=…`, `open path=…`, `close` or `read-on`.
 #[must_use]
 pub fn input_text(input: &bridge::Input) -> String {
     text::input(input)
 }
 
-/// A fetch report's line as a digest folds it, its newline included (playground.md, 6.1).
+/// A fetch report's line as a digest folds it, its newline included.
 #[must_use]
 pub fn report_line(report: &fetch::Report) -> String {
     text::report(report)
 }
 
-/// A printed line's line as a digest folds it, its newline included (playground.md, 6.1).
+/// A printed line's line as a digest folds it, its newline included.
 #[must_use]
 pub fn printed_line(printed: &bridge::Printed) -> String {
     text::printed(printed)
@@ -117,7 +117,7 @@ pub enum Refused {
     Line { line: u32 },
 }
 
-/// The page's log, kept while the visit runs (playground.md, 6).
+/// The page's log, kept while the visit runs.
 #[derive(Debug)]
 pub struct Log {
     text: Vec<u8>,
@@ -223,7 +223,7 @@ impl Log {
     }
 }
 
-/// Reads exactly the session log's versioned text (playground.md, 6.1).
+/// Reads exactly the session log's versioned text.
 pub fn read(text: &[u8]) -> Result<Read, Refused> {
     reader::read(text)
 }

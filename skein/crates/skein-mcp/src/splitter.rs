@@ -1,4 +1,4 @@
-//! LF framing (skein/docs/design/net/mcp.md, 2).
+//! LF framing.
 
 use skein_lib::{List, Queue};
 

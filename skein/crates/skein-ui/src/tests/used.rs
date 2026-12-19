@@ -1,4 +1,4 @@
-//! Finished tree prices (skein's ui/README.md, section 13).
+//! Finished tree prices.
 
 use crate::{Binding, Builder, Limits, Node, Owner, Role, Run, SlotRef, Tree};
 use skein_lib::{Token, bytes::copy_of};
