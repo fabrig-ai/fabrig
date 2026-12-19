@@ -13,6 +13,7 @@ use jig_domain_tasks as tasks;
 mod ask_dropped;
 mod call_room;
 mod cancel_stale;
+mod catch_up;
 mod close_delegate;
 mod close_holds;
 mod due_ready;
