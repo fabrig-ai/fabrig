@@ -234,5 +234,5 @@ fn deployment_binaries_hold_their_closures() {
             failures.push(format!("{}: {detail}", row.package));
         }
     }
-    assert!(failures.is_empty(), "Deployment binaries' dependency boundaries:\n{}", failures.join("\n"),);
+    assert!(failures.is_empty(), "Deployment binaries' dependency boundaries:\n{}", failures.join("\n"));
 }

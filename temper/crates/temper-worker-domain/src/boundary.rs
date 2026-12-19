@@ -30,8 +30,7 @@
 //!   (`temper_worker_domain_checkout::git`): a [`Request::Io`] is ended by one
 //!   [`Event::Done`], with `Cancelled` if a [`Request::CancelIo`] won its
 //!   race.
-//! - The job capability's file and process operations
-//!  : [`Request::Job`] carries
+//! - The job capability's file and process operations: [`Request::Job`] carries
 //!   only operations, and [`Event::Job`] carries their terminals. Paths are
 //!   relative to the worker root, as the checkout's `workspaces/<token>`
 //!   paths are; the protocol layer resolves them beneath that root.
