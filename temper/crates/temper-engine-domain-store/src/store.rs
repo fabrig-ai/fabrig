@@ -1378,3 +1378,18 @@ fn documented_bytes(documented: &Documented) -> Option<u64> {
     }
     Some(bytes)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_settings_revision_copy_names_the_history_row_it_writes() {
+        assert_eq!(
+            Write::CopySettingsRevision(2).key(),
+            Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Settings(
+                jig_domain_core::settings::Key::History(2)
+            )))
+        );
+    }
+}

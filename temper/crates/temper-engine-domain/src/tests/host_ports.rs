@@ -584,6 +584,65 @@ fn a_restored_requester_is_you_in_the_settings_inventory() {
     assert_eq!((owner.person, owner.you), (OWNER, true));
 }
 
+/// The root's answer to the arrived call, and whether it committed a record of the call along the way.
+fn answered_recording(root: &mut Domain, env: &Env<Limits>, arrived: Event) -> (CallAnswer, bool) {
+    let mut recorded = false;
+    let mut answer = None;
+    crate::try_step(root, env, arrived).unwrap();
+    let mut out = Queue::uncapped();
+    for _ in 0_u32..16 {
+        if !root.work.is_empty() {
+            crate::try_step(root, env, Event::Resume).unwrap();
+        }
+        crate::release(root, env, &mut out);
+        while let Some(request) = out.pop() {
+            if let Request::ToChild(resume) = request {
+                crate::try_step(root, env, Event::Released(resume)).unwrap();
+            } else if let Request::Store(StoreRequest::Commit { number, writes }) = request {
+                for write in &writes {
+                    if let crate::Write::Save(crate::Record::Core(core::Record::Core(core::CoreRecord::Call(_)))) =
+                        write
+                    {
+                        recorded = true;
+                    }
+                }
+                crate::try_step(root, env, Event::Store(StoreInput::Committed { number, fill: 0 })).unwrap();
+            } else if let Request::Worker(WorkerRequest::Deliver(Delivery::Host(host))) = request {
+                let HostDelivery::Render { answer: rendered, .. } = *host else { panic!("typed call response") };
+                answer = Some(rendered);
+            }
+        }
+    }
+    (answer.expect("the call's answer"), recorded)
+}
+
+#[test]
+fn a_run_without_the_settings_family_is_denied_both_settings_tools_and_a_denied_read_keeps_no_call_record() {
+    use jig_domain_core::settings::{Edit, Item, Setting};
+    // A denied read saves nothing but the deployment's counters; a denied proposal keeps its denial under its key.
+    let calls = [
+        ("settings", Tool::Settings { read: core::SettingsRead::Inventory, from: 0 }, false),
+        (
+            "propose_settings",
+            Tool::ProposeSettings {
+                more: false,
+                against: 1,
+                items: Box::new([Item { setting: Setting::Charter(1), edit: Edit::Reset }]),
+                reason: b"restore".as_slice().into(),
+                kinds: Box::new([]),
+            },
+            true,
+        ),
+    ];
+    for (name, tool, kept) in calls {
+        let (mut root, env, task) = claim_with_tools(core::ToolFamilies::JIG.settings, None);
+        let (answer, recorded) = answered_recording(&mut root, &env, arrival(task, ATTEMPT, name.as_bytes(), tool));
+        let CallAnswer::ToolDenied { answer, .. } = answer else { panic!("tool denial") };
+        assert_eq!(answer, jig_domain_authority::Answer::Refuse, "{name}");
+        assert_eq!(recorded, kept, "{name}");
+    }
+}
+
 const PARTS_REPLY: u64 = 100;
 
 /// A run's proposal calls, each answered at its own flight; `asking` is whether its charter offers only the

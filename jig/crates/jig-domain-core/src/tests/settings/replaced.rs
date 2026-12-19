@@ -136,32 +136,57 @@ fn changing_only_a_charters_speed_makes_its_next_version() {
 
 #[test]
 fn a_release_revision_records_its_items_as_default() {
-    let configured = config(41);
-    let limits = limits();
-    let previous = new_core(configured, &limits).unwrap();
-    let stored = previous.settings.current();
-    let mut configured = config(41);
-    configured.defaults.charters[0].spend = configured.defaults.charters[0].spend.checked_add(1).unwrap();
-    let mut core = new_core(configured, &limits).unwrap();
-    let _begun = core.start_begin(false, Wall::EPOCH);
-    for (&setting, default) in &stored.defaults {
-        assert!(core.restore_setting(s::Record::Default { setting, default: default.clone() }, &limits));
-    }
-    assert!(core.restore_setting(
-        s::Record::Revision {
-            history: false,
-            revision: s::Revision { head: stored.head.clone(), items: Box::default(), applications: Box::default() },
-        },
-        &limits
-    ));
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    assert!(core.settings_restored(&env));
-    let recorded = revision(core.commit_restored_settings(&env, s::writes_bound(&limits).unwrap()));
-    assert_eq!(recorded.head.by, s::Decider::Release);
-    assert_eq!(recorded.items.len(), 1);
-    assert_eq!(recorded.items[0].setting, s::Setting::Charter(1));
-    for item in &recorded.items {
-        assert_eq!(item.replaced, s::Replaced::Default);
+    // A start whose defaults moved records one release revision after the stored head, with the moved
+    // items as default; a start whose defaults did not move records none.
+    for changed in [true, false] {
+        let configured = config(41);
+        let limits = limits();
+        let previous = new_core(configured, &limits).unwrap();
+        let stored = previous.settings.current();
+        let mut configured = config(41);
+        if changed {
+            configured.defaults.charters[0].spend = configured.defaults.charters[0].spend.checked_add(1).unwrap();
+        }
+        let mut core = new_core(configured, &limits).unwrap();
+        let _begun = core.start_begin(false, Wall::EPOCH);
+        for (&setting, default) in &stored.defaults {
+            assert!(core.restore_setting(s::Record::Default { setting, default: default.clone() }, &limits));
+        }
+        assert!(core.restore_setting(
+            s::Record::Revision {
+                history: false,
+                revision: s::Revision {
+                    head: stored.head.clone(),
+                    items: Box::default(),
+                    applications: Box::default(),
+                },
+            },
+            &limits
+        ));
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        assert!(core.settings_restored(&env));
+        let mut out = core.commit_restored_settings(&env, s::writes_bound(&limits).unwrap());
+        if !changed {
+            while let Some(request) = out.pop() {
+                if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(
+                    s::Record::Revision { .. },
+                ))))) = request
+                {
+                    panic!("an unchanged start records no revision");
+                }
+            }
+            assert_eq!(core.settings.current().newest(), stored.newest());
+            assert_eq!(core.settings.current().head.by, stored.head.by);
+            continue;
+        }
+        let recorded = revision(out);
+        assert_eq!(recorded.head.by, s::Decider::Release);
+        assert_eq!(recorded.head.number, stored.newest() + 1);
+        assert_eq!(recorded.items.len(), 1);
+        assert_eq!(recorded.items[0].setting, s::Setting::Charter(1));
+        for item in &recorded.items {
+            assert_eq!(item.replaced, s::Replaced::Default);
+        }
     }
 }
 
