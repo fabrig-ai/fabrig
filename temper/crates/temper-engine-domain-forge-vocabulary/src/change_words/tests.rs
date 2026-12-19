@@ -1962,3 +1962,51 @@ fn a_resolution_after_a_merge_job_carries_its_result() {
         Some((super::forge_change::Status::Failed, true, false))
     );
 }
+
+/// What an early producer's spec says, before and after the change's words are amended: the start lines follow the
+/// dependencies in the order they were started from, whatever the tasks' numbers, and the context names the revision.
+#[test]
+fn production_words_keep_start_lines_in_dependency_order_through_amendments() {
+    use super::forge_change::{Early, Questions, StartedFrom};
+    /// The dependencies as the change names them, and the title and the rest of its words, then of its amended words.
+    type Row<'a> = (Box<[StartedFrom]>, [(&'a [u8], &'a [u8]); 2]);
+    let (sha1, sha256) = (StartedFrom { task: 12, head: SHA1 }, StartedFrom { task: 13, head: SHA256 });
+    let line = |from: &StartedFrom| {
+        word_parts(&[
+            b"[Started from change ",
+            skein_lib::Decimal::of(from.task).as_bytes(),
+            b" at ",
+            &commit_text(&from.head),
+            b", not landed]\n",
+        ])
+    };
+    let rows: [Row<'_>; 3] = [
+        (
+            Box::new([sha256, sha1]),
+            [(b"Fix the parser", b"## Goal\n..."), (b"Fix the parser completely", b"## Goal\nNew words")],
+        ),
+        (Box::new([sha1, sha256]), [(b"Fix the parser", b""), (b"Fix the parser completely", b"")]),
+        (Box::new([sha1]), [(b"Fix the parser", b"## Goal\n..."), (b"Fix the parser", b"## Goal\nNew words")]),
+    ];
+    for (started, requests) in rows {
+        let mut row = change_row(Some(7));
+        row.change.early = Early::Started(started.clone());
+        let mut lines = Box::<[u8]>::default();
+        for from in &started {
+            lines = word_parts(&[&lines, &line(from)]);
+        }
+        for (revision, (title, rest)) in requests.into_iter().enumerate() {
+            let revision = u64::try_from(revision).unwrap();
+            let request = if rest.is_empty() { title.into() } else { word_parts(&[title, b"\n", rest]) };
+            let required = word_parts(&[title, b"\n", &lines, rest]);
+            let made = super::production_words((revision, &request), &row, &Questions::default(), 4096).unwrap();
+            assert!(made.starts_with(&required), "revision {revision}: {made:?}");
+            let opening = context_opening(row.task, revision);
+            let after = word_parts(&[b"\n\n", super::PRODUCE_SCOPE, opening.as_bytes()]);
+            assert!(
+                made[required.len()..].starts_with(&after),
+                "the scope and the revision's context follow the lines"
+            );
+        }
+    }
+}

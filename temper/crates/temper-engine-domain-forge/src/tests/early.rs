@@ -167,6 +167,14 @@ fn a_spent_start_with_no_branch_or_saved_work_uses_the_landing_branch() {
 }
 
 #[test]
+fn an_early_start_with_no_head_to_start_from_uses_the_landing_branch() {
+    // A dependency in another repository starts the producer at once and names no head: nothing to merge.
+    let mut d = producing();
+    d.changes.get_mut(&fixtures::CHANGE).unwrap().change.early = change::Early::Started(Box::new([]));
+    assert_eq!(d.workspace_item(seed(false)).unwrap().start, items::Start::Base(b"main".as_slice().into()));
+}
+
+#[test]
 fn a_start_conflict_is_kept_only_for_the_live_producing_delegate() {
     let mut d = producing();
     for (child, tag) in [(CHILD + 1, tag(1, 2)), (CHILD, tag(1, 3))] {

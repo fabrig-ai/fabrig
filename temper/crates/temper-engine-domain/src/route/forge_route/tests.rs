@@ -31,6 +31,7 @@ mod room;
 mod round_ends;
 mod settling;
 mod settling_due;
+mod started_from;
 mod taking;
 mod watch_names;
 mod written;
