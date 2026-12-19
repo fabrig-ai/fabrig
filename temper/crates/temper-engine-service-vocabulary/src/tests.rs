@@ -1,5 +1,6 @@
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
+mod box_results;
 mod chat_files;
 mod checkpoints;
 mod derived;

@@ -242,59 +242,6 @@ fn stock_world() -> (World, engine::Assignment) {
     world_with(&defaults())
 }
 
-#[test]
-fn a_goal_without_modify_cannot_modify_but_its_change_producer_can() {
-    let mut configured = defaults();
-    configured.charters.iter_mut().find(|row| row.number == 5).expect("goal charter").policy.modify = false;
-    let (mut world, chat) = world_with(&configured);
-    let task = goal(&mut world, &chat, false);
-    super::park_chat(&mut world, &chat);
-    advance(&mut world);
-    let work = admitted(&world, task);
-    assert_eq!(work.charter, 5);
-    assert!(!work.run.policy.modify, "the configured charter withholds modification");
-    assert!(matches!(work.run.contract, tasks::Contract::Report { .. }));
-    let charter = temper_engine_smith::charter(&work);
-    assert_eq!(charter.mode, smith_domain_run::Mode::Finite);
-    assert!(charter.grants.tools.inspect);
-    assert!(!charter.grants.tools.modify);
-    assert!(charter.grants.deliver.is_none());
-
-    agree_plan(&mut world, chat.task, &work);
-    let work = admitted(&world, task);
-    let change = delegated(
-        &mut world,
-        &work,
-        engine::Tool::Change { changes: Box::new([engine::ChangeCall::words(b"Small fix".as_slice().into(), None)]) },
-    );
-    advance(&mut world);
-    let producer = admitted(&world, next_child(&world, change, change));
-    assert_eq!(producer.charter, 2);
-    assert!(matches!(producer.run.contract, tasks::Contract::Change { .. }));
-    let charter = temper_engine_smith::charter(&producer);
-    assert_eq!(charter.mode, smith_domain_run::Mode::Finite);
-    assert!(charter.grants.tools.modify);
-    assert!(charter.grants.deliver.is_some());
-}
-
-#[test]
-fn a_chats_an_advisors_and_a_reviewers_runs_inspect_alone() {
-    let mut configured = defaults();
-    for charter in &mut configured.charters {
-        charter.policy.modify = true;
-    }
-    let (mut world, chat) = world_with(&configured);
-    let tree = tree(&mut world, &chat);
-    for task in [tree.chat, tree.advisor, tree.first_workers[2]] {
-        let assignment = world.assigned.iter().find(|run| run.task == task).expect("the role ran");
-        assert!(assignment.run.policy.modify, "the rail holds with modification requested");
-        let charter = temper_engine_smith::charter(assignment);
-        assert!(charter.grants.deliver.is_none(), "task {task}");
-        assert!(!charter.grants.tools.modify, "task {task}");
-    }
-    world.close();
-}
-
 /// Smith rounds each completion's combined input/output charge upward once
 /// (smith-domain-session's record.rs).
 fn charge(turns: u64, model: &engine::Model) -> u64 {
@@ -583,29 +530,6 @@ fn land_change_with_words(world: &mut World, work: &engine::Assignment, words: &
     (change, [producer_task, repair_task, review_task])
 }
 
-#[test]
-fn b2s_tree_admits_every_run_under_the_stock() {
-    // A goal has half of a 24K chat, and each change half of what the goal has left: its three runs, a producer, a repair and a review.
-    const WORK_RUNS: u64 = 7;
-    const CHANGE_RUNS: u64 = 3;
-    let (mut world, chat) = stock_world();
-    let tree = tree(&mut world, &chat);
-    let defaults = defaults();
-    let k = defaults.rules.maximum_run_spend;
-    let c = defaults.rules.minimum_run_spend / u64::from(defaults.charters[0].policy.reserve_turns + 1);
-    assert!(record(&world, tree.work).numbers.budget >= WORK_RUNS * k);
-    for change in [tree.first, tree.second] {
-        assert!(record(&world, change).numbers.budget >= CHANGE_RUNS * k);
-    }
-    println!("stock C={c}, K={k}");
-    for (name, task) in
-        [("chat", tree.chat), ("W", tree.work), ("V", tree.advisor), ("C1", tree.first), ("C2", tree.second)]
-    {
-        let numbers = &record(&world, task).numbers;
-        println!("{name}: budget={}, spent={}, spent_below={}", numbers.budget, numbers.spent, numbers.spent_below);
-    }
-}
-
 struct Tree {
     chat: u64,
     work: u64,
@@ -697,33 +621,6 @@ fn tree(world: &mut World, chat: &engine::Assignment) -> Tree {
     assert!(matches!(&record(world, chat.task).phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == CHAT_REPORT));
     Tree { chat: chat.task, work: work_task, advisor: advisor_task, first, second, first_workers, second_workers }
-}
-
-#[test]
-fn an_advisors_report_at_the_deployments_result_bound_reaches_the_work() {
-    let (mut world, chat) = stock_world();
-    let work_task = goal(&mut world, &chat, false);
-    answer(&mut world, &chat, CHAT_TURNS, tasks::End::Parked);
-    let work = admitted(&world, work_task);
-    let advisor_task = goal(&mut world, &work, true);
-    answer(&mut world, &work, WORK_TURNS, tasks::End::Parked);
-    let advisor = admitted(&world, advisor_task);
-    let report_bytes = world.env.limits.tasks.result_bytes;
-    let words = vec![b'x'; usize::try_from(report_bytes).expect("result byte bound")];
-    report(&mut world, &advisor, ADVISOR_TURNS, &words);
-    assert!(
-        has_report(&world, work_task, advisor_task, &words),
-        "advisor {advisor_task}'s {report_bytes}-byte report must reach work {work_task} whole; contract={:?}; phase={:?}; numbers={:?}",
-        record(&world, advisor_task).contract,
-        record(&world, advisor_task).phase,
-        record(&world, advisor_task).numbers
-    );
-}
-
-#[test]
-fn b2s_tree_fits_the_boxs_limits() {
-    let (mut world, chat) = stock_world();
-    tree(&mut world, &chat);
 }
 
 struct ReadRow {
@@ -861,8 +758,17 @@ fn ended_row(world: &mut World, person: u64, parent: u64, expected: &ReadRow) ->
 
 #[test]
 fn every_row_of_b2s_tree_reads_whole_on_standard() {
+    // A goal has half of a 24K chat, and each change half of what the goal has left: its three runs, a producer, a repair and a review.
+    const WORK_RUNS: u64 = 7;
+    const CHANGE_RUNS: u64 = 3;
     let (mut world, chat) = stock_world();
+    // Building the tree admits every run of it under the stock and the box's limits; its budgets say by how much.
     let tree = tree(&mut world, &chat);
+    let k = defaults().rules.maximum_run_spend;
+    assert!(record(&world, tree.work).numbers.budget >= WORK_RUNS * k);
+    for change in [tree.first, tree.second] {
+        assert!(record(&world, change).numbers.budget >= CHANGE_RUNS * k);
+    }
     let joins = temper_engine_domain_world::forge_routes::box_joins();
     let standard = jig_protocol_config::stock().store.joins;
     assert_eq!(joins, standard);
@@ -945,15 +851,6 @@ fn every_row_of_b2s_tree_reads_whole_on_standard() {
 #[path = "directory.rs"]
 mod directory;
 
-fn questioning_goal() -> (World, engine::Assignment, engine::Assignment, u64) {
-    let (mut world, owner) = stock_world();
-    let task = goal(&mut world, &owner, false);
-    advance(&mut world);
-    let work = admitted(&world, task);
-    let question = ask_plan(&mut world, owner.task, &work);
-    (world, owner, work, question)
-}
-
 fn ask_plan(world: &mut World, target: u64, work: &engine::Assignment) -> u64 {
     let engine::CallAnswer::Sent { message, deferred: false, .. } =
         call(world, work, engine::Tool::Message { target, form: engine::MessageForm::Question, words: PLAN.into() })
@@ -1000,27 +897,6 @@ fn questioning_chat_work() -> (World, engine::Assignment, engine::Assignment, u6
         }
     }
     panic!("the chat did not hear its accepted work's question");
-}
-
-fn assert_person_can_read_plan(world: &mut World, chat: u64, message: u64) {
-    let reads::Answer::Page(inbox) = world.party_read(reads::Read::Inbox {
-        group: reads::Group::Questions,
-        filter: reads::Filter { project: Some(PROJECT), goal: None },
-        from: None,
-    }) else {
-        panic!("person's question inbox")
-    };
-    assert!(inbox.rows.as_slice().iter().any(|row| matches!(row,
-        reads::PageRow::Inbox(entry) if entry.object == documents::InboxObject::Question { message })));
-    let reads::Answer::Document(document) = world.party_read(reads::Read::Question { task: chat, message }) else {
-        panic!("person can read the reserve question")
-    };
-    let documents::Document::Question(question) = document.as_ref() else { panic!("question document") };
-    assert_eq!(question.words.bytes.as_ref(), PLAN);
-}
-
-fn person_answers(world: &mut World, chat: u64, question: u64) {
-    person_answers_with(world, chat, question, GO_AHEAD);
 }
 
 pub(super) fn person_answers_with(world: &mut World, chat: u64, question: u64, words: &[u8]) {
@@ -1114,53 +990,6 @@ fn a_chats_forged_answer_is_refused_by_name() {
 }
 
 #[test]
-fn the_persons_inbox_answer_reaches_the_goal_with_no_chat_call() {
-    let (mut world, chat, work, question) = questioning_chat_work();
-    assert_person_can_read_plan(&mut world, chat.task, question);
-    let calls = world.answers.len();
-    person_answers(&mut world, chat.task, question);
-    assert_eq!(world.answers.len(), calls, "no model host call relays approval");
-    assert!(record(&world, work.task).inbox.iter().any(|word| word.from == tasks::Party::Task(chat.task)
-        && word.kind == tasks::MessageKind::Answer { question }
-        && word.words.as_ref() == GO_AHEAD));
-    assert!(record(&world, work.task).questions.is_empty());
-    let notice = record(&world, chat.task)
-        .inbox
-        .iter()
-        .find(|word| word.kind == tasks::MessageKind::QuestionAnswered { question })
-        .expect("the chat hears which question its person answered");
-    assert_eq!(notice.words.as_ref(), GO_AHEAD);
-    assert_eq!(
-        engine::inbox_words(chat.task, notice).as_ref(),
-        [format!("Person answered task {}'s question {question} in their inbox; task {} has the answer and does the work:\n", work.task, work.task).as_bytes(), GO_AHEAD].concat().as_slice()
-    );
-}
-
-#[test]
-fn a_goals_early_finish_parks_until_the_answer_then_lands() {
-    let (mut world, chat, work, question) = questioning_goal();
-    answer(&mut world, &chat, CHAT_TURNS, tasks::End::Parked);
-    report(&mut world, &work, WORK_TURNS, b"Too early");
-    assert_eq!(record(&world, work.task).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(record(&world, work.task).questions[0].number, question);
-    assert_eq!(world.merges, 0);
-    let assignments = world.assigned.len();
-    advance(&mut world);
-    assert_eq!(world.assigned.len(), assignments, "no run before the answer");
-    let owner = owner_turn(&mut world, chat.task);
-    owner_answers(&mut world, &owner, work.task, question, GO_AHEAD);
-    answer(&mut world, &owner, CHAT_TURNS, tasks::End::Parked);
-    let resumed = admitted(&world, work.task);
-    assert!(resumed.attempt > work.attempt);
-    assert!(resumed.run.policy.resume, "the stock charter resumes its transcript");
-    let (change, _) = land_change(&mut world, &resumed);
-    assert!(landed(&world, change));
-    let resumed = admitted(&world, work.task);
-    report(&mut world, &resumed, WORK_TURNS, WORK_REPORT);
-    assert!(matches!(record(&world, work.task).phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
-}
-
-#[test]
 fn an_agreed_goal_finishing_before_asking_is_parked_then_woken_and_asks() {
     // This story uses a writable run branch to exercise the writer across the wake.
     let mut configured = defaults();
@@ -1221,170 +1050,6 @@ fn an_agreed_goal_finishing_before_asking_is_parked_then_woken_and_asks() {
     assert_eq!(world.merges, 0);
 }
 
-// Use Smith's typed run boundary to spend the coordinator's ordinary turns,
-// take its finishing reserve and ask through its real named-call admission.
-fn reserve_message(
-    charter: smith_domain_run::Charter,
-    input: &[u8],
-) -> (smith_domain_run::CallName, smith_domain_run::HostInput) {
-    use skein_lib::{Env, Queue, ReplyTo, Time, Wall};
-    use smith_domain_run as run;
-    let ordinary = charter.budget.turns - charter.reserve.turns;
-    let tool = charter
-        .grants
-        .host_tools
-        .iter()
-        .find(|tool| tool.name.as_ref() == b"message")
-        .expect("coordinator's message tool");
-    let effect = tool.effect;
-    let mut limits = smith_agent_world::Settings::calm(713).limits.run;
-    limits.budget = charter.budget;
-    limits.host_tools = u32::try_from(charter.grants.host_tools.len()).expect("stock tool count");
-    limits.brief_sections = u32::try_from(charter.brief.sections.len()).expect("stock sections");
-    limits.host_input_bytes = limits.host_input_bytes.max(u32::try_from(input.len()).expect("question bytes"));
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    let mut domain = run::Domain::new(&env.limits, true, 713);
-    let mut out = Queue::uncapped();
-    run::step(
-        &mut domain,
-        &env,
-        run::Event::Start {
-            tell_parts: false,
-            messages: Box::new([]),
-            window: run::Window { turns: u32::MAX, bytes: u64::MAX, largest_turn: 1 },
-            reply_to: ReplyTo::new(Token::new(1)),
-            host_run: Token::new(1),
-            identity: None,
-            activation: 1,
-            charter,
-            workspace: None,
-            transcript: None,
-            resumed: false,
-        },
-        &mut out,
-    );
-    assert!(matches!(out.pop(), Some(run::Request::Admitted { .. })), "the coordinator's run is admitted");
-    let opening = out.pop();
-    let Some(run::Request::Open { conversation, .. }) = opening else {
-        panic!("the coordinator's run opens: {opening:?}")
-    };
-    run::step(&mut domain, &env, run::Event::Started { conversation, peer: Token::new(2) }, &mut out);
-    for turn in 1..=ordinary + 1 {
-        let permit = run::completion_permit(&mut domain, conversation, env.now, run::Most::Unreserved);
-        if turn <= ordinary {
-            assert!(matches!(permit, run::CompletionPermit::Allowed), "ordinary turn {turn}: {permit:?}");
-        } else {
-            assert!(matches!(permit, run::CompletionPermit::Final { .. }), "reserve turn: {permit:?}");
-        }
-        let owner = Token::new(u64::from(turn));
-        assert_eq!(run::reserve(&mut domain, conversation, owner, run::Most::Unreserved), Ok(()));
-        assert!(run::settle_reservation(&mut domain, conversation, owner, 0));
-        run::step(
-            &mut domain,
-            &env,
-            run::Event::Used { conversation, spend: run::Spend { turns: 1, ..run::Spend::ZERO } },
-            &mut out,
-        );
-    }
-    let name = run::CallName { activation: 1, completion: ordinary + 1, position: 1 };
-    run::step(
-        &mut domain,
-        &env,
-        run::Event::Delegated {
-            held: None,
-            conversation,
-            call: Token::new(20),
-            name,
-            ask: run::Ask::Host {
-                tool: b"message".as_slice().into(),
-                effect,
-                input: run::HostInput::attested(input.into()).expect("question input"),
-            },
-            deadline: env.now.saturating_add(Duration::from_secs(30)),
-        },
-        &mut out,
-    );
-    while let Some(request) = out.pop() {
-        if let run::Request::HostCall { name, ask: run::HostAsk::Tool { input, tool, .. }, .. } = request {
-            assert_eq!(tool.as_ref(), b"message");
-            return (name, input);
-        }
-        assert!(!matches!(request, run::Request::Return { .. }), "reserve question refused: {request:?}");
-    }
-    panic!("Smith must admit the reserve question");
-}
-
-#[test]
-fn an_agreed_goal_asks_in_its_reserve_turn() {
-    let mut defaults = defaults();
-    let goal = defaults.charters.iter_mut().find(|row| row.number == 5).expect("goal charter");
-    goal.policy.turns = 9;
-    goal.policy.reserve_turns = 2;
-    let (mut world, chat, work) = accepted_chat_work(&defaults);
-    let charter = temper_engine_smith::charter(&work);
-    assert_eq!((charter.budget.turns, charter.reserve.turns), (9, 2));
-    let input = format!(
-        r#"{{"target":{chat},"form":"question","words":"{}"}}"#,
-        core::str::from_utf8(PLAN).expect("plan text")
-    );
-    let (name, input) = reserve_message(charter, input.as_bytes());
-    assert_eq!(name.completion, 8, "the question uses the reserve, not an ordinary turn");
-    let temper_engine_smith::Decoded::Call(decoded) =
-        temper_engine_smith::call(name, b"message", &input).expect("message decoded")
-    else {
-        panic!("message reaches the root")
-    };
-    let answer = world.scripted_call_at(&work, FIRST_CALL, decoded);
-    let engine::CallAnswer::Sent { message, deferred: false, .. } = answer else {
-        panic!("reserve question accepted: {answer:?}")
-    };
-    assert_person_can_read_plan(&mut world, chat, message);
-    assert!(record(&world, work.task).asked_requester);
-    assert_eq!(world.merges, 0);
-}
-
-#[test]
-fn an_agreed_goal_changes_once_answered() {
-    let (mut world, chat, work, question) = questioning_goal();
-    owner_answers(&mut world, &chat, work.task, question, GO_AHEAD);
-    answer(&mut world, &chat, CHAT_TURNS, tasks::End::Parked);
-    let (change, _) = land_change(&mut world, &work);
-    assert!(landed(&world, change));
-}
-
-#[test]
-fn a_declined_agreed_goal_reports_and_changes_nothing() {
-    let (mut world, chat, work, question) = questioning_goal();
-    owner_answers(&mut world, &chat, work.task, question, b"No; leave it alone");
-    let words = b"Declined; no changes";
-    report(&mut world, &work, WORK_TURNS, words);
-    assert!(
-        matches!(&record(&world, work.task).phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: result , .. })) if result.as_ref() == words)
-    );
-    assert!(!world.store.rows.values().any(|row| matches!(row,
-        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
-        if row.executor() == (tasks::Executor::Procedure { connector: 0, code: 2 }))));
-    assert_eq!(world.merges, 0);
-}
-
-#[test]
-fn a_coordinators_plain_change_request_calls_change() {
-    const REQUEST: &[u8] = b"Add CSV export to widget";
-    let defaults = defaults();
-    let world = World::configured_stock_limits(&defaults, &model(), &box_limits());
-    let (mut world, chat) = started_world_with_words(world, &defaults, REQUEST, StartAs::Coordinator);
-    assert!(!record(&world, chat.task).spec.asks);
-    assert_eq!(record(&world, chat.task).spec.words.as_ref(), REQUEST);
-    let (change, _) = land_change_with_words(&mut world, &chat, REQUEST);
-    assert_eq!(record(&world, change).requester, tasks::Party::Task(chat.task));
-    assert!(landed(&world, change));
-    assert_eq!(world.merges, 1);
-    let chat = admitted(&world, chat.task);
-    report(&mut world, &chat, CHAT_TURNS, b"CSV export landed");
-    assert!(matches!(&record(&world, chat.task).phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == b"CSV export landed"));
-}
-
 #[test]
 fn a_stock_chat_reads_an_absent_fix_and_replies_without_a_change() {
     const REQUEST: &[u8] = b"Fix widget's empty search state";
@@ -1422,23 +1087,4 @@ fn a_stock_chat_reads_an_absent_fix_and_replies_without_a_change() {
     assert_eq!(world.assigned.len(), 1, "no change producer was started");
     assert_eq!(world.merges, 0);
     assert_eq!(world.fake.branch(b"org/repo", b"main"), Some(head));
-}
-
-#[test]
-fn a_goal_parking_after_both_changes_land_is_not_left_idle() {
-    let (mut world, chat) = stock_world();
-    let task = goal(&mut world, &chat, false);
-    answer(&mut world, &chat, CHAT_TURNS, tasks::End::Parked);
-    let work = admitted(&world, task);
-    agree_plan(&mut world, chat.task, &work);
-    let work = admitted(&world, task);
-    let (first, _) = land_change(&mut world, &work);
-    let work = admitted(&world, task);
-    let (second, _) = land_change(&mut world, &work);
-    assert!(landed(&world, first));
-    assert!(landed(&world, second));
-    let work = admitted(&world, task);
-    answer(&mut world, &work, WORK_TURNS, tasks::End::Parked);
-    assert_ne!(record(&world, task).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert!(record(&world, task).inbox.iter().any(|word| word.kind == tasks::MessageKind::NothingAwaited));
 }

@@ -23,6 +23,7 @@ mod accounts;
 mod activity;
 mod adoption_rows;
 mod agents;
+mod agreed;
 mod approval;
 mod ask_proposals;
 mod ask_reaches;
@@ -100,6 +101,7 @@ mod workers;
 mod written;
 
 pub use accounts::{Kept, KeptSource, Provider, SourceKind};
+pub use agreed::COORDINATE;
 pub use ask_proposals::{Decision, chat_instructions};
 pub use ask_reaches::project_areas_item;
 pub use asking::{Facts, Member, Repository};
