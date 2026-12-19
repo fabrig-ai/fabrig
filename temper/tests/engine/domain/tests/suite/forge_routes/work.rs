@@ -79,7 +79,6 @@ fn assert_work_shown(world: &mut World, task: u64, way: &[u8], shown: &[u8]) {
 
 // These walls are in the simulated world's time, not the clock of the runner.
 const CEILING: Wall = Wall::from_nanos(Duration::from_secs(120).as_nanos());
-const EARLIER: Wall = Wall::from_nanos(Duration::from_secs(30).as_nanos());
 
 fn prerequisite(world: &mut World, key: u8) -> u64 {
     const OWNER: u64 = 1; // The first person in the world, signed in by adoption.

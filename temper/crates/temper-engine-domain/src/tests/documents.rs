@@ -16,6 +16,8 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_reporting::briefs::DOCUMENT_KINDS;
 
+mod exits;
+
 fn document(heading: Option<&[u8]>) -> parts::Document {
     parts::Document {
         connector: 0,

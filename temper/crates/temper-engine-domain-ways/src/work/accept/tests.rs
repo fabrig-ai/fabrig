@@ -242,3 +242,74 @@ fn an_accepted_offer_gives_the_work_only_the_inputs_its_exit_takes() {
     delivered.documents = None;
     assert_eq!(offer_inputs(&delivered, &[Take::Documents]).1, None, "an offer with no documents hands none on");
 }
+
+fn goal(name: &str, after: &[&str]) -> forge::OfferGoal {
+    forge::OfferGoal {
+        name: name.as_bytes().into(),
+        title: name.as_bytes().into(),
+        after: after.iter().map(|name| Box::<[u8]>::from(name.as_bytes())).collect(),
+        budget: 2_000,
+        budget_line: Some(4),
+        words: Box::new([]),
+    }
+}
+
+fn milestone(
+    goals: &[forge::OfferGoal],
+    made: &[u64],
+    after: Option<u64>,
+    landing: Option<u64>,
+) -> forge::MilestoneStart {
+    forge::MilestoneStart {
+        offer: 1,
+        project: 1,
+        person: 1,
+        sign_in: 1,
+        key: [1; 16],
+        digest: [1; 32],
+        budget: None,
+        milestone: 2,
+        way: b"milestone".as_slice().into(),
+        after,
+        documents: None,
+        goals: goals.into(),
+        made: made.into(),
+        refusal: None,
+        landing,
+    }
+}
+
+#[test]
+fn goals_wait_for_the_goals_they_follow_and_for_the_chats_live_change() {
+    use crate::work::accept::milestone::goal_dependencies;
+    use jig_domain_core::Dependency::Existing;
+    const SHAPE: u64 = 3;
+    const READS: u64 = 4;
+    const CHANGE: u64 = 9;
+    let goals = [
+        goal("shape", &[]),
+        goal("reads", &["shape"]),
+        goal("pages", &["shape", "reads"]),
+        goal("odd", &["pages", "shape"]),
+    ];
+    let made = [SHAPE, READS];
+    // The chat's own change, kept by the accept as a wait or as the landing it selected, or none.
+    for (after, landing, change) in
+        [(None, None, None), (Some(CHANGE), None, Some(CHANGE)), (None, Some(CHANGE), Some(CHANGE))]
+    {
+        let waits = |index: usize, follows: &[u64]| {
+            let start = milestone(&goals, &made[..index.min(made.len())], after, landing);
+            let expected: Vec<_> = follows.iter().copied().chain(change).map(Existing).collect();
+            assert_eq!(
+                goal_dependencies(&start, &goals[index]).as_ref(),
+                expected.as_slice(),
+                "goal {index} with {after:?} {landing:?}"
+            );
+        };
+        waits(0, &[]);
+        waits(1, &[SHAPE]);
+        waits(2, &[SHAPE, READS]);
+        // A goal follows only those already made, in the order it names them.
+        waits(3, &[SHAPE]);
+    }
+}

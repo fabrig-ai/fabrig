@@ -30,6 +30,11 @@ budget = 2
 
 /// The adopted project whose `.temper/` holds these files, and a goal charter its ways may name.
 fn project(files: &[(&str, &str)]) -> Domain {
+    read_at(Some([1; 32]), files)
+}
+
+/// The adopted project whose last read of `.temper/` took this commit (none: the read was refused).
+fn read_at(commit: Option<[u8; 32]>, files: &[(&str, &str)]) -> Domain {
     let mut d = domain();
     let mut kept = vec![DotTemperFile {
         path: b".temper/charters/goal.md".as_slice().into(),
@@ -47,7 +52,7 @@ fn project(files: &[(&str, &str)]) -> Domain {
             project: PROJECT,
             home,
             number: 1,
-            commit: Some([1; 32]),
+            commit,
             roles: Box::default(),
             observed: 1,
             method: true,
@@ -70,7 +75,9 @@ fn project(files: &[(&str, &str)]) -> Domain {
     });
     crate::temper_revision::restore(&mut d, skein_lib::Wall::EPOCH, &mut skein_lib::Queue::uncapped());
     let in_force = d.temper_in_force(PROJECT);
-    assert!(matches!(in_force, crate::InForce::Revision(_)), "fixture method must read: {in_force:?}");
+    if commit.is_some() {
+        assert!(matches!(in_force, crate::InForce::Revision(_)), "fixture method must read: {in_force:?}");
+    }
     d
 }
 
@@ -180,4 +187,67 @@ fn a_delegate_exit_taking_diff_names_the_landing_exit_it_lands_through() {
         b"\n- `ship`, a landing exit: Ship the patch. Deliver with way `ship`.",
     ]);
     assert_eq!(exits(&d).as_ref(), expected.as_ref(), "{}", text(&exits(&d)));
+}
+
+const STOCK_HEAD: &[u8] = b"- `land`, a landing exit: Land. The change you made together, checked by CI, lands in main. Deliver with way `land`.\n\
+- `change`, a delegate exit: Change. Describe a change. One agent writes it, another reviews it, and temper lands it. Deliver with way `change`.\n\
+- `goal`, a delegate exit: Goal. Build one goal on its own branch and land it when done. Accepting it lands what you made through `land` first, then starts the work. Deliver with way `goal`.\n";
+
+/// Every exit the stock offers, as a chat's brief lists them, with or without the budget line.
+fn stock_exits(budget: &[u8]) -> Box<[u8]> {
+    bytes::concat(&[STOCK_HEAD, &gathering_line(STOCK_MILESTONE, b"documents/goals.md", budget, b"milestone")])
+}
+
+#[test]
+fn a_projects_exits_are_those_its_ways_in_force_offer_and_the_stock_when_it_has_none() {
+    let ship = format!("headline = 'Ship the patch'\nline = 'Use the release queue.'\n{LANDING}");
+    let send = format!("headline = 'Send the patch'\n{LANDING}");
+    // A way that takes nothing is no exit.
+    let deliver = (
+        ".temper/ways/deliver.toml",
+        "headline = 'Hand it over'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'goal' }\ncontract = 'change'\n",
+    );
+    let ships =
+        [(".temper/ways.toml", "offer = ['ship', 'deliver']"), (".temper/ways/ship.toml", ship.as_str()), deliver];
+    let sends =
+        [(".temper/ways.toml", "offer = ['deliver', 'send']"), (".temper/ways/send.toml", send.as_str()), deliver];
+    let nothing = [(".temper/ways.toml", "offer = ['deliver']"), deliver];
+    // (the project's `.temper/` as the last read took it, the budget switch, the exits its chat's brief lists)
+    let rows: [(Domain, Budgets, &[u8]); 6] = [
+        (domain(), Budgets::Off, &stock_exits(b"")),
+        (domain(), Budgets::On, &stock_exits(BUDGET)),
+        (
+            project(&ships),
+            Budgets::Off,
+            b"- `ship`, a landing exit: Ship the patch. Use the release queue. Deliver with way `ship`.",
+        ),
+        (project(&sends), Budgets::Off, b"- `send`, a landing exit: Send the patch. Deliver with way `send`."),
+        (
+            project(&nothing),
+            Budgets::Off,
+            b"- None: this project's ways offer no exit, so nothing you deliver can be offered.",
+        ),
+        (read_at(None, &ships), Budgets::Off, b"- Exits unavailable: this project's `.temper/` could not be read."),
+    ];
+    for (index, (d, budgets, expected)) in rows.iter().enumerate() {
+        let BriefRead::Got { bytes, left } = read(d, PROJECT, None, *budgets, PARTS, LIMITS.brief_bytes) else {
+            panic!("row {index}: expected the project's Exits section")
+        };
+        assert_eq!((bytes.as_ref(), left), (*expected, 0), "row {index}: {}", text(&bytes));
+    }
+}
+
+#[test]
+fn a_cut_exits_section_keeps_its_first_exit_and_counts_what_it_leaves() {
+    const CUT: u32 = 100;
+    let description = "x".repeat(160);
+    let ship = format!("headline = 'Ship the patch'\nline = '{description}'\n{LANDING}");
+    let d = project(&[(".temper/ways.toml", "offer = ['ship']"), (".temper/ways/ship.toml", &ship)]);
+    let whole = exits(&d);
+    assert!(whole.len() > skein_lib::usize_of(CUT));
+    let BriefRead::Got { bytes, left } = read(&d, PROJECT, None, Budgets::Off, PARTS, CUT) else {
+        panic!("expected cut Exits words")
+    };
+    assert!(bytes.starts_with(b"- `ship`, a landing exit: Ship the patch. "), "{}", text(&bytes));
+    assert_eq!((bytes.len(), left), (skein_lib::usize_of(CUT), u64::try_from(whole.len() - bytes.len()).unwrap()));
 }

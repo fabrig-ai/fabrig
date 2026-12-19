@@ -704,7 +704,6 @@ default-filter = """
       | test(=forge_routes::work::copies::delegate::a_pool_tightened_after_delivery_refuses_the_whole_handover)
       | test(=forge_routes::work::copies::delegate::an_answer_by_message_leaves_the_late_decided_row_without_another_answer)
       | test(=forge_routes::work::copies::delegate::stock_handover_keeps_the_party_funded_work_and_answer_across_restart)
-      | test(=forge_routes::work::copies::exits::a_restored_pair_lists_the_stock_exits)
       | test(=forge_routes::work::copies::handed::a_closing_chat_refuses_hands_and_its_release_erases_kept_files)
       | test(=forge_routes::work::copies::milestone::a_milestone_goal_asks_the_chat_and_decides_for_its_person)
       | test(=forge_routes::work::copies::milestone::milestone_accept_resumes_on_its_live_session_after_the_gathering_and_after_one_goal)

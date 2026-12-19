@@ -1,7 +1,7 @@
 //! A chat's milestone accept, cut only at committed acts.
 use super::super::super::{
     decided, goal_closer, goal_landing,
-    work_documents::{edit, record, save},
+    work_documents::{edit, save},
 };
 use super::{
     delegate::hearing::landed,
@@ -111,20 +111,6 @@ fn offer_goals_on_worker(mut world: World, wait: bool, file: &[u8], slots: u32) 
     Offered { world, call, documents, after }
 }
 
-fn offered_with_takes(takes: &[u8]) -> Offered {
-    let method = [takes, GATHER].concat();
-    let world = method_world(
-        unadopted_milestone(),
-        &[
-            (WAY_FILE, b"offer = ['milestone']"),
-            (CHARTER, CHARTER_WORDS),
-            (b".temper/charters/chat.md", CHARTER_WORDS),
-            (b".temper/ways/milestone.toml", &method),
-        ],
-    );
-    offer_in(world, false)
-}
-
 pub(super) fn accept_milestone(world: &mut World, call: forge_top::AcceptOffer) -> (u64, Box<[u64]>) {
     let answer = application(world, ACCEPT, u64::from(ACCEPT), Application::AcceptOffer(call));
     let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, goals, .. }) = answer else {
@@ -132,29 +118,6 @@ pub(super) fn accept_milestone(world: &mut World, call: forge_top::AcceptOffer) 
     };
     world.drain_cut();
     (task, goals)
-}
-
-#[test]
-fn a_milestone_with_no_goal_budgets_starts_each_goal_at_zero_while_off() {
-    let mut world = adopted(unadopted_milestone());
-    budgets_off(&mut world, 179);
-    let Offered { mut world, call, .. } = offer_goals(world, false, UNBUDGETED_GOALS);
-    let (milestone, goals) = accept_milestone(&mut world, call);
-    let [first, second] = goals.as_ref() else { panic!("two goals started") };
-    let row = live_task(&world, milestone);
-    assert!(row.concluded().is_some());
-    assert_eq!(row.delegates, goals);
-    for &goal in &goals {
-        let row = live_task(&world, goal);
-        assert_eq!(row.numbers.budget, 0);
-        assert_eq!(row.authority.budget.spend, 0);
-    }
-    assert_eq!(live_task(&world, *second).dependencies.as_ref(), &[*first]);
-    let run = first_turn(&mut world, *first);
-    let cap = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
-    assert!(cap > 0);
-    assert_eq!(run.run.budget, cap);
-    world.close();
 }
 
 #[test]
@@ -196,39 +159,6 @@ fn turning_budgets_on_refuses_the_first_unbudgeted_goal_and_tells_the_chat() {
     assert_eq!(goals.len(), GOAL_WORDS.len());
     for &goal in &goals {
         assert_eq!(live_task(&world, goal).numbers.budget, 2_000);
-    }
-    world.close();
-}
-
-#[test]
-fn a_documents_only_milestone_passes_the_title_and_pinned_documents() {
-    let Offered { mut world, call, documents, .. } = offered_with_takes(b"takes = ['documents']\n");
-    let (milestone, goals) = accept_milestone(&mut world, call);
-    assert_eq!(live_task(&world, milestone).spec.words.as_ref(), b"The chat's edit");
-    assert_eq!(goals.len(), GOAL_WORDS.len());
-    for &goal in &goals {
-        let start = record(&world, goal).expect("goal's offered documents");
-        assert_eq!(start.head, Some(translate::commit(documents)));
-        assert_eq!(start.source, Some(call.task));
-    }
-    world.close();
-}
-
-#[test]
-fn a_words_only_milestone_makes_goals_without_inherited_documents() {
-    const GOAL_BUDGET: u64 = 2_000; // Each of GOALS's Budget: 20 lines.
-    let Offered { mut world, call, documents, .. } = offered_with_takes(b"takes = ['words']\n");
-    let (milestone, goals) = accept_milestone(&mut world, call);
-    assert_eq!(live_task(&world, milestone).spec.words.as_ref(), b"The chat's edit\n\nChecked changes");
-    let offer = copy(&world, call.task).offer(call.offer).expect("the accepted offer");
-    assert_eq!(offer.documents, Some(translate::commit(documents)));
-    assert_eq!(goals.len(), GOAL_WORDS.len());
-    for (index, (&goal, words)) in goals.iter().zip(GOAL_WORDS).enumerate() {
-        assert!(record(&world, goal).is_none(), "goal {goal} inherited documents");
-        let row = live_task(&world, goal);
-        assert_eq!(row.spec.words.as_ref(), words);
-        assert_eq!(row.dependencies.as_ref(), &goals[..index]);
-        assert_eq!(row.numbers.budget, GOAL_BUDGET);
     }
     world.close();
 }
