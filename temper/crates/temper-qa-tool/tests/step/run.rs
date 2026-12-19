@@ -1,4 +1,4 @@
-//! Git and agent-output parsers over text (qa/README.md, 6).
+//! Git and agent-output parsers over text.
 use temper_qa_tool::{
     faces::{Commit, parse_commits, trailers},
     runner::parse_tokens,

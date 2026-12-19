@@ -1,4 +1,4 @@
-//! The way and offer readers (temper/docs/design/protocol/way-file.md, 2, and temper/docs/design/protocol/way-reader.md, 1, and temper/docs/design/protocol/way-file.md, 9).
+//! The way and offer readers.
 use crate::fault::grouped;
 use crate::way_checks::{agree, check_handed, depth, find};
 use crate::way_defaults::defaults;

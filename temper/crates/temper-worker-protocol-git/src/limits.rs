@@ -1,4 +1,4 @@
-//! Limits and counted payloads (protocol/git.md, section 8).
+//! Limits and counted payloads.
 use skein_io::kernel;
 use temper_worker_domain_checkout::{self as checkout, git};
 

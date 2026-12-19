@@ -1,5 +1,4 @@
-//! The format and its moves, shared by the reader, renderer and pages
-//! (temper/docs/design/protocol/configuration/file-formats.md, 2–5).
+//! The format and its moves, shared by the reader, renderer and pages.
 use crate::{FILE, Refusal, Shape, binary, source::diagnostic};
 use toml::{Table, Value, de::DeTable};
 

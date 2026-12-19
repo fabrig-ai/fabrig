@@ -27,7 +27,7 @@ fn programs_directory_round_trips_without_becoming_a_start_member() {
 }
 
 const WORKER_ENGINE: &str = "engine = \"127.0.0.1:7200\"\n";
-// 32 UTF-8 bytes, the stock link.name bound (configuration/file.md, 3.1).
+// 32 UTF-8 bytes, the stock link.name bound.
 const HOST_NAME_AT_BOUND: &str = "0123456789abcdefghijklmnopqrsté";
 
 fn long_host_name() -> Facts {
@@ -100,7 +100,7 @@ fn the_examples_give_the_documents_and_pass_the_shapes_checks() {
         parse(b"", Shape::Standalone, &Facts { provider_key: false, ..facts() }).expect("without provider file");
     assert!(document(&without)["engine"]["clients"].get("provider").is_none());
     temper_service::startup::named(&without.document, &dirs).expect("box without provider");
-    // config.md, 4.3, with its workers' address on loopback (the shape's bound).
+    // With its workers' address on loopback (the shape's bound).
     let engine = parse(
         br#"listen = "127.0.0.1:7100"
 public = "https://temper.example.com"

@@ -1,4 +1,4 @@
-//! Convert Away spells at open (temper/docs/design/protocol/store-versions.md, 1).
+//! Convert Away spells at open.
 use super::refusal;
 use alloc::boxed::Box;
 use jig_protocol_store::{JobAnswer, JobPage, JobRefusal, JobWrite};

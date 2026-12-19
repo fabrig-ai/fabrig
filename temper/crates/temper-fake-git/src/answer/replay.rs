@@ -1,4 +1,4 @@
-//! A detached copy's replay (temper/docs/design/protocol/git-operations.md, 1.16).
+//! A detached copy's replay.
 use super::{Answer, ancestors, id, meta, object, working, write_index};
 use crate::Transport;
 use skein_fake_checkout::{

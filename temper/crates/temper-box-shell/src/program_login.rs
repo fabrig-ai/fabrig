@@ -1,4 +1,4 @@
-//! The box's deployment reader and printed program-login command (protocol/binaries.md, 5).
+//! The box's deployment reader and printed program-login command.
 use std::{
     ffi::{OsStr, OsString},
     os::unix::ffi::OsStrExt,
@@ -98,7 +98,7 @@ fn run_with(
     prepare().and_then(run).map_err(|why| configuration::login_problems("temper-box program-login", &why))
 }
 
-/// The box's POSIX command, without NAME (client/forge/records.md, *The printed command*).
+/// The box's POSIX command, without NAME.
 #[must_use]
 pub fn line(directories: &super::Directories, binary: &[u8], home: Option<&[u8]>) -> Option<String> {
     use std::fmt::Write;

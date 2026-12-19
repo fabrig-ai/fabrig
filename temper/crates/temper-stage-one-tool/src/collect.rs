@@ -1,4 +1,4 @@
-//! Collect evidence through ctl reads: `temper/docs/design/testing/checks-stage-one.md`, 1.3.
+//! Collect evidence through ctl reads.
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs::{self, OpenOptions};

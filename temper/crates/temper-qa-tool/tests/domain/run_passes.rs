@@ -1,4 +1,4 @@
-//! The loop's pass step over commits, recorded agent actions and movable time (qa/passes.md, 9).
+//! The loop's pass step over commits, recorded agent actions and movable time.
 use std::{io::Write, path::Path};
 use temper_qa_tool::{
     BuildState, CaseState, Exit, PassState, SETUPS,

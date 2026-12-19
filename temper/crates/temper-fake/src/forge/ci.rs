@@ -1,4 +1,4 @@
-//! Commit checks and their pace (temper/docs/design/protocol/setup/playground.md, 9).
+//! Commit checks and their pace.
 use alloc::boxed::Box;
 use jig_protocol_config::{Path, read::Object};
 use skein_fake_forge_domain::api;
@@ -150,7 +150,7 @@ pub fn checks(ci: Option<&Ci>) -> api::Checks {
     checks_paced(ci, 0)
 }
 
-/// The same CI with a fixed default verdict latency (temper/docs/design/protocol/setup/playground.md, 9).
+/// The same CI with a fixed default verdict latency.
 #[must_use]
 pub fn checks_paced(ci: Option<&Ci>, ci_ms: u32) -> api::Checks {
     let latency = Duration::from_millis(u64::from(ci_ms));

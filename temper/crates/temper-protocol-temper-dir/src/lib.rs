@@ -1,4 +1,4 @@
-//! A repository's `.temper/` at one commit (temper/docs/design/protocol/temper-dir.md, 2–8).
+//! A repository's `.temper/` at one commit.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

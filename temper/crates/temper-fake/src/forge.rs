@@ -1,5 +1,4 @@
-//! The QA forge's document, fixed seed and setup acts (testing/fakes.md, 2;
-//! protocol/setup/playground.md).
+//! The QA forge's document, fixed seed and setup acts.
 mod ci;
 pub mod github;
 pub mod observations;
@@ -46,7 +45,7 @@ pub struct Issues {
     pub first: u64,
     pub entries: Box<[api::IssueSeed]>,
 }
-/// A source repository and its public catalogue address (protocol/setup/box-backends.md, 1).
+/// A source repository and its public catalogue address.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Source {
     pub address: Box<[u8]>,
@@ -288,8 +287,7 @@ impl Document {
         self.seed_with_limits(seed, limits().limits)
     }
 
-    /// Seed the domain alone, for a peer or for the host laying its image
-    /// (temper/docs/design/protocol/setup/playground-laying.md, 5.3).
+    /// Seed the domain alone, for a peer or for the host laying its image.
     #[must_use]
     pub fn seed_domain(&self, seed: u64) -> (domain::Domain, domain::Config) {
         let configuration = self.domain_config(limits().limits);
@@ -753,7 +751,7 @@ pub fn git_limits() -> skein_fake_forge_forgejo::Limits {
 #[expect(clippy::disallowed_types, reason = "the peer and the host share the forge for observation drains")]
 pub type Hosted = (skein_fake_peers::forge::Peer, alloc::rc::Rc<core::cell::RefCell<Forge>>);
 
-/// Constructs the checked document's peer without io (temper/docs/design/protocol/setup/playground.md, 6).
+/// Constructs the checked document's peer without io.
 pub fn peer(document: &Document, token: &[u8; 40], seed: u64) -> Result<Hosted, skein_fake_peers::Error> {
     let (domain, configuration) = document.seed_domain(seed);
     host(document, token, seed, Forge::new(domain, configuration))
@@ -767,7 +765,7 @@ pub enum ImageRefusal {
 }
 
 /// Restore only the domain. The protocol layer's setup comes from the
-/// document and this start's token (temper/docs/design/protocol/setup/playground.md, 6).
+/// document and this start's token.
 pub fn peer_from_image(document: &Document, token: &[u8; 40], seed: u64, image: &[u8]) -> Result<Hosted, ImageRefusal> {
     let configuration = document.domain_config(limits().limits);
     let domain = match domain::Domain::from_image(&configuration, image) {

@@ -1,4 +1,4 @@
-//! A single-home service, with ordered saved steps per tick (qa/README.md, 4–5).
+//! A single-home service, with ordered saved steps per tick.
 use crate::faces::{
     ClockFace, DirectoryMode, Environment, FilesFace, GitFace, LockMode, Moment, ProcessCommand, Processes, RemoveMode,
     Signal, WriteOptions, read_text, remove_missing,

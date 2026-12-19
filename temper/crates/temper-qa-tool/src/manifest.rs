@@ -1,4 +1,4 @@
-//! Writing and reading sha256sum's byte-oriented manifest rows (qa/builds.md, 4).
+//! Writing and reading sha256sum's byte-oriented manifest rows.
 use crate::{Refusal, refused};
 use std::{
     collections::BTreeMap,

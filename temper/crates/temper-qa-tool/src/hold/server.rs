@@ -1,4 +1,4 @@
-//! The holder owns the lock, the socket and a separate drive process group (qa/places.md, 5).
+//! The holder owns the lock, the socket and a separate drive process group.
 use super::{Drive, REQUEST_LIMIT, Reply, START, STOP, TICK, io_refusal, tail, wait_for_exit};
 use crate::{
     Exit, Refusal,

@@ -1,4 +1,4 @@
-//! Dispatch-only gates and manual merges of the process forge (testing/fakes.md, 2).
+//! Dispatch-only gates and manual merges of the process forge.
 use alloc::boxed::Box;
 use jig_protocol_config::Path;
 use skein_fake_forge_domain::api;

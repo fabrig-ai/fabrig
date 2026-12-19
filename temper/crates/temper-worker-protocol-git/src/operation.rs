@@ -1,5 +1,4 @@
-//! One operation owns its identity until its terminal, and one child at a time
-//! (temper/docs/design/protocol/git.md, 7).
+//! One operation owns its identity until its terminal, and one child at a time.
 use crate::{
     Identity, Limits, Outputs, Settings, Version, base,
     capped::Capped,
@@ -24,7 +23,7 @@ pub(crate) struct Operation {
     pub(crate) op: Option<git::Op>,
     pub(crate) identity: Option<Identity>,
     pub(crate) command: Command,
-    /// The invocation or file task asked of io (temper/docs/design/protocol/git.md, section 6).
+    /// The invocation or file task asked of io.
     pub(crate) word: Option<&'static [u8]>,
     pub(crate) admission: Token,
     pub(crate) store_lock: Option<crate::store_lock::Access>,
@@ -47,8 +46,7 @@ enum Phase {
     Settled,
     CopyCleanup,
 }
-/// The two output ceilings this invocation read as it was spawned
-/// (temper/docs/design/protocol/configuration/figures.md, 3.2).
+/// The two output ceilings this invocation read as it was spawned.
 #[derive(Debug)]
 struct Capture {
     stdout: u32,
@@ -277,8 +275,7 @@ impl Operation {
         }
         env
     }
-    /// Name an unnamed failure before it leaves its invocation or task
-    /// (temper/docs/design/protocol/git.md, section 6).
+    /// Name an unnamed failure before it leaves its invocation or task.
     pub fn named(&self, done: git::Done) -> git::Done {
         let Some(word) = self.word else { return done };
         match done {

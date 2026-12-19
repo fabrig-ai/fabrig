@@ -1,4 +1,4 @@
-//! The background trash walk (temper/docs/design/protocol/git-sweep.md, 2–3).
+//! The background trash walk.
 use super::{Action, Directories, close, count, fd, open};
 use crate::{Limits, Settings, invocation};
 use alloc::boxed::Box;

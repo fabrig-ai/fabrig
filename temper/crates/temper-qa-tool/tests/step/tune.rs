@@ -1,4 +1,4 @@
-//! Tuning over ledger values and supplied time (temper/docs/design/testing/qa/ledger.md, 6).
+//! Tuning over ledger values and supplied time.
 use std::path::Path;
 use temper_qa_tool::{
     Before, Configuration, Exit, Ledger, PlaceWait, SessionKind,

@@ -1,4 +1,4 @@
-//! The worker's received credentials (protocol/services.md, 5; jig's protocol/channel/README.md, 7).
+//! The worker's received credentials (jig's protocol/channel/README.md, 7).
 use skein_lib::{Map, Secret, Time};
 
 /// A grant's credential, put in its taker's form only when handed over.

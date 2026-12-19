@@ -1,4 +1,4 @@
-//! The check's bounded text contract (domain/forge/reds.md, 5.5 and 5.6).
+//! The check's bounded text contract.
 use crate::wire;
 use alloc::boxed::Box;
 use skein_lib::{Intake, List, Set, Writer, bytes, stream};

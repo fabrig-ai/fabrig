@@ -1,6 +1,6 @@
 family temper-worker-wire 12
 
-# Down: the workspace items (protocol/channel.md, 4). Names, branches and
+# Down: the workspace items. Names, branches and
 # the save branch take Bounds.name_bytes; the remote Bounds.remote_bytes;
 # the list Bounds.repositories.
 record Merge { branch: bytes 1024 base: fixed 32 }
@@ -15,16 +15,16 @@ record Prefixes { branches: list 5 bytes 1024 }
 enum Access { writable: Writable, read_only, prefixes: Prefixes, create_only: Branch }
 record Repository { tag: u64 name: bytes 1024 remote: bytes 1024 git: option bytes 4096 start: Start access: Access identity: u32 account: option u64 save: option bytes 1024 admit: bool = false copy: bool = false }
 record DocumentsItem { tag: u64 name: bytes 1024 remote: bytes 1024 git: option bytes 4096 identity: u32 account: option u64 reference: bytes 1024 start: option fixed 32 writable: bool droppable destination: option bytes 1024 = none }
-# The chat's file directories and its waiting files' metadata (domain/copies/files.md, 3.4).
+# The chat's file directories and its waiting files' metadata.
 record WaitingFile { number: u64 name: bytes 128 size: u32 sha256: fixed 32 }
 record HandBounds { file_bytes: u32 files: u32 bytes: u32 }
 record FilesItem { received: bytes 1024 to_hand: bytes 1024 waiting: list 16 WaitingFile hand: HandBounds }
 versioned record Items { repositories: list 64 Repository rerun: option u32 = none hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none read_goals: bool = false offer_answers: bool = false check_offer_way: bool = false files: option FilesItem = none confined: bool = false read_offer_wake: bool = false }
 
-# A job's command path and bounded request file (temper/docs/design/protocol/tooling.md, 2 and 6).
+# A job's command path and bounded request file.
 record JobSpec { command: bytes 4096 request: bytes 1048576 refusal: bool = false droppable result: u32 = 512 droppable outdated: bool = false }
 
-# Up: what a run left and saved, a failed preparation (protocol/channel.md, 5).
+# Up: what a run left and saved, a failed preparation.
 # Lists of repositories take Bounds.repositories; Files Bounds.conflicts
 # paths of Bounds.path_bytes; the diagnostic its ceiling, the domain's
 # PushDiagnostic::CAPACITY.
@@ -40,7 +40,7 @@ record PushFailure { repository: option u32 reason: PushReason diagnostic: Diagn
 enum Landing { conflicted: Files, explained: PushFailure, landed: Commit, moved, failed, refused, unchanged }
 record SavedRepository { tag: u64 from_saved: bool landing: Landing }
 record Unadmitted { words: bytes 512 }
-# Entries left in to-hand (domain/copies/files.md, 4.1).
+# Entries left in to-hand.
 enum Unhand { not_regular, name, too_large, past_turn, unreadable, refused: Unadmitted, unanswered }
 record Unhanded { name: bytes 128 why: Unhand }
 record Saved { repositories: list 64 SavedRepository documents: option Landing = none unhanded: list 16 Unhanded = [] unhanded_more: u32 = 0 }
@@ -50,16 +50,16 @@ record Tag { tag: u64 }
 record Conflicted { tag: u64 head: fixed 32 }
 enum Preparation { transient, missing: Missed, refused: Tag, conflicted: Conflicted }
 
-# Beside a grant: a git identity's value (protocol/channel.md, 6).
+# Beside a grant: a git identity's value.
 record Token { token: secret 4096 }
 record Entry { account: u64 account_login: text 256 token: secret 4096 }
 record Entries { entries: list 256 Entry }
 enum Kind { forgejo: Token, github: Entries }
 record Identity { kind: Kind login: text 256 name: text 256 email: text 256 }
 
-# A run's goal-local reds (domain/forge/reds.md, 5.4). Head lengths are checked
+# A run's goal-local reds. Head lengths are checked
 # by the application's translation: SHA-1 or SHA-256.
-# Check reports (domain/forge/reds.md, 5.6). Passed and failed keys take
+# Check reports. Passed and failed keys take
 # Bounds.reds and Bounds.red_key_bytes; flakes take the ceilings on both sides.
 record Flake { key: bytes 512 log: bytes 2048 }
 enum Verdict { passed, refused }
@@ -83,7 +83,7 @@ enum DocumentsSavePhase { delivery, run_end }
 record DocumentsEnd { landing: DocumentsLanding phase: option DocumentsSavePhase = none }
 # Read before publishing any part of a chat delivery; the offer write checks again.
 record CheckOfferWay { tag: u64 branch: bytes 1024 way: option bytes 32 }
-# Workspace file pieces and the worker's tell (domain/copies/files.md, 3.4 and 4.1).
+# Workspace file pieces and the worker's tell.
 record WaitingPiece { number: u64 offset: u32 }
 record Received { numbers: list 16 u64 }
 record HandPiece { name: bytes 128 size: u32 sha256: fixed 32 offset: u32 bytes: bytes 65536 }
@@ -95,10 +95,10 @@ record Piece { bytes: bytes 65536 }
 record Handed { number: u64 }
 enum Answer { reds: Reds, kept, landed, unlanded, admitted, unadmitted: Unadmitted, offered: Offered, publication_admitted, piece: Piece, handed: Handed, not_waiting }
 
-# The finish job's request and result (temper/docs/design/domain/worker/jobs.md, 1).
+# The finish job's request and result.
 record FinishRequest { hook: bool push: bool }
 
-# The write job's request (temper/docs/design/domain/worker/jobs.md, 2).
+# The write job's request.
 record WriteFile { path: bytes 256 text: bytes 65536 }
 versioned record WriteRequest { message: bytes 256 files: list 64 WriteFile }
 enum Publication { pushed: Commit, exists }
@@ -106,14 +106,14 @@ versioned record PublishWaysResult { outcome: Publication }
 record Pushed { commit: option fixed 32 }
 enum FinishAnswer { passed: Pushed, refused: Diagnostic, changed: Files, stale }
 
-# The trial job's request and result (temper/docs/design/domain/worker/jobs.md, 2).
+# The trial job's request and result.
 record TrialRequest { project: u32 number: u32 claim: u32 source: bytes 64 ids: list 64 bytes 512 trials: u32 }
 record TrialFailed { trial: u32 log: bytes 2048 }
 record TrialUnrun { words: bytes 512 }
 enum TrialEnd { done, failed: TrialFailed, unrun: TrialUnrun, time }
 record TrialResult { passed: u32 cpu_ms: u64 end: TrialEnd }
 
-# The land job's request and answer (temper/docs/design/domain/worker/jobs.md, kind 10).
+# The land job's request and answer.
 enum LandCombine { merge, squash }
 record LandMember { change: u64 head: fixed 32 message: bytes 4096 squash: bytes 4096 combine: LandCombine head_trailers: bool upstream: option fixed 32 }
 enum Land { member: LandMember, commit: Commit }
@@ -121,12 +121,12 @@ record LandRequest { branch: bytes 1024 tip: fixed 32 land: Land }
 record LandStale { tip: option fixed 32 }
 enum LandAnswer { landed: Commit, conflict: Files, stale: LandStale }
 
-# The warm job's request and result (temper/docs/design/domain/worker/jobs.md, kind 11).
+# The warm job's request and result.
 record WarmRequest { repository: bytes 1024 branch: bytes 1024 head: fixed 32 }
 record WarmedHead { head: fixed 32 }
 enum WarmEnd { warmed: WarmedHead, no_hook }
 record WarmResult { end: WarmEnd }
 
-# The worker hello's application bytes (temper/docs/design/protocol/channel.md, 2).
+# The worker hello's application bytes.
 record Base { remote: bytes 1024 head: fixed 32 }
 record Bases { bases: list 256 Base }

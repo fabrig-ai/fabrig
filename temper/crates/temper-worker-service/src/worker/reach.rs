@@ -1,5 +1,5 @@
-//! Translate one prepared start to filesystem grants and the agent's environment
-//! (temper/docs/design/domain/worker/reach.md, 2, 3 and 7). No paths are opened here.
+//! Translate one prepared start to filesystem grants and the agent's environment.
+//! No paths are opened here.
 use alloc::boxed::Box;
 use skein_io::kernel::{Fd, Reach, Rights, Rule};
 use skein_lib::{Decimal, List, Token, bytes::concat};

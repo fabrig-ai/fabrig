@@ -1,4 +1,4 @@
-//! The forge's row parts and the shared directories argument (temper/docs/design/cli/README.md, 5).
+//! The forge's row parts and the shared directories argument.
 
 /// Who runs a forge command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,5 +1,4 @@
-//! The pre-merge operations and filling a projected head's tree, from spawn through terminal
-//! (temper/docs/design/protocol/git-operations.md, 1.6 and 1.15; temper/docs/design/domain/worker/jobs.md, 2).
+//! The pre-merge operations and filling a projected head's tree, from spawn through terminal.
 use super::fixtures::{self, Started};
 use crate::{
     Request, contents, invocation,

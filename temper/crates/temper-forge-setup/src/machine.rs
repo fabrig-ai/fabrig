@@ -1,4 +1,4 @@
-//! The document's machine parts, test peer and box kinds (temper/docs/design/protocol/configuration/engine.md; temper/docs/design/protocol/setup/place.md, 7; temper/docs/design/protocol/setup/box.md, 1).
+//! The document's machine parts, test peer and box kinds.
 use crate::{
     check::joined,
     setup::{Account, Fetch, Mirror, Origin, Runner},
@@ -10,7 +10,7 @@ use skein_forge_setup::given::{email, login};
 use skein_json::{Document, document::Kind};
 use skein_lib::{Decimal, List};
 
-/// The configuration table's shapes and rows (temper/docs/design/protocol/documentation.md, 8).
+/// The configuration table's shapes and rows.
 pub use config::members::{Member, Shape};
 
 /// An object whose requested names belong to one configuration shape.
@@ -47,7 +47,7 @@ impl MemberObject {
     }
 }
 
-/// What a box runs a forge's group as (temper/docs/design/protocol/setup/box.md, 1).
+/// What a box runs a forge's group as.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BoxKind {
     Owned,
@@ -91,7 +91,7 @@ pub struct FakeMachine {
     pub remote: Box<[u8]>,
     pub git: Box<[u8]>,
 }
-/// `application.test.github`'s place; absent or null selects github.com (protocol/setup/place.md, 7).
+/// `application.test.github`'s place; absent or null selects github.com.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct GitHubMachine {
     pub git: Option<Box<[u8]>>,
@@ -109,7 +109,7 @@ pub fn directory(forge: u16, kind: BoxKind) -> Box<[u8]> {
     };
     joined(&[prefix, Decimal::of(u64::from(forge)).as_bytes()])
 }
-/// The group's kind word and a line feed (temper/docs/design/protocol/setup/box.md, 1).
+/// The group's kind word and a line feed.
 #[must_use]
 pub fn group_file(kind: BoxKind) -> Box<[u8]> {
     joined(&[kind.word(), b"\n"])
@@ -139,7 +139,7 @@ pub(crate) fn fake(d: &Document, at: u32, p: &Path, ps: &mut config::Problems) -
     valid(path(&git), p.member(b"git"), ps);
     Some(FakeMachine { listen, remote, git })
 }
-/// Reads the optional test peer (temper/docs/design/protocol/setup/place.md, 7).
+/// Reads the optional test peer.
 pub fn read_test(
     d: &Document,
     at: Option<u32>,

@@ -1,4 +1,4 @@
-//! A repository's base and its update (temper/docs/design/domain/worker/bases.md, 2–3).
+//! A repository's base and its update.
 
 use alloc::boxed::Box;
 use skein_lib::{Duration, Token};
@@ -12,14 +12,14 @@ pub struct Place {
     pub git: Option<Box<[u8]>>,
 }
 
-/// How copies go, as the start's probe found (temper/docs/design/protocol/git-bases.md, 4).
+/// How copies go, as the start's probe found.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Copies {
     Clone,
     Bytes,
 }
 
-/// One operation on a base (temper/docs/design/protocol/git-bases.md, 2).
+/// One operation on a base.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Operation {
     Look {
@@ -86,7 +86,7 @@ pub enum Done {
     Checked { files: Box<[Box<[u8]>]>, cut: bool },
 }
 
-/// A base the start kept, or the cache holds (temper/docs/design/protocol/git-bases.md, 3 and 5).
+/// A base the start kept, or the cache holds.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Kept {
     pub remote: Box<[u8]>,

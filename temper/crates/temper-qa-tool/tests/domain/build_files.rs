@@ -1,4 +1,4 @@
-//! The default checksum methods over the QA world's reads (temper/docs/design/testing/qa/builds.md, 3 and 4).
+//! The default checksum methods over the QA world's reads.
 use sha2::{Digest, Sha256};
 use std::{
     io::ErrorKind,

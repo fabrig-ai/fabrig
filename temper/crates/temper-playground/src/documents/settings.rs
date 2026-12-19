@@ -1,4 +1,4 @@
-//! Stock settings in ctl's JSON vocabulary (temper/docs/design/playground.md, 3).
+//! Stock settings in ctl's JSON vocabulary.
 use serde_json::{Value, json};
 
 /// The selected story crosses startup typed. A legacy playground flag still

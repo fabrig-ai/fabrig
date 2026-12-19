@@ -1,4 +1,4 @@
-//! Fake loose trees for overlay invocations (temper/docs/design/domain/worker/jobs.md, 2).
+//! Fake loose trees for overlay invocations.
 use super::{Answer, count, documents, meta, object};
 use crate::{Transport, id::id};
 use skein_fake_checkout::{

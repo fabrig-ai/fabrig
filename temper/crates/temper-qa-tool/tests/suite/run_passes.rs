@@ -1,4 +1,4 @@
-//! The loop's pass step over commits, recorded agent actions and movable time (qa/passes.md, 9).
+//! The loop's pass step over commits, recorded agent actions and movable time.
 use super::world::{Agent, Loop, World, baseline, land};
 use std::{fs, fs::File, os::unix::fs::PermissionsExt, path::Path};
 use temper_qa_tool::{SETUPS, faces::RealFiles};
@@ -74,10 +74,7 @@ printf 'ended\n'
     let pid = std::process::id();
     let (bound, listening) = std::sync::mpsc::channel();
     let (done, ended) = std::sync::mpsc::channel();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the focused socket peer must serve while the loop sends the end (qa/README.md, 6)"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "the focused socket peer must serve while the loop sends the end")]
     let serving = std::thread::spawn(move || {
         let mut files = RealFiles;
         let mut clock = RealClock::default();

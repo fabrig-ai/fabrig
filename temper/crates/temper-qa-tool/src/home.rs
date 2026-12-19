@@ -1,4 +1,4 @@
-//! Exclusive whole-document transactions (qa/ledger.md, 3).
+//! Exclusive whole-document transactions.
 use crate::{
     Configuration, Ledger, Refusal,
     faces::{ClockFace, FilesFace, LockMode, Mode, WriteMode, WriteOptions},

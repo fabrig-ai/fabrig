@@ -1,4 +1,4 @@
-//! The real bounded-command witness (temper/docs/design/testing/qa/README.md, 6).
+//! The real bounded-command witness.
 use super::world::{World, baseline, id};
 use std::fs;
 use temper_qa_tool::{Exit, faces::RealFiles};

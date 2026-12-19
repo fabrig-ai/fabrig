@@ -1,4 +1,4 @@
-//! The person's text (qa/ledger.md, 6). UTC dates use March-based Gregorian eras.
+//! The person's text. UTC dates use March-based Gregorian eras.
 use crate::ledger::{numbers, short};
 use crate::{Answer, BuildState, Exit, Ledger, SessionKind};
 use std::fmt::Write;

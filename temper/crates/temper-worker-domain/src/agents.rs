@@ -7,8 +7,7 @@
 //! to be encoded, and what they are for waits in order; smith's facts go out
 //! to be decoded as jig's activity. An agent that has gone waits behind its
 //! hand-outs. The hub hears an agent has started only once smith admits its
-//! run. A refused start waits for cleanup's bounded operator evidence
-//! (`temper/docs/design/domain/worker/hosted-runs.md`, 1.3).
+//! run. A refused start waits for cleanup's bounded operator evidence.
 
 use alloc::boxed::Box;
 use jig_domain_host as host;
@@ -30,7 +29,7 @@ pub(crate) struct Bound {
     stopped_noted: bool,
     pub(crate) checks: crate::reds::State,
     pub(crate) check_number: u64,
-    /// The charter's model-indexed call names (domain/worker/hosted-runs.md, 1.3).
+    /// The charter's model-indexed call names.
     models: Box<[crate::hand_out::ModelName]>,
     /// Bounded operator evidence retained until process cleanup.
     detail: Box<[u8]>,
@@ -282,7 +281,7 @@ fn fact(domain: &mut Domain, out: &mut Queue<Request>, owner: Token, fact: crate
     out.push(Request::Fact { owner, fact });
 }
 
-/// Report a fault before the hub can conclude the attempt (domain/worker/hosted-runs.md, 1.3).
+/// Report a fault before the hub can conclude the attempt.
 /// Worker encoding faults and smith faults share the attempt's one note.
 fn faulted(domain: &mut Domain, owner: Token, fault: host::AgentFailure, out: &mut Queue<Request>) -> host::FromAgent {
     let bound = domain.agents.get_mut(&owner).expect("a fault belongs to a started agent");
@@ -390,8 +389,8 @@ pub(crate) fn decoded(
             let models = crate::hand_out::model_names(&start, endpoints);
             let old = domain.starting_models.insert(owner, models).expect("one name list per hosted start");
             assert!(old.is_none(), "each start is decoded once");
-            // Earlier answers cross the same agent channel as live replies
-            // (`domain/agent/tools.md`), after the protocol decodes the start.
+            // Earlier answers cross the same agent channel as live replies,
+            // after the protocol decodes the start.
             for call in &mut start.answered {
                 if let smith::SavedReply::Host { body, .. } = &call.reply
                     && body.len() > skein_lib::usize_of(env.limits.reply_bytes)

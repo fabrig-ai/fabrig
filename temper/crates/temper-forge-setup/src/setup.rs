@@ -1,4 +1,4 @@
-//! Runtime setup entries (temper/docs/design/protocol/forge/engine.md, 6).
+//! Runtime setup entries.
 use alloc::boxed::Box;
 use core::net::SocketAddr;
 /// A Forgejo account temper names.
@@ -16,7 +16,7 @@ pub struct Runner {
     pub path: Box<[u8]>,
 }
 impl Runner {
-    /// Stock capacity and job PATH (protocol/setup/place.md, 2 and 4).
+    /// Stock capacity and job PATH.
     #[must_use]
     pub fn stock(binary: Box<[u8]>, labels: Box<[Box<[u8]>]>) -> Self {
         Self { binary, labels, capacity: 1, path: Box::from(b"/usr/local/bin:/usr/bin:/bin".as_slice()) }
@@ -32,7 +32,7 @@ pub struct Owned {
     pub listen: SocketAddr,
     pub person: Account,
 }
-/// Which pinned binaries the fetch supplies (protocol/setup/owned.md, 6).
+/// Which pinned binaries the fetch supplies.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Fetch {
     pub forgejo: bool,
@@ -52,7 +52,7 @@ pub struct Repository {
     pub name: Box<[u8]>,
     pub landing: Box<[u8]>,
 }
-/// The demo's fake forge, which temper runs (protocol/setup/playground.md).
+/// The demo's fake forge, which temper runs.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Fake {
     pub listen: SocketAddr,

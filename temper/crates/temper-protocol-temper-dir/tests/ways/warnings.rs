@@ -34,7 +34,7 @@ fn legacy_up_warns_once_per_member_in_judgement_order() {
 
 #[test]
 fn warnings_are_capped_separately_from_faults() {
-    const KEPT: usize = 16; // protocol/temper-dir.md, 8, the number of retained warnings.
+    const KEPT: usize = 16; // The number of retained warnings.
     let warning = land_with(LEGACY);
     let ways = (0..KEPT).map(|i| (format!(".temper/ways/land-{i:02}.toml"), warning.as_str())).collect::<Vec<_>>();
     let offers = "offer = ['land-00']\nunknown = true\n[defaults]\nquestions = 'up'\n";

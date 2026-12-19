@@ -1,4 +1,4 @@
-//! Stock link size bounds (temper/docs/design/protocol/channel.md, 8).
+//! Stock link size bounds.
 use super::fixtures::{
     self,
     link_profiles::{Base, settings},

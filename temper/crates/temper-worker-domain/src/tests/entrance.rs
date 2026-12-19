@@ -514,7 +514,7 @@ fn landing_branch_is_bounded_and_translated_to_checkout() {
 #[test]
 fn merged_heads_are_bounded_at_the_workers_entrance_and_keep_their_order() {
     use crate::wire;
-    const HEADS: usize = 64; // channel.md, 4.
+    const HEADS: usize = 64;
     let mut h = Harness::new();
     h.env.limits.checkout.conflicts = 1;
     h.env.limits.checkout.path_bytes = 32;

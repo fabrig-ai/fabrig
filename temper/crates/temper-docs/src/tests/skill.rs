@@ -1,4 +1,4 @@
-//! Skill text checks (temper/docs/design/protocol/documentation.md, 4.1).
+//! Skill text checks.
 use crate::skill::{BoundRefusal, bound_text, is_bound_to, text};
 use alloc::boxed::Box;
 use skein_lib::bytes;

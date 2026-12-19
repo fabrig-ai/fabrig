@@ -1,4 +1,4 @@
-//! Forge commands on the composition's checked shape (protocol/services.md, 7).
+//! Forge commands on the composition's checked shape.
 use std::ffi::OsString;
 pub use temper_engine_shell::forge::*;
 use temper_shell::directories::{Directories, EnvironmentEntry};

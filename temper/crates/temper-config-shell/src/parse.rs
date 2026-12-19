@@ -1,4 +1,4 @@
-//! Spanned TOML checked against the rows before any document is constructed (file.md, 2 and 6).
+//! Spanned TOML checked against the rows before any document is constructed.
 mod sites;
 
 use crate::{
@@ -35,7 +35,7 @@ pub(super) fn parse_with_facts(
 }
 
 /// Each top-level key supplied replaces the whole key; omitted keys stay.
-/// Required keys may come from the file (testing/qa/deployment.md, 6.2).
+/// Required keys may come from the file.
 pub fn patch(file: &File, text: &[u8], shape: Shape, facts: &Facts) -> Result<Read, Refusal> {
     let patched = read(text, shape, || Ok(facts), Some(file), PRODUCTION)?;
     // Check inherited keys too and return the lines of the file that will be written.

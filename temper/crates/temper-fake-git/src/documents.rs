@@ -1,4 +1,4 @@
-//! Documents at the fake git boundary (temper/docs/design/domain/documents/README.md, 3–4).
+//! Documents at the fake git boundary.
 use skein_fake_checkout::{
     Checkout, Kind,
     git::{self, Pushed, Tree},

@@ -7,7 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use temper_worker_domain_checkout::git;
 #[test]
-fn each_operation_s_next_invocation_is_git_md_s() {
+fn each_operations_next_invocation_follows_its_sequence() {
     standard_rows();
     counts_rows();
     message_rows();

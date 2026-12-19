@@ -1,4 +1,4 @@
-//! The durable account of a named limit hold (protocol/configuration/limit-settings.md, 6).
+//! The durable account of a named limit hold.
 use super::{Bounds, Undecodable, d, w};
 
 pub(super) fn encode(row: &d::LimitHold) -> w::LimitHold {

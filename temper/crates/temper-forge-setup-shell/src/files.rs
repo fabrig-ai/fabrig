@@ -7,7 +7,7 @@ use std::{
 };
 use temper_forge_setup::place::Place;
 
-/// File effects, in the order the forge's host asks for them (temper/docs/design/testing/shells.md, 3.1).
+/// File effects, in the order the forge's host asks for them.
 #[doc(hidden)]
 pub trait Disk {
     type File;

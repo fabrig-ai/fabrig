@@ -1,4 +1,4 @@
-//! Shared inputs to the composition's programs (temper/docs/design/playground.md, 3).
+//! Shared inputs to the composition's programs.
 use super::{Parameters, install, parameters, prepared_schemas, with};
 use crate::{stories, story};
 use skein_codec::schema::Schema;

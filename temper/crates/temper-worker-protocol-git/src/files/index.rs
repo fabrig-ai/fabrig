@@ -1,4 +1,4 @@
-//! The private index, streamed whole without following links (protocol/git-operations.md, 1.7).
+//! The private index, streamed whole without following links.
 use super::{Action, count, fd};
 use crate::{
     Limits, Settings,

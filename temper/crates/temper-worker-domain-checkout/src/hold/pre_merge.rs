@@ -1,4 +1,4 @@
-//! A merge job's pre-merge checkpoint (protocol/tooling.md, 4.3).
+//! A merge job's pre-merge checkpoint.
 use super::{
     Asked, Domain, Done, Env, Failure, Fault, Holding, Limits, Next, Op, PrepareStep, Queue, Request, State, Token,
     addressed, admissions, candidate, conclude, failure, nth, place, prepare_next, tips,

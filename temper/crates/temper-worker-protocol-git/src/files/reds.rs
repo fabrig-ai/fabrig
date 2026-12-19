@@ -1,4 +1,4 @@
-//! Whole check files installed by rename (domain/forge/reds.md, 5.2).
+//! Whole check files installed by rename.
 use super::{Action, count, fd};
 use crate::{Settings, sequence::Next};
 use alloc::boxed::Box;

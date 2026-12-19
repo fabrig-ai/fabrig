@@ -1,4 +1,4 @@
-//! The composition's lines (temper/docs/design/protocol/services.md, 7).
+//! The composition's lines.
 use temper_engine_shell::lines as engine;
 use temper_service::{End, Note, Unsettled};
 use temper_shell::directories::Directories;

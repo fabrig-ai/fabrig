@@ -1,4 +1,4 @@
-//! Private scan indexes (temper/docs/design/protocol/git-operations.md, 1.7).
+//! Private scan indexes.
 use super::{Command, invocation, k, spawn};
 use crate::{Refusal, check};
 

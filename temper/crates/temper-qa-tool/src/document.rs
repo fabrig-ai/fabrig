@@ -1,4 +1,4 @@
-//! The whole JSON document (qa/ledger.md, 2), encoded without derive.
+//! The whole JSON document, encoded without derive.
 use crate::SessionKind;
 use crate::pass_document as q;
 use crate::{

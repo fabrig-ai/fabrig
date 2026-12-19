@@ -1,4 +1,4 @@
-//! Names and reference text for the way reader (temper/docs/design/protocol/way-reader.md, 1.3).
+//! Names and reference text for the way reader.
 use crate::{GrantValue, Take};
 use jig_domain_contract::ops::REASON_NAMES;
 use skein_lib::{Overflow, Writer, bytes};

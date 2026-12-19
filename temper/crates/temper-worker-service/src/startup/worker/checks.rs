@@ -1,4 +1,4 @@
-//! Worker checks, also called by paired startup (protocol/services.md, 5).
+//! Worker checks, also called by paired startup.
 use crate::settings;
 use jig_protocol_config::{self as config, Path};
 use temper_protocol_worker_wire as payload;

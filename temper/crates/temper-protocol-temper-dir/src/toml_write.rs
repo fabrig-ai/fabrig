@@ -1,4 +1,4 @@
-//! TOML basic strings for repository files (temper/docs/design/protocol/areas-file.md, 5).
+//! TOML basic strings for repository files.
 use skein_lib::{Overflow, Writer, bytes};
 
 pub(crate) fn assignment(out: &mut Writer, key: &[u8]) -> Result<(), Overflow> {

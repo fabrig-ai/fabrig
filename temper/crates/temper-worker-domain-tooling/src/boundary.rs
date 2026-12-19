@@ -1,5 +1,4 @@
-//! The job capability's boundary (temper/docs/design/domain/worker/jobs.md;
-//! temper/docs/design/protocol/tooling.md, 2 and 3).
+//! The job capability's boundary.
 
 use alloc::boxed::Box;
 use jig_domain_link::{JobBound, JobKind};
@@ -87,7 +86,7 @@ pub enum Event {
         deadline: Duration,
         directory: Box<[u8]>,
     },
-    /// The root completed temper's own prepare without a process (temper/docs/design/domain/worker/jobs.md).
+    /// The root completed temper's own prepare without a process.
     Prepared {
         owner: Token,
         result: Box<[u8]>,

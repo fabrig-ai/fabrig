@@ -1,4 +1,4 @@
-//! Agent configuration inputs (temper/docs/design/playground.md, 3).
+//! Agent configuration inputs.
 use skein_channel::StreamMode;
 use skein_io::kernel;
 use skein_lib::{Duration, List};

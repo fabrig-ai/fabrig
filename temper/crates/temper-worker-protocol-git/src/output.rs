@@ -1,4 +1,4 @@
-//! Machine output and failure tails (protocol/git-operations.md, section 1, and protocol/git.md, section 6).
+//! Machine output and failure tails.
 use crate::{Version, invocation};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
@@ -48,7 +48,7 @@ pub(crate) fn commit_message(stdout: &[u8]) -> Option<&[u8]> {
     stdout.get(separator.checked_add(2)?..)
 }
 
-/// The one decimal packs line from bounded count-objects stdout (protocol/git-operations.md, 1.14).
+/// The one decimal packs line from bounded count-objects stdout.
 #[must_use]
 pub fn packs(stdout: &[u8]) -> Option<u32> {
     let mut found = None;
@@ -205,7 +205,7 @@ impl ConflictListing {
     }
 }
 
-/// The first checkout-bounded paths, dropping a last incomplete path (protocol/git-operations.md, 1.6).
+/// The first checkout-bounded paths, dropping a last incomplete path.
 #[must_use]
 pub(crate) fn conflict_paths(stdout: &[u8], checkout: &checkout::Limits) -> Option<Box<[Box<[u8]>]>> {
     listed_paths(stdout, checkout, true)

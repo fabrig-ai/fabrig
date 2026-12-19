@@ -1,4 +1,4 @@
-//! Stock-readable rows past a resolved codec bound (configuration/limit-settings.md, 3).
+//! Stock-readable rows past a resolved codec bound.
 use crate::{Bounds, Undecodable, bounds, records};
 use jig_protocol_store::codec::Lowered;
 use temper_engine_domain_forge_vocabulary::Limits;

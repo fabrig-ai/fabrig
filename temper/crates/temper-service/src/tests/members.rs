@@ -1,4 +1,4 @@
-//! Members tables agree with the decoders (temper/docs/design/protocol/documentation.md, 6 and 8).
+//! Members tables agree with the decoders.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

@@ -1,5 +1,4 @@
-//! Temper's own request and bounded result (temper/docs/design/protocol/tooling.md, 4;
-//! temper/docs/design/domain/worker/jobs.md).
+//! Temper's own request and bounded result.
 use super::commit;
 use crate::{checkout, wire};
 use alloc::boxed::Box;

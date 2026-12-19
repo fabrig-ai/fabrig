@@ -1,4 +1,4 @@
-//! A way's file, offers, stock and work records (temper/docs/design/protocol/way-file.md).
+//! A way's file, offers, stock and work records.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

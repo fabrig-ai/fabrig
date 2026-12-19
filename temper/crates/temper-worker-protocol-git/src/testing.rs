@@ -1,4 +1,4 @@
-//! Git file steps and their settings for tests (temper/docs/design/protocol/git.md, 6).
+//! Git file steps and their settings for tests.
 use crate::{Limits, Settings, files};
 use alloc::boxed::Box;
 use skein_io::kernel;

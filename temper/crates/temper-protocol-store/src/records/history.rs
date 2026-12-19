@@ -1,4 +1,4 @@
-//! Total landing history translations (temper/docs/design/domain/landing-history.md, 2 and 4).
+//! Total landing history translations.
 use super::{FITS, w};
 use skein_lib::List;
 use temper_engine_domain_forge_vocabulary::history as d;

@@ -1,4 +1,4 @@
-//! Landed draft family 41 (temper/docs/design/protocol/store.md, 2).
+//! Landed draft family 41.
 use super::{Undecodable, names, w};
 use skein_lib::Wall;
 use temper_engine_domain_forge_vocabulary as d;

@@ -1,4 +1,4 @@
-//! Worker job test inputs and observations (temper/docs/design/protocol/tooling.md, 2).
+//! Worker job test inputs and observations.
 use crate::Worker;
 use alloc::boxed::Box;
 use skein_io::{self as io, kernel};

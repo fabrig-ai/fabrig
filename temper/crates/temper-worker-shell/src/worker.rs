@@ -1,4 +1,4 @@
-//! A worker's start: a worker alone's whole, and what a standalone start's worker takes (protocol/binaries.md, 5, and protocol/cluster.md, 1).
+//! A worker's start: a worker alone's whole, and what a standalone start's worker takes.
 mod reach;
 use crate::{agent, path};
 use skein_codec::schema::{self, Schema};
@@ -17,7 +17,7 @@ use temper_service_shell::jig_directories;
 use temper_shell::directories::{Directories, EnvironmentEntry, private_root_with};
 use temper_worker_service as service;
 
-// The figures opening and the ensuing worker speak these same texts (protocol/wires.md, 4).
+// The figures opening and the ensuing worker speak these same texts.
 fn prepared_schemas() -> &'static [Schema] {
     static SCHEMAS: OnceLock<Box<[Schema]>> = OnceLock::new();
     SCHEMAS.get_or_init(|| {
@@ -90,7 +90,7 @@ pub(crate) fn part_with(
     Ok(part)
 }
 
-/// The machine's copy program, from the worker process's PATH (temper/docs/design/protocol/git-bases.md, 4).
+/// The machine's copy program, from the worker process's PATH.
 #[must_use]
 pub fn cp_program(environment: &[EnvironmentEntry]) -> Option<Box<[u8]>> {
     temper_shell::lookup::find(environment, b"cp").map(|path| path.as_os_str().as_bytes().into())
@@ -253,8 +253,8 @@ fn root_with(
     })
 }
 
-/// Write a fresh, private agent from the start's checked bytes
-/// (domain/worker/agent-processes.md, 1). Only exact configuration arguments are replaced.
+/// Write a fresh, private agent from the start's checked bytes.
+/// Only exact configuration arguments are replaced.
 pub fn pin(
     root: &Path,
     agent: &jig_protocol_config::Agent,
@@ -468,7 +468,7 @@ pub fn figures_line(engine: &jig_protocol_config::Address, figures: &jig_protoco
     )
 }
 
-/// Startup's stop and drain bounds, rounded up (domain/worker/README.md, 2).
+/// Startup's stop and drain bounds, rounded up.
 #[must_use]
 pub fn stop_line(stop_bound: skein_lib::Duration, drain: skein_lib::Duration) -> String {
     let stop = stop_bound.as_nanos().div_ceil(1_000_000_000);

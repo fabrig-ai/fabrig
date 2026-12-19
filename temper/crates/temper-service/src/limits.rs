@@ -1,4 +1,4 @@
-//! Projection from the engine's aggregate to the worker (protocol/services.md, 6).
+//! Projection from the engine's aggregate to the worker.
 pub use temper_engine_service::limits::*;
 #[must_use]
 pub fn worker(limits: &Limits) -> crate::worker_settings::Limits {

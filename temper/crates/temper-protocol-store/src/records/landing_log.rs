@@ -1,4 +1,4 @@
-//! Family 30's bounded translations (temper/docs/design/protocol/store.md, 2).
+//! Family 30's bounded translations.
 use super::{FITS, tiers, w};
 use crate::Undecodable;
 use crate::generated::store::{tier_execution_to_domain, tier_execution_to_record};

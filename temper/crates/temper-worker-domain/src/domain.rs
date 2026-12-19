@@ -45,7 +45,7 @@ pub struct Domain {
     pub(crate) tooling: tooling::Domain,
     /// Decoded job specs by the engine's run and attempt, until answered.
     pub(crate) job_specs: Map<(Token, Token), crate::jobs::Spec>,
-    /// Operator evidence for hosted jobs and the entering assignment (domain/worker/jobs.md).
+    /// Operator evidence for hosted jobs and the entering assignment.
     pub(crate) job_evidence: Map<(Token, Token), crate::jobs::Evidence>,
     /// Owners whose job capability has not yet refused or gone.
     pub(crate) jobs: Map<Token, Token>,
@@ -242,7 +242,7 @@ impl Domain {
     }
 
     /// A domain with room for `limits`, which [`crate::valid`] accepts, and
-    /// job kinds accepted by the tooling capability (temper/docs/design/domain/worker/jobs.md).
+    /// job kinds accepted by the tooling capability.
     ///
     /// # Panics
     /// Panics if the kinds do not fit the job capability's limits.
@@ -404,7 +404,7 @@ impl Domain {
     }
 
     /// Settled, with no run left to answer and the engine out of reach past
-    /// the grace (`domain/worker/README.md`, section 2; jig's `domain/hosts/hub.md`,
+    /// the grace (jig's `domain/hosts/hub.md`,
     /// 7): what is kept is given up.
     fn out_of_reach(&self) -> bool {
         self.settled() && self.past && self.host.unanswered() == 0
@@ -432,7 +432,7 @@ impl Domain {
         self.host.activity_lost().saturating_add(self.activity_dropped)
     }
 
-    /// The assigned kind and its verb, until the service takes the job's evidence (domain/worker/jobs.md).
+    /// The assigned kind and its verb, until the service takes the job's evidence.
     #[must_use]
     pub fn job_kind(&self, run: Token, attempt: Token) -> Option<(u32, Box<[u8]>)> {
         let evidence = self.job_evidence.get(&(run, attempt))?;
@@ -449,7 +449,7 @@ impl Domain {
         self.job_evidence.get(&(run, attempt))?.cut.as_deref()
     }
 
-    /// Take a job's operator evidence once, outside facts, results and turns (domain/worker/jobs.md).
+    /// Take a job's operator evidence once, outside facts, results and turns.
     pub fn job_why(&mut self, run: Token, attempt: Token) -> Option<Box<[u8]>> {
         let evidence = self.job_evidence.get_mut(&(run, attempt))?;
         if evidence.cut.is_some() || evidence.publication.is_some() {

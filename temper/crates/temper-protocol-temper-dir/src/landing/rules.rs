@@ -1,4 +1,4 @@
-//! Rules by branch (temper/docs/design/protocol/landing-file.md, 3).
+//! Rules by branch.
 use super::{FileRule, Reader};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};

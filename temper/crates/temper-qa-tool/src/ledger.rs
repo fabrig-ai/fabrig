@@ -1,4 +1,4 @@
-//! Value operations, with time supplied by the caller (qa/ledger.md, 2 and 4).
+//! Value operations, with time supplied by the caller.
 use crate::{CaseInput, Kind, Refusal, refused};
 use std::collections::BTreeMap;
 
@@ -18,7 +18,7 @@ pub struct Ledger {
     pub notes: Vec<crate::Note>,
     pub place_waits: Vec<PlaceWait>,
 }
-/// A span of queued work behind busy places (qa/ledger.md, 2.10).
+/// A span of queued work behind busy places.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlaceWait {
     pub from: u64,
@@ -373,8 +373,7 @@ impl Ledger {
         Ok(())
     }
 
-    /// Record a published build anew, moving a deleted record to the kept order's end
-    /// (qa/builds.md, 3).
+    /// Record a published build anew, moving a deleted record to the kept order's end.
     pub fn record_build_kept(&mut self, commit: &str, now: u64) -> Result<(), Refusal> {
         self.check_build_keep(commit)?;
         self.builds.retain(|build| build.commit != commit);

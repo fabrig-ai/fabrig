@@ -1,4 +1,4 @@
-//! The worker's start and checks (protocol/services.md, 5).
+//! The worker's start and checks.
 pub mod application;
 pub mod checkout;
 pub mod checks;
@@ -15,7 +15,7 @@ use temper_service_core::startup::{
     worker_limit,
 };
 use temper_worker_domain as worker_domain;
-/// The paths opened for a local worker (protocol/services.md, 5).
+/// The paths opened for a local worker.
 #[derive(Debug)]
 pub struct NamedWorker {
     pub root: Box<[u8]>,
@@ -247,7 +247,7 @@ impl WorkerPart {
         }
     }
 }
-/// Read exactly a worker's part for serve and program-login (protocol/cluster.md, 1).
+/// Read exactly a worker's part for serve and program-login.
 pub fn worker_part(
     input: &[u8],
     directories: &config::Directories,

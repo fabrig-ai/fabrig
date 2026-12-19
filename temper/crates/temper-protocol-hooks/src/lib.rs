@@ -1,5 +1,5 @@
-//! Job hook paths and failure lines (temper/docs/design/domain/worker/jobs.md, 2),
-//! and the time file (temper/docs/design/protocol/hooks.md, 2.3).
+//! Job hook paths and failure lines,
+//! and the time file.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

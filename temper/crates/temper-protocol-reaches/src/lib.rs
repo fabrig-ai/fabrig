@@ -1,4 +1,4 @@
-//! What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
+//! What reaches a person.
 #![no_std]
 #![forbid(unsafe_code)]
 #![expect(clippy::disallowed_macros, reason = "the contract gives the empty classes table a Default")]
@@ -74,7 +74,7 @@ pub enum Subject {
     Set(u8),
 }
 
-/// An act that judges itself under a classes item (temper/docs/design/domain/red-repairs.md, 4.5).
+/// An act that judges itself under a classes item.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Act {
     Repair,

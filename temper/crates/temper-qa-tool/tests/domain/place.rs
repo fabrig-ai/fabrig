@@ -1,4 +1,4 @@
-//! Places use scripted programs and directory copies in the QA tree (temper/docs/design/testing/qa/places.md, 8).
+//! Places use scripted programs and directory copies in the QA tree.
 use std::{
     ffi::{OsStr, OsString},
     fmt::Write as _,
@@ -26,7 +26,7 @@ const CATALOGUE: &str =
     "chat-draft (after project-landing): A draft.\nproject-landing (after welcome): A project.\nwelcome: Welcome!\n";
 const BOX_FAILURE: &str = "box failed: box exited 1 before ready: DATA/box/fake-backends: remove this sandbox directory explicitly to reset it";
 const DEPLOYMENT_FAILURE: &str = "deployment failed: engine exited 1 before ready: engine.limits: moved";
-// Long enough for a walk's first line to fall out of the 40-line diagnostic tail (qa/places.md, 4).
+// Long enough for a walk's first line to fall out of the 40-line diagnostic tail.
 const LOG_LINES: usize = 45;
 
 fn write(tree: &mut Tree, path: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> io::Result<()> {

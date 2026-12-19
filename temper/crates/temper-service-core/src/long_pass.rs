@@ -1,4 +1,4 @@
-//! A long pass of the service's loop (protocol/service-process.md, 1.1).
+//! A long pass of the service's loop.
 use crate::Stage;
 use skein_lib::{Duration, Time};
 

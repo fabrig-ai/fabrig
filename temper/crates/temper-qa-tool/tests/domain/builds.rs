@@ -1,4 +1,4 @@
-//! Staged builds are checked before publication (temper/docs/design/testing/qa/builds.md, 3 and 4).
+//! Staged builds are checked before publication.
 use sha2::{Digest, Sha256};
 use std::{
     fmt::Write,

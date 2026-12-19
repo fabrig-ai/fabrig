@@ -1,4 +1,4 @@
-//! Configuration reference pages (temper/docs/design/protocol/documentation.md, 6 and 8).
+//! Configuration reference pages.
 use serde_json::Value;
 pub(crate) use temper_box_kit::configuration::{check_document, demo_document, directories, documents, file, setup};
 use temper_service::startup::members;

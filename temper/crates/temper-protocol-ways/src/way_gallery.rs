@@ -1,4 +1,4 @@
-//! The entries shipped as examples, never offered by the gallery (temper/docs/design/protocol/way-gallery.md, 2 and 3).
+//! The entries shipped as examples, never offered by the gallery.
 use crate::way_stock::{CHANGE, GOAL, MILESTONE, STOCK_LAND};
 use skein_lib::{Overflow, Writer};
 

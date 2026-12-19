@@ -1,4 +1,4 @@
-//! Family 28's bounded policy record (temper/docs/design/protocol/store.md, 2).
+//! Family 28's bounded policy record.
 use super::{FITS, landing, names, verification, w};
 use crate::Undecodable;
 use crate::generated::store as maps;

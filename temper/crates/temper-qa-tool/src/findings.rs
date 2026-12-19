@@ -1,4 +1,4 @@
-//! Recording commands' value operations (qa/ledger.md, 4.9–4.11 and 4.14).
+//! Recording commands' value operations.
 use crate::ledger::next_number;
 use crate::{Ledger, Outcome, OutcomeResult, Refusal, refused};
 

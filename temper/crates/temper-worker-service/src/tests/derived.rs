@@ -1,4 +1,4 @@
-//! Worker carriers and places (configuration/derived.md, 5–6).
+//! Worker carriers and places.
 use super::fixtures;
 use crate::{
     settings,

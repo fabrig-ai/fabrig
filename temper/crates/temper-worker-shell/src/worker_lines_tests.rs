@@ -29,7 +29,7 @@ fn unswept_lines_escape_the_path_and_name_the_error() {
     );
 }
 
-/// domain/worker/hosted-runs.md, 1.3: sources, destinations and names stay on one line.
+/// Sources, destinations and names stay on one line.
 #[test]
 fn git_fetch_words_name_each_source_and_destination() {
     use temper_worker_domain::{
@@ -75,7 +75,7 @@ fn git_fetch_words_name_each_source_and_destination() {
     }
 }
 
-/// protocol/git.md, section 3: SHA-1 padding is omitted, SHA-256 is not shortened.
+/// SHA-1 padding is omitted, SHA-256 is not shortened.
 #[test]
 fn git_check_out_words_name_the_job_and_full_commit() {
     use temper_worker_domain::{Git, checkout::git::Commit};
@@ -169,7 +169,7 @@ fn worker_job_words_keep_the_binary_prefix_and_reason() {
         "temper-worker worker: run 7 attempt 2 job 3 merge failed Deadline: deadline\n"
     );
 }
-/// temper/docs/design/domain/worker/checkouts-prepare.md, 12.3: one escaped operator line.
+/// One escaped operator line.
 #[test]
 fn unprepared_words_name_the_run_failure_and_escape_the_hosted_detail() {
     for (detail, expected) in [
@@ -200,7 +200,7 @@ fn unprepared_words_name_the_run_failure_and_escape_the_hosted_detail() {
     );
 }
 
-/// temper/docs/design/domain/worker/checkouts-prepare.md, 1.1: a copy that failed and was cloned has its line.
+/// A copy that failed and was cloned has its line.
 #[test]
 fn copy_failed_words_name_the_run_and_attempt_and_escape_the_detail() {
     let detail = b"copy: Broken (workspace 3, repository 0 fabrig, command cp, operation 12 ms of 10000 ms, prepare 40 ms, queued 0 ms): no cp on this machine\n";
@@ -211,7 +211,7 @@ fn copy_failed_words_name_the_run_and_attempt_and_escape_the_detail() {
     );
 }
 
-/// temper/docs/design/domain/worker/hosted-runs.md, 1.3: agent faults use serve's failure form.
+/// Agent faults use serve's failure form.
 #[test]
 fn agent_stopped_words_include_only_the_no_progress_bound() {
     use jig_domain_host::AgentFailure;

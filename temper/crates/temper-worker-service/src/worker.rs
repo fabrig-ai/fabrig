@@ -35,8 +35,7 @@ use smith_host_protocol as host;
 use temper_worker_domain as root;
 use worker_settings::problem;
 
-/// The worker's root directory and pinned agent, prepared by the shell
-/// (domain/worker/agent-processes.md, 1).
+/// The worker's root directory and pinned agent, prepared by the shell.
 #[derive(Debug)]
 pub struct WorkerRuntime {
     pub root: Fd,
@@ -64,8 +63,7 @@ fn prepare_fence(
     }
 }
 
-/// Ring sizes and the user's soft limit, read by the shell at startup
-/// (temper/docs/design/domain/worker/agent-processes.md, 1).
+/// Ring sizes and the user's soft limit, read by the shell at startup.
 #[derive(Debug)]
 pub struct Memlock {
     pub limit_bytes: u64,
@@ -114,7 +112,7 @@ pub struct Worker {
     pub(crate) engine: Queue<root::Event>,
     /// The engine's new work that waits at the watermark, and the records
     /// behind it that may not pass it (W5), in their order
-    /// (`domain/worker/README.md`, 3.1; skein's `programming-model.md`, 7.1, 7.2).
+    /// (skein's `programming-model.md`, 7.1, 7.2).
     pub(crate) held: Queue<root::Event>,
     process_events: Queue<host::ProcessEvent>,
     processes: Map<Token, host::Process>,
@@ -147,7 +145,7 @@ pub struct Worker {
     stopping: bool,
     pub(super) aborted: Option<()>,
 }
-// Socket workers own their endpoint and service ending (protocol/cluster.md).
+// Socket workers own their endpoint and service ending.
 #[derive(Debug)]
 enum Connection {
     InProcess(io::Name),
@@ -162,8 +160,7 @@ struct Remote {
     loss_pending: bool,
     last_refusal: Option<(core::net::SocketAddr, crate::Refusal)>,
 }
-/// The worker names itself within the hub's wire bound, keeping the head
-/// (temper/docs/design/domain/worker/checkouts-prepare.md, 12.3).
+/// The worker names itself within the hub's wire bound, keeping the head.
 fn hosted_detail(name: &[u8], detail: &[u8], bound: u32) -> Box<[u8]> {
     let size = name.len().saturating_add(detail.len()).saturating_add(7);
     let mut text = Writer::new(size.min(usize::try_from(bound).expect("u32 detail bound")));
@@ -190,7 +187,7 @@ impl Worker {
         Self::prepared(settings, agent, limits, files, runtime, seed, prepared)
     }
 
-    /// Constructs the worker from its checked bounds and channel table (protocol/wires.md, 4).
+    /// Constructs the worker from its checked bounds and channel table.
     #[expect(clippy::too_many_lines, reason = "assemble the worker from one checked startup handover")]
     pub fn prepared(
         settings: &crate::settings::Worker,
@@ -332,7 +329,7 @@ impl Worker {
         self.last_figures = None;
     }
 
-    /// Take only the live part, or none of it (configuration/figures.md, 3.2).
+    /// Take only the live part, or none of it.
     fn hear_figures(&mut self, heard: jig_protocol_worker_wire::Figures) {
         use crate::{figures, worker_alone::Note};
         let Some(in_force) = &self.figures else { return };
@@ -441,7 +438,7 @@ impl Worker {
         }
     }
     /// Whether every agent process the worker spawned has closed, one still
-    /// spawning among them (protocol/service-process.md, section 1).
+    /// spawning among them.
     #[must_use]
     pub fn agents_ended(&self) -> bool {
         self.processes.is_empty() && self.program_walks.idle() && self.run_files.idle()
@@ -819,7 +816,7 @@ impl Worker {
         self.drain_root();
     }
     /// Follows its own pushes so an entrance's requests, its hand-outs answered,
-    /// are dispatched before the next entrance (W3; `domain/worker/README.md`, 3.1).
+    /// are dispatched before the next entrance (W3).
     /// Within one step, hand-offs drain to their end (skein's
     /// `programming-model.md`, 2): an entry point's chain is finite, from a
     /// capability to the hub, the hub to a capability, at most once more back
@@ -934,7 +931,7 @@ impl Worker {
         );
         self.answered(settled);
     }
-    /// A list launch by the run's form (protocol/service-routing.md, section 2).
+    /// A list launch by the run's form.
     fn list_launch(&self) -> Option<host::ListLaunch> {
         let arguments: Box<[Box<[u8]>]> = match self.arguments.as_ref() {
             [internal, agent, configuration]
@@ -2144,7 +2141,6 @@ mod stopping_tests;
 mod merge_tests {
     use jig_domain_link::{JobBound, JobKind};
 
-    /// temper/docs/design/domain/worker/jobs.md.
     #[test]
     fn the_production_worker_declares_the_merge_kind() {
         let mut worker = crate::tests::fixtures::worker();
@@ -2161,7 +2157,6 @@ mod merge_tests {
         }));
     }
 
-    /// temper/docs/design/domain/worker/jobs.md.
     #[test]
     fn the_production_workers_hello_declares_its_job_kinds() {
         use crate::tests::fixtures;

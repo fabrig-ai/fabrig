@@ -1,4 +1,4 @@
-//! The secret has lowercase hexadecimal digits (protocol/setup/init.md, 5).
+//! The secret has lowercase hexadecimal digits.
 use alloc::boxed::Box;
 use skein_lib::Writer;
 

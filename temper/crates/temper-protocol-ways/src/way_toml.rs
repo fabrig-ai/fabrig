@@ -1,4 +1,4 @@
-//! Shared TOML navigation, bounds and diagnostics (temper/docs/design/protocol/way-file.md, 2, and temper/docs/design/protocol/way-reader.md, 1).
+//! Shared TOML navigation, bounds and diagnostics.
 use crate::fault::Report;
 use crate::way_names::Place;
 use crate::{FAULTS, FILE_BYTES, Fault, Name};

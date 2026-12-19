@@ -1,4 +1,4 @@
-//! Files, locks, Unix sockets and build checksums (temper/docs/design/testing/qa/README.md, 6).
+//! Files, locks, Unix sockets and build checksums.
 use crate::{Refusal, manifest, refused};
 use sha2::{Digest, Sha256};
 use std::{
@@ -463,10 +463,7 @@ impl FilesFace for RealFiles {
         listener.accept().map(|_| true)
     }
     fn serve_wakes(&mut self, listener: UnixListener, waker: crate::events::Waker) -> Result<(), Refusal> {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "blocking socket accepts feed the std QA loop (temper/docs/design/testing/qa/README.md, 4)"
-        )]
+        #[expect(clippy::disallowed_methods, reason = "blocking socket accepts feed the std QA loop")]
         std::thread::spawn(move || {
             let mut files = Self;
             loop {

@@ -1,9 +1,9 @@
-//! Carriers computed before document overrides (temper/docs/design/protocol/configuration/derived.md, 2–5).
+//! Carriers computed before document overrides.
 use crate::agent::Declaration;
 use jig_protocol_config::Limits;
 use jig_protocol_worker_wire::Record;
 
-/// Jig's stock with temper's counts (configuration/limits.md, one stock).
+/// Jig's stock with temper's counts.
 #[must_use]
 pub fn stock() -> Limits {
     let mut limits = jig_protocol_config::stock();
@@ -27,17 +27,15 @@ pub struct Sources {
     pub unacknowledged: u32,
 }
 /// Smith's standard agent with init's declarations and endpoints, a 106,464-byte
-/// tool payload and 128,000-token endpoint outputs (derived.md, 3).
+/// tool payload and 128,000-token endpoint outputs.
 pub const STOCK: Sources = Sources { turn: 21_079_018, payload: 106_464, inbox: 82, unacknowledged: 8 };
 /// The stock of the `tool_payload` limit, before taking the agent setting into account.
 pub const TOOL_PAYLOAD_FLOOR: u32 = 63_740;
-/// Fabrig’s own development of 2026-11-16: T + 1,024 bytes of frame margin
-/// (configuration/limits.md, the stock covers fabrig’s development).
+/// Fabrig’s own development of 2026-11-16: T + 1,024 bytes of frame margin.
 pub const OUTPUT_FLOOR: u32 = 18_432_866;
-/// The stock number of goals in flight (configuration/derived.md, 5.4).
+/// The stock number of goals in flight.
 pub const LIVE_GOALS: u32 = 40;
-/// Deployment store envelope (configuration/limit-settings.md, 3), from
-/// draft/config.md, 5.2's plan for 100 live goals.
+/// Deployment store envelope, from the plan for 100 live goals.
 pub const STORE_LIVE_GOALS: u32 = 100;
 impl Sources {
     /// A process takes the larger of its setting and its agent's payload.
@@ -162,7 +160,7 @@ fn count(stock: u32, live_goals: u32) -> Result<u32, jig_protocol_config::Proble
     u32::try_from(scaled).or(Err(failure(b"live_goals", b"scaled count exceeds u32")))
 }
 /// The forge's work-in-flight sources, independent of the engine's vocabulary.
-/// Scaling keeps its stored caps and its landing tie (configuration/derived.md, 5.4).
+/// Scaling keeps its stored caps and its landing tie.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ForgeCounts {
     pub tasks: u32,
@@ -193,7 +191,7 @@ impl ForgeCounts {
         Ok(())
     }
 }
-/// Scale work in flight, keeping the format caps and ties (configuration/derived.md, 5.4).
+/// Scale work in flight, keeping the format caps and ties.
 /// The caller supplies the stock forge; jig's stock stays in jig.
 pub fn scaled(jig: &mut Limits, forge: &mut ForgeCounts, live_goals: u32) -> Result<(), jig_protocol_config::Problem> {
     if live_goals == 0 {
@@ -218,7 +216,7 @@ pub fn scaled(jig: &mut Limits, forge: &mut ForgeCounts, live_goals: u32) -> Res
     forge.scale(live_goals)?;
     Ok(())
 }
-/// Steps 1–3 of configuration/derived.md, 4. Sources have already selected the
+/// The derivation's first three steps. Sources have already selected the
 /// agent, or the engine's stock turn and the setting's payload alone.
 pub fn base(
     live_goals: u32,
@@ -242,7 +240,7 @@ pub fn figures(document: &skein_json::Document) -> (u32, u32) {
     (if goals == 0 { LIVE_GOALS } else { goals }, if payload == 0 { TOOL_PAYLOAD_FLOOR } else { payload })
 }
 /// Standalone document readers take the stock agent when no local one is
-/// supplied, then combine its payload with the limit (configuration/derived.md, 2).
+/// supplied, then combine its payload with the limit.
 #[must_use]
 pub fn process_sources(document: &skein_json::Document, sources: Sources) -> Sources {
     use crate::startup::member;
@@ -421,7 +419,7 @@ pub fn slots(document: &skein_json::Document) -> Option<u32> {
     let at = member(document, *workers.get(0)?, b"slots")?;
     u32::try_from(read::integer(document, at, u64::from(u32::MAX)).ok()?).ok()
 }
-/// A worker's places follow its slots, from the document’s own slot count (derived.md, 5.2).
+/// A worker's places follow its slots, from the document’s own slot count.
 pub fn places(document: &skein_json::Document, application: u32, slots: u32, limits: &mut crate::limits::Shared) {
     if !overridden(document, application, b"checkout.workspaces") {
         limits.checkout.workspaces = slots;

@@ -1,4 +1,4 @@
-//! Way file values, stock defaults and role grants (temper/docs/design/protocol/way-file.md, 2–5, and temper/docs/design/protocol/ways-toml.md, 1, and temper/docs/design/protocol/way-reader.md, 1, and temper/docs/design/protocol/way-file.md, 8 and 10).
+//! Way file values, stock defaults and role grants.
 #![cfg(test)]
 #![expect(
     clippy::disallowed_macros,
@@ -617,7 +617,7 @@ const EXAMPLE_WORDS: &[u8] =
 const EXAMPLE_LINES: &[u8] = b"Ways: hand-it-over, milestone\nMay set: llm\nMay tighten: ci, approvals\n";
 const SIXTEEN_WAYS: &str = "a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p";
 const EIGHT_VALUES: &str = "ci, up_to_date, approvals, llm, producer, questions, priority, deadline";
-const NAME_BYTES: usize = 32; // protocol/temper-dir.md, 4
+const NAME_BYTES: usize = 32;
 const LONG_NAME: &str = "abcdefghijklmnopqrstuvwxyz0123-4";
 
 fn grant(ways: &[&str], set: &[GrantValue], tighten: &[GrantValue]) -> Grant {
@@ -758,7 +758,7 @@ mod fuzzy {
     use skein_lib::Rng;
 
     const SEEDS: u64 = 256;
-    const MAX_WAYS: usize = 16; // protocol/way-reader.md, 1.2
+    const MAX_WAYS: usize = 16;
     const PROSE_BYTES: u64 = 1_024;
     const SUFFIX_BYTES: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789-";
 

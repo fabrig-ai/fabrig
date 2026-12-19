@@ -1,4 +1,4 @@
-//! Written id narrowing jobs (temper/docs/design/protocol/store-versions.md, 1).
+//! Written id narrowing jobs.
 use super::refusal;
 use crate::v25;
 use alloc::{boxed::Box, string::String};

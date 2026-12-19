@@ -1,4 +1,4 @@
-//! Whole charter files and their deployment's bounds (temper/docs/design/protocol/temper-dir.md, 3.3, 8–8.1).
+//! Whole charter files and their deployment's bounds.
 use crate::{FILE_BYTES, judge::Report};
 use alloc::boxed::Box;
 use alloc::string::ToString;

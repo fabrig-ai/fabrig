@@ -98,7 +98,7 @@ fn the_start_keeps_places_and_limits_out_of_the_document() {
 
 #[test]
 fn the_git_link_preserves_the_machine_path() {
-    // configuration/moved.md, 2: machine paths stay out of the deployment document.
+    // Machine paths stay out of the deployment document.
     for (row, binary) in [
         ("quote and backslash", b"/opt/tem\"per\\bin/temper".as_slice()),
         ("control bytes and UTF-8", b"/opt/\n\t\x01/\xc3\xa9/temper".as_slice()),

@@ -1,5 +1,4 @@
-//! Kind 10 combines a member or pushes a proved prefix under the given lease
-//! (temper/docs/design/domain/worker/jobs.md, kind 10).
+//! Kind 10 combines a member or pushes a proved prefix under the given lease.
 use alloc::boxed::Box;
 use skein_lib::{Env, Queue, Time, Token, bytes, len_u64};
 

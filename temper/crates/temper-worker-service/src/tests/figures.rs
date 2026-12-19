@@ -44,7 +44,7 @@ fn figures_apply_named_limits_and_skip_unknown_names_once() {
 }
 #[test]
 fn the_workers_start_takes_the_engines_tail_bound() {
-    // An override distinct from both profiles' output.tail_bytes (domain/worker/output.md, 7).
+    // An override distinct from both profiles' output.tail_bytes.
     const TAIL_BYTES: u32 = 8_192;
     let mut part = fixtures::part(&fixtures::worker_alone_document());
     let figures = record(part.worker.jig.slots, &[("output.tail_bytes", u64::from(TAIL_BYTES))]);
@@ -208,7 +208,7 @@ fn stock_service(figures: &w::Figures) -> crate::worker_alone::Service {
 fn engine_forge_caps_are_neither_waiting_nor_taken() {
     let original = stock_figures();
     let mut worker = stock_service(&original).worker;
-    // Valid moves down from the engine's stock, limit-settings.md, 2.3.
+    // Valid moves down from the engine's stock.
     for (name, value) in [("forge.hook_timeout_max_ms", 1_500), ("forge.live_copies_per_person", 8)] {
         let mut changed = original.clone();
         set_limit(&mut changed, name, value);
@@ -217,7 +217,7 @@ fn engine_forge_caps_are_neither_waiting_nor_taken() {
     }
 }
 
-// figures.md, 9: take at least one accepted move for every worker live row
+// Take at least one accepted move for every worker live row
 // and check both sides of the classification against the published rows.
 #[test]
 fn the_names_tables_and_the_workers_takes_agree() {
@@ -313,7 +313,7 @@ fn a_short_figure_names_the_engine_scalar_and_keeps_the_check() {
 }
 
 /// The engine's stock resolved without document overrides, then composed as
-/// its opening does (configuration/figures.md, 2–3).
+/// its opening does.
 pub(crate) fn stock_figures() -> w::Figures {
     use temper_engine_service_startup::{limits, stock};
     let mut input: serde_json::Value = serde_json::from_slice(&temper_config_shell::init_document(true)).unwrap();

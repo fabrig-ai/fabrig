@@ -1,5 +1,5 @@
-//! The warm job (temper/docs/design/domain/worker/jobs.md, kind 11) and the
-//! hello's bases (temper/docs/design/protocol/channel.md, 2).
+//! The warm job and the
+//! hello's bases.
 use crate::v1::{self, Record};
 use skein_lib::{List, Reader, Writer, bytes::zeroed};
 

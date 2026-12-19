@@ -1,4 +1,4 @@
-//! The agents' environment at the document and figures boundary (configuration/figures.md, 6).
+//! The agents' environment at the document and figures boundary.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

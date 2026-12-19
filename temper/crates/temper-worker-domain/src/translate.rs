@@ -318,7 +318,7 @@ pub(crate) const fn operation(operation: agent::Operation) -> jig_domain_link::O
 /// Why a run failed, as it reports it. A configured bound on the model call
 /// is `Exceeded`, which jig holds at once; a limited or refused account stays
 /// a failure of its own, for the engine to retry the run once the account has
-/// room (`domain/worker/hosted-runs.md`, 1.3; jig's `domain/hosts/hub.md`, 3).
+/// room (jig's `domain/hosts/hub.md`, 3).
 pub(crate) const fn run_failure(failure: &agent::RunFailure) -> host::RunFailure {
     match failure {
         agent::RunFailure::Model(agent::ModelFault::Limited { account, reset }) => {
@@ -352,7 +352,7 @@ pub(crate) const fn run_failure(failure: &agent::RunFailure) -> host::RunFailure
     }
 }
 
-/// Structured call classes, without provider prose (domain/worker/hosted-runs.md, 1.3).
+/// Structured call classes, without provider prose.
 pub(crate) const fn model_failure_kind(failure: &agent::CompletionFailure) -> host::ModelFailureKind {
     match failure {
         agent::CompletionFailure::Unavailable => host::ModelFailureKind::Unavailable,
@@ -373,7 +373,7 @@ pub(crate) const fn model_failure_kind(failure: &agent::CompletionFailure) -> ho
     }
 }
 
-/// The configured call bounds that jig holds instead of retrying (domain/worker/hosted-runs.md, 1.3).
+/// The configured call bounds that jig holds instead of retrying.
 const fn exceeded(which: &agent::Limit) -> Option<host::Bound> {
     match which {
         agent::Limit::Path(cap) => match cap {
@@ -404,8 +404,7 @@ const fn exceeded(which: &agent::Limit) -> Option<host::Bound> {
     }
 }
 
-/// Starts that need a typed hub terminal rather than `Gone`
-/// (temper/docs/design/domain/worker/agent-processes.md, 1).
+/// Starts that need a typed hub terminal rather than `Gone`.
 pub(crate) fn unstarted(owner: Token, end: agent::End) -> Option<host::FromAgent> {
     match end {
         agent::End::Busy => Some(host::FromAgent::StartBusy { owner }),

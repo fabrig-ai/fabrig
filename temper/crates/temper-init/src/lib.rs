@@ -1,4 +1,4 @@
-//! The data files temper init writes (protocol/setup/init.md, 5).
+//! The data files temper init writes.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -12,10 +12,10 @@ mod person;
 #[cfg(test)]
 mod tests;
 
-/// Claude Code is fetched when its program is first needed (protocol/setup/owned.md, 6).
+/// Claude Code is fetched when its program is first needed.
 pub use temper_fetch::claude_code::FETCHED;
 
-/// What the binary finds on the machine, each path absolute (protocol/setup/init.md, 5).
+/// What the binary finds on the machine, each path absolute.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Facts<'a> {
     /// The running temper's own path: the playground's git link target.
@@ -28,7 +28,7 @@ pub struct Facts<'a> {
     pub login: Option<&'a [u8]>,
 }
 
-/// What the bare deployment's data files need (protocol/setup/init.md, 5).
+/// What the bare deployment's data files need.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Bare<'a> {
     pub binary: &'a [u8],
@@ -36,7 +36,7 @@ pub struct Bare<'a> {
     pub claude: Option<&'a [u8]>,
 }
 
-/// The directories init writes into, each absolute (protocol/configuration/directories.md).
+/// The directories init writes into, each absolute.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Directories<'a> {
     pub config: &'a [u8],
@@ -109,7 +109,7 @@ pub enum Reason {
     Bound,
 }
 
-/// The data files of protocol/setup/init.md 5, in its table's order:
+/// The data files, in this order:
 /// `worker.secret`, then `demo/bin/git` (a link). The shell renders the configuration last.
 pub fn files(facts: &Facts<'_>, directories: &Directories<'_>, secret: &[u8; 32]) -> Result<Answer, Refusal> {
     check(facts.binary, facts.git, facts.claude, directories)?;

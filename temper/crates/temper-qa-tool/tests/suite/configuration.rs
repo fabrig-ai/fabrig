@@ -1,4 +1,4 @@
-//! The deployment's strict, home-relative configuration (qa/README.md, 3).
+//! The deployment's strict, home-relative configuration.
 use serde_json::json;
 use std::path::Path;
 use temper_qa_tool::Configuration;

@@ -1,4 +1,4 @@
-//! Agents settings form (temper/docs/design/protocol/configuration/figures.md, 5).
+//! Agents settings form.
 use crate::file::{Decoder, Error, error, field};
 use alloc::boxed::Box;
 use skein_json::writer::Encoder;

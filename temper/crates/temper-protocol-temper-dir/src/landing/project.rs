@@ -1,4 +1,4 @@
-//! Landing figures and defaults (temper/docs/design/protocol/landing-file.md, 4).
+//! Landing figures and defaults.
 use super::{LandingLines, Reader, TOML_INTEGER_MAX};
 use skein_toml::{Entry, Table};
 use temper_engine_domain_forge_vocabulary::settings::{

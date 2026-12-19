@@ -1,4 +1,4 @@
-//! Combining a member onto a prefix (temper/docs/design/domain/landing-prepare.md, 1.2).
+//! Combining a member onto a prefix.
 use crate::{
     CandidateMember,
     git::{Commit, Op, Place},

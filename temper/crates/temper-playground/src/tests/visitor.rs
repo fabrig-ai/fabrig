@@ -1,4 +1,4 @@
-//! The visitor and printed link through skein's slices (temper/docs/design/playground.md, 3–4).
+//! The visitor and printed link through skein's slices.
 use crate::{
     machine::Machine,
     programs::{self, Process},

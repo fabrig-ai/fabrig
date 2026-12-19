@@ -1,4 +1,4 @@
-//! Charter settings in the file's forms (temper/docs/design/client/ctl/tools-acts.md, 1).
+//! Charter settings in the file's forms.
 use crate::{Limits, file, values, view as c};
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
@@ -826,7 +826,7 @@ fn template(bytes: &[u8], limits: &Limits) -> c::Template {
     *value.clone()
 }
 const ROLE_SETTING: &[u8] = br#"{"kind":"template","number":7}"#;
-// Stock template 7 with its weekly cadence (temper/docs/design/domain/agent/standing.md, 2).
+// Stock template 7 with its weekly cadence.
 const ROLE_PREFIX: &[u8] = br#"{"resources":[],"number":7,"name":"standing-role","shown":"standing role","executor":"chosen","contract":{"report":{"words":1024}},"shallower":1,"budget":"given","deadline":"none","tracked":null,"flags":{"conversation":false,"listed":true,"retention":"kept","ended_by":""#;
 const WEEKLY: &[u8] = br#"{"anchor_ms":1796623200000,"period_ms":604800000}"#;
 fn role_file(ending: &[u8], cadence: Option<&[u8]>) -> Box<[u8]> {

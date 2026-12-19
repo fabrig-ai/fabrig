@@ -1,4 +1,4 @@
-//! Links and the deployment's budget ceiling (temper/docs/design/protocol/role-file.md, 3–4).
+//! Links and the deployment's budget ceiling.
 use super::{Faults, RoleFile, read_role_file};
 use crate::{CHARTERS, DeploymentCharters, Name, Reading, WAYS_TOML, judge::Report, read_charter_file, stock_ways};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Role file values and their spec words (temper/docs/design/protocol/role-file.md, 2, 4–6).
+//! Role file values and their spec words.
 use super::{BAD_FORMAT, NEWER, shown};
 use skein_lib::{Duration, Wall};
 use temper_protocol_temper_dir::{RoleLines, read_role_file};

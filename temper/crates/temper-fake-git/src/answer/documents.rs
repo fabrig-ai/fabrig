@@ -1,4 +1,4 @@
-//! Bare-store argv and objects (temper/docs/design/testing/fakes.md, section 3).
+//! Bare-store argv and objects.
 use super::{Answer, count_bytes, failed, fetched, meta, object, push_failed, pushed_ref, text};
 use crate::{
     Transport,

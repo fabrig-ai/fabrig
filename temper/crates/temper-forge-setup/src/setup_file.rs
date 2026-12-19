@@ -1,4 +1,4 @@
-//! A forge's immutable setup file (temper/docs/design/protocol/setup/place.md, 3).
+//! A forge's immutable setup file.
 use crate::{
     check::joined,
     machine::{self, BoxKind, FakeMachine, OwnedMachine},
@@ -92,7 +92,7 @@ impl SetupFile {
 pub fn path(forge: u16, kind: BoxKind) -> Box<[u8]> {
     joined(&[&machine::directory(forge, kind), b"/setup"])
 }
-/// The stock place chosen by routing for the box (protocol/setup/place.md, 2).
+/// The stock place chosen by routing for the box.
 pub fn chosen(
     kind: BoxKind,
     port: u16,

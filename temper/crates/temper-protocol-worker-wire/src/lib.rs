@@ -1,4 +1,4 @@
-//! temper's parts on jig's channel (protocol/channel.md, sections 3 to 6 and 8).
+//! temper's parts on jig's channel.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -19,14 +19,14 @@ use alloc::boxed::Box;
 use skein_lib::Secret;
 use v1::Record;
 
-/// The result limit supplied by the layout when a peer lacks `JobSpec.result` (protocol/wires.md, 8).
+/// The result limit supplied by the layout when a peer lacks `JobSpec.result`.
 pub const DEFAULT_JOB_RESULT_BYTES: u32 = 512;
-/// The result a close job can return (domain/worker/jobs.md, 2).
+/// The result a close job can return.
 pub const CLOSE_RESULT_BYTES: u32 = 8_192;
-/// Finish's whole job envelope and typed answer (temper/docs/design/domain/worker/jobs.md, 1).
+/// Finish's whole job envelope and typed answer.
 pub const FINISH_SPEC_BYTES: u32 = 4_096;
 pub const FINISH_RESULT_BYTES: u32 = 8_192;
-/// Land's whole job envelope and typed answer (temper/docs/design/domain/worker/jobs.md, kind 10).
+/// Land's whole job envelope and typed answer.
 pub const LAND_SPEC_BYTES: u32 = 16_384;
 pub const LAND_RESULT_BYTES: u32 = 8_192;
 pub const LAND_DEADLINE_SECONDS: u64 = 600;
@@ -40,12 +40,12 @@ pub fn decode_land_request(spec: &v1::JobSpec, limits: &v1::Limits) -> Option<v1
     v1::LandRequest::decode(limits, &mut skein_lib::Reader::new(&spec.request)).ok()
 }
 
-/// The write job's whole spec envelope (temper/docs/design/domain/worker/jobs.md, 2).
+/// The write job's whole spec envelope.
 pub const WRITE_SPEC_BYTES: u32 = 131_072;
-/// The trial job's whole spec and typed result (temper/docs/design/domain/worker/jobs.md, 2).
+/// The trial job's whole spec and typed result.
 pub const TRIAL_SPEC_BYTES: u32 = 65_536;
 pub const TRIAL_RESULT_BYTES: u32 = 4_096;
-/// The warm job's whole spec and typed result (temper/docs/design/domain/worker/jobs.md, kind 11).
+/// The warm job's whole spec and typed result.
 pub const WARM_SPEC_BYTES: u32 = 4_096;
 pub const WARM_RESULT_BYTES: u32 = 512;
 
@@ -84,8 +84,7 @@ pub fn trial_result(bytes: &[u8], limits: &v1::Limits) -> Option<v1::TrialResult
     Some(record)
 }
 
-/// Domain bounds shared by both sides of the channel (protocol/channel.md,
-/// section 8).
+/// Domain bounds shared by both sides of the channel.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Bounds {
     pub repositories: u32,
@@ -227,8 +226,7 @@ pub fn largest(limits: &v1::Limits) -> Option<Largest> {
         resource: narrow(v1::Preparation::encoded_bound(limits)?)?,
         grant: narrow(v1::Identity::encoded_bound(limits)?)?,
         // The worker sends at the schema ceilings. The engine must admit that
-        // envelope on jig's channel before applying its own report decode bounds
-        // (protocol/channel.md, 8; domain/forge/reds.md, 5.6).
+        // envelope on jig's channel before applying its own report decode bounds.
         ask: narrow(v1::Ask::encoded_bound(&v1::CEILINGS)?)?,
         answer: narrow(v1::Answer::encoded_bound(limits)?)?,
     })
@@ -288,13 +286,13 @@ pub fn answer(value: &v1::Answer) -> Box<[u8]> {
     value.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
 
-/// Commit lengths admitted by the application (domain/forge/reds.md, 5.4 and 5.6).
+/// Commit lengths admitted by the application.
 #[must_use]
 pub fn red_head(head: &[u8]) -> bool {
     head.len() == 20 || head.len() == 32
 }
 
-/// Encode an identity directly into a secret (protocol/channel.md, section 6).
+/// Encode an identity directly into a secret.
 #[must_use]
 pub fn identity(value: &v1::Identity) -> Secret {
     Secret::new(value.encode(&v1::CEILINGS).expect("identity within ceilings"))
@@ -314,7 +312,7 @@ pub fn decode_write_request(bytes: &[u8]) -> Option<v1::WriteRequest> {
     if reader.is_empty() { Some(request) } else { None }
 }
 
-/// Encode the standalone publication receipt (temper/docs/design/domain/forge/change/written.md, 4).
+/// Encode the standalone publication receipt.
 #[must_use]
 pub fn encode_publish_ways_result(value: &v1::PublishWaysResult) -> Box<[u8]> {
     value.encode(&v1::CEILINGS).expect("fixed publication receipt")
@@ -328,7 +326,7 @@ pub fn decode_publish_ways_result(bytes: &[u8]) -> Option<v1::PublishWaysResult>
     if reader.is_empty() { Some(value) } else { None }
 }
 
-/// Encode a write request as the change's UTF-8 parameter (temper/docs/design/domain/forge/change/written.md, 4.1).
+/// Encode a write request as the change's UTF-8 parameter.
 #[must_use]
 pub fn encode_written_parameter(value: &v1::WriteRequest) -> Box<[u8]> {
     use skein_lib::{
@@ -352,7 +350,7 @@ pub fn decode_written_parameter(text: &[u8]) -> Option<Box<[u8]>> {
     Some(bytes)
 }
 
-/// Check configuration's login and author rules (protocol/channel.md, section 6).
+/// Check configuration's login and author rules.
 #[must_use]
 pub fn valid(identity: &v1::Identity) -> bool {
     for byte in &identity.login {
@@ -381,7 +379,7 @@ pub use application::{application, convert, spoken};
 #[cfg(test)]
 mod tests;
 
-/// This crate's spoken family and layout (temper/docs/design/protocol/wires.md, 3.1).
+/// This crate's spoken family and layout.
 pub mod wire {
     /// The family named by the current schema's header.
     pub const FAMILY: &str = "temper-worker-wire";

@@ -1,5 +1,4 @@
-//! Expand stock chat, goal, change, review, repair and status turns
-//! (temper/docs/design/protocol/setup/playground.md, 4–5).
+//! Expand stock chat, goal, change, review, repair and status turns.
 use super::source::{
     self, Build, Chat, File, Fix, Goal, Patch, Piece, Question, ReviewFix, Route, Shape, Source, Text,
 };

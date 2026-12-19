@@ -1,4 +1,4 @@
-//! The calm composition's startup and replay (temper/docs/design/playground.md, 4).
+//! The calm composition's startup and replay.
 use crate::{
     documents, fakes,
     programs::Process,

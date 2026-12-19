@@ -1,4 +1,4 @@
-//! Stock admission and measured construction (temper/docs/design/domain/agent/tools.md).
+//! Stock admission and measured construction.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_macros,

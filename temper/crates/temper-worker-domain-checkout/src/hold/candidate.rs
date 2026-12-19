@@ -1,4 +1,4 @@
-//! A round's ordered stack, committed before delivery (temper/docs/design/domain/worker/jobs.md).
+//! A round's ordered stack, committed before delivery.
 use super::{Holding, Next, PrepareStep, Tips, borrowed, failure, nth, place, pre_merge, tips_mut};
 use crate::{
     Candidate, CandidateMember, CandidateSpec, Combination, HookBudget, HookKind, Left, MemberConflict, Repository,

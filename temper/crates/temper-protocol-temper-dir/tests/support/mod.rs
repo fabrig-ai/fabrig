@@ -13,7 +13,6 @@ pub const CHARTERS: &str = ".temper/charters";
 pub const HOOKS: &str = ".temper/hooks";
 pub const CONFIG: &str = ".temper/hooks/config.toml";
 pub const PAIR: &str = ".temper/ways/pair.toml";
-// temper/docs/design/protocol/temper-dir.md, sections 3 and 8.
 pub const FILE_BYTES: u32 = 65_536;
 pub const HOOK_BYTES: u32 = 4_096;
 pub const MAX_FILES: usize = 64;

@@ -1,5 +1,4 @@
-//! Real init bytes through startup parsing and the root's project/adoption decisions
-//! (`temper/docs/design/protocol/configuration/stock.md`).
+//! Real init bytes through startup parsing and the root's project/adoption decisions.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

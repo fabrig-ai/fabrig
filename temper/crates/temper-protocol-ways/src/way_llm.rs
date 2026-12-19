@@ -1,4 +1,4 @@
-//! Named models in an executor and in work texts (temper/docs/design/protocol/way-file.md, 3.1, and temper/docs/design/protocol/way-reader.md, 1.1).
+//! Named models in an executor and in work texts.
 use crate::way_names::Place;
 use crate::way_record::Text;
 use crate::way_toml::{File, line, repeated, unknown};

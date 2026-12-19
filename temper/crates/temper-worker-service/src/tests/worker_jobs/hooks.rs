@@ -1,4 +1,4 @@
-//! The checkout decides whether a job can run its hook (temper/docs/design/protocol/hooks.md, 4.3).
+//! The checkout decides whether a job can run its hook.
 #[path = "warm.rs"]
 mod warm;
 use super::{CHILD, DEADLINE, JOB, STDERR, Worker, demand, eof, event, fixtures, released};
@@ -93,7 +93,6 @@ fn steps(worker: &mut Worker, rows: impl IntoIterator<Item = Step>) {
     }
 }
 
-/// temper/docs/design/protocol/hooks.md, 2.2 and 4.3.
 #[test]
 fn a_merge_hook_runs_after_its_executable_is_checked() {
     let mut stand = fixtures::started_worker();
@@ -119,7 +118,7 @@ fn a_merge_hook_runs_after_its_executable_is_checked() {
     );
 }
 
-/// temper/docs/design/protocol/hooks.md, 2.2: a link names exactly one sibling.
+/// A link names exactly one sibling.
 #[test]
 fn a_close_hook_can_link_to_an_executable_sibling() {
     let mut stand = fixtures::started_worker();
@@ -150,7 +149,7 @@ fn refused(worker: &mut Worker, exit: Exit, tail: &[u8]) {
     assert!(worker.jobs.empty(), "the check released its owner");
 }
 
-/// temper/docs/design/protocol/hooks.md, 2.2 and 4.3: a bad entry fails, never a fallback or no hook.
+/// A bad entry fails, never a fallback or no hook.
 #[test]
 fn an_invalid_hook_fails_and_spawns_nothing() {
     for (inspection, why) in [
@@ -183,7 +182,7 @@ fn an_invalid_hook_fails_and_spawns_nothing() {
     }
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: cancellation waits for the check's io, and there is no late spawn.
+/// Cancellation waits for the check's io, and there is no late spawn.
 #[test]
 fn a_cancelled_hook_check_closes_a_late_open() {
     let mut stand = fixtures::started_worker();
@@ -200,7 +199,7 @@ fn a_cancelled_hook_check_closes_a_late_open() {
     refused(worker, Exit::Signal, b"");
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: a check completing at the deadline must not start the command.
+/// A check completing at the deadline must not start the command.
 #[test]
 fn a_hook_checked_at_its_deadline_does_not_spawn() {
     let mut stand = fixtures::started_worker();
@@ -214,7 +213,7 @@ fn a_hook_checked_at_its_deadline_does_not_spawn() {
 
 const MOMENTS: [(&[u8], &[u8]); 2] = [(MERGE, b"merge"), (CLOSE, b"close")];
 
-/// temper/docs/design/protocol/hooks.md, 4.3: an absent moment runs nothing.
+/// An absent moment runs nothing.
 #[test]
 fn discovery_leaves_an_absent_moment_alone() {
     for (program, moment) in MOMENTS {
@@ -228,7 +227,7 @@ fn discovery_leaves_an_absent_moment_alone() {
 
 const NO_DIRECTORY: [Error; 3] = [Error::NotFound, Error::NotADirectory, Error::TooManyLinks];
 
-/// temper/docs/design/protocol/hooks.md, 4.3: a missing directory, file or link gives no hook.
+/// A missing directory, file or link gives no hook.
 #[test]
 fn a_checkout_without_a_hooks_directory_answers_none() {
     for (program, moment) in MOMENTS {
@@ -242,7 +241,7 @@ fn a_checkout_without_a_hooks_directory_answers_none() {
     }
 }
 
-/// temper/docs/design/protocol/hooks.md, 4.3: a found hook left in conflict does not run.
+/// A found hook left in conflict does not run.
 #[test]
 fn discovery_refuses_the_moment_left_in_conflict() {
     let mut stand = fixtures::started_worker();
@@ -307,7 +306,7 @@ const HALF_HOUR: &[u8] = b"[close]\ntimeout_seconds = 1800\n";
 const TWO_HOURS: &[u8] = b"[close]\ntimeout_seconds = 7200\n";
 const CUT_WORDS: &[u8] = b"hook `.temper/hooks/close`: asks 7200 s, past the project's ceiling: runs at 3600 s";
 
-/// temper/docs/design/protocol/hooks.md, 2.3: the checkout's time, ceiling, silent default and older spec.
+/// The checkout's time, ceiling, silent default and older spec.
 #[test]
 fn close_hook_time_uses_the_checkout_file_and_the_project_ceiling() {
     for (file, discover, ceiling, now, until) in [
@@ -328,7 +327,7 @@ fn close_hook_time_uses_the_checkout_file_and_the_project_ceiling() {
     }
 }
 
-/// temper/docs/design/protocol/hooks.md, 2.3: a fault in the config file breaks the checked hook.
+/// A fault in the config file breaks the checked hook.
 #[test]
 fn a_faulty_hook_time_file_is_a_command_failure_before_spawn() {
     const ZERO: &[u8] = b"[close]\ntimeout_seconds = 0\n";
@@ -339,7 +338,7 @@ fn a_faulty_hook_time_file_is_a_command_failure_before_spawn() {
     refused(worker, Exit::NotRun, b".temper/hooks/config.toml:2: a value of 0");
 }
 
-/// temper/docs/design/protocol/hooks.md, 2.3: the optional config is a bounded regular file.
+/// The optional config is a bounded regular file.
 #[test]
 fn an_invalid_config_entry_never_spawns_the_hook() {
     for (inspection, why) in [
@@ -389,7 +388,7 @@ fn kill_group(worker: &mut Worker, until: Time) {
     );
 }
 
-/// temper/docs/design/protocol/hooks.md, 2.3: the hook's clock kills its group and reports a command failure.
+/// The hook's clock kills its group and reports a command failure.
 #[test]
 fn a_hook_over_its_time_kills_its_group_and_keeps_stderr() {
     let mut stand = fixtures::started_worker();
@@ -423,7 +422,7 @@ fn a_hook_over_its_time_kills_its_group_and_keeps_stderr() {
     released(worker, owner);
 }
 
-/// temper/docs/design/protocol/hooks.md, 2.3: an earlier job deadline still wins.
+/// An earlier job deadline still wins.
 #[test]
 fn an_earlier_job_deadline_kills_even_a_timed_hook() {
     let mut stand = fixtures::started_worker();
@@ -437,7 +436,7 @@ fn an_earlier_job_deadline_kills_even_a_timed_hook() {
     released(worker, owner);
 }
 
-/// temper/docs/design/protocol/hooks.md, 2.3: a value above the ceiling gets the ceiling, and a cut line.
+/// A value above the ceiling gets the ceiling, and a cut line.
 #[test]
 fn an_explicit_hook_time_above_the_ceiling_reports_the_cut() {
     let mut stand = fixtures::started_worker();

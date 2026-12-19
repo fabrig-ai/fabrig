@@ -1,4 +1,4 @@
-//! A deployment starts without a repository (testing/qa/setups.md, 5).
+//! A deployment starts without a repository.
 use super::{forge, forge_document};
 use serde_json::{Value, json};
 use skein_fake_forge_domain as domain;

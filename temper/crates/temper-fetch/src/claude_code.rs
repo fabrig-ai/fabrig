@@ -1,4 +1,4 @@
-//! Claude Code's pinned native builds (protocol/setup/owned.md, 6).
+//! Claude Code's pinned native builds.
 use crate::{
     Origin,
     fetch::{Failure, Named, Pin},
@@ -108,7 +108,7 @@ pub fn pin(cache: &[u8], origin: Origin, build: &Build) -> Pin {
     }
 }
 
-/// Claude Code is fetched when its program is first needed (protocol/setup/owned.md, 6).
+/// Claude Code is fetched when its program is first needed.
 pub const FETCHED: &[u8] = b"fetched";
 
 #[cfg(test)]

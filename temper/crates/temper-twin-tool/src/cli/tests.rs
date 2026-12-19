@@ -1,4 +1,4 @@
-//! The twin's front, parsing and effect boundary (temper/docs/design/testing/tools.md, 6).
+//! The twin's front, parsing and effect boundary.
 use super::{TABLE, TWIN, line, run};
 use crate::Refusal;
 use skein_scratch::Scratch;

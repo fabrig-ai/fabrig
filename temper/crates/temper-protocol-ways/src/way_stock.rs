@@ -1,4 +1,4 @@
-//! The stock way and defaults texts (temper/docs/design/protocol/ways-toml.md, 1, and temper/docs/design/protocol/way-file.md, 8).
+//! The stock way and defaults texts.
 use crate::way_recipe::chat;
 use crate::way_toml::File;
 use crate::{Defaults, Recipe, StockWay, WaysToml, read_ways_toml};

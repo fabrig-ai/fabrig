@@ -1,2 +1,2 @@
-//! Forgejo's fetch host (protocol/setup/owned.md, 6).
+//! Forgejo's fetch host.
 pub use temper_fetch_shell::fetch::{Failed, run, run_with};

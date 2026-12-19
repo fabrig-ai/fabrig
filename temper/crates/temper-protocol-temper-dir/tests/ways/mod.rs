@@ -96,7 +96,7 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
         assert_eq!(built_repair.words.as_ref(), b"routine repairs after landing");
         assert_eq!(frozen_repair.words.as_ref(), b"a repair goal for a routine red after landing");
         built_repair.words.clone_from(&frozen_repair.words);
-        // The stock's two must-ask items came after format 1 (temper/docs/design/domain/forge/attention.md, 6).
+        // The stock's two must-ask items came after format 1.
         let reaches = built.reaches.as_mut().expect("stock reaches");
         assert_eq!(reaches.items.len(), 10);
         assert_eq!(reaches.items[8].words.as_ref(), b"a product choice: what a person sees, reads or can do");

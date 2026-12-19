@@ -1,6 +1,4 @@
-//! The browser tier's static host (temper/docs/design/client/web/testing.md, 3;
-//! temper/docs/design/playground.md, 7), with its table and front
-//! (temper/docs/design/testing/tools.md, 3 and 4).
+//! The browser tier's static host, with its table and front.
 use skein_shell::{Argument, Command, Front, Reach, Set, Table};
 use std::{
     collections::BTreeMap,
@@ -24,7 +22,7 @@ const SERVE: Command = Command {
     notes: "",
 };
 
-/// The static host's command line (temper/docs/design/testing/tools.md, 4).
+/// The static host's command line.
 pub const TABLE: Table = Table {
     binary: "temper-playground-serve",
     line: "the browser tier's static host for the playground's bundle.",
@@ -33,7 +31,7 @@ pub const TABLE: Table = Table {
     commands: &[SERVE],
     settings: &[],
     variables: &[],
-    more: "Read temper/docs/design/playground.md, section 7.",
+    more: "Read temper/docs/design/protocol/setup/playground/README.md.",
 };
 
 const HEAD_BYTES: usize = 8192;

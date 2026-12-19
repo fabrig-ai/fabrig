@@ -1,4 +1,4 @@
-//! Cache effects for the pinned fetch (temper/docs/design/testing/shells.md, 3.4).
+//! Cache effects for the pinned fetch.
 use super::{CHUNK, Event, Failed, Origin, Request, file_error, path};
 use crate::zstd::{Magic, UnpackError, decode_zstd};
 use skein_lib::sha256::Sha256;

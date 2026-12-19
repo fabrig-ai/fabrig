@@ -1,4 +1,4 @@
-//! The worker's own vocabulary (temper/docs/design/protocol/services.md, 5).
+//! The worker's own vocabulary.
 use alloc::boxed::Box;
 use jig_protocol_config::Problems;
 
@@ -14,7 +14,7 @@ pub enum Stop {
 }
 #[derive(PartialEq, Eq, Debug)]
 pub enum Note {
-    /// The startup copy probe's result (protocol/git-bases.md, 4).
+    /// The startup copy probe's result.
     CopiesByClone,
     CopiesByBytes {
         why: Box<[u8]>,
@@ -37,7 +37,7 @@ pub enum Note {
         attempt: u64,
         why: Box<[u8]>,
     },
-    /// An attempt could not build its own reach (domain/worker/reach.md, 8–9).
+    /// An attempt could not build its own reach.
     FencePlanFailed {
         run: u64,
         attempt: u64,
@@ -49,13 +49,13 @@ pub enum Note {
         path: Option<Box<[u8]>>,
         why: skein_io::kernel::Unenforced,
     },
-    /// A run agent's spawn mode (domain/worker/reach.md, 9).
+    /// A run agent's spawn mode.
     AgentReach {
         run: u64,
         attempt: u64,
         reach: SpawnReach,
     },
-    /// Each fetch, counts fetch and check out the checkout asks (domain/worker/hosted-runs.md, 1.3).
+    /// Each fetch, counts fetch and check out the checkout asks.
     Git {
         run: u64,
         attempt: u64,
@@ -63,14 +63,14 @@ pub enum Note {
         repository: Box<[u8]>,
         what: temper_worker_domain::Git,
     },
-    /// A base update's operator line (domain/worker/bases.md, 6).
+    /// A base update's operator line.
     Warm(Box<temper_worker_domain::warm::Note>),
-    /// A link pause's operator line (domain/worker/README.md, 2).
+    /// A link pause's operator line.
     Paused {
         state: jig_domain_link::PauseState,
         drain: skein_lib::Duration,
     },
-    /// The three parts of a figures change (configuration/figures.md, 3.2).
+    /// The three parts of a figures change.
     FiguresTaken {
         figures: Box<[jig_protocol_worker_wire::Limit]>,
     },
@@ -84,7 +84,7 @@ pub enum Note {
         run: u64,
         attempt: u64,
     },
-    /// The longer of the word and this worker's grace (protocol/wires.md, 4).
+    /// The longer of the word and this worker's grace.
     Restarting {
         keep: skein_lib::Duration,
     },
@@ -100,32 +100,32 @@ pub enum Note {
         run: u64,
         attempt: u64,
     },
-    /// An agent fault, when reported, once per attempt (domain/worker/hosted-runs.md, 1.3).
+    /// An agent fault, when reported, once per attempt.
     AgentStopped {
         run: u64,
         attempt: u64,
         failure: jig_domain_host::AgentFailure,
         no_progress_ms: Option<u64>,
     },
-    /// A failed preparation, once when its answer first goes up (domain/worker/checkouts-prepare.md, 12.3).
+    /// A failed preparation, once when its answer first goes up.
     Unprepared {
         run: u64,
         attempt: u64,
         failure: jig_domain_host::Failure,
         detail: Box<[u8]>,
     },
-    /// A repository's copy from its base failed and it was cloned instead (domain/worker/checkouts-prepare.md, 1.1).
+    /// A repository's copy from its base failed and it was cloned instead.
     CopyFailed {
         run: u64,
         attempt: u64,
         detail: Box<[u8]>,
     },
-    /// Scratch setup or disposal failed (domain/worker/reach.md, 5).
+    /// Scratch setup or disposal failed.
     Scratch {
         path: Box<[u8]>,
         error: skein_io::kernel::Error,
     },
-    /// An entry the git sweep could not remove (protocol/git-sweep.md, 3).
+    /// An entry the git sweep could not remove.
     Unswept {
         path: Box<[u8]>,
         error: skein_io::kernel::Error,

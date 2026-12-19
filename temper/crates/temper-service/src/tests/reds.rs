@@ -1,4 +1,4 @@
-//! Both peers admit the worker's ask envelope; answers take each side's bounds (protocol/channel.md, 8).
+//! Both peers admit the worker's ask envelope; answers take each side's bounds.
 use super::fixtures;
 use temper_protocol_worker_wire as payload;
 

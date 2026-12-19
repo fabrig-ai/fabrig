@@ -1,4 +1,4 @@
-//! Scripted invocations for temper/docs/design/protocol/git-bases.md, sections 1–4.
+//! Scripted invocations for the bases' git operations.
 use super::fixtures;
 use crate::{
     Settings, contents,

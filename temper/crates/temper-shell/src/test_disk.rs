@@ -1,4 +1,4 @@
-//! Startup file facts from skein's fake machine (temper/docs/design/testing/shells.md, 3.11–3.12).
+//! Startup file facts from skein's fake machine.
 use crate::directories::{PrivateDirectories, errno};
 use skein_fake_machine::{How, Is, Item, Machine, Opened, Refusal};
 use skein_io::kernel::{Kind, Stat};

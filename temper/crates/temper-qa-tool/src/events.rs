@@ -1,4 +1,4 @@
-//! Coalesced socket and process wakes (temper/docs/design/testing/qa/README.md, 4).
+//! Coalesced socket and process wakes.
 use crate::{Refusal, faces::FilesFace, refused};
 use std::{
     path::Path,

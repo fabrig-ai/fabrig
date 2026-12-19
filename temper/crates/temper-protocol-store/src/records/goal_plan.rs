@@ -1,4 +1,4 @@
-//! The goal's bounded snapshot (temper/docs/design/protocol/store.md, 2).
+//! The goal's bounded snapshot.
 use super::{FITS, Undecodable, w};
 use skein_codec::{Record, piece};
 use skein_lib::{List, Reader, Writer, len_u64};

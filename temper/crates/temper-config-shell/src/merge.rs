@@ -1,7 +1,7 @@
-//! The merge command contract (temper/docs/design/protocol/documentation.md, 8).
+//! The merge command contract.
 use std::fmt::Write;
 
-/// The merge command's contract (temper/docs/design/protocol/tooling.md, 4.1).
+/// The merge command's contract.
 pub(super) fn command(out: &mut String) {
     out.push_str("\n## The merge command\n\nThe command is the repository's `.temper/hooks/merge`. It settles the conflicts its project's rules know, with no model, before an agent is asked. temper takes it from the merge in progress. A hook left in conflict or invalid fails the job. Without the hook, temper delivers a clean merge or sends a conflict straight to resolution.\n\n- **What it is given:** its arguments, `merge` and the path of `request.json`, which holds `{\"version\":1,\"head\":\"HEAD\",\"base\":\"BASE\"}`: the head merged into, and the commit merged in. Its environment is `PATH` (`");
     out.push_str(std::str::from_utf8(temper_service_core::limits::TOOLING_PATH).expect("tooling PATH is UTF-8"));

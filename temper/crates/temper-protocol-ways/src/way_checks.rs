@@ -1,4 +1,4 @@
-//! Agreement of recipes, guardrails and charter links (temper/docs/design/protocol/way-file.md, 3.2–3.3 and 9).
+//! Agreement of recipes, guardrails and charter links.
 use crate::way_toml::{File, member};
 use crate::{ContractKind, Executor, ExitKind, Holding, Into, Producer, Recipe, Way, exit_kind};
 use skein_lib::{Set, bytes};

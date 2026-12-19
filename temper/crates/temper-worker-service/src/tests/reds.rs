@@ -1,4 +1,4 @@
-//! Typed reads are ready for the worker's check-start caller (domain/forge/reds.md, 5.4).
+//! Typed reads are ready for the worker's check-start caller.
 use crate::worker::translate;
 use skein_lib::Writer;
 use temper_protocol_worker_wire::v1;

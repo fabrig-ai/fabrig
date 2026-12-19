@@ -1,4 +1,4 @@
-//! A live run's twin (testing/fakes.md, 1), read after a clean stop.
+//! A live run's twin, read after a clean stop.
 mod cli;
 mod document;
 mod frames;

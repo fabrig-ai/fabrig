@@ -1,4 +1,4 @@
-//! protocol/git.md, section 9: the program, its version, and none at all.
+//! The program, its version, and none at all.
 use super::fixtures::{self, Started};
 use crate::{Component, Event, Request};
 use alloc::boxed::Box;

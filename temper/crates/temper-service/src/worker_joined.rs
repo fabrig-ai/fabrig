@@ -1,4 +1,4 @@
-//! The worker seam in the composition (temper/docs/design/protocol/services.md, 6).
+//! The worker seam in the composition.
 use alloc::boxed::Box;
 impl crate::Service {
     #[must_use]

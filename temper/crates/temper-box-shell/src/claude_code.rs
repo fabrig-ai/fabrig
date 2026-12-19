@@ -1,4 +1,4 @@
-//! Claude Code's launcher (protocol/setup/owned.md, 6).
+//! Claude Code's launcher.
 use std::ffi::OsStr;
 pub use temper_launcher::is_launcher;
 use temper_shell::directories::EnvironmentEntry;

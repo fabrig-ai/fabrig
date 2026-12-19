@@ -1,7 +1,7 @@
-//! Shared variables read by temper (temper/docs/design/cli/README.md, 8).
+//! Shared variables read by temper.
 use skein_shell::{Set, Variable, Way};
 
-/// The compile-time commit variable (temper/docs/design/cli/README.md, 8).
+/// The compile-time commit variable.
 pub const INTERNAL_COMMIT: Variable = Variable {
     name: "TEMPER_INTERNAL_COMMIT",
     set: Set::Internal,

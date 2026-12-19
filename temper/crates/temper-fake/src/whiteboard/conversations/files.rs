@@ -1,4 +1,4 @@
-//! File reads against the commits returned by the forge's laying (playground-laying.md, 3.4).
+//! File reads against the commits returned by the forge's laying.
 use super::{change_files, piece, requested};
 use crate::forge::Repository;
 use alloc::boxed::Box;

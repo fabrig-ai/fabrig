@@ -1,5 +1,4 @@
-//! The destination read and lease for a push the engine must admit
-//! (temper/docs/design/domain/worker/checkouts-push.md, 1).
+//! The destination read and lease for a push the engine must admit.
 use super::{
     Asked, Hold, Holding, Push, PushStep, State, To, borrowed, branch_of, candidate, claims, design, nth, place, tips,
 };

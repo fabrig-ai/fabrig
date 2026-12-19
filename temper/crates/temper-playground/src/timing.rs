@@ -1,4 +1,4 @@
-//! Native observation of the composition's laying (temper/docs/design/playground.md, 9).
+//! Native observation of the composition's laying.
 use skein_fake_forge_domain::{Config, Domain};
 use skein_lib::{Env, Time};
 use std::cell::Cell;

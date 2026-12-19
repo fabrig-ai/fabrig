@@ -1,4 +1,4 @@
-//! A world's inputs and calm start (temper/docs/design/playground.md, 4).
+//! A world's inputs and calm start.
 use crate::{
     documents, fakes,
     machine::{self, Machine},
@@ -43,8 +43,7 @@ pub enum Links {
 }
 
 /// Lay a story's fake disk before its first start: the machine's
-/// files, then every handover its deployment names
-/// (temper/docs/design/playground.md, 4).
+/// files, then every handover its deployment names.
 pub fn prepare(disk: &mut skein_fake_machine::Machine, deployment: &documents::Configuration, seed: u64) {
     prepare_disk(disk, deployment, seed, true);
 }

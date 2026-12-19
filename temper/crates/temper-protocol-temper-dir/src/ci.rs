@@ -1,4 +1,4 @@
-//! Format 1 of `.temper/ci.toml` (temper/docs/design/protocol/ci-file.md, 2–4 and 6).
+//! Format 1 of `.temper/ci.toml`.
 use crate::{FILE_BYTES, Fault};
 use alloc::boxed::Box;
 use skein_lib::{List, Map, bytes};

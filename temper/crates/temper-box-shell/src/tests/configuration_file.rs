@@ -1,4 +1,4 @@
-//! The box reads its own configuration at each command boundary (configuration/file.md, 6).
+//! The box reads its own configuration at each command boundary.
 use std::{
     ffi::OsStr,
     fs,

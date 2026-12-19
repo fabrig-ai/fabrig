@@ -1,4 +1,4 @@
-//! CI's workflow and branch evidence (temper/docs/design/protocol/ci-file.md, 5).
+//! CI's workflow and branch evidence.
 use crate::judge::Report;
 use crate::{CI_TOML, CiBranch, CiFile};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Read a move through every parent, then attribute builds (qa/landings.md, 2–5).
+//! Read a move through every parent, then attribute builds.
 use crate::{
     Git, Landing, Ledger, Refusal,
     faces::{GitFace, trailers},
@@ -41,7 +41,7 @@ fn decimal(value: &str) -> bool {
     !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit())
 }
 
-/// The first parent holding the preceding ledger landing (qa/landings.md, 4).
+/// The first parent holding the preceding ledger landing.
 pub(crate) fn landing_base(git: &mut impl GitFace, ledger: &Ledger, landing: &Landing) -> Result<String, Refusal> {
     let parents = git.parents(&landing.commit)?;
     let first = parents.first().ok_or_else(|| crate::refused("landing has no parent"))?;

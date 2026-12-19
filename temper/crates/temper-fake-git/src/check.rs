@@ -1,4 +1,4 @@
-//! Admission of only protocol/git.md's builder vectors and whole environments.
+//! Admission of only the git builder's vectors and whole environments.
 use crate::answer::explicit_path;
 use skein_io::kernel::Spawn;
 use skein_lib::{Secret, base64};

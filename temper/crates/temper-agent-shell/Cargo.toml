@@ -1,6 +1,6 @@
 [package]
 name = "temper-agent-shell"
-description = "The deployment's agent: smith's agent modes and Claude Code's launcher (protocol/binaries.md, 3)"
+description = "The deployment's agent: smith's agent modes and Claude Code's launcher"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

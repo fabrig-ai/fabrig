@@ -1,4 +1,4 @@
-//! The run's disposable git view (temper/docs/design/protocol/git-operations.md, 1.13).
+//! The run's disposable git view.
 use super::{Action, Directories, bases, count, fd, mkdir, open};
 use crate::{
     Limits, Settings,

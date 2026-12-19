@@ -1,4 +1,4 @@
-//! Setups restored and recipes proven by the place's own build (qa/places.md, 2, 4, 6–8).
+//! Setups restored and recipes proven by the place's own build.
 mod files;
 use crate::faces::{
     ArchiveFace, DirectoryMode, DriveFace, FilesFace, LockMode, Processes, RecipeWalk, ResolveMode, WalkOutput,

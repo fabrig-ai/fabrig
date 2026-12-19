@@ -1,4 +1,4 @@
-//! Named-file facts for the fake's outputs and images (temper/docs/design/testing/box/README.md, 3.9–3.10).
+//! Named-file facts for the fake's outputs and images.
 use skein_io::kernel::{Kind, Stat};
 use std::{
     fs::{self, File, OpenOptions},

@@ -1,4 +1,4 @@
-//! Plain chat directories below a held workspace (temper/docs/design/domain/copies/files.md, 2).
+//! Plain chat directories below a held workspace.
 use alloc::boxed::Box;
 use skein_io::kernel::{self, Complete, Error, Fd, Kind, LONGEST_NAME, Op, OpenHow};
 use skein_lib::{Decimal, List, Writer, bytes, usize_of};

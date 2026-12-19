@@ -1,4 +1,4 @@
-//! The shared engine/TUI path and private link (client/tui/directory.md, 1).
+//! The shared engine/TUI path and private link.
 use super::{MOST, Publication, forget_with, keep_with, read_with};
 use crate::{
     directories::{PrivateDirectories, make_private_with},

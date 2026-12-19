@@ -1,4 +1,4 @@
-//! Triage, wake and read-only commands over the runner's home (temper/docs/design/testing/qa/README.md, 6).
+//! Triage, wake and read-only commands over the runner's home.
 use super::{put, run, success};
 use std::io::Read;
 use temper_qa_tool::{

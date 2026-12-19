@@ -1,8 +1,7 @@
 //! A delivery's commit fields and smith's delivery terminals (jig's
 //! `domain/hosts/README.md`, sections 6 and 7). The fields arrive typed; this keeps
 //! temper's policy over them, and translates a push's landings into smith's
-//! terminal, push receipts in words (`temper/docs/design/domain/agent/README.md`,
-//! section 5) and operator tails as data.
+//! terminal, push receipts in words and operator tails as data.
 
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer, bytes};
@@ -10,7 +9,6 @@ use smith_host_domain as smith;
 
 use crate::{checkout, wire};
 
-// temper/docs/design/client/forge/repositories.md, 4.
 const WORKFLOWS_REFUSAL: &[u8] = b"GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permission. Grant it on the App's page on GitHub, or leave the workflow change out.";
 
 #[derive(Debug)]

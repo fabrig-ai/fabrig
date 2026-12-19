@@ -1,4 +1,4 @@
-//! A triage case file (qa/triage.md, 4; qa/ledger.md, 4.3 and 5).
+//! A triage case file.
 use crate::{Refusal, Session, document, refused};
 use serde_json::Value;
 

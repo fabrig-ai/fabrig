@@ -24,7 +24,7 @@ mod scripts;
 mod stretches;
 mod take;
 
-// protocol/setup/playground.md, 4 and 9: cue groups and inclusive pace range.
+// Cue groups and inclusive pace range.
 const SCRIPT_BOUND: usize = 40;
 const PACE_MAX_MS: u64 = 60_000;
 
@@ -504,7 +504,7 @@ fn forge_document_checks() {
 }
 #[test]
 fn a_forge_seed_tree_bounds_file_count_and_content() {
-    // The standalone profile (playground.md, 9).
+    // The standalone profile.
     const FILES: u32 = 64;
     const FILE_BYTES: usize = 32_768;
     for (count, file_bytes, expected) in [

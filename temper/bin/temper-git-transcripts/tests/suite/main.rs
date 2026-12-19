@@ -20,7 +20,7 @@ fn help(text: &str) -> bool {
         && !text.contains("--git")
         && text.contains("-h, --help")
         && text.contains("--version")
-        && text.ends_with("Read temper/docs/design/protocol/git.md, section 9.\n")
+        && text.ends_with("Read temper/docs/design/protocol/git/README.md.\n")
 }
 
 type Check = fn(&str) -> bool;

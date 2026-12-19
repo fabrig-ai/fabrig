@@ -1,4 +1,4 @@
-//! A delivery preserves the checkout's ancestry (temper/docs/design/protocol/git-operations.md, 1.7).
+//! A delivery preserves the checkout's ancestry.
 use crate::{
     invocation::{self, Command},
     sequence::{self, Next},

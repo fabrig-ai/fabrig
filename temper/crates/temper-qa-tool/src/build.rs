@@ -1,4 +1,4 @@
-//! Publishing staged builds (temper/docs/design/testing/qa/builds.md, 3 and 4).
+//! Publishing staged builds.
 use crate::{
     Home, Refusal,
     cli::Environment,

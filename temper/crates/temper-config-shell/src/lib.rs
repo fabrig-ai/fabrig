@@ -1,4 +1,4 @@
-//! The file's vocabulary and reader (temper/docs/design/protocol/configuration/file.md, 2–7).
+//! The file's vocabulary and reader.
 mod document;
 mod formats;
 mod machine;
@@ -148,7 +148,7 @@ pub struct Read {
 }
 
 /// A deterministic standalone start for shared test harnesses. The file goes
-/// through the same renderer and reader as init's output (file.md, 4 and 7).
+/// through the same renderer and reader as init's output.
 #[must_use]
 pub fn init_document(provider_key: bool) -> Box<[u8]> {
     let file = File {

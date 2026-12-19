@@ -1,4 +1,4 @@
-//! Rendered references are the table byte for byte (testing/tools.md, 4.4).
+//! Rendered references are the table byte for byte.
 use temper_qa_tool::TABLE;
 #[test]
 fn the_reference_documents_match_the_table() {

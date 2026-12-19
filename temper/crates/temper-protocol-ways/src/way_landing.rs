@@ -1,4 +1,4 @@
-//! Landing values shared by recipes, defaults and work texts (temper/docs/design/protocol/way-file.md, 4, and temper/docs/design/protocol/ways-toml.md, 1, and temper/docs/design/protocol/way-reader.md, 1).
+//! Landing values shared by recipes, defaults and work texts.
 use crate::way_names::Place;
 use crate::way_toml::{File, line, member};
 use crate::{Approval, CatchUp, Combine, Freshness, Into, Landing, Questions};

@@ -1,5 +1,5 @@
 #![expect(clippy::disallowed_methods, reason = "ordinary fixture code edits typed settings and JSON documents")]
-//! A world's document and its typed start limits (configuration/limit-settings.md, 8).
+//! A world's document and its typed start limits.
 use crate::{limits, startup};
 use jig_protocol_config as config;
 use serde_json::Value;

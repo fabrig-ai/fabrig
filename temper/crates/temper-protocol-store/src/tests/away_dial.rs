@@ -1,4 +1,4 @@
-//! The Away layouts are rewritten in place (temper/docs/design/protocol/store-versions.md, 1).
+//! The Away layouts are rewritten in place.
 use super::{
     dev_layouts::DEV,
     fixtures::{self, layouts},

@@ -1,4 +1,4 @@
-//! Lay Whiteboard on the host's fake forge (temper/docs/design/protocol/setup/playground-laying.md, 3.2 and 5.3).
+//! Lay Whiteboard on the host's fake forge.
 use super::forge;
 use crate::{
     Refusal, read, transcript,
@@ -167,7 +167,7 @@ impl<'a> Playground<'a> {
                 let repository = concat(&[&site.owner, b"/", &site.name]);
                 let forged = forge(domain, env, &repository, screenplay.arrival(), &numbers)?;
                 site.adoption_facts = Some(adoption(domain, env, &repository, &site)?);
-                // The scripted provider (protocol/configuration/providers.md, 4).
+                // The scripted provider.
                 let model = transcript::Model {
                     endpoint: Box::from(b"demo".as_slice()),
                     name: Box::from(b"demo".as_slice()),

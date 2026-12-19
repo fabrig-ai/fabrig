@@ -1,4 +1,4 @@
-//! The setup catalogue on disk and at a kept build's commit (qa/kinds.md, 7).
+//! The setup catalogue on disk and at a kept build's commit.
 use crate::{Refusal, faces::GitFace, refused};
 use std::path::{Path, PathBuf};
 
@@ -27,7 +27,7 @@ pub(crate) fn at_commit(git: &mut impl GitFace, commit: &str) -> Result<&'static
     if git.entries(commit, parent)?.iter().any(|entry| entry.directory && entry.name == name) {
         Ok(SETUPS)
     } else {
-        // Remove the fallback once no kept build predates the move (qa/kinds.md, 7).
+        // Remove the fallback once no kept build predates the move.
         Ok("temper/docs/development/qa/setups")
     }
 }

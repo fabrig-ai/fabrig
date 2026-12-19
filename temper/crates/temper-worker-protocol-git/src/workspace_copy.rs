@@ -1,4 +1,4 @@
-//! Preparing a workspace from a base (temper/docs/design/protocol/git-bases.md, 2.9–2.10).
+//! Preparing a workspace from a base.
 use crate::{
     base,
     files::bases::kept_dir,

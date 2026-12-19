@@ -1,5 +1,4 @@
-//! P109: a store's fetch count asks for packing before readiness
-//! (temper/docs/design/domain/worker/checkouts.md, Kept packed).
+//! P109: a store's fetch count asks for packing before readiness.
 
 use super::*;
 

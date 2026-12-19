@@ -1,4 +1,4 @@
-//! Family 29's bounded translations (temper/docs/design/protocol/store.md, 2).
+//! Family 29's bounded translations.
 use super::{FITS, names, w};
 use crate::Undecodable;
 use skein_lib::List;

@@ -1,4 +1,4 @@
-//! Scratch setup and disposal (temper/docs/design/domain/worker/reach.md, 5).
+//! Scratch setup and disposal.
 //! Each staged launch or retiring child owns one run directory and at most one
 //! submission. Reaping puts the private directory in the worker's existing trash
 //! for recursive removal; no path supplied by the agent is opened here.

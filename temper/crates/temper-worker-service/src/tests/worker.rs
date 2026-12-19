@@ -129,7 +129,7 @@ fn a_start_caps_each_model_to_its_endpoints_output() {
     use jig_domain_link::EndpointBound;
     use smith_domain_run::charter::Endpoint;
 
-    // Catalogue and receiving declarations from domain/agent/charter.md, 5.
+    // Catalogue and receiving declarations.
     const CATALOGUE_OUTPUT: u32 = 128_000;
     const AGENT_OUTPUT: u32 = 48_000;
     const OTHER_OUTPUT: u32 = AGENT_OUTPUT / 2;

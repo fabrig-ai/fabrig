@@ -1,5 +1,5 @@
-//! Fresh reds and serialized reports for each check (domain/forge/reds.md, 5.3–5.6),
-//! and a landed dependency's catch-up (domain/worker/checkouts.md, It asks).
+//! Fresh reds and serialized reports for each check,
+//! and a landed dependency's catch-up.
 use crate::{Domain, Limits, Request, route, wire, workspace};
 use alloc::boxed::Box;
 use jig_domain_host as host;

@@ -1,4 +1,4 @@
-//! The loop's world (qa/landings.md, 6; qa/triage.md, 5; testing/tools.md, 4.3).
+//! The loop's world.
 use crate::{Exit, Refusal, refused};
 mod files;
 pub(crate) use files::private_directory;
@@ -60,7 +60,7 @@ pub struct Entry {
     pub directory: bool,
 }
 
-/// Per-path line counts for the brief (qa/triage.md, 3); binary counts are both `None`.
+/// Per-path line counts for the brief; binary counts are both `None`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Changed {
     pub path: String,
@@ -675,10 +675,7 @@ impl Processes for RealProcesses {
                 return;
             }
         };
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "blocking event waiter for the std QA tool (temper/docs/design/testing/qa/README.md, 4)"
-        )]
+        #[expect(clippy::disallowed_methods, reason = "blocking event waiter for the std QA tool")]
         std::thread::spawn(move || {
             let mut end = || -> Result<(), Refusal> {
                 stream.set_write_timeout(Some(crate::hold::STOP)).map_err(crate::hold::io_refusal)?;
@@ -712,10 +709,7 @@ fn wait_for_child(
     waker: Option<crate::events::Waker>,
 ) -> std::sync::mpsc::Receiver<Result<Exit, Refusal>> {
     let (sender, receiver) = std::sync::mpsc::channel();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "blocking event waiter for the std QA tool (temper/docs/design/testing/qa/README.md, 4)"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "blocking event waiter for the std QA tool")]
     std::thread::spawn(move || {
         let result = child.wait().map(exit).map_err(|why| refused(format!("process {}: {why}", child.id())));
         let _ = sender.send(result);
@@ -759,7 +753,7 @@ impl ClockFace for RealClock {
     }
 }
 
-/// The place's build alone reads recipes and walks their drive lines (qa/places.md, 8).
+/// The place's build alone reads recipes and walks their drive lines.
 pub trait DriveFace {
     fn list(
         &mut self,
@@ -915,7 +909,7 @@ impl DriveFace for RealDrive {
 }
 
 /// Copies hold config/ and data/ but for the relative paths left out by the place;
-/// cache/ stays at the place (qa/places.md, 2 and 4).
+/// cache/ stays at the place.
 pub trait ArchiveFace {
     fn create(
         &mut self,
@@ -934,8 +928,7 @@ pub trait ArchiveFace {
         processes: &mut impl Processes,
     ) -> Result<(), Refusal>;
 }
-/// The system's tar, with pinned paths set aside for saves and removed after restores
-/// (qa/places.md, 4 and 8).
+/// The system's tar, with pinned paths set aside for saves and removed after restores.
 pub struct RealArchive {
     pub environment: Environment,
 }
@@ -974,7 +967,7 @@ impl RealArchive {
     }
 }
 /// A copy's members present in `scratch`: a box run with fake backends keeps its configuration under
-/// `data/`, so its `config/` may never be made (qa/places.md, 4).
+/// `data/`, so its `config/` may never be made.
 pub fn copy_members(scratch: &Path, files: &mut impl FilesFace) -> Result<Vec<&'static str>, Refusal> {
     let members: Vec<_> = ["config", "data"]
         .into_iter()

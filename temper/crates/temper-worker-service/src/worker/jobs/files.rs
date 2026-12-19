@@ -1,4 +1,4 @@
-//! Bounded files below the worker root (temper/docs/design/protocol/tooling.md, 3 and 6).
+//! Bounded files below the worker root.
 use alloc::boxed::Box;
 use io::kernel::{self, Done, Fd, Op, OpenHow};
 use skein_io as io;

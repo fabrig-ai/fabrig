@@ -51,7 +51,7 @@ impl Domain {
     }
 
     /// Whether a known clone in this workspace uses the named store.
-    /// For the inspection adapter's store locks (temper/docs/design/testing/worker.md, 2.3).
+    /// For the inspection adapter's store locks.
     #[must_use]
     pub fn workspace_uses_store(&self, workspace: Token, store: Token) -> bool {
         self.cache.workspace_uses_store(workspace, store)

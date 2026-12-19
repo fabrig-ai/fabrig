@@ -1,4 +1,4 @@
-//! The worker's half of a start and program-login, for every binary that runs a worker (temper/docs/design/protocol/binaries.md, 1 and 5).
+//! The worker's half of a start and program-login, for every binary that runs a worker.
 use std::{
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},

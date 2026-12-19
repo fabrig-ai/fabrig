@@ -1112,7 +1112,7 @@ pub fn refused_close_row() -> top::ChangeRow {
     row
 }
 
-/// A merge job with its catch-up commit and retained result (temper/docs/design/domain/forge/change/repairs.md).
+/// A merge job with its catch-up commit and retained result.
 pub fn merge_change_row(from: Option<[u8; 32]>) -> top::ChangeRow {
     use temper_engine_domain_forge_change::{Delegate, State};
     let mut row = change_row(State::Resolving { requested: true, base: [28; 32] });

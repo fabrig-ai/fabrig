@@ -1,4 +1,4 @@
-//! Event delivery uses a local fake peer, never a box or network (qa/README.md, 4 and 6).
+//! Event delivery uses a local fake peer, never a box or network.
 use super::world::{World, baseline};
 use std::{fs, io::Read, os::unix::fs::PermissionsExt};
 use temper_qa_tool::faces::RealFiles;

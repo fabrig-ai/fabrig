@@ -1,4 +1,4 @@
-//! Seeded deletion invariants over event sequences (qa/ledger.md, 4.6).
+//! Seeded deletion invariants over event sequences.
 use super::{case, landing};
 use temper_qa_tool::{BuildState, CaseState, Exit, FindingState, Kind, Ledger, PassState, SessionKind};
 

@@ -1,4 +1,4 @@
-//! Tables for store evidence and exact check lines (protocol/setup/playground.md).
+//! Tables for store evidence and exact check lines.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_macros,

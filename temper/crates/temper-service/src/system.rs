@@ -1,4 +1,4 @@
-//! One process, joined through io's workers channel (protocol/service-process.md, 1).
+//! One process, joined through io's workers channel.
 use crate::{AccountsRuntime, End, Worker, clients, settings, store};
 use alloc::boxed::Box;
 use jig_protocol_config::{Path, Problems, What};
@@ -204,8 +204,8 @@ impl Service {
     pub fn setup_page(&self, forge: u16, state: &[u8], now: Time) -> Option<&[u8]> {
         self.engine.as_ref().expect("composition engine").setup_page(forge, state, now)
     }
-    /// Test seam: replace this service's owner sets before `adopt_store`
-    /// (protocol/floor.md, 3). Production keeps the binary's sets.
+    /// Test seam: replace this service's owner sets before `adopt_store`.
+    /// Production keeps the binary's sets.
     pub fn owner_sets(&mut self, sets: jig_protocol_store::OwnerSets) {
         self.engine.as_mut().expect("engine owner sets").owner_sets(sets);
     }
@@ -240,7 +240,7 @@ impl Service {
     pub fn upgrade_report(&self) -> Option<&crate::upgrade::Report> {
         self.engine.as_ref()?.upgrade_report()
     }
-    /// Push hosts awaiting this send's resolution (domain/forge/being-told.md, 3).
+    /// Push hosts awaiting this send's resolution.
     #[must_use]
     #[expect(clippy::type_complexity, reason = "resolution pairs an exchange token with its host and port")]
     pub fn unresolved_pushes(&self) -> Box<[(Token, Box<[u8]>, u16)]> {
@@ -377,7 +377,7 @@ impl Service {
             None => true,
         }
     }
-    /// Adopt a held listener before the first down pass (protocol/setup/box.md, 1).
+    /// Adopt a held listener before the first down pass.
     /// A Listen for its address claims it; refusal leaves the descriptor with the caller.
     pub fn adopt_listener(&mut self, fd: Fd, addr: core::net::SocketAddr) -> Result<(), Fd> {
         if self.held_listeners.room() == 0 {
@@ -391,7 +391,7 @@ impl Service {
             Err(fd) => Err(fd),
         }
     }
-    /// Adopt the box's lines and requests (protocol/setup/box.md, 1).
+    /// Adopt the box's lines and requests.
     /// io may keep a bounded read pending until close cancels it.
     /// On refusal the caller retains both descriptors.
     pub fn adopt_box(&mut self, requests: Fd, answers: Fd, line_bytes: u32) -> Result<(), BoxRefusal> {
@@ -566,7 +566,7 @@ pub fn iterate(service: &mut Service, now: Time, wall: Wall) {
 }
 pub use temper_service_core::{STAGES, Stage};
 
-/// Run one stage with the pass's times (protocol/service-process.md, 1.1).
+/// Run one stage with the pass's times.
 pub fn iterate_stage(service: &mut Service, stage: Stage, now: Time, wall: Wall) {
     if let Some(engine) = &mut service.engine {
         engine.held_notes(service.notes.len());

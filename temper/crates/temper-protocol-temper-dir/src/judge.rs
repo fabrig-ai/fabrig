@@ -1,4 +1,4 @@
-//! Ordering and wording the tree's faults (temper/docs/design/protocol/temper-dir.md, 8).
+//! Ordering and wording the tree's faults.
 use crate::reading::{Format, Held, Kept, Reading};
 use crate::{
     AREAS_TOML, CI_TOML, DeploymentCharters, Fault, Home, LANDING_TOML, METHOD, READER, ROLES, ROOT, Verdict, charter,

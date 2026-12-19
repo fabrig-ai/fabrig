@@ -1,4 +1,4 @@
-//! Setup directories under the caller's repository root (temper/docs/design/testing/qa/kinds.md, 7).
+//! Setup directories under the caller's repository root.
 use skein_scratch::{Scratch, paths};
 use temper_qa_tool::{SETUPS, setup};
 

@@ -92,7 +92,7 @@ struct Document {
 /// Stages an engine assignment's workspace items at the root, and gives the
 /// hub its assignment, naming them: no workspace when it has no repository,
 /// and a save only where there is a writable destination. The checkout commits
-/// merges before saving them (`domain/worker/hosted-runs.md`, 1.2, step 7). Items come with
+/// merges before saving them. Items come with
 /// a workstream, which the caller checked. Refused as busy, keeping nothing,
 /// when every record is taken: one for each of the hub's slots, a run hosted
 /// or its answer kept, and one for an assignment the hub has yet to take or
@@ -136,8 +136,7 @@ pub(crate) fn stage(
     Some(assignment)
 }
 
-/// Jobs stage the same checkout items, with no saved-work destination
-/// (temper/docs/design/domain/worker/jobs.md).
+/// Jobs stage the same checkout items, with no saved-work destination.
 pub(crate) fn stage_job(domain: &mut Domain, job: &mut host::JobAssignment, mut items: wire::Workspace) -> Option<()> {
     if items.repositories.is_empty() {
         job.workspace = None;
@@ -836,7 +835,7 @@ fn matches_landed(landing: &checkout::Landing) -> bool {
     }
 }
 
-/// Keep the last landing's provenance with its commit (protocol/channel.md, 5).
+/// Keep the last landing's provenance with its commit.
 fn record_landings(next: &mut Items, landings: &[checkout::Landing], unchecked: bool) {
     for (index, landing) in landings.iter().enumerate() {
         let (commit, checked) = match landing {
@@ -923,7 +922,7 @@ fn record_written(
 }
 
 /// A repository of the workspace of `client` was copied from its base and the copy failed: the
-/// worker's log has a line for it, as a failed prepare has (domain/worker/checkouts-prepare.md, 1.1).
+/// worker's log has a line for it, as a failed prepare has.
 pub(crate) fn copy_failed(domain: &Domain, client: Token, detail: Box<[u8]>, out: &mut Queue<crate::Request>) {
     let id = Id::<Workspace>::from_token(client);
     let Some(record) = domain.workspaces.get(id) else { return };
@@ -1370,7 +1369,7 @@ pub(crate) fn report_owner(domain: &Domain, client: Token) -> Option<Token> {
 }
 
 /// The hosted owner of a checkout hold, during prepare and throughout its
-/// prepared life (domain/worker/hosted-runs.md, 1.3).
+/// prepared life.
 pub(crate) fn hold_owner(domain: &Domain, hold: Token) -> Option<Token> {
     for (_, workspace) in &domain.workspaces {
         let checkout_hold = match workspace.state {

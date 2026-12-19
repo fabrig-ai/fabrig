@@ -1,5 +1,4 @@
-//! Hold the stock wakes' paragraphs and room when a charter file moves
-//! (temper/docs/design/domain/agent/room.md, 4.2 and 4.3).
+//! Hold the stock wakes' paragraphs and room when a charter file moves.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

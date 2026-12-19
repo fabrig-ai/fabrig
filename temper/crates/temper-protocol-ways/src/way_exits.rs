@@ -1,4 +1,4 @@
-//! Offer inputs and the kinds of chat exits (temper/docs/design/protocol/way-file.md, 4.4).
+//! Offer inputs and the kinds of chat exits.
 use crate::way_checks::{find, is_handed_change};
 use crate::way_names::Place;
 use crate::way_recipe::executor_name;
@@ -23,7 +23,7 @@ pub fn exit_kind(way: &Way) -> Option<ExitKind> {
 }
 
 /// A delegate exit taking `diff`: it lands the code through the project's
-/// landing exit before its work starts (way-file.md, 4.4).
+/// landing exit before its work starts.
 #[must_use]
 pub fn lands_first(way: &Way) -> bool {
     exit_kind(way) == Some(ExitKind::Delegate) && way.takes.contains(&Take::Diff)

@@ -1,4 +1,4 @@
-//! The agent's capture and dispatch (temper/docs/design/cli/README.md, 3 and 7.3).
+//! The agent's capture and dispatch.
 use crate::{AGENT, Command, LIST_WORDS};
 use std::{os::unix::ffi::OsStrExt, path::PathBuf, process::ExitCode};
 use temper_shell::directories::EnvironmentEntry;

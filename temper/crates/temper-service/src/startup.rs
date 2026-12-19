@@ -1,4 +1,4 @@
-//! The document's shape and its checked startup (protocol/configuration/README.md, 2).
+//! The document's shape and its checked startup.
 pub mod application;
 pub use temper_service_core::startup::fixed_worker;
 pub mod members;
@@ -114,8 +114,7 @@ fn named_worker(directories: &config::Directories, own: &application::Worker) ->
     }
 }
 
-/// Compose just the box worker's agents' environment, without its engine figures
-/// (temper/docs/design/protocol/configuration/figures.md, 6).
+/// Compose just the box worker's agents' environment, without its engine figures.
 pub fn box_worker_environment(
     document: &[u8],
     directories: &config::Directories,
@@ -131,7 +130,7 @@ pub fn box_worker_environment(
     }
 }
 
-/// The box composes before opening its store (protocol/configuration/figures.md, 4).
+/// The box composes before opening its store.
 pub fn box_worker(
     document: &[u8],
     directories: &config::Directories,
@@ -143,8 +142,7 @@ pub fn box_worker(
     box_worker_over(document, directories, given, agents, places, own, None, None)
 }
 
-/// Compose a box's carriers from the same agent declaration its engine starts with
-/// (protocol/configuration/derived.md, 2 and 4).
+/// Compose a box's carriers from the same agent declaration its engine starts with.
 pub fn box_worker_with_agent(
     document: &[u8],
     directories: &config::Directories,
@@ -377,8 +375,7 @@ fn load_with_limits(
             Ok(document) => document,
             Err(found) => return Err(problem(found.path, What::Jig(found.what))),
         };
-    // A remote engine takes the stock agent's sources, not an unused supplied agent
-    // (protocol/configuration/derived.md, 1 and 2).
+    // A remote engine takes the stock agent's sources, not an unused supplied agent.
     let workers = match member(&document, 0, b"workers") {
         Some(at) => read::list(&document, at, u32::MAX).ok(),
         None => None,
@@ -1248,7 +1245,7 @@ fn checked_start(
         &[],
     )
 }
-/// Check serve's configuration, building only the engine for an upgrade tool (protocol/binaries.md).
+/// Check serve's configuration, building only the engine for an upgrade tool.
 pub fn restoring_with(
     document: &[u8],
     directories: &config::Directories,
@@ -1429,7 +1426,7 @@ pub fn with_setup_worker_given(
     let checked = checked_start_using(document, directories, files, agent, seeds, forges, setup, given, None, part)?;
     from_checked(checked, files, agent, seeds, accounts, runtime, box_line_bytes, program_login, program_environment)
 }
-/// Construct from typed startup configuration (protocol/configuration/moved.md, 2).
+/// Construct from typed startup configuration.
 #[expect(clippy::too_many_arguments, reason = "the prepared start takes the same runtime facts as its document entry")]
 pub fn from_checked(
     checked: CheckedStart,

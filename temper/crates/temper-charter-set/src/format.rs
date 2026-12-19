@@ -1,4 +1,4 @@
-//! Front matter of an overlay's charter files (temper/docs/design/client/ctl/overlays.md, 2).
+//! Front matter of an overlay's charter files.
 use crate::{CHARTER_BYTES, File, Refusal, Set};
 use alloc::boxed::Box;
 use skein_toml::Limits;

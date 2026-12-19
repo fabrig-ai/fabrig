@@ -1,4 +1,4 @@
-//! Shared binary tables (temper/docs/design/cli/README.md, 5).
+//! Shared binary tables.
 use skein_shell::{Command, Reach, Set, Table};
 use std::fmt::Write;
 
@@ -20,7 +20,7 @@ pub const HELP: Command = Command {
     notes: "Reads no directory and no configuration, so it works before temper init. A name that is no page, or a search that matches nothing, exits 1. A search prints at most 20 hits, a line each, NAME: HEADING: LINE, then \"and more; narrow the words\" when more matched.",
 };
 
-/// Claude Code's base directory for personal skills (temper/docs/design/client/ctl/command-line.md, 1.1).
+/// Claude Code's base directory for personal skills.
 pub const CLAUDE_CONFIG_DIR: skein_shell::Variable = skein_shell::Variable {
     name: "CLAUDE_CONFIG_DIR",
     set: Set::Public,
@@ -31,7 +31,7 @@ pub const CLAUDE_CONFIG_DIR: skein_shell::Variable = skein_shell::Variable {
     way: skein_shell::Way::Reads,
 };
 
-/// The tests' ctl command, with ctl's own lines (temper/docs/design/cli/README.md, 6).
+/// The tests' ctl command, with ctl's own lines.
 pub const CTL: Command = Command {
     reach: Reach::Words(&["ctl"]),
     set: Set::Internal,
@@ -113,7 +113,7 @@ pub fn commands_page(table: &Table) -> String {
     text
 }
 
-/// The compiled reference for several binaries (protocol/documentation.md, 8.1).
+/// The compiled reference for several binaries.
 #[must_use]
 pub fn commands_reference(tables: &[&Table]) -> String {
     let mut text = String::from(

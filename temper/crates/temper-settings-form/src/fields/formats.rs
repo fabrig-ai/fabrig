@@ -1,4 +1,4 @@
-//! Moves keyed by FIELDS' shapes and members (temper/docs/design/protocol/configuration/file-formats.md, 3).
+//! Moves keyed by FIELDS' shapes and members.
 use super::{Shape, form};
 use crate::Text;
 

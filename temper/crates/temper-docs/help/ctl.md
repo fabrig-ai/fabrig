@@ -64,10 +64,11 @@ lists what `DIR` keeps, and sends nothing.
   - 1: ctl failed: usage, `DIR` refused or busy, signed out, ctl's
     bounds, nothing listening, engine unreachable or link down past
     its deadline. The engine refused nothing;
-  - 2: the engine refused, and only the engine: a key conflict, a
-    revision that moved, a subject no longer visible, no room for
-    another answer (below). Its line says what to do instead where
-    there is something;
+  - 2: the engine refused: a key conflict, a revision that moved, a
+    subject no longer visible, no room for another answer (below);
+    or ctl refused, sending nothing, a retired tool or `task stop`
+    without its reason. Its line says what to do instead where there
+    is something;
   - 3: a wait's timeout, or its watch ended, its condition not met;
     it prints the last document;
   - 130 or 143: ended by `SIGINT` or `SIGTERM`; what it sent stays

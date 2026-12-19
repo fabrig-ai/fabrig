@@ -1,4 +1,4 @@
-//! The table and command boundary (testing/tools.md, 4; qa/README.md, 2).
+//! The table and command boundary.
 use crate::{
     CaseInput, Home, Refusal,
     faces::{
@@ -215,7 +215,7 @@ const TUNE: Command = Command {
     settings: &[],
     switches: &[],
     variables: &[&HOME],
-    notes: "Session times and tokens, waits for builds, and waits for places in the last 7 days. See testing/qa/ledger.md, 6.",
+    notes: "Session times and tokens, waits for builds, and waits for places in the last 7 days.",
 };
 const LINES: Command = Command {
     reach: Reach::Words(&["lines"]),
@@ -331,7 +331,7 @@ pub const TABLE: Table = Table {
     more: "temper-qa COMMAND --help prints a command; read temper/docs/design/testing/qa/README.md.",
 };
 
-/// The command entry's answer before it takes any effect (temper/docs/design/testing/qa/README.md, 6).
+/// The command entry's answer before it takes any effect.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Admission<'a> {
     /// A page on stdout (0) or a refusal on stderr (2).

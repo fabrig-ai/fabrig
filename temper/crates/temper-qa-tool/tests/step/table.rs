@@ -1,4 +1,4 @@
-//! The command table's answers before any effect (temper/docs/design/testing/qa/README.md, 6).
+//! The command table's answers before any effect.
 use skein_shell::{Command, Reach};
 use temper_qa_tool::{Admission, TABLE, admit};
 

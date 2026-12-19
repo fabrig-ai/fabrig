@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 use skein_lib::{List, Reader, Secret, Writer};
 use v1::Record;
 
-/// The carried value's aggregate budget (protocol/credentials.md, 2.2).
+/// The carried value's aggregate budget.
 pub const PASTED_BYTES: usize = 4096;
 /// One item's framing: version u16, list count u32, variant u8 and secret length u32.
 pub const PASTED_PAYLOAD: usize =

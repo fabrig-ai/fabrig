@@ -1,4 +1,4 @@
-//! Compiled pages, paging and search (protocol/documentation.md, sections 2 and 3).
+//! Compiled pages, paging and search.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

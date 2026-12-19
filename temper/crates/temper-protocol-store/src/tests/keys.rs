@@ -182,7 +182,7 @@ fn binding_keys_use_family_eighteen_and_bounded_addresses() {
 
 #[test]
 fn flight_keys_name_task_then_entry_under_family_twenty_one() {
-    const KEY_BYTES: u32 = 17; // Family byte and two u64s (protocol/store.md, 2).
+    const KEY_BYTES: u32 = 17; // Family byte and two u64s.
     let key = Key::Flight { task: 7, entry: 11 };
     let bytes = keys::encode(&key, KEY_BYTES).expect("exact flight key room");
     assert_eq!(bytes.as_ref(), &[21, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 11]);

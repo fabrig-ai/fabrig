@@ -1,4 +1,4 @@
-//! The agent's engine-facing declaration (protocol/services.md, 3).
+//! The agent's engine-facing declaration.
 use super::fixtures;
 
 #[test]

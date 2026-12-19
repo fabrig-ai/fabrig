@@ -1,4 +1,4 @@
-//! A world-owned counts ref, outside the fake forge's branches (protocol/git-operations.md, 1.3).
+//! A world-owned counts ref, outside the fake forge's branches.
 use skein_fake_checkout::{Checkout, git};
 use skein_fake_forge_domain::{self as forge, api::File};
 use skein_lib::Token;

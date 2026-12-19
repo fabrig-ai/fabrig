@@ -1,4 +1,4 @@
-//! Limits taken by name (temper/docs/design/protocol/configuration/figures.md, 3).
+//! Limits taken by name.
 mod live;
 use crate::startup::{Problems, What, WorkerPart};
 use alloc::boxed::Box;

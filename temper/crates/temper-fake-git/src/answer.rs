@@ -1,5 +1,4 @@
 //! Git's plumbing outputs over a checkout; no invocation starts a program.
-//! The copy's warm clean follows temper/docs/design/domain/copies/README.md, section 3.
 use crate::{Checked, Transport, id::id};
 use skein_fake_checkout::{
     Checkout, Kind,
@@ -561,7 +560,7 @@ fn clean_copy(checkout: &mut Checkout, at: &[u8]) -> Answer {
     Answer::success(Vec::new())
 }
 
-// protocol/git-operations.md, 1.7: excluded logs retain the index's contents, even when deleted.
+// Excluded logs retain the index's contents, even when deleted.
 fn staged_work(checkout: &Checkout, at: &[u8]) -> Tree {
     let mut tree = working(checkout, at);
     let prior = staged(checkout, at);

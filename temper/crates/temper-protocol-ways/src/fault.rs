@@ -1,4 +1,4 @@
-//! Ordered diagnostics from way files (temper/docs/design/protocol/way-file.md, 9).
+//! Ordered diagnostics from way files.
 use crate::FAULTS;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Overflow, Set, Writer, bytes};

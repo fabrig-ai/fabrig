@@ -1,4 +1,4 @@
-//! The committed `.goal/` of a design delivery (temper/docs/design/domain/forge/goal-plan.md, 3).
+//! The committed `.goal/` of a design delivery.
 use crate::git;
 use alloc::boxed::Box;
 

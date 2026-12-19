@@ -415,7 +415,7 @@ fn each_refused_trash_removal_is_counted_across_passes() {
 }
 
 #[test]
-#[ignore = "worker disk: the sweep starts a pass only at a Make, a start or its retry, so what a Store or a run's git directory made again sets aside waits for the next (temper/docs/design/protocol/git-sweep.md, 4)"]
+#[ignore = "worker disk: the sweep starts a pass only at a Make, a start or its retry, so what a Store or a run's git directory made again sets aside waits for the next"]
 fn what_a_store_sets_aside_is_swept_without_a_make() {
     let mut component = fixtures::Started::laid_out();
     assert_eq!(component.component.sweep_state(), (false, 0, false, Some(1000)));
@@ -526,7 +526,6 @@ fn a_layout_failure_closes_descriptors_and_makes_the_start_unusable() {
     assert!(component.component.is_empty());
 }
 
-// temper/docs/design/domain/worker/checkouts.md, 26.
 #[test]
 fn a_start_sweeps_only_unmarked_workspaces_and_gitdirs() {
     for (state, state_byte) in [(git::KeptState::Kept, 0_u8), (git::KeptState::Held, 1_u8)] {

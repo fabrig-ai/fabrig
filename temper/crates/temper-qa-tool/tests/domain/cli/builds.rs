@@ -1,4 +1,4 @@
-//! Kept builds through the command entry (temper/docs/design/testing/qa/builds.md, 3 and 4).
+//! Kept builds through the command entry.
 use super::{Reply, invoke, output, put};
 use std::{
     cell::Cell,

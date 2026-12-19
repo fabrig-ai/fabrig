@@ -1,4 +1,4 @@
-//! The check by code: `temper/docs/design/testing/checks-stage-one.md`, 1.1 and 1.4.
+//! The check by code.
 use std::fmt::Write as _;
 use std::path::Path;
 use std::process::ExitCode;

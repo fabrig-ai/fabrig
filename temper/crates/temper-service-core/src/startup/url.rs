@@ -1,4 +1,4 @@
-//! Shared sign-in URL checks (temper/docs/design/protocol/services.md, 4.2).
+//! Shared sign-in URL checks.
 use skein_lib::bytes;
 
 /// Whether configured bytes are nonempty visible ASCII.

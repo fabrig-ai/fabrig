@@ -1,4 +1,4 @@
-//! What a restart keeps (temper/docs/design/protocol/git-bases.md, 5).
+//! What a restart keeps.
 use super::{HEAD, HEAD_BYTES, Head, decode};
 use crate::files::{Action, Directories, close, count, fd, open, page, read_buffer};
 use crate::{Limits, invocation};

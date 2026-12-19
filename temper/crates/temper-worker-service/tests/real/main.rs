@@ -1,4 +1,4 @@
-//! The worker's real job loop (temper/docs/design/protocol/tooling.md, 2).
+//! The worker's real job loop.
 #[cfg(test)]
 mod worker {
     mod tests;

@@ -1,4 +1,4 @@
-//! Members refused at start and their destinations (protocol/configuration/moved.md, 3).
+//! Members refused at start and their destinations.
 use jig_protocol_config::Path;
 use skein_lib::Writer;
 

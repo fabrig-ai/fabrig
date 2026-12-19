@@ -1,4 +1,4 @@
-//! Delivery's checkout metadata and exact commit parents (protocol/git-operations.md, 1.7).
+//! Delivery's checkout metadata and exact commit parents.
 use super::{
     fixtures::{self, Started},
     paging,

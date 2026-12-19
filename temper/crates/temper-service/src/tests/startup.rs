@@ -773,7 +773,7 @@ fn a_demo_document_member_is_refused_naming_its_path() {
     assert_eq!(&*lines(&problems), b"application.demo: moved: the playground's scripted model is the box's own\n");
 }
 
-// protocol/openid-provider.md: a configured provider is admitted, and startup reads its key and
+// A configured provider is admitted, and startup reads its key and
 // client secret as private files, refusing either one missing by its path.
 #[test]
 fn a_clients_provider_key_and_secret_are_private_files_named_by_path() {

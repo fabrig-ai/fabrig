@@ -1,4 +1,4 @@
-//! Sized builders for protocol/git.md, section 3, and protocol/git-operations.md, section 1, and protocol/git.md, section 5.
+//! Sized builders for the git invocations.
 pub use crate::base::Command as BaseCommand;
 pub use crate::copies::Command as CopyCommand;
 pub use crate::projection::Step as Project;
@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Token, Writer, base64};
 use temper_worker_domain_checkout::git;
 
-// protocol/git-operations.md, 1.7: a hidden log at any depth is never staged.
+// A hidden log at any depth is never staged.
 const HIDDEN_LOG_EXCLUSION: &[u8] = b":(exclude,glob)**/.*.log";
 
 /// Settings precede every command, in this order, each with `-c`.
@@ -40,7 +40,7 @@ pub enum Command {
     TreeMerge(tree_merge::Step),
     Reds(crate::reds::CheckCommand),
     History(crate::history::Step),
-    /// A place in Pack (protocol/git-operations.md, 1.14); None is the repository.
+    /// A place in Pack; None is the repository.
     CountObjects {
         store: Option<Token>,
     },
@@ -384,7 +384,7 @@ pub(crate) fn words(out: &mut List<Box<[u8]>>, bytes: &[&[u8]]) {
     }
 }
 
-/// Git's subcommand as argv names it (temper/docs/design/protocol/git.md, section 6).
+/// Git's subcommand as argv names it.
 pub(crate) const fn word(command: &Command) -> &'static [u8] {
     match command {
         Command::Base(step) => step.word(),
@@ -452,7 +452,7 @@ pub fn arguments(command: &Command) -> Box<[Box<[u8]>]> {
     arguments_at(command, None, None)
 }
 
-/// The complete vector for a command in its operation (protocol/git.md, 3).
+/// The complete vector for a command in its operation.
 #[must_use]
 pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
     if let Command::Store { .. }
@@ -528,7 +528,7 @@ fn base_arguments(base: Token, command: &Command) -> Box<[Box<[u8]>]> {
     arguments_at(command, Some(&git_dir), Some(&bases::tree(base)))
 }
 
-/// The invocation names its metadata and work tree after all settings (protocol/git.md, 3).
+/// The invocation names its metadata and work tree after all settings.
 #[must_use]
 pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option<&[u8]>) -> Box<[Box<[u8]>]> {
     arguments_with_settings(command, git_dir, work_tree, false, false)
@@ -1178,19 +1178,19 @@ pub fn place(at: &git::Place) -> Box<[u8]> {
     joined(&[b"workspaces/", workspace.as_bytes(), b"/", &at.repository])
 }
 
-/// The worker's private metadata directory (protocol/git.md, 2).
+/// The worker's private metadata directory.
 #[must_use]
 pub fn git_dir(at: &git::Place) -> Box<[u8]> {
     joined(&[b"gitdirs/", Decimal::of(at.workspace.raw()).as_bytes(), b"/", &at.repository])
 }
 
-/// A held store's directory beneath the worker root (protocol/git.md, 2).
+/// A held store's directory beneath the worker root.
 #[must_use]
 pub fn store_dir(store: Token) -> Box<[u8]> {
     joined(&[b"stores/", Decimal::of(store.raw()).as_bytes()])
 }
 
-/// The local destination of a fetch (temper/docs/design/protocol/git-operations.md, 1.3).
+/// The local destination of a fetch.
 pub(crate) const fn reference(into: git::Into) -> &'static [u8] {
     match into {
         git::Into::Fetched => b"refs/temper/fetched",
@@ -1204,7 +1204,7 @@ pub(crate) fn counts_store_reference(workspace: Token) -> Box<[u8]> {
     workspace_reference(workspace, COUNTS_REF)
 }
 
-/// Workspace references in a shared store (protocol/git-operations.md, 1.3).
+/// Workspace references in a shared store.
 #[must_use]
 pub fn store_reference(workspace: Token, into: git::Into) -> Box<[u8]> {
     workspace_reference(workspace, reference(into))
@@ -1215,7 +1215,7 @@ pub(crate) fn workspace_reference(workspace: Token, reference: &[u8]) -> Box<[u8
     joined(&[b"refs/temper/", Decimal::of(workspace.raw()).as_bytes(), b"/", name])
 }
 
-/// The store and its borrowing repository have one object format (protocol/git-operations.md, 1.2).
+/// The store and its borrowing repository have one object format.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Format {
     Sha1,

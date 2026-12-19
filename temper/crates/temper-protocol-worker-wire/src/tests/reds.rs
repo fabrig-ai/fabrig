@@ -1,4 +1,4 @@
-//! A run's bounded read and its new roots (domain/forge/reds.md, 5.4).
+//! A run's bounded read and its new roots.
 use super::fixtures;
 use crate::v1::{self, Record};
 use skein_lib::{List, Reader};

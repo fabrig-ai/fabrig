@@ -1,4 +1,4 @@
-//! The reference example (protocol/documentation.md, 3).
+//! The reference example.
 #![expect(clippy::disallowed_macros, reason = "the example's files are exported as static text")]
 
 /// The instructions for applying the reference settings.

@@ -1,4 +1,4 @@
-//! The shipped fake hosts over the simulated kernel (temper/docs/design/testing/box/README.md, 3.12).
+//! The shipped fake hosts over the simulated kernel.
 mod disk;
 mod forge;
 #[path = "../../src/fake/tests/laid.rs"]

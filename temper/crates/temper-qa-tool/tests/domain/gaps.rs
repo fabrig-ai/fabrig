@@ -1,4 +1,4 @@
-//! What QA cannot judge is recorded and filed without a goal (qa/gaps.md, 8).
+//! What QA cannot judge is recorded and filed without a goal.
 use temper_qa_tool::{
     Answer, CaseState, Exit, Ledger,
     faces::{CommandAnswer, FilesFace, WriteOptions},

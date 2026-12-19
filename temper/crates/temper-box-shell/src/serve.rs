@@ -1,4 +1,4 @@
-//! The standalone start, composed from the engine and worker shells (protocol/services.md, 7).
+//! The standalone start, composed from the engine and worker shells.
 #[cfg(test)]
 mod tests;
 use crate::{FirstLink, Service, path, program_login, setup};
@@ -453,7 +453,7 @@ pub fn agents_setting_over(
         }
     }
 }
-/// The local worker's value is read before opening its store (configuration/figures.md, 4).
+/// The local worker's value is read before opening its store.
 pub(crate) fn local_setting(
     path: &std::path::Path,
     log: &mut impl std::io::Write,
@@ -941,7 +941,7 @@ fn box_refusal(why: service::system::BoxRefusal) -> String {
     };
     format!("--box: {words}")
 }
-/// The first links' secrets on a boxed serve's standard input (protocol/setup/box.md, 1).
+/// The first links' secrets on a boxed serve's standard input.
 fn given_secret(input: &mut impl std::io::Read) -> Result<(Option<Secret>, Option<Secret>), String> {
     use std::io::Read;
     let both = service::clients::LINK_SECRET_BYTES.checked_mul(2).expect("two secrets");

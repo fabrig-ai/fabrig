@@ -1,4 +1,4 @@
-//! The worker's file reaches its part and program-login without an engine (configuration/file.md, 6).
+//! The worker's file reaches its part and program-login without an engine.
 use crate::tests::machine::{Disk, ROOT};
 use skein_fake_machine::{Item, Refusal};
 use std::{ffi::OsStr, fs, os::unix::ffi::OsStrExt, path::Path};

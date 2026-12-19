@@ -1,4 +1,4 @@
-//! Forge startup access and the facade to skein setup (protocol/credentials.md, 2.1).
+//! Forge startup access and the facade to skein setup.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -27,7 +27,7 @@ impl Origin {
 }
 /// Display is part of the stored format, including IPv6 brackets.
 #[must_use]
-#[expect(clippy::disallowed_macros, reason = "credentials.md pins Rust's socket Display as Origin's bytes")]
+#[expect(clippy::disallowed_macros, reason = "the credentials format pins Rust's socket Display as Origin's bytes")]
 pub fn origin(kind: Kind, address: &jig_protocol_config::Address) -> Origin {
     let api = match address {
         jig_protocol_config::Address::Addr(addr) => {
@@ -67,7 +67,7 @@ impl Rows {
     pub fn new() -> Self {
         Self { forges: Map::with_capacity(FORGES) }
     }
-    /// Drop every loaded secret of a removed forge (temper/docs/design/protocol/forge/engine.md, 3).
+    /// Drop every loaded secret of a removed forge.
     pub fn remove(&mut self, forge: u16) {
         self.forges.remove(&forge);
     }
@@ -197,7 +197,7 @@ pub fn access(
             item::Item::AppKey,
             item::Item::Accepted,
         ];
-        // AppMade shares AppId's bytes (protocol/credentials.md, 2.1).
+        // AppMade shares AppId's bytes.
         let kit = if index == 11 { item::Item::AppMade } else { *kit.get(index).expect("nine setup items") };
         if !item::fits(kit, bytes, bounds) {
             return Err(NotConnected::Unreadable);

@@ -1,4 +1,4 @@
-//! Snapshot details on settings reads (temper/docs/design/client/ctl/tools-reads.md, 1).
+//! Snapshot details on settings reads.
 use crate::Text;
 use skein_lib::Reader;
 use temper_client_protocol_wire::v1::{self as w, Record};

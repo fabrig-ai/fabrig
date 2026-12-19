@@ -1,6 +1,5 @@
 //! A prepare settlement commits the run's staged tree, but uses the worker's
-//! original unmerged paths to check that no conflict marker was staged
-//! (temper/docs/design/domain/worker/jobs.md, 2, kind 1; protocol/git-operations.md, 1.7).
+//! original unmerged paths to check that no conflict marker was staged.
 use crate::{
     invocation::{self, Command},
     output,

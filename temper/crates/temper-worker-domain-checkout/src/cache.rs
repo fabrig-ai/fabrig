@@ -1,5 +1,5 @@
-//! The cache: the workspaces on the worker's disk, keyed by workstream
-//! (domain/worker/checkouts.md), bounded by count.
+//! The cache: the workspaces on the worker's disk, keyed by workstream,
+//! bounded by count.
 //!
 //! A workspace is a directory on the disk and the workstream it is for. It is
 //! held by one hold at a time, or idle. A prepare finds its workstream's
@@ -14,7 +14,7 @@
 //! and only if it holds exactly the repositories the spec names (each by
 //! its directory and remote), all cloned. A prepare then fetches and
 //! checks each out afresh. Kept or held marks allow a cut run to take up
-//! its own workspace (domain/worker/checkouts.md, 26).
+//! its own workspace.
 //! When what the workspace holds is not known (it is
 //! being built, or an operation on it broke, ran out of time or was cancelled,
 //! so git may have left it damaged), and the next prepare makes it again,
@@ -33,7 +33,7 @@ use crate::facts::Cached;
 use crate::git::{Commit, Op};
 use crate::hold::Hold;
 
-/// Operations that make a place due for Pack (domain/worker/checkouts.md, *Kept packed*).
+/// Operations that make a place due for Pack.
 pub(crate) const PACK_DUE: u32 = 25;
 
 #[derive(Debug)]
@@ -67,7 +67,7 @@ pub(crate) struct Cloned {
     store: Id<Store>,
     pack_operations: u32,
 }
-/// Shared bare objects by remote, never spoiled by a workspace fault (worker/checkouts.md).
+/// Shared bare objects by remote, never spoiled by a workspace fault.
 #[derive(Debug)]
 pub struct Store {
     remote: Box<[u8]>,
@@ -78,7 +78,7 @@ pub struct Store {
     fetches: u32,
     base: Option<Base>,
     updating: bool,
-    /// Copies of the base in flight (domain/worker/bases.md, 4.1).
+    /// Copies of the base in flight.
     copies: u32,
     /// The update whose move of the base waits or runs.
     mover: Option<Id<Hold>>,
@@ -86,7 +86,7 @@ pub struct Store {
     copiers: Queue<Id<Hold>>,
 }
 
-/// The base placed beside this store (domain/worker/bases.md, section 2).
+/// The base placed beside this store.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Base {
     pub head: Commit,
@@ -108,7 +108,7 @@ enum Making {
     Made,
 }
 
-/// How a copy of a base goes when it is asked (domain/worker/bases.md, 4.1).
+/// How a copy of a base goes when it is asked.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Copying {
     /// The repository has no base.
@@ -789,7 +789,7 @@ impl Cache {
         let workspace = self.workspaces.get_mut(id).expect("a hold's workspace is of the cache");
         let mut cloned = List::with_capacity(count(repositories.len()));
         for (place, (repository, borrowed)) in repositories.iter().zip(stores).enumerate() {
-            // A copy starts at its base's count (domain/worker/checkouts.md, section 4).
+            // A copy starts at its base's count.
             let pack_operations = if let Some(base) = copied.get(&count(place)) {
                 *base
             } else {

@@ -1,4 +1,4 @@
-//! One standing role's file (temper/docs/design/protocol/role-file.md, 2 and 5).
+//! One standing role's file.
 use crate::{FILE_BYTES, Fault, Name, ROLES};
 use alloc::boxed::Box;
 use jig_domain_contract::{ops::Cadence, recipes::is_name};

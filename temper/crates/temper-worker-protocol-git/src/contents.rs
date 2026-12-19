@@ -1,5 +1,4 @@
-//! Filling a blob-less checkout without checking out another tree
-//! (temper/docs/design/protocol/git-operations.md, 1.15; temper/docs/design/domain/worker/jobs.md, 2).
+//! Filling a blob-less checkout without checking out another tree.
 use crate::{
     invocation,
     invocation::Command,

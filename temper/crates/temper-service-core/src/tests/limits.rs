@@ -1,4 +1,3 @@
-/// temper/docs/design/domain/worker/jobs.md.
 #[test]
 fn the_engine_declares_the_merge_kind_where_its_tasks_child_holds_it() {
     let mut jig = jig_protocol_config_fixtures::small();
@@ -176,7 +175,6 @@ fn reds_wait_is_stock_in_both_profiles_and_outside_its_range_names_the_override(
     }
 }
 
-// temper/docs/design/domain/worker/output.md, 7.
 const HEAD_MAX: u64 = 1_073_741_824;
 const TAIL_MAX: u64 = 67_108_864;
 const FLUSH_MIN: u64 = 100;

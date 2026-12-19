@@ -1,5 +1,5 @@
-//! The background try (temper/docs/design/protocol/setup/box.md, 1).
-//! Its diagnostics belong only to box.log (temper/docs/design/protocol/setup/box-supervision.md, 1).
+//! The background try.
+//! Its diagnostics belong only to box.log.
 use super::{BoxLine, Ripgrep, Service, Settings, spawn_environment};
 use crate::{host::LINE_BYTES, lines::joined, pipe};
 use alloc::boxed::Box;

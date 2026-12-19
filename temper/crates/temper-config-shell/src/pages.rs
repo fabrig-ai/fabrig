@@ -1,4 +1,4 @@
-//! Help and the reference from the file's rows (protocol/configuration/file.md, 7).
+//! Help and the reference from the file's rows.
 use crate::{
     File, Shape, SignIn, binary,
     formats::{FIRST, Formats, PRODUCTION},

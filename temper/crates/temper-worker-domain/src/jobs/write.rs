@@ -1,4 +1,4 @@
-//! The write job's request and checkout (temper/docs/design/domain/worker/jobs.md, 2).
+//! The write job's request and checkout.
 use crate::{checkout, wire};
 use alloc::boxed::Box;
 

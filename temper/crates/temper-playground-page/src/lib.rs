@@ -1,4 +1,4 @@
-//! The playground's entry and frame (temper/docs/design/playground.md, 3 and 6).
+//! The playground's entry and frame.
 #![forbid(unsafe_code)]
 
 #[cfg(any(target_arch = "wasm32", test))]

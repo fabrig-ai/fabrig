@@ -1,4 +1,4 @@
-//! Paths, records and file operations for a repository's base (temper/docs/design/protocol/git-bases.md, 1–5).
+//! Paths, records and file operations for a repository's base.
 use super::{Action, Directories, close, fd, mkdir, objects::WriteFile, open};
 use crate::{invocation, sequence::Next};
 use alloc::boxed::Box;

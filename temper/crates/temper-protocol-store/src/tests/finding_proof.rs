@@ -1,4 +1,4 @@
-//! Kept finding proof payloads (temper/docs/design/domain/finding-proofs.md, 14).
+//! Kept finding proof payloads.
 use super::{dev_layouts::Dev, fixtures, reds::finding};
 use crate::records;
 use skein_forge::api::Repository;

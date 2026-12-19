@@ -1,15 +1,14 @@
 # The reference's settings
 
 `settings.json`, `room.json` and `landing.json` are the
-reference's profile (`../../../docs/design/protocol/configuration/reference.md`), applied
-over the stock as `temper help configure` says. They stay out of the binary:
+reference's profile, applied over the stock as `temper help configure`
+says. They stay out of the binary:
 what a deployment runs until an owner applies them is the stock, and the
 Ask temper chat derives the reference from its description. What follows
 stays out of it too.
 
 The engine's and application's limit figures are `limits` and `temper-limits`
-settings over the stock, not deployment-document members
-(`../../../docs/design/protocol/configuration/limit-settings.md`). The
+settings over the stock, not deployment-document members. The
 reference's in-process checks supply them typed through
 `temper-limits-fixtures::reference_over`; the document fragment `limits.json`
 is not part of this profile. A change's question bound,
@@ -26,14 +25,12 @@ script. The hook runs `python3`; the Python command and its recounts run
 of the box unit's PATH and the runner's path. An interactive shell's Python or git under a
 user's tool directory alone is insufficient. The job runs from its
 workspace root, its repository under its own name; `request.json` and
-`TEMPER_JOB` are absolute paths when the process runs
-(`../../../docs/design/protocol/temper-dir/tooling.md`, 2 and 4.1).
+`TEMPER_JOB` are absolute paths when the process runs.
 
 ## A call's room
 
 The reference takes a payload of 63,740 bytes and output of 48,000 tokens,
-the fallback the reference's configuration
-(`../../../docs/design/protocol/configuration/reference.md`) names. Its agent's
+the fallback the reference's configuration names. Its agent's
 measured largest turn is 18,431,850 bytes. The stock derives its carriers
 from that turn and payload; `room.json` holds only the agent's and worker's
 figures, not engine or application overrides. If an existing deployment pins
@@ -153,4 +150,4 @@ ci = true
 up_to_date = true
 ```
 
-See [A rule](../../../docs/design/protocol/temper-dir/landing-file.md#3-a-rule).
+See `temper help landing-rule`.

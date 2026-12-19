@@ -1,9 +1,9 @@
-//! The two newest git identity generations by grant number (protocol/credentials-git-identities.md, 1).
+//! The two newest git identity generations by grant number.
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Secret, Time};
 use temper_worker_protocol_git::Identity;
 
-/// A git identity's decoded value (protocol/channel.md, section 6).
+/// A git identity's decoded value.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Value {
     Forgejo(Identity),

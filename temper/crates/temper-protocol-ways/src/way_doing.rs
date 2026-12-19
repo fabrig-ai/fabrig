@@ -1,4 +1,4 @@
-//! A recipe's running word (temper/docs/design/domain/ways/doing.md, 2 and 4).
+//! A recipe's running word.
 use crate::way_record::Text;
 use crate::way_toml::{File, control_free};
 use alloc::boxed::Box;

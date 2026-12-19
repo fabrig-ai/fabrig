@@ -1,4 +1,4 @@
-//! The box names only its setup contract (temper/docs/design/protocol/setup/box.md, 3).
+//! The box names only its setup contract.
 
 use skein_lib::List;
 

@@ -1,4 +1,4 @@
-//! The external agent's skill (temper/docs/design/protocol/documentation.md, 4.1).
+//! The external agent's skill.
 use alloc::boxed::Box;
 use skein_lib::{Overflow, Writer, bytes, sha256::Sha256};
 

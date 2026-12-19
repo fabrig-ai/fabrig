@@ -1,4 +1,4 @@
-//! Atomic pass session endings (qa/ledger.md, 4.12 and 4.14).
+//! Atomic pass session endings.
 use crate::ledger::{next_number, numbers, short};
 use crate::{CaseState, Exit, FindingState, Ledger, Outcome, OutcomeResult, PassState, Refusal, Request};
 

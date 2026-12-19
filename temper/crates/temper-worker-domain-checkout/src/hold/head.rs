@@ -1,4 +1,4 @@
-//! Prepare a head using objects alone (temper/docs/design/domain/worker/jobs.md, 2).
+//! Prepare a head using objects alone.
 use super::{Holding, Next, PrepareStep, Tips, borrowed, failure, nth, place, tips_mut};
 use crate::{
     HeadSpec, Repository, Start,

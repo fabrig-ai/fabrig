@@ -1,5 +1,4 @@
-//! A run's copies of a base and an update's moves of it, in order (domain/worker/bases.md, 4.1;
-//! domain/worker/checkouts-prepare.md, 1.1).
+//! A run's copies of a base and an update's moves of it, in order.
 
 use super::*;
 use crate::bases::{self, Copies, Kept, Operation, WarmHook, WarmSpec, Warmed};

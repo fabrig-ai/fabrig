@@ -1,4 +1,4 @@
-//! A check's base, contained heads and fixed run paths (domain/forge/reds.md, 5.2).
+//! A check's base, contained heads and fixed run paths.
 use crate::{
     invocation::{self, Command},
     sequence::{self, Next},

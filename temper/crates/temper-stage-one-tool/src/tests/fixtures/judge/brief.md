@@ -250,7 +250,7 @@ You triage a red for a goal's coordinator. Read the tree, the design, the goal's
 - coding.ask | coding | Where the change's words and the design leave a choice it cannot make, push what it has and ask its change, with options and a recommendation | reference-code-production.md, 8
 - coordinator.cut | coordinator | The cut: read the draft and the designs, survey where worth it, shape the plan, then the shared design, a designer's change per family and its own changes, all into the goal's own branch | reference-code-production.md, 5
 - coordinator.families | coordinator | On a designer's result, the family's changes as one batch, each after its dependencies | reference-code-production.md, 5
-- coordinator.questions | coordinator | Every change names questions up; each relayed question is answered, amended, met by a new change or asked of the person | stock-charters.md, 3; reference-code-production.md, 8
+- coordinator.questions | coordinator | Every change names questions up; each relayed question is answered, amended, met by a new change or asked of the person | the stock charters; reference-code-production.md, 8
 - coordinator.holds | coordinator | A hold is released, amended then released, cancelled, or passed up to the person with its reasons | reference-code-production.md, 9
 - coordinator.llm | coordinator | Each coding change at gpt-6.1-sol at its spec's effort; each designer's change at Opus 5.5, xhigh, its sub-agents at high | reference-code-production.md, 14
 - coordinator.catch-up | coordinator | The coordinator makes no catch-up changes when main moves under its goal | temper/docs/design/protocol/configuration/reference.md

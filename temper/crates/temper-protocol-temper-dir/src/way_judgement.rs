@@ -1,4 +1,4 @@
-//! Links from way files into the tree (temper/docs/design/protocol/way-file.md, 9).
+//! Links from way files into the tree.
 use crate::reading::{Format, Held, Kept, Reading};
 use crate::{
     AgentCharter, CHARTERS, DeploymentCharters, Executor, ExitKind, Name, Recipe, WAYS, WAYS_TOML, exit_kind,

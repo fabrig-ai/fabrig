@@ -1,4 +1,4 @@
-//! The box's service and adapter (protocol/services.md, 7).
+//! The box's service and adapter.
 use crate::lines::note_line;
 use temper_service as service;
 pub use temper_service::Service;

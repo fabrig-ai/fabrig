@@ -36,7 +36,7 @@ use skein_lib::{Duration, Time, Token};
 use crate::bases::{Placed, WarmHook, WarmSpec, Warmed};
 use crate::git::{Commit, Done, Missing, Op, Place, Trees};
 
-/// Hook exchange during checkout preparation (temper/docs/design/protocol/tooling.md, 4.1 and 4.3).
+/// Hook exchange during checkout preparation.
 #[derive(PartialEq, Eq, Debug)]
 pub enum PreMerge {
     Check {
@@ -279,7 +279,7 @@ pub enum Request {
     },
     /// A repository's copy from its base failed or never ran, and the repository is made from
     /// nothing instead: the worker's log line, `detail` in the form of a failed prepare's with
-    /// the stage `copy` (domain/worker/checkouts-prepare.md, 1.1 and 12.1).
+    /// the stage `copy`.
     CopyFailed {
         client: Token,
         detail: Box<[u8]>,
@@ -310,8 +310,8 @@ pub struct Spec {
     pub repositories: Box<[Repository]>,
     pub documents: Option<Box<crate::documents::Item>>,
     pub files: Option<Box<crate::files::FilesItem>>,
-    /// Whether the repositories may be copied from their remotes' bases
-    /// (domain/worker/checkouts-prepare.md, 1.1): a run's prepare and a close
+    /// Whether the repositories may be copied from their remotes' bases:
+    /// a run's prepare and a close
     /// job's say so, every other job's does not.
     pub bases: bool,
 }
@@ -339,7 +339,7 @@ pub struct Repository {
     /// it: a name the protocol layer maps to credentials and an author.
     pub identity: u32,
     /// The forge account whose entry of the identity's value authenticates git
-    /// on this repository (protocol/channel.md, section 4); copied, never read.
+    /// on this repository; copied, never read.
     pub account: Option<u64>,
     /// The branch a change is pushed to, if the repository may be written.
     pub push: Option<Box<[u8]>>,
@@ -349,12 +349,11 @@ pub struct Repository {
     /// ordinary fast-forward. Successful pushes advance this condition.
     pub expected: Option<Commit>,
     /// Head of this task's last checked push to `push`, as the engine recorded it.
-    /// Evidence only when prepare fetched that push head and the checkout starts on it
-    /// (temper/docs/design/domain/worker/checkouts.md, A task's own delivery outlives its hold).
+    /// Evidence only when prepare fetched that push head and the checkout starts on it.
     pub delivered: Option<Commit>,
     /// Landing branch comparison, used by producer merge starts and Branch starts on the push target.
     pub landing: Option<Box<[u8]>>,
-    /// Named commit pinned for this hold's checks (temper/docs/design/domain/worker/checkouts.md, A named pin).
+    /// Named commit pinned for this hold's checks.
     pub pin: Option<Commit>,
 }
 
@@ -444,12 +443,12 @@ pub enum Start {
         branch: Box<[u8]>,
         base: Commit,
     },
-    /// A landing's ordered members, combined during preparation (temper/docs/design/domain/worker/jobs.md).
+    /// A landing's ordered members, combined during preparation.
     Prepare {
         request: Box<CandidateSpec>,
     },
     /// The tip of a base branch with each head merged into it in order, each
-    /// merge committed (domain/worker/checkouts.md).
+    /// merge committed.
     Merged {
         branch: Box<[u8]>,
         heads: Box<[Commit]>,
@@ -474,7 +473,7 @@ pub enum Start {
     },
 }
 
-/// A prepared landing's inputs (temper/docs/design/domain/worker/jobs.md, 2).
+/// A prepared landing's inputs.
 #[derive(PartialEq, Eq, Debug)]
 pub struct HeadSpec {
     pub source: Commit,
@@ -482,7 +481,7 @@ pub struct HeadSpec {
     pub title: Box<[u8]>,
 }
 
-/// A round's merge train inputs (temper/docs/design/domain/worker/jobs.md). Boxed only
+/// A round's merge train inputs. Boxed only
 /// for prepares, so other checkout starts do not carry its messages.
 #[derive(PartialEq, Eq, Debug)]
 pub struct CandidateSpec {
@@ -689,7 +688,7 @@ impl Start {
     }
 }
 
-/// The ordered outcomes of a round (temper/docs/design/domain/worker/jobs.md).
+/// The ordered outcomes of a round.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Candidate {
     pub members: Box<[Combination]>,
@@ -702,7 +701,7 @@ pub enum Combination {
     Conflict { member: u64, conflict: MemberConflict, left: Option<Left> },
 }
 
-/// At a delivery or as the run ends (temper/docs/design/domain/documents/README.md, 4).
+/// At a delivery or as the run ends.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DocumentsSavePhase {
     Delivery,
@@ -726,5 +725,5 @@ pub enum Left {
     Deadline,
 }
 
-/// A pre-merge or merge hook without a repository time (hooks.md, 2.3).
+/// A pre-merge or merge hook without a repository time.
 pub const DEFAULT_HOOK_SECONDS: u32 = 600;

@@ -224,7 +224,7 @@ fn a_deadline_kills_the_group_and_ends_timed_out_after_the_close() {
         ))
     );
 }
-/// temper/docs/design/protocol/git.md, 7: broken io names its kill Closed.
+/// Broken io names its kill Closed.
 #[test]
 fn broken_io_kills_the_group_named_closed() {
     for pipe_failure in [false, true] {
@@ -259,7 +259,7 @@ fn broken_io_kills_the_group_named_closed() {
     }
 }
 
-/// temper/docs/design/protocol/git-operations.md, 1.5, and temper/docs/design/protocol/git.md, 6: one deadline, distinct invocations.
+/// One deadline, distinct invocations.
 #[test]
 fn checkout_and_clean_deadlines_name_the_invocation_in_flight() {
     for (during_clean, word) in [(false, b"checkout".as_slice()), (true, b"clean".as_slice())] {
@@ -303,7 +303,7 @@ fn checkout_and_clean_deadlines_name_the_invocation_in_flight() {
     }
 }
 
-/// temper/docs/design/protocol/git.md, section 6: queued spawns name the next invocation.
+/// Queued spawns name the next invocation.
 #[test]
 fn a_cancel_during_a_queued_clean_spawn_names_clean() {
     let mut component = fixtures::Started::new();
@@ -346,7 +346,7 @@ fn a_cancel_during_a_queued_clean_spawn_names_clean() {
     );
 }
 
-/// temper/docs/design/protocol/git.md, section 6: classification retains its invocation.
+/// Classification retains its invocation.
 #[test]
 fn a_classified_fetch_failure_names_fetch() {
     let mut component = fixtures::Started::new();
@@ -367,7 +367,7 @@ fn a_classified_fetch_failure_names_fetch() {
     assert_eq!(diagnostic.output(), stderr);
 }
 
-/// temper/docs/design/protocol/git.md, section 6: an entrance failure has no output.
+/// An entrance failure has no output.
 #[test]
 fn an_operation_received_past_its_deadline_fails_without_output() {
     let mut component = fixtures::Started::new();
@@ -690,7 +690,7 @@ fn a_point_spawns_one_local_update_ref_without_an_identity() {
     }
 }
 
-/// temper/docs/design/protocol/git-operations.md, 1.6: neither command's stdout is a parsed result.
+/// Neither command's stdout is a parsed result.
 #[test]
 fn a_merges_progress_stdout_does_not_refuse_its_conflict_listing() {
     for code in [0, 1] {

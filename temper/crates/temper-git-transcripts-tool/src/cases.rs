@@ -202,7 +202,6 @@ pub(crate) fn record(forgejo: &Forgejo, instance: Instance, c: &mut Capture) -> 
     fs::write(c.out.join("facts.txt"), facts)?;
     f.instance.stop().map_err(|e| format!("{e:?}").into())
 }
-// temper/docs/design/protocol/git-operations.md, 1.7.
 fn kept_snapshot(c: &mut Capture, f: &Fixture) -> Result<()> {
     let tip_tree = format!("{}^{{tree}}", f.topic);
     let head = printed(c.execute(
@@ -321,7 +320,6 @@ fn copy_git(c: &mut Capture, root: &Path, case: Option<&str>, args: &[&str], inp
     c.execute(case, root, &invocation, None, args.first() == Some(&"commit-tree"), input)
 }
 
-// temper/docs/design/protocol/git-bases.md, 2.9; temper/docs/design/protocol/git-operations.md, 1.2.
 fn prepare_copy(c: &mut Capture, root: &Path) -> Result<(String, String)> {
     let base_tree = root.join(COPY_BASE);
     fs::create_dir_all(&base_tree)?;
@@ -386,7 +384,6 @@ fn prepare_copy(c: &mut Capture, root: &Path) -> Result<(String, String)> {
     Ok((base, start))
 }
 
-// temper/docs/design/protocol/git-bases.md, 2.10.
 fn copied_index(c: &mut Capture, f: &Fixture) -> Result<String> {
     let root = f.instance.scratch().join("worker");
     let (base, start) = prepare_copy(c, &root)?;
@@ -467,7 +464,7 @@ fn copied_index(c: &mut Capture, f: &Fixture) -> Result<String> {
     Ok(facts)
 }
 
-// The one-parent delivery sequence (temper/docs/design/protocol/git-operations.md, 1.7).
+// The one-parent delivery sequence.
 fn copy_delivery(c: &mut Capture, root: &Path, base: &str, start: &str) -> Result<String> {
     let head = printed(copy_git(c, root, None, &["log", "-1", "--format=%H %P", "HEAD", "--"], b"")?)?;
     let merge = copy_git(c, root, None, &["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], b"")?;

@@ -1,4 +1,4 @@
-//! Place names in TOML string values (temper/docs/design/testing/qa/deployment.md, 2).
+//! Place names in TOML string values.
 use crate::{parse::table, render::quote};
 use toml::de::DeValue;
 

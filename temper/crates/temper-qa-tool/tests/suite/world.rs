@@ -1,4 +1,4 @@
-//! The shared QA world over scratch files and real program fallback (temper/docs/design/testing/qa/README.md, 6).
+//! The shared QA world over scratch files and real program fallback.
 use skein_scratch::Scratch;
 use std::ops::{Deref, DerefMut};
 use temper_qa_tool::{faces::RealFiles, testing};

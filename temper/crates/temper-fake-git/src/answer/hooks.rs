@@ -1,4 +1,4 @@
-//! The fake's committed hook reads (temper/docs/design/protocol/git-operations.md, 1.16).
+//! The fake's committed hook reads.
 use super::{Answer, id};
 use skein_fake_checkout::{
     Checkout,

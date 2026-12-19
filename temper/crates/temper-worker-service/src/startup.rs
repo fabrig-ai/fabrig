@@ -1,4 +1,4 @@
-//! The worker startup (temper/docs/design/protocol/services.md, 5).
+//! The worker startup.
 pub mod worker;
 pub use temper_service_core::startup::problems::{SharedProblems as Problems, SharedWhat as What, lines};
 pub use temper_service_core::startup::{Shape, nearest};

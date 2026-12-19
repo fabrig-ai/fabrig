@@ -1,4 +1,4 @@
-//! Landed QA's ledger and commands (temper/docs/design/testing/qa/ledger.md).
+//! Landed QA's ledger and commands.
 mod brief;
 pub mod build;
 mod case;
@@ -51,7 +51,7 @@ pub use passes::{
     Before, CaseBefore, CaseState, Outcome, OutcomeResult, Pass, PassStart, PassState, Request, SessionKind,
 };
 
-/// A command or ledger refusal. Its display is the words of ledger.md, 5,
+/// A command or ledger refusal. Its display is the ledger's refusal words,
 /// or the named configuration, document or IO failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refusal(pub String);

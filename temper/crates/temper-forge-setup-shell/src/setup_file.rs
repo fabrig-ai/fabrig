@@ -1,4 +1,4 @@
-//! The immutable private setup file (temper/docs/design/protocol/setup/place.md, 3).
+//! The immutable private setup file.
 use jig_protocol_config::{Directories, Directory};
 use std::{
     fs,

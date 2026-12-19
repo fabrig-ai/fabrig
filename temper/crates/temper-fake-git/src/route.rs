@@ -1,5 +1,4 @@
-//! Synchronous kit calls replayed against a command's object cache and answer log
-//! (temper/docs/design/testing/fakes.md, 3).
+//! Synchronous kit calls replayed against a command's object cache and answer log.
 use crate::{Transport, check::Credential, connection::Connection};
 use skein_fake_checkout::git::{Created, Fault, Pushed, Remote, Tree, Want};
 use skein_fake_forge_domain::api;

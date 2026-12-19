@@ -1,5 +1,5 @@
 {
-  "golden": "temper/docs/design/draft/reference-code-production.md, 14",
+  "golden": "reference-code-production.md, 14",
   "placeholders": {
     "forge": "127.0.0.1:3000",
     "repository": "acme/widget"
@@ -1037,7 +1037,7 @@
       "id": "coordinator.questions",
       "role": "coordinator",
       "words": "Every change names questions up; each relayed question is answered, amended, met by a new change or asked of the person",
-      "source": "stock-charters.md, 3; reference-code-production.md, 8"
+      "source": "the stock charters; reference-code-production.md, 8"
     },
     {
       "id": "coordinator.holds",

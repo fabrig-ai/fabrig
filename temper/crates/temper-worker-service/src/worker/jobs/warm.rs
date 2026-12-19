@@ -1,4 +1,4 @@
-//! Warm hook discovery and execution (temper/docs/design/protocol/hooks.md, 2.4).
+//! Warm hook discovery and execution.
 
 use alloc::boxed::Box;
 use skein_io::kernel::{Pipe, Spawn, Way};

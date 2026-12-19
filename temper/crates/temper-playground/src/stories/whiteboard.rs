@@ -1,4 +1,4 @@
-//! Whiteboard's browser host (temper/docs/design/playground.md, 4 and 5).
+//! Whiteboard's browser host.
 use crate::{Fakes, Links, Start, documents, stories, story};
 use core::net::SocketAddr;
 use serde_json::{Value, json};

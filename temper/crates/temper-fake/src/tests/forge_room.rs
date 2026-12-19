@@ -1,4 +1,4 @@
-//! Admission at the standalone forge's store profile (temper/docs/design/protocol/setup/playground.md, 9).
+//! Admission at the standalone forge's store profile.
 use super::{forge, forge_document};
 use skein_fake_forge_domain::{
     self as domain,

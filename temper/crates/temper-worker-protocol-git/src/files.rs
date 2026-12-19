@@ -1,4 +1,4 @@
-//! Kernel steps beneath the worker's root, with one submission per machine (protocol/git-operations.md, 1.1).
+//! Kernel steps beneath the worker's root, with one submission per machine.
 use crate::{Limits, Settings, invocation, output::Markers, sequence::Next};
 use alloc::boxed::Box;
 use skein_io::kernel::{self, Error, Fd, Op, OpenHow};
@@ -62,7 +62,7 @@ impl Directories {
 }
 #[derive(Debug)]
 pub(crate) struct Task {
-    /// The sequence's file task (temper/docs/design/protocol/git.md, section 6).
+    /// The sequence's file task.
     pub word: Option<&'static [u8]>,
     pub pending: Token,
     pub phase: Phase,

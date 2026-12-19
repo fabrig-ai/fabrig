@@ -252,7 +252,7 @@ fn rows() -> [(Command, &'static [&'static [u8]]); 34] {
     ]
 }
 #[test]
-fn each_command_s_arguments_are_git_md_s_vector() {
+fn each_commands_arguments_are_its_fixed_vector() {
     for (command, tail) in rows().into_iter().chain([(
         Command::Push {
             remote: Box::from(fixtures::REMOTE),
@@ -531,7 +531,7 @@ fn ids_of_forty_and_sixty_four_digits_convert_both_ways() {
     }
 }
 #[test]
-fn limits_breaking_git_md_s_rules_are_refused_naming_the_limit() {
+fn limits_too_small_for_git_are_refused_naming_the_limit() {
     let valid = fixtures::limits();
     assert_eq!(limits::check(&valid, &fixtures::checkout()), Ok(()));
     for (limits, expected) in [

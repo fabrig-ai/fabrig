@@ -1,5 +1,4 @@
-//! The files of a gallery way (temper/docs/design/client/ctl/ways.md, 3;
-//! temper/docs/design/domain/agent/tools-ways.md, 4).
+//! The files of a gallery way.
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 

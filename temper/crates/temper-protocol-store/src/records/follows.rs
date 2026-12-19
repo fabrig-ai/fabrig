@@ -1,4 +1,4 @@
-//! Follow records (temper/docs/design/protocol/store.md, 2, family 42).
+//! Follow records.
 use super::{Bounds, FITS, Undecodable, names, w};
 use alloc::boxed::Box;
 use skein_codec::Record;

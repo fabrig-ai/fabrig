@@ -1,6 +1,4 @@
 //! The machine on skein-io, with one bounded chunk per child pipe.
-//! Kind files and removers follow temper/docs/design/protocol/setup/box.md, 1.
-//! Source outcomes follow temper/docs/design/protocol/openid-provider.md, 9.
 use crate::{
     layout::{self, Placed},
     limits::{Limits, Unfit},
@@ -31,7 +29,7 @@ pub enum Echo {
     None,
     Steps,
 }
-/// The first link drawn by the box (protocol/setup/box-supervision.md, 1). Debug hides its credentials and URL.
+/// The first link drawn by the box. Debug hides its credentials and URL.
 pub struct FirstLink {
     pub url: Box<[u8]>,
     pub secret: Secret,
@@ -42,7 +40,7 @@ impl core::fmt::Debug for FirstLink {
         f.debug_struct("FirstLink").finish_non_exhaustive()
     }
 }
-/// The parent's pipes (temper/docs/design/protocol/setup/box-front.md, 1).
+/// The parent's pipes.
 pub struct Front {
     pub input: Fd,
     pub link_output: Fd,
@@ -54,7 +52,7 @@ impl core::fmt::Debug for Front {
         f.debug_struct("Front").field("input", &self.input).finish_non_exhaustive()
     }
 }
-/// The background try (temper/docs/design/protocol/setup/box.md, 1).
+/// The background try.
 #[derive(Debug)]
 pub struct Ripgrep {
     /// `internal fetch-ripgrep` and the box's directory flags.
@@ -65,7 +63,7 @@ pub struct Ripgrep {
 /// The descriptors and command inherited from the binary.
 pub struct Settings {
     pub program: Box<[u8]>,
-    /// The box's own id where steps start through `internal forge-child` (protocol/setup/box.md, 1).
+    /// The box's own id where steps start through `internal forge-child`.
     pub parent: Option<u32>,
     pub environment: Box<[Box<[u8]>]>,
     pub serve: Box<[u8]>,
@@ -73,17 +71,17 @@ pub struct Settings {
     pub root: Fd,
     pub echo: Echo,
     pub data: Box<[u8]>,
-    /// Whole lines, with line feeds and no time, that open the box log (protocol/setup/box-supervision.md, 1).
+    /// Whole lines, with line feeds and no time, that open the box log.
     pub log_lines: Box<[Box<[u8]>]>,
     pub first_link: Option<FirstLink>,
     pub front: Option<Front>,
     /// Absent when the box fetches nothing.
     pub ripgrep: Option<Ripgrep>,
-    /// How the first and fresh links reach stdout (temper/docs/design/protocol/setup/box-supervision.md, 1).
+    /// How the first and fresh links reach stdout.
     pub link_form: terminal::LinkForm,
-    /// The word running this binary (temper/docs/design/protocol/setup/box-supervision.md, 1).
+    /// The word running this binary.
     pub word: Box<[u8]>,
-    /// Whole untimed lines following the first block on stderr (protocol/setup/box-supervision.md, 1).
+    /// Whole untimed lines following the first block on stderr.
     pub after_block: Box<[u8]>,
     pub signals: Fd,
     pub stdout: Fd,
@@ -2008,7 +2006,7 @@ fn adopt_listeners(
     }
     listeners
 }
-/// The same exec boundary preserves each step's descriptors, environment and process group (protocol/setup/box.md, 1).
+/// The same exec boundary preserves each step's descriptors, environment and process group.
 fn spawn_arguments(settings: &Settings, arguments: &[Box<[u8]>], no_first_link: bool) -> Box<[Box<[u8]>]> {
     if settings.parent.is_none() && !no_first_link {
         return Box::from(arguments);

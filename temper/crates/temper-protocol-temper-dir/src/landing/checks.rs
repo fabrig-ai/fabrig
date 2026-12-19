@@ -1,4 +1,4 @@
-//! Deployment checks after the file reads (temper/docs/design/protocol/landing-file.md, 5).
+//! Deployment checks after the file reads.
 use super::{Faults, FileRule, LandingFile};
 use crate::Fault;
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! A standing role's named topics (temper/docs/design/domain/forge/topics.md, 1.4).
+//! A standing role's named topics.
 
 use alloc::boxed::Box;
 use skein_lib::{List, Overflow, Writer, bytes};

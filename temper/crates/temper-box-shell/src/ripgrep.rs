@@ -1,4 +1,4 @@
-//! The box's ripgrep decision and child command (temper/docs/design/protocol/setup/box.md, 1).
+//! The box's ripgrep decision and child command.
 use crate::{Directories, EnvironmentEntry, path};
 use std::path::PathBuf;
 use temper_box_machine::host::Ripgrep;

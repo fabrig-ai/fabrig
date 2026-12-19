@@ -1,10 +1,9 @@
-//! The demo and fake processes around forge-setup's commands (protocol/setup/box.md, 3).
+//! The demo and fake processes around forge-setup's commands.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer, bytes};
 use temper_forge_setup::{Group, Kind, Stage, Step, machine::BoxKind};
 
-/// The fake kind's slot: the playground's fakes, bound to a forge by the box
-/// (temper/docs/design/protocol/setup/box.md, 1).
+/// The fake kind's slot: the playground's fakes, bound to a forge by the box.
 #[must_use]
 pub fn fake_slot(llm: core::net::SocketAddr, flags: &[Box<[u8]>]) -> Group {
     let forge = Some(temper_forge_setup::step::FORGE_ARGUMENT);

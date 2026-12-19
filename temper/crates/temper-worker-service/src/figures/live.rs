@@ -1,4 +1,4 @@
-//! Plan a whole live take over the running worker (temper/docs/design/protocol/configuration/figures.md, 3.2).
+//! Plan a whole live take over the running worker.
 use super::{figure_path, problems, read};
 use crate::startup::{Problems, What, lines, worker};
 use alloc::boxed::Box;
@@ -31,7 +31,7 @@ struct Changes {
     refused: Problems,
 }
 impl Changes {
-    /// Select the holders that read their figures at each use (limit-settings.md, 5.2).
+    /// Select the holders that read their figures at each use.
     fn moved(&mut self, name: &[u8], value: u64, read: Result<(), What>, jig: &config::Limits, own: &limits::Shared) {
         match name {
             b"checkout.preparations" => self.root.checkout.preparations = own.checkout.preparations,

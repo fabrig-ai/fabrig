@@ -1,4 +1,4 @@
-//! Route the merge job's preparatory hook and add its first result member (protocol/tooling.md, 4.3).
+//! Route the merge job's preparatory hook and add its first result member.
 use alloc::boxed::Box;
 use jig_domain_link::JobKind;
 use skein_json::writer::{Encoder, Limits};

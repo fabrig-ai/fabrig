@@ -1,4 +1,4 @@
-//! The runner's home and its faces (temper/docs/design/testing/qa/README.md, 6).
+//! The runner's home and its faces.
 use super::{Agent, Agents, Clock, Git, Tree, id};
 use crate::{
     Home, Ledger, Refusal,

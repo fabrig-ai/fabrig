@@ -1,5 +1,4 @@
-//! The preflight and the separately admitted offer ref of a checked copy delivery
-//! (temper/docs/design/domain/copies/offers.md, 2).
+//! The preflight and the separately admitted offer ref of a checked copy delivery.
 use super::{
     Asked, Hold, Holding, Push, PushStep, State, To, admission, answer, complete_push, count, documents,
     failed_landing, io, nth, place, tips,

@@ -1,4 +1,4 @@
-//! Bare-store git sequences for workspace documents (temper/docs/design/domain/documents/README.md, 3–4).
+//! Bare-store git sequences for workspace documents.
 use alloc::boxed::Box;
 use skein_lib::{Buffer, List, Token, bytes::find, usize_of};
 use temper_worker_domain_checkout::{

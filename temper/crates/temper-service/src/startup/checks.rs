@@ -1,4 +1,4 @@
-//! The standalone start's paired checks (protocol/services.md, 6).
+//! The standalone start's paired checks.
 use super::worker::checks::bounded;
 pub use super::worker::worker;
 use super::{Problems, What};

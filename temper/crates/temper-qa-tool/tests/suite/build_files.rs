@@ -1,4 +1,4 @@
-//! Real checksums preserve a non-UTF-8 file name (temper/docs/design/testing/qa/README.md, 6).
+//! Real checksums preserve a non-UTF-8 file name.
 use sha2::{Digest, Sha256};
 use skein_scratch::Scratch;
 use std::{fs, path::PathBuf};

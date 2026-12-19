@@ -1,4 +1,4 @@
-//! Job answers through the root and service link (temper/docs/design/domain/worker/jobs.md).
+//! Job answers through the root and service link.
 #[path = "worker_job_answers/pre_merge.rs"]
 mod pre_merge;
 
@@ -275,7 +275,7 @@ fn merge_worker_with_details() -> (Worker, fixtures::worker_peers::LinkPeer) {
     panic!("git start finishes");
 }
 
-/// temper/docs/design/domain/worker/jobs.md; jig/docs/design/protocol/channel/records.md, 4, and jig/docs/design/protocol/channel/owners.md, 1.2.
+/// jig/docs/design/protocol/channel/records.md, 4, and jig/docs/design/protocol/channel/owners.md, 1.2.
 #[test]
 fn a_delivering_job_answers_with_left_parts_and_replays_until_acknowledged() {
     let (mut worker, mut peer) = merge_worker();
@@ -483,7 +483,7 @@ fn failed_job_preparations_log_once_across_reconnect() {
     assert!(worker.notes().is_empty(), "neither job nor preparation logs again on replay");
 }
 
-/// Operator notes pass through without becoming link records (domain/worker/hosted-runs.md, 1.3).
+/// Operator notes pass through without becoming link records.
 #[test]
 #[expect(clippy::manual_map, reason = "the crate's subset names each optional job kind")]
 fn checkout_notes_keep_the_assignment_and_operation() {
@@ -525,7 +525,7 @@ fn checkout_notes_keep_the_assignment_and_operation() {
     }
 }
 
-/// temper/docs/design/domain/worker/checkouts-prepare.md, 1.1: a copy that failed and was cloned has a note by run and attempt.
+/// A copy that failed and was cloned has a note by run and attempt.
 #[test]
 fn a_failed_copy_is_noted_with_its_run_attempt_and_detail() {
     let (mut worker, _peer) = merge_worker();
@@ -704,7 +704,7 @@ fn merge_cut(worker: &mut Worker) -> Token {
     owner
 }
 
-/// temper/docs/design/protocol/hooks.md, 2.3: a successful capped job still logs its cut.
+/// A successful capped job still logs its cut.
 #[test]
 fn a_successful_hook_job_logs_its_explicit_ceiling_cut() {
     use crate::worker_alone::Note;
@@ -734,7 +734,7 @@ fn a_successful_hook_job_logs_its_explicit_ceiling_cut() {
     );
 }
 
-/// temper/docs/design/protocol/hooks.md, 2.3: failure keeps the cut as its first line.
+/// Failure keeps the cut as its first line.
 #[test]
 fn a_capped_hook_failure_starts_with_its_cut_line() {
     let (mut worker, mut peer) = merge_worker_with_details();

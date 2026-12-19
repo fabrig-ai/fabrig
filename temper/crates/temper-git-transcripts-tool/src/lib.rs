@@ -1,4 +1,4 @@
-//! Real git's arguments and output, recorded without credentials (protocol/git.md, 9).
+//! Real git's arguments and output, recorded without credentials.
 mod cases;
 mod cli;
 pub use cli::{TABLE, main};

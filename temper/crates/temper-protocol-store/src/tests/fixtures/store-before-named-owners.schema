@@ -1,6 +1,6 @@
 family temper-store 25
 
-# 04.2: values the families share (protocol/store.md, 2 and 3).
+# 04.2: values the families share.
 record Repository { forge: u16 repository: u32 }
 record Number { number: u64 }
 record Commit { commit: fixed 32 }
@@ -38,7 +38,7 @@ record HeadBeside { head: fixed 32 waiting: option fixed 32 }
 record Hold { beside: option HeadBeside = none name: Name task: u64 writer: option Writer design_writers: list 65536 DesignWriter drift: option Drift }
 # 04.2: family 4, Names.
 record Names { task: u64 resources: list 1024 Name }
-# A task's kept limit hold (protocol/configuration/limit-settings.md, 6).
+# A task's kept limit hold.
 enum LimitSet { operation, entries, holds, tasks, changes, steps, subscriptions, watches, heads, repositories, design_writers: Name }
 record LimitHold { task: u64 member: bytes 128 configured: u64 needed: u64 revision: u64 at: u64 room: u64 set: LimitSet order: u64 = 0 }
 # 04.2: family 5, Subscription (forge::Subscriber).
@@ -270,7 +270,7 @@ record FollowReasonAct { after: fixed 32 reason: bytes 8192 }
 record FollowMergeAct { afters: list 32 fixed 32 }
 enum FollowAct { start: FollowAt, hold: FollowReasonAct, skip: FollowReasonAct, merge: FollowMergeAct }
 record FollowOutcome { refusal: option bytes 8192 }
-# A person's opened change terminal (domain/forge/change/opened.md, 2 and 3).
+# A person's opened change terminal.
 record Opened { task: u64 }
 record OpenRepository { owner: bytes 1024 name: bytes 1024 }
 record SeveralRepositories { repositories: list 64 OpenRepository }
@@ -280,14 +280,14 @@ enum OpenRefusal { several: SeveralRepositories, no_repository, not_a_repository
 record OpenRefused { reason: OpenRefusal }
 enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused }
 record Application { token: u64 until: u64 outcome: ApplicationOutcome }
-# Family 16: each forge's writer, before restored effects (protocol/store.md, 2).
+# Family 16: each forge's writer, before restored effects.
 record ForgeWriter { forge: u16 author: u64 }
 
-# Family 18: first Google subject for a folded member address (protocol/sign-in.md, 5).
+# Family 18: first Google subject for a folded member address.
 record Binding { address: bytes 254 subject: bytes 255 }
-# Family 21: writes with a committed attempt (protocol/store.md, 2).
+# Family 21: writes with a committed attempt.
 record Flight { task: u64 entry: u64 }
-# Families 23 and 24: landing state and receipts (domain/landing.md, 12).
+# Families 23 and 24: landing state and receipts.
 record LandingAt { at: u64 }
 enum LandingPlace { waiting, preparing, proving, proved: LandingAt, turn: LandingAt, landed, cancelled }
 record LandingFaults { member: u16 gate: u16 }
@@ -348,7 +348,7 @@ record LandingFollow { entry: LandingEntry dispatch: option DispatchWrite start:
 record LandingFollows { items: bytes 2097152 pieces LandingFollow }
 record LandingRow { read_hold: option bytes 256 = none last_event: option u64 = none turn_since: option u64 = none waiting: option LandingAwaited = none room: option u64 = none job: option HistoryJobRecord landing: LandingState asks: list 64 LandingAskSlot entries: list 65536 LandingEntry flake_reruns: list 65536 LandingFlakeRerun = [] follows: option LandingFollows = none gate_hold: option bytes 512 = none }
 record ReceiptRun { id: u64 number: u64 url: bytes 2048 }
-# Families 28 and 29 (temper/docs/design/protocol/store.md, 2).
+# Families 28 and 29.
 record FailedTests { tests: list 1024 FailingTest }
 enum Failures { tests: FailedTests, many }
 record BlamedFailures { failures: Failures }
@@ -391,7 +391,7 @@ enum TierCommentKind { verdict: TierCommentVerdict, repaired: TierCommentRepair 
 record TierComment { pull: u64 landing: fixed 32 kind: TierCommentKind }
 record TierPosting { number: u64 tip: fixed 32 link: bytes 2048 status: Check description: bytes 140 landings: list 1537 TierPostedLanding comments: list 8192 TierComment next: u32 entry: option u64 part: u16 op_bytes: u32 }
 record ReceiptRow { report: ReceiptReport = unset key: ReceiptKey receipt: Receipt }
-# 04.2: families 25 to 27 (temper/docs/design/protocol/store.md, 2).
+# 04.2: families 25 to 27.
 enum ForgeKind { forgejo, github }
 enum ForgeMode { connected, managed, owned, fake }
 record Address { host: bytes 255 port: u16 tls: option bytes 255 }
@@ -409,7 +409,7 @@ enum ResetStep { project, forge, account }
 record Resetting { step: ResetStep }
 enum PlaygroundState { starting, running, resetting: Resetting }
 record Playground { state: PlaygroundState forge: u16 project: option u32 account: option u32 }
-# Family 20: the forge's kinds (temper/docs/design/protocol/store.md, 2).
+# Family 20: the forge's kinds.
 enum PatternLast { exact: Segment, open: Segment }
 record RulePattern { segments: bytes 65536 pieces Segment last: PatternLast }
 record RuleGate { number: u32 blocking: bool freshness: Freshness }
@@ -418,7 +418,7 @@ record LandingRule { pattern: RulePattern enforce: bool ci: bool up_to_date: boo
 record CharterValue { number: u32 }
 record TemplateGoal { design: bool close_out: bool }
 record ProjectQuestions { route: Route }
-# Landing settings, taken at the next start (domain/landing-settings.md, 1.1).
+# Landing settings, taken at the next start.
 enum SettingsLandingWay { queue, turn }
 enum SettingsLandingWait { cleared, landed }
 record SettingsFlakeRerun { processes: u32 }
@@ -436,7 +436,7 @@ record RepositoryGates { forge: u16 repository: u32 gates: bytes 1114240 pieces 
 record ProjectGates { repositories: bytes 1114240 pieces RepositoryGates }
 
 record ProjectWays { drafts: bool goals: bool changes: bool way: u32 }
-# What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
+# What reaches a person.
 record ReachKindOf { kind: ReachKind }
 enum ClassSubject { kind: ReachKindOf, set: ReachSet }
 record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass }
@@ -445,7 +445,7 @@ record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
 record CharterWords { line: text 120 }
 record ProjectWords { headline: text 120 lede: text 480 }
 
-# A project's follows (temper/docs/design/domain/forge/follows.md, 2).
+# A project's follows.
 record Dependency { project: u32 }
 
 record FollowRepository { forge: u16 repository: u32 }
@@ -460,7 +460,7 @@ record FollowCheck { workflow: bytes 256 artifact: bytes 256 format: FollowForma
 record Follow { source: FollowSource target: FollowTarget owner: FollowOwner start: FollowStart producer: option bytes 8192 verification: FollowCheck }
 enum SettingSlot { default, change, proposal: Number, replaced: Number }
 
-# A person's dismissals (protocol/store.md, 2).
+# A person's dismissals.
 record ToBegin { project: u32 }
 record GoalFrom { project: u32 chat: u64 goal: u64 at: u64 }
 record KeepAsking { project: u32 subject: ClassSubject at: u64 }
@@ -519,7 +519,7 @@ record FollowParity { source: fixed 32 head: fixed 32 verdict: FollowVerdict run
 record FollowQuestion { change: u64 number: u64 words: bytes 1048576 person: option u64 answer: option bytes 1048576 relayed: option u64 }
 record FollowRow { project: u32 follow: u32 source: Repository branch: bytes 1024 heard: option fixed 32 task: option u64 stopped: option bytes 8192 queue: list 256 FollowEntry skips: list 256 FollowSkip parity: option FollowParity questions: list 1024 FollowQuestion pending: option FollowAct }
 record FollowCheckProgress { follow: u32 source: fixed 32 head: fixed 32 definition: bytes 1024 key: option fixed 32 flight: option TierFlight page: u32 faults: u32 held: option bytes 512 }
-# Landing history (temper/docs/design/domain/landing-history.md, 2 and 4).
+# Landing history.
 record ChangeHistory { last: u64 ready: option u64 queued: option u64 paused: option u64 held: option u64 landing_held: option u64 delivered: option fixed 32 }
 record HistoryMark { hour: u64 first: u64 }
 record HistoryProject { project: u32 next: u64 kept: u64 whole_since: option u64 marks: list 2048 HistoryMark sweeping: option u64 removing: bool }
@@ -613,7 +613,7 @@ enum FindingResult { filed: FindingHeld, handed: FindingHeld, routed: Number, ba
 
 record FindingReply { project: u32 number: u32 area: option bytes 32 result: FindingResult more: list 15 u32 = [] landing: option fixed 32 = none }
 record CallFollow { follow: u32 refusal: option bytes 8192 }
-# A goal's reds (domain/forge/reds.md, 2 and 6), families 44 and 45.
+# A goal's reds, families 44 and 45.
 enum Recorder { task: Number, party: Number }
 record Red { goal: u64 key: bytes 1024 head: bytes 32 why: bytes 256 by: Recorder at: u64 generation: u64 }
 record RedNumber { last: u64 }

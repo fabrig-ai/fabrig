@@ -1,5 +1,4 @@
-//! Defaults are checked before a service starts
-//! (temper/docs/design/domain/agent/tools.md).
+//! Defaults are checked before a service starts.
 use super::fixtures;
 use crate::{startup, stock};
 use alloc::boxed::Box;

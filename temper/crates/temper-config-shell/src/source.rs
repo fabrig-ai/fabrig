@@ -1,4 +1,4 @@
-//! File lines and the inverse mapping from a start's members (file.md, 2 and 5).
+//! File lines and the inverse mapping from a start's members.
 use crate::{FILE, rows};
 use jig_protocol_config::{Path, Segment};
 use std::fmt::{self, Write};

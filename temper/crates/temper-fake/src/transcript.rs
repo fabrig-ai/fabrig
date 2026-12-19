@@ -1,4 +1,4 @@
-//! Committed conversation prefixes (temper/docs/design/protocol/setup/playground-laying.md, 2).
+//! Committed conversation prefixes.
 use alloc::boxed::Box;
 use skein_fake_llm_domain::{
     self as fake,

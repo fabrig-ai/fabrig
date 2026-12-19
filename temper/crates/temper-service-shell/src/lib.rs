@@ -1,4 +1,4 @@
-//! Serve's run, its host and its lines, for every binary that serves (temper/docs/design/protocol/binaries.md, 1 and temper/docs/design/protocol/components.md).
+//! Serve's run, its host and its lines, for every binary that serves.
 use jig_protocol_config as config;
 use skein_io::kernel::{Exit, Fd};
 use skein_lib::{List, Secret};
@@ -19,7 +19,7 @@ pub mod providers;
 mod restart_fault;
 pub use host::{BoxConnect, Host};
 
-/// jig's form of the three directories (temper/docs/design/protocol/components.md).
+/// jig's form of the three directories.
 #[must_use]
 pub fn jig_directories(directories: &Directories) -> config::Directories {
     config::Directories::given(&directories.config, &directories.data, &directories.cache)
@@ -51,7 +51,7 @@ fn prefixed(command: &str, why: &str) -> String {
     }
     lines
 }
-/// The shared wait line, with the binary's payload-free detail (protocol/services.md, 7).
+/// The shared wait line, with the binary's payload-free detail.
 #[must_use]
 pub fn core_wait_line(binary: &str, detail: &[u8]) -> String {
     format!("{binary} serve: the core is not answering: {}\n", String::from_utf8_lossy(detail))
@@ -129,7 +129,7 @@ pub fn held_refusal(why: skein_shell::ListenersRefusal) -> String {
 /// The service's ending rendered under its binary, including output failure.
 pub type Ending<S> = fn(&S, &str, bool, &Directories, &[u8]) -> (String, u8);
 
-/// A binary's adapter to its service (protocol/services.md, 7).
+/// A binary's adapter to its service.
 /// The shell owns scheduling and output; these plain functions supply the service's operations and words.
 pub struct Served<S> {
     pub set_local_places: Option<fn(&mut S, u32)>,
@@ -288,7 +288,7 @@ fn local_link(directories: &Directories, environment: &[EnvironmentEntry]) -> Op
 #[cfg(test)]
 mod tests;
 
-/// Opt in to the service's wait-boundary check (cli/README.md, 8).
+/// Opt in to the service's wait-boundary check.
 pub const WAIT_CHECK: skein_shell::Variable = skein_shell::Variable {
     name: "TEMPER_INTERNAL_WAIT_CHECK",
     set: skein_shell::Set::Internal,
@@ -298,7 +298,7 @@ pub const WAIT_CHECK: skein_shell::Variable = skein_shell::Variable {
     notes: "",
     way: skein_shell::Way::Reads,
 };
-/// Cut a start at its first client listener (cli/README.md, 8).
+/// Cut a start at its first client listener.
 pub const CUT_AT_LISTEN: skein_shell::Variable = skein_shell::Variable {
     name: "TEMPER_INTERNAL_CUT_AT_LISTEN",
     set: skein_shell::Set::Internal,

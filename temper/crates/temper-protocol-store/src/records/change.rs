@@ -282,7 +282,7 @@ fn decode_progress(value: w::ChangeLive) -> d::State {
     }
 }
 
-// An ended live state's single hold stores its ending cause (temper/docs/design/domain/forge/branches-closer.md, 1).
+// An ended live state's single hold stores its ending cause.
 fn encode_change_state(state: &d::State, ended_held: Option<d::Cause>) -> w::ChangeState {
     let mut holds = List::with_capacity(1);
     if let d::State::Held { was, hold } = state {
@@ -533,7 +533,7 @@ pub(super) fn decode_change_cold(value: w::ChangeCold) -> top::ChangeCold {
     crate::generated::store::change_cold_to_domain(value)
 }
 // The wire nests the compatibility fields inside Change; the domain
-// keeps them beside its policy state (temper/docs/design/domain/landing-members.md, 5).
+// keeps them beside its policy state.
 #[expect(clippy::too_many_lines, reason = "one hot row lists each field of the stored form")]
 pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
     let mut signed = List::with_capacity(u32::try_from(value.signed.len()).expect(FITS));

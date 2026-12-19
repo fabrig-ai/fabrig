@@ -1,4 +1,4 @@
-//! Job records and the handoffs they precede (temper/docs/design/domain/worker/output.md, 4–5).
+//! Job records and the handoffs they precede.
 use alloc::boxed::Box;
 use jig_domain_host as host;
 use skein_lib::{Env, List, Time, Token};

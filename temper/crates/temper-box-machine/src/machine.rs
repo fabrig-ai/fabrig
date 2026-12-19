@@ -1,6 +1,4 @@
-//! Steps, exits and timers in; process orders out (protocol/setup/box-supervision.md, 1).
-//! Kind slots and removal follow temper/docs/design/protocol/setup/box.md, 1.
-//! Source retries follow temper/docs/design/protocol/openid-provider.md, 9.
+//! Steps, exits and timers in; process orders out.
 use crate::layout::Placed;
 use crate::limits::{Limits, Unfit, check};
 use crate::terminal::Fact;
@@ -9,7 +7,7 @@ use skein_io::kernel::Exit;
 use skein_lib::{List, Map, Queue, Time};
 use temper_forge_setup::{Kind, machine::BoxKind};
 
-/// The planned restart status (temper/docs/design/protocol/setup/box-supervision.md, 1).
+/// The planned restart status.
 pub(crate) const PLANNED_RESTART: Exit = Exit::Code(75);
 
 /// Inputs referring only to a step's index. Withdrawn ends an unsent spawn without an io owner.
@@ -166,7 +164,7 @@ pub(crate) struct GroupState {
     chained: bool,
     status: Status,
 }
-/// What the box does with a fetch line of this step (protocol/setup/box-supervision.md, 1).
+/// What the box does with a fetch line of this step.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Relay {
     Send,
@@ -1145,7 +1143,7 @@ impl Machine {
         }
         group.status = Status::Stopping;
         // A restart's preparation can still be live. Disarm its continuation
-        // and backoff along with the long steps (protocol/setup/box-supervision.md, 1).
+        // and backoff along with the long steps.
         group.chained = false;
         for step in group.first..group.end {
             let state = self.states.get_mut(step).expect("group step");
@@ -1181,7 +1179,7 @@ impl Machine {
         }
     }
     fn advance_group(&mut self, index: usize, next: Option<usize>, orders: &mut Queue<Order>) {
-        // The record means the whole group stands (protocol/setup/README.md, 6.6/7.1):
+        // The record means the whole group stands:
         // Forgejo answered and the remaining group steps completed.
         if let Some(step) = next {
             self.spawn(step, self.successor(step), orders);

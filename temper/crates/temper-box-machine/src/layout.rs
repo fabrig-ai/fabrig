@@ -1,4 +1,4 @@
-//! One placement, shared by host and policy (protocol/setup/box.md, 3).
+//! One placement, shared by host and policy.
 use alloc::boxed::Box;
 use skein_lib::List;
 use skein_lib::{Decimal, bytes};
@@ -94,7 +94,7 @@ pub fn label(steps: &[Placed], forge: u16) -> Option<&[u8]> {
     None
 }
 
-/// A kind's slot names its bound forge in its arguments and output (temper/docs/design/protocol/setup/box.md, 1).
+/// A kind's slot names its bound forge in its arguments and output.
 #[must_use]
 pub fn bound(template: &Step, forge: u16) -> Step {
     let digits = Decimal::of(u64::from(forge));
@@ -110,7 +110,7 @@ pub fn bound(template: &Step, forge: u16) -> Step {
     template.clone().with_command(crate::lines::joined(&[template.name(), b"-", digits.as_bytes()]), args.into_boxed())
 }
 
-/// A group's opaque label substitutes only its forge placeholder (temper/docs/design/protocol/setup/box.md, 3).
+/// A group's opaque label substitutes only its forge placeholder.
 #[must_use]
 pub fn bound_label(template: &[u8], forge: u16) -> Box<[u8]> {
     let digits = Decimal::of(u64::from(forge));

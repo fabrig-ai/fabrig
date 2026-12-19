@@ -644,7 +644,7 @@ fn program_offer_has_a_runnable_model_route_in_both_documents() {
     for charter in &stock.charters {
         if [2, 4].contains(&charter.number) {
             // Implementers and reviewers lead with Sol; their Sonnet runs on the program
-            // route (temper/docs/design/protocol/configuration/stock.md, 8).
+            // route.
             assert_eq!(charter.policy.model.name.as_ref(), b"gpt-6.2-sol");
             assert!(charter.policy.alternatives.iter().any(|model| model.name.as_ref() == b"claude-sonnet-5-5"));
         } else {
@@ -744,7 +744,7 @@ fn written_anthropic_entries_are_replaced_once() {
     }
 }
 
-/// A fresh catalogue read must preserve every stock choice (temper/docs/design/protocol/configuration/settings.md, 1).
+/// A fresh catalogue read must preserve every stock choice.
 #[test]
 fn the_starts_list_patterns_keep_every_stock_model() {
     {

@@ -1,4 +1,4 @@
-//! Status families (temper/docs/design/protocol/store.md, 2).
+//! Status families.
 use super::w;
 use crate::generated::store as maps;
 use skein_codec::convert;

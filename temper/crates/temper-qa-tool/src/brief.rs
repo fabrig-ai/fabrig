@@ -1,4 +1,4 @@
-//! Inputs at the merge and the brief's ordered sections (qa/triage.md, 3).
+//! Inputs at the merge and the brief's ordered sections.
 use crate::{
     Home, Kind, Landing, Ledger, Pages, Refusal, catalogue,
     faces::{Changed, GitFace},
@@ -122,7 +122,7 @@ impl Counts {
     }
 }
 
-/// Fold generated directories at their first path, then total every path (qa/triage.md, 3).
+/// Fold generated directories at their first path, then total every path.
 #[must_use]
 pub fn stat_text(paths: &[Changed]) -> String {
     let mut paths: Vec<_> = paths.iter().collect();
@@ -192,13 +192,11 @@ impl Inputs {
                 writeln!(surfaces, "- ctl: {group}: {REFERENCE_DIRECTORY}ctl-{group}.md").expect("string");
             }
             pages.insert("ctl".into(), groups);
-            surfaces.push_str(
-                "- ctl design: temper/docs/design/client/ctl/README.md; temper/docs/design/client/ctl/tools.md\n",
-            );
+            surfaces.push_str("- ctl design: temper/docs/design/client/ctl/README.md\n");
         }
         for (surface, directory, journeys) in [
-            ("web", "temper/docs/design/client/pages", "temper/docs/design/client/web/journeys.md"),
-            ("tui", "temper/docs/design/client/tui/pages", "temper/docs/design/client/tui/journeys.md"),
+            ("web", "temper/docs/design/client/pages", "temper/docs/design/client/web/journeys/"),
+            ("tui", "temper/docs/design/client/tui/pages", "temper/docs/design/client/tui/journeys/"),
         ] {
             if !configured.iter().any(|name| name == surface) {
                 continue;
@@ -208,11 +206,14 @@ impl Inputs {
                 let name = if entry.directory { Some(entry.name.as_str()) } else { page_name(&entry.name) };
                 if let Some(name) = name {
                     names.push(name.to_owned());
-                    writeln!(surfaces, "- {surface}: {name}: {directory}/{}", entry.name).expect("string");
                 }
             }
             names.sort();
             names.dedup();
+            for name in &names {
+                writeln!(surfaces, "- {surface}: {name}").expect("string");
+            }
+            writeln!(surfaces, "- {surface} pages: {directory}/README.md").expect("string");
             pages.insert(surface.into(), names);
             writeln!(surfaces, "- {surface} journeys: {journeys}").expect("string");
         }
@@ -243,7 +244,7 @@ impl Inputs {
     }
     pub fn render(&self, home: &Home, number: u64, landing: &Landing, ledger: &Ledger) -> String {
         let mut text = format!(
-            "# Triage\n\nJudge what a person now sees or does through {}. QA judges the happy path alone: v0.1.0's stories and each part's bar, used as intended (temper/docs/design/draft/v0.1.0.md, 4). Edge cases are off it: malformed, out-of-range or oversized input, limits and bounds, refusals of bad input and their exit codes, errors, races and recovery. Write no case, step or gap for one, and answer no QA for a landing whose only change a person meets is one, saying so. Read the draft's promises and write expectations before anything is tried. If nothing a person meets changes, answer no QA with a line saying why. The fakes alone: the person's forge is the box's fake Forgejo, what a person meets that these cannot show is a gap. Read only: start no box. A security hole or lost data still counts wherever it is.\n",
+            "# Triage\n\nJudge what a person now sees or does through {}. QA judges the happy path alone: v0.1.0's stories and each part's bar, used as intended. Edge cases are off it: malformed, out-of-range or oversized input, limits and bounds, refusals of bad input and their exit codes, errors, races and recovery. Write no case, step or gap for one, and answer no QA for a landing whose only change a person meets is one, saying so. Read the draft's promises and write expectations before anything is tried. If nothing a person meets changes, answer no QA with a line saying why. The fakes alone: the person's forge is the box's fake Forgejo, what a person meets that these cannot show is a gap. Read only: start no box. A security hole or lost data still counts wherever it is.\n",
             opening(&self.pages),
         );
         writeln!(
@@ -388,7 +389,7 @@ fn draft_path(word: &str) -> Option<String> {
 }
 fn page_name(file: &str) -> Option<&str> {
     let name = file.strip_suffix(".md")?;
-    if name == "README" || name.ends_with(".status") { None } else { Some(name) }
+    if name == "README" || name == "unbuilt" || name.ends_with(".status") { None } else { Some(name) }
 }
 fn first_paragraph(text: &str) -> String {
     text.split("\n\n")

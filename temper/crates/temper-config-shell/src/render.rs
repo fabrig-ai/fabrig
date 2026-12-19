@@ -1,4 +1,4 @@
-//! The file's canonical spelling, with comments from the rows (file.md, 7).
+//! The file's canonical spelling, with comments from the rows.
 use crate::{
     File, Shape, Transport, binary,
     formats::{FIRST, Formats, KEY, PRODUCTION},

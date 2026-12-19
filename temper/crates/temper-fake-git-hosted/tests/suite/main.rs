@@ -1,4 +1,4 @@
-//! Hosted git fake tests (temper/docs/design/testing/fakes.md).
+//! Hosted git fake tests.
 
 mod box_git;
 mod check;

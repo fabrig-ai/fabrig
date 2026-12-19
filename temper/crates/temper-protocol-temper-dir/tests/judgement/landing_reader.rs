@@ -15,7 +15,7 @@ const PULL_REQUEST_RULE: &str = "format = 1\n\n[[rules]]\n\
     enforce = true\n";
 
 fn review_rule() -> LandingRule {
-    // The explicit every-landing review (temper/docs/design/protocol/landing-file.md, 7).
+    // The explicit every-landing review.
     LandingRule {
         pattern: GatePattern {
             segments: Box::new([b"branch".as_slice().into()]),

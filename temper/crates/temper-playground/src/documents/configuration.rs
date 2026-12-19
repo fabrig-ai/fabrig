@@ -1,4 +1,4 @@
-//! A composition's document and typed figures (configuration/limit-settings.md, 8).
+//! A composition's document and typed figures.
 use serde_json::Value;
 use temper_service::limits;
 
@@ -253,7 +253,7 @@ impl core::ops::DerefMut for Configuration {
 const WHITEBOARD_INBOX: u32 = 24;
 const WHITEBOARD_MESSAGE_BYTES: u32 = 8 << 10;
 
-/// Whiteboard's limits, sized for its laid arrival and both tours (temper/docs/design/playground.md, 8).
+/// Whiteboard's limits, sized for its laid arrival and both tours.
 #[must_use]
 pub(crate) fn whiteboard(
     document: Value,

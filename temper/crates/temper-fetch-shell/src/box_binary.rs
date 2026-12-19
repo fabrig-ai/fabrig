@@ -1,4 +1,4 @@
-//! Finding this build's temper-box (temper/docs/design/client/box-binary.md, 2, 3, 6).
+//! Finding this build's temper-box.
 use crate::{
     fetch::{self, Connection},
     zstd::{Magic, UnpackError, decode_zstd as decode_frame},
