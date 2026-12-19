@@ -171,6 +171,7 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
         forge::FindingState::Routed,
         forge::FindingState::Backlog,
         forge::FindingState::Dropped,
+        forge::FindingState::Claimed,
     ] {
         let (mut domain, env, task) = triager();
         crate::tests::restore_people(
@@ -221,6 +222,8 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
             forge::FindingWrite { row: expected.clone(), erase: None },
             &mut Queue::uncapped(),
         );
+        // A claimed finding settles its holding as it is kept.
+        expected = domain.forge.finding(1, 1).unwrap().clone();
         let blame = forge::Triage::Blame(BlameAct { landing: None, why: b"unrelated landing".as_slice().into() });
         let repair = forge::Triage::Repair(RepairAct {
             answered: None,
@@ -287,6 +290,65 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
             );
             assert_eq!(domain.forge.finding(1, 1), Some(&expected));
         }
+    }
+}
+
+#[test]
+fn only_the_holder_or_a_project_owner_changes_proof_and_it_moves_nothing_else() {
+    use super::super::people;
+    let (mut domain, env, task) = triager();
+    crate::tests::restore_people(
+        &mut domain,
+        &env,
+        [
+            people::Stored::Person {
+                number: 1,
+                identity: people::Identity { key: forge::user_key(1, 7), login: Box::default(), name: Box::default() },
+            },
+            people::Stored::Roles {
+                project: 1,
+                holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+            },
+        ],
+        None,
+    );
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let filing = forge::FileFinding {
+        project: 1,
+        kind: forge::FindingKind::Qa,
+        severity: forge::Severity::High,
+        area: None,
+        title: b"Broken test".as_slice().into(),
+        body: b"Try a fresh start".as_slice().into(),
+        proof: None,
+        proof_why: None,
+    };
+    assert_eq!(
+        file_finding(&mut domain, &env, &mut decision, Filer::Party(1), filing),
+        forge::FileFindingAnswer::Filed { number: 1 }
+    );
+    let proof = |why: &str| forge::TriageFinding {
+        project: 1,
+        number: 1,
+        act: forge::Triage::Proof(forge::ProofAct { proof: forge::FindingProof::Person, why: why.as_bytes().into() }),
+    };
+    let before = domain.forge.finding(1, 1).unwrap().clone();
+    assert_eq!(
+        triage_finding(&mut domain, &env, &mut decision, Filer::Task(u64::MAX), proof("not mine")),
+        forge::TriageFindingAnswer::Refused(FindingRefusal::NotYours(Holder::Task(task)))
+    );
+    assert_eq!(domain.forge.finding(1, 1), Some(&before), "a refused change writes nothing");
+    let news = queued_news(&domain, task).len();
+    for (by, why) in [(Filer::Task(task), "the holder's eye"), (Filer::Party(1), "the owner's eye")] {
+        assert_eq!(
+            triage_finding(&mut domain, &env, &mut decision, by, proof(why)),
+            forge::TriageFindingAnswer::Triaged
+        );
+        let kept = forge::ProofChoice { proof: forge::FindingProof::Person, why: Some(why.as_bytes().into()) };
+        let expected = forge::Finding { proof: Some(kept), ..before.clone() };
+        assert_eq!(domain.forge.finding(1, 1), Some(&expected), "{by:?}");
+        assert_eq!(holder(&domain, 1, None), Holder::Task(task), "the finding stays with its holder");
+        assert_eq!(queued_news(&domain, task).len(), news, "a change of proof routes nothing");
     }
 }
 

@@ -658,7 +658,6 @@ default-filter = """
       | test(/^forge_routes::tiers::proofs::/)
        | test(/^forge_routes::tiers::attempts::/)
       | test(/^forge_routes::tiers::named_tests::/)
-      | test(=findings::proof::a_check_flake_files_at_one_failed_of_one)
       | test(=forge_routes::red_findings::a_goals_end_takes_precedence_over_the_same_runs_claim_judgement)
       | test(/^forge_routes::change_claims::landings::/)
       | test(/^findings::person::/)

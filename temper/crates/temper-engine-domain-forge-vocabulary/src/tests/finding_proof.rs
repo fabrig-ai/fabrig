@@ -1,6 +1,6 @@
 use crate::{
-    Filer, Finding, FindingCleared, FindingKind, FindingProof, FindingProved, FindingState, ProofChoice, ProofEvidence,
-    ProvedPerson, Severity,
+    Filer, Finding, FindingCleared, FindingKind, FindingProof, FindingProved, FindingState, Holder, ProofChoice,
+    ProofEvidence, ProvedPerson, Severity,
 };
 use alloc::boxed::Box;
 use skein_lib::Wall;
@@ -65,6 +65,22 @@ fn the_kept_proof_takes_precedence_over_the_default() {
         (None, FindingProof::Test),
     ] {
         assert_eq!(Finding { proof, ..finding() }.proof(), expected);
+    }
+}
+
+#[test]
+fn a_finding_row_shows_the_kept_proof_and_its_why_or_the_default_of_an_old_record() {
+    let eye: &[u8] = b"needs a person's eye";
+    let person = |why| ProofChoice { proof: FindingProof::Person, why };
+    for (kind, proof, expected, why) in [
+        (FindingKind::Qa, None, FindingProof::Test, None),
+        (FindingKind::Feedback, None, FindingProof::Person, None),
+        (FindingKind::Red, None, FindingProof::Runs, None),
+        (FindingKind::Qa, Some(person(None)), FindingProof::Person, None),
+        (FindingKind::Qa, Some(person(Some(Box::from(eye)))), FindingProof::Person, Some(eye)),
+    ] {
+        let row = Finding { kind, proof, ..finding() }.row(Holder::Role(0));
+        assert_eq!((row.proof, row.proof_why.as_deref()), (expected, why), "{kind:?}");
     }
 }
 
