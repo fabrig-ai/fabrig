@@ -1,6 +1,4 @@
 //! A run that keeps crashing is tried again after a backoff, and the task is held once its tries are spent.
-//! A port of `root_routes.rs`'s `a_run_failing_transiently_is_retried_then_held_past_its_tries`. The port drops the
-//! backoff's phase and the count of tries.
 use temper_engine_kit::{Act, Ask, CHAT, Who, deploy};
 
 #[test]

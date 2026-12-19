@@ -1,7 +1,4 @@
 //! A batch with a task that may spend more than its requester may give is refused whole: no task of it is made.
-//!
-//! A port of `root_routes.rs`'s `a_batch_beyond_authority_is_refused_whole`, which it replaces: no task of the
-//! batch is made, as the original's count of numbers taken said.
 use temper_engine_kit::{Act, Ask, CallAnswer, DIRECTED, Who, deploy};
 
 #[test]
