@@ -1,4 +1,4 @@
-//! Snapshot and temporary-width screenshot reads (ui/web/testing.md, 2).
+//! Snapshot and temporary-width screenshot reads.
 use super::{BrowserFace, Event, FaceFailure, Request, Token, answer_bound};
 pub(super) enum Capture {
     Snapshot { op: Token },

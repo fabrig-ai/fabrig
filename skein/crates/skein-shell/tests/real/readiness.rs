@@ -56,10 +56,7 @@ mod tests {
     }
 
     #[test]
-    #[expect(
-        clippy::disallowed_types,
-        reason = "the inherited descriptor in this test is a std File (runtime/shell.md, 8)"
-    )]
+    #[expect(clippy::disallowed_types, reason = "the inherited descriptor in this test is a std File")]
     fn a_regular_file_pipe_read_completes_without_interest() {
         use std::io::{Seek, SeekFrom, Write};
         use std::os::fd::AsRawFd;
@@ -142,10 +139,7 @@ mod tests {
     }
 
     #[test]
-    #[expect(
-        clippy::disallowed_types,
-        reason = "the isolated test inherits SIG_IGN from its shell (runtime/shell-startup.md, 1.3)"
-    )]
+    #[expect(clippy::disallowed_types, reason = "the isolated test inherits SIG_IGN from its shell")]
     #[expect(
         clippy::disallowed_methods,
         reason = "skein's round: reads the child marker for the isolated ignored-hangup test"
@@ -153,7 +147,7 @@ mod tests {
     fn a_hangup_ignored_at_startup_is_not_watched() {
         use skein_io::kernel::{ServiceSignal, Signalled};
         // Re-exec this one test with the shell's ignored disposition; no unsafe
-        // signal-disposition changes escape the system modules (runtime/readiness.md, 5).
+        // signal-disposition changes escape the system modules.
         const CHILD: &str = "SKEIN_TEST_IGNORED_HANGUP";
         if std::env::var_os(CHILD).is_none() {
             let status = std::process::Command::new("sh")

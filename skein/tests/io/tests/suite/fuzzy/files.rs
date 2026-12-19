@@ -1,5 +1,4 @@
-//! Whole-file replacements and loads replay under every applicable disk fault
-//! (`skein/docs/design/testing/sweeps.md`, 4.2–4.5).
+//! Whole-file replacements and loads replay under every applicable disk fault.
 
 use std::collections::BTreeSet;
 use std::convert::Infallible;

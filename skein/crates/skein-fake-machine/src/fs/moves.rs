@@ -1,4 +1,4 @@
-//! Cross-directory moves stay atomic through power loss (testing/simulator.md, 3.3).
+//! Cross-directory moves stay atomic through power loss.
 use super::{Body, Entries, Machine, NodeId, Nodes, draw};
 use alloc::{boxed::Box, rc::Rc};
 

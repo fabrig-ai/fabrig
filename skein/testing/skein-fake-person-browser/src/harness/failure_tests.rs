@@ -1,4 +1,4 @@
-//! Failed Keep replies name their own step (skein/docs/design/ui/web/testing.md, 2).
+//! Failed Keep replies name their own step.
 use super::{
     BrowserEnd, Harness, Names, Outcome, Output, Play, Printed, Runtime, Script, Sent, Setup, Step, StepFailure,
     expected_trouble, run::BrowserStart, step_failure, trouble_report, trouble_step,

@@ -1,8 +1,8 @@
-//! Keyless, target-independent state digests (runtime/lib-containers.md, 1.1).
+//! Keyless, target-independent state digests.
 
 use core::hash::{Hash, Hasher};
 
-/// A keyless `Hasher` over SHA-256, alike on every target (runtime/lib-containers.md, 1.1).
+/// A keyless `Hasher` over SHA-256, alike on every target.
 #[derive(Clone, Debug)]
 pub struct StateHasher {
     sha: crate::sha256::Sha256,

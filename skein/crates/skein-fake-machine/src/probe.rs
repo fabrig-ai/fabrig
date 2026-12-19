@@ -1,4 +1,4 @@
-//! Shared reach probe vocabulary (testing/README.md, 4).
+//! Shared reach probe vocabulary.
 //!
 //! Each argument asks one question; each report line answers one question,
 //! in order. Paths are hex bytes, so non-UTF-8 paths, spaces and newlines

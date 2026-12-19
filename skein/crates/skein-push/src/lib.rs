@@ -1,4 +1,4 @@
-//! Web Push requests and answers (skein/docs/design/net/push.md, 2–5).
+//! Web Push requests and answers.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

@@ -1,4 +1,4 @@
-//! The echo example's domain (examples.md, 3): who is served, and what each
+//! The echo example's domain: who is served, and what each
 //! line is answered with. It knows nothing of connections or bytes on a
 //! wire (programming-model.md, 4.4): a peer arrives as a call to `Open`,
 //! each of its lines as a call carrying the line's text, and both are
@@ -48,7 +48,7 @@ pub enum Event {
     /// ends.
     Gone { session: Token },
     /// The service is shutting down. It stands in for io's `Shutdown` event,
-    /// which is not built (runtime/io/README.md, 4).
+    /// which is not built.
     Shutdown,
 }
 

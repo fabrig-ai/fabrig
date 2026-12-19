@@ -1,4 +1,4 @@
-//! Mutated inputs and their judgments (`skein/docs/design/testing/checks.md`, 1).
+//! Mutated inputs and their judgments.
 
 /// An input carrying the number of generated mutations it represents.
 #[must_use]

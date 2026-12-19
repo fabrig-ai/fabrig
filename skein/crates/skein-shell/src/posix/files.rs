@@ -1,4 +1,4 @@
-//! Startup file reads and error meanings shared by Linux and Darwin (runtime/shell-startup.md, 1.1, and runtime/readiness.md, 5).
+//! Startup file reads and error meanings shared by Linux and Darwin.
 //!
 //! # The `unsafe`, and why it is sound
 //!
@@ -7,7 +7,7 @@
 //! names and keep their parent descriptors open. No call retains a pointer;
 //! the caller closes descriptors or hands them up as roots.
 
-#![expect(unsafe_code, reason = "file calls borrow local storage only until return (runtime/readiness.md, 5)")]
+#![expect(unsafe_code, reason = "file calls borrow local storage only until return")]
 
 use crate::startup::{Unread, private_metadata, read_bounded};
 use crate::system::last_errno;

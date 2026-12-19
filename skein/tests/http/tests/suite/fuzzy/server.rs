@@ -1,7 +1,7 @@
-//! The server's machine world, swept (`skein/docs/design/net/http/testing.md`, 6).
+//! The server's machine world, swept.
 //! Each case checks generated or transcript requests against the reference
 //! reader and the test's writer. The gate checks outcome, rejection, refusal
-//! and neighbour reach across its seeds (`skein/docs/design/testing/sweeps.md`, 4).
+//! and neighbour reach across its seeds.
 //! The fixed prefix grid checks cuts directly and needs no fault tally.
 
 use std::convert::Infallible;

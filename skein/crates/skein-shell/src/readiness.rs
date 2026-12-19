@@ -1,4 +1,4 @@
-//! Safe completion emulation over non-blocking calls and descriptor readiness (runtime/readiness.md).
+//! Safe completion emulation over non-blocking calls and descriptor readiness.
 //! Records move only between synchronous calls; the kernel keeps no pointer
 //! into a slot, so dropping this table frees every record even while waiting.
 
@@ -174,7 +174,7 @@ impl Readiness {
                     Some(deadline.as_nanos().saturating_sub(now))
                 }
                 Wait::Forever => {
-                    assert!(!self.waiters.is_empty(), "waiting forever requires a waiter (runtime/readiness.md, 4)");
+                    assert!(!self.waiters.is_empty(), "waiting forever requires a waiter");
                     None
                 }
             }
@@ -369,7 +369,7 @@ impl Readiness {
         let result = loop {
             let result = call(kind, resumed, nonblocking, &mut self.listing);
             // Interrupted transfers are reissued; every other operation
-            // completes with its error (runtime/readiness.md, 4).
+            // completes with its error.
             if result == Err(Error::Other(libc::EINTR)) && retry_interrupted(kind) {
                 continue;
             }
@@ -438,7 +438,7 @@ impl Readiness {
     }
 }
 
-/// Whether to reissue an interrupted call (runtime/readiness.md, 4).
+/// Whether to reissue an interrupted call.
 fn retry_interrupted(kind: &Op) -> bool {
     match kind {
         Op::PipeWrite { .. }

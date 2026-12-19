@@ -1,4 +1,4 @@
-//! Reach admission and failures (runtime/io/processes.md, 6).
+//! Reach admission and failures.
 
 use super::{Kind, Rig, limits, owner, process::command};
 use crate::kernel::{self, Fd, Op, Reach, Rights, Rule, Spawn, Unenforced, Way};

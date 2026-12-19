@@ -1,5 +1,4 @@
-//! Provider speed names shared by request admission and response accounting
-//! (llm/vocabulary.md, section 1.3).
+//! Provider speed names shared by request admission and response accounting.
 use crate::wire::json;
 use alloc::boxed::Box;
 use skein_json::Document;

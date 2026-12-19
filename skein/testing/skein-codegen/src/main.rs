@@ -1,4 +1,4 @@
-//! Command line entry point for data/codec/golden.md, section 1, and data/codec/command.md, section 8.
+//! Command line entry point.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -21,7 +21,7 @@ fn arguments(values: &[String]) -> Result<Arguments, &'static str> {
     Ok(Arguments { schemas: schemas.iter().map(PathBuf::from).collect(), out: out.into() })
 }
 
-#[expect(clippy::print_stderr, reason = "the command's errors are printed to stderr (data/codec/command.md 8)")]
+#[expect(clippy::print_stderr, reason = "the command's errors are printed to stderr")]
 fn main() -> ExitCode {
     skein_fail_stop::install();
     match execute() {
@@ -40,7 +40,7 @@ fn execute() -> Result<(), Box<dyn core::error::Error>> {
     generate_files(&schemas, &out)
 }
 
-/// The command's texts and filename (data/codec/README.md, 4).
+/// The command's texts and filename.
 fn generate_files(schema_paths: &[PathBuf], out_dir: &Path) -> Result<(), Box<dyn core::error::Error>> {
     let (schema_paths, maps_path) = match schema_paths.split_last() {
         Some((last, schemas)) if last.extension().is_some_and(|extension| extension == "maps") => (schemas, Some(last)),

@@ -1,4 +1,4 @@
-//! The server's step tests (http.md, 5): a server fed by hand, one event
+//! The server's step tests: a server fed by hand, one event
 //! at a time, and driven whole through a stream below that holds the
 //! client's bytes and meets the server's demands from them.
 

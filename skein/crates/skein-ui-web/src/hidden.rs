@@ -1,4 +1,4 @@
-//! A hidden tab releases an unshared stream after its delay (skein/docs/design/ui/web/effects.md, 1).
+//! A hidden tab releases an unshared stream after its delay.
 use crate::transport::StreamDuty;
 use skein_lib::{Duration, Time};
 #[cfg(target_arch = "wasm32")]

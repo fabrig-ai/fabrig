@@ -1,4 +1,4 @@
-//! The page's worker and browser timer (ui/web/README.md, 15; playground.md, 5 to 7).
+//! The page's worker and browser timer.
 use super::{Heard, Page, shown};
 use crate::{bridge, fetch, inbox::Inbox, log::Log, platform::Platform, store, transport::StreamDuty};
 use skein_lib::{Duration, Time, Wall};
@@ -8,7 +8,7 @@ use std::{
 };
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 
-/// The page's platform for a world in a worker (ui/web/README.md, 15).
+/// The page's platform for a world in a worker.
 pub struct Worker<R> {
     shared: Rc<Shared<R>>,
 }
@@ -126,14 +126,14 @@ impl<R: 'static> Worker<R> {
     }
 
     /// A handle for the page's panic hook, which stops the worker and takes its log without
-    /// borrowing the platform (playground.md, 7).
+    /// borrowing the platform.
     #[must_use]
     pub fn fail_stop(&self) -> FailStop<R> {
         FailStop { shared: Rc::downgrade(&self.shared) }
     }
 }
 
-/// Stops a worker from the page's panic hook (playground.md, 7). It holds no borrow of what the
+/// Stops a worker from the page's panic hook. It holds no borrow of what the
 /// loop holds, keeps nothing alive, and dropping it ends nothing.
 pub struct FailStop<R> {
     shared: Weak<Shared<R>>,
@@ -369,7 +369,7 @@ impl<R: 'static> Platform for Worker<R> {
     }
 }
 
-/// The worker starter beside the page's module starter (playground.md, 7).
+/// The worker starter beside the page's module starter.
 #[must_use]
 pub fn worker_address() -> Option<String> {
     let document = web_sys::window()?.document()?;

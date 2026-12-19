@@ -1,4 +1,4 @@
-//! Independent VAPID verification (testing/fakes/push.md, 3; RFC 8292).
+//! Independent VAPID verification (RFC 8292).
 use skein_json::{Document, Kind, document, tokenizer};
 use skein_lib::{
     Wall,

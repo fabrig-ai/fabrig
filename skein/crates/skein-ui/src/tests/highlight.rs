@@ -1,7 +1,7 @@
 use crate::highlight::{Class, Language, Lexer, Span};
 use crate::{Builder, Role, Run, Style, Tree, flow, look, markdown};
 
-// A reader's code node needs at most one language style (highlight.md, 1).
+// A reader's code node needs at most one language style.
 const ONE_STYLE: u32 = 1;
 const NO_STYLES: u32 = 0;
 

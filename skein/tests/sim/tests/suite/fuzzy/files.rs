@@ -1,6 +1,6 @@
-//! A file workload through the machine seam under chaos (skein/docs/design/testing/simulator.md, 6).
+//! A file workload through the machine seam under chaos.
 //! Each case checks completions, contents and teardown; the gate checks reach
-//! across its seeds (skein/docs/design/testing/sweeps.md, 4).
+//! across its seeds.
 
 use std::collections::BTreeSet;
 use std::convert::Infallible;

@@ -1,4 +1,4 @@
-//! Language tokens and a line lexer for fenced code (skein/docs/design/ui/highlight.md, 1 and 2).
+//! Language tokens and a line lexer for fenced code.
 
 use crate::{Style, flow};
 

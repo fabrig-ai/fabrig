@@ -1,4 +1,4 @@
-//! Tombstones and droppable marks are schema metadata, not layout (skein/docs/design/data/codec/run-time.md, 1).
+//! Tombstones and droppable marks are schema metadata, not layout.
 
 use crate::schema::{Expected, FieldIx, Held, Named, Schema, Shape, Type, Wrong, parse, usize_of};
 

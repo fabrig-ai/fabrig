@@ -46,7 +46,7 @@ an `all of them` command to rerun with `--keep-going`.
    `tests/clippy.toml` and `CODING.md`, 1 (a lint exception is a scoped `#[expect]`).
 3. **The wasm32 clippy:** `cargo clippy --target wasm32-unknown-unknown -p PKG ... -- -D warnings`,
    with a `-p` for each package in `.config/gate/wasm32.txt`.
-   Rule: `skein/docs/design/testing/README.md`, 10, “Checked in the gate”.
+   Rule: `skein/docs/design/testing/README.md`, the portable target.
 4. **The focused and fuzzy suites:** `tools/tiers/one-process --gate --walls
    .config/gate/walls.toml --ledger LEDGER default` (focused) and `tools/tiers/one-process
    --gate --walls .config/gate/walls.toml --ledger LEDGER fuzzy`, the profiles `.config/nextest.toml`
@@ -177,7 +177,7 @@ Each list has one entry per line; `#` starts a comment line.
 - **`.config/gate/wasm32.txt`:** package names for item 3. The branch making a
   package's wasm32 clippy pass with warnings denied adds it; the trees' status
   files name portable packages still left out. Adding a line adds that package to
-  item 3's command (`skein/docs/design/testing/README.md`, 10).
+  item 3's command (`skein/docs/design/testing/README.md`).
 
 ## After landing
 

@@ -140,16 +140,16 @@ pub enum Request {
         name: Box<[u8]>,
         private: bool,
     },
-    /// Copies a public repository by migration (skein/docs/design/forge/setup/forgejo.md, 1.3).
+    /// Copies a public repository by migration.
     Migrate {
         at: Repo,
         from: Box<[u8]>,
     },
-    /// Deletes a repository without a document (skein/docs/design/forge/setup/forgejo.md, 1.3).
+    /// Deletes a repository without a document.
     DeleteRepository {
         at: Repo,
     },
-    /// Changes files in one commit, authenticated as its author (temper's client/drive.md, 3.5).
+    /// Changes files in one commit, authenticated as its author.
     ChangeFiles {
         at: Repo,
         branch: Box<[u8]>,

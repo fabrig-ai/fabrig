@@ -1,4 +1,4 @@
-//! Calls shared by Linux and Darwin (runtime/readiness.md, 5).
+//! Calls shared by Linux and Darwin.
 //!
 //! # The `unsafe`, and why it is sound
 //!
@@ -12,10 +12,7 @@
 //! on success the system NUL-terminates nodename, which is borrowed only while
 //! that local lives.
 
-#![expect(
-    unsafe_code,
-    reason = "POSIX calls take integers or borrow storage only until return (runtime/readiness.md, 5)"
-)]
+#![expect(unsafe_code, reason = "POSIX calls take integers or borrow storage only until return")]
 
 pub(crate) mod files;
 pub(crate) mod group;
@@ -51,7 +48,7 @@ pub(crate) fn status_flags(fd: i32) -> Result<i32, i32> {
 }
 
 /// Whether a startup descriptor is open for writing. Reads its flags without
-/// taking ownership or changing them (runtime/shell-startup.md, 1).
+/// taking ownership or changing them.
 pub fn descriptor_writes(fd: Fd) -> Result<bool, i32> {
     retry(|| status_flags(fd.raw())).map(|flags| flags & libc::O_ACCMODE != libc::O_RDONLY)
 }
@@ -70,14 +67,14 @@ pub(crate) fn close(fd: Fd) -> Result<(), i32> {
     status(unsafe { libc::close(fd.raw()) })
 }
 
-/// The process effective user, read once by startup for io's private files (runtime/shell-startup.md, section 1).
+/// The process effective user, read once by startup for io's private files.
 #[must_use]
 pub fn effective_user() -> u32 {
     // SAFETY: geteuid takes no pointers and has no preconditions.
     unsafe { libc::geteuid() }
 }
 
-/// The host's name, as the kernel gives it (runtime/shell-startup.md, 1.1).
+/// The host's name, as the kernel gives it.
 pub fn host_name() -> Result<Box<[u8]>, i32> {
     // SAFETY: utsname is a plain C structure of byte arrays, valid when zeroed.
     let mut name: libc::utsname = unsafe { std::mem::zeroed() };
@@ -88,7 +85,7 @@ pub fn host_name() -> Result<Box<[u8]>, i32> {
     Ok(Box::from(hostname.to_bytes()))
 }
 
-/// A user's login at startup (runtime/shell-startup.md, 1). macOS's directory
+/// A user's login at startup. macOS's directory
 /// service need not list the effective user in `/etc/passwd`.
 pub fn login(user: u32) -> Result<Box<[u8]>, String> {
     if cfg!(target_os = "macos") { crate::login_id() } else { login_passwd(user) }
@@ -155,7 +152,7 @@ fn login_read_error(why: crate::Unread) -> String {
     }
 }
 
-/// An `EINTR` is returned, not retried (runtime/readiness.md, 4).
+/// An `EINTR` is returned, not retried.
 pub(crate) fn shutdown(fd: Fd) -> Result<(), i32> {
     // SAFETY: shutdown takes only integers.
     status(unsafe { libc::shutdown(fd.raw(), libc::SHUT_WR) })

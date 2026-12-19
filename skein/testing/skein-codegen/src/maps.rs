@@ -1,4 +1,4 @@
-//! Translation from maps files (skein/docs/design/data/codec/maps.md, 2-7).
+//! Translation from maps files.
 
 use alloc::collections::BTreeMap;
 
@@ -134,7 +134,7 @@ fn error(schema: &Schema, line: usize, message: impl core::fmt::Display) -> Erro
 }
 
 /// Writes the requested translation directions, or refuses before producing any output.
-/// Refusals name the maps line and schema family (data/codec/maps.md, 6-7).
+/// Refusals name the maps line and schema family.
 pub fn translate(schema: &Schema, source: &str) -> Result<String, Error> {
     let maps = parse::parse(schema, source)?;
     check::check(schema, &maps)?;

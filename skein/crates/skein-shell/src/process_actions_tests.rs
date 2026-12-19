@@ -1,4 +1,4 @@
-//! Preparation rows for standard descriptor file actions (runtime/io/processes.md, 1).
+//! Preparation rows for standard descriptor file actions.
 
 use skein_io::kernel::{Pipe, Spawn, Way};
 

@@ -1,4 +1,4 @@
-//! Web Push's signature and seal (net/tls.md, 4; RFC 8291, 3).
+//! Web Push's signature and seal (RFC 8291, 3).
 use alloc::boxed::Box;
 use ring::{
     aead, agreement, hkdf,

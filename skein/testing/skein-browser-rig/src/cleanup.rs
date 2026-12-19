@@ -1,4 +1,4 @@
-//! The rig's close window (skein/docs/design/testing/browser.md, 9).
+//! The rig's close window.
 
 use super::{PROCESS, Rig, serve};
 use skein_io::{self as io, kernel};
@@ -30,7 +30,7 @@ impl Rig {
         *self.close_until.get_or_insert_with(|| Deadline::arm("Chromium cleanup", CLOSE_WINDOW).until())
     }
 
-    // browser.md, 9: abort the child group and pipes before waiting for their terminal events.
+    // Abort the child group and pipes before waiting for their terminal events.
     pub(super) fn end(&mut self) -> Result<(), String> {
         let until = self.close_cutoff();
         self.io_requests.retain(|request| matches!(request, io::Request::Spawn { .. }));

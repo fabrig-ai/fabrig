@@ -1,4 +1,4 @@
-//! Bounded PEM admission shared by conversion and paste (forge/setup/github.md, 1.2 and 1.8).
+//! Bounded PEM admission shared by conversion and paste.
 use crate::item;
 use skein_lib::{
     Secret, Writer,
@@ -6,8 +6,8 @@ use skein_lib::{
     len_u64,
 };
 
-/// One RSA PRIVATE KEY block, within Pasted's input bound and DER's key bound
-/// (forge/setup/github.md, 1.2, and forge/setup/README.md, 4.4). The host proves the RSA structure by signing.
+/// One RSA PRIVATE KEY block, within Pasted's input bound and DER's key bound.
+/// The host proves the RSA structure by signing.
 pub(super) fn pem(pem: &Secret, key_bytes: u32) -> Option<Secret> {
     if len_u64(pem.len()) > u64::from(key_bytes).checked_mul(2)? {
         return None;

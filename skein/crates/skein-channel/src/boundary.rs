@@ -1,5 +1,4 @@
-//! Owned requests and events around a generic channel (net/channel.md, sections
-//! 5 and 9). They keep no transport handle, clock or application body meaning.
+//! Owned requests and events around a generic channel. They keep no transport handle, clock or application body meaning.
 use alloc::boxed::Box;
 use skein_lib::{List, Token, stream};
 
@@ -33,7 +32,7 @@ pub enum Request {
     Close,
 }
 
-// skein/docs/design/runtime/lib-bytes.md, 1 and skein/docs/design/net/channel.md, 5: a credential prints as its length.
+// A credential prints as its length.
 impl core::fmt::Debug for Request {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
@@ -119,7 +118,7 @@ pub enum Event {
     Closed { why: Closed, text: Box<[u8]> },
 }
 
-// skein/docs/design/runtime/lib-bytes.md, 1 and skein/docs/design/net/channel.md, 3 and 5: bodies and credentials print lengths.
+// Bodies and credentials print lengths.
 impl core::fmt::Debug for Event {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {

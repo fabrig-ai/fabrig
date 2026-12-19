@@ -1,4 +1,4 @@
-//! Bytes (runtime/lib-bytes.md, 1): the byte search, against a naive one too; the reader,
+//! Bytes: the byte search, against a naive one too; the reader,
 //! the writer, a count's decimal digits and their reading, and hex digits.
 
 use alloc::boxed::Box;

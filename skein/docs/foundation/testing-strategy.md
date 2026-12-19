@@ -364,7 +364,7 @@ state machines, with a face for whichever layer sits just above it:
 skein's own tests use a minimal fake machine: a few files beneath a root,
 a program that echoes its input, one that exits with a given status, and
 one that never exits. It also supplies shared generic file/git mechanics
-in `skein-fake-checkout` (../design/testing/fakes/checkout.md). These kits know no service's
+in `skein-fake-checkout` (../design/testing/fakes/README.md). These kits know no service's
 policy or delivery lifecycle. A service's fake machine, its adapters and
 scenarios remain the service's.
 
@@ -407,14 +407,14 @@ The harness checks, in every world and in the simulator:
   pipes read to the end, every answer taken once; and ownership is a
   tree, with no orphans. A child its owner ended, which ended by a
   signal, may leave output unread: closing a child kills its group, and
-  an abort closes a pipe at once, leaving what it had not read (../design/runtime/io/sockets.md and ../design/runtime/io/processes.md
+  an abort closes a pipe at once, leaving what it had not read (../design/runtime/io/README.md
   ). A child that exited with its own status has its output read
   to the end, but for an output pipe the world abandons by name before
   its end, standing for an owner that is gone: that pipe alone may leave
   output unread, and every other check still holds.
 - **The teardown invariant:** a world that ends by itself ends with no
   deadline firing after the last word other than io's own: its close and
-  retry deadlines, and the stall deadlines owners state for files (../design/runtime/io/files.md
+  retry deadlines, and the stall deadlines owners state for files (../design/runtime/io/README.md
   ; programming-model.md, 5.2).
   - **The last word** is the point the scenario names: by default, its
     referee's last expectation met. A scenario about a keep or idle time
@@ -423,7 +423,7 @@ The harness checks, in every world and in the simulator:
     nothing injected after the last word. One that ends on a shutdown the
     referee injects has its last word after the shutdown has arrived.
   - **How it is checked.** Each process tells the harness its earliest
-    deadline outside io's own (../design/runtime/shell.md, 11). After
+    deadline outside io's own (../design/runtime/README.md). After
     the last word, the harness fails the world, naming the process and
     its deadline, when time has to reach that deadline before the world
     settles: when the replaying tiers move the clock to it, or when the
@@ -484,8 +484,8 @@ sequences.
   and dictionary beside it. A failure names the check on its message's
   first line and what replays it on the lines after, so that one fault
   makes one signature (`tools/tiers/cli.md`). The HTTP machines' are
-  ../design/net/http/testing.md, 8; the OAuth issuer's,
-  ../design/oauth/issuer.md, 9.
+  ../design/net/http/README.md; the OAuth issuer's,
+  ../design/oauth/issuer.md.
 - **Off the gate:** the gate's clippy compiles every target, so none rots,
   and none runs in the gate or the delivery check, whose tests do the same
   work at every run (section 1). `tools/fuzz/run` runs them by hand

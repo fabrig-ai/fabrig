@@ -1,4 +1,4 @@
-//! Route-specific failures and script admission (testing/fakes/llm.md, 2.3 and 2.5).
+//! Route-specific failures and script admission.
 use super::{Config, Error, Limits, Server, Service, State};
 use alloc::boxed::Box;
 use skein_fake_llm_domain::api;
@@ -47,8 +47,6 @@ pub(super) fn row(route: Provider, error: api::Error) -> Option<Row> {
 }
 
 /// Refuses scripts whose failure class or reset has no representation on the route.
-///
-/// Contract: testing/fakes/llm.md, section 2.3.
 pub fn scripts(config: &Config, accepted: &[Credential], scripts: &[api::Script]) -> Result<(), Error> {
     let route = super::route(config, accepted)?;
     for script in scripts {

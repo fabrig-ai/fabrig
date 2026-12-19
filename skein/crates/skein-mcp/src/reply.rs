@@ -1,4 +1,4 @@
-//! Compact replies and the proof at startup (skein/docs/design/net/mcp.md, 5, 6, 8 and 10).
+//! Compact replies and the proof at startup.
 
 use alloc::boxed::Box;
 

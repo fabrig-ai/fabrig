@@ -1,5 +1,4 @@
-//! The fault ledger's records, intervals, identities and independent counters
-//! (`skein/docs/design/testing/sweeps.md`, 3 and 6).
+//! The fault ledger's records, intervals, identities and independent counters.
 
 use alloc::collections::BTreeSet;
 use skein_lib::Time;
@@ -245,7 +244,7 @@ fn fell_keeps_each_kind_once_including_stopped_faults() {
 }
 
 const TABLE_BOUND: Kind = Kind { family: "f", name: "t" };
-// The two-slot table from sweeps.md, section 6's saturation cases.
+// The two-slot table from the saturation cases.
 const TABLE_CAPACITY: u64 = 2;
 const FULL: usize = 2;
 const BELOW: usize = 1;

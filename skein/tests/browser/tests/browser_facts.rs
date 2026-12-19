@@ -1,4 +1,4 @@
-//! The accessible facts the browser face relies on (ui/web/testing.md, 1).
+//! The accessible facts the browser face relies on.
 pub use skein_browser_rig as real;
 
 use real::{Profile, Rig, Scenario, chromium};

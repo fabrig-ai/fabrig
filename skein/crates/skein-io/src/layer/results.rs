@@ -1,4 +1,4 @@
-//! Kernel result interpretation for io (runtime/kernel.md, sections 5 and 6.3).
+//! Kernel result interpretation for io.
 
 use crate::kernel::{self, Done};
 
@@ -47,7 +47,7 @@ pub(super) fn window(result: Result<Done, kernel::Error>) -> crate::Window {
             | kernel::Error::Busy
             | kernel::Error::NotALink
             | kernel::Error::NotAFile,
-        ) => unreachable!("Window fails only Other (runtime/kernel.md, section 6.3)"),
+        ) => unreachable!("Window fails only Other"),
     }
 }
 
@@ -98,6 +98,6 @@ pub(crate) fn unsubmitted(result: Result<Done, kernel::Error>) -> bool {
             | kernel::Error::Busy
             | kernel::Error::NotALink
             | kernel::Error::NotAFile,
-        ) => unreachable!("a cancel fails only too late or unsubmitted (runtime/kernel.md, 5)"),
+        ) => unreachable!("a cancel fails only too late or unsubmitted"),
     }
 }

@@ -1,4 +1,4 @@
-//! Responses replay display and read copies (skein/docs/design/llm/vocabulary.md, 1).
+//! Responses replay display and read copies.
 
 use super::{DecodeError, Json, json, measured};
 use crate::{Cap, DocumentLimits, wire::reasoning::replay_item};

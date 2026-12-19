@@ -1,4 +1,4 @@
-//! Endpoint and retry draws share one stream per case (skein/docs/design/testing/sweeps.md, 4.2 to 4.5).
+//! Endpoint and retry draws share one stream per case.
 
 use core::convert::Infallible;
 use skein_lib::Rng;

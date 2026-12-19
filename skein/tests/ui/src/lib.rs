@@ -1,4 +1,4 @@
-//! Pages filled to their configured text and node limits (ui/testing.md, 1).
+//! Pages filled to their configured text and node limits.
 use skein_ui::{Builder, Limits, Owner, Role, Run, Style};
 
 /// Build every node with its full text capacity; the tree consumes all nodes.

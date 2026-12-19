@@ -1,4 +1,4 @@
-//! Kept transcripts and their text (skein/docs/design/testing/layout.md, 1).
+//! Kept transcripts and their text.
 
 use std::fmt::Write as _;
 use std::fs;

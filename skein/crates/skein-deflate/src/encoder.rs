@@ -1,4 +1,4 @@
-//! Raw DEFLATE encoding (skein/docs/design/data/deflate.md, 2; RFC 1951).
+//! Raw DEFLATE encoding (RFC 1951).
 
 mod best;
 pub use best::encode_best;

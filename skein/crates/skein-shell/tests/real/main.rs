@@ -1,4 +1,4 @@
-//! Native descriptors, processes, signals and clocks (runtime/shell.md, 8).
+//! Native descriptors, processes, signals and clocks.
 
 #![cfg(unix)]
 

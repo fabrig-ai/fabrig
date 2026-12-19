@@ -442,22 +442,22 @@ fn unauthorized(provider: Provider) {
     assert!(!events.iter().any(|event| matches!(event, client::Event::Completed { .. })));
 }
 #[test]
-#[ignore = "live: needs an OpenAI API key's login, which the daily live run lends (skein/docs/design/llm/README.status.md, 5)"]
+#[ignore = "live: needs an OpenAI API key's login, which the daily live run lends"]
 fn openai_streamed_text_and_history() {
     text_and_history(Provider::OpenAi);
 }
 #[test]
-#[ignore = "live: needs an Anthropic API key; run by the owner, how is decided later (skein/docs/design/llm/README.status.md, 5)"]
+#[ignore = "live: needs an Anthropic API key; run by the owner, how is decided later"]
 fn anthropic_streamed_text_and_history() {
     text_and_history(Provider::Anthropic);
 }
 #[test]
-#[ignore = "live: needs an OpenAI API key's login, which the daily live run lends (skein/docs/design/llm/README.status.md, 5)"]
+#[ignore = "live: needs an OpenAI API key's login, which the daily live run lends"]
 fn openai_tool_round_trip() {
     tool_round_trip(Provider::OpenAi);
 }
 #[test]
-#[ignore = "live: needs an Anthropic API key; run by the owner, how is decided later (skein/docs/design/llm/README.status.md, 5)"]
+#[ignore = "live: needs an Anthropic API key; run by the owner, how is decided later"]
 fn anthropic_tool_round_trip() {
     tool_round_trip(Provider::Anthropic);
 }
@@ -466,7 +466,7 @@ fn openai_unauthorized() {
     unauthorized(Provider::OpenAi);
 }
 #[test]
-#[ignore = "live: needs an Anthropic API key; run by the owner, how is decided later (skein/docs/design/llm/README.status.md, 5)"]
+#[ignore = "live: needs an Anthropic API key; run by the owner, how is decided later"]
 fn anthropic_unauthorized() {
     unauthorized(Provider::Anthropic);
 }

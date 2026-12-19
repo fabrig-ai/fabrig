@@ -1,0 +1,35 @@
+# The UI kit: asked for and not built
+
+- A slider: a value a person sets in a range, as a role of the tree's vocabulary. From the UI kit's `tree.md` and `README.md`.
+- A switch, as a role of the tree's vocabulary. From the UI kit's `tree.md` and `README.md`.
+- Media, audio and video, as roles of the tree's vocabulary, with a source given as an image's is. From the UI kit's `tree.md` and `README.md`.
+- A feed and its act for an end reached: a windowed list asking for more when its last items come into view, with a "more" button staying beside it. From the UI kit's `tree.md` and `README.md`.
+- A list box choosing several options, as a role of the tree's vocabulary. From the UI kit's `tree.md` and `README.md`.
+- A tree grid, as a role of the tree's vocabulary. From the UI kit's `tree.md` and `README.md`.
+- Right-to-left text: what the tree carries for it, how the text shell prints it, and how the full-screen shell lays it out. From the UI kit's `tree.md`, `README.md`, `text.md` and `screen.md`.
+- The builder asserting against a node inside a named button, tab or menu item, whose words a browser would show twice. From the UI kit's `tree.md` and its status file.
+- Completed on a tree item: the builder takes completed on an item alone, since a named tree item's content is not read; a tree item's completed waits for a design of its own. From the UI kit's `tree.md`.
+- A Markdown list item's own blocks: a line or a paragraph under a list's item read into that item, so that one list written with them stays one list rather than several. From the UI kit's `README.md` and `markdown.md`.
+- A growing Markdown text's closed blocks kept read, so that `read_growing` reads each block once rather than the whole text at each call. From the UI kit's `README.md` and `markdown.md`.
+- skein's parts for a phone's or a desktop's shell (iOS, Android), as `skein-ui-web`'s are a browser's, mapping the tree onto UIAccessibility and AccessibilityNodeInfo. From the UI kit's `README.md` and `shells.md`.
+- temper's literals that write out a `skein_ui::Limits` whole moved onto `Limits::EMPTY`, setting only the fields they mean. From the UI kit's `README.md`.
+- `skein_ui::date`'s `civil` and `wall` removed once jig's views read skein-lib's calendar directly. From the UI kit's `README.md`.
+- A flow with branches and merges: one that forks and joins, laid out in ranks, with labels on its edges. From the UI kit's `README.md` and `markdown.md`, and the draft `diagrams.md`.
+- A flow's other shapes: a decision's diamond and a store's cylinder. From the UI kit's `README.md` and the draft `diagrams.md`.
+- Sequence diagrams in Markdown, the other diagram models write most. From the UI kit's `README.md` and the draft `diagrams.md`.
+- Who acts at each node of a flow: the marks `:::code`, `:::agent` and `:::person`, and each with `-strong` added, read into the flow's data beside `:::strong`. From the draft `diagrams.md`.
+- More of a scene's fade: a fill's, a radial one, and one on a rectangle, a circle or a text, beside the linear fade on a line, a polyline or a path. From the UI kit's `README.md` and `scenes.md`.
+- The full-screen shell joining grapheme clusters: a combining mark joined to the cell before it, and an emoji sequence drawn as one glyph. From the UI kit's `screen.md`.
+- The full-screen shell reporting a bound log's edge near: the renderer measuring which log edge is in view and the shell reporting `Near`, in place of laying a log whole. From the UI kit's `screen.md`.
+- The full-screen shell's `Up` and `Down` moving the caret by rows in a text area, in place of the focus. From the UI kit's `screen.md`.
+- The full-screen shell taking the pointer: a mouse's press on a node, and its wheel on the body. From the UI kit's `screen.md`.
+- The full-screen shell keeping a side region's place by a keyed item, as the body's is, rather than by a row. From the UI kit's `screen.md`.
+- More languages for code highlighting (SQL, HTML, CSS, Kotlin, Swift), and numbers as a class. From the UI kit's `highlight.md`.
+- Question: what right-to-left text asks of the tree beyond the phrasebook, such as a direction on a node or a run, and how names copied in are isolated from the words around them. From the UI kit's `README.md` and `text.md`.
+- Question: the text shell's and the full-screen shell's own words (states, entry kinds, refusals) in a language other than English. From the UI kit's `README.md`, `text.md` and `screen.md`.
+- Question: a markup macro, one `macro_rules!` expanding to the same builder calls, if plain calls prove unreadable for whole pages. From the UI kit's `README.md`.
+- Question: whether a shortcut with the primary modifier answers to Control on macOS in the full-screen shell, where a terminal gives no Command key. From the UI kit's `screen.md`.
+- Question: a secret typed into the text shell is echoed by the terminal's line editing; turning the echo off for one line would take the terminal's modes and a command saying a secret comes. From the UI kit's `text.md`.
+- Question: whether the browser takes a code block's language tokens as classes for highlighting of its own. From the UI kit's `highlight.md`.
+- Question: whether a progress's words are runs of its own, as built, or a text child whose words the page part reads up to its parent; the builder still takes a child on a progress with no fraction. From the draft `progress-value.md` and its status file.
+- Question: whether every draft that bears a look keeps acceptance cases its tests read, and where they go once the design carries the draft. From the draft `diagrams.md` and its status file.

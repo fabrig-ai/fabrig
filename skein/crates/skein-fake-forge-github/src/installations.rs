@@ -1,4 +1,4 @@
-//! Installations and their tokens (testing/fakes/github.md, 1.1).
+//! Installations and their tokens.
 pub(crate) mod image;
 use alloc::boxed::Box;
 use skein_forge::github::delivery::Change;
@@ -139,7 +139,7 @@ impl Installations {
         None
     }
 
-    /// Ids are sequential from 1 and are never reused (testing/fakes/github.md, 1.4).
+    /// Ids are sequential from 1 and are never reused.
     /// A listed reach is capped per installation, and retained at its length.
     pub fn install(&mut self, account: u64, login: &[u8], kind: Kind, reach: Reach, now: Wall) -> Result<u64, Install> {
         if login.is_empty() || login.len() > LOGIN_BYTES {

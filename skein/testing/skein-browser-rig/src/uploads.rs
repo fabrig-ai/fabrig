@@ -1,4 +1,4 @@
-//! The fixed file-input page reports what it receives (skein/docs/design/testing/browser-operations.md, 1).
+//! The fixed file-input page reports what it receives.
 
 use super::{Event, Expect, PAGE, Request, Rig, Stage, query};
 use skein_browser::boundary::Upload;

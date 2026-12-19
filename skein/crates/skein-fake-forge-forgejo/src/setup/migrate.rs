@@ -1,4 +1,4 @@
-//! Catalogue copies and deletion (skein/docs/design/testing/fakes/forgejo.md, 1).
+//! Catalogue copies and deletion.
 use super::{Store, absent, concat, encoded, full, refusal, remove};
 use crate::{Config, Hosted, Limits, Repository, response::Reply};
 use alloc::boxed::Box;

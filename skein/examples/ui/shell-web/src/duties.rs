@@ -1,4 +1,4 @@
-//! The example's view duties as transport requests (skein/docs/design/ui/web/README.md, 4.3).
+//! The example's view duties as transport requests.
 use skein_lib::Queue;
 use skein_ui_example_view::{Duties, StreamDuty};
 use skein_ui_web::{fetch, store, transport};

@@ -1,4 +1,4 @@
-//! Schema tables converted to the generator tree (data/codec/run-time.md, section 1).
+//! Schema tables converted to the generator tree.
 
 use core::fmt;
 

@@ -1,7 +1,7 @@
-//! skein's minimal fake machine (testing/README.md, 4; testing-strategy.md, 4.3):
+//! skein's minimal fake machine (testing-strategy.md, 4.3):
 //! a few files beneath a root, for skein's own worlds over the simulator,
 //! which plays the kernel and passes the operations on files to the
-//! machine the world owns (testing/simulator.md, 3). It also recognizes small
+//! machine the world owns. It also recognizes small
 //! process fixtures for the shared process conformance scenarios.
 //!
 //! - [`Machine`] is the filesystem, in its own vocabulary: directories,
@@ -18,7 +18,7 @@
 //!   shape of a step machine; [`serve`] is what a world does after each
 //!   submit, every call waiting answered.
 //!
-//! A service's fake machine is the service's own (README.md).
+//! A service's fake machine is the service's own.
 //!
 //! Ordinary Rust (programming-model.md, 10.2): it runs in tests only.
 
@@ -31,7 +31,7 @@ mod fs;
 pub mod probe;
 mod rooted;
 
-/// Landlock available to the fake machine (testing/README.md, 4).
+/// Landlock available to the fake machine.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Landlock {
     Abi(u32),

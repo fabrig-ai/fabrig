@@ -1,4 +1,4 @@
-//! MCP examples (skein/docs/design/net/mcp.md, 12).
+//! MCP examples.
 
 // https://modelcontextprotocol.io/specification/2026-07-28/server/discover
 pub(super) const DISCOVER_REQUEST: &[u8] = br#"{

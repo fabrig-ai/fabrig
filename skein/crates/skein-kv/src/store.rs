@@ -1,4 +1,4 @@
-//! The store's transitions (skein/docs/design/data/kv.md, 2–5).
+//! The store's transitions.
 //! At most one file request is outstanding.
 
 use alloc::boxed::Box;
@@ -154,7 +154,7 @@ pub struct Store {
     held_drops: Queue<u64>,
 }
 
-/// An ordered barrier without a commit number of its own (data/kv.md, 2.3).
+/// An ordered barrier without a commit number of its own.
 #[derive(Debug)]
 enum Hold {
     None,
@@ -210,14 +210,14 @@ struct Dir {
     snapshot_start: Option<u64>,
 }
 
-/// One requested snapshot and the commit it must cover (skein/docs/design/data/kv.md, 5).
+/// One requested snapshot and the commit it must cover.
 #[derive(Debug)]
 struct SnapshotAsk {
     owner: Token,
     last: u64,
 }
 
-/// Who hears when the store serves (skein/docs/design/data/kv.md, 2).
+/// Who hears when the store serves.
 #[derive(Debug)]
 enum Serving {
     Yes,
@@ -225,7 +225,7 @@ enum Serving {
     Recovering,
 }
 
-/// Whether recovery needs a snapshot before serving (skein/docs/design/data/kv.md, 3 and 4).
+/// Whether recovery needs a snapshot before serving.
 #[derive(Debug)]
 enum Repair {
     Clean,
@@ -364,7 +364,7 @@ impl Store {
         store
     }
 
-    /// Enable or disable keeping checked payload records in memory (data/kv.md, 6.5).
+    /// Enable or disable keeping checked payload records in memory.
     /// Disabling forgets all records; this has no effect on a directory store.
     pub fn keep_reads(&mut self, keep: bool) {
         match self.state {
@@ -405,14 +405,14 @@ impl Store {
         Some(copy)
     }
 
-    /// Enable the census before opening, or before the first in-memory commit
-    /// (skein/docs/design/data/kv.md, 2.2). Prefix lengths are clamped to `1..=CENSUS_PREFIX`.
+    /// Enable the census before opening, or before the first in-memory commit.
+    /// Prefix lengths are clamped to `1..=CENSUS_PREFIX`.
     pub fn count(&mut self, rule: CensusRule) {
         assert!(self.last == 0 && self.map.len() == 0, "counting starts before the map is loaded");
         self.rule = Some(Box::new(rule));
     }
 
-    /// Give the extent prefix before opening or the first memory commit (data/kv.md, 6.1).
+    /// Give the extent prefix before opening or the first memory commit.
     pub fn logs(&mut self, rule: LogRule) {
         assert!(
             self.last == 0 && self.map.len() == 0 && self.queue.is_empty(),
@@ -763,7 +763,7 @@ fn log_number(name: &[u8]) -> Option<u64> {
     Some(number)
 }
 
-/// What a recovery read asks: the target, or what the file holds past `at` (data/kv.md, 3).
+/// What a recovery read asks: the target, or what the file holds past `at`.
 fn read_size(target: u32, len: u64, at: u64) -> u32 {
     let left = len.checked_sub(at).expect("recovery reads only within the file");
     u32::try_from(u64::from(target).min(left)).expect("a recovery read is at most the target")

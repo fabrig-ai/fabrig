@@ -1,4 +1,4 @@
-//! Configured sources, endpoint bindings and keepers (oauth/accounts.md, sections 2 and 4).
+//! Configured sources, endpoint bindings and keepers.
 
 use alloc::boxed::Box;
 use skein_io::kernel::Addr;
@@ -8,10 +8,7 @@ use skein_tls::{Config, Name};
 
 /// One configured account, supplied by the owner before the loop.
 #[derive(Debug)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "bounded startup configuration follows oauth/accounts.md section 2 without an extra allocation"
-)]
+#[expect(clippy::large_enum_variant, reason = "bounded startup configuration without an extra allocation")]
 pub enum Account {
     /// Access-only records the owner supplies; never refreshed or kept.
     HandedIn,
@@ -48,7 +45,7 @@ pub enum Keeper {
     /// The owner's store; each candidate goes out as Keep and waits for Kept.
     Owner { kept: Option<SavedToken> },
     /// Private whole-file storage beneath the owner's `FileIo` root; the component closes only its private root.
-    /// The owner configures `FileIo`'s effective user before adopting that startup root (runtime/io/files.md, section 11).
+    /// The owner configures `FileIo`'s effective user before adopting that startup root.
     Private { root: Token, directory: Box<[u8]>, file: Box<[u8]> },
 }
 

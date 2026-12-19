@@ -1,4 +1,4 @@
-//! Cookie steps against the rules of skein/docs/design/playground.md, 4.
+//! Cookie steps against the playground's cookie rules.
 use super::Jar;
 use skein_lib::Wall;
 

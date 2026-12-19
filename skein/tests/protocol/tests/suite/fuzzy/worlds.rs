@@ -1,5 +1,5 @@
-//! Protocol cases draw a scenario, caps and a wire from their seed
-//! (skein/docs/design/testing/sweeps.md, 4.2–4.5). In every mode the
+//! Protocol cases draw a scenario, caps and a wire from their seed.
+//! In every mode the
 //! referee holds each run to what the other end's top sent.
 //!
 //! At the gate the sweep asserts that what it aims at fell: a

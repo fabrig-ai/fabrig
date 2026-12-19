@@ -1,4 +1,4 @@
-//! The response (http.md, 5.4): the head written sized, its framing and
+//! The response: the head written sized, its framing and
 //! its connection the server's own, every refusal in order, and the body
 //! by length, in chunks, and to the end of the stream.
 

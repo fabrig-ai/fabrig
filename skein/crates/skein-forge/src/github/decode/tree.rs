@@ -1,4 +1,4 @@
-//! The envelope and one immediate entry of a GitHub tree (skein/docs/design/forge/github-operations.md, 1.5).
+//! The envelope and one immediate entry of a GitHub tree.
 use super::{Malformed, Token};
 use crate::{
     api,

@@ -161,7 +161,7 @@ pub(crate) fn answered_resource(
         State::Busy(phase, _) => phase,
         State::Idle | State::Due(_, _) | State::Waiting(_, _) => unreachable!("resource terminal while busy"),
     };
-    // A fence drops every answer sent before it without moving kept facts (forge/client.md, 4).
+    // A fence drops every answer sent before it without moving kept facts.
     if sent.raw() <= row.fence {
         row.read = Sent::Current;
         row.hinted = false;
@@ -193,7 +193,7 @@ pub(crate) fn answered_resource(
             let row = d.keep.live.get_mut(key).expect("resource remains");
             super::taken(row, phase);
             row.presence = super::Presence::Present;
-            // A size alone is not news (forge/client.md, 4).
+            // A size alone is not news.
             if let Some(kept) = &mut row.record.cached.pull {
                 kept.size = pull.size;
             }

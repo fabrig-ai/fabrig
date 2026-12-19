@@ -1,4 +1,4 @@
-//! Origin targets and percent encoding (skein/docs/design/forge/dialects.md, 1.4).
+//! Origin targets and percent encoding.
 use crate::limits::Limits;
 use alloc::boxed::Box;
 use skein_lib::{List, Overflow, Writer, bytes, usize_of};

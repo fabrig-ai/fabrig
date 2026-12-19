@@ -1,4 +1,4 @@
-//! Per-person scheduler accounts and step findings (skein/docs/design/ui/web/testing.md, 2).
+//! Per-person scheduler accounts and step findings.
 use super::{Account, Arming, Play};
 use crate::BrowserFace;
 use skein_lib::{Duration, Time};

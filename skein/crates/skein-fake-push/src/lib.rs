@@ -1,4 +1,4 @@
-//! The independent push service (skein/docs/design/testing/fakes/push.md, 2–3).
+//! The independent push service.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

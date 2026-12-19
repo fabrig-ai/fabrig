@@ -1,9 +1,9 @@
-//! Shared bounded reads and pieces for codecs (data/codec/README.md, sections 2 to 4).
+//! Shared bounded reads and pieces for codecs.
 //! Generated decoders call the read helpers after choosing a limit.
 //! This crate takes lib's exception for its codecs (skein/docs/foundation/programming-model.md, 10.2):
 //! [`Record`], the sealed [`field::Field`] and their generic helpers.
 //! Generated records implement `Record` and call the helpers.
-//! Schemas are read into bounded tables (data/codec/run-time.md, section 1).
+//! Schemas are read into bounded tables.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

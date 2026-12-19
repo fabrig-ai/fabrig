@@ -1,4 +1,4 @@
-//! Total, bounded paths (ui/web/README.md, 7).
+//! Total, bounded paths.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Writer};
 
@@ -24,7 +24,7 @@ fn without_query(path: &[u8]) -> &[u8] {
     path.get(..end).expect("query begins within path")
 }
 
-/// The example's session-store bound at start (skein/docs/design/ui/web/testing.md, 3).
+/// The example's session-store bound at start.
 #[must_use]
 pub fn small_store_bound(path: &[u8]) -> Option<u64> {
     #[cfg(debug_assertions)]

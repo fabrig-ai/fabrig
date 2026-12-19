@@ -1,4 +1,4 @@
-//! Bounded OAuth documents and durable token metadata (oauth/README.md §§2–5).
+//! Bounded OAuth documents and durable token metadata.
 //! All clocks and bounds are injected; this crate performs no I/O and owns no
 //! provider policy or domain credentials. Its server codecs serve the fake peer.
 #![cfg_attr(not(test), no_std)]

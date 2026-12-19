@@ -1,4 +1,4 @@
-//! One bounded HTTP connection over GitHub's API/browser or blob listener (skein/docs/design/testing/fakes/github.md, 1.1, 1.6 and 3).
+//! One bounded HTTP connection over GitHub's API/browser or blob listener.
 use crate::{
     answers, pages,
     service::{Limits, Outcome, Pending, Problem, Request, Response, Service},
@@ -507,7 +507,7 @@ fn answer(server: &mut Server, service: &Service, limits: &Limits, outcome: Outc
         }
     }
 }
-// http.md, 5.4: these statuses have no reply stream.
+// These statuses have no reply stream.
 fn status_has_no_body(status: u16) -> bool {
     status == 204 || status == 304
 }

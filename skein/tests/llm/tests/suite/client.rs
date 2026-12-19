@@ -646,7 +646,7 @@ fn lower_eof_with_a_buffered_provider_terminal_closes_without_another_next() {
     );
     assert!(
         world.seen.iter().any(|e| matches!(e, client::Event::Failed { failure: Failure::Unavailable, .. })),
-        "truncation is terminal without another Next, and a cut exchange (llm/vocabulary.md, section 1.5)"
+        "truncation is terminal without another Next, and a cut exchange"
     );
     world.settle();
     world.assert_once();

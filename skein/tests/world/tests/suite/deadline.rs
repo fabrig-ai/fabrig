@@ -1,4 +1,4 @@
-//! Real-clock harness deadlines (skein/docs/design/testing/service-tiers.md, 1).
+//! Real-clock harness deadlines.
 
 use skein_lib::Duration;
 use skein_shell::Clock;

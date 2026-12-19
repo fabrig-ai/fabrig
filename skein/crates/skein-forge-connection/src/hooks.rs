@@ -1,4 +1,4 @@
-//! Loopback webhook listener and its bounded connections (forge/connection.md, 5, and forge/connection-machines.md, 1 and 2).
+//! Loopback webhook listener and its bounded connections.
 use crate::{Event, Limits};
 use skein_forge::api;
 use skein_io::Addr;

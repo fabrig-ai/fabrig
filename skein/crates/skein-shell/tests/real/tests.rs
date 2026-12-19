@@ -1,5 +1,5 @@
 //! The shared listing face's buffer boundary, startup identity, unreaped
-//! children (runtime/readiness.md, 5), and blocking flags after Open.
+//! children, and blocking flags after Open.
 
 use std::fs;
 
@@ -93,10 +93,10 @@ fn a_name_that_fits_in_no_names_is_too_long_and_stays_next() {
 
 /// Every `Open` goes down without blocking, so that a FIFO opens to be
 /// refused; a file it opened is blocking again, so that io_uring sends a
-/// read it cannot do at once to its worker (runtime/kernel-files.md, 1).
+/// read it cannot do at once to its worker.
 /// Every `Open` goes down without blocking, so that a FIFO opens to be
 /// refused; a file it opened is blocking again, so that io_uring sends a
-/// read it cannot do at once to its worker (runtime/kernel-files.md, 1).
+/// read it cannot do at once to its worker.
 #[test]
 fn a_file_opened_blocks_again() {
     let scratch = Scratch::new("shell");

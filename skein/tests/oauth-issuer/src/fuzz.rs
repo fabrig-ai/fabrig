@@ -1,4 +1,4 @@
-//! Coverage-guided checks of the issuer (skein/docs/design/oauth/issuer.md, 9).
+//! Coverage-guided checks of the issuer.
 
 use std::sync::LazyLock;
 

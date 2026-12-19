@@ -1,4 +1,4 @@
-//! The bridge's messages and malformed buffers (playground.md, 5).
+//! The bridge's messages and malformed buffers.
 use crate::{
     bridge::{Clock, Exchange, Input, Malformed, Printed, READY, Speed, Stamp, Start, Stream, ToPage, ToWorld},
     fetch::{Cache, Report},

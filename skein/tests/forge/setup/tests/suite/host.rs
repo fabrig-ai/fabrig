@@ -261,7 +261,7 @@ fn missing_adoption_targets_report_their_supplied_repository_identifier() {
     );
 }
 
-// forge/setup/forgejo.md, 1.8: the fixture's picker page holds four repositories.
+// The fixture's picker page holds four repositories.
 const PICKER_PAGE: u32 = 4;
 const ADMIN_READ: Need = Need::Read(Item::AdminToken);
 fn reachable(page: u32) -> Plan {
@@ -403,7 +403,7 @@ fn an_unclosed_reply_holds_the_next_send_until_ios_close_deadline() {
     world.run(1);
     world.settle();
     assert!(matches!(world.heard(), [Heard::Stop { failure, .. }] if failure.why == Why::Refused(401)));
-    // The plans admit the next run; its send waits in the transport while the slot settles (README.md, 4.3).
+    // The plans admit the next run; its send waits in the transport while the slot settles.
     world.run(2);
     world.settle();
     assert_eq!(world.heard().len(), 1, "the next run is admitted, not refused");

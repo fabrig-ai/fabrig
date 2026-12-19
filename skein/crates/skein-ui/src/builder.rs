@@ -1,4 +1,4 @@
-//! One node per call with bounded open parents (skein's ui/README.md, section 5).
+//! One node per call with bounded open parents.
 //! `open` enters a parent, `close` records its subtree size, and `finish` hands
 //! over a complete tree. Attributes change the innermost open node. Capacity
 //! errors assert before allocating bytes: the caller's counts must cover all
@@ -284,8 +284,7 @@ impl Builder {
         let hint = copy_of(bytes);
         self.node_mut().hint = Some(hint);
     }
-    /// Give a menu's button its words and name, within the menu's text bound
-    /// (ui/tree.md, 1.2, and ui/README.md, 13).
+    /// Give a menu's button its words and name, within the menu's text bound.
     pub fn menu_button(&mut self, words: &[u8], name: &[u8]) {
         assert!(self.node().role == Role::Menu, "a menu's button belongs to a menu");
         assert!(!self.node().states.as_slice().contains(&State::Options), "an options menu has no button");
@@ -311,7 +310,7 @@ impl Builder {
         self.focused = true;
     }
 
-    /// Request the log's end in view (ui/tree.md, 1.2).
+    /// Request the log's end in view.
     pub fn end_request(&mut self, count: u64) {
         assert!(self.node().role == Role::Log, "end requests belong to logs");
         self.node_mut().end_request = Some(count);
@@ -323,7 +322,7 @@ impl Builder {
         self.node_mut().count = Some(count);
     }
 
-    /// Number a list's items, the first one `first` (ui/tree.md, 1.2).
+    /// Number a list's items, the first one `first`.
     pub fn ordered(&mut self, first: u32) {
         assert!(self.node().role == Role::List, "orders belong to lists");
         self.node_mut().ordered = Some(first);
@@ -733,7 +732,7 @@ fn resized(value: u32, removed: u32, added: u32) -> u32 {
         .expect("spliced index fits u32")
 }
 
-// skein's ui/README.md, section 6: every bound node is one a person acts on.
+// Every bound node is one a person acts on.
 fn acted_on(role: Role) -> bool {
     match role {
         Role::Button

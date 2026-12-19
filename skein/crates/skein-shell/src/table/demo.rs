@@ -1,4 +1,4 @@
-//! Demo tables shared by the render tests (runtime/shell-table.md, 1).
+//! Demo tables shared by the render tests.
 
 use super::{Argument, Command, Reach, Set, Switch, Table, TestTable, Variable, Way};
 use crate::{Base, Fallback, Setting, Settings};

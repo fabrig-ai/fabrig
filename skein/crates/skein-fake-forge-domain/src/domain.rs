@@ -316,7 +316,7 @@ pub(crate) enum State {
     Waiting { reply_to: ReplyTo, result: Result<Answer, Error>, landing: Option<Landing> },
     /// Already answered: it is made when the call's timer fires again.
     Landing(Landing),
-    /// The destination exists empty until this call's alarm (testing/fakes/forge.md, 2.6).
+    /// The destination exists empty until this call's alarm.
     Copying { reply_to: ReplyTo, source: Id<Repository>, destination: Id<Repository>, result: Result<Answer, Error> },
     /// Terminal: holds nothing.
     Closed,

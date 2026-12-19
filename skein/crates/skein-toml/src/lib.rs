@@ -1,5 +1,4 @@
-//! One whole borrowed TOML 1.0 document in, an owned document or a line's refusal out
-//! (skein/docs/design/data/toml.md, 2–6).
+//! One whole borrowed TOML 1.0 document in, an owned document or a line's refusal out.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -18,7 +17,7 @@ pub use parser::{parse, without_root_keys};
 #[cfg(test)]
 mod tests;
 
-/// Admission bounds (skein/docs/design/data/toml.md, 6). Each is at least one.
+/// Admission bounds. Each is at least one.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Limits {
     /// Input length, including any BOM.
@@ -37,7 +36,7 @@ pub enum Limit {
     Entries,
 }
 
-/// The first fault (skein/docs/design/data/toml.md, 3).
+/// The first fault.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Refusal {
     pub line: u64,

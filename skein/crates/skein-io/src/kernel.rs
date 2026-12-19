@@ -1,7 +1,7 @@
-//! The kernel boundary (runtime/kernel.md): the records io submits to a
+//! The kernel boundary: the records io submits to a
 //! backend and the completions the backend hands back. The ring adapter, the
 //! simulator and any later backend implement exactly this, and the
-//! conformance suite (runtime/kernel.md, 8) holds each of them to it.
+//! conformance suite holds each of them to it.
 //!
 //! # The contract
 //!
@@ -14,7 +14,7 @@
 //!   backend never drops, copies or replaces a `Box` (programming-model.md,
 //!   6.2). A `Recv` comes back with `buf[..n]` filled, a `Send` with its
 //!   `bytes` untouched.
-//! - **The backend allocates nothing that goes up** (runtime/kernel.md, section 4).
+//! - **The backend allocates nothing that goes up**.
 //!   A `Spawn` returns its original pipe table, each `parent` slot filled
 //!   only on success; `Done::Spawned` carries the pidfd and an opaque sender identity.
 //! - **One success shape per operation** ([`Shape`], tabled on [`Op`]). An
@@ -66,7 +66,7 @@
 //!   close. A `Recv` buffer is never empty ([`Op::recv`]).
 //! - **A `Send`'s count is bytes the kernel accepted** past `from`, at least
 //!   one and no more than were left. io continues a short send from
-//!   `from + n` (runtime/io/sockets.md).
+//!   `from + n`.
 //! - **`Shutdown` ends this side's sending:** it completes `Ok` once the end
 //!   is queued, behind the bytes of every completed `Send`. A second
 //!   `Shutdown` is `Ok` while the connection lasts and `NotConnected` once it
@@ -138,7 +138,7 @@
 //!   end for a startup file opened with `O_APPEND`. On an ordinary writable
 //!   file it advances the position after each write. Counts are positive;
 //!   a short append continues from `from + n`. Only one is in flight on a
-//!   descriptor opened to write (runtime/kernel-files.md, 1, and runtime/kernel.md, 7).
+//!   descriptor opened to write.
 //! - **`Sync`** flushes the file, or a directory's entries, to storage:
 //!   once it completes, what was written or renamed before it survives a
 //!   crash.
@@ -209,8 +209,8 @@
 //! - `Wait` observes an exit without reaping, or reaps after that observation;
 //!   both answer `Exit`. The zombie retains the group's leader until its reap.
 //! - `Signal` names the child or its group through the pidfd, never a numeric PID.
-//! - `Usage` is synchronous: own and reaped children's CPU and resident peaks
-//!   (runtime/kernel.md, sections 6.2 and 6.3). It cannot be cancelled.
+//! - `Usage` is synchronous: own and reaped children's CPU and resident peaks.
+//!   It cannot be cancelled.
 //!
 //! The errors each operation names, beyond `NoBufferSpace`,
 //! `InvalidArgument` and `Other`, which any operation but `Cancel` may
@@ -318,7 +318,7 @@ impl Fd {
 ///
 /// `core::net`'s, which is plain data (no allocation, no lookup, no
 /// formatting needed) and passes the subset's lints. Names are resolved
-/// before io (runtime/io/README.md, 3).
+/// before io.
 pub type Addr = SocketAddr;
 
 /// The address family of a socket.
@@ -427,7 +427,7 @@ pub enum Op {
         fd: Fd,
     },
     // Files, beneath a root (see the module documentation). Processes and
-    // the other synchronous operations (runtime/io/processes.md; runtime/kernel.md) go here, when
+    // the other synchronous operations go here, when
     // a user pulls them.
     /// `path`, resolved beneath the directory open on `root`, opened as `how`
     /// says. The path holds no NUL byte.
@@ -483,13 +483,13 @@ pub enum Op {
         to: Box<[u8]>,
         no_replace: bool,
     },
-    /// Reads the target of the link `name` in `dir` (runtime/kernel-files.md, 2).
+    /// Reads the target of the link `name` in `dir`.
     ReadLink {
         dir: Fd,
         name: Box<[u8]>,
         buf: Box<[u8]>,
     },
-    /// Gives an existing entry a second name, without following symbolic links (runtime/kernel-files.md, 2).
+    /// Gives an existing entry a second name, without following symbolic links.
     /// Both names pass [`is_name`] and hold at most [`LONGEST_NAME`] bytes.
     HardLink {
         from_dir: Fd,
@@ -523,12 +523,12 @@ pub enum Op {
     Spawn {
         spawn: Box<Spawn>,
     },
-    /// Observes a child exit, or reaps it after observation (runtime/kernel.md, section 6.2).
+    /// Observes a child exit, or reaps it after observation.
     Wait {
         pidfd: Fd,
         reap: bool,
     },
-    /// Reaps an already observed child and returns its resources (runtime/io/processes.md, 1).
+    /// Reaps an already observed child and returns its resources.
     ReapWithUsage {
         pidfd: Fd,
     },
@@ -539,14 +539,13 @@ pub enum Op {
         to: Target,
         reason: Reason,
     },
-    /// Reads the process and reaped children resource usage (runtime/kernel.md, section 6.3).
+    /// Reads the process and reaped children resource usage.
     Usage,
-    /// Reads the terminal size synchronously (runtime/kernel.md, section 6.3).
+    /// Reads the terminal size synchronously.
     Window {
         fd: Fd,
     },
-    /// Reads one blocked signal from the signalfd opened at startup
-    /// (runtime/io/README.md, section 4; runtime/shell-startup.md, section 1).
+    /// Reads one blocked signal from the signalfd opened at startup.
     ReadSignal {
         fd: Fd,
     },
@@ -567,7 +566,7 @@ pub enum Op {
     },
 }
 
-/// What a spawned tree may reach (runtime/io/processes.md, 6).
+/// What a spawned tree may reach.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Reach {
     pub abi: u32,
@@ -589,7 +588,7 @@ pub struct Rule {
     pub rights: Rights,
 }
 
-/// Landlock's file-system rights at ABI 6 (runtime/io/processes.md, 6).
+/// Landlock's file-system rights at ABI 6.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Rights(pub u16);
 
@@ -629,7 +628,7 @@ impl Rights {
     }
 }
 
-/// Why a reach was not enforced; nothing was spawned (runtime/io/processes.md, 6).
+/// Why a reach was not enforced; nothing was spawned.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Unenforced {
     Bounds,
@@ -643,10 +642,7 @@ pub enum Unenforced {
 }
 
 impl core::fmt::Display for Unenforced {
-    #[expect(
-        clippy::disallowed_macros,
-        reason = "Display names the ABI, rule and errno for the operator (runtime/io/processes.md, 6)"
-    )]
+    #[expect(clippy::disallowed_macros, reason = "Display names the ABI, rule and errno for the operator")]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Bounds => f.write_str("reach exceeds io's bounds; use ABI 6, at most 64 rules, relative NUL-free paths up to 4095 bytes, non-empty rights and a command up to 61440 bytes"),
@@ -720,7 +716,7 @@ impl core::fmt::Debug for EnvNames<'_> {
     }
 }
 
-/// A child descriptor: a pipe, a held listener, null or inherited (runtime/io/processes.md).
+/// A child descriptor: a pipe, a held listener, null or inherited.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Pipe {
     pub child: u32,
@@ -745,7 +741,7 @@ pub enum Way {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 /// A signal a child's owner sends it, or its group, or a cgroup's
-/// processes (runtime/kernel.md, section 6.2, and runtime/kernel-cgroups.md, section 1).
+/// processes.
 pub enum Signal {
     /// Ask the recipient to stop what it is doing (`SIGINT`): a program
     /// may handle it and go on.
@@ -760,7 +756,7 @@ pub enum Signal {
     Continue,
 }
 
-/// Why an owner signals its child (runtime/io/processes.md, 5).
+/// Why an owner signals its child.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Reason {
     /// The sender said none.
@@ -777,7 +773,7 @@ pub enum Reason {
     Cancelled,
 }
 
-/// A signal's recipient, selected by the pidfd's owner (runtime/kernel.md, section 6.2).
+/// A signal's recipient, selected by the pidfd's owner.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Target {
     /// The child alone.
@@ -816,7 +812,7 @@ pub enum ServiceSignal {
     Interrupt,
     /// A termination request (`SIGTERM`).
     Terminate,
-    /// A terminal's closing (`SIGHUP`), read only by a service that asks (runtime/shell-startup.md, 1.3).
+    /// A terminal's closing (`SIGHUP`), read only by a service that asks.
     Hangup,
 }
 
@@ -832,7 +828,7 @@ pub enum Exit {
 /// How an [`Op::Open`] opens what its path names.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum OpenHow {
-    /// An entry itself, links refused in its parents, for Stat and Close only (runtime/kernel-files.md, 1).
+    /// An entry itself, links refused in its parents, for Stat and Close only.
     PathNoFollow,
     /// A bare name in an already open directory, for Stat and Close only. If
     /// it is a link, open its bare regular-file target in the same directory,
@@ -936,14 +932,14 @@ pub fn is_name(name: &[u8]) -> bool {
     true
 }
 
-/// A terminal's size in character cells (runtime/kernel.md, section 6.3).
+/// A terminal's size in character cells.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Size {
     pub rows: u16,
     pub columns: u16,
 }
 
-/// A backend process identity, compared only for equality (runtime/io/processes.md and runtime/io/README.md, section 4).
+/// A backend process identity, compared only for equality.
 /// It has no numeric accessor and is never exposed in io events.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Sender(u64);
@@ -956,7 +952,7 @@ impl Sender {
     }
 }
 
-/// One signal read from the service's signalfd (runtime/io/README.md, section 4).
+/// One signal read from the service's signalfd.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Signalled {
     /// A termination delivered as io's Shutdown.
@@ -1398,14 +1394,14 @@ impl Op {
     }
 }
 
-/// io's reach admission, at the ABI it implements (runtime/io/processes.md, 6).
+/// io's reach admission, at the ABI it implements.
 pub(crate) fn reach_admitted(spawn: &Spawn) -> bool {
     let Some(reach) = &spawn.reach else { return true };
     reach.abi == Reach::ABI && valid_reach(spawn)
 }
 
 // A record below io's entrance may ask for a newer ABI, which the backend
-// refuses by name. All other reach bounds are shared (io/processes.md, 6).
+// refuses by name. All other reach bounds are shared.
 fn valid_reach(spawn: &Spawn) -> bool {
     let Some(reach) = &spawn.reach else { return true };
     if reach.abi < Reach::ABI || reach.rules.len() > Reach::RULES {

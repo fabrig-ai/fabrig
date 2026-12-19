@@ -1,4 +1,4 @@
-//! Full names for exact ref reads (skein/docs/design/forge/vocabulary.md, 1.2).
+//! Full names for exact ref reads.
 
 /// The route suffix, without the common namespace prefix.
 #[must_use]

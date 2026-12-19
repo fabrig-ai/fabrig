@@ -1,5 +1,4 @@
-//! Step tests of configured faults and pre-injection exclusions
-//! (`skein/docs/design/testing/sweeps.md`, 4–6), with hand-filled ledgers.
+//! Step tests of configured faults and pre-injection exclusions, with hand-filled ledgers.
 
 use skein_lib::Time;
 

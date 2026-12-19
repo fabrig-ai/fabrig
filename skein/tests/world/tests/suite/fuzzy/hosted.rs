@@ -1,4 +1,4 @@
-//! Hosted process interleavings, replay and ownership (skein/docs/design/testing/sweeps.md, 4.2–4.5).
+//! Hosted process interleavings, replay and ownership.
 
 use std::convert::Infallible;
 

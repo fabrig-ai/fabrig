@@ -1,5 +1,5 @@
-//! Seeded agreement of generic and generated decoders (skein/docs/design/data/codec/run-time.md, 2.3).
-//! A round's case runs every family and root (skein/docs/design/testing/sweeps.md, 4.2).
+//! Seeded agreement of generic and generated decoders.
+//! A round's case runs every family and root.
 
 extern crate alloc;
 

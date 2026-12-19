@@ -1,4 +1,4 @@
-//! Darwin's process observations and tree keeper calls (runtime/readiness.md, 5).
+//! Darwin's process observations and tree keeper calls.
 //!
 //! # The `unsafe`, and why it is sound
 //!
@@ -7,10 +7,7 @@
 //! `proc_bsdinfo` storage of exactly the supplied size. Neither retains a pointer.
 //! __error returns the calling thread's writable errno slot, used only locally.
 
-#![expect(
-    unsafe_code,
-    reason = "libproc borrows bounded PID arrays and status storage; errno is thread-local (runtime/readiness.md, 5)"
-)]
+#![expect(unsafe_code, reason = "libproc borrows bounded PID arrays and status storage; errno is thread-local")]
 
 use crate::posix::group::{GroupListing, GroupMember, GroupRefusal, group_refusal, group_refusal_line, negative_group};
 pub(crate) use crate::posix::group::{group_live, process_live, signal_group};

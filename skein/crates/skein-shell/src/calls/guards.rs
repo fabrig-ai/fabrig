@@ -1,4 +1,4 @@
-//! Path-only admission with supplied descriptor flags (runtime/readiness.md, 5).
+//! Path-only admission with supplied descriptor flags.
 
 use super::{Fd, Op, path_descriptors, permits_path_flags};
 

@@ -1,5 +1,5 @@
-//! Generated codec properties (skein/docs/design/data/deflate.md, 4; skein/docs/design/data/gzip.md, 3).
-//! Each case takes its seed from the sweep seam (skein/docs/design/testing/sweeps.md, 4.2–4.5).
+//! Generated codec properties.
+//! Each case takes its seed from the sweep seam.
 #![expect(clippy::disallowed_macros, reason = "this_test! takes Cargo's package name for case identities")]
 
 use core::convert::Infallible;

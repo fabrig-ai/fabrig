@@ -1,5 +1,5 @@
-//! The client, the event stream reader and the JSON tokenizer stacked
-//! (http.md, 2 and 6): an LLM client's stack over a transcript, as a
+//! The client, the event stream reader and the JSON tokenizer stacked:
+//! an LLM client's stack over a transcript, as a
 //! connection routes between the machines, a small step towards the
 //! protocol worlds (testing-strategy.md, 2.5).
 //!

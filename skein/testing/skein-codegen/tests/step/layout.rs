@@ -1,4 +1,4 @@
-//! A generated module names the layout of its family (data/codec/README.md, 4).
+//! A generated module names the layout of its family.
 
 fn emitted_layout(text: &str) -> [u8; 32] {
     let schema = skein_codegen::parse(text).expect("valid schema");

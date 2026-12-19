@@ -1,4 +1,4 @@
-//! Bounded reads and resumable changes (forge/connection-calls.md, 1.4, and forge/connection.md, 5.3).
+//! Bounded reads and resumable changes.
 use crate::{Account, Change, Event, Fact, app::Jwt};
 use alloc::boxed::Box;
 use skein_forge::{

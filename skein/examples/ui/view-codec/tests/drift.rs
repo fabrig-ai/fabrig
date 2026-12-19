@@ -1,4 +1,4 @@
-//! The family's generated code and bounds cannot drift (skein/docs/design/data/codec/golden.md, 1).
+//! The family's generated code and bounds cannot drift.
 
 #[cfg(test)]
 mod tests {

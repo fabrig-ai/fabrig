@@ -1,4 +1,4 @@
-//! Bounds both dialects share (skein/docs/design/forge/dialects.md, 1.4).
+//! Bounds both dialects share.
 use skein_json::{tokenizer, writer};
 /// Bounds on tokens, documents, retained fields and targets.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

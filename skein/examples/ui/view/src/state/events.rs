@@ -1,4 +1,4 @@
-//! HTTP's event reader over bounded browser pieces (examples.md, 9.2).
+//! HTTP's event reader over bounded browser pieces.
 use crate::records::{self, Record};
 use skein_http::sse;
 use skein_lib::{

@@ -1,5 +1,5 @@
 //! Skein's test table (`skein/docs/foundation/cli.md`, 8) and the process's
-//! fuzzy sweep mode (`skein/docs/design/testing/sweeps.md`, 4.3).
+//! fuzzy sweep mode.
 
 use std::sync::OnceLock;
 

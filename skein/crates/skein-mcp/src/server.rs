@@ -1,4 +1,4 @@
-//! The stream, its negotiated legacy revision, and calls in flight (skein/docs/design/net/mcp.md, 3, 9 and 10).
+//! The stream, its negotiated legacy revision, and calls in flight.
 
 use alloc::boxed::Box;
 

@@ -1,4 +1,4 @@
-//! Lean records and their boundary checks (data/codec/README.md, 4).
+//! Lean records and their boundary checks.
 
 use alloc::boxed::Box;
 use core::{

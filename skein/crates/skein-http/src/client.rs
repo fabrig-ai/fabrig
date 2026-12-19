@@ -1,10 +1,10 @@
-//! The HTTP/1.1 client connection (http.md, 3): a step machine that makes
+//! The HTTP/1.1 client connection: a step machine that makes
 //! one exchange at a time over the stream below, and uses the connection
 //! again when both sides allow it.
 //!
 //! # Its two sides
 //!
-//! Below, a `lib::stream` (runtime/lib-streams.md, 1) to the server: TLS's plaintext, a
+//! Below, a `lib::stream` to the server: TLS's plaintext, a
 //! socket or a pipe. The client writes each request head whole, sized
 //! (programming-model.md, 8), within room it asks for, and passes the
 //! request body down as the side above writes it. It reads the response
@@ -27,7 +27,7 @@
 //! - **`Response` gives the final response's head.** Interim responses
 //!   (1xx) are read and skipped.
 //! - **The response body is a stream** (`Body`), read: the client is its
-//!   side below, and keeps its contract (runtime/lib-streams.md, 1). `End` is the body's
+//!   side below, and keeps its contract. `End` is the body's
 //!   end, and `Done` follows it at once.
 //! - **`Discard`** gives up the rest of the body, a demand outstanding or
 //!   withdrawn among it: the client reads and drops it, so that the
@@ -96,7 +96,7 @@ pub struct Limits {
 /// chunk's size, or a piece of the body.
 ///
 /// Whoever stacks the client checks at startup that the stream below's
-/// intake holds it (runtime/lib-streams.md, 1): a demand past that cap could never be met.
+/// intake holds it: a demand past that cap could never be met.
 #[must_use]
 pub fn largest_read(limits: &Limits) -> u32 {
     limits.head.max(limits.read).max(2)
@@ -123,14 +123,14 @@ pub enum Request {
     /// Starts an exchange, while none is in progress. `Done` or `Failed`
     /// answers it.
     Call(Call),
-    /// The request body's stream, written (runtime/lib-streams.md, 1): a demand for room
+    /// The request body's stream, written: a demand for room
     /// only, of at most [`Limits::send`]; a `Send` within the room granted;
     /// `Finish` once the call's length is sent. No withdrawal: the side
     /// above closes the client instead.
     Upload(Down),
     /// The response body's stream, read, once `Response` came: a demand of
     /// at most [`Limits::read`] and no room, or its withdrawal, after which
-    /// the side above reads no more (runtime/lib-streams.md, 1): it discards the rest, or
+    /// the side above reads no more: it discards the rest, or
     /// closes the client. A withdrawal may cross its demand's answer, even
     /// the body's end and `Done`.
     Body(Down),
@@ -287,7 +287,7 @@ pub enum Waiting {
 #[derive(Debug)]
 pub struct Client {
     state: State,
-    /// The response body's carry-over (runtime/lib-streams.md, 1), under [`Limits::read`],
+    /// The response body's carry-over, under [`Limits::read`],
     /// empty between exchanges.
     intake: Intake,
 }
@@ -327,8 +327,8 @@ pub fn up(client: &mut Client, env: &Env<Limits>, ev: Up, above: &mut Queue<Even
     client.state = match state {
         State::Idle(line) => State::Idle(idle(line, ev)),
         State::Exchange(exchange) => exchange_up(exchange, &mut client.intake, limits, ev, above, below),
-        // An answer to the demand an exchange's end withdrew, on its way
-        // (runtime/lib-streams.md, 1); an end or a failure, which changes nothing now.
+        // An answer to the demand an exchange's end withdrew, on its way;
+        // an end or a failure, which changes nothing now.
         State::Spent => State::Spent,
         State::Closed => State::Closed,
     };
@@ -357,8 +357,8 @@ pub fn down(client: &mut Client, env: &Env<Limits>, rq: Request, above: &mut Que
         Request::Body(down) => match state {
             State::Exchange(exchange) => body_demanded(exchange, down, intake, limits, above, below),
             State::Spent => State::Spent,
-            // A withdrawal on its way when the body's end went up with `Done`
-            // (runtime/lib-streams.md, 1): dropped.
+            // A withdrawal on its way when the body's end went up with `Done`:
+            // dropped.
             State::Idle(line) => match down {
                 Down::Demand { read: Read::Nothing, room: 0 } => State::Idle(line),
                 Down::Demand { .. } | Down::Send(_) | Down::Finish => {
@@ -410,7 +410,7 @@ struct Exchange {
     request: Sending,
     response: Receiving,
     /// The demand outstanding below, if any: stated only when none is, and
-    /// answered at most once (runtime/lib-streams.md, 1).
+    /// answered at most once.
     below: Option<Demand>,
 }
 
@@ -428,7 +428,7 @@ struct Sending {
     upload: Upload,
 }
 
-// skein/docs/design/net/http/README.md, 2: a client's written head prints its length.
+// A client's written head prints its length.
 impl core::fmt::Debug for Sending {
     #[expect(clippy::manual_map, reason = "the Rust subset uses an explicit match rather than a closure")]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -647,7 +647,7 @@ fn ended(
     below: &mut Queue<Down>,
 ) -> State {
     // A read outstanding crosses the end and is never met, and stays
-    // outstanding below (runtime/lib-streams.md, 1): the client, which reads no more, forgets
+    // outstanding below: the client, which reads no more, forgets
     // it and states nothing more on this stream. Room may still come after
     // the end, so a demand for room is kept until it is answered or
     // withdrawn.
@@ -814,7 +814,7 @@ fn body_demanded(
     download.body.face = match download.body.face {
         // A withdrawal: what is read for it from now on is dropped. One with
         // nothing outstanding was on its way when its demand's answer went
-        // up (runtime/lib-streams.md, 1): the side above reads no more all the same.
+        // up: the side above reads no more all the same.
         Face::Idle | Face::Demand(_) if read == Read::Nothing => Face::Withdrawn,
         Face::Idle => {
             let wanted = match read {

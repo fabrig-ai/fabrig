@@ -1,4 +1,4 @@
-//! The echo example's service (examples.md, 3): its [`iterate`], the pure
+//! The echo example's service: its [`iterate`], the pure
 //! function its shell runs once per turn of the loop and the simulator's
 //! worlds drive (programming-model.md, section 2); and its [`Limits`],
 //! checked at startup.
@@ -36,7 +36,7 @@ use domain::Domain;
 use protocol::Protocol;
 // The domain's and the protocol layer's crates, so that the shell and the
 // worlds above the service name their limits through it: neither depends on
-// them, as neither does in the role graph (programming-model.md, 4; README.md),
+// them, as neither does in the role graph (programming-model.md, 4),
 // though both name io's and lib's, which every role may.
 pub use skein_echo_domain as domain;
 pub use skein_echo_protocol as protocol;
@@ -70,7 +70,7 @@ pub enum Unusable {
     /// A kernel queue too small for one io entrance.
     Queue,
     /// The protocol layer's largest read is past io's intake, so it could
-    /// never be met (runtime/io/README.md, 2).
+    /// never be met.
     Read { largest: u32, intake: u32 },
     /// The protocol layer's largest room is past io's output cap.
     Room { largest: u32, output: u32 },
@@ -88,7 +88,7 @@ impl Limits {
 
     /// Whether the service can run under these limits: each layer's usable,
     /// kernel queues that hold io's submissions, and io's caps no smaller than
-    /// the protocol layer's largest demands (runtime/io/README.md, 2).
+    /// the protocol layer's largest demands.
     pub fn check(&self) -> Result<(), Unusable> {
         if !skein_io::valid(&self.io) {
             return Err(Unusable::Io);
@@ -115,7 +115,7 @@ const fn larger(left: u32, right: u32) -> u32 {
 }
 
 /// The most operations the service has in flight at once: the size of its
-/// ring (runtime/shell.md, 3), or `None` past a `u32`.
+/// ring, or `None` past a `u32`.
 #[must_use]
 pub fn operations(limits: &Limits) -> Option<u32> {
     io::operations(&limits.io)
@@ -147,7 +147,7 @@ pub struct Service {
 }
 
 impl Service {
-    /// The domain state a world digests (runtime/lib-containers.md, 1.1).
+    /// The domain state a world digests.
     #[must_use]
     pub const fn domain(&self) -> &Domain {
         &self.domain
@@ -177,8 +177,8 @@ impl Service {
         }
     }
 
-    /// Adopts the shell's blocked termination signalfd at startup (runtime/io/README.md,
-    /// section 4), retaining ownership until every connection settles. If
+    /// Adopts the shell's blocked termination signalfd at startup,
+    /// retaining ownership until every connection settles. If
     /// there is no io slot or a source was already adopted, the caller keeps it.
     pub fn adopt_signals(&mut self, descriptor: Fd) -> Result<(), Fd> {
         if self.signals.is_some() {
@@ -243,7 +243,7 @@ impl Service {
     /// Shuts the service down: the domain is told `Shutdown` in the next
     /// iteration, admits no one more and stops the listener; the connections
     /// it has run to their end. Lower-tier worlds use this entry point; the
-    /// binary receives io's real `Shutdown` event (runtime/io/README.md, section 4).
+    /// binary receives io's real `Shutdown` event.
     pub fn shutdown(&mut self) {
         self.protocol.shutdown();
     }

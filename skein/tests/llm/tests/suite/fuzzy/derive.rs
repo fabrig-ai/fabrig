@@ -1,5 +1,4 @@
-//! Seeded declarations hold each relationship and independently priced reservation
-//! (skein/docs/design/testing/sweeps.md, 4.2 to 4.5).
+//! Seeded declarations hold each relationship and independently priced reservation.
 
 use skein_lib::Rng;
 use skein_llm::{Declared, Limits, Provider, Violation};

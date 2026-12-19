@@ -1,4 +1,4 @@
-//! Pull lookup and bounded CI page folding (forge/github-operations.md, 1.1 and 1.4).
+//! Pull lookup and bounded CI page folding.
 use super::{Bounds, Plan, Read, Response, Stage, Step, api, document, size};
 use crate::api::Excess;
 use crate::{

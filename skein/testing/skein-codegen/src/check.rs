@@ -1,4 +1,4 @@
-//! Names required by generated Rust (data/codec/run-time.md, section 1).
+//! Names required by generated Rust.
 
 use alloc::collections::BTreeSet;
 

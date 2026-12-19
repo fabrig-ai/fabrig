@@ -9,11 +9,10 @@
 //!   which consumes its `ReplyTo`: at once when the forge holds as many
 //!   calls as it may (as unavailable), and otherwise when the call's
 //!   latency is past. A copy creates its empty destination at arrival and
-//!   fills it at its alarm (testing/fakes/forge.md, 2.6); a timeout leaves it empty.
+//!   fills it at its alarm; a timeout leaves it empty.
 //!   Other calls act when they arrive, before a possible timeout.
 //! - [`Event::UpdateAfter`] is answered once like a call. If accepted, the
-//!   merge update is made after the answer, without a second reply
-//!   (skein/docs/design/testing/fakes/github.md, 1.4).
+//!   merge update is made after the answer, without a second reply.
 //! - A [`Request::Hook`] has no terminal event: the forge sends it and hears
 //!   nothing back, as a real forge's webhook deliveries go. Hooks are best
 //!   effort: late, lost, or in another order than the changes they tell of.

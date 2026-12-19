@@ -1,4 +1,4 @@
-//! Fixtures for the machine world's hand (skein/docs/design/forge/connection.md, 10).
+//! Fixtures for the machine world's hand.
 use core::net::{Ipv4Addr, SocketAddr};
 use skein_forge::api;
 use skein_forge_connection::{
@@ -11,7 +11,7 @@ use std::boxed::Box;
 pub const WORD: &[u8] = b"kit";
 pub const USER_AGENT: &[u8] = b"kit/0.0.0";
 pub const OP_BYTES: u32 = 512;
-// Twice the operation bound, the owner's word, and marker framing (forge/README.md 5).
+// Twice the operation bound, the owner's word, and marker framing.
 pub const BODY_ROOM: u32 = 2 * OP_BYTES + 3 + 15;
 pub const WRITER: u64 = 2;
 

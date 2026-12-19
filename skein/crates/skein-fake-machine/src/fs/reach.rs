@@ -1,4 +1,4 @@
-//! Landlock layers for the modeled probe (testing/README.md, 4).
+//! Landlock layers for the modeled probe.
 use super::{Body, Machine, NodeId, Opened, READ, Refusal, SEARCH, WRITE};
 use crate::probe::{self, Answer, Ids, Question, Report};
 use crate::{Landlock, kernel_error};

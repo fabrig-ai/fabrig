@@ -1,4 +1,4 @@
-//! Mint an installation token on the App's JWT (forge/github-app.md, 1.2).
+//! Mint an installation token on the App's JWT.
 use super::{Event, State, Step, api, document, plan};
 use crate::github::{
     plans::Heard,

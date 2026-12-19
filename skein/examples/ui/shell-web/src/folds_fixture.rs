@@ -1,4 +1,4 @@
-//! Debug-only disclosure fixture for the real browser story (skein/docs/design/ui/web/patches.md, 1).
+//! Debug-only disclosure fixture for the real browser story.
 use skein_lib::Token;
 use skein_ui::{Binding, Builder, Owner, Role, Run, Shortcut, State};
 

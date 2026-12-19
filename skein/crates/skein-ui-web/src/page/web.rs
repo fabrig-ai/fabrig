@@ -1,5 +1,5 @@
 //! The browser half replays operations and copies events into the pure half.
-//! Patches preserve mounted controls (skein/docs/design/ui/web/patches.md, 1).
+//! Patches preserve mounted controls.
 
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
@@ -32,7 +32,7 @@ pub struct Dom {
 }
 
 impl Dom {
-    #[expect(clippy::too_many_lines, reason = "The listeners share one event dispatch path (ui/web/patches.md, 1).")]
+    #[expect(clippy::too_many_lines, reason = "The listeners share one event dispatch path.")]
     pub fn new<R: 'static>(
         mount: Element,
         page: &Rc<RefCell<Page<'static>>>,
@@ -293,7 +293,7 @@ impl Mounted {
         self.page.borrow_mut().act(Event::PressOutside { focus_taken }, ops);
     }
 
-    // The page owns panel folding, without an application report (ui/web/patches.md, 1).
+    // The page owns panel folding, without an application report.
     // A target is an outside press; no target is Escape, with focus restored inside.
     fn fold_away(&self, target: Option<&Element>) {
         let details = self.mount.query_selector_all(OPEN_FOLDING_DISCLOSURES).expect("panel selector");
@@ -685,7 +685,7 @@ impl Mounted {
             })
     }
 
-    // A wheel's movement and follow decision share one turn, as a page key's do (ui/web/patches.md, 1).
+    // A wheel's movement and follow decision share one turn, as a page key's do.
     fn wheel(&self, element: &Element, event: &WheelEvent) {
         if !event.cancelable()
             || event.default_prevented()
@@ -739,7 +739,7 @@ impl Mounted {
         self.measure(node);
     }
 
-    // Four deepest entries reaching the screen bound the notes per log (ui/web/patches.md, 1).
+    // Four deepest entries reaching the screen bound the notes per log.
     fn hold_view(&self, node: NodeId) {
         let element = self.group(node).element;
         let bounds = element.get_bounding_client_rect();
@@ -1173,7 +1173,7 @@ impl Mounted {
     }
 }
 
-// Own state words and descriptions follow all semantic children (ui/web/elements.md).
+// Own state words and descriptions follow all semantic children.
 fn trailing_own(element: &Element) -> Option<Node> {
     let id = element.get_attribute("data-node")?;
     let state = format!("skein-ui-state-{id}");

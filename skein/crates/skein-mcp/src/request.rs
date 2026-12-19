@@ -1,4 +1,4 @@
-//! JSON-RPC admission, routing and tool selection (skein/docs/design/net/mcp.md, 4–8 and 11).
+//! JSON-RPC admission, routing and tool selection.
 
 use skein_json::{Document, Kind, ParseError, tokenizer};
 use skein_lib::{Queue, bytes, usize_of};

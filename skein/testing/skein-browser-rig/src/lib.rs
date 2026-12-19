@@ -1,6 +1,6 @@
 //! Real Chromium in one service loop with a skein-http page server.
 //!
-//! Shared browser test rig (tools/crates/design.md, 3.2).
+//! Shared browser test rig.
 
 mod beside;
 mod cleanup;

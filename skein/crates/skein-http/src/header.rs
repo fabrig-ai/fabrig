@@ -1,4 +1,4 @@
-//! Shared head readings (http.md, 2).
+//! Shared head readings.
 //!
 //! Header fields (RFC 9110, 5): a name and a value, both bytes, the names
 //! compared without regard to case; the lists some values are; and the
@@ -22,7 +22,7 @@ pub struct Header {
     pub value: Box<[u8]>,
 }
 
-// skein/docs/design/net/http/README.md, 2: a header prints its name and its value's length.
+// A header prints its name and its value's length.
 impl core::fmt::Debug for Header {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Header").field("name", &self.name).field("value_len", &self.value.len()).finish()

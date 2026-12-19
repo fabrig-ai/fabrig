@@ -1,4 +1,4 @@
-//! Private keeper ownership (oauth/accounts.md, section 4; runtime/io/files.md, sections 10 and 11).
+//! Private keeper ownership.
 //! Keeps configuration, one private root and one outstanding file owner token;
 //! never reads filesystem metadata itself. The component schedules requests,
 //! receives file terminals, and retains cancelled requests until they settle.

@@ -1,4 +1,4 @@
-//! The example's HTTP/SSE fan-out over scripted streams (skein/docs/design/ui/web/testing.md, 3).
+//! The example's HTTP/SSE fan-out over scripted streams.
 use super::{Addr, BTreeMap, Bundle, EVENT_BYTES, LISTENER, Request, Time, Token, Wall, Web, io, io_limits, stream};
 use skein_fake_person::{Find, Next, Person, Step, TreeFace};
 use skein_lib::base64::{self, Alphabet};

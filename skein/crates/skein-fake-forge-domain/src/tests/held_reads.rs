@@ -1,4 +1,4 @@
-//! A commit's file-read cue (skein/docs/design/testing/fakes/forge.md, 2.3).
+//! A commit's file-read cue.
 
 use super::*;
 

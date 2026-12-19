@@ -1,4 +1,4 @@
-//! Full screen, one effect's part (skein/docs/design/ui/web/effects.md, section 2).
+//! Full screen, one effect's part.
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 

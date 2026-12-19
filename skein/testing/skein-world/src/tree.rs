@@ -1,4 +1,4 @@
-//! A binary's tree keeper (examples.md, section 6). It keeps delegated cgroup
+//! A binary's tree keeper. It keeps delegated cgroup
 //! paths, discovered pidfds, or a process group ID and its pre-spawn usage
 //! baseline, never service state. `prepare` chooses containment, `refresh` finds adopted children,
 //! and `finish` kills leftovers, settles every owned pidfd and returns counts.
@@ -55,7 +55,7 @@ pub(crate) fn warm_runtime() {
     CGROUP_BASE.with(|_| {});
 }
 
-/// The settlement a test asks for (examples.md, 6).
+/// The settlement a test asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Containment {
     /// The best the machine has: on Linux a delegated cgroup, else the walk; on macOS the group.
@@ -259,7 +259,7 @@ impl Tree {
         }
     }
 
-    // Cgroups are Linux's (runtime/readiness.md, 5).
+    // Cgroups are Linux's.
     #[cfg(target_os = "linux")]
     pub(crate) fn cgroup(&self) -> Option<Fd> {
         match self {
@@ -592,7 +592,7 @@ impl GroupTree {
     }
 }
 
-// The shell supplies the membership observed before cleanup (examples.md, 6).
+// The shell supplies the membership observed before cleanup.
 pub(crate) fn expected_group_end(expectation: Expectation, id: u32, lingering: bool) -> Result<(), String> {
     if expectation == Expectation::EndsWithBinary && lingering {
         return Err(format!("binary exited while its process group {id} still had members"));
@@ -1488,7 +1488,7 @@ impl Drop for LinuxTree {
 mod tests {
     use super::{BUSY, Choice, Containment, choose};
 
-    // Linux adopts this fixture so the test can reap every process it starts (examples.md, 6).
+    // Linux adopts this fixture so the test can reap every process it starts.
     #[cfg(target_os = "linux")]
     #[test]
     fn a_kept_walk_outlives_its_leader_and_signals_the_descendants() {

@@ -26,7 +26,7 @@ pub(crate) fn text(rng: &mut Rng, low: usize, high: usize, out: &mut Vec<u8>) {
 }
 
 /// A call, and the body the side above uploads for it. Now and then the
-/// call gets one thing wrong that the client refuses (http.md, 3.1).
+/// call gets one thing wrong that the client refuses.
 #[must_use]
 pub fn call(rng: &mut Rng) -> (Call, Vec<u8>) {
     let method = *pick(
@@ -110,7 +110,7 @@ fn one_of(rng: &mut Rng, items: &[&'static [u8]]) -> &'static [u8] {
 }
 
 /// Why the client must refuse `call` under `limits`, if it must: the first
-/// thing wrong, in the order of http.md, 3.1, read independently of the
+/// thing wrong, in the client's order, read independently of the
 /// client's checks.
 #[must_use]
 pub fn refusal(call: &Call, limits: &Limits) -> Option<Refusal> {

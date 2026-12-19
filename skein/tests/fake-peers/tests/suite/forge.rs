@@ -406,7 +406,7 @@ fn a_seed_replays_names_replies_observations_and_deliveries() {
     assert_eq!(first.frozen_trace(), second.frozen_trace());
 }
 
-// forge.md, 5: opening and close, one head and one call terminal.
+// Opening and close, one head and one call terminal.
 const REPOSITORY_EXCHANGE_RECORDS: u32 = 4;
 const CONNECTION_OPEN_AND_CLOSE_RECORDS: u32 = 2;
 const REPOSITORY_TARGET: &[u8] = b"/api/v1/repos/org/repo";

@@ -1,4 +1,4 @@
-//! Repository paths and user logins, evicted by least recent use (forge/dialects.md, 1.2).
+//! Repository paths and user logins, evicted by least recent use.
 use crate::api;
 use crate::forgejo::{
     document::MergeStyle,

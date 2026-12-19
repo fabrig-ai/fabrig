@@ -1,4 +1,4 @@
-//! Step tests of the worker's platform (ui/web/README.md, 15).
+//! Step tests of the worker's platform.
 mod fixtures;
 
 use crate::{

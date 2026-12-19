@@ -1,4 +1,4 @@
-//! Recorded turn prerequisites on the pinned Forgejo (forge/forgejo.md, 2).
+//! Recorded turn prerequisites on the pinned Forgejo.
 use crate::{
     Result,
     cases::Recorder,

@@ -1,4 +1,4 @@
-//! Entity storage (runtime/lib.md, 3): slots and lists grow as
+//! Entity storage: slots and lists grow as
 //! they fill, never past the admission limit for their entity kind, and
 //! the entities are walked in slot order.
 
@@ -72,7 +72,7 @@ impl<T> Slab<T> {
         self.capacity
     }
 
-    /// Raises the capacity in place, allocating nothing (runtime/lib-containers.md, 1).
+    /// Raises the capacity in place, allocating nothing.
     pub fn raise(&mut self, capacity: u32) {
         assert!(capacity >= self.capacity(), "a capacity never falls");
         self.capacity = capacity;
@@ -318,7 +318,7 @@ fn growth(len: usize, capacity: u32) -> usize {
     grown(len, needed, usize_of(capacity)).checked_sub(len).expect("room for another item")
 }
 
-// runtime/lib-containers.md, 1.1: slot identity and reuse order are state; capacity and len are not.
+// Slot identity and reuse order are state; capacity and len are not.
 impl<T: Hash> Hash for Slab<T> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         for slot in &self.slots {

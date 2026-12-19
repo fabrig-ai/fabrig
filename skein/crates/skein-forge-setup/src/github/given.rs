@@ -1,13 +1,13 @@
-//! Owner-provided values and admission (forge/setup/github.md, 1.1, and forge/setup/README.md, 4.3).
+//! Owner-provided values and admission.
 use super::limits::{self, Limits};
 use alloc::boxed::Box;
 /// Owner's inputs; the checked machine copies these for one run.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Given {
     pub forge: u16,
-    /// Repair the App's hook URL (forge/setup/github.md, 1.10).
+    /// Repair the App's hook URL.
     pub repair_hook: bool,
-    /// Uninstall unaccepted installations past `state_life` (forge/setup/github.md, 1.10).
+    /// Uninstall unaccepted installations past `state_life`.
     pub uninstall_strays: bool,
     /// The prefix of the name proposed on GitHub's App creation page.
     pub word: Box<[u8]>,

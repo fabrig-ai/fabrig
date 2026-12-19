@@ -1,4 +1,4 @@
-//! The output and fixture directory face (skein/docs/design/testing/fakes/github.md, 2).
+//! The output and fixture directory face.
 mod machine;
 
 use crate::Result;

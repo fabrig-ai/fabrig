@@ -1,4 +1,4 @@
-//! The response head (http.md, 3.2): read a line at a time, each line
+//! The response head: read a line at a time, each line
 //! parsed as it comes into a bounded head, then the body's framing and
 //! whether the connection persists decided from it (RFC 9112, 6.3 and 9.3).
 

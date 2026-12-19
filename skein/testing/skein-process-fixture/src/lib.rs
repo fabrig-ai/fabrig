@@ -1,4 +1,4 @@
-//! The child program for the process scenarios (skein/docs/design/testing/service-tiers.md, 1).
+//! The child program for the process scenarios.
 
 pub mod given_listener;
 
@@ -34,7 +34,7 @@ pub fn main() -> std::process::ExitCode {
     owned_fixture(mode, &mut args)
 }
 
-// No fixture outlives its test (skein/docs/design/testing/service-tiers.md, 1).
+// No fixture outlives its test.
 // The marker carries the original owner across exec without changing the
 // public invocation or the parent-death control modes.
 fn owned_fixture(mut mode: Option<String>, args: &mut std::env::Args) -> ExitCode {

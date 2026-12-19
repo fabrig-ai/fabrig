@@ -1,4 +1,4 @@
-//! MCP server messages, with no transport or policy (skein/docs/design/net/mcp.md, 1–3).
+//! MCP server messages, with no transport or policy.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -20,14 +20,14 @@ use alloc::boxed::Box;
 pub use server::Server;
 pub use splitter::Splitter;
 
-/// One framed input, without its LF (skein/docs/design/net/mcp.md, 2).
+/// One framed input, without its LF.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Line {
     Message(Box<[u8]>),
     Oversized,
 }
 
-/// The server's information and cache lifetime (skein/docs/design/net/mcp.md, 3.1).
+/// The server's information and cache lifetime.
 #[derive(Debug)]
 pub struct About {
     pub name: Box<[u8]>,
@@ -36,7 +36,7 @@ pub struct About {
     pub ttl_ms: u32,
 }
 
-/// A tool as the server lists it (skein/docs/design/net/mcp.md, 3.1 and 6.3).
+/// A tool as the server lists it.
 #[derive(Debug)]
 pub struct Tool {
     pub name: Box<[u8]>,
@@ -48,7 +48,7 @@ pub struct Tool {
     pub open_world: Option<bool>,
 }
 
-/// The host's positive limits (skein/docs/design/net/mcp.md, 10).
+/// The host's positive limits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bounds {
     pub line_bytes: u32,
@@ -60,7 +60,7 @@ pub struct Bounds {
     pub batch: u32,
 }
 
-/// Why the server could not start (skein/docs/design/net/mcp.md, 3.1).
+/// Why the server could not start.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refused {
     Name { tool: Box<[u8]> },
@@ -68,11 +68,11 @@ pub enum Refused {
     TooLarge,
 }
 
-/// A call's handle, never reused by the server (skein/docs/design/net/mcp.md, 3.2).
+/// A call's handle, never reused by the server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CallId(u64);
 
-/// An event for the host, or a complete line with its LF (skein/docs/design/net/mcp.md, 3.2).
+/// An event for the host, or a complete line with its LF.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Out {
     Write(Box<[u8]>),
@@ -80,7 +80,7 @@ pub enum Out {
     Cancel { call: CallId },
 }
 
-/// A tool's result: UTF-8 text and optionally a JSON value (skein/docs/design/net/mcp.md, 3.2).
+/// A tool's result: UTF-8 text and optionally a JSON value.
 #[derive(Debug)]
 pub struct Answer {
     pub text: Box<[u8]>,

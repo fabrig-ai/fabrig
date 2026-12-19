@@ -1,4 +1,4 @@
-//! The transcripts (testing-strategy.md, 4.1; http.md, 6): responses in
+//! The transcripts (testing-strategy.md, 4.1): responses in
 //! the shape of an LLM provider's streams and a forge's API, responses
 //! curl accepts, and hostile ones, each decoding to its expectation in
 //! `transcripts/`.

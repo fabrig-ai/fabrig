@@ -1,4 +1,4 @@
-//! GitHub's retained layer state (testing/fakes/github.md, 1.7).
+//! GitHub's retained layer state.
 //! Counts and integers are big-endian; byte strings carry their u64 length.
 use crate::{
     Service,

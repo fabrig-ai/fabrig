@@ -1,4 +1,4 @@
-//! Submission batches and completion capacity (skein/docs/design/runtime/shell.md, 3).
+//! Submission batches and completion capacity.
 
 use std::collections::BTreeMap;
 use std::path::Path;

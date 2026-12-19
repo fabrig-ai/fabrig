@@ -1,4 +1,4 @@
-//! GitHub's protection documents, containing only fields the client keeps (5.3).
+//! GitHub's protection documents, containing only fields the client keeps.
 use super::{document, output_limits};
 use crate::api::Bypass;
 use skein_json::writer::Encoder;

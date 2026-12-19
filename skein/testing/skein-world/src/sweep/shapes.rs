@@ -1,4 +1,4 @@
-//! Per-case counts of opaque shape text (skein/docs/design/testing/sweeps.md, 4.6).
+//! Per-case counts of opaque shape text.
 
 use alloc::collections::BTreeMap;
 use alloc::{format, string::String, vec::Vec};

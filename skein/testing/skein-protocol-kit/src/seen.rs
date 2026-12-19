@@ -1,4 +1,4 @@
-//! The sweep's tally (skein/docs/design/testing/layout.md, 1).
+//! The sweep's tally.
 
 use std::collections::BTreeMap;
 

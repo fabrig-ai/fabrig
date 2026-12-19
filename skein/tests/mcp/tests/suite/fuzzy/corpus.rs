@@ -1,4 +1,4 @@
-//! Routing and refusal rows (skein/docs/design/net/mcp.md, 4 and 8), plus wire examples.
+//! Routing and refusal rows, plus wire examples.
 
 use super::peer::LINE_BYTES;
 

@@ -104,7 +104,7 @@ pub(crate) fn start_fresh(d: &mut Domain) {
         }
     }
 }
-/// Resources first, then listings, each in its table's order (forge/client.md, 8).
+/// Resources first, then listings, each in its table's order.
 pub(crate) fn fresh_owed(d: &Domain) -> Box<[crate::Resource]> {
     let capacity = d.keep.live.len().checked_add(d.keep.repos.len()).expect("bounded fresh tables");
     let mut owed = skein_lib::List::with_capacity(capacity);

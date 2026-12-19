@@ -1,5 +1,4 @@
 //! Contents plans: list changed paths, then read each side within the answer bound.
-//! See skein/docs/design/forge/forgejo-operations.md, section 1, and skein/docs/design/forge/forgejo.md, section 1.4.
 use crate::api;
 use crate::forgejo::plans::{
     Body, Heard,
@@ -355,7 +354,7 @@ impl Plan {
     #[expect(
         clippy::wildcard_enum_match_arm,
         clippy::manual_let_else,
-        reason = "the exchange's decoder picks the kind: forge/dialects.status.md, 1.2"
+        reason = "the exchange's decoder picks the kind"
     )]
     #[expect(
         clippy::too_many_lines,
@@ -551,20 +550,14 @@ impl Plan {
         (State::Ended, Step::Done(Ok(answer)))
     }
 }
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "the exchange's decoder picks the kind: forge/dialects.status.md, 1.2"
-)]
+#[expect(clippy::wildcard_enum_match_arm, reason = "the exchange's decoder picks the kind")]
 fn listed(body: Option<Body>) -> Result<(), api::Error> {
     match document(body)? {
         d::Document::Listed { .. } => Ok(()),
         _ => Err(api::Error::InvalidAnswer),
     }
 }
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "the exchange's decoder picks the kind: forge/dialects.status.md, 1.2"
-)]
+#[expect(clippy::wildcard_enum_match_arm, reason = "the exchange's decoder picks the kind")]
 fn comparison(body: Option<Body>) -> Result<d::Compare, api::Error> {
     match document(body)? {
         d::Document::Compare(value) => Ok(value),

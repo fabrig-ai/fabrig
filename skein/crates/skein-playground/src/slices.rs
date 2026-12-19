@@ -1,16 +1,16 @@
-//! The worker's loop over a world, in slices paced by the browser (playground.md, 3).
+//! The worker's loop over a world, in slices paced by the browser.
 
 use skein_lib::{Duration, Time};
 use skein_shell::Host;
 use skein_sim_world::{Machine, NoMachine, World};
 use skein_ui_web::{bridge, fetch};
 
-/// How the loop reaches the visitor among the world's processes (playground.md, 3).
+/// How the loop reaches the visitor among the world's processes.
 #[derive(Debug)]
 pub struct Reach<P> {
     /// A process started by the world before any hosted child.
     pub at: usize,
-    /// Gives the visitor an input between steps (testing/world.md, 5).
+    /// Gives the visitor an input between steps.
     pub enter: fn(&mut P, bridge::Input),
     /// Takes the visitor's reports in order.
     pub take: fn(&mut P, &mut Vec<fetch::Report>),
@@ -77,7 +77,7 @@ impl<P: Host, M: Machine> Slices<P, M> {
         self.browser = browser;
     }
 
-    /// One slice (playground.md, 3 and 5): posts appended in order, its clock last.
+    /// One slice: posts appended in order, its clock last.
     pub fn slice(&mut self, browser: Time, posts: &mut Vec<bridge::ToPage>) -> Wake {
         let elapsed = browser.saturating_since(self.browser);
         self.browser = browser;

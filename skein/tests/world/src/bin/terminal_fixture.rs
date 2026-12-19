@@ -1,4 +1,4 @@
-//! The terminal startup, drive and restoration path (runtime/shell-startup.md, section 1.3).
+//! The terminal startup, drive and restoration path.
 use skein_io::kernel::{Complete, Fd, Submit};
 use skein_io::{Event, Io, Limits, Request, Window};
 use skein_lib::stream::{Down, Read, Up};

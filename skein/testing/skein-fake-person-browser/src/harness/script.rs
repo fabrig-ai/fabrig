@@ -10,7 +10,7 @@ mod growth;
 mod keep_box;
 mod tabs;
 
-/// Other tabs awaited as listed (skein/docs/design/ui/web/testing.md, 2).
+/// Other tabs awaited as listed.
 #[derive(Clone, Debug)]
 pub struct TabSeen {
     /// The tab's title, whole.
@@ -62,7 +62,7 @@ pub enum Step {
     Key(skein_browser::boundary::Key),
     KeyWithShift(skein_browser::boundary::Key),
     Focused(skein_fake_person::Find),
-    /// Await the found node pressed, within this long (skein/docs/design/ui/web/testing.md, 2).
+    /// Await the found node pressed, within this long.
     Pressed {
         find: skein_fake_person::Find,
         within: Duration,
@@ -193,7 +193,7 @@ impl fmt::Display for NestedHas {
     }
 }
 
-/// A browser story with keep selectors checked at construction (skein/docs/design/ui/web/testing.md, 2).
+/// A browser story with keep selectors checked at construction.
 pub struct Script {
     steps: VecDeque<Step>,
     person: Option<Person<Box<[u8]>>>,

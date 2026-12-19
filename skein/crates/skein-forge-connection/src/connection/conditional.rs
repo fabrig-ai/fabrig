@@ -1,4 +1,4 @@
-//! Keeping wire answers and replaying their body stream (forge/connection-calls.md, 1.6).
+//! Keeping wire answers and replaying their body stream.
 use super::{Connection, Moved, Phase, http};
 use crate::{
     Limits,

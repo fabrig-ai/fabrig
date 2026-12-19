@@ -22,5 +22,4 @@ redirect listener, transport, clocks, token persistence, and use of tokens.
 The public flow requires PKCE S256 and a loopback redirect; the confidential
 flow supplies its secret only at the token endpoint.
 
-The codecs and client follow [oauth.md](../../docs/design/oauth.md). The fake
-issuer for worlds is `skein-fake-oauth`.
+The fake issuer for worlds is `skein-fake-oauth`.

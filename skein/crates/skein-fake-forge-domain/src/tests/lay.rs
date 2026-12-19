@@ -1,4 +1,4 @@
-//! Laid facts read as forge state, without playing calls (skein/docs/design/testing/fakes/forge-laid.md, 5).
+//! Laid facts read as forge state, without playing calls.
 use super::*;
 use crate::api::{CommitMessage, Conclusion, ContextCue, Ended, JobWait, Run, RunEvent, RunState, StepStatus};
 use crate::lay::{self, Head, Job, Merged};

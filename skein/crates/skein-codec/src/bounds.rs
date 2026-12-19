@@ -1,4 +1,4 @@
-//! Bounds as data, evaluated without recursion (data/codec/README.md, 4).
+//! Bounds as data, evaluated without recursion.
 //! Local edges point to earlier nodes. A bounded stack follows named edges,
 //! computing each reached declaration once per walk.
 

@@ -1,3 +1,3 @@
-//! One deadline for the next report (ui/web/README.md, 4.1).
+//! One deadline for the next report.
 #[cfg(target_arch = "wasm32")]
 pub mod web;

@@ -1,4 +1,4 @@
-//! The echo's scenarios (examples.md, 7), each over a few seeds: calm, where
+//! The echo's scenarios, each over a few seeds: calm, where
 //! every expectation holds whole, and chaotic, where streams may break and
 //! every connection must still finish. Each admission point's scenario
 //! checks what its clients saw for the evidence that it was reached. Every

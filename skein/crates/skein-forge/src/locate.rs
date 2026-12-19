@@ -1,4 +1,4 @@
-//! Locate's owned names and the forge's nonzero repository id (forge/vocabulary.md, 1.7).
+//! Locate's owned names and the forge's nonzero repository id.
 use crate::api::Answer;
 use skein_lib::len_u64;
 

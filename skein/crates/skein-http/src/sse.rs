@@ -1,11 +1,11 @@
-//! The server-sent events reader (http.md, 4): a step machine that reads an
+//! The server-sent events reader: a step machine that reads an
 //! event stream (WHATWG HTML, 9.2) from the body below, by demand, and
 //! hands the side above one event at a time, each when it asks for it. Its
 //! other side, which writes one, is [`writer`].
 //!
 //! # Its two sides
 //!
-//! Below, a `lib::stream` (runtime/lib-streams.md, 1): a response body, from the HTTP
+//! Below, a `lib::stream`: a response body, from the HTTP
 //! client. The reader demands a line at a time: a scan to the first line
 //! end, a CR or an LF ([`Read::Line`]), of at most [`Limits::chunk`], so a
 //! delivery holds one line end at most, as its last byte, and a line longer
@@ -79,7 +79,7 @@ pub struct Limits {
 /// The most bytes the reader demands at once: a scan of [`Limits::chunk`].
 ///
 /// Whoever stacks the reader checks at startup that the side below takes a
-/// demand this large (runtime/lib-streams.md, 1): for the HTTP client, its
+/// demand this large: for the HTTP client, its
 /// `Limits::read`.
 #[must_use]
 pub fn largest_demand(limits: &Limits) -> u32 {

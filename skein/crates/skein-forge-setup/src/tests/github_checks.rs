@@ -6,7 +6,7 @@ use skein_forge::github::{
 };
 use skein_lib::List;
 
-// forge/setup/github.md, 1.6: ten permissions followed by fourteen events.
+// Ten permissions followed by fourteen events.
 const WANTED: u32 = 24;
 
 fn permission(name: &[u8], access: Access) -> Lacking {

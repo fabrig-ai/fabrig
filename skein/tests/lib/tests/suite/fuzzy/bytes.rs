@@ -1,6 +1,6 @@
-//! The byte search against a naive one (runtime/lib-bytes.md, 1), over many random
-//! haystacks and needles, and streaming SHA-256 across every cut (runtime/lib-bytes.md, 1.2).
-//! Each seeded stream is one case (skein/docs/design/testing/sweeps.md, 4.2).
+//! The byte search against a naive one, over many random
+//! haystacks and needles, and streaming SHA-256 across every cut.
+//! Each seeded stream is one case.
 
 use core::convert::Infallible;
 use skein_lib::Rng;

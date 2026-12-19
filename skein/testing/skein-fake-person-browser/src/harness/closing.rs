@@ -1,4 +1,4 @@
-//! The browser closes, its child exits, then its server is ended (testing/browser.md, 3).
+//! The browser closes, its child exits, then its server is ended.
 use super::{BROWSER, CAPTURE_WINDOW, CLOSE_WINDOW, IMAGE, PROCESS, SERVER, SNAPSHOT};
 use skein_browser::boundary::Request;
 use skein_io::{

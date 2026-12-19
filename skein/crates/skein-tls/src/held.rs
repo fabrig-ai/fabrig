@@ -1,6 +1,6 @@
 //! Bytes held in one slice, for rustls, which deciphers and joins the
 //! records it reads in place, and writes its own output into a slice it is
-//! given (net/tls.md, 3.2).
+//! given.
 
 use alloc::boxed::Box;
 

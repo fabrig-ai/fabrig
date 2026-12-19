@@ -1,4 +1,4 @@
-//! The browser's picker and document-wide drop and paste (skein/docs/design/ui/web/effects.md, section 2).
+//! The browser's picker and document-wide drop and paste.
 use super::{Batch, Bound, File, Gesture, Picker, Read, Report, Source};
 use crate::inbox::Inbox;
 use std::rc::Rc;

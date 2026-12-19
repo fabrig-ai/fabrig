@@ -1,6 +1,6 @@
-//! The writer against the tokenizer (skein/docs/design/data/json.md, 6):
+//! The writer against the tokenizer:
 //! cases round-trip documents or check text and number refusals against the
-//! standard library and the grammar (skein/docs/design/testing/sweeps.md, 4).
+//! standard library and the grammar.
 
 use skein_json::Token;
 use skein_json::tokenizer::Limits;
@@ -178,7 +178,7 @@ fn text_in_runs_is_written_as_a_naive_reading_has_it() {
         b"\xed\xa0\x80",
         b"\xf5",
     ];
-    // data/json.md, 6: a small sweep with over 1,000 accepted and refused texts.
+    // A small sweep with over 1,000 accepted and refused texts.
     const ROUNDS: u64 = 5_000;
     let at_gate = gate();
     let mut written = 0;

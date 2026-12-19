@@ -8,7 +8,7 @@ use crate::kernel::{Fd, Kind, Stat};
 use alloc::boxed::Box;
 use skein_lib::Token;
 
-/// The target version a store's owner permits replacing (runtime/io/files.md, section 10).
+/// The target version a store's owner permits replacing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Expect {
     /// The owner permits replacing any target, without reading its content.
@@ -41,7 +41,7 @@ pub enum Request {
         path: Box<[u8]>,
         mode: u32,
     },
-    /// Opens or makes a private root: `Opened`, `Refused` or `Failed` (runtime/io/files.md, 11).
+    /// Opens or makes a private root: `Opened`, `Refused` or `Failed`.
     OpenPrivate {
         owner: Token,
         root: Token,
@@ -159,7 +159,7 @@ pub enum Request {
         owner: Token,
         root: Fd,
     },
-    /// Moves a name between open directories: `Renamed` or `Failed` (runtime/io/files.md).
+    /// Moves a name between open directories: `Renamed` or `Failed`.
     Rename {
         owner: Token,
         from_root: Fd,
@@ -167,7 +167,7 @@ pub enum Request {
         to_root: Fd,
         to: Box<[u8]>,
     },
-    /// Gives an entry a second name: `Linked` or `Failed` (runtime/io/files.md).
+    /// Gives an entry a second name: `Linked` or `Failed`.
     HardLink {
         owner: Token,
         from_root: Fd,
@@ -175,7 +175,7 @@ pub enum Request {
         to_root: Fd,
         to: Box<[u8]>,
     },
-    /// Removes one file or empty directory by name: `Removed` or `Failed` (runtime/io/files.md).
+    /// Removes one file or empty directory by name: `Removed` or `Failed`.
     Remove {
         owner: Token,
         root: Fd,
@@ -183,7 +183,7 @@ pub enum Request {
         /// Removes an empty directory when true, a file when false; never its contents.
         directory: bool,
     },
-    /// Removes a name in an io-owned directory (runtime/io/files.md).
+    /// Removes a name in an io-owned directory.
     RemoveIn {
         owner: Token,
         root: Token,
@@ -194,7 +194,7 @@ pub enum Request {
         owner: Token,
         root: Fd,
     },
-    /// Lists at most `max` entries from the owner's open directory (runtime/io/files.md).
+    /// Lists at most `max` entries from the owner's open directory.
     ListPage {
         owner: Token,
         directory: Token,
@@ -202,12 +202,9 @@ pub enum Request {
     },
 }
 
-// runtime/io/files.md: a file's contents print as their length, never their bytes.
+// A file's contents print as their length, never their bytes.
 impl core::fmt::Debug for Request {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "runtime/io/files.md: exhaustively preserve every request variant and field"
-    )]
+    #[expect(clippy::too_many_lines, reason = "exhaustively preserve every request variant and field")]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Request::Lock { owner, root } => f.debug_struct("Lock").field("owner", owner).field("root", root).finish(),
@@ -364,7 +361,7 @@ pub struct Entry {
     pub kind: Kind,
 }
 
-/// The unsafe metadata io found before reading a private root or file (runtime/io/files.md, 11).
+/// The unsafe metadata io found before reading a private root or file.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Unsafe {
     /// The requested name or a parent is a symbolic link.
@@ -492,7 +489,7 @@ pub enum Event {
         owner: Token,
         error: crate::kernel::Error,
         /// A Store's rename succeeded before this failure. The new file is
-        /// present; its durability may be unknown (runtime/io/files.md, section 10).
+        /// present; its durability may be unknown.
         /// False for failures of other file requests.
         committed: bool,
         /// A temporary still beside the target after its removal failed.
@@ -504,7 +501,7 @@ pub enum Event {
     },
 }
 
-// runtime/io/files.md: a file's contents print as their length, never their bytes.
+// A file's contents print as their length, never their bytes.
 impl core::fmt::Debug for Event {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {

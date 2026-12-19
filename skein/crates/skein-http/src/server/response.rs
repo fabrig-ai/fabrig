@@ -1,4 +1,4 @@
-//! The response (http.md, 5.4): what the side above asks for, checked,
+//! The response: what the side above asks for, checked,
 //! then measured and written into a box of exactly its length
 //! (programming-model.md, 8), with the `Date` it was written at; the fixed
 //! answers the server writes itself, a 100 (Continue) and each rejection;

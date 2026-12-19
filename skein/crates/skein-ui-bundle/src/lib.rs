@@ -1,4 +1,4 @@
-//! A reproducible browser bundle (ui/web/bundle.md, 2).
+//! A reproducible browser bundle.
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
@@ -33,7 +33,7 @@ pub struct Inputs {
     pub noscript: String,
 }
 
-/// What a page with a placeholder paints first (ui/web/bundle.md, 3).
+/// What a page with a placeholder paints first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Placeholder {
     pub markup: PathBuf,
@@ -48,14 +48,14 @@ pub struct Glue {
     pub snippets: Vec<(String, Vec<u8>)>,
 }
 
-/// A worker module, bundled beside the page's (playground.md, 7).
+/// A worker module, bundled beside the page's.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Worker {
     pub name: String,
     pub glue: Glue,
 }
 
-/// The worker's starter, beside the page's `boot.js` (playground.md, 7).
+/// The worker's starter, beside the page's `boot.js`.
 pub const WORKER_STARTER: &str = "boot-worker.js";
 
 /// An input that could not be bundled.
@@ -81,7 +81,7 @@ pub fn bundle(inputs: &Inputs, glue: &Glue, out: &Path) -> Result<Digest, Refusa
     bundle_with(inputs, glue, None, out)
 }
 
-/// `bundle` with a worker module (playground.md, 7).
+/// `bundle` with a worker module.
 pub fn bundle_with(inputs: &Inputs, glue: &Glue, worker: Option<&Worker>, out: &Path) -> Result<Digest, Refusal> {
     let mut files = BTreeMap::new();
     files.insert("skein-ui.css".into(), STYLESHEET.to_vec());

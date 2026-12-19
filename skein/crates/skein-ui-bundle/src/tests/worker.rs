@@ -1,4 +1,4 @@
-//! Worker modules beside a page's module (playground.md, 7).
+//! Worker modules beside a page's module.
 
 use super::{assert_best_form, contents, glue, inputs, placeholder};
 use crate::{Refusal, WORKER_STARTER, Worker, bundle, bundle_with};

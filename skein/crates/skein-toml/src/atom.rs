@@ -1,4 +1,4 @@
-//! Booleans, integers, floats and date/time forms (skein/docs/design/data/toml.md, 2 and 4).
+//! Booleans, integers, floats and date/time forms.
 
 use skein_lib::{List, bytes};
 

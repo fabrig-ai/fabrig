@@ -1,5 +1,5 @@
-//! Conformance scenarios under chaos, one case per seed of each test
-//! (`skein/docs/design/testing/sweeps.md`, 4). Each world checks the
+//! Conformance scenarios under chaos, one case per seed of each test.
+//! Each world checks the
 //! contract in every mode; the gate checks outcome coverage across its seeds.
 
 use std::{collections::BTreeSet, convert::Infallible};

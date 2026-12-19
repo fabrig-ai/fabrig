@@ -1,4 +1,4 @@
-//! Opt-in request reports on synthetic CDP events (testing/browser.md, 9).
+//! Opt-in request reports on synthetic CDP events.
 #![expect(clippy::disallowed_macros, reason = "synthetic CDP events use fixed formatted fixtures")]
 use super::{Browser, Phase, field_text};
 use crate::Limits;

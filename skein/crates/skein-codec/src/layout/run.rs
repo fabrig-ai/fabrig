@@ -1,4 +1,4 @@
-//! Explicit span-reader and conversion stacks (data/codec/layouts.md, 3).
+//! Explicit span-reader and conversion stacks.
 use super::{Absent, Inner, Kind, Misconverted, Narrowed, Plan, ReadKind, Source, Workspace, add};
 use crate::schema::Span;
 use skein_lib::{Buffer, usize_of};
@@ -197,7 +197,7 @@ fn pass(
     Err(Misconverted::Room)
 }
 
-#[expect(clippy::too_many_lines, reason = "explicit conversions (data/codec/layouts.md, 3)")]
+#[expect(clippy::too_many_lines, reason = "explicit conversions")]
 fn enter(
     plan: &Plan,
     old: &[u8],

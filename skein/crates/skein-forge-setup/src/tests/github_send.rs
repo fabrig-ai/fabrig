@@ -20,7 +20,7 @@ use skein_lib::{
 const AGENT: &[u8] = b"kit/0.0.0";
 const TOKEN: &[u8] = b"installation-secret-token";
 const MINTED: &[u8] = b"new-installation-secret";
-// Whole seconds make the skew and lifetime visible in the claims (5.3).
+// Whole seconds make the skew and lifetime visible in the claims.
 const WALL: Wall = Wall::from_nanos(1_000_000_000_000);
 const LATER: Wall = Wall::from_nanos(1_001_000_000_000);
 

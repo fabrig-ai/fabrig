@@ -1,4 +1,4 @@
-//! Credential and carrier debug views (skein/docs/design/oauth/README.md, 4; skein/docs/design/runtime/lib-bytes.md, 1).
+//! Credential and carrier debug views.
 
 use std::fmt::Debug;
 

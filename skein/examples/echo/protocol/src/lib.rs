@@ -1,4 +1,4 @@
-//! The echo example's protocol layer (examples.md, 3): it translates
+//! The echo example's protocol layer: it translates
 //! between io's sockets and the domain's sessions, and decides nothing about
 //! the domain (programming-model.md, 4). It owns the listener and the
 //! connections; reads each line with a scan to `\n`, under the line limit,

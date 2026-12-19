@@ -1,4 +1,4 @@
-//! Browser fetch against the site's independent HTTP process (skein/docs/design/playground.md, 8).
+//! Browser fetch against the site's independent HTTP process.
 use skein_lib::{Duration, Time};
 use skein_playground_world::site::{self, Body, Route, Script, Stage};
 use skein_ui_web::{

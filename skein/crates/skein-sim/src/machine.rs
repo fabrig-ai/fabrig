@@ -1,4 +1,4 @@
-//! The machine seam (testing/simulator.md, 3): operations on files and program
+//! The machine seam: operations on files and program
 //! selection passed to the embedder's fake machine, and its answers. Both
 //! are data. The world owns the
 //! simulator and the machine, takes the calls from [`Sim::calls`], hands
@@ -50,7 +50,7 @@ pub struct Call {
     pub ask: Ask,
 }
 
-/// A spawn's reach in machine handles (testing/simulator.md, 3.4).
+/// A spawn's reach in machine handles.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Reach {
     pub abi: u32,

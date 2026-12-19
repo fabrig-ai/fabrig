@@ -1,4 +1,4 @@
-//! JSON for a connection's stack of protocol machines (data/json.md): a bounded
+//! JSON for a connection's stack of protocol machines: a bounded
 //! tokenizer, pulled by demand, and a sized writer.
 //!
 //! - [`tokenizer`] is a step machine (programming-model.md, 4). Below it, a
@@ -11,8 +11,7 @@
 //!   its length.
 //!
 //! Both speak [`Token`]: what the tokenizer reads, the writer writes back.
-//! Decoding documents into a domain's types is the application's
-//! (data/json.md, 5).
+//! Decoding documents into a domain's types is the application's.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

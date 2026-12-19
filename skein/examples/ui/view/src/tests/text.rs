@@ -1,4 +1,4 @@
-//! The real text shell over the example pages (examples.md, 9.5).
+//! The real text shell over the example pages.
 use super::fixtures;
 use crate::{State, limits};
 use skein_lib::Queue;

@@ -1,4 +1,4 @@
-//! Bounded raw DEFLATE decoding (skein/docs/design/data/deflate.md, 3; RFC 1951).
+//! Bounded raw DEFLATE decoding (RFC 1951).
 
 use skein_lib::List;
 
@@ -167,7 +167,7 @@ impl Input {
 
 /// Fixed or canonical Huffman codes (RFC 1951, 3.2.2, 3.2.6).
 /// Only a dynamic code needs counts and symbols in canonical order.
-#[expect(clippy::large_enum_variant, reason = "DEFLATE decoding allocates no tables on the heap (data/deflate.md, 1)")]
+#[expect(clippy::large_enum_variant, reason = "DEFLATE decoding allocates no tables on the heap")]
 enum Code {
     FixedLiterals,
     FixedDistances,

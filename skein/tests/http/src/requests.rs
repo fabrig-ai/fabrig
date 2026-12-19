@@ -281,7 +281,7 @@ fn before_last_chunk(out: &mut Vec<u8>, after_line: usize, chunks: &[u8]) {
 /// The response a service gives a call of `method`, and the body it
 /// writes for it: a status, the fields an API answers with, and a body by
 /// length, in chunks, or none; now and then one that closes, and one in
-/// fifty with one thing wrong, which the server refuses (http.md, 5.4).
+/// fifty with one thing wrong, which the server refuses.
 #[must_use]
 pub fn response(rng: &mut Rng) -> (Response, Vec<u8>) {
     let status = *pick(rng, &[200_u16, 200, 200, 200, 201, 204, 304, 400, 401, 404, 413, 429, 500, 503, 529]);
@@ -344,7 +344,7 @@ fn header(name: &[u8], value: &[u8]) -> Header {
 
 /// Why the server must refuse `response` under `limits`, to a request in
 /// `version`, on a connection that persists after it or not, if it must:
-/// the first thing wrong, in the order of http.md, 5.4, read independently
+/// the first thing wrong, in the server's order, read independently
 /// of the server's checks.
 #[must_use]
 pub fn refusal(response: &Response, version: Version, persist: bool, limits: &Limits) -> Option<Refusal> {

@@ -1,4 +1,4 @@
-//! The playground kit's world tests (playground.md, 8).
+//! The playground kit's world tests.
 
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;

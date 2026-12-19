@@ -1,4 +1,4 @@
-//! The request head (http.md, 3.1): what the side above asks for, checked,
+//! The request head: what the side above asks for, checked,
 //! then measured and written into a box of exactly its length
 //! (programming-model.md, 8).
 

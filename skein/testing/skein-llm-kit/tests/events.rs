@@ -1,5 +1,4 @@
-//! Literal event documents retain their bytes and framing
-//! (skein/docs/design/testing/layout.md, 1).
+//! Literal event documents retain their bytes and framing.
 
 #[test]
 fn events_keep_literal_documents_and_delimiters() {

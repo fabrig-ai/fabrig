@@ -1,4 +1,4 @@
-//! Open procfs records for repeated arming scans (testing/service-tiers.md, 1).
+//! Open procfs records for repeated arming scans.
 
 use alloc::collections::{BTreeMap, btree_map::Entry};
 use std::fs::File;

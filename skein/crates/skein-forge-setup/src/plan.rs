@@ -1,4 +1,4 @@
-//! The events, needs and outcomes shared by setup plans (skein/docs/design/forge/setup/forgejo.md, 1.2).
+//! The events, needs and outcomes shared by setup plans.
 use crate::{
     call::{Auth, Call},
     item::Item,
@@ -25,30 +25,30 @@ pub enum Need {
     Done(Outcome),
     Stop(Failure),
 }
-/// What a plan hands its owner when it ends (forge/setup/forgejo.md, 1.2).
+/// What a plan hands its owner when it ends.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Outcome {
     /// Nothing to serve or show.
     Nothing,
-    /// The first repository, ready for adoption (4.9).
+    /// The first repository, ready for adoption.
     Created { id: NonZeroU64, branch: Box<[u8]> },
-    /// A public repository copied and ready for adoption (4.10).
+    /// A public repository copied and ready for adoption.
     Copied { id: NonZeroU64, branch: Box<[u8]> },
-    /// The form target, manifest JSON and the host-given state they were made for (5.1).
+    /// The form target, manifest JSON and the host-given state they were made for.
     Manifest { state: Box<[u8]>, target: Box<[u8]>, manifest: Box<[u8]> },
-    /// The App's missing wanted access, possibly empty, and its account (5.6 and 5.8).
+    /// The App's missing wanted access, possibly empty, and its account.
     Lacking { lacking: Box<[crate::github::Lacking]>, owner: Option<AppOwner> },
-    /// The App a manifest made, and its account (5.2).
+    /// The App a manifest made, and its account.
     Made { owner: Option<AppOwner> },
-    /// The given person's user id; none when the account is gone (4.3, step 7).
+    /// The given person's user id; none when the account is gone.
     Person { id: Option<NonZeroU64> },
-    /// The install link and its host-issued Accept state (5.4 and 5.7).
+    /// The install link and its host-issued Accept state.
     Install { state: Box<[u8]>, url: Box<[u8]> },
-    /// The user a connected Forgejo's tokens belong to (4.6).
+    /// The user a connected Forgejo's tokens belong to.
     Identity { id: u64, login: Box<[u8]> },
-    /// One page of repositories for the picker (4.8).
+    /// One page of repositories for the picker.
     Reachable { rows: Box<[crate::reachable::Reached]>, more: bool },
-    /// A proved selected singleton for Welcome (forge/setup/github.md, 1.9).
+    /// A proved selected singleton for Welcome.
     WelcomeRepository(Option<crate::reachable::Reached>),
 }
 /// The outcome of the outstanding need.
@@ -89,7 +89,7 @@ pub struct Failure {
     pub subject: Box<[u8]>,
     pub why: Why,
 }
-/// Setup's steps: the bot's id is in Bot; Repository is a repository's access and hook (4.5).
+/// Setup's steps: the bot's id is in Bot; Repository is a repository's access and hook.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Stage {
     Admin,
@@ -118,16 +118,16 @@ pub enum Why {
     KeyForm,
     /// The state is unknown, used, expired, or belongs to another forge or plan.
     Unknown,
-    /// Another run of the forge is live, or every host slot is held (6.5).
+    /// Another run of the forge is live, or every host slot is held.
     Busy,
     /// The installation listing exceeds `pages`; the strays seen were
     /// uninstalled and the accepted set was left unpruned.
     Crowded,
-    /// The copy destination belongs to another run (4.10).
+    /// The copy destination belongs to another run.
     Taken,
-    /// The copied source has no default branch (4.10).
+    /// The copied source has no default branch.
     Empty,
-    /// The copy exceeded its whole-run deadline (4.10).
+    /// The copy exceeded its whole-run deadline.
     TimedOut,
     Down,
     Unexpected,

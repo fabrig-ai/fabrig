@@ -1,4 +1,4 @@
-//! Reads added for the connector (temper/docs/design/protocol/forge/README.md, section 2.2).
+//! Reads added for the connector.
 //! Comparisons deliberately do not page; excessive data is an explicit
 //! refusal, never a short answer claiming to be complete.
 
@@ -13,7 +13,7 @@ use skein_lib::bytes::copy_of;
 use skein_lib::{Id, List, Map};
 
 /// Counts the same differing paths as `PullFiles`, without its page or answer cap.
-/// Lines match as a multiset (testing/fakes/forge.md, 2.2).
+/// Lines match as a multiset.
 pub(crate) fn size(domain: &Domain, base: Option<u64>, head: u64) -> crate::api::Size {
     let empty = Map::with_capacity(0);
     let before = match base {

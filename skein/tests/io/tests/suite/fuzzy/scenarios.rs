@@ -1,7 +1,6 @@
-//! Each seed draws every io scenario (`skein/docs/design/testing/sweeps.md`, 4.2–4.5).
+//! Each seed draws every io scenario.
 //! Calm cases inject no faults. Across the gate's chaotic cases, every socket
-//! fault falls and every answer comes from a cancel of each operation io cancels
-//! (`skein/docs/design/runtime/kernel.md`, 5).
+//! fault falls and every answer comes from a cancel of each operation io cancels.
 
 use std::collections::BTreeSet;
 use std::convert::Infallible;

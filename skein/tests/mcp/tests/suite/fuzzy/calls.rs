@@ -1,4 +1,4 @@
-//! Answer/cancel schedules with a full flight table (skein/docs/design/net/mcp.md, 4, 9 and 10).
+//! Answer/cancel schedules with a full flight table.
 
 use serde_json::{Value, json};
 use skein_lib::Rng;

@@ -1,5 +1,5 @@
 //! Request-table promises with bounded outputs and restarts, one stream per case.
-//! Stream reach is checked only at the gate (skein/docs/design/testing/sweeps.md, 4.2 and 4.5).
+//! Stream reach is checked only at the gate.
 
 use core::convert::Infallible;
 use skein_lib_tests::request_table::check_with_reach;

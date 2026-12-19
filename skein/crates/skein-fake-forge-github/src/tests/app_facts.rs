@@ -12,7 +12,7 @@ use skein_lib::bytes;
 
 #[test]
 fn github_fake_conversion_keeps_the_manifests_app_facts() {
-    // forge/github-app.md, 2: five write grants and five read grants.
+    // Five write grants and five read grants.
     const WANTED_PERMISSIONS: usize = 10;
     for scenario in [AppFacts::Complete, AppFacts::Omitted, AppFacts::Narrow] {
         let mut config = f::config();

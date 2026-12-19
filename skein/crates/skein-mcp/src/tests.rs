@@ -1,4 +1,4 @@
-//! Focused step tests (skein/docs/design/net/mcp.md, 12).
+//! Focused step tests.
 
 mod batches;
 mod bounds;

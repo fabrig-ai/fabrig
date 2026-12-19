@@ -1,4 +1,4 @@
-//! Slot evidence and its classes (skein/docs/design/testing/fakes/drawn-agent.md, 4).
+//! Slot evidence and its classes.
 
 use core::mem::size_of;
 

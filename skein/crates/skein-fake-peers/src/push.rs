@@ -1,4 +1,4 @@
-//! The plaintext push peer (testing/fakes/push.md, 4), over the shared HTTP connection core.
+//! The plaintext push peer, over the shared HTTP connection core.
 use crate::{
     Error, Limits, Transport,
     face::{Face, LISTENER},

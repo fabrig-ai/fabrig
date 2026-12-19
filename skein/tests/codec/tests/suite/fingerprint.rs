@@ -1,4 +1,4 @@
-//! Shipped schemas preserve fingerprints through reprinting (data/codec/fingerprints.md, 1.4).
+//! Shipped schemas preserve fingerprints through reprinting.
 
 use crate::support::generated;
 use crate::support::reprint;

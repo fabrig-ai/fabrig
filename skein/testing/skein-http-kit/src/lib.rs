@@ -1,3 +1,3 @@
-//! The HTTP world's reference reader (skein/docs/design/testing/layout.md, 1).
+//! The HTTP world's reference reader.
 
 pub mod reference;

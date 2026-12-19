@@ -1,4 +1,4 @@
-//! Menu slots at the configuration and answer boundaries (skein/docs/design/testing/fakes/drawn-agent.md, 2).
+//! Menu slots at the configuration and answer boundaries.
 
 use alloc::boxed::Box;
 use core::mem::size_of;

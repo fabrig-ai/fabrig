@@ -1,4 +1,4 @@
-//! The plans apart from their transport (skein/docs/design/forge/setup/README.md, 4.3): each send goes up as a
+//! The plans apart from their transport: each send goes up as a
 //! value and its decoded reply comes back, with no socket and no HTTP.
 use super::{fixtures, host};
 use crate::{

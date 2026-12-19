@@ -1,4 +1,4 @@
-//! One-time states for the callbacks `Manifest` and `Install` start (forge/setup/github.md, 1.7).
+//! One-time states for the callbacks `Manifest` and `Install` start.
 use alloc::boxed::Box;
 use skein_forge_setup::plan::{Failure, Stage, Why};
 use skein_lib::{Duration, Queue, Time, bytes::hex_digit};
