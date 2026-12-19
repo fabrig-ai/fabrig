@@ -32,7 +32,6 @@ pub fn deploy_staged() -> D {
     let spend = defaults.rules.maximum_run_spend;
     let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &crate::box_limits(), limits)
         .with_forge_pages(b"https://forge.test/");
-    world.quiet_checks(false);
     world.configure_landing_file(
         HOME,
         forge::settings::ProjectLanding { temper_dir_sign_off: false, ..Default::default() },
