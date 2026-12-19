@@ -1,3 +1,5 @@
+Contract: how temper's clients sign in and keep their credential: the printed link and its page, a sign-in held across links, the bearer credential's file, what the small store may hold, loopback or TLS, and a terminal approved by a browser; people who open the link, temper's clients of other builds and every deployment's trust depend on it.
+
 # Signing in and the small store
 
 Signing in and the client's small store are split from [the client's overview](README.md).
@@ -20,8 +22,8 @@ temper's:
 
 - **The printed link** (jig's `protocol/client/sign-in.md`): at
   start, `temper-box serve`, or `temper box` before it starts serve
-  (`../protocol/setup/box-supervision.md`, 1), prints a sign-in link for the deployment's
-  first owner (`../protocol/binaries.md`), at the link's page (below),
+  (`../protocol/setup/README.md`), prints a sign-in link for the deployment's
+  first owner (`../protocol/README.md`), at the link's page (below),
   `http://HOST:PORT/sign-in?secret=SECRET`. `temper-box open
   DIRECTORY LINK` checks that the link names the engine's address on
   loopback and that route or the link's page (below), and gives the secret to `jig-client` with the
@@ -40,7 +42,7 @@ temper's:
   - **Printed and shown at the page:** every link temper makes is in
     the page's form, by jig's ends given that page
     (`jig/docs/design/protocol/client/default-http.md`, 4): the box's block and every fresh link
-    (`../protocol/setup/box-supervision.md`, 1), serve's line, and at a public
+    (`../protocol/setup/README.md`), serve's line, and at a public
     origin `https://NAME/sign-in?secret=SECRET`; the engine's local
     link at rest (`tui/directory.md`, 1); the link the box hands the TUI
     in front of it, which its welcome and `/sign-in`'s note show as given
@@ -53,11 +55,11 @@ temper's:
     `http://HOST:PORT/jig/v1/sign-in/link?secret=SECRET`, printed by a
     build before, still signs in wherever a link is taken, and its
     `GET` still answers the page (`web/serving.md`, 1), until the user
-    says otherwise (2). Every client of temper takes either form: the
+    says otherwise (`unbuilt.md`). Every client of temper takes either form: the
     browser opening it (`web/sign-in.md`, 1), the TUI's paste and the
     engine's link file (`tui/pages/README.md`), `temper ADDRESS`
     refusing it as an argument (`tui/README.md`, section 1),
-    `temper-box open` (`line.md`, 1), `temper ctl DIRECTORY sign-in`
+    `temper-box open` (`temper-client-shell-terminal`), `temper ctl DIRECTORY sign-in`
     (`ctl/command-line.md`, 1.1) and the TUI journeys' redaction
     (`tui/journeys.md`, section 5); each reads it with jig's mapping
     made with that page.
@@ -70,7 +72,7 @@ temper's:
     client of temper since dev.fabrig.ai's 0.0.2 takes both forms. A
     client of a build before that one says the page's form is no link;
     it is a client of another build, which an engine refuses and tells
-    to upgrade (`../draft/archive/redeploys.md`, section 8).
+    to upgrade.
 - **A sign-in held is kept** (jig's `domain/people/README.md`, section 3): a
   person still signed in who opens a fresh link with the same DIRECTORY
   keeps their sign-in, its number and its expiry, and the deployment's
@@ -90,15 +92,15 @@ temper's:
   by a link has it written anew, and a sign-in kept writes nothing,
   its credential unchanged; signed out, the host has the native
   shell keep none, which erases it. A later `temper-box open DIRECTORY
-  ADDRESS` has the native shell read it before its loop (`line.md`, 1), and the
+  ADDRESS` has the native shell read it before its loop (`temper-client-shell-terminal`), and the
   host gives it back as held (`SignIn { with: Held(credential) }`). It
   is never printed and never an argument, and neither temper's root
   nor its view keeps it.
 - **The small store** is `DIRECTORY/store`, `jig-client-shell-native`'s
   file, holding `jig-client`'s records alone: the requests it keeps,
   jig's and the forge's adoptions, pending. temper's pages keep none
-  (`root.md`, 1.4). It never holds an LLM account's key, token or record, nor a
-  forge's pasted value: a request carrying a value is never kept (`root.md`, 1.6),
+  (`temper-client-domain`). It never holds an LLM account's key, token or record, nor a
+  forge's pasted value: a request carrying a value is never kept (`temper-client-domain`),
   and a sign-in's record and a forge's credentials are the engine's
   alone (`../protocol/credentials.md`). A pending FORGE request that
   carries no value (a manifest's `Connect`, `Install`, `Forget`,
@@ -106,24 +108,24 @@ temper's:
   value is not.
 - **Loopback, or TLS by name,** so a bearer token never crosses a
   network in plaintext: plain HTTP reaches an engine on loopback alone
-  (`../protocol/configuration/README.md`, section 2; `line.md`, 1), and
+  (`../protocol/configuration/README.md`, section 2; `temper-client-shell-terminal`), and
   the TUI reaches a deployment by name over HTTPS
   (`tui/README.md`, 1; jig's `protocol/client/shells.md`, section 1),
   each deployment's credential and small store in a directory of its
   own (`tui/directory.md`, 1). `temper-box open` and `temper ctl` stay on
   loopback.
 - **One person.** The deployment's link signs in its first owner;
-  signing in through the forge is open (`README.md`, section 5).
+  signing in through the forge is open (`unbuilt.md`).
 
 ### 1.1 A terminal signed in from the browser
 
 jig's third built-in way (jig's `protocol/client/sign-in.md`, *A
-sign-in approved by a browser*; `../draft/tui.md`, 4.2): a native
+sign-in approved by a browser*): a native
 client on the person's machine, the TUI, asks; the person's browser,
 signed in by its cookie, approves at the approval page (`pages/shared-behaviour.md`, 1, *The
 approval page*); the client takes the sign-in with the secret its ask
 was answered with. A box enables it beside the printed link
-(`../protocol/configuration/engine.md`, clients).
+(`../protocol/configuration/README.md`, clients).
 
 - **The root's half,** for a native client, in `temper-client-domain`,
   a module of its own, `asked`:
@@ -170,15 +172,14 @@ was answered with. A box enables it beside the printed link
     before.
   - `Domain::asked()` gives the state to the host and the view, and the
     root's shown count moves with it.
-- **The TUI's flow,** on the TUI's sign-in screen (`../draft/tui.md`,
-  4.1), its host and its view, the TUI's crates:
+- **The TUI's flow,** on the TUI's sign-in screen, its host and its view, the TUI's crates:
   - *It asks* once each time its sign-in screen opens signed out (`tui/pages/README.md`:
     at its start with no credential kept, and again after a sign-out or
     a kept credential the engine refused), while the root holds no ask:
     the host steps `Event::AskApproval`. A held credential's sign-in in
     flight is not signed out, so nothing is asked until the engine has
     answered it. On loopback the screen still takes the printed link,
-    pasted, as `../draft/tui.md`, 4.1 has it; at a name it holds the
+    pasted; at a name it holds the
     approval alone, by one click where it can open a browser, else by a
     typed code (`tui/pages/sign-in.md`, 3).
   - *Asking:* until the engine answers, "Asking temper for a code…",
@@ -201,7 +202,7 @@ was answered with. A box enables it beside the printed link
     the opener's report says otherwise. The run gives the address to the
     opener as its one argument, with no shell between: `xdg-open
     ADDRESS` on Linux, `open ADDRESS` on macOS, a departure, on purpose,
-    from `temper-box open`, which opens no browser (`line.md`, 5). The opener's
+    from `temper-box open`, which opens no browser (`temper-client-shell-terminal`). The opener's
     stdin, stdout and stderr are none of the terminal's, so nothing it
     says reaches the screen; its environment is the TUI's. Its exit
     ended, the run reports `Opened { opened }`, done on 0. Closing
@@ -224,7 +225,7 @@ was answered with. A box enables it beside the printed link
     The code expires in 10 min.
     ```
 
-    "The code expires in SPAN." is `view.md`, 6's *span* to the ask's expiry,
+    "The code expires in SPAN." is the view's *span* to the ask's expiry,
     with its tick. On the screen, "Sign in this terminal" is `tui/pages/README.md`'s
     first line, "Sign in this terminal to HOST:PORT", said once; the
     approval's lines follow it, then the paste's, "Paste the link temper
@@ -260,7 +261,7 @@ was answered with. A box enables it beside the printed link
     | expired | "The code expired before it was approved. Press Enter to ask again." |
     | used | "That code was already used. Press Enter to ask again." |
     | unknown | "temper doesn't know that code any more: it restarted, or the code is old. Press Enter to ask again." |
-    | full | "All N sign-ins are in use; the earliest now expires MOMENT UTC unless it is used. Press Enter to ask again when there is room." (`view.md`, 1's full, its moments so said) |
+    | full | "All N sign-ins are in use; the earliest now expires MOMENT UTC unless it is used. Press Enter to ask again when there is room." (the view's full, its moments so said) |
     | the take busy, not ready or lost | "temper is busy; still trying…", while `jig-client` sends it again |
     | not asked: refused | "This temper doesn't sign terminals in from the browser. Paste the link it printed instead."; at a name, "PLACE doesn't sign terminals in from the browser." (`tui/pages/sign-in.md`, 3) |
     | not asked: busy | "Too many terminals are waiting to sign in. Press Enter to ask again in a moment." |
@@ -269,7 +270,7 @@ was answered with. A box enables it beside the printed link
     An ended approval's code, address and expiry are no longer drawn:
     the outcome's line stands under the screen's first line.
   - *Signed in:* the TUI keeps the credential in its directory
-    (`../draft/tui.md`, 4.1), as `temper-box open` keeps a link's (section
+    as `temper-box open` keeps a link's (section
     1), before anything is told of the sign-in, and draws its first
     screen; the page says "Signed in. You can close this tab." (`pages/README.md`).
   - *Not asked while the TUI signs in from the engine's link* (`tui/pages/README.md`):
@@ -287,34 +288,3 @@ was answered with. A box enables it beside the printed link
     private file; `temper-client-journeys print FILE OUT` redacts them
     before writing pages outside the repository's journeys
     (`tui/journeys.md`, 3.1 and section 5; `web/journeys.md`, 5.1).
-
-## 2. Open questions
-
-- **Approval between hosts and managing sign-ins** (1.1): a deployment
-  at a name, Google on the web, the code typed there with the ask's origin
-  and age shown, and the web's list of a person's sign-ins, each ended
-  from there (`../draft/tui.md`, section 7). Default: loopback, approved
-  by a browser signed in by the printed link, or by Google's way where it
-  is given (`pages/shared-behaviour.md`, 1, *The approval page*).
-- **A failed link beside a live cookie** (`view.md`, 1): the used, expired or
-  unknown paragraph remains until another sign-in, even if the cookie
-  still signs in on a reload. Falling back to the transport is jig's
-  client question (jig's `client/domain/client/README.md`, section 15).
-  Default: no fallback; reload to use the cookie.
-- **The route's form retired** (section 1, *The route's form still
-  taken*; jig's `protocol/client/default-http.md`, 7): once every tool
-  and person has moved to the page's form, temper might stop taking a
-  link at the route and stop answering its `GET` with the page. The
-  user's request of 2026-11-18 keeps it "at first, then all tooling gets
-  migrated"; the user decides when. Default: both taken, the route's
-  page kept.
-
-- **The forge as people's sign-in provider:** temper's own routes on its
-  clients' listener run the forge's OAuth flow, read who the person is,
-  and ask jig's clients' component to mint a credential for that
-  identity (`Mint`, with the forge's provider number, a provider of
-  kind application in jig's `providers` member, the person's id there,
-  their login and name; jig's `protocol/client/sign-in.md`).
-  A browser then holds it as the default mapping's cookie; a terminal
-  needs a flow of its own, such as a device code. Default: the
-  deployment's link only.
