@@ -221,32 +221,16 @@ pub(crate) mod landing;
 mod milestone_branch;
 pub(super) mod milestones;
 mod narrowed_executors;
-#[path = "forge_routes/producer_failure.rs"]
-mod producer_failure;
 mod question_target;
-#[path = "forge_routes/repair_cancel.rs"]
-mod repair_cancel;
-mod repair_cause;
-mod repair_empty;
-mod repair_green;
-mod resolution_head;
 mod resolution_release;
 mod stall_hold;
 mod stock_goal;
-
-#[path = "forge_routes/result.rs"]
-mod result;
 
 mod findings_cleared;
 pub(crate) mod red_findings;
 #[path = "forge_routes/tiers.rs"]
 mod tiers;
 mod triager_prover;
-mod warm_jobs;
-
-mod brief_deadline;
-#[path = "forge_routes/brief_failure.rs"]
-mod brief_failure;
 
 #[path = "forge_routes/repairs.rs"]
 mod repairs;

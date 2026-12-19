@@ -57,7 +57,7 @@ fn a_grouped_decided_brief_cuts_before_a_heading_without_an_item() {
 // temper-service's shipped root.brief.budgets.ci; read_bytes is 4608 and
 // forge.client.answer_bytes exceeds the five-check log share of 819 bytes.
 const SHIPPED_CI: u32 = 4096;
-const SECTION: Token = Token::new(99);
+pub(super) const SECTION: Token = Token::new(99);
 const STEP: &[u8] = b"Each pull request adds changes/<its number>.md";
 #[expect(clippy::disallowed_macros, reason = "the regression embeds recorded runner fixture bytes")]
 const RUNNER_LOG: &[u8] = include_bytes!("fixtures/ci/red-changes.log");
@@ -355,7 +355,7 @@ pub(super) fn planned_read(d: &mut Domain, source: BriefSource, budget: u32) -> 
     planned_read_partner(d, source, budget, None)
 }
 
-fn planned_read_partner(d: &mut Domain, source: BriefSource, budget: u32, partner: Option<Token>) -> Token {
+pub(super) fn planned_read_partner(d: &mut Domain, source: BriefSource, budget: u32, partner: Option<Token>) -> Token {
     outputs(d, Event::PlanBrief { section: SECTION, source, partner });
     let mut env = env();
     env.limits.brief_bytes = 4608;
@@ -955,6 +955,9 @@ fn a_resolutions_files_are_carried_whole_or_named() {
     let mut failed = skein_lib::List::with_capacity(4);
     for (name, files, expected) in rows {
         let bytes = resolution_section(files);
+        let opening =
+            format!("Resolve the conflict from change head {}\nTitle: Small fix\n", text(&commit_text(&HEAD)));
+        assert!(text(&bytes).contains(&opening), "{name}: the section opens on the head it resolves");
         let section = text(&bytes).split_once("Files and diff:\n").expect("files heading").1;
         let contents = match section.split_once("What landed in the base: 0 commits\n") {
             Some((files, _)) => Some(files),

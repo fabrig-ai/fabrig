@@ -2384,6 +2384,33 @@ fn a_result_ends_only_a_stall_at_its_delegate_wait() {
     }
 }
 
+#[test]
+fn a_stopped_task_keeps_its_hold_when_its_dependency_ends() {
+    use change::{Cause, State};
+    use temper_engine_domain_forge_change as change;
+    let held = State::Held {
+        was: Box::new(State::Producing { requested: false }),
+        hold: change::Hold::new(Cause::Stalled, Wall::EPOCH),
+    };
+    for (task_hold, ends) in [(TaskHold::Change { revision: 3 }, true), (TaskHold::Blocked, false)] {
+        let mut d = delegate_waiting(held.clone(), change::Delegate::Produce);
+        d.refresh_task_hold(fixtures::CHANGE, Some(task_hold));
+        let finished = outputs(&mut d, Event::DependenciesMet { task: fixtures::CHANGE });
+        let end = Request::ChangeDecision {
+            task: fixtures::CHANGE,
+            decision: change::Decision::EndHold,
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        };
+        let ended = finished.contains(&end);
+        assert_eq!(ended, ends, "{task_hold:?}");
+        let row = d.change(fixtures::CHANGE).expect("change");
+        assert_eq!(matches!(row.change.state, State::Held { .. }), !ends, "{task_hold:?}");
+    }
+}
+
 fn assert_engine_release_taken(d: &mut Domain) {
     let task = fixtures::CHANGE;
     let before = d.change(task).expect("released").clone();

@@ -4,21 +4,21 @@ use fixtures::{BASE, HEAD};
 use skein_forge::api::{self, Answer, Commit, Op, Read};
 use skein_lib::List;
 
-const LANDING: &[u8] = b"staging";
-const OTHER_BRANCH: &[u8] = b"release";
+pub(super) const LANDING: &[u8] = b"staging";
+pub(super) const OTHER_BRANCH: &[u8] = b"release";
 const OTHER_REPO: api::Repository = api::Repository { repository: 3, ..REPO };
-const UNADOPTED: api::Repository = api::Repository { repository: 4, ..REPO };
-const FIRST: u32 = 1;
-const SECOND: u32 = 2;
-const WITHOUT_KIND: u32 = 3;
+pub(super) const UNADOPTED: api::Repository = api::Repository { repository: 4, ..REPO };
+pub(super) const FIRST: u32 = 1;
+pub(super) const SECOND: u32 = 2;
+pub(super) const WITHOUT_KIND: u32 = 3;
 const NEWEST: Commit = [16; 32];
 const NAMING: u64 = 90;
 
-fn repository() -> Repository {
+pub(super) fn repository() -> Repository {
     Repository { home: false, ci: false, landing: LANDING.into(), ..adopted() }
 }
 
-fn with_repositories(rows: &[Repository]) -> Domain {
+pub(super) fn with_repositories(rows: &[Repository]) -> Domain {
     let mut d = fixtures::connected_domain();
     for row in rows {
         outputs(&mut d, Event::Restore { record: Stored::Repository(row.clone()) });
@@ -43,7 +43,7 @@ fn read_landing(d: &mut Domain, commit: Commit) -> Queue<Request> {
     fixtures::answer_at(d, &env(), call, Ok(Answer::Commit(commit)))
 }
 
-fn pushed(d: &mut Domain, repository: api::Repository, branch: &[u8], commit: Commit) -> Queue<Request> {
+pub(super) fn pushed(d: &mut Domain, repository: api::Repository, branch: &[u8], commit: Commit) -> Queue<Request> {
     let mut out = Queue::uncapped();
     domain::record_branch_tip(
         d,
@@ -56,7 +56,7 @@ fn pushed(d: &mut Domain, repository: api::Repository, branch: &[u8], commit: Co
     out
 }
 
-fn hello(d: &mut Domain, worker: u32, covers: bool, bases: &[(api::Repository, Commit)]) -> Queue<Request> {
+pub(super) fn hello(d: &mut Domain, worker: u32, covers: bool, bases: &[(api::Repository, Commit)]) -> Queue<Request> {
     let mut out = Queue::uncapped();
     d.warm_worker_admitted(worker, covers, bases, &mut out);
     out
@@ -68,11 +68,17 @@ fn report(d: &mut Domain, worker: u32, head: Commit, report: WarmReport) -> Queu
     out
 }
 
-fn target(worker: u32, repository: api::Repository, project: u32, branch: &[u8], head: Commit) -> WarmTarget {
+pub(super) fn target(
+    worker: u32,
+    repository: api::Repository,
+    project: u32,
+    branch: &[u8],
+    head: Commit,
+) -> WarmTarget {
     WarmTarget { worker, repository, project, branch: branch.into(), head }
 }
 
-fn jobs(out: &Queue<Request>) -> Box<[WarmTarget]> {
+pub(super) fn jobs(out: &Queue<Request>) -> Box<[WarmTarget]> {
     let mut jobs = List::with_capacity(out.len());
     for request in out {
         if let Request::WarmJob(target) = request {

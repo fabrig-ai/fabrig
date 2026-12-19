@@ -19,7 +19,9 @@ mod changed_charter;
 mod close_delegate;
 mod closer_landing;
 mod delegate_commits;
+mod delegate_running;
 mod due_ready;
+mod failure_notice;
 mod flake;
 pub(in crate::route) mod follows_waits;
 mod landing_end;
@@ -33,6 +35,7 @@ mod raised;
 mod reds;
 mod refused;
 mod release;
+mod repair_refusals;
 mod room;
 mod round_ends;
 mod saved_branches;
@@ -3296,26 +3299,6 @@ fn repairs_without_control_is_refused_as_a_plan_member() {
         panic!("repairs refused")
     };
     assert_eq!(words.as_ref(), b"change's landing, branch, name, after, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
-}
-
-#[test]
-fn repairs_naming_no_live_landing_is_refused() {
-    let (domain, env) = two_forges();
-    let repository = adopted(1);
-    let change = crate::ChangeCall { repairs: Some(SHA1), ..crate::ChangeCall::words(b"Fix".as_slice().into(), None) };
-    let Err(super::ChangeRefused::Words(words)) = temper_engine_domain_procedures::change::change_repairs(
-        &domain.forge,
-        &env,
-        &change,
-        &repository,
-        &repository.landing,
-    ) else {
-        panic!("unknown landing refused")
-    };
-    assert_eq!(
-        words.as_ref(),
-        b"repairs: abcdef0123456789abcdef0123456789abcdef01 is no live landing of temper's in org/repo."
-    );
 }
 
 fn start_repairs(digits: Option<&[u8]>) -> (bool, skein_lib::Queue<super::Work>, Option<super::forge::ChangeRow>) {

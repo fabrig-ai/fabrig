@@ -198,19 +198,6 @@ pub(crate) fn push_merge_tree(
     merged
 }
 
-/// Another actor moves the branch before the resolver's assignment.
-pub(super) fn outside_merge(world: &mut World, task: u64, head: u64, base: u64) -> u64 {
-    let branch = change_row(world, task).branch.clone();
-    let tree = world.files_with(head, &[(b"file", b"settled")]);
-    let merged = fake::merge_commit(&mut world.fake, &world.fake_env.limits, head, base, tree, b"Resolve merge")
-        .expect("resolved merge with both parents");
-    assert_eq!(
-        world.external(2, raw::Op::Git(raw::Git::Push { branch, commit: merged, expected: Some(head) })),
-        raw::Answer::Pushed(raw::Pushed::Pushed)
-    );
-    merged
-}
-
 fn passed_ci(world: &mut World, head: u64) {
     super::goal_landing::status(world, head, raw::Check::Passed);
 }

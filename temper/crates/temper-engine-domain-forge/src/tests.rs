@@ -11,6 +11,7 @@ mod applications;
 mod binding;
 mod brief_direct;
 mod brief_document;
+mod brief_unread;
 mod catching_up_changes;
 mod catching_up_outbox;
 mod catching_up_releases;
@@ -84,6 +85,7 @@ pub(crate) mod tiers;
 mod unpushed;
 mod views;
 pub(crate) mod walk;
+mod warm_choice;
 mod warm_jobs;
 mod workflows;
 #[path = "tests/writes.rs"]

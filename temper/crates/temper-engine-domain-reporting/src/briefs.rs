@@ -150,7 +150,7 @@ pub fn forge_brief_budget(kind: &ForgeBriefKind, brief: &BriefLimits) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{ForgeBriefKind, forge_brief_budget};
+    use super::{ForgeBriefKind, forge_brief_budget, forge_brief_name, forge_kind_number};
     use temper_engine_domain_forge as forge;
 
     #[test]
@@ -178,5 +178,24 @@ mod tests {
         assert_eq!(bytes.len(), usize::try_from(forge::HOME_SECTION_BYTES).expect("section bytes"));
         let brief = temper_engine_step_kit::start::limits().brief;
         assert_eq!(forge_brief_budget(&ForgeBriefKind::Home, &brief), forge::HOME_SECTION_BYTES);
+    }
+
+    #[test]
+    fn a_forge_sections_failure_is_named_by_its_kind() {
+        for (kind, name) in [
+            (ForgeBriefKind::Ci, b"ci".as_slice()),
+            (ForgeBriefKind::Reviews, b"reviews"),
+            (ForgeBriefKind::Pull, b"pull"),
+            (ForgeBriefKind::Home, b"home"),
+            (ForgeBriefKind::Exits, b"exits"),
+            (ForgeBriefKind::Documents, b"documents"),
+            (ForgeBriefKind::Ways, b"ways"),
+            (ForgeBriefKind::Recipes, b"recipes"),
+            (ForgeBriefKind::Findings, b"findings"),
+            (ForgeBriefKind::DecidedItems, b"decided items"),
+            (ForgeBriefKind::Change, b"change"),
+        ] {
+            assert_eq!(forge_brief_name(forge_kind_number(&kind)), name, "{kind:?}");
+        }
     }
 }
