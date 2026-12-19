@@ -61,7 +61,6 @@ mod offers;
 mod open_chats;
 mod owners;
 mod palette;
-mod parts;
 mod person_cards;
 mod persons;
 mod plans;
@@ -90,7 +89,7 @@ mod words;
 mod workers;
 mod written;
 
-pub use accounts::{Kept, KeptSource, Provider, SourceKind};
+pub use accounts::{Kept, KeptSource, Provider};
 pub use ask_proposals::{Decision, chat_instructions};
 pub use ask_reaches::project_areas_item;
 pub use authority::Allow;
@@ -101,7 +100,7 @@ pub use choices::{Heard as ResultHeard, Wanted, Whom};
 pub use close::deploy_closing;
 pub use delegation::CHECKED;
 pub use directors::{Bound, DIRECTED, Heard};
-pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact, legacy_fact};
+pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact};
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use follows::{FOLLOWING, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following};
 pub use github::{App, Browser, ForgeView};
@@ -116,7 +115,6 @@ pub use making::{MakeAsk, Making};
 pub use notes::{Note, Told, recall_note, write_note};
 pub use offers::Offer;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
-pub use parts::{Attention, Part};
 pub use persons::Decided;
 pub use project_repositories::{IntoAsk, MakingFor};
 pub use proofs::{FindingKind, FindingProof, file_call, finding_refusal, proof_call, show_call, shown_proof};
@@ -188,8 +186,6 @@ pub struct D {
     refusals: Vec<(u64, Vec<String>)>,
     /// The goals whose next close command settles nothing: it pushes no commit.
     quiet_closes: Vec<u64>,
-    /// The reports goals write as their notes before they start their changes.
-    reports: BTreeMap<u64, String>,
     /// The file a goal's repair commits when a held task escalates to it.
     repairs: BTreeMap<u64, (String, String, bool)>,
     /// What the triager's tries at a repair were answered, in order: the goal made, or the refusal's words.
@@ -381,7 +377,6 @@ impl D {
             closing: false,
             refusals: Vec::new(),
             quiet_closes: Vec::new(),
-            reports: BTreeMap::new(),
             repairs: BTreeMap::new(),
             named: Vec::new(),
             escalated: Vec::new(),

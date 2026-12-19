@@ -14,19 +14,10 @@ use temper_engine_domain as engine;
 use temper_engine_domain_world::forge_routes::Until;
 use temper_engine_domain_world::protocol;
 
-/// What kind a source of an account is.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum SourceKind {
-    SignIn,
-    Key,
-    Program,
-}
-
 /// A source of an account, in the order a run takes them.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct KeptSource {
     pub number: u32,
-    pub kind: SourceKind,
     /// The name of a program's login.
     pub name: Option<String>,
 }
@@ -56,24 +47,13 @@ pub struct Provider {
     pub key_bytes: u32,
 }
 
-fn kind(kind: accounts::Kind) -> Option<SourceKind> {
-    match kind {
-        accounts::Kind::SignIn => Some(SourceKind::SignIn),
-        accounts::Kind::Key => Some(SourceKind::Key),
-        accounts::Kind::Program => Some(SourceKind::Program),
-        accounts::Kind::None => None,
-    }
-}
-
 fn sources(lines: &[documents::SourceLine]) -> Vec<KeptSource> {
     lines
         .iter()
-        .filter_map(|line| {
-            Some(KeptSource {
-                number: line.number,
-                kind: kind(line.kind)?,
-                name: line.name.as_deref().map(|name| String::from_utf8_lossy(name).into_owned()),
-            })
+        .filter(|line| !matches!(line.kind, accounts::Kind::None))
+        .map(|line| KeptSource {
+            number: line.number,
+            name: line.name.as_deref().map(|name| String::from_utf8_lossy(name).into_owned()),
         })
         .collect()
 }
@@ -92,13 +72,8 @@ impl D {
         }
     }
 
-    /// The person signs in to a plan of `provider`, and the issuer lets them: the source the sign-in made.
-    pub fn sign_in_plan(&mut self, person: Person, request: u8, provider: u32) -> u32 {
-        self.signing_in(person, request, provider, false)
-    }
-
-    /// Like `sign_in_plan`, but the component has not granted the plan's credential yet when it returns: the
-    /// plan is signed in and awaits `grant_source`.
+    /// The person signs in to a plan of `provider`, and the issuer lets them: the source the sign-in made. The
+    /// component has not granted the plan's credential yet when it returns: the plan awaits `grant_source`.
     pub fn sign_in_plan_awaiting_grant(&mut self, person: Person, request: u8, provider: u32) -> u32 {
         self.signing_in(person, request, provider, true)
     }
@@ -146,19 +121,6 @@ impl D {
         }));
         self.run_until_quiet();
         source
-    }
-
-    /// The person moves the source `source` of their account to the place `place` among its sources.
-    pub fn rank_source(
-        &mut self,
-        person: Person,
-        request: u8,
-        account: u32,
-        source: u32,
-        place: u32,
-    ) -> Result<(), String> {
-        let change = people::AccountChange::MoveSource { account, source, place };
-        self.account_act(person, request, ApplicationScope::Own, None, change).map(|_| ())
     }
 
     /// The person moves the account to the place `place` (counted from zero) among theirs.

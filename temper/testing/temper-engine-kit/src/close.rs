@@ -3,7 +3,6 @@
 use crate::{CHANNEL, D, deploy_with};
 use jig_domain_host as host;
 use jig_domain_link::JobBound;
-use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use std::fmt::Write as _;
@@ -17,8 +16,6 @@ const SETTLED: &[u8] = br#"{"settled":["status"]}"#;
 const NOTHING: &[u8] = br#"{"settled":[]}"#;
 /// The commit tree a refusal names; the engine takes it as it comes.
 const TREE: &str = "2222222222222222222222222222222222222222";
-/// The description of the goal's report note.
-const REPORT_DESCRIPTION: &str = "report: the goal's work so far.";
 /// The test counts a refusal is made against.
 const COUNTS: [u8; 32] = [0x33; 32];
 
@@ -47,12 +44,6 @@ impl D {
     /// The next close command of the goal's close has nothing to settle: it pushes no commit.
     pub fn close_settles_nothing(&mut self, goal: u64) {
         self.quiet_closes.push(goal);
-    }
-
-    /// The goal's first run writes this report, as its note, before it starts any change: what it says of what it
-    /// asked and what it left.
-    pub fn goal_reports(&mut self, goal: u64, report: &str) {
-        self.reports.insert(goal, report.to_owned());
     }
 
     /// The goal, when a held task escalates to it, starts a change for this file and parks, leaving the task held: its
@@ -116,33 +107,6 @@ impl D {
         let tree = |commit| &self.world.fake.object(commit).expect("a commit of the fake forge").tree;
         let goal = tree(tip);
         tree(main).iter().all(|(path, content)| goal.get(path) == Some(content))
-    }
-
-    /// Write the report the test gave the goal, once, as the goal's note.
-    pub(crate) fn write_report(&mut self, run: &engine::Assignment) {
-        let Some(report) = self.reports.remove(&run.task) else { return };
-        let number = self.call_number();
-        let answer = self.world.scripted_call(
-            run,
-            number,
-            engine::Tool::Note {
-                entry: notes::New {
-                    name: 0,
-                    scope: notes::Scope::Goal { project: 1, goal: run.task },
-                    description: REPORT_DESCRIPTION.as_bytes().into(),
-                    body: report.as_bytes().into(),
-                    references: skein_lib::List::with_capacity(1),
-                    author: notes::Author::Task { task: run.task, attempt: run.attempt },
-                },
-                recalled: None,
-                headline: None,
-                records: Box::new([]),
-            },
-        );
-        assert!(
-            matches!(answer, engine::CallAnswer::NoteWritten { .. }),
-            "the goal's report was not written: {answer:?}"
-        );
     }
 
     /// The close job: refuse the goal's branch if the test told it to; say it is outdated when main holds

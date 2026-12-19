@@ -8,13 +8,6 @@ use temper_engine_domain_forge as forge_top;
 
 pub use forge_top::{DismissAnswer, PersonFact};
 
-/// The fact only older rows keep: a new dismissal of it is refused.
-#[must_use]
-pub fn legacy_fact() -> PersonFact {
-    let subject = temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Tests);
-    PersonFact::KeepAsking { project: PROJECT, subject, at: 10 }
-}
-
 /// The forge the dismissals are kept by.
 const FORGE: u16 = 1;
 /// The seed project, where a dismissal is asked.

@@ -3,8 +3,6 @@
 use crate::D;
 use crate::link::Person;
 use crate::palette::HOME;
-use skein_lib::{ReplyTo, Token};
-use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_world::kinds;
 
@@ -31,7 +29,7 @@ impl D {
     }
 
     /// The person's sitting, as their status document shows it.
-    pub fn sitting_of(&mut self, person: Person) -> Sitting {
+    fn sitting_of(&mut self, person: Person) -> Sitting {
         let Some(forge_top::Document::Status(view)) =
             self.world.oracle_document(person.sign_in, HOME, forge_top::status_subject(HOME))
         else {
@@ -53,21 +51,6 @@ impl D {
             Some(forge_top::Document::Status(view)) => Some(view.status_agent),
             _ => None,
         }
-    }
-
-    /// The person looks at the home's status page, and a run it starts goes on to its end.
-    pub fn look_as(&mut self, person: Person) {
-        let key = self.next_key();
-        self.world.send(engine::Event::Party(engine::PartyInput::Application {
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: person.sign_in,
-            key: [key; 16],
-            scope: jig_domain_contract::requests::ApplicationScope::Project(HOME),
-            digest: [key; 32],
-            carried: None,
-            request: engine::Application::Looked { project: HOME, act: forge_top::LookAct::Look },
-        }));
-        self.run_until_quiet();
     }
 
     /// The person turns the status agent's runs on for the home, as the project's settings let its owner: the
