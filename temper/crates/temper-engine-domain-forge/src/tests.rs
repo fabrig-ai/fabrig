@@ -42,12 +42,16 @@ pub(crate) mod fixtures;
 mod flight;
 mod follow_acts;
 pub(crate) mod follow_check;
+mod follow_hearing;
 mod follows_waits;
 mod goal_branch;
 mod goal_plan;
 mod goal_start;
 mod held_branch;
 mod history;
+mod history_reads;
+mod history_root;
+mod history_sweeps;
 mod kinds;
 #[path = "tests/landing.rs"]
 pub(crate) mod landing_routes;

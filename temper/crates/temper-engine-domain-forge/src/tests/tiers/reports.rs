@@ -354,14 +354,31 @@ fn probes_skip_unchanged_keys_and_blame_the_first_failure() {
     made(&mut d, PROBE_DISPATCH, skein_forge_client::Made::Set);
     red(&mut d);
     assert_eq!(judgement(&d).landings.as_ref(), &[p::Blame::Cleared, p::Blame::Owns(failures()), p::Blame::Cleared]);
+    assert_eq!(judgement(&d).tip, LAST_TIP);
     assert_eq!(
         send(&mut d, PROBE_DISPATCH + 1),
         api::Write::DeleteBranch { branch: b"temper/tier/browser.1.1".as_slice().into() }
     );
     assert!(row(&d).probe.is_none());
+    settled_step(&mut d, RELEASE, false);
+    assert_eq!(
+        d.entries.get(&RELEASE).expect("the red range releases its run branch").entry.effect.write,
+        api::Write::DeleteBranch { branch: b"temper/tier/browser.1".as_slice().into() },
+        "the red range still releases its run branch"
+    );
     finish(&mut d);
     assert!(row(&d).record.run.is_none());
+    assert_eq!(row(&d).record.failing, failures());
     assert_eq!(d.landing.receipts.len(), 1);
+}
+#[test]
+fn a_whole_run_dispatches_without_a_test_selection() {
+    let d = dispatching();
+    let api::Write::Dispatch { inputs, .. } = &d.entries.get(&DISPATCH).unwrap().entry.effect.write else {
+        panic!("whole dispatch")
+    };
+    assert_eq!(inputs.len(), 2);
+    assert!(inputs.iter().all(|input| input.name.as_ref() != b"temper_tests"));
 }
 #[test]
 fn a_missing_probe_workflow_names_the_probes_commit_when_held() {

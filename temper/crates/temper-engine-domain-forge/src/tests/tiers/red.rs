@@ -402,6 +402,30 @@ fn failed_jobs_share_the_log_budget_and_keep_ends() {
     );
 }
 
+#[test]
+fn each_failed_jobs_log_read_takes_its_share_of_the_brief_within_the_clients_answer_room() {
+    // The run fixture has two failed jobs: the brief splits between them and the client's answer caps each read.
+    for (brief, answer, share) in [(131_584, 65_536, 65_536), (32, 4096, 16), (8192, 4096, 4096), (8192, 8192, 4096)] {
+        let mut d = one();
+        settled_step(&mut d, RELEASE, false);
+        let mut clock = env();
+        clock.limits.brief_bytes = brief;
+        clock.limits.client.answer_bytes = answer;
+        let (call, op) = fixtures::next_call(&mut d);
+        assert_eq!(op, api::Op::Read(api::Read::Run { run: RUN }));
+        let finished = run(&d);
+        fixtures::answer_at(&mut d, &clock, call, Ok(api::Answer::Run(finished)));
+        let mut reads = Vec::new();
+        for attempt in [FIRST_ATTEMPT, SECOND_ATTEMPT] {
+            let (call, op) = fixtures::next_call(&mut d);
+            reads.push(op);
+            fixtures::answer_at(&mut d, &clock, call, Ok(log(attempt, LOG)));
+        }
+        let job = |attempt, max_bytes| api::Op::Read(api::Read::Job { part: api::LogPart::End, attempt, max_bytes });
+        assert_eq!(reads, [job(FIRST_ATTEMPT, share), job(SECOND_ATTEMPT, share)], "brief {brief}, answer {answer}");
+    }
+}
+
 fn finish_with_logs(d: &mut Domain) -> Box<[Request]> {
     settled_step(d, RELEASE, false);
     logs(d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
