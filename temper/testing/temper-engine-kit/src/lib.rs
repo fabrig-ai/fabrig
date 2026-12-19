@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::sync::OnceLock;
 use temper_engine_domain as engine;
-use temper_engine_domain::{Key, Record};
+use temper_engine_domain::{Key, Limits, Record};
 use temper_engine_domain_world::forge_routes::{Snapshot, StoryLimits, World, box_limits};
 use temper_engine_domain_world::{protocol, starting, stock};
 use temper_engine_service_vocabulary::limits::land_bound;
@@ -130,6 +130,7 @@ pub use proofs::{FindingKind, FindingProof, file_call, finding_refusal, proof_ca
 pub use raw::{Permission, Pull};
 pub use remembering::{KeptLine, remember};
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
+pub use settings::SettingShown;
 pub use settings_kinds::{charter_item, landing_rule_item, raw_application_item};
 pub use setup_rows::{CreateStep, FirstRow, FirstState};
 pub use sittings::Sitting;
@@ -222,6 +223,8 @@ pub struct TaskView {
     pub phase: PhaseLine,
     /// The words of its result, once it has one.
     pub result: Option<Box<[u8]>>,
+    /// Whether the page cut the words of its result.
+    pub result_cut: bool,
     /// Whether it ended done, as against failed or cancelled.
     pub done: bool,
     pub spent: u64,
@@ -355,9 +358,16 @@ fn hello(world: &mut World, spend: u64, closing: bool) {
 }
 
 impl D {
-    /// The world itself, until the kit has a word for what a test needs.
-    pub fn world(&mut self) -> &mut World {
-        &mut self.world
+    /// The deployment's limits, as its engine runs them.
+    #[must_use]
+    pub fn limits(&self) -> &Limits {
+        &self.world.env.limits
+    }
+
+    /// Turn the world's quiet-point checks on for this deployment: it inspects every quiet point, and `close`
+    /// compares a cold root with the one that ran.
+    pub fn check_quiet_points(&mut self) {
+        self.world.quiet_checks(true);
     }
 
     fn over(world: World) -> D {
@@ -655,6 +665,7 @@ impl D {
         TaskView {
             phase: page.chip.phase.clone(),
             result: page.result.as_ref().map(ending_words),
+            result_cut: page.result.as_ref().is_some_and(ending_cut),
             done: matches!(page.result, Some(Ending::Done(_))),
             spent: page.budget.numbers.spent,
             budget: page.budget.numbers.budget,
@@ -727,6 +738,19 @@ impl D {
 }
 
 /// The words an ending carries: its report, its explanation or why it failed or was cancelled.
+fn ending_cut(ending: &Ending) -> bool {
+    match ending {
+        Ending::Done(value) => match value {
+            ResultValue::Approved { words, .. } => words.as_ref().is_some_and(|words| words.cut),
+            ResultValue::Report(words)
+            | ResultValue::Verdict { words, .. }
+            | ResultValue::Change { words, .. }
+            | ResultValue::Failure(words) => words.cut,
+        },
+        Ending::Failed(text) | Ending::Cancelled { reason: text, .. } => text.cut,
+    }
+}
+
 fn ending_words(ending: &Ending) -> Box<[u8]> {
     let words = |value: &ResultValue| match value {
         ResultValue::Approved { state, words } => {

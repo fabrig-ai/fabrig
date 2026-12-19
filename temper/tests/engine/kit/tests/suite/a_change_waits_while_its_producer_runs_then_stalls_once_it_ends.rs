@@ -17,7 +17,7 @@ fn a_change_waits_while_its_producer_runs_then_stalls_once_it_ends() {
     d.next(Who::Task(first), Act::Wait);
     d.next(Who::Task(second), Act::NoPush);
     d.run_until_quiet();
-    let stall = d.world().env.limits.forge.change_policy.stall;
+    let stall = d.limits().forge.change_policy.stall;
     d.pass(stall.saturating_add(Duration::from_secs(60)));
     assert_eq!(d.task(second).hold, None, "the second change waits for the first, with no stall");
     assert!(d.children(second).is_empty(), "its producer has not started");

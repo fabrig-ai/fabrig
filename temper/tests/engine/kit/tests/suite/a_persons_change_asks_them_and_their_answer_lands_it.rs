@@ -52,7 +52,7 @@ fn a_waiting_changes_card_is_the_persons_only_need() {
     let change = d.work(&CHANGE, Ask::words("Add a file").file("added.md", "one"));
     d.next(Who::Charter("implementer"), Act::Ask("Which file?"));
     d.run_until_quiet();
-    let wait = d.world().env.limits.waits.question;
+    let wait = d.limits().waits.question;
     d.pass(wait.saturating_add(Duration::from_secs(1)));
     let needs = d.needs();
     let [need] = needs.as_slice() else { panic!("the card is the only need: {needs:?}") };

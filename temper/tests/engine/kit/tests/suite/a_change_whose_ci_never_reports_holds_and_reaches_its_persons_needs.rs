@@ -19,7 +19,7 @@ fn a_change_whose_ci_never_reports_holds_and_reaches_its_persons_needs() {
     d.run_until_ci_silent(change);
     d.run_until_quiet();
     assert_eq!(d.task(change).hold, None, "CI has not been silent past the stall yet");
-    let limits = &d.world().env.limits.forge.change_policy;
+    let limits = d.limits().forge.change_policy;
     let past = limits.stall.saturating_add(limits.unknown_grace).saturating_add(Duration::from_secs(60));
     d.pass(past);
     let view = d.task(change);

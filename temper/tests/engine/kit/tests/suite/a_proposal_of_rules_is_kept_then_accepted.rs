@@ -3,16 +3,13 @@
 //! A port of `settings/kinds.rs`'s `a_proposal_of_rules_is_kept_then_accepted`.
 //!
 //! The port drops the forge's rows beside each step: the proposal's slot and the change's.
-use jig_domain_core::reads::{Answer, Read};
 use jig_domain_core::settings::Setting;
 use temper_engine_kit::{D, deploy, landing_rule_item};
 
 const RULE: Setting = Setting::Application { kind: 1, scope: 0, number: 2 };
 
 fn set(d: &mut D) -> bool {
-    let revision = d.settings_revision();
-    let read = Read::Setting { project: None, setting: RULE, revision, proposal: None };
-    matches!(d.world().party_read(read), Answer::Setting(shown) if shown.application.is_some())
+    d.setting(RULE).application
 }
 
 #[test]

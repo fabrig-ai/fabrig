@@ -10,7 +10,7 @@ fn a_workers_limit_notice_shows_on_the_deployments_account() {
     d.next(Who::Task(1), Act::Wait);
     let chat = d.work(&CHAT, Ask::words("Hello"));
     assert_eq!(chat, 1);
-    d.run_until("the chat's run is out", |d| d.world().assigned.iter().any(|run| run.task == chat));
+    d.run_until("the chat's run is out", |d| d.runs(chat) > 0);
     let before = d.deployment_accounts();
     let account = before.iter().find(|account| account.deployment).expect("the deployment's account");
     assert!(!account.limited, "{before:?}");

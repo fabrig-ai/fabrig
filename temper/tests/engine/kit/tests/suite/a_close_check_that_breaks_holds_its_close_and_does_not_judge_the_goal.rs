@@ -24,7 +24,7 @@ fn held_under(d: &mut D, goal: u64) -> u64 {
 fn a_close_check_that_breaks_holds_its_close_and_does_not_judge_the_goal() {
     let mut d = deploy_closing();
     let goal = d.work(&GOAL, Ask::words("Add a file").file("added.md", "one"));
-    let retries = d.world().env.limits.tasks.retries.invalid.retries;
+    let retries = d.limits().tasks.retries.invalid.retries;
     let oversized = format!("test {}", "x".repeat(9000));
     for _ in 0..=retries {
         d.close_refuses(goal, &[&oversized]);

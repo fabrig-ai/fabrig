@@ -15,7 +15,7 @@ fn queued_ci_past_the_runner_wait_holds_naming_the_runners() {
         limits.stall = Some(Duration::from_secs(30 * 60));
         limits.runner_wait = Some(Duration::from_secs(40 * 60));
     });
-    let stall = d.world().env.limits.forge.change_policy.stall;
+    let stall = d.limits().forge.change_policy.stall;
     let change = d.work(&CHANGE, Ask::words("Add a file").file("first.md", "one"));
     d.ci_queued(change);
     d.run_until_quiet();

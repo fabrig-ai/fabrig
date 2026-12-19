@@ -7,7 +7,7 @@ use temper_engine_kit::{Ask, CHANGE, deploy};
 #[test]
 fn a_change_story_passes_the_worlds_checks_and_restart_oracle() {
     let mut d = deploy();
-    d.world().quiet_checks(true);
+    d.check_quiet_points();
     let change = d.work(&CHANGE, Ask::words("Add a file").file("change.md", "words"));
     d.run_until_quiet();
     assert!(d.task(change).done, "the change ended done");

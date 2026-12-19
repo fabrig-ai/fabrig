@@ -6,13 +6,22 @@ use jig_domain_core::reads::{Answer, Read};
 use jig_domain_core::settings::{Edit, Item, Setting, Value};
 use jig_domain_people as people;
 
+/// A setting as the settings show it at their newest revision.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct SettingShown {
+    /// The value the settings hold, none where the deployment offers none.
+    pub value: Option<Value>,
+    /// Whether the setting is an application setting that is set.
+    pub application: bool,
+}
+
 impl D {
-    /// The value the settings hold for `setting` at their newest revision, none where the deployment offers none.
-    pub fn setting(&mut self, setting: Setting) -> Option<Value> {
+    /// What the settings show for `setting` at their newest revision.
+    pub fn setting(&mut self, setting: Setting) -> SettingShown {
         let revision = self.settings_revision();
         match self.world.party_read(Read::Setting { project: None, setting, revision, proposal: None }) {
-            Answer::Setting(shown) => shown.value,
-            _ => None,
+            Answer::Setting(shown) => SettingShown { value: shown.value, application: shown.application.is_some() },
+            _ => SettingShown { value: None, application: false },
         }
     }
 

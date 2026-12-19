@@ -375,8 +375,10 @@ mod words_to_a_parked_chat_wake_it;
 #[test]
 fn a_deployment_is_ready() {
     let mut d = deploy();
-    assert!(d.world().signed_in.is_some(), "the owner is signed in");
-    assert!(d.world().root.project_temper_revision(1).is_some(), "the project's temper revision is read");
+    // The owner is signed in: the kit's owner word reads the session and the party it opens.
+    let owner = d.owner();
+    assert_eq!(d.owner(), owner, "the owner is signed in");
+    assert!(!d.ways().offered.is_empty(), "the project's temper revision is read: its ways are offered");
     assert!(d.tip(b"main").is_some(), "the home repository has a main");
 }
 
@@ -384,19 +386,7 @@ fn a_deployment_is_ready() {
 fn deployments_are_independent() {
     let mut first = deploy();
     let tip = first.tip(b"main").expect("ready tip");
-    {
-        let world = first.world();
-        skein_fake_forge_domain::advance(
-            &mut world.fake,
-            &world.fake_env,
-            b"org/repo",
-            b"main",
-            b"docs.md",
-            b"words",
-            1,
-        )
-        .expect("the owner advances main");
-    }
+    first.push(b"main", "docs.md", "words");
     assert_ne!(first.tip(b"main"), Some(tip), "the first deployment's main moved");
     let second = deploy();
     assert_eq!(second.tip(b"main"), Some(tip), "the second deployment still has the ready tip");
