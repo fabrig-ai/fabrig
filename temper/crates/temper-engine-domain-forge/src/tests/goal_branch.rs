@@ -3,6 +3,7 @@ use jig_domain_contract as contract;
 use skein_forge::api::{Answer, BranchCreation, Commit, Error, Op, Read, Write};
 
 mod copy;
+mod merging;
 
 const GOAL: u64 = 7;
 const OTHER: u64 = 8;
