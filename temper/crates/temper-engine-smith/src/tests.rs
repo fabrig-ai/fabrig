@@ -4793,3 +4793,5 @@ fn start_decodes_one_batch_and_checks_its_boundaries() {
         assert_eq!(decided(b"start", input), Err(problem));
     }
 }
+
+mod named_outcomes;

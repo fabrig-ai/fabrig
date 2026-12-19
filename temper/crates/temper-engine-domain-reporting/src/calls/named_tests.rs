@@ -2,6 +2,9 @@
 use skein_forge::api::{self, Read, Repository};
 use temper_engine_domain_forge::test_results::{Answer, Evidence, Results};
 
+#[cfg(test)]
+mod tests;
+
 /// One artifact read at a time, in the order of the logged tiers.
 #[derive(Hash, Debug)]
 pub struct NamedTestsFlight {

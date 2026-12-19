@@ -59,6 +59,7 @@ mod outage_record;
 mod outbox_room;
 mod overturn_projects;
 mod panel;
+mod panel_tier_lines;
 mod person_links;
 mod playground;
 mod port;

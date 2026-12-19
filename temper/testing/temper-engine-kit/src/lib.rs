@@ -144,7 +144,7 @@ pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
     MakingState, ReachableAnswer, SetUpAnswer,
 };
-pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
+pub use tiers::{FAILING, PASSING, TierRun, deploy_ending_at_landing, deploy_silent_tier, deploy_tiered};
 pub use ways::{WayLine, Ways, WaysPreview, deploy_unread};
 pub use welcome::{welcome_item, welcome_proposal, welcome_reset};
 pub use workers::{HostLine, WorkerLine};
