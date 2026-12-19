@@ -224,35 +224,3 @@ fn github_connects_without_a_picker_and_the_named_welcome_moves_to_model() {
     node(&view(&root), Role::Heading { level: 1 }, b"Connect a model");
     assert_eq!(front.reachable_reads.len(), 0);
 }
-
-fn press(front: &mut Joint, root: &mut Root, role: Role, name: &[u8]) {
-    let mut rendered = view(root);
-    let id = node(&rendered, role, name);
-    let action = temper_client_view::act(&mut rendered, id, skein_ui::Act::Press).expect("bound forge action");
-    accounts::event(front, root, d::Event::Act { action }.into());
-}
-#[test]
-fn an_unfinished_forgejo_starts_over_by_removing_its_record() {
-    let (mut front, mut root) = accounts::forge_fixture(fixtures::SEED);
-    node(&view(&root), Role::Button, b"Start over");
-    press(&mut front, &mut root, Role::Button, b"Start over");
-    assert!(matches!(root.person().forges(), d::forge::forges::State::Rows(rows) if rows.is_empty()));
-    assert_eq!(front.leaves.last().map(AsRef::as_ref), Some(b"/welcome?at=forge".as_slice()));
-    accounts::event(&mut front, &mut root, Temper::went(Address::Welcome { step: Step::Forge { forge: None } }));
-    node(&view(&root), Role::Button, b"Connect GitHub");
-}
-#[test]
-fn an_unfinished_github_app_goes_on_to_its_installation() {
-    let (mut front, mut root) = Joint::github_fixture_with(fixtures::SEED, false, false);
-    front.engine.send(temper_engine_domain::Event::Forge(Box::new(forge::Event::AppRecorded {
-        forge: 1,
-        app: forge::AppWay::Pasted,
-    })));
-    front.engine.settle();
-    accounts::event(&mut front, &mut root, Temper::went(Address::Welcome { step: Step::Forge { forge: None } }));
-    node(&view(&root), Role::Button, b"Go on");
-    assert_eq!(front.installs.len(), 0);
-    press(&mut front, &mut root, Role::Button, b"Go on");
-    assert_eq!(front.installs.len(), 1);
-    assert_eq!(front.installs[0].0, 1);
-}

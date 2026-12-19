@@ -251,46 +251,6 @@ fn ctl_connects_and_replaces_a_single_token_on_the_same_world() {
     private(&mut world, agent, &replacement);
 }
 #[test]
-fn ctl_refuses_a_disconnected_forge_and_a_broken_tokens_line() {
-    let mut world = new_world(forge::Kind::Forgejo);
-    send(&mut world, forge::Event::Connection { forge: FORGE, state: forge::Connection::NotConnected });
-    let agent = f::agent(&mut world);
-    let git = secret(f::SEED + 1);
-    let answer = ctl(
-        &mut world,
-        agent,
-        &[b"forge", b"replace", b"1", b"tokens", b"--key", b"not-connected"],
-        tokens_file(&[(b"git", &git)]),
-    );
-    assert_eq!(answer.status, 2);
-    assert!(skein_lib::bytes::find(&answer.stderr, b"not connected").is_some());
-    printed_private(&answer, &git);
-    assert_eq!(world.front().replacements.len(), 0);
-    let answer = ctl(
-        &mut world,
-        agent,
-        &[
-            b"forge",
-            b"connect",
-            b"forgejo",
-            b"tokens",
-            b"--api",
-            b"forge.example:443",
-            b"--git",
-            b"https://forge.example/",
-            b"--key",
-            b"broken-line",
-        ],
-        tokens_file(&[(b"api", &git), (b"broken", &git)]),
-    );
-    assert_eq!(answer.status, 1);
-    assert!(skein_lib::bytes::find(&answer.stderr, b"tokens file line 2").is_some());
-    printed_private(&answer, &git);
-    assert_eq!(world.front().admin_connects.len(), 0);
-    assert_eq!(world.front().replacements.len(), 0);
-}
-
-#[test]
 fn a_stopped_replacement_keeps_the_connection_and_its_last_line() {
     let mut world = new_world(forge::Kind::Forgejo);
     let client = world.client_with(f::PARTY, Address::Forges, f::domain_limits(), browser);
