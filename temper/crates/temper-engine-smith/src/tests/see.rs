@@ -953,3 +953,17 @@ fn ways_text_prints_gallery_kinds_and_held_requirements() {
         ),
     );
 }
+
+#[test]
+fn read_ways_prints_the_text_see_ways_prints_without_its_footer() {
+    const ALLOWANCE: u32 = 20_000;
+    for may_change in [true, false] {
+        let document = WaysDocument { may_change, ..ways_document() };
+        let (seen, error) = rendered_ways(document.clone());
+        assert!(!error);
+        let footer = seen.rfind("\nsee: ").expect("see ways ends in its footer");
+        let read = crate::ways_answer(&temper_engine_domain::WaysAnswer::Ways(Box::new(document)), 0, ALLOWANCE);
+        assert!(!read.error());
+        assert_eq!(read.text().strip_suffix(b"end\n"), Some(&seen.as_bytes()[..=footer]), "may change: {may_change}");
+    }
+}

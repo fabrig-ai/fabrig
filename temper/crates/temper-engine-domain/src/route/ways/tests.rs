@@ -887,3 +887,5 @@ fn a_charter_card_keeps_the_withdrawn_configured_models_shown_name() {
     let agent = project_ways::agent(&project, 1, false).unwrap();
     assert_eq!((agent.model, agent.usable), (None, false), "a withdrawn model cannot be chosen");
 }
+
+mod views;

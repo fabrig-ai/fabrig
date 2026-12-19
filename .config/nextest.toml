@@ -143,7 +143,6 @@ default-filter = """
       | test(/^open::p58::/)
       | test(/^workload::[a-z0-9_]+$/)
 
-      | test(=agent_reads::a_run_reads_a_landing_rule_and_the_forges_charter)
       | test(=forge_routes::held_change::eight_changes_open_through_a_six_entry_outbox_without_a_persons_release)
       | test(=forge_routes::hints::both_fresh_base_facts_remain_dependencies_when_the_pull_and_branch_disagree)
       | test(=forge_routes::landing::landing_failed::jigs_failed_landing_releases_its_branch_and_the_next_lands)
@@ -155,7 +154,6 @@ default-filter = """
       | test(=forge_routes::warm_jobs::no_hook_clears_the_base_and_the_mark)
       | test(=forge_routes::ways::a_home_lands_its_ways_and_runs_work_by_them)
       | test(=memory::a_full_watch_room_fits_its_heap_ceiling)
-      | test(=ways::views_draw_stored_ways_paths_charters_and_waiting_proposals)
 
       | test(=change_panel::landing_rule_approval_wait_is_visible_to_requester)
       | test(=checks::a_ready_change_has_no_wake_after_the_cohort_member_leaves_its_train)
@@ -651,9 +649,6 @@ default-filter = """
       | test(/^forge_routes::change_claims::landings::/)
       | test(/^findings::person::/)
       | test(=forge_routes::milestone_branch::a_claim_follows_its_goal_and_milestone_into_main)
-      | test(=ways::a_chat_reads_the_same_ways_as_ask_temper)
-      | test(=ways::a_goals_delegate_reads_ways_for_the_goals_requester)
-      | test(=ways::the_copy_form_refuses_a_goal_without_a_copy)
       | test(=forge_routes::kept_specs::a_spec_that_decodes_at_no_layout_is_assigned_as_it_was_stored)
       | test(=forge_routes::landing::a_landing_completes_with_production_owner_sets)
       | test(=forge_routes::landing::restarts::a_landing_released_while_its_prepare_lives_waits_then_asks_once)

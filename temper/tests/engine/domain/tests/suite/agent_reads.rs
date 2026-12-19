@@ -1,4 +1,6 @@
-//! Run reads join the core's settings documents with the forge's values.
+//! Run reads join the core's settings documents with the forge's values: the flow through the core's revisions.
+//! The words, the file's rule and the revision rule each have unit tests (`temper-engine-smith`'s settings tests,
+//! `temper-engine-domain-reporting`'s see tests); this keeps the one flow only a world shows.
 use jig_domain_core as core;
 use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
@@ -121,83 +123,29 @@ fn settings_agent(allowed: bool) -> (Driver, engine::Assignment) {
 }
 
 #[test]
-fn a_run_reads_a_landing_rule_and_the_forges_charter() {
-    const HOME: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'open', value = '' }\nenforce = true\nci = true\nup_to_date = false\n";
+fn a_run_reads_a_forge_setting_at_its_newest_revision_only_and_saves_nothing() {
+    use temper_engine_domain_world::kinds;
     let (mut driver, run) = settings_agent(true);
-    driver.adopt_way_home(94, &[(temper_protocol_temper_dir::LANDING_TOML, HOME)], &[]);
-    let (_, commit) = driver.root.forge().landing_file_in_force(1).expect("the adopted rule in force");
-    let hex = engine::commit_text(&commit);
-    let c12 = &std::str::from_utf8(&hex).expect("hex commit")[..12];
     let original = driver.store.rows.clone();
-    for (completion, input, heading, value) in [
+    let read = |driver: &mut Driver, completion, input: &[u8]| host_tool(driver, &run, completion, b"settings", input);
+    // The newest revision reads the forge's value beside the core's document; no later one is read.
+    for (completion, input, heading) in [
         (
             1,
             br#"{"setting":{"kind":"landing-rule","number":1}}"#.as_slice(),
             b"landing-rule 1, revision 1\n".as_slice(),
-            br#"{"pattern":{"segments":["666f726765"],"last":{"open":""}},"enforce":true,"ci":true,"up_to_date":false,"gates":[],"approvals":[]}"#.as_slice(),
         ),
-        (
-            2,
-            br#"{"setting":{"kind":"forge-charter","number":1}}"#.as_slice(),
-            b"forge-charter 1, revision 1\n".as_slice(),
-            b"1".as_slice(),
-        ),
+        (2, br#"{"setting":{"kind":"forge-charter","number":1}}"#, b"forge-charter 1, revision 1\n"),
     ] {
-        let (answer, error) = host_tool(&mut driver, &run, completion, b"settings", input);
+        let (answer, error) = read(&mut driver, completion, input);
         assert!(!error, "{}", String::from_utf8_lossy(&answer));
-        assert!(answer.len() <= usize::try_from(temper_engine_smith::DOC_ANSWER).expect("host answer bound"));
         assert!(answer.starts_with(heading), "{}", String::from_utf8_lossy(&answer));
-        let rest = answer.strip_prefix(heading).expect("document heading");
-        assert!(rest.starts_with(value), "{}", String::from_utf8_lossy(&answer));
-        assert!(rest[value.len()..].starts_with(b"\ndefault, "));
-        assert!(answer.ends_with(b" bytes\nend\n"));
     }
-    let (answer, error) =
-        host_tool(&mut driver, &run, 3, b"settings", br#"{"setting":{"kind":"landing-rule","project":1,"number":1}}"#);
-    assert!(error);
-    assert_eq!(answer.as_ref(), b"a project's landing is in .temper/landing.toml: change it by a landing");
-    let (answer, error) = host_tool(&mut driver, &run, 4, b"see", br#"{"address":"settings landing-rule 1 project"}"#);
-    assert!(!error, "{}", String::from_utf8_lossy(&answer));
-    assert!(answer.len() <= usize::try_from(temper_engine_smith::DOC_ANSWER).expect("host answer bound"));
-    let text = std::str::from_utf8(&answer).expect("rule words");
-    let mut lines = text.lines();
-    assert_eq!(lines.next(), Some(format!("landing-rule 1 --project 1, from .temper/landing.toml at {c12}").as_str()));
-    assert_eq!(
-        lines.next(),
-        Some(
-            r#"{"pattern":{"segments":["6272616e6368"],"last":{"open":""}},"enforce":true,"ci":true,"up_to_date":false,"gates":[],"approvals":[]}"#
-        )
-    );
-    assert_eq!(lines.next(), Some("see: settings landing · settings · help landing-rule"));
-    assert_eq!(lines.next(), None);
-    assert_eq!(driver.store.rows, original, "settings reads decide and save nothing");
-}
-
-#[test]
-fn a_run_without_the_settings_family_cannot_read_a_forge_setting() {
-    let (mut driver, run) = settings_agent(false);
-    let original = driver.store.rows.clone();
-    let (answer, error) =
-        host_tool(&mut driver, &run, 1, b"settings", br#"{"setting":{"kind":"landing-rule","number":1}}"#);
-    assert!(error, "{}", String::from_utf8_lossy(&answer));
-    let (_, part) = driver.protocol.answers.last().expect("family denial");
-    assert!(matches!(part, engine::CallAnswer::ToolDenied { .. }));
-    assert_eq!(driver.store.rows, original, "a refused read saves no call record");
-}
-
-#[test]
-fn a_runs_unavailable_revision_read_stays_unknown() {
-    let (mut driver, run) = settings_agent(true);
-    let (answer, error) =
-        host_tool(&mut driver, &run, 1, b"settings", br#"{"setting":{"kind":"landing-rule","number":1},"revision":2}"#);
+    let (answer, error) = read(&mut driver, 3, br#"{"setting":{"kind":"landing-rule","number":1},"revision":2}"#);
     assert!(error);
     assert_eq!(answer.as_ref(), NOT_READ);
-}
-
-#[test]
-fn a_runs_held_revision_does_not_receive_the_newest_forge_value() {
-    use temper_engine_domain_world::kinds;
-    let (mut driver, run) = settings_agent(true);
+    assert_eq!(driver.store.rows, original, "settings reads decide and save nothing");
+    // A newer revision replaces the value: the held revision still answers as the core does, the newest reads it.
     let temper_engine_domain_forge::settings::Value::Rule(mut rule) = landing_value() else { panic!("rule fixture") };
     rule.ci = false;
     driver.send(kinds::change(
@@ -208,12 +156,10 @@ fn a_runs_held_revision_does_not_receive_the_newest_forge_value() {
     ));
     driver.settle();
     assert_eq!(kinds::revision(&driver.store.rows), 2, "the new rule committed");
-    let (answer, error) =
-        host_tool(&mut driver, &run, 1, b"settings", br#"{"setting":{"kind":"landing-rule","number":1},"revision":1}"#);
+    let (answer, error) = read(&mut driver, 4, br#"{"setting":{"kind":"landing-rule","number":1},"revision":1}"#);
     assert!(error);
     assert_eq!(answer.as_ref(), NOT_READ, "the held revision keeps the core's answer");
-    let (answer, error) =
-        host_tool(&mut driver, &run, 2, b"settings", br#"{"setting":{"kind":"landing-rule","number":1}}"#);
+    let (answer, error) = read(&mut driver, 5, br#"{"setting":{"kind":"landing-rule","number":1}}"#);
     assert!(!error);
     assert!(answer.starts_with(b"landing-rule 1, revision 2\n"));
     assert!(skein_lib::bytes::find(&answer, br#""ci":false"#).is_some());

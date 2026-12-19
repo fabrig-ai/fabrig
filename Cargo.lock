@@ -7557,6 +7557,7 @@ dependencies = [
  "temper-engine-domain-store",
  "temper-engine-domain-translate",
  "temper-engine-domain-ways",
+ "temper-engine-forge-world",
  "temper-engine-step-kit",
  "temper-limits-fixtures",
  "temper-protocol-temper-dir",

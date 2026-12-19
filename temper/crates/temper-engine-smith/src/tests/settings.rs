@@ -1457,3 +1457,46 @@ fn ask_temper_proposes_reads_and_words_worker_settings() {
     });
     assert!(skein_lib::bytes::find(&refusal, b"linked: stop it first").is_some());
 }
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the test reads the printed text as UTF-8 and names it in a failure"
+)]
+fn a_forge_setting_read_prints_its_heading_value_and_default_within_the_allowance() {
+    use temper_engine_domain_forge::settings::{SizedValue, Value};
+    // The stock rule as a run reads it, the pull request flag included; a charter number reads as itself.
+    for (kind, value, heading, text) in [
+        (
+            1,
+            landing_value(),
+            "landing-rule 1, revision 1\n",
+            r#"{"pattern":{"segments":["666f726765"],"last":{"open":""}},"enforce":true,"ci":true,"up_to_date":false,"pull_request":true,"gates":[],"approvals":[]}"#,
+        ),
+        (3, Value::Charter(1), "forge-charter 1, revision 1\n", "1"),
+    ] {
+        let document = jig_domain_core::reads::SettingDocument {
+            project: None,
+            overlay: None,
+            setting: s::Setting::Application { kind, scope: 0, number: 1 },
+            revision: 1,
+            value: None,
+            application: Some(s::application::State {
+                follows: s::application::Follows::Default,
+                size: 0,
+                charters: Box::new([]),
+            }),
+            proposed: None,
+        };
+        let kept = SizedValue { size: 0, value };
+        let (body, error) = settings_answer(&SettingsAnswer::Setting(document), 0, None, &[], Some(&kept)).into_parts();
+        assert!(!error, "{}", String::from_utf8_lossy(&body));
+        assert!(body.len() <= usize::try_from(crate::DOC_ANSWER).expect("host bound"));
+        let text = format!("{heading}{text}");
+        let body = core::str::from_utf8(&body).expect("settings text");
+        let rest = body.strip_prefix(&text).unwrap_or_else(|| panic!("{body}"));
+        assert!(rest.starts_with("\ndefault, "), "{body}");
+        assert!(rest.ends_with(" bytes\nend\n"), "{body}");
+    }
+}

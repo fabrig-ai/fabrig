@@ -569,3 +569,112 @@ fn a_kept_companion_setting_is_read_as_kept_and_another_is_read_as_none_kept() {
     assert_eq!(read(11, 5), None, "another number keeps none");
     assert_eq!(read(9, 5), None);
 }
+
+#[expect(clippy::disallowed_methods, reason = "the fixture boxes an optional address in one closure")]
+/// A settings read's delivery, from a flight asking `asked` (and `see` the address, when it is a `see`).
+fn settings_delivery(
+    forge: &temper_engine_domain_forge::Domain,
+    see: Option<&[u8]>,
+    asked: (jig_domain_core::settings::Setting, u32),
+    answer: jig_domain_core::SettingsAnswer,
+    facts: jig_domain_core_vocabulary::engine::host::SettingsFacts,
+) -> temper_engine_domain_boundary::HostDelivery {
+    use crate::calls::{Flight, FlightRender, SeeFlight, SeeReading};
+    let key = temper_engine_domain_store::CallKey { task: 1, attempt: 1, completion: 1, position: 0 };
+    let see = see.map(|line| Box::new(SeeFlight { line: line.into(), page: None, reading: SeeReading::Settings }));
+    let render = FlightRender::Settings { see, from: 0, requested: None, asked: Some(asked) };
+    let flight = Flight::new(key, b"call".as_slice().into(), b"settings".as_slice().into(), render);
+    crate::host_reads::settings(forge, &flight, ReplyTo::new(Token::new(5)), Box::new(answer), Some(Box::new(facts)))
+}
+
+#[test]
+fn a_forge_value_joins_the_core_document_only_at_the_newest_revision() {
+    use jig_domain_core::SettingsAnswer;
+    use jig_domain_core::reads::SettingDocument;
+    use jig_domain_core::settings::Setting;
+    use jig_domain_core_vocabulary::engine::host::SettingsFacts;
+    use temper_engine_domain_forge::settings::{Asked, Edit, SizedValue, Value};
+    const NEWEST: u32 = 2;
+    let (mut forge, env) = inventory_forge(1);
+    let rule = SizedValue { size: 0, value: Value::Charter(7) };
+    let setting = Setting::Application { kind: 3, scope: 0, number: 1 };
+    forge.keep_settings(
+        &env,
+        u64::from(NEWEST),
+        None,
+        &[Asked { kind: 3, scope: 0, number: 1, edit: Edit::Set(rule.clone()) }],
+        &mut Queue::uncapped(),
+    );
+    // The core answers the document of the revision asked; a revision it holds but the newest has no forge value.
+    for (revision, expected) in [(NEWEST, Some(rule)), (1, None)] {
+        let document = SettingDocument {
+            project: None,
+            overlay: None,
+            setting,
+            revision,
+            value: None,
+            application: None,
+            proposed: None,
+        };
+        let delivery = settings_delivery(
+            &forge,
+            None,
+            (setting, revision),
+            SettingsAnswer::Setting(document),
+            SettingsFacts::Setting { project: 1, head: NEWEST, scope_exists: false },
+        );
+        let temper_engine_domain_boundary::HostDelivery::Settings { application, .. } = delivery else {
+            panic!("a settings read's delivery")
+        };
+        assert_eq!(application, expected, "revision {revision}");
+    }
+}
+
+#[test]
+#[expect(clippy::wildcard_enum_match_arm, reason = "the read answers its rule, or no setting, or the test fails")]
+fn a_project_landing_rule_read_answers_the_home_files_rule_at_the_files_commit() {
+    use jig_domain_core::SettingsAnswer;
+    use jig_domain_core::settings::Setting;
+    use jig_domain_core_vocabulary::engine::host::SettingsFacts;
+    use temper_engine_domain_boundary::HostDelivery;
+    use temper_engine_domain_forge as forge;
+    use temper_engine_forge_world::{REPO, World};
+    const PROJECT: u32 = 5;
+    const FILE: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'open', value = '' }\nenforce = true\nci = true\nup_to_date = false\n";
+    let mut world = World::new(21);
+    world.adopt();
+    world.store_before_restart(forge::Stored::DotTemperRevision(forge::DotTemperRevision {
+        project: PROJECT,
+        number: 1,
+        home: REPO,
+        commit: Some([1; 32]),
+        method: true,
+        delivery_hook: false,
+        files: Box::new([forge::DotTemperFile { path: b".temper/landing.toml".as_slice().into(), bytes: FILE.into() }]),
+        roles: Box::default(),
+        observed: 1,
+        refused: None,
+    }));
+    world.restart();
+    let line = b"settings landing-rule 1 project".as_slice();
+    // The file's one rule is rule 1; a number past the file's list is no setting. The file replaces the stock.
+    for (number, found) in [(1, true), (2, false)] {
+        let asked = (Setting::Application { kind: 2, scope: PROJECT, number }, 0);
+        let facts = SettingsFacts::Setting { project: PROJECT, head: 1, scope_exists: true };
+        let delivery = settings_delivery(world.domain(), Some(line), asked, SettingsAnswer::Unknown, facts);
+        let HostDelivery::See { answer, .. } = delivery else { panic!("a see delivery") };
+        match *answer {
+            temper_engine_domain_see::SeeAnswer::LandingRule { rule, commit } => {
+                assert!(found, "rule {number}");
+                assert_eq!(commit, [1; 32]);
+                assert_eq!(rule.scope, PROJECT);
+                assert_eq!(rule.number, 1);
+                let forge::GateLast::Open(prefix) = &rule.rule.pattern.last else { panic!("an open pattern") };
+                assert!(prefix.is_empty());
+                assert_eq!(rule.rule.pattern.segments.as_ref(), &[Box::from(b"branch".as_slice())]);
+            }
+            temper_engine_domain_see::SeeAnswer::NotRead(SeeNotRead::NoSetting) => assert!(!found, "rule {number}"),
+            other => panic!("rule {number}: {other:?}"),
+        }
+    }
+}
