@@ -1,16 +1,12 @@
-//! The parts of a task as a page asks for them: the attention a piece shows, and the names a need carries.
+//! The parts of a task as a page asks for them: the attention a piece shows.
+use crate::D;
 use crate::agents::live;
 use crate::palette::HOME;
-use crate::{D, Need};
-use jig_domain_core::documents::{
-    Document, InboxObject, PartAsk, QueryOrder, RowPart, TaskLine, TaskLink, TaskQuery, Watched, Window,
-};
+use jig_domain_core::documents::{PartAsk, QueryOrder, RowPart, TaskLine, TaskQuery};
 use jig_domain_core::reads::{Answer, Read};
-use skein_lib::{List, Reader, Token};
+use skein_lib::{List, Reader};
 use temper_client_protocol_wire::v1::Record as _;
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_engine_domain as engine;
-use temper_engine_domain_world::forge_routes::Until;
 
 /// A page's part of a task, by the task it describes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -39,25 +35,6 @@ pub enum Attention {
     Reds(u32),
     /// A close is being repaired.
     CloseRepairing,
-}
-
-/// A task a need names, with the title it shows.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Named {
-    pub task: u64,
-    pub title: Box<[u8]>,
-}
-
-/// Whom a need names, as its line in Needs you shows.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct NeedNames {
-    pub requester: Option<Named>,
-    pub milestone: Option<Named>,
-    pub goal: Option<Named>,
-}
-
-fn named(from: Option<w::ChangeFrom>) -> Option<Named> {
-    from.map(|from| Named { task: from.task, title: from.title })
 }
 
 fn attention(found: w::Attention) -> Attention {
@@ -117,38 +94,5 @@ impl D {
             Part::Milestone => w::MilestonePart::decode(&w::CEILINGS, &mut reader).expect("milestone part").attention,
         };
         found.map(attention)
-    }
-
-    /// The requester, milestone and goal `need` names, as its line in Needs you shows them.
-    pub fn need_names(&mut self, need: &Need) -> NeedNames {
-        let watcher = Token::new(8_000 + u64::from(self.next_key()));
-        let project = self.projects.get(&need.task).copied().unwrap_or(HOME);
-        let mut parts = List::with_capacity(1);
-        parts.push(ask(wire::NEED_PART)).expect("one part asked");
-        self.world.send(engine::Event::Party(engine::PartyInput::Watch {
-            watcher,
-            sign_in: self.world.signed_in.expect("deployment owner signed in"),
-            subject: Watched::Inbox { project: Some(project), parts },
-            window: Window { rows: 8, after: None },
-        }));
-        self.world.until(Until::Ready);
-        let Some((_, Document::Inbox(inbox))) = self.world.documents.iter().rev().find(|(name, _)| *name == watcher)
-        else {
-            panic!("Needs you was not delivered to the watch")
-        };
-        let row = inbox
-            .needs
-            .iter()
-            .find(|row| {
-                let task = match &row.task {
-                    TaskLink::Live(chip) | TaskLink::Retained { chip, .. } => chip.number,
-                    TaskLink::Stored { number, .. } => *number,
-                };
-                task == need.task && !matches!(row.object, InboxObject::Escalation { .. })
-            })
-            .unwrap_or_else(|| panic!("Needs you shows no row for {need:?}"));
-        let [RowPart::Made(record)] = row.parts.as_slice() else { panic!("no need part: {:?}", row.parts) };
-        let part = wire::decode_need_part(record, &w::CEILINGS).expect("decode need part");
-        NeedNames { requester: named(part.requester), milestone: named(part.milestone), goal: named(part.goal) }
     }
 }

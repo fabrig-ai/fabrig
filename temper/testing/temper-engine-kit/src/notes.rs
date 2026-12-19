@@ -90,12 +90,6 @@ impl D {
         self.edit_note(person, note.name, change, people::NoteScope::Goal { goal: note.goal })
     }
 
-    /// The person deletes the note as its page does, naming the revision they saw and the scope they act in: a
-    /// note of another scope has moved from what they saw, and the refusal's words come back.
-    pub fn delete_note(&mut self, person: Person, note: &Note, scope: people::NoteScope) -> Result<(), String> {
-        self.edit_note(person, note.name, people::NoteChange::Delete { recalled: note.revision }, scope)
-    }
-
     fn edit_note(
         &mut self,
         person: Person,

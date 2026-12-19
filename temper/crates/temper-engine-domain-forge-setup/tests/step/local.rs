@@ -460,6 +460,21 @@ fn a_takeover_or_reconcile_stop_fails_the_start_with_its_words() {
 }
 
 #[test]
+fn an_asked_start_with_no_file_reconciles_the_kept_token_and_names_its_stop() {
+    let (mut setup, facts) = started(Source::Prepared, Trigger::Asked, read_of(Admin::Valid, None));
+    let run = reading(&tick(&mut setup, &facts));
+    read_ended(&mut setup, &facts, run, Ok(None));
+    let reconcile = reconciling(&tick(&mut setup, &facts));
+    let refused = failure(Stage::Admin, Why::Refused(401));
+    let out = step(&mut setup, &facts, Event::Stop { run: reconcile, failure: refused });
+    assert_eq!(shape(&out).as_ref(), ["note", "state"]);
+    let expected = Stop::Stopped { plan: Stopped::Reconcile, stage: Stage::Admin, why: Why::Refused(401) };
+    assert_eq!(stop_of(&out), &expected);
+    assert_eq!(states(&out).as_ref(), [failed("reconciling: Admin: Refused(401)")]);
+    assert!(setup.runs().is_empty());
+}
+
+#[test]
 fn a_restored_forge_reads_the_file_once_more_after_its_reconcile() {
     let (mut setup, facts) = started(Source::Prepared, Trigger::Start, read_of(Admin::Valid, None));
     setup.local_mut(FORGE).expect("the start").read_again = ReadAgain::AfterReconcile;

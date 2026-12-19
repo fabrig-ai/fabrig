@@ -34,11 +34,6 @@ impl D {
         self.owned_box_forge(handover)
     }
 
-    /// A managed forge kept before, whose records hold no admin token, is started again: the number it has.
-    pub fn managed_forge_restarted(&mut self) -> u16 {
-        self.keep_local(forge_top::Mode::Managed, false, forge_top::ForgeState::Kept)
-    }
-
     /// A fake forge is kept, with its seeded repositories, one for each name, numbered from 1 and owned by the admin
     /// whose token its handover file holds: the number it has.
     pub fn fake_forge(&mut self, repositories: &[&str]) -> u16 {

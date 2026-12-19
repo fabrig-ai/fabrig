@@ -25,8 +25,6 @@ const PROJECT: u32 = 1;
 pub enum Dismissed {
     /// The root answered it.
     Answered(DismissAnswer),
-    /// The root refused the person before it reached the forge, for the role they hold in the project.
-    RoleRefused { held: Option<people::Role> },
 }
 
 /// A page's watch of the person's dismissals.
@@ -55,13 +53,7 @@ impl D {
         {
             return Dismissed::Answered(*answer);
         }
-        match self.world.web_replies[replies..].last() {
-            Some(people::Reply::Outcome(outcome)) => match outcome.refusal().map(|refused| &refused.why) {
-                Some(people::Why::Refusal(people::Refusal::Role { held })) => Dismissed::RoleRefused { held: *held },
-                _ => panic!("a dismissal's outcome: {outcome:?}"),
-            },
-            other => panic!("no answer to the dismissal {key}: {other:?}"),
-        }
+        panic!("no answer to the dismissal {key}: {:?}", self.world.web_replies[replies..].last());
     }
 
     /// The dismissals the store keeps, as (party, fact) in key order.

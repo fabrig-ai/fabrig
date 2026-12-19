@@ -262,6 +262,19 @@ fn taken_empty_and_timed_out_stops_are_typed() {
 }
 
 #[test]
+fn a_taken_name_ends_the_row_in_words_naming_the_repository() {
+    let mut setup = setup();
+    let facts = facts_with(Some(copy_row("copied")));
+    let (run, _) = started(&tick(&mut setup, &facts), &key("copied"));
+    let out = step(&mut setup, &facts, Event::Stop { run, failure: failure(Stage::Repository, Why::Taken) });
+    let (row, failed) = stopped_with(&out);
+    assert_eq!(row, key("copied"));
+    assert_eq!((failed.step, failed.reason), (MakeStep::Repository, MakeFailure::Taken));
+    assert_eq!(failed.words.as_ref(), b"setup Repository work/copied: Taken");
+    assert!(setup.runs().is_empty(), "the failed row holds no run and starts no adoption");
+}
+
+#[test]
 fn a_busy_stop_waits_for_the_forge_without_failing_the_row() {
     let mut setup = setup();
     let facts = facts_with(Some(copy_row("copied")));
