@@ -8,6 +8,7 @@ pub(in crate::tests) mod charters;
 pub(in crate::tests) mod documents;
 pub(in crate::tests) mod kept_models;
 mod limits;
+mod owner_changes;
 pub(in crate::tests) mod parts;
 pub(in crate::tests) mod project_baselines;
 mod project_policy;
