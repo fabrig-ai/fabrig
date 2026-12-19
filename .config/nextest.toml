@@ -1029,7 +1029,6 @@ default-filter = """
       | test(=settings::kinds::a_restart_holds_the_rules_and_finds_the_stock_unchanged)
       | test(=trials::a_restart_starts_nothing)
       | test(=trials::a_suspended_trial_is_not_a_failed_run_and_can_answer_after_its_worker_returns)
-      | test(=trials::a_trials_row_carries_its_changing_run_wait_without_a_task_watch)
       | test(=walking::final_transaction_survives_a_lost_completion_and_its_retained_answer_recovers)
       | test(=walking::independent_referee_rejects_recommitted_terminal_and_unscripted_ack)
       | test(=walking::independent_terminal_cut_referee_rejects_missing_or_altered_evidence)

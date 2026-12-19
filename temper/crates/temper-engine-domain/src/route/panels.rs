@@ -286,3 +286,53 @@ fn base_rows(domain: &Domain) -> Box<[crate::BaseRow]> {
     }
     rows.into_boxed()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jig_domain_core::documents::TaskRunWait;
+    use skein_lib::Wall;
+    use temper_engine_domain_trials as trials;
+
+    #[test]
+    fn each_person_reads_their_own_trials_newest_first_with_a_wait_only_while_running() {
+        // Room for three rows, which the fixture's one account does not give.
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        let mut wide = env.limits;
+        wide.accounts.accounts = 3;
+        let limits = crate::limits::trial_limits(&wide);
+        assert_eq!(limits.rows, 3);
+        domain.trials = trials::Trials::new(&limits);
+        domain.trial_waits = skein_lib::Map::with_capacity(limits.rows);
+        let mut out = Queue::uncapped();
+        // Account, person, wall second and task: the person's two trials, then another's.
+        for (account, person, began, task) in [(1, 5, 10, 31), (2, 5, 20, 32), (3, 6, 15, 33)] {
+            let env = Env { now: env.now, wall: Wall::from_nanos(began * 1_000_000_000), limits: env.limits };
+            let event = trials::Event::Try { account, person, again: false };
+            trials::step(&mut domain.trials, &env.with(limits), event, &mut out);
+            let made = trials::Event::Made { account, task };
+            trials::step(&mut domain.trials, &env.with(limits), made, &mut out);
+            domain.trial_waits.insert(task, TaskRunWait::Host).expect("room for a wait");
+        }
+        let accounts = |person| {
+            let mut accounts = skein_lib::List::with_capacity(3);
+            for row in &trial_rows(&domain, &wide, person) {
+                accounts.push(row.account).expect("at most the three rows");
+            }
+            accounts
+        };
+        assert_eq!(accounts(5).as_slice(), [2, 1], "the later trial first");
+        assert_eq!(accounts(6).as_slice(), [3], "the family's own scope hides the other person's rows");
+        assert_eq!(accounts(7).len(), 0);
+        let waits = |domain: &Domain| {
+            let mut waits = skein_lib::List::with_capacity(3);
+            for row in &trial_rows(domain, &wide, 5) {
+                waits.push(row.run_wait).expect("at most the three rows");
+            }
+            waits
+        };
+        assert_eq!(waits(&domain).as_slice(), [Some(TaskRunWait::Host), Some(TaskRunWait::Host)]);
+        trials::step(&mut domain.trials, &env.with(limits), trials::Event::Turn { task: 32 }, &mut out);
+        assert_eq!(waits(&domain).as_slice(), [None, Some(TaskRunWait::Host)], "an ended row carries no wait");
+    }
+}
