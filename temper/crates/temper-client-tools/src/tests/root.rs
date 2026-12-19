@@ -52,10 +52,17 @@ fn retained_delivery(root: &mut fixtures::Harness, subject: client::Watchable, d
 
 #[test]
 fn an_ended_tree_delivery_waits_for_the_tasks_read() {
-    for json in [false, true] {
+    // An ended task's final tree is a finished read; its root line names the task's number, title and phase.
+    for (json, phase, root_line) in [
+        (false, c::Phase::Done, "tree:\n41 \u{b7} Investigate the change \u{b7} Completed\n".as_bytes()),
+        (true, c::Phase::Done, b"\"tree\":{\"root\":{\"task\":41,".as_slice()),
+        (false, c::Phase::Ended, "tree:\n41 \u{b7} Investigate the change \u{b7} Ended\n".as_bytes()),
+        (true, c::Phase::Ended, b"\"tree\":{\"root\":{\"task\":41,".as_slice()),
+    ] {
         let argv = fixtures::extended(&["task", "show", "41", "--tree"], if json { &["--json"] } else { &[] });
         let (mut root, call) = fixtures::read_call(argv.as_slice());
-        let task = fixtures::ended_task(c::Phase::Done);
+        let mut task = fixtures::ended_task(phase);
+        task.chip.title = fixtures::document_text(b"Investigate the change");
         let client::Latest::Jig(delivery) = fixtures::owner_tree_at(task.chip.clone()) else { panic!("owner tree") };
         retained_delivery(&mut root, fixtures::tree_watch(), delivery);
         assert!(root.answer(call).is_none(), "task read is still pending");
@@ -63,7 +70,7 @@ fn an_ended_tree_delivery_waits_for_the_tasks_read() {
         let answer = root.answer(call).expect("retained tree and ended task complete the read");
         assert_eq!(answer.status, 0);
         assert!(answer.stderr.is_empty());
-        assert!(fixtures::has(&answer, if json { b"\"tree\":" } else { b"tree:\n" }));
+        assert!(fixtures::has(&answer, root_line), "{root_line:?} in {:?}", answer.stdout);
         assert_eq!(root.watches.len(), fixtures::NO_APPLICATION_WATCHES);
     }
 }

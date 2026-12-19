@@ -227,6 +227,22 @@ fn a_planning_goal_with_no_draft() {
 }
 
 #[test]
+fn a_planning_goal_reads_each_historical_form() {
+    // Briefs stored by the retired start sheet: the heading follows the Draft line, never a later sentence.
+    const FROM_DRAFT: &[u8] = b"Planning from away.md: reading it and the designs it cites.";
+    const FROM_REQUEST: &[u8] = b"Planning: reading what was asked.";
+    for (words, expected) in [
+        (b"Fix the stall\n\nThe welcome page stalls on a slow forge.".as_slice(), FROM_REQUEST),
+        (b"Away\nDraft: docs/away.md\n\nBuild docs/away.md.", FROM_DRAFT),
+        (b"Away\nDraft: docs/away.md\n\nBuild docs/away.md.\n\nOnly its first section.", FROM_DRAFT),
+    ] {
+        let mut task = document();
+        task.spec.specification.words = text(words);
+        assert_heading(task, 0, 0, expected);
+    }
+}
+
+#[test]
 fn a_waiting_goals_heading_and_state_use_its_document_dependencies() {
     for (link, expected) in [
         (c::TaskLink::Live(dependency(b"S6 retention by horizon")), "waits on S6"),

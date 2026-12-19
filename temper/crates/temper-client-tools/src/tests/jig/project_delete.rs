@@ -82,31 +82,39 @@ fn an_unknown_project_removal_sends_nothing() {
 
 #[test]
 fn a_refused_project_removal_exits_2() {
-    let mut root = f::signed_in(f::PARTY);
-    let mut membership = me(true, b"fabrig");
-    membership.projects.get_mut(0).expect("fixture project").role = c::HeldRole::Member;
-    root.deliver(c::Delivery::Me(Box::new(membership)));
-    let call = root.submit(DELETE);
-    assert_eq!(root.sends.len(), 1, "jig decides ownership");
-    root.answered(call, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: None });
-    let printed = root.answer(call).expect("refused removal");
-    assert_eq!(printed.status, 2);
-    assert!(printed.stdout.is_empty());
-    assert_eq!(printed.stderr.as_ref(), b"project delete: This act is not offered\n");
+    for (refusal, expected) in [
+        (c::Refusal::NotOffered, b"project delete: This act is not offered\n".as_slice()),
+        // A member who is not the project's owner.
+        (c::Refusal::Role { held: None }, b"project delete: The held role does not permit this action\n"),
+    ] {
+        let mut root = f::signed_in(f::PARTY);
+        let mut membership = me(true, b"fabrig");
+        membership.projects.get_mut(0).expect("fixture project").role = c::HeldRole::Member;
+        root.deliver(c::Delivery::Me(Box::new(membership)));
+        let call = root.submit(DELETE);
+        assert_eq!(root.sends.len(), 1, "jig decides ownership");
+        root.answered(call, c::Answer::Refused { refusal, at: None });
+        let printed = root.answer(call).expect("refused removal");
+        assert_eq!(printed.status, 2);
+        assert!(printed.stdout.is_empty());
+        assert_eq!(printed.stderr.as_ref(), expected);
+    }
 }
 
 #[test]
 fn a_live_project_removal_names_its_tasks_and_exits_2() {
-    for (more, expected) in [
-        (0, b"project delete: This project has live tasks; end them first: 12, 15\n".as_slice()),
-        (2, b"project delete: This project has live tasks; end them first: 12, 15, and 2 more\n".as_slice()),
+    for (live, more, expected) in [
+        (&[12_u64][..], 0, b"project delete: This project has live tasks; end them first: 12\n".as_slice()),
+        (&[12, 15], 0, b"project delete: This project has live tasks; end them first: 12, 15\n"),
+        (&[12, 15], 2, b"project delete: This project has live tasks; end them first: 12, 15, and 2 more\n"),
     ] {
         let mut root = f::signed_in(f::PARTY);
         root.deliver(c::Delivery::Me(Box::new(me(true, b"fabrig"))));
         let call = root.submit(DELETE);
         let mut tasks = List::with_capacity(2);
-        tasks.push(12).unwrap();
-        tasks.push(15).unwrap();
+        for task in live {
+            tasks.push(*task).unwrap();
+        }
         root.answered(call, c::Answer::Refused { refusal: c::Refusal::LiveTasks { tasks, more }, at: None });
         let printed = root.answer(call).expect("live removal refused");
         assert_eq!(printed.status, 2);

@@ -1314,6 +1314,43 @@ fn a_moving_change_root_uses_its_change_part_until_the_row_goes_away() {
     assert_eq!(change_root_doing(&f), Some(Running));
 }
 
+#[test]
+fn a_roots_source_chat_comes_from_its_work_part() {
+    let mut f = expansion_at(Address::WorkOverview { project: f::PROJECT });
+    let roots = f.roots.unwrap();
+    let work_part = |source_chat: Option<&[u8]>| {
+        let part = w::WorkPart {
+            source_chat: match source_chat {
+                Some(chat) => Some(Box::from(chat)),
+                None => None,
+            },
+            attention: None,
+            reds_owed: 0,
+            closing: w::GoalClosing::None,
+            live_tasks: None,
+            waiting_tasks: 0,
+        };
+        list(&[row_part(part.encode(&w::CEILINGS).unwrap())])
+    };
+    let mut from_chat = piece(OPEN_GOAL, None);
+    from_chat.parts = work_part(Some(b"Hand over the checked change"));
+    let mut alone = piece(OTHER_GOAL, None);
+    alone.parts = work_part(None);
+    let mut unknown = piece(NESTED_GOAL, None);
+    unknown.parts = list(&[c::RowPart::Unknown]);
+    f.live(roots, &[from_chat, alone, unknown]);
+    let flight = work::flight(&f.root, f::PROJECT).unwrap();
+    assert_eq!(flight.pieces.len(), 3);
+    for piece in &flight.pieces {
+        let expected = match piece.task {
+            OPEN_GOAL => Some(b"Hand over the checked change".as_slice()),
+            OTHER_GOAL | NESTED_GOAL => None,
+            task => panic!("unexpected piece {task}"),
+        };
+        assert_eq!(piece.source_chat.as_deref(), expected, "task {}", piece.task);
+    }
+}
+
 fn change_root_doing(f: &Fixture) -> Option<work::Doing> {
     let flight = work::flight(&f.root, f::PROJECT).unwrap();
     let [piece] = flight.pieces.as_slice() else { panic!("one change root") };

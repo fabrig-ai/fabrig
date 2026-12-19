@@ -601,6 +601,22 @@ fn draft_of_reads_the_first_lines_by_their_starts() {
     assert_eq!(goal::file_of(b"away.md"), b"away.md");
     assert_eq!(goal::file_of(b""), b"");
 }
+#[test]
+fn draft_of_reads_each_historical_stored_form() {
+    // Briefs stored by the retired start sheet, as the goal page reads them back.
+    let away = || Some(Box::from(b"docs/away.md".as_slice()));
+    for (words, expected) in [
+        (b"Fix the stall\n\nThe welcome page stalls on a slow forge.".as_slice(), (None, None)),
+        (b"Away\nDraft: docs/away.md\n\nBuild docs/away.md.", (away(), None)),
+        (b"Away\nDraft: docs/away.md\n\nBuild docs/away.md.\n\nOnly its first section.", (away(), None)),
+        (
+            b"Plan a faster welcome page\nDraft: docs/welcome.md\n\nKeep it usable while the forge is slow.",
+            (Some(Box::from(b"docs/welcome.md".as_slice())), None),
+        ),
+    ] {
+        assert_eq!(goal::draft_of(words), expected, "{words:?}");
+    }
+}
 fn branch(task: &mut c::Task) {
     let mut path = List::with_capacity(3);
     for part in [b"temper".as_slice(), b"12", b"g12"] {
