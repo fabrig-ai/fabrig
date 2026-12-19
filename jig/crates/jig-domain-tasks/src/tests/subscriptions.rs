@@ -135,6 +135,18 @@ fn task_watches_and_topics_fit_in_either_order() {
     }
 }
 
+#[test]
+fn unsubscribing_removes_the_named_interest_alone_from_the_task_and_its_saved_row() {
+    let mut h = fixture(2);
+    assert_eq!(live(&h).subscriptions.as_ref(), [watch(1), watch(2)]);
+    remove(&mut h, 1);
+    assert_eq!(live(&h).subscriptions.as_ref(), [watch(2)]);
+    let Stored::Live(row) = h.stored.get(&Key::Live(HOLDER)).expect("stored subscriber") else { panic!("live row") };
+    assert_eq!(row.subscriptions.as_ref(), [watch(2)]);
+    remove(&mut h, 2);
+    assert!(live(&h).subscriptions.is_empty());
+}
+
 fn any_kind(number: u64) -> [Subscription; 3] {
     [Subscription { number, ..watch(1) }, timer(number, DUE, None), topic(number)]
 }

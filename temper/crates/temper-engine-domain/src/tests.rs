@@ -211,6 +211,37 @@ fn new_work_waits_at_the_watermark_and_admitted_work_is_always_taken() {
 }
 
 #[test]
+fn a_worker_call_at_the_watermark_is_handed_back_whole_and_taken_after_progress() {
+    use crate::{Call, CallInput, Event, StoreInput, Tool, WorkerInput};
+    let mut limits = resume_fixture::limits();
+    limits.watermark = limits.journal.commits + 2;
+    let (mut domain, env) = budget::turn_root(&limits);
+    for _ in 0..u64::from(env.limits.watermark) {
+        crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, Family::Message).unwrap();
+        crate::try_step(&mut domain, &env, Event::Resume).unwrap();
+    }
+    assert_eq!(crate::limits::backlog(&domain), u64::from(env.limits.watermark));
+    let call = || host_ports::arrival(1, 1, b"unavailable", Tool::Unavailable);
+    let returned = crate::try_step(&mut domain, &env, call()).expect_err("at the mark a call waits");
+    let Event::Worker(WorkerInput::Call { call: held, .. }) = &returned else {
+        panic!("the original call is returned")
+    };
+    assert_eq!((held.run, held.attempt), (Token::new(1), Token::new(1)));
+    assert_eq!(held.name.as_ref(), b"one typed call");
+    let CallInput::Tool(Call { tool: Tool::Unavailable, .. }) = &held.decoded else {
+        panic!("its decoded tool comes back with it");
+    };
+    let mut last = 0;
+    while let Some(Output::Commit { number, .. }) = crate::commit(&mut domain.journal, &env.limits.journal) {
+        last = number;
+    }
+    crate::try_step(&mut domain, &env, Event::Store(StoreInput::Committed { number: last, fill: 0 }))
+        .expect("store completion is always taken");
+    assert!(crate::limits::backlog(&domain) < u64::from(env.limits.watermark));
+    crate::try_step(&mut domain, &env, returned).expect("after progress the returned call is taken");
+}
+
+#[test]
 fn counter_and_commit_overflow_cannot_reuse_names() {
     let mut j = Journal::new(Deployment { tasks: u64::MAX, commits: u64::MAX, ..DEPLOYMENT }, &LIMITS);
     assert_eq!(fresh(&mut j, Family::Task), None);

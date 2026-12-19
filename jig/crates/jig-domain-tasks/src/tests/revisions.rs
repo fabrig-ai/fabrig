@@ -434,6 +434,33 @@ fn amendments_move_only_the_spec_and_changed_person_question() {
 }
 
 #[test]
+fn an_amendment_naming_no_authority_keeps_the_authority_the_funder_and_the_budget() {
+    let mut test = Harness::new();
+    let mut target = task(1, &[]);
+    target.numbers.budget = 50;
+    target.authority.budget.spend = 50;
+    test.make(vec![target]);
+    let before = test.domain.task(1).unwrap().clone();
+    let mut change = amendment();
+    change.spec = Some(Spec {
+        job: None,
+        asks: false,
+        words: Box::from(b"revised plan".as_slice()),
+        parameters: Box::new([]),
+        inputs: Box::new([]),
+    });
+    test.amend(1, change);
+    let after = test.domain.task(1).unwrap();
+    assert_eq!(after.spec.words.as_ref(), b"revised plan");
+    assert_eq!(after.revisions.spec, before.revisions.spec + 1);
+    assert_eq!(
+        (&after.authority, after.funder, after.numbers),
+        (&before.authority, before.funder, before.numbers),
+        "only the words moved"
+    );
+}
+
+#[test]
 fn a_dependency_result_moves_only_its_person_tasks_revision_and_ended_rows_keep_it() {
     let mut test = Harness::with_person_reports();
     test.env.wall = Wall::from_nanos(1_000_000_000);
@@ -842,6 +869,45 @@ fn words_release_a_stop_before_its_cancelled_run_answers() {
         stopped: crate::RunStop::empty(),
     });
     assert_eq!(test.domain.task(1).unwrap().due_reason, crate::Why::Narrowed);
+}
+
+#[test]
+fn a_narrowing_stops_the_run_and_its_next_attempt_is_offered_the_amendment_once() {
+    use super::closer_funds::{answer, start};
+    let mut test = Harness::new();
+    test.make(vec![task(1, &[])]);
+    start(&mut test, 1, 3);
+    let first = test.domain.task(1).unwrap().attempt;
+    let revision = test.revisions(1).spec;
+    let mut change = amendment();
+    let mut narrower = test.domain.task(1).unwrap().authority.clone();
+    narrower.budget.spend = 5;
+    change.authority = Some(narrower);
+    change.instructions = Some(Box::from(b"Take the new direction".as_slice()));
+    let out = test.send(Event::Amend {
+        reads_project: false,
+        operation: crate::Amend { funder: None, task: 1, message: 2, stop_run: true, amendment: Box::new(change) },
+        places: Box::new([]),
+        reply_to: to(),
+        by: Party::Person(9),
+    });
+    assert!(out.contains(&Request::Stop { task: 1, attempt: first }), "{out:?}");
+    assert!(test.domain.task(1).unwrap().run().unwrap().narrowing);
+    answer(&mut test, 1, 0, crate::End::Parked);
+    let context = test.domain.run_context(1).expect("the task is due again");
+    let offered: Vec<_> = context
+        .inbox
+        .iter()
+        .filter(|word| word.kind == MessageKind::Amendment { revision: revision + 1 })
+        .map(|word| word.words.as_ref())
+        .collect();
+    assert_eq!(offered, [b"Take the new direction".as_slice()], "the amendment, once");
+    start(&mut test, 1, 3);
+    let row = test.domain.task(1).unwrap();
+    assert!(row.attempt > first);
+    assert_eq!((row.revisions.spec, row.numbers.budget), (revision + 1, 5));
+    assert_eq!(row.instructions(), Some(b"Take the new direction".as_slice()));
+    assert!(!row.run().unwrap().narrowing, "the narrowing ended with the old run");
 }
 
 #[test]

@@ -413,3 +413,63 @@ fn reporting_a_name_again_refreshes_its_eviction_order() {
     assert!(core.tasks.resource_hold(&name(b'c', 1)).is_some());
     assert!(core.tasks.resource_hold(&name(b'z', 1)).is_none());
 }
+
+#[test]
+fn a_batch_naming_an_input_with_no_history_is_refused_whole_and_one_that_ended_goes_on() {
+    const INPUT: u64 = 999;
+    for (label, history) in [("no history", false), ("an ended report", true)] {
+        let (mut core, env) = delegate_core();
+        let mut member = delegate(&core);
+        member.spec.inputs = Box::new([INPUT]);
+        let key = CallKey { task: 1, attempt: 1, completion: 1, position: 0 };
+        let out = step(
+            &mut core,
+            &env,
+            CoreEvent::run_act(
+                key,
+                ReplyTo::new(Token::new(7300)),
+                1,
+                ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+                None,
+            ),
+        );
+        let outputs = out.into_boxed();
+        let load = runs::result_reads::requested(&outputs, INPUT);
+        let row = if history { Some(Box::new(fixtures::ended_report(INPUT, tasks::Party::Task(1)))) } else { None };
+        let out = watch_store_outputs(&mut core, &env.limits, ended_answer(load, row, false));
+        if history {
+            let mut asked = None;
+            for output in out {
+                if let Output::Port(Request::Ask(
+                    contract::Connector(1),
+                    contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { request, .. }),
+                )) = output
+                {
+                    asked = Some(request);
+                }
+            }
+            let request = asked.expect("an ended input leaves the batch asking its holdings");
+            drop(report(&mut core, &env, b'c', 1));
+            let answered = call_answer(answer(&mut core, &env, request, 1));
+            let Some(CallPart::Delegated(made)) = answered else {
+                panic!("{label}: the batch is made: {answered:?}");
+            };
+            assert_eq!(made.len(), 1, "{label}");
+        } else {
+            let mut refusal = None;
+            for output in out {
+                if let Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
+                    part: CallPart::DelegationRefused(problem),
+                    ..
+                }))) = output
+                {
+                    refusal = Some(problem.clone());
+                }
+            }
+            let problem = refusal.expect("the whole batch is refused");
+            assert_eq!(problem.why, tasks::Refusal::Inputs, "{label}");
+            assert!(core.tasks.task(2).is_none(), "{label}: nothing was made");
+            assert_eq!(core.counters.deployment().tasks, 1, "{label}: no number was taken");
+        }
+    }
+}

@@ -32,6 +32,28 @@ fn a_settings_proposal_answer_prints_its_ctl_name() {
 }
 
 #[test]
+fn a_run_proposal_answer_says_it_was_proposed_and_a_decision_says_it_was_decided() {
+    for (answer, text) in [
+        (
+            engine::CallAnswer::Proposed { proposal: 12, holder: jig_domain_tasks::ProposalHolder::Task(3) },
+            "Proposed as 12",
+        ),
+        (
+            engine::CallAnswer::Proposed { proposal: 12, holder: jig_domain_tasks::ProposalHolder::Person(1) },
+            "Proposed as 12",
+        ),
+        (
+            engine::CallAnswer::ProposalDecided { proposal: 12, outcome: jig_domain_tasks::ProposalOutcome::Accepted },
+            "Proposal 12 decided",
+        ),
+    ] {
+        let (body, error) = crate::answer(&answer).into_parts();
+        assert!(!error, "{text}");
+        assert_eq!(body.as_ref(), text.as_bytes());
+    }
+}
+
+#[test]
 fn every_settings_read_form_and_offset_decodes() {
     for (input, read, from) in [
         (br"{}".as_slice(), SettingsRead::Inventory, 0),

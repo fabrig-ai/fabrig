@@ -136,6 +136,39 @@ fn a_deployment_fails_idle_or_running_agents_and_cancels_their_tree_and_closer()
 }
 
 #[test]
+fn a_cancel_stops_the_runs_below_deepest_first_and_each_ends_cancelled_by_the_canceller() {
+    let mut h = Harness::new();
+    h.make([task(TASK, &[])].into());
+    start(&mut h, TASK, 5);
+    child(&mut h, TASK, CLOSER, 20);
+    start(&mut h, CLOSER, 5);
+    child(&mut h, CLOSER, WORK, 10);
+    start(&mut h, WORK, 5);
+    let middle = h.domain.task(CLOSER).expect("middle run").attempt;
+    let below = h.domain.task(WORK).expect("lowest run").attempt;
+    let reason: &[u8] = b"goal withdrawn";
+    let out = h.send(Event::Cancel {
+        reply_to: to(),
+        by: Party::Task(TASK),
+        operation: Cancel { task: CLOSER, reason: reason.into(), grace: None, message: None },
+    });
+    assert!(done(&out), "{out:?}");
+    let mut stops = Vec::new();
+    for request in &out {
+        if let Request::Stop { task, attempt } = request {
+            stops.push((*task, *attempt));
+        }
+    }
+    assert_eq!(stops, [(WORK, below), (CLOSER, middle)]);
+    for number in [WORK, CLOSER] {
+        answer(&mut h, number, 0, End::Parked);
+        settle(&mut h, number);
+        let Ending::Cancelled { by, reason: ended, .. } = ending(&h, number) else { panic!("cancelled ending") };
+        assert_eq!((*by, ended.as_ref()), (Party::Task(TASK), reason), "task {number}");
+    }
+}
+
+#[test]
 fn ancestors_may_fail_a_task_but_people_self_siblings_and_other_projects_may_not() {
     for (by, permitted) in [
         (Party::Task(1), true),
