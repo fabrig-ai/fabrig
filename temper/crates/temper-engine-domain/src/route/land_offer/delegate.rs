@@ -1,4 +1,4 @@
-//! Start a copy's delegate exit (temper/docs/design/domain/copies/offers.md, 3.2).
+//! Start a copy's delegate exit.
 use super::{Admission, Domain, Env, Limits, forge, people, tasks, work};
 use alloc::boxed::Box;
 use jig_domain_contract::{

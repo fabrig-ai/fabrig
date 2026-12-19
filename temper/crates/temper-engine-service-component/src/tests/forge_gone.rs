@@ -1,4 +1,4 @@
-//! Forge removal's service boundary (temper/docs/design/protocol/forge/engine.md, 3).
+//! Forge removal's service boundary.
 use crate::tests::fixtures;
 use crate::{Service, forge::gone};
 use jig_protocol_store::{Event, SecretOwner, Secrets};

@@ -336,7 +336,7 @@ record MilestoneAnswer by hand
 record LimitHold by hand
 enum CopySince = d::CopySince to domain
 enum Read by hand
-# A readable holder and its standing offer (domain/copies/README.md, 6).
+# A readable holder and its standing offer.
 enum CopyState = f::CopyState
 enum CopySaveOutcome = f::CopySaveOutcome
 record CopySaved = f::CopySaveView { at via s::wall }

@@ -1,4 +1,4 @@
-//! The ended task and its archive indexes (temper/docs/design/protocol/setup/playground-laying.md, 3.3).
+//! The ended task and its archive indexes.
 use super::{Forged, Laying, Numbers, Site, connector, jig, tasks};
 use alloc::boxed::Box;
 use jig::{notes, tasks as t};

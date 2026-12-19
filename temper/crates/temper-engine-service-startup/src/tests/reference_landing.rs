@@ -1,4 +1,4 @@
-//! Reference landing settings (temper/docs/design/protocol/configuration/reference.md).
+//! Reference landing settings.
 use super::fixtures;
 use crate::startup::{Problems, application, lines};
 use jig_protocol_config::{self as config, read};
@@ -10,7 +10,7 @@ use temper_engine_domain_forge::{GateLast, settings};
 
 #[test]
 fn the_reference_landing_settings_decode() {
-    // protocol/configuration/reference.md: main and goal branches.
+    // Main and goal branches.
     const RULES: usize = 2;
     let items = file::decode(temper_docs::reference::SETTINGS.as_bytes(), &temper_client_tools::limits::form())
         .expect("reference settings file");

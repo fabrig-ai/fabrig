@@ -1,4 +1,4 @@
-//! A warm job's task cause, distinct from its operator diagnostic (domain/forge/warm-jobs.md, 5 and 7).
+//! A warm job's task cause, distinct from its operator diagnostic.
 use alloc::boxed::Box;
 use jig_domain_link::{JobEnding, JobFailure, JobInvalid, JobRefusal};
 use skein_lib::bytes;

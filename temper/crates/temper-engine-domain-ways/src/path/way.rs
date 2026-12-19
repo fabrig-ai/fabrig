@@ -1,4 +1,4 @@
-//! The work's recorded path inputs (temper/docs/design/domain/forge/change/branch-path.md, 2.1).
+//! The work's recorded path inputs.
 use super::{
     Agent, Card, Fact, Inputs, Opens,
     cards::{card, fact, model_fact},

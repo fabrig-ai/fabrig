@@ -1,4 +1,4 @@
-//! Engine window pages (`temper/docs/design/domain/root.md`, 7).
+//! Engine window pages.
 use ::core::mem::size_of;
 use alloc::boxed::Box;
 use jig_domain_core::{TurnRecord, engine::store as port};

@@ -1,4 +1,4 @@
-//! The finding tool (temper/docs/design/domain/agent/tools.md; domain/areas.md, 7).
+//! The finding tool.
 use crate::{Problem, calls::Spec, json::Value};
 use alloc::boxed::Box;
 use temper_engine_domain::FindingCall;

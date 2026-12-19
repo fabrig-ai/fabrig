@@ -1,4 +1,4 @@
-//! First preparation's flags (temper/docs/design/protocol/setup/place.md, 4).
+//! First preparation's flags.
 use std::{ffi::OsString, os::unix::ffi::OsStrExt};
 use temper_forge_setup::{
     machine::OwnedMachine,

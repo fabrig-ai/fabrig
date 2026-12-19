@@ -1,4 +1,4 @@
-//! Resolve a recipe's names one part at a time (temper/docs/design/domain/ways/values.md, 1).
+//! Resolve a recipe's names one part at a time.
 use super::{Ignored, Offer, WorkLlm, effort_index, ignore, model_index, speed_offered};
 use crate::RECIPE_LLM;
 use alloc::boxed::Box;
@@ -142,7 +142,7 @@ fn offered_choice(
     (tasks::LlmChoice::normalized(Some(choice)), ignored.into_boxed())
 }
 
-/// The producer and gates of a change keep whole choices (temper/docs/design/draft/archive/charter-models.md, 4).
+/// The producer and gates of a change keep whole choices.
 pub(in crate::work) fn change_role_choice(
     catalogue: &[core::Model],
     charter: Offer<'_>,

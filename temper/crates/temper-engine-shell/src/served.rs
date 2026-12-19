@@ -1,4 +1,4 @@
-//! The binary's service adapter (protocol/services.md, 7).
+//! The binary's service adapter.
 use crate::lines;
 use temper_engine_service as service;
 use temper_service_shell::Served;

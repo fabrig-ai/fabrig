@@ -231,7 +231,7 @@ fn party_act(
 
 #[must_use]
 pub fn chat_grace(facts: &jig_domain_contract::settings::Facts) -> Option<Duration> {
-    // Temper's chat template (temper/docs/design/protocol/configuration/README.md, 2).
+    // Temper's chat template.
     const CHAT_TEMPLATE: u32 = 1;
     for template in &facts.current.templates {
         if template.number == CHAT_TEMPLATE {

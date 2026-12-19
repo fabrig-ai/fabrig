@@ -1,4 +1,4 @@
-//! Shared engine service vocabulary (temper/docs/design/protocol/services.md, 4.2).
+//! Shared engine service vocabulary.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]

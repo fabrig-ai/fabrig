@@ -1,5 +1,4 @@
-//! A full forge outbox defers projections and ends the root's step
-//! (`temper/docs/design/domain/forge/effects.md`, 1 and `temper/docs/design/domain/forge/issues.md`).
+//! A full forge outbox defers projections and ends the root's step.
 
 use jig_domain_contract::{Up, effects};
 use jig_domain_core::test_access;

@@ -1,4 +1,4 @@
-//! A repair starts a work beneath the standing triager, made with the finding decision (domain/red-repairs.md, 4).
+//! A repair starts a work beneath the standing triager, made with the finding decision.
 use super::super::work;
 use super::{Decision, Domain, Env, Filer, FindingRefusal, Holder, Limits, Work, class, forge, forge_route, tasks};
 use alloc::boxed::Box;

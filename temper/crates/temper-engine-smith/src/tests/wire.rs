@@ -1,4 +1,4 @@
-//! The host tools' kept contract (protocol/wires.md, 6).
+//! The host tools' kept contract.
 
 use std::fs;
 

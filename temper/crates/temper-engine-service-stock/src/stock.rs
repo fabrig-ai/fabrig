@@ -1,8 +1,5 @@
-//! temper's stock settings, the binary's defaults (protocol/configuration/stock.md and protocol/configuration/settings.md, 5).
-#![expect(
-    clippy::disallowed_macros,
-    reason = "stock instructions are held in the binary (protocol/configuration/stock.md)"
-)]
+//! temper's stock settings, the binary's defaults.
+#![expect(clippy::disallowed_macros, reason = "stock instructions are held in the binary")]
 mod kinds;
 pub use kinds::kinds;
 mod agents;
@@ -26,7 +23,7 @@ use jig_domain_core::{
 };
 use skein_lib::{Duration, List, Map, Wall, bytes};
 
-/// Settings defaults supplied at a start (protocol/configuration/stock.md).
+/// Settings defaults supplied at a start.
 /// The binary uses Stock; an in-process test world may pass its own values.
 #[derive(Debug)]
 #[cfg_attr(
@@ -165,7 +162,7 @@ fn copy_defaults(own: &Defaults) -> Defaults {
     }
 }
 
-/// The numbered defaults (temper/docs/design/protocol/configuration/stock.md).
+/// The numbered defaults.
 struct StockModel {
     number: u32,
     provider: u32,
@@ -487,20 +484,19 @@ const FORGE: u16 = 1;
 const OPUS: &[u8] = b"claude-opus-5-5";
 const ASTRA: &[u8] = b"gpt-6.2-astra";
 const XHIGH: &[u8] = b"xhigh";
-// Each stock charter's first choices (temper/docs/design/protocol/configuration/stock.md, 8).
+// Each stock charter's first choices.
 const AGENT_MODELS: &[&[u8]] = &[OPUS, b"gpt-6.2-sol"];
 const ASTRA_MODELS: &[&[u8]] = &[OPUS, ASTRA, b"gpt-6.2-sol"];
 const CODE_MODELS: &[&[u8]] = &[b"gpt-6.2-sol", b"claude-sonnet-5-5"];
 
-/// Each project's funding span, from its first period (protocol/configuration/stock.md).
+/// Each project's funding span, from its first period.
 pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 /// Delegate (`change` and `delegate`), Message (delegates' questions and answers)
-/// Control (a goal's `change` names its plan's members; temper/docs/design/domain/agent/tools-change.md, 1),
-/// Note and Recall (a chat keeps its document, a goal writes its report; temper/docs/design/domain/agent/agents.md, 3),
+/// Control (a goal's `change` names its plan's members),
+/// Note and Recall (a chat keeps its document, a goal writes its report),
 /// Read (the forge's reads), Settings (Ask temper proposes)
-/// and Ask (Ask temper reads by address), jig's families (jig's `domain/authority.md`);
-/// protocol/configuration/stock.md.
+/// and Ask (Ask temper reads by address), jig's families (jig's `domain/authority.md`).
 const CHAT_TOOLS: authority::Tools = authority::Tools(1 | 2 | 4 | 128 | 256 | 512 | 1024 | ToolFamilies::JIG.ask.0);
 
 const AGENT_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(991);
@@ -513,7 +509,7 @@ const REVIEWING_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::T
 const STATUS_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(ToolFamilies::JIG.ask.0);
 const TRIAL_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(0);
 
-/// One stock value past a limit the document set (protocol/configuration/stock.md).
+/// One stock value past a limit the document set.
 /// `limit` is its override name under `engine.limits`; `setting` needs `needed`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Floor {
@@ -634,7 +630,7 @@ pub fn defaults(llm: &jig_protocol_config::Llm, result_bytes: u32) -> Defaults {
 }
 
 /// Stock charters and budgets over an explicitly supplied world's catalogue.
-/// The caller passes these as `Given::Own` (protocol/configuration/stock.md).
+/// The caller passes these as `Given::Own`.
 /// # Panics
 /// If the supplied catalogue is empty or its budgets overflow.
 #[must_use]
@@ -696,7 +692,7 @@ pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<
     // Eighty chats or goals funded at once from one pool.
     let pool_spend = chat_spend.checked_mul(80)?;
     // One chat's more in the period, which no pool reserves, for what the deployment
-    // itself starts (protocol/configuration/stock.md).
+    // itself starts.
     let period_spend = chat_spend.checked_mul(81)?;
     for charter in charters.as_mut_slice() {
         charter.spend = run;
@@ -755,7 +751,7 @@ fn project_policy(period_spend: u64, pool_spend: u64, task_spend: u64) -> Config
     }
 }
 
-/// A role delegates to its own role alone (domain/agent/agents.md, 2).
+/// A role delegates to its own role alone.
 fn project_role(number: u32, period_spend: u64, spend: u64, requests: u16, decides: u8) -> authority::Role {
     let mut authority = ceiling(spend);
     if spend == 0 {
@@ -788,7 +784,7 @@ fn project_role(number: u32, period_spend: u64, spend: u64, requests: u16, decid
     }
 }
 
-// The stock's agent values (temper/docs/design/protocol/configuration/stock-settings.md, 1).
+// The stock's agent values.
 const AGENT_TURNS: u32 = 64;
 const AGENT_TIME: Duration = Duration::from_secs(3_600);
 const AGENT_HOSTS: jig_domain_core::fleet::Kinds = jig_domain_core::fleet::Kinds::Workers;
@@ -796,9 +792,9 @@ const AGENT_WAITING: Duration = Duration::from_secs(10);
 const AGENT_RESERVE_TURNS: u32 = 1;
 const AGENT_RESERVE_TIME: Duration = Duration::from_millis(agents::CHECK_TIMEOUT_MS);
 const AGENT_CALL_TIMEOUT: Duration = Duration::from_secs(10);
-// Coding and reviewer rows (temper/docs/design/protocol/configuration/stock.md).
+// Coding and reviewer rows.
 const WORK_TURNS: u32 = 800;
-// Coding and reviewer rows: eight hours (temper/docs/design/protocol/configuration/stock.md).
+// Coding and reviewer rows: eight hours.
 const WORK_TIME: Duration = Duration::from_secs(28_800);
 
 fn first_active_model(models: &[CatalogueModel]) -> Option<&CatalogueModel> {
@@ -916,7 +912,7 @@ fn ask_charter(models: &[CatalogueModel]) -> Charter {
     value
 }
 // The chat inherits the implementer's hosts and run tools at setting reads, keeping its own
-// models, host families and run bounds (temper/docs/design/protocol/configuration/stock.md, 3).
+// models, host families and run bounds.
 fn copy_chat(models: &[CatalogueModel]) -> Charter {
     let mut value = charter(17, 0, Duration::ZERO, COPY_CHAT_INSTRUCTIONS, models, AGENT_MODELS);
     value.policy.waiting = Duration::from_millis(0);
@@ -938,7 +934,7 @@ fn reviewer(models: &[CatalogueModel]) -> Charter {
     value.policy.agents = false;
     value
 }
-// temper/docs/design/protocol/configuration/stock.md; jig/docs/design/domain/tasks/messages.md, 6.
+// jig/docs/design/domain/tasks/messages.md, 6.
 const COORDINATOR_WAKE: WakePolicy = WakePolicy {
     words: WakeRule::Immediate,
     notices: WakeRule::Immediate,
@@ -949,7 +945,7 @@ const COORDINATOR_WAKE: WakePolicy = WakePolicy {
     timers: true,
 };
 
-// temper/docs/design/domain/agent/charter.md, 1: the stock's files are code to every gate.
+// The stock's files are code to every gate.
 #[expect(clippy::disallowed_macros, reason = "the stock's set is compiled into the binary")]
 #[must_use]
 pub fn charter_set() -> temper_charter_set::Set<'static> {
@@ -1013,7 +1009,7 @@ fn later_choice(models: &[CatalogueModel], name: &[u8]) -> Option<Model> {
 /// The Triager charter text shared with the playground's home tree.
 pub const TRIAGER_WORDS: &[u8] = include_bytes!("stock/triager.md");
 
-// temper/docs/design/domain/agent/standing.md, 2: every delegate's result concerns the role.
+// Every delegate's result concerns the role.
 const ROLE_WAKE: WakePolicy = WakePolicy { results: ResultsWake::Each, ..COORDINATOR_WAKE };
 
 fn standing_role(number: u32, instructions: &'static [u8], models: &[CatalogueModel]) -> Charter {
@@ -1177,7 +1173,7 @@ fn role(result_bytes: u32) -> Template {
         shown: bytes::copy_of(b"standing role"),
         executor: TemplateExecutor::Charter(13),
         cadence: Some(Cadence {
-            // Monday 2026-12-07 at 06:00 UTC (domain/agent/standing.md, 2).
+            // Monday 2026-12-07 at 06:00 UTC.
             anchor: Wall::from_nanos(1_796_623_200_000_000_000),
             period: Duration::from_secs(7 * 24 * 60 * 60),
         }),
@@ -1220,7 +1216,7 @@ fn goal(result_bytes: u32) -> Template {
     }
 }
 
-/// The forge's defaults at each start (temper/docs/design/protocol/configuration/stock.md).
+/// The forge's defaults at each start.
 #[must_use]
 pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domain_forge::settings::Stock]> {
     use temper_engine_domain_forge::settings;
@@ -1228,7 +1224,7 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
     let values = [
         (3, 1, settings::Value::Charter(2)),
         (3, 2, settings::Value::Charter(4)),
-        // Each stock charter's words (temper/docs/design/protocol/configuration/stock.md).
+        // Each stock charter's words.
         (
             9,
             2,
@@ -1329,8 +1325,7 @@ fn run_confinement_default() -> temper_engine_domain_forge::settings::Stock {
     }
 }
 
-/// Supply the welcome's configured default at each start
-/// (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+/// Supply the welcome's configured default at each start.
 #[must_use]
 pub fn with_welcome(
     stock: Box<[temper_engine_domain_forge::settings::Stock]>,

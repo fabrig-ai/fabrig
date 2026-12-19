@@ -1,4 +1,4 @@
-//! A goal's red bounds (domain/forge/reds.md, 7).
+//! A goal's red bounds.
 #[test]
 fn red_limit_overrides_outside_the_range_refuse_start_naming_the_limit() {
     for name in [b"forge.branch_reds".as_slice(), b"forge.red_key_bytes"] {

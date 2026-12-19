@@ -1,4 +1,4 @@
-//! Each watcher's changes waiting on a person's approval (domain/forge/change/questions.md, 2).
+//! Each watcher's changes waiting on a person's approval.
 use alloc::boxed::Box;
 use jig_domain_core::{documents::Member, people::Role};
 use skein_lib::{Decimal, List, Wall, bytes};
@@ -72,7 +72,7 @@ fn branch<'a>(named: &'a [u8], landing: &'a [u8]) -> &'a [u8] {
     if named.is_empty() { landing } else { named }
 }
 
-/// One wait as `party` sees it, or none (domain/forge/change/questions.md, 2).
+/// One wait as `party` sees it, or none.
 #[must_use]
 pub fn row(
     wait: &forge::ApprovalWait,
@@ -227,7 +227,7 @@ fn narrow(size: Option<skein_forge::api::Size>) -> Option<ApprovalSize> {
     })
 }
 
-/// Approvals fit the wire and one whole delivery at the largest row (domain/forge/change/questions.md, 2).
+/// Approvals fit the wire and one whole delivery at the largest row.
 #[must_use]
 pub fn approval_rows(name_bytes: u32, delivery_bytes: u32) -> u32 {
     let row = u32::try_from(size_of::<ApprovalRow>())

@@ -1,4 +1,4 @@
-//! Words for a finding's named deferral refusal (temper/docs/design/domain/finding-holdings.md, 6).
+//! Words for a finding's named deferral refusal.
 use alloc::boxed::Box;
 use jig_domain_contract::ops::DeferralRefusal;
 use skein_lib::{Decimal, bytes};

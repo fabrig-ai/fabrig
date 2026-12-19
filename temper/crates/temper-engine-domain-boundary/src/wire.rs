@@ -1,5 +1,4 @@
-//! The application's typed asks and answers (temper/docs/design/domain/forge/reds.md, 5.4 and 5.6;
-//! temper/docs/design/domain/worker/checkouts.md, A landed dependency's catch-up).
+//! The application's typed asks and answers.
 use alloc::boxed::Box;
 use skein_lib::Token;
 pub use temper_engine_domain_forge::change_claims::{AdmitClaims, ClaimLine};
@@ -11,7 +10,7 @@ pub struct RunRed {
     pub head: Box<[u8]>,
 }
 
-/// A check's report (temper/docs/design/domain/forge/reds.md, 5.6).
+/// A check's report.
 #[derive(Hash, PartialEq, Eq, Debug)]
 pub struct CheckResults {
     pub tag: u64,

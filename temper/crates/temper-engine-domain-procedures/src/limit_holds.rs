@@ -39,7 +39,7 @@ impl Holds {
     }
 
     /// The retained limit account only while its exact task hold still stands.
-    /// Inspection uses the same ownership test as release (testing/engine-checks.md, 2.2).
+    /// Inspection uses the same ownership test as release.
     #[must_use]
     pub fn inspect(&self, forge: &forge::Domain, task: u64) -> Option<&forge::LimitHold> {
         let waiting = self.waiting.get(&task)?;

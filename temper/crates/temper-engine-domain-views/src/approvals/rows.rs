@@ -1,8 +1,8 @@
-//! Each watcher's changes waiting on a person's approval (domain/forge/change/questions.md, 2).
+//! Each watcher's changes waiting on a person's approval.
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
-/// Whether the watcher's review would count for the approval a row waits on (domain/forge/change/questions.md, 2).
+/// Whether the watcher's review would count for the approval a row waits on.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum YourReview {
     Counts,
@@ -14,7 +14,7 @@ pub enum YourReview {
     OtherRole,
 }
 
-/// A change waiting on a person's approval, as one watcher sees it (domain/forge/change/questions.md, 2).
+/// A change waiting on a person's approval, as one watcher sees it.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ApprovalRow {
     pub task: u64,
@@ -44,7 +44,7 @@ pub struct ApprovalRow {
     pub bound: Option<Wall>,
 }
 
-/// The forge's counts narrowed for an approval row (client/forge/records.md, `approvals`).
+/// The forge's counts narrowed for an approval row.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ApprovalSize {
     pub files: u32,
@@ -53,21 +53,21 @@ pub struct ApprovalSize {
     pub cut: bool,
 }
 
-/// A touched path set of this row's approval (domain/forge/change/questions.md, 2).
+/// A touched path set of this row's approval.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ApprovalSet {
     pub number: u8,
     pub name: Box<[u8]>,
 }
 
-/// A signer at the head or a person who can still sign (domain/forge/change/questions.md, 2).
+/// A signer at the head or a person who can still sign.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ApprovalPerson {
     pub person: u64,
     pub name: Box<[u8]>,
 }
 
-/// One follow waiting on its person owner (temper/docs/design/client/forge/records.md, 12).
+/// One follow waiting on its person owner.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FollowNeed {
     pub project: u32,
@@ -90,7 +90,7 @@ impl FollowNeed {
     }
 }
 
-/// One project running the stock, shown to its owners (temper/docs/design/client/forge/records-stock.md, 1).
+/// One project running the stock, shown to its owners.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StockNeed {
     pub project: u32,
@@ -106,7 +106,7 @@ impl StockNeed {
     }
 }
 
-/// A role-file act waiting to be tried again (temper/docs/design/domain/forge/role-files.md, 9).
+/// A role-file act waiting to be tried again.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum RoleAct {
     Start,
@@ -131,7 +131,7 @@ impl RoleNeed {
     }
 }
 
-/// One watcher's approvals document (client/forge/records.md).
+/// One watcher's approvals document.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Approvals {
     pub rows: Box<[ApprovalRow]>,
@@ -143,7 +143,7 @@ pub struct Approvals {
 }
 
 impl Approvals {
-    /// Deeply owned row bytes in one whole delivery (domain/forge/change/questions.md, 2).
+    /// Deeply owned row bytes in one whole delivery.
     #[must_use]
     pub fn owned_bytes(&self) -> usize {
         let mut bytes = 0_usize;

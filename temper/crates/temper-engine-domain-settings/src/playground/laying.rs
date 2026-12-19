@@ -1,4 +1,4 @@
-//! Lay a playground's base records before the engine opens (temper/docs/design/protocol/setup/playground-laying.md, 3).
+//! Lay a playground's base records before the engine opens.
 mod connector;
 mod ended;
 mod history;

@@ -1,4 +1,4 @@
-//! The forge's three read tables and their union inputs (domain/agent/tools.md).
+//! The forge's three read tables and their union inputs.
 use crate::{Problem, answers::Text, forge, json::Value};
 use alloc::boxed::Box;
 use skein_forge::api;

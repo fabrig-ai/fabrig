@@ -1,5 +1,4 @@
-//! Charter values are checked before reaching the core
-//! (temper/docs/design/domain/agent/tools.md).
+//! Charter values are checked before reaching the core.
 
 use super::resume_fixture;
 use crate::room::{Measure, Refusal, Short, Unfit};

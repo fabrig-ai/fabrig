@@ -1,5 +1,4 @@
-//! An agent's card reads the reader's offer in the charter's order
-//! (temper/docs/design/domain/forge/change/branch-path.md).
+//! An agent's card reads the reader's offer in the charter's order.
 use super::{ProjectFacts, ways};
 use alloc::boxed::Box;
 use jig_domain_core::{

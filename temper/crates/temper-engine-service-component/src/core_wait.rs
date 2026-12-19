@@ -1,10 +1,10 @@
-//! Input gates and when a wait is told (temper/docs/design/protocol/service-process.md, 1.2).
+//! Input gates and when a wait is told.
 use alloc::boxed::Box;
 use jig_domain_core::start::Phase;
 use skein_lib::{Decimal, Time, bytes};
 use temper_engine_service_vocabulary::start_words::starting;
 
-/// Why the gate keeps a party's input from the root (protocol/service-process.md, 1.2).
+/// Why the gate keeps a party's input from the root.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CoreWait {
     Starting { step: Option<Phase> },

@@ -1,4 +1,4 @@
-//! Translate the change relay's inbox, notices and replies (temper/docs/design/domain/forge/change/questions.md, 1).
+//! Translate the change relay's inbox, notices and replies.
 use alloc::boxed::Box;
 use forge::relay_route::asking_delegate;
 use forge::routing::{answer_refusal, append, takes_no_messages};
@@ -284,8 +284,7 @@ pub fn refused_answer(
     Some(fit(&words, usize::try_from(bound).expect("message bound"), "…".as_bytes()))
 }
 
-/// What an agent hears of its words to its own change: its report goes in `finish`
-/// (temper/docs/design/domain/forge/change/questions.md, 1).
+/// What an agent hears of its words to its own change: its report goes in `finish`.
 const REPORT_IN_FINISH: &[u8] =
     b"Your report goes in finish; this change takes no words. To ask: message target=this change, form=question.";
 

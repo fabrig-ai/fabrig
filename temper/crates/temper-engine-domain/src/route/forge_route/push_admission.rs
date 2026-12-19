@@ -1,5 +1,5 @@
 //! Admit a fenced attempt's pushes from its assigned workspace, and return
-//! the answer after the record commits (temper/docs/design/domain/forge/writes.md, 2).
+//! the answer after the record commits.
 use super::super::work;
 use super::{Decision, Delivery, Domain, Env, ForgeWorkspace, Limits, Queue, emit, forge, forge_change};
 use crate::wire::{AdmitClaims, Answer, Asking, goals};

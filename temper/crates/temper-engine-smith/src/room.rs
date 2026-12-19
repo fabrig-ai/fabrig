@@ -1,5 +1,4 @@
-//! Costs measured by smith, supplied as facts to the domain
-//! (temper/docs/design/domain/agent/room.md, 4.4).
+//! Costs measured by smith, supplied as facts to the domain.
 
 use crate::calls::{STATUS_CHARTER, STATUS_FAMILY};
 use alloc::boxed::Box;
@@ -257,7 +256,7 @@ fn measurement_charter() -> run::Charter {
         },
     };
     // Optional model fields are present, effort empty: absent fields in stock models
-    // make this encoded sum conservative (room.md, 4.4), never an underestimate.
+    // make this encoded sum conservative, never an underestimate.
     let mut measured = jig_protocol_charter::charter(charter).expect("measurement charter's bounded contract");
     crate::start::offer_fields(&mut measured);
     measured.grants.contract = crate::wire::VERSION;

@@ -1,4 +1,4 @@
-//! A charter card reads its order and wake policy (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! A charter card reads its order and wake policy.
 use super::{ProjectFacts, fact, forge, inputs, not_drawn, ways};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, bytes};

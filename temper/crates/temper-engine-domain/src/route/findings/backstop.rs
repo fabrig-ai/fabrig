@@ -1,4 +1,4 @@
-//! One decision for a page of unheard holdings (temper/docs/design/domain/copies/holdings.md, 6).
+//! One decision for a page of unheard holdings.
 use super::{Decision, Domain, Env, Limits, forge_route, holdings, news, roster, subscribe};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Map, Queue, Set, Wall, bytes, len_u64, usize_of};

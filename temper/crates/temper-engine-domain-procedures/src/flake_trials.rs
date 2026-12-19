@@ -1,4 +1,4 @@
-//! Flake proof job state and decisions (temper/docs/design/domain/finding-proofs.md, 11–12).
+//! Flake proof job state and decisions.
 use crate::workspace::{RunWorkspace, WorkspacePlan};
 use alloc::boxed::Box;
 use forge::findings::live_trials;

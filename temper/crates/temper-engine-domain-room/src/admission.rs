@@ -1,5 +1,4 @@
-//! Charter admission costs and refusal words at jig's boundary
-//! (temper/docs/design/domain/agent/room.md, 4.4 and 4.5).
+//! Charter admission costs and refusal words at jig's boundary.
 
 use super::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit, Wake};
 use alloc::boxed::Box;

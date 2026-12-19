@@ -322,7 +322,7 @@ fn named_tests_input(ids: &[u8]) -> Box<[u8]> {
 
 #[test]
 fn named_tests_require_a_bounded_list_of_nonempty_control_free_ids() {
-    // tools-forge.md, 1: a list of 1 to 16 test IDs.
+    // A list of 1 to 16 test IDs.
     const AT_BOUND: &[u8] = br#"["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p"]"#;
     let past_bound = skein_lib::bytes::concat(&[AT_BOUND.strip_suffix(b"]").expect("list"), br#","q"]"#]);
     for (ids, expected) in [

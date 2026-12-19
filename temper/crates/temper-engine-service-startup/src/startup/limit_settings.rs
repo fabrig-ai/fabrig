@@ -1,4 +1,4 @@
-//! One resolution for startup and settings admission (configuration/limit-settings.md, 3–4).
+//! One resolution for startup and settings admission.
 use super::{Problems, What, checked_start_limits, checks};
 use crate::{limits, settings, stock};
 use alloc::boxed::Box;

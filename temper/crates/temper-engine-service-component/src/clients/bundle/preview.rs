@@ -1,4 +1,4 @@
-//! Recognize a declaration in the trusted bundle head (temper/docs/design/client/web/serving.md, 1).
+//! Recognize a declaration in the trusted bundle head.
 use skein_lib::bytes;
 
 const MARKER: &[u8] = b"<meta name=\"temper-handed-preview\" content=\"static\">";

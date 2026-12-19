@@ -1,5 +1,4 @@
-//! A durable answer's report is part of its attempt's terminal decision
-//! (temper/docs/design/domain/agent/project-charters.md, 6).
+//! A durable answer's report is part of its attempt's terminal decision.
 
 use super::projection_settled::live_task;
 use crate::{Domain, Event, Limits, Parts, Request, StoreRequest, WorkerInput, Write};

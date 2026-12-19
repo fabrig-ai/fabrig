@@ -1,4 +1,4 @@
-//! Workers' figures (temper/docs/design/protocol/configuration/figures.md, 2).
+//! Workers' figures.
 use crate::{limits, settings};
 use alloc::boxed::Box;
 use jig_protocol_config::{self as config, llm::EndpointAddress};

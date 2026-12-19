@@ -1,5 +1,4 @@
-//! A document call finds the chat's document among its goal's notes and writes it by the revision it read
-//! (temper/docs/design/domain/agent/ask-temper.md, 3).
+//! A document call finds the chat's document among its goal's notes and writes it by the revision it read.
 use super::guides::ATTEMPT;
 use super::host_ports::{PROJECT, arrival, claim_with_goal_notes, next};
 use crate::{CallAnswer, DocumentAction, DocumentOutcome, DocumentRefusal, Domain, Event, Limits};

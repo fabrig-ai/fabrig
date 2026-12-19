@@ -1,4 +1,4 @@
-//! The deployment's charter names and model choices (temper/docs/design/domain/ways/values.md, 1).
+//! The deployment's charter names and model choices.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{Charter, Model};
 use skein_lib::List;

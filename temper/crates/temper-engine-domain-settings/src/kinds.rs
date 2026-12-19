@@ -205,7 +205,7 @@ pub fn owned_approval(forge: &forge::Domain, items: &[(settings::SettingKey, set
     false
 }
 
-/// Eligible members in roster order (domain/forge/change/questions.md, 2).
+/// Eligible members in roster order.
 #[must_use]
 pub fn eligible_members(connector: &forge::Domain, roster: &application::Roster, forge: u16, role: u32) -> List<u64> {
     let mut people = List::with_capacity(u32::try_from(roster.members.len()).expect("bounded project roster"));
@@ -321,7 +321,7 @@ fn person_forge_user(
 }
 
 /// Whether a party counts as a person for approvals on a forge of a project: known
-/// there, as a user who isn't its retained writer (domain/forge/adoption.md and domain/forge/change/gates.md, 3).
+/// there, as a user who isn't its retained writer.
 fn forge_human(connector: &forge::Domain, forge: u16, person: u64, identity: &lifecycle::IdentityKey) -> bool {
     match person_forge_user(connector, forge, person, identity) {
         Some(user) => !connector.is_writer(forge, user),
@@ -544,8 +544,7 @@ fn approval_refusal(connector: &forge::Domain, facts: &Facts, asked: &settings::
     None
 }
 
-/// Acceptance's approval refusal, judged for one project at the call
-/// (temper/docs/design/domain/agent/ask-temper.md, 2; domain/forge/change/gates.md, 3).
+/// Acceptance's approval refusal, judged for one project at the call.
 #[must_use]
 pub fn call_approval_refusal(
     connector: &forge::Domain,

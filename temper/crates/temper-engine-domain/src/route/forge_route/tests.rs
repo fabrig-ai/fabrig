@@ -3361,7 +3361,7 @@ fn malformed_repairs_refuses_a_change_start() {
     }
 }
 
-/// temper/docs/design/domain/worker/jobs.md: the root writes R1's repository-relative command.
+/// The root writes R1's repository-relative command.
 fn word_parts(parts: &[&[u8]]) -> Box<[u8]> {
     let mut words = super::List::uncapped();
     for part in parts {
@@ -4914,7 +4914,7 @@ fn a_hold_decided_while_its_procedure_is_not_due_keeps_its_account() {
     );
 }
 
-/// temper/docs/design/protocol/wires.md, 6: the channel root names the job encoder's declaration.
+/// The channel root names the job encoder's declaration.
 #[test]
 fn the_job_root_names_the_declaration_the_engine_encodes() {
     use jig_protocol_worker_wire::Carried;
@@ -5736,7 +5736,7 @@ fn report_tests() -> super::forge::ReceiptReport {
     })
 }
 
-/// questions.md, 1, What every delegate is told: the step's retained amendment is visible before admission.
+/// The step's retained amendment is visible before admission.
 #[test]
 fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
     use super::{forge, forge_change as change};

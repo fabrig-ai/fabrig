@@ -1,4 +1,4 @@
-//! Shared engine commands (temper/docs/design/protocol/binaries.md, 1).
+//! Shared engine commands.
 use directories::{Directories, unread};
 use jig_protocol_config::{self as config, read};
 use skein_shell::login;

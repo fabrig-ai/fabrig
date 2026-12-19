@@ -1,4 +1,4 @@
-//! Red decoding, refusal feedback and the whole-line answer bound (forge/reds.md, 3).
+//! Red decoding, refusal feedback and the whole-line answer bound.
 use super::{Problem, answer, decided, engine};
 use engine::{RedCall as Call, RedToolAnswer as Answer};
 use temper_engine_domain_forge as f;

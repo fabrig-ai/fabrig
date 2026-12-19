@@ -1,5 +1,4 @@
-//! Settings values cross the protocol boundary whole and within its bounds
-//! (temper/docs/design/domain/routing.md, 6).
+//! Settings values cross the protocol boundary whole and within its bounds.
 use temper_engine_domain_forge::{GateLast, GatePattern, JudgeFreshness, settings};
 
 use crate::kinds::{Bounds, decode, encode, size};

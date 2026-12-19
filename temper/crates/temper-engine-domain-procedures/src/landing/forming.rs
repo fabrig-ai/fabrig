@@ -1,4 +1,4 @@
-//! Select and stage a train's formation (temper/docs/design/domain/landing-forming.md, 2 and 3).
+//! Select and stage a train's formation.
 use super::{Box, Env, Limits, List, forge, landing, tasks};
 use forge::routing::{append, branch_what, tree_branch, write_holding};
 use jig_domain_contract::procedures;
@@ -27,7 +27,7 @@ pub struct Form {
     pub mode: Mode,
 }
 
-/// The writer relation for a direct turn (domain/forge/change/direct.md, 4).
+/// The writer relation for a direct turn.
 #[derive(Debug)]
 pub enum Mode {
     Pull,
@@ -347,7 +347,7 @@ pub fn refused(
 }
 
 /// A direct landing made below its goal that jig refused for what only the goal's widening
-/// frees: its funding, task room or depth (landing-forming.md, 3, *Refused below its goal*).
+/// frees: its funding, task room or depth.
 fn held_below_goal(
     forge: &forge::Domain,
     env: &Env<Limits>,

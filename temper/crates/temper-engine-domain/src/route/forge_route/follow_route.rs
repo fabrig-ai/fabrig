@@ -1,5 +1,5 @@
-//! Standing follow decisions (temper/docs/design/domain/forge/follows.md, 4–5).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! Standing follow decisions.
+//! Landing targets use the adoption.
 use super::{Box, Decision, Domain, Env, Limits, List, Work, append, forge, tasks};
 use crate::route::work::{
     Refusal,

@@ -1,4 +1,4 @@
-//! Finding and area views from standing owners and the current connector records (temper/docs/design/client/forge/records.md, 7).
+//! Finding and area views from standing owners and the current connector records.
 pub mod deferral;
 #[cfg(test)]
 mod tests;
@@ -463,7 +463,7 @@ pub fn settings_holder(domain: Owners<'_>, facts: &Facts, project: u32, area: Op
 }
 
 /// Read the old holders while the effective settings still precede the save.
-/// Only the grouped delta crosses the commit barrier (domain/areas.md, 5).
+/// Only the grouped delta crosses the commit barrier.
 #[must_use]
 pub fn settings_holders(
     domain: Owners<'_>,

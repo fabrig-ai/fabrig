@@ -1,5 +1,4 @@
-//! Dotted overrides and their reference rows (temper/docs/design/protocol/configuration/limits.md;
-//! temper/docs/design/protocol/documentation.md, 8).
+//! Dotted overrides and their reference rows.
 use super::{Limits, Refused};
 use skein_lib::Duration;
 fn positive(value: u64) -> Result<u32, Refused> {
@@ -403,7 +402,7 @@ pub(super) fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), 
     Ok(())
 }
 
-/// What a named limit counts (temper/docs/design/protocol/configuration/limits.md).
+/// What a named limit counts.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Unit {
     Count,
@@ -414,7 +413,7 @@ pub enum Unit {
 
 pub use jig_protocol_config::names::Applies;
 
-/// One override name (temper/docs/design/protocol/documentation.md, 8).
+/// One override name.
 #[derive(Clone, Copy, Debug)]
 pub struct Name {
     pub name: &'static str,

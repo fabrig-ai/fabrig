@@ -1,4 +1,4 @@
-//! `read_ways` text and pages (temper/docs/design/domain/agent/tools-ways.md, 3–5).
+//! `read_ways` text and pages.
 use super::{CopyWays, WaysAnswer, page, ways_answer};
 use temper_engine_domain::ways::{Actor, Card, Opens, Path, Step, Stop, WayRow};
 use temper_engine_domain::{StockKind, TakenFile, TakenStock};

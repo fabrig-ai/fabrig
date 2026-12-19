@@ -1,4 +1,4 @@
-//! A report is handed to the domain before kept is answered (domain/forge/reds.md, 5.6).
+//! A report is handed to the domain before kept is answered.
 use super::{fixtures, reds};
 use jig_domain_host as host;
 use skein_lib::Token;

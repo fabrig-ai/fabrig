@@ -1,6 +1,4 @@
-//! Typed settings handoffs within the root's decision
-//! (temper/docs/design/domain/routing.md, 6;
-//! temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+//! Typed settings handoffs within the root's decision.
 use alloc::boxed::Box;
 use application::{Facts, Follows};
 use jig_domain_contract::{Up, settings as application};
@@ -179,9 +177,8 @@ fn follow_way_refusal(
     }
 }
 
-// temper/docs/design/domain/forge/change/gates.md, 3: eligibility joins the forge's rule with the core's people.
-/// Acceptance's approval refusal, judged for one project at the call
-/// (temper/docs/design/domain/agent/ask-temper.md, 2; domain/forge/change/gates.md, 3).
+// Eligibility joins the forge's rule with the core's people.
+/// Acceptance's approval refusal, judged for one project at the call.
 pub(super) fn call_approval_refusal(
     domain: &Domain,
     roster: &application::Roster,
@@ -193,7 +190,7 @@ fn typed_items(domain: &Domain, proposal: Option<u64>, items: &[application::Ite
     settings_routes::typed_items(&domain.forge, &domain.kinds, proposal, items)
 }
 
-/// Settings reads require membership in their requested scope (temper/docs/design/client/forge/served.md).
+/// Settings reads require membership in their requested scope.
 pub(super) fn read(
     domain: &mut Domain,
     env: &Env<Limits>,

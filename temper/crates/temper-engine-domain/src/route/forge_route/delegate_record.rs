@@ -1,7 +1,6 @@
 //! A change takes raised lines from the delegate's durable terminal as it is
-//! saved (temper/docs/design/domain/forge/change/README.md, 2, step 7). Repair
-//! verdicts during a pending step and recovery on release also read that terminal
-//! (temper/docs/design/domain/forge/change/repairs.md, 1).
+//! saved. Repair
+//! verdicts during a pending step and recovery on release also read that terminal.
 use super::{
     Decision, Delivery, Domain, Env, Limits, ProcedureStep, Record, StepEnd, Token,
     change_holds::{is_release, release_reason},
@@ -53,8 +52,7 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     }
 }
 
-/// Save the connector's release in the task release decision, before any activation
-/// (temper/docs/design/domain/root.md, 4.1).
+/// Save the connector's release in the task release decision, before any activation.
 pub(in crate::route) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) -> bool {
     if !is_release(&domain.forge, task) {
         return false;

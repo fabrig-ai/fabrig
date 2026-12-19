@@ -1,5 +1,4 @@
-//! Route ways reads and mark their documents when the inputs change
-//! (temper/docs/design/domain/forge/change/branch-path.md, 1; temper/docs/design/domain/forge/change/written.md, 7).
+//! Route ways reads and mark their documents when the inputs change.
 use super::{Decision, Domain, Env, Limits, page_reads};
 use crate::ways;
 use alloc::boxed::Box;

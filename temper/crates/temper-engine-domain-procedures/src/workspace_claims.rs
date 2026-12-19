@@ -1,5 +1,4 @@
-//! Destinations and chat files fenced by an attempt's workspace (temper/docs/design/domain/forge/writes.md, 2;
-//! temper/docs/design/domain/copies/files.md, 3.4 and 4.1).
+//! Destinations and chat files fenced by an attempt's workspace.
 use alloc::boxed::Box;
 use skein_forge::api::Repository;
 use skein_lib::{List, Map};

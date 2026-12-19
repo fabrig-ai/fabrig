@@ -1,20 +1,20 @@
-//! Shared client settings and forge origins (protocol/services.md, 4.2).
+//! Shared client settings and forge origins.
 use crate::startup::application::Origin;
 use alloc::boxed::Box;
 use jig_protocol_config as config;
 use skein_lib::{List, bytes};
 
-/// The application's clients listener (protocol/configuration/engine.md).
+/// The application's clients listener.
 #[derive(Debug)]
 pub struct Clients {
     /// The socket address used for the listener, Host guard and printed links.
     pub listener: config::Address,
     /// `application.clients.bundle`: the bundle's directory; `None` serves no browser.
     pub bundle: Option<Box<[u8]>>,
-    /// The browser origin and jig public name (protocol/sign-in.md, 2.2).
+    /// The browser origin and jig public name.
     pub public: Option<Origin>,
 }
-/// The forge's browser origin (protocol/openid-provider.md, 1 and 7).
+/// The forge's browser origin.
 #[must_use]
 pub fn forge_origin(git: &[u8], web: Option<&[u8]>, public: Option<&temper_forge_setup::setup::Origin>) -> Box<[u8]> {
     let Some(public) = public else { return bytes::copy_of(web.unwrap_or(git)) };

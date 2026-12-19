@@ -1,4 +1,4 @@
-//! The engine's capture and dispatch (temper/docs/design/cli/README.md, 3 and 4).
+//! The engine's capture and dispatch.
 use crate::{ENGINE, forge, serve};
 use skein_io::kernel::Exit;
 use skein_shell::{Command, Reach, Reached, Table};
@@ -168,7 +168,7 @@ fn run_forge(command: &Command, row: &Row, arguments: &[Box<[u8]>], captured: &C
 }
 
 /// Levels, store and family versions, wire fingerprints, the host tools' contract and
-/// bounds (protocol/binaries.md, 2), each line ending in a newline.
+/// bounds, each line ending in a newline.
 #[must_use]
 pub fn versions() -> String {
     use std::fmt::Write;

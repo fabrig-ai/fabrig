@@ -1,4 +1,4 @@
-//! Capture and check an offered exit against admitted project settings (temper/docs/design/domain/copies/offers.md, 2 and 3.1).
+//! Capture and check an offered exit against admitted project settings.
 use super::{
     WorkSettings,
     resolution::{Selection, StartRecipe, charter_bindings, resolution_current},

@@ -1,4 +1,4 @@
-//! Endpoint capacity at temper's start (protocol/configuration/figures.md, 2).
+//! Endpoint capacity at temper's start.
 use super::fixtures;
 use skein_lib::{Decimal, List};
 fn given(count: u32) -> crate::stock::Given {

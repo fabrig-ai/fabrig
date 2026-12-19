@@ -1,4 +1,4 @@
-//! Goal brief, advisor authority and repair-row translations (domain/agent/tools-goal.md, 1; domain/red-repairs.md, 4.3–4.4).
+//! Goal brief, advisor authority and repair-row translations.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Writer};

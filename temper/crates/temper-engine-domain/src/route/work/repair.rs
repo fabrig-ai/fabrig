@@ -1,4 +1,4 @@
-//! A finding repair starts a work beneath the triager (temper/docs/design/domain/red-repairs.md, 4.3).
+//! A finding repair starts a work beneath the triager.
 use super::{
     Decision, Domain, Env, Limits, Making, Member, Refusal, Requester, Selection, StartRecipe, members, offers, tasks,
 };

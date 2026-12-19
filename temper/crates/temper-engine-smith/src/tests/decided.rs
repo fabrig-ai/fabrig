@@ -1,4 +1,4 @@
-//! The decision tool's bounds and words (temper/docs/design/domain/agent/tools.md).
+//! The decision tool's bounds and words.
 use super::{Problem, decided, engine};
 use temper_engine_domain_forge as forge;
 
@@ -254,7 +254,7 @@ fn the_copy_chats_message_offer_adds_only_decided_with_answers() {
 
 #[test]
 fn the_stock_copy_chat_offers_steering_without_the_full_decided() {
-    // temper/docs/design/protocol/configuration/stock.md, 3: read, message, control and propose.
+    // Read, message, control and propose.
     const CHAT_FAMILIES: u64 = 534;
     let families = jig_domain_core::ToolFamilies::JIG;
     let mut assignment = super::copy_assignment();

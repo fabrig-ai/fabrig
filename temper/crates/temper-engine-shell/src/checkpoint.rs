@@ -1,4 +1,4 @@
-//! Checkpoints over a stopped deployment (temper/docs/design/protocol/checkpoints.md, 2).
+//! Checkpoints over a stopped deployment.
 use crate::{path, prefixed, stopped};
 use jig_protocol_store::{CheckpointName, host::Adoption};
 use std::os::unix::{ffi::OsStrExt, fs::PermissionsExt};

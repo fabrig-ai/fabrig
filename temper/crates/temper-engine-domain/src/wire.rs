@@ -1,5 +1,4 @@
-//! The application's typed asks and answers (temper/docs/design/domain/forge/reds.md, 5.4 and 5.6;
-//! temper/docs/design/domain/worker/checkouts.md, A landed dependency's catch-up).
+//! The application's typed asks and answers.
 use crate::route::forge_route::{checking_run, push_admission};
 use crate::{Domain, reds_for_run};
 use alloc::boxed::Box;

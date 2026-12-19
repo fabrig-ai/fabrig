@@ -14,7 +14,7 @@ pub(crate) use temper_engine_domain_translate::{call_needs_input, is_core_read, 
 
 pub(crate) use temper_engine_domain_settings::startup::{RootConfig, forge_limits};
 
-/// The goal closer's attempts (temper/docs/design/protocol/configuration/engine.md).
+/// The goal closer's attempts.
 pub const LANDING_ATTEMPTS: u8 = 3;
 
 pub(crate) fn environment_forge(env: &Env<Limits>) -> Env<forge::Limits> {

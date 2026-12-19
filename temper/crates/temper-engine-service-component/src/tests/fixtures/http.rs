@@ -243,7 +243,7 @@ impl Peer {
         Reader::new(self.body().expect("a whole reply head"))
     }
     /// The reply's head, once its blank line has arrived: a check reads the head alone, never the body, so a
-    /// pump's turn costs the head's length rather than everything received (`fast-focused.md`, 4.3).
+    /// pump's turn costs the head's length rather than everything received.
     fn head(&self) -> Option<&[u8]> {
         let end = skein_lib::bytes::find(&self.wire.received, b"\r\n\r\n")?;
         self.wire.received.get(..end)

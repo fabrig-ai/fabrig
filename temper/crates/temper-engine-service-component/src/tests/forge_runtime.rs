@@ -1,4 +1,4 @@
-//! Record-driven forge runtimes (temper/docs/design/protocol/forge/engine.md, 2).
+//! Record-driven forge runtimes.
 use super::fixtures;
 use crate::{Service, forge};
 use skein_forge::github::redirect::{Origin, RESULTS};

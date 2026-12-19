@@ -1,4 +1,4 @@
-//! Token state and account lookup (protocol/services.md, 4.2).
+//! Token state and account lookup.
 use crate::settings;
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, Map, Secret, Wall};

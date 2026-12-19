@@ -1,4 +1,4 @@
-//! Shared sign-in members (protocol/services.md, 4.2).
+//! Shared sign-in members.
 use alloc::boxed::Box;
 pub use temper_service_core::startup::url::{loopback, url, visible};
 

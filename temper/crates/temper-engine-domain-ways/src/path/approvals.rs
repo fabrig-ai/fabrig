@@ -1,4 +1,4 @@
-//! One sign-off per role (temper/docs/design/domain/forge/change/branch-path.md, step 5 and An approval's card).
+//! One sign-off per role.
 use super::{
     Card, Inputs, Opens, Role, WORDS,
     cards::{card, number, text},
@@ -27,7 +27,7 @@ pub(super) fn count_words(count: u32) -> Box<[u8]> {
     }
 }
 
-/// A role's sign-off words, shared by the path and rule card (branch-path.md, step 5).
+/// A role's sign-off words, shared by the path and rule card.
 #[must_use]
 pub fn approval_words(role: &Role, count: u32, conditional: bool) -> Box<[u8]> {
     sign_words(role, count, conditional, true)

@@ -1,4 +1,4 @@
-//! Settings admission on resolved charters (temper/docs/design/domain/agent/room.md, 4.1).
+//! Settings admission on resolved charters.
 
 use crate::{HostPart, Refusal};
 use jig_domain_core_vocabulary::{

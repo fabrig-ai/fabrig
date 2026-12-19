@@ -1,4 +1,4 @@
-//! One reader's live copies and their work (temper/docs/design/domain/copies/following.md, 7).
+//! One reader's live copies and their work.
 use super::{documents, forge, tasks};
 use alloc::boxed::Box;
 use core::cmp::Reverse;

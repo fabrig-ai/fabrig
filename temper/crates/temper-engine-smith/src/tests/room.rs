@@ -1,5 +1,4 @@
-//! The domain's table and smith's independent run measure
-//! (temper/docs/design/domain/agent/room.md, 4.4).
+//! The domain's table and smith's independent run measure.
 
 use super::{assignment, copy_assignment, engine, run, tasks};
 use crate::{charter, room::host_part as measure_host_part};

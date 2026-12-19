@@ -1,4 +1,4 @@
-//! Repeated whole-form subtrees, largest first (protocol/documentation.md, 8).
+//! Repeated whole-form subtrees, largest first.
 
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer};

@@ -1,4 +1,4 @@
-//! The stock's source directory and startup room (domain/agent/charter.md, 1).
+//! The stock's source directory and startup room.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_macros,
@@ -607,8 +607,7 @@ fn the_goal_parts_cover_every_choosing_kind_its_policy_wakes() {
             .union(Reasons::QUESTION_ENDED)
             .union(Reasons::QUESTION_OWED);
     }
-    // No agent holds a timer, so the parts need not cover TIMER
-    // (temper/docs/design/draft/waits-and-proofs.md, 6).
+    // No agent holds a timer, so the parts need not cover TIMER.
     let covered = charter.parts.iter().fold(Reasons::EMPTY, |all, part| all.union(part.on));
     assert!(covered.contains(needed), "missing wake kinds: {:?}", Reasons(needed.0 & !covered.0));
 }

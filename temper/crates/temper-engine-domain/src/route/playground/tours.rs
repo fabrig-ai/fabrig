@@ -1,5 +1,4 @@
-//! Keep the running playground's tours, route their reads and publish progress
-//! (temper/docs/design/client/forge/family.md, 7.1).
+//! Keep the running playground's tours, route their reads and publish progress.
 use super::{Decision, Domain, Env, Limits, core, emit};
 use crate::route::{application, kinds, page_reads};
 use core::reads::{Answer, ApplicationFacts, Why};

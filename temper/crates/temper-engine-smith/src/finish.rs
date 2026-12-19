@@ -171,7 +171,7 @@ fn change_result(declared: run::outcome::Change, change: Option<ChangeResource>)
     })
 }
 
-// The result keeps only nonempty, trimmed lines (temper/docs/design/domain/agent/charter.md, 3).
+// The result keeps only nonempty, trimmed lines.
 #[expect(clippy::disallowed_methods, reason = "trim the finish field as Unicode text")]
 fn raised_lines(value: &[u8]) -> Result<Box<[u8]>, Problem> {
     let Ok(value) = core::str::from_utf8(value) else { return Err(Problem::Type(RAISED)) };

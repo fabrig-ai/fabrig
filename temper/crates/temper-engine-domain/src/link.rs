@@ -1,5 +1,5 @@
 //! The root's assignment and answer parts beside the engine's hosts' port
-//! (temper/docs/design/domain/root-translation.md, 2; jig/docs/design/domain/engine/vocabulary.md, 2.7).
+//! (jig/docs/design/domain/engine/vocabulary.md, 2.7).
 use crate::boundary::{Link, Parts, Work};
 use crate::domain::Domain;
 use alloc::boxed::Box;
@@ -33,7 +33,7 @@ pub(crate) struct Worker {
     pub reply_bound: Option<u32>,
 }
 
-/// Application facts wait for the fleet's admission of this channel (domain/forge/warm-jobs.md, 3–4).
+/// Application facts wait for the fleet's admission of this channel.
 #[derive(Hash, Debug)]
 pub(crate) struct WarmHello {
     covers_kind: bool,

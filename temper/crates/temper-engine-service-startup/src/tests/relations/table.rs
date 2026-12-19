@@ -1,4 +1,4 @@
-//! One inventory drives both profile checks and mutations (testing/settings-tests.md, 2).
+//! One inventory drives both profile checks and mutations.
 use super::{Kind, Profile, Relation, Small, derived, limits, value};
 use skein_lib::List;
 type Carrier = (&'static str, &'static [&'static str], fn(&Profile) -> u64);
@@ -84,7 +84,7 @@ fn twice(n: u64) -> u64 {
 pub(super) fn relations() -> List<Relation> {
     use Kind::{CheckedTogether, Floor, Follows, HoldsAll, MayRefuseBatch, SetByTemper};
     let mut rows = List::with_capacity(100);
-    let lifetime = "configuration/limits.md, the forge client's lifetime";
+    let lifetime = "the forge client's lifetime";
     add(
         &mut rows,
         explicit(
@@ -118,7 +118,7 @@ pub(super) fn relations() -> List<Relation> {
             },
         ),
     );
-    let together = "configuration/limits.md, limits checked against each other";
+    let together = "limits checked against each other";
     add(
         &mut rows,
         full_start(row(
@@ -150,7 +150,7 @@ pub(super) fn relations() -> List<Relation> {
         implicit(row(
             "forge write and marker",
             Floor,
-            "configuration/derived.md, 5.2",
+            "a component's derived size",
             "forge_component.body_bytes",
             &["forge.client.op_bytes"],
             |p| u64::from(derived::forge_body(p.own.forge.client.op_bytes).expect("marker room")),
@@ -161,7 +161,7 @@ pub(super) fn relations() -> List<Relation> {
         row(
             "forge component repositories",
             Follows,
-            "configuration/derived.md, 5.2",
+            "a component's derived size",
             "forge_component.repositories",
             &["forge.repositories"],
             |p| u64::from(p.own.forge.repositories),
@@ -184,7 +184,7 @@ pub(super) fn relations() -> List<Relation> {
         row(
             "forge component forges",
             Follows,
-            "protocol/forge/README.md, 6",
+            "the configured-forge table",
             "forge_component.forges",
             &["forge.forges"],
             |p| u64::from(p.own.forge.forges),
@@ -196,7 +196,7 @@ pub(super) fn relations() -> List<Relation> {
         worker(row(
             "worker workspaces",
             Follows,
-            "configuration/derived.md, 5.2",
+            "a component's derived size",
             "checkout.workspaces",
             &["worker.slots"],
             |p| u64::from(p.slots),
@@ -207,13 +207,13 @@ pub(super) fn relations() -> List<Relation> {
         worker(row(
             "worker git operations",
             Follows,
-            "configuration/derived.md, 5.2",
+            "a component's derived size",
             "git_component.operations",
             &["checkout.workspaces"],
             |p| u64::from(p.own.checkout.workspaces),
         )),
     );
-    let carriers = "configuration/derived.md, 5.1";
+    let carriers = "derived carriers";
     let start = rows.len();
     let carriers_table: &[Carrier] = &[
         ("checkout.message_bytes", &["tool_payload"][..], (|p: &Profile| u64::from(payload(p)))),
@@ -277,7 +277,7 @@ pub(super) fn relations() -> List<Relation> {
         entry.small = Small::Carriers;
     }
 
-    let counts = "configuration/derived.md, 5.4";
+    let counts = "derived counts";
     let start = rows.len();
     let counts_table: &[Count] = &[
         ("tasks.tasks", (|p: &Profile| scaled(p, "tasks.tasks", u64::MAX))),
@@ -373,7 +373,7 @@ pub(super) fn relations() -> List<Relation> {
         row(
             "brief read holds task section",
             Floor,
-            "configuration/limits.md, the brief's task section",
+            "the brief's task section",
             "root.brief.read_bytes",
             &["root.brief.budgets.task"],
             |p| u64::from(p.own.root.brief.budgets.task),
@@ -401,7 +401,7 @@ pub(super) fn relations() -> List<Relation> {
         row(
             "forge stop bound",
             Follows,
-            "configuration/derived.md, 5.6",
+            "the derived stop bound",
             "stop_bound_ms",
             &["forge.client.lifetime_ms", "forge.client.clock_margin_ms"],
             |p| {
@@ -423,7 +423,7 @@ pub(super) fn relations() -> List<Relation> {
         row(
             "landing holds may refuse a batch",
             MayRefuseBatch,
-            "domain/landing.md, 12",
+            "landing holds",
             "forge.holds",
             &["forge.landings", "forge.landing_members"],
             |p| {
@@ -438,7 +438,7 @@ pub(super) fn relations() -> List<Relation> {
         row(
             "client resources may refuse a batch",
             MayRefuseBatch,
-            "domain/forge/keeping-up.md, 1",
+            "the forge client's resources",
             "forge.client.resources",
             &["forge.tasks", "forge.resources_per_task"],
             |p| {
@@ -583,7 +583,7 @@ pub(super) fn relations() -> List<Relation> {
         minimum(row(
             "loads reply holds loaded bytes",
             CheckedTogether,
-            "domain/root.md, loads",
+            "root loads",
             "root.loads.reply_bytes",
             &["root.loads.bytes"],
             |p| u64::from(p.own.root.loads.bytes),
@@ -594,7 +594,7 @@ pub(super) fn relations() -> List<Relation> {
         minimum(row(
             "transcript holds resume window",
             CheckedTogether,
-            "configuration/derived.md, 5.1",
+            "derived carriers",
             "hub.transcript_bytes",
             &["core.resume_bytes"],
             |p| derived::transcript(p.jig.core.resume_bytes).expect("resume window"),
@@ -606,7 +606,7 @@ pub(super) fn relations() -> List<Relation> {
             row(
                 "store answer ceiling",
                 HoldsAll,
-                "protocol/store-versions.md, 1; v25 AnswerName",
+                "v25 AnswerName",
                 "store.answer_bytes",
                 &["forge.client.answer_bytes"],
                 |p| u64::from(p.own.forge.client.answer_bytes),
@@ -622,14 +622,9 @@ pub(super) fn relations() -> List<Relation> {
     add(
         &mut rows,
         ceiling(
-            row(
-                "store tier goal ceiling",
-                HoldsAll,
-                "protocol/store-versions.md, 1; v25 TierRow.goals",
-                "store.goals",
-                &["forge.holds"],
-                |p| u64::from(p.own.forge.holds),
-            ),
+            row("store tier goal ceiling", HoldsAll, "v25 TierRow.goals", "store.goals", &["forge.holds"], |p| {
+                u64::from(p.own.forge.holds)
+            }),
             |p| super::item("forge.holds", value(p, "store.goals").checked_add(1).expect("past ceiling")),
         ),
     );
@@ -639,7 +634,7 @@ pub(super) fn relations() -> List<Relation> {
             full_start(row(
                 "worker landing member ceiling",
                 HoldsAll,
-                "configuration/limits.md, landing members; startup::checks::root",
+                "landing members; startup::checks::root",
                 "wire.landing_members",
                 &["forge.landing_members"],
                 |p| u64::from(p.own.forge.landing_members),
@@ -655,18 +650,11 @@ pub(super) fn relations() -> List<Relation> {
     add(
         &mut rows,
         ceiling(
-            row(
-                "store key envelope",
-                HoldsAll,
-                "configuration/limit-settings.md, 3; store keys::largest",
-                "store.key_bytes",
-                &["forge.name_bytes"],
-                |p| {
-                    u64::from(temper_protocol_store::keys::largest(&p.own.forge).expect("key bound"))
-                        .checked_add(1)
-                        .expect("application prefix")
-                },
-            ),
+            row("store key envelope", HoldsAll, "store keys::largest", "store.key_bytes", &["forge.name_bytes"], |p| {
+                u64::from(temper_protocol_store::keys::largest(&p.own.forge).expect("key bound"))
+                    .checked_add(1)
+                    .expect("application prefix")
+            }),
             |p| {
                 super::item(
                     "forge.name_bytes",

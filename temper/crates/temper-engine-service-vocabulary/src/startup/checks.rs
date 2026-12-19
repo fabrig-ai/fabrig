@@ -1,2 +1,2 @@
-//! Shared membership diagnostics (protocol/services.md, 4.2).
+//! Shared membership diagnostics.
 pub use super::shared::membership;

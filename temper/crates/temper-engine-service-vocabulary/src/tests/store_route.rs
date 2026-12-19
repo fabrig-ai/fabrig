@@ -883,7 +883,7 @@ fn window_reply(out: &mut Queue<Up>) -> engine_store::Answer {
     result
 }
 
-/// temper/docs/design/domain/root.md, 7: size cuts retain the turn's fields and length.
+/// Size cuts retain the turn's fields and length.
 #[test]
 fn window_turns_past_store_row_or_page_room_are_carried_cut() {
     let (limits, _, _) = fixtures::store_limits();

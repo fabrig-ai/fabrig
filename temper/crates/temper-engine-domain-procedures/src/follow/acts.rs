@@ -1,4 +1,4 @@
-//! One decision rewires the chain before it cancels (forge/follows.md, 5).
+//! One decision rewires the chain before it cancels.
 use super::{Box, Env, Limits, List, ProcedureStep, check, describe, forge, live, tasks};
 use forge::follows::FollowAct;
 use jig_domain_contract::ops::{Amending, Op};

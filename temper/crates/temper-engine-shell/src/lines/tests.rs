@@ -330,10 +330,7 @@ fn a_full_map_names_its_usage_budget_and_projected_bytes() {
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one table pins every protocol/store-versions.md section 1 cause and CHECK word"
-)]
+#[expect(clippy::too_many_lines, reason = "one table pins every stored cause and CHECK word")]
 fn every_commit_cause_has_bounded_content_free_words_and_a_whole_stop_line() {
     use CommitStop::{Route, Store};
     use jig_protocol_store::{CommitCheck, CommitFailure};
@@ -1581,7 +1578,7 @@ fn failed_prepare_stderr_preserves_fields_and_escapes_every_byte() {
 
 #[test]
 fn failed_run_stderr_keeps_a_bounded_head() {
-    // temper/docs/design/domain/worker/checkouts-prepare.md, 12.4: the bound counts input bytes.
+    // The bound counts input bytes.
     const DETAIL_BYTES: usize = 4096;
     const OVERSIZED_BYTES: usize = 5000;
     let prefix = "temper serve: task 3 run 7 attempt 2 failed Run(Model): ";

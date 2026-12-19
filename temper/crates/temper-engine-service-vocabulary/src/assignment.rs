@@ -1,5 +1,5 @@
 //! Root assignments as the hub's records, with application items beside them.
-//! Text fields are made UTF-8 before fitting (domain/agent/room.md, 2).
+//! Text fields are made UTF-8 before fitting.
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core::tasks;
@@ -14,12 +14,11 @@ mod context;
 pub use context::ContextRoutes;
 
 /// A worker's charter allowance where the engine doesn't know it: smith's
-/// `run_bytes` at its floor (smith/docs/design/protocol/limits-derivation.md, 1.10;
-/// temper/docs/design/domain/agent/tools.md).
+/// `run_bytes` at its floor (smith/docs/design/protocol/limits-derivation.md, 1.10).
 pub const WORKER_CHARTER_BYTES: u64 = 65_536;
 
 /// The bound a charter is fitted to: the hub's, and no more than its
-/// worker takes (temper/docs/design/domain/agent/tools.md).
+/// worker takes.
 #[must_use]
 pub fn charter_bound(hub: u64, agent: Option<u64>) -> u64 {
     hub.min(agent.unwrap_or(WORKER_CHARTER_BYTES))
@@ -185,8 +184,7 @@ pub fn model_given(given: core::engine::host::GivenModel, encoding: &Encoding) -
     host::LinkDown::ModelGiven { run, attempt, call, answer }
 }
 
-/// A job's assignment and its forge workspace as the worker link carries them
-/// (temper/docs/design/domain/worker/jobs.md).
+/// A job's assignment and its forge workspace as the worker link carries them.
 #[must_use]
 pub fn job_down(
     job: host::JobAssignment,
@@ -271,7 +269,7 @@ fn fitted_charter(mut charter: smith_domain_run::Charter, encoding: &Encoding) -
     Ok(encoded)
 }
 
-// temper/docs/design/domain/agent/room.md, 3: only measured refusals carry figures.
+// Only measured refusals carry figures.
 fn unencoded(field: &'static str) -> kit::Unencoded {
     kit::Unencoded { field, reason: None, figure: None, bound: None, ceiling: None }
 }
@@ -778,7 +776,7 @@ mod tests {
 
     #[test]
     fn a_first_goals_fixed_ownership_exceeds_its_room() {
-        // temper/docs/design/draft/archive/tools-by-role.md, 9: first wake joins the first three parts.
+        // First wake joins the first three parts.
         let mut settings = crate::tests::fixtures::engine();
         let mut subagent = crate::tests::fixtures::small_model();
         subagent.number = 2;

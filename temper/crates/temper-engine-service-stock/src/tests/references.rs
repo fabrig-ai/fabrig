@@ -1,10 +1,10 @@
-//! Stock relations and mutations (temper/docs/design/testing/settings-tests.md, 3, 4 and 6).
+//! Stock relations and mutations.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
     clippy::disallowed_macros,
     clippy::print_stderr,
-    reason = "ordinary step tests collect discovered relations and print each mutation with its design citation"
+    reason = "ordinary step tests collect discovered relations and print each mutation"
 )]
 use jig_domain_core::settings::{
     self as s, CatalogueModel, Current, Defaults, Edit, Failure, Fault, Item, Setting, Value,
@@ -14,39 +14,20 @@ use jig_domain_people::TemplateExecutor;
 #[derive(PartialEq, Eq)]
 struct Relation {
     name: &'static str,
-    design: &'static str,
     exception: &'static str,
 }
 impl Relation {
     fn words(&self) -> String {
-        format!("{} ({}; exception: {})", self.name, self.design, self.exception)
+        format!("{} (exception: {})", self.name, self.exception)
     }
 }
-const EXECUTOR: Relation = Relation {
-    name: "template executor",
-    design: "temper/docs/design/testing/settings-tests.md, 3",
-    exception: "a chosen executor names no charter",
-};
-const CHARTER_MODEL: Relation = Relation {
-    name: "charter models",
-    design: "temper/docs/design/testing/settings-tests.md, 3",
-    exception: "rest may follow at least one live named model",
-};
-const PRODUCER: Relation = Relation {
-    name: "producer",
-    design: "temper/docs/design/protocol/configuration/stock.md; protocol/configuration/settings-kinds.md, 1; protocol/configuration/settings.md, 8",
-    exception: "none",
-};
-const TEMPLATE_MODEL: Relation = Relation {
-    name: "template model",
-    design: "temper/docs/design/testing/settings-tests.md, 3 and 4",
-    exception: "a template may name no model",
-};
-const CAPABILITY: Relation = Relation {
-    name: "provider capability",
-    design: "temper/docs/design/testing/settings-tests.md, 4 and 6",
-    exception: "a model nothing names may lack efforts (demo)",
-};
+const EXECUTOR: Relation = Relation { name: "template executor", exception: "a chosen executor names no charter" };
+const CHARTER_MODEL: Relation =
+    Relation { name: "charter models", exception: "rest may follow at least one live named model" };
+const PRODUCER: Relation = Relation { name: "producer", exception: "none" };
+const TEMPLATE_MODEL: Relation = Relation { name: "template model", exception: "a template may name no model" };
+const CAPABILITY: Relation =
+    Relation { name: "provider capability", exception: "a model nothing names may lack efforts (demo)" };
 
 fn fixture() -> (jig_protocol_config::Engine, Defaults) {
     let engine = super::stock::engine(&super::stock::generated());
@@ -222,7 +203,7 @@ fn named_models_have_their_provider_capabilities() {
     eprintln!("capabilities: {} named edges, {} distinct models", references.len(), named_once(&defaults).len());
 }
 
-// Also used to clear competing references, as settings-tests.md, 6 prescribes.
+// Also used to clear competing references.
 fn charter_users(defaults: &Defaults, number: u32) -> Vec<Setting> {
     use jig_domain_authority::Executor;
     let mut users = Vec::new();
@@ -407,7 +388,7 @@ fn malformed_named_capabilities_are_refused_by_the_catalogue() {
     eprintln!("capability mutations: {} refused", named_once(&defaults).len() * 2);
 }
 #[test]
-#[ignore = "provider failures: a discovered model has no efforts (temper/docs/design/draft/failure-worlds.md, 7, P128)"]
+#[ignore = "provider failures: a discovered model has no efforts (P128)"]
 fn a_discovered_model_has_efforts() {
     let (engine, defaults) = fixture();
     let provider = defaults.providers.iter().find(|p| p.provider.name.as_ref() == b"openai").expect("OpenAI preset");

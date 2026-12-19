@@ -1,4 +1,4 @@
-//! Settings inventory context (temper/docs/design/domain/agent/agents.md, 1).
+//! Settings inventory context.
 use crate::{ForgePerson, OfferedModel};
 use alloc::boxed::Box;
 use jig_domain_core::engine::host;

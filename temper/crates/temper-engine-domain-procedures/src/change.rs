@@ -68,8 +68,7 @@ pub fn read_repositories(forge: &forge::Domain, project: u32) -> Box<[Box<[u8]>]
     names.into_boxed()
 }
 
-/// One builder's authority before the change takes its slot and level
-/// (temper/docs/design/domain/forge/change/opened.md, 3).
+/// One builder's authority before the change takes its slot and level.
 /// Intersect the run's grants with the resources the change reads and writes.
 pub fn change_grants(
     connector: u16,
@@ -338,7 +337,7 @@ pub fn change_repository(
     Ok(chosen.ok_or(tasks::Refusal::Unknown)?.clone())
 }
 
-/// Resolve the nearest held goal branch through the requester chain (domain/forge/branches.md, 1).
+/// Resolve the nearest held goal branch through the requester chain.
 fn change_goal_branch(
     forge: &forge::Domain,
     env: &Env<Limits>,
@@ -421,7 +420,7 @@ pub fn change_landing(
     }
 }
 
-/// Resolve the requester's held branch before building any delegate (domain/forge/change/README.md, 1).
+/// Resolve the requester's held branch before building any delegate.
 pub fn refuse_named_branch(repository: &forge::Repository, change: &boundary::ChangeCall) -> Result<(), ChangeRefused> {
     let Some(boundary::ChangeBranch::Named(branch)) = &change.branch else { return Ok(()) };
     let reason = if forge::routing::copy_ref(&repository.prefix, branch).is_some() {
@@ -530,7 +529,7 @@ pub fn chat_change(
     build_change(forge, connector, env, origin, change, repository, base, head, None, spend, budgets)
 }
 
-/// A goal's prepared landing delegate (temper/docs/design/domain/forge/goal-plan.md, 4).
+/// A goal's prepared landing delegate.
 #[expect(clippy::too_many_arguments, reason = "the resolved source and landing accompany the admitted change context")]
 pub fn prepared_change(
     forge: &forge::Domain,
@@ -779,7 +778,7 @@ fn opening_person_gate(forge: &forge::Domain, repository: &forge::Repository, ba
 
 /// The producer's brief: the change's words, then its scope, if the spec's
 /// bound has room for both beside its branches; the words alone otherwise.
-/// domain/agent/agents.md: a review holds only the run's existing reads.
+/// A review holds only the run's existing reads.
 pub fn gate_authority(
     connector: u16,
     read_tools: authority::Tools,
@@ -801,8 +800,7 @@ pub fn gate_authority(
     Some(())
 }
 
-/// One builder's authority before the change takes its slot and level
-/// (temper/docs/design/domain/forge/change/opened.md, 3).
+/// One builder's authority before the change takes its slot and level.
 #[derive(Debug)]
 pub struct ChangeOrigin {
     pub authority: tasks::Authority,

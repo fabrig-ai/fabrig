@@ -1,12 +1,11 @@
-//! Typed host-tool vocabulary (temper/docs/design/domain/routing.md, 2).
+//! Typed host-tool vocabulary.
 use alloc::boxed::Box;
 use jig_domain_core::{Delegate, RunPolicy};
 pub use jig_domain_core_vocabulary::people::{EscalationDecision, ProposalDecision};
 use jig_domain_core_vocabulary::tasks;
 use temper_engine_domain_forge as forge;
 
-/// A decoded value of temper's settings kinds, retained for its request's decision
-/// (temper/docs/design/domain/routing.md, 6).
+/// A decoded value of temper's settings kinds, retained for its request's decision.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct KindValue {
     pub kind: u32,
@@ -19,13 +18,13 @@ pub use temper_engine_domain_room::asking;
 pub use temper_engine_domain_store::{DocumentAction, FindingToolAnswer, FollowToolAnswer, RedToolAnswer};
 
 /// A run of this policy is given no repository: an asking charter's, or one that
-/// names none of inspect, modify and shell (temper/docs/design/domain/agent/charter.md, 2).
+/// names none of inspect, modify and shell.
 #[must_use]
 pub fn no_workspace(policy: &RunPolicy) -> bool {
     asking(policy.tools) || !(policy.inspect || policy.modify || policy.shell)
 }
 
-/// What a `remember` call does to its person's list (domain/agent/ask-temper.md, 4).
+/// What a `remember` call does to its person's list.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum RememberAction {
     Add { text: Box<[u8]> },
@@ -33,7 +32,7 @@ pub enum RememberAction {
     Drop { line: u32 },
 }
 
-/// The form of a `read_ways` call (temper/docs/design/domain/agent/tools-ways.md, 1).
+/// The form of a `read_ways` call.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum WaysRead {
     Ways,
@@ -41,7 +40,7 @@ pub enum WaysRead {
     Take { name: Box<[u8]> },
 }
 
-/// A list named by a `see` continuation (temper/docs/design/domain/agent/see-pages.md, 2).
+/// A list named by a `see` continuation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SeeGroup {
     Live,
@@ -57,13 +56,13 @@ pub struct SeePage {
     pub cursor: jig_domain_core::reads::Cursor,
 }
 
-/// One typed engine tool request from the current worker claim
-/// (domain/root.md, section 3, and domain/routing.md, section 2). Later routes extend this vocabulary.
+/// One typed engine tool request from the current worker claim.
+/// Later routes extend this vocabulary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Tool {
-    /// Ask whether a goal may decide while its person is away (domain/forge/attention.md, 5).
+    /// Ask whether a goal may decide while its person is away.
     Decided(forge::DecidedCall),
-    /// File, triage or read findings in the caller's project (domain/agent/tools.md).
+    /// File, triage or read findings in the caller's project.
     Finding(FindingCall),
     Red(RedCall),
     Follow(FollowCall),
@@ -77,8 +76,7 @@ pub enum Tool {
     ReadModels {
         from: u32,
     },
-    /// Read how work runs, the run's copy judged, or the stock's files a copy lacks
-    /// (temper/docs/design/domain/agent/tools-ways.md, 1).
+    /// Read how work runs, the run's copy judged, or the stock's files a copy lacks.
     ReadWays {
         read: WaysRead,
         from: u32,
@@ -88,18 +86,18 @@ pub enum Tool {
         read: jig_domain_core::SettingsRead,
         from: u32,
     },
-    /// Read by one address line, from a byte offset of its answer (domain/agent/ask-temper.md, 1).
+    /// Read by one address line, from a byte offset of its answer.
     See {
         line: Box<[u8]>,
         from: u32,
         page: Option<SeePage>,
     },
-    /// Write the chat's one document whole, or one section of it (domain/agent/ask-temper.md, 3).
+    /// Write the chat's one document whole, or one section of it.
     Document {
         action: DocumentAction,
         body: Box<[u8]>,
     },
-    /// Keep, change or drop a line about the chat's person (domain/agent/ask-temper.md, 4).
+    /// Keep, change or drop a line about the chat's person.
     Remember {
         action: RememberAction,
     },
@@ -109,7 +107,7 @@ pub enum Tool {
         items: Box<[jig_domain_core::settings::Item]>,
         reason: Box<[u8]>,
         kinds: Box<[KindValue]>,
-        /// Hold this call's part (domain/agent/ask-temper.md, 2).
+        /// Hold this call's part.
         more: bool,
     },
     /// Propose a whole settings file held in an accessible note at this revision.
@@ -205,7 +203,7 @@ pub enum Tool {
     Change {
         changes: Box<[ChangeCall]>,
     },
-    /// Start work by a way or a held recipe (domain/agent/tools-start.md, 2).
+    /// Start work by a way or a held recipe.
     Start {
         batch: Box<[StartCall]>,
     },
@@ -292,7 +290,7 @@ pub enum Tool {
     Unavailable,
 }
 
-/// A task acts only on its own follows (domain/forge/follows.md, 5 and 7).
+/// A task acts only on its own follows.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum FollowCall {
     Act { follow: u32, act: forge::follows::FollowAct },
@@ -300,7 +298,7 @@ pub enum FollowCall {
     Show { follow: u32 },
 }
 
-/// A goal's red acts; the caller's task is always the goal (forge/reds.md, 3).
+/// A goal's red acts; the caller's task is always the goal.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum RedCall {
     Record { key: Box<[u8]>, at: Box<[u8]>, why: Box<[u8]> },
@@ -308,7 +306,7 @@ pub enum RedCall {
     List,
 }
 
-/// Finding acts never take a project or actor from the agent (domain/areas.md, 7).
+/// Finding acts never take a project or actor from the agent.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum FindingCall {
     File {
@@ -375,7 +373,7 @@ pub struct StartCall {
     pub agree: Option<bool>,
 }
 
-/// One change of a `change` call (domain/agent/tools-change.md, 1).
+/// One change of a `change` call.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCall {
     pub words: Box<[u8]>,
@@ -398,7 +396,7 @@ pub struct ChangeCall {
     pub llm_present: bool,
 }
 
-/// A change's LLM choices by role (domain/agent/tools-change.md, 1; domain/forge/change/README.md, 1).
+/// A change's LLM choices by role.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeLlm {
     pub producer: Option<tasks::LlmChoice>,
@@ -435,14 +433,14 @@ impl ChangeCall {
     }
 }
 
-/// A change's landing choice (domain/agent/tools-change.md, 1).
+/// A change's landing choice.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ChangeLanding {
     Goal,
     Branch(Box<[u8]>),
 }
 
-/// A change's branch choice (domain/agent/tools-change.md, 1).
+/// A change's branch choice.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ChangeBranch {
     /// Its requester's held branch: the goal branch it holds in the change's repository.
@@ -451,7 +449,7 @@ pub enum ChangeBranch {
     Named(Box<[u8]>),
 }
 
-/// A change's dependency within a call (domain/agent/tools-change.md, 1).
+/// A change's dependency within a call.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ChangeAfter {
     Task(u64),

@@ -1,4 +1,4 @@
-//! The public browser origin (protocol/sign-in.md, 2.2; protocol/configuration/engine.md).
+//! The public browser origin.
 use alloc::boxed::Box;
 use skein_lib::Writer;
 
@@ -18,7 +18,7 @@ pub struct Origin {
     pub name: Box<[u8]>,
 }
 impl Origin {
-    /// Parse a configured browser origin for the startup (protocol/sign-in.md, 2.2).
+    /// Parse a configured browser origin for the startup.
     #[expect(clippy::disallowed_methods, reason = "the configuration protocol parses URL hosts and ports")]
     #[must_use]
     pub fn parse(input: &[u8]) -> Option<Self> {

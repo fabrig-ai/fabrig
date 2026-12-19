@@ -1,4 +1,4 @@
-//! A delegate offer's goals from the delivered documents (temper/docs/design/domain/copies/goals-file.md, 1).
+//! A delegate offer's goals from the delivered documents.
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::spend::SpendAmount;

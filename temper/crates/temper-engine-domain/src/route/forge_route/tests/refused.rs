@@ -1,4 +1,4 @@
-//! A refused forming waits on its train alone (domain/landing-forming.md, 3).
+//! A refused forming waits on its train alone.
 
 use super::super::{Domain, Env, Limits, forge, landing_route};
 use alloc::boxed::Box;

@@ -1,11 +1,11 @@
-//! The engine's start joins checked startup settings to the component (protocol/services.md, 4.1).
+//! The engine's start joins checked startup settings to the component.
 use crate::startup::{CheckedStart, Problems, checked_start_with, lines};
 use crate::{AccountsRuntime, Service, settings};
 use alloc::boxed::Box;
 use jig_protocol_config::{self as config, Path};
 use skein_lib::List;
 
-/// Check serve's configuration, building only the engine for an upgrade tool (protocol/binaries.md).
+/// Check serve's configuration, building only the engine for an upgrade tool.
 pub fn restoring_with(
     document: &[u8],
     directories: &config::Directories,

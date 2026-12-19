@@ -1,4 +1,4 @@
-//! Display references for the routes measured side by side (temper/docs/design/client/tui/pages/chat.md, 1).
+//! Display references for the routes measured side by side.
 
 use jig_domain_link::{Form, Grant, Scheme};
 use jig_protocol_config::{Endpoint, EndpointAddress, Transport};

@@ -1,4 +1,4 @@
-//! Adoption refusal words (temper/docs/design/domain/forge/adoption.md, 9).
+//! Adoption refusal words.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people;
 

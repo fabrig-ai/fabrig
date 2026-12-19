@@ -1,4 +1,4 @@
-//! A finding's named deferral and jig's answer (temper/docs/design/domain/finding-holdings.md, 6).
+//! A finding's named deferral and jig's answer.
 use super::{Decision, Domain, Env, Holder, HoldingState, Limits, holding_subject};
 use crate::route::{CallKey, route_engine_requests};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Judge a copy's whole tree (temper/docs/design/domain/copies/ways.md, 3).
+//! Judge a copy's whole tree.
 use super::batch::{Judged, draw_rows};
 use super::composition::{Composition, Files};
 use super::{forge, project_ways, ways};

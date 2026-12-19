@@ -1,4 +1,4 @@
-//! View addresses use ASCII spaces (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! View addresses use ASCII spaces.
 use crate::address::{natural, small};
 use crate::{Address as SeeAddress, address as see_address};
 use alloc::boxed::Box;

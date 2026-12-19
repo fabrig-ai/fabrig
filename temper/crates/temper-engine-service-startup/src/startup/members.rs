@@ -1,4 +1,4 @@
-//! Configuration shapes and their members (temper/docs/design/protocol/documentation.md, 8).
+//! Configuration shapes and their members.
 pub use jig_protocol_config::members::{Member, Shape};
 use skein_lib::List;
 use temper_forge_setup::machine;

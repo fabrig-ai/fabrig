@@ -1,5 +1,4 @@
-//! Landing defaults at the root boundary (temper/docs/design/domain/root-translation.md, 1;
-//! temper/docs/design/protocol/configuration/settings.md, 3).
+//! Landing defaults at the root boundary.
 use alloc::boxed::Box;
 use forge::settings;
 use jig_domain_core_vocabulary::authority::{self as authority, Pattern};
@@ -46,7 +45,7 @@ pub struct LandingRule {
     pub pull_request: bool,
 }
 
-/// Landing rules for test worlds' builders alone (domain/root-translation.md, 1).
+/// Landing rules for test worlds' builders alone.
 #[derive(Debug)]
 pub struct LandingRules {
     pub deployment: Box<[LandingRule]>,

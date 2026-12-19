@@ -1,4 +1,4 @@
-//! An engine alone on one process (temper/docs/design/protocol/services.md, 4).
+//! An engine alone on one process.
 use crate::{AccountsRuntime, End, accounts, clients, engine, settings, store};
 use alloc::boxed::Box;
 use jig_protocol_config::{Path, Problems, What};
@@ -17,7 +17,7 @@ pub(crate) const ACCOUNT_APPLICATION: &[u8] = b"temper";
     reason = "the start reaches the component; the process stays owned by the service"
 )]
 pub struct Service {
-    /// The component accessed by the engine start (protocol/services.md, 4.2).
+    /// The component accessed by the engine start.
     pub engine: Option<engine::Engine>,
     pub(crate) process: temper_service_core::process::Process,
     // Keep the generational handles even after claim: a failed restore must
@@ -89,7 +89,7 @@ impl Service {
         let forges = crate::forge::prepare(&settings, forges)?;
         Self::prepared(settings, seeds, accounts, forges, io_limits, None, None)
     }
-    /// Construct the component from checked startup facts (protocol/services.md, 4.2).
+    /// Construct the component from checked startup facts.
     pub fn prepared(
         settings: settings::Engine,
         seeds: &settings::Seeds,
@@ -150,8 +150,8 @@ impl Service {
     pub fn build_name(&mut self, name: &'static str) {
         self.engine.as_mut().expect("store build name has an engine").build_name(name);
     }
-    /// Test seam: replace this service's owner sets before `adopt_store`
-    /// (protocol/floor.md, 3). Production keeps the binary's sets.
+    /// Test seam: replace this service's owner sets before `adopt_store`.
+    /// Production keeps the binary's sets.
     pub fn owner_sets(&mut self, sets: jig_protocol_store::OwnerSets) {
         self.engine.as_mut().expect("engine owner sets").owner_sets(sets);
     }
@@ -191,7 +191,7 @@ impl Service {
     pub fn checkpoint_outcome(&self) -> Option<&crate::checkpoint::Outcome> {
         self.engine.as_ref()?.checkpoint_outcome()
     }
-    /// Push hosts awaiting this send's resolution (domain/forge/being-told.md, 3).
+    /// Push hosts awaiting this send's resolution.
     #[must_use]
     #[expect(clippy::type_complexity, reason = "resolution pairs an exchange token with its host and port")]
     pub fn unresolved_pushes(&self) -> Box<[(Token, Box<[u8]>, u16)]> {
@@ -287,7 +287,7 @@ impl Service {
         }
     }
 
-    /// Adopt a held listener before the first down pass (protocol/setup/box.md, 1).
+    /// Adopt a held listener before the first down pass.
     /// A Listen for its address claims it; refusal leaves the descriptor with the caller.
     pub fn adopt_listener(&mut self, fd: Fd, addr: core::net::SocketAddr) -> Result<(), Fd> {
         if self.held_listeners.room() == 0 {
@@ -375,7 +375,7 @@ impl Service {
         }
     }
 }
-/// Core settings with the application's private tools (domain/agent/ask-temper.md, 4).
+/// Core settings with the application's private tools.
 pub(crate) fn core_config(config: &jig_protocol_config::Engine, seeds: &settings::Seeds) -> jig_domain_core::Config {
     let mut core = temper_engine_service_startup::startup::core(config, seeds.deployment, seeds.seed);
     let mut tools = List::with_capacity(1);
@@ -420,7 +420,7 @@ pub fn iterate(service: &mut Service, now: Time, wall: Wall) {
 }
 pub use temper_service_core::{STAGES, Stage};
 
-/// Run one stage with the pass's times (protocol/service-process.md, 1.1).
+/// Run one stage with the pass's times.
 pub fn iterate_stage(service: &mut Service, stage: Stage, now: Time, wall: Wall) {
     match stage {
         Stage::Io => {

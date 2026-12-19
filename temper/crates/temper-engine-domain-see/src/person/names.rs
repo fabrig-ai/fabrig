@@ -1,4 +1,4 @@
-//! Display identities accompanying a person's answer (domain/agent/ask-temper.md, 1).
+//! Display identities accompanying a person's answer.
 use super::documents;
 use crate::{SeeName, SeeNames};
 use alloc::boxed::Box;

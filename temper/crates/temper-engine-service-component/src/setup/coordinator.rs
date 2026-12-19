@@ -1,4 +1,4 @@
-//! The routing's side of the setup coordinator (temper/docs/design/protocol/forge/engine.md, 6): it reads the facts
+//! The routing's side of the setup coordinator: it reads the facts
 //! off the engine before each step and does each request the coordinator answers.
 use super::lifecycle::{self, Purpose};
 use crate::engine::Engine;

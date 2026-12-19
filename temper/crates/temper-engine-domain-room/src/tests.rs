@@ -1,4 +1,4 @@
-//! Both maximal wakes and the charter's boundaries (temper/docs/design/domain/agent/room.md, 4.2–4.3).
+//! Both maximal wakes and the charter's boundaries.
 use super::{Cost, HostPart, Measure, WAKES, Wake, WakeRoom, check_configured};
 use jig_domain_core_vocabulary::{
     Charter, CharterPart, Model, Speed, settings::charters::CharterLater, tasks::Reasons,

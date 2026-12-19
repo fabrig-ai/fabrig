@@ -1,4 +1,4 @@
-//! The host tools' contract and its fingerprint (protocol/wires.md, 3.1 and 7).
+//! The host tools' contract and its fingerprint.
 
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits};

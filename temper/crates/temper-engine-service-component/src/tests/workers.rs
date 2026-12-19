@@ -977,7 +977,7 @@ fn refusal_notes_resume_after_the_operator_sink_drains() {
     assert_eq!((task, attempt), (run.task, run.attempt));
 }
 
-/// temper/docs/design/domain/worker/jobs.md: jobs receive the run path's repository records.
+/// Jobs receive the run path's repository records.
 #[test]
 fn a_jobs_forge_workspace_becomes_worker_items() {
     let mut repository = fixtures::repository(7, b"acme", b"shop");
@@ -1067,7 +1067,7 @@ fn a_prepare_jobs_items_allow_only_its_ordered_prefix_branches() {
     assert!(item.save.is_none());
 }
 
-/// temper/docs/design/domain/worker/jobs.md: a job without repositories has no items part.
+/// A job without repositories has no items part.
 #[test]
 fn a_job_without_a_forge_workspace_sends_no_part() {
     let mut service = fixtures::started();
@@ -1119,7 +1119,7 @@ fn diagnostic_answer(
     })
 }
 
-/// temper/docs/design/domain/worker/hosted-runs.md, 1.3: a failed answer reaches the operator once.
+/// A failed answer reaches the operator once.
 #[test]
 fn failed_answer_detail_reaches_operator_once() {
     for full in [false, true] {
@@ -1136,7 +1136,7 @@ fn failed_answer_detail_reaches_operator_once() {
     }
 }
 
-/// temper/docs/design/domain/worker/hosted-runs.md, 1.3: refusal evidence survives pressure, once.
+/// Refusal evidence survives pressure, once.
 #[test]
 fn refused_answer_reason_reaches_operator_once() {
     for reason in [
@@ -1471,7 +1471,7 @@ fn worker_opening_ends_are_suppressed_by_name_and_reason_until_hello() {
     }
 }
 
-/// temper/docs/design/protocol/cluster.md, 3: every unsent record has one operator note.
+/// Every unsent record has one operator note.
 #[test]
 fn each_unsent_record_reaches_the_operator_once() {
     use jig_protocol_engine_workers::{Bound, Unsent, host::Output};

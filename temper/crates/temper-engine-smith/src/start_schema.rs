@@ -1,4 +1,4 @@
-//! The declared and whole form of `start` (domain/agent/tools-start.md, 2 and 6).
+//! The declared and whole form of `start`.
 use crate::calls::{Offer, Spec, WorkTools};
 use alloc::boxed::Box;
 use skein_lib::bytes;

@@ -1,4 +1,4 @@
-//! Reserve and retire a visible task's file piece load (temper/docs/design/domain/copies/files.md, 5.1).
+//! Reserve and retire a visible task's file piece load.
 use super::{Decision, Delivery, Domain, Env, Limits, emit};
 use crate::Record;
 use crate::boundary::{Read, delivery_output};

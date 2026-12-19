@@ -1,4 +1,4 @@
-//! Procedure parameters and delegate result vocabulary (temper/docs/design/domain/forge/change/README.md, 1).
+//! Procedure parameters and delegate result vocabulary.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
 use temper_engine_domain_forge as forge;

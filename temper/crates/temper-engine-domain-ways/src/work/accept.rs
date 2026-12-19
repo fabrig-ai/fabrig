@@ -1,4 +1,4 @@
-//! Select a kept offer and prepare its start inputs (temper/docs/design/domain/copies/offers.md, 3).
+//! Select a kept offer and prepare its start inputs.
 use super::StartWork;
 use crate::{Resolved, WorkValues};
 use alloc::boxed::Box;

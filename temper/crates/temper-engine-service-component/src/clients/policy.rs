@@ -1,5 +1,4 @@
-//! The page policy for the clients' listener and static playground
-//! (temper/docs/design/client/web/serving.md, 1; temper/docs/design/playground.md, 7).
+//! The page policy for the clients' listener and static playground.
 use alloc::boxed::Box;
 use skein_lib::Writer;
 

@@ -1,4 +1,4 @@
-//! Google's sign-ins on the clients' listener (protocol/sign-in.md, 4 and 6).
+//! Google's sign-ins on the clients' listener.
 pub(super) mod limits;
 mod pages;
 use super::{Clients, fetch};

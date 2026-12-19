@@ -1,4 +1,4 @@
-//! Per-client and transport bounds (protocol/sign-in.md, 6).
+//! Per-client and transport bounds.
 use crate::limits::SignIn;
 use skein_lib::Duration;
 pub(in crate::clients) fn client(limits: SignIn) -> skein_oauth::ClientLimits {

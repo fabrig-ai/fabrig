@@ -1,4 +1,4 @@
-//! Decode, print and page `read_ways` (temper/docs/design/domain/agent/tools-ways.md, 3–6).
+//! Decode, print and page `read_ways`.
 use crate::{Problem, json::Value, see};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Overflow, Writer, bytes};

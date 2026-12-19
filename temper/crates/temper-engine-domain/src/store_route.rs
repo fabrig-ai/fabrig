@@ -1,4 +1,4 @@
-//! Route bounded store pages and correlate their answers (temper/docs/design/domain/root.md, 7).
+//! Route bounded store pages and correlate their answers.
 use crate::archive::{Waiting, goal_failed, goal_loaded, note_failed, settings_note_loaded, waiting};
 use crate::boundary::{Request, Work};
 use crate::domain::{Domain, close, seal_header};

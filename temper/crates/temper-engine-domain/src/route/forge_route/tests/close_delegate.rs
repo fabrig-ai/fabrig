@@ -1,4 +1,4 @@
-//! A close offer survives procedure admission (temper/docs/design/domain/forge/change/repairs-releases.md, 1).
+//! A close offer survives procedure admission.
 use super::super::{Work, forge, forge_change as change, tasks};
 use super::{SHA1, SHA256, change_start_fixture, restore_forge, task_change_row, turn_project};
 use alloc::boxed::Box;

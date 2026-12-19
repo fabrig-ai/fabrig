@@ -1,4 +1,4 @@
-//! A person's Forgejo OAuth exchange (temper/docs/design/domain/forge/adoption-person.md, 4).
+//! A person's Forgejo OAuth exchange.
 mod browser;
 pub(super) use browser::claims;
 mod returning;

@@ -1,4 +1,4 @@
-//! Draw one of the copy's judged ways (temper/docs/design/domain/copies/ways.md, 4).
+//! Draw one of the copy's judged ways.
 use super::CopyWays;
 use crate::way_pages::{forge, way_now};
 use alloc::boxed::Box;

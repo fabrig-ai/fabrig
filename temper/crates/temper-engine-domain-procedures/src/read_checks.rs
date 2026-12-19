@@ -120,8 +120,7 @@ pub fn local(reason: &'static str, error: Error) -> Refusal {
     ("forge-route", reason, Box::new(CallAnswer::ForgeRead(Box::new(Err(error)))))
 }
 
-/// Only a change's current landing repair sees the receipt's candidate checks
-/// (temper/docs/design/domain/forge/change/repairs.md, A landing's repair).
+/// Only a change's current landing repair sees the receipt's candidate checks.
 fn landing_failure(
     forge: &forge::Domain,
     task: u64,
@@ -133,8 +132,7 @@ fn landing_failure(
     forge.landing_failure_at(parent, task, repository, commit)
 }
 
-/// Overlay landing and job evidence on checks whose commit pin is already validated
-/// (temper/docs/design/domain/after-landing.md, 9).
+/// Overlay landing and job evidence on checks whose commit pin is already validated.
 #[expect(clippy::too_many_arguments, reason = "the validated read and the requesting task name the evidence")]
 pub fn overlay(
     forge: &forge::Domain,

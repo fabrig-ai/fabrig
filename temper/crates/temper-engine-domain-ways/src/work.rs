@@ -1,4 +1,4 @@
-//! Work routing vocabulary (temper/docs/design/domain/ways/values.md, 1, and temper/docs/design/domain/ways/README.md, 6).
+//! Work routing vocabulary.
 use super::{Unresolved, WorkDeadline, WorkValues};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{people, tasks::TemplateBudget};
@@ -23,7 +23,7 @@ pub enum Refusal {
     Core(people::Refusal),
 }
 
-/// A start's own values (temper/docs/design/domain/ways/README.md, 2, and temper/docs/design/domain/ways/values.md, 1).
+/// A start's own values.
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub struct StartWork {
     pub project: u32,

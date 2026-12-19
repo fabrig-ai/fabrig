@@ -1,4 +1,4 @@
-//! Formatting the standing role's words notice (domain/forge/follows.md, 4).
+//! Formatting the standing role's words notice.
 use temper_engine_domain_procedures::follow::end_words;
 
 #[test]

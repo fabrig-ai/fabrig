@@ -120,7 +120,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                 | Event::MakingStopped { .. }
                 | Event::MakingAdopt { .. }) => engine.events.push(root::Event::Forge(Box::new(event))),
                 // skein's forge/connection.md, section 2: no returned-hint request; never offer it again.
-                // protocol/forge/engine.md: these views are not kept; restart publishes connections and skein's forge/connection-calls.md, 1.4's baseline.
+                // These views are not kept; restart publishes connections and skein's forge/connection-calls.md, 1.4's baseline.
                 Event::AppRecorded { .. }
                 | Event::Hint { .. }
                 | Event::Connection { .. }
@@ -392,7 +392,7 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
             }
         }
         root::Delivery::Assigned { channel, assignment } => {
-            // Take the restored deployment id, as the forge binds it at restore (domain/root-restart.md, 1.1).
+            // Take the restored deployment id, as the forge binds it at restore.
             engine.workers.encoding.deployment = engine.domain.deployment().id;
             engine.workers.assignment(engine.env.now, channel, *assignment, &engine.values, &mut engine.worker_inputs);
         }
@@ -628,7 +628,7 @@ fn render_host(
     }
 }
 
-/// A job uses the same repository translation as an agent (temper/docs/design/domain/worker/jobs.md).
+/// A job uses the same repository translation as an agent.
 pub(crate) fn job_assignment(
     engine: &Engine,
     channel: skein_lib::Token,
@@ -646,7 +646,7 @@ pub(crate) fn job_assignment(
     )
 }
 
-/// Build the channel event and note from the same words (protocol/cluster.md, 3).
+/// Build the channel event and note from the same words.
 pub(crate) fn refuse(
     engine: &mut Engine,
     channel: skein_lib::Token,

@@ -1,4 +1,4 @@
-//! Stock endings (protocol/sign-in.md, 4.3). Every substituted byte is escaped.
+//! Stock endings. Every substituted byte is escaped.
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use skein_lib::{Decimal, Writer};

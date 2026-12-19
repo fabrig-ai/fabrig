@@ -1,4 +1,4 @@
-//! The service and host’s playground laying handoff (temper/docs/design/protocol/setup/playground-laying.md, 5.2).
+//! The service and host’s playground laying handoff.
 use alloc::boxed::Box;
 use jig_protocol_config::{Path, Segment};
 use skein_lib::{Decimal, Wall, Writer};

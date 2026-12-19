@@ -1,4 +1,4 @@
-//! The playground's standing-role settings (temper/docs/design/protocol/setup/playground-laying.md, 3.3).
+//! The playground's standing-role settings.
 use alloc::boxed::Box;
 use temper_engine_domain_boundary::KindValue;
 use temper_engine_domain_forge as forge;

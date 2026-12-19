@@ -1,4 +1,4 @@
-//! The root's live takes (temper/docs/design/protocol/configuration/limit-settings.md, 5.2).
+//! The root's live takes.
 use super::{admission, fixtures, item};
 use jig_domain_core::settings::Override;
 use skein_lib::Queue;

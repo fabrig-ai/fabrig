@@ -1,4 +1,4 @@
-//! Cohort enrollment belongs to a release, not to being due (domain/landing-turn.md, 2).
+//! Cohort enrollment belongs to a release, not to being due.
 use super::super::{Domain, Limits, Work, forge, forge_change as change};
 use super::due_ready::{members, ready_changes, wake};
 use alloc::boxed::Box;

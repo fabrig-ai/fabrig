@@ -1,4 +1,4 @@
-//! Chat file visibility and work belonging to an assigned copy turn (domain/copies/files.md, 3.4 and 4.1).
+//! Chat file visibility and work belonging to an assigned copy turn.
 use super::{Attempt, Claims};
 use jig_domain_contract::ops::{Active, Party, Phase, RunContext, Was};
 use jig_domain_core::reads;

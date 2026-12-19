@@ -1,4 +1,4 @@
-//! Worker answers and assignments at the engine's typed boundary (temper/docs/design/domain/root-translation.md, 2).
+//! Worker answers and assignments at the engine's typed boundary.
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core::engine::host as port;
@@ -73,7 +73,7 @@ impl AnswerPart {
     }
 }
 
-/// Volatile operator queues (temper/docs/design/domain/worker/hosted-runs.md, 1.3).
+/// Volatile operator queues.
 #[derive(Hash, Debug)]
 pub struct RunDiagnostics {
     /// Accepted failed answers awaiting the operator sink.
@@ -158,7 +158,7 @@ pub fn decode_answer(
         parts,
     }
 }
-// A run that cannot judge supplies no verdict (temper/docs/design/domain/forge/change/gates.md, 1).
+// A run that cannot judge supplies no verdict.
 fn fail_review(
     forge: &forge::Domain,
     requester: Option<tasks::Party>,
@@ -186,8 +186,7 @@ pub fn settled_resource(heads: &[(forge::Name, skein_forge::api::Commit, bool)])
     Some(u64::from(name.repository))
 }
 
-/// Temper's connector parts beside the link's prepared assignment
-/// (temper/docs/design/domain/root-translation.md, 2.1).
+/// Temper's connector parts beside the link's prepared assignment.
 #[derive(Hash, Debug)]
 pub struct AssignmentParts {
     pub requester: tasks::Party,

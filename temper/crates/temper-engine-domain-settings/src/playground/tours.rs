@@ -1,4 +1,4 @@
-//! The tour ledger and its owned reads (temper/docs/design/client/forge/family.md, 7.1).
+//! The tour ledger and its owned reads.
 mod progress;
 mod reading;
 

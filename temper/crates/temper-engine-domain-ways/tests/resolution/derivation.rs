@@ -1,4 +1,4 @@
-//! A recorded way's path (temper/docs/design/domain/forge/change/branch-path.md, 2.1).
+//! A recorded way's path.
 use super::*;
 use temper_engine_domain_forge_change::Way as LandingWay;
 use temper_engine_domain_forge_vocabulary::{
@@ -521,7 +521,6 @@ fn starts_that_are_not_gatherings_have_no_repeated_stops() {
     }
 }
 
-// temper/docs/design/draft/ways-gallery.md, 2.6.
 const ONE_LANDING_MILESTONE: &str = r#"format = 1
 headline = "One big landing: goals gather on the milestone's branch"
 start = "milestone"

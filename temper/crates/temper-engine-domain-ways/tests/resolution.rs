@@ -1,4 +1,4 @@
-//! Work recipe resolution (temper/docs/design/domain/ways/values.md, 1, and temper/docs/design/domain/ways/README.md, 4–6).
+//! Work recipe resolution.
 #![cfg(test)]
 #![expect(
     clippy::disallowed_methods,

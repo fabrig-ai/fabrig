@@ -1,5 +1,4 @@
-//! `read_docs`: temper's documentation, answered at decode
-//! (protocol/documentation.md, section 5).
+//! `read_docs`: temper's documentation, answered at decode.
 
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List};

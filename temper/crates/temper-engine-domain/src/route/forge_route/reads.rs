@@ -1,4 +1,4 @@
-//! Forge read admission and refusals (temper/docs/design/domain/agent/agents.md).
+//! Forge read admission and refusals.
 //! Authority findings reach both the tool result and volatile operator facts.
 use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, List, ReplyTo, Token, Work, forge};
 use alloc::boxed::Box;
@@ -39,7 +39,7 @@ pub(crate) fn read_call(
 }
 
 impl Domain {
-    /// Admit and correlate a fresh forge read (domain/forge/keeping-up.md, 3).
+    /// Admit and correlate a fresh forge read.
     pub(crate) fn read_forge_call(
         domain: &mut Domain,
         limits: &Limits,
@@ -116,7 +116,7 @@ pub(in crate::route) fn refused(
     super::super::diagnostics::read(domain, key, layer, reason, error, findings);
 }
 
-/// Busy reads wait in the host's bounded backoff (temper/docs/design/domain/forge/keeping-up.md, 3).
+/// Busy reads wait in the host's bounded backoff.
 pub(super) fn read_answer(domain: &mut Domain, owner: Token, result: Result<Answer, Error>) {
     let Some((to, key, repository, checks)) = domain.forge_reading.remove(&owner) else { return };
     let mut result = result;

@@ -1,5 +1,4 @@
-//! The address table and its reference (temper/docs/design/domain/agent/ask-temper.md, 1;
-//! temper/docs/design/protocol/documentation.md, 8).
+//! The address table and its reference.
 
 use skein_lib::{Overflow, Writer};
 
@@ -324,7 +323,7 @@ pub(super) fn following(form: &str) -> &'static [u8] {
     unreachable!("each answer names a row of the address table")
 }
 
-/// The reference page `see`, whole (protocol/documentation.md, 8).
+/// The reference page `see`, whole.
 pub fn see_reference(out: &mut Writer) -> Result<(), Overflow> {
     out.put(b"# Ask temper's addresses\n\nKind: reference\n\nRead temper with see, by address, in your project. Each answer ends with what to read next. When a part shows more: TOKEN, read see more TOKEN for the next part.\n")?;
     for group in GROUPS {

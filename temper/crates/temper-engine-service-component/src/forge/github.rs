@@ -1,4 +1,4 @@
-//! GitHub names resolved on demand while serving (protocol/forge/README.md, 2.6).
+//! GitHub names resolved on demand while serving.
 use crate::{engine::Engine, forges};
 use alloc::boxed::Box;
 use skein_forge::github::redirect::Origin;

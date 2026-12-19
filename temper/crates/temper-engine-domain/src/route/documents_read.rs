@@ -1,6 +1,4 @@
-//! Task visibility for documents, copy changes and handed files
-//! (temper/docs/design/domain/documents/README.md, 8; temper/docs/design/domain/copies/changes.md, 6;
-//! temper/docs/design/domain/copies/files.md, 5.1).
+//! Task visibility for documents, copy changes and handed files.
 use super::ways::copy_ways;
 use super::{Decision, Domain, Env, Limits, Work, emit, forge, people};
 use crate::{CopyChangesQuery, CopySince, Delivery, DocumentsRead, ForgeReadAnswer, TaskDetails};

@@ -1,5 +1,5 @@
 //! A focused engine/worker channel world, with a scripted worker root asking its real hub.
-//! The worker's check-start behaviour is not involved (domain/forge/reds.md, 5.4).
+//! The worker's check-start behaviour is not involved.
 use super::{fixtures, reds};
 use jig_domain_host as hub;
 use jig_protocol_engine_workers as engine;

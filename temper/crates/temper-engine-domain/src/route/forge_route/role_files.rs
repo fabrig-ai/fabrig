@@ -1,4 +1,4 @@
-//! Reconcile a project's standing roles against its home (temper/docs/design/domain/forge/role-files.md, 2–10).
+//! Reconcile a project's standing roles against its home.
 use super::{Decision, Domain, Limits, forge, project_roster};
 use crate::boundary::Work;
 use alloc::boxed::Box;
@@ -41,7 +41,7 @@ impl Domain {
     }
 }
 
-/// A party cannot move an entry of the revision (role-files.md, 8).
+/// A party cannot move an entry of the revision.
 pub(in crate::route) fn party_refusal(
     domain: &mut Domain,
     env: &Env<Limits>,

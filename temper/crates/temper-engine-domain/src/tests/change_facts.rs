@@ -1,5 +1,4 @@
-//! Changes rows join live ancestry or bounded ended loads, without storing provenance
-//! (client/forge/records.md, Where each row came from).
+//! Changes rows join live ancestry or bounded ended loads, without storing provenance.
 use super::{projection_settled::live_task, resume_fixture as fixture};
 use crate::{
     Decision, Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Record, Request, StoreInput, StoreRequest,

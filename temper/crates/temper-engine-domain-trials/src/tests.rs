@@ -1,4 +1,4 @@
-//! The child's transitions (temper/docs/design/domain/trial.md, 3.2).
+//! The child's transitions.
 use super::*;
 use skein_lib::Time;
 

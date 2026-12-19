@@ -1,4 +1,4 @@
-//! Words a copy chat hears from its work (temper/docs/design/domain/copies/following.md, 2 and 3).
+//! Words a copy chat hears from its work.
 use crate::RedCall;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;

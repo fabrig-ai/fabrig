@@ -1,4 +1,4 @@
-//! Translate task-owned forge holdings without routing reports (domain/forge/branches.md, 1, and domain/forge/branches-closer.md, 1).
+//! Translate task-owned forge holdings without routing reports.
 use alloc::boxed::Box;
 use forge::routing::{branch_what, hub_name, include_repository, tree_branch, write_holding};
 use jig_domain_core_vocabulary::tasks;
@@ -196,8 +196,7 @@ impl Holdings<'_> {
         Ok(holdings.into_boxed())
     }
 
-    /// A landing into a held branch belongs to its holder's requester subtree
-    /// (temper/docs/design/domain/forge/branches.md, 1).
+    /// A landing into a held branch belongs to its holder's requester subtree.
     fn check_landing_holder(
         &self,
         repository: &forge::Repository,

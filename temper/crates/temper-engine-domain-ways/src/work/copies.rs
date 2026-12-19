@@ -1,4 +1,4 @@
-//! The copy admission refusal text (temper/docs/design/domain/copies/README.md, 5).
+//! The copy admission refusal text.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List};
 use temper_engine_domain_forge_vocabulary::routing::append;

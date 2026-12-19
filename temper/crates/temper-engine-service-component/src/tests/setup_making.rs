@@ -1,4 +1,4 @@
-//! Kept repository rows meet the setup host (temper/docs/design/protocol/setup/owned-repositories.md, 2).
+//! Kept repository rows meet the setup host.
 use super::*;
 
 const FORGE: u16 = 1;

@@ -1,5 +1,4 @@
-//! Render forge resource hold accounts (temper/docs/design/domain/forge/branches.md, 1,
-//! and temper/docs/design/domain/forge/change/drift.md, 1).
+//! Render forge resource hold accounts.
 use alloc::boxed::Box;
 use forge::hold_words::drift_change;
 use forge::routing::{append, decimal};

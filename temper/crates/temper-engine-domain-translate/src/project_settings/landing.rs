@@ -1,4 +1,4 @@
-//! Cross-domain landing judgements (temper/docs/design/domain/landing-settings.md, 1.1, 1.4 and 1.5).
+//! Cross-domain landing judgements.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List};
 

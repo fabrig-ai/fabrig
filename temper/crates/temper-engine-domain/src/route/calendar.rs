@@ -1,4 +1,4 @@
-//! The calendar says when; the core's policy supplies the budget (domain/routing.md, 7).
+//! The calendar says when; the core's policy supplies the budget.
 use crate::{Domain, Limits, boundary::Work};
 use jig_domain_core::engine::application;
 use skein_lib::{Env, Queue};

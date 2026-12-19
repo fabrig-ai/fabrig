@@ -1,4 +1,4 @@
-//! Answering kept host-tool contracts (protocol/wires.md, 7).
+//! Answering kept host-tool contracts.
 
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -7,7 +7,7 @@ use temper_engine_domain as engine;
 
 use crate::{Decoded, Problem, answers::Text};
 
-#[expect(clippy::disallowed_macros, reason = "protocol/wires.md, 7 embeds every kept contract for versioned answering")]
+#[expect(clippy::disallowed_macros, reason = "embeds every kept contract for versioned answering")]
 pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v1.txt"),
     include_str!("../contract/host-tools-v2.txt"),

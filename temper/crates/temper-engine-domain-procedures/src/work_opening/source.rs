@@ -1,5 +1,4 @@
-//! A direct start's source is read-only and belongs to a landing adoption
-//! (temper/docs/design/domain/forge/change/opened.md, 2 and 3.1).
+//! A direct start's source is read-only and belongs to a landing adoption.
 use super::{Env, Inputs, Limits, Refusal, StartWork as Start, forge, words};
 use crate::change::OpenedInput;
 use alloc::boxed::Box;

@@ -1,3 +1,3 @@
-//! Shared sign-in members and URL checks (protocol/services.md, 4.2).
+//! Shared sign-in members and URL checks.
 mod shared;
 pub use shared::*;

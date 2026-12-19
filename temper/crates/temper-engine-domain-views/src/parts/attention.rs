@@ -1,4 +1,4 @@
-//! Join the row's attention from memory (temper/docs/design/client/forge/parts.md, 4).
+//! Join the row's attention from memory.
 use super::{List, Map, Memory, Set, TaskFacts, TaskLine, Wall, d, encode, forge, tasks};
 use alloc::boxed::Box;
 use encode::ChangeFact;

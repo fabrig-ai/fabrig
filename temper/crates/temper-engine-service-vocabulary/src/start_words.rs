@@ -1,5 +1,4 @@
-//! The start's wait and settings lines in words (temper/docs/design/protocol/service-process.md, 1.2;
-//! temper/docs/design/protocol/configuration/stock.md, 2; jig/docs/design/domain/engine/settings-store.md, 1).
+//! The start's wait and settings lines in words (jig/docs/design/domain/engine/settings-store.md, 1).
 use alloc::boxed::Box;
 use jig_domain_core::{
     settings::{Brought, Lacking, Left, LeftBy, Setting},

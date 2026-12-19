@@ -1,4 +1,4 @@
-//! Engine command boundaries read only the engine's file (configuration/file.md, 6).
+//! Engine command boundaries read only the engine's file.
 use std::{
     fs,
     os::unix::{ffi::OsStrExt, fs::PermissionsExt},

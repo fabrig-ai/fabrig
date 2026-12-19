@@ -1,4 +1,4 @@
-//! Draw the gallery over the project (temper/docs/design/protocol/way-gallery.md, 2).
+//! Draw the gallery over the project.
 use super::{Preview, forge, way_row, ways};
 use alloc::boxed::Box;
 use skein_lib::List;

@@ -1,4 +1,4 @@
-//! Deployment-started tier run tasks (temper/docs/design/domain/after-landing-runs.md, 2, temper/docs/design/domain/after-landing-storage.md, 1).
+//! Deployment-started tier run tasks.
 use super::{AFTER_LANDING_CODE, Box, Domain, Env, Limits, Work, entry_numbers, forge, tasks};
 use jig_domain_contract::procedures;
 use skein_forge::api::{Commit, Repository};

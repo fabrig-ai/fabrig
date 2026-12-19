@@ -1,4 +1,4 @@
-//! Temper-owned loads of durable rows outside the working set (temper/docs/design/domain/root.md, 7).
+//! Temper-owned loads of durable rows outside the working set.
 
 use crate::boundary::{Read, Request, Work};
 use crate::domain::Domain;

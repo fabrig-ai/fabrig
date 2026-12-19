@@ -1,4 +1,4 @@
-//! Named limits round trips (temper/docs/design/protocol/configuration/figures.md, 9).
+//! Named limits round trips.
 #![cfg(test)]
 use skein_lib::Duration;
 use temper_engine_service_vocabulary::limits;
@@ -11,7 +11,7 @@ fn temper_limits_by_name_round_trip_both_stocks() {
     assert_eq!(stock.forge.landings_pending, 64);
     assert_eq!(small.forge.changes_landed_default, 256);
     assert_eq!(stock.forge.changes_landed_default, 256);
-    // Stock bounds and units: temper/docs/design/domain/copies/files.md, 6.
+    // Stock bounds and units.
     for (name, unit, line, stock_value, small_value) in [
         (
             "forge.chat_file_bytes",

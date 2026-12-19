@@ -1,5 +1,5 @@
 //! Project release answers cross the journal barrier
-//! (jig/docs/design/domain/people/acts.md, 2; temper/docs/design/domain/forge/adoption-connection.md, 1).
+//! (jig/docs/design/domain/people/acts.md, 2).
 use super::*;
 use jig_domain_contract::{Ask, Connector, Up, lifecycle, requests};
 use temper_engine_domain_forge as forge;

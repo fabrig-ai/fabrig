@@ -1,4 +1,4 @@
-//! Goal reds at a run's check start and host calls (domain/forge/reds.md, 3 and 5.1).
+//! Goal reds at a run's check start and host calls.
 
 #![expect(clippy::match_like_matches_macro, reason = "the subset uses explicit test patterns rather than matches")]
 #![expect(clippy::disallowed_methods, reason = "test assertions inspect emitted writes and host answers")]

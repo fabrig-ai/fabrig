@@ -1,4 +1,4 @@
-//! Volatile progress through the landing log (temper/docs/design/domain/after-landing.md, 9).
+//! Volatile progress through the landing log.
 use skein_forge::api::{self, Read, Repository};
 use temper_engine_domain_forge::test_results::{Answer, Evidence, Results};
 

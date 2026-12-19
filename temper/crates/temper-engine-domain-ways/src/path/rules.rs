@@ -1,4 +1,4 @@
-//! Coverage and gate order (temper/docs/design/domain/forge/change/gates.md, 1 and 3 and temper/docs/design/domain/forge/change/branch-path.md).
+//! Coverage and gate order.
 use super::{Inputs, Opens, scopes::Coverage, way::Landing};
 use alloc::boxed::Box;
 use skein_lib::List;

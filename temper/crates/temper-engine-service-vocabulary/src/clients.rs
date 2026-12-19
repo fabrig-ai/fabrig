@@ -1,3 +1,3 @@
-//! Shared client translations (protocol/services.md, 4.2).
+//! Shared client translations.
 pub mod translation;
 pub use translation::moved_bytes;

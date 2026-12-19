@@ -1,4 +1,4 @@
-//! Chosen and restored places cross the routing's port and file effects (protocol/setup/place.md, 2–6).
+//! Chosen and restored places cross the routing's port and file effects.
 use super::*;
 use crate::PlaceIo;
 use jig_client_protocol_wire::Record as _;

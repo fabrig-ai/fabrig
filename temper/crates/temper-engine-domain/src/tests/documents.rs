@@ -1,5 +1,4 @@
-//! Charter documents bind before gathering and retain their titles through completion
-//! (temper/docs/design/protocol/configuration/settings.md, 6).
+//! Charter documents bind before gathering and retain their titles through completion.
 
 use super::resume_fixture;
 use crate::boundary::Work;
@@ -862,7 +861,7 @@ fn an_unavailable_gathered_document_goes_into_the_prepared_run_as_missing() {
     }
 }
 
-// Own-scope application documents (temper/docs/design/domain/forge/attention.md, 1).
+// Own-scope application documents.
 fn dismissal_root() -> (Domain, Env<Limits>) {
     use jig_domain_people as people;
     let mut config = resume_fixture::config_with_project_room(1, 2);

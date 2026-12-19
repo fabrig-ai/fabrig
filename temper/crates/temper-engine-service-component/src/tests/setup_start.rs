@@ -1,4 +1,4 @@
-//! Handover reads happen at startup or started, not a new owned ask (protocol/setup/owned.md, 5).
+//! Handover reads happen at startup or started, not a new owned ask.
 use super::*;
 
 fn service_with_group(fake: bool) -> crate::Service {

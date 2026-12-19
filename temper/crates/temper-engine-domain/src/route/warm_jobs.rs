@@ -1,4 +1,4 @@
-//! The forge's one-job procedure and task identity fences (temper/docs/design/domain/forge/warm-jobs.md, 3–6).
+//! The forge's one-job procedure and task identity fences.
 use super::{Domain, Env, Limits, Work, forge, tasks};
 use crate::{ForgeWorkspace, ProcedureStep, StepEnd};
 use alloc::boxed::Box;

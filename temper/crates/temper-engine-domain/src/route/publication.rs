@@ -1,4 +1,4 @@
-//! Route the forge's keyed standalone Save (temper/docs/design/domain/forge/change/written.md, 4).
+//! Route the forge's keyed standalone Save.
 use super::{Decision, Delivery, Domain, Env, Limits, Work, forge, forge_route, people, tasks, work};
 use crate::wire::{Answer as WorkerAnswer, Asking};
 use alloc::boxed::Box;

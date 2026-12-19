@@ -1,4 +1,4 @@
-//! Routing `see` reads through the root (temper/docs/design/domain/agent/ask-temper.md, 1).
+//! Routing `see` reads through the root.
 use super::{Decision, Delivery, Domain, Env, Limits, ReplyTo, Work, emit};
 use crate::{CallAnswer, CallKey, SeePage};
 use alloc::boxed::Box;

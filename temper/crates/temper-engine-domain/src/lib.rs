@@ -76,7 +76,7 @@ pub use temper_engine_domain_see::{
 pub use temper_engine_domain_settings::startup::{Refused, refused};
 pub use translate::{Config, LANDING_ATTEMPTS, LandingRules, forge_declaration, landing_stock};
 
-/// Startup's secret-free decision (protocol/credentials.md, 2.2).
+/// Startup's secret-free decision.
 /// Runs are volatile; every surviving carried row is no longer in use.
 #[must_use]
 pub fn carried_at_start(number: u64) -> Request {
@@ -84,7 +84,7 @@ pub fn carried_at_start(number: u64) -> Request {
     Request::EraseCarried { number }
 }
 
-/// The forge's deployment subject for worker bases (temper/docs/design/domain/forge/warm-jobs.md, 7).
+/// The forge's deployment subject for worker bases.
 pub const BASES_SUBJECT: u64 = 1 << 55;
 
 pub use temper_engine_domain_ways as ways;
@@ -92,5 +92,5 @@ pub use temper_engine_domain_ways as ways;
 /// The standing follow procedure and its owner-word refusals.
 pub use route::forge_route::{ChangeBuildRefused, ChangeOrigin, FOLLOW_CODE, RunRed, prepared_change, reds_for_run};
 pub use temper_engine_domain_forge::FollowRefusal;
-/// A train's way of combining its member (domain/landing.md, 13.1).
+/// A train's way of combining its member.
 pub use temper_engine_domain_forge_landing::Combine;

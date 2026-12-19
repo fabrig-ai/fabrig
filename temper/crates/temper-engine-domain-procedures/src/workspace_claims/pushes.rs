@@ -1,4 +1,4 @@
-//! Apply a fenced attempt's workspace writes at the forge boundary (domain/forge/writes.md, 2).
+//! Apply a fenced attempt's workspace writes at the forge boundary.
 use skein_forge::api::Commit;
 use skein_lib::{Env, Queue, Wall};
 use temper_engine_domain_boundary::wire::Answer;

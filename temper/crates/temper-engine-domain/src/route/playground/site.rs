@@ -1,4 +1,4 @@
-//! Read the facts for a playground's laying site (temper/docs/design/protocol/setup/playground-laying.md, 5.2).
+//! Read the facts for a playground's laying site.
 use super::{Domain, Env, Limits};
 use jig_domain_core::engine::application::{Facts, Read};
 use temper_engine_domain_boundary::Site;

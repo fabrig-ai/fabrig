@@ -1,4 +1,4 @@
-//! Limit settings resolve within a stock store (configuration/limit-settings.md, 3).
+//! Limit settings resolve within a stock store.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_types,

@@ -82,7 +82,7 @@ fn moved_directories_and_the_binary_share_short_words() {
 }
 #[test]
 fn a_binary_word_past_the_answer_bound_gives_way_to_temper() {
-    // client/forge/records.md: 49216 answer bytes; widest directory prefix is 49200.
+    // 49216 answer bytes; widest directory prefix is 49200.
     const BOUND: usize = 49216;
     const WIDEST_PREFIX: usize = 49200;
     const PATH_BYTES: usize = 4096;
@@ -102,7 +102,7 @@ fn a_binary_word_past_the_answer_bound_gives_way_to_temper() {
 #[test]
 fn the_widest_directories_fit_the_wire() {
     use temper_client_protocol_wire::{self as wire, v1 as w};
-    // protocol/configuration/directories.md: each directory holds at most 4096 bytes.
+    // Each directory holds at most 4096 bytes.
     const PATH_BYTES: usize = 4096;
     // Three quoted apostrophe paths: 3 * (4 * 4096 + 2), 39 name bytes, three spaces, and temper.
     const WORD_BYTES: usize = 49206;

@@ -1,4 +1,4 @@
-//! Route row-part loads and deliveries (temper/docs/design/client/forge/parts.md, 4).
+//! Route row-part loads and deliveries.
 use super::{Decision, Delivery, Domain, Env, Limits, Work, core, emit};
 use crate::{Key, Record, boundary::Read, loads};
 use alloc::boxed::Box;
@@ -67,7 +67,7 @@ pub(super) fn card_path(
     view::card_path(&domain.forge, chat, &source)
 }
 
-// Read only the recorded text for the row's recipe (temper/docs/design/domain/ways/doing.md, 4).
+// Read only the recorded text for the row's recipe.
 fn recipe_words(domain: &mut Domain, env: &Env<Limits>, ask: &core::PartsAsk) -> Map<u64, Box<[u8]>> {
     let mut words = Map::with_capacity(ask.rows.len());
     if !asks_part(&ask.kinds, wire::CHANGE_PART) {

@@ -1,10 +1,10 @@
-//! Address grammar in the chat's project (temper/docs/design/domain/agent/ask-temper.md, 1).
+//! Address grammar in the chat's project.
 use alloc::boxed::Box;
 use jig_domain_core::settings::Setting;
 use skein_lib::{List, Writer};
 use temper_engine_domain_translate::SeeGroup;
 
-/// One address, as its line parses in the chat's project (domain/agent/ask-temper.md, 1).
+/// One address, as its line parses in the chat's project.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Address {
     Ways,

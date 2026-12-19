@@ -1,4 +1,4 @@
-//! Accounts retained on change holds and releases (temper/docs/design/domain/forge/change/repairs.md, 1).
+//! Accounts retained on change holds and releases.
 use crate::{delegates, hold_words};
 use alloc::boxed::Box;
 use forge::routing::append;
@@ -224,7 +224,7 @@ pub fn start_refused(
     }
 }
 
-/// A change keeps its roles' charters and choices (temper/docs/design/domain/forge/change/gates.md, 3).
+/// A change keeps its roles' charters and choices.
 #[must_use]
 pub fn changed_charter(
     forge: &forge::Domain,

@@ -1,4 +1,4 @@
-//! Gather the core and forge facts before deriving any words (temper/docs/design/domain/forge/change/branch-path.md).
+//! Gather the core and forge facts before deriving any words.
 
 use super::*;
 use crate::tests::resume_fixture;

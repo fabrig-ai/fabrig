@@ -1,5 +1,5 @@
-//! Machine and client settings, read strictly (temper/docs/design/protocol/configuration/engine.md).
-//! A box's sign-in is exclusive (temper/docs/design/protocol/openid-provider.md, 9).
+//! Machine and client settings, read strictly.
+//! A box's sign-in is exclusive.
 pub mod push;
 mod read;
 pub mod sign_in;
@@ -25,7 +25,7 @@ pub struct Members {
     /// Position kept for the worker's reader; an engine alone refuses the member.
     pub environment: Option<u32>,
 }
-/// The optional webhook listener (protocol/configuration/engine.md).
+/// The optional webhook listener.
 #[derive(Debug)]
 pub struct Webhooks {
     pub listener: config::Address,
@@ -310,7 +310,7 @@ pub fn parse_with_limits(
         overrides: overrides.into_boxed(),
     })
 }
-/// The startup files named by the application (temper/docs/design/protocol/configuration/engine.md).
+/// The startup files named by the application.
 #[must_use]
 pub fn files(members: &Members) -> Box<[config::File]> {
     named_files(members.sign_in.as_ref(), members.push.as_ref(), &members.limits)

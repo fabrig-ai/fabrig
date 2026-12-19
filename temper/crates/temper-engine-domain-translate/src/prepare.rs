@@ -1,5 +1,4 @@
-//! The landing's prepare job spec and result translation (temper/docs/design/domain/worker/jobs.md, 2;
-//! temper/docs/design/protocol/tooling.md, 4).
+//! The landing's prepare job spec and result translation.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
 use skein_forge::api;
@@ -137,7 +136,7 @@ fn member_messages(
     }
 }
 
-/// One direct member uses the train's combination and messages (forge/change/direct.md, 3).
+/// One direct member uses the train's combination and messages.
 #[must_use]
 pub fn land_request(
     forge: &forge::Domain,

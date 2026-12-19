@@ -1,4 +1,4 @@
-//! The provider clients joined to Forgejo (protocol/openid-provider.md, 7).
+//! The provider clients joined to Forgejo.
 use super::super::read;
 use super::ForgeSignIn;
 use crate::startup::{Problems, What};

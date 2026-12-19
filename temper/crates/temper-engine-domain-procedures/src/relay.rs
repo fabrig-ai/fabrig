@@ -295,7 +295,7 @@ pub fn live_producer(row: &tasks::RunContext, delegate: Option<&(u64, change::De
     }
 }
 
-/// questions.md, 1: a live repair or resolution keeps its opening and refreshes its context.
+/// A live repair or resolution keeps its opening and refreshes its context.
 fn amended_context_words(
     task: u64,
     change: &tasks::RunContext,

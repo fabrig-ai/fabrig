@@ -1,4 +1,4 @@
-//! Route copy watch invalidations from the forge and Jig (domain/copies/following.md, 7).
+//! Route copy watch invalidations from the forge and Jig.
 use super::{Domain, forge, forge_route, store, tasks};
 use temper_engine_domain_translate::copy_news;
 

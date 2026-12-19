@@ -112,7 +112,7 @@ pub fn project(
     Some((provider, view))
 }
 
-/// Move live changes that follow their goal, independently of its issue projection (domain/forge/queues.md).
+/// Move live changes that follow their goal, independently of its issue projection.
 pub fn goal_priorities(forge: &forge::Domain, work: &mut Queue<Work>, feed: &ProjectionFeed) {
     if forge.changes().next().is_none() {
         return;

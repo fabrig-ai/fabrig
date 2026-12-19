@@ -1,6 +1,6 @@
-//! Journal termination (temper/docs/design/domain/root.md, section 4).
+//! Journal termination.
 
-/// What stopped the root's journal (domain/root.md, section 4).
+/// What stopped the root's journal.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum JournalStop {
     /// The store's answer to `commit`, outside the commits sent and durable.

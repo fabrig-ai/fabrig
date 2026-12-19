@@ -1,4 +1,4 @@
-//! Shipped profiles as relations, not individual figures (testing/settings-tests.md, 2 and 6).
+//! Shipped profiles as relations, not individual figures.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_types,

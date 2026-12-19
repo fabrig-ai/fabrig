@@ -1,4 +1,4 @@
-//! Finding assignments and jig's receipts (temper/docs/design/domain/finding-holdings.md, 2–6).
+//! Finding assignments and jig's receipts.
 use super::{Decision, Domain, Env, Holder, Limits, forge, forge_route};
 use alloc::boxed::Box;
 use forge::findings::{Finding, FindingHolding, FindingState, HoldingState, holding_line, holding_subject};

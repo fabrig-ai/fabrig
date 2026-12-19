@@ -264,7 +264,7 @@ pub(crate) fn authority(value: &Value) -> Result<tasks::Authority, Problem> {
         budget: tasks::Budget { spend: budget.required(b"spend")?.number(b"spend")?, deadline },
         notes: tasks::Scopes(notes),
         note_resources,
-        // A delegate names no models: the core gives it its creator's (domain/authority.md, 3).
+        // A delegate names no models: the core gives it its creator's.
         models: tasks::Models::NONE,
     })
 }

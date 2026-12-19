@@ -476,10 +476,10 @@ fn in_goal(numbers: &Numbers, seed: &Seed, goal: &SeedPiece, change: &mut forge:
     change.change.gates = Box::new([]);
 }
 
-/// A handed change keeps its offer ref and commit as "Land this" starts one
-/// (temper/docs/design/domain/forge/change/opened.md, 3.1). Its `source` stays
+/// A handed change keeps its offer ref and commit as "Land this" starts one.
+/// Its `source` stays
 /// empty: that names a goal's prepared landing alone, whose writes go to its
-/// source (temper/docs/design/domain/forge/goal-plan.md, 4), and the copy's refs
+/// source, and the copy's refs
 /// are its chat's.
 fn handed(change: &mut forge::ChangeRow, branch: Box<[u8]>, head: Commit) {
     change.opened_source = Some(forge::ChangeSource { branch, at: Some(head), finish: None });

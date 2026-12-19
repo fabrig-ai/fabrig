@@ -1,4 +1,4 @@
-//! The administration record's directory and file modes (temper/docs/design/protocol/credentials.md, 5).
+//! The administration record's directory and file modes.
 #![expect(
     clippy::wildcard_enum_match_arm,
     clippy::match_like_matches_macro,

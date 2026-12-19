@@ -1,4 +1,4 @@
-//! Client history records (temper/docs/design/domain/landing-history.md, 2 and 5.1).
+//! Client history records.
 use super::{maps, w};
 use alloc::boxed::Box;
 use skein_codec::Reason;
@@ -20,7 +20,7 @@ pub(crate) fn history_cursor_to_record(value: &d::Cursor) -> [u8; 17] {
 }
 
 /// The client history has no .temper/ leave tag. Name the repair without
-/// claiming a gate was involved (domain/forge/temper-dir.md, 6 and 8).
+/// claiming a gate was involved.
 pub(crate) fn history_departure_to_record(value: &d::Departure) -> w::HistoryDeparture {
     match value {
         d::Departure::Landing(leave) => match landing_leave(*leave) {

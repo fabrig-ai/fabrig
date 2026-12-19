@@ -1,4 +1,4 @@
-//! The class shared by a repair, its escalation and the holder's read (temper/docs/design/domain/red-repairs.md, 4.1).
+//! The class shared by a repair, its escalation and the holder's read.
 use super::{Domain, Env, FindingRefusal, Limits, append, forge};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Wall, bytes};

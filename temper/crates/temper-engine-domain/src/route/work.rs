@@ -1,5 +1,5 @@
-//! Start and move work at the project's repository revision (temper/docs/design/domain/ways/README.md, 2, 4 and 9).
-//! A pushed diff can land before its work starts (temper/docs/design/domain/forge/change/opened.md, 3).
+//! Start and move work at the project's repository revision.
+//! A pushed diff can land before its work starts.
 pub(super) mod following;
 pub(super) mod members;
 pub(super) mod offers;
@@ -250,7 +250,7 @@ fn chat_flags(
     Some(named)
 }
 
-/// The same preview `me` serves, taken as this start's model flags (domain/copies/README.md, 6).
+/// The same preview `me` serves, taken as this start's model flags.
 fn chat_default(
     catalogue: &[jig_domain_core::Model],
     project: Option<&documents::FrameProjectRole>,

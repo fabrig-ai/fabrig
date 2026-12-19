@@ -1,4 +1,4 @@
-//! Progress from the bound chat's offer, work and goals (temper/docs/design/client/forge/family.md, 7.1).
+//! Progress from the bound chat's offer, work and goals.
 use super::reading::read_work;
 use super::{Accepted, Armed, Instance, Ledger, Question, Red, forge, running};
 use alloc::boxed::Box;

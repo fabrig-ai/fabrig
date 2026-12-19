@@ -1,4 +1,4 @@
-//! Resume a chat's multi-act accept (temper/docs/design/domain/copies/offers.md, 3.3–3.4).
+//! Resume a chat's multi-act accept.
 mod preliminary;
 use super::{Admission, Decision, Domain, Env, Limits, forge, forge_route, people, refused, tasks, work};
 use alloc::boxed::Box;

@@ -21,12 +21,12 @@ use temper_engine_domain_procedures::worker_link::RunDiagnostics;
 use temper_engine_domain_reporting::briefs::planning::BriefConnector;
 use temper_engine_domain_views::copy_changes::{KEPT_WALKS, Walked};
 
-/// Why a start stopped before decisions opened (temper/docs/design/domain/root-restart.md, 1.1).
+/// Why a start stopped before decisions opened.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum StartStop {
     /// jig's start refused a fit at this phase (jig/docs/design/domain/engine/restart.md).
     Core { phase: Option<jig_domain_core::start::Phase>, failure: Failure },
-    /// A restored charter does not fit (temper/docs/design/domain/agent/room.md, 4.1).
+    /// A restored charter does not fit.
     Room(crate::room::Refusal),
     /// A startup page could not be read.
     Load(loads::RestoreFailure),
@@ -205,7 +205,7 @@ pub struct Domain {
     /// Loads of durable rows outside the working set: a run's preparation
     /// (transcript, dependencies, inputs) and historical queries.
     pub(crate) archive_reads: Slab<Option<Read>>,
-    /// Ended tasks wait for archive and load room, in the core's read-flight bound (domain/root.md, 7).
+    /// Ended tasks wait for archive and load room, in the core's read-flight bound.
     /// Read loads' answers that waited for journal room (jig's `domain/root.md`, 3).
     pub(crate) store_answers: Queue<Event>,
     pub(crate) host_calls: temper_engine_domain_reporting::calls::Calls,
@@ -220,11 +220,11 @@ pub struct Domain {
 }
 
 impl Domain {
-    /// Supply the shell's start fact before the first input (domain/landing-settings.md, 1.3).
+    /// Supply the shell's start fact before the first input.
     pub fn hold_landings(&mut self, held: bool) {
         self.forge.hold_landings(held);
     }
-    /// Whether this child's contract pushes for its change (testing/engine-checks.md, 2.2).
+    /// Whether this child's contract pushes for its change.
     #[must_use]
     pub fn inspection_pushing_child(&self, child: u64) -> bool {
         temper_engine_domain_procedures::delegates::change_pushing_child(
@@ -288,7 +288,7 @@ impl Domain {
         self.start_stop.clone()
     }
 
-    /// Transcript and turn bytes at the root's decision boundary (domain/root.md, 4.1).
+    /// Transcript and turn bytes at the root's decision boundary.
     /// The root adds its live charge to the engine's last status, which includes
     /// the allowance for preparations awaiting store answers.
     #[must_use]
@@ -336,7 +336,7 @@ impl Domain {
     }
 
     /// The task project's readable repositories, as its inventory names them;
-    /// empty for a task with no project (temper/docs/design/domain/agent/agents.md, 1, and temper/docs/design/domain/agent/ask-temper.md, 2).
+    /// empty for a task with no project.
     #[must_use]
     pub fn repository_identities(&self, task: u64, attempt: u64) -> Box<[crate::RepositoryIdentity]> {
         let Some(run) = self.claimed_run(task, attempt) else { return Box::new([]) };
@@ -354,8 +354,8 @@ impl Domain {
         self.catalogue.clone()
     }
 
-    /// The reply bound of the agent running `key`'s attempt
-    /// (temper/docs/design/domain/routing.md, 2): the one its worker's hello
+    /// The reply bound of the agent running `key`'s attempt:
+    /// the one its worker's hello
     /// names, else the local agent's; `None` where neither names one.
     #[must_use]
     pub fn reply_bound(&self, key: CallKey) -> Option<u32> {
@@ -552,22 +552,22 @@ impl Domain {
         self.settings_head
     }
 
-    /// The deployment's current welcome (protocol/configuration/settings-kinds.md, 1).
+    /// The deployment's current welcome.
     #[must_use]
     pub fn welcome(&self) -> bool {
         self.forge.welcome()
     }
-    /// The playground row as the service reads it (temper/docs/design/protocol/setup/playground.md).
+    /// The playground row as the service reads it.
     #[must_use]
     pub fn playground(&self) -> Option<&forge::Playground> {
         self.forge.playground()
     }
-    /// The playground invalidation carried on Forges (client/forge/family.md, 7.1).
+    /// The playground invalidation carried on Forges.
     #[must_use]
     pub const fn playground_revision(&self) -> u32 {
         self.tours.kept.revision()
     }
-    /// The composition's typed playground settings (protocol/setup/playground.md, 2).
+    /// The composition's typed playground settings.
     #[must_use]
     pub fn playground_config(&self) -> Option<&forge::PlaygroundConfig> {
         self.forge.playground_config()
@@ -602,13 +602,13 @@ impl Domain {
         self.forge.installation(forge, installation)
     }
 
-    /// This start upgrades a store from before branch write records (domain/forge/writes.md, 7).
+    /// This start upgrades a store from before branch write records.
     pub fn convert_branch_writes_at_link(&mut self) {
         assert!(self.start_wall.is_none(), "branch write conversion set before restart");
         self.convert_branch_writes = true;
     }
 
-    /// Restore as at a start, ending at the opening (domain/root-restart.md, 1.1).
+    /// Restore as at a start, ending at the opening.
     pub fn rehearse(&mut self) {
         assert!(self.start_wall.is_none(), "rehearsal set before restart");
         self.rehearsal = Some(Box::new(crate::rehearsal::Rehearsal::new(self.limits.tasks.charters)));
@@ -824,19 +824,19 @@ impl Domain {
         }
     }
     /// Why the journal stopped, when the root stopped it or refused an answer;
-    /// a failed commit is the store's own stop (domain/root.md, section 4).
+    /// a failed commit is the store's own stop.
     #[must_use]
     pub const fn journal_stop(&self) -> Option<crate::JournalStop> {
         self.journal_stop
     }
 
-    /// Sent commits still awaiting the store's cumulative answer (domain/root.md, section 4).
+    /// Sent commits still awaiting the store's cumulative answer.
     #[must_use]
     pub fn commits_in_flight(&self) -> u64 {
         self.sent_commit.checked_sub(self.durable_commit).expect("store answers only sent commits")
     }
 
-    /// The oldest sent commit awaiting durability (domain/root.md, section 4).
+    /// The oldest sent commit awaiting durability.
     #[must_use]
     pub fn oldest_commit_in_flight(&self) -> Option<u64> {
         if self.commits_in_flight() == 0 {
@@ -846,7 +846,7 @@ impl Domain {
         }
     }
 
-    /// Admitted work held at the root's watermark (domain/root.md, section 4).
+    /// Admitted work held at the root's watermark.
     #[must_use]
     pub fn backlog(&self) -> u64 {
         backlog(self)
@@ -875,7 +875,7 @@ impl Domain {
         &self.settings_unnamed
     }
 
-    /// Decisions open and the journal is not stopped (temper/docs/design/domain/root-restart.md, 1.1).
+    /// Decisions open and the journal is not stopped.
     #[must_use]
     pub fn ready(&self) -> bool {
         self.opened && self.start_stop().is_none() && !self.journal.stopped()
@@ -1017,20 +1017,20 @@ impl Domain {
     }
 
     /// Take the oldest accepted failed answer's operator evidence, once.
-    /// Both socket and in-process worker answers pass through this queue (temper/docs/design/domain/worker/hosted-runs.md, 1.3).
+    /// Both socket and in-process worker answers pass through this queue.
     pub fn pop_run_diagnostic(&mut self) -> Option<crate::RunDiagnostic> {
         self.changed();
         self.run_diagnostics.failed.pop()
     }
 
     /// Take the oldest accepted refusal's operator evidence, once.
-    /// Both socket and in-process worker answers pass through this queue (temper/docs/design/domain/worker/hosted-runs.md, 1.3).
+    /// Both socket and in-process worker answers pass through this queue.
     pub fn pop_run_refusal(&mut self) -> Option<crate::RunRefusalDiagnostic> {
         self.changed();
         self.run_diagnostics.refused.pop()
     }
 
-    /// Take an accepted job's operator evidence once (temper/docs/design/domain/worker/jobs.md).
+    /// Take an accepted job's operator evidence once.
     pub fn pop_job_diagnostic(&mut self) -> Option<crate::JobDiagnostic> {
         self.changed();
         self.run_diagnostics.jobs.pop()
@@ -1093,8 +1093,8 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
     domain.scratch = out;
 }
 
-/// New engine work waits at both the queue watermark and the transcript budget
-/// (domain/root.md, 4.1). Neither fence holds back finishing timers.
+/// New engine work waits at both the queue watermark and the transcript budget.
+/// Neither fence holds back finishing timers.
 pub(crate) fn timer_admit(domain: &Domain, limits: &Limits) -> Admit {
     if admits(domain, limits) && domain.held_bytes() < limits.transcript_memory { Admit::All } else { Admit::Finishing }
 }

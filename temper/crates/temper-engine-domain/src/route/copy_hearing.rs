@@ -1,5 +1,4 @@
-//! News and quiet holdings from a copy's work (temper/docs/design/domain/copies/following.md, 3;
-//! temper/docs/design/domain/copies/holdings.md, 2–5).
+//! News and quiet holdings from a copy's work.
 use super::{Domain, Env, Limits, Up, forge, forge_up};
 use crate::RedCall;
 use alloc::boxed::Box;

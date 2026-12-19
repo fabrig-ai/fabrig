@@ -1,4 +1,4 @@
-//! Stateless application parts between the root and its channel (protocol/channel.md, 7).
+//! Stateless application parts between the root and its channel.
 use crate::{generated::worker_wire, settings};
 use alloc::boxed::Box;
 use skein_codec::Reason;
@@ -376,8 +376,7 @@ fn documents_item(
     })
 }
 
-/// Read an entire Bases record and identify only its adopted Git remotes
-/// (temper/docs/design/domain/forge/warm-jobs.md, 4).
+/// Read an entire Bases record and identify only its adopted Git remotes.
 #[must_use]
 pub fn warm_bases(
     bytes: &[u8],

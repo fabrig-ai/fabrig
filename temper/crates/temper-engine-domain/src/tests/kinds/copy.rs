@@ -671,7 +671,7 @@ fn copy_changes_walks_again_after_the_copy_head_moves() {
 
 #[test]
 fn copy_changes_drops_the_walk_used_longest_ago() {
-    const KEPT: u8 = 16; // The bound in domain/copies/changes.md, 5.
+    const KEPT: u8 = 16;
     const FIRST: u8 = 20;
     const SECOND: u8 = FIRST + 1;
     const EXTRA: u8 = FIRST + KEPT;

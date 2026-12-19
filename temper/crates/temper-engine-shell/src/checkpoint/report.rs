@@ -1,4 +1,4 @@
-//! Lines from store and child terminals (protocol/checkpoints.md, 2.1–2.3).
+//! Lines from store and child terminals.
 use jig_protocol_store::{CheckpointRefusal, Generations, OpenRefusal};
 use skein_io::kernel::Exit;
 use temper_engine_service::checkpoint::Outcome;

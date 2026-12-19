@@ -1,4 +1,4 @@
-//! A change task takes its recorded policy from its recipe (temper/docs/design/protocol/way-reader.md, 1.1).
+//! A change task takes its recorded policy from its recipe.
 use super::models;
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -208,7 +208,7 @@ pub(crate) fn charter_files(set: Option<&ProjectCharters>) -> &[ProjectCharter] 
     }
 }
 
-/// Compare the words as a project file binds them (temper/docs/design/domain/ways/README.md, 5 and 7).
+/// Compare the words as a project file binds them.
 pub(crate) fn copies_reviewer(
     selected: &dir::GateCharter,
     reviewer: &ReviewerWords<'_>,

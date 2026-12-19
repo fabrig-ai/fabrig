@@ -1,4 +1,4 @@
-//! The upgrade command on a deployment copy (protocol/binaries.md, 1, 2).
+//! The upgrade command on a deployment copy.
 #![expect(clippy::disallowed_types, reason = "scratch fixtures set filesystem modification times without waiting")]
 use super::{Request, run};
 use skein_fake_machine::{How, Is, Item, Machine, Opened, Refusal};

@@ -1,5 +1,4 @@
-//! Prepare the engine root's typed configuration and check its startup bounds
-//! (temper/docs/design/domain/root-translation.md, 1).
+//! Prepare the engine root's typed configuration and check its startup bounds.
 use alloc::boxed::Box;
 use jig_domain_contract::StartProblem;
 use jig_domain_core::{
@@ -251,7 +250,7 @@ pub fn prepare(mut config: Config, limits: &Limits) -> Result<Prepared, StartPro
         }
     }
     let declarations = [forge_declaration(forge_connector, limits.forge.tasks)];
-    // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
+    // The person answers in their inbox.
     config.core.person_answers = true;
     config.core.answering_charters = Box::new([chat]);
     config.core.budgets = jig_domain_core::settings::Budgets::Off;
@@ -351,7 +350,7 @@ pub const fn forge_limits(limits: &Limits) -> forge::Limits {
 }
 
 /// Configuration `Domain::new` asserts against (or, for `Workers`, returns),
-/// refused at start before the root is made (domain/root-translation.md, 1), each naming
+/// refused at start before the root is made, each naming
 /// the part that breaks it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refused {

@@ -1,4 +1,4 @@
-//! The browser's bundle, read whole at start, and its closed list of types (client/web/serving.md, 1; skein's
+//! The browser's bundle, read whole at start, and its closed list of types (skein's
 //! ui/web/bundle.md, 3 and 4), composing jig's bundle helpers (jig/docs/design/protocol/service-parts.md, 1.4).
 use super::{Clients, policy};
 use alloc::boxed::Box;
@@ -10,7 +10,7 @@ use temper_client_protocol_wire::handed_preview::parse_handed_preview;
 
 mod preview;
 
-/// Temper's fixed explanation when configuration names no browser bundle (client/web/serving.md, 1).
+/// Temper's fixed explanation when configuration names no browser bundle.
 #[expect(clippy::disallowed_macros, reason = "a fixed page compiled in, not data read at run time")]
 pub const SERVICE_WORKER: &[u8] = include_bytes!("sw.js");
 #[expect(clippy::disallowed_macros, reason = "fixed root file compiled into temper")]
@@ -20,7 +20,7 @@ pub const NO_BUNDLE_PAGE: &[u8] = include_bytes!("no-bundle.html");
 
 /// A bundle path's bound (jig's testing/jig-test/src/bundle.rs).
 pub const NAME_BYTES: u32 = 1024;
-/// The bundle and its kept forges' metas (client/web/serving.md, 1; protocol/openid-provider.md, 7).
+/// The bundle and its kept forges' metas.
 #[derive(Debug)]
 pub struct Bundle {
     pub page: Box<[u8]>,
@@ -30,7 +30,7 @@ pub struct Bundle {
     pub digest: Box<[u8]>,
     pub files: Map<Box<[u8]>, File>,
 }
-/// How the clients' listener answers a call the mapping does not claim (client/web/serving.md, 1).
+/// How the clients' listener answers a call the mapping does not claim.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Answer {
     File,
@@ -281,7 +281,7 @@ impl Clients {
 }
 
 impl Bundle {
-    /// Fill the page's sign-in ways before computing its entity tag (protocol/sign-in.md, 7).
+    /// Fill the page's sign-in ways before computing its entity tag.
     pub fn fill_sign_in(&mut self, google: bool) -> Option<()> {
         let meta = if google {
             b"<meta name=\"temper-sign-in\" content=\"google\">".as_slice()
@@ -290,7 +290,7 @@ impl Bundle {
         };
         self.insert_meta(meta)
     }
-    /// Enable browser recording at start, after sign-in ways (client/web/serving.md, 1).
+    /// Enable browser recording at start, after sign-in ways.
     pub fn fill_record(&mut self) -> Option<()> {
         self.insert_meta(b"<meta name=\"temper-record\" content=\"on\">")
     }
@@ -298,7 +298,7 @@ impl Bundle {
         let at = bytes::find(&self.page, b"</head>")?;
         self.replace_metas(at, at, meta)
     }
-    /// Set the page's forge metas and entity tag (protocol/openid-provider.md, 7).
+    /// Set the page's forge metas and entity tag.
     pub(crate) fn set_forge_metas(&mut self, metas: &[u8]) -> Option<()> {
         let end = bytes::find(&self.page, b"</head>")?;
         let at = end.checked_sub(self.forge_meta_bytes)?;

@@ -1,4 +1,4 @@
-//! A named red write joins its forge mutation and answer (domain/forge/reds.md, 3).
+//! A named red write joins its forge mutation and answer.
 use super::{
     CallAnswer, CallKey, Decision, Domain, Env, Limits, decide_call, forge, forge_route, forge_up, host_route,
 };

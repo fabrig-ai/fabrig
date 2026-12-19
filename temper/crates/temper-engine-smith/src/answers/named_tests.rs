@@ -1,4 +1,4 @@
-//! Whole-line answers for `read_ci what=tests` (temper/docs/design/domain/after-landing.md, 9).
+//! Whole-line answers for `read_ci what=tests`.
 use super::{HostAnswer, Problem, Text, forge_error};
 use alloc::boxed::Box;
 use skein_forge::api::Error;

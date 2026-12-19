@@ -1,6 +1,6 @@
 //! Root committed call answers as bounded, UTF-8 Smith host feedback. The
 //! root's typed record is authoritative; rendering has no effects or retry
-//! policy (domain/agent/tools.md; domain/routing.md, 2).
+//! policy.
 
 use alloc::boxed::Box;
 use jig_domain_core::reads::model_read;
@@ -16,7 +16,7 @@ use crate::Problem;
 
 mod named_tests;
 
-/// Configured forge-client answer bounds named in read refusals (domain/agent/tools.md).
+/// Configured forge-client answer bounds named in read refusals.
 #[derive(Clone, Copy, Debug)]
 pub struct ForgeReadBounds {
     pub rows: u32,
@@ -37,7 +37,7 @@ pub(crate) struct Text {
 impl Text {
     pub(crate) fn new() -> Self {
         // Every retained fragment has at least one byte; the host byte bound
-        // bounds their count too (domain/agent/tools.md).
+        // bounds their count too.
         Self {
             parts: List::with_capacity(u32::try_from(HostAnswer::CAPACITY).expect("host byte bound fits")),
             len: 0,
@@ -247,7 +247,7 @@ fn missing_attempt(text: &mut Text, attempt: api::JobAttempt) -> Result<(), Prob
 }
 
 /// The kind of a forge read's answer no agent read asks for, as the log's
-/// reason (temper/docs/design/domain/agent/agents.md).
+/// reason.
 #[must_use]
 pub fn unasked_kind(answer: &CallAnswer) -> Option<&'static str> {
     if let CallAnswer::ForgeRead(read) = answer {
@@ -655,7 +655,7 @@ pub fn answer(answer: &CallAnswer) -> HostAnswer {
 }
 
 /// Render a decision with the asking route the root read from its caller, beside
-/// the unchanged stored answer (domain/agent/tools.md).
+/// the unchanged stored answer.
 #[must_use]
 pub fn answer_for_decided(answer: &CallAnswer, how: AskHow) -> HostAnswer {
     answer_text(answer, b"decided", None, ForgeReadBounds::STOCK, how)
@@ -712,7 +712,7 @@ fn proposed(text: &mut Text, proposal: u64, holder: tasks::ProposalHolder, task:
     Ok(())
 }
 
-// The judgement's reason is kept with the answer (temper/docs/design/domain/agent/tools.md).
+// The judgement's reason is kept with the answer.
 fn ask_reason(text: &mut Text, reach: Option<temper_protocol_reaches::Reach>) -> Result<(), Problem> {
     use temper_protocol_reaches::{Class, Reason};
     let Some(reach) = reach else {
@@ -1231,7 +1231,7 @@ fn core_refused(text: &mut Text, call: &CallRefusal, tool: &[u8]) -> Result<(), 
     }
 }
 
-/// The client's note line reads this acknowledgement (temper/docs/design/domain/agent/agents.md, 3).
+/// The client's note line reads this acknowledgement.
 fn recording(text: &mut Text, recorded: &[u64], unknown: &[u64], mut has_line: bool) -> Result<(), Problem> {
     for (label, numbers) in
         [(b"recorded: ".as_slice(), recorded), (b"named none of your unrecorded words: ".as_slice(), unknown)]

@@ -1,4 +1,4 @@
-//! A goal's red tool (temper/docs/design/domain/forge/reds.md, 2 and 3).
+//! A goal's red tool.
 use crate::{Problem, calls::Spec, json::Value};
 use temper_engine_domain::RedCall;
 use temper_engine_domain_forge as forge;

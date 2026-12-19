@@ -1,5 +1,4 @@
-//! Notify the service of settings decisions after durability
-//! (temper/docs/design/protocol/configuration/limit-settings.md, 4).
+//! Notify the service of settings decisions after durability.
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Facts;
 use jig_domain_core::{self as core, settings as s};

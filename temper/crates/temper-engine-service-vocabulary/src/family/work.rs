@@ -1,4 +1,4 @@
-//! The wire's starts, moves and ways (temper/docs/design/domain/ways/README.md, 11).
+//! The wire's starts, moves and ways.
 use alloc::boxed::Box;
 use jig_domain_core::tasks::TemplateBudget;
 use skein_lib::{List, Wall};

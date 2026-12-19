@@ -1,6 +1,5 @@
-//! Close request admission and job encoding (temper/docs/design/domain/forge/change/README.md, 1;
-//! temper/docs/design/domain/worker/jobs.md; temper/docs/design/protocol/tooling.md, 4.2),
-//! and failure retirement (temper/docs/design/domain/forge/change/repairs-releases.md, 1).
+//! Close request admission and job encoding,
+//! and failure retirement.
 use super::{Decision, Domain, Env, Limits, Work, forge, forge_change, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Op;
@@ -88,5 +87,4 @@ pub(super) fn retire_on_release(domain: &mut Domain, env: &Env<Limits>, decision
     super::super::forge_event(domain, env, decision, forge::Event::RetireFailedChangeJob { task, child });
 }
 
-// Exhausted job tries hold the producer when its escalation reaches the change
-// (temper/docs/design/domain/forge/change/repairs.md).
+// Exhausted job tries hold the producer when its escalation reaches the change.

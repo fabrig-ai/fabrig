@@ -1,4 +1,4 @@
-//! Admission and live takes use the start's resolver (temper/docs/design/protocol/configuration/limit-settings.md, 4).
+//! Admission and live takes use the start's resolver.
 use super::{build, inputs, item, opening};
 use crate::limit_settings::{LimitSettings, admission, resolve_limits};
 use crate::tests::fixtures;
@@ -358,7 +358,7 @@ fn restart_with_temper_limits(values: Box<[s::Override]>) -> Box<crate::Service>
 
 #[test]
 fn durable_raises_reach_the_running_environment_and_in_force_together() {
-    // A lower live cap travels with the raises without becoming a codec bound (limit-settings.md, 5).
+    // A lower live cap travels with the raises without becoming a codec bound.
     const HOOK_CEILING_MS: u32 = 1_500;
     let mut service = lowered_start();
     let engine = service.engine.as_mut().unwrap();

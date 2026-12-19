@@ -1,4 +1,4 @@
-//! Live messages and starting inboxes share one envelope (temper/docs/design/domain/agent/README.md, 4).
+//! Live messages and starting inboxes share one envelope.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
 use jig_domain_host as host;
@@ -100,8 +100,8 @@ pub fn inbox_words_bounded(task: u64, word: &tasks::Word, bound: usize) -> Box<[
 }
 
 const RESULT_TASK_LABEL: &[u8] = b"Result from task ";
-/// A landing result's live message adds its label, separator and sender
-/// (temper/docs/design/domain/agent/charter.md, 3). Both numbers can be `u64::MAX`.
+/// A landing result's live message adds its label, separator and sender.
+/// Both numbers can be `u64::MAX`.
 pub const CHANGE_RESULT_ENVELOPE_BYTES: usize = RESULT_TASK_LABEL
     .len()
     .saturating_add(b"18446744073709551615".len())
@@ -121,7 +121,7 @@ fn numbered_words(label: &[u8], number: u64, words: &[u8]) -> Box<[u8]> {
     writer.finish()
 }
 
-// Use the result's words, then its raised lines (temper/docs/design/domain/agent/charter.md, 3).
+// Use the result's words, then its raised lines.
 #[expect(clippy::disallowed_methods, reason = "admitted raised lines are UTF-8")]
 fn raised_result(word: &tasks::Word, bound: usize) -> Box<[u8]> {
     let raised = core::str::from_utf8(word.raised()).expect("admitted raised lines are UTF-8");
@@ -241,7 +241,7 @@ fn met_words(dependency: u64, removed: bool, words: &[u8]) -> Box<[u8]> {
 }
 
 /// The sender label and question reference that smith prefixes to the words.
-/// Shared by live delivery and the inbox carried at start (domain/agent/README.md, 4).
+/// Shared by live delivery and the inbox carried at start.
 #[must_use]
 pub fn inbox_sender(word: &tasks::Word) -> Box<[u8]> {
     let label = word.from.sender();

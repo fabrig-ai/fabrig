@@ -1,5 +1,4 @@
-//! Changes provenance and signer names from the watching party's answers
-//! (temper/docs/design/client/forge/records.md, 9).
+//! Changes provenance and signer names from the watching party's answers.
 use crate::task_lineage::{TaskRow, fit, next};
 use alloc::boxed::Box;
 use jig_domain_core::{Template, documents::Member};

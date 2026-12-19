@@ -1,4 +1,4 @@
-//! Give jig the project's charter set (temper/docs/design/domain/agent/project-charters.md, 3–4).
+//! Give jig the project's charter set.
 use alloc::boxed::Box;
 use jig_domain_core::ProjectCharters;
 use jig_domain_core::engine::application;

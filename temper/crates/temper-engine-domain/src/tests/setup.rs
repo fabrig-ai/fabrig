@@ -1,4 +1,4 @@
-//! Project creation and its initial engine state (domain/routing.md, 1).
+//! Project creation and its initial engine state.
 
 use super::step_start_fixture::{settle, signed_in_rows};
 use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Request, StoreInput, StoreRequest};

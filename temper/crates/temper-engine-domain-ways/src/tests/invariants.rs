@@ -1,4 +1,4 @@
-//! Path bounds (temper/docs/design/domain/forge/change/branch-path.md).
+//! Path bounds.
 use super::*;
 pub(crate) fn bounds(path: &Path) {
     bounds_at(path, STOPS);

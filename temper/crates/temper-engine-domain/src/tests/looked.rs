@@ -1,4 +1,4 @@
-//! Look admission (temper/docs/design/domain/forge/attention.md, 2).
+//! Look admission.
 use super::attention_fixture::{REPLY, act, assert_role_refused, settle, signed_in};
 use crate::{Application, Delivery, Domain, Event, Limits, PartyRequest, Request};
 use jig_domain_people as people;

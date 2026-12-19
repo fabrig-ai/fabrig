@@ -1,5 +1,4 @@
-//! A charter's brief room, by its host part's costs
-//! (temper/docs/design/domain/agent/room.md, 4).
+//! A charter's brief room, by its host part's costs.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -24,10 +23,10 @@ mod wake;
 use wake::Joined;
 pub use wake::{Measure, WAKES, Wake, WakeRoom, whole_room};
 
-/// A run's least brief room (temper/docs/design/domain/agent/tools.md).
+/// A run's least brief room.
 pub const BRIEF_ROOM: u64 = 2_048;
 
-/// One cost in smith's three measures (domain/agent/room.md, 4.4).
+/// One cost in smith's three measures.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Cost {
     /// Rendered host bytes, against the local agent's host bound.
@@ -50,7 +49,7 @@ impl Cost {
     }
 }
 
-/// Measured declarations and frame, and their receiving bounds (domain/agent/room.md, 4.4).
+/// Measured declarations and frame, and their receiving bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct HostPart {
     /// Smith's host part in the receiving profile; none without a local agent.
@@ -370,7 +369,7 @@ impl Short {
 }
 
 impl Unfit {
-    /// The fixed-part diagnostic (domain/agent/room.md, 4.5).
+    /// The fixed-part diagnostic.
     #[must_use]
     pub fn words(&self) -> Box<[u8]> {
         let charter = Decimal::of(u64::from(self.charter));
@@ -445,15 +444,14 @@ fn words(parts: &[&[u8]], figures: &[usize]) -> Box<[u8]> {
     out.finish()
 }
 
-/// Whether a charter offers only the asking family's tools and optional settings
-/// (temper/docs/design/domain/agent/tools.md).
+/// Whether a charter offers only the asking family's tools and optional settings.
 #[must_use]
 pub fn asking(tools: jig_domain_core::tasks::Tools) -> bool {
     let families = ToolFamilies::JIG;
     tools.0 & families.ask.0 != 0 && tools.0 & !(families.ask.0 | families.settings) == 0
 }
 
-/// Whether the charter and task authority offer the decided tool (temper/docs/design/domain/agent/tools.md, 7).
+/// Whether the charter and task authority offer the decided tool.
 #[must_use]
 pub fn offers_decided(
     charter: jig_domain_core::tasks::Tools,

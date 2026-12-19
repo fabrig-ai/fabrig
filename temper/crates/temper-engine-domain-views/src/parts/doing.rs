@@ -1,4 +1,4 @@
-//! A change's recorded word (temper/docs/design/domain/ways/doing.md, 3 and 4).
+//! A change's recorded word.
 use super::{encode, forge};
 use temper_client_protocol_wire::v1::ChangeStep;
 use temper_engine_domain_forge_change as change;

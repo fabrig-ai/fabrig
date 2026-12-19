@@ -1,4 +1,4 @@
-//! The root's ordered commit seam (domain/root.md, section 4).
+//! The root's ordered commit seam.
 //! [`Decision`] keeps a bounded unique-key write set and owned deliveries;
 //! skein-lib's [`Journal`] keeps cumulative durability and deliveries held behind
 //! their prerequisite commits; [`Counters`], jig's core's, keeps the deployment's
@@ -29,7 +29,7 @@ pub enum StartResume {
     ProjectCharters(Option<u32>),
 }
 
-/// One warm entry of the deployment's worker bases (temper/docs/design/domain/forge/warm-jobs.md, 7).
+/// One warm entry of the deployment's worker bases.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BaseRow {
     pub worker: u32,
@@ -39,7 +39,7 @@ pub struct BaseRow {
     pub failure: Option<temper_engine_domain_forge::WarmFailure>,
 }
 
-/// Owned root effects held after the decision they follow (domain/root.md, section 4). External notices have no acknowledgement of their own; web
+/// Owned root effects held after the decision they follow. External notices have no acknowledgement of their own; web
 /// replies consume one reply destination. Internal fleet/load deliveries are
 /// resumed by the root and never passed to the protocol as child events.
 #[derive(PartialEq, Eq, Hash, Debug)]
@@ -57,15 +57,14 @@ pub enum Delivery {
     },
     /// Current providers kept by the shell after the settings decision commits.
     Providers(Box<[jig_domain_core::settings::ProviderSetting]>),
-    /// The stored agents setting, released only after its decision commits
-    /// (temper/docs/design/protocol/configuration/figures.md, 2).
+    /// The stored agents setting, released only after its decision commits.
     WorkerFigures {
         agents: Box<temper_engine_domain_forge::settings::AgentFigures>,
         revision: u32,
     },
-    /// A need's push, held behind its decision's commit (domain/forge/being-told.md, 2).
+    /// A need's push, held behind its decision's commit.
     Push(crate::Push),
-    /// The project's ways (temper/docs/design/domain/forge/change/branch-path.md).
+    /// The project's ways.
     Ways {
         watcher: Token,
         document: Box<temper_engine_domain_ways::WaysDocument>,
@@ -78,14 +77,14 @@ pub enum Delivery {
     },
 
     /// Adoption release reaches the core after its erasures commit
-    /// (jig/docs/design/domain/people/acts.md, 2; temper/docs/design/domain/forge/adoption-connection.md, 1).
+    /// (jig/docs/design/domain/people/acts.md, 2).
     ProjectReleased {
         connector: u16,
         project: u32,
     },
     /// Resumes the start only after this decision is durable.
     Resume(StartResume),
-    /// Tell a new finding holder only after the areas/triager save commits (domain/areas.md, 5).
+    /// Tell a new finding holder only after the areas/triager save commits.
     FindingsOwned {
         project: u32,
         task: u64,
@@ -95,42 +94,42 @@ pub enum Delivery {
     ProjectMade {
         project: u32,
     },
-    /// Sign-in binding answer held behind the row's commit (protocol/sign-in.md, 5).
+    /// Sign-in binding answer held behind the row's commit.
     Bound {
         request: Token,
         answer: temper_engine_domain_forge::BindAnswer,
     },
-    /// A secret-free diagnostic, at most 256 bytes (protocol/setup/playground.md).
+    /// A secret-free diagnostic, at most 256 bytes.
     PlaygroundNote {
         line: Box<[u8]>,
     },
-    /// The person's trials, newest first (temper/docs/design/domain/trial.md, 6).
+    /// The person's trials, newest first.
     Trials {
         watcher: Token,
         rows: Box<[crate::TrialRow]>,
     },
-    /// The watcher's changes waiting on a person's approval (domain/forge/change/questions.md, 2).
+    /// The watcher's changes waiting on a person's approval.
     Approvals {
         watcher: Token,
         document: Box<crate::Approvals>,
     },
-    /// Whole forge panel, held with the decision that requested it (domain/routing.md, 1).
+    /// Whole forge panel, held with the decision that requested it.
     Panel {
         watcher: Token,
         panel: Box<temper_engine_domain_forge::Panel>,
     },
-    /// A landing document held by its asking decision (domain/landing.md, 14).
+    /// A landing document held by its asking decision.
     ForgeDocument {
         watcher: Token,
         document: Box<temper_engine_domain_forge::Document>,
     },
-    /// The deployment's connection document (domain/routing.md, 1).
+    /// The deployment's connection document.
     Forges {
         watcher: Token,
         forges: temper_engine_domain_forge::Forges,
         playground_revision: u32,
     },
-    /// The deployment's worker bases (temper/docs/design/domain/forge/warm-jobs.md, 7).
+    /// The deployment's worker bases.
     Bases {
         watcher: Token,
         /// Each warm entry shown, by worker, then by repository.
@@ -217,7 +216,7 @@ pub enum Delivery {
         reply: ReplyTo,
         answer: jig_domain_core::reads::Answer,
     },
-    /// A forge settings answer, held behind every preceding commit (client/forge/served.md).
+    /// A forge settings answer, held behind every preceding commit.
     ForgeRead {
         reply: ReplyTo,
         answer: crate::ForgeReadAnswer,
@@ -234,7 +233,7 @@ pub enum Delivery {
         watcher: Token,
         why: jig_domain_core::views::End,
     },
-    /// The durable stop asks workers to keep their runs (domain/root-restart.md, 1.2).
+    /// The durable stop asks workers to keep their runs.
     Restarting {
         wait: skein_lib::Duration,
     },
@@ -300,7 +299,7 @@ pub enum Delivery {
 }
 
 /// Journal to its root caller: at most one value per entry point; the caller
-/// translates it to store IO or an outward/internal delivery (domain/root.md, 4).
+/// translates it to store IO or an outward/internal delivery.
 #[derive(PartialEq, Eq, Debug)]
 pub enum JournalOutput {
     /// Output that decides nothing, admitted through the journal's door.
@@ -321,7 +320,7 @@ pub enum JournalOutput {
 }
 
 /// One root route's bounded transient writes and uncapped deliveries; it owns their
-/// payloads until accepted or returned on refusal (domain/root.md, 4).
+/// payloads until accepted or returned on refusal.
 /// This value knows no durability and emits nothing on drop.
 #[derive(Debug)]
 pub struct Decision {

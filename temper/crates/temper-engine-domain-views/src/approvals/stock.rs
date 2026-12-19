@@ -1,4 +1,4 @@
-//! Owner-only stock notices (temper/docs/design/client/forge/records-stock.md, 1).
+//! Owner-only stock notices.
 use super::StockNeed;
 use alloc::boxed::Box;
 use jig_domain_contract::settings::{PartyKind, Roster};

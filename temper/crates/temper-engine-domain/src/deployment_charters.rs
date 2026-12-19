@@ -1,5 +1,4 @@
-//! The room a deployment's named charters leave a project's words
-//! (temper/docs/design/protocol/temper-dir.md, 8.1).
+//! The room a deployment's named charters leave a project's words.
 use crate::{Domain, KindValue};
 use jig_domain_contract::settings::{CatalogueModel, CharterFacts};
 use jig_domain_core_vocabulary::engine::application::SettingsEntrance;

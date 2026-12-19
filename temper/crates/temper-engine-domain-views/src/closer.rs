@@ -1,4 +1,4 @@
-//! Assemble a closer's facts and report from the forge and kept task contexts (temper/docs/design/domain/forge/branches-closer.md, 1).
+//! Assemble a closer's facts and report from the forge and kept task contexts.
 use alloc::boxed::Box;
 use forge::closer_words::{append_ending, branch_reason};
 use forge::routing::{append, decimal};
@@ -605,7 +605,7 @@ pub fn report_hold_words(closer: &c::Closer) -> Box<[u8]> {
     skein_lib::bytes::concat(&[PREFIX, &line])
 }
 
-/// Why the goal's routed findings hold its closer (temper/docs/design/domain/finding-acceptance.md, 5).
+/// Why the goal's routed findings hold its closer.
 #[must_use]
 pub fn acceptance_hold_words(project: u32, closer: &c::Closer) -> Box<[u8]> {
     const PREFIX: &[u8] = b"the goal's routed findings are neither claimed nor returned: ";

@@ -1,4 +1,4 @@
-//! The start's settings lines in words (protocol/service-process.md, 1.2).
+//! The start's settings lines in words.
 
 #[test]
 fn kept_and_unnamed_settings_warn_in_words_and_none_warns_of_nothing() {

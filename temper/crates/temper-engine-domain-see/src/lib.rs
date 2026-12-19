@@ -1,4 +1,4 @@
-//! `see` addresses and answers (temper/docs/design/domain/agent/ask-temper.md, 1).
+//! `see` addresses and answers.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]

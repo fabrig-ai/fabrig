@@ -1,4 +1,4 @@
-//! Volatile refusal observations (temper/docs/design/domain/agent/agents.md).
+//! Volatile refusal observations.
 //! No admission decision depends on diagnostic room.
 use super::{CallKey, Domain};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Task facts joined onto `decided` (temper/docs/design/client/forge/records.md, 6).
+//! Task facts joined onto `decided`.
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core_vocabulary::tasks;

@@ -1,5 +1,4 @@
-//! Read and compose the project charter set from one home revision
-//! (temper/docs/design/domain/agent/project-charters.md, 3–4).
+//! Read and compose the project charter set from one home revision.
 use alloc::boxed::Box;
 use jig_domain_core::{CharterPart, ComposedCharter, ProjectCharter, ProjectCharters};
 use jig_domain_core_vocabulary::tasks::Reasons;

@@ -1,4 +1,4 @@
-//! One root input per pass, with completions passing held new work (protocol/service-routing.md, 1).
+//! One root input per pass, with completions passing held new work.
 mod diagnostics;
 use crate::{CoreWait, End, route, stop, store::route::Up};
 use alloc::boxed::Box;
@@ -984,7 +984,7 @@ fn retry_blocked(engine: &mut Engine) {
     }
 }
 
-/// A full diagnostic sink leaves the batch ahead of the next release (protocol/cluster.md, 3).
+/// A full diagnostic sink leaves the batch ahead of the next release.
 fn dispatch(engine: &mut Engine) -> bool {
     for _ in 0..engine.requests.len() {
         if engine.notes.room() == 0 {

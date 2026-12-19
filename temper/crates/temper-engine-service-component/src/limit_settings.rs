@@ -1,4 +1,4 @@
-//! Startup, admission and taking limits (temper/docs/design/protocol/configuration/limit-settings.md, 3–5).
+//! Startup, admission and taking limits.
 pub(crate) mod admission;
 pub(crate) mod reading;
 use crate::store::Store;

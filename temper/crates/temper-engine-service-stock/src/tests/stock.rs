@@ -35,7 +35,6 @@ fn without_projects() -> Box<[u8]> {
     generated()
 }
 
-// temper/docs/design/draft/waits-and-proofs.md, 11.
 #[test]
 fn stock_charters_do_not_instruct_agents_to_subscribe_or_wait_for_a_time() {
     let root = &skein_scratch::paths::package();
@@ -274,7 +273,7 @@ fn the_stock_holds_a_goals_note_scope_and_an_observer_none() {
     assert!(observer.note_resources.is_empty());
 }
 
-// temper/docs/design/protocol/configuration/reference.md: reference settings widen stock authority.
+// Reference settings widen stock authority.
 #[test]
 fn configure_reference_authority_allows_coordinator_tools() {
     use jig_domain_authority::{Answer, Call, NoteScope, Scopes};
@@ -628,7 +627,7 @@ fn ask_temper_is_charter_11_and_template_5() {
     assert!(words.contains(temper_engine_smith::ADDRESSES));
     assert!(words.contains("What reaches a person is written in `.temper/ways.toml`, by kind and by path set."));
     ask_design_first_rules(words);
-    assert!(words.len() <= 10_240, "Ask temper's instructions fit draft/ask-temper.md, 4.1's 10 KB");
+    assert!(words.len() <= 10_240, "Ask temper's instructions fit in 10 KB");
     for heading in [
         "## temper, as you explain it",
         "## Finding out",
@@ -1065,7 +1064,6 @@ fn each_charters_run_bytes_floor_names_that_charter() {
         );
     }
 }
-// temper/docs/design/domain/agent/agents.md, 2, Its person by name.
 #[test]
 fn person_requested_charters_name_their_person_when_speaking_of_them() {
     let engine = single_engine();
@@ -1114,7 +1112,6 @@ fn goals_changes_and_roles_open_with_titles_for_a_person() {
     }
 }
 
-// temper/docs/design/protocol/configuration/stock.md; domain/agent/tools.md.
 #[test]
 fn a_goal_is_told_to_call_decided_before_it_asks() {
     let decision =
@@ -1167,7 +1164,6 @@ fn the_standing_role_defers_a_question_it_asks_its_person_about() {
     ));
 }
 
-// temper/docs/design/draft/waits-and-proofs.md, 7 and 9.
 #[test]
 fn the_triager_reads_what_it_holds_and_defers_only_for_answers() {
     let words = include_str!("../stock/triager.md");
@@ -1184,7 +1180,6 @@ fn the_triager_reads_what_it_holds_and_defers_only_for_answers() {
     assert!(first.contains("Read What you hold, and triage or defer each finding in it."));
 }
 
-// temper/docs/design/domain/red-repairs.md, 2, 4.4 and 9.
 #[test]
 fn the_triager_sorts_reds_before_repairing() {
     let words = include_str!("../stock/triager.md");
@@ -1224,7 +1219,6 @@ fn the_triager_sorts_reds_before_repairing() {
     }
 }
 
-// temper/docs/design/domain/areas.md, 6, Its groups; domain/agent/agents.md, 2.
 #[test]
 fn the_triager_is_told_to_group_findings_and_ask_once_a_group() {
     let words = include_str!("../stock/triager.md");
@@ -1258,7 +1252,6 @@ fn the_triager_is_told_to_group_findings_and_ask_once_a_group() {
     }
 }
 
-// temper/docs/design/domain/areas.md, 6, Its groups.
 #[test]
 fn the_triager_writes_what_its_person_reads_in_plain_words() {
     let words = include_str!("../stock/triager.md");
@@ -1513,7 +1506,7 @@ fn init_inbox_holds_three_message_credits_within_the_store_codec() {
     assert_eq!(limits.tasks.result_bytes, MESSAGE);
     assert_eq!(limits.tasks.message_bytes, MESSAGE);
     assert_eq!(limits.tasks.inbox_bytes, 82 * limits.tasks.message_bytes);
-    // protocol/configuration/stock.md: news and answer credits, four live
+    // News and answer credits, four live
     // delegates' result reservations, and one unread result coexist.
     let required = 2 * limits.tasks.message_bytes + 5 * limits.tasks.result_bytes;
     assert_eq!(required, 745_234);
@@ -2194,7 +2187,7 @@ fn kinds_are_declared_with_their_bounds() {
 
 #[test]
 fn the_binary_gives_the_forges_stock_at_every_start() {
-    // protocol/configuration/stock-settings.md, 1: the project rules are not settings.
+    // The project rules are not settings.
     const ITEMS: usize = 16;
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();
@@ -2427,7 +2420,6 @@ fn the_rules_delegate_to_the_status_charter() {
     }
 }
 
-// temper/docs/design/protocol/configuration/stock.md; temper/docs/design/domain/trial.md, 2.
 #[test]
 fn the_trial_charters_words_ask_for_one_word() {
     let words = include_str!("../stock/trial.txt");

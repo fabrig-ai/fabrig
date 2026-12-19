@@ -1,4 +1,4 @@
-//! A holder's readable copy (temper/docs/design/domain/copies/README.md, 6; offers.md, 7).
+//! A holder's readable copy.
 use alloc::boxed::Box;
 use jig_domain_contract::parts::{EndedCounts, TaskFacts};
 use jig_domain_core::reads::{Answer, ApplicationFacts};

@@ -1,4 +1,4 @@
-//! Forge commands and slot removal (temper/docs/design/protocol/setup/box.md, 1).
+//! Forge commands and slot removal.
 mod flags;
 use skein_forge::forgejo::pin::Platform;
 use std::{
@@ -47,7 +47,7 @@ fn inherited_listener(
     }
     listener_at(skein_io::kernel::Fd::new(3)).map(Some).map_err(temper_service_shell::listeners_refusal)
 }
-/// A binary shell supplies the checked document shape it serves (protocol/services.md, 7).
+/// A binary shell supplies the checked document shape it serves.
 pub type Reader = fn(&[u8], &jig_protocol_config::Directories) -> Result<super::setup::Deployment, String>;
 
 type SetupFile = temper_forge_setup::setup_file::SetupFile;
@@ -501,7 +501,7 @@ fn prepare_directory_with(
     Ok(user)
 }
 
-/// The fake shares only the private directory and token with an owned forge (protocol/setup/playground.md).
+/// The fake shares only the private directory and token with an owned forge.
 fn prepare_fake(path: &Path) -> Result<(), String> {
     prepare_fake_with(
         path,
@@ -580,8 +580,8 @@ fn webhook_listener(named: &temper_engine_service::startup::Named) -> Result<Opt
     named.webhooks.as_ref().map(|hooks| super::address(&hooks.listener)).transpose()
 }
 
-/// Composes a forge's setup entry: its group's kind, or the machine's `owned` part with none
-/// (temper/docs/design/protocol/setup/box.md, 1 and 4). A fake group takes its seed identity
+/// Composes a forge's setup entry: its group's kind, or the machine's `owned` part with none.
+/// A fake group takes its seed identity
 /// from the composition, not the setup file.
 pub fn entry(
     directories: &super::Directories,
@@ -726,7 +726,7 @@ pub const FORGE_CHILD: Row = Row {
     notes: "",
 };
 
-/// Whether the forge command checks the deployment document (protocol/binaries.md, 2).
+/// Whether the forge command checks the deployment document.
 #[must_use]
 pub fn reads_document(row: &Row) -> bool {
     row.words.first() == Some(&"forge") && row.words != REMOVE.words

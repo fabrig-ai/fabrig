@@ -1,4 +1,4 @@
-//! Opened substrates and engine observations (temper/docs/design/protocol/services.md, 4).
+//! Opened substrates and engine observations.
 use crate::{Engine, store::Store};
 use alloc::boxed::Box;
 use skein_lib::{Queue, Time, Wall};

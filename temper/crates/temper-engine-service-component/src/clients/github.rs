@@ -1,4 +1,4 @@
-//! Deferred replies for the forge browser routes (client/forge/served.md, 1).
+//! Deferred replies for the forge browser routes.
 use super::Clients;
 use crate::setup::{MANIFEST_SCRIPT_HASH, MANIFEST_STYLE_HASH, PAGE_STYLE_HASH};
 use alloc::boxed::Box;

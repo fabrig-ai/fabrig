@@ -1,4 +1,4 @@
-//! Literal forge and task resource identities (temper/docs/design/domain/forge/branches.md, 1).
+//! Literal forge and task resource identities.
 use crate::append;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::authority;

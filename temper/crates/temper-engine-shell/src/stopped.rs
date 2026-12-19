@@ -1,4 +1,4 @@
-//! Configuration and drive shared by stopped deployment tools (protocol/checkpoints.md, 2).
+//! Configuration and drive shared by stopped deployment tools.
 use crate::{serve, setup};
 use jig_protocol_config as config;
 use skein_shell::{Clock, Config, Kernel};
@@ -15,8 +15,8 @@ use temper_shell::directories::Directories;
 pub fn prepare(_binary: &str, directories: &Directories) -> Result<(service::Service, Box<[u8]>), String> {
     prepare_stopped(directories, None::<(&'static str, fn(&mut service::store::Store) -> Result<(), String>)>)
 }
-/// The check's engine takes the limits a start would take from its copy
-/// (configuration/limit-settings.md, 3): once the configuration is checked, `adopt`
+/// The check's engine takes the limits a start would take from its copy:
+/// once the configuration is checked, `adopt`
 /// gives a store at the stock's figures the copy's roots, the copy opens, and its two
 /// kinds resolve before the engine is sized. A copy that doesn't open is reported by
 /// an engine at the stock's figures, or `limits-held`'s.

@@ -1,4 +1,4 @@
-//! Route the document party's reads for Changes provenance (temper/docs/design/client/forge/records.md, 9).
+//! Route the document party's reads for Changes provenance.
 use crate::{Decision, Domain, Limits, route::page_reads};
 use skein_lib::{Env, Token};
 use temper_engine_domain_forge as forge;

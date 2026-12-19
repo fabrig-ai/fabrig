@@ -1,4 +1,4 @@
-//! Compose milestone totals, whole-live-goal facts and goal lines (temper/docs/design/client/forge/parts.md, 3).
+//! Compose milestone totals, whole-live-goal facts and goal lines.
 use super::{Making, Memory, TaskFacts, TaskLine, encode, encoded, forge, note_load, nothing, tasks, unreadable};
 use jig_domain_contract::parts::{DELEGATE_LINES, TaskHold};
 use skein_lib::List;

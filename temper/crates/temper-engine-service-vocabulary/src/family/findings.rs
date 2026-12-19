@@ -1,4 +1,4 @@
-//! Findings at the client boundary (temper/docs/design/client/forge/records.md; domain/areas.md, 5 and 7).
+//! Findings at the client boundary.
 use super::{Context, forge, maps, w};
 use alloc::boxed::Box;
 use skein_codec::Reason;
@@ -6,7 +6,7 @@ use skein_lib::{List, usize_of};
 use temper_client_protocol_wire::v1::Record;
 
 // A 20-byte head occupies the prefix of the 32-byte domain commit.
-// Whole-request admission checks the allowed widths (client/forge/records.md).
+// Whole-request admission checks the allowed widths.
 pub(crate) fn finding_blame_act_to_domain(value: w::FindingBlameAct) -> forge::BlameAct {
     let w::FindingBlameAct { landing, why } = value;
     let landing = match landing {

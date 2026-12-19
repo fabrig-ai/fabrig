@@ -1,4 +1,4 @@
-//! The askers sharing a copy's pinned tree read (temper/docs/design/domain/copies/ways.md, 2 and 5).
+//! The askers sharing a copy's pinned tree read.
 use super::super::forge;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people::Kind;

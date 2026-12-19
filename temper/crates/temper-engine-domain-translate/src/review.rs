@@ -1,4 +1,4 @@
-//! Translate a review that cannot judge (temper/docs/design/domain/forge/change/gates.md, 1).
+//! Translate a review that cannot judge.
 use jig_domain_core_vocabulary::tasks;
 use jig_domain_host as host;
 use temper_engine_domain_forge::ChangeRow;

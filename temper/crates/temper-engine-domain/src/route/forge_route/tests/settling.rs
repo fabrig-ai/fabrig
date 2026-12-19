@@ -1,4 +1,4 @@
-//! A shared dependency's readiness settles before sealing a train (domain/landing-turn.md, 2).
+//! A shared dependency's readiness settles before sealing a train.
 use super::super::{Domain, Limits, Work, forge, forge_change as change};
 use alloc::boxed::Box;
 use jig_domain_core::test_access;

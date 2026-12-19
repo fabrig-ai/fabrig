@@ -1,4 +1,4 @@
-//! Public Check, Paste and Install; carried bytes stay beside the host (protocol/forge/engine.md, 6).
+//! Public Check, Paste and Install; carried bytes stay beside the host.
 use crate::engine::Engine;
 use alloc::boxed::Box;
 use core::num::NonZeroU64;

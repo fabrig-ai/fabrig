@@ -1,4 +1,4 @@
-//! Translate role files and deployment act answers (temper/docs/design/domain/forge/role-files.md, 2–9).
+//! Translate role files and deployment act answers.
 use alloc::boxed::Box;
 use jig_domain_contract::{ops::party, settings::Template};
 use jig_domain_core::{people, tasks};

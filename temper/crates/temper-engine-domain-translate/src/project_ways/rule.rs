@@ -1,5 +1,4 @@
-//! A landing rule's card reads the forge's current rules
-//! (temper/docs/design/domain/forge/change/gates.md, 3 and temper/docs/design/domain/forge/change/branch-path.md).
+//! A landing rule's card reads the forge's current rules.
 use super::{ProjectFacts, fact, forge, inputs, not_drawn, ways};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};

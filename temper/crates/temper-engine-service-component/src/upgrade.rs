@@ -1,10 +1,10 @@
-//! Stopped store tools: rehearsal, going back and restore (protocol/binaries.md; protocol/checkpoints.md, 2.5).
+//! Stopped store tools: rehearsal, going back and restore.
 use crate::{End, engine::Engine};
 use alloc::boxed::Box;
 use jig_protocol_store::{Event, Request};
 use skein_lib::{Duration, List, Queue, Time, Token};
 
-/// What the configured engine requires of workers that may stay (temper/docs/design/protocol/wires.md, 10.2).
+/// What the configured engine requires of workers that may stay.
 #[derive(Debug)]
 pub struct Workers {
     pub defaults: List<jig_protocol_store::KeptWorker>,

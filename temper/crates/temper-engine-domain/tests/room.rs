@@ -1,4 +1,4 @@
-//! Brief-room admission and its diagnostic (temper/docs/design/domain/agent/tools.md).
+//! Brief-room admission and its diagnostic.
 #![cfg(test)]
 
 temper_engine_step_kit::start_fixture!(temper_engine_domain);

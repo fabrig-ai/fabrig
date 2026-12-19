@@ -1,4 +1,4 @@
-//! Make a finding holder's question in the decision that links its findings (domain/escalations.md, 2–3).
+//! Make a finding holder's question in the decision that links its findings.
 use super::{Decision, Domain, Env, Filer, FindingRefusal, Limits, Work, class, forge, forge_route, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::{

@@ -1,4 +1,4 @@
-//! The engine's typed host and forge boundary translations (temper/docs/design/domain/routing.md, 2).
+//! The engine's typed host and forge boundary translations.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

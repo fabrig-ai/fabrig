@@ -1,4 +1,4 @@
-//! The engine start and its pieces (temper/docs/design/protocol/services.md, 4.1).
+//! The engine start and its pieces.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

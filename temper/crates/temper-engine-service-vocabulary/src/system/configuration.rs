@@ -1,4 +1,4 @@
-//! System configuration shared with the startup (protocol/services.md, 4.2).
+//! System configuration shared with the startup.
 use crate::settings;
 use alloc::boxed::Box;
 
@@ -17,10 +17,10 @@ pub fn playground_config(
     }
 }
 
-/// github.com's remotes' base (temper/docs/design/protocol/configuration/engine.md).
+/// github.com's remotes' base.
 pub const GITHUB_REMOTE: &[u8] = b"https://github.com";
 
-/// Machine places passed to the root (temper/docs/design/protocol/configuration/engine.md).
+/// Machine places passed to the root.
 #[must_use]
 pub fn machine_config(
     test_github: Option<&temper_forge_setup::machine::GitHubMachine>,

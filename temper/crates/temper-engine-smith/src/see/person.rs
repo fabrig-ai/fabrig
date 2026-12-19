@@ -1,5 +1,4 @@
-//! Person reads in temper's words (temper/docs/design/domain/agent/ask-temper.md, 1;
-//! temper/docs/design/domain/agent/see-pages.md, 1–3).
+//! Person reads in temper's words.
 
 mod changes;
 mod runs;

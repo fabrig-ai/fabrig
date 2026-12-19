@@ -1,4 +1,4 @@
-//! Route a job's durable claim and inbox transitions (domain/landing-history.md, 2.2, 3.2).
+//! Route a job's durable claim and inbox transitions.
 use super::{Domain, tasks};
 use temper_engine_domain_procedures::job_history;
 use temper_engine_domain_translate::job_history::Answer;

@@ -1,4 +1,4 @@
-//! The engine component and its service (temper/docs/design/protocol/services.md, 4).
+//! The engine component and its service.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
@@ -61,7 +61,7 @@ pub use start_refusal::{refused_row_start, refused_start};
 pub use store::{UnreadableRow, wires};
 pub use temper_engine_domain::loads::{Failure as LoadFailure, Kind as RestoreRangeKind};
 pub use tools::{render_for_task, render_for_task_page, settings_note};
-/// How the service ended (protocol/service-routing.md, 1).
+/// How the service ended.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum End {
     Drained,
@@ -82,8 +82,7 @@ pub enum Stop {
     Journal {
         why: JournalStop,
     },
-    /// A failed commit's cause, after the root's Uncommitted policy
-    /// (temper/docs/design/protocol/store-versions.md, 1).
+    /// A failed commit's cause, after the root's Uncommitted policy.
     CommitFailed {
         number: u64,
         why: CommitStop,
@@ -98,7 +97,7 @@ pub enum Stop {
     },
     /// A stock-readable row is past a setting's lowered codec bound. Both
     /// figures in `bound` are in that setting's units; `held` is the least
-    /// figure admitting the record (temper/docs/design/protocol/configuration/limit-settings.md, 3).
+    /// figure admitting the record.
     CodecRestore {
         bound: jig_protocol_store::codec::Lowered,
         kind: limit_settings::LimitKind,
@@ -109,7 +108,7 @@ pub enum Stop {
         phase: Option<jig_domain_core::start::Phase>,
         failure: jig_domain_core::start::Failure,
     },
-    /// A restored charter does not fit (temper/docs/design/domain/agent/room.md, 4.1).
+    /// A restored charter does not fit.
     Room(temper_engine_domain::room::Refusal),
     /// A startup page could not be read: the root's range kind, and the store's
     /// typed cause where the store gave one (jig-protocol-store `restore::Failure`).
@@ -137,7 +136,7 @@ pub enum Stop {
     StoreOpen {
         why: jig_protocol_store::OpenRefusal,
     },
-    /// A temper row refused decoding at restart (protocol/store-restart.md, 1).
+    /// A temper row refused decoding at restart.
     StoreRow {
         row: UnreadableRow,
     },
@@ -192,7 +191,7 @@ pub struct SetupStep {
     pub why: skein_forge_setup::reconcile::Why,
 }
 
-/// Operator diagnostics taken by the shell (protocol/forge/engine.md, 3).
+/// Operator diagnostics taken by the shell.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Note {
     LayRefused {
@@ -212,7 +211,7 @@ pub enum Note {
     ForgeTable {
         words: Box<[u8]>,
     },
-    /// One long start-step observation (protocol/service-process.md, 1.3).
+    /// One long start-step observation.
     StartWaiting {
         line: Box<[u8]>,
     },
@@ -220,7 +219,7 @@ pub enum Note {
     DrafterNotes {
         line: Box<[u8]>,
     },
-    /// A client stream closed on its queue or translation bound (client/engine.md).
+    /// A client stream closed on its queue or translation bound.
     ClientStreamFailed {
         sign_in: u64,
         why: StreamFailure,
@@ -230,27 +229,27 @@ pub enum Note {
         sign_in: u64,
         why: jig_client_protocol_wire::Problem,
     },
-    /// A configured charter may differ from the store's settings (protocol/configuration/worker.md, 1).
+    /// A configured charter may differ from the store's settings.
     StartupWarning {
         line: Box<[u8]>,
     },
-    /// The gate has kept a party's input for at least 1 s (protocol/service-process.md, 1.2).
+    /// The gate has kept a party's input for at least 1 s.
     CoreWaiting {
         why: CoreWait,
     },
     CoreAnswers,
-    /// A forge's link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 1).
+    /// A forge's link changed or was refused.
     ForgeLink {
         forge: u16,
         note: temper_engine_domain_forge::LinkNote,
     },
-    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    /// A person's own link changed or was refused.
     PersonLink {
         forge: u16,
         person: u64,
         note: temper_engine_domain_forge::PersonLinkNote,
     },
-    /// A train's task make was refused (domain/landing-forming.md, 3).
+    /// A train's task make was refused.
     LandingRefused {
         task: u64,
         repository: skein_forge::api::Repository,
@@ -266,7 +265,7 @@ pub enum Note {
         changes: Box<[u64]>,
     },
     LandingRead(temper_engine_domain_forge::LandingReadNote),
-    /// Start's Link repairs (domain/landing-forming.md, 4).
+    /// Start's Link repairs.
     LinkDisagreed {
         change: u64,
         named: u64,
@@ -291,16 +290,16 @@ pub enum Note {
         name: temper_engine_domain_forge::Name,
         task: u64,
     },
-    /// The engine's hello refusal, suppressed until its words change (protocol/cluster.md, 3).
+    /// The engine's hello refusal, suppressed until its words change.
     HelloRefused {
         channel: u64,
         text: Box<[u8]>,
     },
-    /// A failed answer accepted by the hub, for stderr only (domain/worker/hosted-runs.md, 1.3).
+    /// A failed answer accepted by the hub, for stderr only.
     RunFailed(temper_engine_domain::RunDiagnostic),
-    /// A refused assignment accepted by the hub, for stderr only (domain/worker/hosted-runs.md, 1.3).
+    /// A refused assignment accepted by the hub, for stderr only.
     RunRefused(RunRefusalDiagnostic),
-    /// A failed or refused job accepted by the engine (domain/worker/jobs.md).
+    /// A failed or refused job accepted by the engine.
     JobAnswered(JobDiagnostic),
     ReadRefused {
         task: u64,
@@ -312,7 +311,7 @@ pub enum Note {
         error: Option<skein_forge::api::Error>,
         job: Option<skein_forge::api::JobAttempt>,
     },
-    /// A brief section's forge read failed (temper/docs/design/domain/forge/change/repairs.md).
+    /// A brief section's forge read failed.
     BriefReadRefused {
         task: u64,
         section: &'static [u8],
@@ -321,7 +320,7 @@ pub enum Note {
         heads: Option<(skein_forge::api::Commit, skein_forge::api::Commit)>,
         error: Option<skein_forge::api::Error>,
     },
-    /// A branch head did not fit (temper/docs/design/domain/forge/keeping-up.md, 1).
+    /// A branch head did not fit.
     HeadRefused {
         task: Option<u64>,
         words: Box<[u8]>,
@@ -348,16 +347,16 @@ pub enum Note {
         commits: u64,
         counts: Box<[jig_protocol_store::JobCount]>,
     },
-    /// A bounded reset diagnostic (temper/docs/design/protocol/setup/playground.md).
+    /// A bounded reset diagnostic.
     Playground {
         line: Box<[u8]>,
     },
-    /// A listener bound its address (protocol/cluster.md, 3).
+    /// A listener bound its address.
     Listening {
         listener: Listening,
         addr: core::net::SocketAddr,
     },
-    /// Figures given to the host (protocol/configuration/figures.md, 2).
+    /// Figures given to the host.
     WorkerFigures {
         limits: u32,
         endpoints: u32,
@@ -366,13 +365,13 @@ pub enum Note {
     WorkerFiguresTaken {
         worker: Box<[u8]>,
     },
-    /// An accepted opening's agreed versions (protocol/wires.md, 4).
+    /// An accepted opening's agreed versions.
     WorkerTold {
         worker: Box<[u8]>,
         version: u16,
         wait: Option<skein_lib::Duration>,
     },
-    /// A pause ask the worker's channel cannot carry (protocol/wires.md, 4).
+    /// A pause ask the worker's channel cannot carry.
     WorkerUnpaused {
         worker: Box<[u8]>,
         version: u16,
@@ -393,7 +392,7 @@ pub enum Note {
         channel: skein_lib::Token,
         why: EngineWorkerLoss,
     },
-    /// A record the engine's link did not send (protocol/cluster.md, 3).
+    /// A record the engine's link did not send.
     WorkerUnsent {
         worker: Box<[u8]>,
         channel: skein_lib::Token,
@@ -404,12 +403,12 @@ pub enum Note {
         kind: jig_protocol_worker_wire::Kind,
         text: Box<[u8]>,
     },
-    /// An opening ended, suppressed by name and reason until hello (protocol/cluster.md, 3).
+    /// An opening ended, suppressed by name and reason until hello.
     WorkerOpeningEnded {
         worker: Option<Box<[u8]>>,
         why: EngineWorkerLoss,
     },
-    /// A workers' listener failed, reported at once (protocol/cluster.md, 3).
+    /// A workers' listener failed, reported at once.
     WorkerListenerFailed {
         address: Option<skein_io::Addr>,
         error: Option<skein_io::Error>,
@@ -418,12 +417,12 @@ pub enum Note {
         number: u16,
         names: Box<[u8]>,
     },
-    /// A set-up ask refused by admission or the box link (protocol/forge/engine.md, 8).
+    /// A set-up ask refused by admission or the box link.
     SetUpRefused {
         number: u16,
         why: temper_engine_domain_forge::SetUpRefusal,
     },
-    /// A diagnostic from the box link (protocol/forge/engine.md, 8).
+    /// A diagnostic from the box link.
     BoxLink {
         line: Box<[u8]>,
     },
@@ -439,17 +438,17 @@ pub enum Note {
         number: u16,
         why: NotConnected,
     },
-    /// An unresolved results origin, named within bounded log memory (protocol/forge/README.md, 2.6).
+    /// An unresolved results origin, named within bounded log memory.
     GitHubLogOriginUnresolved {
         origin: skein_forge::github::redirect::Origin,
     },
-    /// An entry newly unable to serve a forge sign-in meta (protocol/openid-provider.md, 7).
+    /// An entry newly unable to serve a forge sign-in meta.
     ForgeSignIn {
         number: u16,
         client: Box<[u8]>,
         why: clients::forge_sign_in::Unserved,
     },
-    /// A refused job-log redirect, with no signed path or query (protocol/forge/README.md, 2.6).
+    /// A refused job-log redirect, with no signed path or query.
     ForgeOrigin {
         number: u16,
         origin: skein_forge::github::redirect::Origin,
@@ -474,14 +473,14 @@ pub enum Note {
     },
 }
 
-/// The setting that caused a composition (temper/docs/design/protocol/configuration/figures.md, 2).
+/// The setting that caused a composition.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FiguresRevision {
     Agents(u32),
     Limits(u32),
 }
 
-/// The engine's listeners (protocol/cluster.md, 3).
+/// The engine's listeners.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Listening {
     /// The clients' HTTP server.

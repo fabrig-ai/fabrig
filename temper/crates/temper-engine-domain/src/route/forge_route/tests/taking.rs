@@ -1,4 +1,4 @@
-//! Parameter 19 starts without a producer (temper/docs/design/domain/forge/change/opened.md, 3.1).
+//! Parameter 19 starts without a producer.
 use super::super::{self as route, forge, forge_change as change, tasks};
 use jig_domain_core::test_access;
 

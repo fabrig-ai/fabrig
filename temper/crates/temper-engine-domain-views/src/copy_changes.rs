@@ -1,4 +1,4 @@
-//! A chat's copy between two immutable commits (temper/docs/design/domain/copies/changes.md, 2–5).
+//! A chat's copy between two immutable commits.
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, TreeEntryKind};
 use skein_lib::{Buffer, List, Queue, diff, usize_of};

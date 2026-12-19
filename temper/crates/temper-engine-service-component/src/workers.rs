@@ -1,6 +1,5 @@
 //! The workers' host and temper's typed root handoff (jig/docs/design/protocol/service-parts.md, 1.3).
-//! Worker figures and link timers: temper/docs/design/protocol/configuration/figures.md, 2,
-//! and temper/docs/design/protocol/configuration/limit-settings.md, 5.2.
+//! Worker figures and link timers.
 use crate::{FiguresRevision, assignment::Encoding, limit_settings::Resolved, settings::Forge, values::Values};
 use alloc::boxed::Box;
 use jig_domain_host as host;
@@ -15,7 +14,7 @@ use temper_engine_domain as root;
 use temper_protocol_worker_wire::v1 as wire;
 use temper_protocol_worker_wire::v1::Record;
 /// Temper's roots and spoken entry, without constructing the other
-/// families in the engine's statement (temper/docs/design/protocol/wires.md, 4 and 10).
+/// families in the engine's statement.
 pub fn application(
     limits: &wire::Limits,
     schemas: &[Schema],
@@ -157,7 +156,7 @@ impl Workers {
         let copy = self.local.as_mut()?;
         Some((copy.path.clone(), copy.writes.pop()?))
     }
-    /// Keep the box's setting after restore and each committed worker change (configuration/figures.md, 4).
+    /// Keep the box's setting after restore and each committed worker change.
     pub(crate) fn local(&mut self, workers: &[jig_domain_core::settings::WorkerSetting]) {
         use jig_client_protocol_wire::WorkerSetting;
         let Some(copy) = &mut self.local else { return };
@@ -179,7 +178,7 @@ impl Workers {
             break;
         }
     }
-    /// Give restored or changed agents figures to every worker (protocol/configuration/figures.md, 2).
+    /// Give restored or changed agents figures to every worker.
     pub(crate) fn figures(
         &mut self,
         now: Time,
@@ -315,7 +314,7 @@ impl Workers {
         self.host.abort(now);
         self.pull(events);
     }
-    /// Queue the restart word before the workers' part closes (domain/root-restart.md, 1.2).
+    /// Queue the restart word before the workers' part closes.
     pub fn restarting(&mut self, wait: skein_lib::Duration, events: &mut Queue<root::Event>) {
         self.host.restarting(wait);
         self.pull(events);

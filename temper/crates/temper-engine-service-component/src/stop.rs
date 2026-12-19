@@ -1,4 +1,4 @@
-//! Drain before closing children, close the store last (protocol/service-routing.md, 1, protocol/service-process.md, 1).
+//! Drain before closing children, close the store last.
 use crate::{End, Stop, engine::Engine};
 use jig_protocol_config::{Path, Problems, What};
 use temper_engine_domain as root;
@@ -17,7 +17,7 @@ pub(crate) struct Drain {
     pub(crate) unsettled: skein_lib::List<root::Unsettled>,
 }
 /// A second call aborts, ending at once with the reason a failure's drain
-/// carries (protocol/binaries.md).
+/// carries.
 pub(crate) fn shutdown(engine: &mut Engine) {
     begin(engine, None);
 }
@@ -152,7 +152,7 @@ pub(crate) fn unavailable(engine: &mut Engine, member: &[u8]) {
     engine.end = Some(End::Stopped(Stop::Start(problems)));
 }
 
-/// Losing the webhook listener drains the engine (protocol/forge/engine.md, 3).
+/// Losing the webhook listener drains the engine.
 pub(crate) fn hooks(engine: &mut Engine) {
     if engine.drain.is_none() {
         shutdown(engine);

@@ -1,6 +1,5 @@
-//! Gather a project's branch path in the answering decision
-//! (temper/docs/design/domain/forge/change/branch-path.md; temper/docs/design/protocol/configuration/settings.md, 8).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! Gather a project's branch path in the answering decision.
+//! Landing targets use the adoption.
 use alloc::boxed::Box;
 use jig_domain_core::reads::ProjectFacts;
 use jig_domain_core_vocabulary::ProjectCharter;
@@ -438,8 +437,7 @@ pub fn repository_file_name(repository: &forge::Repository) -> Box<[u8]> {
     text(&forge::routing::repository_name(repository), 256)
 }
 
-/// Repository CI file sources for the ways panel
-/// (temper/docs/design/domain/landing-settings.md, 1.4).
+/// Repository CI file sources for the ways panel.
 #[must_use]
 pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::RepositoryFile]> {
     let mut files = List::with_capacity(16);

@@ -1,4 +1,4 @@
-//! Map the way's executors and flags to jig's work templates (temper/docs/design/domain/ways/README.md, 4–5).
+//! Map the way's executors and flags to jig's work templates.
 use super::landing::CharterNames;
 use super::{Resolving, Unresolved, WorkDeadline};
 use alloc::boxed::Box;

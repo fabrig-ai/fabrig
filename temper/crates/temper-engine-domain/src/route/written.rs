@@ -1,4 +1,4 @@
-//! Admit a change written from a judged batch (temper/docs/design/domain/forge/change/written.md, 2 and 4).
+//! Admit a change written from a judged batch.
 use super::{Decision, Domain, Env, Limits, forge, forge_route, people, work};
 use crate::WaysBatchRead;
 use alloc::boxed::Box;

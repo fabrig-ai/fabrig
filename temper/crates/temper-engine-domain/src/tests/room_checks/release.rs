@@ -1,5 +1,4 @@
-//! Room checks that directly exercise snapshots and held run calls
-//! (temper/docs/design/domain/agent/room.md, 4).
+//! Room checks that directly exercise snapshots and held run calls.
 
 use super::super::{bytes, resume_fixture};
 use crate::room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, WAKES, Wake};

@@ -1,6 +1,6 @@
 //! Root translation for the forge connector. Its store rows and released API
 //! calls cross one root decision; the connector never owns the store.
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! Landing targets use the adoption.
 use super::{
     CallAnswer, CallKey, Decision, Delivery, Domain, Env, ForgeWorkspace, Key, Limits, List, ProcedureStep, Queue,
     Record, ReplyTo, Request, StepEnd, Token, Work, Write, authority, core_call, decide_call, emit, forge,
@@ -26,7 +26,7 @@ use alloc::boxed::Box;
 use temper_engine_domain_forge_landing as landing;
 use temper_engine_domain_translate::resource_hold_words;
 pub const FOLLOW_CODE: u32 = 7;
-// The project's roles (temper/docs/design/domain/forge/change/branch-path.md).
+// The project's roles.
 pub(crate) use temper_engine_domain_procedures::landing::forming::LANDING_CODE;
 pub(crate) const AFTER_LANDING_CODE: u32 = 4;
 pub(crate) const STATUS_CODE: u32 = 5;
@@ -268,7 +268,7 @@ fn task_contexts(domain: &mut Domain, env: &Env<Limits>, tasks: Box<[u64]>) -> B
     tasks
 }
 
-/// The project's role for a collaborator's forge permission (domain/forge/adoption.md).
+/// The project's role for a collaborator's forge permission.
 fn seeded_role(
     mappings: &[jig_domain_contract::ops::party::PermissionRole],
     permission: skein_forge::api::Permission,
@@ -322,7 +322,7 @@ fn person_forge_user(domain: &Domain, forge: u16, person: u64, identity: &lifecy
 }
 
 /// Whether a party counts as a person for approvals on a forge of a project: known
-/// there, as a user who isn't its retained writer (domain/forge/adoption.md and domain/forge/change/gates.md, 3).
+/// there, as a user who isn't its retained writer.
 pub(super) fn forge_human(domain: &Domain, forge: u16, person: u64, identity: &lifecycle::IdentityKey) -> bool {
     match person_forge_user(domain, forge, person, identity) {
         Some(user) => !domain.forge.is_writer(forge, user),
@@ -605,8 +605,7 @@ pub(super) fn numbered_topic(domain: &Domain, number: u64, topic: u64) -> topics
     }
 }
 
-/// Name the forge branches a new task will own before the hub admits its batch
-/// (temper/docs/design/domain/forge/README.md, 2, and temper/docs/design/domain/forge/branches.md, 1).
+/// Name the forge branches a new task will own before the hub admits its batch.
 #[expect(
     clippy::too_many_arguments,
     reason = "task identity, symbols and specification arrive from separate admitted carriers"
@@ -732,7 +731,7 @@ pub(crate) fn project_goal(
     }
 }
 
-/// Move live changes that follow their goal, independently of its issue projection (domain/forge/queues.md).
+/// Move live changes that follow their goal, independently of its issue projection.
 fn goal_priorities(domain: &mut Domain, feed: &jig_domain_core::ProjectionFeed) {
     projection::goal_priorities(&domain.forge, &mut domain.work, feed);
 }
@@ -1136,7 +1135,7 @@ fn review_roster(domain: &mut Domain, env: &Env<Limits>, task: u64) -> Option<ji
 
 pub(super) use temper_engine_domain_procedures::approval_tasks::project_roster;
 
-// A branch write has no merge effect for jig to judge (forge/change/direct.md, 3).
+// A branch write has no merge effect for jig to judge.
 fn land_judgement(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -1210,8 +1209,7 @@ fn describe_change_effect(
     effect_routes::describe_change_effect(&domain.forge, domain.config.forge_connector, env, task, effect, evidence)
 }
 
-/// Branch writes use the stored hold name for jig's writer slot
-/// (temper/docs/design/domain/forge/branches.md, 1).
+/// Branch writes use the stored hold name for jig's writer slot.
 /// Authority names remain separate: every additional authority resource needs a grant.
 fn change_effect_hold(domain: &Domain, env: &Env<Limits>, task: u64, kind: u16) -> Option<tasks::Name> {
     effect_routes::change_effect_hold(&domain.forge, domain.config.forge_connector, env, task, kind)
@@ -1248,8 +1246,7 @@ pub(crate) fn waiting_makings(domain: &Domain, env: &Env<Limits>) -> List<u64> {
 }
 
 pub(crate) fn retry_makings(domain: &mut Domain, makings: List<u64>) {
-    // Released or lifted, a passed-over making is asked again in its place
-    // (temper/docs/design/domain/forge/room.md, 3).
+    // Released or lifted, a passed-over making is asked again in its place.
     for task in makings.into_boxed() {
         if let Some(row) = domain.forge.task_context(task)
             && !making_unavailable(row)
@@ -1403,10 +1400,10 @@ fn retry_change_names(domain: &mut Domain, env: &Env<Limits>, task: u64) {
     domain.work.push(Work::Forge(forge::Event::Names { task, resources }));
 }
 
-// Every live pushing child counts, even after a gate takes the current delegate slot
-// (temper/docs/design/domain/forge/change/repairs.md). Jig keeps these through their terminals.
-// A task between attempts is not a run in progress (temper/docs/design/domain/forge/change/repairs.md).
-// Only the root knows which tracked goals still live (domain/forge/change/records.md, 1).
+// Every live pushing child counts, even after a gate takes the current delegate slot.
+// Jig keeps these through their terminals.
+// A task between attempts is not a run in progress.
+// Only the root knows which tracked goals still live.
 /// Register the connector's procedure beside the task's first due step.
 /// Parameter 1 names a project-unique repository tag, 2 the base,
 /// 3 an optional already-pushed branch, 4 the pull body, 5 priority, and 10 the pull title.
@@ -1507,7 +1504,7 @@ fn closer_waiting(domain: &Domain, task: u64) -> bool {
         }
 }
 
-// Both a due procedure and a CI hold read the same coherent snapshot (domain/forge/change/repairs.md).
+// Both a due procedure and a CI hold read the same coherent snapshot.
 fn change_step(
     domain: &Domain,
     env: &Env<Limits>,
@@ -1571,7 +1568,7 @@ pub(super) struct ChangePlan {
 }
 
 /// Build a plan's changes together; jig admits all of them in one delegation.
-/// Plan members require the control family (domain/agent/tools-change.md, 1).
+/// Plan members require the control family.
 pub(super) fn change_batch(
     domain: &Domain,
     env: &Env<Limits>,
@@ -1757,8 +1754,7 @@ fn wait_change_decision(
 
 // A completed change cancels its live delegates, then waits for their terminals
 // before offering its result; their terminals wake the waiting procedure.
-// The deployment cancels the procedure through its task control path
-// (temper/docs/design/domain/forge/adoption-connection.md, 1).
+// The deployment cancels the procedure through its task control path.
 fn cancel_change(domain: &mut Domain, task: u64) {
     let Some(row) = domain.forge.task_context(task) else { return };
     crate::route::forge_procedure(
@@ -1776,7 +1772,7 @@ fn cancel_change(domain: &mut Domain, task: u64) {
     );
 }
 
-// The deployment records the vanished CI cause through the task's release path (domain/forge/change/repairs.md).
+// The deployment records the vanished CI cause through the task's release path.
 fn end_change_hold(domain: &mut Domain, task: u64) {
     let Some(row) = domain.forge.task_context(task) else { return };
     if task_hold(domain.config.forge_connector, &row.phase, row.placed, row.revisions.hold)
@@ -1894,8 +1890,8 @@ fn producer_started_from(domain: &Domain, env: &Env<Limits>, task: u64, kind: &f
     marks.into_boxed()
 }
 
-/// A pushed dependency or one going on from kept can enable a waiting producer
-/// (domain/forge/change/questions.md, 1). Jig owns the live pending dependency list.
+/// A pushed dependency or one going on from kept can enable a waiting producer.
+/// Jig owns the live pending dependency list.
 fn wake_procedure(domain: &mut Domain, task: u64) {
     super::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
 }
@@ -1945,7 +1941,7 @@ fn step_dependents(domain: &mut Domain, env: &Env<Limits>, dependency: u64) {
     }
 }
 
-// Every hold reaches its task, including a later wake or restore (change/repairs.md).
+// Every hold reaches its task, including a later wake or restore.
 fn change_decision(domain: &mut Domain, env: &Env<Limits>, task: u64, choice: forge_change::Decision) {
     change_decision_from_read(domain, env, task, choice, None, None, None);
 }
@@ -3022,7 +3018,7 @@ fn outputs_judging(
             }
             forge::Request::Drift { task, resource } => {
                 if domain.forge.change(task).is_some() {
-                    // domain/forge/change/drift.md, 1: let the procedure retain its precise
+                    // Let the procedure retain its precise
                     // hold and current step before holding the task. A generic
                     // hold here prevents its pending wake from running.
                     super::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
@@ -3275,7 +3271,7 @@ fn outputs_judging(
                 }
             }
             forge::Request::ProjectAfter { goal, when } => {
-                // A step that met the full outbox ends with a timer (temper/docs/design/domain/forge/issues.md).
+                // A step that met the full outbox ends with a timer.
                 if let Some(when) = when {
                     domain.forge.projection_after(goal, when);
                 } else if domain.forge.full_outbox_met() && !domain.forge.effect_room(&env.limits.forge) {
@@ -3391,7 +3387,7 @@ pub(crate) fn effect_answer(domain: &Domain, key: CallKey, part: &jig_domain_cor
 
 /// The root only translates each handoff that the core selected.
 pub(super) fn drop_erased(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) {
-    // Drop with the task's record, even with free room (domain/forge/change/records.md, 1).
+    // Drop with the task's record, even with free room.
     if registration::change_unpinned(&domain.forge, task) {
         super::forge_event(domain, env, decision, forge::Event::DropErased { task });
     }
@@ -3713,7 +3709,7 @@ mod milestones;
 
 pub(super) use milestones::saved as milestone_saved;
 
-/// A goal's prepared landing delegate (temper/docs/design/domain/forge/goal-plan.md, 4).
+/// A goal's prepared landing delegate.
 #[expect(clippy::too_many_arguments, reason = "the resolved source and landing accompany the admitted change context")]
 pub fn prepared_change(
     domain: &Domain,
