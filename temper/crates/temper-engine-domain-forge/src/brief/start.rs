@@ -112,7 +112,9 @@ pub(super) fn recipes(delegates: &[BriefRecipe], parts: u32, bytes: u32) -> Brie
 mod tests {
     use super::{recipes, ways};
     use crate::tests::{LIMITS, adopted, domain, outputs};
-    use crate::{BriefGrant, BriefRead, BriefRecipe, Domain, DotTemperFile, DotTemperRevision, Event, Stored};
+    use crate::{
+        BriefGrant, BriefRead, BriefRecipe, Domain, DotTemperFile, DotTemperRefusal, DotTemperRevision, Event, Stored,
+    };
 
     const PROJECT: u32 = 5; // The forge tests' adopted home.
     const CHANGE: &str = "Change. Describe a change. One agent writes it, another reviews it, and temper lands it. Starts with a change; takes repository, priority.";
@@ -121,27 +123,8 @@ mod tests {
     /// A domain whose project adopted these method files, as its home's `.temper/` has them.
     fn method(files: &[(&[u8], &[u8])]) -> Domain {
         let mut d = domain();
-        let repository = adopted();
-        let home = repository.provider;
-        let files =
-            files.iter().map(|(path, bytes)| DotTemperFile { path: (*path).into(), bytes: (*bytes).into() }).collect();
-        for record in [
-            Stored::Repository(repository),
-            Stored::DotTemperRevision(DotTemperRevision {
-                project: PROJECT,
-                home,
-                number: 1,
-                commit: Some([1; 32]),
-                roles: Box::default(),
-                observed: 1,
-                method: true,
-                delivery_hook: false,
-                files,
-                refused: None,
-            }),
-        ] {
-            drop(outputs(&mut d, Event::Restore { record }));
-        }
+        drop(outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) }));
+        observe(&mut d, 1, files, None);
         d.give_deployment_charters(crate::DeploymentCharters {
             reviewer: None,
             offered: Box::new([crate::CharterRoom {
@@ -156,7 +139,30 @@ mod tests {
         d
     }
 
+    /// The home's `.temper/` is observed again as revision `number`, read or refused, and judged in force.
+    fn observe(d: &mut Domain, number: u64, files: &[(&[u8], &[u8])], refused: Option<DotTemperRefusal>) {
+        let home = adopted().provider;
+        let files =
+            files.iter().map(|(path, bytes)| DotTemperFile { path: (*path).into(), bytes: (*bytes).into() }).collect();
+        let read = refused.is_none();
+        let record = Stored::DotTemperRevision(DotTemperRevision {
+            project: PROJECT,
+            home,
+            number,
+            commit: read.then_some([1; 32]),
+            roles: Box::default(),
+            observed: number,
+            method: read,
+            delivery_hook: false,
+            files,
+            refused,
+        });
+        drop(outputs(d, Event::Restore { record }));
+        crate::temper_revision::restore(d, skein_lib::Wall::EPOCH, &mut skein_lib::Queue::uncapped());
+    }
+
     const GOAL_CHARTER: (&[u8], &[u8]) = (b".temper/charters/goal.md", b"Build the goal.\n");
+    const GIVE: &[u8] = b"headline = 'Give it'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'goal' }\ncontract = 'change'\n";
 
     const LAND: (&[u8], &[u8]) = (b".temper/ways/land.toml", temper_protocol_temper_dir::STOCK_LAND.text);
     const GATHER: (&[u8], &[u8]) = (
@@ -180,6 +186,21 @@ mod tests {
                 "- None: no way your grant names is offered here; ask your person.",
             ),
             (
+                "the project names its default among the ways it offers",
+                vec![
+                    (
+                        b".temper/ways.toml".as_slice(),
+                        b"offer = ['land', 'gather', 'give']\ndefault = 'give'".as_slice(),
+                    ),
+                    LAND,
+                    GATHER,
+                    GOAL_CHARTER,
+                    (b".temper/ways/give.toml", GIVE),
+                ],
+                BriefGrant::ProjectDefault,
+                "- `give`, your default: Give it. Starts with a change; takes repository, priority.",
+            ),
+            (
                 "a gathering goes to the person",
                 vec![
                     (b".temper/ways.toml".as_slice(), b"offer = ['land', 'gather']".as_slice()),
@@ -193,6 +214,48 @@ mod tests {
         ] {
             let d = method(&files);
             assert_eq!(got(ways(&d, PROJECT, &grant, 1, LIMITS.brief_bytes)), (expected.to_owned(), 0), "{what}");
+        }
+    }
+
+    #[test]
+    fn a_roles_ways_follow_the_revision_in_force_at_each_read() {
+        const OFFERS: &[u8] = b".temper/ways.toml";
+        let mut d = method(&[
+            (OFFERS, b"offer = ['land', 'gather', 'give']"),
+            LAND,
+            GATHER,
+            GOAL_CHARTER,
+            (b".temper/ways/give.toml", GIVE),
+        ]);
+        let grant = grant(&["land", "missing", "gather", "give"]);
+        assert_eq!(
+            got(ways(&d, PROJECT, &grant, 1, LIMITS.brief_bytes)).0,
+            "- `gather`, your default: Bring the pieces together. Starts with a gathering, which start proposes to your person; takes priority.\n- `give`: Give it. Starts with a change; takes repository, priority."
+        );
+        let later =
+            [(OFFERS, b"offer = ['land', 'give']".as_slice()), LAND, GOAL_CHARTER, (b".temper/ways/give.toml", GIVE)];
+        observe(&mut d, 2, &later, None);
+        assert_eq!(
+            got(ways(&d, PROJECT, &grant, 1, LIMITS.brief_bytes)).0,
+            "- `give`, your default: Give it. Starts with a change; takes repository, priority.",
+            "the next read takes the latest revision"
+        );
+    }
+
+    #[test]
+    fn a_roles_ways_say_when_temper_is_unread() {
+        const UNAVAILABLE: &str = "- Ways unavailable: this project's `.temper/` could not be read.";
+        let refused =
+            DotTemperRefusal { commit: None, observed: 1, words: b"the forge refused the read".as_slice().into() };
+        let mut unread = domain();
+        drop(outputs(&mut unread, Event::Restore { record: Stored::Repository(adopted()) }));
+        let mut refusing = domain();
+        drop(outputs(&mut refusing, Event::Restore { record: Stored::Repository(adopted()) }));
+        observe(&mut refusing, 1, &[], Some(refused));
+        for (what, d) in [("no revision taken", &unread), ("a read the forge refused", &refusing)] {
+            for grant in [BriefGrant::ProjectDefault, grant(&["goal"])] {
+                assert_eq!(got(ways(d, PROJECT, &grant, 1, LIMITS.brief_bytes)), (UNAVAILABLE.to_owned(), 0), "{what}");
+            }
         }
     }
 

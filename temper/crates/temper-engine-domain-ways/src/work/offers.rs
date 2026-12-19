@@ -741,8 +741,8 @@ pub fn source(home: &forge::Repository, commit: &[u8; 32]) -> Box<[u8]> {
 )]
 mod tests {
     use super::{
-        Catalog, Refusal, WaysToml, default, follow_change, granted, ignored_line, method, offerings, select,
-        start_names,
+        Catalog, Refusal, WaysToml, check_direct_start, default, exit_views, follow_change, granted, ignored_line,
+        method, offerings, select, select_chat, select_delivery_exit, select_direct, start_names,
     };
     use alloc::boxed::Box;
     use temper_engine_domain_forge_vocabulary::{CopyExitTake, DotTemperFile, DotTemperRevision};
@@ -766,7 +766,7 @@ mod tests {
 
     #[test]
     fn the_catalogue_reports_source_controls_after_recipe_controls() {
-        let branch = b"headline = 'Build'\nstart = 'build'\ntakes = ['documents', 'branch', 'words']\n[tasks.build]\nexecutor = { agent = 'implementer' }\nholds = ['branch']\n";
+        let branch = b"headline = 'Build'\nline = 'Build it.'\nstart = 'build'\ntakes = ['documents', 'branch', 'words']\n[tasks.build]\nexecutor = { agent = 'implementer' }\nholds = ['branch']\n";
         let row = revision(Box::new([
             DotTemperFile { path: b".temper/ways/land.toml".as_slice().into(), bytes: method::STOCK_LAND.text.into() },
             DotTemperFile { path: b".temper/ways/build.toml".as_slice().into(), bytes: branch.as_slice().into() },
@@ -792,12 +792,18 @@ mod tests {
             (fix, b"person".as_slice(), [].as_slice(), [].as_slice()),
         ] {
             assert_eq!(offered.start.as_deref(), Some(executor));
+            assert_eq!(offered.default, offered.name.as_ref() == b"build", "the way an unnamed start takes is marked");
             assert_eq!(offered.takes.as_ref(), takes);
             assert_eq!(offered.inputs.len(), controls.len());
             for (input, control) in offered.inputs.iter().zip(controls) {
                 assert_eq!(input.as_ref(), *control);
             }
         }
+        assert_eq!(
+            (build.headline.as_ref(), build.line.as_deref()),
+            (b"Build".as_slice(), Some(b"Build it.".as_slice()))
+        );
+        assert_eq!((fix.headline.as_ref(), fix.line.as_deref()), (b"Fix".as_slice(), None));
     }
 
     #[test]
@@ -847,6 +853,14 @@ mod tests {
             let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
             assert_eq!(String::from_utf8_lossy(&start_names(&catalog)), expected, "{what}");
         }
+    }
+
+    #[test]
+    fn an_own_catalogue_names_its_repository_and_the_first_twelve_digits_of_its_commit() {
+        let home = temper_engine_step_kit::project_charters::owned_repository(1);
+        let name = temper_engine_domain_forge_vocabulary::routing::repository_name(&home);
+        let expected = [name.as_ref(), b" at ".as_slice(), b"abababababab".as_slice()].concat();
+        assert_eq!(super::source(&home, &[0xab; 32]).as_ref(), expected);
     }
 
     #[test]
@@ -933,8 +947,106 @@ mod tests {
             assert_eq!(words.as_ref(), expected.as_bytes());
         }
         let land = select(b"acme", &catalog, Some(b"land")).expect("land is offered");
-        let Err(Refusal::Words(words)) = super::check_direct_start(&land, false) else { panic!("a refusal in words") };
+        let Err(Refusal::Words(words)) = check_direct_start(&land, false) else { panic!("a refusal in words") };
         assert_eq!(words.as_ref(), b"way `land` lands code you hand in: give --from BRANCH");
+    }
+
+    const GOAL_TAKING_DIFF: &[u8] = b"headline = 'Build on the change'\nstart = 'goal'\ntakes = ['diff', 'words', 'documents']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+    const MILESTONE_TAKING_DIFF: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milestone'\ntakes = ['diff', 'words', 'documents']\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+
+    /// A catalogue offering `offer`, over the landing exit, two delegate exits that take a diff, and a way that takes
+    /// no code.
+    fn diff_catalogue(offer: &[u8]) -> (DotTemperRevision, Box<WaysToml>) {
+        let files = [
+            ("land", method::STOCK_LAND.text),
+            ("ship", method::STOCK_LAND.text),
+            ("goal", GOAL_TAKING_DIFF),
+            ("milestone", MILESTONE_TAKING_DIFF),
+            ("fix", PERSON),
+        ]
+        .into_iter()
+        .map(|(name, bytes)| DotTemperFile {
+            path: alloc::format!(".temper/ways/{name}.toml").into_bytes().into(),
+            bytes: bytes.into(),
+        })
+        .collect();
+        (revision(files), Box::new(method::read_ways_toml(offer).expect("valid catalogue")))
+    }
+
+    #[test]
+    fn a_direct_start_takes_its_way_by_the_code_it_is_handed() {
+        let words = |refusal: Refusal| {
+            let Refusal::Words(words) = refusal else { panic!("a refusal in words: {refusal:?}") };
+            String::from_utf8_lossy(&words).into_owned()
+        };
+        let all = b"offer = ['goal', 'ship', 'land', 'milestone', 'fix']\n".as_slice();
+        let ship_first = b"offer = ['ship', 'land']\n".as_slice();
+        let landless = b"offer = ['goal', 'fix']\n".as_slice();
+        let ships = b"offer = ['land', 'fix']\n".as_slice();
+        let land_first = b"offer = ['land', 'ship']\n".as_slice();
+        // The offer, the way a person named, whether they handed a branch in, and the way started or the refusal.
+        for (offer, wanted, from, expected) in [
+            // Handed in without a way, the first landing exit is taken, not a delegate exit taking a diff before it.
+            (all, None, true, Ok("ship")),
+            (ship_first, None, true, Ok("ship")),
+            (land_first, None, true, Ok("land")),
+            (b"offer = ['goal', 'land']\n".as_slice(), None, true, Ok("land")),
+            // A way named takes its own place: the other landing exit is never a fall-through.
+            (ship_first, Some(b"land".as_slice()), true, Ok("land")),
+            (all, Some(b"goal".as_slice()), true, Ok("goal")),
+            (all, Some(b"milestone".as_slice()), true, Ok("milestone")),
+            // A delegate exit that takes a diff starts without code when named, and is no landing exit.
+            (all, Some(b"goal".as_slice()), false, Ok("goal")),
+            (all, Some(b"milestone".as_slice()), false, Ok("milestone")),
+            // Source and way mismatches.
+            (all, Some(b"land".as_slice()), false, Err("way `land` lands code you hand in: give --from BRANCH")),
+            (all, Some(b"fix".as_slice()), true, Err("way `fix` takes no code: leave out --from")),
+            (landless, None, true, Err("acme offers no way that lands code you hand in")),
+            (ships, Some(b"fast".as_slice()), true, Err("way `fast` isn't offered in acme; it offers land, fix")),
+        ] {
+            let (row, ways) = diff_catalogue(offer);
+            let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+            let started = select_direct(b"acme", &catalog, wanted, from)
+                .and_then(|way| check_direct_start(&way, from).map(|()| way))
+                .map(|way| String::from_utf8_lossy(&way.name).into_owned())
+                .map_err(words);
+            let offer = String::from_utf8_lossy(offer);
+            assert_eq!(started.as_deref().map_err(String::as_str), expected, "{wanted:?} from {from} in {offer}");
+        }
+    }
+
+    #[test]
+    fn a_delegate_exit_taking_a_diff_is_a_default_in_words_only() {
+        for (offer, expected) in [
+            (b"offer = ['land', 'goal', 'milestone']\n".as_slice(), b"goal".as_slice()),
+            (b"offer = ['land', 'goal', 'milestone']\ndefault = 'milestone'\n", b"milestone"),
+        ] {
+            let (row, ways) = diff_catalogue(offer);
+            let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+            let chosen = default(&catalog).expect("valid ways").expect("a default way");
+            let shown = String::from_utf8_lossy(offer);
+            assert_eq!(chosen.name.as_ref(), expected, "{shown}");
+            let read = offerings(Ok(catalog), None, 1024, None, super::super::models::View::EMPTY, &[]);
+            let marked: Vec<&[u8]> =
+                read.offered.iter().filter(|way| way.default).map(|way| way.name.as_ref()).collect();
+            assert_eq!(marked, [expected], "{shown}");
+            let (row, ways) = diff_catalogue(offer);
+            let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+            let started = select_direct(b"acme", &catalog, None, false).expect("words start a default way");
+            assert_eq!(started.name.as_ref(), expected, "{shown}");
+        }
+    }
+
+    #[test]
+    fn a_named_way_the_offer_leaves_out_is_refused_in_its_project_naming_the_offer() {
+        let (row, ways) = catalogue(b"offer = ['land','ship','fix','build']\n");
+        let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+        let fix = super::named(b"acme", &catalog, b"fix").expect("fix is offered");
+        assert_eq!(fix.name.as_ref(), b"fix");
+        let Err(Refusal::Words(words)) = super::named(b"acme", &catalog, b"missing") else {
+            panic!("a refusal in words")
+        };
+        assert_eq!(words.as_ref(), b"way `missing` isn't offered in acme; it offers land, ship, fix, build");
     }
 
     #[test]
@@ -996,5 +1108,151 @@ mod tests {
         assert_eq!(line.len(), LINE_BYTES - 2);
         let short = ignored_line(b"short", &[b"model x: no".as_slice().into()]);
         assert_eq!(short.as_ref(), b"short: model x: no");
+    }
+
+    const GOAL_EXIT: &[u8] = b"headline = 'Build a goal'\nstart = 'goal'\ntakes = ['words']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+    const OPEN_GOAL: &[u8] =
+        b"headline = 'Get it done'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+
+    fn words(refusal: Refusal) -> Box<[u8]> {
+        let Refusal::Words(words) = refusal else { panic!("a refusal in words: {refusal:?}") };
+        words
+    }
+
+    #[test]
+    fn a_delivery_names_one_of_the_chats_current_exits_in_the_offered_order() {
+        const STOCK_EXITS: &str = "land, change, goal, milestone";
+        let files = [
+            (".temper/ways/land.toml", method::STOCK_LAND.text),
+            (".temper/ways/goal.toml", GOAL_EXIT),
+            (".temper/ways/deliver.toml", OPEN_GOAL),
+        ];
+        let row = revision(
+            files
+                .iter()
+                .map(|(path, bytes)| DotTemperFile { path: path.as_bytes().into(), bytes: (*bytes).into() })
+                .collect(),
+        );
+        let own = |offer: &str| Catalog::Own {
+            ways: Box::new(method::read_ways_toml(offer.as_bytes()).expect("valid catalogue")),
+            row: &row,
+            source: Box::default(),
+        };
+        // A way that takes no diff, branch, words or documents is no exit, and a stock chat's exits are its own.
+        for (catalog, wanted, expected) in [
+            (Catalog::Stock, None, Err(alloc::format!("deliver: name a way: {STOCK_EXITS}"))),
+            (Catalog::Stock, Some(b"land".as_slice()), Ok("land")),
+            (Catalog::Stock, Some(b"milestone".as_slice()), Ok("milestone")),
+            (
+                Catalog::Stock,
+                Some(b"fast".as_slice()),
+                Err(alloc::format!("way `fast` isn't one of this chat's exits; its exits: {STOCK_EXITS}")),
+            ),
+            (own("offer = ['goal', 'deliver', 'land']"), None, Err("deliver: name a way: goal, land".into())),
+            (own("offer = ['goal', 'deliver', 'land']"), Some(b"goal".as_slice()), Ok("goal")),
+            (
+                own("offer = ['goal', 'deliver', 'land']"),
+                Some(b"deliver".as_slice()),
+                Err("way `deliver` isn't one of this chat's exits; its exits: goal, land".into()),
+            ),
+            (own("offer = ['land']"), None, Err("deliver: name a way: land".into())),
+            (
+                own("offer = ['land']"),
+                Some(b"ship".as_slice()),
+                Err("way `ship` isn't one of this chat's exits; its exits: land".into()),
+            ),
+            (own("offer = ['deliver']"), None, Err("deliver: name a way: none".into())),
+            (
+                own("offer = ['deliver']"),
+                Some(b"land".as_slice()),
+                Err("way `land` isn't one of this chat's exits; its exits: none".into()),
+            ),
+        ] {
+            let chosen = select_delivery_exit(&catalog, wanted);
+            match (chosen, expected) {
+                (Ok(way), Ok(name)) => assert_eq!(way.name.as_ref(), name.as_bytes(), "{wanted:?}"),
+                (Err(refusal), Err(expected)) => assert_eq!(words(refusal).as_ref(), expected.as_bytes(), "{wanted:?}"),
+                (chosen, expected) => panic!("{wanted:?}: {chosen:?} against {expected:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_chat_needs_its_charter_unless_the_project_writes_another_or_takes_the_stock() {
+        const CHAT: &[u8] = b"+++\nsettings = 'implementer'\n+++\nTalk.\n";
+        const WRITTEN: &[u8] =
+            b"offer = ['land']\n[chat]\nexecutor = { agent = 'guide' }\nholds = ['copy']\nconversation = true\n";
+        let land = || DotTemperFile {
+            path: b".temper/ways/land.toml".as_slice().into(),
+            bytes: method::STOCK_LAND.text.into(),
+        };
+        let chat = || DotTemperFile { path: b".temper/charters/chat.md".as_slice().into(), bytes: CHAT.into() };
+        for (offer, files, expected) in [
+            (
+                b"offer = ['land']\n".as_slice(),
+                vec![land()],
+                Err(
+                    "acme's ways hold no chat charter: .temper/charters/chat.md; temper ctl charter copy chat writes the stock's",
+                ),
+            ),
+            (b"offer = ['land']\n", vec![land(), chat()], Ok(b"chat".as_slice())),
+            (WRITTEN, vec![land()], Ok(b"guide".as_slice())),
+        ] {
+            let row = revision(files.into_boxed_slice());
+            let ways = Box::new(method::read_ways_toml(offer).expect("valid catalogue"));
+            let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+            match (select_chat(b"acme", &catalog), expected) {
+                (Ok(recipe), Ok(charter)) => {
+                    let method::Executor::Agent { charter: method::AgentCharter::Named(name), .. } = &recipe.executor
+                    else {
+                        panic!("a chat's agent: {recipe:?}")
+                    };
+                    assert_eq!(name.as_ref(), charter);
+                }
+                (Err(refusal), Err(expected)) => assert_eq!(words(refusal).as_ref(), expected.as_bytes()),
+                (chosen, expected) => panic!("{chosen:?} against {expected:?}"),
+            }
+        }
+        assert!(select_chat(b"acme", &Catalog::Stock).is_ok(), "a stock chat holds its own charter");
+    }
+
+    #[test]
+    fn a_chats_exit_views_name_each_exit_by_kind_headline_and_takes_in_the_offered_order() {
+        let files = [
+            (".temper/ways/goal.toml", GOAL_EXIT),
+            (".temper/ways/land.toml", method::STOCK_LAND.text),
+            (".temper/ways/deliver.toml", OPEN_GOAL),
+        ];
+        let row = revision(
+            files
+                .iter()
+                .map(|(path, bytes)| DotTemperFile { path: path.as_bytes().into(), bytes: (*bytes).into() })
+                .collect(),
+        );
+        let ways = Box::new(method::read_ways_toml(b"offer = ['goal', 'deliver', 'land']\n").expect("valid catalogue"));
+        let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+        let views = exit_views(&catalog);
+        let seen: Vec<_> = views
+            .iter()
+            .map(|exit| (exit.name.as_ref(), exit.kind, exit.headline.as_ref(), exit.takes.as_ref()))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                (
+                    b"goal".as_slice(),
+                    super::forge::CopyExitKind::Delegate,
+                    b"Build a goal".as_slice(),
+                    [CopyExitTake::Words].as_slice()
+                ),
+                (
+                    b"land".as_slice(),
+                    super::forge::CopyExitKind::Landing,
+                    b"Land".as_slice(),
+                    [CopyExitTake::Diff].as_slice()
+                ),
+            ],
+            "a way that takes nothing is no exit"
+        );
     }
 }

@@ -50,9 +50,42 @@ fn a_section_keeps_only_the_goals_uncleared_routed_findings_in_order() {
     dropped.state = FindingState::Dropped;
     let [third, first, second] = rows();
     let expected = concat(&[&line(&first), &line(&second), &line(&third)]);
+    assert_eq!(snapped([cleared.clone(), dropped.clone(), other.clone()], 10_000), None, "nothing left to fix");
     let (lines, count) = snapped([third, first, second, other, cleared, dropped], 10_000).expect("routed findings");
     assert_eq!((lines, count), (expected, 3));
     assert_eq!(snapped([], 10_000), None, "no findings, no section");
+}
+
+#[test]
+fn a_line_names_the_finding_its_kind_severity_proof_and_title() {
+    use crate::{FindingProof, ProofChoice};
+    let person = ProofChoice { proof: FindingProof::Person, why: Some(b"Needs demonstration".as_slice().into()) };
+    // A red's proof is its runs unless chosen; every other kind's is its test.
+    for (number, kind, severity, proof, title, expected) in [
+        (1, FindingKind::Qa, Severity::High, None, "Broken test", "finding 1/1: qa, high, proof test: Broken test"),
+        (
+            2,
+            FindingKind::Red,
+            Severity::High,
+            None,
+            "Red after landing on main: tier slow",
+            "finding 1/2: red, high, proof runs: Red after landing on main: tier slow",
+        ),
+        (
+            3,
+            FindingKind::Qa,
+            Severity::High,
+            Some(person),
+            "Broken test",
+            "finding 1/3: qa, high, proof person: Broken test",
+        ),
+    ] {
+        let mut row = routed(number, title);
+        row.kind = kind;
+        row.severity = severity;
+        row.proof = proof;
+        assert_eq!(routed_brief_line(&row).as_ref(), expected.as_bytes(), "{expected}");
+    }
 }
 
 #[test]

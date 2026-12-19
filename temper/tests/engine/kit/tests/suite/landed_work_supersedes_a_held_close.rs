@@ -12,7 +12,7 @@ fn landed_work_supersedes_a_held_close() {
     let mut d = deploy_closing();
     let goal = d.work(&GOAL, Ask::words("Add a file").file("added.md", "one"));
     d.close_refuses(goal, &["test A::rules rule_00"]);
-    d.goal_repairs(goal, "repair.md", "fixed");
+    d.goal_repairs(goal, "repair.md", "fixed", false);
     d.run_until("the goal's repair", |d| d.runs(goal) == 2);
     let [_, closer] = d.children(goal)[..2] else { panic!("the goal's change and its closer") };
     let [close] = d.children(closer)[..] else { panic!("one close under the closer") };

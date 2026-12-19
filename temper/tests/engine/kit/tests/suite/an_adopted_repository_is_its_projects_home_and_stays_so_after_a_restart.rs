@@ -10,7 +10,8 @@ fn an_adopted_repository_is_its_projects_home_and_stays_so_after_a_restart() {
     let repository = u32::try_from(d.forgejo_repository(ann, "app")).expect("a repository number");
     let token = d.forgejo_token(root, "admin");
     let forge = d.connect_managed(&token, None);
-    let (project, outcome) = d.adopt_forgejo_as_home(forge, "ann", "app");
+    let project = d.project_named("ann-app");
+    let outcome = d.adopt_forgejo_into(forge, project, "ann", "app", true);
     assert!(matches!(outcome, ApplicationOutcome::Adopted(_)), "adopted: {outcome:?}");
     let home = Listed { home: true, owned: true, forge, repository };
     assert_eq!(d.project_page_repositories(project), [home], "the repository is the project's one, and its home");

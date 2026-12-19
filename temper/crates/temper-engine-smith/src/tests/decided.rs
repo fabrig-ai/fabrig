@@ -289,3 +289,35 @@ fn requires_answers(tool: &smith_domain_run::HostTool) -> bool {
     }
     false
 }
+
+#[test]
+fn a_copy_chats_judgement_of_a_question_is_worded_for_its_answer_or_its_refusal() {
+    use forge::DecidedFeedback as Feedback;
+    // (the option the chat took, the feedback, its words, whether it is an error)
+    let rows: [(Option<&[u8]>, Feedback, &str, bool); 7] = [
+        (None, Feedback::NotCopy, "answers: only a chat answers its work's questions", true),
+        (None, Feedback::NotOpen(4), "answers: question 4 is not open in your inbox", true),
+        (None, Feedback::NotWork(4), "answers: question 4 is not from your work", true),
+        (None, Feedback::AlreadyJudged(4), "answers: question 4 was judged by your call already", true),
+        (
+            Some(b"Small"),
+            Feedback::Answered { asker: 12, question: 4 },
+            "Decided: your answer Small went to task 12's question 4.",
+            false,
+        ),
+        (Some(b"Small"), Feedback::Meanwhile(4), "Decided, but question 4 was answered meanwhile.", false),
+        (Some(b"Small"), Feedback::NotSent(4), "Decided, but question 4 could not be answered.", true),
+    ];
+    for (choice, feedback, words, error) in rows {
+        let mut took = None;
+        if let Some(choice) = choice {
+            took = Some(Box::from(choice));
+        }
+        let answer = crate::answer_for_decided(
+            &engine::CallAnswer::Decided { took, reach: None, feedback: Some(feedback.clone()) },
+            engine::AskHow::None,
+        );
+        assert_eq!(answer.text(), words.as_bytes(), "{feedback:?}");
+        assert_eq!(answer.error(), error, "{feedback:?}");
+    }
+}

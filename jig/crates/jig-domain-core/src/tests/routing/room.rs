@@ -19,6 +19,16 @@ fn a_full_key_table_names_the_retry_for_the_act() {
 }
 
 #[test]
+fn resuming_a_source_that_is_not_limited_is_refused_as_not_offered() {
+    let (core, _) = tree_core();
+    let answer = jig_domain_accounts::Answer::Refused { refusal: jig_domain_accounts::Refusal::NotLimited };
+    assert_eq!(
+        crate::routing::party::account_requests::outcome(&core, answer),
+        people::Outcome::refused(people::Refusal::NotOffered)
+    );
+}
+
+#[test]
 fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
     let (mut core, mut limits) = tree_core();
     let mut parent = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);

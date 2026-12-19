@@ -186,3 +186,112 @@ fn producer(
     let Some(settings) = settings else { return Err(refused) };
     kept.offered_named(settings).ok_or(refused)
 }
+
+#[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "tests build fixtures and compare texts with strings"
+)]
+mod tests {
+    use super::*;
+    use crate::work_members::tests::member;
+    use alloc::string::String;
+    use jig_domain_core_vocabulary::tasks::{AuthorityExecutor, Parameter};
+    use skein_lib::{Time, Wall};
+    use temper_engine_domain_boundary::{ChangeBranch, ChangeLanding};
+    use temper_engine_step_kit::{goal_hold, project_charters::owned_repository, start::limits};
+
+    const MERGE: [u8; 32] = [0xab; 32];
+
+    /// What `prepare` made of a change held for `base` in the recipe's way, or the words it refused in.
+    fn prepared(change: &ChangeCall, merges: bool, llm: ChangeLlm) -> Result<Box<[Parameter]>, String> {
+        let forge = change::tests::adopted();
+        let mut limits = limits();
+        limits.authority.segments = 8;
+        limits.tasks.parameters = 8;
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        let holder = goal_hold::holder(Box::new([]));
+        let mut context = crate::delegates::delegation(&holder);
+        if merges {
+            context.authority.delegation.kinds = Box::new([AuthorityExecutor::Job(forge::MERGE_KIND)]);
+        }
+        let mut delegate = member(tasks::Deadline::Named, None);
+        delegate.spec.parameters = Box::new([
+            Parameter::Bytes { name: 2, value: b"the held branch".as_slice().into() },
+            Parameter::Bytes { name: forge::WAY_CHANGE, value: b"the recipe's change text".as_slice().into() },
+        ]);
+        let repository = owned_repository(1);
+        let setup = Setup {
+            task: goal_hold::HOLDER,
+            context: &context,
+            change,
+            repository: &repository,
+            base: b"main".as_slice().into(),
+            text: None,
+            llm,
+            direct: false,
+        };
+        match prepare(&forge, 0, &env, &mut delegate, setup) {
+            Ok(()) => Ok(delegate.spec.parameters),
+            Err(ChangeRefused::Words(words)) => Err(String::from_utf8_lossy(&words).into_owned()),
+            Err(other) => panic!("a refusal in words: {other:?}"),
+        }
+    }
+
+    fn call() -> ChangeCall {
+        ChangeCall::words(b"Change the first example".as_slice().into(), None)
+    }
+
+    fn bytes(parameters: &[Parameter], number: u32) -> Option<&[u8]> {
+        parameters.iter().find_map(|parameter| match parameter {
+            Parameter::Bytes { name, value } if *name == number => Some(value.as_ref()),
+            Parameter::Bytes { .. } | Parameter::Number { .. } | Parameter::Resource { .. } => None,
+        })
+    }
+
+    fn numbered(parameters: &[Parameter], number: u32) -> bool {
+        parameters.iter().any(|parameter| match parameter {
+            Parameter::Number { name, .. } => *name == number,
+            Parameter::Bytes { .. } | Parameter::Resource { .. } => false,
+        })
+    }
+
+    #[test]
+    fn a_change_in_a_way_cannot_choose_its_branch_or_landing_and_a_merge_needs_its_authority() {
+        const LANDING: &str = "landing: the recipe decides where this change lands; omit landing or name that branch";
+        const MINE: &str = "branch mine: in a way the goal's closer lands its held branch whole";
+        const MERGING: &str = "change's merge: its authority does not delegate to the merge job.";
+        let elsewhere = ChangeCall { landing: Some(ChangeLanding::Branch(b"another".as_slice().into())), ..call() };
+        let mine = ChangeCall { branch: Some(ChangeBranch::Mine), ..call() };
+        let merge = ChangeCall { merge: Some(MERGE), ..call() };
+        for (what, change, merges, expected) in [
+            ("another landing branch", &elsewhere, true, LANDING),
+            ("its goal's branch whole", &mine, true, MINE),
+            ("a merge without the merge job", &merge, false, MERGING),
+        ] {
+            assert_eq!(prepared(change, merges, ChangeLlm::default()).err().as_deref(), Some(expected), "{what}");
+        }
+    }
+
+    #[test]
+    fn a_change_keeps_its_recipes_branch_and_text_and_records_a_merge_and_the_models_it_was_given() {
+        let named = ChangeCall { landing: Some(ChangeLanding::Branch(b"main".as_slice().into())), ..call() };
+        let parameters = prepared(&named, true, ChangeLlm::default()).expect("the recipe's own branch is no choice");
+        assert_eq!(bytes(&parameters, 2), Some(b"main".as_slice()), "the destination replaces the recipe's own");
+        assert_eq!(bytes(&parameters, forge::WAY_CHANGE), Some(b"the recipe's change text".as_slice()));
+        assert_eq!(bytes(&parameters, 11), None, "no models were asked");
+        assert_eq!(bytes(&parameters, 16), None, "no merge was asked");
+        assert!(!numbered(&parameters, 14), "nothing but a catch-up marks its change");
+        let review = tasks::LlmChoice {
+            main: Some(tasks::ModelEffort { model: 0, effort: Some(0), speed: None }),
+            later: None,
+            account: None,
+            subagents: Some(Box::new([])),
+        };
+        let merging = ChangeCall { merge: Some(MERGE), ..call() };
+        let parameters = prepared(&merging, true, ChangeLlm { producer: None, review: Some(review) }).expect("a merge");
+        assert_eq!(bytes(&parameters, 16), Some(forge::commit_text(&MERGE).as_ref()));
+        assert_eq!(bytes(&parameters, 11), Some(b";;0.0".as_slice()), "only the review's choice is spelled");
+    }
+}

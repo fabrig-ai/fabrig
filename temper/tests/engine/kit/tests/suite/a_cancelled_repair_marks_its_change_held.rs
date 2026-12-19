@@ -4,7 +4,7 @@
 //! The port of `parts/attention.rs`'s `a_forge_hold_stands_for_the_change_tasks_jig_hold` reads the change's part as
 //! its page asks for it. The hold's kind and time, and the hold's reach to a goal's and a milestone's part, are
 //! rows of the views' attention tests.
-use temper_engine_kit::{Act, Ask, Attention, CHANGE, Part, Who, deploy};
+use temper_engine_kit::{Act, Ask, CHANGE, ChangeAttention, Who, deploy};
 
 #[test]
 fn a_cancelled_repair_marks_its_change_held() {
@@ -15,8 +15,8 @@ fn a_cancelled_repair_marks_its_change_held() {
     d.next(Who::Task(change), Act::Wait);
     d.run_until_quiet();
     let [_producer, repair] = d.children(change)[..] else { panic!("a producer and a repair") };
-    assert_eq!(d.attention(change, Part::Change), Some(Attention::Repairing), "the change is being repaired");
+    assert_eq!(d.change_attention(change), Some(ChangeAttention::Repairing), "the change is being repaired");
     d.cancel(repair);
     d.run_until_quiet();
-    assert_eq!(d.attention(change, Part::Change), Some(Attention::ForgeHeld));
+    assert_eq!(d.change_attention(change), Some(ChangeAttention::ForgeHeld));
 }

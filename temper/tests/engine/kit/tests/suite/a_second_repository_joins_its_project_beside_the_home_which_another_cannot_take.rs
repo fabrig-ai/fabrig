@@ -12,7 +12,8 @@ fn a_second_repository_joins_its_project_beside_the_home_which_another_cannot_ta
     }
     let token = d.forgejo_token(root, "admin");
     let forge = d.connect_managed(&token, None);
-    let (project, outcome) = d.adopt_forgejo_as_home(forge, "ann", "app");
+    let project = d.project_named("ann-app");
+    let outcome = d.adopt_forgejo_into(forge, project, "ann", "app", true);
     assert!(matches!(outcome, ApplicationOutcome::Adopted(_)), "{outcome:?}");
     let outcome = d.adopt_forgejo_into(forge, project, "ann", "second", false);
     assert!(matches!(outcome, ApplicationOutcome::Adopted(_)), "{outcome:?}");

@@ -5,13 +5,13 @@ use temper_engine_kit::{Act, Ask, DIRECTED, Heard, Who, deploy};
 #[test]
 fn reports_climb_the_directed_tree_to_its_director() {
     let mut d = deploy();
-    d.add_directed_way();
+    d.add_directing_ways();
     let director = d.work(&DIRECTED, Ask::words("Direct the work"));
     let call = d.delegates_onward(director, "owner", &["Own the scope"], 1);
     d.next(Who::Task(director), Act::Call(vec![call]));
     d.run_until("the director has an owner", |d| !d.children(director).is_empty());
     let [owner] = d.children(director)[..] else { panic!("one owner") };
-    let call = d.delegates(owner, "report", &["Implement it"]);
+    let call = d.delegates(owner, "report", &["Implement it"], &[]);
     d.next(Who::Task(owner), Act::Call(vec![call]));
     d.run_until_quiet();
     let [implementer] = d.children(owner)[..] else { panic!("one implementer") };

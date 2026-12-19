@@ -39,6 +39,10 @@ fn waiting() -> (Domain, ChangeRow) {
 }
 
 fn assert_settle(domain: &Domain, task: u64, out: &Queue<Request>) {
+    assert_settle_for("", domain, task, out);
+}
+
+fn assert_settle_for(what: &str, domain: &Domain, task: u64, out: &Queue<Request>) {
     let held = domain.copy(CHAT).expect("chat copy").repair_holding.as_ref().expect("repair holding");
     assert_eq!(
         (held.holding.generation, &held.holding.state, held.holding.due),
@@ -54,8 +58,8 @@ fn assert_settle(domain: &Domain, task: u64, out: &Queue<Request>) {
             saved |= copy.task == CHAT && copy.repair_holding.as_ref() == Some(held);
         }
     }
-    assert!(sent, "settles the kept subject and generation in jig");
-    assert!(saved, "keeps the settled copy record");
+    assert!(sent, "{what}: settles the kept subject and generation in jig");
+    assert!(saved, "{what}: keeps the settled copy record");
 }
 
 #[test]
@@ -266,4 +270,357 @@ fn a_landing_repair_that_keeps_its_head_owes_a_new_gate_run() {
     assert_eq!(copy.due, None);
     let linked = copy.change.unwrap();
     assert_eq!((linked.offer, linked.commit, linked.wake), (2, Some(HEAD), None));
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::wildcard_enum_match_arm,
+    reason = "only a chat's saved copy rows name its work lines"
+)]
+fn work_lines_of(out: &Queue<Request>, chat: u64) -> Vec<u64> {
+    out.iter()
+        .filter_map(|request| match request {
+            Request::Save { record: Stored::Copy(copy), .. } if copy.task == chat => Some(copy.work_lines),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn work_line_numbers_belong_to_each_copy_and_continue_from_a_restored_count() {
+    const OTHER: u64 = 9;
+    const NONE: u64 = 10;
+    let (mut domain, _) = waiting();
+    let repository = adopted();
+    let tag = tag(repository.provider.forge, repository.provider.repository);
+    outputs(&mut domain, Event::Restore { record: Stored::Copy(Box::new(CopyRecord::new(OTHER, tag, HEAD))) });
+    let mut out = Queue::uncapped();
+    let numbers = [CHAT, CHAT, OTHER, CHAT, OTHER].map(|chat| domain.number_work_line(chat, &mut out));
+    assert_eq!(numbers, [Some(1), Some(2), Some(1), Some(3), Some(2)], "each copy counts its own lines");
+    assert_eq!(work_lines_of(&out, CHAT), [1, 2, 3], "each number is saved with its copy");
+    assert_eq!(work_lines_of(&out, OTHER), [1, 2]);
+    assert_eq!(domain.number_work_line(NONE, &mut out), None, "a task with no copy has no lines");
+
+    let mut restored = domain.copy(CHAT).expect("chat copy").clone();
+    assert_eq!(restored.work_lines, 3);
+    let mut fresh = self::domain();
+    outputs(&mut fresh, Event::Restore { record: Stored::Repository(repository) });
+    outputs(&mut fresh, Event::Restore { record: Stored::Copy(Box::new(restored.clone())) });
+    assert_eq!(fresh.number_work_line(CHAT, &mut out), Some(4), "a restore keeps counting where the copy stopped");
+
+    restored.work_lines = u64::MAX;
+    outputs(&mut fresh, Event::Restore { record: Stored::Copy(Box::new(restored)) });
+    assert_eq!(fresh.number_work_line(CHAT, &mut Queue::uncapped()), None, "the count has no room past its last");
+}
+
+#[test]
+fn a_chat_leaving_while_its_change_is_held_for_it_ends_the_hold_and_leaves_the_change_to_temper() {
+    let (mut domain, mut row) = waiting();
+    row.change = change::hold_copy(row.change, CHAT, HEAD, change::Repair::Ci, b"2 checks failed", env().wall).change;
+    outputs(&mut domain, Event::Restore { record: Stored::Change(Box::new(row.clone())) });
+    let held = domain.change(row.task).expect("held change").clone();
+    assert!(
+        matches!(&held.change.state, change::State::Held { hold, .. } if hold.cause == (change::Cause::Copy { holder: CHAT }))
+    );
+    assert_eq!(copy_repair::live_holder(&domain, &held), Some(CHAT), "the chat repairs it while it is there");
+
+    let mut out = Queue::uncapped();
+    copy_branch::released(&mut domain, &env(), CHAT, &mut out);
+
+    assert!(domain.copy(CHAT).is_none(), "the chat's copy leaves with it");
+    let freed = domain.change(row.task).expect("the change stays").clone();
+    assert!(
+        matches!(freed.change.state, change::State::WaitingCopy { holder: CHAT, head: HEAD, .. }),
+        "the hold ends and the change waits where it was: {:?}",
+        freed.change.state
+    );
+    assert_eq!(copy_repair::live_holder(&domain, &freed), None, "no chat is left to repair it: temper does");
+    let mut woken = false;
+    for request in &out {
+        woken |= *request == Request::WakeProcedure { task: row.task };
+    }
+    assert!(woken, "the change's procedure is woken to take the repair itself");
+}
+
+#[test]
+fn a_persons_yes_starts_the_repair_holding_the_chat_hears_then_defers_and_a_closing_chat_settles() {
+    use crate::{Class, News, Subscriber, Topic};
+    use jig_domain_contract::{ops::DeferUntil, topics::HoldingNews};
+    let (mut domain, mut row) = waiting();
+    row.person = Some(1);
+    row.change = change::hold_copy(row.change, CHAT, HEAD, change::Repair::Ci, b"2 checks failed", env().wall).change;
+    domain.copies.get_mut(&CHAT).expect("linked chat").repair_holding = None;
+    outputs(&mut domain, Event::Restore { record: Stored::Change(Box::new(row.clone())) });
+    let held = domain.change(row.task).expect("held change").clone();
+    let kind = crate::CopyHoldingKind::Repair(row.task);
+    let topic = Topic::Copy { holder: CHAT };
+    let subscriber = Subscriber {
+        task: CHAT,
+        number: 1,
+        topic: topic.clone(),
+        own_change: None,
+        goal_tasks: None,
+        paths: Box::default(),
+        named: false,
+    };
+    domain.subscriptions.insert((CHAT, topic), subscriber).unwrap();
+
+    let mut out = Queue::uncapped();
+    copy_repair::yes(&mut domain, env().wall, &held, &mut out);
+    let kept = domain.copy(CHAT).unwrap().repair_holding.clone().expect("the yes starts a holding");
+    assert_eq!((kept.holding.generation, &kept.holding.state), (1, &HoldingState::Delivered));
+    let text = crate::commit_text(&HEAD);
+    let start = skein_lib::bytes::concat(&[b"Person 1 asks you to repair it at ", &text, b": "]);
+    assert!(kept.line.starts_with(&start));
+    let mut offered = false;
+    let mut woken = false;
+    for request in &out {
+        offered |= matches!(request, Request::Up(Up::Topics(topics::Up::Hold { task: CHAT, subject, generation: 1, wakes: true, .. })) if *subject == kind.subject());
+        woken |= matches!(request, Request::News { task: CHAT, topic: Topic::Copy { holder: CHAT }, class: Class::Wakes, news: News::Copy { words, .. }, .. } if words.starts_with(format!("Person 1 asks you to repair change {} at ", row.task).as_bytes()));
+    }
+    assert!(offered, "jig is offered the holding under its subject, waking the chat");
+    assert!(woken, "the chat is told in its words, waking it");
+
+    let heard = Wall::from_nanos(7);
+    let mut out = Queue::uncapped();
+    domain.copy_holding_notice(CHAT, kind, 1, HoldingNews::Heard { attempt: 3, at: heard }, &mut out);
+    let state = domain.copy(CHAT).unwrap().repair_holding.as_ref().unwrap().holding.clone();
+    assert_eq!((state.state, state.due), (HoldingState::Heard { attempt: 3, at: heard }, None));
+
+    let until = DeferUntil::Task { task: CHAT };
+    let news = HoldingNews::Deferred { attempt: 3, until, words: b"waiting for checks".as_slice().into() };
+    domain.copy_holding_notice(CHAT, kind, 1, news, &mut out);
+    let deferred = &domain.copy(CHAT).unwrap().repair_holding.as_ref().unwrap().holding.state;
+    assert_eq!(deferred, &HoldingState::Deferred { until, words: b"waiting for checks".as_slice().into() });
+
+    let mut out = Queue::uncapped();
+    copy_branch::released(&mut domain, &env(), CHAT, &mut out);
+    assert!(domain.copy(CHAT).is_none());
+    let settle = Request::Up(Up::Topics(topics::Up::Settle { task: CHAT, generation: 1, subject: kind.subject() }));
+    assert!(out.into_boxed().contains(&settle), "closing the chat settles its repair holding");
+}
+
+/// A due row: the holding as kept, the instant, the signal, whether jig is offered it again, the holding after.
+type After = (HoldingState, Option<Wall>, bool);
+type DueRow = (&'static str, HoldingState, Wall, Option<Wall>, bool, After);
+
+fn kept_holding(domain: &Domain) -> &CopyHolding {
+    domain.copy(CHAT).expect("chat copy").repair_holding.as_ref().expect("repair holding")
+}
+
+fn holding_with(domain: &mut Domain, state: HoldingState, heard: Option<crate::findings::FindingHeard>) {
+    let held = domain.copies.get_mut(&CHAT).expect("chat copy").repair_holding.as_mut().expect("repair holding");
+    held.holding.state = state;
+    held.holding.heard = heard;
+    if held.holding.state != HoldingState::Delivered && held.holding.state != HoldingState::Blocked {
+        held.holding.due = None;
+    }
+}
+
+/// A notice's row: the holding as kept (its state and receipt), the notice, the change it names and the
+/// generation, then the holding after (its state, its receipt, and whether the backstop's next signal stays due).
+type NoticeRow = (
+    &'static str,
+    HoldingState,
+    Option<crate::findings::FindingHeard>,
+    topics::HoldingNews,
+    u64,
+    u64,
+    HoldingState,
+    Option<crate::findings::FindingHeard>,
+    bool,
+);
+
+#[test]
+fn a_repair_holding_takes_jigs_notices_only_for_its_chat_generation_and_change() {
+    use crate::findings::FindingHeard;
+    use jig_domain_contract::{
+        ops::{DeferUntil, DeferralRefusal},
+        topics::HoldingNews as News,
+    };
+    let at = Wall::from_nanos(7);
+    let heard = HoldingState::Heard { attempt: 2, at };
+    let receipt = Some(FindingHeard { attempt: 2, at });
+    let watching = DeferUntil::Task { task: 9 };
+    let waited: Box<[u8]> = b"waiting for checks".as_slice().into();
+    let deferred = HoldingState::Deferred { until: watching, words: waited.clone() };
+    let hear = News::Heard { attempt: 2, at };
+    let unmoved = DeferralRefusal::NotOpen { question: 3 };
+    let (delivered, blocked, settled) = (HoldingState::Delivered, HoldingState::Blocked, HoldingState::Settled);
+    let (same, other, stale) = ((0, GENERATION), (1, GENERATION), (0, GENERATION + 1));
+    let rows: [NoticeRow; 13] = [
+        ("hearing the offer", delivered.clone(), None, hear.clone(), same.0, same.1, heard.clone(), None, false),
+        ("hearing it after a refusal", blocked.clone(), None, hear.clone(), same.0, same.1, heard.clone(), None, false),
+        ("a refused offer", delivered.clone(), None, News::Refused, same.0, same.1, blocked, None, true),
+        (
+            "a deferral after hearing",
+            heard.clone(),
+            None,
+            News::Deferred { attempt: 2, until: watching, words: waited },
+            same.0,
+            same.1,
+            deferred.clone(),
+            receipt,
+            false,
+        ),
+        (
+            "a deferral met",
+            deferred.clone(),
+            receipt,
+            News::DeferralEnded { met: true },
+            same.0,
+            same.1,
+            heard.clone(),
+            None,
+            false,
+        ),
+        (
+            "a deferral dead",
+            deferred.clone(),
+            receipt,
+            News::DeferralEnded { met: false },
+            same.0,
+            same.1,
+            heard.clone(),
+            None,
+            false,
+        ),
+        (
+            "a deferral of what was never heard",
+            deferred,
+            None,
+            News::DeferralEnded { met: true },
+            same.0,
+            same.1,
+            delivered.clone(),
+            None,
+            false,
+        ),
+        ("a second hearing", heard.clone(), None, hear.clone(), same.0, same.1, heard.clone(), None, false),
+        (
+            "a refused deferral",
+            heard.clone(),
+            None,
+            News::DeferRefused { refusal: unmoved },
+            same.0,
+            same.1,
+            heard,
+            None,
+            false,
+        ),
+        (
+            "a late hearing of a settled holding",
+            settled.clone(),
+            None,
+            hear.clone(),
+            same.0,
+            same.1,
+            settled.clone(),
+            None,
+            false,
+        ),
+        ("another generation", delivered.clone(), None, hear.clone(), stale.0, stale.1, delivered.clone(), None, true),
+        ("another change", delivered.clone(), None, hear, other.0, other.1, delivered.clone(), None, true),
+        ("the holder's end", delivered, None, News::Ended, same.0, same.1, settled, None, false),
+    ];
+    for (what, state, receipt, news, other_change, generation, expected, kept_receipt, due) in rows {
+        let (mut domain, row) = waiting();
+        holding_with(&mut domain, state, receipt);
+        let mut out = Queue::uncapped();
+        let kind = crate::CopyHoldingKind::Repair(row.task + other_change);
+        domain.copy_holding_notice(CHAT, kind, generation, news, &mut out);
+        let held = &kept_holding(&domain).holding;
+        assert_eq!((&held.state, held.heard, held.due.is_some()), (&expected, kept_receipt, due), "{what}");
+    }
+}
+
+#[test]
+fn a_repair_holding_signals_its_chat_at_its_due_by_what_the_chat_has_heard() {
+    use crate::findings::{HOLDING_RAISE_AFTER, holding_next_due};
+    use jig_domain_contract::ops::DeferUntil;
+    let since = env().wall;
+    let due = holding_next_due(since);
+    let later = |nanos: u64| Wall::from_nanos(since.as_nanos() + nanos);
+    let heard = HoldingState::Heard { attempt: 2, at: Wall::from_nanos(7) };
+    let deferred = HoldingState::Deferred { until: DeferUntil::Task { task: 9 }, words: b"waiting".as_slice().into() };
+    let (delivered, blocked, settled) = (HoldingState::Delivered, HoldingState::Blocked, HoldingState::Settled);
+    // Each row: the holding as kept, the instant, then the signal to the chat's holder, whether jig is offered the
+    // holding again, and the holding after (its state, its next signal, whether it was raised).
+    let next = holding_next_due(due);
+    let rows: [DueRow; 8] = [
+        (
+            "before it is due",
+            delivered.clone(),
+            Wall::from_nanos(due.as_nanos() - 1),
+            None,
+            false,
+            (delivered.clone(), Some(due), false),
+        ),
+        (
+            "an offer jig holds and the chat has not heard",
+            delivered.clone(),
+            due,
+            Some(since),
+            false,
+            (delivered.clone(), Some(next), false),
+        ),
+        ("an offer jig refused", blocked.clone(), due, None, true, (delivered.clone(), Some(next), false)),
+        (
+            "an offer unheard for six hours",
+            delivered.clone(),
+            later(HOLDING_RAISE_AFTER),
+            None,
+            false,
+            (delivered, None, true),
+        ),
+        (
+            "a refused offer unheard for six hours",
+            blocked.clone(),
+            later(HOLDING_RAISE_AFTER),
+            None,
+            false,
+            (blocked, None, true),
+        ),
+        ("a heard holding", heard.clone(), later(2 * HOLDING_RAISE_AFTER), None, false, (heard, None, false)),
+        ("a deferred holding", deferred.clone(), later(2 * HOLDING_RAISE_AFTER), None, false, (deferred, None, false)),
+        ("a settled holding", settled.clone(), later(2 * HOLDING_RAISE_AFTER), None, false, (settled, None, false)),
+    ];
+    for (what, state, now, signal, offered, (expected, next, raised)) in rows {
+        let (mut domain, row) = waiting();
+        holding_with(&mut domain, state, None);
+        let mut out = Queue::uncapped();
+        let kind = crate::CopyHoldingKind::Repair(row.task);
+        assert_eq!(domain.copy_holding_due(CHAT, kind, now, &mut out), signal, "{what}");
+        let held = &kept_holding(&domain).holding;
+        assert_eq!((&held.state, held.due, held.raised), (&expected, next, raised), "{what}");
+        let offer = Request::Up(Up::Topics(topics::Up::Hold {
+            task: CHAT,
+            subject: kind.subject(),
+            generation: GENERATION,
+            line: kept_holding(&domain).line.clone(),
+            wakes: true,
+        }));
+        let mut offers = 0_usize;
+        for request in &out {
+            offers += usize::from(*request == offer);
+        }
+        assert_eq!(offers, usize::from(offered), "{what}: jig is offered a refused holding again, no other");
+    }
+}
+
+#[test]
+fn a_change_or_a_chat_that_closes_settles_the_chats_repair() {
+    type Closing = fn(&mut Domain, u64, &mut Queue<Request>);
+    let closings: [(&str, Closing); 3] = [
+        ("the change closes", |domain, change, out| domain.close_copy_holdings(change, out)),
+        ("the chat closes", |domain, _, out| domain.close_copy_holdings(CHAT, out)),
+        ("the chat's task ends", |domain, _, out| domain.copy_holder_ended(CHAT, out)),
+    ];
+    for (what, close) in closings {
+        let (mut domain, row) = waiting();
+        let mut out = Queue::uncapped();
+        close(&mut domain, row.task, &mut out);
+        assert_settle_for(what, &domain, row.task, &out);
+    }
 }

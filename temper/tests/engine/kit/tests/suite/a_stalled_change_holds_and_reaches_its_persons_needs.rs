@@ -12,7 +12,7 @@ fn a_stalled_change_holds_and_reaches_its_persons_needs() {
     let mut d = deploy();
     let change = d.work(&CHANGE, Ask::words("Small fix"));
     d.next(Who::Charter("implementer"), Act::NoPush);
-    let stall = d.world().env.limits.forge.change_policy.stall;
+    let stall = d.limits().forge.change_policy.stall;
     d.pass(stall.saturating_add(Duration::from_secs(60)));
     let hold = d.task(change).hold.expect("the change is held");
     let words = String::from_utf8_lossy(&hold);

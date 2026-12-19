@@ -2741,6 +2741,31 @@ mod tests {
     }
 
     #[test]
+    fn a_chats_judgement_of_a_work_question_is_worded_whole_when_it_answers_or_is_refused() {
+        use temper_engine_domain_forge::DecidedFeedback;
+        for (feedback, words, error) in [
+            (DecidedFeedback::NotCopy, "answers: only a chat answers its work's questions", true),
+            (DecidedFeedback::NotOpen(3), "answers: question 3 is not open in your inbox", true),
+            (DecidedFeedback::NotWork(3), "answers: question 3 is not from your work", true),
+            (DecidedFeedback::AlreadyJudged(3), "answers: question 3 was judged by your call already", true),
+            (
+                DecidedFeedback::Answered { asker: 21, question: 3 },
+                "Decided: your answer Small went to task 21's question 3.",
+                false,
+            ),
+            (DecidedFeedback::Meanwhile(3), "Decided, but question 3 was answered meanwhile.", false),
+            (DecidedFeedback::NotSent(3), "Decided, but question 3 could not be answered.", true),
+        ] {
+            let rendered = answer_for_decided(
+                &CallAnswer::Decided { took: Some(b"Small".as_slice().into()), reach: None, feedback: Some(feedback) },
+                AskHow::None,
+            );
+            assert_eq!(rendered.text(), words.as_bytes());
+            assert_eq!(rendered.error(), error, "{words}");
+        }
+    }
+
+    #[test]
     fn the_live_task_refusal_names_its_setting_and_figure() {
         use tasks::{Capacity, CapacityAction, CapacityCause, Party, Refusal};
         let problem = tasks::Problem::capacity(

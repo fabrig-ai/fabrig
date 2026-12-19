@@ -21,7 +21,11 @@ fn a_persons_choice_reaches_the_asking_goal() {
     assert_eq!(d.needs().iter().map(|need| need.task).collect::<Vec<_>>(), [question], "the person is asked");
     assert_eq!(d.runs(goal), 1, "the goal waits for the answer");
     d.answer_choice(question, 2, b"bold").expect("the choice fits its task");
-    assert_eq!(d.chosen(question), Some((2, b"bold".as_slice().into())), "the question ended with the choice");
+    assert_eq!(
+        d.ended_with(question),
+        Some((Some(2), b"bold".as_slice().into())),
+        "the question ended with the choice"
+    );
     let heard = d.results_heard(goal);
     let [heard] = heard.as_slice() else { panic!("the goal was told one result: {heard:?}") };
     assert_eq!((heard.from, heard.code), (question, Some(2)));

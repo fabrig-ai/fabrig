@@ -175,60 +175,6 @@ fn live(world: &World, task: u64) -> &tasks::TaskRecord {
     row
 }
 
-fn producer(words: &[u8], bound: u32) -> (World, tasks::TaskRecord) {
-    let world = World::configured_limits(
-        true,
-        true,
-        false,
-        1000,
-        Gate::default(),
-        None,
-        StoryLimits { spec_bytes: Some(bound), ..StoryLimits::default() },
-    );
-    let (mut world, chat) = owner_world(world, ChangeOwner::Untracked, &[b'x'; 128], None);
-    let member = temper_engine_domain_world::forge_routes::scripted_change(
-        &world,
-        &chat,
-        words,
-        40,
-        world.env.limits.tasks.result_bytes,
-    );
-    let answer = world.scripted_call(&chat, 93, engine::Tool::Delegate { batch: Box::new([member]) });
-    assert!(matches!(answer, engine::CallAnswer::Delegated(_)), "change delegated: {answer:?}");
-    world.until(Until::SecondAssignment);
-    let row = live(&world, world.assigned[1].task).clone();
-    (world, row)
-}
-
-#[test]
-fn the_producer_hears_the_change_task_lands_what_it_delivers_when_its_bound_has_room() {
-    let (_, row) = producer(b"Small fix", 4096);
-    assert!(
-        row.spec.words.starts_with(
-            b"Small fix\n\nFinishing with your change checks it and the host pushes it; the change task opens the pull request, \
-waits for CI and merges it. Finish with your change once it is done; only the change task reports landing after merge."
-                .as_slice()
-        ),
-        "the change's words, then the producer's scope"
-    );
-    assert!(row.spec.words.ends_with(b"Its current spec is your spec's words above."));
-    // Words that leave no room for the scope beside the branches go alone.
-    let bound = 512_usize;
-    let words = vec![b'x'; bound - b"main".len() - 64];
-    let (_, row) = producer(&words, u32::try_from(bound).expect("small spec"));
-    let branch = row
-        .spec
-        .parameters
-        .iter()
-        .find_map(|parameter| match parameter {
-            tasks::Parameter::Bytes { name: 3, value } => Some(value.len()),
-            _ => None,
-        })
-        .expect("the producer's branch");
-    assert!(branch <= 64, "the branch fits beside the words: {branch}");
-    assert_eq!(row.spec.words.as_ref(), words.as_slice(), "the words alone");
-}
-
 #[test]
 fn a_goal_under_the_run_cap_funds_a_change_while_its_agent_runs() {
     let (mut world, goal) = owner_world(
@@ -420,22 +366,6 @@ fn a_chat_reads_its_only_repository_by_branch_without_a_repository_name() {
     let answer = named_read(&mut world, &chat, 93, b"read_branch", br#"{"branch":"main"}"#);
     assert!(matches!(answer, engine::CallAnswer::ForgeRead(ref result) if result.is_ok()), "{answer:?}");
     assert!(world.store.pending.is_empty(), "a read needs no commit");
-}
-
-#[test]
-fn a_read_with_an_unknown_name_names_the_project_repositories() {
-    let (mut world, chat) = chat_world(true);
-    let answer = named_read(&mut world, &chat, 93, b"read_branch", br#"{"repository":"org/missing","branch":"main"}"#);
-    assert!(
-        matches!(answer, engine::CallAnswer::ReadRepositoryRefused { named: Some(ref named), ref repositories }
-        if named.as_ref() == b"org/missing" && repositories.as_ref() == [Box::from(b"org/repo".as_slice())]),
-        "{answer:?}"
-    );
-    let facts: Vec<_> = std::iter::from_fn(|| world.root.pop_fact()).collect();
-    assert!(facts.iter().any(|fact| matches!(fact,
-        engine::Fact::ReadRefused { task, attempt, tool, layer: "forge-route", reason: "repository name unresolved", .. }
-        if *task == chat.task && *attempt == chat.attempt && tool.as_ref() == b"engine"
-    )), "repository resolution retains its diagnostic layer: {facts:?}");
 }
 
 #[test]
@@ -845,46 +775,6 @@ fn a_decoded_job_zero_read_reaches_the_fake_and_is_answered() {
     assert!(observed, "refused read diagnostic");
 }
 
-#[test]
-fn a_coordinators_two_kib_change_lands_with_its_words_whole_in_the_producers_brief() {
-    const WORD_BYTES: usize = 2048;
-    let mut words = vec![b'x'; WORD_BYTES];
-    words[..b"Export CSV\n".len()].copy_from_slice(b"Export CSV\n");
-    let small = temper_limits_fixtures::small();
-    let world = World::configured_limits(
-        true,
-        true,
-        false,
-        1000,
-        Gate::default(),
-        None,
-        StoryLimits { brief: Some(small.root.brief), spec_bytes: Some(4096), ..StoryLimits::default() },
-    );
-    let (mut world, chat) = owner_world(world, ChangeOwner::Untracked, b"Export CSV", None);
-    let engine::CallAnswer::Delegated(made) = change(&mut world, &chat, 93, None, &words) else { panic!("delegated") };
-    let change_task = made[0].task;
-    world.until(Until::SecondAssignment);
-    let producer = world.assigned[1].clone();
-    assert!(task_brief(&producer).windows(words.len()).any(|part| part == words));
-    let row = world
-        .store
-        .rows
-        .values()
-        .find_map(|record| match record {
-            Record::Forge { row } => match row.as_ref() {
-                forge_top::Stored::ChangeHot(row) if row.task == change_task => Some(row),
-                _ => None,
-            },
-            Record::Core(_) => None,
-        })
-        .expect("registered past the operation bound");
-    let row = world.store.change(row.task).unwrap();
-    assert_eq!(row.body.as_ref(), words.as_slice());
-    let branch = row.branch.clone();
-    land_change(&mut world, &producer, &branch);
-    assert_eq!(world.merges, 1, "the long change lands on the independent fake forge");
-}
-
 pub(super) fn land_change(world: &mut World, producer: &engine::Assignment, branch: &[u8]) {
     land_titled_change(world, producer, branch, b"Small fix");
 }
@@ -969,123 +859,4 @@ fn producer_terminal(title: &[u8], connector: u16) -> tasks::End {
     )
     .expect("producer result")
     .end
-}
-
-#[test]
-fn producer_titles_name_changes_when_the_brief_opens_with_context() {
-    for (words, title) in [
-        (b"CSV has landed on main (PR #2, acd48a6). Add JSON export.".as_slice(), b"Add JSON export".as_slice()),
-        (b"In src/main.rs (which has `const TABLE`), add CSV export.".as_slice(), b"Add CSV export".as_slice()),
-        (b"Context. Add a versioned export.".as_slice(), b"Add v1.2. JSON export! Keep CSV.".as_slice()),
-    ] {
-        let (mut world, producer) = producer(words, 4096);
-        let assigned = world.assigned[1].clone();
-        let tasks::Party::Task(change) = producer.requester else { panic!("change requester") };
-        let branch = world
-            .store
-            .rows
-            .values()
-            .find_map(|record| match record {
-                Record::Forge { row } => match row.as_ref() {
-                    forge_top::Stored::ChangeCold(row) if row.task == change => Some(row.branch.clone()),
-                    _ => None,
-                },
-                Record::Core(_) => None,
-            })
-            .expect("change branch");
-        land_titled_change(&mut world, &assigned, &branch, title);
-        assert_eq!(world.merges, 1, "the titled change lands");
-        let raw::Answer::Item { item: pull, .. } =
-            world.external(1, raw::Op::Read(raw::Read::Item { number: 1, after: 0, since: None }))
-        else {
-            panic!("created pull")
-        };
-        assert_eq!(pull.title.as_ref(), title);
-        assert!(task_brief(&assigned).windows(words.len()).any(|part| part == words));
-    }
-}
-
-fn handed_title(title: &[u8]) -> Box<[u8]> {
-    let (mut world, owner) =
-        owner_world(World::configured(true, true), ChangeOwner::Untracked, b"Hand over a change", None);
-    world.fake_env.limits.limits.title_bytes = 256;
-    let branch = b"temper/handed".as_slice();
-    push_change(&mut world, branch);
-    let mut delegate =
-        temper_engine_domain_world::fixtures::report_delegate(b"Context. The complete brief.", Box::new([]));
-    delegate.recipe = Some(b"change".as_slice().into());
-    delegate.wake = Some(tasks::WakePolicy::DEFAULT);
-    delegate.executor = tasks::Executor::Procedure { connector: 0, code: 2 };
-    delegate.contract = tasks::Contract::Change { connector: 0, kind: 1, words: 128, choices: Box::new([]) };
-    delegate.authority = live(&world, owner.task).authority.clone();
-    delegate.authority.budget.spend = 40;
-    delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    delegate.spec.parameters = Box::new([
-        tasks::Parameter::Resource {
-            name: 1,
-            connector: 0,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-        },
-        tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-        tasks::Parameter::Bytes { name: 3, value: branch.into() },
-        tasks::Parameter::Bytes { name: 10, value: title.into() },
-    ]);
-    let event = world.protocol.call(
-        Token::new(7),
-        owner.task,
-        owner.attempt,
-        93,
-        engine::Call { completion: 1, position: 1, tool: engine::Tool::Delegate { batch: Box::new([delegate]) } },
-    );
-    world.send(event);
-    for _ in 0..200 {
-        world.tick();
-        if world.merges == 1 {
-            break;
-        }
-    }
-    assert_eq!(world.merges, 1, "the handed branch lands: {:?}", world.answers);
-    assert_eq!(world.assigned.len(), 1, "no producer is needed");
-    let raw::Answer::Item { item, .. } =
-        world.external(1, raw::Op::Read(raw::Read::Item { number: 1, after: 0, since: None }))
-    else {
-        panic!("handed pull")
-    };
-    assert_eq!(item.body.as_ref(), b"Context. The complete brief.");
-    item.title
-}
-
-#[test]
-fn handed_branches_keep_explicit_titles_and_fit_only_the_forge_bound() {
-    let punctuation = b"Export v1.2. JSON! Keep CSV.";
-    assert_eq!(handed_title(punctuation).as_ref(), punctuation);
-    for length in [255, 256, 257] {
-        let title = vec![b'x'; length];
-        let expected =
-            if length <= 256 { title.clone() } else { [vec![b'x'; 253], "…".as_bytes().to_vec()].concat() };
-        assert_eq!(handed_title(&title).as_ref(), expected);
-    }
-    let title = "é".repeat(129);
-    let expected = format!("{}…", "é".repeat(126));
-    assert_eq!(handed_title(title.as_bytes()).as_ref(), expected.as_bytes());
-}
-
-fn push_change(world: &mut World, branch: &[u8]) {
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.into(), commit: world.main_tip() }));
-    let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", branch, b"file", b"fixed", 1)
-        .expect("the handed branch's head");
-    passed_build(world, head);
-}
-
-fn passed_build(world: &mut World, head: u64) {
-    world.external(
-        1,
-        raw::Op::Write(raw::Write::Status {
-            commit: head,
-            context: b"build".as_slice().into(),
-            state: raw::Check::Passed,
-            description: Box::new([]),
-            link: Box::new([]),
-        }),
-    );
 }

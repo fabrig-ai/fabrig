@@ -14,7 +14,7 @@ fn installing_again_after_an_abandoned_tab_offers_a_fresh_state_and_the_setup_ur
     let retry = d.install_link(forge, Some(back));
     assert_ne!(abandoned, retry, "installing again gives a fresh link");
     let installation = d.install(app, account, &[kit]);
-    let landing = d.visit_setup(forge, installation, &retry);
+    let landing = d.visit_setup(forge, Some(installation), &retry);
     assert_eq!(landing, Browser::Location { status: 303, to: back.as_bytes().into() });
     let view = d.forge(forge);
     assert!(view.installations.iter().all(|(_, shown)| !shown.stray), "the installation is accepted");

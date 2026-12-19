@@ -192,6 +192,77 @@ fn copy_idle_time_and_landing_follow_the_home_file() {
     assert_eq!(d.after_landing(project).unwrap().wait, Wait::Landed);
 }
 
+/// Whether a home-file change tells jig exactly these idle bounds: (task, branch, span in seconds).
+fn told_idle_bounds(requests: &[Request], expected: &[(u64, &[u8], u64)]) -> bool {
+    use contract::resources::Up;
+    let mut count = 0_usize;
+    let mut found = 0_usize;
+    for request in requests {
+        if let Request::Up(contract::Up::Resources(Up::IdleBound { task, resource, bound: Some(bound) })) = request {
+            count = count.checked_add(1).expect("few requests");
+            let leaf = resource.path.last().expect("a branch leaf");
+            let seconds = bound.span.as_nanos() / 1_000_000_000;
+            if expected.contains(&(*task, leaf.as_ref(), seconds)) {
+                found = found.checked_add(1).expect("few requests");
+            }
+        }
+    }
+    count == expected.len() && found == expected.len()
+}
+
+/// A case: what it shows, the landing file taken, and the idle bounds jig is told.
+type Step<'a> = (&'a str, &'a [u8], &'a [(u64, &'a [u8], u64)]);
+
+#[test]
+fn a_shorter_home_file_idle_span_reaches_both_refs_of_each_copy_of_its_project_alone() {
+    const COPY: u64 = 8;
+    const OTHER_COPY: u64 = 9;
+    const GOAL: u64 = 10;
+    const SPAN: &[u8] = b"[landing]\ncopy_idle_ask_seconds = 3600\nwait = 'landed'\n";
+    const LATER: &[u8] = b"[landing]\ncopy_idle_ask_seconds = 3600\nwait = 'cleared'\n";
+    const DEFAULT: &[u8] = b"[landing]\nwait = 'landed'\n";
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    outputs(&mut d, Event::CatchUp);
+    fixtures::connect(&mut d);
+    let resource = |leaf: &[u8]| contract::resources::Name {
+        connector: 1,
+        path: Box::new([REPO.forge.to_be_bytes().into(), REPO.repository.to_be_bytes().into(), leaf.into()]),
+    };
+    for (task, leaf) in [
+        (COPY, &b"temper/7/p8"[..]),
+        (COPY, b"temper/7/o8"),
+        (OTHER_COPY, b"temper/9/p9"),
+        (OTHER_COPY, b"temper/9/o9"),
+        (GOAL, b"temper/10/g10"),
+    ] {
+        d.resource_taken(resource(leaf), fixtures::holder_context(task));
+    }
+    // Each ref of each copy is told the span; the goal's branch never is.
+    let both = |span: u64| {
+        [
+            (COPY, b"temper/7/p8".as_slice(), span),
+            (COPY, b"temper/7/o8".as_slice(), span),
+            (OTHER_COPY, b"temper/9/p9".as_slice(), span),
+            (OTHER_COPY, b"temper/9/o9".as_slice(), span),
+        ]
+    };
+    let shortened = both(3_600);
+    let default = both(259_200);
+    // (what the case shows, the landing file taken, the bounds jig is told).
+    let steps: [Step<'_>; 3] = [
+        ("a shorter span reaches both refs of every copy and no goal branch", SPAN, &shortened),
+        ("a file that leaves the span as it is tells jig nothing", LATER, &[]),
+        ("dropping the span returns the three days", DEFAULT, &default),
+    ];
+    for (round, (case, file, expected)) in steps.into_iter().enumerate() {
+        let commit = [20 + u8::try_from(round).expect("three rounds"); 32];
+        let requests = check_temper_dir::take_landing_file(&mut d, commit, file);
+        assert!(told_idle_bounds(&requests, expected), "{case}");
+    }
+}
+
 #[test]
 fn a_change_of_rules_is_judged_kept_and_held() {
     let mut d = stocked();

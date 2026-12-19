@@ -30,11 +30,11 @@ fn a_ci_edit_waits_for_its_owners_sign_off_then_lands() {
     assert_eq!(d.file(b"main", CI.as_bytes()), None, "the file is not in main");
     assert!(d.pulls()[0].merged.is_none(), "the pull is open");
     assert!(d.signed(change).is_empty(), "no one has signed");
-    d.sign_off(ask);
+    let owner = d.owner();
+    d.sign_off(owner, ask).expect("the owner signs off");
     assert!(d.task(change).done, "the change landed on the owner's sign-off: {:?}", d.task(change).phase);
     assert_eq!(d.file(b"main", CI.as_bytes()).as_deref(), Some(EDIT.as_bytes()));
     assert!(d.pulls()[0].merged.is_some(), "the pull is merged");
-    let owner = d.owner();
     assert_eq!(
         d.signed(change),
         [format!("person {}", owner.party)],
@@ -64,8 +64,8 @@ fn a_repaired_head_replaces_the_unanswered_ask() {
     assert!(!d.task(change).done, "the change still waits");
     let old = d.task(first.task);
     assert!(!old.done && old.result.is_some(), "the first ask was cancelled: {old:?}");
-    assert!(d.try_sign_off(first).is_err(), "the first ask can no longer be answered");
-    d.sign_off(renewed);
+    assert!(d.sign_off(owner, first).is_err(), "the first ask can no longer be answered");
+    d.sign_off(owner, renewed).expect("the owner signs off the renewed ask");
     assert!(d.task(change).done, "the change landed on the new ask: {:?}", d.task(change).phase);
     d.close();
 }

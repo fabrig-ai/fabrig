@@ -13,7 +13,7 @@ fn a_question_open_past_the_stall_holds_nothing() {
     let change = d.work(&CHANGE, Ask::words("Add a file").file("added.md", "one"));
     d.next(Who::Charter("implementer"), Act::Ask("May I add the file?"));
     d.run_until_quiet();
-    let stall = d.world().env.limits.forge.change_policy.stall;
+    let stall = d.limits().forge.change_policy.stall;
     d.pass(stall.saturating_add(stall));
     assert_eq!(d.task(change).hold, None, "the change is not held for the time its question was open");
     let needs = d.needs();

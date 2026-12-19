@@ -6,12 +6,9 @@ use temper_protocol_worker_wire::{decode_write_request, decode_written_parameter
 
 const PROJECT: u32 = 1;
 const STOCK: &[u8] = b"change";
-const STOCK_PATH: &[u8] = b".temper/ways/change.toml";
-const OWN_OFFER: &[&[u8]] = &[b"land", STOCK, b"milestone"];
 const WAYS_PATH: &[u8] = b".temper/ways.toml";
 const LAND_PATH: &[u8] = b".temper/ways/land.toml";
 const SHIP_PATH: &[u8] = b".temper/ways/ship.toml";
-const OWN_DEFAULT: Option<&[u8]> = Some(STOCK);
 const ADD: &[u8] = b"Add .temper/ with your ways";
 const EDIT: &[u8] = b"Change how work runs";
 
@@ -28,22 +25,6 @@ fn request(offer: &[&[u8]], default: Option<&[u8]>, files: &[(&[u8], &[u8])]) ->
             },
         }),
     }
-}
-
-fn own_home() -> World {
-    let files = ways::batch_files();
-    let installed = installed(&files);
-    produce_world(&installed)
-}
-
-fn installed<'a>(files: &'a [(&'static [u8], Box<[u8]>)]) -> Vec<(&'a [u8], &'a [u8])> {
-    let mut installed: Vec<_> = files.iter().map(|(path, text)| (*path, text.as_ref())).collect();
-    installed.retain(|(path, _)| *path != WAYS_PATH);
-    installed.extend_from_slice(&[
-        (WAYS_PATH, b"offer = [\"land\", \"change\", \"milestone\"]\ndefault = \"change\"\n"),
-        (LAND_PATH, ways::stock_way(b"land")),
-    ]);
-    installed
 }
 
 pub(crate) fn first() -> w::Requesting {
@@ -127,18 +108,6 @@ fn first_ways_open_stock_land_and_replay_its_task() {
     world.close();
 }
 
-#[test]
-fn own_ways_write_only_the_changed_file() {
-    let mut world = own_home();
-    let edited = [ways::stock_way(STOCK), b"\n# Project note\n"].concat();
-    let value = request(OWN_OFFER, OWN_DEFAULT, &[(STOCK_PATH, &edited)]);
-    let task = open(&apply(&mut world, 106, &value));
-    let write = payload(live_task(&world, task), EDIT);
-    let [file] = write.files.as_slice() else { panic!("only the edited way: {:?}", write.files) };
-    assert_eq!((file.path.as_ref(), file.text.as_ref()), (STOCK_PATH, edited.as_slice()));
-    world.close();
-}
-
 fn assert_policy(world: &mut World, task: u64, way: &[u8], revision: u64) {
     let row = ways::until(world, "the written change registers its way", |world| world.store.change(task));
     let kept = jig_domain_core::test_access::core(world.root.test_engine()).work(task).expect("kept work");
@@ -217,23 +186,6 @@ pub(crate) fn assert_save_order(ship_first: bool, proposed_ship_first: bool, key
 fn a_saved_catalogue_uses_the_retained_first_diff_way_and_writer() {
     assert_save_order(true, false, 113, true);
     assert_save_order(false, true, 114, true);
-}
-
-#[test]
-fn a_saved_catalogue_skips_a_delegate_exit_that_takes_diff() {
-    const GOAL_PATH: &[u8] = b".temper/ways/goal.toml";
-    let mut world = produce_world(&[
-        (WAYS_PATH, b"offer = ['goal', 'land']\n"),
-        (LAND_PATH, ways::stock_way(b"land")),
-        (GOAL_PATH, work::LAND_FIRST_GOAL),
-        (work::CHARTER, work::CHARTER_WORDS),
-    ]);
-    let revision = world.root.project_temper_revision(PROJECT).expect("home read").number;
-    let mut edited = work::LAND_FIRST_GOAL.to_vec();
-    edited.extend_from_slice(b"\n# Change the catalogue\n");
-    let answer = apply(&mut world, 115, &request(&[b"goal", b"land"], None, &[(GOAL_PATH, &edited)]));
-    assert_policy(&mut world, open(&answer), b"land", revision);
-    world.close();
 }
 
 const PUBLISH_REPO: &[u8] = b"org/repo";
@@ -596,21 +548,6 @@ pub(crate) fn competing_saves(same_head: bool, key: u8, gap: u64) {
     world.close();
 }
 
-#[test]
-fn an_unresolvable_diff_way_is_refused_not_replaced() {
-    let ship = str::from_utf8(work::SHIP)
-        .expect("ship TOML")
-        .replace("priority = 7", "landing = { approvals = [{ role = 'owner', people = 16 }] }");
-    let mut world = two_ways(true, ship.as_bytes());
-    let value = request(held_offers(false), None, &[]);
-    let answer = nothing(&mut world, 116, &value);
-    let engine::ApplicationAnswer::WaysRefused { faults, past: 0 } = answer else { panic!("Save: {answer:?}") };
-    let [why] = faults.as_ref() else { panic!("one resolution refusal: {faults:?}") };
-    assert!(str::from_utf8(why).expect("refusal words").contains("requires 16 distinct known forge people"), "{why:?}");
-    assert!(ways::watch_ways(&mut world).writing.is_none());
-    world.close();
-}
-
 fn redraw(world: &mut World, after: usize) -> engine::ways::WaysDocument {
     let watcher = world.ways_documents[0].0;
     ways::until(world, "the ways watch redrawn", |world| {
@@ -619,63 +556,6 @@ fn redraw(world: &mut World, after: usize) -> engine::ways::WaysDocument {
         assert_eq!(*redrawn, watcher);
         Some(document.clone())
     })
-}
-
-#[test]
-fn a_written_change_marks_ways_on_admission_and_cancellation() {
-    let mut world = produce_world(&[]);
-    world.oracle_settle();
-    let initial = ways::watch_ways(&mut world);
-    assert!(!initial.own_ways);
-    assert_eq!(initial.writing, None);
-
-    let before = world.ways_documents.len();
-    let task = open(&apply(&mut world, 105, &first()));
-    let made = redraw(&mut world, before);
-    assert_eq!(made.writing, Some(engine::ways::WaysWriting { task, title: ADD.into() }));
-    assert!(!made.own_ways, "opening a change does not install its file");
-
-    world.oracle_settle();
-    let before = world.ways_documents.len();
-    cancel_task(&mut world, task);
-    let ended = redraw(&mut world, before);
-    assert_eq!(ended.writing, None);
-    assert!(!ended.own_ways);
-    world.close();
-}
-
-#[test]
-fn own_ways_name_only_the_newest_written_change() {
-    const SOURCE: &[u8] = b"docs/x";
-    let mut world = own_home();
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: SOURCE.into(), commit: 1 }));
-    // One stock run's allowance clears the model-priced minimum for opening a change.
-    let amount = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
-    let mut start = ways::start_request(amount, b"Ordinary change");
-    start.from = Some(w::WorkFrom { branch: SOURCE.into(), at: None });
-    let answer = super::work::start_source(&mut world, 104, start);
-    let forge_top::WorkOutcome::Started { task: ordinary, way, .. } = answer else { panic!("start: {answer:?}") };
-    assert_eq!(way.as_ref(), b"land");
-    let initial = ways::watch_ways(&mut world);
-    let _ordinary_live = live_task(&world, ordinary);
-    assert!(initial.own_ways);
-    assert_eq!(initial.writing, None, "an ordinary live change is not a written change");
-
-    let edited = [ways::stock_way(STOCK), b"\n# Project note\n"].concat();
-    let write = request(OWN_OFFER, OWN_DEFAULT, &[(STOCK_PATH, &edited)]);
-    let before = world.ways_documents.len();
-    let older = open(&apply(&mut world, 105, &write));
-    assert_eq!(redraw(&mut world, before).writing, Some(engine::ways::WaysWriting { task: older, title: EDIT.into() }));
-
-    let before = world.ways_documents.len();
-    let newer = open(&apply(&mut world, 106, &write));
-    assert!(newer > older);
-    let _older_live = live_task(&world, older);
-    let _newer_live = live_task(&world, newer);
-    let panel = redraw(&mut world, before);
-    assert!(panel.own_ways);
-    assert_eq!(panel.writing, Some(engine::ways::WaysWriting { task: newer, title: EDIT.into() }));
-    world.close();
 }
 
 fn fault(line: &[u8]) -> engine::ApplicationAnswer {
@@ -687,106 +567,6 @@ fn nothing(world: &mut World, key: u8, value: &w::Requesting) -> engine::Applica
     let answer = apply(world, key, value);
     assert_eq!((world.root.deployment().tasks, world.writes.len()), before, "write-ways reply {answer:?}");
     answer
-}
-
-#[test]
-fn a_bad_batch_keeps_the_previews_fault_and_an_equal_batch_opens_nothing() {
-    let mut world = own_home();
-    let files = [(STOCK_PATH, b"not TOML".as_slice()), (b".temper/ci.toml".as_slice(), b"outside".as_slice())];
-    let value = request(OWN_OFFER, OWN_DEFAULT, &files);
-    let preview = ways::preview(&mut world, OWN_OFFER, OWN_DEFAULT, &files).expect("read batch");
-    let [way_fault] = preview.ways[1].faults.as_ref() else { panic!("the offered change way's fault") };
-    let [batch_fault] = preview.faults.as_ref() else { panic!("the fault outside the offered way") };
-    let expected =
-        engine::ApplicationAnswer::WaysRefused { faults: Box::new([way_fault.clone(), batch_fault.clone()]), past: 0 };
-    let kept_before = kept_rows(&world);
-    assert_eq!(nothing(&mut world, 107, &value), expected);
-    assert_eq!(nothing(&mut world, 107, &value), expected);
-    let equal = request(OWN_OFFER, OWN_DEFAULT, &[]);
-    assert_eq!(nothing(&mut world, 108, &equal), fault(b".temper/: the batch changes no file"));
-    assert_eq!(kept_rows(&world), kept_before, "ways refusals do not have stored application rows");
-    world.close();
-}
-
-fn kept_rows(world: &World) -> usize {
-    world
-        .store
-        .rows
-        .values()
-        .filter(|row| {
-            matches!(row,
-                Record::Forge { row, .. } if matches!(row.as_ref(), forge_top::Stored::Application { .. })
-            )
-        })
-        .count()
-}
-
-#[test]
-fn a_batch_past_the_write_job_bound_opens_nothing() {
-    use temper_protocol_worker_wire::v1::{self, Record};
-    let mut world = own_home();
-    // Valid ways can have files without appearing in the offer. Pad each with a TOML comment.
-    let paths = [
-        STOCK_PATH,
-        b".temper/ways/variant-a.toml",
-        b".temper/ways/variant-b.toml",
-        b".temper/ways/variant-c.toml",
-        b".temper/ways/variant-d.toml",
-        b".temper/ways/variant-e.toml",
-        b".temper/ways/variant-f.toml",
-        b".temper/ways/variant-g.toml",
-    ];
-    let file_bytes = usize::try_from(w::CEILINGS.batch_file_text).expect("client's per-file bound");
-    let mut way = ways::stock_way(STOCK).to_vec();
-    way.extend_from_slice(b"\n#");
-    assert!(way.len() < file_bytes);
-    way.resize(file_bytes - 1, b' ');
-    way.push(b'\n');
-    let files = paths.map(|path| (path, way.as_slice()));
-    let size = WriteRequest {
-        message: EDIT.into(),
-        files: List::from_boxed(
-            files.iter().map(|&(path, text)| v1::WriteFile { path: path.into(), text: text.into() }).collect(),
-        ),
-    }
-    .measure(&v1::CEILINGS)
-    .expect("bounded files");
-    let bound = forge_top::jobs::write_request_room();
-    assert!(size > bound);
-    let expected = format!(".temper/: the files to write hold {size} bytes, past the {bound} one change carries");
-    let value = request(OWN_OFFER, OWN_DEFAULT, &files);
-    assert_eq!(nothing(&mut world, 109, &value), fault(expected.as_bytes()));
-    world.close();
-}
-
-#[test]
-fn a_missing_home_and_an_unread_home_are_refused_whole() {
-    let mut world = ways::configured_world();
-    world.sign_in();
-    assert_eq!(nothing(&mut world, 110, &first()), fault(b".temper/: this project has no home repository"));
-    world.refuse_temper_reads(true);
-    world.forge_reads = Some(Vec::new());
-    world.adopt();
-    world.until(Until::ForgeReplies);
-    let tip = translate::commit(world.main_tip());
-    assert!(world.forge_reads.as_ref().expect("record reads").iter().any(|(_, read)| {
-        matches!(read, skein_forge::api::Read::File { head, path, .. } if *head == tip && path.as_ref() == b".temper")
-    }));
-    assert!(world.root.project_temper_revision(PROJECT).is_none_or(|row| row.number == 0 && row.commit.is_none()));
-    assert_eq!(nothing(&mut world, 111, &first()), fault(b".temper/: the home's tree isn't read yet"));
-    world.close();
-}
-
-#[test]
-fn a_read_only_role_cannot_admit_the_change() {
-    let mut world = ways::world();
-    paths::sign_in_reader(&mut world);
-    let answer = nothing(&mut world, 112, &first());
-    assert!(
-        matches!(answer, engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::CoreRefused(_))),
-        "{answer:?}"
-    );
-    world.close();
 }
 
 const CHANNEL: Token = Token::new(7);

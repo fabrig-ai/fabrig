@@ -10,7 +10,7 @@ use temper_engine_kit::{Ask, GOAL, deploy_closing};
 fn a_catch_up_recloses_and_keeps_the_plan() {
     let mut d = deploy_closing();
     let goal = d.work(&GOAL, Ask::words("Build the feature").file("feature.rs", "code"));
-    d.goal_plans(goal, "plan.md", "How the feature goes.\n");
+    d.save_document(goal, "plan.md", "How the feature goes.\n");
     d.run_until("the goal's first run", |d| d.runs(goal) == 1);
     d.push(b"main", "main.md", "main work");
     d.run_until_quiet();

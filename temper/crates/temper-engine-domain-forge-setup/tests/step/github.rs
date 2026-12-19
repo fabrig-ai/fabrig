@@ -233,3 +233,14 @@ fn a_stop_has_its_own_words_for_three_failures() {
     assert_eq!(words(Kind::Install, Why::Refused(404)), None);
     assert_eq!(words(Kind::Reconcile, Why::KeyForm), None);
 }
+
+#[test]
+fn a_refused_key_ends_its_paste_with_words_and_leaves_the_connection_as_it_was() {
+    let refusal = failure(Why::Refused(401));
+    assert_eq!(
+        stop_words(Kind::Paste, &refusal),
+        Some(b"GitHub refused the App's id and key (401): check both are the same App's.".as_slice())
+    );
+    // A stopped paste only ends: the app is not recorded again and the forge is not connected afresh.
+    assert_eq!(ends(Kind::Paste, false, true), [Effect::Ended].into());
+}

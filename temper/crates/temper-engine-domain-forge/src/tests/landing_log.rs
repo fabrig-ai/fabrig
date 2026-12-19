@@ -413,6 +413,27 @@ fn a_long_title_is_fitted_at_a_character() {
     assert!(title.len() <= LOGGED_TITLE_BYTES);
 }
 
+/// A copy chat hears a landing only where it reaches the adopted landing branch, never a goal's own branch.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the requests told are listed and compared whole"
+)]
+fn a_landing_tells_the_copy_chat_only_where_it_reaches_the_base() {
+    for (base, tells) in
+        [(b"main".as_slice(), true), (b"temper/8/g9".as_slice(), false), (b"release".as_slice(), false)]
+    {
+        let mut d = configured_domain(&[]);
+        add_change(&mut d, CHANGE, base);
+        let out = merged(&mut d, CHANGE, FIRST);
+        let told: Vec<_> = out.iter().filter(|request| matches!(request, Request::WorkLanded { .. })).collect();
+        let expected = if tells { vec![&Request::WorkLanded { change: CHANGE, merge: FIRST }] } else { vec![] };
+        assert_eq!(told, expected, "a landing into {}", String::from_utf8_lossy(base));
+        assert_eq!(saved(&out).len(), 1, "the landing is logged either way");
+    }
+}
+
 #[test]
 fn its_repositorys_removal_erases_the_log() {
     for forget in [false, true] {

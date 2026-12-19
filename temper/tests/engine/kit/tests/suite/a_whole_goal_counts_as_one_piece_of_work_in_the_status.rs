@@ -9,11 +9,12 @@ use temper_engine_kit::{Ask, GOAL, deploy};
 #[test]
 fn a_whole_goal_counts_as_one_piece_of_work_in_the_status() {
     let mut d = deploy();
-    d.enable_status_agent();
+    let owner = d.owner();
+    d.enable_status_agent(owner).expect("the owner turns the agent on");
     d.look();
     d.work(&GOAL, Ask::words("Add the widget").file("goal.txt", "widget"));
     d.next_sitting();
-    let status = d.status();
+    let status = d.status(owner);
     assert!(status.written.is_some(), "the next sitting writes the brief");
     assert_eq!((status.landed, status.main), (2, 1), "the change on the goal branch and the goal in main");
     assert_eq!(status.brief_main, Some(1), "only the goal's landing in main reaches the brief");

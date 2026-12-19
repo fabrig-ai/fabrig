@@ -423,3 +423,96 @@ fn composition_does_not_replace_listed_links_or_cut_files() {
         assert!(row.path.is_none() && answer.composed.is_empty());
     }
 }
+
+const CHAT: u64 = 52;
+const LAND: &[u8] = b"land";
+const LAND_PATH: &[u8] = b".temper/ways/land.toml";
+const LAND_AT_ONCE: &[u8] = b"headline = 'Land it'\nstart = 'accept'\ntakes = ['diff']\n[tasks.accept]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\nbudget = 1.05\ngates = []\nlanding = { ci = false, up_to_date = false }\n";
+const CHANGE_LINE: &[u8] = b"Describe a change. One agent writes it, another reviews it, and temper lands it.";
+const SHIP_LINE: &[u8] = b"Ship a checked patch.";
+const MISSING_WAYS: &[u8] = b"chat 52's copy offers no way missing; its ways: land, ship, change";
+
+/// One offered way as `read_ways` shows it: its name, whether it has a path, and its faults.
+type SeenRow = (&'static [u8], bool, &'static [&'static [u8]]);
+
+/// What a reader of a saved copy's ways sees.
+enum Sees {
+    /// The view drew the way: its line, and whether the project's own way of that name has the same path.
+    Way { line: &'static [u8], current: bool },
+    /// The view's one line of words.
+    NotDrawn(&'static [u8]),
+    /// The read of the copy's judgement: each offered way, whether it has a path, and its faults.
+    Rows(&'static [SeenRow]),
+}
+
+enum Asked {
+    View(&'static [u8]),
+    ReadWays,
+}
+
+fn ship_with(line: &[u8]) -> Box<[u8]> {
+    bytes::concat(&[b"line = '", line, b"'\n", LAND_AT_ONCE])
+}
+
+#[test]
+fn a_saved_copys_ways_are_read_the_same_through_a_view_and_through_read_ways() {
+    let long = [b'x'; LONG];
+    let ship = ship_with(SHIP_LINE);
+    let broken = ship_with(&long);
+    let home = [(WAYS_TOML, b"offer = ['land']".as_slice()), (LAND_PATH, LAND_AT_ONCE)];
+    let added = [
+        (WAYS_TOML, b"offer = ['land', 'ship', 'change']".as_slice()),
+        (SHIP_PATH, ship.as_ref()),
+        (LAND_PATH, LAND_AT_ONCE),
+    ];
+    let faulty = [(WAYS_TOML, b"offer = ['ship']".as_slice()), (SHIP_PATH, broken.as_ref())];
+    let rows = [
+        (&added[..], Asked::View(SHIP), Sees::Way { line: SHIP_LINE, current: false }),
+        (&added[..], Asked::View(LAND), Sees::Way { line: b"", current: true }),
+        (&added[..], Asked::View(CHANGE), Sees::Way { line: CHANGE_LINE, current: false }),
+        (&added[..], Asked::View(b"missing"), Sees::NotDrawn(MISSING_WAYS)),
+        (&added[..], Asked::ReadWays, Sees::Rows(&[(LAND, true, &[]), (SHIP, true, &[]), (CHANGE, true, &[])])),
+        (&faulty[..], Asked::View(SHIP), Sees::NotDrawn(LONG_LINE_FAULT)),
+        (&faulty[..], Asked::ReadWays, Sees::Rows(&[(SHIP, false, &[LONG_LINE_FAULT])])),
+    ];
+    let facts = facts();
+    for (saved, asked, sees) in rows {
+        let (forge, limits) = fixture(true, Some(&home));
+        let copy = draw_copy(&forge, &limits, Reading::from_files(saved));
+        match (asked, sees) {
+            (Asked::View(name), sees) => {
+                let reader = Reader { party: 1, kind: Kind::Person };
+                let ask = Ask { project: PROJECT, task: CHAT, asker: Asker::View { name: name.into(), reader } };
+                match (view(&forge, &ask, Kind::Person, name, &copy, &facts), sees) {
+                    (ways::View::Way(way), Sees::Way { line, current }) => {
+                        assert_eq!((way.name.as_ref(), way.line.as_ref(), way.current), (name, line, current));
+                    }
+                    (ways::View::NotDrawn(words), Sees::NotDrawn(expected)) => assert_eq!(words.as_ref(), expected),
+                    (drawn, wanted) => panic!("{name:?}: the view drew {drawn:?}, not {:?}", sees_kind(&wanted)),
+                }
+            }
+            (Asked::ReadWays, Sees::Rows(rows)) => {
+                assert_eq!(copy.ways.len(), rows.len(), "{:?}", copy.ways);
+                if let [land, ship, _] = copy.ways.as_ref() {
+                    assert_eq!(ship.path, land.path, "both ways land the handed patch on the same path");
+                }
+                for (row, &(name, drawn, faults)) in copy.ways.iter().zip(rows) {
+                    assert_eq!((row.name.as_ref(), row.path.is_some()), (name, drawn));
+                    assert_eq!(row.faults.len(), faults.len());
+                    for (fault, expected) in row.faults.iter().zip(faults) {
+                        assert_eq!(fault.as_ref(), *expected);
+                    }
+                }
+            }
+            (Asked::ReadWays, sees) => panic!("read_ways reads rows, not {:?}", sees_kind(&sees)),
+        }
+    }
+}
+
+fn sees_kind(sees: &Sees) -> &'static str {
+    match sees {
+        Sees::Way { .. } => "a way",
+        Sees::NotDrawn(_) => "words",
+        Sees::Rows(_) => "rows",
+    }
+}

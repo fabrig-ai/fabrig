@@ -1,7 +1,6 @@
-//! A chat started on a model, and the picker switch of the deployment's catalogue: the choice a person makes in
-//! the model picker, the switch an owner turns, and what a task's next run is told of its model.
+//! The picker switch of the deployment's catalogue: the switch an owner turns, the models an owner adds, and what
+//! a task's next run is told of its model.
 use crate::D;
-use crate::palette::HOME;
 use jig_domain_contract::ops::{Act as Acting, Actor, Op};
 use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::documents::Document;
@@ -11,31 +10,12 @@ use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
 use temper_engine_domain_world::forge_routes::Until;
-use temper_engine_domain_world::{kinds, starting};
+use temper_engine_domain_world::kinds;
 
 /// The highest catalogue number a story looks for: the numbers are sparse, and the kit's deployment holds few.
 const CATALOGUE: u32 = 64;
 
 impl D {
-    /// A person starts a chat on the model named `model`, as the picker's choice does: the chat's task.
-    pub fn chat_on(&mut self, model: &str, words: &str) -> u64 {
-        let key = self.next_key();
-        let llm = engine::WorkLlm { model: Some(model.as_bytes().into()), effort: None, speed: None, account: None };
-        let call = engine::StartChat {
-            project: HOME,
-            words: words.as_bytes().into(),
-            budget: None,
-            deadline: None,
-            llm: Some(llm),
-            after: Box::new([]),
-        };
-        let started = starting::begin_chat(&mut self.world, key, call);
-        let (task, ..) = starting::started(started, b"chat");
-        self.files.insert(task, Vec::new());
-        self.projects.insert(task, HOME);
-        task
-    }
-
     /// The name of the main model the task's document says its next run takes.
     pub fn next_run_model(&mut self, task: u64) -> Box<[u8]> {
         let Answer::Document(document) = self.world.party_read(Read::Task { task }) else {

@@ -16,7 +16,8 @@ fn a_written_change_lands_with_its_owners_sign_off() {
     let needs = d.needs();
     let need = needs.iter().find(|need| need.task != change && need.kind == NeedKind::Card).expect("the sign-off");
     assert_eq!(d.file(b"main", b".temper/ways.toml"), None, "nothing is in main before the sign-off");
-    d.sign_off(need);
+    let owner = d.owner();
+    d.sign_off(owner, need).expect("the owner signs off");
     d.run_until_quiet();
     let view = d.task(change);
     assert!(matches!(view.phase, PhaseLine::Ended), "the change ended: {:?}", view.phase);

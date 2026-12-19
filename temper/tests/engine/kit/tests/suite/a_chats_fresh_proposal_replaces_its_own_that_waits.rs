@@ -3,7 +3,7 @@
 //!
 //! A port of `configuring.rs`'s `a_chats_fresh_proposal_replaces_its_own_that_waits`. That the run may not withdraw
 //! a proposal itself is `temper-engine-smith`'s (`a_refused_message_says_where_its_requester_is`, a `withdraw` row).
-use temper_engine_kit::{Act, D, Decision, Who, chat_instructions, deploy};
+use temper_engine_kit::{Act, D, Decision, Proposer, Who, chat_instructions, deploy};
 
 #[test]
 fn a_chats_fresh_proposal_replaces_its_own_that_waits() {
@@ -17,10 +17,12 @@ fn a_chats_fresh_proposal_replaces_its_own_that_waits() {
     assert_ne!(first, fresh);
     assert_eq!(d.settings_revision(), revision, "a proposal changes nothing");
     let owner = d.owner();
-    let replaced = d.try_decide_settings(owner, chat, first, Decision::Accept { moves: false });
+    let replaced = d.decide_settings(owner, Proposer::Task(chat), first, Decision::Accept { moves: false });
     assert!(replaced.is_err(), "the replaced proposal no longer waits: {replaced:?}");
     assert_eq!(d.settings_revision(), revision, "its late acceptance changed nothing");
-    d.decide_settings(chat, fresh, Decision::Accept { moves: false });
+    d.decide_settings(owner, Proposer::Task(chat), fresh, Decision::Accept { moves: false })
+        .expect("the fresh proposal can be accepted");
+    d.run_until_quiet();
     assert_eq!(d.settings_revision(), revision + 1);
     assert_eq!(
         d.heard_decisions(chat),

@@ -10,14 +10,14 @@ fn a_dismissed_failed_making_stays_gone_after_a_restart() {
     let forge = d.connect_managed(&token, Some(("work", "hello", "docker")));
     let project = d.project_named("again");
     let from = "https://source.invalid/nobody/nothing";
-    let ask = d.ask_repository_into(forge, project, "acme", "again", Some(from), false);
+    let ask = d.ask_repository(forge, "acme", "again", Some(from), Some((project, false)));
     d.run_until_quiet();
-    assert_eq!(d.answered_into(ask), MakeAnswer::Kept);
-    let [row] = d.making_for(forge).try_into().expect("the failed row stays");
+    assert_eq!(d.answered(ask), MakeAnswer::Kept);
+    let [row] = d.making(forge).try_into().expect("the failed row stays");
     assert!(matches!(row.state, MakingState::Failed(_)), "{:?}", row.state);
     assert_eq!(d.dismiss_making(forge, project, "acme", "again"), MakeAnswer::Kept);
-    assert_eq!(d.making_for(forge), [], "the dismissed row ends");
+    assert_eq!(d.making(forge), [], "the dismissed row ends");
     d.restart();
-    assert_eq!(d.making_for(forge), [], "a restart does not bring it back");
+    assert_eq!(d.making(forge), [], "a restart does not bring it back");
     assert_eq!(d.dismiss_making(forge, project, "acme", "again"), MakeAnswer::Kept, "dismissing it again is kept");
 }

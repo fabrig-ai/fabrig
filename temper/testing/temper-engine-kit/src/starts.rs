@@ -1,4 +1,5 @@
-//! A start the project refuses: the refusal's words, as the person who asked is told them.
+//! A start the project refuses: the refusal's words, as the person who asked is told them. A deployment whose home
+//! lands into a branch other than main.
 use crate::D;
 use crate::palette::{Ask, HOME, Way};
 use temper_engine_domain as engine;
