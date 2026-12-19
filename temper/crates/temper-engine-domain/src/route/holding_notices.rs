@@ -80,7 +80,11 @@ mod tests {
             ("work lines 1", false),
             ("Work line 1", false),
         ] {
-            assert_eq!(matches!(parse(subject.as_bytes()), Some(Subject::WorkLine)), work_line, "{subject:?}");
+            let found = match parse(subject.as_bytes()) {
+                Some(Subject::WorkLine) => true,
+                Some(Subject::Finding { .. } | Subject::Copy(_)) | None => false,
+            };
+            assert_eq!(found, work_line, "{subject:?}");
         }
     }
 

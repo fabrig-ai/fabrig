@@ -20,7 +20,7 @@ fn a_file_sent_to_a_chat_reaches_its_agent() {
     let file = |state| ChatFile { number: 1, name: "shot.png".into(), size: 150_000, state };
     assert_eq!(d.start_sending(chat, "shot.png", &shot), Sending::Sent { number: 1, received: 0, whole: false });
     assert_eq!(d.chat_files(chat), [file(FileState::Incoming(0))], "the page shows the file starting");
-    let first = FILE_PIECE as u32;
+    let first = u32::try_from(FILE_PIECE).expect("a piece fits");
     assert_eq!(
         d.send_piece(chat, 1, 0, &shot[..FILE_PIECE]),
         Sending::Sent { number: 1, received: first, whole: false }

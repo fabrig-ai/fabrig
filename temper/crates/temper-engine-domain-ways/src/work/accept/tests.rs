@@ -123,6 +123,7 @@ fn kept(offer: forge::CopyOffer, change: Option<CopyChange>) -> forge::CopyRecor
 }
 
 /// What accepting the kept offer opens: its landing step, the change its work waits behind, the repair it applies.
+#[expect(clippy::type_complexity, reason = "the three things an accept opens, read together")]
 fn step(
     offer: forge::CopyOffer,
     change: Option<CopyChange>,
@@ -243,6 +244,7 @@ fn an_accepted_offer_gives_the_work_only_the_inputs_its_exit_takes() {
     assert_eq!(offer_inputs(&delivered, &[Take::Documents]).1, None, "an offer with no documents hands none on");
 }
 
+#[expect(clippy::disallowed_methods, reason = "a goal's after names are collected from a test's rows")]
 fn goal(name: &str, after: &[&str]) -> forge::OfferGoal {
     forge::OfferGoal {
         name: name.as_bytes().into(),
@@ -280,6 +282,11 @@ fn milestone(
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the expected dependencies are collected for a slice compare"
+)]
 fn goals_wait_for_the_goals_they_follow_and_for_the_chats_live_change() {
     use crate::work::accept::milestone::goal_dependencies;
     use jig_domain_core::Dependency::Existing;

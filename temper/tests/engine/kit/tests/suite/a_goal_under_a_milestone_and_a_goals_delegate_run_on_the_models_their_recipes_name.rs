@@ -42,7 +42,7 @@ fn a_goal_under_a_milestone_and_a_goals_delegate_run_on_the_models_their_recipes
     assert_eq!(d.next_run_model(goal).as_ref(), b"second-sol", "the gathered goal takes its recipe's model");
 
     let parent = d.work(&Way::project("delegate"), Ask::words("Delegate it").budget(600));
-    d.next(Who::Task(parent), Act::Call(vec![D::delegate_to("child", "Inspect before work")]));
+    d.next(Who::Task(parent), Act::Call(vec![D::starts_goal("Inspect before work", Some("child"), false)]));
     d.next(Who::Charter("careful"), Act::Wait);
     d.run_until_quiet();
     let [child] = d.children(parent)[..] else { panic!("one delegate: {:?}", d.called()) };

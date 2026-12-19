@@ -766,6 +766,7 @@ fn judging(call: DecidedCall, original: &[u8]) -> Event {
     Event::Decided { to, key, party, project, task, always, work_classes, answering, call }
 }
 
+#[expect(clippy::disallowed_methods, reason = "a card's options are collected from a row's slices")]
 fn card_call(question: &[u8], options: &[&[u8]], took: u8, why: &[u8]) -> DecidedCall {
     DecidedCall {
         question: question.into(),
@@ -782,6 +783,11 @@ fn card_call(question: &[u8], options: &[&[u8]], took: u8, why: &[u8]) -> Decide
 /// The words of the card a chat's person reads: the chat's own question, its reason, the work's first line and
 /// the choices, the one it recommends first, each on a line of its own.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the card's words are built from text and read as text"
+)]
 fn a_card_reads_the_chats_question_its_reason_the_works_first_line_and_the_choices() {
     let long = "é".repeat(DECIDED_QUESTION_BYTES);
     let cut = "é".repeat(DECIDED_QUESTION_BYTES / 2);

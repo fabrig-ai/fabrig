@@ -1,4 +1,14 @@
 //! What a copy chat hears of its work, and how it keeps what it hears.
+#![expect(
+    clippy::arithmetic_side_effects,
+    clippy::as_conversions,
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::type_complexity,
+    clippy::wildcard_enum_match_arm,
+    reason = "ordinary test words are built, listed and compared in text and vectors"
+)]
 use super::*;
 use crate::boundary::Work;
 use crate::tests::{change_row::change_row, funded_task, make_task, plain_task_batch, resume_fixture};

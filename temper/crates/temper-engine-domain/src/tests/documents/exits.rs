@@ -48,6 +48,12 @@ enum Task {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::wildcard_enum_match_arm,
+    reason = "the test drains the work its brief plan queued and lists the sections planned"
+)]
 fn only_a_task_holding_a_copy_is_briefed_with_the_exits() {
     for (task, exits) in [(Task::Chat, true), (Task::Pair, true), (Task::Advisor, false), (Task::Producer, false)] {
         let (mut domain, env) = root(8, Box::new([]));
@@ -89,8 +95,12 @@ fn only_a_task_holding_a_copy_is_briefed_with_the_exits() {
                 _ => {}
             }
         }
-        let listed: Vec<_> =
-            sources.iter().filter(|(_, source)| matches!(source, forge::BriefSource::Exits { .. })).collect();
+        let mut listed = Vec::new();
+        for entry in &sources {
+            if let forge::BriefSource::Exits { .. } = entry.1 {
+                listed.push(entry);
+            }
+        }
         assert_eq!(listed.len(), usize::from(exits), "{sources:?}");
         if let [(token, source)] = listed.as_slice() {
             assert_eq!(source, &forge::BriefSource::Exits { project: 1, documents: None, budgets });

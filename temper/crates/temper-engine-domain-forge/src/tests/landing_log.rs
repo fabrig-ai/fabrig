@@ -415,6 +415,11 @@ fn a_long_title_is_fitted_at_a_character() {
 
 /// A copy chat hears a landing only where it reaches the adopted landing branch, never a goal's own branch.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the requests told are listed and compared whole"
+)]
 fn a_landing_tells_the_copy_chat_only_where_it_reaches_the_base() {
     for (base, tells) in
         [(b"main".as_slice(), true), (b"temper/8/g9".as_slice(), false), (b"release".as_slice(), false)]

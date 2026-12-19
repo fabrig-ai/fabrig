@@ -1,4 +1,12 @@
 //! A chat's sent files: what a start and a piece answer, what the waiting rows keep, and what a tell records.
+#![expect(
+    clippy::arithmetic_side_effects,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::type_complexity,
+    clippy::wildcard_enum_match_arm,
+    reason = "ordinary test files are built in vectors and the requests a story raises are searched by shape"
+)]
 use super::*;
 use crate::tests::{self, adopted, env};
 use crate::{CopyTurn, Event};
@@ -276,7 +284,7 @@ fn a_whole_upload_keeps_its_pieces_and_holds_the_chat_with_its_line() {
             }))),
             "{label}: jig is offered the holding"
         );
-        assert_eq!(story.d.waiting_file_items(TASK).as_ref(), [item.clone()], "{label}: the files item");
+        assert_eq!(story.d.waiting_file_items(TASK).as_ref(), core::slice::from_ref(&item), "{label}: the files item");
     }
 }
 

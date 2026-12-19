@@ -108,7 +108,7 @@ pub use calls::{Called, ChatDocument};
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
 pub use chat_files::{ChatFile, FILE_PIECE, FileState, Receipt, Sending};
 pub use chat_list::{ChatLine, ChatsWatch};
-pub use chat_pages::{ChatWork, Made, WorkQuestion};
+pub use chat_pages::Made;
 pub use choices::{Heard as ResultHeard, Wanted, Whom};
 pub use close::deploy_closing;
 pub use delegation::{CHECKED, RoleMember};

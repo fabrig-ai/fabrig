@@ -76,18 +76,6 @@ impl D {
         }))
     }
 
-    /// The person sends the whole file, a piece at a time: its number. The deployment is not run on.
-    pub fn send_file(&mut self, chat: u64, name: &str, bytes: &[u8]) -> u64 {
-        let Sending::Sent { number, .. } = self.start_sending(chat, name, bytes) else {
-            panic!("{name} was refused at its start")
-        };
-        for (index, piece) in bytes.chunks(FILE_PIECE).enumerate() {
-            let sent = self.send_piece(chat, number, index * FILE_PIECE, piece);
-            assert!(matches!(sent, Sending::Sent { .. }), "{name}'s piece {index} was refused: {sent:?}");
-        }
-        number
-    }
-
     fn sending(&mut self, ask: forge_top::Ask) -> Sending {
         let key = self.next_key();
         let answer = starting::application(&mut self.world, key, u64::from(key), engine::Application::Forge(ask));

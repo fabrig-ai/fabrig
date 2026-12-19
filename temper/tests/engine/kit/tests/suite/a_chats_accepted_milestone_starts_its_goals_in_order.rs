@@ -30,6 +30,7 @@ const CAREFUL: &[u8] = b"+++\nsettings = 'implementer'\n+++\nRead the brief, the
 const CHAT_CHARTER: &[u8] = b"+++\nsettings = 'implementer'\n+++\nTalk the code through.\n";
 
 #[test]
+#[expect(clippy::type_complexity, reason = "each row pairs what the way takes with the goals file and what it starts")]
 fn a_chats_accepted_milestone_starts_its_goals_in_order() {
     // (what the way takes, the goals file, the words of each goal it starts, the budget of each, the milestone's
     // words, whether its goals are briefed with the chat's documents)

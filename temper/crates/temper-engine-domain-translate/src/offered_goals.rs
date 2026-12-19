@@ -129,6 +129,13 @@ pub fn short_budget(call: forge::AcceptOffer, goals: &[forge::OfferGoal]) -> Opt
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::type_complexity,
+    reason = "ordinary test rows build and compare the goals a delivered file keeps"
+)]
 mod tests {
     use super::*;
     use temper_protocol_ways::goals;

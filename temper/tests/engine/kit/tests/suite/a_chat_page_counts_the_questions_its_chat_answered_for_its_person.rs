@@ -39,7 +39,7 @@ fn a_chat_page_counts_the_questions_its_chat_answered_for_its_person() {
         assert!(answer.starts_with(b"Small"), "{:?}", String::from_utf8_lossy(&answer));
     }
     assert_eq!(d.needs(), [], "no card reaches the person");
-    let [work] = d.chat_work(chat).try_into().expect("one work on the page");
+    let [work] = d.started(chat).try_into().expect("one work on the page");
     assert_eq!((work.task, work.answered), (change, 2), "the page counts the two answers");
-    assert_eq!(work.questions, [], "none waits for the person");
+    assert_eq!(work.waiting, [], "none waits for the person");
 }

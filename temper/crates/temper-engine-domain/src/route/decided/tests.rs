@@ -41,6 +41,7 @@ const FORGE_COMMIT: [u8; 32] = [1; 32];
 
 /// A builder of a change that its chat's person asked for, who its caller decides for.
 #[test]
+#[expect(clippy::type_complexity, reason = "each row pairs its name, its setup and the person expected")]
 fn a_builder_decides_for_the_person_of_the_chat_whose_work_it_builds() {
     const PERSON: u64 = 9;
     let rows: [(&str, fn(&mut Caller), Option<u64>); 7] = [
@@ -61,6 +62,7 @@ fn a_builder_decides_for_the_person_of_the_chat_whose_work_it_builds() {
     }
 }
 
+#[expect(clippy::struct_field_names, reason = "the fixture holds a domain beside its caller")]
 struct Caller {
     domain: crate::Domain,
     caller: Box<tasks::RunContext>,
@@ -83,7 +85,7 @@ impl Caller {
         let (mut domain, env, task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
         let mut caller = test_access::core(&domain.engine).tasks.run_context(task).expect("caller facts");
         let forge = domain.config.forge_connector;
-        let (change, chat) = (task + 1, task + 2);
+        let (change, chat) = (task.saturating_add(1), task.saturating_add(2));
         caller.contract = tasks::Contract::Change { connector: forge, kind: 2, words: 1, choices: Box::new([]) };
         caller.requester = tasks::Party::Task(change);
         caller.lineage = Box::new([AncestorContext {
@@ -101,12 +103,12 @@ impl Caller {
         }]);
         caller.served_chat = Some(ChatContext { task: chat, requester: tasks::Party::Person(9) });
         domain.forge.restore_begin(env.wall);
-        let copy = super::forge::CopyRecord::new(chat, super::forge::tag(1, 1), FORGE_COMMIT);
-        super::forge::step(
+        let copy = forge::CopyRecord::new(chat, forge::tag(1, 1), FORGE_COMMIT);
+        forge::step(
             &mut domain.forge,
             &env.with(env.limits.forge),
-            super::forge::Event::Restore { record: super::forge::Stored::Copy(Box::new(copy)) },
-            &mut skein_lib::Queue::uncapped(),
+            forge::Event::Restore { record: forge::Stored::Copy(Box::new(copy)) },
+            &mut Queue::uncapped(),
         );
         Self { domain, caller, copy: true }
     }

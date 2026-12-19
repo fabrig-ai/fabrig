@@ -22,50 +22,7 @@ pub struct Made {
     pub paid_from_pool: bool,
 }
 
-/// A question of the chat's work that waits on its person, as the chat's page lists it.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct WorkQuestion {
-    /// The task that holds the question.
-    pub task: u64,
-    pub number: u64,
-    /// The card the chat made of it, if it did.
-    pub card: Option<u64>,
-}
-
-/// A work an accepted offer started, as the chat's page lists it.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct ChatWork {
-    pub offer: u32,
-    pub task: u64,
-    /// The state the page names: `landing`, `asks you`.
-    pub state: String,
-    /// The questions the chat answered for its person.
-    pub answered: u32,
-    /// The questions still waiting on its person.
-    pub questions: Vec<WorkQuestion>,
-}
-
 impl D {
-    /// The work the chat's accepted offers started, as its page lists it.
-    pub fn chat_work(&mut self, chat: u64) -> Vec<ChatWork> {
-        let project = self.projects.get(&chat).copied().unwrap_or(crate::palette::HOME);
-        let Some(view) = self.world.party_copy(project, chat) else { return Vec::new() };
-        view.started
-            .iter()
-            .map(|work| ChatWork {
-                offer: work.offer,
-                task: work.task,
-                state: String::from_utf8_lossy(&work.state).into_owned(),
-                answered: work.answered,
-                questions: work
-                    .questions
-                    .iter()
-                    .map(|question| WorkQuestion { task: question.task, number: question.number, card: question.card })
-                    .collect(),
-            })
-            .collect()
-    }
-
     /// The live work `task` as the engine keeps it: what an accepted offer started.
     pub fn made(&self, task: u64) -> Made {
         let row = live(&self.world, task);

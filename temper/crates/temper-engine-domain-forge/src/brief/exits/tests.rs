@@ -199,6 +199,7 @@ fn stock_exits(budget: &[u8]) -> Box<[u8]> {
 }
 
 #[test]
+#[expect(clippy::large_stack_arrays, reason = "the rows hold each way's whole domain by value")]
 fn a_projects_exits_are_those_its_ways_in_force_offer_and_the_stock_when_it_has_none() {
     let ship = format!("headline = 'Ship the patch'\nline = 'Use the release queue.'\n{LANDING}");
     let send = format!("headline = 'Send the patch'\n{LANDING}");

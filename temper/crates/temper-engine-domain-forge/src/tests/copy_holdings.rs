@@ -272,6 +272,12 @@ fn a_landing_repair_that_keeps_its_head_owes_a_new_gate_run() {
     assert_eq!((linked.offer, linked.commit, linked.wake), (2, Some(HEAD), None));
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::wildcard_enum_match_arm,
+    reason = "only a chat's saved copy rows name its work lines"
+)]
 fn work_lines_of(out: &Queue<Request>, chat: u64) -> Vec<u64> {
     out.iter()
         .filter_map(|request| match request {

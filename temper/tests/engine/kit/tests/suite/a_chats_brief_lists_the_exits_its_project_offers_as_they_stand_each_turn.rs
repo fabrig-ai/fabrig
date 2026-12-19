@@ -50,7 +50,7 @@ fn a_chats_brief_lists_the_exits_its_project_offers_as_they_stand_each_turn() {
     d.run_until_quiet();
     let stock = format!("{STOCK}{STOCK_END}");
     let budgeted = format!("{STOCK}{BUDGET}{STOCK_END}");
-    assert_eq!(briefed(&d, Who::Charter("chat")), [budgeted.clone()], "budgets on asks a goal's budget");
+    assert_eq!(briefed(&d, Who::Charter("chat")), core::slice::from_ref(&budgeted), "budgets on asks a goal's budget");
 
     d.budgets(Budgets::Off);
     wake(&mut d, chat, "Once more");
