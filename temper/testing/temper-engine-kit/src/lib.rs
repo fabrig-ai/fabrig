@@ -144,10 +144,10 @@ pub use temper_engine_domain_forge::{
     MakingState, ReachableAnswer, SetUpAnswer,
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
-pub use ways::{WayLine, Ways, WaysPreview, deploy_unread};
+pub use ways::{WayLine, Ways, WaysPreview, WaysWatch, Writing, deploy_unread};
 pub use welcome::{welcome_item, welcome_proposal, welcome_reset};
 pub use workers::{HostLine, WorkerLine};
-pub use written::deploy_writing;
+pub use written::{deploy_writing, deploy_writing_with};
 
 /// The home repository of the seed project.
 const HOME_REPOSITORY: &str = "org/repo";

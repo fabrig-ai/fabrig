@@ -12,8 +12,8 @@ use temper_engine_domain_world::forge_routes::World;
 use temper_engine_domain_world::{starting, stock};
 use temper_engine_forge_world::translate;
 
-/// The watch the kit's ways page holds.
-const WATCHER: Token = Token::new(0x5001);
+/// The first of the watches the kit's ways pages hold; each page opened takes the next.
+const WATCHER: u64 = 0x5100;
 /// The reply the kit's batch previews ask by.
 const PREVIEW: ReplyTo = ReplyTo::new(Token::new(0x5002));
 
@@ -36,6 +36,24 @@ pub struct Ways {
     pub repository: Option<Box<[u8]>>,
     /// Whether its person may change the ways.
     pub may_change: bool,
+    /// Whether the home keeps ways of its own: the stock's are offered until a change writes them.
+    pub own_ways: bool,
+    /// The change written for the ways while it lives, as the page marks it.
+    pub writing: Option<Writing>,
+}
+
+/// The change a person's save of ways opened, as the ways page names it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Writing {
+    pub task: u64,
+    pub title: String,
+}
+
+/// A ways page held open: it is drawn again as the home's ways, and the change written for them, move.
+#[derive(Clone, Copy, Debug)]
+pub struct WaysWatch {
+    watcher: Token,
+    seen: usize,
 }
 
 /// A batch of files laid over the home's ways, drawn and judged and saved nowhere.
@@ -96,10 +114,17 @@ pub fn deploy_unread() -> D {
 impl D {
     /// The ways page of the home project, as its person opens it.
     pub fn ways(&mut self) -> Ways {
+        self.watch_ways().1
+    }
+
+    /// The ways page of the home project, opened and held: its first drawing, and the watch that reads the next.
+    pub fn watch_ways(&mut self) -> (WaysWatch, Ways) {
+        let key = self.next_key();
         let world = &mut self.world;
+        let watcher = Token::new(WATCHER + u64::from(key));
         let seen = world.ways_documents.len();
         world.send(engine::Event::Party(engine::PartyInput::Watch {
-            watcher: WATCHER,
+            watcher,
             sign_in: world.signed_in.expect("deployment owner signed in"),
             subject: Watched::Application {
                 scope: people::ApplicationScope::Project(HOME),
@@ -108,13 +133,33 @@ impl D {
             },
             window: Window { rows: 1, after: None },
         }));
+        let (seen, page) = self.drawn(watcher, seen);
+        (WaysWatch { watcher, seen }, page)
+    }
+
+    /// The page its watch is drawn again with, once the ways or the change written for them have moved.
+    pub fn ways_redrawn(&mut self, watch: &mut WaysWatch) -> Ways {
+        let (seen, page) = self.drawn(watch.watcher, watch.seen);
+        watch.seen = seen;
+        page
+    }
+
+    fn drawn(&mut self, watcher: Token, from: usize) -> (usize, Ways) {
+        let world = &mut self.world;
         for _ in 0..crate::TICKS {
-            if let Some((_, document)) = world.ways_documents[seen..].iter().find(|(watcher, _)| *watcher == WATCHER) {
-                return Ways {
+            if let Some(at) = world.ways_documents[from..].iter().position(|(drawn, _)| *drawn == watcher) {
+                let document = &world.ways_documents[from + at].1;
+                let page = Ways {
                     offered: lines(&document.offered),
                     repository: document.own.repository.clone(),
                     may_change: document.may_change,
+                    own_ways: document.own_ways,
+                    writing: document.writing.as_ref().map(|writing| Writing {
+                        task: writing.task,
+                        title: String::from_utf8_lossy(&writing.title).into_owned(),
+                    }),
                 };
+                return (from + at + 1, page);
             }
             world.tick();
         }

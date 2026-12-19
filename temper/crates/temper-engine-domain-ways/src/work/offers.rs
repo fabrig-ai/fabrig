@@ -958,11 +958,13 @@ mod tests {
         let ship_first = b"offer = ['ship', 'land']\n".as_slice();
         let landless = b"offer = ['goal', 'fix']\n".as_slice();
         let ships = b"offer = ['land', 'fix']\n".as_slice();
+        let land_first = b"offer = ['land', 'ship']\n".as_slice();
         // The offer, the way a person named, whether they handed a branch in, and the way started or the refusal.
         for (offer, wanted, from, expected) in [
             // Handed in without a way, the first landing exit is taken, not a delegate exit taking a diff before it.
             (all, None, true, Ok("ship")),
             (ship_first, None, true, Ok("ship")),
+            (land_first, None, true, Ok("land")),
             (b"offer = ['goal', 'land']\n".as_slice(), None, true, Ok("land")),
             // A way named takes its own place: the other landing exit is never a fall-through.
             (ship_first, Some(b"land".as_slice()), true, Ok("land")),

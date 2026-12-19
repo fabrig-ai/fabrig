@@ -548,7 +548,6 @@ default-filter = """
       | test(=forge_routes::written::a_first_write_job_survives_restart_and_lands_with_its_owners_sign_off)
       | test(=forge_routes::written::a_saved_catalogue_uses_the_retained_first_diff_way_and_writer)
       | test(=forge_routes::written::no_diff_save_publishes_judged_files_and_replays_its_receipt_after_restart)
-      | test(=forge_routes::written::own_ways_name_only_the_newest_written_change)
       | test(=host_calls::help_trimming_requires_existing_fact_preservation_evidence)
       | test(=host_calls::producers_keep_missing_row_timings_in_left)
       | test(=host_calls::producers_keep_unresolved_acceptance_evidence_in_left)
