@@ -1,6 +1,6 @@
 # The store on 2026-11-13: what it holds, why an upgrade rewrites it, why it grows
 
-An assessment of temper's store on dev.fabrig.ai, read on 2026-11-13 against main at `e40ee6b2d9`, with the newest figures added at `6c487d6e15`. It is the evidence for the draft `../design/draft/store-shape.md`, which sets out the store's ideal shape and the way there.
+An assessment of temper's store on dev.fabrig.ai, read on 2026-11-13 against main at `e40ee6b2d9`, with the newest figures added at `6c487d6e15`. It is the evidence for the draft `../design/protocol/README.md`, which sets out the store's ideal shape and the way there.
 
 ## 1. What the map holds
 

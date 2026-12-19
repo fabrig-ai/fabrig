@@ -9,7 +9,7 @@ This document holds git identity credentials, split from [`credentials.md`](cred
 - **What one is:** the token git authenticates with, the login it goes
   with, and the author (a name and an email) of the commits made with
   it. It is an application credential (jig's `domain/engine/README.md`, 6.1),
-  numbered by its forge: its number is the forge's (forge/engine.md, 1).
+  numbered by its forge: its number is the forge's (../domain/forge/adoption/README.md).
 - **One per forge.** Each kept forge has exactly one identity, and each
   repository's runs use its forge's: the forge's record gives its
   number, its login and its author, its bot's; its value is the
@@ -54,7 +54,7 @@ This document holds git identity credentials, split from [`credentials.md`](cred
   never kept.
 - **The order:** the routing puts each value in the identities' table,
   then gives the root `Event::Credential { number, generation, valid }`
-  (jig's `domain/engine/README.md`, 6.1; `../domain/root-translation.md`, 2.1). At start,
+  (jig's `domain/engine/README.md`, 6.1; `../domain/README.md`). At start,
   each Forgejo identity with a value is announced before the root's
   restart, so it is usable when decisions open. A GitHub forge's entries
   gathered before its first `Connected` since the start make no
@@ -112,14 +112,14 @@ This document holds git identity credentials, split from [`credentials.md`](cred
   an agent its LLM grants only.
 - **A forge that refuses the identity** fails the workspace, never the
   credential: a preparation it refuses is `Preparation::Refused`
-  (`../domain/worker/hosted-runs.md`, 1.3), a push `Landing::Refused`
-  (`../domain/worker/checkouts.md`). Limited, refused and unauthorized
+  (`../domain/worker/README.md`), a push `Landing::Refused`
+  (`../domain/worker/checkout/README.md`). Limited, refused and unauthorized
   are LLM accounts' notices only (jig's `domain/accounts-sources.md`, 2).
 - **Withdrawn with its forge.** A forge's removal takes its identity's
   values out of the identities' table at once, and withdraws its grant
   in jig's accounts with a last generation valid for no time, which
   lapses at once (jig's `domain/engine/README.md`, 6.1), so no run is granted
-  it again and its room in jig's table is free (forge/engine.md, 3). Its number is never another forge's.
+  it again and its room in jig's table is free (../domain/forge/adoption/README.md). Its number is never another forge's.
 - **Replaced** from the client: `Replace` on a Forgejo forge's git token
   (`credentials.md`, section 5) keeps the new record, then announces the next generation.
   A GitHub forge's tokens renew themselves. Generation 1 at each start is

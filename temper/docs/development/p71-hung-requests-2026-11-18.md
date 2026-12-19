@@ -121,4 +121,4 @@ one, the host lost it.
 - temper's real loop: on a worker alone, a request held after a tool's
   result, cut, retried and answered; held on every attempt, the run
   failed as its model's timeout, no agent stopped for no progress
-  (`temper/docs/design/testing/real-loop.md`).
+  (`temper/docs/design/testing/README.md`).

@@ -1,6 +1,6 @@
 # temper's shell tests moved below
 
-2026-11-24. The record that `temper/docs/design/draft/slow-tests-down.md`, 3.2 asks of its goal D14 (5.3): each test of `temper-forge-setup-shell::suite`, `temper-fetch-shell::real`, `temper-box-shell::real`, `temper-shell::real`, `temper-client-shell-tui::real`, `temper-service-shell::real` and `temper-engine-shell::suite`, what becomes of it, and beside each assertion that leaves it the lower test that holds it. It was read again at `17f69c0c01`, from the survey `slow-tests-survey-2026-11-23-temper-2.md`, groups 1 and 3, and seven read-only surveys of that commit. Where each kind of check lives, and why what stays stays, is `temper/docs/design/testing/shells.md`, 2 to 4.
+2026-11-24. The record that `temper/docs/design/testing/README.md` asks of its goal D14 (5.3): each test of `temper-forge-setup-shell::suite`, `temper-fetch-shell::real`, `temper-box-shell::real`, `temper-shell::real`, `temper-client-shell-tui::real`, `temper-service-shell::real` and `temper-engine-shell::suite`, what becomes of it, and beside each assertion that leaves it the lower test that holds it. It was read again at `17f69c0c01`, from the survey `slow-tests-survey-2026-11-23-temper-2.md`, groups 1 and 3, and seven read-only surveys of that commit. Where each kind of check lives, and why what stays stays, is `temper/docs/design/testing/README.md` to 4.
 
 - **Fates:** *Stays*, unchanged; *Shortened*, kept above with the rows or assertions named, the rest held below; *Extended*, kept above with an observation added; *Gone*, every assertion held below.
 - **Holders:** *Added* marks a holder the goal's change adds, under the name given here; every other holder already ran at that commit. A change that places an added holder under another name or in another binary edits its row here. Binaries are named as `tools/tiers/layers.toml` names them, a library's own tests by its package's name. Line numbers are that commit's.
@@ -35,7 +35,7 @@ In `temper/crates/temper-forge-setup-shell/tests/suite/`. Its `boundary.rs` is a
 
 ### 1.1 A pinned fetch's rows
 
-`pinned_fetch_rows` *Added* runs each row through `run_with`'s host over the cache's facts and scripted answers (`temper/docs/design/testing/shells.md`, 3.4), comparing the result or its exact words, the final file's bytes and its asked mode or its absence, the part file's absence, and whether a `Get` was asked; `fetch_request_heads` *Added* compares each asked `Get`'s head, `GET /binary HTTP/1.1`, `Host` with its port, `User-Agent: temper`, `Connection: close`:
+`pinned_fetch_rows` *Added* runs each row through `run_with`'s host over the cache's facts and scripted answers (`temper/docs/design/testing/README.md`), comparing the result or its exact words, the final file's bytes and its asked mode or its absence, the part file's absence, and whether a `Get` was asked; `fetch_request_heads` *Added* compares each asked `Get`'s head, `GET /binary HTTP/1.1`, `Host` with its port, `User-Agent: temper`, `Connection: close`:
 
 - `wrong`: `xyz` against the `abc` pin; `Digest`, the URL and both full SHA-256 values; no final or part.
 - `matching`: a cached `abc` taken unchanged; no `Get`, no progress, no part.
@@ -61,7 +61,7 @@ In `temper/crates/temper-forge-setup-shell/tests/suite/`. Its `boundary.rs` is a
 - `second redirect`: the second hop's `307` to `https://storage.test/object`; `Redirect`, no third `Get`, no files.
 - `gone`: an empty 404 from the second origin; `Gone`, not `Status`; nothing left.
 
-`extraction_rows` *Added* makes the verdict of `binary digest`, `extraction bound`, `missing member`, `empty member` and `corrupt archive` from the member's bytes in pieces and the child's end (`temper/docs/design/testing/shells.md`, 3.5): the digest of the bytes, two 16 KiB pieces at the bound and one byte past it, a clean exit with no byte, a missing member's and a corrupt archive's failed exits; the child killed and waited for when the copy stops.
+`extraction_rows` *Added* makes the verdict of `binary digest`, `extraction bound`, `missing member`, `empty member` and `corrupt archive` from the member's bytes in pieces and the child's end (`temper/docs/design/testing/README.md`): the digest of the bytes, two 16 KiB pieces at the bound and one byte past it, a clean exit with no byte, a missing member's and a corrupt archive's failed exits; the child killed and waited for when the copy stops.
 
 ### 1.3 Claude Code's rows
 
@@ -78,12 +78,12 @@ In `temper/crates/temper-fetch-shell/tests/real/box_binary/tests.rs`.
 
 | Test | Fate | Holders |
 |---|---|---|
-| `candidate_is_run_and_bounded`:17, 8 cases | Shortened to `checked`, a real child printing `checked\n` only for `--version` with an empty `HOME` | `temper-fetch-shell` `box_binary::tests::candidate_rows` *Added*, the other seven over the candidate's facts (`temper/docs/design/testing/shells.md`, 3.6): a matching identity exiting 0, exactly `temper-box 0.0.0 (0123456789ab)\n` and success; another identity exiting 0 and 1, `another\n` with success and without; 257 bytes on stdout, failure with exactly 256 kept, and 256 accepted; a regular file at `0600`, a directory and a missing path, never run, empty stdout and failure |
+| `candidate_is_run_and_bounded`:17, 8 cases | Shortened to `checked`, a real child printing `checked\n` only for `--version` with an empty `HOME` | `temper-fetch-shell` `box_binary::tests::candidate_rows` *Added*, the other seven over the candidate's facts (`temper/docs/design/testing/README.md`): a matching identity exiting 0, exactly `temper-box 0.0.0 (0123456789ab)\n` and success; another identity exiting 0 and 1, `another\n` with success and without; 257 bytes on stdout, failure with exactly 256 kept, and 256 accepted; a regular file at `0600`, a directory and a missing path, never run, empty stdout and failure |
 | `lock_cleanup_and_publication_order`:157, `publish` and `refuse` | Shortened to `publish` | `box_binary::tests::a_staged_build_of_another_identity_is_refused_under_the_lock` *Added*: the lock taken before the cache's read, the three stale parts removed, a staged child exiting 0 with `wrong build\n` failing the lookup; no `WriteSum`, `RenameSum` or `Publish`, no final binary, no part left, the lock held throughout. `publish` holds the lock's and the cache's native modes |
 
 ## 3. `temper-box-shell::real`
 
-In `temper/crates/temper-box-shell/tests/real/`. Each *Added* holder is a `temper-box-shell` library test over the facts `temper/docs/design/testing/shells.md`, 3.7 to 3.10 names.
+In `temper/crates/temper-box-shell/tests/real/`. Each *Added* holder is a `temper-box-shell` library test over the facts `temper/docs/design/testing/README.md` to 3.10 names.
 
 | Test | Fate | Holders |
 |---|---|---|
@@ -122,7 +122,7 @@ In `temper/crates/temper-shell/tests/real/`. The binary goes, with its lines in 
 
 | Test | Fate | Holders |
 |---|---|---|
-| `directories/tests.rs` `roots_are_private_and_checked_at_their_own_names`:5, 6 rows | Gone | `temper-shell` `directories::tests::roots_are_private_and_checked_at_their_own_names` *Added*, every row over `temper/docs/design/testing/shells.md`, 3.11's facts: `absent`, the parent and the root made `0700`; `private`, kept at `0700`; `public`, `link` and `file`, each refused with exactly `PATH: must be a private directory of this user's, not reached through a link`; `parent-link`, the root made through the linked ancestor and `0700` through the name given |
+| `directories/tests.rs` `roots_are_private_and_checked_at_their_own_names`:5, 6 rows | Gone | `temper-shell` `directories::tests::roots_are_private_and_checked_at_their_own_names` *Added*, every row over `temper/docs/design/testing/README.md`'s facts: `absent`, the parent and the root made `0700`; `private`, kept at `0700`; `public`, `link` and `file`, each refused with exactly `PATH: must be a private directory of this user's, not reached through a link`; `parent-link`, the root made through the linked ancestor and `0700` through the name given |
 | `link_file/tests.rs` `keeping_replaces_the_whole_private_file_and_forgetting_is_quiet`:11 | Gone | `temper-shell` `link_file::tests::keeping_replaces_the_whole_private_file_and_forgetting_is_quiet` *Added* (3.12): the URL and one LF at `0600`, both missing parents at `0700`; `short` replacing it, exactly `short\n` and one entry; forgotten, removed; forgotten again, quiet |
 | `link_file/tests.rs` `keeping_refuses_an_insecure_or_foreign_parent_without_disclosing_the_url`:30, 2 rows | Gone | `temper-shell` `link_file::tests::keeping_refuses_an_insecure_or_foreign_parent_without_disclosing_the_url` *Added*, both rows, `0770` with the user's owner and `0700` with another's: the refusal starting with the target's path and `: `, no URL byte in it, no file left |
 | `link_file/tests.rs` `reading_refuses_nonprivate_foreign_and_oversize_files_and_strips_one_lf`:54, 8 cases | Gone | `temper-shell` `link_file::tests::reading_refuses_nonprivate_foreign_and_oversize_files_and_strips_one_lf` *Added*, every case, the read asked for the target, the user and 4,096 bytes: absent, no link; `final LF`, the URL; `one LF only`, `two\n`; `no LF`, `bare`; `group-readable` (`Unsafe(Mode(0o040))`), `foreign owner` (`Unsafe(Owner)`) and `past MOST` (`TooLarge`), no link; `at MOST`, the 4,096 bytes whole |

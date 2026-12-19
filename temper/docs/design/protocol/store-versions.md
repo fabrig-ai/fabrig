@@ -65,7 +65,7 @@ This document holds the store's records and version changes, split from [`store.
   refusal.
 - **The jobs `test-ids-*`** bring a store written while a failing
   test's id had a ceiling of 4,096 bytes to the binary's ceiling of
-  1,024 (below; `../draft/config.md`, 5.2). A narrowed bound plans in
+  1,024 (below; `configuration/README.md`). A narrowed bound plans in
   Read, refusing a value past it (skein's `data/codec/layouts.md`, 2),
   so every older layout of the four value types whose values reach
   `FailingTest` or `TierFlake` has a plan that may refuse a value,
@@ -130,7 +130,7 @@ This document holds the store's records and version changes, split from [`store.
   - **Once dev.fabrig.ai has run them,** their code goes (`floor.md`, 8).
 - **The job `deleted-repository-forge-rows`** drops what a project's
   deletion left naming a repository whose `Repository` row is gone, so that the restart's link
-  check (`../domain/root-restart.md`, 1.1) meets none of it; the check stays
+  check (`../domain/README.md`) meets none of it; the check stays
   strict for everything else. It judges by the store alone, never by
   the deployment's configuration:
   - **Present:** a repository with a row in family 2. **An ended
@@ -180,7 +180,7 @@ This document holds the store's records and version changes, split from [`store.
 - **The job `landed-drafts`** erases every row of family 41,
   `LandedDraft` (`store.md`, section 2), which no request writes and
   nothing reads since landed drafts retired
-  (`../domain/forge/drafts.md`; `../draft/ways-only.md`, 7 and 9):
+  (`../domain/forge/README.md`; `../domain/ways/README.md`):
   - **Its range:** family 41 whole, `[41]` to `[42]`. It converts
     nothing (`converts` none) and reads nothing beside its pages.
   - **Its answers** erase each row of the page by its key, whatever its
@@ -200,7 +200,7 @@ This document holds the store's records and version changes, split from [`store.
     `protocol/store/layouts.md`, 2), and drops the job's code, its
     name staying reserved.
 - **The job `away-dial`** makes each row of the Away switch a dial's
-  (`../domain/forge/attention.md`, 4; `../draft/autonomy-dial.md`, 4),
+  (`../domain/forge/attention/README.md`),
   family 38 (`store.md`, section 2):
   - **What it converts:** value type 33, `Row`'s variant for family 38,
     its unplanned layouts (`Layouts::Unplanned`, jig's
@@ -226,38 +226,38 @@ This document holds the store's records and version changes, split from [`store.
   - **Once dev.fabrig.ai has run it,** its code goes, its name staying
     reserved (`floor.md`, 8).
 - **A repository's tag** is its forge's number and its id, packed
-  (`../domain/forge/adoption.md`): the tasks' resource parameters and
+  (`../domain/forge/adoption/README.md`): the tasks' resource parameters and
   saved resources jig keeps name the pair.
 - **A forge's record,** the `Forge` family, tag 25 (`store.md`, section 2): its
   number is its key's and its row's, and the number keys every other
   record of the forge, its rows in jig's secrets' store, its
   repositories, its writer and its git identity, so it is never given
-  twice: `ForgeNumber`, tag 26, keeps the last given (forge/engine.md, 1).
+  twice: `ForgeNumber`, tag 26, keeps the last given (../domain/forge/adoption/README.md).
   Nothing in it is secret (credentials.md, 2.1).
 - **The playground's row,** the `Playground` family, tag 27 (`store.md`, section 2
   ), its project's and its account's numbers written as its start
   makes them, so a reset cut by a restart knows what to remove, and the
   reset's step, whose act is sent again at each start until answered
-  (setup/playground.md).
+  (setup/playground/README.md).
 - **Bytes 17 and 19** are reserved: no family takes them, and a row
   under either is a tag the decoder does not know (`store.md`, section 3).
 - **A deployment made again** when its named refusal requires a fresh
   store (`floor.md`, 4):
   remove each forge from the client, which erases its credentials and
-  removes its box group and directory (forge/engine.md, 3); stop temper,
+  removes its box group and directory (../domain/forge/adoption/README.md); stop temper,
   move `active`, `generations/` and `transcripts/` aside together in
   the deployment's directory that jig's `deployment` member names
-  (configuration/README.md, section 2; jig's `protocol/store/README.md`, section 2),
-  and start afresh, a first start (configuration/startup.md, section 1). What
+  (configuration/README.md; jig's `protocol/store/README.md`, section 2),
+  and start afresh, a first start (configuration/file.md). What
   survives:
   - the configuration and its private files, which no store holds;
   - no forge: each is set up or connected again, numbered afresh in the
-    new store (forge/engine.md, 1);
+    new store (../domain/forge/adoption/README.md);
   - nothing else: jig sweeps its own secrets the new store names none
     of, so LLM accounts are signed in again (jig's `protocol/store/secrets.md`
     ); owners and projects are seeded again from `engine`, and
     each repository is adopted again through the client
-    (configuration/startup.md, section 1); tasks, goals and temper's families
+    (configuration/file.md); tasks, goals and temper's families
     stay in the store moved aside, and the deployment's id is drawn
     again, so its branch namespace is new.
 - **Sizes.** `temper-protocol-store` computes, from the forge's limits,
@@ -390,7 +390,7 @@ of 1,537. Their runtime bound is `2 * forge.changes + 1`, so
 `forge.changes` is at most 768, the least of the five ceilings less one,
 halved, and a value above it refuses the start, naming `forge.changes`
 and that bound before the store's sizing runs
-(`configuration/limits.md`). A list encodes its count; a smaller
+(`configuration/limit-settings.md`). A list encodes its count; a smaller
 bound's bytes read unchanged through the registry, so the widening from
 759 is derived.
 
@@ -402,7 +402,7 @@ bytes at 759), pinned by `temper-protocol-store`'s focused test. Runtime bound
 `forge.tiers.test_id_bytes` is stock 512, a finding signature's id
 capacity, within both ceilings (least: 1,024). Start refuses values
 above 512, naming setting and bound before store sizing
-(`configuration/limits.md`); a focused test pins the signature bound
+(`configuration/limit-settings.md`); a focused test pins the signature bound
 within the ceilings. `test-ids-*` jobs (above) bring 4,096-written stores
 within bounds. Receipt report keys (`ReceiptTest.key`) retain their
 4,096 ceiling: no tier row holds them. Runtime bound `test_id_bytes`
@@ -413,14 +413,13 @@ Tier failing-test and flake lists (`FailedTests.tests`,
 selection's `LandingSelection.tests`, receipt's `ReceiptTests.tests`,
 among others) each have a 1,024 ceiling. Runtime bound
 `forge.tiers.failing_tests` is stock 64, start-checked against a finding
-signature's 64 ids (`configuration/limits.md`). Lists encode their
+signature's 64 ids (`configuration/limit-settings.md`). Lists encode their
 count: tier rows written at smaller bounds (including 16) read unchanged
 through the registry at 64; the raise moves no version and brings no patch.
 
 A repository's stored CI workflows, the record's `workflows`, are a list
 with a ceiling of 16 names, each of at most 255 bytes: its bounds are the
-forge's constants `WORKFLOWS` and `WORKFLOW_BYTES` (`../domain/forge/adoption.md`,
-11), not configured, and the schema's ceilings equal them.
+forge's constants `WORKFLOWS` and `WORKFLOW_BYTES` (`../domain/forge/adoption/README.md`), not configured, and the schema's ceilings equal them.
 
 A repository's stored landing branch, the record's `landing`, has a
 ceiling of 4,096 bytes and the runtime bound `forge.name_bytes`, as the
@@ -428,7 +427,7 @@ adoption's `landing` has; added with the default `0x`, it reads empty in
 a record written before it, and the decoder takes that record's
 `settings.default_branch` for it. An adoption's kept outcome,
 `ApplicationAdopted`, carries the same `landing`, empty in an outcome
-kept before it (`../domain/forge/adoption.md`, 12).
+kept before it (`../domain/forge/adoption/README.md`).
 
 A named call's comparison answer is names and counts (skein's `forge/vocabulary.md`, 1.3): `CompareAnswer` holds `before`, `after`, `ahead`, `behind`, `files`, a list of at most `forge.client.rows` paths, and `changed`.
 

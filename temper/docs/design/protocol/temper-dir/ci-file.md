@@ -8,15 +8,14 @@ it reads their reports, and how often and how long it tries them. Its
 form is read here, and the checks it adds to the judgement of `.temper/`
 (`temper-dir.md`, 8) are section 5's. How the forge keeps the file as a
 repository's own revision, guards a change of it and runs a repository's
-gates and tiers by it is `../domain/forge/temper-dir.md`, sections 3.1,
-4 and 5, and `../domain/landing-settings.md`, 1.4.
+gates and tiers by it is `../../domain/forge/README.md`, and `../../domain/landing/README.md`.
 
 ## 1. In one page
 
 - **What it holds** (2): its repository's gates and tiers, and the
   members of the project's landing that say how each is tried, for its
   own gates and tiers alone. A repository with no file has no gates or
-  tiers (`../domain/landing-settings.md`, 1.4).
+  tiers (`../../domain/landing/README.md`).
 - **A gate and a tier** (3, 4) take the members kind 5 held, in its
   names and forms, and `gate_retries`, `gate_timeout_ms` and
   `tier_retries` in `[landing]`'s (`landing-file.md`, 4). A member left
@@ -58,9 +57,9 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
 
 ## 3. A gate
 
-The gate kind 5 held (`../domain/landing-settings.md`, 1.1;
-`configuration/engine.md`, section 2) and the landing's members that try it
-(`configuration/engine.md`, section 3):
+The gate kind 5 held (`../../domain/landing/README.md`;
+`../configuration/file.md`) and the landing's members that try it
+(`../configuration/file.md`):
 
 | Key | Its value | Absent |
 |---|---|---|
@@ -70,13 +69,13 @@ The gate kind 5 held (`../domain/landing-settings.md`, 1.1;
 | `ignored` | an array of texts, each a path whose changes the gate's key leaves out | none |
 | `base` | true or false: the gate reads the base | false |
 | `report` | a table: `artifact`, text; `format`, `"junit"` or `"lines"`; and, each optional, `fuzzy`, `matched` and `rest`, texts | none |
-| `gate_retries` | a whole number from 0 to 255: how many times a runner's fault is dispatched again per key | the project's (`../domain/landing-settings.md`, 1.4) |
+| `gate_retries` | a whole number from 0 to 255: how many times a runner's fault is dispatched again per key | the project's (`../../domain/landing/README.md`) |
 | `gate_timeout_ms` | a whole number from 60,000 to 86,400,000: how long its run may be in flight before it holds its landing | the project's |
 
 ## 4. A tier
 
-The tier kind 5 held (`../domain/after-landing-runs.md`, section 1;
-`configuration/engine.md`, section 2) and the landing's member that tries it:
+The tier kind 5 held (`../../domain/after-landing/README.md`;
+`../configuration/file.md`) and the landing's member that tries it:
 
 | Key | Its value | Absent |
 |---|---|---|
@@ -84,7 +83,7 @@ The tier kind 5 held (`../domain/after-landing-runs.md`, section 1;
 | `workflow` | text, as a gate's | a fault |
 | `artifact` | text: the artifact its run uploads | a fault |
 | `format` | `"junit"` or `"lines"` | a fault |
-| `results` | text: a second artifact its run uploads, one JUnit file of every case the run ran or skipped (`../domain/after-landing-runs.md`, 1 and 3, *Its results*), held to `artifact`'s form | none: its report, where JUnit, is its results' source |
+| `results` | text: a second artifact its run uploads, one JUnit file of every case the run ran or skipped (`../../domain/after-landing/README.md`), held to `artifact`'s form | none: its report, where JUnit, is its results' source |
 | `ignored` | as a gate's | none |
 | `branch` | text: a branch of the repository by its name on the forge, or `"goal"`, the goals' own branches | the repository's landing branch |
 | `span_ms` | a whole number of milliseconds, the least time between two of its runs' starts on one branch; 0 is none | none |
@@ -101,7 +100,7 @@ wherever the tree holds `ci.toml`, in this order, each fault
    build doesn't read, or a form that doesn't read, judges nothing
    further.
 2. **Each gate's and tier's checks,** in the file's
-   order (`../domain/landing-settings.md`, 1.1, *Judged in the files*),
+   order (`../../domain/landing/README.md`),
    with the deployment's bounds:
    the counts (`forge.gates`, `forge.tiers.tiers`), names unique across
    the repository's gates and tiers, the workflow's and the paths' forms,
@@ -112,7 +111,7 @@ wherever the tree holds `ci.toml`, in this order, each fault
    ``.temper/ci.toml:12: gates.name: given twice``.
 3. **Each `workflow` in the tree:** a regular file of that name in the
    forge's workflow directory at the judged commit, the one the forge's
-   CI workflows are read from (`../domain/forge/adoption.md`, 11):
+   CI workflows are read from (`../../domain/forge/adoption/README.md`):
    `.github/workflows` on GitHub; on Forgejo `.forgejo/workflows`, and
    `.github/workflows` where that is absent. ``.temper/ci.toml:5:
    `workflow` names `gate.yml`, and .forgejo/workflows/gate.yml is
@@ -123,7 +122,7 @@ wherever the tree holds `ci.toml`, in this order, each fault
 
 No check asks whether an owner has an account on the repository's forge:
 an owner signs a change of the file in temper wherever none has one
-(`../domain/forge/temper-dir.md`, 5.1), so a tree is judged the same on
+(`../../domain/forge/README.md`), so a tree is judged the same on
 every forge, the playground's included.
 
 Checks 3 and 4 are the forge's reads at the judged tree (`temper-dir.md`,
@@ -134,14 +133,12 @@ tier names, read as the judgement's other reads are, whole or no read.
 
 - **One reader** in `temper-protocol-temper-dir` reads the text to the
   file's gates and tiers in order, each with its line, for every caller:
-  the judgement, the forge's start (`../domain/landing-settings.md`,
-  1.4) and the clients' file-held rows. The forge takes what it read as
+  the judgement, the forge's start (`../../domain/landing/README.md`) and the clients' file-held rows. The forge takes what it read as
   the repository's gates and tiers, with the tries that override
   `[landing]`'s, and judges them (5, 2).
 - **Nothing writes it out:** a repository's file is written by its
   people, or by a chat in the project's copy, and landed as a change of
-  that repository's (`../domain/landing-settings.md`, 1.4, *Changing is
-  a landing*).
+  that repository's (`../../domain/landing/README.md`).
 
 ## 7. Formats
 
@@ -166,5 +163,4 @@ tier names, read as the judgement's other reads are, whole or no read.
   before.
 - **No setting moves:** kind 5 is retired, a stored value of it read
   by no one, and a repository without the file has no gates or tiers
-  (`configuration/settings-kinds.md`, 1; `../domain/landing-settings.md`,
-  1.4).
+  (`configuration/settings-kinds.md`, 1; `../../domain/landing/README.md`).

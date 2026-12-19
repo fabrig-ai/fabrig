@@ -64,16 +64,16 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **Why:** no CPU or compile-cache space spent on release builds, and 32 to 43 s from a warm target.
 - **Cost and risk:** a slower engine and worker than a release, so **a benchmark's figures carry that.** Compare like with like.
 - **The pipeline:** runs no engine of ours; what it runs is a script.
-- **A real design:** the release's binary, once releases exist (`../design/release.md`).
+- **A real design:** the release's binary, once releases exist (`../design/unbuilt.md`).
 - **State:** in use.
 
 ### 2.6 A store change means a redeploy
 
-- **What:** until the user says otherwise, a change to a stored family means the development deployment starts from an empty store. `upgrades.md` stays on the wish-list, with no baseline. A start refuses a store whose families changed.
+- **What:** until the user says otherwise, a change to a stored family means the development deployment starts from an empty store. `../design/protocol/README.md` stays on the wish-list, with no baseline. A start refuses a store whose families changed.
 - **Why:** no patches to write while formats move.
 - **Cost and risk:** the deployment's history goes at each such change, so nothing that anyone needs lives only there. Restarts stay off the tested path.
 - **The pipeline:** keeps its state in plain files of its own, which a change of temper doesn't touch.
-- **A real design:** `upgrades.md`.
+- **A real design:** `../design/protocol/README.md`.
 - **State:** in use.
 
 ### 2.7 Things fed from outside
@@ -97,7 +97,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
   - what these settings do is shown at Forgejo 17.0.1 alone, by the process tier's Forgejo sign-in story; a new pin runs it again.
 - **The pipeline:** has no such sign-in: its forge is a public one, whose accounts are its own.
 - **A real design:** a setting on the owned forge, beside `application.sign_in.forges`, with this as its value: whether a first sign-in makes an account or only links one.
-- **State:** in use, its switch named `TEMPER_INTERNAL_FORGE_NO_REGISTRATION` since the command lines' rename. `../design/protocol/openid-provider.md`, 4 gives auto-registration and `ALLOW_ONLY_EXTERNAL_REGISTRATION` as the only settings and says nothing of the switch, by intent, until a real design replaces it; `../design/testing/process-tier.md` names the links-only leg it adds to the Forgejo sign-in story. It departs from its request: the request of 2026-11-05 has no `ALLOW_ONLY_EXTERNAL_REGISTRATION` so that `DISABLE_REGISTRATION` also closes the form Forgejo's link page would offer. At Forgejo 17.0.1 it doesn't: with these settings the page still serves a form for `/user/link_account_signup`, with no control in it. So this entry and the story hold that request's "no way to register" as no control in that form, both POSTs answering 403 and no account made; the story fails if a control appears. The plan's requester decided it, 2026-11-05: no custom template, since keeping one costs more than an empty wrapper is worth. Nothing records the user weighing it.
+- **State:** in use, its switch named `TEMPER_INTERNAL_FORGE_NO_REGISTRATION` since the command lines' rename. `../design/protocol/openid-provider.md`, 4 gives auto-registration and `ALLOW_ONLY_EXTERNAL_REGISTRATION` as the only settings and says nothing of the switch, by intent, until a real design replaces it; `../design/testing/README.md` names the links-only leg it adds to the Forgejo sign-in story. It departs from its request: the request of 2026-11-05 has no `ALLOW_ONLY_EXTERNAL_REGISTRATION` so that `DISABLE_REGISTRATION` also closes the form Forgejo's link page would offer. At Forgejo 17.0.1 it doesn't: with these settings the page still serves a form for `/user/link_account_signup`, with no control in it. So this entry and the story hold that request's "no way to register" as no control in that form, both POSTs answering 403 and no account made; the story fails if a control appears. The plan's requester decided it, 2026-11-05: no custom template, since keeping one costs more than an empty wrapper is worth. Nothing records the user weighing it.
 
 ### 2.9 CI that runs our gate on a build machine
 
@@ -115,7 +115,7 @@ The aim that excuses all of it, the user's: match what the pipeline we develop w
 - **Cost and risk:** a settings revision that's wrong for anything else, and these charters assume this one repository's plan format. The tick is still a model's run where the pipeline's is code, so its minutes are reported apart; writing it as a program would be a feature, not a hack. A planner with a shell reaches what 2.4 says the worker reaches. Ten targets could reach the machine's disk budget, but a workspace fills only when used, so a small plan fills few.
 - **The pipeline:** its cutter and foreman have a shell, and its tick is code. Its run ends after asking a question, where temper's parks, so the coding charter's two lines on that say `wait`: the one place these words can't match.
 - **A real design:** a question: whether a planner writes through a change at all, and how stock charters take what the comparison shows.
-- **Per wake:** once `per-wake.md` is built, the comparison's goal charter is generated in its parts, the pipeline's cut as the cut and its answerer as the questions, each charter holding only the rules its role acts on (`per-wake.md`, sections 6 and 7).
+- **Per wake:** once `../design/domain/agent/README.md` is built, the comparison's goal charter is generated in its parts, the pipeline's cut as the cut and its answerer as the questions, each charter holding only the rules its role acts on (`../design/domain/agent/README.md`).
 - **State:** in use.
 
 ### 2.11 Briefs on the worker's disk

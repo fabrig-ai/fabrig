@@ -2,7 +2,7 @@
 
 2026-11-04, Chromium 147.0.7727.101, at 10×.
 Measured by `story_a_walks_on_the_built_playground` in the browser tier
-(temper/docs/design/playground.md, 8 and 9).
+(temper/docs/design/protocol/setup/playground/README.md).
 
 ```text
 playground figures: download raw 19854021 B gzip 7026541 B; memory high water 6186598 B; longest slice 117.799 ms
@@ -24,7 +24,7 @@ The slice is the frame's displayed maximum. The test enforces no figure bar.
 The CPU-accounted tier ran 12 tests, all passed: 63.835377 CPU seconds
 (51.624100 user, 12.211277 system) and 61.022827 seconds wall, within the
 85-second CPU budget and the design's 120-second cap
-(temper/docs/design/client/web/testing.md, 3). No test was starved or unobserved;
+(temper/docs/design/client/web/README.md). No test was starved or unobserved;
 accounting reported no leaked or incomplete process trees. The playground
 walk used 14.806375 CPU seconds and 13.573744 seconds wall; its downloaded
 session log replayed natively with `Ok`.

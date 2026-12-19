@@ -1,8 +1,8 @@
 # temper's real-Forgejo stories moved below
 
-2026-11-23. The record that `temper/docs/design/draft/slow-tests-down.md`, 3.2 asks of its goal D2 (5.1, "temper's real Forgejo paths" and "temper's repeated command paths"): each story of `temper-box::process` and `temper-box::proof_live` that the goal deletes, shortens or folds, and beside each of its assertions the lower test that holds it. It was read again at `b574a13436`, from the survey `slow-tests-survey-2026-11-23-temper-1.md`, groups 1 and 6, and four read-only surveys of that commit. *Added* marks a holder the goal's own change adds; every other holder already ran at that commit. Binaries are named as `tools/tiers/layers.toml` names them; paths are under `temper/` unless they name their tree.
+2026-11-23. The record that `temper/docs/design/testing/README.md` asks of its goal D2 (5.1, "temper's real Forgejo paths" and "temper's repeated command paths"): each story of `temper-box::process` and `temper-box::proof_live` that the goal deletes, shortens or folds, and beside each of its assertions the lower test that holds it. It was read again at `b574a13436`, from the survey `slow-tests-survey-2026-11-23-temper-1.md`, groups 1 and 6, and four read-only surveys of that commit. *Added* marks a holder the goal's own change adds; every other holder already ran at that commit. Binaries are named as `tools/tiers/layers.toml` names them; paths are under `temper/` unless they name their tree.
 
-What stays above is `temper/docs/design/testing/process-tier.md`'s: one real owned-Forgejo landing (the first owned repository's CSV story), a real Forgejo's signed deliveries, the owned Forgejo's preparation, runner, dump and restart witnesses, the sign-in stories on a real Forgejo, the shortened stories below, and B0's twin.
+What stays above is `temper/docs/design/testing/README.md`'s: one real owned-Forgejo landing (the first owned repository's CSV story), a real Forgejo's signed deliveries, the owned Forgejo's preparation, runner, dump and restart witnesses, the sign-in stories on a real Forgejo, the shortened stories below, and B0's twin.
 
 ## 1. A person's change landed and found after a crash
 

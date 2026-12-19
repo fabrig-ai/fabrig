@@ -7,7 +7,7 @@ says: its landing rules, kind 2's, and how it lands, kind 4's members,
 the owners' sign-off among them. Its form is read here, and the checks
 it adds to the judgement of `.temper/` (`temper-dir.md`, 8) are section
 5's. How the forge lands a project by it, or by the stock's where the
-home holds none, is `../domain/landing-settings.md`, 1.5. Kinds 2 and 4,
+home holds none, is `../../domain/landing/README.md`. Kinds 2 and 4,
 whose members it holds, are retired
 (`configuration/settings-kinds.md`, 1).
 
@@ -16,7 +16,7 @@ whose members it holds, are retired
 - **What it holds** (2 to 4): `[[rules]]`, the project's landing rules,
   kind 2's `LandingRule` member for member but `sets`, with
   `pull_request`, whether a change into the rule's branches opens a pull
-  request (`../domain/forge/change/direct.md`, 2); `[landing]`, kind
+  request (`../../domain/forge/change/README.md`); `[landing]`, kind
   4's members by their names, `temper_dir_sign_off` as `sign_off`, but
   `combine` and the two caps. Left out, each is the stock's: its rules 1
   and 2, and each member at its default.
@@ -27,7 +27,7 @@ whose members it holds, are retired
 - **Present, it is the project's landing:** a home whose last good
   revision holds it lands the project by the file, and by the stock's
   for a part it leaves out; a home with none lands by the stock's rules
-  and landing (`../domain/landing-settings.md`, 1.5).
+  and landing (`../../domain/landing/README.md`).
 - **The checks** (5): its form and format, then a rule's and
   `[landing]`'s checks with the deployment's figures; each fault
   `FILE:LINE: why`.
@@ -49,7 +49,7 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
 - **The stock asks no review:** the stock's rule 1 asks a pull request,
   CI and up to date on `main`, and its rule 2 none of them on a goal's
   branch, any branch beginning `temper`, each with no gate
-  (`configuration/stock-settings.md`, 1), so a project with no rules of
+  (`../configuration/settings-kinds.md`), so a project with no rules of
   its own reviews only what its ways name: `change`'s review, and none on
   a `land`.
 - **Every landing reviewed, written out:** a project that wants an
@@ -64,7 +64,7 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
 - **No rule is no file's:** `rules = []` is a fault,
   ``.temper/landing.toml:3: `rules`: at least one rule; leave it out
   for the stock's rules``, since a project holds the stock's rules
-  wherever it sets none (`../domain/forge/change/gates.md`, 3).
+  wherever it sets none (`../../domain/forge/change/README.md`).
 - **An unknown key is a fault,** at any depth, naming its line, as in
   `ways.toml` (`temper-dir.md`, 3.1): ``.temper/landing.toml:9: unknown
   key `retries` ``. A key a later design adds reads from the build that
@@ -78,7 +78,7 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
 ## 3. A rule
 
 Kind 2's `LandingRule` (`configuration/settings-kinds.md`, 1;
-`../domain/forge/change/gates.md`, 2), its `sets` left out:
+`../../domain/forge/change/README.md`), its `sets` left out:
 
 | Key | Its value | Absent |
 |---|---|---|
@@ -86,7 +86,7 @@ Kind 2's `LandingRule` (`configuration/settings-kinds.md`, 1;
 | `enforce` | true or false | a fault |
 | `ci` | true or false | a fault |
 | `up_to_date` | true or false | a fault |
-| `pull_request` | true or false: whether a change into the rule's branches opens a pull request (`../domain/forge/change/direct.md`, 2) | true |
+| `pull_request` | true or false: whether a change into the rule's branches opens a pull request (`../../domain/forge/change/README.md`) | true |
 | `gates` | an array of inline tables, each `number`, a whole number, the gate's; `blocking`, true or false; and `freshness`, `"exact"` or `"clean"` | none |
 | `approvals` | an array of inline tables, each `role`, a whole number, the role's; `people`, a whole number; and `freshness`, as a gate's | none |
 
@@ -107,8 +107,7 @@ Kind 2's `LandingRule` (`configuration/settings-kinds.md`, 1;
 
 ## 4. How it lands
 
-`[landing]`: a project's landing's members (`../domain/landing-settings.md`,
-1.1), by their names there (1.1 there, *Named*), each
+`[landing]`: a project's landing's members (`../../domain/landing/README.md`), by their names there (1.1 there, *Named*), each
 left out at its default:
 
 | Key | Its value | Absent |
@@ -116,14 +115,14 @@ left out at its default:
 | `by` | `"queue"` or `"turn"` | `"queue"` |
 | `batch` | a whole number from 1 to the deployment's `forge.landing_members` | 1 |
 | `landing_attempts` | a whole number from 1 to 255 | 3 |
-| `sign_off` | true or false: the owners' sign-off, `temper_dir_sign_off` in the landing's members (`../domain/forge/temper-dir.md`, 5) | true |
+| `sign_off` | true or false: the owners' sign-off, `temper_dir_sign_off` in the landing's members (`../../domain/forge/README.md`) | true |
 | `flakes` | `"none"`, or an inline table `{ rerun = N }`, N from 0 to the deployment's `checkout.rerun_processes` | `rerun` at that figure |
 | `gate_retries` | a whole number from 0 to 255 | 2 |
 | `gate_timeout_ms` | a whole number from 60,000 to 86,400,000 | 3,600,000 |
 | `tier_retries` | a whole number from 0 to 255 | 2 |
 | `verification_bound_ms` | a whole number of milliseconds | 7,200,000 |
 | `wait` | `"cleared"` or `"landed"` | `"cleared"` |
-| `repairs` | an inline table: `repair_goals`, `repair_attempts` and `repair_deadline_ms`, each within its bounds (`../domain/red-repairs.md`, 7), each left out at its default; with `wait = "landed"` alone | none |
+| `repairs` | an inline table: `repair_goals`, `repair_attempts` and `repair_deadline_ms`, each within its bounds (`../../domain/after-landing/README.md`), each left out at its default; with `wait = "landed"` alone | none |
 | `copy_idle_ask_seconds` | a whole number from 3,600 to 31,536,000 | 259,200 |
 
 - **Not the file's,** each a fault at its line:
@@ -141,7 +140,7 @@ left out at its default:
 - **A member not yet built** (`prepare`, `key`, `pins`,
   `dependencies_join`, `suspects`, `red_pauses`, `findings`,
   `questions_on_forge`) is an unknown key; the build that builds one
-  reads it here (`../domain/landing-settings.md`, 1.1, *What is built*).
+  reads it here (`../../domain/landing/README.md`).
 
 ## 5. What the judgement adds
 
@@ -155,7 +154,7 @@ order, each fault `FILE:LINE: why`:
 2. **A rule's and `[landing]`'s checks with the deployment's figures,**
    a rule's as a kind 1 rule is judged when proposed
    (`configuration/settings-kinds.md`, 1), `[landing]`'s as
-   `../domain/landing-settings.md`, 1.1 has them, in the file's order: at most `forge.landing_rules` rules; each
+   `../../domain/landing/README.md` has them, in the file's order: at most `forge.landing_rules` rules; each
    rule's pattern within jig's pattern bounds, at most
    `forge.change_policy.gates` gates, none twice, and its approvals each
    a role under `authority.roles`, none twice, of one person or more;
@@ -167,9 +166,9 @@ order, each fault `FILE:LINE: why`:
    deployment's forge.landing_members, 4``. Never cut to the figure.
 
 Not judged here: `turn`'s refusals that read the deployment's jobs or a
-repository's forge (`../domain/landing-settings.md`, 1.1), which the
+repository's forge (`../../domain/landing/README.md`), which the
 start that takes the home's revision judges (1.5 there). Nor is whether an approval's role has people known on the
-forge a rule covers (`../domain/forge/change/gates.md`, 3), which no
+forge a rule covers (`../../domain/forge/change/README.md`), which no
 tree shows (11).
 
 ## 6. One reader
@@ -178,11 +177,11 @@ tree shows (11).
   file's rules, in order, each with its line, and its landing, each
   member it holds, `combine` and the two caps never among them, for
   every caller: the judgement, the forge's start and
-  its taking of a revision (`../domain/landing-settings.md`, 1.5), and
+  its taking of a revision (`../../domain/landing/README.md`), and
   Ask temper's `see settings landing` through the forge.
 - **Nothing writes it out:** a project's first file is written by its
   people, from what they hold, and landed as any change of the home
-  (`../domain/landing-settings.md`, 1.5, *No write-out*).
+  (`../../domain/landing/README.md`).
 
 ## 7. Formats
 
@@ -208,4 +207,4 @@ tree shows (11).
 - **The kinds retire:** kinds 2 and 4 are retired, a stored value of
   either read by no one, and a project whose home holds no file lands by
   the stock's rules and landing (`configuration/settings-kinds.md`, 1;
-  `../domain/landing-settings.md`, 1.5).
+  `../../domain/landing/README.md`).

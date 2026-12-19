@@ -4,8 +4,8 @@ Provisional, 2026-10-26, revised 2026-11-04. What temper offers an agent
 driving it in a pass of QA after landing: whom it plays, the deployment
 it drives, the hands it holds, how it reads the forge and how it checks
 an outcome. The product's contracts it relies on are temper's design:
-the box's forge hands (`../design/protocol/setup/box.md`, 3) and ctl's
-help (`../design/client/ctl/testing.md`, 5). What is still open is
+the box's forge hands (`../design/protocol/setup/box/README.md`) and ctl's
+help (`../design/client/ctl/README.md`). What is still open is
 `qa.md`, section 8.
 
 ## 1. In one page
@@ -40,18 +40,18 @@ help (`../design/client/ctl/testing.md`, 5). What is still open is
 ## 2. Whom a pass plays
 
 - **An agent working for a person,** with the person's credential,
-  signed in by the box's printed link (`../design/client/ctl/README.md`, section 7).
+  signed in by the box's printed link (`../design/client/ctl/README.md`).
   ctl is its tool for temper; what it uses for anything else is its
   own, as for any of temper's users.
 - **temper's part, through ctl:** tasks, chats and their activity; a
   change's way to landing, its step in words, its hold, its place in a
   queue, its gates' verdicts and, landed, its merge commit, read with
   `change show TASK`; the forges and their repositories. Each comes with the ids
-  and links that find it on the forge (`../design/client/ctl/areas.md`, area 6).
+  and links that find it on the forge (`../design/client/ctl/README.md`).
 - **The forge's part, on the forge:** a pull request's diff, files and
   reviews; CI's runs, jobs and logs; branches and their heads. A part
   temper does not serve says "Shown on the forge.", with the resource
-  in the forge's words (`../design/client/ctl/tools-reads.md`, 1).
+  in the forge's words (`../design/client/ctl/README.md`).
 - **What temper owns on the forge changes through temper:** its
   branches, its pull requests and their landing. What a person does on
   the forge (a review, an approval at a head, a comment, a push to a
@@ -59,7 +59,7 @@ help (`../design/client/ctl/testing.md`, 5). What is still open is
   (`../design/client/forge/README.md`, sections 4 and 5).
 - **temper's own agents are another user.** A chat or a coder reads the
   forge only through its host's read tools, within its authority, since
-  a worker holds no forge credential (`../design/domain/agent/tools.md`). A pass
+  a worker holds no forge credential (`../design/domain/agent/README.md`). A pass
   tests that as one of temper's features, as any other.
 
 ## 3. The deployment
@@ -72,20 +72,20 @@ help (`../design/client/ctl/testing.md`, 5). What is still open is
   its recipe, with the pass's build installed in the place's `bin/`
   (`../design/testing/qa/README.md`); their hands are this document's,
   with the pages and the TUI driven a line at a time
-  (`../design/client/drive.md`). Recipes live in
+  (`../design/client/README.md`). Recipes live in
   `temper/crates/temper-qa-tool/setups/` (`../design/testing/qa/README.md`).
 - **The rungs:**
 
   | Rung | Forges | Model | What it needs |
   |---|---|---|---|
-  | fakes | `--fake-backends` (`../design/protocol/setup/box-backends.md`, 1): GitHub and a Forgejo elsewhere faked; Forgejo here real, from the box's cache | the fake model, by the key file the box prints | none |
-  | a real model | Forgejo here, set up through ctl, as the walk `box` sets it up | ChatGPT, a login imported and exported back, or a key read from a private file (`../design/client/ctl/areas.md`, area 5) | the model's account |
+  | fakes | `--fake-backends` (`../design/protocol/setup/README.md`): GitHub and a Forgejo elsewhere faked; Forgejo here real, from the box's cache | the fake model, by the key file the box prints | none |
+  | a real model | Forgejo here, set up through ctl, as the walk `box` sets it up | ChatGPT, a login imported and exported back, or a key read from a private file (`../design/client/ctl/README.md`) | the model's account |
   | GitHub | GitHub, through an App, on a repository the pass may change | as a real model's rung | the App's key and its installation, and a person's token on that repository |
   | Claude | Forgejo here, as a real model's rung | Claude Code on a person's own login, its configuration directory used in place (`../design/protocol/credentials-llm-accounts.md`, 1) | the model's login |
 
 - **The model is a setting, not a file key.** The stock gives its
   window, prices, output and efforts, and every stock charter's main
-  model (`../design/protocol/configuration/stock.md`). After the
+  model (`../design/protocol/configuration/README.md`). After the
   start, inspect and change it through settings; `temper ctl settings
   show charter 1` names the model. A box that differs from the pass's
   chosen settings is a setup to redo, not a finding. A chat is
@@ -196,8 +196,8 @@ help (`../design/client/ctl/testing.md`, 5). What is still open is
 
   The person's two header files are `person_read.header` and
   `person_write.header` in `DATA/forge-FORGE/` (`temper help box`).
-  `../design/protocol/setup/box-supervision.md`, 1 has the log name their paths too;
-  that gap is recorded in `../design/protocol/setup/README.status.md`.
+  `../design/protocol/setup/box/README.md` has the log name their paths too;
+  that gap is recorded in `../design/protocol/setup/README.md`.
   Each header file holds one line, `Authorization: token TOKEN`, private
   to the box's user, so that a pass passes a token by its path and never
   reads it.
@@ -250,7 +250,7 @@ curl -fsS -H @READ "$API/repos/OWNER/NAME/pulls/7"
 ## 6. Checking an outcome
 
 - **Each case, one loop:** act through ctl and wait on it
-  (`../design/client/ctl/tools-waiting.md`, 1); read temper's account; follow its ids and
+  (`../design/client/ctl/README.md`); read temper's account; follow its ids and
   links to the forge; compare.
 - **A case's line says both,** what temper said and what the forge
   showed.
@@ -278,23 +278,23 @@ curl -fsS -H @READ "$API/repos/OWNER/NAME/pulls/7"
 - **The box's forge hands** (section 4): for each forge it sets up or
   fakes, its API's address, the person's login, and a read and a write
   token as header files, printed with its other lines
-  (`../design/protocol/setup/box.md`, 3).
+  (`../design/protocol/setup/box/README.md`).
 - **ctl's help** in these terms: the forge read as the agent chooses,
   and what temper owns there changed only through temper
-  (`../design/client/ctl/testing.md`, 5).
+  (`../design/client/ctl/README.md`).
 
 ## 8. Open questions
 
 - **The GitHub rung's App:** made by the person for the pass, or from
   temper's manifest. An installation that exists already is accepted
   with no browser, by `forge accept FORGE INSTALLATION`
-  (`../design/client/ctl/areas.md`, area 6).
+  (`../design/client/ctl/README.md`).
 - **Holding section 5 to the fake:** a step test that decodes each read
   with skein-forge's Forgejo requests, as the help's ctl lines are held
-  to ctl's parser (`../design/protocol/documentation.md`, section 1). Default:
+  to ctl's parser (`../design/protocol/README.md`). Default:
   none, until a pass meets a read the fake refuses.
 - **The browser on a real rung:** a pass here drives ctl; landed QA
   drives the pages and the TUI on the fakes' rung through the drive
-  session (`../design/client/drive.md`; `../design/testing/qa/README.md`).
+  session (`../design/client/README.md`; `../design/testing/qa/README.md`).
   Default: a real rung's pass takes the same session once a case
-  needs a real backend (`../design/draft/archive/landed-qa.md`, 12).
+  needs a real backend (`../design/testing/qa/README.md`).

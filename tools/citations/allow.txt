@@ -10,4 +10,3 @@ skein/docs/foundation/notes.md draft/misbehaving-agents.notes.md # temper's misb
 skein/docs/foundation/testing-strategy.md temper/docs/design/draft/fuzzy-campaigns.md # temper's fuzzy-campaigns draft was deleted when its testing area was converted; the foundation is kept as it stands.
 skein/docs/foundation/testing-strategy.md temper/docs/design/draft/misbehaving-agents.md # temper's misbehaving-agents draft was deleted when its testing area was converted; the foundation is kept as it stands.
 skein/docs/foundation/testing-strategy.md temper/docs/design/draft/test-budgets.md # temper's test-budgets draft was deleted when its testing area was converted; the foundation is kept as it stands.
-temper/docs/design/* * # temper's design is converting area by area and areas delete documents others cite; the tree map's change fixes every citation and removes this line.

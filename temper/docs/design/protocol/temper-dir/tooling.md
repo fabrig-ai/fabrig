@@ -4,14 +4,14 @@ Contract: what temper gives a repository's `pre-merge`, `merge` and `close` hook
 
 The contract between temper
 and a project's own tooling: the `prepare` and `key` commands a project
-that lands by turn may name (`../domain/landing-prepare.md`, 1.3, and `../domain/landing-proof.md`, 1.1),
+that lands by turn may name (`../../domain/landing/README.md`),
 the `merge` command any repository may keep for the merge job
-(`../domain/forge/change/repairs.md`), with the `pre-merge` command run before its merge,
+(`../../domain/forge/change/README.md`), with the `pre-merge` command run before its merge,
 and the `close` command any repository may keep
-for a goal's closer (`../domain/forge/branches-closer.md`, 1), each its hook
+for a goal's closer (`../../domain/forge/README.md`), each its hook
 (`hooks.md`); what temper gives them,
 what they write, and how they end. temper runs them as jobs on a worker
-(`../domain/worker/jobs.md`). What is open is `tooling.md`, section 7.
+(`../../domain/worker/README.md`). What is open is `tooling.md`, section 7.
 
 ## 1. In one page
 
@@ -34,7 +34,7 @@ what they write, and how they end. temper runs them as jobs on a worker
 - **In the stack too:** temper's own prepare runs `pre-merge` and
   `merge` on a member whose merge conflicts, as that change's merge
   job would, and commits what they settle as the member's prefix (4;
-  `../domain/landing-prepare.md`, 1.4).
+  `../../domain/landing/README.md`).
 - **A directory, not a forge.** temper fetches every repository the
   command needs into a directory it gives the command, and pushes what
   the command made. The command holds no credential, reaches no forge,
@@ -74,7 +74,7 @@ what they write, and how they end. temper runs them as jobs on a worker
 - **Its network** is the worker's containment's (`../domain/worker/README.md`,
   section 8), and a command needs none.
 - **Its output:** the worker reads its stdout and stderr to their end.
-  Both go to its task's output log, bounded (`../domain/worker/output.md`);
+  Both go to its task's output log, bounded (`../../domain/worker/README.md`);
   the end of its stderr is a failure's detail (6), and nothing it prints
   is read as a result.
 - **Only what its checkout holds.** A hook uses only what its checkout
@@ -86,8 +86,7 @@ what they write, and how they end. temper runs them as jobs on a worker
   another repository, a reference its checkout lacks or a file from the
   network, has a bug: it is fixed, or it does less, says so and goes on,
   as fabrig's close check does without main's counts. The project's delivery check is bound
-  the same way to the run's checkout (`../domain/agent/charter.md`,
-  section 4). The one hook that
+  the same way to the run's checkout (`../../domain/agent/README.md`). The one hook that
   may use the network is `warm`, which no command of this document is,
   run in a repository's base (`hooks.md`, 2.4).
 
@@ -122,20 +121,20 @@ what they write, and how they end. temper runs them as jobs on a worker
   the round's base.
   - **`hooks`,** present, and `true`, where the engine asks temper's own
     prepare to run the repository's hooks on a member whose merge
-    conflicts (`../domain/landing-prepare.md`, 1.4), as every request
+    conflicts (`../../domain/landing/README.md`), as every request
     of this build's engine does, after `train_upstream` or `combine`. A
     worker of an earlier build ignores it, and a request without it
     reads as `false`, running no hook: `version` stays 1.
   - **`from`** is the commit the round stacks from: `main`, or the last
-    prefix the round keeps (`../domain/landing-prepare.md`, 1.1).
+    prefix the round keeps (`../../domain/landing/README.md`).
   - **`members`** are those the job stacks, in the landing's order,
     each onto the one below and the first onto `from`: `number` its
     number in the landing, from 1; `branch` its own branch; `prefix`
     its branch in the landing, where its prefix is pushed
-    (`../domain/landing-prepare.md`, 1.1).
-  - **`combine`** is the train's (`../domain/landing-prepare.md`, 1.2, and `../domain/landing-settings.md`, 1.1
+    (`../../domain/landing/README.md`).
+  - **`combine`** is the train's (`../../domain/landing/README.md`
     ); a member's own **`combine`**, present only where its share names
-    one other than the train's (`../domain/landing-share.md`, 4), is how
+    one other than the train's (`../../domain/landing/README.md`), is how
     that member alone is combined. A worker of an earlier build ignores
     a member's, and a request without it reads as the train's: `version`
     stays 1. **`train_upstream`** is its upstream's tip as the round read
@@ -144,7 +143,7 @@ what they write, and how they end. temper runs them as jobs on a worker
     merged under `squash` too.
   - **`message`** is the commit message temper's own merge gives the
     member, and **`squash`** its squash's, both the member's commit
-    message (`../draft/squash-in.md`, section 3), in this order:
+    message (`../../domain/forge/change/README.md`), in this order:
     `TITLE`; where the member has a description, a blank line and
     DESCRIPTION; then a blank line and the trailers, a line each:
     first, in `squash` alone, the member's TRAILERS; then `Change: C`,
@@ -152,7 +151,7 @@ what they write, and how they end. temper runs them as jobs on a worker
     change has a goal, `Goal: G`. `squash` carries `Goal` wherever the
     change has a goal; `message` only for a train into its repository's
     main, so that a merge into a goal's branch names no goal's landing
-    (`../testing/qa/landings.md`, 4). `message` carries no TRAILERS: a
+    (`../../testing/qa/README.md`). `message` carries no TRAILERS: a
     merge keeps the member's own commits, and their trailers with them.
     Neither ends in a newline.
   - **`head_trailers`,** present, and `true`, only for a member whose
@@ -187,7 +186,7 @@ what they write, and how they end. temper runs them as jobs on a worker
     its producer's words, or, where the words keep none, of its head
     commit's message: as the job reads it under `head_trailers`, and in
     `squash` as the first page of the round's containment read gave it,
-    where that page held the head (`../domain/landing-prepare.md`, 1.2).
+    where that page held the head (`../../domain/landing/README.md`).
     A text's last paragraph is
     what follows its last blank line (a line empty or of whitespace
     alone), blank lines at its end aside. It holds trailers where a
@@ -216,13 +215,13 @@ what they write, and how they end. temper runs them as jobs on a worker
     bound, when its last lines are dropped.
   - **The engine knows a squash** on the landing's branch by its
     `Head: HEAD` line in the message's last paragraph
-    (`../domain/landing-prepare.md`, 1.2).
+    (`../../domain/landing/README.md`).
 - **temper's own,** where the project names no prepare command: the
   same request, read by the worker itself, with no command run but the
   repository's hooks where `hooks` asks, and the results below with
   `{"combined": [{"member": N, "by": "merge" | "squash", "settled":
   SETTLED}]}` in place of `prefixes`, a member's way as it combined it,
-  its prefix pushed by the worker (`../domain/worker/jobs.md`, 2).
+  its prefix pushed by the worker (`../../domain/worker/README.md`).
   - **SETTLED,** present only for a member whose conflict the hooks
     settled, is `{"with": "branch" | "member", "count": N, "files":
     [PATH], "cut": BOOL}`: the conflict's kind as a conflict's `with`
@@ -240,10 +239,10 @@ what they write, and how they end. temper runs them as jobs on a worker
   where the request asked for the hooks, says why they left it:
   `left` (`merge` exited 3), `none` (no `merge` hook), `failed`,
   `time` (`merge` ran past its time) or `deadline` (the job's clock
-  had no room for a hook) (`../domain/worker/jobs.md`, 2). The member is skipped
+  had no room for a hook) (`../../domain/worker/README.md`). The member is skipped
   and the next stacked on the same prefix. temper resolves a conflict
   with the branch under that member in a workspace of its own, main's
-  tip merged into the member's head (`../domain/landing-prepare.md`, 1.2), and
+  tip merged into the member's head (`../../domain/landing/README.md`), and
   lets one with a member wait; nothing of the command's directory is
   kept.
 - **`result.json`, exit 0,** where at least one member combined:
@@ -261,7 +260,7 @@ what they write, and how they end. temper runs them as jobs on a worker
 
 ### 4.1 `merge`
 
-The merge job's command (`../domain/forge/change/repairs.md`; `../domain/worker/jobs.md`
+The merge job's command (`../../domain/forge/change/README.md`; `../../domain/worker/README.md`
 ): it settles the conflicts the project's rules know (a counted
 baseline recounted, a generated file made again), with no model.
 
@@ -285,7 +284,7 @@ baseline recounted, a generated file made again), with no model.
   the head merged into, and the commit merged in. The conflicting files
   are the index's (`git diff --name-only --diff-filter=U`), which the
   command reads itself.
-- **In a prepare job** (`../domain/landing-prepare.md`, 1.4), at a
+- **In a prepare job** (`../../domain/landing/README.md`), at a
   member whose merge conflicts: the same directory and request, the
   head the member's head and the base the prefix below, the merge in
   progress made from them. Its exit and the index it leaves decide, as
@@ -335,10 +334,10 @@ baseline recounted, a generated file made again), with no model.
   other conflicted file is left to the resolution, a file one side
   deleted or renamed among them: the reference keeps
   no list of known reds in its tree, a goal's reds being temper's
-  records (`../domain/forge/reds.md`), so a conflicted list a branch
+  records (`../../domain/forge/README.md`), so a conflicted list a branch
   still carries from before is left as any other.
 - **`result.json`, exit 0:** `{"settled": [PATH]}`, no file left
-  unmerged: temper commits and delivers the merge (`../domain/worker/jobs.md`
+  unmerged: temper commits and delivers the merge (`../../domain/worker/README.md`
   ). A file left unmerged or still marked fails the delivery, and
   the job with it.
 - **`result.json`, exit 3:** `{"settled": [PATH], "left": [LEFT]}`,
@@ -346,10 +345,10 @@ baseline recounted, a generated file made again), with no model.
   (*A left file's record*, below): nothing is committed or pushed, and
   the change makes a resolution in a merge in progress of the same
   base, its words carrying this result
-  (`../domain/forge/change/repairs.md`); nothing of the job's directory is kept.
+  (`../../domain/forge/change/README.md`); nothing of the job's directory is kept.
 - **Any other exit,** or a result missing or past its bound: the
   command's failure, as `prepare`'s. The bound is the merge kind's
-  result bound, 512 bytes in the small profile (`../domain/worker/jobs.md`
+  result bound, 512 bytes in the small profile (`../../domain/worker/README.md`
   ): a command writes the records that fit whole and names what it
   omitted (*Bounded whole*, below).
 - **Deterministic by contract,** as `prepare`: the same head and base
@@ -406,7 +405,7 @@ checkout, brought by the merge that left the conflict, so it reaches no forge. O
 the journeys' writer alone writes and the settled image's directory,
 whose files their writers make again whole, it settles no file one side deleted or renamed: whether
 the change still needs it is the resolution's judgement
-(`../domain/forge/change/repairs.md`).
+(`../../domain/forge/change/README.md`).
 
 **Bounded whole.** The result is at most the merge kind's result bound
 with its newline. The command puts `left`'s records first, in the
@@ -428,7 +427,7 @@ ran, the job's result carries its member first, which the worker
 writes, not the command (4.3).
 
 **Carried, never parsed.** The worker and the engine carry the result
-as bytes within its bound (`../domain/worker/jobs.md`), into the
+as bytes within its bound (`../../domain/worker/README.md`), into the
 resolution's words; no reader parses its members, so its form moves
 no version, and a project's command that writes paths alone in `left`
 still runs. The record is for the resolution's agent to read.
@@ -441,7 +440,7 @@ text form; another form refuses the change's start (2026-11-04).
 
 ### 4.2 `close`
 
-The close job's command (`../domain/forge/branches-closer.md`, 1; `../domain/worker/jobs.md`
+The close job's command (`../../domain/forge/README.md`; `../../domain/worker/README.md`
 ): it settles, with no model, what a goal leaves in its branch once
 every change of it has ended, before the goal's landing takes the branch
 into its base. fabrig's settles the goal's in-flight status entries;
@@ -461,10 +460,9 @@ keeps of a goal's work in its own files.
   its own name (`<name>/`): checked out at the goal's branch's tip, on
   the close change's own branch made there, clean, nothing staged. That
   repository is writable on every attempt, a fresh job's on its
-  change's release too (`../domain/forge/change/repairs-releases.md`,
-  1); a checkout with none or several
+  change's release too (`../../domain/forge/change/README.md`); a checkout with none or several
   writable fails the job, naming each repository it saw and whether it
-  could write it (`../domain/worker/jobs.md`).
+  could write it (`../../domain/worker/README.md`).
 - **`request.json`:** `{"version": 1, "goal": G, "changes": [{"task": N,
   "landed": BOOL}]}`: the goal's task number, and each change of the
   goal's tree whose landing branch is the goal's branch, by task number,
@@ -513,7 +511,7 @@ keeps of a goal's work in its own files.
   hold them and still place closes on workers declaring 512. The worker
   reads within its declared bound. Nothing is committed or pushed.
   The job finishes, spending no try, and the close change holds at once
-  on the refusal (`../domain/forge/change/repairs-releases.md`, 1).
+  on the refusal (`../../domain/forge/change/README.md`).
 - **`result.json`, exit 3, outdated,** only where the command's
   environment holds `TEMPER_CLOSE_OUTDATED=3`: the goal's branch could
   not be judged against main's published counts,
@@ -524,7 +522,7 @@ keeps of a goal's work in its own files.
   replaces the settlement's result; nothing is committed or pushed. The
   job finishes, spending no try, and the close change ends with no
   change, for its closer to catch the goal up from main
-  (`../domain/forge/change/repairs-releases.md`, 1). A close that sees
+  (`../../domain/forge/change/README.md`). A close that sees
   `TEMPER_CLOSE_REFUSAL=3` alone writes no finding: it breaks, as below.
 - **Any other exit,** a signal, the hook's time or the job's deadline
   passed, a fault of the hooks' `config.toml` (`hooks.md`, 2.3), or a
@@ -532,11 +530,11 @@ keeps of a goal's work in its own files.
   last `tooling_log_bytes` kept. The job fails in the run's own class and
   is tried again within its tries; past them the close change holds, its
   words naming the check, not the goal's changes, and escalates to the
-  goal (`../domain/forge/change/repairs-releases.md`, 1).
+  goal (`../../domain/forge/change/README.md`).
 - **Asked for at both ends.** `request.json` stays version 1, since a
   command of an earlier build refuses any other. The engine asks for the
   refusal in the close job's spec, which only a worker whose layout keeps
-  the ask is sent (`wires.md`, 8; `../domain/worker/jobs.md`, 2), and
+  the ask is sent (`wires.md`, 8; `../../domain/worker/README.md`), and
   that worker sets `TEMPER_CLOSE_REFUSAL=3` (2). Workers whose layouts lack
   the result limit still take the ask and use the 512-byte fallback. A
   command that doesn't see the refusal ask exits as before, so a refusal never reaches a build that would
@@ -573,7 +571,7 @@ It needs no model, as `merge`.
   no setting names one (`hooks.md`, 5). A merge job runs it, and so
   does a prepare job at a member whose merge conflicts, with the
   member's head as the head and the prefix below as the commit merged
-  in, its result read as here (`../domain/worker/jobs.md`, 2, kind 1):
+  in, its result read as here (`../../domain/worker/README.md`):
   a resolution's merge in progress is made without it (`hooks.md`, 7).
 - **Its directory** is the merge job's (4.1), its repository checked out
   at the head, clean, with nothing merged. Before the hook runs, the
@@ -611,7 +609,7 @@ It needs no model, as `merge`.
 - **Its form:** compact JSON, these members in this order, TEXT a JSON
   string with ASCII output (`\n`, `\"`, `\uXXXX` escaped), as 4.1's
   paths are, the whole at most the merge kind's result bound with its
-  newline (`../domain/worker/jobs.md`, 2).
+  newline (`../../domain/worker/README.md`).
 - **Anything else gives nothing:** any other exit or a signal, a result
   missing, past its bound or of another form, a tree id that names no
   tree, trees git's merge can't make (`Broken`), the hook's time run out
@@ -638,7 +636,7 @@ It needs no model, as `merge`.
     fault's line (`hooks.md`, 2.3);
   - ``hook `.temper/hooks/pre-merge`: result: WHY``, WHY
     `missing or past its bound`, as a job's result read words it
-    (`../domain/worker/jobs.md`, 4), or `not its form`;
+    (`../../domain/worker/README.md`), or `not its form`;
   - ``hook `.temper/hooks/pre-merge`: its trees did not merge``.
 
   TEXT is cut at a character, its end `...`, so that the whole result
@@ -653,19 +651,19 @@ It needs no model, as `merge`.
 
 - **Run** inside a prepare job, after `prepare`, when the project names
   both and `prepare` gave no key for a gate; or alone, as a key job, at
-  a candidate the forge's rebase made (`../domain/worker/jobs.md`).
+  a candidate the forge's rebase made (`../../domain/worker/README.md`).
 - **`request.json`:** `{"version": 1, "repository": NAME, "gate": NAME,
   "commit": COMMIT}`, with `repos/<name>/` checked out at the commit.
 - **`result.json`, exit 0:** `{"key": HEX64}`: 32 bytes the command
   derives from all its gate reads, the gate's tree among them. temper
   takes it as the key, under the gate's name and repository (6.1 of
-  `../domain/landing.md` holds otherwise).
+  `../../domain/landing/README.md` holds otherwise).
 
 ## 6. Bounds
 
 `request.json` and `result.json` at most `tooling_file_bytes` each, a
 merge job's and a close job's within their kinds' bounds
-(`../domain/worker/jobs.md`);
+(`../../domain/worker/README.md`);
 `files`, `settled` and `left` at most `conflict_files`, each a path
 within a branch name's bounds; members and upstreams within the landing's limits. Each is a
-limit of the worker's jobs (`../domain/worker/jobs.md`).
+limit of the worker's jobs (`../../domain/worker/README.md`).

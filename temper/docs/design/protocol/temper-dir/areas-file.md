@@ -9,7 +9,7 @@ findings are sorted. Its form is read here, and the checks it adds to the
 judgement of `.temper/` (`temper-dir.md`, 8) are section 4's. How the
 project's areas are taken from it, each owned by kind 14's owner of its
 name, and how kind 14 is judged while it holds them, is
-`../domain/areas.md`, sections 2 and 4.
+`../../domain/after-landing/README.md`.
 
 ## 1. In one page
 
@@ -54,7 +54,7 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
 
 ## 3. An area
 
-Kind 14's area (`../domain/areas.md`, section 2), its owner left out:
+Kind 14's area (`../../domain/after-landing/README.md`), its owner left out:
 
 | Key | Its value | Absent |
 |---|---|---|
@@ -91,13 +91,13 @@ order (paths in byte order, its format first, then its lines), each fault
 - **One reader** in `temper-protocol-temper-dir` reads the text to the
   file's areas in order, each its name, its words and its line, for every
   caller: the judgement, the project's areas in force
-  (`../domain/areas.md`, 2) and the clients' reads.
+  (`../../domain/after-landing/README.md`) and the clients' reads.
 - **Written out:** a project's areas' names and words write out as a file
   with no `format`, an `[[areas]]` table per area in order, `name` then
   `words`, each a TOML basic string. What is written reads back to the
   same areas, in the same order. Ask temper writes kind 14's areas out so
   where the home holds no file, to propose it as a change of the home
-  (`../domain/areas.md`, 2).
+  (`../../domain/after-landing/README.md`).
 
 ## 6. Formats
 
@@ -116,5 +116,5 @@ order (paths in byte order, its format first, then its lines), each fault
 - **No setting moves:** kind 14 keeps every member, and a project whose
   home holds no file takes its areas from it as before.
 - **The home's revision** keeps the file among its method's files, as
-  bytes beside the others' (`../domain/forge/temper-dir.md`, 3): no
+  bytes beside the others' (`../../domain/forge/README.md`): no
   stored layout moves.

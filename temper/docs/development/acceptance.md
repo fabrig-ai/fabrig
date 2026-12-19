@@ -6,11 +6,10 @@ v0.1.0's acceptance.
 ## 1. In one page
 
 A story is a person's acts and what must hold on real backends, read on both sides: temper
-through ctl and the forge through its API. The bar is `../design/draft/v0.1.0.md`, sections 2, 3
-and 9; the same story, unchanged, is its acceptance.
+through ctl and the forge through its API. The bar is `../design/unbuilt.md`; the same story, unchanged, is its acceptance.
 
-0 to B2 are the ladder's stories (`../design/draft/v0.1.0.md`, 2.1). M3, M4 and M8 walk milestones
-of the reference case (`../design/draft/archive/reference-case.execution.md`, section 3) on the way to C.
+0 to B2 are the ladder's stories (`../design/unbuilt.md`). M3, M4 and M8 walk milestones
+of the reference case (`../design/testing/README.md`) on the way to C.
 The table's pairs are the stories' starting backends; section 3 gives their other pairs.
 
 | Story and section | Backends | Twin | Fixture |
@@ -42,7 +41,7 @@ C, D and W have no story yet; section 12 holds them.
 - **Two accounts at each step** (`qa.md`, section 6): "read on both sides" means temper's through
   ctl and the forge's through its API, agreeing.
 - **Every step from the help:** a place the help and ctl's help did not get there is a finding
-  (`../design/draft/v0.1.0.md`, section 4), never a pass by other means.
+  (`../design/unbuilt.md`), never a pass by other means.
 - **A finding** is `qa.md`, section 6's, with its reproduction from a fresh box, what was expected
   and what was seen. A story that cannot reach its **What must hold** without a hand on the
   product has not passed. A setup that differs from what the pass set is a setup to redo, never
@@ -50,7 +49,7 @@ C, D and W have no story yet; section 12 holds them.
 
 ## 3. The backends
 
-`../design/draft/v0.1.0.md`, 2.2 gives the pairs and their order, one run at a time on a login.
+`../design/unbuilt.md` gives the pairs and their order, one run at a time on a login.
 
 **The first pair,** ChatGPT with an owned Forgejo: every story's steps are written for it, except
 M4's, which needs Claude Code. A Forgejo here and its runner are made through ctl.
@@ -91,7 +90,7 @@ run must pass, `ci` green and `changes` skipped. After the story, put back the r
 and remove the gate's `CONTRIBUTING.md` and `changes/`.
 
 **GitHub managed,** temper's App made from its manifest, needs a person's clicks in a browser on
-the engine's machine (`../design/draft/github-app.md`, 2.1 and 2.5).
+the engine's machine (`../design/protocol/setup/README.md`).
 
 ## 4. Rung 0, the ground
 
@@ -127,7 +126,7 @@ a finding, as section 2 says.
 **Its phases** are configuration, start and sign-in, forge setup, login import, the chat turn,
 login export and stop.
 
-**Twin and fixtures:** none; twins start at B0 (`../design/testing/real-loop.md`).
+**Twin and fixtures:** none; twins start at B0 (`../design/testing/README.md`).
 
 ## 5. Rung A, the playground
 
@@ -210,7 +209,7 @@ request, CI passed, review, landing and chat's last word.
 `temper/testing/temper-recordings/b0/`. The live story is
 `rung_b0_a_person_agrees_a_plan_before_the_change_lands` in `temper/bin/temper-box/tests/live.rs`,
 run by `temper/bin/temper-box/proof-live.sh rung-b0`, with its offline proofs `rung-b0-offline`
-(`../design/testing/real-loop.md` and `../design/testing/live-tier.md`).
+(`../design/testing/README.md`).
 
 ## 7. Rung B1, the repair
 
@@ -261,7 +260,7 @@ request, first CI failure, repair's start and push, CI passed, review, landing a
 word.
 
 **Twin and fixtures:** `suite::fuzzy::repair` in `temper/tests/system`, with
-fixtures in `temper/testing/temper-recordings/b1/` (`../design/testing/real-loop.md`).
+fixtures in `temper/testing/temper-recordings/b1/` (`../design/testing/README.md`).
 The person's gate follows in full.
 
 The note must name when its pull request was opened, which no push can know before the pull
@@ -409,7 +408,7 @@ each green run, each review, each landing and the chat's last word.
    of up to a hundred changes. Through ctl, set up an owned Forgejo with a first repository
    `fabrig` in a new project (`forge setup --org fabrig --repository fabrig`, as the help names
    it). As the person, push fabrig at the commit under test to its `main`. Read through the API
-   that head and `temper/docs/design/draft/archive/playground-reset.md` in it.
+   that head and `temper/docs/design/protocol/setup/playground/README.md` in it.
 2. Apply the reference settings named below through ctl as `temper help configure` walks it,
    with the authority `crates/temper-docs/reference/README.md` gives:
    coordinator's charter 5, designer's charter 6, coding agent's charter 2, template 4 for a
@@ -419,7 +418,7 @@ each green run, each review, each landing and the chat's last word.
    goal branch. Import the login.
 3. Start a goal from template 4 in the `fabrig` project through ctl:
 
-   > Implement `temper/docs/design/draft/archive/playground-reset.md`.
+   > Implement `temper/docs/design/protocol/setup/playground/README.md`.
 
    Read `task show`: template 4's charter and LLM choice, tracked; the goal's own branch g,
    `temper/<G>/g<G>`, shown by the forge at `main`'s tip.
@@ -455,7 +454,7 @@ and X's landing, including the whole interval from the goal's start to X's landi
 
 **Twin and fixtures:** no twin; the configuration is
 `temper/crates/temper-docs/reference/settings.json`; the goal's draft is
-`temper/docs/design/draft/archive/playground-reset.md`; the repository holds fabrig at the commit
+`temper/docs/design/protocol/setup/playground/README.md`; the repository holds fabrig at the commit
 under test.
 
 ## 10. Rung M4, surveys as sub-agents
@@ -611,4 +610,4 @@ exit $status
 ## 12. Open questions
 
 The stories of rungs C, D and W are written once their parts are. Which of the case's acts wait
-for v0.2.0 is `../design/draft/v0.1.0.md`, section 10.
+for v0.2.0 is `../design/unbuilt.md`.

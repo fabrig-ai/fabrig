@@ -7,8 +7,8 @@ its charter, its brief, its budget each period, its cadence, the topics
 it hears and its grant. Its form is read here, and the checks it adds to
 the judgement of `.temper/` (`temper-dir.md`, 8) are section 4's. How
 the forge starts, amends and ends the role a file names is
-`../domain/forge/temper-dir.md`, 3, and what a standing role is and
-does, `../domain/agent/standing.md`.
+`../../domain/forge/README.md`, and what a standing role is and
+does, `../../domain/agent/README.md`.
 
 ## 1. In one page
 
@@ -39,10 +39,10 @@ at format 1, all at its top table:
 | `format` | a whole number from 1 (`temper-dir.md`, 7) | 1 |
 | `charter` | a name: the project's charter of that name, `.temper/charters/NAME.md` in the same tree (3) | a fault |
 | `brief` | text, 1 to 65,536 bytes of UTF-8: the role's spec words, what it covers and how; no line of it a grant's or a topic's (4) | a fault |
-| `budget` | a string holding an amount as `temper ctl` reads one (`../client/ctl/results.md`, 1), `"25"` or `"12.50"`: its budget each period, above 0 | a fault |
-| `cadence` | a string `TIME/PERIOD`, as `role start --cadence` read it: TIME a UTC minute, `2026-12-14T06:00Z`, and PERIOD a whole number then `h` or `d`, from 1 hour to 366 days (jig's `domain/tasks/cadence.md`, 2) | template 7's (`configuration/stock-settings.md`, 1) |
-| `hears` | an array of at most 4 strings, each a topic as a `Hears:` line names one after `Hears: ` (`../domain/forge/topics.md`, 1.4), none twice | none |
-| `ways` | an array of 1 to 16 names, none twice: the ways the role may start, its grant's `Ways:` (`way-reader.md`, 1.2) | no grant: the project's default way alone (`../domain/ways/roles.md`, 1) |
+| `budget` | a string holding an amount as `temper ctl` reads one (`../../client/ctl/README.md`), `"25"` or `"12.50"`: its budget each period, above 0 | a fault |
+| `cadence` | a string `TIME/PERIOD`, as `role start --cadence` read it: TIME a UTC minute, `2026-12-14T06:00Z`, and PERIOD a whole number then `h` or `d`, from 1 hour to 366 days (jig's `domain/tasks/cadence.md`, 2) | template 7's (`../configuration/settings-kinds.md`) |
+| `hears` | an array of at most 4 strings, each a topic as a `Hears:` line names one after `Hears: ` (`../../domain/forge/README.md`), none twice | none |
+| `ways` | an array of 1 to 16 names, none twice: the ways the role may start, its grant's `Ways:` (`way-reader.md`, 1.2) | no grant: the project's default way alone (`../../domain/ways/README.md`) |
 | `may_set` | an array of the values `May set:` takes (`way-reader.md`, 1.2) | none |
 | `may_tighten` | an array of the values `May tighten:` takes | none |
 
@@ -77,13 +77,13 @@ in and whom you handed it to.
 
 - **The project's:** `charter` names a file of the same tree's
   `.temper/charters/`, as a way's agents' charters do
-  (`../domain/agent/project-charters.md`, 3): ``.temper/roles/triager.toml:2:
+  (`../../domain/agent/README.md`): ``.temper/roles/triager.toml:2:
   `charter`: `triager` has no file: .temper/charters/triager.md``.
 - **Run by a deployment's charter:** the charter's file is read as any
   (`temper-dir.md`, 3.3), and its settings charter is its front matter's
   `settings`, or, where it names none, the deployment's charter of its
   own name. A role's charter names `settings = "standing-role"`, charter
-  13 (`configuration/stock-settings.md`, 1). Where it names none and the
+  13 (`../configuration/settings-kinds.md`). Where it names none and the
   deployment's charters (`temper-dir.md`, 8.1) hold none of its name,
   the role's line is a fault beside the charter file's own:
   ``.temper/roles/triager.toml:2: `charter`: .temper/charters/triager.md
@@ -115,7 +115,7 @@ in byte order, its format first, then its lines), each fault
 4. **Its charter** (3): its file, then its settings charter.
 5. **Its ways,** each one the tree offers: `ways.toml`'s `offer` where
    the tree holds it, else the stock's ways
-   (`../domain/forge/temper-dir-stock.md`, 3): ``.temper/roles/triager.toml:7:
+   (`../../domain/forge/README.md`): ``.temper/roles/triager.toml:7:
    `ways` names `porting`, which the project doesn't offer``.
 6. **Its budget** within the deployment's figure, the file's amount and
    the figure each printed as an amount, its decimals only where not
@@ -140,11 +140,11 @@ Beside the files, judged as `ways/` and `charters/` are
 
 - **One reader** in `temper-protocol-temper-dir` reads a file's text to
   its role, for every caller: the judgement, the forge's roles
-  (`../domain/forge/temper-dir.md`, 3) and the clients' reads. Its
+  (`../../domain/forge/README.md`) and the clients' reads. Its
   role: the name, the charter's name, the spec's words, the budget in
   spend units, the cadence or none, and each key's line.
 - **The spec's words are laid down as `role start` wrote them**
-  (`way-reader.md`, 1.2; `../domain/forge/topics.md`, 1.4): `brief`, its
+  (`way-reader.md`, 1.2; `../../domain/forge/README.md`): `brief`, its
   trailing line feeds dropped; where the file names a grant or a topic,
   a blank line, then `Ways:`, `May set:` and `May tighten:` where each
   names any, in that order, names in the file's order, joined by a
@@ -174,6 +174,6 @@ Beside the files, judged as `ways/` and `charters/` are
   so a file landed before the redeploy that carries it changes nothing
   until a start of that build.
 - **The home's revision** keeps the file among its method's files, as
-  bytes beside the others' (`../domain/forge/temper-dir.md`, 3): no
+  bytes beside the others' (`../../domain/forge/README.md`): no
   stored layout moves for the file. The forge's record of which task is
-  each role's is `../domain/forge/temper-dir.md`, 3's.
+  each role's is `../../domain/forge/README.md`'s.

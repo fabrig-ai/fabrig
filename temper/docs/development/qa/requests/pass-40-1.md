@@ -26,7 +26,7 @@ ctl goal start --project Hello --after 1 --charter 2 --deadline 2026-12-30T12:00
 ctl task show 2
 ```
 
-Expected: S2's line gives its first wait, the dependency on task 1 (S1), with its since and bound, as bounded-waits.md 9 promises ('A task's line gives its first wait with its since and its nearest bound'), matching the waits read's line '2 S2 · indexes · dependency task 1 · since 2026-11-26 08:08 UTC · holds at 2026-12-30 12:00 UTC · hears you'
+Expected: S2's line gives its first wait, the dependency on task 1 (S1), with its since and bound, as ../../../design/domain/forge/attention/README.md promises ('A task's line gives its first wait with its since and its nearest bound'), matching the waits read's line '2 S2 · indexes · dependency task 1 · since 2026-11-26 08:08 UTC · holds at 2026-12-30 12:00 UTC · hears you'
 
 Seen: 'waiting on: Nothing awaited · since 2026-11-26 08:08 UTC · holds at 2026-12-30 12:00 UTC': the line says nothing is awaited yet gives the dependency wait's since and bound; the waits: 1 line below names 'dependency task 1', and --json has waits_on "nothing" beside wait {kind dependency, object task 1}. The since and bound do match the waits line.
 

@@ -27,7 +27,7 @@ of the box unit's PATH and the runner's path. An interactive shell's Python or g
 user's tool directory alone is insufficient. The job runs from its
 workspace root, its repository under its own name; `request.json` and
 `TEMPER_JOB` are absolute paths when the process runs
-(`../../../docs/design/protocol/tooling.md`, 2 and 4.1).
+(`../../../docs/design/protocol/temper-dir/tooling.md`, 2 and 4.1).
 
 ## A call's room
 
@@ -153,4 +153,4 @@ ci = true
 up_to_date = true
 ```
 
-See [A rule](../../../docs/design/protocol/landing-file.md#3-a-rule).
+See [A rule](../../../docs/design/protocol/temper-dir/landing-file.md#3-a-rule).

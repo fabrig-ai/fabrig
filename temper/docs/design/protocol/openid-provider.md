@@ -12,16 +12,16 @@ the issuer at start, and draws the authorization's page.
 ## 1. What a person sees
 
 - **From temper:** on the Forges page, a Forgejo that signs in through
-  temper has "Open Forgejo ↗" (`../client/forge/deployment.md`), to
+  temper has "Open Forgejo ↗" (`../client/forge/README.md`), to
   Forgejo's own route that starts a sign-in with the temper source,
   `ROOT/user/oauth2/temper`, in a new tab. ROOT is the forge's browser
   origin: its owned setup's `public` when present, else its record's
   `web` when it has one, else its `git` URL
-  (`forge/engine.md`, 1; `setup/owned.md`, 2). Forgejo sends the
+  (`../domain/forge/adoption/README.md`; `setup/README.md`). Forgejo sends the
   browser to temper's `/oauth/authorize`, temper answers at once, and
   Forgejo opens signed in. No click. A repository's link does the same with
   Forgejo's `redirect_to`, so it opens on the repository's page
-  (`../client/forge/deployment.md`, *A repository's link*).
+  (`../client/forge/README.md`).
 - **At Forgejo first:** Forgejo's sign-in page offers "Sign in with
   temper". Signed in to temper, one click; signed out, temper's sign-in
   page says "to continue to" the forge, Google follows, then Forgejo,
@@ -91,7 +91,7 @@ by the client, not by a route:
 1. `GET /oauth/authorize?QUERY` is answered with temper's page. The
    client root's routing reads the address as a place of its own,
    `Authorize { query }`, `QUERY` as the address carried it
-   (`../client/view.md`, 1; `../client/web/addresses.md`, 1).
+   (`../client/README.md`; `../client/web/addresses.md`, 1).
 2. The client signs in by `Transport`: its exchanges are same-origin,
    started by temper's page, so the cookie goes with them whatever site
    the navigation came from.
@@ -109,7 +109,7 @@ by the client, not by a route:
 | refused *malformed*, *no provider* or *not a person* | the same heading, its paragraph open (`sign-in.md`, section 9) |
 | *not ready*, *busy* or a locally *lost* exchange | "temper couldn’t sign you in just now": "It is starting or stopping, or signing many people in at once. Nothing was kept: try again in a moment."; a busy naming a full table, *table full*, says it as `sign-in.md`, section 4's full table does |
 
-- **FORGE** is the forge as the client names it (`../client/forge/deployment.md`
+- **FORGE** is the forge as the client names it (`../client/forge/README.md`
   ): "Forgejo at HOST", or "Forgejo on this machine" for an owned
   one, of the forge whose client is the query's `client_id`; a
   `client_id` that names no forge's is "Forgejo". PERSON, ADDRESS and
@@ -145,7 +145,7 @@ by the client, not by a route:
 - **`preferred_username`:** the member's login. **`email`:** the
   member's address, verified, for Google's provider is one of jig's
   `addresses`. **`name`:** the member's name as minted. No `nickname`.
-- **Forgejo's settings,** in its `app.ini` (`setup/owned.md`, 2, and `setup/owned-sign-in.md`, 1):
+- **Forgejo's settings,** in its `app.ini` (`setup/README.md`):
   - `[oauth2_client] ENABLE_AUTO_REGISTRATION = true` and `USERNAME =
     preferred_username`, which Forgejo 17 takes (a value it does not
     take is logged and read as `nickname`): a member's first sign-in
@@ -173,7 +173,7 @@ forgejo admin auth add-oauth --name temper --provider openidConnect \
 ```
 
 `temper-box forge sign-in` prints it, for a managed Forgejo and `temper-box serve`'s
-owned one alike (`setup/owned-sign-in.md`, 1); a box runs its own (9), with no secret.
+owned one alike (`setup/README.md`); a box runs its own (9), with no secret.
 The name `temper` is the callback's path
 segment, so it is fixed. `add-oauth` fetches the discovery document at
 once and adds no source when it does not answer, so temper serves
@@ -210,10 +210,10 @@ section 1), and temper's `application.sign_in.forges`:
 
 - **The key:** an RSA key of 3072 bits, PKCS#8 PEM, mode 0600, the
   service's own user, made on its host by `temper-box forge sign-in`
-  (`setup/owned-sign-in.md`, 1) with `openssl genpkey`, never copied, printed or
+  (`setup/README.md`) with `openssl genpkey`, never copied, printed or
   logged; jig's start refuses any other. A key replaced is a file
   replaced; its key set's `kid` names it anew.
-- **`sign_in.forges`:** a list, absent for none (`configuration/engine.md`
+- **`sign_in.forges`:** a list, absent for none (`configuration/file.md`
   ): each `{"forge", "client"}`, `forge` a forge's number, as
   the Forges page and `temper-box forge` name it, `client` one of the
   provider's clients. Each forge and each client at most once, and each
@@ -221,7 +221,7 @@ section 1), and temper's `application.sign_in.forges`:
   member whose login, folded, is the bot's (`temper`) refuses the start at
   its path, whatever the forges: temper never signs a person in as the bot.
 - **Checked once the forge is known.** A forge is a record in temper's
-  store, made at runtime (`forge/engine.md`, 1), so the start cannot check
+  store, made at runtime (`../domain/forge/adoption/README.md`), so the start cannot check
   it, and an entry refuses no start, whichever forges are kept. Once
   the forge's records load, and when a forge is made or removed, an
   entry serves only when its forge is a kept Forgejo whose browser
@@ -234,10 +234,10 @@ section 1), and temper's `application.sign_in.forges`:
   every other entry serves. Server-to-server API calls keep the
   record's `api` and transport; git uses `git`.
 - **A browser origin apart from `git`,** by `web`: a Forgejo connected
-  as its admin (`setup/reconcile.md`, 5) gives it where temper and its workers
+  as its admin (`setup/README.md`) gives it where temper and its workers
   reach it at another address than people do, as a Forgejo a host's own
   units run beside temper is on loopback to temper and on its public
-  name to a browser (`setup/box.md`, 4).
+  name to a browser (`setup/box/README.md`).
 - **The page follows.** The metas are made anew when an entry's serving
   changes, and the `ETag` is the page's so made, so a browser's next
   revalidation takes them. A reply on its way ends with the page it
@@ -248,14 +248,14 @@ section 1), and temper's `application.sign_in.forges`:
 ## 9. A box's owned Forgejo
 
 A box's person presses a repository's link and lands on its page, signed in
-(`../client/forge/deployment.md`, *A repository's link*). A box has no provider
+(`../client/forge/README.md`). A box has no provider
 without this, and nobody to run a printed command, so its owned Forgejo sets
 itself up, with no command for the person. A managed Forgejo and `temper-box
 serve`'s owned one stay as 4 to 7 say. This is an authentication change, so
 its reasons are kept here.
 
 **What the box's configuration holds,** as `temper-box init --box` writes it
-(`setup/init.md`, 5):
+(`setup/README.md`):
 
 ```
 "engine": {"owners": [{"provider": 1, "subject": "ada@localhost"}],
@@ -280,7 +280,7 @@ its reasons are kept here.
 - **The redirect is known at set-up,** since the owned forge's port is
   chosen then: its client is added to the provider while the engine runs,
   and its setup file's `sign_in` names it, in place of
-  `machine.owned.sign_in` (`setup/place.md`, 6); 7's check holds it
+  `machine.owned.sign_in` (`setup/README.md`); 7's check holds it
   against the forge's browser origin as ever.
 
 **The claims** (4), which Forgejo's `auto` needs both of:
@@ -309,7 +309,7 @@ as soon as jig answers, with nothing to hold it longer. `auto` links by the name
 then by the address, with no password. That is safe here because temper made every
 account on this Forgejo and the printed link signs in the box's one person (below).
 A box trusts every program listening on this machine's loopback, since browser
-cookies ignore ports. So Forgejo's session lasts an hour (`setup/owned.md`, 2): every
+cookies ignore ports. So Forgejo's session lasts an hour (`setup/README.md`): every
 press signs in again, and one click needs no more. `login` stays for a
 managed Forgejo, whose accounts are not temper's, and for `temper-box serve`'s owned
 one, until the same reasoning has been checked for several members.
@@ -338,7 +338,7 @@ one, until the same reasoning has been checked for several members.
   beside an `application.sign_in` that isn't `null`, in the words "a box's sign-in
   takes application.sign_in null". A box is its one person's: a member Google signs
   in could land on the person's Forgejo account by name, and temper's link to that
-  account (`../draft/forge-identity.md`, 9) would count them as the person.
+  account (`../domain/forge/adoption/README.md`) would count them as the person.
 - **Nobody else signs in:** a box has no member and no Google; the printed link
   alone signs anyone in, always its owner, so the link provider's one owner is the
   one person who can reach `/oauth/authorize` signed in. An agent or a coding run
@@ -347,7 +347,7 @@ one, until the same reasoning has been checked for several members.
 **The provider's key:** an RSA key of 3072 bits, as 7 says, made at the first run
 by `temper-box init --box`, before the document is written, in `provider.key` in the data
 directory, 0600 and the service's user's, under `temper-box forge sign-in`'s rule
-(`setup/owned-sign-in.md`, 1): `openssl genpkey`, since skein has no key generation (ring signs
+(`setup/README.md`): `openssl genpkey`, since skein has no key generation (ring signs
 and does not generate); a key already there is left as it is. With no `openssl`, or if it fails, the document has
 `clients.provider` and `machine.owned.sign_in` `null`, the box goes on and the links
 stay plain, and `box.log` says so.
@@ -359,7 +359,7 @@ local users, and a fixed value is no secret. So the box's client has none, and
 other rules are skein's, per client, so no other client is weakened.
 
 **The source's step:** the last of the owned group's, after Forgejo answers
-(`setup/box.md`, 1): `temper-box forge source`, which makes the source serve. It reads
+(`setup/box/README.md`): `temper-box forge source`, which makes the source serve. It reads
 temper's discovery document first, `ISSUER/.well-known/openid-configuration`, within
 the set-up's deadline; with no answer it ends failed, `temper's discovery did not
 answer`. Then, unless Forgejo lists the source, it adds it, by `add-oauth --name temper
@@ -372,30 +372,30 @@ added. Forgejo loads a source's discovery when it starts, and a source whose dis
 did not answer then is listed but not served; on that sign-in Forgejo, finding no
 provider for it, loads its sources again, so the same request makes it serve. Any
 other answer ends the step failed, `Forgejo does not serve the source`. A step that
-ends failed runs again while its group stands (`setup/box-supervision.md`, 1), so the source serves
+ends failed runs again while its group stands (`setup/box/README.md`), so the source serves
 once the engine answers, whichever started first, and Forgejo is never restarted for
 it. temper is serving by the step's first run, since it asked for the group. On a restart, serve
 starts before this group too: a later preparation's source commands and Forgejo, loading its
 source, fetch discovery. So serve's read at its start comes before preparation's new handover,
 which it reads again once its first reconcile has waited for Forgejo, taking it before the
-connect (`setup/owned.md`, 5).
+connect (`setup/README.md`).
 A restored group reports started only after its final source outcome, as on its first start.
 Its source fact is accepted for the kept box-owned Forgejo even with no setup ask in flight;
 the restored forge needs no ask. An unknown or non-owned forge cannot set this fact.
 
 **A moved port.** The discovery address names temper's own listener, and a port a box
-finds taken is one its person may edit (`setup/box.md`, 1). Forgejo reads a source's
+finds taken is one its person may edit (`setup/box/README.md`). Forgejo reads a source's
 address when it loads the source, at its start, and a source already listed is not
 added again. So a later preparation, before Forgejo runs, lists the sources and, with
 `temper` among them, runs `forgejo admin auth update-oauth --id ID --use-custom-urls false
 --auto-discover-url ISSUER/.well-known/openid-configuration`, with `--work-path`
-and `--config` (`setup/owned.md`, 3). Each of the two commands has the set-up's deadline, since Forgejo may fetch the
+and `--config` (`setup/README.md`). Each of the two commands has the set-up's deadline, since Forgejo may fetch the
 address it is given and serve answers it only once it is up.
 
 - **It never fails the set-up.** Any ending of the step leaves the set-up succeeding:
   one line in `box.log`, the forge's page fact saying so, and the links plain until a
   later run of the step makes the source serve, which turns the fact and the links back.
-  Never a welcome failure (`setup/box-supervision.md`, 1). Any ending of the preparation's two commands
+  Never a welcome failure (`setup/box/README.md`). Any ending of the preparation's two commands
   leaves the preparation going, with one line in its own log and the source as it was:
   the entry still serves, so a press then ends at Forgejo's own error, on the old
   address, until a later start succeeds. Forgejo's own login still works.
@@ -405,7 +405,7 @@ address it is given and serve answers it only once it is up.
   link appear on a box too.
 - **The page's other fact:** while a box's owned forge is kept and its entry can't serve
   for want of a key or a source, one `<meta name="temper-forge-sign-in-off"
-  content="NUMBER">`; the Forges row says so (`../client/forge/deployment.md`).
+  content="NUMBER">`; the Forges row says so (`../client/forge/README.md`).
 
 Forgejo's own login with the password keeps working: `ENABLE_INTERNAL_SIGNIN` stays
 as it is. `temper ctl` and a coding run's credentials are untouched: they are the

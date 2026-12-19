@@ -45,14 +45,14 @@ does for the client:
   the call's end (jig's `protocol/client/default-http.md`, 4: "A peer's end is
   the call's end"). So a stream ends when the client closes it or its
   process ends, and its room among the profile's streams is free for
-  the next call at once (`ctl/command-line.md`, 1.2).
+  the next call at once (`ctl/surface.md`).
 - **The printed link opened in a browser:** a `GET` of the link's route
   spends nothing, and the mapping leaves it to the application's page
   (jig's `protocol/browser/sign-in.md`, section 1); so does a `GET` of
   its page, `/sign-in`, a path of temper's outside the mapping's prefix
   (`sign-in.md`). With a bundle, temper's
   server answers it with the page, which signs the browser in by it
-  (`web/sign-in.md`, 1); with none, the page for no bundle, which says
+  (`sign-in.md`); with none, the page for no bundle, which says
   so and names `temper-box open` (`web/serving.md`, 1), with
   `Referrer-Policy: no-referrer`, and the link is `temper-box open`'s alone
   (`temper-client-shell-terminal`).
@@ -65,7 +65,7 @@ does for the client:
 
 - **jig's clients' component** (jig's `protocol/client/README.md`) serves jig's
   wire's versions and, for the family `FORGE`, `CLIENT_VERSION` alone
-  (`forge/records.md`). temper gives it no `Mint` in standalone: the printed link and
+  (`forge/README.md`). temper gives it no `Mint` in standalone: the printed link and
   services' credentials are jig's own ways of signing in (jig's
   `protocol/client/sign-in.md`).
 - **A stream refused by jig's component** emits a journal line through
@@ -88,11 +88,11 @@ does for the client:
 
 ## 3. Forge requests and their arguments
 
-- **The FORGE requests** beside `Adopt` (`forge/repositories.md`, 1 and `forge/deployment.md`), each
+- **The FORGE requests** beside `Adopt` (`forge/README.md`), each
   keyed, each naming the deployment as its scope, `Dismiss` and `Looked`
   alone naming a project (jig's
   `protocol/client/README.md`, section 8). `forge` in a `Connect` or a
-  `SetUp` is `Making` (`forge/records.md`): a kept forge's number, or a forge to make,
+  `SetUp` is `Making` (`forge/README.md`): a kept forge's number, or a forge to make,
   which the request's decision makes as a record of the forge
   connector, numbered next, before its run starts
   (`../protocol/forge/README.md`):
@@ -115,7 +115,7 @@ does for the client:
   | `SetDial { project, position }` | none; its scope the project | the party's `Dial` row set in the request's decision, and the subject `dial` marked, a row that comes out the same writing nothing (`../domain/forge/README.md`) | dial; forge refused, too large |
   | `Overturn { project, number }` | none; its scope the project | the party's `Decided` row marked overturned in the request's decision, and the subject `decided` marked (`../domain/forge/README.md`) | overturned; overturn refused, already or unknown |
   | `Dismiss { what }` | none | the party's `Dismissed` row saved in the request's decision, and the subject `dismissed` marked, a row held already writing nothing (`../domain/forge/README.md`) | dismissed; forge refused, too large |
-  | `Looked { project }` | none; its scope the project | the party's `Looked` row moved in the request's decision, the subject `status` marked, and, at a new sitting, the status agent's run asked (`../domain/forge/README.md`, and `../domain/forge/README.md`) | looked; forge refused, too large |
+  | `Looked { project }` | none; its scope the project | the party's `Looked` row moved in the request's decision, the subject `status` marked, and, at a new sitting, the status agent's run asked (`../domain/forge/README.md`) | looked; forge refused, too large |
   | `StartPlayground` | the scripted model's key, which the routing reads from its file at each start and carries as a pasted value | the playground's start (`../protocol/setup/README.md`): the `Playground` row written starting when none, its fake forge's record made and the box asked for its group, then the scripted model's account added and its repository adopted into its project, each unless done; refused "not offered" while a real forge is kept | running, once all are done; start failed, naming why |
   | `EndPlayground` | none | the playground's reset (`../protocol/setup/README.md`): the `Playground` row resetting in one decision, then its kept acts in order, the project deleted, the fake forge removed, the scripted account removed, the row erased | reset, once the row is erased; end refused, not offered, with no playground |
   | `Reachable { forge, installation?, page }` | none | on every kind, the setup's host's `Reachable { forge, installation?, page }` plan (skein's `forge/setup/forgejo.md`, 1.8; `../domain/forge/README.md`, what the picker offers): on GitHub one accepted installation's repositories, `GET /installation/repositories` paged by number on a token minted for the page; on a connected Forgejo what the API token can push to; on a managed or owned Forgejo every repository the site admin can see by id ascending, read on the admin's token, which stays the setup's host's (`../protocol/forge/README.md`, the setup's host) | a page, `{ rows, more }`: at most `picker.page` rows on every forge, clipped to the forge's own page cap, each the repository's id, its owner's id and login, its name and whether it is private; `more` set when the page is full |
@@ -138,7 +138,7 @@ does for the client:
   project.
   The forge's kind, mode, user and installations are the deployment
   part's, never the page's; an installation's page there is built by the
-  engine from the forge's `web` address, as its record keeps it (`forge/repositories.md`, 4).
+  engine from the forge's `web` address, as its record keeps it (`forge/README.md`).
 - **A carried value, as jig carries it** (jig's `protocol/client/README.md`,
   section 3). jig's clients' component strips the value at decode and
   keeps it in the secrets' store under temper's tag, at a number it
@@ -157,7 +157,7 @@ does for the client:
   512 bytes; one that is not is answered undecodable. None leaves the
   route's own page, and none is what every client of temper's sends
   since its way goes in a new tab (the look request `github-new-tab`;
-  `forge/deployment.md`, *GitHub's way, in a new tab*): the field stays
+  `forge/README.md`): the field stays
   for the wire's sake, and the routes still honour one a request names.
 
 ## 4. Authorization, routing and outcomes
@@ -171,10 +171,10 @@ does for the client:
   the setup's host): it keeps, in memory, a connect's or a replacement's number and
   digest in the connect's own record, refuses it or asks the routing to
   run its plan, and answers. A connect's end, connected or why not, is
-  the forges' page's to read (`forge/deployment.md`), never the answer's: a
+  the forges' page's to read (`forge/README.md`), never the answer's: a
   run's failure, "the pasted value changed", a GitHub App lacking
   permissions or events, each named (the setup's host's `Lacking`;
-  `forge/repositories.md`, 4), are said there; a connect a restart cut is said
+  `forge/README.md`), are said there; a connect a restart cut is said
   nowhere until a connect is kept (`../protocol/credentials.md`, 2.2 and
   section 8). The outcomes:
   - *connecting:* the run started; a `Manifest` or an `Install` that
@@ -183,9 +183,9 @@ does for the client:
   - *a link:* the address to open, printed and never opened (`temper-client-shell-terminal`);
   - *forgotten:* the admin's token erased;
   - *accepted:* an installation kept by `Accept`, with its id; an
-    `Accept` that stops answers *forge refused* with its reason (`forge/records.md`);
-  - *a page:* the picker's (`forge/family.md`, 4);
-  - *refused:* `Connect`'s, `Install`'s and `Accept`'s as `ForgeRefusal` (`forge/records.md`) has
+    `Accept` that stops answers *forge refused* with its reason (`forge/README.md`);
+  - *a page:* the picker's (`forge/README.md`);
+  - *refused:* `Connect`'s, `Install`'s and `Accept`'s as `ForgeRefusal` (`forge/README.md`) has
     them: the role; no such forge; the forge's kind or mode does not
     take it (a Forgejo's install, a forget on a forge not managed, a
     replacement on a managed or owned forge); busy, since a forge runs
@@ -253,8 +253,8 @@ does for the client:
   box asked, *setting up*, or refused, *not under the box* or *busy*,
   or the connector's *not offered*. The answer is the request's
   outcome, and the set up's course, its steps, its `started` and its
-  `failed`, is the forge's row's (`forge/deployment.md`), never the answer's.
-- **The deployment's forges, watched** (`forge/records.md`; `forge/deployment.md`): the
+  `failed`, is the forge's row's (`forge/README.md`), never the answer's.
+- **The deployment's forges, watched** (`forge/README.md`): the
   routing hands the root the watch of `forges`, with the deployment's
   scope; the core admits it on the party's deployment role and asks the
   forge for the document, and again each time the forge marks it: at
@@ -267,7 +267,7 @@ does for the client:
   no record for does not decode: the routing answers the read with no
   record (unknown) and refuses the watch as unknown, without the root,
   as jig's reference service answers an undecodable one.
-- **A change's panel** (`forge/records.md`; `forge/served.md`, 2): the routing hands the
+- **A change's panel** (`forge/README.md`; `forge/served.md`, 2): the routing hands the
   root the watch, with its scope and the change's number; the core
   admits it on the party's role in the project and asks the forge for
   the document (`../domain/README.md`), and again each time the
@@ -278,7 +278,7 @@ does for the client:
 
 ## 6. Playground and removal requests
 
-- **The playground's read** (`forge/records.md`, `forge/family.md`, 7) is answered by the root's forge
+- **The playground's read** (`forge/README.md`) is answered by the root's forge
   connector, to any signed-in party, from the `Playground` row
   (`../protocol/setup/README.md`): none with no row, and otherwise its
   forge, its project once made, its model's LLM provider, its

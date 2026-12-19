@@ -11,7 +11,7 @@ and its small store, are jig's (jig's `protocol/client/sign-in.md` and `jig/docs
 ; jig's `client/domain/client/small-store.md`, section 1, and `client/domain/client/sign-in.md`, section 1).
 temper's:
 
-- **A sign-in's address in the small store** (`pages/accounts.md`, 1, `ConnectModel`, *A reload
+- **A sign-in's address in the small store** (`pages/README.md`, `ConnectModel`, *A reload
   while it waits*): a browser's shell keeps, in one record of its own under
   the key `sign-in`, beside jig's, the latest answered sign-in's source, its
   address and whether its tab was refused, so that a reload draws the same
@@ -46,9 +46,8 @@ temper's:
     origin `https://NAME/sign-in?secret=SECRET`; the engine's local
     link at rest (`tui/directory.md`, 1); the link the box hands the TUI
     in front of it, which its welcome and `/sign-in`'s note show as given
-    (`tui/box.md`, *The welcome*); ctl's asked link (`ctl/command-line.md`,
-    1.1); and the TUI's link field's placeholder
-    (`tui/pages/sign-in.md`, 1). The help that shows the link shows it
+    (`tui/README.md`); ctl's asked link (`ctl/surface.md`); and the TUI's link field's placeholder
+    (`tui/pages/README.md`). The help that shows the link shows it
     so, and the operator's journal search finds it so.
   - **The route's form still taken** ("let's keep backward compat"):
     a link in the route's form,
@@ -56,12 +55,12 @@ temper's:
     build before, still signs in wherever a link is taken, and its
     `GET` still answers the page (`web/serving.md`, 1), until the user
     says otherwise (`unbuilt.md`). Every client of temper takes either form: the
-    browser opening it (`web/sign-in.md`, 1), the TUI's paste and the
+    browser opening it (`sign-in.md`), the TUI's paste and the
     engine's link file (`tui/pages/README.md`), `temper ADDRESS`
-    refusing it as an argument (`tui/README.md`, section 1),
+    refusing it as an argument (`tui/README.md`),
     `temper-box open` (`temper-client-shell-terminal`), `temper ctl DIRECTORY sign-in`
-    (`ctl/command-line.md`, 1.1) and the TUI journeys' redaction
-    (`tui/journeys.md`, section 5); each reads it with jig's mapping
+    (`ctl/surface.md`) and the TUI journeys' redaction
+    (`tui/README.md`); each reads it with jig's mapping
     made with that page.
   - **Named once:** the page's path is `LINK_PAGE` in
     `temper-client-protocol-wire`, the lowest crate both the engine,
@@ -110,7 +109,7 @@ temper's:
   network in plaintext: plain HTTP reaches an engine on loopback alone
   (`../protocol/configuration/README.md`, section 2; `temper-client-shell-terminal`), and
   the TUI reaches a deployment by name over HTTPS
-  (`tui/README.md`, 1; jig's `protocol/client/shells.md`, section 1),
+  (`tui/README.md`; jig's `protocol/client/shells.md`, section 1),
   each deployment's credential and small store in a directory of its
   own (`tui/directory.md`, 1). `temper-box open` and `temper ctl` stay on
   loopback.
@@ -122,8 +121,7 @@ temper's:
 jig's third built-in way (jig's `protocol/client/sign-in.md`, *A
 sign-in approved by a browser*): a native
 client on the person's machine, the TUI, asks; the person's browser,
-signed in by its cookie, approves at the approval page (`pages/shared-behaviour.md`, 1, *The
-approval page*); the client takes the sign-in with the secret its ask
+signed in by its cookie, approves at the approval page (`pages/README.md`); the client takes the sign-in with the secret its ask
 was answered with. A box enables it beside the printed link
 (`../protocol/configuration/README.md`, clients).
 
@@ -132,7 +130,7 @@ was answered with. A box enables it beside the printed link
   - *Asking:* `Event::AskApproval { port }`, the host's, while the link
     is signed out, `port` the ask's loopback return, `Option<u16>`: the
     port the host's listener on `127.0.0.1` took, for the one click at a
-    name (`tui/pages/sign-in.md`, 3 and 4), or none, on loopback and for
+    name (`tui/pages/README.md`), or none, on loopback and for
     a typed code. At any other time, or while an ask is in flight, it
     changes nothing. The root sends `jig-client`'s `AskApproval { port }`
     and holds `asked::State::Asking`.
@@ -151,7 +149,7 @@ was answered with. A box enables it beside the printed link
     and the expiry, and drops the secret it was told.
   - *The grant:* `Event::Granted { grant }`, the host's, `grant` a
     `skein_lib::Secret` of the 32 bytes its loopback listener read
-    (`tui/pages/sign-in.md`, 4). While the root holds `Asked` with a port
+    (`tui/pages/README.md`). While the root holds `Asked` with a port
     and its secret, and the link is signed out, it signs in again,
     `SignIn { with: Approval { secret, grant: Some(grant) } }`, whose take
     replaces the one before; `jig-client` sends it on as that section
@@ -181,20 +179,20 @@ was answered with. A box enables it beside the printed link
     answered it. On loopback the screen still takes the printed link,
     pasted; at a name it holds the
     approval alone, by one click where it can open a browser, else by a
-    typed code (`tui/pages/sign-in.md`, 3).
+    typed code (`tui/pages/README.md`).
   - *Asking:* until the engine answers, "Asking temper for a code…",
     dim, under the screen's first line.
   - *The tab's address* is the TUI's own, made from its own parts alone
     by `temper-client-tui`'s `approval_address(origin: &Origin, code:
     Option<ApprovalCode>)`: the origin it was given or kept, printed
-    (`tui/README.md`, 1), then the approval page's printed path,
+    (`tui/README.md`), then the approval page's printed path,
     `address::print_approve(code)`. The host gives the code on loopback,
     `http://127.0.0.1:8367/terminal?code=WDJB-MJHT` (`web/addresses.md`,
     1), and for the one click at a name,
     `https://dev.fabrig.ai/terminal?code=WDJB-MJHT`, the code an
     `ApprovalCode`, so of the code's alphabet by its type; and none for
     a typed code's ask at a name, `https://dev.fabrig.ai/terminal`, whose
-    page asks for the code typed (`tui/pages/sign-in.md`, 3). An answer
+    page asks for the code typed (`tui/pages/README.md`). An answer
     whose code is off the alphabet is refused by jig's reader, so
     nothing is opened for it. It opens no address the engine sent.
   - *Opening the tab:* on each ask answered, once, the host's duty
@@ -240,7 +238,7 @@ was answered with. A box enables it beside the printed link
     listener on the same port, which jig's guards require of the
     address (jig's `protocol/browser/serving.md`, 1.2). The tunnel's
     line is loopback's alone: a deployment by name is reached from any
-    browser, and its lines are `tui/pages/sign-in.md`, 3's.
+    browser, and its lines are `tui/pages/README.md`'s.
   - *Asking again:* Enter in the Link field while it is empty, once the
     approval has ended or was not asked, or a pasted link has replaced
     it, asks again (`may_ask_again`), and its line says "Press Enter to
@@ -263,7 +261,7 @@ was answered with. A box enables it beside the printed link
     | unknown | "temper doesn't know that code any more: it restarted, or the code is old. Press Enter to ask again." |
     | full | "All N sign-ins are in use; the earliest now expires MOMENT UTC unless it is used. Press Enter to ask again when there is room." (the view's full, its moments so said) |
     | the take busy, not ready or lost | "temper is busy; still trying…", while `jig-client` sends it again |
-    | not asked: refused | "This temper doesn't sign terminals in from the browser. Paste the link it printed instead."; at a name, "PLACE doesn't sign terminals in from the browser." (`tui/pages/sign-in.md`, 3) |
+    | not asked: refused | "This temper doesn't sign terminals in from the browser. Paste the link it printed instead."; at a name, "PLACE doesn't sign terminals in from the browser." (`tui/pages/README.md`) |
     | not asked: busy | "Too many terminals are waiting to sign in. Press Enter to ask again in a moment." |
     | not asked: not ready or lost | "temper is starting or stopping, or out of reach. Press Enter to ask again." |
 
@@ -287,4 +285,4 @@ was answered with. A box enables it beside the printed link
     the screen or logged. A recording keeps them in the person's
     private file; `temper-client-journeys print FILE OUT` redacts them
     before writing pages outside the repository's journeys
-    (`tui/journeys.md`, 3.1 and section 5; `web/journeys.md`, 5.1).
+    (`tui/README.md`; `web/README.md`).

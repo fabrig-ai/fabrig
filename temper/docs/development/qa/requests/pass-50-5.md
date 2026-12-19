@@ -28,7 +28,7 @@ tui key control "t"
 tui see "every call shown"
 ```
 
-Expected: With the chat's body at its end (the person has not paged up), Ctrl-t opens every run into its calls and the body keeps following the conversation's end as it grows, so the last call's result and the agent's reply 'Hello has no goals yet. This chat is task 1.' stay in view, as chat.md's Every call shown draws it 'at a run's end' (the reply under the last call, above the quiet line) and 'Reading back' says the body follows the conversation's end until the person pages up (tui/pages/chat.md, 1).
+Expected: With the chat's body at its end (the person has not paged up), Ctrl-t opens every run into its calls and the body keeps following the conversation's end as it grows, so the last call's result and the agent's reply 'Hello has no goals yet. This chat is task 1.' stay in view, as chat.md's Every call shown draws it 'at a run's end' (the reply under the last call, above the quiet line) and 'Reading back' says the body follows the conversation's end until the person pages up (../../../design/client/tui/pages/README.md).
 
 Seen: Before Ctrl-t the 80x24 frame drew the whole chat: the question, '▸ Listed goals, read 1 task, read 1 doc', '✦ Hello has no goals yet. This chat is task 1.'. After Ctrl-t the body starts at the question's row: '▸ see goals' with its result, '▸ see task 1' with its six lines, '▸ see help' with the first lines of the index's result, and the reply is off screen; eight PgDn reach the end of the help result and the reply. The quiet line reads 'every call shown · Ctrl-t hides them'.
 

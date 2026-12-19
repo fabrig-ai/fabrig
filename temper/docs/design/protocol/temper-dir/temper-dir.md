@@ -107,13 +107,13 @@ offers nothing.
 
 `.temper/charters/NAME.md`: UTF-8, at most 65,536 bytes: a front matter
 or none, then the charter's instructions, then its parts, the project's
-charter NAME whole (`../domain/agent/project-charters.md`, 3). One
+charter NAME whole (`../../domain/agent/README.md`). One
 reader serves every caller, `temper-charter-set`'s, called for one
 file's text: this judgement, the root's set
-(`../domain/agent/project-charters.md`, 4) and `temper ctl charter
-copy` (`../client/ctl/tools-reads.md`, 1). A settings file's overlay
+(`../../domain/agent/README.md`) and `temper ctl charter
+copy` (`../../client/ctl/README.md`). A settings file's overlay
 files are read by it too, taking `format` alone
-(`../client/ctl/overlays.md`, 2).
+(`../../client/ctl/README.md`).
 
 - **The front matter:** from a first line `+++` to the next line `+++`,
   TOML read by `skein-toml`, at format 1:
@@ -122,8 +122,8 @@ files are read by it too, taking `format` alone
   |---|---|---|
   | `format` | a whole number from 1 (7) | 1 |
   | `settings` | a name (4): the deployment's charter whose settings it runs by, its models, tools, hosts, waiting, resume and budget | the file's own name |
-  | `line` | a string of one line, 1 to 184 bytes: what the charter is for, its stop's card's line (`../domain/forge/change/branch-path.md`, 4, *A card's line*) | the first sentence of its instructions |
-  | `runs` | an inline table of two names (4), `first` and `later`, neither `job`: what its tasks are called, `first`'s until a task's first activation ends, `later`'s after (jig's `jig/docs/design/domain/engine/views.md`, 7): `runs = { first = "designer", later = "coordinator" }` | none: its tasks take the stock run names for its name (`configuration/engine.md`, 9) |
+  | `line` | a string of one line, 1 to 184 bytes: what the charter is for, its stop's card's line (`../../domain/forge/change/README.md`) | the first sentence of its instructions |
+  | `runs` | an inline table of two names (4), `first` and `later`, neither `job`: what its tasks are called, `first`'s until a task's first activation ends, `later`'s after (jig's `jig/docs/design/domain/engine/views.md`, 7): `runs = { first = "designer", later = "coordinator" }` | none: its tasks take the stock run names for its name (`../configuration/file.md`) |
 
   A `line` of another form names its key and what it must be:
   ``.temper/charters/careful.md:2: `line`: one line of 1 to 184 bytes``.
@@ -169,7 +169,7 @@ files are read by it too, taking `format` alone
   `## part, on: frist`: `frist` is no reason a part is selected by``.
 - **Texts** keep every byte as written but the line feeds that open and
   close the instructions and each part, as the stock's set joins them
-  (`../domain/agent/charter.md`, 1). Empty instructions are none; a part
+  (`../../domain/agent/README.md`). Empty instructions are none; a part
   is a part whatever its text.
 - **Written back the same:** a charter written in this form, no front
   matter, its instructions, then for each part a blank line, its heading
@@ -194,8 +194,7 @@ this judgement's, at its line. Missing, it is silent.
 - **Unique within its kind,** by its path: no two ways, no two
   charters and no two roles share a name. A way, a charter and a role
   may.
-- **Free:** no deployment's name is reserved here (`../draft/ways.md`,
-  section 9): a charter's file named as a deployment's charter is the
+- **Free:** no deployment's name is reserved here (`../../domain/ways/README.md`): a charter's file named as a deployment's charter is the
   project's charter of that name.
 - **A fault names the entry:** ``.temper/ways/Hand-over.toml: `Hand-over`
   is no name: 1 to 32 lowercase letters, digits and `-`, from a
@@ -216,8 +215,7 @@ this judgement's, at its line. Missing, it is silent.
 ## 6. Home
 
 - **A project's method has one home:** its home repository, the one its
-  path is drawn over (`../domain/forge/change/branch-path.md`, section
-  1). In another of the project's repositories, each of `ways.toml`,
+  path is drawn over (`../../domain/forge/change/README.md`). In another of the project's repositories, each of `ways.toml`,
   `ways/`, `charters/`, `areas.toml`, `landing.toml` and `roles/` that `.temper/`
   holds is a fault:
   ``.temper/ways.toml: a project's ways live in its home repository,
@@ -294,10 +292,10 @@ this judgement's, at its line. Missing, it is silent.
   most 16, those past it dropped. A warning refuses nothing: a tree with warnings
   and no fault is good, and its read gives its values as if the member
   were left out. The forge logs a revision's warnings
-  (`../domain/forge/temper-dir.md`, 3); the check before landing and
+  (`../../domain/forge/README.md`); the check before landing and
   every other caller drop them. A grant (`way-reader.md`, 1.2) is read
   the same, its warnings ``line N: WHY``, which `temper ctl role start`
-  prints (`../client/ctl/tools-acts.md`, 1).
+  prints (`../../client/ctl/README.md`).
 - **A charter's file, judged whole** (3.3, 8.1): its front matter and its
   part headings; then its settings charter, `settings` or its own name,
   one the deployment's charters hold:
@@ -305,14 +303,14 @@ this judgement's, at its line. Missing, it is silent.
   which this deployment's settings don't offer``, or, with no
   `settings`, ``.temper/charters/careful.md: no `settings`, and this
   deployment offers no charter `careful` ``; then its words within the
-  room that charter leaves them (`../domain/agent/room.md`, 4.6): whole,
+  room that charter leaves them (`../../domain/agent/README.md`): whole,
   within jig's bounds, ``.temper/charters/implementer.md: its words take
   70,112 bytes and 3 parts on every wake, as jig counts a run's; charter
   `implementer` leaves them 52,000 bytes and 8 parts``; then on each wake
   that section judges, in its order, the instructions and the parts
   whose `on` meets the wake, ``.temper/charters/goal.md: on a first wake
   its words take 27,578 bytes owned; charter `goal` leaves them
-  25,081``, the wake spelt as a refusal of `room.md`, 4.5 spells it and
+  25,081``, the wake spelt as a room's refusal spells it (`../../domain/agent/README.md`) and
   the measure the one that sets the room. A file has one such fault,
   the first that fails, the whole before the wakes. Past the files, the charters' count
   within the deployment's: ``.temper/charters/: 40 charters; this
@@ -335,13 +333,13 @@ this judgement's, at its line. Missing, it is silent.
   laid on and the same deployment's charters, and get the same answer.
   The forge's read, and a revision judged again, lay a landing branch's
   tree on itself; the check lays the tree that will land on the tree
-  below it (`../domain/forge/temper-dir.md`, 4). The read `WaysBatch`
+  below it (`../../domain/forge/README.md`). The read `WaysBatch`
   gives it a client's batch laid over the home's last good tree, so
   that what a page accepts is what lands
-  (`../domain/forge/temper-dir.md`, 4.1); a chat's copy gives it its
+  (`../../domain/forge/README.md`); a chat's copy gives it its
   tree whole, composed as a batch is and laid on that last good tree,
   so that what a chat shows is what would land
-  (`../domain/copies/ways.md`, 3).
+  (`../../domain/copies/README.md`).
 
 ### 8.1 The deployment's charters
 
@@ -349,7 +347,7 @@ this judgement's, at its line. Missing, it is silent.
   a name (`jig/docs/design/domain/engine/settings.md`, 1, *Names*), its
   name and the room it leaves a project's words, by the one measure the
   engine's start and the settings' entrances judge a charter by
-  (`../domain/agent/room.md`, 4.6): whole, the most bytes and parts a
+  (`../../domain/agent/README.md`): whole, the most bytes and parts a
   project's charter run by its settings may hold so that the charter
   jig composes (`jig/docs/design/domain/engine/project-charters.md`, 5)
   passes jig's bounds, `core.run_bytes` and `tasks.charter_parts`, the
@@ -366,16 +364,15 @@ this judgement's, at its line. Missing, it is silent.
   settings revision. The forge keeps the last in memory, never in the
   store, and judges every tree against it.
 - **A settings change is judged against every project's `.temper/`:** at
-  the entrances that judge a charter's room (`../domain/agent/room.md`,
-  4.1), a change that would move the deployment's charters is judged
+  the entrances that judge a charter's room (`../../domain/agent/README.md`), a change that would move the deployment's charters is judged
   against each project's current repository revision
-  (`../domain/forge/temper-dir.md`, 3) that holds temper's method: its
+  (`../../domain/forge/README.md`) that holds temper's method: its
   files judged as section 8 judges a tree, against the deployment's
   charters now and against those the change would make, its listing the
   revision's files, each a regular file, with no `hooks/`, its home the
   project's. Where the revision judges with no fault now and would fault
   then, the change is refused as a charter left too little room is
-  (`../domain/agent/room.md`, 4.1), naming the first of its items that
+  (`../../domain/agent/README.md`), naming the first of its items that
   touches a charter, a model or the limits, its words ``project NAME's
   .temper/ at COMMIT would fail: PATH:LINE: WHY``, NAME the project's
   name, COMMIT the revision's at 12 hexadecimal digits and the fault the
@@ -384,28 +381,28 @@ this judgement's, at its line. Missing, it is silent.
   (`jig/docs/design/domain/engine/project-charters.md`, 6) refuses
   nothing a read admitted.
 - **What isn't judged again:** a proposal's acceptance, as for a
-  charter's room (`../domain/agent/room.md`, 4.1). A revision a landing
+  charter's room (`../../domain/agent/README.md`). A revision a landing
   moved between a proposal and its acceptance is judged at the next
   read and at the next check before landing, against the charters then,
   where a fault the base has is held for a person and repairs no change
-  (`../domain/forge/temper-dir.md`, 4); and an engine's start, whose
+  (`../../domain/forge/README.md`); and an engine's start, whose
   defaults may move, reads each home again (there, 2), and judges each
   last good revision again, the stock running where it faults
-  (`../domain/forge/temper-dir-stock.md`, 2).
+  (`../../domain/forge/README.md`).
 
 ### 8.2 Who can sign
 
 - **Not the judgement's:** an owner signs a change of `.temper/` in
-  temper, on any forge (`../domain/forge/temper-dir.md`, 5.1), so no
+  temper, on any forge (`../../domain/forge/README.md`), so no
   tree is judged by whether an owner has an account on its forge, and
   the root gives the forge no list of forges where none can sign.
 - **Who may sign** is a person holding the project's owner role, on the
   forge where the root knows their account
-  (`../domain/forge/adoption-person.md`, 3) or in temper at any time
-  (`../domain/forge/temper-dir.md`, 5.2). The owners' sign-off, the
+  (`../../domain/forge/adoption/README.md`) or in temper at any time
+  (`../../domain/forge/README.md`). The owners' sign-off, the
   home's `[landing] sign_off` as the guards in force give it
-  (`../domain/forge/guards.md`, 1), is in force wherever it is on, on
-  every forge (`../domain/forge/temper-dir.md`, 5).
+  (`../../domain/forge/README.md`), is in force wherever it is on, on
+  every forge (`../../domain/forge/README.md`).
 
 ## 10. Upgrades
 
@@ -437,19 +434,19 @@ this judgement's, at its line. Missing, it is silent.
   good revision of `.temper/` is the one before the key.
 - **`ways.toml`'s `default`** (3.1) is one name at format 1, in place of
   the `[default]` table keyed by start commands
-  (`../draft/ways-only.md`, 9): this build reads a table there as none,
+  (`../../domain/ways/README.md`): this build reads a table there as none,
   with no fault, so a file written before, the frozen fixtures of 7
   among them, keeps reading, its default then its first offered way
   that isn't a landing exit. A build before refuses a name there, as
   "a table of start commands", so a project landing `default = NAME`
   keeps its last good revision on that build, and the check before
-  landing (`../domain/forge/temper-dir.md`, 4) refuses it there. A project
+  landing (`../../domain/forge/README.md`) refuses it there. A project
   can order `offer` to give both builds the same default until its
   deployment runs a build that reads `default = NAME`.
 - **`questions` goes**: a change
   recipe's and `[defaults]`' (`way-file.md`, 4.1, and `ways-toml.md`, 1) and a grant's
   (`way-reader.md`, 1.2), since every change a task makes relays its
-  questions (`../domain/forge/change/questions.md`, 1). Until
+  questions (`../../domain/forge/change/README.md`). Until
   dev.fabrig.ai runs this build, `questions = "up"`, and `questions` in
   a grant's `May set:`, is read and ignored with a warning (8),
   `` `questions`: questions always go up; read and ignored``; any other

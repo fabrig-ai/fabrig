@@ -13,7 +13,7 @@ a value (jig's `protocol/client/README.md`, section 3), or from the engine's
 setup host, never from configuration (configuration/README.md, section 5); a
 git identity's value on the channel is channel.md's (`channel.md`, section 6); git's
 use of it is the git component's ([its map](git/README.md)); the forge's setup's own secrets are
-setup/README.md's (`setup/README.md`, section 5). What is open is listed in [`unbuilt.md`](unbuilt.md).
+setup/README.md's (`setup/README.md`). What is open is listed in [`unbuilt.md`](unbuilt.md).
 
 ## 1. In one page
 
@@ -67,7 +67,7 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in [`un
   (section 5).
 - **A forge removed takes its credentials with it:** its rows are
   erased at once, its access dropped and its git identity withdrawn
-  (2.1; forge/engine.md, 3).
+  (2.1; ../domain/forge/adoption/README.md).
 - **Workers keep nothing between runs.** A worker's configuration holds
   no credential but its own secret; every other comes with assignments.
 
@@ -77,15 +77,15 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in [`un
 |---|---|---|---|---|---|---|
 | an LLM account's source | jig | a signed-in record (refresh token, access token, expiry), a key, or a program's login | a sign-in or a key from the client; a program's login, `temper-box program-login` on each host (`credentials-llm-accounts.md`, section 1) | jig's secrets' store, lent by skein's accounts driver, the access tokens and keys in jig's accounts' table; a program's login, the program, in the source's configuration directory | the worker's agent processes, through grants | the driver refreshes a signed-in record; a key's holder replaces it from the client; the program renews its own login |
 | a git identity | temper | a token with its login, and an author: on Forgejo the `GitToken` record; on GitHub the accepted installations' tokens | the forge's records and tokens, and on Forgejo its record's bot (`credentials-git-identities.md`, section 1) | the identities' table on the engine, and on the worker from grants | the git component's invocations | a new generation at each change of value (`credentials-git-identities.md`, section 1) |
-| a forge's API token | temper | a Forgejo token, the `ApiToken` record | pasted from the client at a connect, or made by the setup host's reconcile when the forge is managed or owned (setup/reconcile.md) | jig's secrets' store; the forge component, in the forge's access | that forge's API requests | replaced from the client (`credentials.md`, section 5), or made again by reconcile when it does not answer as the bot |
+| a forge's API token | temper | a Forgejo token, the `ApiToken` record | pasted from the client at a connect, or made by the setup host's reconcile when the forge is managed or owned (setup/README.md) | jig's secrets' store; the forge component, in the forge's access | that forge's API requests | replaced from the client (`credentials.md`, section 5), or made again by reconcile when it does not answer as the bot |
 | a GitHub App's key | temper | an RSA private key, PKCS#1 DER, 2048 bits, the `AppKey` record beside `AppId` | the manifest's conversion; or pasted from the client as GitHub gives it, PEM, which the setup host decodes to DER | jig's secrets' store; the forge component, in the forge's access; the setup host, while a plan runs | signing the App's own requests, and minting its installations' tokens | replaced from the client with a key of the same App (section 5) |
 | an installation's token | temper | a GitHub token, expiring within the hour | minted by the forge component with the App's key, one per accepted installation (section 5); by the setup host, for a page of the picker | the forge component; the forge's git identity; the setup host, while a page is read; never kept | that installation's API requests; git's, through the identity; the picker's page | minted again `renew_before` ahead of its expiry; a picker's page's, dropped with the page |
 | a worker's secret | jig | a shared secret | the worker's secret file; the engine's digest file | the worker; the engine, its digest | the link's opening | an operator replaces both |
 | a sign-in's secret | jig | a bearer token | the printed link, then the sign-in | `jig-client` in `temper-box open`, which keeps it in its directory; the engine, its digest | each of the client's exchanges and its stream | the sign-in ends or expires |
-| a deployment's VAPID key | temper | a P-256 private key, PKCS#8 PEM | the operator, a data path `application.push.key` names (configuration/engine.md) | the engine, read at start | each push's token, signed by skein's `sign_es256`; its public half the clients' (`../domain/forge/being-told.md`, 3) | never: a new key leaves every device subscribed to the old one, each turned on again by its person |
-| a deployment's mail password | temper | a password, designed and not built (`../domain/forge/being-told.md`, 4) | the operator, a data path `application.mail.password` names | the engine, read at start | the SMTP server's sign-in | the operator replaces it and restarts |
-| a Forgejo forge's webhooks' secret | temper | a shared secret, the `WebhookSecret` record; a GitHub forge has none | pasted at a connected Forgejo's connect; or drawn by the setup host and set on the hooks of a managed or owned Forgejo served the listener (setup/reconcile.md, 3), by the plan that makes them | jig's secrets' store; the forge component's webhooks' listener, on loopback; the forge's hooks, which sign each delivery with it | checking each delivery's signature (forge/README.md, section 4) | replaced from the client with the forge's tokens; reconcile sets a managed or owned Forgejo's hooks' secret to the record's |
-| a site admin's token | temper | a Forgejo token, the `AdminToken` record | pasted from the client at a managed connect; an owned Forgejo's handover file, taken once and removed (setup/README.md, section 5) | jig's secrets' store; the setup host, only while a plan runs | reconcile, access at an adoption, and the picker's reads on a managed or owned Forgejo (a `Reachable` plan) | erased by Forget, after which the forge is connected |
+| a deployment's VAPID key | temper | a P-256 private key, PKCS#8 PEM | the operator, a data path `application.push.key` names (configuration/file.md) | the engine, read at start | each push's token, signed by skein's `sign_es256`; its public half the clients' (`../domain/forge/attention/README.md`) | never: a new key leaves every device subscribed to the old one, each turned on again by its person |
+| a deployment's mail password | temper | a password, designed and not built (`../domain/forge/attention/README.md`) | the operator, a data path `application.mail.password` names | the engine, read at start | the SMTP server's sign-in | the operator replaces it and restarts |
+| a Forgejo forge's webhooks' secret | temper | a shared secret, the `WebhookSecret` record; a GitHub forge has none | pasted at a connected Forgejo's connect; or drawn by the setup host and set on the hooks of a managed or owned Forgejo served the listener (setup/README.md), by the plan that makes them | jig's secrets' store; the forge component's webhooks' listener, on loopback; the forge's hooks, which sign each delivery with it | checking each delivery's signature (forge/README.md, section 4) | replaced from the client with the forge's tokens; reconcile sets a managed or owned Forgejo's hooks' secret to the record's |
+| a site admin's token | temper | a Forgejo token, the `AdminToken` record | pasted from the client at a managed connect; an owned Forgejo's handover file, taken once and removed (setup/README.md) | jig's secrets' store; the setup host, only while a plan runs | reconcile, access at an adoption, and the picker's reads on a managed or owned Forgejo (a `Reachable` plan) | erased by Forget, after which the forge is connected |
 
 - **Every forge credential the engine uses is in jig's secrets' store,**
   under temper's tag (`SecretOwner::Application`), beside jig's own:
@@ -100,7 +100,7 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in [`un
   log (forge/README.md, a GitHub App's delivery log).
 - **The forge's setup's own secrets** (the bot's and temper's admin's
   passwords, the person's first password on an owned Forgejo, the
-  runner's secret, Forgejo's own secrets) are setup/README.md's (`setup/README.md`, section 5):
+  runner's secret, Forgejo's own secrets) are setup/README.md's (`setup/README.md`):
   kept in the forge's directory or nowhere, never in jig's secrets'
   store.
 
@@ -120,7 +120,7 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in [`un
   temper's later records. temper's own numbers keep the top bit clear,
   below 2^63, where jig numbers carried values under temper's tag itself
   (section 2.2). `forge` is the forge's number (`u16`), given when the
-  forge's record is made and never given again (forge/engine.md, 1): adding
+  forge's record is made and never given again (../domain/forge/adoption/README.md): adding
   or removing forges never moves one forge's records to another, and a
   forge set up again is a new forge, with a new number and no rows.
 - **The items** (`item`, `u16`):
@@ -164,7 +164,7 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in [`un
   an item's meaning is a new item, under a new code.
   temper keeps the values opaque, hands them back unchanged on the setup
   host's read, and decodes only what builds an access. A value is at
-  most `records.value_bytes` (configuration/limits.md), checked
+  most `records.value_bytes` (configuration/limit-settings.md), checked
   against jig's secrets' store's bound at start.
 - **A PEM is never a record.** skein's setup plan decodes the
   conversion's key and a pasted key to DER before it writes; a pasted PEM
@@ -174,8 +174,7 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in [`un
 - **Replacement:** `Keep` under the same number replaces; the new value is
   durable before the forge component or a worker gets it.
 - **Read at start, whole:** one `Load`, paged, grouped by forge, builds
-  each kept forge's access before the forge component starts (forge/engine.md,
-  1).
+  each kept forge's access before the forge component starts (../domain/forge/adoption/README.md).
 - **Records that do not fit the forge's record** (an `Origin` naming
   another kind or `api` address, an `AppKey` under a Forgejo forge, an
   `ApiToken` under a GitHub forge): that forge is not connected, named on
@@ -186,7 +185,7 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in [`un
   the rows its paste and its run write and keeps the others, but its
   kept `User` row binds: its `Check` compares the user the new tokens
   answer as with it, and tokens of another user stop the run
-  `OtherUser`, the forge as it was (setup/README.md, section 4). A forge's
+  `OtherUser`, the forge as it was (setup/README.md). A forge's
   writer is its user (section 5), which skein's client never changes
   under a writer (skein's `forge/client-effects.md`, 1.1): another user's
   tokens are another forge, connected anew once this one is removed.
@@ -199,19 +198,19 @@ setup/README.md's (`setup/README.md`, section 5). What is open is listed in [`un
   rows, `AdminToken` through `Origin`, then `AppMade`, one after another, each durable
   before the next, an absent row among them, since a run may have had a
   write in flight; a removal a restart cut erases again at the next
-  start (forge/engine.md, 3). The setup host forgets the forge first, and
+  start (../domain/forge/adoption/README.md). The setup host forgets the forge first, and
   each erase follows any write its run had in flight.
 - **Rows of a forge with no record** are left as they are, and named
   once in the log at start ([`unbuilt.md`](unbuilt.md)).
 - **A mode is no row of this store.** It is the forge's record's, in
-  temper's main store (forge/engine.md, 1): owned, fake, managed or
+  temper's main store (../domain/forge/adoption/README.md): owned, fake, managed or
   connected, as the act that made the forge gave it. A GitHub App made
   from the manifest and one pasted end in the same rows.
 - **Never kept:** installations' tokens; a GitHub forge's git tokens; the
   manifest's states and pages; the conversion's PEM; the App's OAuth
   client and its secret; any generation number.
 - **The main store** keeps no credential. It keeps each forge's
-  record, its kind, mode, place and bot (forge/engine.md, 1), and its writer,
+  record, its kind, mode, place and bot (../domain/forge/adoption/README.md), and its writer,
   neither secret: the writer given at runtime (`credentials.md`, section 5), kept by
   skein's forge client as its own record (skein's `forge/client-effects.md`,
   1.1), `Stored::Writer` under `Key::Writer(forge)`, temper's small
@@ -320,7 +319,7 @@ a multi-item tokens bundle must also fit the aggregate carried-value bound
     a GitHub App's delivery log).
 
   Each request goes over TLS unless the forge's record names plaintext
-  to loopback (forge/engine.md, 1).
+  to loopback (../domain/forge/adoption/README.md).
 - **Never granted, never stored elsewhere:** an access's values are in no
   grant, root, record of the main store, fact or log, and are never sent
   to another forge or another host. An installation's token is never
@@ -333,7 +332,7 @@ a multi-item tokens bundle must also fit the aggregate carried-value bound
   Forgejo connected again, must answer as the forge's kept user, and on
   GitHub be a key of the same App (setup/README.md, the setup host's plans).
   A connected Forgejo's login is its record's bot's, kept by its
-  connector at each `Check` (forge/engine.md, 2). The forge component's first exchange with each forge
+  connector at each `Check` (../domain/forge/adoption/README.md). The forge component's first exchange with each forge
   checks its access answers as that user (skein's `forge/connection.md`,
   section 3): until it passes, the forge's calls wait in the component,
   and a check that goes unanswered is made again (skein's
@@ -354,7 +353,7 @@ a multi-item tokens bundle must also fit the aggregate carried-value bound
 - **The same user is the forge writer** in the domain (`Writer { forge,
   author: user }`), by which the forge connector tells temper's own
   writes from others': a key's provenance, and its own writes' echoes
-  (`../domain/forge/keeping-up.md`, 2; forge/README.md, section 3). It comes from the
+  (`../domain/forge/README.md`; forge/README.md, section 3). It comes from the
   forge's connect, never from configuration: on `Connected` the root is
   told the user (id and login), and the connector takes the writer.
   skein's forge client keeps it in the main store, not secret (`credentials.md`, section 2.1
@@ -372,7 +371,7 @@ a multi-item tokens bundle must also fit the aggregate carried-value bound
   tokens or key as its value (section 2.2); the setup host checks they
   answer as the forge's user, each new record is kept over the old, and
   the forge component is given the new access. On a managed or owned Forgejo, reconcile makes
-  the bot's tokens again when they do not answer as the bot (setup/reconcile.md
+  the bot's tokens again when they do not answer as the bot (setup/README.md
   ).
 
 ## 6. Workers' secrets and sign-ins
@@ -384,7 +383,7 @@ a multi-item tokens bundle must also fit the aggregate carried-value bound
 - **People's credentials are jig's** (jig's `protocol/client/sign-in.md`
   ): jig mints, verifies, expires and revokes them. Its printed
   link signs in the deployment's first owner: `temper-box serve` prints the
-  link at start, or `temper box` before it starts serve (`setup/box-supervision.md`, 1),
+  link at start, or `temper box` before it starts serve (`setup/box/README.md`),
   `temper-box open` signs in by it; its client holds the
   bearer token it is given and sends it with every exchange, and the
   terminal keeps it in its private directory, to sign in with it again

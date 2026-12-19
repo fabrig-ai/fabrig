@@ -2,7 +2,7 @@
 
 2026-11-06. Implementation and browser evidence for
 `temper/docs/design/protocol/openid-provider.md`, 9, and
-`temper/docs/design/client/forge/deployment.md`. This is not the separate security review.
+`temper/docs/design/client/forge/README.md`. This is not the separate security review.
 
 ## The real boundary
 

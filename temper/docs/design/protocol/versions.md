@@ -17,7 +17,7 @@ section 8 give them. temper's sit beside them:
 | `temper-worker-wire` | `temper-protocol-worker-wire` | temper's parts: the workspace items, the saved-work branch, the work, the preparation, a job's spec; a git identity's value | the worker's credential at the link's opening: another layout is refused as *wires* (channel.md, section 3; wires.md, section 4) |
 | `temper-host-tools` | `temper-engine-smith` | the host tools a charter offers: names, effects, inputs | its kept text, by the gate (wires.md, section 7) |
 | `STORE_VERSION` | `temper-protocol-store` | temper's families | at the store's opening: a store written by another refuses to open (store-versions.md, section 1) |
-| `CLIENT_VERSION` | `temper-client-protocol-wire` | the forge's client family's records | per owner, as jig's: the engine serves exactly its own, and `temper-box open`, from the same binary, speaks it (`../client/forge/records.md`); frozen, its layout compared at the hello (wires.md, section 9) |
+| `CLIENT_VERSION` | `temper-client-protocol-wire` | the forge's client family's records | per owner, as jig's: the engine serves exactly its own, and `temper-box open`, from the same binary, speaks it (`../client/forge/README.md`); frozen, its layout compared at the hello (wires.md, section 9) |
 | keys' markers | the forge connector | the keys temper writes into forge bodies | the key's version, its first byte; the marker has none of its own (forge/README.md, section 3) |
 | configuration | none | — | unknown members refuse the start (configuration/README.md, section 2) |
 
@@ -78,10 +78,9 @@ section 8 give them. temper's sit beside them:
     `state`, versioned JSON, is read in its supported versions
     and written in the current at its next write; the
     preparation writes it before the engine starts, so it follows the
-    forge's own upgrade, whose going back is its dump (setup/owned.md, 3).
+    forge's own upgrade, whose going back is its dump (setup/README.md).
     The worker's secret and digest (hex digits and a newline), the
-    scripted model's key, the forge's sign-in client secret (setup/owned-sign-in.md,
-    1), the box's group files and started markers (setup/box.md, 1) and the admin token's
+    scripted model's key, the forge's sign-in client secret (setup/README.md), the box's group files and started markers (setup/box/README.md) and the admin token's
     handover are fixed forms, never versioned: a change is a new file
     name, read beside the old one for as long as a release may find it.
     The engine writes no small file before its start's wires are durable

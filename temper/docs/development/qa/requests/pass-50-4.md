@@ -34,9 +34,9 @@ web reload "/projects/1/goals?state=live"
 web reload "/projects/1/work"
 ```
 
-Expected: Once task 3 has ended (ctl: Ended, Completed; its page 'landed', 'Landed at 11:49'), Goals lists it under Ended with 'landed CLOCK', its intro '1 goal, 0 under way.' style counts, and Work's All draws it with the Goals · 1 chip, since a filter draws while the goals' reads list a goal, live or ended (pages/work.md, 1, Its filters; Goals, Its intro and Its filters)
+Expected: Once task 3 has ended (ctl: Ended, Completed; its page 'landed', 'Landed at 11:49'), Goals lists it under Ended with 'landed CLOCK', its intro '1 goal, 0 under way.' style counts, and Work's All draws it with the Goals · 1 chip, since a filter draws while the goals' reads list a goal, live or ended (../../../design/client/pages/README.md, Its filters; Goals, Its intro and Its filters)
 
-Note from temper/draft/qa (12-01): Work's Goals chip stays hidden while the project's Goals setting is Hidden, as designed (temper/docs/design/client/pages/work.md, 1; the answer to goal 26686's question 255003), so that part of this expectation is withdrawn. What is left to fix is Goals listing the landed goal as 'needs you' and under way: pass 50 still saw it at 10d9aa0818, which holds goal 26686's repair (13ec0de2fb), so that repair didn't reach this case.
+Note from temper/draft/qa (12-01): Work's Goals chip stays hidden while the project's Goals setting is Hidden, as designed (temper/docs/design/client/pages/README.md; the answer to goal 26686's question 255003), so that part of this expectation is withdrawn. What is left to fix is Goals listing the landed goal as 'needs you' and under way: pass 50 still saw it at 10d9aa0818, which holds goal 26686's repair (13ec0de2fb), so that repair didn't reach this case.
 
 Seen: Goals (All) reads '1 goal, 1 under way.' and its one row is 'away-mode · needs you', linking to the goal whose page says landed; Goals' Ended filter and Under way filter both show 'None.'. Work's All draws only 'One draft.' and Drafts · 1, with no Goals chip and no goal; Home draws no goal either. Reloads keep it so. In pass 50's earlier walk of finding 14, Goals listed 'away-mode · landed 04:26'.
 

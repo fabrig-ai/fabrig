@@ -221,11 +221,11 @@ them.
   | `Left` | `Left` | up |
   | `Saved` | `Saved` | up |
   | `Preparation` | `Preparation` | up |
-  | `Guides` | `Guides` (`../domain/agent/project-charters.md`, 6) | up |
+  | `Guides` | `Guides` (`../domain/agent/README.md`) | up |
   | `JobSpec` | `JobSpec` | down |
   | `JobResult` | none: the job's result bytes, carried without conversion (8) | up |
   | `Grant` | `Identity` | down |
-  | `Ask` | `Ask` (`../domain/forge/reds.md`, 5.4) | up |
+  | `Ask` | `Ask` (`../domain/forge/README.md`) | up |
   | `Answer` | `Answer` | down |
 
   The declaration each part holds is the one temper's own encoder and
@@ -309,7 +309,7 @@ them.
 - **A job kind's request and result are not converted between layouts.**
   The spec is `temper-worker-wire`'s `JobSpec`, converted as its other
   parts are (6). For a project's command the worker carries the
-  request and result as file bytes (`../domain/worker/jobs.md`), but
+  request and result as file bytes (`../domain/worker/README.md`), but
   reads the close request's `version` and goal for its commit title.
   For temper's own prepare, the worker reads the request and writes
   the result itself. The request forms name their `version`; the
@@ -325,7 +325,7 @@ them.
   goes to each worker at that worker's layout, as any spec does (6);
   a worker never meets a spec at a layout other than its own, and one
   that does not decode is malformed, refused naming `job spec`
-  (`../domain/worker/jobs.md`, 3), a permanent failure. Because the
+  (`../domain/worker/README.md`), a permanent failure. Because the
   store holds every layout of the spec it has held, `JobSpec` changes
   by derived edits alone (jig's `protocol/store/job-specs.md`, 5). A
   spec written before the store named its layout is read at the layout
@@ -335,7 +335,7 @@ them.
   delivery) is fixed by its number: a change of it is a new kind
   number, which a worker declares in its hello only once it runs it, so
   the engine places that job on no worker of an older build
-  (`../domain/worker/jobs.md`).
+  (`../domain/worker/README.md`).
 - **A kind's bounds are judged as its number is:** a job goes only to a
   worker whose hello declares its kind with a spec, a result and a
   deadline at least the engine's declaration of it, and waits, saying
@@ -351,7 +351,7 @@ them.
   (jig's `protocol/channel/layouts.md`, 5.1), and `upgrade --check`
   names the worker (10.2); or it moves the kind's number. A step of the
   worker's own whose absence the job's command meets needs neither: main's
-  counts (`../domain/worker/checkouts-prepare.md`, 5), without which the
+  counts (`../domain/worker/checkout/README.md`), without which the
   checked close breaks at once, judging nothing, and is tried again in its
   job's class, is one.
 - **A close asks for its typed refusal in its spec:** `JobSpec`'s
@@ -372,12 +372,12 @@ them.
   placed while carrying more failure names on newer workers. The layout
   changes but the wire version does not.
 - **`Items`' `rerun`,** a project's bound
-  on the checks' reruns (`../domain/forge/reds.md`, 5.2), goes the same
+  on the checks' reruns (`../domain/forge/README.md`), goes the same
   way as the refusal ask: set only for a project that states its `flakes`,
   kept by no worker whose layout lacks it, and none from an earlier engine, which
   leaves the worker's own figure. A new kind was turned down: every
   project's policy grants the job kinds its goals may make (the close
-  job, job 4, `configuration/stock.md`), so a kind 5 would be refused
+  job, job 4, `configuration/README.md`), so a kind 5 would be refused
   until each deployment's settings granted it.
 - **A close asks for its outdated finding in its spec too:** `JobSpec`'s
   `outdated`, a `bool` defaulting to `false` and marked `droppable`
@@ -409,7 +409,7 @@ them.
   greatest, 86,400 seconds, in the engine's declaration and the
   worker's alike. Each merge or close job's deadline is its project's
   ceiling (`hooks.md`, 2.3); each prepare job's is the longer of 10
-  minutes and that ceiling (`../domain/worker/jobs.md`, 2). These are
+  minutes and that ceiling (`../domain/worker/README.md`). These are
   grown declarations, so an engine of this build places none of the
   three kinds on a worker of an earlier build (above).
 
@@ -454,7 +454,7 @@ them.
   write its marker in session storage and has not already marked a
   reload. If storage is unavailable, the marker cannot be written, or
   the page is still out of date after reloading, it shows the column
-  (`../client/view.md`, section 1) without reloading. The TUI says to
+  (`../client/README.md`) without reloading. The TUI says to
   run the temper the engine runs; `temper-client` reports `client is
   out of date` for the link and `version not served` for a family's
   refusal. A kept request of another layout is dropped with a notice
@@ -554,7 +554,7 @@ verdict does not change its exit code.
       function placement judges by (jig's `domain/engine/fleet.md`, 2).
       Each kind it falls short of: `worker NAME must restart: job kind K
       (VERB): WHAT, this binary's REQUIRED`, VERB the kind's
-      (`../domain/worker/jobs.md`: `prepare`, `key`, `merge`, `close`),
+      (`../domain/worker/README.md`: `prepare`, `key`, `merge`, `close`),
       WHAT `it runs none` (with no `, this binary's` part), `its spec
       takes N bytes`, `its result takes N bytes` or `its deadline is N
       s`, REQUIRED the same unit: `worker s1 must restart: job kind 4

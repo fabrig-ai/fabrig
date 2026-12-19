@@ -22,7 +22,7 @@ grant are `way-reader.md`. How a way is resolved and run is
   branch, how it lands (4). An agent's executor may choose its models by
   the catalogue's names (3.1), judged by their form alone. An agent's
   or a person's may name the word its tasks show while they run,
-  `doing` (`../domain/ways/doing.md`).
+  `doing` (`../../domain/ways/README.md`).
 - **`ways.toml`'s defaults** (`ways-toml.md`, 1): `[defaults]`, what
   every way takes where it says none, and `[tasks]`, the gate recipes
   the defaults name; and **`[chat]`** (`ways-toml.md`, 1.1), the chat's
@@ -54,7 +54,7 @@ TOML read by `skein-toml` (`skein/docs/design/data/toml.md`), within
 | `takes` | what its start reads at any door (4.4): an array of `diff`, `branch`, `words` and `documents`, none twice | none: no chat offers it |
 
 - **The way's name** is its file's stem; its tasks' names are its own
-  (`../draft/ways.md`, section 9), and name nothing outside it. `chat`
+  (`../../domain/ways/README.md`), and name nothing outside it. `chat`
   names no way, since it is the chat's record's (`ways-toml.md`, 1.1;
   `../domain/copies/README.md`, 6): ``.temper/ways/chat.toml: `chat`
   names the chat's recipe, `[chat]` in ways.toml; give this way another
@@ -67,7 +67,7 @@ TOML read by `skein-toml` (`skein/docs/design/data/toml.md`), within
   nothing, and 160 bytes fill two at that pane's measure, 560 px of 14
   px IBM Plex Sans at line height 1.55 (draft-11's request, 2026-12-01);
   a narrower pane cuts it at two with an ellipsis
-  (`../client/web/look-settings.md`, 1). It describes the way, for a
+  (`../../client/web/README.md`). It describes the way, for a
   person and a chat alike: what a chat must do for an exit its brief
   says from the way itself (`../domain/copies/README.md`, 4).
   An empty line, or one holding a control character, is a fault
@@ -95,15 +95,15 @@ hold:
 | `conversation` | an agent | a boolean | `false` |
 | `delegates` | an agent | a table: each key a recipe of the way, its value `{ at_most = N }` or `{}`, N a whole number to 4,294,967,295 | none |
 | `wakes` | an agent | an array of `results`, `questions`, `news`, `words` and `timers`, none twice | the charter's wake policy |
-| `budget` | every recipe | an amount in the deployment's unit, as a start's `--budget` takes it (`../client/ctl/areas-goals.md`) | the layers' (`../domain/ways/values.md`, 1) |
+| `budget` | every recipe | an amount in the deployment's unit, as a start's `--budget` takes it (`../../client/ctl/README.md`) | the layers' (`../../domain/ways/README.md`) |
 | `deadline` | every recipe | whole seconds from its start, 60 to 31,536,000 | the layers' |
 | `priority` | a tracked agent or person, a gathering (3.2); a change, its own place in its queue (4.1) | a whole number, 0 to 4,294,967,295 | the layers' |
 | `tracked` | an agent, a person | a boolean | derived (3.2) |
 | `lens` | a gate (agent, `contract = "verdict"`) | UTF-8, 1 to 120 bytes, no control character | none |
-| `max_verdicts` | a named blocking review (`../domain/forge/change/review-rounds.md`, 1) | positive `u32` | uncapped |
+| `max_verdicts` | a named blocking review (`../../domain/forge/change/README.md`) | positive `u32` | uncapped |
 | `advisory` | a gate | a boolean: `true`, its verdict only advises | `false`, blocking |
-| `freshness` | a gate | `"exact"` or `"clean"`, the heads its verdict counts at, as a landing rule's gate's (`../domain/forge/change/gates.md`, 1) | `"clean"` |
-| `doing` | an agent, a person | the word its tasks show while they run: UTF-8, 1 to 14 bytes, no control character and no capital `A` to `Z` (`../domain/ways/doing.md`, 2) | none: the row says temper's generic word |
+| `freshness` | a gate | `"exact"` or `"clean"`, the heads its verdict counts at, as a landing rule's gate's (`../../domain/forge/change/README.md`) | `"clean"` |
+| `doing` | an agent, a person | the word its tasks show while they run: UTF-8, 1 to 14 bytes, no control character and no capital `A` to `Z` (`../../domain/ways/README.md`) | none: the row says temper's generic word |
 | `lands`, `into`, `landing`, `gates`, `share`, `catch_up` | an agent or a gathering holding a branch | 4.2 | 4.2 |
 | `gathers` | a gathering | a recipe of the way | a fault |
 | `into`, `producer`, `gates`, `landing`, `share` | a change | 4.1 | 4.1 |
@@ -118,11 +118,11 @@ gathers; `build` is an agent``.
 |---|---|---|
 | `agent` | a charter's name; or a table `{ instructions = [FILE, ...], parts = [{ on = [REASON, ...], file = FILE }, ...] }` composing one charter in place | a fault |
 | `settings` | the name of the deployment's charter whose settings it runs by | the named charter's own `settings`; for a composed one, its first file's |
-| `model` | a model by its name in the deployment's catalogue: UTF-8, 1 to 128 bytes, no control character | the settings charter's order at each run, through usable accounts (`../domain/ways/values.md`, 1); with `effort` or `speed` given, the charter's first model of that phase's order |
+| `model` | a model by its name in the deployment's catalogue: UTF-8, 1 to 128 bytes, no control character | the settings charter's order at each run, through usable accounts (`../../domain/ways/README.md`); with `effort` or `speed` given, the charter's first model of that phase's order |
 | `effort` | one of that model's efforts by its name: UTF-8, 1 to 32 bytes, no control character | the charter's effort for the model, else the model's default |
 | `speed` | one of that model's speeds by its name, or `standard`: UTF-8, 1 to 32 bytes, no colon and no control character | the charter's speed for the model, else the model's default, else standard |
 | `sub_agents` | an array of at most 8 tables `{ model, effort, speed }`, each member as above and `model` required, no model twice: the models its runs' sub-agents may use; `[]` names none | the settings charter's, at each run |
-| `later` | a table of `model`, `effort`, `speed` and `sub_agents`, each as above, for every run after its first activation's (jig's `domain/tasks/models.md`, 1) | each member the recipe's first where it names it, else the settings charter's later phase's (`../domain/ways/values.md`, 1) |
+| `later` | a table of `model`, `effort`, `speed` and `sub_agents`, each as above, for every run after its first activation's (jig's `domain/tasks/models.md`, 1) | each member the recipe's first where it names it, else the settings charter's later phase's (`../../domain/ways/README.md`) |
 
 - **A charter's name** is a project's charter file `.temper/charters/NAME.md`
   in a project's way, or the deployment's charter of that name in a
@@ -133,7 +133,7 @@ gathers; `build` is an agent``.
   jig names them (`jig/docs/design/domain/tasks/messages.md`, 6). Each
   FILE is a project's charter file, by its name. The charter it makes is
   `../domain/ways/README.md`, 5's.
-- **Models by the catalogue's names** (`../draft/ways-recipes.md`, 2):
+- **Models by the catalogue's names** (`../../domain/ways/README.md`):
   `effort` and `speed` are the main model's, the recipe's `model` or
   else its settings charter's first of that phase's order, which they
   then name as the main; in `later`, `later`'s own. A sub-agent's are
@@ -148,7 +148,7 @@ gathers; `build` is an agent``.
   speed the model doesn't declare are no fault. Each is dropped where a
   task is made, and left to the charter: a list whose every model is
   dropped is left, not empty. `way list` says so
-  (`../domain/ways/values.md`, 1).
+  (`../../domain/ways/README.md`).
   The judgement runs on the deployment that reads the home, while a
   repository's ways run on any deployment that adopts it: a model one
   deployment lacks would refuse a file another runs whole.
@@ -156,21 +156,21 @@ gathers; `build` is an agent``.
 ### 3.2 Derived, and agreeing with itself
 
 - **Derived:** an agent holding a branch is tracked and ended by its
-  closer (`../domain/forge/branches-closer.md`, 1); the chat, `[chat]`'s
+  closer (`../../domain/forge/README.md`); the chat, `[chat]`'s
   agent holding a copy, is in a conversation, listed and untracked,
   with no closer, and its runs are Finite in conversation
   (`../domain/copies/README.md`, 3); any other agent in a
   conversation is listed and ended by its requester; any other agent or
   person is ended by its result; a gathering is tracked, as template 8
-  is (`../domain/milestones.md`, 2), and ended by its requester, one
+  is (`../../domain/README.md`), and ended by its requester, one
   holding a branch by the goal closer too, made once its requester has
   concluded it and nothing of it lives
   (`jig/docs/design/domain/tasks/gatherings.md`, 3;
-  `../domain/milestones.md`, 12); a change is not tracked. `tracked` left out is `true` for an agent
+  `../../domain/README.md`); a change is not tracked. `tracked` left out is `true` for an agent
   holding a branch and `false` for any other agent or person; `tracked
   = false` on one holding a branch, and `tracked = true` on one holding a
   copy, are faults.
-- **Refused as contradicting** (`../draft/ways-recipes.md`, 2): `lands`
+- **Refused as contradicting** (`../../domain/ways/README.md`): `lands`
   or `catch_up` without `holds = ["branch"]`; a conversation holding a
   branch; `into = "parent"` on a gathering's branch, since a gathering
   is a party's root with no parent; a gathering holding a branch whose
@@ -196,9 +196,9 @@ gathers; `build` is an agent``.
   `into = "parent"` that a recipe holding no branch starts or gathers,
   or that is the way's `start`; `later` on a recipe a change
   names as its producer or among its gates, whose agents take one choice
-  at every run (`../domain/agent/tools-change.md`, 1); `priority` on an agent or a
+  at every run (`../../domain/agent/README.md`); `priority` on an agent or a
   person that isn't tracked, as written or derived, since only tracked
-  work has a priority (`../domain/ways/values.md`, 1):
+  work has a priority (`../../domain/ways/README.md`):
   ``.temper/ways/fast.toml:12: `priority`: only tracked work has a
   priority; `review` isn't tracked``.
 - **Every value of `takes` is read** (4.4), each by its placement rule;
@@ -206,12 +206,11 @@ gathers; `build` is an agent``.
 
 ### 3.3 The guardrails
 
-`../draft/ways-recipes.md`, 1, as the reader checks them:
+`../../domain/ways/README.md`, as the reader checks them:
 
 - **At most 8 recipes,** and **a tree at most 4 deep:** from `start`, the
   first level, along `delegates` and `gathers` alone; a change's
-  producer and gates are its procedure's, no level (`../draft/ways-recipes.md`,
-  2). A cycle is deeper than 4. The reader refuses a file with an
+  producer and gates are its procedure's, no level (`../../domain/ways/README.md`). A cycle is deeper than 4. The reader refuses a file with an
   overfull recipe, gate-recipe, path-set or rule table
   (`ways-toml.md`, 1), naming the table and its bound.
 - **Executors, contracts, holdings and procedures are temper's:** the
@@ -235,13 +234,13 @@ gathers; `build` is an agent``.
 | `producer` | an agent recipe with `contract = "change"`; or `"handed"`, code handed in at the start of a way that takes `diff` (4.4) | a fault |
 | `gates` | an array of agent recipes with `contract = "verdict"`, none twice; `[]` none | the defaults' for its `into` (`ways-toml.md`, 1) |
 | `landing` | 4.3 | the defaults' for its `into` |
-| `priority` | its own place in its queue, as 3's (`../domain/forge/queues.md`) | the layers' (`../domain/ways/values.md`, 1), else its goal's, as a change of no way |
+| `priority` | its own place in its queue, as 3's (`../../domain/forge/README.md`) | the layers' (`../../domain/ways/README.md`), else its goal's, as a change of no way |
 | `share` | 4.5 | none: it packs as today |
 
 ### 4.2 A branch
 
 An agent or a gathering with `holds = ["branch"]` lands its branch
-whole by temper's closer (`../domain/forge/branches-closer.md`):
+whole by temper's closer (`../../domain/forge/README.md`):
 
 | Member | Its value | Absent |
 |---|---|---|
@@ -249,15 +248,15 @@ whole by temper's closer (`../domain/forge/branches-closer.md`):
 | `into` | `"parent"` or `"base"`, as a change's; a gathering's `"base"` alone | `"base"` |
 | `gates`, `landing` | as a change's, for the branch's landing | the defaults' for its `into` |
 | `share` | 4.5, for the branch's landing | none |
-| `catch_up` | `"when-needed"`, a catch-up only where one is asked for, by its holder's call or its closer's; or `"after-each-landing"`, one temper makes after each landing into the branch's base (`../domain/forge/updates.md`, 1) | `"when-needed"` |
+| `catch_up` | `"when-needed"`, a catch-up only where one is asked for, by its holder's call or its closer's; or `"after-each-landing"`, one temper makes after each landing into the branch's base (`../../domain/forge/README.md`) | `"when-needed"` |
 
 - **A branch's base** is where it lands: the repository's landing
   branch for `into = "base"`, the branch its parent holds for
   `"parent"`. It is made at its base's tip, and its catch-ups take its
-  base's (`../domain/forge/branches.md`, 1).
+  base's (`../../domain/forge/README.md`).
 - **A gathering's branch** is its goals' landing branch: each task it
   gathers lands into it, and its closer lands it whole once it is
-  concluded and nothing of it lives (`../domain/milestones.md`, 12).
+  concluded and nothing of it lives (`../../domain/README.md`).
 - **A branch's `priority`** is its holder's own, a tracked agent's or a
   gathering's (3), which its landing follows as a goal's change does: a
   branch's landing has no priority of its own.
@@ -273,25 +272,24 @@ of at most 4 tables `{ role, people, freshness }`:
   No role twice.
 - `people`: 1 to 16. `freshness`: `"exact"` or `"clean"`, left out
   `"clean"`, as a landing rule's approval's.
-- A member left out takes the layer below (`../domain/ways/values.md`,
-  1); a `landing` table written whole still leaves the members it omits
+- A member left out takes the layer below (`../../domain/ways/README.md`); a `landing` table written whole still leaves the members it omits
   to the layer below.
 
 ### 4.4 What a way takes
 
 `takes` (2) says what a way's start reads from any door
-(`../draft/ways-only.md`, 4.5). The chat's exits are the offered ways
+(`../../domain/ways/README.md`). The chat's exits are the offered ways
 with nonempty `takes`, in `offer` order (`temper-dir.md`, 3.1).
 
 | Value | What the way's work gets |
 |---|---|
 | `diff` | the code handed in lands under the change recipe: an offer's commit, a pushed branch's head or the files Save writes |
 | `documents` | the chat's documents at the offer's commit of them: an agent's or each gathered goal's own documents start there; a change's agents read them, read-only (`../domain/documents/README.md`, 2 and 5) |
-| `branch` | its work's branch starts at the commit handed in (`../domain/copies/offers.md`, 3.2) |
+| `branch` | its work's branch starts at the commit handed in (`../../domain/copies/README.md`) |
 | `words` | the offer's title and body, as its request; a way without `words` gets the title alone |
 
 - **Each door hands in what it holds.** Accept hands in the named offer
-  (`../domain/copies/offers.md`, 3); `work start --from` hands in a
+  (`../../domain/copies/README.md`); `work start --from` hands in a
   repository branch as `diff` if taken, otherwise as `branch`. It gives
   no documents. Save hands in the files its batch writes as `diff`. A
   run gives words alone. Outside an accept, words are the request's,
@@ -319,7 +317,7 @@ with nonempty `takes`, in `offer` order (`temper-dir.md`, 3.1).
   whose way doesn't take `diff` is refused (3.2).
 - **Only a start an accept makes:** an accept starts a goal from an
   agent, a change, or a milestone from a gathering
-  (`../domain/copies/offers.md`, 3.2 and 3.3), never a person, so a way
+  (`../../domain/copies/README.md`), never a person, so a way
   whose start is a person takes nothing, one fault at `takes`' line in
   place of its values' own: ``.temper/ways/ask.toml:4: `takes`: an
   accept can't start a person, so no chat offers this way; `ask` is a
@@ -332,7 +330,7 @@ with nonempty `takes`, in `offer` order (`temper-dir.md`, 3.1).
   start. The first landing exit in `offer` order is the project's: Save
   and `work start --from` naming no way take it, and a delegate exit
   taking `diff` lands an offer's commit or `--from`'s head through it
-  (`../domain/copies/offers.md`, 3.4). A words-only start in a delegate
+  (`../../domain/copies/README.md`). A words-only start in a delegate
   exit starts the work without a landing first. No-code defaults and a
   standing role's brief for `start` skip only landing exits. Neither
   delivery nor accept guesses a name.
@@ -340,14 +338,14 @@ with nonempty `takes`, in `offer` order (`temper-dir.md`, 3.1).
 ### 4.5 `share`
 
 How a change, or a branch's landing, shares a landing in a project that
-lands by turn (`../domain/landing-share.md`). A table, each member left
+lands by turn (`../../domain/landing/README.md`). A table, each member left
 out leaving the layer below:
 
 | Member | Its value | Absent |
 |---|---|---|
 | `alone` | a boolean: `true`, a landing of its own | `false` |
 | `with` | 1 to 16 ways' names (`temper-dir.md`, 4), none twice: the ways whose changes may share its landing, its own only where named | every change, of any way or of none |
-| `at_most` | a whole number, 1 to 65,535, as `batch` (`configuration/engine.md`): the most changes its landing holds | the project's `batch` |
+| `at_most` | a whole number, 1 to 65,535, as `batch` (`../configuration/file.md`): the most changes its landing holds | the project's `batch` |
 | `combine` | `"merge"` or `"squash"`: how its own prefix is made | the train's `combine` |
 
 - **Refused as contradicting:** `alone = true` beside `with` or
@@ -357,19 +355,19 @@ out leaving the layer below:
   (9).
 - **The floor bounds it:** `batch`, `landing_members` and `by` hold
   whatever a share says; it only narrows a landing
-  (`../domain/landing-share.md`, 2). Into a branch a task holds, a
+  (`../../domain/landing/README.md`). Into a branch a task holds, a
   landing takes one unit, so only `combine` applies there.
 
 ## 5. `[reaches]`
 
 What reaches the work's requester, written out
-(`../domain/forge/attention.md`, 6):
+(`../../domain/forge/attention/README.md`):
 
 - **Its kinds:** `wording`, `retry`, `implementation`, `tests`,
   `dependency`, `departure` and `findings`, each `"decide"`, `"ask"` or
   `"must-ask"`. Wherever a file writes a class (here and `ways-toml.md`,
   1), the reader takes `"ask-away"`, the class's former word, as
-  `"must-ask"`, silently (`../draft/autonomy-dial.md`, 3.2); the format
+  `"must-ask"`, silently (`../../domain/forge/attention/README.md`); the format
   stays 1.
 - **`[[reaches.narrow]]`:** each `{ kind, words, class }`, words UTF-8 of
   1 to 120 bytes, no control character, as a classes table's worded
@@ -392,10 +390,10 @@ Moved to [`way-reader.md`](way-reader.md), section 1.
 
 - **Files in temper's build,** `land.toml`, `change.toml`, `goal.toml`
   and `milestone.toml`, offered in that order, each named for what it
-  makes (`../draft/ways-only.md`, 3.2), with a `headline` and a `line`,
+  makes (`../../domain/ways/README.md`), with a `headline` and a `line`,
   and the stock's `[chat]`. The three but `land` write out `[reaches]`:
   `wording`, `retry` and `tests` at `"decide"`, the rest at `"ask"`, and
-  the stock table's narrow items (`../domain/forge/attention.md`, 6):
+  the stock table's narrow items (`../../domain/forge/attention/README.md`):
   `findings` at `"decide"`, "routine repairs after landing", then
   `implementation`, "a product choice: what a person sees, reads or can
   do", and `departure`, "a departure that changes what a person sees,
@@ -410,15 +408,15 @@ Moved to [`way-reader.md`](way-reader.md), section 1.
   `into = "parent"`. Each `build` declares `doing = "implementing"`,
   and `change`'s `review` and the stock defaults' `review`
   (`ways-toml.md`, 1) declare `doing = "in review"`
-  (`../domain/ways/doing.md`, 5).
-- **`land`,** the stock way taking `diff`, is `../draft/one-door.md`, 7's
+  (`../../domain/ways/README.md`).
+- **`land`,** the stock way taking `diff`, is `../../domain/copies/README.md`'s
   file whole: `headline = "Land"`, `line =
   "The change you made together, checked by CI, lands in main."`,
   `start = "land"` and `takes = ["diff"]`; its one recipe, `land`, a
   change `into = "base"`, `producer = "handed"`, `gates = []` and
   `landing = { ci = true, up_to_date = true }`; its `[reaches]` present
   and empty, so that every decision asks, whatever the dial. `change`
-  takes `["words", "documents"]` (`../draft/one-door.md`, 4.2), and
+  takes `["words", "documents"]` (`../../domain/copies/README.md`), and
   `goal` and `milestone` take `["diff", "words", "documents"]`, so all
   three are a chat's delegate exits, offered in that order after `land`,
   and started directly too; the stock's default is `change`
@@ -427,19 +425,17 @@ Moved to [`way-reader.md`](way-reader.md), section 1.
   of either made past the copy's base lands its commit through `land`
   first, then starts the work on the base's tip, the commit on it; one
   made at the copy's base, a chat with no code, lands nothing and starts
-  the work at once, as before (`../domain/copies/offers.md`, 3.4). So a
-  chat whose draft is a file of the project's (`../draft/one-door.md`,
-  3.3) lands it and starts the work it leads to in one accept, as
-  `../draft/land-first.md` made a project's own ways do. Started
+  the work at once, as before (`../../domain/copies/README.md`). So a
+  chat whose draft is a file of the project's (`../../domain/copies/README.md`) lands it and starts the work it leads to in one accept, as
+  `../../domain/copies/README.md` made a project's own ways do. Started
   directly, `goal` with `--from` lands the branch's head first, and
-  `milestone` with it is refused (`../domain/forge/change/opened.md`,
-  3).
+  `milestone` with it is refused (`../../domain/forge/change/README.md`).
 - **The stock `[chat]`:** `executor = { agent = "chat" }`, `contract =
   "report"`, `holds = ["copy"]` and `conversation = true`, with no model.
 - **Their charters are the deployment's,** by name (3.1): `implementer`,
-  `reviewer`, `goal` and `chat` (`configuration/stock.md`, 2).
+  `reviewer`, `goal` and `chat` (`../configuration/README.md`).
 - **Judged in the build's tests,** against the stock's charters, with no
-  fault; `way copy` writes them (`../client/ctl/ways.md`).
+  fault; `way copy` writes them (`../../client/ctl/README.md`).
 - **The gallery's first entries** (`way-gallery.md`, 2), one text each.
 
 ## 9. What the judgement adds
@@ -460,7 +456,7 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   charter a recipe names, and each composed file, a charter file of the
   tree, ``.temper/ways/milestone.toml:22: `careful-implementer` has no
   file: .temper/charters/careful-implementer.md``, since a project's way
-  never runs the stock's words (`../draft/ways-charters.md`, 1); and
+  never runs the stock's words (`../../domain/ways/README.md`); and
   each `settings` a charter the deployment offers, as a charter file's
   is (`temper-dir.md`, 8); then each way a `share`'s `with` names, a
   way's file of the tree, as in a project's own Night batch way:
@@ -469,10 +465,10 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   (3.1).
 - **Each nested path,** past the judgement, by every caller alike
   (`temper-dir.md`, 8), a batch drawn before it's written among them
-  (`../domain/forge/temper-dir.md`, 4.1): for each recipe of a way's file whose branch
+  (`../../domain/forge/README.md`): for each recipe of a way's file whose branch
   lands into its parent's, the path of work through it, derived over
   the project's floor as held then and the tree's own defaults
-  (`../domain/forge/change/branch-path.md`, 2.1), within 32 stops:
+  (`../../domain/forge/change/README.md`), within 32 stops:
   ``.temper/ways/milestone.toml: `goal`'s path into its parent's branch
   takes 33 stops; a nested path holds at most 32``. A way with no such
   recipe is judged as before.
@@ -488,7 +484,7 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   is format 1's, read first by that build; a build before refuses it by
   name (3.2; `ways-toml.md`, 1), so a project landing it keeps its last
   good revision.
-- **3.1's models,** from W6's build (`../draft/ways.execution.md`): a
+- **3.1's models,** from W6's build (`../../domain/ways/README.md`): a
   record written before holds no models text, and reads as choosing none.
 - **`sub_agents = []` apart from left out,** from the build that tells
   them apart (3.1): a recipe's models text written before left an empty
@@ -510,9 +506,9 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   a project's revision holding one stays its last good revision.
 - **`[defaults] combine`.** No stored value moves: the
   train's combine is read from the revision's bytes, and a prepare
-  request keeps its form (`../domain/landing-share.md`, 7).
+  request keeps its form (`../../domain/landing/README.md`).
 - **The chat's members** (`[chat]`, `takes`) are format 1's too, changed
-  in place (`../draft/one-door.md`, 7), read first by the build that
+  in place (`../../domain/copies/README.md`), read first by the build that
   reads them; a build before it refuses both as unknown keys, so a
   project landing one keeps its last good revision there. `producer =
   "handed"` and a change text's `handed` read as before.
@@ -524,20 +520,20 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   to resolve the way it touches until the project lands a fix, which is
   judged as any revision is.
 - **Records:** old work keeps its recipes. No offer without a way is
-  stored when the new build is deployed (`../draft/ways-only.md`, 9);
+  stored when the new build is deployed (`../../domain/ways/README.md`);
   a Pair record never supplies a way missing from a delivery or offer
-  (`../domain/copies/offers.md`, 8).
+  (`../../domain/copies/README.md`).
 - **`takes`' `words`, `documents` and `branch`,** from the build of C3
-  (`../draft/one-door.execution.md`). The stock Hand it over and
+  (`../../domain/copies/README.md`). The stock Hand it over and
   Milestone take them from this build, in temper's own files, which no
   project's revision holds.
-  `diff` beside them comes with `../draft/land-first.md`, 7's build.
+  `diff` beside them comes with `../../domain/copies/README.md`'s build.
 - **The stock Goal and Milestone taking `diff`** (8), in temper's own
   files, which no project's revision holds: a project that copied either
   keeps its file and what it takes. A standing offer of either made past
   the copy's base by the build before holds no landing, so its accept
   finds its landing changed, is refused, and the same commit is offered
-  again with its landing (`../domain/copies/offers.md`, 3.4, step 1); one
+  again with its landing (`../../domain/copies/README.md`); one
   made at the base is accepted as before.
 - **`line` at most 160 bytes,** from 480, format 1's still: a file a
   project landed with a longer line keeps reading. A landing branch's
@@ -558,10 +554,10 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   revision holding it is judged laid on itself, so it is taken and the
   way resolves with no `takes`, no longer an exit; an offer kept for it,
   whose accept was refused, is refused as a way no longer offered and
-  offered again by none (`../domain/copies/offers.md`, 3.1). A change
+  offered again by none (`../../domain/copies/README.md`). A change
   that writes the file is refused until it drops `takes` or starts
   otherwise. No stored value moves; the stock and gallery ways hold none.
 - **`doing`,** a key of format 1 read first by its build
-  (`../domain/ways/doing.md`, 6): a build before refuses it by name.
+  (`../../domain/ways/README.md`): a build before refuses it by name.
   A recipe or a change text a build before wrote
   holds none, and reads as none.

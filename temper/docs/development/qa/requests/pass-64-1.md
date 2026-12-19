@@ -60,7 +60,7 @@ ctl waits --project Hello
 ctl change show 1
 ```
 
-Expected: the change waits for an owner's sign-off over .temper/, the wait named in words, holding no queue place while it waits on its ask (owner-sign-off.md, 4.1, 4.5)
+Expected: the change waits for an owner's sign-off over .temper/, the wait named in words, holding no queue place while it waits on its ask (../../../design/domain/forge/owners-sign-off.md)
 
 Seen: while task 3 'Approve this change's landing as an owner?' waited and ctl waits listed 'sign-off at queued: task 3', ctl change show 1 printed 'step: queued' and 'queued: place 1' with no line naming the sign-off, its ask or its clock; its digest (785f37d539538c29) did not change when the ask opened, so change show --until changed timed out. The landing history says 'unready ... why approval' at the same time.
 
@@ -97,7 +97,7 @@ ctl change show 1 --until landed --timeout 900
 ctl change show 1 --json
 ```
 
-Expected: a sign-off in temper is the change's evidence, its person, head and time, shown where the change's approvals are shown (owner-sign-off.md, 4.2, Recorded)
+Expected: a sign-off in temper is the change's evidence, its person, head and time, shown where the change's approvals are shown (../../../design/domain/forge/owners-sign-off.md)
 
 Seen: after the owner approved task 3 and change 1 landed, ctl change show 1 --json has "approvals":[] and ctl change show 1 prints no approval or sign-off line; only the review gate's verdict shows. STATE is the contract's state as task show 3 printed it.
 
@@ -131,7 +131,7 @@ ctl change show 1 --until pull --json
 ctl waits --project Hello
 ```
 
-Expected: the change's sign-off wait is listed before the person task's own party wait, which names the same blocker (owner-sign-off.md, 4.5)
+Expected: the change's sign-off wait is listed before the person task's own party wait, which names the same blocker (../../../design/domain/forge/owners-sign-off.md)
 
 Seen: ctl waits --project Hello lists task 3's 'party person task 3 at role 0' first, then task 1's 'sign-off at queued: task 3', then task 1's delegate wait on task 3
 

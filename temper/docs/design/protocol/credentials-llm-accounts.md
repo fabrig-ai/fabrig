@@ -10,14 +10,14 @@ jig's, as jig has them (jig's `domain/accounts.md`): each an LLM
 provider's account, held by a person or by the deployment, with its
 sources in its holder's order. temper configures the LLM providers
 (configuration/README.md, section 2), shows and makes accounts from its client
-(`../client/pages/README.md`; `../client/ctl/areas.md`, area 5), and adds
+(`../client/pages/README.md`; `../client/ctl/README.md`), and adds
 `temper-box program-login`, below.
 
 - **Made from the client, never configured.** Configuration names LLM
   providers, never an account (jig's `protocol/configuration-engine.md`, section
   1). A fresh deployment has no account but a *none* source's, so no run
   on another LLM provider starts until a person adds one, and the client
-  says so (`../client/view.md`, 1).
+  says so (`../client/README.md`).
 - **Kept by jig:** a signed-in record and a key in jig's secrets' store
   (jig's `protocol/store/secrets.md`), lent by skein's accounts driver
   through `jig-protocol-accounts` (jig's `protocol/llm.md`, section 5);
@@ -30,7 +30,7 @@ sources in its holder's order. temper configures the LLM providers
   id (jig's `protocol/llm.md`, 5.3). The one record read from a file is
   a moved one: a signed-in account moved out of another temper
   deployment by `temper ctl account export` and in by `temper ctl
-  account import` (`../client/ctl/areas.md`, area 5), jig's move (jig's
+  account import` (`../client/ctl/README.md`), jig's move (jig's
   `domain/accounts.md`, section 6), in jig's form (jig's
   `protocol/llm.md`, 5.6) under the application's name `temper`,
   temper's root's constant. The file is the person's, written new and
@@ -46,10 +46,10 @@ sources in its holder's order. temper configures the LLM providers
     the engine's machine, through a tunnel to it, or by the address it
     was sent to, pasted (below). A browser's page goes to the address in its own
     tab, and the listener sends it back to that page; the terminal
-    prints the address and opens no browser (`../client/pages/README.md` and `../client/line.md`, 5
+    prints the address and opens no browser (`../client/pages/README.md` and `../client/README.md`
     ). temper detects no browser on another machine
-    (`../client/README.md`, section 5).
-    ChatGPT's registration fixes `127.0.0.1:1455` (setup/init.md, 4): a
+    (`../client/README.md`).
+    ChatGPT's registration fixes `127.0.0.1:1455` (setup/README.md): a
     person whose browser is on another machine finishes the sign-in by
     pasting the address that browser was sent to, where nothing
     answers, into the page it started from, which hands it to the
@@ -72,7 +72,7 @@ sources in its holder's order. temper configures the LLM providers
     signed in on each host by `temper-box program-login` (below). The login
     is the program's own, in the source's configuration directory,
     `<directory>/NAME` under the agent's programs directory
-    (configuration/worker.md, section 2), and temper never reads it;
+    (configuration/file.md), and temper never reads it;
   - **none:** an LLM provider whose endpoint takes no credential, such
     as a local model's on loopback; its one account is the deployment's.
 - **The engine makes no LLM call** (llm.md, section 2): only agent
@@ -103,8 +103,7 @@ sources in its holder's order. temper configures the LLM providers
   - `NAME` is a program source's name, 1 to 32 of `a` to `z`, `0` to `9`
     and `-` (jig's `domain/accounts-sources.md`, 1), as the accounts page and
     `temper ctl account declare` give it with this command, the accounts
-    page as the box's whole command (`../client/forge/records.md`, *The
-    printed command*). The tools'
+    page as the box's whole command (`../client/forge/README.md`). The tools'
     printed act is `temper-box program-login --config CONFIG --data DATA
     --cache CACHE NAME`: CONFIG, DATA and CACHE stand for that box's
     directories; ctl reads no box configuration. Skip the command where
@@ -112,8 +111,8 @@ sources in its holder's order. temper configures the LLM providers
     `account verify ACCOUNT --source program`, ACCOUNT as `account list`
     shows it.
   - It reads and checks the document in its configuration directory
-    (configuration/directories.md) as `temper-box serve` does
-    (configuration/startup.md, section 1), and the agent's configuration it
+    (configuration/file.md) as `temper-box serve` does
+    (configuration/file.md), and the agent's configuration it
     names, reading no secret file; it opens no store, starts no service
     and sends nothing to the engine, which need not run.
   - It refuses, exit 1, before it makes anything: a name out of its
@@ -134,14 +133,13 @@ sources in its holder's order. temper configures the LLM providers
     the federation variables), `CLAUDE_CODE_OAUTH_TOKEN` and the cloud
     providers' variables, which would win over the login (jig's
     `domain/providers.md`, 3.3). The
-    forge's commands clear the environment before they exec (setup/owned.md,
-    4); a sign-in cannot.
+    forge's commands clear the environment before they exec (setup/README.md); a sign-in cannot.
   - **Its terminal's foreground,** taken first, before anything it
     writes: where its standard input is a terminal, it makes its own
     process group that terminal's foreground group (skein's
     `runtime/shell-startup.md`, 1.3, *The terminal's foreground*), so that
     started by a program that holds the terminal, as the TUI in front of
-    a box starts it (`../client/tui/box.md`, *Lending its terminal*), the
+    a box starts it (`../client/tui/README.md`), the
     program's sign-in reads the terminal as it does started by hand,
     where its group is already the foreground and the step changes
     nothing. A terminal that refuses the foreground is a failure before
@@ -151,7 +149,7 @@ sources in its holder's order. temper configures the LLM providers
     terminal on the worker's host; or started by the TUI in front of a
     box, in the terminal the person started `temper box` in, with the
     box's own `temper-box` and directories and the NAME of the person's
-    press (`../client/tui/box.md`, *Lending its terminal*). It is the same
+    press (`../client/tui/README.md`). It is the same
     command either way, and reads nothing of who started it.
   - Its exit status is the program's. A failure before the exec exits
     1, its reason on stderr: temper writes one line beginning
@@ -170,13 +168,13 @@ sources in its holder's order. temper configures the LLM providers
   - A worker on another host is signed in on that host, with that host's
     configuration.
 - **A login kept elsewhere, used in place.** The programs directory is
-  the configuration's (configuration/worker.md, section 2), any private
+  the configuration's (configuration/file.md), any private
   directory of the user's, and a source's login is `<directory>/NAME`
   whatever signed it in. A person who keeps a signed-in configuration
   directory of the program's, carried from another deployment or held
   for one holder at a time (agents' `logins`), points the programs
   directory at its parent, `temper.toml`'s `[programs]` `directory`
-  (configuration/file.md, 3.1), and declares the source by its name: temper
+  (configuration/file.md), and declares the source by its name: temper
   neither moves nor reads it, and the host's half checks it as any
   (above). The printed `account declare` act's CONFIG, DATA and CACHE
   are that box's directories. Skip `program-login` where NAME is already

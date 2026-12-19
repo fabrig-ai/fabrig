@@ -32,7 +32,7 @@ a second store. temper's engine-only crate is `temper-protocol-store`
 - **All live, but the landing history.** The forge's restart step
   restores every family of temper's below byte 128 as one interval, the
   root's `Range::Forge`; the landing history's families, bytes 128 and
-  above, are loaded on demand alone (`../domain/landing-history.md`, 4).
+  above, are loaded on demand alone (`../domain/landing/README.md`).
 - **The core's ranges are jig's, filtered.** The root's core ranges are
   asked as jig's coarser ones and filtered, and its census is jig's walk,
   taken as it comes.
@@ -62,15 +62,15 @@ One per `temper_engine_domain_forge::Stored` variant
 (`crates/temper-engine-domain-forge/src/boundary.rs`), in variant and `Key`
 order. Each is restored whole at the forge's restart step
 and bounded by the forge's limits (`temper_engine_domain_forge::Limits`,
-configuration/limits.md).
+configuration/limit-settings.md).
 
 | Byte | Family | Key | What a row holds | Bounded by |
 |---|---|---|---|---|
 | 0 | `Call` | `Call(NamedCall)`: task, attempt, completion, position | the connector's part of a live named call | `named_calls` |
 | 1 | `ProposedEffect` | `ProposedEffect(u64)`: the proposal's number | an effect awaiting an authority holder's decision | `tasks` |
-| 2 | `Repository` | `Repository(Repository)`: forge, repository | an adopted repository: its project, role, kinds, protection, settings, CI workflows (`../domain/forge/adoption.md`, 11) and landing branch (`../domain/forge/adoption.md`, 12) | `repositories` |
-| 3 | `Hold` | `Hold(Name)` | a held resource: its task, writers and drift (`../domain/forge/branches.md`, 3); its `beside`, the previous build's head beside, no step writes, and the first start of this build converts it into a compare entry of the branch's record (`../domain/forge/writes.md`, 7) | `holds` |
-| 4 | `Names` | `Names(u64)`: the task | the resources one live task names; or a kept task's: the repositories its names lie in, kept from its release until jig erases the task (`../domain/forge/adoption-connection.md`, 1) | `tasks` live rows, and `repositories` kept ones |
+| 2 | `Repository` | `Repository(Repository)`: forge, repository | an adopted repository: its project, role, kinds, protection, settings, CI workflows (`../domain/forge/adoption/README.md`) and landing branch (`../domain/forge/adoption/README.md`) | `repositories` |
+| 3 | `Hold` | `Hold(Name)` | a held resource: its task, writers and drift (`../domain/forge/README.md`); its `beside`, the previous build's head beside, no step writes, and the first start of this build converts it into a compare entry of the branch's record (`../domain/forge/README.md`) | `holds` |
+| 4 | `Names` | `Names(u64)`: the task | the resources one live task names; or a kept task's: the repositories its names lie in, kept from its release until jig erases the task (`../domain/forge/adoption/README.md`) | `tasks` live rows, and `repositories` kept ones |
 | 5 | `Subscription` | `Subscription { task, topic }` | one task's subscription to a topic | `subscriptions` |
 | 6 | `BranchHead` | `BranchHead(Name)` | a branch's last observed tip | the client's `resources` |
 | 7 | `PullState` | `PullState(Name)` | a pull request's last published state | the client's `resources` |
@@ -78,19 +78,19 @@ configuration/limits.md).
 | 9 | `Landed` | `Landed(Commit)` | a merge temper made, and its task | `landings` |
 | 10 | `Entry` | `Entry(u64)`: the entry's number | an unsettled outbox entry, held or not, and whether the forge's merge queue holds its merge (`queued`, skein's `forge/client-effects.md`, 1.7) | `entries` |
 | 11 | `Client` | `Client(client::Key)`: `Live(Resource)` or `Repository(Repository)` | the client's working set: a live resource's row, or a repository's listing mark | the client's `resources` and `repositories` |
-| 12 | `Change` | `Change(u64)`: the task | reserved (jig's `protocol/store/layouts.md`, 2): its byte lies outside `temper-store`'s keys and its value type's number is never given again; no row holds it and `Row` has no `change` variant (`store-versions.md`, section 1); it held a change's record whole, which families 47 and 48 hold in two parts (below); the record is a change procedure's state, with its last producer's failure words (`producer_failure`, fitted to the hold's account bytes and cut with `...`; a new delegate or a producer's success clears them), which become a producing hold's account (`../domain/forge/change/repairs.md`); and its questions: its route, those taken since its making or last release, and its open questions, each with its asker, number, words whole, first line and where it stands, an answer held with its words (`../domain/forge/change/questions.md`, 1); and `signed`, the sign-offs its last admitted merge counted, at most 8, each a person, a head and a wall time (`../domain/forge/change/gates.md`, 2, *Sign-offs kept at landing*) | `changes` |
+| 12 | `Change` | `Change(u64)`: the task | reserved (jig's `protocol/store/layouts.md`, 2): its byte lies outside `temper-store`'s keys and its value type's number is never given again; no row holds it and `Row` has no `change` variant (`store-versions.md`, section 1); it held a change's record whole, which families 47 and 48 hold in two parts (below); the record is a change procedure's state, with its last producer's failure words (`producer_failure`, fitted to the hold's account bytes and cut with `...`; a new delegate or a producer's success clears them), which become a producing hold's account (`../domain/forge/change/README.md`); and its questions: its route, those taken since its making or last release, and its open questions, each with its asker, number, words whole, first line and where it stands, an answer held with its words (`../domain/forge/change/README.md`); and `signed`, the sign-offs its last admitted merge counted, at most 8, each a person, a head and a wall time (`../domain/forge/change/README.md`) | `changes` |
 | 13 | `Issue` | `Issue(u64)`: the goal | a goal's issue projection | `issues` |
 | 14 | `Release` | `Release(u64)`: the task | a closing task's release | `tasks` |
-| 15 | `Application` | `Application(u64)`: the people child's token for the request | a keyed adoption's outcome, or a keyed outcome of the FORGE family, kept until its retention ends or erased earlier to make room for a newer request (`../domain/forge/adoption.md`, 13; jig's `domain/connectors-facts.md`, 1.5: a connector keeps its keyed requests' outcomes durably); an outcome carrying a link is kept in memory alone, until its state's life ends (`setup.state_life_ms` after `Done`; `../client/engine.md`) | `applications` |
-| 16 | `Writer` | `Writer(forge)`: the forge's number | the forge's writer, given at runtime from its connect's user (skein's `forge/client-effects.md`, 1.1; credentials.md, section 5), restored at start so that restored effects never meet `Forbidden`; erased in its forge's removal's decision (forge/engine.md, 3) | `forges`, the forges kept |
+| 15 | `Application` | `Application(u64)`: the people child's token for the request | a keyed adoption's outcome, or a keyed outcome of the FORGE family, kept until its retention ends or erased earlier to make room for a newer request (`../domain/forge/adoption/README.md`; jig's `domain/connectors-facts.md`, 1.5: a connector keeps its keyed requests' outcomes durably); an outcome carrying a link is kept in memory alone, until its state's life ends (`setup.state_life_ms` after `Done`; `../client/engine.md`) | `applications` |
+| 16 | `Writer` | `Writer(forge)`: the forge's number | the forge's writer, given at runtime from its connect's user (skein's `forge/client-effects.md`, 1.1; credentials.md, section 5), restored at start so that restored effects never meet `Forbidden`; erased in its forge's removal's decision (../domain/forge/adoption/README.md) | `forges`, the forges kept |
 | 17 | reserved | none | no row: the byte is never reused | none |
 | 18 | `Binding` | `Binding(address)`: a member's address, ASCII letters folded to lower case | the Google subject that first signed in with that member's address, `{ address, subject }`, the subject at most 255 bytes (`sign-in.md`, section 5). Written by the first sign-in alone, never erased. A family of the forge connector's though it is people's, as `Playground` is: `Stored` holds every family of temper's, restored in the one restart step and written in the root's decisions, so it takes no range of its own | `bindings`, the configured members |
 | 19 | reserved | none | no row, as 17 | none |
 | 20 | `Setting` | `Setting { kind, scope, number, slot }`: a kind of temper's (1, 2, 3, 6, 7, 8, 9, 10, 11 or 12), 0 or a project's number, the setting's number, and the slot, `Default`, `Change`, `Proposal(proposal)`, the proposal as jig's core names it to its connector (jig's `domain/engine/settings-proposals.md`, 1), or `Replaced(revision)`, the revision whose change replaced the value | its key's fields and its edit: a value of temper's kinds (configuration/settings-kinds.md, 1), a `LandingRule`, the forge's charter's number, a `ProjectLanding`, `ProjectGates`, `ProjectQuestions`, `ProjectWays` or `ProjectWords`, each decoding empty (configuration/settings-kinds.md, 1), a `ProjectClasses`, a `CharterWords`, a `TemplateGoal` or a `Follow`, with its size, the bytes of its encoding that jig counts; a removal; or, for a proposal's item alone, a reset. The stock default the binary last gave, the current change, a removal being a change with no value, a pending proposal's item, or the value a committed change replaced, kept for a restore (jig's `domain/engine/settings.md`, 10). Written in jig's decisions as jig's `domain/engine/settings-application.md`, 1 says: a default in the release's revision when the stock differs, a change at its commit, beside it the value it replaced where the setting held a change with a value, a proposal's item at its making; erased with the change a reset undoes, with the proposal's end, and a replaced value with its revision's record, in the decision that erases it from jig's history | the forge's `landing_rules` per scope, each project's questions, ways, classes and words, each charter's words and each template's work, times the scopes and the slots, plus the pending proposals of settings' items and, for each revision jig's history keeps (`settings.history`), a whole set of its kinds' values |
-| 21 | `Flight` | `Flight { task, entry }`: the entry's task, then its number | a write the forge sent and has not settled for good: saved in the commit that records an entry's attempt, beside the `Entry` row; kept through an uncertain outcome, a retry, a merge queued on the forge's queue and the restart's settlement; erased in the commit that settles the entry for good (made, failed for good, withdrawn, not made) or holds it for a person, and saved again before a held entry is made again. So after a stop that settled none is left (`../domain/root-restart.md`, 1.2). Its record is its key's fields, `{ task, entry }`, as every row holds its key's (`store.md`, section 3); the restart settles an unresolved write from its kept entry, and registry conversion does not refuse merely because it is in flight | `entries` |
+| 21 | `Flight` | `Flight { task, entry }`: the entry's task, then its number | a write the forge sent and has not settled for good: saved in the commit that records an entry's attempt, beside the `Entry` row; kept through an uncertain outcome, a retry, a merge queued on the forge's queue and the restart's settlement; erased in the commit that settles the entry for good (made, failed for good, withdrawn, not made) or holds it for a person, and saved again before a held entry is made again. So after a stop that settled none is left (`../domain/README.md`). Its record is its key's fields, `{ task, entry }`, as every row holds its key's (`store.md`, section 3); the restart settles an unresolved write from its kept entry, and registry conversion does not refuse merely because it is in flight | `entries` |
 | 22 | `Delivery` | `Delivery(CallKey)`: the call's task, attempt, completion and position | a delivery's reply, typed in temper's schema (from smith's `DeliveryReply`), which the worker's routing renders for a resumed run: saved in the decision that settles the delivery, first settlement kept, erased when the call retires (a later turn commits, or the task ends); the routing encodes smith's reply from it into the assignment's evidence (jig's `protocol/channel/owners.md`, 1.2). | `named_calls` |
 
-- **Beside them** (`../domain/landing.md`, section 12): 23
+- **Beside them** (`../domain/landing/README.md`): 23
   `Landing`, keyed by the landing's task, a landing's state; 24
   `Receipt`, keyed by the project, the repository, the gate and the
   key, a gate's result under a key, bounded by `receipts_per_gate`.
@@ -98,9 +98,9 @@ configuration/limits.md).
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 25 | `Forge` | `Forge(forge)`: the forge's number | a forge, a record of the forge connector's (forge/engine.md, 1): its kind, Forgejo or GitHub; its mode, connected, managed, owned or fake; its place, the API's host, port and TLS name, the remotes' base and the pages; its git program; whether a pasted App is read-only; its bot's login, name and email; whether its start waits to be asked, an owned forge's; a first set up's intent, and no project (setup/owned-repositories.md, 1): empty, its organization, repository, runner label and whether it is the playground's; copies, its addresses; or nothing; its link to a box's person, the forge's user and the person's party, or none (`../domain/forge/adoption-person.md`, 1); its link client, the client ID of its OAuth2 application for people's own links, or none (`../domain/forge/adoption-person.md`, 4); and its state, kept or ended with whether its secrets are erased and its box group removed. Written by the act that makes the forge and at each change, erased once its removal is whole (forge/engine.md, 3) | `forges` |
-  | 26 | `ForgeNumber` | `ForgeNumber`: one row | the last forge number given, `{ last }`, so a number is never given twice (forge/engine.md, 1). Written as each forge is made, never erased | one row |
-  | 27 | `Playground` | `Playground`: one row | the playground's state, starting, running, or resetting at its step, the project's, the forge's or the account's; its fake forge's number; and its project's and scripted account's numbers once its start has made them (setup/playground.md). Written at its start, at each act its start makes, and at each step of its reset; erased when the reset ends; no row is no playground | one row |
+  | 25 | `Forge` | `Forge(forge)`: the forge's number | a forge, a record of the forge connector's (../domain/forge/adoption/README.md): its kind, Forgejo or GitHub; its mode, connected, managed, owned or fake; its place, the API's host, port and TLS name, the remotes' base and the pages; its git program; whether a pasted App is read-only; its bot's login, name and email; whether its start waits to be asked, an owned forge's; a first set up's intent, and no project (setup/README.md): empty, its organization, repository, runner label and whether it is the playground's; copies, its addresses; or nothing; its link to a box's person, the forge's user and the person's party, or none (`../domain/forge/adoption/README.md`); its link client, the client ID of its OAuth2 application for people's own links, or none (`../domain/forge/adoption/README.md`); and its state, kept or ended with whether its secrets are erased and its box group removed. Written by the act that makes the forge and at each change, erased once its removal is whole (../domain/forge/adoption/README.md) | `forges` |
+  | 26 | `ForgeNumber` | `ForgeNumber`: one row | the last forge number given, `{ last }`, so a number is never given twice (../domain/forge/adoption/README.md). Written as each forge is made, never erased | one row |
+  | 27 | `Playground` | `Playground`: one row | the playground's state, starting, running, or resetting at its step, the project's, the forge's or the account's; its fake forge's number; and its project's and scripted account's numbers once its start has made them (setup/playground/README.md). Written at its start, at each act its start makes, and at each step of its reset; erased when the reset ends; no row is no playground | one row |
 
 - **Reserved bytes:** 17 and 19 keep no family and are never reused.
 - **Family 20 also keeps kind 11,** a goal template's work
@@ -109,12 +109,12 @@ configuration/limits.md).
   the record's `SettingValue` as `goal`.
 - **Provider 0's subject,** in jig's party rows, which hold it opaque (jig's
   `domain/people/README.md`): 10 bytes, the forge's 2-byte number then the user's
-  8-byte number, each big-endian (`../domain/forge/adoption.md`).
+  8-byte number, each big-endian (`../domain/forge/adoption/README.md`).
   A subject of any other form
   names no forge's user. Only the forge's `user_key` and `key_user` know this
   form. No migration rewrites other forms and no `STORE_VERSION` change
   accompanies this subject: no supported deployment requires compatibility.
-- **The repositories being made** (`../domain/forge/adoption.md`, 9), 35
+- **The repositories being made** (`../domain/forge/adoption/README.md`), 35
   `Making`, keyed `Making { forge, org, name }`: one row per name a
   forge is making, holding what was asked (`from`, an address or
   nothing; `into`, the project, whether it is its home and the forge's
@@ -122,8 +122,7 @@ configuration/limits.md).
   item, and the state. Written at admission and at each state, erased
   once adopted, once made with no `into`, and in its forge's removal's
   decision. Bounded by `forge.makings`.
-- **Beside them,** after the forges (`../domain/after-landing-storage.md`,
-  section 1; `../domain/findings.md`, section 9): 28 `Tier`, keyed by
+- **Beside them,** after the forges (`../domain/after-landing/README.md`; `../domain/after-landing/README.md`): 28 `Tier`, keyed by
   repository and tier, its run in flight, last judged tip, failures
   and flakes, and up to 8192 bytes of execution observations until their
   task words are saved, and, for a tier following goal branches, each
@@ -133,7 +132,7 @@ configuration/limits.md).
   repaired it, the run and the landing; 30 `LandingLog`, keyed by repository, one row, its
   landings oldest first, up to `landings_pending` that a tier following
   their branch has still to judge and the last `landings_kept` judged
-  (`../domain/after-landing-storage.md`, section 1), each its commit, branch and time, its changes,
+  (`../domain/after-landing/README.md`), each its commit, branch and time, its changes,
   each with its task, pull request and title (at most 256 bytes), its
   goal and that goal's milestone (`goal` and `milestone`, none when
   read from before) and its sign-offs, `signed`, at most 8, as the
@@ -142,88 +141,85 @@ configuration/limits.md).
   read from before: verifying where the tier's record still holds it),
   erased with its repository; 31 `Finding`,
   keyed `Finding { project, number }`, a finding's record
-  (`../domain/findings.md`, section 2): its kind, severity, area, state,
+  (`../domain/after-landing/README.md`): its kind, severity, area, state,
   title, body, filer, when, the last hand-off's why and hander, its goal,
   a drop's reason, and the fields its issue and matching add, each an
   option appended after these; written by the forge's finding requests
   and the root's filing of a red, erased with its project, bounded by
   `forge.findings_per_project` times `forge.judge_projects`; 32
   `Mark` and 33 `QaPass`. A
-  receipt of a tier's keeps its failing tests (`../domain/after-landing-runs.md`,
-  section 1), and the `Change` family's `Landed` state means verifying,
+  receipt of a tier's keeps its failing tests (`../domain/after-landing/README.md`), and the `Change` family's `Landed` state means verifying,
   or, for a change ended there (no tier following its branch, or its
   project's `wait: landed`), landed,
   `Red`, `Cleared` and `Uncleared` joining it after its last state
-  (`../domain/after-landing.md`, section 6); its row keeps the red
-  landing it repairs (`repairs`, `../domain/after-landing.md`, section
-  7).
+  (`../domain/after-landing/README.md`); its row keeps the red
+  landing it repairs (`repairs`, `../domain/after-landing/README.md`).
 - **A person's dismissals,** after them:
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 34 | `Dismissed` | `Dismissed { party, what }`: the party, then a `PersonFact`, `ToBegin { project }`, `GoalFrom { project, chat, goal, at }`; `KeepAsking { project, subject, at }`, its subject a movable kind or a path set's number (`../domain/forge/attention.md`, 6), written no more and kept for the rows stored; or `Ways { project }` | what the person dismissed, on every device and across restarts (`../domain/forge/attention.md`, 1). Its record is its key's fields, `{ party, what }`, as `Flight`'s is. Written by the party's `Dismiss` (`../client/forge/records.md`), a second of the same writing nothing and a `KeepAsking` refused with nothing written; erased in the decision that releases its project (jig's `domain/connectors.md`, section 2). A family of the forge connector's though it is people's, as `Binding` is. jig erases no party, so nothing erases a row by its party: a member removed keeps theirs, as a binding stays (`sign-in.md`, section 5; `store.md`, section 7) | 8 times the forge's `bindings` times its `judge_projects`: eight times the members times the projects |
-  | 36 | `ProjectFacts` | `ProjectFacts { project }` | a project's landed count and the wall of its latest landing (`../domain/forge/attention.md`, 2). A row stored with the former `brief` and `running` fields is converted as it is read, both dropped, a change the layout's plan derives (jig's `protocol/store/layouts.md`, 5.3), with no job and no version moved: a brief is each person's now, family 50. Written in the decision that lands a change and at a sitting that makes a project's row for its open findings; erased with its project | `judge_projects` |
-  | 37 | `Looked` | `Looked { party, project }` | a party's `previous` and `latest` looks at a project, walls, and the `landed` counts at them, `seen` and `next_seen` (`../domain/forge/attention.md`, 2). Written by the party's request; erased with its project | `bindings` times `judge_projects` |
+  | 34 | `Dismissed` | `Dismissed { party, what }`: the party, then a `PersonFact`, `ToBegin { project }`, `GoalFrom { project, chat, goal, at }`; `KeepAsking { project, subject, at }`, its subject a movable kind or a path set's number (`../domain/forge/attention/README.md`), written no more and kept for the rows stored; or `Ways { project }` | what the person dismissed, on every device and across restarts (`../domain/forge/attention/README.md`). Its record is its key's fields, `{ party, what }`, as `Flight`'s is. Written by the party's `Dismiss` (`../client/forge/README.md`), a second of the same writing nothing and a `KeepAsking` refused with nothing written; erased in the decision that releases its project (jig's `domain/connectors.md`, section 2). A family of the forge connector's though it is people's, as `Binding` is. jig erases no party, so nothing erases a row by its party: a member removed keeps theirs, as a binding stays (`sign-in.md`, section 5; `store.md`, section 7) | 8 times the forge's `bindings` times its `judge_projects`: eight times the members times the projects |
+  | 36 | `ProjectFacts` | `ProjectFacts { project }` | a project's landed count and the wall of its latest landing (`../domain/forge/attention/README.md`). A row stored with the former `brief` and `running` fields is converted as it is read, both dropped, a change the layout's plan derives (jig's `protocol/store/layouts.md`, 5.3), with no job and no version moved: a brief is each person's now, family 50. Written in the decision that lands a change and at a sitting that makes a project's row for its open findings; erased with its project | `judge_projects` |
+  | 37 | `Looked` | `Looked { party, project }` | a party's `previous` and `latest` looks at a project, walls, and the `landed` counts at them, `seen` and `next_seen` (`../domain/forge/attention/README.md`). Written by the party's request; erased with its project | `bindings` times `judge_projects` |
 
 - **A person's dial and what was decided for them,** after them:
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 38 | `Dial` | `Dial { party, project }`: the party, then the project | a person's dial on a project: `position`, a `ReachDial` (`../domain/forge/attention.md`, 4 and 6). Written by the party's `SetDial`; erased with its project. A family of the forge connector's though it is people's, as `Binding` is. The family Away held, its value type 33 kept: each row of Away's layouts is made a dial's by the job `away-dial` (`store-versions.md`, 1), Away's fields gone with no tombstone, so that no plan derives and the job takes each one | `bindings` times `judge_projects` |
-  | 39 | `Decided` | `Decided { project, number }`: the project, then the row's number | what a task's `decided` call judged for the person it would have reached, decided or asked: `party`, `task`, `at`, `question` at most 400 bytes, `options` 2 to 6 of at most 120 bytes each, none for an asked row, `took` or none for an asked row, `why` at most 400 bytes, `overturned`, and its `Reach` (`../domain/forge/attention.md`, 5 and 6). Written by each `decided` call the connector judges, and `Overturn`; a decision writing a project's row erases its rows older than 7 days, and at `forge.decided_per_project` its oldest row past its day, or writes none; erased with its project | `decided_per_project` times `judge_projects` |
+  | 38 | `Dial` | `Dial { party, project }`: the party, then the project | a person's dial on a project: `position`, a `ReachDial` (`../domain/forge/attention/README.md`). Written by the party's `SetDial`; erased with its project. A family of the forge connector's though it is people's, as `Binding` is. The family Away held, its value type 33 kept: each row of Away's layouts is made a dial's by the job `away-dial` (`store-versions.md`, 1), Away's fields gone with no tombstone, so that no plan derives and the job takes each one | `bindings` times `judge_projects` |
+  | 39 | `Decided` | `Decided { project, number }`: the project, then the row's number | what a task's `decided` call judged for the person it would have reached, decided or asked: `party`, `task`, `at`, `question` at most 400 bytes, `options` 2 to 6 of at most 120 bytes each, none for an asked row, `took` or none for an asked row, `why` at most 400 bytes, `overturned`, and its `Reach` (`../domain/forge/attention/README.md`). Written by each `decided` call the connector judges, and `Overturn`; a decision writing a project's row erases its rows older than 7 days, and at `forge.decided_per_project` its oldest row past its day, or writes none; erased with its project | `decided_per_project` times `judge_projects` |
 
   A named call's `CallPayload` gains `decided`, `CallDecided`: the taken
   option's words, or none for ask, and its `Reach`, or none where it was
-  answered ask unjudged (`../domain/forge/attention.md`, 5).
+  answered ask unjudged (`../domain/forge/attention/README.md`).
 - **A project's landed drafts,** after the closer's family, 40, a
   family and a record variant of their own appended after the last, so
   that every row kept before them still decodes as it was written:
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 41 | `LandedDraft` | `LandedDraft { repository, path }`: the forge's number, the repository's, then the path's bytes | a draft landed in the repository that its writer said was ready: `project`, `branch`, `commit`, `title` at most 200 bytes, `writer`, `at`, `chat` or none, `goal` or none, `ready` (`../domain/forge/drafts.md`, 1). No request writes a row any more and the engine keeps no view of them; the job `landed-drafts` erases the rows written before at the first open of the build that declares it, and the family's text stays until dev.fabrig.ai has run it (`store-versions.md`, 1) | 64 times `judge_projects` |
+  | 41 | `LandedDraft` | `LandedDraft { repository, path }`: the forge's number, the repository's, then the path's bytes | a draft landed in the repository that its writer said was ready: `project`, `branch`, `commit`, `title` at most 200 bytes, `writer`, `at`, `chat` or none, `goal` or none, `ready` (`../domain/forge/README.md`). No request writes a row any more and the engine keeps no view of them; the job `landed-drafts` erases the rows written before at the first open of the build that declares it, and the family's text stays until dev.fabrig.ai has run it (`store-versions.md`, 1) | 64 times `judge_projects` |
 - **A project's follows,** after them, at the next free byte:
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 42 | `Follow` | `Follow { project, follow }`: the project, then the follow's number | a follow's record (`../domain/forge/follows.md`, section 9): its source repository and branch, its cursor, its task, whether it is stopped and why, its queue's entries, its skips and its parity. Written in the decisions that accept its setting, queue a landing, take an owner's act, make or end a follow change and record its check's verdict; erased with its setting's removal or its project's | `forge.follows` per project, times `forge.judge_projects`; each queue within `forge.follow_queue` |
+  | 42 | `Follow` | `Follow { project, follow }`: the project, then the follow's number | a follow's record (`../domain/forge/attention/README.md`): its source repository and branch, its cursor, its task, whether it is stopped and why, its queue's entries, its skips and its parity. Written in the decisions that accept its setting, queue a landing, take an owner's act, make or end a follow change and record its check's verdict; erased with its setting's removal or its project's | `forge.follows` per project, times `forge.judge_projects`; each queue within `forge.follow_queue` |
 
   The `Change` family's row keeps a follow change's `follows`, its
-  follow's number and the commits it follows (`../domain/forge/follows.md`,
-  section 4), as it keeps `repairs`; family 20 keeps kind 12's values.
+  follow's number and the commits it follows (`../domain/forge/attention/README.md`), as it keeps `repairs`; family 20 keeps kind 12's values.
 - **A person's devices,** after the follows' family, byte 42:
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 43 | `Device` | `Device { party, number }`: the party, then the device's number | a browser's push subscription that the person turned push on with: `endpoint`, 1 to 1,024 bytes; `p256dh`, 65 bytes; `auth`, 16 bytes; `label`, 1 to 60 bytes; `at` (`../domain/forge/being-told.md`, 1). Written by the party's `AddDevice`; erased by their `RemoveDevice`, by another party's `AddDevice` of the same endpoint, and by a push its service answers gone (`../domain/forge/being-told.md`, 2); never with a project. A family of the forge connector's though it is people's, as `Binding` is | 8 times `bindings` |
+  | 43 | `Device` | `Device { party, number }`: the party, then the device's number | a browser's push subscription that the person turned push on with: `endpoint`, 1 to 1,024 bytes; `p256dh`, 65 bytes; `auth`, 16 bytes; `label`, 1 to 60 bytes; `at` (`../domain/forge/attention/README.md`). Written by the party's `AddDevice`; erased by their `RemoveDevice`, by another party's `AddDevice` of the same endpoint, and by a push its service answers gone (`../domain/forge/attention/README.md`); never with a project. A family of the forge connector's though it is people's, as `Binding` is | 8 times `bindings` |
 
   Its record, `Device`, is the schema's `Value` variant `device`.
   Push and mail delivery state stays in memory
-  (`../domain/forge/being-told.md`).
+  (`../domain/forge/attention/README.md`).
 - **A goal's reds,** after the devices, at the next two free bytes when
   they land (44 and 45 where no other family has taken them since):
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 44 | `Red` | `Red { goal, key }`: the goal's task, then the key's bytes | a red (`../domain/forge/reds.md`, 2): `goal`, `key` of at most `red_key_bytes`, `head` of 20 or 32 bytes, `why` of at most 256 bytes, `by`, `Task(N)` or `Party(N)`, `at` and `generation`. Written by `red`'s record, a record of a key the goal holds replacing its row; erased by `red`'s end and when the goal's branch is released at its end (`../domain/forge/reds.md`, 4) | `branch_reds` times `holds` |
+  | 44 | `Red` | `Red { goal, key }`: the goal's task, then the key's bytes | a red (`../domain/forge/README.md`): `goal`, `key` of at most `red_key_bytes`, `head` of 20 or 32 bytes, `why` of at most 256 bytes, `by`, `Task(N)` or `Party(N)`, `at` and `generation`. Written by `red`'s record, a record of a key the goal holds replacing its row; erased by `red`'s end and when the goal's branch is released at its end (`../domain/forge/README.md`) | `branch_reds` times `holds` |
   | 45 | `RedNumber` | `RedNumber`: one row | the last generation given, `{ last }`, so that none is given twice. Written with each red's record, never erased | one row |
 
   Their records are the schema's `Value` variants `red` and
   `red_number`, appended after the last. A named call's `CallPayload`
   gains `red`, `RedReply`, after its last: `red`'s record or end, its
   outcome or its refusal, kept as `finding`'s reply is
-  (`../domain/forge/reds.md`, 3). They are registered value types of
+  (`../domain/forge/README.md`). They are registered value types of
   `temper-store`, with no row invented by opening an existing store.
 - **A change's passes of its goal's reds,** after them, at the next free
   byte when it lands (46 where no other family has taken it since):
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 46 | `RedPass` | `RedPass { change, key }`: the change's task, then the key's bytes | a passed check's pass of a red (`../domain/forge/reds.md`, 5.7): `change`, `key` of at most `red_key_bytes`, and `generation`, `RedNumber`'s last when it was observed. Written and erased by the decision on a passed check's report; erased at its change's landing, its end without a merge and its row's drop | `branch_reds` times `changes` |
+  | 46 | `RedPass` | `RedPass { change, key }`: the change's task, then the key's bytes | a passed check's pass of a red (`../domain/forge/README.md`): `change`, `key` of at most `red_key_bytes`, and `generation`, `RedNumber`'s last when it was observed. Written and erased by the decision on a passed check's report; erased at its change's landing, its end without a merge and its row's drop | `branch_reds` times `changes` |
 
   Its record is the schema's `Value` variant `red_pass`, appended after
   the last. `Finding`'s options `signature` and `seen` default to none
-  (`../domain/findings.md`, 4); no version moves and no patch is needed.
+  (`../domain/after-landing/README.md`); no version moves and no patch is needed.
 - **A change's two parts,** after them, at the next two free bytes when
   they land (47 and 48 where no other family has taken them since): a
   change's record kept as a part an act changes and a part that changes
@@ -249,8 +245,7 @@ configuration/limits.md).
     `Restored`; one part without the other stops the
     restart as a row this build cannot read does, naming the present
     part's family.
-  - **A change opened from a pushed branch** (`../domain/forge/change/opened.md`,
-    6): the cold part gains `source`, an option of `ChangeSource`, the
+  - **A change opened from a pushed branch** (`../domain/forge/change/README.md`): the cold part gains `source`, an option of `ChangeSource`, the
     source branch's name (bytes, within the change's branch bound) and
     `at`, an option of a commit, put when the change is made; the
     change's record in the hot part gains `kept`, an option of a commit,
@@ -258,8 +253,7 @@ configuration/limits.md).
     after its last variant so that every stored tag keeps its meaning.
     `source` and `kept` default to none: a stored change has neither and
     reads as before, with no version moved and no patch (`store-versions.md`, section 1).
-- **Each person's brief** (`../domain/forge/status-agent.md`, 1, *Kept per
-  person*): 50 `PersonBrief`, keyed `PersonBrief { party, project }`,
+- **Each person's brief** (`../domain/forge/attention/README.md`): 50 `PersonBrief`, keyed `PersonBrief { party, project }`,
   the party, then the project, as `Looked`; its record `{ party,
   project, brief, running, unpaid }`, `brief` none or `StatusBrief` and
   `running` none or `StatusRunning`, the records `ProjectFacts` held,
@@ -271,21 +265,19 @@ configuration/limits.md).
   with its project. A family of the forge connector's though it is
   people's, as `Binding` is. Bounded by `bindings` times
   `judge_projects`.
-- **The record of temper's own writes** (`../domain/forge/writes.md`,
-  1 and 7): 52 `Writes`, keyed `Writes(Name)`, a branch's name; its
+- **The record of temper's own writes** (`../domain/forge/README.md`): 52 `Writes`, keyed `Writes(Name)`, a branch's name; its
   record `{ name, head, next, entries }`, `head` none or a commit, `next`
   the next order, and `entries` at most 32 `Written`, each `{ order,
   operation, sender, state }`. Its record is the schema's `Value`
   variant `writes`, value type 52 over its byte, named `temper.writes`
   for the census. Written in the decisions that admit, send and settle
-  its entries, and erased as `../domain/forge/writes.md`, 6 says.
-- **The project's repository revision** (`../domain/forge/temper-dir.md`,
-  3): 53 `DotTemperRevision`, keyed `DotTemperRevision { project }`. One row
+  its entries, and erased as `../domain/forge/README.md` says.
+- **The project's repository revision** (`../domain/forge/README.md`): 53 `DotTemperRevision`, keyed `DotTemperRevision { project }`. One row
   for the last good home, commit, number, method, method files and
   whether the tree lists the delivery hook (default false for the older
   layout), the latest observation, any refusal (its commit, observation and words)
   and the roles from its files (each name, task and file's SHA-256; default
-  none for the older layout, `../domain/forge/role-files.md`, 2).
+  none for the older layout, `../domain/forge/README.md`).
   `DotTemperFile` holds each file, `DotTemperRefusal` the refusal and
   `DotTemperRole` each role.
   Its `Value` variant is `dot_temper_revision`, named
@@ -293,8 +285,7 @@ configuration/limits.md).
   final answer is taken; erased with the project, not with its home.
   Bounded by `judge_projects`, 64 files of
   at most 524,288 bytes in all per row, and 1,024 bytes of refusal words.
-- **A repository's own revision** (`../domain/forge/temper-dir.md`,
-  3.1): 56 `RepositoryRevision`, at the next free byte where another
+- **A repository's own revision** (`../domain/forge/README.md`): 56 `RepositoryRevision`, at the next free byte where another
   family takes 56 first, keyed `RepositoryRevision { forge, repository }`.
   One row per adopted repository: its project, number, commit, its own
   files as `DotTemperFile`s (`.temper/ci.toml` alone today), the latest
@@ -304,18 +295,18 @@ configuration/limits.md).
   erased with the repository's release or its project's. Bounded by
   `forge.repositories` rows, its files as the home's are, and 1,024
   bytes of refusal words.
-- **The revision work used** (`../domain/landing-settings.md`, 1.4):
+- **The revision work used** (`../domain/landing/README.md`):
   `LandingFollow` (23), `TierRun` (28) and `LoggedLanding` (30) each
   gain `checks`, an option of `ChecksRevision { number, commit }`, the
   repository's own revision whose file its gates and tiers came from,
   `none` where no file did.
-- **A landing's own gates** (`../domain/landing-turn.md`, 2): family
+- **A landing's own gates** (`../domain/landing/README.md`): family
   23's `LandingState` gains `formed`, an option of `LandingFormed {
   checks: option ChecksRevision, gates: bytes 1114816 pieces FormedGate
   }`, `none` when absent, as on every row written before; a `FormedGate
   { gate: SettingsGate, retries: u8, timeout_ms: u64 }` is a test gate as
   a repository's `ci.toml` gives one (`ci-file.md`, 3), with the tries and timeout it takes
-  (`../domain/landing-settings.md`, 1.4), in configuration order, one
+  (`../domain/landing/README.md`), in configuration order, one
   per member's `GateProof`. Its gates are pieces within kind 5's gate
   bytes and 64 × 9 for the tries and timeouts, since a list of 64
   `SettingsGate`s passes a record's `u32` worst case, as kind 5's
@@ -323,7 +314,7 @@ configuration/limits.md).
   `gates` limit as a member's gates are, checked where the row is
   written and read. Written in the decision that forms the landing and
   never changed after.
-- **A goal's plan** (`../domain/forge/goal-plan.md`, 7): 54 `GoalPlan`,
+- **A goal's plan** (`../domain/forge/README.md`): 54 `GoalPlan`,
   keyed `GoalPlan { goal }`, the goal's task. One row for the goal, the
   repository by its forge and id, the commit, and its state: `reading`,
   or `kept` with at most 32 `GoalPlanFile`, each a name of at most 128
@@ -334,12 +325,12 @@ configuration/limits.md).
   that unnames the goal's task and with its repository's release.
   One per goal, bounded by `tasks` as family 4's kept rows are. Beside it, family 3's
   `Hold` gains `dot_goal`, `unrecorded`, `goal` or `project`
-  (`../domain/forge/goal-plan.md`, 2), and the change's row (families 47
+  (`../domain/forge/README.md`), and the change's row (families 47
   and 48) gains `source`, `source_head`, `prepared_base` and
   `goal_base_released`, and its hold causes `GoalBase`
-  (`../domain/forge/goal-plan.md`, 4 and 5), each added with its default
+  (`../domain/forge/README.md`), each added with its default
   or appended.
-- **People's own links** (`../domain/forge/adoption-person.md`, 2): at
+- **People's own links** (`../domain/forge/adoption/README.md`): at
   the next free byte, 59, `PersonLink`, keyed `PersonLink { forge,
   person }`, the forge's number, then the party; its record `{ forge,
   person, user, at }`, `user` the forge's user, never 0, and `at` the
@@ -349,13 +340,13 @@ configuration/limits.md).
   decision that makes a person's link; erased in the decision that
   makes another of the same person on that forge or of the same user
   for another person, and with its forge's removal
-  (`forge/engine.md`, 3); never with a party, as `Binding`. A family of
+  (`../domain/forge/adoption/README.md`); never with a party, as `Binding`. A family of
   the forge connector's though it is people's, as `Binding` is.
   Bounded by `forge.bindings` per forge. Beside it, family 25's `Forge`
   gains `link_client`, the client ID of the forge's OAuth2 application
-  for people's links (`../domain/forge/adoption-person.md`, 4), none or
+  for people's links (`../domain/forge/adoption/README.md`), none or
   1 to 255 printable bytes, added with its default, none.
-- **The landing history** (`../domain/landing-history.md`, 4.1): 127
+- **The landing history** (`../domain/landing/README.md`): 127
   `HistoryProject`, keyed by the project, its next event's number, the
   events kept, `whole_since`, its hours' marks, the change being swept
   and whether its deletion sweeps it, restored with the others; and the
@@ -369,14 +360,13 @@ configuration/limits.md).
   `forge.judge_projects`.
 - **Loaded:** every family below byte 128 at the forge's restart step,
   and never otherwise; the families from byte 128 on, on demand alone. No party reads a row: what a party sees of them comes in
-  the forge's documents (`../client/forge/family.md`).
+  the forge's documents (`../client/forge/README.md`).
 - **Written** in the root's decisions, as the forge asks: its `Save` and
   `Erase` become the root's `Write::Save(Record::Forge { row })` and
   `Write::Erase(Key::Forge(key))`, which the routing encodes into jig's
   application writes, `Put { key, value }` and `Remove { key }`, in the
   same commit as jig's (jig's `protocol/store/README.md`, section 3, and `protocol/store/commits.md`, section 1).
-- **A repository's release** (`../domain/forge/adoption-connection.md`, 1, *A
-  repository released* and *A release in pages*) erases its family 2
+- **A repository's release** (`../domain/forge/adoption/README.md` and *A release in pages*) erases its family 2
   row last, after every row that names it: families 1 and 3; 4, the
   repository taken out of a row and a row left with none erased; 5 to
   11, 9 being the merges its changes recorded; 13, 14, 15 (an adopted
@@ -389,7 +379,7 @@ configuration/limits.md).
   follows and settings.
   Its writes go in pages of at most 512, the first holding every save,
   and each leaves every row's links whole for the restart's check
-  (`../domain/root-restart.md`, 1.1).
+  (`../domain/README.md`).
 - **A new variant** of `Stored` is a new value type at a free family
   byte. It is registered in the owner set, with `STORE_VERSION` held
   at 25 and no patch (`floor.md`, 6; `store-versions.md`, section 1).
@@ -410,7 +400,7 @@ configuration/limits.md).
   - `Topic` is its variant (0 `Landings`, 1 `Ci`, 2 `Pull`, 3
     `Participation`), then the repository, then the branch, the commit
     or the number; or 4 `Findings`, then the project
-    (`../domain/forge/topics.md`, 1.1);
+    (`../domain/forge/README.md`);
   - `Finding` is the project, then the number;
   - `Making` is the forge, then the org and the name, each one byte
     string;
@@ -420,7 +410,7 @@ configuration/limits.md).
   - `Dismissed` is the party, then its fact: 0 `ToBegin` and the project; 1
     `GoalFrom`, the project, the chat, the goal and when; 2 `KeepAsking`,
     the project, its subject, 0 and the kind's place in
-    `../domain/forge/attention.md`, 6's order or 1 and the set's number, and when;
+    `../domain/forge/attention/README.md`'s order or 1 and the set's number, and when;
     3 `Ways` and the project.
   - `ProjectFacts` is the project; `Looked` and `PersonBrief` are the
     party, then the project.

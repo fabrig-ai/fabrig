@@ -27,7 +27,7 @@ ctl goal start --project Hello --milestone 1 "T1 \xc2\xb7 first\x0a\x0aThe first
 ctl goal start --project Hello --milestone 1 "T2 \xc2\xb7 second\x0a\x0aThe second, no wait." --charter 2 --deadline 2026-11-18T12:00Z --as-allowed --key qa-ms2-g2
 ```
 
-Expected: the second goal started in the milestone, as goal start starts any goal, its number printed (milestones.md, 1 and 6: a milestone is a set of goals; `goal start --milestone M` starts a goal in it)
+Expected: the second goal started in the milestone, as goal start starts any goal, its number printed (../../../design/domain/README.md: a milestone is a set of goals; `goal start --milestone M` starts a goal in it)
 
 Seen: `goal start: Authority missing`, exit 2, for the second goal of each of two milestones, with --after 2 and without it; the first goal of each started ('done: task 2, goal', 'done: task 5, goal'), and a goal with --after alone, in no milestone, started too ('done: task 3, goal'). So milestone show lists one goal, '0 / 1 done'.
 

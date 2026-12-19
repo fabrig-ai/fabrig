@@ -157,9 +157,9 @@ does: no worker, no listener, no root.
 ## 3. The act
 
 `temper ctl DIR deployment checkpoint [--timeout DURATION]`, a row of
-`../client/ctl/tools-acts.md`, 1.
+`../client/ctl/README.md`.
 
-- **Its request** is temper's client family's (`../client/forge/records.md`):
+- **Its request** is temper's client family's (`../client/forge/README.md`):
   `Checkpoint`, with no field, keyed as an act is, the key optional. It
   changes the client wire's layout, `CLIENT_VERSION` frozen
   (`wires.md`, 9).
@@ -218,7 +218,7 @@ enum CheckpointWhy { NotOwner, InProgress, Unavailable, Files, Unrecognized { pa
 
 - **`store.checkpoints.keep`:** how many of the newest checkpoints the
   store keeps, default 2, an override of jig's limits
-  (`engine.limits.overrides`, `configuration/limits.md`; jig's
+  (`engine.limits.overrides`, `configuration/limit-settings.md`; jig's
   `protocol/limits.md`), from 1 to 64.
 - **It reaches the store** with the rest of its limits: the engine's
   store limits carry it as each other field

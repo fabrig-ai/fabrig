@@ -90,7 +90,7 @@ connected  the forge component       ◄── its access, built from the record
   `<cache>/forgejo/VERSION/forgejo` and
   `<cache>/forgejo-runner/RUNNER_VERSION/forgejo-runner`, shared by
   every owned forge whose binaries are `"fetched"`, written by `temper-box
-  forge fetch` alone and fetched again at will ([fetch.md](fetch.md); ../configuration/directories.md
+  forge fetch` alone and fetched again at will ([fetch.md](fetch.md); ../configuration/file.md
   ).
 - **No other credential file is written or read for owned or fake.**
   Their `api_token`, `git_token`, `user` and `webhook_secret` files,

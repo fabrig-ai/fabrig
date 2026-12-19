@@ -12,18 +12,18 @@ work's record, and the lines of a standing role's grant.
   member as written or left out, and its `takes`; and `ways.toml` as its
   offer, its defaults per command, its `[defaults]` and `[tasks]`, and
   its `[chat]`, the stock's where left out. Leaving out
-  stays leaving out: the layers fill it (`../domain/ways/values.md`, 1).
+  stays leaving out: the layers fill it (`../../domain/ways/README.md`).
 - **An exit's kind,** landing or delegate (`way-file.md`, 4.4), is the reader's to say,
   from a way's values, so that the judgement, the resolution, a chat's
   delivery and its reads tell them apart by one function.
 - **Its callers:** the judgement (`temper-dir.md`, 8), the engine's
   resolution of a way at a repository revision
   (`../domain/ways/README.md`, 4), the stock ways (`way-file.md`, 8),
-  and `temper ctl way copy` (`../client/ctl/ways.md`); for a role's
+  and `temper ctl way copy` (`../../client/ctl/README.md`); for a role's
   grant (1.2), the engine's checks of a role's acts and the role file's
   reader (`role-file.md`, 5).
 - **A revision's files always read:** the revision took them judged
-  (`../domain/forge/temper-dir.md`, 3), so a file that doesn't read at
+  (`../../domain/forge/README.md`), so a file that doesn't read at
   resolution is the build's fault, logged naming the file, and the start
   is refused as the way not resolving.
 
@@ -46,10 +46,10 @@ back by the same reader to the same values:
   `sub_agents` naming none as `sub_agents = []` (`way-file.md`, 3.1 and
   11). Names stay
   names: the text is resolved against the catalogue at each creation,
-  never when it is written (`../domain/ways/values.md`, 1).
+  never when it is written (`../../domain/ways/README.md`).
 - **A recipe's word,** for an agent's or a person's recipe that
   declares `doing`, and for no other: TOML holding `doing` as the
-  recipe writes it (`../domain/ways/doing.md`, 4).
+  recipe writes it (`../../domain/ways/README.md`).
 - **A change text,** what a change of the work, or a branch's landing,
   takes from its recipe: TOML holding
   - `into`, as `way-file.md`, 4.1, and `questions`, the route: `"up"`, or a build
@@ -90,7 +90,7 @@ back by the same reader to the same values:
     left out;
   - `priority`, a change's alone, its own place in its queue: the
     start's `--priority` where the change is the work's start recipe,
-    else its recipe's (`../domain/ways/values.md`, 1); written only
+    else its recipe's (`../../domain/ways/README.md`); written only
     where one is set, and read as none where left out;
   - `[share]`, as `way-file.md`, 4.5, written only where the recipe has one, each
     member only where the recipe writes it, `alone` only where true;
@@ -103,7 +103,7 @@ back by the same reader to the same values:
 
 ### 1.2 A role's grant
 
-A standing role's grant (`../domain/ways/roles.md`, 1) is lines of
+A standing role's grant (`../../domain/ways/README.md`) is lines of
 its spec's words, read by the same reader wherever they stand there,
 each a whole line from its first byte:
 
@@ -131,7 +131,7 @@ each a whole line from its first byte:
 ### 1.3 Its names
 
 - **One table of the names the reader takes,** from
-  `../draft/ways-recipes.md`, 5: for each place, a way's file and its
+  `../../domain/ways/README.md`: for each place, a way's file and its
   `takes`, a recipe,
   an agent's executor and its sub-agents and `later`, a change, a
   branch, a `landing` and its approvals, a `share`, `[reaches]` and its narrow
@@ -139,7 +139,7 @@ each a whole line from its first byte:
   rule, `[tasks]` and `[chat]`, and a role's grant's lines and values (1.2), a row
   a name: the executors it is for, its values and bound, what leaving it
   out means, a line on what it does, and who else sets the value, by the
-  layers (`../domain/ways/values.md`, 1), its text documentation.
+  layers (`../../domain/ways/README.md`), its text documentation.
 - **The reader takes a name only through it:** wherever it refuses an
   unknown key or value, it refuses one the table lacks for that place, in
   the same words, so a name the reader takes is a row. Every fault, its

@@ -211,7 +211,7 @@ start afresh. Staging is made again at dev's build for each drill.
   the floor or from dev's build's image, by every loader, then appends
   one map commit with the settings change the user makes on
   dev.fabrig.ai before deploying the build that retires charters 1 and
-  12 (`configuration/stock-settings.md`, 1, *Retired*, *The upgrade*):
+  12 (`configuration/settings-kinds.md`):
   neither charter named in the stored rules', policy 1's or a
   project's policy delegation, and no overlay of either, written as
   that settings change writes it, at the store's own layouts, with the
@@ -239,7 +239,7 @@ start afresh. Staging is made again at dev's build for each drill.
   the loaded copy only if a build's limits require it; the kept file
   stays as made. Its retired `limits.profile` `small` is dropped from
   the loaded copy, which takes small's figures from test fixtures with
-  the kept overrides over them (`../draft/config.md`, 5). No other
+  the kept overrides over them (`configuration/README.md`). No other
   configuration member is changed to evade a refusal. Its paths are listed in `.config/fixture-readers.toml`.
 - **Dev's build's image:** `temper/tests/one-process/golden/dev/`, the
   settled image (7) as `13efa77461`, a build dev.fabrig.ai ran, made
