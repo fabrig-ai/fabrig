@@ -9,9 +9,9 @@ const TRIES: usize = 4;
 #[test]
 fn a_released_delegate_held_past_its_tries_runs_again() {
     let mut d = deploy();
-    d.add_directed_way();
+    d.add_directing_ways();
     let owner = d.work(&DIRECTED, Ask::words("Own the work"));
-    let call = d.delegates(owner, "owner", &["implement"]);
+    let call = d.delegates(owner, "owner", &["implement"], &[]);
     d.next(Who::Task(owner), Act::Call(vec![call]));
     d.run_until("the owner has a delegate", |d| !d.children(owner).is_empty());
     let [child] = d.children(owner)[..] else { panic!("one delegate") };

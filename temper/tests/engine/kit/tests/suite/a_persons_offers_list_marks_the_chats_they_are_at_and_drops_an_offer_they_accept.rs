@@ -25,7 +25,7 @@ fn a_persons_offers_list_marks_the_chats_they_are_at_and_drops_an_offer_they_acc
 
     let first = offering(&mut d, "First chat", "land", "first.txt");
     let second = offering(&mut d, "Second chat", "land", "second.txt");
-    d.chat_edits(first, &[("draft.md", "A checked draft")]);
+    d.commit_files(first, &[("draft.md", "A checked draft")]);
     d.next(Who::Charter("chat"), Act::Offer { way: "change", title: "Hand over the draft" });
     d.tell(first, "Hand it over");
     d.run_until_quiet();

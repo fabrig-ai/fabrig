@@ -42,7 +42,7 @@ fn asked(decided_by_chat: bool) -> (D, u64, u64) {
 fn a_chats_page_follows_the_questions_of_its_work() {
     // The chat judges the question itself: the page counts it answered, and nothing waits.
     let (mut d, chat, change) = asked(true);
-    let started = d.started(chat);
+    let started = d.chat_page(chat).started;
     let [work] = started.as_slice() else { panic!("one started work") };
     assert_eq!((work.task, work.answered, work.waiting.len()), (change, 1, 0), "{work:?}");
     assert_eq!(work.state.as_ref(), b"landed");
@@ -52,7 +52,7 @@ fn a_chats_page_follows_the_questions_of_its_work() {
     let needs = d.needs();
     let [card] = needs.as_slice() else { panic!("one need: {needs:?}") };
     assert_eq!(card.kind, NeedKind::Card, "the chat asks its person by a card");
-    let started = d.started(chat);
+    let started = d.chat_page(chat).started;
     let [work] = started.as_slice() else { panic!("one started work") };
     assert_eq!((work.task, work.answered), (change, 0));
     assert_eq!(work.state.as_ref(), b"asks you");
@@ -63,7 +63,7 @@ fn a_chats_page_follows_the_questions_of_its_work() {
     // The person answers the card: the question no longer waits and the work goes on.
     d.answer(card, "Use it");
     d.run_until_quiet();
-    let started = d.started(chat);
+    let started = d.chat_page(chat).started;
     let [work] = started.as_slice() else { panic!("one started work") };
     assert!(work.waiting.is_empty(), "{work:?}");
     assert_ne!(work.state.as_ref(), b"asks you");

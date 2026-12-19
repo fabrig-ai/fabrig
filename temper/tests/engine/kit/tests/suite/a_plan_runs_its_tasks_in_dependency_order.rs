@@ -8,7 +8,7 @@ use temper_engine_kit::{Act, Ask, CallAnswer, DIRECTED, Who, deploy};
 #[test]
 fn a_plan_runs_its_tasks_in_dependency_order() {
     let mut d = deploy();
-    d.add_directed_way();
+    d.add_directing_ways();
     let owner = d.work(&DIRECTED, Ask::words("Own the work"));
     d.next(Who::Task(owner), Act::Wait);
     d.run_until_quiet();

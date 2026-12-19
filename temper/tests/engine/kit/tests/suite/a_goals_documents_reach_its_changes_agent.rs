@@ -25,14 +25,14 @@ fn a_goals_documents_reach_its_changes_agent() {
     let mut d = deploy();
     d.next(Who::Charter("implementer"), Act::Wait);
     let goal = d.work(&GOAL, Ask::words("Build the contract").file("contract.rs", "code"));
-    d.goal_plans(goal, "contracts.md", "One decision per change.\n");
+    d.save_document(goal, "contracts.md", "One decision per change.\n");
     d.run_until_quiet();
     let snapshot = heard(&d, Who::Charter("implementer"), SNAPSHOT);
     let [snapshot] = snapshot.as_slice() else { panic!("the agent is told its snapshot once: {snapshot:?}") };
     assert!(snapshot.ends_with(" as the goal saved them when this run started; a correction reaches you as news."));
     assert_eq!(heard(&d, Who::Charter("implementer"), NEWS), Vec::<String>::new(), "no correction yet");
 
-    d.goal_plans(goal, "contracts.md", "One review per change.\n");
+    d.save_document(goal, "contracts.md", "One review per change.\n");
     d.tell(goal, "Revise the plan");
     d.run_until_quiet();
     let news = heard(&d, Who::Charter("implementer"), NEWS);
@@ -41,7 +41,7 @@ fn a_goals_documents_reach_its_changes_agent() {
     assert!(news.contains("-One decision per change.\n+One review per change.\n"), "its diff: {news}");
     assert_eq!(heard(&d, Who::Charter("implementer"), SNAPSHOT), std::slice::from_ref(snapshot), "its snapshot stays");
 
-    d.goal_plans(goal, "contracts.md", "One owner per change.\n");
+    d.save_document(goal, "contracts.md", "One owner per change.\n");
     d.tell(goal, "Revise the plan again");
     d.run_until_quiet();
     let news = heard(&d, Who::Charter("implementer"), NEWS);

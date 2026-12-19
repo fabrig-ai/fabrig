@@ -17,10 +17,10 @@ fn a_copy_chat_reads_its_cancelled_goal_as_cancelled() {
     let goal = d.accept_offer(chat, 1);
     d.next(Who::Task(goal), Act::Wait);
     d.run_until_quiet();
-    assert_eq!(d.started(chat)[0].state.as_ref(), b"working", "the goal is at work");
+    assert_eq!(d.chat_page(chat).started[0].state.as_ref(), b"working", "the goal is at work");
     d.cancel(goal);
     d.run_until_quiet();
-    let started = d.started(chat);
+    let started = d.chat_page(chat).started;
     let [work] = started.as_slice() else { panic!("one accepted goal: {started:?}") };
     assert_eq!((work.task, work.state.as_ref()), (goal, b"cancelled".as_slice()), "the page reads the goal cancelled");
 }

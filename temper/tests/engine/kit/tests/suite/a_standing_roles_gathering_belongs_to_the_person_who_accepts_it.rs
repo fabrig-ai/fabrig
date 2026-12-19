@@ -7,24 +7,24 @@
 //! The port drops the proposal's reason words, the batch member's recipes and the pool's exact amount: the reason's
 //! words are a step test of `temper-engine-domain` (`route::goal`, `a_gatherings_reason_names_its_way_and_funding_and_trims_only_the_title`),
 //! and what a gathering funds as allowed is jig's accept.
-use temper_engine_kit::{Act, Ask, GOAL, Granted, Who, deploy};
+use temper_engine_kit::{Act, Ask, Decision, GOAL, Granted, Who, deploy};
 
 const HOME: u32 = 1;
 
 #[test]
 fn a_standing_roles_gathering_belongs_to_the_person_who_accepts_it() {
     let mut d = deploy();
-    let role = d.seat_granted_triager("Ways: milestone");
+    let role = d.seat_standing_role(HOME, "Triage the project's findings.\n\nWays: milestone");
     d.next(Who::Task(role), Act::Start { way: Some("milestone"), words: "Ship v2\nDecide which goals to add." });
     d.tell(role, "Propose the release.");
     d.run_until_quiet();
     let [Granted::Proposed { proposal, task, owner }] = d.granted() else { panic!("one proposal: {:?}", d.granted()) };
     let (proposal, milestone) = (*proposal, *task);
     assert!(owner, "the proposal waits for the role's person");
-    assert_eq!(d.waiting_proposals(HOME), [proposal], "it is listed in their Needs you");
+    assert_eq!(d.waiting_proposals(Some(HOME)), [(proposal, Vec::new())], "it is listed in their Needs you");
     assert!(!d.is_made(milestone), "the gathering is only proposed until they accept");
 
-    d.accept_proposal(role, proposal);
+    d.decide_proposal(role, proposal, Decision::Accept { moves: false });
     assert!(d.is_made(milestone));
     let page = d.task(milestone);
     assert_eq!(page.recipe.as_deref(), Some(b"milestone".as_slice()));
@@ -32,7 +32,7 @@ fn a_standing_roles_gathering_belongs_to_the_person_who_accepts_it() {
     let made = d.made(milestone);
     assert_eq!(made.words.as_ref(), b"Ship v2\nDecide which goals to add.");
     assert!(made.paid_from_pool, "the person's own pool pays for it");
-    assert_eq!(d.waiting_proposals(HOME), [] as [u64; 0], "nothing waits once they accept");
+    assert_eq!(d.waiting_proposals(Some(HOME)), [] as [(u64, Vec<u32>); 0], "nothing waits once they accept");
 
     let goal = d.work(&GOAL, Ask::words("Draft the plan").budget(10).into(milestone));
     assert_eq!(

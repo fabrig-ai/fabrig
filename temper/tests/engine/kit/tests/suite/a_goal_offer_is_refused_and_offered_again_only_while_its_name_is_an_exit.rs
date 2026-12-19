@@ -33,27 +33,27 @@ fn a_goal_offer_is_refused_and_offered_again_only_while_its_name_is_an_exit() {
     let chat = d.work(&CHAT, Ask::words("Fix a typo in the docs").file("chat.txt", "Checked edit"));
     d.next(Who::Charter("chat"), Act::Offer { way: "deliver", title: "Proposed goal" });
     d.run_until_quiet();
-    assert_eq!(d.offers(chat), [offered(1)]);
+    assert_eq!(d.chat_page(chat).offers, [offered(1)]);
 
     // The way is edited: its recipe changed since the offer.
     let changed = GOAL.replace("tracked = true", "tracked = true\nbudget = 12.5");
     d.add_way(&[(DELIVER, changed.as_bytes())]);
     let refusal = d.try_accept_offer(chat, 1).expect_err("the recipe changed");
     assert_eq!(refusal, "the way deliver changed since the offer; offered again as offer 2");
-    assert_eq!(d.offers(chat), [offered(2)], "the same work stands under a new number");
+    assert_eq!(d.chat_page(chat).offers, [offered(2)], "the same work stands under a new number");
     assert_eq!(d.try_accept_offer(chat, 1), Err("the offer is superseded by offer 2".into()));
 
     // The way is no longer an exit: nothing takes its place.
     d.add_way(&[(WAYS, b"offer = ['land']"), (LAND, LANDING)]);
     let refusal = d.try_accept_offer(chat, 2).expect_err("the way is not an exit");
     assert_eq!(refusal, "deliver is no longer an exit; the exits are land");
-    assert_eq!(d.offers(chat), [offered(2)], "the refused offer stands as it was");
+    assert_eq!(d.chat_page(chat).offers, [offered(2)], "the refused offer stands as it was");
 
     // Its name is an exit again, with a different start: a changed recipe, not a removal.
     d.add_way(&[(WAYS, b"offer = ['deliver']"), (DELIVER, LANDING)]);
     let refusal = d.try_accept_offer(chat, 2).expect_err("the recipe changed again");
     assert_eq!(refusal, "the way deliver changed since the offer; offered again as offer 3");
-    assert_eq!(d.offers(chat), [offered(3)]);
+    assert_eq!(d.chat_page(chat).offers, [offered(3)]);
     assert_eq!(d.children(chat), [] as [u64; 0], "no refusal started work");
     d.run_until_quiet();
     assert_eq!(d.file(b"main", b"chat.txt"), None, "nothing landed");

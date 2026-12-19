@@ -164,6 +164,45 @@ fn the_ways_document_shows_stored_and_taken_repository_files() {
     }
 }
 
+#[test]
+fn a_home_the_forge_will_not_show_offers_no_ways_though_its_person_may_change_them() {
+    for unread in [false, true] {
+        let (mut domain, env) = file_root();
+        domain.forge.restore_begin(env.wall);
+        let home = repository(PROJECT, true, 1, b"home");
+        let provider = home.provider;
+        restore_home(&mut domain.forge, &env.with(env.limits.forge), home, None);
+        let (number, commit, refused) = if unread {
+            let refusal =
+                forge::DotTemperRefusal { commit: Some([1; 32]), observed: 1, words: b"forbidden".as_slice().into() };
+            (0, None, Some(refusal))
+        } else {
+            (1, Some([1; 32]), None)
+        };
+        let revision = forge::DotTemperRevision {
+            project: PROJECT,
+            home: provider,
+            number,
+            commit,
+            method: false,
+            delivery_hook: false,
+            files: Box::new([]),
+            roles: Box::default(),
+            observed: 1,
+            refused,
+        };
+        let forge_env = env.with(env.limits.forge);
+        let restore = forge::Event::Restore { record: forge::Stored::DotTemperRevision(revision) };
+        forge::step(&mut domain.forge, &forge_env, restore, &mut Queue::uncapped());
+        let restored = forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic };
+        forge::step(&mut domain.forge, &forge_env, restored, &mut Queue::uncapped());
+        let panel = read_ways(&mut domain, &env, PROJECT, READER).expect("ways panel");
+        assert_eq!(panel.offered.is_empty(), unread, "the stock's ways are offered once the home is read");
+        assert!(panel.may_change, "its person may change the ways");
+        assert!(panel.own.repository.is_some(), "the page names the home repository");
+    }
+}
+
 pub(crate) const BAD_METHOD: &[(&[u8], &[u8])] = &[(b".temper/ways.toml", b"offer = ['missing']\n")];
 
 #[test]

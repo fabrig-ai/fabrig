@@ -7,7 +7,7 @@
 //! drops the work's requester and funder rows, the chat's copy refs and its second ctl refusal (a close of a chat
 //! already closed is `a_close_of_a_chat_already_closed_is_refused`): it reads Needs you before and after the close,
 //! the answer the builder heard, and the file in main.
-use temper_engine_kit::{Act, Ask, CHAT, NeedKind, Who, deploy};
+use temper_engine_kit::{Act, Ask, CHAT, Duration, NeedKind, Who, deploy};
 
 const WAYS: &[u8] = b"offer = ['change']\n[defaults]\nquestions = 'up'\n";
 const CHANGE: &[u8] = b"takes = ['words']\nheadline = 'Change'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
@@ -36,7 +36,7 @@ fn a_closed_chats_handover_asks_its_person_and_lands_on_the_answer() {
     assert_eq!(d.needs(), [], "the open chat holds it: the person is asked nothing");
     assert!(!d.task(change).done);
 
-    d.close_chat(chat);
+    d.close_chat(chat, Duration::ZERO);
     d.run_until_quiet();
     let needs = d.needs();
     let [need] = needs.as_slice() else { panic!("one need: {needs:?}") };

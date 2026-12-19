@@ -51,18 +51,18 @@ fn a_chats_accepted_milestone_starts_its_goals_in_order() {
             (b".temper/charters/chat.md", CHAT_CHARTER),
         ]);
         let chat = d.work(&CHAT, Ask::words("Plan the store").file("documents/goals.md", file));
-        d.chat_documents(chat, "notes.md", "The draft.\n");
+        d.save_document(chat, "notes.md", "The draft.\n");
         d.next(Who::Task(chat), Act::OfferUnchanged { way: "milestone", title: "The chat's edit" });
         d.run_until_quiet();
         d.next(Who::Charter("careful"), Act::Wait);
         let milestone = d.accept_offer(chat, 1);
         d.run_until_quiet();
         let named = format!("{takes} {budget}");
-        assert_eq!(d.task_words(milestone).as_ref(), words.as_bytes(), "{named}: the milestone's words");
+        assert_eq!(d.task(milestone).words.as_ref(), words.as_bytes(), "{named}: the milestone's words");
         let goals = d.children(milestone);
         assert_eq!(goals.len(), goal_words.len(), "{named}: a goal for each the file names");
         for (index, (&goal, words)) in goals.iter().zip(goal_words).enumerate() {
-            assert_eq!(d.task_words(goal).as_ref(), words.as_bytes(), "{named}: goal {index}'s words");
+            assert_eq!(d.task(goal).words.as_ref(), words.as_bytes(), "{named}: goal {index}'s words");
             assert_eq!(d.task(goal).budget, budget, "{named}: goal {index}'s budget");
             assert_eq!(d.waits_on(goal), goals[..index], "{named}: goal {index} follows the goals before it");
         }

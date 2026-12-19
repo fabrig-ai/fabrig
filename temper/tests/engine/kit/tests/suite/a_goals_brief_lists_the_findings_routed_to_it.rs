@@ -6,7 +6,7 @@
 //! The port drops the seeded rows, the cleared and dropped states and the proof the lines name: the lines'
 //! words, their order, what a cut leaves out and the section's absence are the forge step's, in
 //! `tests/findings/brief.rs`. It keeps the words a goal's run is handed.
-use temper_engine_kit::{Act, Ask, GOAL, Who, deploy_triaged};
+use temper_engine_kit::{Act, Ask, FindingCall, GOAL, Tool, Who, deploy_triaged};
 
 const OPEN: &str =
     "Findings you fix: your goal lands only once each is claimed by a change it lands, or returned with why.\n";
@@ -33,7 +33,10 @@ fn a_goals_brief_lists_the_findings_routed_to_it() {
     let first = both.find("Checkout fails").expect("the first finding is listed");
     let second = both.find("Search is slow").expect("the second finding is listed");
     assert!(first < second, "findings are listed in number order: {both}");
-    d.next(Who::Charter("goal"), Act::Return { finding: 1, why: "not this goal's" });
+    d.next(
+        Who::Charter("goal"),
+        Act::Call(vec![Tool::Finding(FindingCall::Return { number: 1, why: "not this goal's".as_bytes().into() })]),
+    );
     d.tell(goal, "Hand one back");
     d.run_until_quiet();
     d.tell(goal, "Look again");

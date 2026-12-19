@@ -5,58 +5,23 @@ use skein_lib::Token;
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
 
-/// The host the made repository's project names its home by.
-const HOST: &[u8] = b"forgejo.test";
+/// The host a project's repositories name their forge by.
+pub(crate) const HOST: &[u8] = b"forgejo.test";
 
 /// A repository a person asked, not yet answered: `D::answered` gives the answer.
 #[derive(Clone, Copy)]
 pub struct MakeAsk(Token);
 
-/// A repository being made, as the root shows its row.
+/// A repository being made, as the root shows its row: what it is made from and for which project.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Making {
     /// The repository asked, "org/name".
     pub full: String,
+    /// The address it is copied from, where it is a copy.
+    pub copy: Option<String>,
+    /// The project it is made for and whether it is to be that project's home, where it has a project.
+    pub into: Option<(u32, bool)>,
     pub state: forge_top::MakingState,
-}
-
-impl Making {
-    /// The words the forge gave where the row failed.
-    #[must_use]
-    pub fn words(&self) -> Option<String> {
-        match &self.state {
-            forge_top::MakingState::Failed(failed) => Some(String::from_utf8_lossy(&failed.words).into_owned()),
-            forge_top::MakingState::Waiting
-            | forge_top::MakingState::Making
-            | forge_top::MakingState::Made { .. }
-            | forge_top::MakingState::Adopting { .. } => None,
-        }
-    }
-
-    /// What typed the failure, where the row failed.
-    #[must_use]
-    pub fn failure(&self) -> Option<&forge_top::MakeFailure> {
-        match &self.state {
-            forge_top::MakingState::Failed(failed) => Some(&failed.reason),
-            forge_top::MakingState::Waiting
-            | forge_top::MakingState::Making
-            | forge_top::MakingState::Made { .. }
-            | forge_top::MakingState::Adopting { .. } => None,
-        }
-    }
-
-    /// The forge's id of the repository, and its default branch, once it is made.
-    #[must_use]
-    pub fn repository(&self) -> Option<(u64, String)> {
-        match &self.state {
-            forge_top::MakingState::Made { id, branch } | forge_top::MakingState::Adopting { id, branch } => {
-                Some((*id, String::from_utf8_lossy(branch).into_owned()))
-            }
-            forge_top::MakingState::Waiting | forge_top::MakingState::Making | forge_top::MakingState::Failed(_) => {
-                None
-            }
-        }
-    }
 }
 
 impl D {
@@ -72,19 +37,31 @@ impl D {
     /// The person asks the forge to make `org`/`name`, a copy of the public repository at `from` or an empty one, as
     /// the home of a project of its own: what the root answers, once the deployment is quiet.
     pub fn make_repository(&mut self, forge: u16, org: &str, name: &str, from: Option<&str>) -> forge_top::MakeAnswer {
-        let ask = self.ask_repository(forge, org, name, from);
+        let ask = self.ask_repository(forge, org, name, from, None);
         self.run_until_quiet();
         self.answered(ask)
     }
 
-    /// The same ask, sent and not waited for.
-    pub fn ask_repository(&mut self, forge: u16, org: &str, name: &str, from: Option<&str>) -> MakeAsk {
-        let project = self.make_project(&format!("{org}-{name}"));
+    /// The person asks the forge to make `org`/`name`, a copy of the public repository at `from` or an empty one, into
+    /// the project `into` (its number, and whether it is to be its home), or as the home of a project of its own made
+    /// for it: sent and not waited for.
+    pub fn ask_repository(
+        &mut self,
+        forge: u16,
+        org: &str,
+        name: &str,
+        from: Option<&str>,
+        into: Option<(u32, bool)>,
+    ) -> MakeAsk {
+        let (project, home) = match into {
+            Some(into) => into,
+            None => (self.make_project(&format!("{org}-{name}")), true),
+        };
         let from = match from {
             Some(address) => forge_top::MakeFrom::Copy { address: address.as_bytes().into() },
             None => forge_top::MakeFrom::Empty,
         };
-        let into = Some(forge_top::MakeInto { project, home: true, host: HOST.into() });
+        let into = Some(forge_top::MakeInto { project, home, host: HOST.into() });
         let ask = forge_top::Ask::MakeRepository {
             forge,
             org: org.as_bytes().into(),
@@ -115,7 +92,8 @@ impl D {
         }
     }
 
-    /// The forge's rows of repositories being made, as the root shows them: a made one is gone once adopted.
+    /// The forge's rows of repositories being made, as the root shows them, with what each is made from and for: a made
+    /// one is gone once adopted.
     pub fn making(&mut self, forge: u16) -> Vec<Making> {
         let forges = self.world.root.forges();
         let row = forges.rows.iter().find(|row| row.number == forge).unwrap_or_else(|| panic!("no forge {forge}"));
@@ -127,6 +105,11 @@ impl D {
                     String::from_utf8_lossy(&making.key.org),
                     String::from_utf8_lossy(&making.key.name)
                 ),
+                copy: match &making.from {
+                    forge_top::MakeFrom::Copy { address } => Some(String::from_utf8_lossy(address).into_owned()),
+                    forge_top::MakeFrom::Empty => None,
+                },
+                into: making.into.as_ref().map(|into| (into.project, into.home)),
                 state: making.state.clone(),
             })
             .collect()

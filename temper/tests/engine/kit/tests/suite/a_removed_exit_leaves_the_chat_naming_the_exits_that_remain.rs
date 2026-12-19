@@ -20,7 +20,7 @@ fn a_removed_exit_leaves_the_chat_naming_the_exits_that_remain() {
     let chat = d.work(&CHAT, Ask::words("Fix a typo in the docs").file("chat.txt", "Checked edit"));
     d.next(Who::Charter("chat"), Act::Offer { way: "land", title: "The chat's edit" });
     d.run_until_quiet();
-    let standing = d.offers(chat);
+    let standing = d.chat_page(chat).offers;
     assert_eq!(standing.len(), 1, "the chat's offer stands");
     for (offer, exits, why) in [
         (
@@ -38,7 +38,7 @@ fn a_removed_exit_leaves_the_chat_naming_the_exits_that_remain() {
         ]);
         assert_eq!(d.exits(chat), exits, "the page lists the exits the project offers");
         assert_eq!(d.try_accept_offer(chat, 1), Err(why.into()), "the accept is refused naming them");
-        assert_eq!(d.offers(chat), standing, "the offer stands as it was kept");
+        assert_eq!(d.chat_page(chat).offers, standing, "the offer stands as it was kept");
     }
     d.run_until_quiet();
     assert_eq!(d.file(b"main", b"chat.txt"), None, "nothing landed");

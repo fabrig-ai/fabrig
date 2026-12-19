@@ -9,8 +9,8 @@ fn a_second_making_waits_for_the_first_and_both_are_made() {
     let token = d.forgejo_token(root, "admin");
     let forge = d.connect_managed(&token, Some(("work", "hello", "docker")));
     let source = d.forgejo_public_repository("upstream", "starter", &[("src/lib.rs", "pub fn lib() {}\n")]);
-    let first = d.ask_repository(forge, "work", "first", Some(&source));
-    let second = d.ask_repository(forge, "work", "second", None);
+    let first = d.ask_repository(forge, "work", "first", Some(&source), None);
+    let second = d.ask_repository(forge, "work", "second", None, None);
     d.run_until("the first row is begun", |d| {
         d.making(forge).iter().any(|row| row.full == "work/first" && row.state != MakingState::Waiting)
     });

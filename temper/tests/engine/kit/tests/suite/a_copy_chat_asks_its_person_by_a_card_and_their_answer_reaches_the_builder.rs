@@ -56,7 +56,7 @@ fn a_copy_chat_asks_its_person_by_a_card_and_their_answer_reaches_the_builder() 
     let builder = asked.asker;
     assert_eq!(part.asker, change, "the card is for the question the change holds");
     assert_eq!(part.path, [(builder, "build"), (change, "change"), (chat, "chat")], "from the asker up to the chat");
-    let started = d.started(chat);
+    let started = d.chat_page(chat).started;
     let [work] = started.as_slice() else { panic!("one accepted offer: {started:?}") };
     assert_eq!(work.state.as_ref(), b"asks you");
     assert_eq!(work.waiting, [(part.question, Some(card))]);
@@ -67,5 +67,5 @@ fn a_copy_chat_asks_its_person_by_a_card_and_their_answer_reaches_the_builder() 
     assert!(d.task(change).done, "the change ended done: {:?}", d.task(change).result);
     assert_eq!(d.file(b"main", b"docs.md").as_deref(), Some(b"fixed".as_slice()));
     assert_eq!(d.needs(), [], "nothing waits for the person");
-    assert!(d.started(chat)[0].waiting.is_empty(), "the question has left the chat's page");
+    assert!(d.chat_page(chat).started[0].waiting.is_empty(), "the question has left the chat's page");
 }

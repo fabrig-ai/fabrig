@@ -33,7 +33,7 @@ fn a_persons_chats_list_holds_only_their_own_live_chats() {
     d.next(Who::Task(chat), Act::Wait);
     d.tell(chat, "Still going");
     d.run_until_quiet();
-    d.close_chat_within(chat, GRACE);
+    d.close_chat(chat, GRACE);
     d.run_until_quiet();
     assert!(!matches!(d.task(chat).phase, PhaseLine::Ended), "the chat's grace has not run out");
     assert!(d.chats_seen(watch).is_empty(), "a closing chat leaves the watched list");

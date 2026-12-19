@@ -4,19 +4,9 @@
 //!
 //! Carries the world's `clearing::task_show_reads_a_cleared_change_before_and_after_restart`; that `task show`
 //! prints the merge and the clearing words, in text and in JSON, is `temper-client-tools`'s `task_words` tests.
-use jig_domain_core::documents::{Ending, ResultValue};
-use jig_domain_core::reads::{Answer, EndedValue, Read};
-use temper_engine_kit::{Act, Ask, CHAT, D, Who, deploy_tiered};
+use temper_engine_kit::{Act, Ask, CHAT, Who, deploy_tiered};
 
 const CLEARED: &[u8] = b"Cleared by slow run 2.";
-
-/// The change's result as its document keeps it: the words and whether they were cut.
-fn document_words(d: &mut D, change: u64) -> (Box<[u8]>, bool) {
-    let Answer::Ended(ended) = d.world().party_read(Read::Task { task: change }) else { panic!("an ended task read") };
-    let EndedValue::Task { document, .. } = ended.value else { panic!("a task document") };
-    let Some(Ending::Done(ResultValue::Change { words, .. })) = document.result else { panic!("a change result") };
-    (words.bytes, words.cut)
-}
 
 #[test]
 fn a_cleared_change_reads_the_same_after_a_restart() {
@@ -35,9 +25,9 @@ fn a_cleared_change_reads_the_same_after_a_restart() {
         told.iter().any(|words| words.windows(whole.len()).any(|at| at == whole.as_ref())),
         "the requester hears the whole result"
     );
-    let (kept, cut) = document_words(&mut d, change);
-    assert_eq!((kept.as_ref(), cut), (whole.as_ref(), false), "the document holds the result");
+    assert!(!d.task(change).result_cut, "the document holds the result");
     d.restart();
-    assert_eq!(d.task(change).result.as_deref(), Some(whole.as_ref()), "the result survives the restart");
-    assert_eq!(document_words(&mut d, change), (kept, cut), "so does its document");
+    let view = d.task(change);
+    assert_eq!(view.result.as_deref(), Some(whole.as_ref()), "the result survives the restart");
+    assert!(!view.result_cut, "so does its document");
 }

@@ -38,7 +38,7 @@ fn a_save_of_ways_that_cannot_be_written_opens_no_change() {
     d.run_until_quiet();
     let needs = d.needs();
     let need = needs.iter().find(|need| need.task != first && need.kind == NeedKind::Card).expect("the sign-off");
-    d.sign_off(need);
+    d.sign_off(owner, need).expect("the owner signs off");
     d.run_until_quiet();
     assert!(d.task(first).done, "the first write landed");
     let live = held(&d);

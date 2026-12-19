@@ -13,6 +13,7 @@ const CHANGE_PATH: &str = ".temper/ways/change.toml";
 #[test]
 fn the_ways_page_names_the_newest_change_written_for_the_ways() {
     let mut d = deploy_writing();
+    let owner = d.owner();
     let (mut watch, page) = d.watch_ways();
     assert!(!page.own_ways, "the home keeps no ways of its own");
     assert_eq!(page.writing, None);
@@ -32,7 +33,7 @@ fn the_ways_page_names_the_newest_change_written_for_the_ways() {
     d.run_until_quiet();
     let needs = d.needs();
     let need = needs.iter().find(|need| need.task != first && need.kind == NeedKind::Card).expect("the sign-off");
-    d.sign_off(need);
+    d.sign_off(owner, need).expect("the owner signs off");
     d.run_until_quiet();
     assert!(d.task(first).done, "the first write landed");
 

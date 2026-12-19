@@ -7,7 +7,7 @@
 //! `a_closed_chats_handover_answers_no_answer_when_its_person_task_is_cancelled`. The port drops the change's
 //! rows of open questions (the first asked and the second taken) and the card's link to its question: it reads
 //! Needs you, the card's words and the answer the builder heard.
-use temper_engine_kit::{Act, Ask, CHAT, NeedKind, Who, deploy};
+use temper_engine_kit::{Act, Ask, CHAT, Duration, NeedKind, Op, Who, deploy};
 
 const WAYS: &[u8] = b"offer = ['change']\n[defaults]\nquestions = 'up'\n";
 const CHANGE: &[u8] = b"takes = ['words']\nheadline = 'Change'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
@@ -31,7 +31,7 @@ fn a_builders_second_question_after_its_chat_closed_reaches_its_person_by_a_card
     d.next(Who::Charter("chat"), Act::Rest);
     let change = d.accept_offer(chat, 1);
     d.run_until_quiet();
-    d.close_chat(chat);
+    d.close_chat(chat, Duration::ZERO);
     d.run_until_quiet();
     let needs = d.needs();
     let [first] = needs.as_slice() else { panic!("one need: {needs:?}") };
@@ -52,7 +52,9 @@ fn a_builders_second_question_after_its_chat_closed_reaches_its_person_by_a_card
     );
     assert!(!d.task(change).done, "the change waits for its person");
 
-    d.cancel_card(card, "No answer");
+    let owner = d.owner();
+    let cancel = Op::Cancel { task: card.task, reason: b"No answer".as_slice().into(), grace: None };
+    d.try_act_as(owner, Some(1), cancel).expect("the person cancels the card");
     d.run_until_quiet();
     let told = d.question(two.to, two.question).answer;
     assert_eq!(told.as_deref(), Some(b"The change's person gave no answer.".as_slice()));

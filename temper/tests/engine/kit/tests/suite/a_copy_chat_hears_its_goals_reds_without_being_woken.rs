@@ -30,14 +30,14 @@ fn a_copy_chat_hears_its_goals_reds_without_being_woken() {
     d.next(Who::Task(goal), Act::Wait);
     d.run_until_quiet();
     d.call_from(goal, recorded("Restoring still fails"));
-    let started = d.started(chat);
+    let started = d.chat_page(chat).started;
     assert_eq!(
         (started[0].state.as_ref(), started[0].reds.as_slice()),
         (b"working".as_slice(), [KEY.to_owned()].as_slice())
     );
     let woken = d.runs(chat);
     d.call_from(goal, ended("Restoring now passes"));
-    assert!(d.started(chat)[0].reds.is_empty(), "the ended red leaves the page");
+    assert!(d.chat_page(chat).started[0].reds.is_empty(), "the ended red leaves the page");
     assert_eq!(d.runs(chat), woken, "neither red woke the chat");
     d.next(Who::Charter("chat"), Act::Call(vec![]));
     d.tell(chat, "Any news?");

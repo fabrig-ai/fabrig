@@ -84,20 +84,13 @@ impl D {
         Ok(())
     }
 
-    /// The choice the person's task ended with, once it has: its code and reason.
+    /// What the person's task ended with, once it has: the code the person chose, where they chose, and the
+    /// words they gave, or the reason of the choice.
     #[must_use]
-    pub fn chosen(&self, task: u64) -> Option<(u32, Box<[u8]>)> {
+    pub fn ended_with(&self, task: u64) -> Option<(Option<u32>, Box<[u8]>)> {
         match self.ended_result(task)? {
-            tasks::TaskResult::Verdict { code, words, .. } => Some((*code, words.clone())),
-            _ => None,
-        }
-    }
-
-    /// The words the person's task ended with, once it has.
-    #[must_use]
-    pub fn said(&self, task: u64) -> Option<Box<[u8]>> {
-        match self.ended_result(task)? {
-            tasks::TaskResult::Report { words, .. } => Some(words.clone()),
+            tasks::TaskResult::Verdict { code, words, .. } => Some((Some(*code), words.clone())),
+            tasks::TaskResult::Report { words, .. } => Some((None, words.clone())),
             _ => None,
         }
     }
@@ -137,18 +130,6 @@ impl D {
     #[must_use]
     pub fn waits_on(&self, task: u64) -> Vec<u64> {
         live(&self.world, task).dependencies.to_vec()
-    }
-
-    /// Whether the task is live and waiting for its dependencies.
-    #[must_use]
-    pub fn is_waiting(&self, task: u64) -> bool {
-        matches!(live(&self.world, task).phase, tasks::Phase::Waiting)
-    }
-
-    /// The task is live.
-    #[must_use]
-    pub fn is_live(&self, task: u64) -> bool {
-        self.world.store.rows.contains_key(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(task))))
     }
 
     /// The tasks a live task has delegated and not ended.

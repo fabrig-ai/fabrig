@@ -14,7 +14,7 @@ fn a_chat_closed_with_grace_ends_when_the_grace_runs_out() {
     d.next(Who::Task(chat), Act::Wait);
     d.tell(chat, "Still going");
     d.run_until_quiet();
-    d.close_chat_within(chat, GRACE);
+    d.close_chat(chat, GRACE);
     d.run_until_quiet();
     assert!(!matches!(d.task(chat).phase, PhaseLine::Ended), "the grace has not run out: {:?}", d.task(chat).phase);
     d.pass(GRACE);

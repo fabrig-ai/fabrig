@@ -1,4 +1,5 @@
-//! A goal's plan: the document its designer saves beside its code, and the read of it a person makes.
+//! A goal's plan: the document its designer saves beside its code, and the read of it a person makes. A chat saves
+//! its documents the same way, and an offer of the chat hands them on to the work it starts.
 //!
 //! A goal's plan is its documents, Markdown files saved on a ref of their own, so they never land with its
 //! code and stay on its record once it ends. The world plays the goal's designer saving one before it starts
@@ -15,10 +16,11 @@ const REPLY: ReplyTo = ReplyTo::new(Token::new(0x504c));
 const HOME: &[u8] = b"org/repo";
 
 impl D {
-    /// The goal's next run saves this plan document, as its designer does, before it starts any change; a plan it
-    /// saved before is corrected to this text, of one line, which the goal's changes hear.
-    pub fn goal_plans(&mut self, goal: u64, name: &str, text: &str) {
-        self.plans.insert(goal, (name.to_owned(), text.to_owned()));
+    /// The next run of the goal or chat saves this document, as its designer does, before it starts any change
+    /// or makes any offer: a goal keeps it as its plan, and the offers of a chat hand it on to the work they start.
+    /// A document a goal saved before is corrected to this text, of one line, which the goal's changes hear.
+    pub fn save_document(&mut self, task: u64, name: &str, text: &str) {
+        self.plans.insert(task, (name.to_owned(), text.to_owned()));
     }
 
     /// The files of the goal's plan, as (name, text) in name order, as `temper ctl documents show` reads them:

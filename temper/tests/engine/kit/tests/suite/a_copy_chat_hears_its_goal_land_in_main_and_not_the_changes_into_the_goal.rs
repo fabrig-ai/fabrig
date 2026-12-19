@@ -15,7 +15,7 @@ fn a_copy_chat_hears_its_goal_land_in_main_and_not_the_changes_into_the_goal() {
     d.next(Who::Charter("chat"), Act::Rest); // and so does the goal's end
     d.run_until_quiet();
     let goal = d.accept_offer(chat, 1);
-    d.goals_make(goal, &[("store.txt", "Fixed")]);
+    d.commit_files(goal, &[("store.txt", "Fixed")]);
     d.run_until_quiet();
     assert!(d.task(goal).done, "the goal ended done: {:?}", d.task(goal).result);
     assert_eq!(d.file(b"main", b"store.txt").as_deref(), Some(b"Fixed".as_slice()), "the goal landed");

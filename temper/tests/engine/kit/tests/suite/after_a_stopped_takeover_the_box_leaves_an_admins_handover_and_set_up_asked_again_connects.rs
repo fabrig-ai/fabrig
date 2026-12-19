@@ -5,7 +5,7 @@ use temper_engine_kit::{Connection, SetUpAnswer, deploy};
 #[test]
 fn after_a_stopped_takeover_the_box_leaves_an_admins_handover_and_set_up_asked_again_connects() {
     let mut d = deploy();
-    let forge = d.owned_box_forge(None);
+    let forge = d.owned_box_forge(None, false);
     let plain = d.forgejo_user("plain", false);
     let not_admin = d.forgejo_token(plain, "handover");
     assert_eq!(d.set_up_asked(forge, Some(&not_admin)), SetUpAnswer::SettingUp);

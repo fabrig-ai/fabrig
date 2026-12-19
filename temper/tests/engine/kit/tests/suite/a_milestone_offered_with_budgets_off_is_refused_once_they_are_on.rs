@@ -23,6 +23,6 @@ fn a_milestone_offered_with_budgets_off_is_refused_once_they_are_on() {
     assert_eq!(d.children(chat), [] as [u64; 0], "nothing started");
     d.run_until_quiet();
     assert_eq!(d.file(b"main", b"documents/goals.md"), None, "no landing opened");
-    assert_eq!(d.offers(chat).len(), 1, "the offer stands");
+    assert_eq!(d.chat_page(chat).offers.len(), 1, "the offer stands");
     assert_eq!(d.try_accept_offer(chat, 1), Err(words.into()), "a second accept is refused alike");
 }

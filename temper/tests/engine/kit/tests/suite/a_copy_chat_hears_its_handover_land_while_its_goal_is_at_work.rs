@@ -27,7 +27,8 @@ fn a_copy_chat_hears_its_handover_land_while_its_goal_is_at_work() {
     let change = d.accept_offer(chat, 2);
     let woken = d.runs(chat);
     let state = |d: &mut temper_engine_kit::D, task: u64| {
-        d.started(chat)
+        d.chat_page(chat)
+            .started
             .into_iter()
             .find(|work| work.task == task)
             .map(|work| String::from_utf8_lossy(&work.state).into_owned())

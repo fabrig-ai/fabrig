@@ -26,18 +26,18 @@ fn a_changed_exit_recipe_refuses_the_accept_and_offers_the_same_commit_again() {
     let chat = d.work(&CHAT, Ask::words("Fix a typo in the docs").file("chat.txt", "Checked edit"));
     d.next(Who::Charter("chat"), Act::Offer { way: "land", title: "The chat's edit" });
     d.run_until_quiet();
-    let old = d.offers(chat);
+    let old = d.chat_page(chat).offers;
     assert_eq!(old.iter().map(|offer| offer.number).collect::<Vec<_>>(), [1], "the chat offered by land");
     let edited = String::from_utf8_lossy(LAND).replace("ci = false", "ci = true");
     d.add_way(&[(b".temper/ways/land.toml", edited.as_bytes())]);
     let refused = d.try_accept_offer(chat, 1).expect_err("the exit's recipe changed since the offer");
     assert_eq!(refused, "the way land changed since the offer; offered again as offer 2");
-    let again = d.offers(chat);
+    let again = d.chat_page(chat).offers;
     let shown: Vec<_> = again.iter().map(|offer| (offer.number, offer.way.as_ref())).collect();
     assert_eq!(shown, [(2, b"land".as_slice())]);
     assert_eq!(again[0].title, old[0].title, "the new offer is the one the chat made");
     d.restart();
-    assert_eq!(d.offers(chat), again, "the new offer stands across a restart");
+    assert_eq!(d.chat_page(chat).offers, again, "the new offer stands across a restart");
     assert_eq!(
         d.try_accept_offer(chat, 1),
         Err("the offer is superseded by offer 2".into()),

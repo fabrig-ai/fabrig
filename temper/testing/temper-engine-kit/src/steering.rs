@@ -2,7 +2,7 @@
 //!
 //! A chat offers a milestone by delivering its copy with the goals file the test asked of it (a file whose path
 //! ends `goals.md`; it is read, as the chat's worker reads it, and not committed). The goals the accepted offer
-//! makes are played as any goal is: they make the changes the test named for them (`goals_make`), or none.
+//! makes are played as any goal is: they make the changes the test named for them (`commit_files`), or none.
 //! A woken chat steers by the calls an `Act::Steer` lists, one level down: words, a deferral, an amendment, a
 //! cancellation; the kit keeps what each was answered.
 use crate::D;
@@ -58,30 +58,6 @@ pub struct Started {
 }
 
 impl D {
-    /// The work the chat started, as its page lists it.
-    pub fn started(&mut self, chat: u64) -> Vec<Started> {
-        let project = self.projects.get(&chat).copied().unwrap_or(HOME);
-        let Some(view) = self.world.party_copy(project, chat) else { return Vec::new() };
-        view.started
-            .iter()
-            .map(|work| Started {
-                task: work.task,
-                title: work.title.clone(),
-                goals: work.milestone.map(|milestone| (milestone.goals, milestone.landed)),
-                state: work.state.clone(),
-                answered: work.answered,
-                waiting: work.questions.iter().map(|question| (question.number, question.card)).collect(),
-                reds: work.reds.iter().map(|red| String::from_utf8_lossy(&red.key).into_owned()).collect(),
-            })
-            .collect()
-    }
-
-    /// The goal's producers make these files, as (path, bytes), a change for each, in place of none.
-    pub fn goals_make(&mut self, goal: u64, files: &[(&str, &str)]) {
-        let files = files.iter().map(|(path, bytes)| (path.as_bytes().into(), bytes.as_bytes().into())).collect();
-        self.files.insert(goal, files);
-    }
-
     /// The owner lowers what they may spend on one task to `spend`, as the project's roles page has it, and the
     /// wait for the outcome. Returns what they could spend before.
     pub fn limit_owner_spend(&mut self, spend: u64) -> u64 {

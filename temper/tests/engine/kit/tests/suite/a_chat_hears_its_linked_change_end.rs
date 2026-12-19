@@ -33,7 +33,7 @@ fn ends(d: &D, chat: u64) -> Vec<String> {
 
 /// The chat, woken by its person's words, offers a second edit.
 fn offers_again(d: &mut D, chat: u64) {
-    d.chat_edits(chat, &[("docs.md", "fixed twice")]);
+    d.commit_files(chat, &[("docs.md", "fixed twice")]);
     d.tell(chat, "Offer it once more");
     d.run_until_quiet();
 }

@@ -71,7 +71,7 @@ fn a_changed_landing_rule_reoffers_a_goals_edit_as_it_was() {
     assert_eq!(d.children(chat), [] as [u64; 0], "the refused accept started nothing");
     d.run_until_quiet();
     assert_eq!(d.file(b"main", b"chat.txt"), None, "nothing landed");
-    let offers: Vec<_> = d.offers(chat).iter().map(|offer| offer.number).collect();
+    let offers: Vec<_> = d.chat_page(chat).offers.iter().map(|offer| offer.number).collect();
     assert_eq!(offers, [2], "the same edit stands again as offer 2");
     let after = d.offer_prompt(chat, 2).expect("the new offer states what it does");
     assert!(after.starts_with("First this lands at once; then the work starts."), "{after}");
