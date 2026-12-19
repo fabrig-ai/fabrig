@@ -741,8 +741,8 @@ pub fn source(home: &forge::Repository, commit: &[u8; 32]) -> Box<[u8]> {
 )]
 mod tests {
     use super::{
-        Catalog, Refusal, WaysToml, check_direct_start, default, follow_change, granted, ignored_line, method,
-        offerings, select, select_direct,
+        Catalog, Refusal, WaysToml, check_direct_start, default, exit_views, follow_change, granted, ignored_line,
+        method, offerings, select, select_chat, select_delivery_exit, select_direct,
     };
     use alloc::boxed::Box;
     use temper_engine_domain_forge_vocabulary::{CopyExitTake, DotTemperFile, DotTemperRevision};
@@ -1061,5 +1061,151 @@ mod tests {
         assert_eq!(line.len(), LINE_BYTES - 2);
         let short = ignored_line(b"short", &[b"model x: no".as_slice().into()]);
         assert_eq!(short.as_ref(), b"short: model x: no");
+    }
+
+    const GOAL_EXIT: &[u8] = b"headline = 'Build a goal'\nstart = 'goal'\ntakes = ['words']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+    const OPEN_GOAL: &[u8] =
+        b"headline = 'Get it done'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+
+    fn words(refusal: Refusal) -> Box<[u8]> {
+        let Refusal::Words(words) = refusal else { panic!("a refusal in words: {refusal:?}") };
+        words
+    }
+
+    #[test]
+    fn a_delivery_names_one_of_the_chats_current_exits_in_the_offered_order() {
+        const STOCK_EXITS: &str = "land, change, goal, milestone";
+        let files = [
+            (".temper/ways/land.toml", method::STOCK_LAND.text),
+            (".temper/ways/goal.toml", GOAL_EXIT),
+            (".temper/ways/deliver.toml", OPEN_GOAL),
+        ];
+        let row = revision(
+            files
+                .iter()
+                .map(|(path, bytes)| DotTemperFile { path: path.as_bytes().into(), bytes: (*bytes).into() })
+                .collect(),
+        );
+        let own = |offer: &str| Catalog::Own {
+            ways: Box::new(method::read_ways_toml(offer.as_bytes()).expect("valid catalogue")),
+            row: &row,
+            source: Box::default(),
+        };
+        // A way that takes no diff, branch, words or documents is no exit, and a stock chat's exits are its own.
+        for (catalog, wanted, expected) in [
+            (Catalog::Stock, None, Err(alloc::format!("deliver: name a way: {STOCK_EXITS}"))),
+            (Catalog::Stock, Some(b"land".as_slice()), Ok("land")),
+            (Catalog::Stock, Some(b"milestone".as_slice()), Ok("milestone")),
+            (
+                Catalog::Stock,
+                Some(b"fast".as_slice()),
+                Err(alloc::format!("way `fast` isn't one of this chat's exits; its exits: {STOCK_EXITS}")),
+            ),
+            (own("offer = ['goal', 'deliver', 'land']"), None, Err("deliver: name a way: goal, land".into())),
+            (own("offer = ['goal', 'deliver', 'land']"), Some(b"goal".as_slice()), Ok("goal")),
+            (
+                own("offer = ['goal', 'deliver', 'land']"),
+                Some(b"deliver".as_slice()),
+                Err("way `deliver` isn't one of this chat's exits; its exits: goal, land".into()),
+            ),
+            (own("offer = ['land']"), None, Err("deliver: name a way: land".into())),
+            (
+                own("offer = ['land']"),
+                Some(b"ship".as_slice()),
+                Err("way `ship` isn't one of this chat's exits; its exits: land".into()),
+            ),
+            (own("offer = ['deliver']"), None, Err("deliver: name a way: none".into())),
+            (
+                own("offer = ['deliver']"),
+                Some(b"land".as_slice()),
+                Err("way `land` isn't one of this chat's exits; its exits: none".into()),
+            ),
+        ] {
+            let chosen = select_delivery_exit(&catalog, wanted);
+            match (chosen, expected) {
+                (Ok(way), Ok(name)) => assert_eq!(way.name.as_ref(), name.as_bytes(), "{wanted:?}"),
+                (Err(refusal), Err(expected)) => assert_eq!(words(refusal).as_ref(), expected.as_bytes(), "{wanted:?}"),
+                (chosen, expected) => panic!("{wanted:?}: {chosen:?} against {expected:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_chat_needs_its_charter_unless_the_project_writes_another_or_takes_the_stock() {
+        const CHAT: &[u8] = b"+++\nsettings = 'implementer'\n+++\nTalk.\n";
+        const WRITTEN: &[u8] =
+            b"offer = ['land']\n[chat]\nexecutor = { agent = 'guide' }\nholds = ['copy']\nconversation = true\n";
+        let land = || DotTemperFile {
+            path: b".temper/ways/land.toml".as_slice().into(),
+            bytes: method::STOCK_LAND.text.into(),
+        };
+        let chat = || DotTemperFile { path: b".temper/charters/chat.md".as_slice().into(), bytes: CHAT.into() };
+        for (offer, files, expected) in [
+            (
+                b"offer = ['land']\n".as_slice(),
+                vec![land()],
+                Err(
+                    "acme's ways hold no chat charter: .temper/charters/chat.md; temper ctl charter copy chat writes the stock's",
+                ),
+            ),
+            (b"offer = ['land']\n", vec![land(), chat()], Ok(b"chat".as_slice())),
+            (WRITTEN, vec![land()], Ok(b"guide".as_slice())),
+        ] {
+            let row = revision(files.into_boxed_slice());
+            let ways = Box::new(method::read_ways_toml(offer).expect("valid catalogue"));
+            let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+            match (select_chat(b"acme", &catalog), expected) {
+                (Ok(recipe), Ok(charter)) => {
+                    let method::Executor::Agent { charter: method::AgentCharter::Named(name), .. } = &recipe.executor
+                    else {
+                        panic!("a chat's agent: {recipe:?}")
+                    };
+                    assert_eq!(name.as_ref(), charter);
+                }
+                (Err(refusal), Err(expected)) => assert_eq!(words(refusal).as_ref(), expected.as_bytes()),
+                (chosen, expected) => panic!("{chosen:?} against {expected:?}"),
+            }
+        }
+        assert!(select_chat(b"acme", &Catalog::Stock).is_ok(), "a stock chat holds its own charter");
+    }
+
+    #[test]
+    fn a_chats_exit_views_name_each_exit_by_kind_headline_and_takes_in_the_offered_order() {
+        let files = [
+            (".temper/ways/goal.toml", GOAL_EXIT),
+            (".temper/ways/land.toml", method::STOCK_LAND.text),
+            (".temper/ways/deliver.toml", OPEN_GOAL),
+        ];
+        let row = revision(
+            files
+                .iter()
+                .map(|(path, bytes)| DotTemperFile { path: path.as_bytes().into(), bytes: (*bytes).into() })
+                .collect(),
+        );
+        let ways = Box::new(method::read_ways_toml(b"offer = ['goal', 'deliver', 'land']\n").expect("valid catalogue"));
+        let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+        let views = exit_views(&catalog);
+        let seen: Vec<_> = views
+            .iter()
+            .map(|exit| (exit.name.as_ref(), exit.kind, exit.headline.as_ref(), exit.takes.as_ref()))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                (
+                    b"goal".as_slice(),
+                    super::forge::CopyExitKind::Delegate,
+                    b"Build a goal".as_slice(),
+                    [CopyExitTake::Words].as_slice()
+                ),
+                (
+                    b"land".as_slice(),
+                    super::forge::CopyExitKind::Landing,
+                    b"Land".as_slice(),
+                    [CopyExitTake::Diff].as_slice()
+                ),
+            ],
+            "a way that takes nothing is no exit"
+        );
     }
 }

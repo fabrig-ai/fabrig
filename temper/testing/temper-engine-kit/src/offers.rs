@@ -43,6 +43,13 @@ impl D {
             .collect()
     }
 
+    /// The exits the chat's page lists for its chat to deliver by, in the order the project offers them.
+    pub fn exits(&mut self, chat: u64) -> Vec<Box<[u8]>> {
+        let project = self.projects.get(&chat).copied().unwrap_or(HOME);
+        let Some(view) = self.world.party_copy(project, chat) else { return Vec::new() };
+        view.exits.iter().map(|exit| exit.name.clone()).collect()
+    }
+
     /// What the chat's page says offer `number` does when accepted: its prompt, as the person reads it.
     pub fn offer_prompt(&mut self, chat: u64, number: u32) -> Option<String> {
         let project = self.projects.get(&chat).copied().unwrap_or(HOME);

@@ -857,6 +857,29 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
 }
 
 #[test]
+fn a_projects_chat_recipe_is_the_chat_alone_by_the_charter_it_names_and_wakes_only_as_written() {
+    const WRITTEN: &[u8] = b"offer = ['deliver']\n[chat]\nexecutor = { agent = 'guide' }\nholds = ['copy']\nconversation = true\nwakes = ['words']\n";
+    let room = Room::new();
+    for (text, charter, wakes) in [(WRITTEN, b"guide".as_slice(), true), (b"offer = ['deliver']\n", b"chat", false)] {
+        let ways = read_ways_toml(text).expect("a catalogue");
+        let input = Resolving {
+            stock: false,
+            ways: Some(&ways),
+            revision: 8,
+            charters: &[name(charter)],
+            ..room.input(b"chat", &WorkValues::EMPTY)
+        };
+        let work = temper_engine_domain_ways::resolve_chat(&input, &ways.chat).expect("the chat resolves");
+        assert_eq!((work.start.as_ref(), work.recipes.revision), (b"chat".as_slice(), 8));
+        assert_eq!(work.recipes.recipes.len(), 1, "no landing exit is recorded: only the chat");
+        let chat = recipe(&work, b"chat");
+        assert_eq!(chat.template.executor, RecipeExecutor::Agent(RecipeCharter::Project(name(charter))));
+        assert!(chat.parameters.is_empty());
+        assert_eq!(chat.template.wake.is_some(), wakes, "{text:?}");
+    }
+}
+
+#[test]
 fn a_chat_and_its_same_named_landing_resolve_separately() {
     use temper_engine_domain_ways::{ChangeResolving, capture_landing_exit};
     let room = Room::new();

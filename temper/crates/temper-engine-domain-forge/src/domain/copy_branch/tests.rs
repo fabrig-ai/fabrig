@@ -206,6 +206,32 @@ fn ending_without_landing_unlinks_without_reopening_the_accepted_offer() {
     assert!(copy.change.is_none() && copy.due.is_none());
 }
 
+#[test]
+fn an_offer_view_cuts_its_title_at_sixty_characters_and_serves_only_a_standing_named_offer() {
+    let (d, _) = linked();
+    let named = d.copy(HOLDER).unwrap().offer.clone().unwrap();
+    let mut shown = named.clone();
+    shown.state = CopyOfferState::Standing;
+    // Sixty-one two-byte characters are cut to sixty whole ones.
+    shown.title = "é".repeat(61).into_bytes().into_boxed_slice();
+    let view = offer_view(&shown, 0, None).expect("a standing named offer");
+    assert_eq!(view.title.as_ref(), "é".repeat(60).as_bytes());
+    assert_eq!(view.way.as_deref(), Some(b"land".as_slice()));
+    shown.title = "é".repeat(60).into_bytes().into_boxed_slice();
+    assert_eq!(offer_view(&shown, 0, None).unwrap().title.as_ref(), "é".repeat(60).as_bytes());
+    let mut unnamed = shown.clone();
+    unnamed.way = None;
+    let mut retired = shown.clone();
+    retired.state = CopyOfferState::Retired;
+    for (offer, applying, why) in [
+        (&unnamed, None, "an old Pair's offer names no exit and is not served"),
+        (&retired, None, "a retired offer is not served"),
+        (&shown, Some(shown.number), "an offer a repair is applying is not served"),
+    ] {
+        assert!(offer_view(offer, 0, applying).is_none(), "{why}");
+    }
+}
+
 const DOCUMENTS: Commit = [5; 32];
 
 /// A chat with one standing delegate offer, the number `number`, kept under `way`.
