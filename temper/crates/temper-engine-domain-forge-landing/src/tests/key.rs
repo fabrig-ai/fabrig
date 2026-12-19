@@ -74,10 +74,19 @@ fn a_change_inside_an_ignored_path_keeps_the_key() {
 }
 #[test]
 fn a_change_outside_the_ignored_paths_changes_the_key() {
-    let before = tree(1, &[(b"docs", 2), (b"lib.rs", 3)]);
-    let mut after = before.clone();
-    after.entries[1].object = [9; 32];
-    assert_ne!(complete(keyed(&[before], &[copy_of(b"docs")])), complete(keyed(&[after], &[copy_of(b"docs")])));
+    // A file beside the ignored directory, and a second edit inside another visible directory.
+    for changed in [1, 2] {
+        let mut before = tree(1, &[(b"docs", 2), (b"lib.rs", 3), (b"walk", 4)]);
+        directory(&mut before, 0);
+        directory(&mut before, 2);
+        let mut after = before.clone();
+        after.entries[changed].object = [9; 32];
+        assert_ne!(
+            complete(keyed(&[before.clone()], &[copy_of(b"docs")])),
+            complete(keyed(&[after], &[copy_of(b"docs")])),
+            "entry {changed}"
+        );
+    }
 }
 #[test]
 fn keys_differ_by_repository_gate_and_definition() {

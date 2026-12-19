@@ -239,6 +239,28 @@ fn a_runners_fault_retries_up_to_gate_retries_then_holds() {
     );
 }
 #[test]
+fn a_cancelled_run_is_a_runner_fault_retried_up_to_gate_retries_then_held_without_repair() {
+    let mut f = facts();
+    let mut landing = dispatched();
+    for faults in 1..=PROJECT.gate_retries {
+        f.members[0].gates[0].flight = Flight::Mine { run: Some(Verdict::Fault(Fault::Cancelled)) };
+        let retried = decide(&landing, &f);
+        assert_eq!(
+            retried.decision,
+            Decision::Retry { member: 0, gate: 0, key: KEY, try_: u16::try_from(faults).unwrap() + 1 }
+        );
+        assert_eq!(retried.landing.members[0].gates[0].faults, faults);
+        f.members[0].gates[0].flight = Flight::Mine { run: None };
+        landing = retried.landing;
+    }
+    f.members[0].gates[0].flight = Flight::Mine { run: Some(Verdict::Fault(Fault::Cancelled)) };
+    let held = decide(&landing, &f);
+    assert_eq!(held.decision, Decision::Hold(Hold::Faults { member: 0, gate: 0 }));
+    assert_eq!(held.landing.members[0].left, None, "a cancelled run repairs nobody");
+    assert_eq!(held.landing.round.search, None);
+    assert_eq!(held.landing.members[0].gates[0].faults, PROJECT.gate_retries, "the hold takes no further try");
+}
+#[test]
 fn a_failed_receipt_repairs_its_member() {
     let mut f = facts();
     f.members[0].gates[0].receipt = Status::Failed;

@@ -1,5 +1,4 @@
 //! A person's cancellation redispatches proof without repairing the member.
-use jig_domain_contract as contract;
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use skein_lib::Duration;
@@ -55,9 +54,6 @@ fn until_dispatch(world: &mut World, first: u64) {
     }
     panic!("no dispatch: {:?}", world.landing(LANDING));
 }
-const WAITER: u64 = 52;
-const WAITING_ENTRY: u64 = 400;
-
 fn dispatch_in_flight(world: &mut World) -> u64 {
     for entry in 100..160 {
         let heard = super::landing_batches::heard(landing::Preparation::Idle, b"");
@@ -81,140 +77,6 @@ fn dispatch_in_flight(world: &mut World) -> u64 {
         changes::change_step_task(world, CHANGE, entry + 10000, change::Status::Passed, Box::new([]), false, false);
     }
     panic!("no dispatch: {:?}", world.landing(LANDING));
-}
-
-fn open_waiter(world: &mut World, entry: u64) {
-    world.event(top::Event::StepChange {
-        task: WAITER,
-        entry,
-        heard: change::Heard {
-            review_request: None,
-            closer_waiting: false,
-            start_conflict: None,
-            lacking: None,
-            spend: None,
-            delegate: change::Status::Passed,
-            delegate_running: false,
-            flake: false,
-            no_test: false,
-            delegate_live: false,
-            effect: change::EffectResult::None,
-            released: false,
-            cancelled: false,
-        },
-        gates: Box::new([]),
-        queue_repair_active: false,
-        pending: Box::new([]),
-        kept: false,
-        merge_job: false,
-    });
-    world.run_for(1);
-}
-
-fn wait_for_room(world: &mut World) {
-    let mut row = changes::change_row();
-    row.task = WAITER;
-    row.change.task = WAITER;
-    row.branch = Box::from(b"temper/52".as_slice());
-    row.change.state = change::State::Opening { requested: false };
-    world.event(top::Event::Change { row });
-    open_waiter(world, WAITING_ENTRY);
-    let panel = world.change_panel(WAITER, landings::PROJECT);
-    assert_eq!(panel.expect("opening change").wait, Some(top::PanelWait::OutboxRoom));
-    assert!(!world.stored().contains_key(&top::Key::Entry(WAITING_ENTRY)));
-    world.take_seen();
-}
-
-fn frees_room_for_waiter(world: &mut World, dispatch: u64) -> Box<[top::Request]> {
-    world.run_for(5);
-    let seen = world.take_seen();
-    assert!(seen.iter().any(|request| matches!(request, top::Request::Outcome {
-        task: LANDING, entry, outcome: skein_forge_client::Outcome::Made { .. }, ..
-    } if *entry == dispatch)));
-    assert!(!world.stored().contains_key(&top::Key::Entry(dispatch)), "made dispatch must free its room");
-    assert!(!world.stored().contains_key(&top::Key::Flight { task: LANDING, entry: dispatch }));
-    assert!(seen.iter().any(|request| matches!(request, top::Request::WakeProcedure { task: WAITER })));
-    open_waiter(world, WAITING_ENTRY + 1);
-    let panel = world.change_panel(WAITER, landings::PROJECT);
-    assert_eq!(panel.expect("asked change").wait, None);
-    assert!(matches!(world.stored().get(&top::Key::Entry(WAITING_ENTRY + 1)),
-        Some(top::Stored::Entry { entry, held: false }) if entry.task == WAITER));
-    world.event(top::Event::Committed { entry: WAITING_ENTRY + 1 });
-    world.run_for(1);
-    seen
-}
-
-#[test]
-fn cancelled_landing_frees_its_write_entries() {
-    let (mut world, mut trains) = start_with_room(Some(1));
-    world.produce(b"temper/52");
-    let dispatch = dispatch_in_flight(&mut world);
-    wait_for_room(&mut world);
-    world.event(top::Event::SettleEffects { task: LANDING, root: LANDING, ending: top::ReleaseEnding::Cancelled });
-    assert_eq!(world.landing(LANDING).landing.phase, landing::Phase::Cancelled);
-    assert!(world.stored().contains_key(&top::Key::Entry(dispatch)), "do not erase a sent write at cancel");
-    assert!(!world.take_seen().iter().any(|request| matches!(
-        request,
-        top::Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: LANDING }))
-    )));
-    trains.judge(&mut world);
-    assert_eq!(world.landing_of(CHANGE), None, "the unsettled write still holds the row's place");
-    let seen = frees_room_for_waiter(&mut world, dispatch);
-    assert!(seen.iter().any(|request| matches!(request, top::Request::ContinueRelease { task: LANDING })));
-    world.event(top::Event::ContinueRelease { task: LANDING, entry: 0 });
-    assert!(world.take_seen().iter().any(|request| matches!(
-        request,
-        top::Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: LANDING }))
-    )));
-    assert!(world.landing(LANDING).entries.is_empty());
-    assert_eq!(world.landing(LANDING).follows(), []);
-    trains.judge(&mut world);
-    assert_eq!(world.landing_of(CHANGE), Some(LANDING + 1));
-    assert!(!world.stored().contains_key(&top::Key::Landing(LANDING)));
-}
-
-#[test]
-fn failed_landing_withdraws_unsent_writes_and_awaits_sent_writes() {
-    // The dispatch and its pending status fill the outbox; only the dispatch is committed.
-    const WRITES: u32 = 2;
-    const LANDINGS: u32 = 1;
-    const UNSENT: u64 = WAITING_ENTRY + 2;
-    let (mut world, mut trains) = start_with_limits(Some((WRITES, LANDINGS)));
-    let dispatch = dispatch_in_flight(&mut world);
-    let heard = super::landing_batches::heard(landing::Preparation::Idle, b"");
-    let unsent = landings::read_landing_step(&mut world, LANDING, UNSENT, heard).entry.expect("pending status entry");
-    world.event(top::Event::SettleEffects { task: LANDING, root: LANDING, ending: top::ReleaseEnding::Failed });
-    let closing = world.take_seen();
-    assert!(closing.iter().any(|request| matches!(request, top::Request::Outcome {
-        task: LANDING, entry, outcome: skein_forge_client::Outcome::Withdrawn, ..
-    } if *entry == unsent)));
-    assert!(!world.stored().contains_key(&top::Key::Entry(unsent)));
-    assert!(world.stored().contains_key(&top::Key::Flight { task: LANDING, entry: dispatch }));
-    assert!(!closing.iter().any(|request| matches!(
-        request,
-        top::Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: LANDING }))
-    )));
-    trains.judge(&mut world);
-    assert_eq!(world.landing_of(CHANGE), None, "a sent write still keeps the row's place");
-
-    world.run_for(5); // The dispatch's delayed reply arrives, while the workflow keeps running.
-    let settled = world.take_seen();
-    assert!(settled.iter().any(|request| matches!(request, top::Request::Outcome {
-        task: LANDING, entry, outcome: skein_forge_client::Outcome::Made { .. }, ..
-    } if *entry == dispatch)));
-    assert!(settled.iter().any(|request| matches!(request, top::Request::ContinueRelease { task: LANDING })));
-    world.event(top::Event::ContinueRelease { task: LANDING, entry: 0 });
-    assert!(world.take_seen().iter().any(|request| matches!(
-        request,
-        top::Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: LANDING }))
-    )));
-    assert!(!world.stored().contains_key(&top::Key::Entry(dispatch)));
-    assert!(world.landing(LANDING).entries.is_empty());
-    assert_eq!(world.landing(LANDING).follows(), []);
-    assert_eq!(runs(&world)[0].state, raw::RunState::Running);
-    trains.judge(&mut world);
-    assert_eq!(world.landing_of(CHANGE), Some(LANDING + 1));
-    assert!(!world.stored().contains_key(&top::Key::Landing(LANDING)));
 }
 
 #[test]
@@ -288,30 +150,6 @@ fn a_waiting_train_names_the_live_and_settling_landings_taking_its_room() {
         panic!("stored repository")
     };
     assert!(repository.refusals.is_empty());
-}
-
-#[test]
-fn a_landed_landing_frees_its_write_entries() {
-    let (mut world, mut trains) = start_with_room(Some(1));
-    world.produce(b"temper/52");
-    let dispatch = dispatch_in_flight(&mut world);
-    wait_for_room(&mut world);
-    frees_room_for_waiter(&mut world, dispatch);
-    assert_eq!(runs(&world)[0].state, raw::RunState::Running);
-    assert_eq!(world.landing(LANDING).landing.phase, landing::Phase::Proving);
-    landings::drive_landing(&mut world, LANDING);
-    assert_eq!(world.landing(LANDING).landing.phase, landing::Phase::Landed);
-    assert_eq!(runs(&world)[0].conclusion, Some(raw::Conclusion::Success));
-    world.event(top::Event::SettleEffects { task: LANDING, root: LANDING, ending: top::ReleaseEnding::Done });
-    assert!(world.take_seen().iter().any(|request| matches!(
-        request,
-        top::Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: LANDING }))
-    )));
-    world.produce(b"temper/53");
-    landings::ready_change(&mut world, 53, b"temper/53");
-    trains.judge(&mut world);
-    assert_eq!(world.landing_of(53), Some(LANDING + 1));
-    assert!(!world.stored().contains_key(&top::Key::Landing(LANDING)));
 }
 
 fn runs(world: &World) -> Box<[raw::Run]> {
@@ -420,37 +258,4 @@ fn a_persons_cancellation_dispatches_afresh_and_restart_finds_that_run() {
     assert!(receipts[0].passed);
     assert_eq!(receipts[0].candidate, candidate);
     assert_eq!(receipts[0].run.id, second.id, "only the replacement run proves the key");
-}
-
-#[test]
-fn cancellations_past_the_gate_retry_bound_hold_without_repair() {
-    let mut world = start();
-    until_dispatch(&mut world, 100);
-    for retry in 0..=RETRIES {
-        cancel(&mut world);
-        if retry < RETRIES {
-            until_dispatch(&mut world, 200 + u64::from(retry) * 100);
-        }
-    }
-    let mut held = false;
-    for entry in 500..560 {
-        if matches!(step(&mut world, entry), landing::Decision::Hold(landing::Hold::Faults { member: 0, gate: 0 })) {
-            held = true;
-            break;
-        }
-    }
-    assert!(held, "cancellations past gate_retries hold the landing");
-    assert!(matches!(
-        world.landing(LANDING).landing.phase,
-        landing::Phase::Held { why: landing::Hold::Faults { member: 0, gate: 0 }, .. }
-    ));
-    let words = world.landing_hold_words(LANDING).expect("hold words");
-    let words = String::from_utf8_lossy(&words);
-    assert!(words.contains("gate gate") && words.contains("runner") && words.contains("retries"), "{words}");
-    no_receipt_or_repair(&world);
-    assert_eq!(runs(&world).len(), usize::try_from(RETRIES + 1).expect("tiny retry bound"));
-    assert_eq!(
-        dispatches_without_reruns(&world.take_calls()).len(),
-        usize::try_from(RETRIES + 1).expect("tiny retry bound")
-    );
 }

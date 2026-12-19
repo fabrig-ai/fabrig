@@ -8,8 +8,14 @@ mod conversion;
 mod flake_rerun;
 #[path = "landing/head_trailers.rs"]
 mod head_trailers;
+#[path = "landing/history_records.rs"]
+mod history_records;
 #[path = "landing/members.rs"]
 mod members;
+#[path = "landing/merge_readback.rs"]
+mod merge_readback;
+#[path = "landing/proof_records.rs"]
+mod proof_records;
 #[path = "landing/room.rs"]
 mod room;
 #[path = "landing/round_ends.rs"]

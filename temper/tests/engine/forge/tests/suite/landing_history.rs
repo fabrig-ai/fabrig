@@ -4,7 +4,6 @@ use temper_engine_domain_forge_landing as landing;
 use temper_engine_forge_world::{
     World,
     landings::{self, LANDING, Trains},
-    translate,
 };
 
 fn relevant(event: &h::Event) -> bool {
@@ -100,111 +99,6 @@ fn count_formed(events: &[h::Event], round: u16) -> usize {
 }
 
 #[test]
-fn one_member_records_membership_job_round_and_end_in_order() {
-    let mut world = batch(1);
-    prepare(&mut world);
-    let member = world.landing(LANDING).landing.members[0].clone();
-    job(&mut world, 701, 1);
-    world.prepare_landing(LANDING, false);
-    landings::step_landing_heard(&mut world, LANDING, 150, heard(Some((701, h::JobOutcome::Done))));
-    landings::drive_landing(&mut world, LANDING);
-    let prefix = world.landing(LANDING).landing.members[0].candidate;
-    let got = events(&world, 51);
-    assert_eq!(
-        got.iter().map(|e| e.what.clone()).collect::<Vec<_>>(),
-        vec![
-            h::What::Joined { line: h::Line::Landing, place: Some(1), priority: None },
-            h::What::Formed {
-                members: Box::new([h::Member { change: 51, unit: member.unit, head: member.head.unwrap() }]),
-                place: 1
-            },
-            h::What::Job { job: h::Job::Prepare, task: 701 },
-            h::What::JobEnded { job: h::Job::Prepare, outcome: h::JobOutcome::Done },
-            h::What::RoundEnded { cause: h::RoundCause::Turned },
-            h::What::LandingEnded { outcome: h::LandingOutcome::Done },
-        ]
-    );
-    assert_eq!(got[0].landing, Some(h::InLanding { task: LANDING, round: 1, unit: member.unit }));
-    assert_eq!((got[1].head, got[1].base, got[1].operation, got[1].attempt), (member.head, member.base, LANDING, 1));
-    assert_eq!((got[2].operation, got[2].attempt), (701, 1));
-    assert_eq!((got[3].operation, got[3].attempt, got[3].head), (701, 1, prefix));
-    assert_eq!(got[4].base, member.base);
-    assert!(got.windows(2).all(|pair| pair[0].at <= pair[1].at));
-}
-
-#[test]
-fn three_members_each_record_the_whole_stack_and_their_place() {
-    let mut world = batch(3);
-    prepare(&mut world);
-    let members: Box<[_]> = world
-        .landing(LANDING)
-        .landing
-        .members
-        .iter()
-        .map(|m| h::Member { change: m.change, unit: m.unit, head: m.head.unwrap() })
-        .collect();
-    for (index, member) in members.iter().enumerate() {
-        let got = events(&world, member.change);
-        assert_eq!(count_formed(&got, 1), 1);
-        assert_eq!(got[1].what, h::What::Formed { members: members.clone(), place: u16::try_from(index + 1).unwrap() });
-    }
-    assert_eq!(world.landing_history(LANDING).iter().filter(|e| matches!(e.what, h::What::Formed { .. })).count(), 3);
-}
-
-#[test]
-fn moved_member_departs_once_and_the_remaining_stack_forms_round_two() {
-    let mut world = batch(3);
-    proving(&mut world);
-    world.push_file(b"temper/c52", b"moved", b"new head");
-    let moved = translate::commit(world.branch(b"temper/c52"));
-    for entry in 300..360 {
-        if matches!(landings::step_landing_raw(&mut world, LANDING, entry), landing::Decision::Prepare { .. }) {
-            break;
-        }
-    }
-    let got = events(&world, 52);
-    let joined = got.iter().find(|e| matches!(e.what, h::What::Joined { .. })).unwrap();
-    let left = got.iter().find(|e| matches!(e.what, h::What::Departed { .. })).unwrap();
-    assert_eq!(
-        left.what,
-        h::What::Departed {
-            line: h::Line::Landing,
-            cause: h::Departure::Landing(landing::Leave::HeadMoved { head: moved })
-        }
-    );
-    assert_eq!((left.operation, left.attempt), (joined.operation, joined.attempt));
-    for change in 51..54 {
-        let got = events(&world, change);
-        assert_eq!(got.iter().filter(|e| e.what == h::What::RoundEnded { cause: h::RoundCause::Left }).count(), 1);
-        assert_eq!(count_formed(&got, 2), usize::from(change != 52));
-    }
-}
-
-#[test]
-fn prepare_conflicts_distinguish_the_branch_from_an_earlier_member() {
-    for (with, expected) in [("branch", h::With::Branch), ("member", h::With::Earlier)] {
-        let mut world = batch(3);
-        prepare(&mut world);
-        world.prepare_subset(LANDING, false, &[0, 2]);
-        let bytes = format!(
-            r#"{{"combined":[{{"member":1,"by":"merge"}},{{"member":3,"by":"merge"}}],"conflicts":[{{"member":2,"with":"{with}","files":["conflicted"],"cut":false}}]}}"#
-        );
-        let mut heard = heard(None);
-        heard.failure = bytes.as_bytes().into();
-        heard.outcomes = top::preparation::outcomes(bytes.as_bytes(), 3).unwrap();
-        landings::step_landing_heard(&mut world, LANDING, 150, heard);
-        let got = events(&world, 52);
-        let conflict = got.iter().position(|e| matches!(e.what, h::What::Conflict { .. })).unwrap();
-        assert_eq!(got[conflict].what, h::What::Conflict { with: expected, files: 0, left: None });
-        assert_eq!(
-            got[conflict].destination,
-            Some(h::Destination { branch: b"main".as_slice().into(), landing_branch: None })
-        );
-        assert!(matches!(got[conflict + 1].what, h::What::Departed { line: h::Line::Landing, .. }));
-    }
-}
-
-#[test]
 fn a_reported_settlement_is_written_when_the_prefix_is_taken_and_not_again() {
     for (with, expected) in [("branch", h::With::Branch), ("member", h::With::Earlier)] {
         let mut world = batch(3);
@@ -240,25 +134,6 @@ fn a_reported_settlement_is_written_when_the_prefix_is_taken_and_not_again() {
             assert_eq!(got.as_slice(), if change == 52 { settled.as_slice() } else { &[] });
         }
     }
-}
-
-#[test]
-fn a_prepare_conflict_keeps_why_the_hooks_left_it_and_still_departs() {
-    let mut world = batch(3);
-    prepare(&mut world);
-    world.prepare_subset(LANDING, false, &[0, 2]);
-    let report = br#"{"combined":[{"member":1,"by":"merge"},{"member":3,"by":"merge"}],"conflicts":[{"member":2,"with":"branch","files":["a"],"cut":false,"left":"deadline"}]}"#;
-    landings::step_landing_report(&mut world, LANDING, 150, report);
-    let got = events(&world, 52);
-    let conflict = got.iter().position(|e| matches!(e.what, h::What::Conflict { .. })).unwrap();
-    assert_eq!(
-        got[conflict].what,
-        h::What::Conflict { with: h::With::Branch, files: 0, left: Some(landing::HooksLeft::Deadline) }
-    );
-    assert_eq!(
-        got[conflict + 1].what,
-        h::What::Departed { line: h::Line::Landing, cause: h::Departure::Landing(landing::Leave::Conflict) }
-    );
 }
 
 #[test]
@@ -369,29 +244,6 @@ fn cancellation_and_the_last_departure_record_the_landings_end() {
 }
 
 #[test]
-fn failed_landing_closes_its_round_and_history_as_cancelled() {
-    // One member has one open round at proof.
-    const MEMBERS: u64 = 1;
-    const ROUND: u16 = 1;
-    let mut world = batch(MEMBERS);
-    proving(&mut world);
-    world.event(top::Event::SettleEffects { task: LANDING, root: LANDING, ending: top::ReleaseEnding::Failed });
-    let endings: Vec<_> = world
-        .landing_history(LANDING)
-        .into_iter()
-        .filter(|event| matches!(event.what, h::What::RoundEnded { .. } | h::What::LandingEnded { .. }))
-        .map(|event| (event.landing.expect("landing history").round, event.what))
-        .collect();
-    assert_eq!(
-        endings,
-        [
-            (ROUND, h::What::RoundEnded { cause: h::RoundCause::Cancelled }),
-            (ROUND, h::What::LandingEnded { outcome: h::LandingOutcome::Cancelled }),
-        ]
-    );
-}
-
-#[test]
 fn recovery_of_partial_preparation_and_each_phase_never_repeats_history() {
     for checkpoint in ["preparing", "proving", "turn", "recording", "ended"] {
         let mut world = batch(3);
@@ -444,30 +296,6 @@ fn recovery_of_partial_preparation_and_each_phase_never_repeats_history() {
         assert_eq!(got.iter().filter(|e| matches!(e.what, h::What::Job { .. })).count(), 1);
         assert!(!got.iter().any(|e| matches!(e.what, h::What::Settled { .. })), "no report: {got:?}");
     }
-}
-
-#[test]
-fn a_cut_ends_only_its_suffix_and_later_rounds_exclude_the_turned_prefix() {
-    let mut world = super::landing_batches::red_batch(52);
-    landings::drive_landing(&mut world, LANDING);
-    let first = events(&world, 51);
-    assert_eq!(
-        first
-            .iter()
-            .filter(|e| matches!(e.what, h::What::RoundEnded { .. }))
-            .map(|e| e.what.clone())
-            .collect::<Vec<_>>(),
-        vec![h::What::RoundEnded { cause: h::RoundCause::Turned }]
-    );
-    assert_eq!(count_formed(&first, 2), 0);
-    assert!(!first.iter().any(|e| matches!(e.what, h::What::LandingEnded { .. })));
-    let third = events(&world, 53);
-    assert!(third.iter().any(|e| e.what == h::What::RoundEnded { cause: h::RoundCause::Cut } && e.attempt == 1));
-    let formed =
-        third.iter().find(|e| matches!(e.what, h::What::Formed { .. }) && e.attempt == 2).expect("suffix round");
-    let h::What::Formed { members, place } = &formed.what else { unreachable!() };
-    assert_eq!((*place, members.iter().map(|m| m.change).collect::<Vec<_>>()), (1, vec![53]));
-    assert!(third.iter().any(|e| e.what == h::What::LandingEnded { outcome: h::LandingOutcome::Done }));
 }
 
 #[test]
