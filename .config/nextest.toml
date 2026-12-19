@@ -541,7 +541,6 @@ default-filter = """
       | test(=forge_routes::work::copies::holdings::a_repair_wakes_owed_when_its_deferral_is_met)
       | test(=forge_routes::work::copies::holdings::accepting_a_repair_settles_before_its_late_fence)
       | test(=forge_routes::work::copies::holdings::closing_the_chat_settles_its_repair_before_returning_the_change)
-      | test(=forge_routes::work::copies::land_first::a_budgetless_landing_reserves_nothing_and_failure_or_close_holds_the_goal)
       | test(=forge_routes::work::copies::land_first::a_goal_waits_for_its_handed_change_and_the_chat_replays_from_the_offer)
       | test(=forge_routes::work::copies::land_first::a_land_first_repair_updates_the_held_change_without_marking_the_work_landed)
       | test(=forge_routes::work::copies::land_first::a_milestone_resumes_after_the_landing_and_keeps_each_goals_waits)

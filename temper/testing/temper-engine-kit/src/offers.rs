@@ -43,6 +43,14 @@ impl D {
             .collect()
     }
 
+    /// What the chat's page says offer `number` does when accepted: its prompt, as the person reads it.
+    pub fn offer_prompt(&mut self, chat: u64, number: u32) -> Option<String> {
+        let project = self.projects.get(&chat).copied().unwrap_or(HOME);
+        let view = self.world.party_copy(project, chat)?;
+        let shown = view.offer.iter().chain(view.offers.iter()).find(|offer| offer.number == number)?;
+        shown.prompt.as_ref().map(|prompt| String::from_utf8_lossy(prompt).into_owned())
+    }
+
     /// The person accepts the chat's offer, as the page's Accept does, and the work starts. Returns the work's
     /// task: the change, goal or milestone made, or the landing of a `land` offer.
     pub fn accept_offer(&mut self, chat: u64, offer: u32) -> u64 {
@@ -65,12 +73,18 @@ impl D {
 
     /// The chat's run commits the files it was asked (or one of its own) onto its copy, delivers the copy by the
     /// exit `way` under `title`, and parks: the offer stands on the chat's page.
-    pub(crate) fn offer(&mut self, run: &engine::Assignment, way: &str, title: &str) {
+    pub(crate) fn offer(&mut self, run: &engine::Assignment, way: &str, title: &str, edited: bool) {
         // The documents the chat was told to save go first, so the offer hands them on.
         self.write_plan(run);
         let files = self.files.get(&run.task).cloned().unwrap_or_default();
         let (files, goals) = Self::gathering(way, files);
-        let files = if files.is_empty() { vec![(WORK.0.into(), WORK.1.into())] } else { files };
+        let files = if !edited {
+            Vec::new()
+        } else if files.is_empty() {
+            vec![(WORK.0.into(), WORK.1.into())]
+        } else {
+            files
+        };
         let world = &mut self.world;
         let item = &run.workspace.repositories[0];
         let branch = item.push.clone().expect("the chat's copy branch");
@@ -81,7 +95,9 @@ impl D {
             *limit = (*limit).max(u32::try_from(bytes.len()).expect("a bounded file"));
             head = world.worker_commit(head, path, bytes);
         }
-        world.run_push(run, &branch, head, OWNER);
+        if world.fake.branch(&repository, &branch) != Some(head) {
+            world.run_push(run, &branch, head, OWNER);
+        }
         let copy_branch = item.copy.as_ref().expect("a copy checkout").offer.clone();
         let expected = world.fake.branch(&repository, &copy_branch).expect("the offer's ref");
         let facts = wire::OfferFacts {

@@ -127,3 +127,64 @@ pub fn short_budget(call: forge::AcceptOffer, goals: &[forge::OfferGoal]) -> Opt
         &amount(u128::from(asked)),
     ]))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn call(offer: u32, budget: forge::OpenBudget) -> forge::AcceptOffer {
+        forge::AcceptOffer { project: 1, task: 2, offer, budget }
+    }
+
+    fn goal(name: &str, budget: u64, line: Option<u32>) -> forge::OfferGoal {
+        forge::OfferGoal {
+            name: name.as_bytes().into(),
+            title: name.as_bytes().into(),
+            after: Box::default(),
+            budget,
+            budget_line: line,
+            words: Box::default(),
+        }
+    }
+
+    #[test]
+    fn a_goal_without_a_budget_line_is_refused_naming_the_first_such_goal_and_its_offer() {
+        let words = |offer: u32, name: &str| {
+            let text = format!(
+                "offer {offer}'s goal `{name}` has no budget: it was offered while budgets were off; the chat delivers it again"
+            );
+            Some(text.into_bytes().into_boxed_slice())
+        };
+        let any = call(1, forge::OpenBudget::AsAllowed);
+        for (offer, goals, expected) in [
+            (1, vec![], None),
+            (1, vec![goal("shape", 2_000, Some(4))], None),
+            (1, vec![goal("reads", 0, None), goal("pages", 0, None)], words(1, "reads")),
+            (7, vec![goal("shape", 2_000, Some(4)), goal("pages", 0, None)], words(7, "pages")),
+        ] {
+            let call = forge::AcceptOffer { offer, ..any };
+            assert_eq!(missing_budget(call, &goals), expected, "offer {offer}: {goals:?}");
+        }
+    }
+
+    #[test]
+    fn an_amount_short_of_the_goals_budgets_is_refused_saying_both_sums() {
+        let goals = [goal("shape", 2_000, Some(4)), goal("reads", 2_000, Some(7)), goal("pages", 2_005, Some(9))];
+        let say = |needs: &str, gives: &str| {
+            Some(format!("offer 1's goals need {needs}; --budget gives {gives}").into_bytes().into_boxed_slice())
+        };
+        for (budget, expected) in [
+            (forge::OpenBudget::AsAllowed, None),
+            (forge::OpenBudget::Amount(6_005), None),
+            (forge::OpenBudget::Amount(9_000), None),
+            (forge::OpenBudget::Amount(6_004), say("60.05", "60.04")),
+            (forge::OpenBudget::Amount(5_999), say("60.05", "59.99")),
+            (forge::OpenBudget::Amount(0), say("60.05", "0")),
+        ] {
+            assert_eq!(short_budget(call(1, budget), &goals), expected, "{budget:?}");
+        }
+        let whole = [goal("shape", 2_000, Some(4)), goal("reads", 2_000, Some(7)), goal("pages", 2_000, Some(9))];
+        assert_eq!(short_budget(call(1, forge::OpenBudget::Amount(5_999)), &whole), say("60", "59.99"));
+        assert_eq!(short_budget(call(1, forge::OpenBudget::Amount(0)), &[]), None, "no goals need nothing");
+    }
+}

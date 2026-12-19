@@ -295,6 +295,44 @@ contract = 'change'";
     }
 }
 
+#[test]
+fn a_landings_reservation_is_its_recipes_own_budget_or_nothing_where_the_recipe_names_none() {
+    use jig_domain_core_vocabulary::{people, tasks};
+    use temper_engine_domain_ways::work::budget;
+
+    const GOAL_ASKED: u64 = 700;
+    let at_once = |budget: &str| {
+        format!(
+            "headline = 'Land it'\nstart = 'accept'\ntakes = ['diff']\n[tasks.accept]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\n{budget}gates = []\nlanding = {{ ci = false, up_to_date = false }}\n"
+        )
+    };
+    let given = Some(TemplateBudget::Amount(0));
+    let room = Room::new();
+    // A preliminary landing is accepted with a zero amount; the work after it is accepted with the person's.
+    for (budgeted, asked, expected) in [
+        ("budget = 1.05\n", given, (people::Budget::Named, 105)),
+        ("", given, (people::Budget::Named, 0)),
+        ("budget = 1.05\n", Some(TemplateBudget::Amount(GOAL_ASKED)), (people::Budget::Named, 105)),
+        ("", Some(TemplateBudget::Amount(GOAL_ASKED)), (people::Budget::Named, GOAL_ASKED)),
+        ("", None, (people::Budget::AsAllowed { cap: None }, 100)),
+    ] {
+        let way = read_way(b"land", at_once(budgeted).as_bytes()).unwrap();
+        let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
+        let recipe = work.recipes.named(&work.start).expect("the resolution includes its start");
+        let mut authority = tasks::Authority {
+            tools: tasks::Tools(0),
+            models: tasks::Models::All,
+            grants: Box::new([]),
+            delegation: tasks::Delegation { kinds: Box::new([]), tasks: 16, depth: 4 },
+            budget: tasks::Budget { spend: 100, deadline: None },
+            notes: tasks::Scopes(0),
+            note_resources: Box::new([]),
+        };
+        let kind = budget(&mut authority, recipe, asked);
+        assert_eq!((kind, authority.budget.spend), expected, "recipe `{budgeted}` asked {asked:?}");
+    }
+}
+
 fn stock_landing_offer(room: &Room) -> temper_engine_domain_forge_vocabulary::OfferExit {
     use temper_engine_domain_ways::{ChangeResolving, CharterNames, capture_landing_exit};
 
