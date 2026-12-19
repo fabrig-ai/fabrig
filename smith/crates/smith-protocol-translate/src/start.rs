@@ -1,4 +1,4 @@
-//! Start context before domain admission (smith/docs/design/protocol/channel.md, sections 3 and 5).
+//! Start context before domain admission.
 use crate::Error;
 use crate::credentials::renewable;
 use crate::generated::channel as mapped;
@@ -24,7 +24,7 @@ pub struct Mount {
 pub struct Grant {
     pub name: smith_domain::GrantName,
     pub valid: skein_lib::Duration,
-    /// A key is never renewed by its host (smith/docs/design/protocol/channel.md, section 6).
+    /// A key is never renewed by its host.
     pub renewable: bool,
 }
 

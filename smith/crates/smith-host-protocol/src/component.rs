@@ -1,11 +1,10 @@
-//! Host-side channel (protocol/host.md, section 2; domain/host.md, section 6).
+//! Host-side channel.
 //! Keeps the opening, one application demand and at most one held closure reason,
 //! never host policy or read-ahead records. `open` runs the handshake; `read`
 //! demands one record, live piece or end; `send_*`, `from_below` and `fire`
 //! translate output and stream events without spending that demand.
 //! A withdrawal that crosses the host's answer settles the call: a decoded
-//! withdrawal naming no call in flight is ignored, leaving the read owed
-//! (smith/docs/design/protocol/channel.md, sections 3–4). Answered names are not
+//! withdrawal naming no call in flight is ignored, leaving the read owed. Answered names are not
 //! retained, since answers need no withdrawal and those names grow with a run.
 use alloc::boxed::Box;
 use skein_channel::{Closed, Event, Lower, LowerEvent, Machine, Request, Role, Schema, StreamMode};

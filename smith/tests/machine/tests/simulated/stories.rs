@@ -1,4 +1,4 @@
-//! The machine's public stories (protocol/agent.md, section 8).
+//! The machine's public stories.
 
 use skein_fake_machine::Item;
 use skein_lib::{Time, Token};

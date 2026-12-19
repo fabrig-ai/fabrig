@@ -1,6 +1,6 @@
-//! Small local composition edges (protocol/limits-derivation.md, section 1.8).
+//! Small local composition edges.
 //! The caller supplies the native layers' receiving profiles.
-//! Shared fixtures (smith/docs/design/testing.md, section 7).
+//! Shared fixtures.
 
 #![forbid(unsafe_code)]
 

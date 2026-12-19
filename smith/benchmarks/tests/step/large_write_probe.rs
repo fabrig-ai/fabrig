@@ -1,4 +1,4 @@
-//! Replaying controls (smith/docs/design/testing-tiers.md).
+//! Replaying controls.
 
 use std::fmt::Write;
 use std::path::Path;

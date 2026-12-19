@@ -1,5 +1,4 @@
-//! Simulated startup for the shipped program account and its hosted children
-//! (smith/docs/design/testing-tiers.md, section 1, and smith/docs/design/testing.md, section 4).
+//! Simulated startup for the shipped program account and its hosted children.
 use super::Proc;
 use skein_io::kernel::Spawn;
 use skein_lib::{List, Map};

@@ -1,7 +1,6 @@
 //! Scalar fact projections and bounded raw-report totals for the event producer. No provider,
 //! native call text, credential or sink state is known here; the caller supplies
 //! the process clock origin. Budget records enter through [`budget_record`].
-//! Contracts: smith/docs/design/protocol/events.md, sections 3.8, 3.10 and 4.
 
 use alloc::boxed::Box;
 use skein_lib::Time;

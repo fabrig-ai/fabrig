@@ -1,5 +1,4 @@
-//! Composed Smith runs behind the agent parent face (domain/host.md, sections
-//! 9.1, 9.2 and 9.4). The agent keeps bounded slots, generation-safe handles,
+//! Composed Smith runs behind the agent parent face. The agent keeps bounded slots, generation-safe handles,
 //! provider and parent operation rights, exact turn acknowledgement metadata,
 //! and the root domains' facts and content until the owner drains them.
 //! It knows no codec, process handle, address, credential value or host policy.

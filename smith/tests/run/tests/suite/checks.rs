@@ -1,5 +1,4 @@
 //! Check cancellation crosses the run and machine boundaries once.
-//! Contract: smith/docs/design/domain/run-delivery.md, section 1.1, and smith/docs/design/domain/run.md, section 9.
 
 pub(crate) mod held;
 

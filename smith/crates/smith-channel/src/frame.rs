@@ -1,4 +1,4 @@
-//! Encode and frame typed channel bodies (smith/docs/design/protocol/channel.md, sections 3–4).
+//! Encode and frame typed channel bodies.
 use crate::{Record, kind, v14};
 use skein_channel::{Frame, FrameError, frame_writer};
 use skein_lib::Writer;

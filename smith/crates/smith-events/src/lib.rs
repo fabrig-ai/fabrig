@@ -2,7 +2,6 @@
 //! No process state or credential is known here. `write` measures and encodes a line;
 //! `write_with_ceiling` uses its owner's joint bound with the same semantic caps.
 //! `read` checks its version and decodes a line without retaining stream state.
-//! Contract: protocol/events.md, sections 3, 5.3, 6 and 8.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

@@ -1,6 +1,6 @@
 //! End to end at the tools child domain: kits opened by sessions the world
 //! plays, running their calls on a fake checkout through the io the world
-//! plays. Paths follow smith/docs/design/domain/tools.md, section 2.
+//! plays.
 
 use skein_fake_checkout::Checkout;
 use skein_lib::{Duration, Time};

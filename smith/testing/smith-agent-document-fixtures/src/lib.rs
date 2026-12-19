@@ -1,4 +1,4 @@
-//! Shared fixtures (smith/docs/design/testing.md, section 7; smith/docs/design/shell/README.md, section 2.6).
+//! Shared fixtures.
 //! The standard product quantities shared by fixed and drawn startup stories.
 
 /// The standard product startup document for fixed and drawn configuration stories.

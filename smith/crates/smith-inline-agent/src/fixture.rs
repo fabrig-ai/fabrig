@@ -1,4 +1,4 @@
-//! Small slot bounds over a world's root configuration (domain/host.md, section 9.4).
+//! Small slot bounds over a world's root configuration.
 use crate::Limits;
 use skein_lib::Duration;
 use smith_domain as smith;

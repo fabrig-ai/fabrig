@@ -1,4 +1,4 @@
-//! Spawned program invocation derivation (shell/commands.md, section 4, and shell/README.md, section 5).
+//! Spawned program invocation derivation.
 use super::*;
 
 #[test]

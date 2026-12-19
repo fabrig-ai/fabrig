@@ -1,4 +1,4 @@
-//! Chat admission, running and settlement transitions (domain/host.md, sections 2 and 8–9).
+//! Chat admission, running and settlement transitions.
 //! Each startup transition moves its grants and survey by value. Follow derives
 //! the pending head request and the answer's store/child settlement barrier.
 use super::{

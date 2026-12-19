@@ -1,5 +1,5 @@
-//! Opening limits for deterministic channel tests (smith/docs/design/protocol/channel.md, section 2).
-//! Shared fixtures: smith/docs/design/testing.md, section 7.
+//! Opening limits for deterministic channel tests.
+//! Shared fixtures.
 #![no_std]
 
 extern crate alloc;

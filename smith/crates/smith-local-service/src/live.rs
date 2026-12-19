@@ -1,5 +1,4 @@
-//! Best-effort text beside the host domain (domain/host.md, section 2;
-//! protocol/channel.md, sections 4 and 8). The queue knows the shown run,
+//! Best-effort text beside the host domain. The queue knows the shown run,
 //! never its policy; `receive` keeps the domain's read terminal as Progress.
 use alloc::boxed::Box;
 use skein_lib::{Duration, Queue, Time, Token};
@@ -11,7 +10,7 @@ use smith_host_protocol::Received;
 /// reasoning and input pieces are never kept.
 pub const LIVE_SLOTS: u32 = 4;
 
-/// protocol/limits-derivation.md, section 1.6: maximum bytes in one live piece.
+/// Maximum bytes in one live piece.
 pub const LIVE_BYTES: u32 = smith_channel::CEILINGS.live_bytes;
 
 /// One text piece, sent beside the domain to the shown activation's front.

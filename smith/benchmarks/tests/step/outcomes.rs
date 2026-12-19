@@ -1,4 +1,4 @@
-//! Replaying controls (smith/docs/design/testing-tiers.md).
+//! Replaying controls.
 
 use skein_fake_machine::Item;
 use smith_bench::grade::{Ended, Snapshot};

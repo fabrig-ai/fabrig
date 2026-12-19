@@ -1,4 +1,4 @@
-//! Frozen event JSONL records (smith/docs/design/protocol/events.md, section 8).
+//! Frozen event JSONL records.
 
 macro_rules! v4_rows {
     ($($stem:literal),* $(,)?) => {

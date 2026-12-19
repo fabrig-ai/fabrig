@@ -1,5 +1,4 @@
-//! Names, forms and validity of grants lent to the child agent (domain/host.md,
-//! section 7). Secret credential bytes stay below the domain.
+//! Names, forms and validity of grants lent to the child agent. Secret credential bytes stay below the domain.
 
 use skein_lib::List;
 use smith_host_domain::Grant;

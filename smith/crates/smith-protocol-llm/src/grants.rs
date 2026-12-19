@@ -2,7 +2,6 @@
 //! The table keeps two generations per account so a refresh does not change
 //! the credential already handed to an in-flight connection. It never sends
 //! values into the domain, transcript, fact or trace.
-//! Contract: protocol/channel.md, section 6; protocol/llm.md, section 7.
 
 use core::fmt;
 

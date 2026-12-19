@@ -1,4 +1,4 @@
-//! The frozen event lines and their typed sources (smith/docs/design/protocol/events.md, section 8).
+//! The frozen event lines and their typed sources.
 
 use std::collections::BTreeSet;
 use std::ffi::OsStr;

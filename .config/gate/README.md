@@ -211,7 +211,7 @@ Each list has one entry per line; `#` starts a comment line.
   (`tools/tiers/cli.md`, `one-process`). temper, smith, hearth, skein and jig have campaign pairs.
 - **The after-landing tier:** after each landing on main, the five real
   pairs above, once its runner lists them;
-  `tools/tiers/run smith live` runs `live-smith` (`smith/docs/design/testing-tiers.md`, 3),
+  `tools/tiers/run smith live` runs `live-smith` (`smith/docs/design/testing/README.md`),
   and `tools/tiers/run temper live -- --run-ignored only` runs `live-temper`'s
   owned-forge landing pair (`temper/docs/design/testing/live-tier.md`).
   The inputs for `live-smith` are `SMITH_LIVE`, the directory holding smith's

@@ -1,4 +1,4 @@
-//! Opening entry points (protocol/channel.md, section 2).
+//! Opening entry points.
 use skein_channel::{Lower, StreamMode};
 use skein_lib::{Queue, stream};
 use smith_channel::Record;
@@ -671,7 +671,7 @@ fn the_answer_carries_budget_usage_and_bound_in_the_runs_unit() {
 fn a_hosts_standard_error_keeps_its_last_bytes_whatever_its_deliveries() {
     use skein_io::{Event as IoEvent, Request as IoRequest};
     use skein_lib::{Time, Token, stream};
-    // The host's kept detail bound (smith/docs/design/domain/host.md, section 4).
+    // The host's kept detail bound.
     const PANIC_DETAIL_BYTES: usize = 1024;
     let report = panic_report("main", "agent.rs:42:7", "the burst panicked");
     let panic_detail = &report.as_bytes()[report.len() - PANIC_DETAIL_BYTES..];

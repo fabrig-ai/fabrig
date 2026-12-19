@@ -16,7 +16,7 @@ fn check_writes_a_settings_refusal_only_to_stderr() {
 
 #[test]
 fn check_names_both_sides_of_the_turn_ceiling() {
-    // The example in shell/settings.md, 1.3: a -c request past the standard ceiling.
+    // A -c request past the standard ceiling.
     const TURNS: u32 = 5000;
     let Command::Check { shared, json, execution } =
         command::parse(vec!["check".into(), "-c".into(), format!("budget.turns={TURNS}").into()])

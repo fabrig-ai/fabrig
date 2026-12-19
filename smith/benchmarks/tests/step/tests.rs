@@ -1,4 +1,4 @@
-//! Frozen inputs and offline suite decisions (smith/docs/design/benchmarks/README.md, 5).
+//! Frozen inputs and offline suite decisions.
 
 use skein_fake_machine::Item;
 use smith_bench::{

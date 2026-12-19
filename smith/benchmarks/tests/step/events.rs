@@ -368,7 +368,7 @@ fn block_cardinalities_use_completion_metadata_under_every_capture_policy() {
         value.oversized = 2;
         value.cut = 3;
         // The content deliberately disagrees: cardinalities are metadata,
-        // retained independently of captured blocks by protocol/events.md section3.5.
+        // retained independently of captured blocks.
         value.completion = None;
     }
     for capture in [smith_events::Capture::None, smith_events::Capture::Calls, smith_events::Capture::Everything] {

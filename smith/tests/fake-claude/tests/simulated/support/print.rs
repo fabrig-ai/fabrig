@@ -1,5 +1,4 @@
-//! Result-paced print parent and private configuration fixtures, per
-//! smith/docs/design/protocol/programs-claude-code.md, section 1, and smith/docs/design/protocol/programs.md, section 8.
+//! Result-paced print parent and private configuration fixtures.
 
 use super::{Invocation, Run};
 use skein_fake_machine::Item;

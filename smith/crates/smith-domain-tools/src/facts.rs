@@ -1,12 +1,12 @@
-//! What the tools tell whoever watches the agent (smith/docs/design/domain/tools.md, section 4):
+//! What the tools tell whoever watches the agent:
 //! a fact for each thing that happened, content-free (tokens, counts and
 //! classifications, never a path, a file or what a command wrote), in a
 //! uncapped queue the parent drains at its own pace.
 //!
 //! Facts are a separate step output. Every observation is preserved without
 //! reserving room, and none changes a tool's decision. Applied tool
-//! caps and omitted suffix bytes are retained at the terminal, before rendering
-//! (smith/docs/design/protocol/events.md, section 3.6); a later render cut is never known here.
+//! caps and omitted suffix bytes are retained at the terminal, before rendering; a later render cut is never known
+//! here.
 
 use skein_lib::{Queue, Time, Token};
 

@@ -1,5 +1,4 @@
 //! The session edge of a park: close in flight and reopen from told parts.
-//! Contract: smith/docs/design/parks.md, section 4.
 
 use skein_lib::Token;
 use smith_domain_session::{self as session, llm, record};

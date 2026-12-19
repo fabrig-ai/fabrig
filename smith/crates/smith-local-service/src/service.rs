@@ -1,9 +1,7 @@
 //! Local-to-host routing keeps uncapped internal handoffs and capped edges.
 //! Local policy owns durability and delivery; the host kit owns child lifecycle and channel rights. The saved
-//! conversation position continues across activation-local channel turn numbers
-//! (protocol/channel.md, section 5; protocol/host.md, section 5.3).
-//! `valid` and `Service::new` keep edge and child composition checks
-//! (domain/host.md, sections 6 and 8), without knowing a process heap total.
+//! conversation position continues across activation-local channel turn numbers.
+//! `valid` and `Service::new` keep edge and child composition checks, without knowing a process heap total.
 
 use alloc::boxed::Box;
 use skein_io::kernel;
@@ -33,7 +31,7 @@ pub struct Limits {
     pub process: ProcessLimits,
     /// Edge capacity (kernel, terminal, shell) and the work drained per iteration.
     pub queue: u32,
-    /// Backlog at which a person's new line or command waits (protocol/limits-derivation.md 1.8).
+    /// Backlog at which a person's new line or command waits.
     pub watermark: u32,
 }
 
@@ -429,7 +427,7 @@ impl Service {
     }
 
     /// The next destination given up, with why, for the shell's one line on
-    /// standard error (protocol/events.md, section 5.2).
+    /// standard error.
     #[must_use]
     pub fn pop_given_up(&mut self) -> Option<smith_protocol_events::GivenUp> {
         match self.effects.as_mut() {
@@ -514,7 +512,7 @@ impl Service {
         next
     }
 
-    // Entries between the service's own children (protocol/limits-derivation.md 1.8).
+    // Entries between the service's own children.
     // Include the local domain and inline effects' handoffs; edges and Accounts stay outside.
     fn backlog(&self) -> u64 {
         let mut total = u64::from(self.io.backlog());

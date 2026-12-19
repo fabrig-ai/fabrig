@@ -1,5 +1,4 @@
-//! Program content observations (smith/docs/design/protocol/events.md, 3.5, 3.10–3.11;
-//! smith/docs/design/protocol/programs-claude-code.md, 1.5).
+//! Program content observations.
 //! Holds one hand-off's new user text or one stream line's measures. No native
 //! transport timings are inferred. The service drains through `pop_measure`.
 

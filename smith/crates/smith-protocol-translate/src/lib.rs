@@ -1,5 +1,4 @@
-//! Shared bounded wire and domain translation (smith/docs/design/protocol/channel.md, sections 3–7;
-//! smith/docs/design/protocol/charter.md, sections 2 and 5; smith/docs/design/protocol/transcript.md, sections 2–4).
+//! Shared bounded wire and domain translation.
 //!
 //! Callers supply codec limits and configured endpoint identities. Translation
 //! retains no channel lifecycle, addresses or credential values; encode/decode
@@ -18,16 +17,16 @@ extern crate alloc;
 mod generated {
     #[expect(
         clippy::trivially_copy_pass_by_ref,
-        reason = "generated to-record functions uniformly borrow input (skein/docs/design/data/codec/maps.md, 4.1)"
+        reason = "generated to-record functions uniformly borrow input"
     )]
     pub mod channel {
         include!("generated/channel.rs");
     }
-    #[expect(clippy::trivially_copy_pass_by_ref, reason = "generated translations borrow all domain values (data/codec/maps.md, 4.1)")]
+    #[expect(clippy::trivially_copy_pass_by_ref, reason = "generated translations borrow all domain values")]
     pub mod charter {
         include!("generated/charter.rs");
     }
-    #[expect(clippy::trivially_copy_pass_by_ref, reason = "generated translations borrow all domain values (data/codec/maps.md, 4.1)")]
+    #[expect(clippy::trivially_copy_pass_by_ref, reason = "generated translations borrow all domain values")]
     pub mod transcript {
         include!("generated/transcript.rs");
     }

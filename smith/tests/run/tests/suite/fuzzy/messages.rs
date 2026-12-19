@@ -1,4 +1,4 @@
-//! Seeded messages across real run callbacks. Contract: smith/docs/design/domain/run.md, section 12.
+//! Seeded messages across real run callbacks.
 use std::{collections::BTreeMap, convert::Infallible};
 
 use skein_world::{

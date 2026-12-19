@@ -1,7 +1,6 @@
 //! The standard host profile keeps the spawned-agent and delivery bounds.
 //! It never knows a chat or an agent's charter. `host_limits` grants a window
-//! large enough for the agent's largest turn. Contract: shell/README.md, section 2.1;
-//! protocol/limits-derivation.md, sections 1.6 and 1.8.
+//! large enough for the agent's largest turn.
 
 mod effective;
 

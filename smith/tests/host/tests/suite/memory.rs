@@ -1,5 +1,5 @@
 //! Every retained inventory and terminal path is metered by skein's allocator
-//! (programming-model.md, section 6.3; domain/host.md, sections 4, 6 and 10).
+//! (programming-model.md, section 6.3).
 use skein_lib::{Duration, Env, Queue, Time, Token, Wall};
 use skein_world::domain::heap::Meter;
 use smith_host_domain::{

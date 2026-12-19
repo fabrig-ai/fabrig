@@ -1,4 +1,4 @@
-//! Older-chat notice text against the shell contract (smith/docs/design/shell/settings.md, 1.3).
+//! Older-chat notice text against the shell contract.
 
 #![cfg(test)]
 

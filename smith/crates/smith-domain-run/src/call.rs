@@ -1,5 +1,4 @@
-//! The calls a conversation's LLM makes of the run, its delegated tools
-//! (smith/docs/design/domain/run.md, sections 5.2 and 5.3, and smith/docs/design/domain/run-messages.md, section 1, and smith/docs/design/domain/run-delivery.md, section 1.4): each
+//! The calls a conversation's LLM makes of the run, its delegated tools: each
 //! an entity from its `Delegated` to its one `Return`, under the `calls`
 //! limit, so that a call's slot never waits on the reclaim point.
 //!
@@ -34,7 +33,7 @@ pub struct Call {
 }
 
 impl Call {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_host_call(&self) -> Option<&crate::CallName> {
         match &self.work {

@@ -1,4 +1,4 @@
-//! One listing's directory open, close and spawn (protocol/agent.md, 3).
+//! One listing's directory open, close and spawn.
 //! Holds the spawn until the checked directory is closed; cancellation never
 //! starts a child. Each file terminal advances the state and follows its effect.
 

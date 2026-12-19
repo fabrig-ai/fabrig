@@ -1,6 +1,5 @@
 //! Spend checks compare native integer charges with the prepared currency,
-//! without rounding the ceiling or charging aggregate usage a second time
-//! (../../../../../docs/design/benchmarks/README.md, sections6.2/11.1; protocol/events.md, sections3.3/3.5).
+//! without rounding the ceiling or charging aggregate usage a second time.
 
 use std::collections::BTreeMap;
 

@@ -1,5 +1,5 @@
 //! Validate hidden graders on private seeds and reference overlays, without an
-//! agent or credentials (../../docs/design/benchmarks/README.md, sections 3.1 and 5.2, and ../../docs/design/benchmarks/isolation.md, section 1).
+//! agent or credentials.
 
 use std::path::{Path, PathBuf};
 

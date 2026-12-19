@@ -1,4 +1,4 @@
-//! Kernel and hosted glue for reading a list (smith/docs/design/protocol/agent.md, 6.1).
+//! Kernel and hosted glue for reading a list.
 //! Keeps its I/O queues and one Exchange; holds the credential until the request is written.
 //! `Process::new` adopts the supplied faces; `run_decoded` supplies the native kernel.
 

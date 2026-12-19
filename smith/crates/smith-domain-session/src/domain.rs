@@ -1,5 +1,5 @@
-//! The session child domain's state and its entry points (smith/docs/design/domain/session.md,
-//! sections 3–7; skein/docs/foundation/programming-model.md, sections 4.5 and 6.3). [`Domain`]
+//! The session child domain's state and its entry points (skein/docs/foundation/programming-model.md, sections 4.5 and
+//! 6.3). [`Domain`]
 //! retains sessions, tools, alarms, deferred ready work, injected randomness
 //! and uncapped facts. [`step`], [`fire`] and [`resume`] emit owned requests.
 //! Facts are kept losslessly and drained by their queued count.
@@ -31,37 +31,37 @@ pub struct Domain {
 }
 
 impl Domain {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_sessions(&self) -> &Slab<Session> {
         &self.sessions
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_calls(&self) -> &Slab<session::Run> {
         &self.calls.runs
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_tools(&self) -> &tools::Domain {
         &self.calls.tools
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_history_bytes(&self) -> u64 {
         self.history_bytes
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_parallel_tools(&self) -> u32 {
         self.parallel_tools
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_retry(&self, session: skein_lib::Id<Session>) -> Option<Time> {
         for (alarm, at) in self.alarms.iter() {
@@ -115,7 +115,7 @@ impl Domain {
     }
 
     /// The lowest numbered job whose terminal has not been returned and the count
-    /// of such jobs, for the opener's idle decision (session.md, section 5).
+    /// of such jobs, for the opener's idle decision.
     #[must_use]
     pub fn uncollected_jobs(&self, session: skein_lib::Token) -> Option<(u32, u32)> {
         session::uncollected_jobs(self, session)

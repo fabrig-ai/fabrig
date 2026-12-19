@@ -1,4 +1,4 @@
-//! One lazy program conversation (protocol/programs.md, section 3, and protocol/programs-claude-code.md, section 1).
+//! One lazy program conversation.
 //! Keeps a source grant, private run files, status child, MCP listener and
 //! program pipes; never reads login contents. `from_domain` starts on demand and
 //! handles cancellation and yield requests. `from_io` and `fire` advance startup,
@@ -120,7 +120,7 @@ impl Pipes {
     }
 }
 
-/// One normalized start directory, supplied by the service before Complete (smith/docs/design/protocol/programs-claude-code.md 1.4).
+/// One normalized start directory, supplied by the service before Complete.
 #[derive(Clone, Debug)]
 pub struct Mount {
     pub root: Token,
@@ -135,7 +135,7 @@ pub struct Root {
     pub descriptor: kernel::Fd,
 }
 
-/// The private parent for all program instances spawned by this agent (programs-claude-code.md, 1.1).
+/// The private parent for all program instances spawned by this agent.
 #[derive(Clone, Debug)]
 pub enum RunFiles {
     /// Use the `.runs` directory under the programs directory.
@@ -150,7 +150,7 @@ pub enum RunFiles {
 pub struct Settings {
     /// Append the charter to the program's own prompt instead of replacing it.
     pub keep_program_prompt: bool,
-    /// Maximum original host path length, in bytes (domain/tools.md 4).
+    /// Maximum original host path length, in bytes.
     pub path_bytes: u32,
     pub program: Programs,
     pub directory: Option<Root>,
@@ -171,7 +171,7 @@ pub struct Settings {
     pub grace: Duration,
     pub startup: Duration,
     /// `Some` launches through the relay's binary to die with this agent;
-    /// `None` launches the program itself (smith/docs/design/protocol/programs-claude-code.md, 1.1).
+    /// `None` launches the program itself.
     pub parent: Option<u32>,
 }
 
@@ -180,7 +180,7 @@ impl Settings {
         self.receiving.max_completion_blocks.checked_mul(5)
     }
 
-    /// Retained program JSON tokens: `N = line_bytes` (smith/docs/design/protocol/programs-claude-code.md, section 1.5).
+    /// Retained program JSON tokens: `N = line_bytes`.
     /// Each reader record consumes at least one distinct encoded byte; both
     /// opening and closing container brackets are retained records. With bytes
     /// alone as the input this is tight: nested arrays around an empty array
@@ -222,7 +222,7 @@ pub enum BelowEvent {
     File { event: file::Event, descriptor: Option<kernel::Fd> },
 }
 
-/// Program inputs kept for an asking owner (smith/docs/design/protocol/programs.status.md).
+/// Program inputs kept for an asking owner.
 #[derive(Debug)]
 pub enum Given {
     /// Exact argv, excluding the program name, from the prepared launch.
@@ -237,7 +237,7 @@ pub enum Given {
     Init(Box<[u8]>),
 }
 
-/// The run's program adapter, driven by the service (smith/docs/design/protocol/programs.md, section 3, smith/docs/design/protocol/programs-claude-code.md, section 1).
+/// The run's program adapter, driven by the service.
 pub struct Backend {
     given: Option<Queue<Given>>,
     mounts: Box<[Mount]>,
@@ -436,7 +436,7 @@ impl Backend {
         self.settings.max_turns = turns;
     }
 
-    /// Supply the admitted run time for the program's MCP timeout (smith/docs/design/protocol/programs-claude-code.md 1.7).
+    /// Supply the admitted run time for the program's MCP timeout.
     pub fn run_time(&mut self, time: Duration) {
         self.run_time = time;
     }
@@ -769,10 +769,7 @@ impl Backend {
 
 // The channel's program detail is text. Preserve valid bytes and replace only
 // malformed sequences, keeping the same byte ceiling even at a split UTF-8 tail.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "protocol/programs-claude-code.md, section 1.6: the protocol validates stderr at its text boundary"
-)]
+#[expect(clippy::disallowed_methods, reason = "the protocol validates stderr at its text boundary")]
 fn diagnostic(bytes: &[u8], maximum: u32) -> Box<[u8]> {
     let length = bytes.len().min(usize::try_from(maximum).expect("failure cap"));
     let mut output = List::with_capacity(u32::try_from(length).expect("failure cap"));

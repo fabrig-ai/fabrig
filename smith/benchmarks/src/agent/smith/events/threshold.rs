@@ -1,6 +1,5 @@
 //! Compaction is owed only once a request's prompt passes its conversation's
-//! line. Missing usage or compaction material stays unknown (../../../../../docs/design/benchmarks/README.md, section 3.2, and benchmarks/catalogue.md, section 1
-//! ).
+//! line. Missing usage or compaction material stays unknown.
 
 use std::collections::BTreeMap;
 

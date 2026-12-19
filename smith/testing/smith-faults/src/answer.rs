@@ -1,5 +1,4 @@
-//! Classifies the answer the host reads, without inferring a cause from prose
-//! (`smith/docs/design/domain/run.md`, 9; `smith/docs/design/domain/session.md`, 4).
+//! Classifies the answer the host reads, without inferring a cause from prose.
 
 use smith_domain_run::{Answer, CompletionFailure, CompletionPhase, Fault, RunFailure};
 

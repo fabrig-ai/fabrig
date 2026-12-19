@@ -1,4 +1,4 @@
-//! A laid filesystem for harness step tests (smith/docs/design/benchmarks/README.md, 13).
+//! A laid filesystem for harness step tests.
 //! The machine owns the nodes, bytes and permissions. The tree resolves Unix
 //! paths from its own `/`, scripts refusals, and records observable operations;
 //! it never consults the host's filesystem or current directory.

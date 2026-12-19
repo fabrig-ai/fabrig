@@ -1,4 +1,4 @@
-//! One channel read right through EOF (domain/host.md, section 6).
+//! One channel read right through EOF.
 //! `domain::follow` demands another record only after the current terminal.
 use core::mem;
 

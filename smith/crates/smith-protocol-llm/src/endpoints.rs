@@ -2,7 +2,6 @@
 //! This table retains no credential. The service gives the destinations to
 //! skein's connection component and keeps their observed HTTP heads for native
 //! validation before copying an observation, using names through this mapping.
-//! Contract: protocol/agent.md, section 4; protocol/llm.md, sections 2 and 6.
 
 use alloc::boxed::Box;
 
@@ -11,7 +10,7 @@ use skein_llm::Provider;
 use skein_llm_connection as connection;
 use smith_domain::llm;
 
-/// A model's policy for a reasoning item past its bound (protocol/limits.md, section 2.1).
+/// A model's policy for a reasoning item past its bound.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum OversizedReasoning {
     /// Refuse the completion with the reasoning item's typed limit; the default.

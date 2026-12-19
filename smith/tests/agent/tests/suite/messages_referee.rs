@@ -1,6 +1,6 @@
 //! Positive-first mutations of root/shared-fake chat output. The oracle
 //! uses public input, provider terminals and emitted Turn/Waiting/Answer only.
-//! Contract: smith/docs/design/domain/run.md, sections 6/13; skein/docs/foundation/testing-strategy.md, section 7.
+//! Contract: skein/docs/foundation/testing-strategy.md, section 7.
 
 use skein_fake_llm_domain::api::Part;
 use skein_lib::{Duration, Time, Token};

@@ -1,5 +1,4 @@
 //! Product startup names and their receiving and allocation bounds.
-//! Contract: protocol/events.md, section 3.2; protocol/limits.md, section 9.
 
 use skein_lib::List;
 use smith_agent_shell::{config, trace::TraceConfig};

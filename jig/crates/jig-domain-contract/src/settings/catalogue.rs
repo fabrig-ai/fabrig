@@ -5,7 +5,7 @@ use skein_lib::Wall;
 
 /// The most efforts a configured model declares (protocol/configuration-engine.md, 1).
 pub const EFFORTS: u32 = 16;
-/// The most bytes in an effort's name (smith's protocol/charter.md, sections 2 and 6).
+/// The most bytes in an effort's name.
 pub const EFFORT_BYTES: u32 = 32;
 
 /// A faster speed and its prices in the model's unit (domain/engine/settings-catalogue.md, 1).

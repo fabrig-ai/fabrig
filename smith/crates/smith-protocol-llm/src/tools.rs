@@ -1,7 +1,6 @@
 //! Schemas and descriptions for Smith's tools.
 //! This module retains no state. The prompt translation offers these declarations
 //! under the domain's grants; prompt translation normalizes host object schemas.
-//! Contract: protocol/llm.md, section 3; domain/tools.md, section 3.
 
 use alloc::boxed::Box;
 

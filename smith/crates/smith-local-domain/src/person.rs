@@ -1,4 +1,4 @@
-//! Lines, names and text shown to one terminal (domain/host.md, section 8).
+//! Lines, names and text shown to one terminal.
 
 use crate::chat::State;
 use crate::{Domain, ExitStatus, Fact, Reading, Request, ToolVerdict, TurnLine};

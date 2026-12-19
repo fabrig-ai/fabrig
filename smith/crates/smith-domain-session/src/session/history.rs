@@ -1,4 +1,4 @@
-//! History admission and bounded result batches (smith/docs/design/domain/session-context.md, section 1.1).
+//! History admission and bounded result batches.
 //! Provider and note admissions count transcript places. A batch holds the
 //! shares of the calls it admits, but no tool outcomes or window text.
 
@@ -184,13 +184,13 @@ pub struct Share {
 }
 
 impl Batch {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_range(&self) -> core::ops::Range<u32> {
         self.begin..self.end
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_shares(&self) -> &Map<u32, Share> {
         &self.held
@@ -460,13 +460,13 @@ fn cut_text(text: Box<[u8]>, cap: u64) -> Box<[u8]> {
 }
 
 impl Share {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_credit(&self) -> u64 {
         self.credit
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_run(&self) -> Option<Id<Run>> {
         self.run

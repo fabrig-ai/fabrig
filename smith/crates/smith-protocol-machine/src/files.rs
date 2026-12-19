@@ -1,5 +1,4 @@
-//! Whole files and conditional stores over skein's file io
-//! (protocol/agent.md, section 2; domain/tools.md, sections 4 and 6).
+//! Whole files and conditional stores over skein's file io.
 
 use alloc::boxed::Box;
 
@@ -11,7 +10,7 @@ use crate::component::{Kind, Pending, Root};
 use crate::limits::Limits;
 
 /// Translate a root-relative domain path once: the directory itself is `.`
-/// at io (domain/tools.md, section 2), and every nested path stays unchanged.
+/// at io, and every nested path stays unchanged.
 pub(crate) fn io_path(path: Box<[u8]>) -> Box<[u8]> {
     if path.is_empty() { Box::from(&b"."[..]) } else { path }
 }
@@ -74,7 +73,7 @@ fn directory_end(path: &[u8]) -> Option<u32> {
 }
 
 /// A create in a directory, kept by the component across its steps until
-/// its store (domain/tools.md, section 3: `write` first makes the
+/// its store (`write` first makes the
 /// directories its path names that do not exist). It loads nothing from the
 /// file's directory, without following a link, to learn whether that is a
 /// directory; when nothing is there it makes each directory of the path from

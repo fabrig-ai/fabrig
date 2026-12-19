@@ -1,6 +1,5 @@
 //! Confined removal keeps an open parent through load, unlink and close.
 //! It checks the supplied digest and knows no session read history.
-//! Contract: smith/docs/design/domain/tools.md, sections 3 and 4.
 
 use crate::boundary::Below;
 use alloc::boxed::Box;

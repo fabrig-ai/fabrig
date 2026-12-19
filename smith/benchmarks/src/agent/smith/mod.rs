@@ -1,5 +1,5 @@
 //! smith's faces keep outside observations, never the running agent's state.
-//! Event records are read through smith-events (../../../../docs/design/benchmarks/agents.md, section 1).
+//! Event records are read through smith-events.
 
 pub mod events;
 

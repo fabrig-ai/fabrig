@@ -1,7 +1,6 @@
 //! The LLM component's domain and io boundaries.
 //! A service supplies the admitted charter's contract with each Complete;
 //! the domain retains policy and sees only typed terminals.
-//! Contract: protocol/llm.md, sections 2, 3, 6 and 7.
 
 use alloc::boxed::Box;
 
@@ -54,7 +53,7 @@ pub enum FromDomain {
 pub enum ToDomain {
     /// One program allowance observation, independent of completion and failure.
     Usage { owner: Token, window: smith_domain::UsageWindow },
-    /// The program reports a built-in call's result after its completion (protocol/programs-claude-code.md, 1.5).
+    /// The program reports a built-in call's result after its completion.
     BuiltinResult {
         owner: Token,
         id: Box<[u8]>,
@@ -72,7 +71,7 @@ pub enum ToDomain {
     Cancelled { owner: Token },
     /// Text arrived in flight; only its byte count crosses the boundary.
     Text { owner: Token, bytes: u32 },
-    /// The program observed this whole file version for the addressed session (domain/tools.md, 10).
+    /// The program observed this whole file version for the addressed session.
     ReadVersion { owner: Token, place: smith_domain::tools::Place, version: smith_domain::tools::Version },
 }
 

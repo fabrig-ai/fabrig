@@ -1,5 +1,4 @@
-//! The local host's typed terminal, store, credential and agent boundary
-//! (domain/host.md, sections 2 and 7–9). The store owns encoding; this domain
+//! The local host's typed terminal, store, credential and agent boundary. The store owns encoding; this domain
 //! keeps only records. Every `Load`, `SaveState`, `SaveTurn` and `Credential` request
 //! receives one terminal, including after a cancellation.
 
@@ -145,8 +144,7 @@ pub enum StoreFailure {
     Write,
 }
 
-/// Why the configured account has no usable grant (domain/host.md, section 8;
-/// shell/commands.md, section 3); sent by the service to a failed start or account notice.
+/// Why the configured account has no usable grant; sent by the service to a failed start or account notice.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CredentialFailure {
     /// The account has not been signed in.
@@ -257,7 +255,7 @@ pub enum Reading {
     Held,
 }
 
-/// A local host notice rendered by the terminal (protocol/host.md, section 5.1).
+/// A local host notice rendered by the terminal.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Notice {
     /// What the person reads of an accepted turn, in block order.
@@ -367,7 +365,7 @@ pub enum AccountFailure {
     Refused { account: u32, code: Box<[u8]>, reason: Box<[u8]> },
 }
 
-/// Why the child failed before it could answer (domain/host.md, section 4).
+/// Why the child failed before it could answer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AgentFailure {
     /// The process or its opening could not start.

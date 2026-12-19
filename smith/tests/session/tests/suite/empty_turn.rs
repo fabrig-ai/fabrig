@@ -1,5 +1,4 @@
 //! Empty assistant history is kept verbatim and marked only on the direct wire.
-//! Contract: smith/docs/design/protocol/llm.md, section 2.
 
 use skein_fake_llm_domain::api::{Line, Part, Script, Turn};
 use skein_lib::Token;

@@ -2,7 +2,6 @@
 //! The component retains bounded joins and destination delivery state. It never
 //! chooses domain outcomes or receives credentials. `Producer` accepts typed
 //! observations; `Sinks` exchanges stream demand and terminals with its IO owner.
-//! Contract: smith/docs/design/protocol/events.md, sections 3–5.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

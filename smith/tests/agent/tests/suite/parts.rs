@@ -1,5 +1,4 @@
 //! A kept part releases the shared record window without stopping the turn.
-//! Contract: smith/docs/design/domain/turn-parts.md, section 3.
 
 use skein_fake_checkout::Checkout;
 use skein_fake_llm_domain::api::{Line, Script};

@@ -4,7 +4,6 @@
 //! acquire a start. `received` replaces the prior batch, `take` moves one input
 //! into its event, and `ended` releases anything the session did not start.
 //! This book never holds tool results or replay envelopes.
-//! Contracts: smith/docs/design/protocol/events.md, sections 3.6 and 5.3; smith/docs/design/domain/session.md, section 6.
 
 use alloc::boxed::Box;
 

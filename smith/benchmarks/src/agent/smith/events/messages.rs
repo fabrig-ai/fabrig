@@ -1,6 +1,6 @@
 //! Native message identities settle admission refusals or one read/unread event.
 //! A refused duplicate name is its own admission attempt, never the terminal
-//! of an already admitted message (protocol/events.md, section3.7).
+//! of an already admitted message.
 
 use std::collections::{BTreeMap, BTreeSet};
 

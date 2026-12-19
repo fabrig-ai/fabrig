@@ -1,6 +1,5 @@
 //! Bounded caller-owned codec data and one observed Client's translation context.
 //! No borrowed tool value survives an entry point.
-//! Contract: protocol/llm.md, sections 3, 4 and 6.
 
 use alloc::boxed::Box;
 
@@ -61,7 +60,7 @@ impl Cause {
     }
 }
 
-/// Smith's closed request refusals (protocol/llm.md, section 6).
+/// Smith's closed request refusals.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Refusal {
     /// The chosen tool is not among those served.

@@ -1,5 +1,4 @@
-//! The run's finishing phase and deferred wind-down effects (smith/docs/design/domain/run-messages.md, section 1, and smith/docs/design/domain/budget.md, section 1
-//! ). This keeps the cause, final requests made,
+//! The run's finishing phase and deferred wind-down effects. This keeps the cause, final requests made,
 //! and bounded ready runs. It never knows provider syntax or child results.
 
 use skein_lib::{Id, Set};

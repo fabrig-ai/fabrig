@@ -1,4 +1,4 @@
-//! Shared fixtures (smith/docs/design/testing.md, section 7; smith/docs/design/protocol/events.md, section 1).
+//! Shared fixtures.
 //! Tiny event codec entrances for deterministic tests (skein/docs/foundation/testing-strategy.md, section 1).
 #![no_std]
 

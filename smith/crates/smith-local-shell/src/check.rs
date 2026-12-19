@@ -1,5 +1,4 @@
-//! Startup's check document with value origins; credential values are redacted
-//! (shell/commands.md, section 4; shell/settings.md, section 1.3; shell/README.md, section 2.3).
+//! Startup's check document with value origins; credential values are redacted.
 //! `report` resolves the invocation, then projects the program inspections into the report.
 //! `command` writes the rendered verdict. Neither starts a run or sign-in.
 use crate::{

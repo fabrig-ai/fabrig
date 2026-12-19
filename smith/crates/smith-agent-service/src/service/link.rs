@@ -1,6 +1,5 @@
 //! Sends root requests through the host link with one token and failure path.
 //! Keeps no independent state and never selects a domain outcome.
-//! Contract: smith/docs/design/protocol/agent.md, sections 4–6.
 
 use super::up::live_step;
 use super::{Failure, Frame, Stages, program, run, teardown};

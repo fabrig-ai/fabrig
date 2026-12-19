@@ -1,4 +1,4 @@
-//! Ordered routing for the agent capability (domain/host.md, sections 3, 4 and 9).
+//! Ordered routing for the agent capability.
 //! The parent and process faces own their independent vocabularies. These
 //! stateless envelopes preserve emission order for a composed step and know
 //! neither payload semantics nor process resources. `step` consumes Input
@@ -31,7 +31,7 @@ pub enum Output {
 pub enum Signal {
     /// Polite tree-wide termination.
     Terminate,
-    /// Final tree-wide kill, only once a terminate's grace has passed (domain/host.md, 4).
+    /// Final tree-wide kill, only once a terminate's grace has passed.
     Kill,
 }
 
@@ -74,7 +74,7 @@ pub enum Invalid {
     Limits,
 }
 
-/// How a spawned agent's process ended, as io told the kit (domain/host.md, section 4).
+/// How a spawned agent's process ended, as io told the kit.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Exit {
     /// The process exited with this code.
@@ -83,7 +83,7 @@ pub enum Exit {
     Signal(u32),
 }
 
-/// The last step the kit took to end the agent's tree (domain/host.md, section 4).
+/// The last step the kit took to end the agent's tree.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Forced {
     /// The kit sent no tree signal.
@@ -110,6 +110,6 @@ pub enum End {
     NoRoom,
     /// Process exited, tree empty, EOF and all rights settled.
     Exited { exit: Option<Exit>, forced: Forced },
-    /// An inline run and everything below it settled (domain/host.md, section 9.3).
+    /// An inline run and everything below it settled.
     Settled,
 }

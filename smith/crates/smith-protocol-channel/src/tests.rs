@@ -1,4 +1,4 @@
-//! Opening entry points (protocol/channel.md, section 2).
+//! Opening entry points.
 use skein_channel::{Lower, StreamMode};
 use skein_lib::{Queue, stream};
 use smith_transcript::Record;

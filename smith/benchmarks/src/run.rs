@@ -1,7 +1,7 @@
 //! One prepared attempt, retaining scoped evidence and private archives only.
 //! Setup and grading run outside the measured invocation. The shared supervisor
 //! owns every process tree; no process discovery or resource formula lives here.
-//! Entry point `attempt` follows ../../docs/design/benchmarks/agents.md, section 1, and ../../docs/design/benchmarks/results.md, section 1, and ../../docs/design/benchmarks/isolation.md, section 1.
+//! The entry point is `attempt`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -30,7 +30,7 @@ mod cache;
 
 mod passive;
 
-/// The directory the scope gate lists for every real run (../../docs/design/benchmarks/isolation.md, section 1).
+/// The directory the scope gate lists for every real run.
 pub const MACHINE_TEMPORARY: &str = "/tmp";
 
 fn machine_temporary() -> PathBuf {
@@ -327,7 +327,7 @@ fn archive(guard: &Guard, directory: &Path, result: &mut AttemptResult, name: &s
     Ok(())
 }
 
-/// The attempt's archive directory (../../docs/design/benchmarks/isolation.md, 1).
+/// The attempt's archive directory.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Archive<'a> {
     pub(crate) guard: &'a Guard,

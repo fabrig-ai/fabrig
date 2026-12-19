@@ -1,4 +1,4 @@
-//! The fake's faults copied at their boundaries (smith/docs/design/faults.md, 3).
+//! The fake's faults copied at their boundaries.
 use skein_fake_llm_domain::{
     Request,
     api::{Error, Strike},

@@ -2,7 +2,8 @@
 
 Real-provider benchmarks show whether a change has its intended effect.
 Offline checks run in the workspace's focused suite, without network
-access or credentials. The contract is `smith/docs/design/benchmarks/README.md`.
+access or credentials. The design map is `smith/docs/design/benchmarks/README.md`;
+the task, suite and pin forms are `tasks.md` beside it.
 
 Run commands from a clean committed worktree. Build each named smith
 commit first. Run probes, calibrations, fixes and suites on an otherwise

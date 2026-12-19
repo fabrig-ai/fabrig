@@ -1,4 +1,4 @@
-//! What the runs tell whoever watches the agent (smith/docs/design/domain/run.md, section 10):
+//! What the runs tell whoever watches the agent:
 //! a fact for each thing that happened, content-free (tokens, counts and
 //! classifications, never what an LLM, the charter or the host said), in a
 //! uncapped queue the parent drains at its own pace.
@@ -91,7 +91,7 @@ pub enum FactKind {
     },
     /// It opened main or a child with its asked and effective share.
     Opened { run: Token, conversation: Token, kind: Kind },
-    /// The run's budget at a charge, stage change, or a child's usage line (smith/docs/design/domain/budget.md, section 2).
+    /// The run's budget at a charge, stage change, or a child's usage line.
     Budget {
         run: Token,
         standing: Standing,
@@ -145,7 +145,7 @@ pub enum Kind {
     Child { parent: Token, call: Token, asked: Share, granted: Granted },
 }
 
-/// The run's activation budget snapshot (smith/docs/design/protocol/events.md, section 3.8).
+/// The run's activation budget snapshot.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Standing {
     pub stage: Stage,
@@ -237,7 +237,7 @@ pub enum Return {
     Refused,
 }
 
-/// A conversation terminal's content-free kind (smith/docs/design/domain/run.md, section 10).
+/// A conversation terminal's content-free kind.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EndKind {
     /// Price arithmetic failed.
@@ -278,7 +278,7 @@ impl End {
     }
 }
 
-/// A failed answer's content-free kind (smith/docs/design/domain/run.md, section 10).
+/// A failed answer's content-free kind.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum FailureKind {
     /// The transcript could not be resumed.
