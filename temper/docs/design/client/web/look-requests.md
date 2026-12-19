@@ -1,3 +1,5 @@
+Contract: how a look request is drawn, landed, accounted for and checked after landing; whoever lands a look request follows it, as temper's `AGENTS.md` says, and the person drawing one and the journeys' writer's render check depend on it.
+
 # Look requests, end to end
 
 A look request's round trip: drawing it, landing it, accounting for it and checking the rendered result.
@@ -15,7 +17,7 @@ A look request's round trip: drawing it, landing it, accounting for it and check
   `look-requests`, the TUI's on `tui-requests`, so that the two can be
   asked for in parallel. The same `cargo run --locked --quiet -p
   temper-client-journeys -- look-refresh` keeps each on `origin/main`
-  (`journeys.md`, 7; `../tui/journeys.md`, 10).
+  (`README.md`; `../tui/README.md`).
 - **A goal each, read from a branch that never moves:** the person's
   "land them" starts one goal per request, oldest first. Before it
   starts, the request's commit is on the project's forge as
@@ -52,25 +54,25 @@ A look request's round trip: drawing it, landing it, accounting for it and check
 - **Where it is drawn,** in this order:
   1. **Main's pages,** where a journey's print shows the state: the
      request edits them in place, as the journeys' writer last printed
-     them (`../journey-writer-requests.md`, 1). Before it is drawn, its branch is
+     them (`../journey-writer.md`). Before it is drawn, its branch is
      on `origin/main` through `look-refresh`. A journey whose print
      lags a landing is the writer's to print in the world, never the
      person's.
   2. **A walk of the request's own,** where no journey shows it. The
      request adds a journey's directory under its root: a `walk` of
      version 2, a `README.md` and, where it needs the fake model's
-     turns, `scripts.json` (`../journey-walks.md`, 2.1). The walk starts
+     turns, `scripts.json` (`../README.md`). The walk starts
      `after` the journey that comes nearest, so that its own lines are
-     few (`../journey-walks.md`, 2.3). The person prints it with `cargo
+     few (`../README.md`). The person prints it with `cargo
      run -p temper-client-walk -- print --out DIR NAME`, copies DIR's
      pages of NAME into its directory, and draws on them.
-  3. **A gallery state** (`gallery.md`), where the world can't set the
+  3. **A gallery state** (`README.md`), where the world can't set the
      facts: an account's usage, a long name, a box's front. The
      gallery's pages carry no overlay: the person copies the page into a
      hand-made directory and draws there, as for the next. The
      gallery's stylesheets are byte for byte the repository's own, so
      the copy links those, then `../overlay.css`, as a journey's pages
-     do (`journeys.md`, 5.3), and there is no bundle to copy beside it.
+     do (`README.md`), and there is no bundle to copy beside it.
      The directory's `README.md` names the state in the words
      `` the gallery's state `NAME` ``, and names no other, and names
      each page drawn as the requested look by its file name in
@@ -89,18 +91,18 @@ A look request's round trip: drawing it, landing it, accounting for it and check
   the render check renders it, and the next request draws on it. A walk
   reaches what the playground's world reaches by a person's acts
   (presses, typing, approvals) and the fake model's turns. Its facts
-  are fixed (`../journey-walks-world.md`, 1.1), so the same tree prints
+  are fixed (`../README.md`), so the same tree prints
   the same bytes. It prints no width: widths are the browser's, at the
   drawer's check and the render check.
 - **The person's tools:** `temper-client-walk`, built in the person's
   checkout with `TEMPER_INTERNAL_BUNDLE=none cargo build -p
   temper-client-walk`, minutes once and seconds after, prints the walks
-  of the checkout it runs in (`../journey-walks.md`, 5). The overlay, the pages' edits and
-  `look-refresh` are `journeys.md`, 7.
+  of the checkout it runs in (`../README.md`). The overlay, the pages' edits and
+  `look-refresh` are `README.md`'s.
 - **The diff is the request:** the overlay's rules, the pages' changes
   and the sources of a walk it adds. The browser's print, selectors,
-  stylesheet and overlay files are `journeys.md`, 7; the TUI's frames
-  and theme are `../tui/journeys.md`, 10.
+  stylesheet and overlay files are `README.md`'s; the TUI's frames
+  and theme are `../tui/README.md`'s.
 - **One commit, one change,** subject `Look request (temporary): ...`,
   exactly one `Look-request: NAME` trailer directly above the other
   trailers. NAME is `[a-z0-9][a-z0-9-]*`, unique on its branch; the TUI's
@@ -155,13 +157,12 @@ starts no browser to compare, and is complete when it lands:
 3. **Land the markup into the view:** each page change as the view's
    roles, names, words and look tokens, in every state the request
    names, not the recorded one alone. What the edits imply beyond the
-   recorded pages is the view's for every state, and the mockups follow
-   (`../mockups/README.md`, 1).
+   recorded pages is the view's for every state.
 4. **Land the rules into the stylesheets:** each browser overlay rule
    into `temper.css` or `task-pages.css`, selectors and declarations as
    the overlay has them, and the rules the request replaces removed.
    The TUI's rules go into `temper-client-tui`'s theme, its frames'
-   changes into its view and words (`../tui/journeys.md`, 10). The
+   changes into its view and words (`../tui/README.md`). The
    request's own commit, edited pages and overlay are never landed;
    main's overlays stay empty, which the delivery check holds
    (`../journey-writer.md`, 5).
@@ -174,9 +175,9 @@ starts no browser to compare, and is complete when it lands:
    removes is checked in the terminal's prints, which keep their
    meaning: a heading the browser drops by style stays a heading.
 6. **Compare with `scripts/look-compare.sh NAME C`,** in the landing's
-   own tree (`../journey-writer-requests.md`, 1.1). It prints the journeys whose
+   own tree (`../journey-writer.md`). It prints the journeys whose
    pages C changes into scratch with `temper-client-walk print`
-   (`../journey-walks.md`, 5.1), a walk the request adds from its
+   (`../README.md`), a walk the request adds from its
    landed sources. It compares each page three ways with git, as C's
    parent holds it, as C holds it and as printed, and each rule C
    changes in an overlay with the landed stylesheets. Then it writes
@@ -189,16 +190,16 @@ starts no browser to compare, and is complete when it lands:
    journey's. The print walks in a world, with no box or replay of a
    committed recording. The landing commits no page or file printed
    beside one: the journeys' writer writes main's pages after it lands
-   (`../journey-writer-requests.md`, 1).
+   (`../journey-writer.md`).
 7. **Account** (section 5), and bring the design text in line: the
-   client's `../README.md` and `README.md`, the journeys' `README.md`
-   files, `journeys.md`, 9, and the mockups' `../mockups/STATUS.md`.
+   client's `../README.md` and `README.md`, and the journeys' `README.md`
+   files.
 
 Each commit of the landing carries the request's `Look-request: NAME`
 trailer, a later fix of what it missed included; one that lacks it hides
 the fix from `look-refresh` and from whoever reads the request's
 history. A goal's squash of the landing's change keeps the trailers of
-its head commit's last paragraph (`../../protocol/tooling.md`, 4,
+its head commit's last paragraph (`../../protocol/temper-dir/tooling.md`, 4,
 TRAILERS), so they reach main; the account above them stays with that
 head, in the change's pull request. Where the landing departs, the
 account says why, and later requests take the print as it is.
@@ -215,7 +216,7 @@ After the landing, outside the plan, with no one watching: the
 journeys' writer's run, by a timer, within ten minutes of the commit
 carrying the request's `Look-landed` reaching main, prints main's tip
 and renders the request beside it with `temper-client-journeys
-look-render NAME C` (`../journey-writer.md`, 4, and `../journey-writer-requests.md`, 1.2). A world print
+look-render NAME C` (`../journey-writer.md`, 4). A world print
 compared byte for byte establishes no rendered equality with a
 request; this does.
 
@@ -252,9 +253,9 @@ request; this does.
 - **The TUI's requests:** their themed frames are rendered the same
   way, as the browser's renders, not a terminal's; a replay and
   byte-equal print establish no real terminal's look, which stays
-  temper/tui's (`../tui/journeys.md`, 11).
+  temper/tui's (`../tui/README.md`).
 - **The result:** an entry in `looks.html` beside the request's
-  journeys (`../journey-writer-requests.md`, 1.3): identical, or each
+  journeys (`../journey-writer.md`): identical, or each
   difference, by page, element, width and property, with the request's
   value against the landed one. It lands with the pages in the writer's
   change, opened as whoever starts look requests' goals, whose end
@@ -287,8 +288,8 @@ The script's rows are the evidence; the judgement is the landing's.
   main's `looks.html` holds an entry for its newest `Look-landed`, or,
   for one landed with no `Look-landed`, once the last `Printed:` on main
   covers the commit carrying its trailer; a deferred row survives it
-  only where the account put it (`journeys.md`, 7;
-  `../journey-writer-requests.md`, 1).
+  only where the account put it (`README.md`;
+  `../journey-writer.md`).
 
 ## 6. More than the look
 
