@@ -177,6 +177,34 @@ fn a_direct_first_delegates_landing_without_updating_or_waiting_on_mergeability(
     }
 }
 
+/// A direct change in its landing goes on by what its land job answered: a stale or lost answer takes it back
+/// to its turn without giving the turn up, a failure holds it and frees the turn, and a conflict is resolved.
+#[test]
+fn a_direct_landing_goes_on_by_the_answer_of_its_land_job() {
+    let mut row = change(State::Landing { head: HEAD });
+    row.owns_turn = true;
+    let now = at(100);
+    let first = State::First { head: HEAD, ready_since: row.ready_since.unwrap_or(now) };
+    for (land, kept_turn) in [(crate::DirectLand::Stale, true), (crate::DirectLand::Lost, true)] {
+        let f = Facts { direct: true, land: Some(land), base_tip: NEW, ..facts() };
+        let stepped = step(&row, &f, &heard(), now, &LIMITS);
+        assert_eq!(stepped.change.state, first, "{land:?}");
+        assert_eq!(stepped.change.owns_turn, kept_turn, "{land:?}");
+        assert_eq!((stepped.change.updates, stepped.change.resolutions, stepped.change.repairs), (0, 0, 0));
+        assert_eq!(stepped.decision, Decision::Wait { until: Some(now) }, "{land:?}");
+    }
+    let failed = Facts { direct: true, land: Some(crate::DirectLand::Failed), ..facts() };
+    let stepped = step(&row, &failed, &heard(), now, &LIMITS);
+    assert_eq!(stepped.decision, Decision::Hold(Cause::Failed));
+    assert!(!stepped.change.owns_turn, "a failed land frees the turn");
+    for land in [None, Some(crate::DirectLand::Landed { commit: NEW, tip: BASE, merged: None })] {
+        let waiting = Facts { direct: true, land, ..facts() };
+        let stepped = step(&row, &waiting, &heard(), now, &LIMITS);
+        assert_eq!(stepped.change.state, row.state, "{land:?}");
+        assert_eq!(stepped.decision, Decision::Wait { until: None }, "{land:?}");
+    }
+}
+
 #[test]
 fn only_ci_failure_at_the_change_head_is_a_ci_repair() {
     assert!(Repair::Ci.ci());

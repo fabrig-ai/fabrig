@@ -10,6 +10,7 @@ use jig_domain_core::engine::application;
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 
+mod approval_refusal;
 mod ask_dropped;
 mod call_room;
 mod cancel_stale;

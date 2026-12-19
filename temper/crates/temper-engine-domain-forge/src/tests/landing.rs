@@ -4,6 +4,8 @@ use temper_engine_domain_forge_landing as policy;
 mod claimed;
 #[path = "landing/conversion.rs"]
 mod conversion;
+#[path = "landing/direct_push.rs"]
+mod direct_push;
 #[path = "landing/flake_rerun.rs"]
 mod flake_rerun;
 #[path = "landing/head_trailers.rs"]

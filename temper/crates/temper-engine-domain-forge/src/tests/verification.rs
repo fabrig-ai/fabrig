@@ -948,6 +948,39 @@ fn cancelling_a_red_landing_releases_its_branch_without_touching_its_pull() {
     }
 }
 
+/// A cancelled direct change has no pull: its cleanup deletes its branch and writes nothing else.
+#[test]
+fn cancelling_a_direct_change_deletes_its_branch_and_touches_no_pull() {
+    let mut d = configured_domain(&[(TIER, None)]);
+    add_change(&mut d, SECOND, b"temper/1/g1");
+    let name = cancellation_hold(&mut d, SECOND);
+    let row = d.changes.get_mut(&SECOND).expect("change");
+    row.direct = true;
+    row.pull = None;
+    row.change.state = change::State::First { head: HEAD, ready_since: Wall::EPOCH };
+    assert!(contains(
+        &cancel_effects(&mut d, SECOND),
+        &Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: SECOND }))
+    ));
+    let mut writes = Vec::new();
+    let mut released = false;
+    let mut out = cancel_release(&mut d, SECOND);
+    for _ in 0..4 {
+        for request in &out {
+            if let Request::Up(contract::Up::Effects(contract::effects::Up::Released { task: SECOND })) = request {
+                released = true;
+            }
+        }
+        let Some(entry) = d.entries.get(&CLEANUP) else { break };
+        writes.push(entry.entry.effect.write.clone());
+        out = finish_cleanup(&mut d);
+    }
+    let branch = d.change(SECOND).expect("change").branch.clone();
+    assert_eq!(writes, [skein_forge::api::Write::DeleteBranch { branch }], "the branch alone is written");
+    assert!(released, "the cancellation releases");
+    assert!(!d.holds.contains_key(&name));
+}
+
 fn no_pull_cancellation(out: &Queue<Request>) {
     for request in out {
         if let Request::ReleaseFailed { .. } = request {

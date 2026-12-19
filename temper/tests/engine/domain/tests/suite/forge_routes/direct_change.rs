@@ -2,7 +2,7 @@
 use super::goal_landing::{ended, mine, row};
 use super::*;
 use skein_forge::api::{Read, Write as ForgeWrite};
-use temper_engine_domain_forge_change::{Cause, State, Way};
+use temper_engine_domain_forge_change::{State, Way};
 use temper_protocol_temper_dir::LANDING_TOML;
 
 const PROJECT: u32 = 1;
@@ -10,7 +10,6 @@ const STEPS: u32 = 1000;
 const CHANNEL: Token = Token::new(7);
 const OWNER: u64 = 1;
 const WRITER: u64 = 2;
-const MAIN: &[u8] = b"main";
 const REPO: &[u8] = b"org/repo";
 const GOAL_CHANGE: &[u8] = br#"{"words":"Add a file","landing":"goal"}"#;
 
@@ -268,30 +267,6 @@ fn a_direct_changes_route_is_pinned_before_gating_and_queuing() {
     world.close();
 }
 
-pub(super) fn hint(world: &mut World, change: skein_forge::api::Change) {
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
-        hint: skein_forge::api::Hint { repository: forge_world::REPO, change, key: None },
-    })));
-}
-
-pub(super) fn held(world: &mut World, task: u64, cause: Cause) {
-    let held = state(world, task, |state| matches!(state, State::Held { .. }));
-    assert!(matches!(&held, State::Held { hold, .. } if hold.cause == cause), "{held:?}");
-    for _ in 0..STEPS {
-        if matches!(live_task(world, task).phase, tasks::Phase::Held { .. }) {
-            return;
-        }
-        world.tick();
-    }
-    panic!("the task did not take its hold");
-}
-
-pub(super) fn release(world: &mut World, goal: &engine::Assignment, task: u64) {
-    let revision = live_task(world, task).revisions.hold;
-    let answer = world.scripted_call(goal, 95, engine::Tool::Release { target: task, revision, again: None });
-    assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
-}
-
 fn at_first(world: &mut World, goal: &engine::Assignment) -> (u64, u64) {
     let (task, producer) = goal_change(world, goal);
     let head = push(world, task, &producer);
@@ -299,25 +274,6 @@ fn at_first(world: &mut World, goal: &engine::Assignment) -> (u64, u64) {
     gated(world, task, head);
     queued_first(world, task, head);
     (task, head)
-}
-
-#[test]
-fn a_cancelled_direct_change_deletes_its_branch_and_touches_no_pull() {
-    let (mut world, goal) = project(Way::Queue, false, false);
-    let (task, head) = at_first(&mut world, &goal);
-    let branch = row(&world, task).branch;
-    no_pull(&mut world, task);
-    let writes = world.writes.len();
-    cancel_task(&mut world, task);
-    assert_eq!(world.fake.branch(REPO, &branch), None);
-    let goal_issue = world.root.forge().issue(goal.task).and_then(|issue| issue.number).expect("goal issue");
-    let cleanup = world.writes[writes..].iter().filter(|write| {
-        !matches!(write, ForgeWrite::Post { number, .. } | ForgeWrite::Edit { number, .. } if *number == goal_issue)
-    });
-    assert_eq!(cleanup.collect::<Vec<_>>(), [&ForgeWrite::DeleteBranch { branch }]);
-    no_pull_traffic(&world, head);
-    world.root.hold_landings(false);
-    world.close();
 }
 
 #[test]
@@ -342,28 +298,6 @@ fn a_contained_direct_head_ends_with_no_change_before_its_turn() {
     assert!(ended(&world, task).is_some(), "contained change ended");
     assert_eq!(world.fake.branch(REPO, &base), Some(descendant));
     no_pull_traffic(&world, head);
-    world.root.hold_landings(false);
-    world.close();
-}
-
-#[test]
-fn the_same_project_still_opens_a_pull_for_main() {
-    let (mut world, goal) = project(Way::Queue, false, true);
-    let (task, producer) = request(&mut world, &goal, br#"{"words":"Add a file"}"#);
-    assert_eq!(row(&world, task).base.as_ref(), MAIN);
-    assert!(!row(&world, task).direct);
-    let head = push(&mut world, task, &producer);
-    early_start::finish(&mut world, &producer, b"Add a file");
-    state(&mut world, task, |state| matches!(state, State::Checking { .. }));
-    let row = row(&world, task);
-    let Some(number) = row.pull else { panic!("main's pull request is recorded") };
-    let raw::Answer::Pull(pull) = world.external(OWNER, raw::Op::Read(raw::Read::Pull { number })) else {
-        panic!("main's pull request exists on the forge")
-    };
-    assert_eq!(pull.commit, head);
-    assert_eq!(pull.base.as_ref(), MAIN);
-    assert_eq!(pull.state, raw::State::Open);
-    assert!(panel(&world, task).ci_required);
     world.root.hold_landings(false);
     world.close();
 }
@@ -446,28 +380,6 @@ fn assert_landed(world: &mut World, task: u64, commit: u64, method: &str) {
 }
 
 #[test]
-fn a_stale_direct_land_retries_at_the_goals_new_tip_with_its_turn() {
-    use temper_protocol_worker_wire::v1;
-    let (mut world, goal) = project(Way::Queue, false, false);
-    let (task, _) = at_first(&mut world, &goal);
-    world.root.hold_landings(false);
-    let (job, request) = land_job(&mut world, task);
-    // Design can advance the branch before the job acquires its writer.
-    let tip = world.run_push_edit(&goal, &request.branch, b"design", b"new design", WRITER);
-    answer(&mut world, &job, &v1::LandAnswer::Stale(v1::LandStale { tip: Some(translate::commit(tip)) }));
-    let (retry, request) = land_job(&mut world, task);
-    assert_ne!(retry.run, job.run);
-    assert_eq!(request.tip, translate::commit(tip));
-    let change = row(&world, task).change;
-    assert!(change.owns_turn);
-    assert_eq!((change.updates, change.resolutions, change.repairs), (0, 0, 0));
-    let commit = push_landing(&mut world, &retry, &request, b"added");
-    answer_landed(&mut world, &retry, commit);
-    assert_landed(&mut world, task, commit, "squashed");
-    world.close();
-}
-
-#[test]
 fn a_lost_direct_land_answer_is_settled_from_its_push() {
     let (mut world, goal) = project(Way::Queue, false, false);
     let (task, _) = at_first(&mut world, &goal);
@@ -479,36 +391,6 @@ fn a_lost_direct_land_answer_is_settled_from_its_push() {
     hello(&mut world);
     assert_landed(&mut world, task, commit, "squashed");
     assert!(world.jobs.is_empty(), "the readback made another job unnecessary");
-    world.close();
-}
-
-#[test]
-fn a_direct_land_job_failure_holds_then_release_lands() {
-    let (mut world, goal) = project(Way::Queue, false, false);
-    let (task, _) = at_first(&mut world, &goal);
-    world.root.hold_landings(false);
-    for _ in 0..=world.env.limits.tasks.retries.permanent.retries {
-        let (job, _) = land_job(&mut world, task);
-        let event = world.protocol.answer_job(
-            CHANNEL,
-            job.run.raw(),
-            job.attempt.raw(),
-            host::JobEnding::Failed {
-                failure: host::JobFailure::Undelivered(host::DeliveryOutcome::Refused),
-                detail: b"write refused".as_slice().into(),
-                work: host::Work { left: None, saved: None },
-            },
-        );
-        world.send(event);
-    }
-    held(&mut world, task, Cause::Failed);
-    assert_eq!(row(&world, task).producer_failure.as_deref(), Some(b"its land job failed: write refused".as_slice()));
-    assert!(!row(&world, task).change.owns_turn);
-    release(&mut world, &goal, task);
-    let (job, request) = land_job(&mut world, task);
-    let commit = push_landing(&mut world, &job, &request, b"added");
-    answer_landed(&mut world, &job, commit);
-    assert_landed(&mut world, task, commit, "squashed");
     world.close();
 }
 
@@ -546,56 +428,6 @@ fn a_legacy_goal_recipe_opens_a_pull_even_when_the_rule_asks_none() {
     assert_eq!(pull.base, current.base);
     cancel_task(&mut world, task);
     world.root.hold_landings(false);
-    world.close();
-}
-
-#[test]
-fn a_direct_temper_edit_merges_its_base_before_owner_sign_off_and_landing() {
-    const CI: &[u8] = b".temper/ci.toml";
-    const EDIT: &[u8] = b"format = 1\n# Keep the gates.\n";
-    let (mut world, goal) = project(Way::Queue, false, false);
-    let (task, producer) = goal_change(&mut world, &goal);
-    let initial = row(&world, task);
-    let tip = goal_branch::branch_tip(&mut world, &initial.base);
-    let head = world.worker_commit(tip, CI, EDIT);
-    world.run_push(&producer, &initial.branch, head, WRITER);
-    let tip = world.run_push_edit(&goal, &initial.base, b"design", b"base advanced", WRITER);
-    early_start::finish(&mut world, &producer, b"Keep the gates");
-    let job = merge_job::next_job(&mut world, task, false);
-    assert_eq!(job.kind.0, forge_top::MERGE_KIND);
-    assert!(matches!(row(&world, task).change.state, State::Updating { from, base, .. }
-        if from == translate::commit(head) && base == translate::commit(tip)));
-    let files = world.files_with(tip, &[(CI, EDIT)]);
-    let merged = fake::merge_commit(&mut world.fake, &world.fake_env.limits, head, tip, files, b"Take the base")
-        .expect("clean merge onto change branch");
-    world.job_push(CHANNEL, &job, &initial.branch, merged, WRITER);
-    merge_job::finish_job(&mut world, &job, br#"{"settled":[".temper/ci.toml"],"left":[]}"#);
-    gated(&mut world, task, merged);
-    world.root.hold_landings(false);
-    let ask = (0..STEPS)
-        .find_map(|_| {
-            let ask = row(&world, task).owner_ask;
-            if ask.is_none() {
-                world.tick();
-            }
-            ask
-        })
-        .expect("asks for sign-off on the updated head");
-    assert_eq!(ask.head, translate::commit(merged));
-    assert!(world.jobs.is_empty(), "the unchecked head cannot land");
-    owner_ask::approve(&mut world, ask.task);
-    let (job, request) = land_job(&mut world, task);
-    assert_eq!(request.tip, translate::commit(tip));
-    let forge_top::jobs::Land::Member(member) = &request.land else { panic!("land member") };
-    assert_eq!(member.head, ask.head);
-    let signed = row(&world, task).signed;
-    assert_eq!(signed.len(), 1);
-    assert_eq!(signed[0].head, ask.head);
-    let landed = push_landing(&mut world, &job, &request, CI);
-    answer_landed(&mut world, &job, landed);
-    assert_landed(&mut world, task, landed, "squashed");
-    no_pull_traffic(&world, head);
-    no_pull_traffic(&world, merged);
     world.close();
 }
 

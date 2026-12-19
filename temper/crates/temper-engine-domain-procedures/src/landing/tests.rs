@@ -10,6 +10,7 @@ use temper_engine_step_kit::{
 mod job_history;
 mod pending;
 mod preparation;
+mod refused;
 mod results;
 
 const CONNECTOR: u16 = 0;

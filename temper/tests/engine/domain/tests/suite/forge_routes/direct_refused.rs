@@ -2,10 +2,9 @@
 use super::direct_change;
 use super::direct_turn::{await_landing_end, candidate, hello, land_job, landing, move_train, ready_change};
 use super::goal_branch::branch_tip;
-use super::goal_landing::{mine, row};
-use super::milestones::{ask, branch_milestone, goal_with_budget, goal_with_room, method};
+use super::goal_landing::row;
+use super::milestones::{ask, branch_milestone, goal_with_room, method};
 use super::*;
-use jig_domain_contract::settings::Budgets;
 use temper_engine_domain_forge_change::{State, Way};
 
 const BATCH: u16 = 2;
@@ -166,58 +165,4 @@ fn a_landing_refused_for_its_goals_task_room_holds_its_members_at_once() {
     assert_ne!(branch_tip(&mut world, &branch), before);
     await_landing_end(&mut world, task);
     world.close();
-}
-
-#[test]
-fn a_landing_refused_for_what_its_goal_does_not_hold_keeps_its_retry_below_the_goal() {
-    let mut world = world();
-    let milestone = branch_milestone(&mut world, b"Store shape");
-    let goal = goal_with_room(&mut world, 181, milestone, true, b"Make a small fix on my branch", 300, 2);
-    let change = ready_change(&mut world, &goal, 94, CHANGE, b"first");
-    // The goal's delegates fill its slots: a refusal (`Delegates`) that its widening does not free.
-    for call in 95..98 {
-        let answer = mine(&mut world, &goal, call, CHANGE);
-        assert!(matches!(answer, Some(engine::CallAnswer::Delegated(_))), "{answer:?}");
-    }
-    world.release_landings();
-    world.until(Until::Ready);
-    let waiting = row(&world, change);
-    assert!(matches!(waiting.change.state, State::Ready { .. }), "no hold: {:?}", waiting.change.state);
-    let (refusal, _) = world.root.forge().forming_refusal(waiting.repository, &waiting.base).expect("a stored refusal");
-    let temper_engine_domain_forge::FormingRefusal::Jig { why, retry, .. } = &refusal.cause else {
-        panic!("jig refused the make: {refusal:?}")
-    };
-    assert_eq!(why.as_ref(), b"Delegates");
-    let first = *retry;
-    world.advance_to(Time::from_nanos(first.as_nanos()));
-    world.advance_ticks(20);
-    assert!(matches!(row(&world, change).change.state, State::Ready { .. }), "still waiting for its retry");
-    let again =
-        world.root.forge().forming_refusal(waiting.repository, &waiting.base).expect("refused again").0.cause.clone();
-    let temper_engine_domain_forge::FormingRefusal::Jig { retry, .. } = again else { panic!("jig refused again") };
-    assert!(retry > first, "the make was asked again at its retry");
-}
-
-#[test]
-fn a_landing_refused_for_its_goals_funding_holds_its_members_at_once() {
-    let mut world = world();
-    set_budgets(&mut world, 179, Budgets::On);
-    let milestone = branch_milestone(&mut world, b"Store shape");
-    // A goal with nothing left after its change cannot fund its landing.
-    let goal = goal_with_budget(&mut world, 181, milestone, true, b"Make a small fix on my branch", 40);
-    let change = ready_change(&mut world, &goal, 94, CHANGE, b"first");
-    let numbers = live_task(&world, goal.task).numbers;
-    amend_authority(&mut world, 76, goal.task, |authority| {
-        authority.spend = numbers.spent + numbers.spent_below + numbers.reserved;
-    });
-    world.release_landings();
-    world.until(Until::Ready);
-    let held = row(&world, change);
-    let State::Held { hold, .. } = held.change.state else { panic!("held at once: {:?}", held.change.state) };
-    let words = format!(
-        "landing {} into {} not formed: its goal refused its make: Funding",
-        world.root.deployment().tasks,
-        String::from_utf8_lossy(&held.base)
-    );
-    assert_eq!(hold.words.as_ref(), words.as_bytes());
 }
