@@ -4,7 +4,7 @@
 //! The carrier of the world's `asking_chat` test `an_asking_proposal_of_project_areas_reaches_its_needs_and_its_rail`,
 //! as to the engine's rows. The rail's count is `temper-client-domain`'s
 //! (`the_rail_counts_a_settings_proposal_in_each_project_it_shows_in`).
-use temper_engine_kit::{Act, D, Decision, Proposer, Who, deploy};
+use temper_engine_kit::{Act, D, Decision, Proposer, Who, deploy, project_areas};
 
 const HOME: u32 = 1;
 
@@ -14,7 +14,10 @@ fn a_proposal_of_project_areas_waits_in_that_projects_needs_until_an_owner_accep
     let owner = d.owner();
     let chat = d.asking_chat("Name an area for tests");
     let before = d.settings_revision();
-    d.next(Who::Task(chat), Act::Call(vec![D::propose_areas(before, HOME, "Give the project a tests area")]));
+    d.next(
+        Who::Task(chat),
+        Act::Call(vec![D::propose_settings(before, vec![project_areas(HOME)], "Give the project a tests area")]),
+    );
     d.tell(chat, "Go");
     d.run_until_quiet();
     let [proposal] = d.proposals()[..] else { panic!("one proposal: {:?}", d.proposals()) };

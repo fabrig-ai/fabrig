@@ -6,7 +6,6 @@ use crate::agents::live;
 use jig_domain_contract::ops::{Batch, Op};
 use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::reads::{Answer, Read};
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use temper_engine_domain as engine;
 
@@ -63,18 +62,6 @@ impl D {
     #[must_use]
     pub fn granted(&self) -> &[Granted] {
         &self.granted
-    }
-
-    /// The owner accepts the proposal `proposal` of the role `role`, as the role's page lets them.
-    pub fn accept_proposal(&mut self, role: u64, proposal: u64) {
-        let op = Op::DecideProposal {
-            proposer: people::Proposer::Task(role),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        };
-        self.act_on(role, op);
-        self.run_until_quiet();
     }
 
     /// Whether the task has been made: a page shows it, live or ended.

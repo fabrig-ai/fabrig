@@ -3,7 +3,7 @@
 //! person), and a person rejects the proposal of a run and the run is told why.
 use crate::agents::live;
 use crate::palette::HOME;
-use crate::{D, Person};
+use crate::{D, Decision, Person};
 use jig_domain_contract::ops::{NotePlace, Op};
 use jig_domain_core::reads::{Answer, PageRow, Read};
 use jig_domain_notes as notes;
@@ -124,10 +124,13 @@ impl D {
         }
     }
 
-    /// The owner rejects the proposal `proposal` of the task `task`, in these words: the proposal is no longer
-    /// pending.
-    pub fn reject_proposal(&mut self, task: u64, proposal: u64, reason: &str) {
-        let decision = people::ProposalDecision::Reject { reason: reason.as_bytes().into() };
+    /// The owner decides the proposal `proposal` of the task `task`, at the task's project, and the run is told. An
+    /// accept leaves running work as it is: `Decision::Accept`'s `moves` is not read here.
+    pub fn decide_proposal(&mut self, task: u64, proposal: u64, decision: Decision) {
+        let decision = match decision {
+            Decision::Accept { .. } => people::ProposalDecision::Accept,
+            Decision::Reject(reason) => people::ProposalDecision::Reject { reason: reason.as_bytes().into() },
+        };
         let op = Op::DecideProposal { proposer: people::Proposer::Task(task), proposal, decision, running: None };
         self.act_on(task, op);
         self.run_until_quiet();

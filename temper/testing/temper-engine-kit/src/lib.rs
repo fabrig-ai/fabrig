@@ -85,7 +85,7 @@ mod workers;
 mod written;
 
 pub use accounts::{AccountsShown, Kept, KeptSource, Provider};
-pub use ask_proposals::{Decision, chat_instructions};
+pub use ask_proposals::{Decision, chat_instructions, project_areas};
 pub use authority::Allow;
 pub use calls::Called;
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};

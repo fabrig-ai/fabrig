@@ -3,27 +3,8 @@
 use crate::D;
 use jig_domain_core::documents::InboxObject;
 use jig_domain_core::reads::{Answer, Filter, Group, PageRow, Read};
-use jig_domain_core::settings as s;
-use temper_engine_domain::Tool;
-use temper_engine_domain_forge::settings;
-use temper_engine_domain_world::kinds;
 
 impl D {
-    /// The call that proposes, against the revision `against`, that project `project` has one area, `tests`, owned
-    /// by its role 0: the item is of the project kinds, and the kinds are declared as the client declares them.
-    #[must_use]
-    pub fn propose_areas(against: u32, project: u32, reason: &str) -> Tool {
-        let area = settings::Area {
-            name: b"tests".as_slice().into(),
-            words: b"Tests and fixtures".as_slice().into(),
-            owner: settings::AreaOwner::Role(0),
-        };
-        let areas = settings::Value::ProjectAreas(settings::ProjectAreas { areas: Box::new([area]) });
-        let items: Box<[s::Item]> = Box::new([kinds::item(14, project, 1, &areas)]);
-        let kinds = kinds::decoded(&items);
-        Tool::ProposeSettings { against, items, reason: reason.as_bytes().into(), kinds, more: false }
-    }
-
     /// The charter and the repositories the chat's first run was given, none where it has had no run.
     #[must_use]
     pub fn first_run(&self, chat: u64) -> Option<(u32, usize)> {

@@ -95,57 +95,6 @@ impl D {
         }
     }
 
-    /// The person signs in to a plan of `provider`, and the issuer lets them: the source the sign-in made. The
-    /// component has not granted the plan's credential yet when it returns: the plan awaits `grant_source`.
-    pub fn sign_in_plan_awaiting_grant(&mut self, person: Person, request: u8, provider: u32) -> u32 {
-        self.signing_in(person, request, provider, true)
-    }
-
-    /// The component grants the source its first credential.
-    pub fn grant_source(&mut self, source: u32) {
-        let form = jig_domain_link::Form::Credential(jig_domain_link::Scheme::Bearer);
-        let granted =
-            accounts::FromComponent::Granted { account: source, generation: 1, valid: Duration::from_secs(60), form };
-        self.world.protocol.defer_grant_for = None;
-        self.world.send(engine::Event::Account(accounts::Event::Component(granted)));
-        self.run_until_quiet();
-    }
-
-    fn signing_in(&mut self, person: Person, request: u8, provider: u32, defer: bool) -> u32 {
-        let op = Op::AccountSignIn { holder: people::AccountHolder::Own, provider };
-        let before = self.send_act(person, request, ApplicationScope::Own, None, op);
-        let mut source = None;
-        for _ in 0..TICKS {
-            source = self.world.protocol.accounts.iter().find_map(|asked| match asked {
-                accounts::Request::Signing(accounts::Signing::SignIn { source, provider: of }) if *of == provider => {
-                    Some(*source)
-                }
-                _ => None,
-            });
-            if source.is_some() {
-                break;
-            }
-            self.world.tick();
-        }
-        let source = source.expect("the sign-in reached its component");
-        if defer {
-            self.world.protocol.defer_grant_for = Some(source);
-        }
-        let address: Box<[u8]> = b"https://issuer/visit".as_slice().into();
-        self.world.send(engine::Event::Account(accounts::Event::Visited { source, address }));
-        let started = self.reply_to(before).expect("the sign-in started");
-        assert!(matches!(started, people::Outcome::AccountSignInStarted { source: got, .. } if got == source));
-        self.world.send(engine::Event::Account(accounts::Event::SignedIn {
-            source,
-            subject: b"subject".as_slice().into(),
-            display: b"pat@example.com".as_slice().into(),
-            declined: false,
-            said: accounts::Said::default(),
-        }));
-        self.run_until_quiet();
-        source
-    }
-
     /// The person changes their accounts as the accounts page does, by `change`: moving an account to a place
     /// among theirs, resuming a source that reached its limit, or removing an account with every source it holds.
     /// The refusal's words come back where it is refused.

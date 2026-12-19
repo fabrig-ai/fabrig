@@ -74,7 +74,7 @@ impl D {
     /// The person decides `proposer`'s proposal, accepting it or rejecting it in these words, as the proposals page
     /// does. The refusal comes back where it is none; the proposal already decided answers with who decided it
     /// and how.
-    pub fn decide_proposal(
+    pub fn decide_party_proposal(
         &mut self,
         by: Person,
         proposer: Person,

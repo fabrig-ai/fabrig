@@ -8,6 +8,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use temper_engine_domain as engine;
 use temper_engine_domain::{CallAnswer, Tool};
+use temper_engine_domain_forge::settings;
 use temper_engine_domain_world::kinds;
 
 /// The stock template of an asking chat, and the stock chat charter whose words a story proposes to change.
@@ -25,6 +26,19 @@ pub fn chat_instructions(words: &str) -> s::Item {
         .expect("the stock chat charter");
     charter.policy.instructions = words.as_bytes().into();
     s::Item { setting: s::Setting::Charter(CHAT_CHARTER), edit: s::Edit::Set(s::Value::Charter(Box::new(charter))) }
+}
+
+/// The settings item that gives project `project` one area, `tests`, owned by its role 0: it is of the project
+/// kinds, which `D::propose_settings` declares as the client declares them.
+#[must_use]
+pub fn project_areas(project: u32) -> s::Item {
+    let area = settings::Area {
+        name: b"tests".as_slice().into(),
+        words: b"Tests and fixtures".as_slice().into(),
+        owner: settings::AreaOwner::Role(0),
+    };
+    let areas = settings::Value::ProjectAreas(settings::ProjectAreas { areas: Box::new([area]) });
+    kinds::item(14, project, 1, &areas)
 }
 
 /// How a person decides a settings proposal.
