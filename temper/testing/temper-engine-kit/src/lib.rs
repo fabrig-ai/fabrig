@@ -85,6 +85,7 @@ mod starts;
 mod status;
 mod steering;
 mod tiers;
+mod trying;
 mod ways;
 mod welcome;
 mod withdrawals;
