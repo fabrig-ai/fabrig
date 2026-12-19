@@ -32,11 +32,8 @@ executor = { agent = "careful" }
 contract = "change"
 "#;
 
-fn world(kind: bool, authority: bool, policy: &str) -> World {
-    configured(kind, authority, policy, None, false)
-}
-
-fn configured(kind: bool, authority: bool, policy: &str, delegates: Option<u32>, close: bool) -> World {
+/// A deployment whose goal way holds its branch and asks for a catch-up after each landing in main.
+fn world() -> World {
     let way = format!(
         r#"
 headline = "Hold the work branch"
@@ -47,17 +44,9 @@ contract = "report"
 tracked = true
 holds = ["branch"]
 into = "base"
-{policy}
+{AFTER_EACH_LANDING}
 gates = []
 landing = {{ ci = false, up_to_date = false }}
-delegates = {{ change = {{}}, child = {{}} }}
-[tasks.child]
-executor = {{ agent = "careful" }}
-contract = "report"
-tracked = true
-holds = ["branch"]
-into = "parent"
-catch_up = "after-each-landing"
 delegates = {{ change = {{}} }}
 [tasks.change]
 executor = "change"
@@ -70,22 +59,15 @@ executor = {{ agent = "careful" }}
 contract = "change"
 "#
     );
-    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
-    if let Some(delegates) = delegates {
-        limits.tasks.delegates = delegates;
-    }
-    let mut defaults = goal_branch::stock_defaults();
-    if !authority {
-        without_merge_authority(&mut defaults);
-    }
+    let limits = temper_engine_domain_world::forge_routes::box_limits();
+    let defaults = goal_branch::stock_defaults();
     let mut world = World::configured_stock_limits_with(
         &defaults,
         &stock::box_model(),
         &limits,
         StoryLimits {
             goal_closer: true,
-            close_kind: close.then_some(true),
-            merge_kind: kind,
+            merge_kind: true,
             settings_owner: Some(forge_top::user_key(1, 7)),
             landing_deployment: Some(Box::new([engine::LandingRule {
                 sets: Box::new([]),
@@ -117,33 +99,8 @@ contract = "change"
         ],
     );
     let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
-    let mut jobs = Vec::new();
-    if kind {
-        jobs.push(protocol::merge_bound());
-    }
-    if close {
-        jobs.push(temper_engine_service_vocabulary::limits::close_bound());
-    }
-    hello_goal_worker(&mut world, CHANNEL, 0, spend, jobs.into_boxed_slice());
+    hello_goal_worker(&mut world, CHANNEL, 0, spend, Box::new([protocol::merge_bound()]));
     world
-}
-
-fn without_merge_authority(defaults: &mut jig_domain_core::settings::Defaults) {
-    let without_merge = |held: &mut authority::Authority| {
-        held.delegation.kinds = held
-            .delegation
-            .kinds
-            .iter()
-            .copied()
-            .filter(|kind| *kind != authority::Executor::Job(forge_top::MERGE_KIND))
-            .collect();
-    };
-    without_merge(&mut defaults.rules.ceiling);
-    let policy = &mut defaults.policies.get_mut(&1).expect("stock project policy").policy;
-    without_merge(&mut policy.ceiling);
-    for role in &mut policy.roles {
-        without_merge(&mut role.authority);
-    }
 }
 
 fn start(world: &mut World, key: u8, way: &[u8], budget: u64) -> u64 {
@@ -284,7 +241,7 @@ fn land_catch_up(world: &mut World, task: u64, branch: &[u8], head: u64, base: u
 
 #[test]
 fn a_live_catch_up_coalesces_landings_and_a_cancelled_tip_is_not_retried() {
-    let mut world = world(true, true, AFTER_EACH_LANDING);
+    let mut world = world();
     let (goal, branch, head) = goal(&mut world, GOAL_SPEND);
     let first_tip = main_landing(&mut world, 151, b"first");
     let first = await_catch_up(&mut world, goal.task, 0, MAIN, first_tip);
@@ -362,7 +319,7 @@ fn take_branch_read(world: &mut World, branch: &[u8]) -> engine::Request {
 
 #[test]
 fn catching_up_waits_for_the_branch_making_and_records_its_starting_tip() {
-    let mut world = world(true, true, AFTER_EACH_LANDING);
+    let mut world = world();
     let change = start(&mut world, 151, b"main-change", 25_000);
     let producer = producer_for(&mut world, change);
     world.held_merge_calls = Some(Vec::new());
@@ -398,134 +355,8 @@ fn catching_up_waits_for_the_branch_making_and_records_its_starting_tip() {
 }
 
 #[test]
-fn the_holder_with_a_live_closer_is_not_caught_up() {
-    let mut world = configured(true, true, AFTER_EACH_LANDING, None, true);
-    let (goal, branch, tip) = goal(&mut world, GOAL_SPEND);
-    let own_change = delegate_change(&mut world, &goal, 160);
-    deliver(&mut world, own_change, b"goal");
-    goal_landing::finish_run(
-        &mut world,
-        &goal,
-        tasks::TaskResult::Report { raised: Box::new([]), words: b"Finish the goal".as_slice().into() },
-    );
-    let job = goal_closer::close_job(&mut world);
-    let closer = live_task(&world, goal.task).closer.expect("the closer is live");
-    main_landing(&mut world, 151, b"first");
-    world.until(Until::Ready);
-    assert_eq!(live_task(&world, goal.task).closer, Some(closer));
-    assert_eq!(catch_ups(&world, goal.task), [] as [u64; 0]);
-    assert_eq!(forge_hold(&world, &branch).expect("closing branch's hold").caught_up, Some(translate::commit(tip)));
-    assert!(matches!(
-        live_task(&world, job.run.raw()).executor(),
-        tasks::Executor::Job { kind: forge_top::CLOSE_KIND }
-    ));
-    world.close();
-}
-
-#[test]
-fn a_branch_using_when_needed_or_the_default_is_not_caught_up() {
-    for policy in ["catch_up = 'when-needed'", ""] {
-        let mut world = world(true, true, policy);
-        let (goal, branch, head) = goal(&mut world, GOAL_SPEND);
-        main_landing(&mut world, 151, b"first");
-        world.until(Until::Ready);
-        assert_eq!(branch_tip(&mut world, &branch), head);
-        assert!(catch_ups(&world, goal.task).is_empty(), "{policy}");
-        world.close();
-    }
-}
-
-fn assert_refused(world: &mut World, goal: u64, branch: &[u8], tip: u64, why: &str) {
-    for _ in 0..STEPS {
-        if forge_hold(world, branch).is_some_and(|hold| hold.caught_up == Some(translate::commit(tip))) {
-            break;
-        }
-        world.tick();
-    }
-    let branch_text = String::from_utf8_lossy(branch);
-    let facts = std::iter::from_fn(|| world.root.pop_fact())
-        .filter_map(|fact| match fact {
-            engine::Fact::ForgeTable { words } => Some(String::from_utf8(words.to_vec()).expect("diagnostic text")),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(
-        facts.iter().filter(|words| words.contains(branch_text.as_ref()) && words.contains(why)).count(),
-        1,
-        "asking at tip {tip} for {why}: {facts:?}; made {:?}",
-        catch_ups(world, goal)
-    );
-    assert_eq!(forge_hold(world, branch).expect("held branch").caught_up, Some(translate::commit(tip)));
-    assert_eq!(catch_ups(world, goal), [] as [u64; 0]);
-    assert!(live_task(world, goal).placed.is_none());
-    assert!(!world.store.rows.values().any(|record| matches!(record,
-        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) if matches!(row.phase, tasks::Phase::Held { .. }))));
-}
-
-#[test]
-fn a_missing_merge_kind_or_authority_is_logged_once_per_tip_without_a_hold() {
-    for (kind, authority, why) in
-        [(false, true, "declares no merge job kind"), (true, false, "does not delegate to the merge job")]
-    {
-        let mut world = world(kind, authority, AFTER_EACH_LANDING);
-        let (goal, branch, _) = goal(&mut world, GOAL_SPEND);
-        for (key, path) in [(151, b"first".as_slice()), (152, b"second".as_slice())] {
-            let tip = main_landing(&mut world, key, path);
-            assert_refused(&mut world, goal.task, &branch, tip, why);
-        }
-        world.close();
-    }
-}
-
-fn delegate_change(world: &mut World, holder: &engine::Assignment, call: u64) -> u64 {
-    let result = world.scripted_call(
-        holder,
-        call,
-        engine::Tool::Change {
-            changes: Box::new([engine::ChangeCall::words(
-                b"Work into this branch".as_slice().into(),
-                Some(REPO.into()),
-            )]),
-        },
-    );
-    let engine::CallAnswer::Delegated(made) = result else { panic!("make sibling change: {result:?}") };
-    made[0].task
-}
-
-#[test]
-fn jig_refusing_room_leaves_no_hold_and_the_next_tip_asks_again() {
-    let mut world = configured(true, true, AFTER_EACH_LANDING, Some(1), false);
-    let (goal, branch, _) = goal(&mut world, GOAL_SPEND);
-    let taking_room = delegate_change(&mut world, &goal, 160);
-    let tip = main_landing(&mut world, 151, b"first");
-    assert_refused(&mut world, goal.task, &branch, tip, "Refused: delegates");
-    deliver(&mut world, taking_room, b"goal");
-    let head = branch_tip(&mut world, &branch);
-    let next = main_landing(&mut world, 152, b"second");
-    let catch_up = await_catch_up(&mut world, goal.task, 0, MAIN, next);
-    land_catch_up(&mut world, catch_up, &branch, head, next);
-    world.close();
-}
-
-#[test]
-fn a_catch_up_reserves_the_smaller_of_the_seed_and_the_holders_available_budget() {
-    let mut world = world(true, true, AFTER_EACH_LANDING);
-    let (goal, branch, head) = goal(&mut world, GOAL_SPEND);
-    let seed = test_access::core(world.root.test_engine()).connector_repair_authority(1).unwrap().budget.spend;
-    let numbers = live_task(&world, goal.task).numbers;
-    let available = numbers.budget - numbers.spent - numbers.spent_below - numbers.reserved;
-    let tip = main_landing(&mut world, 151, b"first");
-    let catch_up = await_catch_up(&mut world, goal.task, 0, MAIN, tip);
-    let row = live_task(&world, catch_up);
-    assert_eq!(row.funder, tasks::Funder::Task(goal.task));
-    assert_eq!(row.numbers.budget, seed.min(available));
-    land_catch_up(&mut world, catch_up, &branch, head, tip);
-    world.close();
-}
-
-#[test]
 fn restart_reads_the_base_and_keeps_a_tip_already_attempted() {
-    let mut world = world(true, true, AFTER_EACH_LANDING);
+    let mut world = world();
     let (goal, branch, head) = goal(&mut world, GOAL_SPEND);
     world.crash_restart(1);
     world.until(Until::Ready);
@@ -540,35 +371,5 @@ fn restart_reads_the_base_and_keeps_a_tip_already_attempted() {
     world.crash_restart(3);
     world.until(Until::Ready);
     assert_eq!(catch_ups(&world, goal.task), [catch_up]);
-    world.close();
-}
-
-#[test]
-fn a_sibling_landing_into_the_parent_catches_up_the_childs_branch() {
-    let mut world = world(true, true, "");
-    let (parent, base_branch, _) = goal(&mut world, GOAL_SPEND);
-    let at = world.assigned.len();
-    let child = world.scripted_call(
-        &parent,
-        159,
-        engine::Tool::Goal {
-            work: engine::RoleWork::default(),
-            words: b"Take part of the parent's work".as_slice().into(),
-            recipe: Some(b"child".as_slice().into()),
-            advisor: false,
-            agree: false,
-        },
-    );
-    let engine::CallAnswer::Delegated(made) = child else { panic!("make child goal: {child:?}") };
-    let child = reviews::next_assignment(&mut world, at);
-    assert_eq!(child.task, made[0].task);
-    let branch = branch(child.task, parent.task);
-    let head = branch_tip(&mut world, &branch);
-    let sibling = delegate_change(&mut world, &parent, 160);
-    deliver(&mut world, sibling, b"sibling");
-    let base = branch_tip(&mut world, &base_branch);
-    let catch_up = await_catch_up(&mut world, child.task, 0, &base_branch, base);
-    land_catch_up(&mut world, catch_up, &branch, head, base);
-    assert_eq!(catch_ups(&world, child.task), [catch_up]);
     world.close();
 }

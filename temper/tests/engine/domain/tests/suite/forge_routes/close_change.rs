@@ -216,70 +216,6 @@ fn run_and_close_workspace_items_carry_live_ceiling_and_restored_flakes() {
     }
 }
 
-const GOAL_WATCH: Token = Token::new(0x631);
-
-fn expect_watched_closing(world: &mut World, goal: u64, expected: &temper_client_protocol_wire::v1::GoalClosing) {
-    use crate::root_routes::parts;
-    use jig_domain_core::documents::Document;
-    for _ in 0..STEPS {
-        if let Some(index) = world.documents.iter().position(|(watch, _)| *watch == GOAL_WATCH) {
-            let (_, document) = world.documents.remove(index);
-            let Document::Lines(lines) = document else { panic!("goal query delivered {document:?}") };
-            let line = lines.lines.iter().find(|line| line.chip.number == goal).expect("goal query row");
-            world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: GOAL_WATCH }));
-            if parts::goal(line).closing == *expected {
-                return;
-            }
-        } else {
-            world.tick();
-        }
-    }
-    panic!("goal T{goal} was not redelivered as {expected:?}");
-}
-
-#[test]
-fn a_goal_part_watch_follows_the_close_and_landing_steps() {
-    use crate::root_routes::parts;
-    use jig_domain_core::documents::{Watched, Window};
-    use temper_client_protocol_wire::v1::GoalClosing;
-
-    let (mut world, goal, branch) = goal_closer::goal_world(true, true);
-    let assigned = world.assigned.len();
-    let Some(engine::CallAnswer::Delegated(work)) =
-        goal_landing::mine(&mut world, &goal, 93, br#"{"words":"Add to the goal"}"#)
-    else {
-        panic!("change admitted");
-    };
-    let producer = reviews::next_assignment(&mut world, assigned);
-    let part = parts::read_goal(&mut world, goal.task);
-    assert!(part.own_branch);
-    assert_eq!(part.closing, GoalClosing::None);
-    world.send(engine::Event::Party(engine::PartyInput::Watch {
-        watcher: GOAL_WATCH,
-        sign_in: world.signed_in.expect("owner"),
-        subject: Watched::Query { query: parts::goal_query(&world, goal.task) },
-        window: Window { rows: 4, after: None },
-    }));
-    expect_watched_closing(&mut world, goal.task, &GoalClosing::None);
-    goal_closer::produce(&mut world, work[0].task, &branch, &producer, b"First", b"done");
-
-    let closer = goal_closer::make_closer(&mut world, &goal, 94);
-    let close_job = goal_closer::close_job(&mut world);
-    let tasks::Party::Task(close) = live_task(&world, close_job.run.raw()).requester else { panic!("close change") };
-    expect_watched_closing(&mut world, goal.task, &GoalClosing::Closing);
-    assert_eq!(parts::read_goal(&mut world, goal.task).closing, GoalClosing::Closing);
-
-    goal_closer::finish_close(&mut world, close, &branch, &close_job);
-    goal_closer::wait_ended(&mut world, close);
-    let tip = branch_tip(&mut world, &branch);
-    goal_landing::status(&mut world, tip, raw::Check::Passed);
-    goal_closer::wait_landing(&mut world, closer);
-    expect_watched_closing(&mut world, goal.task, &GoalClosing::Landing);
-    assert_eq!(parts::read_goal(&mut world, goal.task).closing, GoalClosing::Landing);
-    world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher: GOAL_WATCH }));
-    world.close();
-}
-
 #[test]
 fn a_close_job_starts_at_the_tip_read_before_assignment() {
     use temper_protocol_worker_wire::v1;
@@ -321,58 +257,6 @@ fn a_close_job_starts_at_the_tip_read_before_assignment() {
         world.tick();
     }
     world.close();
-}
-
-fn refused(authority: bool, request: &[u8], extra: Option<tasks::Parameter>, expected: &[u8]) {
-    let (mut world, goal, branch, _) = goal_world(authority);
-    let task = make_change(&mut world, &goal, &branch, request, extra);
-    for _ in 0..STEPS {
-        if matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }) {
-            break;
-        }
-        world.tick();
-    }
-    let tasks::Phase::Held { source: Some(source), .. } = &live_task(&world, task).phase else {
-        panic!("start refused")
-    };
-    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("refusal account") };
-    assert!(words.starts_with(expected), "{}", core::str::from_utf8(words).expect("refusal text"));
-    assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::ChangeHot(task))));
-    assert_eq!(world.jobs.len(), 0);
-    assert_eq!(world.assigned.len(), 1);
-    world.close();
-}
-
-#[test]
-fn a_close_change_is_refused_without_close_job_authority() {
-    refused(false, REQUEST, None, b"change's close: its authority does not delegate to job kind 4.");
-}
-
-#[test]
-fn a_malformed_close_request_refuses_the_start() {
-    for (request, extra) in [
-        (b"not a close request".as_slice(), None),
-        (REQUEST, Some(tasks::Parameter::Bytes { name: 16, value: forge_top::commit_text(&translate::commit(1)) })),
-        (REQUEST, Some(tasks::Parameter::Bytes { name: 3, value: b"temper/handed".as_slice().into() })),
-    ] {
-        refused(true, request, extra, b"malformed close request parameter 17.");
-    }
-}
-
-#[test]
-fn a_close_change_ignores_legacy_hook_parameter_twenty() {
-    use temper_protocol_worker_wire::v1;
-    for legacy in [None, Some(forge_top::CLOSE_HOOK), Some(b"/ignored")] {
-        let (mut world, goal, branch, _) = goal_world(true);
-        let parameter = legacy.map(|path| tasks::Parameter::Bytes { name: 20, value: path.into() });
-        let task = make_change(&mut world, &goal, &branch, REQUEST, parameter);
-        let job = next_job(&mut world, task);
-        let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("close job spec");
-        assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/close");
-        assert_eq!(spec.request.as_ref(), REQUEST);
-        assert!(spec.refusal);
-        world.close();
-    }
 }
 
 fn fail_close_until_held(
@@ -459,26 +343,6 @@ fn assert_fresh_workspace(
     assert_eq!(fresh, &expected);
 }
 
-#[test]
-fn a_fresh_close_job_keeps_its_changes_writable_workspace() {
-    let (mut world, goal, branch, tip) = goal_world(true);
-    let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-    let first = next_job(&mut world, task);
-    let child = first.run.raw();
-    let items = world.job_workspaces.get(&child).expect("first workspace").repositories.clone();
-    assert_eq!(items.len(), 1);
-    assert_eq!(items[0].start, engine::ForgeStart::Commit(translate::commit(tip)));
-    assert_eq!(items[0].push.as_deref(), Some(change_row(&world, task).branch.as_ref()));
-    fail_close_until_held(&mut world, task, first, host::JobFailure::Failed, b"exit 1: close: unknown tag");
-    let tip = advance_goal_tip(&mut world, &goal, &branch);
-    release_change(&mut world, &goal, task);
-    let retry = next_job(&mut world, task);
-    assert_ne!(retry.run.raw(), child);
-    assert_fresh_workspace(&world, task, &retry, &items, tip);
-    finish_job(&mut world, &retry);
-    world.close();
-}
-
 fn close_ending(world: &mut World, task: u64) -> tasks::Ending {
     for _ in 0..STEPS {
         if let Some(ended) = super::goal_landing::ended(world, task) {
@@ -488,111 +352,6 @@ fn close_ending(world: &mut World, task: u64) -> tasks::Ending {
         world.tick();
     }
     panic!("close change did not end: {:?}", change_row(world, task))
-}
-
-#[test]
-fn a_fresh_close_jobs_push_opens_and_lands_its_change() {
-    let (mut world, goal, branch, _) = goal_world(true);
-    let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-    let first = next_job(&mut world, task);
-    let child = first.run.raw();
-    fail_close_until_held(&mut world, task, first, host::JobFailure::Failed, b"exit 1: close: unknown tag");
-    let tip = advance_goal_tip(&mut world, &goal, &branch);
-    release_change(&mut world, &goal, task);
-    let retry = next_job(&mut world, task);
-    assert_ne!(retry.run.raw(), child);
-    let own = change_row(&world, task).branch.clone();
-    let head = world.worker_commit(tip, b"status", b"settled");
-    world.job_push(CHANNEL, &retry, &own, head, 2);
-    finish_job(&mut world, &retry);
-    assert!(matches!(close_ending(&mut world, task), tasks::Ending::Done(tasks::TaskResult::Change { .. })));
-    assert!(matches!(change_row(&world, task).change.state, change::State::Landed { .. }));
-    assert_eq!(world.merges, 1);
-    let number = change_row(&world, task).pull.expect("fresh job opened pull");
-    let raw::Answer::Pull(pull) = world.external(1, raw::Op::Read(raw::Read::Pull { number })) else { panic!("pull") };
-    assert_eq!(pull.base, branch);
-    assert_eq!(pull.commit, head);
-    assert_eq!(pull.merged, Some(branch_tip(&mut world, &branch)));
-    world.close();
-}
-
-#[test]
-fn a_fresh_close_job_with_nothing_to_push_ends_its_change() {
-    let (mut world, goal, branch, _) = goal_world(true);
-    let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-    let first = next_job(&mut world, task);
-    let child = first.run.raw();
-    fail_close_until_held(&mut world, task, first, host::JobFailure::Failed, b"exit 1: close: unknown tag");
-    advance_goal_tip(&mut world, &goal, &branch);
-    release_change(&mut world, &goal, task);
-    let retry = next_job(&mut world, task);
-    assert_ne!(retry.run.raw(), child);
-    finish_job(&mut world, &retry);
-    assert_eq!(
-        close_ending(&mut world, task),
-        tasks::Ending::Done(tasks::TaskResult::NoChange {
-            raised: Box::new([]),
-            words: b"Nothing to settle.".as_slice().into()
-        })
-    );
-    assert!(change_row(&world, task).pull.is_none());
-    assert_eq!(world.merges, 0);
-    world.close();
-}
-
-#[test]
-fn a_fresh_close_job_that_fails_holds_its_change_with_the_new_words() {
-    let (mut world, goal, branch, _) = goal_world(true);
-    let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-    let first = next_job(&mut world, task);
-    let child = first.run.raw();
-    fail_close_until_held(&mut world, task, first, host::JobFailure::Failed, b"exit 1: close: unknown tag");
-    let revision = live_task(&world, task).revisions.hold;
-    advance_goal_tip(&mut world, &goal, &branch);
-    release_change(&mut world, &goal, task);
-    let retry = next_job(&mut world, task);
-    assert_ne!(retry.run.raw(), child);
-    fail_close_until_held(&mut world, task, retry, host::JobFailure::Failed, b"exit 1: close: another unknown tag");
-    assert!(live_task(&world, task).revisions.hold > revision);
-    let tasks::Phase::Held { source: Some(source), .. } = &live_task(&world, task).phase else {
-        panic!("change held with account")
-    };
-    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("failure account") };
-    assert!(core::str::from_utf8(words).expect("hold words").contains("exit 1: close: another unknown tag"));
-    assert_eq!(change_row(&world, task).delegate, None);
-    world.close();
-}
-
-#[test]
-fn releasing_a_broken_close_rechecks_unchanged_tips() {
-    let (mut world, goal, branch, _) = goal_world(true);
-    let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-    let first = next_job(&mut world, task);
-    let child = first.run.raw();
-    let items = world.job_workspaces.get(&child).expect("first workspace").repositories.clone();
-    assert_eq!(live_task(&world, child).authority.budget.spend, 0, "close jobs reserve no spend");
-    assert_eq!(live_task(&world, task).numbers.reserved, 0);
-    fail_close_until_held(&mut world, task, first, host::JobFailure::Failed, b"exit 1: close: unknown tag");
-    let old = super::goal_landing::ended(&world, child).expect("failed job already ended before release").clone();
-    let tasks::Phase::Ended(tasks::Ending::Cancelled { reason, .. }) = &old.phase else {
-        panic!("failed job: {:?}", old.phase)
-    };
-    assert_eq!(reason.as_ref(), b"its change holds on its failure");
-    let before = change_row(&world, task).close_at.expect("first job recorded its tips");
-    release_change(&mut world, &goal, task);
-    let fresh = next_job(&mut world, task);
-    assert_ne!(fresh.run.raw(), child);
-    assert_eq!(super::goal_landing::ended(&world, child), Some(&old));
-    let fresh_items = &world.job_workspaces.get(&fresh.run.raw()).expect("fresh writable workspace").repositories;
-    assert_eq!(fresh_items.len(), 1);
-    assert_eq!(fresh_items[0].start, items[0].start);
-    assert_eq!(fresh_items[0].push, items[0].push);
-    assert_eq!(live_task(&world, fresh.run.raw()).authority.budget.spend, 0);
-    assert_eq!(change_row(&world, task).delegate, Some((fresh.run.raw(), change::Delegate::Close)));
-    assert_eq!(change_row(&world, task).close_at, Some(before));
-    finish_job(&mut world, &fresh);
-    assert!(matches!(close_ending(&mut world, task), tasks::Ending::Done(tasks::TaskResult::NoChange { .. })));
-    world.close();
 }
 
 #[test]
@@ -623,34 +382,6 @@ fn measuring_a_refused_close_runs_one_fresh_job_at_unchanged_tips() {
 }
 
 #[test]
-fn moving_main_alone_rechecks_a_refused_close() {
-    let (mut world, goal, branch, tip) = goal_world(true);
-    let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-    let first = next_job(&mut world, task);
-    let child = first.run.raw();
-    let landing = branch_tip(&mut world, b"main");
-    finish_with(&mut world, &first, &check_refusal(translate::commit(tip), translate::commit(landing)));
-    super::goal_closer::wait_held(&mut world, task, goal.task);
-    let landing = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"counts", b"updated", 1)
-        .expect("main moved");
-    release_change(&mut world, &goal, task);
-    let fresh = next_job(&mut world, task);
-    assert_ne!(fresh.run.raw(), child);
-    assert_eq!(
-        change_row(&world, task).close_at,
-        Some(change::CloseAt {
-            branch: translate::commit(tip),
-            landing: translate::commit(landing),
-            asked: true,
-            refused: None,
-            outdated: None,
-        })
-    );
-    finish_job(&mut world, &fresh);
-    world.close();
-}
-
-#[test]
 fn a_fresh_close_job_keeps_its_changes_writable_workspace_after_restart() {
     let (mut world, goal, branch, _) = goal_world(true);
     let task = make_change(&mut world, &goal, &branch, REQUEST, None);
@@ -676,77 +407,6 @@ fn a_fresh_close_job_keeps_its_changes_writable_workspace_after_restart() {
     finish_job(&mut world, &retry);
     assert!(matches!(close_ending(&mut world, task), tasks::Ending::Done(tasks::TaskResult::NoChange { .. })));
     world.close();
-}
-
-#[test]
-fn a_broken_close_holds_after_its_run_tries() {
-    for (failure, detail, expected) in [
-        (
-            host::JobFailure::Failed,
-            b"exit 1: close: command failed".as_slice(),
-            "the close check broke and didn't judge the goal: exit 1: close: command failed; its release runs it again.",
-        ),
-        (
-            host::JobFailure::Deadline,
-            b"command timed out".as_slice(),
-            "the close check broke and didn't judge the goal: command timed out; its release runs it again.",
-        ),
-    ] {
-        let (mut world, goal, branch, _) = goal_world(true);
-        let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-        let job = next_job(&mut world, task);
-        fail_close_until_held(&mut world, task, job, failure, detail);
-        super::goal_closer::assert_hold_words(&world, task, expected);
-        world.close();
-    }
-}
-
-#[test]
-fn a_lost_close_holds_after_its_runner_tries() {
-    let (mut world, goal, branch, _) = goal_world(true);
-    let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-    let job = next_job(&mut world, task);
-    fail_close_until_held(
-        &mut world,
-        task,
-        job,
-        host::JobFailure::Cancelled(host::Reason::Contact),
-        b"worker contact lost",
-    );
-    super::goal_closer::assert_hold_words(
-        &world,
-        task,
-        "the close check's runner was lost and didn't judge the goal: worker contact lost; its release runs it again.",
-    );
-    world.close();
-}
-
-#[test]
-fn an_unrecognized_finished_close_holds_without_another_try() {
-    const OTHER_HEAD: [u8; 32] = [0x12; 32];
-    let wrong_head = check_refusal(OTHER_HEAD, OTHER_HEAD);
-    for (result, reason) in [
-        (br#"{"other":1}"#.as_slice(), r#"{"other":1}"#),
-        (b"not JSON".as_slice(), "not JSON"),
-        (wrong_head.as_ref(), r#"{"refused":{"head":"12121212121212121212121212121212121212121212"#),
-    ] {
-        let (mut world, goal, branch, _) = goal_world(true);
-        let task = make_change(&mut world, &goal, &branch, REQUEST, None);
-        let job = next_job(&mut world, task);
-        finish_with(&mut world, &job, result);
-        super::goal_closer::wait_held(&mut world, task, goal.task);
-        let expected = format!(
-            "the close check broke and didn't judge the goal: it finished with {reason}; its release runs it again."
-        );
-        super::goal_closer::assert_hold_words(&world, task, &expected);
-        assert!(matches!(
-            change_row(&world, task).change.state,
-            change::State::Held { hold: change::Hold { cause: change::Cause::Failed, .. }, .. }
-        ));
-        assert_eq!(change_row(&world, task).close_at.expect("close attempt").refused, None);
-        assert!(world.jobs.is_empty(), "a finished invalid result must not spend another try");
-        world.close();
-    }
 }
 
 #[test]

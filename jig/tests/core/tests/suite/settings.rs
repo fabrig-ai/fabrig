@@ -561,51 +561,6 @@ fn an_owner_changes_a_template_once_me_serves_it_and_restart_restores_revision_t
 }
 
 #[test]
-fn a_changed_future_policy_is_copied_only_by_projects_made_after_it() {
-    let mut world = start(64);
-    let signed = sign_in(&mut world);
-    let old = world.domain.settings().policy(1).expect("settings fixture").clone();
-    let mut next = old.clone();
-    next.policy.period_spend -= 1;
-    for role in &mut next.policy.roles {
-        role.period_spend = role.period_spend.min(next.policy.period_spend);
-    }
-    changed(
-        &change(
-            &mut world,
-            signed,
-            41,
-            1,
-            Box::new([settings::Item {
-                setting: settings::Setting::Policy(1),
-                edit: settings::Edit::Set(settings::Value::Policy(Box::new(next.clone()))),
-            }]),
-        ),
-        2,
-    );
-    assert!(matches!(
-        ask(
-            &mut world,
-            signed,
-            42,
-            jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::MakeProject { name: "After".into(), policy: 1, maker: None }
-            )
-        ),
-        people::Reply::Outcome(people::Outcome::ProjectMade { project: 2 })
-    ));
-    for (project, expected) in [(1, old.policy.period_spend), (2, next.policy.period_spend)] {
-        let root::Record::Core(core::Record::People(people::Stored::Policy { value, .. })) =
-            &world.store.rows[&root::Key::Core(core::Key::People(people::Key::Policy(project)))]
-        else {
-            panic!("policy record")
-        };
-        assert_eq!(value.period_spend, expected);
-    }
-}
-
-#[test]
 fn a_narrowed_run_rule_refuses_the_next_oversized_creation_and_keeps_the_old_project_policy() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
@@ -745,74 +700,6 @@ fn changed_charter_instructions_and_catalogue_effort_prepare_the_next_new_task()
 }
 
 #[test]
-fn refused_changes_preserve_all_settings_rows_and_the_newest() {
-    let mut world = start(64);
-    let signed = sign_in(&mut world);
-    let mut invalid = world.domain.settings().template(1).expect("settings fixture").clone();
-    invalid.executor = people::TemplateExecutor::Charter(999);
-    let mut charter = world.domain.settings().charter(1).expect("configured charter").clone();
-    charter.policy.instructions = b"Changed by review".as_slice().into();
-    let mut invalid_charter = charter.clone();
-    invalid_charter.number = 33;
-    invalid_charter.policy.model.name = b"not-configured".as_slice().into();
-    let cases: [(u32, Box<[settings::Item]>, people::Refusal); 4] = [
-        (0, Box::new([template_edit(&world, 7)]), people::Refusal::Stale { newest: 1 }),
-        (
-            1,
-            Box::<[settings::Item]>::default(),
-            people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged },
-        ),
-        (
-            1,
-            Box::new([settings::Item {
-                setting: settings::Setting::Template(1),
-                edit: settings::Edit::Set(settings::Value::Template(Box::new(invalid))),
-            }]),
-            people::Refusal::NotWellFormed {
-                at: 0,
-                why: people::Malformed::Settings {
-                    setting: settings::Setting::Template(1),
-                    fault: settings::Fault::Reference,
-                    detail: None,
-                },
-            },
-        ),
-        (
-            1,
-            Box::new([
-                template_edit(&world, 7),
-                settings::Item {
-                    setting: settings::Setting::Charter(1),
-                    edit: settings::Edit::Set(settings::Value::Charter(Box::new(charter))),
-                },
-                settings::Item {
-                    setting: settings::Setting::Charter(33),
-                    edit: settings::Edit::Set(settings::Value::Charter(Box::new(invalid_charter))),
-                },
-            ]),
-            people::Refusal::NotWellFormed {
-                at: 2,
-                why: people::Malformed::Settings {
-                    setting: settings::Setting::Charter(33),
-                    fault: settings::Fault::Reference,
-                    detail: None,
-                },
-            },
-        ),
-    ];
-    for (at, (against, items, refusal)) in cases.into_iter().enumerate() {
-        let before = settings_rows(&world);
-        assert_eq!(
-            change(&mut world, signed, u8::try_from(at + 41).expect("settings fixture"), against, items),
-            people::Reply::Outcome(people::Outcome::refused(refusal))
-        );
-        assert_eq!(world.domain.settings().newest(), 1);
-        let after = settings_rows(&world);
-        assert_eq!(before, after);
-    }
-}
-
-#[test]
 fn a_live_task_keeps_its_revision_when_the_newest_removes_its_charter() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
@@ -841,7 +728,7 @@ fn a_live_task_keeps_its_revision_when_the_newest_removes_its_charter() {
     assert_eq!(world.domain.settings().newest(), 2);
     assert!(world.store.rows.contains_key(&key(settings::Key::Held(1))));
     assert!(world.domain.settings().charter(1).is_none());
-    assert_eq!(fixtures::live_row(&world, first).settings.task, 1);
+    assert_eq!(task_revision(&mut world, signed, first), 1);
     assert_eq!(
         ask(
             &mut world,
@@ -854,53 +741,6 @@ fn a_live_task_keeps_its_revision_when_the_newest_removes_its_charter() {
         ),
         people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 0, stayed: 1 })
     );
-}
-
-#[test]
-fn four_owner_changes_keep_two_history_records_beside_revision_five() {
-    let mut world = start(2);
-    let signed = sign_in(&mut world);
-    for newest in 1..=4 {
-        let item = template_edit(&world, u64::from(newest + 5));
-        changed(
-            &change(&mut world, signed, u8::try_from(newest + 40).expect("settings fixture"), newest, Box::new([item])),
-            newest + 1,
-        );
-    }
-    assert_eq!(world.domain.settings().newest(), 5);
-    assert_eq!(world.domain.settings().oldest(), 3);
-    for number in 1..=2 {
-        assert!(!world.store.rows.contains_key(&key(settings::Key::History(number))));
-    }
-    for number in 3..=4 {
-        assert_eq!(revision(&world, number, true).head.number, number);
-    }
-    assert_eq!(revision(&world, 5, false).head.number, 5);
-}
-
-#[test]
-fn a_member_cannot_change_settings_and_the_key_keeps_that_refusal() {
-    let mut world = start(64);
-    let signed = sign_in(&mut world);
-    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
-        people::Event::Roles {
-            project: people::DEPLOYMENT,
-            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
-        },
-    )));
-    let item = template_edit(&world, 7);
-    let answer = change(&mut world, signed, 41, 1, Box::new([item.clone()]));
-    assert!(matches!(
-        answer,
-        people::Reply::Refused(people::Refusal::Role { held: Some(people::Role::Member) })
-            | people::Reply::Outcome(people::Outcome::Refused(people::Refused {
-                at: None,
-                why: people::Why::Refusal(people::Refusal::Role { held: Some(people::Role::Member) })
-            }))
-    ));
-    assert_eq!(world.domain.settings().newest(), 1);
-    assert!(!world.store.rows.contains_key(&key(settings::Key::Changed(settings::Setting::Template(1)))));
-    assert_eq!(change(&mut world, signed, 41, 1, Box::new([item])), answer);
 }
 
 #[test]
@@ -1034,7 +874,7 @@ fn live_tasks_with_llm_choices_the_newest_disallows_stay_and_are_all_counted() {
         people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 0, stayed: 2 })
     );
     for task in made {
-        assert_eq!(fixtures::live_row(&world, task).settings.task, 1);
+        assert_eq!(task_revision(&mut world, signed, task), 1);
     }
     assert!(world.store.rows.contains_key(&key(settings::Key::Held(1))));
 }
@@ -1396,29 +1236,6 @@ fn revision_item_previews_state_how_many_were_cut() {
     assert!(!page.forgotten);
 }
 #[test]
-fn revision_loads_wait_when_the_load_slab_is_full() {
-    let mut world = start(2);
-    let signed = sign_in(&mut world);
-    world.sign_in = Some(signed);
-    world.client_peer = None;
-    let mut parties = jig_core_world::reads::Parties::new(world.store.applied);
-    parties.hold_loads = true;
-    world.reads = Some(parties);
-    // The small profile has four load slots.
-    for number in 1..=5 {
-        jig_core_world::reads::ask(&mut world, number, reads::Read::Revision { number: 1 });
-    }
-    let parties = world.reads.as_mut().expect("settings story fixture");
-    assert_eq!(parties.loads.len(), 4);
-    assert!(parties.receipts.is_empty(), "the fifth read waits");
-    parties.hold_loads = false;
-    jig_core_world::reads::complete(&mut world);
-    let receipts = &world.reads.as_ref().expect("settings story fixture").receipts;
-    assert_eq!(receipts.len(), 5);
-    assert!(receipts.iter().all(|(_, _, answer)| matches!(answer, reads::Answer::Revision(_))));
-}
-
-#[test]
 fn a_revision_item_past_the_single_read_budget_answers_its_encoded_size() {
     use jig_client_protocol_wire as w;
     use jig_protocol_engine_clients::translate::settings as wire;
@@ -1579,7 +1396,10 @@ fn a_charter_changed_while_its_goal_runs_keeps_the_run_and_the_goal_on_their_ver
     assert_eq!(next.task, goal);
     assert!(next.attempt > assignments[0].1);
     assert_eq!(next.run.policy.instructions, old_policy.instructions);
-    assert_eq!(fixtures::live_row(&world, goal).settings, jig_domain_tasks::SettingsRevision { task: 1, run: Some(1) });
+    assert_eq!(
+        settings_task_document(&mut world, signed, goal).settings,
+        Some(documents::TaskSettings { task: 1, run: None, newest: 2 })
+    );
     fixtures::finish_chat(&mut world, 0, b"Done");
     let new_task = held_goal(&mut world, signed, 104);
     assert_eq!(world.assigned.as_ref().expect("new task").task, new_task);
@@ -1587,27 +1407,8 @@ fn a_charter_changed_while_its_goal_runs_keeps_the_run_and_the_goal_on_their_ver
         world.assigned.as_ref().expect("new task").run.policy.instructions.as_ref(),
         b"Instructions from revision two."
     );
-    assert_eq!(fixtures::live_row(&world, new_task).settings.task, 2);
+    assert_eq!(task_revision(&mut world, signed, new_task), 2);
     // Engine 6 step 3 settles the dead engine/in-process claim: phase, retry, reserve and activity change durably.
-    world.broken();
-}
-#[test]
-fn a_delegate_is_made_on_the_newest_whatever_its_parents_revision() {
-    let (mut world, signed, goal) = held_run();
-    let attempt = world.assigned.as_ref().expect("goal run").attempt;
-    change_instructions(&mut world, signed);
-    let mut member = fixtures::member(&world, jig_domain_tasks::Executor::Agent { charter: 1 }, b"A fresh delegate");
-    // This leaf needs its twenty units for a run, not for further delegation.
-    member.authority.delegation = jig_domain_tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    let delegate = fixtures::delegate(&mut world, (goal, attempt), 1, member);
-    assert_eq!(fixtures::live_row(&world, delegate).settings.task, 2);
-    assert_eq!(fixtures::live_row(&world, goal).settings.task, 1);
-    world.park_for_message(0);
-    let assigned = world.assigned.as_ref().expect("delegate run");
-    assert_eq!(assigned.task, delegate);
-    assert_eq!(assigned.run.policy.instructions.as_ref(), b"Instructions from revision two.");
-    assert_eq!(fixtures::live_row(&world, delegate).settings.run, Some(2));
-    // Engine 6 step 3 ends the engine claim; engine 11.5 recomputes Cancel impact from the changed live runs.
     world.broken();
 }
 #[test]
@@ -1700,42 +1501,48 @@ fn a_revision_leaves_memory_as_its_last_holder_ends() {
     assert!(matches!(*value, reads::RevisionAnswer::Revision { revision, .. } if revision.head.number == 1));
 }
 #[test]
-fn held_revisions_past_their_limit_refuse_the_change_naming_the_oldest_and_its_tasks() {
-    let (config, mut limits) = configuration();
-    limits.engine.settings.revisions = 1;
-    peers::journal(&mut limits);
-    let mut world = World::new(Setup {
-        configuration: Some(config),
-        limits,
-        boot: jig_core_world::world::Boot::Empty,
-        ..Setup::default()
-    });
-    world.client_peer = Some(ClientPeer::default());
-    let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
-        project: 1,
-        period: 1,
-        budget: 100,
-        next: None,
-    })));
-    ready_host(&mut world);
-    let first = held_goal(&mut world, signed, 101);
-    change_instructions(&mut world, signed);
-    let _second = held_goal(&mut world, signed, 103);
-    let before = settings_rows(&world);
-    let item = instructions_edit(&world, b"One revision too many.");
-    assert_eq!(
-        change(&mut world, signed, 104, 2, Box::new([item])),
-        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
-            revision: 1,
-            tasks: Box::new([first]),
-            more: 0
-        }))
-    );
-    assert_eq!(settings_rows(&world), before);
-    assert_eq!(world.domain.settings().newest(), 2);
-    // Engine 6 step 3 settles the dead engine/in-process claim: phase, retry, reserve and activity change durably.
-    world.broken();
+fn held_revisions_or_versions_past_their_limit_refuse_the_change_naming_the_oldest_and_its_tasks() {
+    for which in [core::HeldLimit::Revisions, core::HeldLimit::Versions] {
+        let (config, mut limits) = configuration();
+        match which {
+            core::HeldLimit::Revisions => limits.engine.settings.revisions = 1,
+            core::HeldLimit::Versions => limits.engine.settings.versions = 1,
+        }
+        peers::journal(&mut limits);
+        let mut world = World::new(Setup {
+            configuration: Some(config),
+            limits,
+            boot: jig_core_world::world::Boot::Empty,
+            ..Setup::default()
+        });
+        world.client_peer = Some(ClientPeer::default());
+        let signed = sign_in(&mut world);
+        world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
+            project: 1,
+            period: 1,
+            budget: 100,
+            next: None,
+        })));
+        ready_host(&mut world);
+        let first = held_goal(&mut world, signed, 101);
+        change_instructions(&mut world, signed);
+        let _second = held_goal(&mut world, signed, 103);
+        let before = settings_rows(&world);
+        let item = instructions_edit(&world, b"One too many.");
+        assert_eq!(
+            change(&mut world, signed, 104, 2, Box::new([item])),
+            people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
+                revision: 1,
+                tasks: Box::new([first]),
+                more: 0
+            })),
+            "{which:?}"
+        );
+        assert_eq!(settings_rows(&world), before, "{which:?}");
+        assert_eq!(world.domain.settings().newest(), 2, "{which:?}");
+        // Engine 6 step 3 settles the dead engine/in-process claim: phase, retry, reserve and activity change durably.
+        world.broken();
+    }
 }
 
 #[test]
@@ -1764,108 +1571,6 @@ fn a_held_record_below_the_history_cutoff_is_read_then_erased_without_a_copy() {
     );
     assert!(!world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(jig_domain_tasks::Key::Live(goal)))));
 }
-#[test]
-fn held_versions_past_their_limit_refuse_the_change_without_writing_settings() {
-    let (config, mut limits) = configuration();
-    limits.engine.settings.versions = 1;
-    peers::journal(&mut limits);
-    let mut world = World::new(Setup {
-        configuration: Some(config),
-        limits,
-        boot: jig_core_world::world::Boot::Empty,
-        ..Setup::default()
-    });
-    world.client_peer = Some(ClientPeer::default());
-    let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
-        project: 1,
-        period: 1,
-        budget: 100,
-        next: None,
-    })));
-    ready_host(&mut world);
-    let first = held_goal(&mut world, signed, 101);
-    change_instructions(&mut world, signed);
-    let _second = held_goal(&mut world, signed, 103);
-    let before = settings_rows(&world);
-    let item = instructions_edit(&world, b"One version too many.");
-    assert_eq!(
-        change(&mut world, signed, 104, 2, Box::new([item])),
-        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
-            revision: 1,
-            tasks: Box::new([first]),
-            more: 0
-        }))
-    );
-    assert_eq!(settings_rows(&world), before);
-    // Engine 6 step 3 settles the dead engine/in-process claim: phase, retry, reserve and activity change durably.
-    world.broken();
-}
-
-#[test]
-fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused() {
-    let mut world = start(64);
-    let signed = sign_in(&mut world);
-    let before = settings_rows(&world);
-    let moved = people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 1, moved: 0, stayed: 0 });
-    assert_eq!(
-        ask(
-            &mut world,
-            signed,
-            51,
-            jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
-            )
-        ),
-        moved
-    );
-    assert_eq!(
-        ask(
-            &mut world,
-            signed,
-            51,
-            jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
-            )
-        ),
-        moved
-    );
-    assert_eq!(
-        ask(
-            &mut world,
-            signed,
-            52,
-            jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::MoveToNewest { revision: 7 }
-            )
-        ),
-        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))
-    );
-    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
-        people::Event::Roles {
-            project: people::DEPLOYMENT,
-            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
-        },
-    )));
-    assert_eq!(
-        ask(
-            &mut world,
-            signed,
-            53,
-            jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
-            )
-        ),
-        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: Some(people::Role::Member) }))
-    );
-    assert_eq!(settings_rows(&world), before);
-    assert_eq!(world.domain.settings().newest(), 1);
-}
-
 pub(super) fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item: settings::Item) {
     world.send(root::Event::Engine({
         let change = Box::new(settings::Change { against, items: Box::new([item]), running: settings::Running::Moves });
@@ -1906,8 +1611,14 @@ fn a_change_moving_running_work_moves_the_waiting_goal_and_keeps_the_live_run() 
     moving_change(&mut world, signed, 104, 1, item);
     assert_eq!(world.assignments, assignments);
     assert_eq!(world.assigned.as_ref().expect("live run").run.policy, old_policy);
-    assert_eq!(fixtures::live_row(&world, parked).settings, jig_domain_tasks::SettingsRevision { task: 2, run: None });
-    assert_eq!(fixtures::live_row(&world, live).settings, jig_domain_tasks::SettingsRevision { task: 2, run: Some(1) });
+    assert_eq!(
+        settings_task_document(&mut world, signed, parked).settings,
+        Some(documents::TaskSettings { task: 2, run: None, newest: 2 })
+    );
+    assert_eq!(
+        settings_task_document(&mut world, signed, live).settings,
+        Some(documents::TaskSettings { task: 2, run: Some(1), newest: 2 })
+    );
     assert_eq!(
         inventory(&mut world, signed).held.iter().map(|row| (row.head.number, row.holders)).collect::<Vec<_>>(),
         [(1, 1), (2, 2)]
@@ -1967,7 +1678,10 @@ fn move_to_newest_moves_a_held_revisions_tasks_and_releases_it() {
         ),
         people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 1, stayed: 0 })
     );
-    assert_eq!(fixtures::live_row(&world, goal).settings, jig_domain_tasks::SettingsRevision { task: 2, run: None });
+    assert_eq!(
+        settings_task_document(&mut world, signed, goal).settings,
+        Some(documents::TaskSettings { task: 2, run: None, newest: 2 })
+    );
     let decision = world.commits[before..]
         .iter()
         .find(|writes| writes.iter().any(|write| matches!(write, root::Write::CopySettingsRevision(1))))
@@ -2030,7 +1744,7 @@ fn a_move_uses_the_room_freed_by_its_tasks_for_heads_and_versions() {
     let item = instructions_edit(&world, b"Revision three.");
     moving_change(&mut world, signed, 104, 2, item);
     for task in [first, second] {
-        assert_eq!(fixtures::live_row(&world, task).settings.task, 3);
+        assert_eq!(task_revision(&mut world, signed, task), 3);
     }
     assert_eq!(fixtures::live_row(&world, second).settings.run, Some(2));
     assert!(!world.store.rows.contains_key(&key(settings::Key::Held(1))));
@@ -2359,7 +2073,7 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
     let count = world.assignments.len();
     let newest = held_goal(&mut world, signed, 104);
     assert_eq!(world.assignments.len(), count, "new work waits for a worker");
-    assert_eq!(fixtures::live_row(&world, newest).settings.task, 2);
+    assert_eq!(task_revision(&mut world, signed, newest), 2);
     ready_host(&mut world);
     let placed = world.assigned.as_ref().expect("new task runs on the arriving worker");
     assert_eq!(placed.task, newest);
@@ -2438,7 +2152,7 @@ fn the_bound_reached_its_named_tasks_moved_and_the_change_then_made() {
         ),
         people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 1, stayed: 0 })
     );
-    assert_eq!(fixtures::live_row(&world, oldest).settings.task, 2);
+    assert_eq!(task_revision(&mut world, signed, oldest), 2);
     assert!(!world.store.rows.contains_key(&key(settings::Key::Held(1))));
     // A fresh request key retries the same edit after the named holders moved.
     changed(&change(&mut world, signed, 106, 2, Box::new([item])), 3);
@@ -2690,6 +2404,11 @@ pub(super) fn conversation_answer(world: &mut World, words: &[u8]) {
     let read = world.assigned.as_ref().expect("conversation run").messages.last().map(|word| word.number);
     world.turn(1, 0, read, words);
     fixtures::finish_chat(world, 0, words);
+}
+
+/// The settings revision a task document shows its party.
+fn task_revision(world: &mut World, signed: u64, task: u64) -> u32 {
+    settings_task_document(world, signed, task).settings.expect("an agent task shows its settings revision").task
 }
 
 pub(super) fn settings_task_document(world: &mut World, signed: u64, task: u64) -> documents::Task {

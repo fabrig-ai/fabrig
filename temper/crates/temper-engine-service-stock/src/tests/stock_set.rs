@@ -347,6 +347,15 @@ fn the_designer_keeps_a_lean_design_and_temporary_contracts() {
 }
 
 #[test]
+fn a_goal_names_live_changes_by_number_and_its_designer_delivers_design_before_cutting_changes() {
+    let assembled = assembled_goal();
+    let shared = core::str::from_utf8(&assembled.instructions).unwrap();
+    assert!(shared.contains("live changes by task number"), "the goal's recipe names live dependencies");
+    let designer = core::str::from_utf8(&assembled.parts.first().unwrap().text).unwrap();
+    assert!(designer.contains("deliver design before cutting its changes"), "the designer delivers design first");
+}
+
+#[test]
 fn the_designer_needs_no_wake_mark_for_a_raised_result() {
     let assembled = assembled_goal();
     let designer = core::str::from_utf8(&assembled.parts.first().unwrap().text).unwrap();

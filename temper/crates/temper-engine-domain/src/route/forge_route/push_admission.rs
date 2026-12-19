@@ -484,4 +484,52 @@ mod tests {
             },)))))
         );
     }
+
+    #[test]
+    fn an_attempt_may_push_only_to_the_branch_its_workspace_names() {
+        let provider = Repository { forge: 1, repository: 2 };
+        let own = b"temper/7/s7";
+        for (tag, asked) in [(3, b"temper/7/g7".as_slice()), (3, b"someone-elses-branch"), (4, own.as_slice())] {
+            let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
+            let asking = Asking { channel: CHANNEL, run: Token::new(task), attempt: Token::new(ATTEMPT), number: 1 };
+            keep(&mut domain, task, ATTEMPT, &test_workspace(provider, 3, own), false);
+            crate::step(
+                &mut domain,
+                &env,
+                Event::Worker(WorkerInput::Ask {
+                    asking,
+                    decoded: Some(Box::new(crate::wire::Ask::Admit {
+                        goals: goals::Delivery::NotRead,
+                        documents_parent: None,
+                        merge_base: None,
+                        finish_hook: false,
+                        claims: None,
+                        documents: None,
+                        tag,
+                        branch: asked.into(),
+                        expected: Some([6; 32]),
+                        commit: [7; 32],
+                        copy: Box::default(),
+                    })),
+                }),
+            );
+            let mut out = Queue::uncapped();
+            crate::release(&mut domain, &env, &mut out);
+            // The refusal waits, as an admission does, for the store to commit the turn's account.
+            if let Some(Request::Store(StoreRequest::Commit { number, .. })) = out.pop() {
+                crate::step(&mut domain, &env, Event::Store(StoreInput::Committed { number, fill: 0 }));
+                crate::release(&mut domain, &env, &mut out);
+                crate::release(&mut domain, &env, &mut out);
+            }
+            let words = bytes::concat(&[b"this attempt may not push to ", asked]);
+            assert_eq!(
+                out.pop(),
+                Some(Request::Worker(WorkerRequest::Deliver(Delivery::Host(Box::new(crate::HostDelivery::Asked {
+                    refused_at_fence: false,
+                    asking,
+                    answer: Answer::Unadmitted { words }
+                })))))
+            );
+        }
+    }
 }

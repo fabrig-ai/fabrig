@@ -3,6 +3,7 @@ mod change;
 mod change_relay;
 mod copy_decisions;
 mod copy_holdings;
+mod job_history;
 
 #[test]
 fn the_forge_declares_that_it_follows_settings_revisions() {

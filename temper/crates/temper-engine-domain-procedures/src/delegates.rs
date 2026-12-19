@@ -1220,6 +1220,40 @@ mod recovered_tests {
         );
     }
 
+    /// A gate's answer is its verdict: one passes it, any other code fails it, whoever judges.
+    #[test]
+    fn a_gate_verdict_passes_on_one_and_fails_on_another_code() {
+        for (code, status) in [(1, forge_change::Status::Passed), (2, forge_change::Status::Failed)] {
+            let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code,
+                fields: Box::new([]),
+                words: b"Reviewed the change".as_slice().into(),
+            });
+            let (got, no_change, flake, no_test, failed, cancelled, words) =
+                terminal(&ending, &forge_change::Delegate::Gate { number: 1, head: [0; 32] });
+            assert_eq!(got, status, "code {code}");
+            assert!(!(no_change || flake || no_test || failed || cancelled), "a verdict is no fault");
+            assert_eq!(words.as_ref(), b"Reviewed the change");
+        }
+    }
+
+    /// Each kind of gate is put to its own judge: the review charter, the producer's charter, or the people
+    /// holding the project's approval role.
+    #[test]
+    fn each_gate_kind_is_put_to_its_own_judge() {
+        let mut row = temper_engine_step_kit::change_row::change_row(Some(7));
+        row.review_charter = 11;
+        row.producing_charter = 12;
+        for (kind, expected) in [
+            (forge_change::GateKind::Agent, tasks::Executor::Agent { charter: 11 }),
+            (forge_change::GateKind::Check, tasks::Executor::Agent { charter: 12 }),
+            (forge_change::GateKind::Person, tasks::Executor::Person(tasks::PersonAddress::Role(1))),
+        ] {
+            assert_eq!(gate_executor(&row, kind), expected, "{kind:?}");
+        }
+    }
+
     #[test]
     fn a_recovered_negative_verdict_is_still_negative() {
         let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {

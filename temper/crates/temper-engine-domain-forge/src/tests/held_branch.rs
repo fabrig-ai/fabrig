@@ -272,6 +272,7 @@ fn the_landing_changes_own_update_of_the_goal_branch_is_not_drift() {
         assert_eq!(row.change.last_head, Some(fixtures::BASE));
         assert_eq!(row.drift, None);
         assert!(!row.change.clean.contains(&fixtures::BASE), "the newly recorded head still needs checks");
+        assert_eq!(row.change.clean.as_ref(), &[fixtures::HEAD], "the head it left was clean");
         step_at_head(&mut d, fixtures::BASE);
         assert_eq!(d.change(fixtures::CHANGE).unwrap().change.state, change::State::Checking { head: fixtures::BASE });
     }
@@ -1382,4 +1383,60 @@ fn a_run_change_waits_for_every_other_writer() {
             );
         }
     }
+}
+
+const DESIGN: skein_forge::api::Commit = [9; 32];
+const OUTSIDE: skein_forge::api::Commit = [8; 32];
+
+fn branch_moved(d: &mut Domain, head: skein_forge::api::Commit, actor: u64, after: Duration) -> (Token, Op) {
+    outputs(
+        d,
+        Event::Hint {
+            hint: Hint {
+                repository: REPO,
+                change: skein_forge::api::Change::BranchMoved { branch: GOAL_BRANCH.into(), head, actor },
+                key: None,
+            },
+        },
+    );
+    let mut later = env();
+    later.now = later.now.saturating_add(after);
+    fire(d, &later, &mut Queue::uncapped());
+    fixtures::next_call(d)
+}
+
+#[test]
+fn a_design_push_on_a_tip_a_sibling_moved_is_owned_however_late_its_keep_read_answers() {
+    let mut d = watched_goal();
+    // A sibling's change lands in g, and then the design writer pushes onto that tip.
+    confirm_head(&mut d, fixtures::BASE);
+    design_claim(&mut d);
+    admit_push(&mut d, GOAL, fixtures::BASE, DESIGN);
+    let (keep, op) = branch_moved(&mut d, DESIGN, 7, LIMITS.client.hinted);
+    assert_eq!(op, Op::Read(Read::Branch { branch: GOAL_BRANCH.into() }));
+    assert_eq!(
+        d.branch_head(&name()),
+        Some(fixtures::BASE),
+        "the record keeps the sibling's tip until the read answers"
+    );
+    // The read answers four minutes later, after the push it reads has settled.
+    let mut late = env();
+    late.now = late.now.saturating_add(Duration::from_secs(240));
+    fixtures::answer_at(&mut d, &late, keep, Ok(Answer::Commit(DESIGN)));
+    let hold = d.hold(&name()).unwrap();
+    assert_eq!(hold.design_writers.as_ref(), &[DesignWriter { task: GOAL, attempt: 1, rereading: false }]);
+    assert_eq!(hold.drift, None, "the design writer's own push is never drift");
+    assert_eq!(d.branch_head(&name()), Some(DESIGN));
+    // The run ends; the design writer's claim goes and the head it left is kept.
+    outputs(&mut d, Event::Finished { task: GOAL, attempt: 1, lost: false });
+    outputs(&mut d, Event::Answered { task: GOAL, attempt: 1, pushed: Box::new([(name(), DESIGN, true)]) });
+    assert!(d.hold(&name()).unwrap().design_writers.is_empty());
+    assert_eq!(d.hold(&name()).unwrap().drift, None);
+    assert_eq!(d.branch_head(&name()), Some(DESIGN));
+    // Another identity's push after that is drift, naming the head the design left and the one found.
+    let (call, _) = branch_moved(&mut d, OUTSIDE, 3, Duration::from_secs(600));
+    fixtures::answer(&mut d, call, Ok(Answer::Commit(OUTSIDE)));
+    let Some(drift) = &d.hold(&name()).unwrap().drift else { panic!("the other identity's push is drift") };
+    assert_eq!(drift.change, DriftChange::Branch { expected: DESIGN, observed: Some(OUTSIDE) });
+    assert_eq!(d.branch_head(&name()), Some(DESIGN));
 }

@@ -101,6 +101,11 @@ fn settings_admission_is_the_deployment_owners_and_replays_by_digest() {
         );
     }
     test.send(Event::Roles { project: DEPLOYMENT, holdings: Box::new([Holding { person: PARTY, role: Role::Owner }]) });
+    // A refused key keeps its refusal once the party holds the role.
+    assert_eq!(
+        reply(&test.request(SIGN_IN, 3, ask.clone())),
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Member) }))
+    );
     let rows = test.request(SIGN_IN, KEY, ask.clone());
     assert_eq!(
         rows.iter().find_map(|row| {

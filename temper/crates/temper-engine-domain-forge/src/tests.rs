@@ -5,6 +5,7 @@ use jig_domain_core_vocabulary::waits::{
 };
 
 use temper_engine_domain_forge_issues as issues;
+mod acceptance;
 mod admission;
 mod adoption;
 mod adoption_moves;
@@ -28,6 +29,7 @@ mod ci_brief;
 mod ci_checks;
 pub(crate) mod ci_start;
 mod close_delegate;
+mod close_words;
 mod closer;
 mod completed_reads;
 mod connect;
@@ -47,6 +49,7 @@ mod follow_acts;
 pub(crate) mod follow_check;
 mod follow_hearing;
 mod follows_waits;
+mod forming;
 mod goal_branch;
 mod goal_plan;
 mod goal_start;
@@ -58,10 +61,12 @@ mod history_sweeps;
 mod kinds;
 #[path = "tests/landing.rs"]
 pub(crate) mod landing_routes;
+mod last_write;
 mod limits;
 mod link;
 mod make;
 mod making;
+mod merge_job;
 mod milestones;
 mod outage_record;
 mod outbox_room;

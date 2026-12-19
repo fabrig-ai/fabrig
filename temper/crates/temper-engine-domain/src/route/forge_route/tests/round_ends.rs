@@ -98,12 +98,22 @@ struct Round {
     pull: Option<api::Pull>,
     main: api::Commit,
     refuse_deletion: bool,
+    refuse_open: bool,
 }
 impl Round {
     fn restoring(domain: Domain, env: Env<Limits>, row: &forge::LandingRow) -> Self {
         let task = row.landing.task;
-        let mut round =
-            Self { domain, env, task, entry: 0, prefixes: [None; 4], pull: None, main: BASE, refuse_deletion: false };
+        let mut round = Self {
+            domain,
+            env,
+            task,
+            entry: 0,
+            prefixes: [None; 4],
+            pull: None,
+            main: BASE,
+            refuse_deletion: false,
+            refuse_open: false,
+        };
         while round.domain.work.pop().is_some() {}
         round.domain.forge.restore_begin(round.env.wall);
         round
@@ -564,7 +574,10 @@ impl Round {
         if let Some(entry) = entry {
             assert!(started, "the root carries the write");
             self.effect(entry);
-            self.wake();
+            if !self.refuse_open {
+                // A failed write holds the landing; only a release makes it due again.
+                self.wake();
+            }
         }
     }
     // One pass; a prepare it routes is claimed as job `job` and ends done
@@ -620,6 +633,14 @@ impl Round {
                 Op::Read(read) => self.answer(read),
                 Op::Write(Write::DeleteBranch { .. }) if self.refuse_deletion => {
                     self.refused_deletion(call);
+                    return;
+                }
+                Op::Write(Write::OpenPull { .. }) if self.refuse_open => {
+                    let out = self.answered(call, Err(Error::Forbidden));
+                    self.route(out);
+                    while let Some(Work::Connector(connector, up)) = self.domain.work.pop() {
+                        super::connector_event(&mut self.domain, &self.env, connector, up);
+                    }
                     return;
                 }
                 Op::Write(write) => {
@@ -801,33 +822,13 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
     panic!("the amendment was not accepted: {result:?}");
 }
 
-#[test]
-fn a_landings_merge_is_refused_while_its_dependency_is_pending() {
-    const MERGE: u16 = 4;
-    const REFUSAL: &[u8] = b" was refused: its dependency is still pending";
-    let mut limits = crate::tests::resume_fixture::limits();
-    limits.authority.segments = 8;
-    let grants = Box::new([authority::Grant {
-        connector: 0,
-        kind: MERGE,
-        pattern: authority::Pattern {
-            segments: Box::new([b"forge".as_slice().into()]),
-            last: authority::Last::Open(Box::new([])),
-        },
-    }]);
-    let (mut domain, env) = procedure_root_with_grants(&mut limits, grants, &owner_records());
-    let dependency = reserve_period(&mut domain, &env);
-    let mut row = form_turn_landing(&mut domain, &env);
-    let mut r = Round::restoring(domain, env, &row);
-    r.prepare_turn(&mut row);
-    r.install(row);
-    // A landing starts without dependencies; an owner can add one after it forms.
-    put_landing_after(&mut r, dependency);
+/// A merge the landing decided, described to the root and judged by its authority as a worker would see it;
+/// the effect's owner and what the core asked for next.
+fn judge_merge(r: &mut Round) -> (Token, Queue<core::Request>, crate::Decision) {
     r.forward_handoff(policy::Decision::Merge { member: 0, candidate: GREEN });
-
     let Some(Work::Connector(connector, start @ Up::Effects(effects::Up::Start { owner, .. }))) = r.domain.work.pop()
     else {
-        panic!("the landing asks to merge despite being kept: {:?}", r.domain.work)
+        panic!("the landing asks to merge: {:?}", r.domain.work)
     };
     let mut decision = crate::Decision::decide(&mut r.domain.journal, &r.env.limits.journal);
     let describe = crate::engine::step(&mut r.domain.engine, &r.env, core::Event::Connector(connector, start));
@@ -848,14 +849,21 @@ fn a_landings_merge_is_refused_while_its_dependency_is_pending() {
             result.push(request);
         }
     }
+    (owner, result, decision)
+}
+
+/// The landing's account of an effect the root dropped: its operation, why, and how a person goes on.
+fn refused_merge_account(
+    r: &mut Round,
+    owner: Token,
+    result: Queue<core::Request>,
+    mut decision: crate::Decision,
+    why: effects::EffectRefusal,
+) -> Box<[u8]> {
     let mut refused = false;
     for request in &result {
-        if let core::Request::Ask(
-            _,
-            Ask::Effects(effects::Ask::Drop { owner: dropped, why: effects::EffectRefusal::Dependencies, .. }),
-        ) = request
-        {
-            refused |= *dropped == owner;
+        if let core::Request::Ask(_, Ask::Effects(effects::Ask::Drop { owner: dropped, why: reason, .. })) = request {
+            refused |= *dropped == owner && *reason == why;
         }
     }
     assert!(refused, "{result:?}");
@@ -869,10 +877,52 @@ fn a_landings_merge_is_refused_while_its_dependency_is_pending() {
     let tasks::Phase::Held { why: tasks::Hold::Effects, source: Some(source), .. } = &task.phase else {
         panic!("the refusal holds the landing: {:?}", task.phase)
     };
-    let tasks::HoldSource::Account { words, .. } = source.as_ref() else {
-        panic!("the landing accounts for its refusal")
+    let tasks::HoldSource::Account { entry: Some(_), words, .. } = source.as_ref() else {
+        panic!("the landing accounts for its refusal with its entry")
     };
-    assert!(skein_lib::bytes::find(words, REFUSAL).is_some(), "{words:?}");
+    words.clone()
+}
+
+fn turn_landing_granting(grants: Box<[authority::Grant]>) -> (Round, u64) {
+    let mut limits = crate::tests::resume_fixture::limits();
+    limits.authority.segments = 8;
+    let (mut domain, env) = procedure_root_with_grants(&mut limits, grants, &owner_records());
+    let dependency = reserve_period(&mut domain, &env);
+    let mut row = form_turn_landing(&mut domain, &env);
+    let mut r = Round::restoring(domain, env, &row);
+    r.prepare_turn(&mut row);
+    r.install(row);
+    (r, dependency)
+}
+
+#[test]
+fn a_landings_merge_is_refused_while_its_dependency_is_pending() {
+    const MERGE: u16 = 4;
+    const REFUSAL: &[u8] = b" was refused: its dependency is still pending";
+    let grants = Box::new([authority::Grant {
+        connector: 0,
+        kind: MERGE,
+        pattern: authority::Pattern {
+            segments: Box::new([b"forge".as_slice().into()]),
+            last: authority::Last::Open(Box::new([])),
+        },
+    }]);
+    let (mut r, dependency) = turn_landing_granting(grants);
+    // A landing starts without dependencies; an owner can add one after it forms.
+    put_landing_after(&mut r, dependency);
+    let (owner, result, decision) = judge_merge(&mut r);
+    let words = refused_merge_account(&mut r, owner, result, decision, effects::EffectRefusal::Dependencies);
+    assert!(skein_lib::bytes::find(&words, REFUSAL).is_some(), "{words:?}");
+}
+
+#[test]
+fn a_landings_merge_without_its_grant_is_refused_naming_the_operation_and_the_finding() {
+    let (mut r, _) = turn_landing_granting(Box::new([]));
+    let (owner, result, decision) = judge_merge(&mut r);
+    let words = refused_merge_account(&mut r, owner, result, decision, effects::EffectRefusal::Authority);
+    for expected in ["merge pull request", "authority", "operation has no authority grant", "task release"] {
+        assert!(skein_lib::bytes::find(&words, expected.as_bytes()).is_some(), "{expected}: {words:?}");
+    }
 }
 
 #[test]
@@ -1071,4 +1121,23 @@ fn a_refused_deletion_holds_once_and_one_release_retries_it() {
     r.forward(D::None);
     r.forward(D::Delete { member: 0 });
     r.forward(D::Stale);
+}
+
+#[test]
+fn a_failed_round_write_holds_the_landing_with_the_forge_answer() {
+    use policy::Decision as D;
+    let mut r = Round::cut(1, 1, false);
+    r.forward(D::Close);
+    r.forward(D::Delete { member: 1 });
+    r.forward(D::None);
+    r.refuse_open = true;
+    r.forward(D::Open);
+    let task = test_access::core(&r.domain.engine).tasks.task(r.task).unwrap();
+    let tasks::Phase::Held { why: tasks::Hold::EffectFailed, source: Some(source), .. } = &task.phase else {
+        panic!("the landing retains its failed write: {:?}", task.phase)
+    };
+    let tasks::HoldSource::Account { entry: Some(_), words, .. } = source.as_ref() else { panic!("effect account") };
+    for expected in ["open pull request", "permission", "org/repo", "task release"] {
+        assert!(skein_lib::bytes::find(words, expected.as_bytes()).is_some(), "{expected}: {words:?}");
+    }
 }

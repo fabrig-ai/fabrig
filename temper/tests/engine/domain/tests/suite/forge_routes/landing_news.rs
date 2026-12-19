@@ -2,32 +2,17 @@
 use super::*;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
-pub(super) fn produced_goal() -> (World, u64, u64) {
-    produced_goal_with_checks(1000, None)
-}
-fn produced_goal_with_checks(passes: u32, message_bytes: Option<u32>) -> (World, u64, u64) {
-    produced_goal_in(StoryLimits { turn: true, dispatch_passes: Some(passes), message_bytes, ..StoryLimits::default() })
+fn produced_goal_with_checks(passes: u32) -> (World, u64, u64) {
+    produced_goal_in(StoryLimits { turn: true, dispatch_passes: Some(passes), ..StoryLimits::default() })
 }
 
 const GATE_TESTS: &str = "test suite first\ntest suite second\n";
 
 fn produced_goal_in(limits: StoryLimits) -> (World, u64, u64) {
-    let message_bytes = limits.message_bytes;
     let report_path = limits.dispatch_tests;
     let world = World::configured_limits(true, true, false, 1000, Gate::default(), None, limits);
     let (mut world, goal, producer, _) = change_world_in(world, Change { tracked: true, ..Change::default() });
-    let hello = if let Some(message_bytes) = message_bytes {
-        protocol::hello_with(
-            Token::new(7),
-            0,
-            2,
-            jig_domain_link::Bounds { message_bytes, ..protocol::bounds() },
-            Box::new([]),
-        )
-    } else {
-        hello_prepare(2)
-    };
-    world.send(hello);
+    world.send(hello_prepare(2));
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change requester") };
     push_change(&mut world, &producer, b"org/repo");
     if let Some(path) = report_path {
@@ -66,107 +51,8 @@ pub(super) fn news(world: &World, goal: u64, landing: u64) -> Vec<String> {
     lines.sort_by_key(|(position, _)| *position);
     lines.into_iter().map(|(_, words)| words).collect()
 }
-fn joined(landing: u64, change: u64) -> String {
-    format!("landing {landing}: change {change} joined, into org/repo main, round 1")
-}
-fn proving(row: &forge_top::LandingRow, change: u64) -> String {
-    let member = &row.landing.members[0];
-    format!(
-        "landing {}: change {change} proving at {} on {}",
-        row.landing.task,
-        hex(&member.candidate.expect("candidate")),
-        hex(&member.base.expect("base"))
-    )
-}
-fn setup_fault_words(world: &World, row: &forge_top::LandingRow) -> String {
-    forge_world::landings::setup_fault_hold_words(row, |read| {
-        world.fake.inspect(&world.fake_env.limits, b"org/repo", read).expect("gate evidence")
-    })
-}
-#[test]
-fn a_members_goal_hears_joined_proving_and_landed_in_order() {
-    let (mut world, goal, change) = produced_goal();
-    for _ in 0..800 {
-        world.prepare_tick();
-        if task_row(&world, change).is_some_and(|row| matches!(row.phase, tasks::Phase::Ended(_))) {
-            break;
-        }
-    }
-    let row = landing_rows(&world).into_iter().find(|row| row.landing.members[0].change == change).expect("landing");
-    let landing = row.landing.task;
-    let prefix = row.landing.members[0].landed.expect("landed prefix");
-    assert_eq!(
-        news(&world, goal, landing),
-        [
-            joined(landing, change),
-            proving(row, change),
-            format!("landing {landing}: change {change} landed at {}", hex(&prefix))
-        ]
-    );
-}
-#[test]
-fn a_members_goal_hears_joined_proving_and_left_and_the_result_names_why() {
-    let (mut world, goal, change) = produced_goal();
-    for _ in 0..600 {
-        world.prepare_tick();
-        if landing_rows(&world).iter().any(|row| row.landing.phase == forge_top::LandingPhase::Proving) {
-            break;
-        }
-    }
-    let proving_row = landing_rows(&world).into_iter().next().expect("proving landing");
-    let landing = proving_row.landing.task;
-    let proving_words = proving(proving_row, change);
-    cancel_task(&mut world, change);
-    for _ in 0..600 {
-        world.tick();
-        if ended(&world, landing) {
-            break;
-        }
-    }
-    let row = landing_rows(&world).into_iter().find(|row| row.landing.task == landing).expect("landing");
-    assert!(row.landing.members[0].landed.is_none());
-    assert_eq!(
-        news(&world, goal, landing),
-        [joined(landing, change), proving_words, format!("landing {landing}: change {change} left: cancelled")]
-    );
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) =
-        &task_row(&world, landing).expect("ended landing").phase
-    else {
-        panic!("landing report")
-    };
-    assert!(String::from_utf8_lossy(words).contains(&format!("change {change} left: cancelled")));
-}
-#[test]
-fn a_members_goal_hears_the_runner_bound_and_the_landing_holds_with_that_account() {
-    // The full hold news, including the candidate and the retry count, must fit in a task message.
-    const HOLD_NEWS_BYTES: u32 = 256;
-    let (mut world, goal, change) = produced_goal_with_checks(1000, Some(HOLD_NEWS_BYTES));
-    world.fake_env.limits.setup_faults = 1000;
-    for _ in 0..1600 {
-        world.prepare_tick();
-        if landing_rows(&world).iter().any(|row| matches!(row.landing.phase, forge_top::LandingPhase::Held { .. })) {
-            break;
-        }
-    }
-    let row = landing_rows(&world).into_iter().next().expect("held landing");
-    let landing = row.landing.task;
-    assert!(matches!(
-        row.landing.phase,
-        forge_top::LandingPhase::Held { why: forge_top::LandingHold::Faults { .. }, .. }
-    ));
-    let why = setup_fault_words(&world, row);
-    assert_eq!(
-        news(&world, goal, landing),
-        [joined(landing, change), proving(row, change), format!("landing {landing}: held: {why}")]
-    );
-    let tasks::Phase::Held { source: Some(source), .. } = &task_row(&world, landing).expect("held task").phase else {
-        panic!("held task")
-    };
-    assert!(matches!(source.as_ref(), tasks::HoldSource::Account { words, .. } if words.as_ref() == why.as_bytes()));
-}
-
 fn candidate_repair() -> (World, u64, engine::Assignment) {
-    let (mut world, _, change) = produced_goal_with_checks(0, None);
+    let (mut world, _, change) = produced_goal_with_checks(0);
     for _ in 0..1200 {
         world.prepare_tick();
         if world.assigned.iter().any(|run| {
@@ -263,16 +149,6 @@ fn assert_gate_evidence(brief: &str, receipt: &forge_top::Receipt) {
     for key in GATE_TESTS.lines() {
         assert!(brief.lines().any(|line| line == format!("Failed test: {key}")), "missing {key}: {brief}");
     }
-}
-
-#[test]
-fn a_landing_repair_brief_names_the_checked_commit_and_failed_tests() {
-    let (world, change, repair, receipt) = reported_failure();
-    let row = super::light_rules::change_row(&world, change);
-    assert_ne!(row.change.last_head, Some(receipt.candidate), "the check ran on the landing candidate");
-    let brief = std::str::from_utf8(ci_words(&repair)).expect("the recipient's CI section");
-    assert_gate_evidence(brief, &receipt);
-    assert!(!brief.contains("reused"), "direct run: {brief}");
 }
 
 #[test]
@@ -385,46 +261,7 @@ fn a_landing_repair_reads_gate_checks_at_its_head_and_candidate_and_follows_the_
     assert_eq!(repair_checks, ordinary, "another commit gets only forge checks");
 }
 
-#[test]
-fn every_batched_members_goal_hears_joined_with_its_ordered_peers() {
-    let (mut world, goal, changes) = joined_batch();
-    let row = landing_rows(&world)[0];
-    let landing = row.landing.task;
-    assert_eq!(row.landing.members.iter().map(|member| member.change).collect::<Vec<_>>(), changes);
-    for (index, member) in row.landing.members.iter().enumerate() {
-        assert_eq!(member.unit, u16::try_from(index).unwrap());
-        let expected = if index == 0 {
-            format!("temper/{landing}/l{landing}")
-        } else {
-            format!("temper/{landing}/l{landing}-{}", index + 1)
-        };
-        assert_eq!(member.branch.as_ref(), expected.as_bytes());
-        let task = task_row(&world, landing).expect("landing task");
-        assert_eq!(task.holdings.len(), 3, "sealed branches held from making");
-        assert!(task.holdings.iter().any(|holding| matches!(holding, tasks::Holding::Write { resource, .. } if resource.path.last().is_some_and(|branch| branch.as_ref() == expected.as_bytes()))));
-    }
-    let expected: Vec<_> = changes
-        .iter()
-        .map(|change| {
-            let peers =
-                changes.iter().filter(|peer| *peer != change).map(ToString::to_string).collect::<Vec<_>>().join(", ");
-            format!("landing {landing}: change {change} joined, into org/repo main, round 1, with changes {peers}")
-        })
-        .collect();
-    // Every member in this goal's three-change plan sends its own joined line.
-    for _ in 0..100 {
-        if news(&world, goal.task, landing).len() == changes.len() {
-            break;
-        }
-        world.tick();
-    }
-    assert_eq!(news(&world, goal.task, landing), expected);
-}
-
 fn joined_batch() -> (World, engine::Assignment, Vec<u64>) {
-    joined_batch_with_tests(false)
-}
-fn joined_batch_with_tests(by_test: bool) -> (World, engine::Assignment, Vec<u64>) {
     let mut world = World::configured_limits(
         true,
         true,
@@ -439,8 +276,6 @@ fn joined_batch_with_tests(by_test: bool) -> (World, engine::Assignment, Vec<u64
             // The provider and store retain room for the held three-member batch.
             landing_members: Some(3),
             batch: Some(3),
-            dispatch_by_test: by_test,
-            dispatch_tests: by_test.then_some(b"failures".as_slice()),
             ..StoryLimits::default()
         },
     )
@@ -462,7 +297,7 @@ fn joined_batch_with_tests(by_test: bool) -> (World, engine::Assignment, Vec<u64
         jig_test_profile::fixtures::Goal { budget: 200, priority: 3, deadline: None },
     );
     for call in [94, 95, 96] {
-        changes.push(ready_goal_change_with_failure(&mut world, &goal, call, by_test && call == 96));
+        changes.push(ready_goal_change(&mut world, &goal, call));
     }
     world.advance_ticks(600);
     assert!(landing_rows(&world).is_empty(), "full room leaves all three waiting");
@@ -483,7 +318,7 @@ fn joined_batch_with_tests(by_test: bool) -> (World, engine::Assignment, Vec<u64
     (world, goal, changes)
 }
 
-fn ready_goal_change_with_failure(world: &mut World, goal: &engine::Assignment, call: u64, red: bool) -> u64 {
+fn ready_goal_change(world: &mut World, goal: &engine::Assignment, call: u64) -> u64 {
     let answer = change_tool::change(world, goal, call, None, b"Small fix");
     let engine::CallAnswer::Delegated(made) = answer else { panic!("start change: {answer:?}") };
     let change = made[0].task;
@@ -504,10 +339,6 @@ fn ready_goal_change_with_failure(world: &mut World, goal: &engine::Assignment, 
         .expect("producer")
         .clone();
     push_change(world, &producer, b"org/repo");
-    if red {
-        let branch = super::light_rules::change_row(world, change).branch.clone();
-        world.run_push_edit(&producer, &branch, b"failures", b"a\n", 1);
-    }
     finish_producer(world, &producer, forge_world::REPO);
     world.advance_ticks(100);
     change
@@ -591,127 +422,5 @@ fn a_batch_request_grants_every_prefix_and_each_goal_hears_its_own_prefix() {
     };
     for member in &row.landing.members {
         assert!(String::from_utf8_lossy(words).contains(&hex(&member.landed.expect("prefix"))));
-    }
-}
-
-#[test]
-fn batch_goals_hear_member_leaves_and_each_members_landing_hold() {
-    for held in [false, true] {
-        let (mut world, goal, changes) = joined_batch();
-        if held {
-            world.fake_env.limits.setup_faults = 1000;
-        }
-        world.send(protocol::hello_with(
-            Token::new(7),
-            0,
-            2,
-            jig_domain_link::Bounds { message_bytes: 256, ..protocol::bounds() },
-            Box::new([]),
-        ));
-        let mut landing = None;
-        for _ in 0..1200 {
-            world.tick();
-            if let Some(row) =
-                landing_rows(&world).into_iter().find(|row| row.landing.phase == forge_top::LandingPhase::Proving)
-            {
-                landing = Some(row.landing.task);
-                break;
-            }
-        }
-        let landing = landing.expect("proving batch");
-        let mut moved = None;
-        if !held {
-            let branch = super::light_rules::change_row(&world, changes[1]).branch.clone();
-            let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"moved", b"new head", 1)
-                .expect("outside delivery");
-            moved = Some(translate::commit(head));
-        }
-        for _ in 0..2000 {
-            world.tick();
-            if held {
-                if matches!(task_row(&world, landing).expect("task").phase, tasks::Phase::Held { .. })
-                    && news(&world, goal.task, landing).iter().filter(|line| line.contains(": held:")).count() == 3
-                {
-                    break;
-                }
-            } else if ended(&world, landing) {
-                break;
-            }
-        }
-        let lines = news(&world, goal.task, landing);
-        if held {
-            let row = landing_rows(&world).into_iter().find(|row| row.landing.task == landing).expect("held batch");
-            let why = setup_fault_words(&world, row);
-            let expected = format!("landing {landing}: held: {why}");
-            assert_eq!(lines.iter().filter(|line| **line == expected).count(), 3, "{lines:?}");
-        } else {
-            assert!(ended(&world, landing));
-            let why = format!("head moved to {}", hex(&moved.expect("moved head")));
-            assert!(lines.contains(&format!("landing {landing}: change {} left: {why}", changes[1])), "{lines:?}");
-            let row = landing_rows(&world).into_iter().find(|row| row.landing.task == landing).expect("ended batch");
-            assert!(row.landing.members[0].landed.is_some() && row.landing.members[2].landed.is_some());
-            let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) =
-                &task_row(&world, landing).expect("ended").phase
-            else {
-                panic!("landing report")
-            };
-            assert!(String::from_utf8_lossy(words).contains(&format!("change {} left: {why}", changes[1])));
-        }
-    }
-}
-
-#[test]
-fn a_blamed_top_by_test_briefs_both_sentences_before_and_after_restart() {
-    for restart in [false, true] {
-        let (mut world, _, changes) = joined_batch_with_tests(true);
-        let change = changes[2];
-        world.send(hello_prepare(2));
-        let mut boundary = false;
-        for _ in 0..2400 {
-            world.tick();
-            if matches!(
-                super::light_rules::change_row(&world, change).change.state,
-                temper_engine_domain_forge_change::State::Repairing {
-                    why: temper_engine_domain_forge_change::Repair::LandingAt { settled: None, below: Some(_), .. },
-                    ..
-                }
-            ) {
-                boundary = true;
-                break;
-            }
-        }
-        assert!(
-            boundary,
-            "a selected search blames the top: {:?}; landings {:?}",
-            super::light_rules::change_row(&world, change).change.state,
-            landing_rows(&world)
-        );
-        if restart {
-            world.drain_cut();
-            world.restart_same();
-            world.send(hello_prepare(2));
-        }
-        for _ in 0..1200 {
-            if world.assigned.iter().any(|run| {
-                task_row(&world, run.task).is_some_and(|row| row.spec.words.starts_with(b"Repair landing gate 0 at "))
-            }) {
-                break;
-            }
-            world.tick();
-        }
-        let repair = world
-            .assigned
-            .iter()
-            .find(|run| {
-                task_row(&world, run.task).is_some_and(|row| row.spec.words.starts_with(b"Repair landing gate 0 at "))
-            })
-            .expect("repair assigned");
-        let words = String::from_utf8_lossy(&live_task(&world, repair.task).spec.words);
-        assert!(words.contains("Repair the failed landing gate. Its failing tests passed at"), "{words}");
-        assert!(words.contains(" They passed at every probed prefix below it: they may fail only with this change's unit on the others, or be flaky."), "{words}");
-        let context = String::from_utf8_lossy(ci_words(repair));
-        for word in ["Gate run: ", ", base ", "Failed job: ", "Failed step: "] {
-            assert!(context.contains(word), "{word}: {context}");
-        }
     }
 }

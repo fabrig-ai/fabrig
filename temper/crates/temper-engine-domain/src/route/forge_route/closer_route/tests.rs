@@ -155,3 +155,118 @@ fn prepared_words_name_the_listed_plan_and_count_omissions() {
     );
     assert_eq!(prepared_words(GOAL, title(), &[], 2).as_ref(), b"Title");
 }
+
+mod recheck {
+    use super::*;
+    use skein_lib::Queue;
+
+    const PROJECT: u32 = 1;
+    const OTHER: u64 = 9;
+
+    fn finding(domain: &mut Domain, env: &Env<Limits>, number: u32, goal: Option<u64>) {
+        let call = forge::FileFinding {
+            project: PROJECT,
+            kind: forge::FindingKind::Qa,
+            severity: forge::Severity::High,
+            area: None,
+            title: b"checkout fails".as_slice().into(),
+            body: b"reproduce".as_slice().into(),
+            proof: None,
+            proof_why: None,
+        };
+        let mut row = domain
+            .forge
+            .prepare_file_finding(&env.limits.forge, env.wall, forge::Filer::Party(7), call)
+            .expect("a finding is filed")
+            .row;
+        row.number = number;
+        row.state = if goal.is_some() { forge::FindingState::Routed } else { forge::FindingState::New };
+        row.goal = goal;
+        domain.forge.commit_finding(
+            &env.limits.forge,
+            forge::FindingWrite { row, erase: None },
+            &mut Queue::uncapped(),
+        );
+    }
+
+    /// A closer held on acceptance, with these findings routed to its goal and left.
+    fn held(left: &[u32]) -> (Domain, Env<Limits>, Decision, u64, u64) {
+        held_by(left, None)
+    }
+
+    /// The same, held with these words in place of the check's own.
+    fn held_by(left: &[u32], words: Option<&[u8]>) -> (Domain, Env<Limits>, Decision, u64, u64) {
+        let executor = tasks::Executor::Procedure { connector: 0, code: super::super::super::GOAL_CLOSER_CODE };
+        let (mut domain, env, task) = crate::tests::live_task(None, executor);
+        for &number in left {
+            finding(&mut domain, &env, number, Some(GOAL));
+        }
+        let mut row = forge::CloserRow {
+            task,
+            goal: GOAL,
+            closer: c::Closer::new(),
+            making: None,
+            close_changes: Box::new([]),
+            catch_up_changes: Box::new([]),
+            superseded: Box::new([]),
+            landing_changes: Box::new([]),
+            relay: c::relay::Relay::new(),
+            done: false,
+        };
+        row.closer.acceptance.stands = c::AcceptanceStands::Held;
+        row.closer.acceptance.set = left.into();
+        row.closer.acceptance.left = left.into();
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        crate::route::forge_event(&mut domain, &env, &mut decision, forge::Event::Closer { row: row.clone() });
+        let words: Box<[u8]> = match words {
+            Some(words) => Box::from(words),
+            None => view::acceptance_hold_words(PROJECT, &row.closer),
+        };
+        let source = super::super::super::holds::source(&domain, None, words);
+        assert!(super::super::super::holds::apply_from(
+            &mut domain,
+            &env,
+            &mut decision,
+            task,
+            tasks::Hold::Procedure,
+            &source,
+            resources::HoldFence::Unheld,
+        ));
+        let revision = domain.forge.task_hold(task).expect("the acceptance hold").1;
+        (domain, env, decision, task, revision)
+    }
+
+    fn standing(domain: &Domain, task: u64) -> (c::AcceptanceStands, bool) {
+        let row = domain.forge.closer(task).expect("the closer row");
+        let live = jig_domain_core::test_access::core(&domain.engine).tasks.task(task).expect("the live closer");
+        let tasks::Phase::Held { .. } = live.phase else { return (row.closer.acceptance.stands, false) };
+        (row.closer.acceptance.stands, true)
+    }
+
+    #[test]
+    fn a_closer_held_on_two_findings_is_released_only_when_the_last_has_left() {
+        let (mut domain, env, mut decision, task, revision) = held(&[1, 2]);
+        // Finding 1 is returned to its owner: finding 2 is still left.
+        finding(&mut domain, &env, 1, None);
+        recheck_acceptance(&mut domain, &env, &mut decision, task, PROJECT, revision);
+        assert_eq!(standing(&domain, task), (c::AcceptanceStands::Held, true));
+        // Finding 2 is routed to another goal: nothing is left.
+        finding(&mut domain, &env, 2, Some(OTHER));
+        recheck_acceptance(&mut domain, &env, &mut decision, task, PROJECT, revision);
+        assert_eq!(standing(&domain, task), (c::AcceptanceStands::Passed, false), "released, its check passed");
+        assert!(domain.forge.closer(task).expect("the closer row").closer.acceptance.left.is_empty());
+    }
+
+    #[test]
+    fn a_recheck_leaves_a_hold_of_another_cause_alone_whatever_acceptance_remembers() {
+        let (mut domain, env, mut decision, task, revision) =
+            held_by(&[1], Some(b"the close step's change T20 ended failed"));
+        finding(&mut domain, &env, 1, None);
+        let before = domain.forge.closer(task).cloned();
+        recheck_acceptance(&mut domain, &env, &mut decision, task, PROJECT, revision);
+        assert_eq!(domain.forge.closer(task), before.as_ref(), "the row keeps what it held");
+        let stands = domain.forge.task_hold(task).expect("the hold stands").1;
+        assert_eq!(stands, revision, "the hold stands");
+        assert!(standing(&domain, task).1, "the closer is still held");
+    }
+}

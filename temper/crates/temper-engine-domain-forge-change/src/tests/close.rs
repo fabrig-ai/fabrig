@@ -126,3 +126,50 @@ fn a_failed_close_job_holds_the_producer() {
     assert_eq!(next.decision, Decision::Hold(Cause::Failed));
     assert_eq!(next.change.state, State::Held { was: Box::new(c.state), hold: crate::Hold::new(Cause::Failed, at(1)) });
 }
+
+fn held_close(cause: Cause) -> Change {
+    let mut held = change(State::Held {
+        was: Box::new(State::Producing { requested: true }),
+        hold: crate::Hold::new(cause, at(1)),
+    });
+    held.last_head = None;
+    held
+}
+
+/// A held close's release reads the tips again: the refusal stands only while neither tip moved and the release is
+/// no measurement; any other release, and a broken close's, asks the check afresh.
+#[test]
+fn a_released_close_asks_again_unless_its_refusal_stands_at_unchanged_tips() {
+    let moved_main = crate::CloseAt { landing: NEW, ..TIPS };
+    let moved_goal = crate::CloseAt { branch: NEW, ..TIPS };
+    for (cause, close_at, tips, measure, replayed) in [
+        (Cause::CloseRefused, REFUSAL, TIPS, false, true),
+        (Cause::CloseRefused, REFUSAL, TIPS, true, false),
+        (Cause::CloseRefused, REFUSAL, moved_main, false, false),
+        (Cause::CloseRefused, REFUSAL, moved_goal, false, false),
+        (Cause::Failed, TIPS, TIPS, false, false),
+    ] {
+        let (_, mut f) = close(false);
+        f.close_at = Some(close_at);
+        f.close_tips = Some(tips);
+        f.measure = measure;
+        let h = Heard { delegate: Status::Failed, ..heard() };
+        let next = decide(&released(&held_close(cause), at(2)), &f, &h);
+        let case = format!("{cause:?} against {tips:?}, measuring: {measure}");
+        if replayed {
+            assert_eq!(
+                next.decision,
+                Decision::ReplayJudgement(crate::Replay::CloseRefused { branch: HEAD, landing: BASE }),
+                "{case}"
+            );
+            continue;
+        }
+        assert_eq!(next.change.state, State::Producing { requested: false }, "{case}");
+        if measure {
+            // The engine clears the refusal a measurement is to judge afresh, as it steps the released change.
+            f.close_at = Some(TIPS);
+        }
+        let again = decide(&next.change, &f, &h);
+        assert_eq!(again.decision, Decision::Delegate(Delegate::Close), "{case}");
+    }
+}

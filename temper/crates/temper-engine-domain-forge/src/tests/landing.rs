@@ -6,6 +6,8 @@ mod claim_gates;
 mod claimed;
 #[path = "landing/conversion.rs"]
 mod conversion;
+#[path = "landing/direct_push.rs"]
+mod direct_push;
 #[path = "landing/flake_rerun.rs"]
 mod flake_rerun;
 #[path = "landing/gate_timeout.rs"]
@@ -16,22 +18,30 @@ mod head_trailers;
 mod history_records;
 #[path = "landing/judgement.rs"]
 mod judgement;
+#[path = "landing/kept_answers.rs"]
+mod kept_answers;
 #[path = "landing/leaving.rs"]
 mod leaving;
 #[path = "landing/members.rs"]
 mod members;
 #[path = "landing/merge_readback.rs"]
 mod merge_readback;
+#[path = "landing/news.rs"]
+mod news;
 #[path = "landing/proof_records.rs"]
 mod proof_records;
 #[path = "landing/room.rs"]
 mod room;
 #[path = "landing/round_ends.rs"]
 mod round_ends;
+#[path = "landing/taskless_turn.rs"]
+mod taskless_turn;
 #[path = "landing/temper_dir.rs"]
 mod temper_dir;
 #[path = "landing/trains.rs"]
 mod trains;
+#[path = "landing/turn_merge_holds.rs"]
+mod turn_merge_holds;
 #[path = "landing/unreported.rs"]
 mod unreported;
 #[path = "landing/wait_reports.rs"]
@@ -4510,6 +4520,7 @@ fn unknown_merge_outcomes_read_the_open_pull_ask_again_and_land() {
         Outcome::Failed(Error::Timeout),
         Outcome::Failed(Error::Unavailable),
         Outcome::Failed(Error::InvalidAnswer),
+        Outcome::Withdrawn,
     ] {
         let mut d = turn_fixture();
         turn_reviews(&mut d);
@@ -4529,6 +4540,13 @@ fn unknown_merge_outcomes_read_the_open_pull_ask_again_and_land() {
         }
         assert!(settled, "the policy owns {outcome:?}");
         assert!(!d.entries.contains_key(&91), "a merge held uncertain is retired, not kept for a person");
+        let words = effect_words::outcome_words(outcome).expect("a terminal merge outcome has words");
+        let kept = preparation::failure(&d.landing(61).expect("turn").landing.round.failure);
+        let mut found = false;
+        for window in kept.windows(words.len()) {
+            found |= window == words.as_ref();
+        }
+        assert!(found, "{outcome:?} words kept: {kept:?}");
         if outcome == Outcome::Held {
             // The unsettled pull and train records each look for the merge.
             // The open pull settles neither, so the turn still reads it itself.
@@ -4548,6 +4566,8 @@ fn unknown_merge_outcomes_read_the_open_pull_ask_again_and_land() {
         let row = d.landing(61).expect("turn");
         assert_eq!(row.landing.round.merges, 2);
         assert_eq!(row.landing.preparation, 0);
+        assert_eq!(row.landing.stale_proofs, 0);
+        assert_eq!(row.landing.round.pull, Some(2), "the still-open pull is reused");
         assert!(matches!(row.landing.phase, policy::Phase::Turn { .. }));
         let requests = turn_reviews_at(&mut d, 93, fixtures::HEAD);
         assert!(

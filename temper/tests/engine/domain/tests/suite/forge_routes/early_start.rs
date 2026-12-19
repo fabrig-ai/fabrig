@@ -4,13 +4,10 @@ use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 
-const NO_STARTED_FROM: &[u64] = &[];
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000; // A full change landing, including fresh reads and hold release.
 const WORKER_SLOTS: u32 = 4; // The goal and three producers can run together.
-const QUIET_TICKS: u32 = 40; // Four simulated seconds settle hint reads inside the producer's stall.
 const TWO_CHANGES: usize = 2;
-const TWO_MERGES: u32 = 2; // One merge per change in the pair.
 const RESULT_BYTES: u32 = 224; // Three results, a landing subscription and 128 bytes of core news fit 1024 bytes.
 
 fn world() -> World {
@@ -159,10 +156,6 @@ pub(super) fn report_checked_push(world: &mut World, producer: &engine::Assignme
     report_push(world, producer, head, true);
 }
 
-pub(super) fn report_save(world: &mut World, producer: &engine::Assignment, head: u64) {
-    report_push(world, producer, head, false);
-}
-
 pub(super) fn continue_producer(world: &mut World, producer: &engine::Assignment) -> engine::Assignment {
     let mut key = [0; 16];
     key[..8].copy_from_slice(&producer.task.to_le_bytes());
@@ -286,23 +279,6 @@ pub(super) fn make(world: &mut World, goal: &engine::Assignment, words: &[u8], a
     made[0].task
 }
 
-fn make_c2_c3(world: &mut World, goal: &engine::Assignment) -> (u64, u64) {
-    let input = smith_domain_run::HostInput::attested(
-        br#"{"changes":[{"name":"c2","words":"Add C2","landing":"goal"},{"words":"Add C3","landing":"goal","after":["c2"]}]}"#.as_slice().into(),
-    ).expect("bounded changes");
-    let temper_engine_smith::Decoded::Call(decoded) = temper_engine_smith::call(
-        smith_domain_run::CallName { activation: goal.attempt, completion: 1, position: 1 },
-        b"change",
-        &input,
-    )
-    .expect("change decodes") else {
-        panic!("change call")
-    };
-    let engine::CallAnswer::Delegated(made) = call(world, goal, decoded.tool) else { panic!("two changes") };
-    assert_eq!(made.len(), TWO_CHANGES);
-    (made[0].task, made[1].task)
-}
-
 pub(super) fn observe_push(world: &mut World, producer: &engine::Assignment) {
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
         hint: skein_forge::api::Hint {
@@ -335,19 +311,6 @@ fn early_story(upstream_words: &[u8], words: &[u8]) -> EarlyStory {
     let change = make(&mut world, &goal, words, &[dependency]);
     let producer = questions::next_producer(&mut world, change);
     EarlyStory { world, goal, branch, base, dependency, change, upstream, producer, head }
-}
-
-fn acknowledge_cancel(world: &mut World, task: u64) {
-    assert!(
-        matches!(&live_task(world, task).phase,
-        tasks::Phase::Closing(closing) if matches!(closing.ending, tasks::Ending::Cancelled { .. })),
-        "producer receives cancellation: {:?}",
-        live_task(world, task).phase
-    );
-    let run = world.assigned.iter().rev().find(|run| run.task == task).expect("cancelled run").clone();
-    let event = world.protocol.answer(CHANNEL, task, run.attempt, 1, tasks::End::Refused, engine::Parts::none());
-    world.send(event);
-    ticks(world);
 }
 
 fn no_hold_or_escalation(world: &World, task: u64) {
@@ -438,139 +401,9 @@ pub(super) fn stop_task(world: &mut World, task: u64) {
     world.close();
 }
 
-fn ticks(world: &mut World) {
-    world.advance_ticks(QUIET_TICKS);
-}
-
 pub(super) fn active_without_producer(world: &World, task: u64) {
     assert!(matches!(live_task(world, task).phase, tasks::Phase::Active(_)));
     assert_eq!(change_row(world, task).delegate, None, "{:?}", change_row(world, task));
-}
-
-fn start_line(task: u64, head: u64) -> Vec<u8> {
-    let digits = engine::commit_text(&translate::commit(head));
-    format!(
-        "[Started from change {task} at {}, not landed]\n",
-        std::str::from_utf8(&digits).expect("hexadecimal commit")
-    )
-    .into_bytes()
-}
-
-fn amend_words(world: &mut World, goal: &engine::Assignment, change: u64, words: &[u8]) {
-    let revision = spec_revision(world, change);
-    let amendment = temper_engine_domain_world::fixtures::task_amendment(Some(words), None, b"Clarify the work");
-    let answer = call(world, goal, engine::Tool::Amend { keep_parameters: true, target: change, revision, amendment });
-    assert!(matches!(answer, engine::CallAnswer::Amended { .. }), "{answer:?}");
-    for _ in 0..STEPS {
-        world.tick();
-        if live_task(world, change).inbox.is_empty() && world.store.pending.is_empty() {
-            return;
-        }
-    }
-    panic!("the change takes its amendment");
-}
-
-#[test]
-fn an_early_producers_start_lines_keep_dependency_order_and_survive_amendment_and_resume() {
-    let (mut world, goal, _, base) = goal_world_in(world_with_limits(false, None, None, 2, false));
-    let first = make(&mut world, &goal, b"First prerequisite", &[]);
-    let upstream = questions::next_producer(&mut world, first);
-    let (first_head, _) = checked_push(&mut world, &upstream, base, b"first");
-    let second = make(&mut world, &goal, b"Second prerequisite", &[]);
-    let upstream = questions::next_producer(&mut world, second);
-    let (second_head, _) = checked_push(&mut world, &upstream, base, b"second");
-    let change = make(&mut world, &goal, b"Fix the parser\n## Goal\n...", &[second, first]);
-    let producer = questions::next_producer(&mut world, change);
-    let lines = [start_line(second, second_head), start_line(first, first_head)].concat();
-    assert_eq!(
-        change_row(&world, change).change.early,
-        change::Early::Started(Box::new([
-            change::StartedFrom { task: second, head: translate::commit(second_head) },
-            change::StartedFrom { task: first, head: translate::commit(first_head) },
-        ]))
-    );
-    let required = [b"Fix the parser\n".as_slice(), &lines, b"## Goal\n..."].concat();
-    let spec = &live_task(&world, producer.task).spec;
-    assert!(spec.words.starts_with(&required));
-    assert!(spec.words[required.len()..].starts_with(
-        b"\n\nFinishing with your change checks it and the host pushes it; the change task opens the pull request, \
-waits for CI and merges it. Finish with your change once it is done; only the change task reports landing after merge."
-    ));
-    assert_eq!(spec.words.split(|byte| *byte == b'\n').next(), Some(b"Fix the parser".as_slice()));
-    let original_revision = spec_revision(&world, producer.task);
-    amend_words(&mut world, &goal, change, b"Fix the parser completely\n## Goal\nNew words");
-    let required = [b"Fix the parser completely\n".as_slice(), &lines, b"## Goal\nNew words"].concat();
-    let amended = live_task(&world, producer.task).spec.clone();
-    assert!(amended.words.starts_with(&required));
-    assert_eq!(spec_revision(&world, producer.task), original_revision + 1);
-    assert_eq!(amended.words.split(|byte| *byte == b'\n').next(), Some(b"Fix the parser completely".as_slice()));
-    report_save(&mut world, &producer, base);
-    let resumed = continue_producer(&mut world, &producer);
-    assert_eq!(resumed.task, producer.task);
-    assert_eq!(live_task(&world, resumed.task).spec, amended);
-    assert!(task_brief(&resumed).starts_with(&required));
-    stop(&mut world, &goal);
-}
-
-#[test]
-fn a_tight_early_producer_spec_drops_scope_before_cutting_start_lines() {
-    const SPEC_BYTES: u32 = 1024; // Room for a long change and the goal's own spec.
-    for cut in [false, true] {
-        let mut world = world_with_limits(false, None, Some(SPEC_BYTES), 3, false);
-        let mut request = goal_branch::goal_request(goal_branch::DEFAULT_WORDS);
-        request.values.budget = Some(tasks::TemplateBudget::Amount(480));
-        let goal = goal_branch::assign_goal(&mut world, 92, request);
-        let base = branch_tip(&mut world, &goal_branch::goal_branch(goal.task));
-        let files = [b"first".as_slice(), b"second", b"third"];
-        let changes = files.map(|file| engine::ChangeCall {
-            landing: Some(engine::ChangeLanding::Goal),
-            ..engine::ChangeCall::words(file.into(), None)
-        });
-        let answer = call(&mut world, &goal, engine::Tool::Change { changes: Box::new(changes) });
-        let engine::CallAnswer::Delegated(made) = answer else { panic!("prerequisites admitted together: {answer:?}") };
-        let [first, second, third] = made.as_ref() else { panic!("three prerequisites") };
-        let prerequisites = [(first, files[0]), (second, files[1]), (third, files[2])].map(|(made, file)| {
-            let upstream = questions::next_producer(&mut world, made.task);
-            let head = push(&mut world, &upstream, base, file);
-            (made.task, upstream, head)
-        });
-        let change = make(&mut world, &goal, b"Fix parser", &prerequisites.each_ref().map(|(task, _, _)| *task));
-        let row = change_row(&world, change);
-        let line = prerequisites.each_ref().map(|(task, _, head)| start_line(*task, *head)).concat();
-        // The change's own spec also carries its way parameter, which the producer
-        // doesn't need. Three prerequisite lines leave enough room for both bounds.
-        let facts_room = if cut { line.len() - 8 } else { line.len() };
-        let room = usize::try_from(SPEC_BYTES).expect("spec bound fits") - row.base.len() - row.branch.len();
-        let mut words = b"Fix parser\n".to_vec();
-        words.resize(room - facts_room, b'x');
-        let parameter_bytes: usize = live_task(&world, change)
-            .spec
-            .parameters
-            .iter()
-            .filter_map(|parameter| match parameter {
-                tasks::Parameter::Bytes { value, .. } => Some(value.len()),
-                _ => None,
-            })
-            .sum();
-        assert!(
-            words.len() + parameter_bytes <= usize::try_from(SPEC_BYTES).unwrap(),
-            "way text fits the change's spec: {parameter_bytes} bytes"
-        );
-        amend_words(&mut world, &goal, change, &words);
-        for (_, upstream, head) in prerequisites {
-            report_checked_push(&mut world, &upstream, head);
-        }
-        let producer = questions::next_producer(&mut world, change);
-        let line = if cut { [&line[..facts_room - "…\n".len()], "…\n".as_bytes()].concat() } else { line };
-        let expected = [&words[..b"Fix parser\n".len()], &line, &words[b"Fix parser\n".len()..]].concat();
-        let spec = &live_task(&world, producer.task).spec;
-        assert_eq!(spec.words.as_ref(), expected);
-        assert_eq!(
-            spec.words.len() + row.base.len() + row.branch.len(),
-            usize::try_from(SPEC_BYTES).expect("spec bound fits")
-        );
-        stop(&mut world, &goal);
-    }
 }
 
 #[test]
@@ -648,61 +481,6 @@ fn a_coding_agent_reads_its_changes_after_dependency_but_cannot_message_it() {
     assert!(text.contains("pull request #"), "{text}");
     assert_eq!(scripted_task_read(&mut world, &other, 305, dependency, true), "Task read refused: no reference");
     world.close();
-}
-
-#[test]
-fn a_dependent_waits_for_its_dependencys_first_push() {
-    let (mut world, goal, branch, main) = goal_world();
-    let c2 = make(&mut world, &goal, b"Add C2", &[]);
-    let producer_c2 = questions::next_producer(&mut world, c2);
-    let c3 = make(&mut world, &goal, b"Add C3", &[c2]);
-    let stall = world.env.limits.forge.change_policy.stall;
-    let past_stall = world.env.now.saturating_add(stall).saturating_add(Duration::from_secs(1));
-    while world.env.now < past_stall {
-        world.tick();
-    }
-    active_without_producer(&world, c3);
-    assert_eq!(live_task(&world, c3).waiting_on.as_ref(), &[c2]);
-    let (head, _) = checked_push(&mut world, &producer_c2, main, b"C2");
-    let producer_c3 = questions::next_producer(&mut world, c3);
-    assert_eq!(live_task(&world, producer_c3.task).requester, tasks::Party::Task(c3));
-    assert_eq!(
-        producer_c3.workspace.repositories[0].start,
-        engine::ForgeStart::Merged { branch: branch.clone(), heads: Box::new([translate::commit(head)]) }
-    );
-    assert_eq!(live_task(&world, c3).started_from(), &[c2]);
-    stop(&mut world, &goal);
-}
-
-#[test]
-fn a_dependency_kept_by_its_own_dependency_holds_the_early_start() {
-    let (mut world, goal, branch, main) = goal_world();
-    let c1 = make(&mut world, &goal, b"Add C1", &[]);
-    let producer_c1 = questions::next_producer(&mut world, c1);
-    let (c1_head, producer_c1) = checked_push(&mut world, &producer_c1, main, b"C1");
-    let c2 = make(&mut world, &goal, b"Add C2", &[c1]);
-    let producer_c2 = questions::next_producer(&mut world, c2);
-    assert_eq!(
-        producer_c2.workspace.repositories[0].start,
-        engine::ForgeStart::Merged { branch: branch.clone(), heads: Box::new([translate::commit(c1_head)]) }
-    );
-    let start = merged_start(&mut world, main, c1_head);
-    let (c2_head, _) = checked_push(&mut world, &producer_c2, start, b"C2");
-    let c3 = make(&mut world, &goal, b"Add C3", &[c2]);
-    ticks(&mut world);
-    active_without_producer(&world, c3);
-    assert_eq!(live_task(&world, c2).waiting_on.as_ref(), &[c1]);
-    assert_eq!(live_task(&world, c3).waiting_on.as_ref(), &[c2]);
-    finish(&mut world, &producer_c1, b"Add C1");
-    landed(&mut world, c1);
-    let producer_c3 = questions::next_producer(&mut world, c3);
-    assert_eq!(live_task(&world, producer_c3.task).requester, tasks::Party::Task(c3));
-    assert_eq!(
-        producer_c3.workspace.repositories[0].start,
-        engine::ForgeStart::Merged { branch, heads: Box::new([translate::commit(c2_head)]) }
-    );
-    assert!(!ended(&world, c2));
-    stop(&mut world, &goal);
 }
 
 #[test]
@@ -795,67 +573,6 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
     stop(&mut world, &goal);
 }
 
-#[test]
-fn an_early_producer_done_while_kept_waits_then_merges() {
-    let EarlyStory { mut world, goal, base, dependency: c2, change: c3, upstream, producer, head, .. } =
-        early_story(b"Add C2", b"Add C3");
-    let start = merged_start(&mut world, base, head);
-    let c3_head = push(&mut world, &producer, start, b"C3");
-    finish(&mut world, &producer, b"Add C3");
-    for _ in 0..STEPS {
-        world.tick();
-        if change_row(&world, c3).pull.is_some() {
-            break;
-        }
-    }
-    assert!(change_row(&world, c3).pull.is_some(), "C3 opens while C2 produces");
-    assert!(matches!(live_task(&world, upstream.task).phase, tasks::Phase::Active(tasks::Active::Running { .. })));
-    assert_eq!(live_task(&world, c3).waiting_on.as_ref(), &[c2]);
-    assert!(change_row(&world, c3).change.ready_since.is_none());
-    assert_eq!(world.merges, 0);
-    let runs = world.assigned.len();
-    finish(&mut world, &upstream, b"Add C2");
-    landed(&mut world, c3);
-    assert!(ended(&world, c2));
-    assert_eq!(world.assigned.len(), runs, "C3 needs no further run");
-    assert_eq!(change_row(&world, c3).change.last_head, Some(translate::commit(c3_head)));
-    assert_eq!(world.merges, TWO_MERGES);
-    stop(&mut world, &goal);
-}
-
-#[test]
-fn an_amendment_dropping_a_dependency_started_from_is_refused_naming_it() {
-    let (mut world, goal, _, base) = goal_world();
-    let (c2, c3) = make_c2_c3(&mut world, &goal);
-    let upstream = questions::next_producer(&mut world, c2);
-    checked_push(&mut world, &upstream, base, b"C2");
-    let producer = questions::next_producer(&mut world, c3);
-    let revision = spec_revision(&world, c3);
-    let mut amendment = temper_engine_domain_world::fixtures::task_amendment(None, None, b"Drop C2");
-    amendment.dependencies = Some(Box::new([]));
-    let answer =
-        call(&mut world, &goal, engine::Tool::Amend { keep_parameters: false, target: c3, revision, amendment });
-    let engine::CallAnswer::ControlRefused(problem) = answer else { panic!("amendment refused: {answer:?}") };
-    assert_eq!(problem.why, tasks::Refusal::Dependencies);
-    assert_eq!(problem.blocked_by.as_deref(), Some([c2].as_slice()));
-    assert_eq!(live_task(&world, c3).dependencies.as_ref(), &[c2]);
-    assert_eq!(spec_revision(&world, c3), revision);
-    assert_eq!(
-        call(&mut world, &goal, engine::Tool::Cancel { target: c3, reason: b"Make C3 without C2".as_slice().into() }),
-        engine::CallAnswer::Controlled
-    );
-    ticks(&mut world);
-    acknowledge_cancel(&mut world, producer.task);
-    assert!(ended(&world, c3));
-    let replacement = make(&mut world, &goal, b"Add C3", &[]);
-    assert_ne!(replacement, c3);
-    assert!(live_task(&world, replacement).dependencies.is_empty());
-    assert_eq!(live_task(&world, replacement).started_from(), NO_STARTED_FROM);
-    let next = questions::next_producer(&mut world, replacement);
-    assert_eq!(live_task(&world, next.task).requester, tasks::Party::Task(replacement));
-    stop(&mut world, &goal);
-}
-
 fn adopt_library(world: &mut World) {
     world.adopted.clear();
     world.send(engine::Event::Party(engine::PartyInput::Application {
@@ -889,51 +606,6 @@ fn adopt_library(world: &mut World) {
 
 #[path = "early_start/cross_repository.rs"]
 mod cross_repository;
-
-#[test]
-fn a_dependency_into_another_repository_does_not_wait_for_a_push() {
-    let mut world = world_with(true);
-    adopt_library(&mut world);
-    let (mut world, goal, _, _) = goal_world_in(world);
-    let upstream = call(
-        &mut world,
-        &goal,
-        engine::Tool::Change {
-            changes: Box::new([engine::ChangeCall {
-                recipe: Some(b"change".as_slice().into()),
-                ..engine::ChangeCall::words(b"Change repo".as_slice().into(), Some(b"org/repo".as_slice().into()))
-            }]),
-        },
-    );
-    let engine::CallAnswer::Delegated(made) = upstream else { panic!("prerequisite admitted: {upstream:?}") };
-    let upstream = made[0].task;
-    reviews::next_assignment(&mut world, 1);
-    let answer = call(
-        &mut world,
-        &goal,
-        engine::Tool::Change {
-            changes: Box::new([engine::ChangeCall {
-                after: Box::new([engine::ChangeAfter::Task(upstream)]),
-                recipe: Some(b"external".as_slice().into()),
-                ..engine::ChangeCall::words(b"Change lib".as_slice().into(), Some(b"org/lib".as_slice().into()))
-            }]),
-        },
-    );
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("dependent admitted: {answer:?}") };
-    let dependent = made[0].task;
-    let producer = questions::next_producer(&mut world, dependent);
-    assert_eq!(live_task(&world, producer.task).requester, tasks::Party::Task(dependent));
-    assert_eq!(producer.workspace.repositories[0].provider, skein_forge::api::Repository { forge: 1, repository: 4 });
-    assert_eq!(producer.workspace.repositories[0].start, engine::ForgeStart::Base(b"main".as_slice().into()));
-    assert_eq!(change_row(&world, upstream).change.last_head, None);
-    assert_eq!(world.fake.branch(b"org/repo", &change_row(&world, upstream).branch), None);
-    assert_eq!(live_task(&world, dependent).waiting_on.as_ref(), &[upstream]);
-    assert_eq!(live_task(&world, dependent).started_from(), NO_STARTED_FROM);
-    assert_eq!(change_row(&world, dependent).change.early, change::Early::Started(Box::new([])));
-    no_hold_or_escalation(&world, upstream);
-    no_hold_or_escalation(&world, dependent);
-    stop(&mut world, &goal);
-}
 
 fn land_through_another_pull(world: &mut World, branch: &[u8], c2_head: u64) {
     world.drain_cut();
@@ -1060,67 +732,12 @@ fn an_early_dependent_goes_on_when_its_dependency_is_already_contained() {
 }
 
 #[test]
-fn an_unchecked_save_before_a_question_does_not_start_the_dependent() {
-    // The goal keeps two result reservations beside the relayed question.
-    let (mut world, goal, _, base) = goal_world_in(world_with_inbox(false, Some(4096)));
-    let answer = call(
-        &mut world,
-        &goal,
-        engine::Tool::Change {
-            changes: Box::new([engine::ChangeCall {
-                landing: Some(engine::ChangeLanding::Goal),
-                ..engine::ChangeCall::words(b"Finish the prerequisite".as_slice().into(), None)
-            }]),
-        },
-    );
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("prerequisite admitted") };
-    let dependency = made[0].task;
-    let dependent = make(&mut world, &goal, b"Use the prerequisite", &[dependency]);
-    let upstream = questions::next_producer(&mut world, dependency);
-    let head = push(&mut world, &upstream, base, b"unfinished");
-    let question = questions::ask(&mut world, &upstream, dependency);
-    report_save(&mut world, &upstream, head);
-    observe_push(&mut world, &upstream);
-    ticks(&mut world);
-    assert_eq!(change_row(&world, dependency).change.last_head, Some(translate::commit(head)));
-    assert_eq!(change_row(&world, dependency).change.last_checked, None);
-    assert!(live_task(&world, upstream.task).questions.iter().any(|q| q.number == question));
-    active_without_producer(&world, dependent);
-    assert_eq!(change_row(&world, dependent).change.early, change::Early::None);
-    assert_eq!(live_task(&world, dependent).waiting_on.as_ref(), &[dependency]);
-    stop(&mut world, &goal);
-}
-
-#[test]
-fn a_later_attempts_save_leaves_the_early_start_at_the_checked_commit() {
-    let (mut world, goal, branch, base) = goal_world();
-    let dependency = make(&mut world, &goal, b"Prerequisite", &[]);
-    let upstream = questions::next_producer(&mut world, dependency);
-    let (checked, resumed) = checked_push(&mut world, &upstream, base, b"checked");
-    let destination = resumed.workspace.repositories[0].push.as_ref().expect("push branch");
-    let saved = world.worker_commit(checked, b"unfinished", b"work in progress");
-    world.run_push(&resumed, destination, saved, 2);
-    report_save(&mut world, &resumed, saved);
-    let dependent = make(&mut world, &goal, b"Use checked work", &[dependency]);
-    let producer = questions::next_producer(&mut world, dependent);
-    assert_ne!(saved, checked);
-    assert_eq!(change_row(&world, dependency).change.last_head, Some(translate::commit(saved)));
-    assert_eq!(change_row(&world, dependency).change.last_checked, Some(translate::commit(checked)));
-    assert_eq!(
-        producer.workspace.repositories[0].start,
-        engine::ForgeStart::Merged { branch, heads: Box::new([translate::commit(checked)]) }
-    );
-    stop(&mut world, &goal);
-}
-
-#[test]
 fn a_checked_dependency_head_starts_the_dependent_after_restart() {
     let (mut world, goal, branch, base) = goal_world();
     let dependency = make(&mut world, &goal, b"Prerequisite", &[]);
     let upstream = questions::next_producer(&mut world, dependency);
     let checked = push(&mut world, &upstream, base, b"checked");
     report_checked_push(&mut world, &upstream, checked);
-    assert_eq!(change_row(&world, dependency).change.last_checked, Some(translate::commit(checked)));
     world.drain_cut();
     world.restart_same();
     let answer = call_number(

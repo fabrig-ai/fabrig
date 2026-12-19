@@ -1,5 +1,7 @@
 use super::*;
 
+mod closes;
+
 fn facts() -> Facts {
     Facts {
         report: ReportRead::Read(ReportFields::empty()),
@@ -82,6 +84,78 @@ fn reporting_after_a_land_step_does_not_replace_the_fenced_set() {
     let after = step(&closer, &f);
     assert_eq!(after.decision, Decision::Report);
     assert_eq!(after.closer.acceptance, closer.acceptance);
+}
+
+fn accepted(stands: AcceptanceStands, head: Option<Commit>, set: &[u32], left: &[u32]) -> Acceptance {
+    Acceptance { stands, head, set: set.into(), left: left.into() }
+}
+
+#[test]
+fn each_step_judges_the_goals_findings_again_unless_the_hold_was_released() {
+    use AcceptanceStands::{Held, Passed, Released, Unchecked};
+    let head = Some([1; 32]);
+    // (what the closer kept, what the step judges now, what the step decides, what the closer keeps)
+    let cases = [
+        // A claim lands, a finding is returned or a red is cleared: the held check passes at the routing now.
+        (Held, accepted(Passed, head, &[], &[]), Decision::Make(Step::Land), accepted(Passed, head, &[], &[])),
+        (Unchecked, accepted(Passed, head, &[1], &[]), Decision::Make(Step::Land), accepted(Passed, head, &[1], &[])),
+        // A route moved: the hold is judged at the findings left now.
+        (Held, accepted(Held, head, &[2], &[2]), Decision::HoldAcceptance, accepted(Held, head, &[2], &[2])),
+        (Passed, accepted(Held, head, &[1], &[1]), Decision::HoldAcceptance, accepted(Held, head, &[1], &[1])),
+        // A person's release stands whatever the findings say.
+        (Released, accepted(Held, head, &[1], &[1]), Decision::Make(Step::Land), accepted(Released, None, &[], &[])),
+    ];
+    for (kept, judged, decision, keeps) in cases {
+        let mut f = unaccepted();
+        f.acceptance = Some(judged);
+        let mut closer = Closer::new();
+        closer.acceptance = accepted(kept, None, &[], &[]);
+        let after = step(&closer, &f);
+        assert_eq!((after.decision, after.closer.acceptance), (decision, keeps), "kept {kept:?}");
+    }
+}
+
+#[test]
+fn a_waiting_landing_holds_on_the_findings_its_head_leaves_and_keeps_its_fence_otherwise() {
+    use AcceptanceStands::{Held, Passed};
+    let head = Some([2; 32]);
+    let mut closer = Closer::new();
+    closer.landing = Some(9);
+    closer.acceptance = accepted(Passed, Some([1; 32]), &[1], &[]);
+    for (judged, decision, keeps) in [
+        (None, Decision::Wait, closer.acceptance.clone()),
+        (Some(accepted(Passed, head, &[1], &[])), Decision::Wait, accepted(Passed, head, &[1], &[])),
+        (Some(accepted(Held, head, &[1], &[1])), Decision::HoldAcceptance, accepted(Held, head, &[1], &[1])),
+    ] {
+        let mut f = unaccepted();
+        f.landing_acceptance = judged.clone();
+        f.landing_child = Child::Pending;
+        let after = step(&closer, &f);
+        assert_eq!((after.decision, after.closer.acceptance), (decision, keeps), "judged {judged:?}");
+    }
+}
+
+#[test]
+fn an_acceptance_allows_a_landing_head_only_when_released_or_passed_at_that_head() {
+    use AcceptanceStands::{Held, Passed, Released, Unchecked};
+    let (one, two) = (Some([1; 32]), Some([2; 32]));
+    // (what stands, the head it was judged at, the head the landing is at, whether the landing may go on)
+    for (stands, judged, landing, allowed) in [
+        (Released, one, two, true),
+        (Released, None, None, true),
+        (Passed, one, one, true),
+        (Passed, one, two, false),
+        (Passed, one, None, false),
+        (Passed, None, None, false),
+        (Held, one, one, false),
+        (Unchecked, one, one, false),
+    ] {
+        assert_eq!(
+            accepted(stands, judged, &[], &[]).allows(landing),
+            allowed,
+            "{stands:?} at {judged:?}, landing at {landing:?}"
+        );
+    }
 }
 
 const OUTDATED_CLOSE: Running = Running { step: Step::Close, change: 20 };

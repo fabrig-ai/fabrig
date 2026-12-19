@@ -200,6 +200,7 @@ fn landing_into_a_held_goal_branch_runs_without_following_the_change() {
     verification::landed(&mut d, NEXT_TIP, CHANGE, &mut out);
     assert_eq!(d.change_verification(CHANGE), temper_engine_domain_forge_change::Verification::Unfollowed);
     assert!(d.verifications.is_empty());
+    assert_eq!(d.change(CHANGE).expect("the landed change").repairs, None, "a goal tier gives no red landing to name");
     let words = d.tier_specification(REPO, TIER, 1, NEXT_TIP).unwrap();
     assert!(skein_lib::bytes::find(&words, b"Repository: org/repo\nGoal branch: temper/1/g1\nJudged run:").is_some());
     let main = super::dispatched();
@@ -379,6 +380,22 @@ fn released_hold_drops_the_entry_and_in_flight_red_tells_nothing() {
     assert!(row(&d).goals.is_empty());
     assert!(d.tier_ops.reads.is_empty());
     assert!(d.landing.receipts.is_empty());
+}
+
+#[test]
+fn a_branch_made_again_under_a_released_goals_name_is_followed_no_more() {
+    let mut d = dispatched();
+    outputs(&mut d, Event::Release { task: GOAL, root: GOAL, ending: ReleaseEnding::Done, reason: None, entry: 40 });
+    completed(&mut d, api::Conclusion::Success, None);
+    finish(&mut d);
+    assert!(row(&d).goals.is_empty());
+    // The name is made again and moved: nobody holds it for a goal, so it is no goal's branch.
+    let out = moved(&mut d, &env(), BRANCH, None, BASE);
+    assert_eq!(requests(&out), []);
+    assert_eq!(requests(&moved(&mut d, &env(), BRANCH, Some(BASE), HEAD)), []);
+    assert_eq!(requests(&fire(&mut d, &later())), []);
+    assert!(row(&d).goals.is_empty());
+    assert_eq!(crate::tiers::deadline(&d), None);
 }
 
 #[test]

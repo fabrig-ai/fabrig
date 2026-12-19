@@ -775,6 +775,59 @@ fn only_the_base_holding_a_plan_still_prepares() {
 }
 
 #[test]
+fn only_a_goal_that_owns_its_plan_reads_plan_files() {
+    // Where the plan is the project's, the goal's documents or unrecorded, a branch the base does not contain
+    // lands as it is held: no comparison, no listing of `.goal`.
+    for (ownership, read_next) in
+        [(DotGoal::Unrecorded, false), (DotGoal::Project, false), (DotGoal::Documents, false), (DotGoal::Goal, true)]
+    {
+        let mut d = with_plan_hold(ownership);
+        not_contained(&mut d, STEP);
+        let checked = d.closer_checked(CLOSER, STEP);
+        if read_next {
+            assert_eq!(checked, None, "{ownership:?} compares before it judges");
+            let (_, op) = fixtures::next_call(&mut d);
+            assert_eq!(op, Op::Read(Read::Compare { before: fixtures::BASE, after: fixtures::HEAD }));
+        } else {
+            assert_eq!(checked, Some(&Ok(LandingCheck::HeldBranch { head: fixtures::HEAD })), "{ownership:?}");
+        }
+    }
+}
+
+#[test]
+fn a_squashs_merge_proves_coverage_of_its_prepared_source() {
+    const MERGE: skein_forge::api::Commit = [0x0d; 32];
+    const MOVED: skein_forge::api::Commit = [0x0e; 32];
+    // A landed change from the goal's branch covers the head it landed: the merge, not the head, is asked of
+    // main. A change landed from another head, or from another branch, covers nothing of this one.
+    for (source, head, asked) in [
+        (b"g".as_slice(), fixtures::HEAD, MERGE),
+        (b"g".as_slice(), MOVED, fixtures::HEAD),
+        (b"other".as_slice(), fixtures::HEAD, fixtures::HEAD),
+    ] {
+        let mut d = checking_domain();
+        let mut landed = fixtures::opening_row();
+        landed.pending = None;
+        landed.goal = Some(GOAL);
+        landed.source = Some(source.into());
+        landed.source_head = Some(head);
+        landed.change.state = temper_engine_domain_forge_change::State::Landed { merge: MERGE, since: env().wall };
+        outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(landed)) });
+        checking(&mut d, STEP);
+        let (call, op) = fixtures::next_call(&mut d);
+        assert_eq!(
+            op,
+            Op::Read(Read::Commits { before: fixtures::BASE, after: asked, page: 1 }),
+            "{source:?} {head:?}"
+        );
+        let covered = Answer::Commits { commits: Box::new([]), more: false };
+        fixtures::answer_once(&mut d, call, Ok(covered));
+        let contained = LandingCheck::Contained { head: fixtures::HEAD };
+        assert_eq!(d.closer_checked(CLOSER, STEP), Some(&Ok(contained)), "{source:?} {head:?}");
+    }
+}
+
+#[test]
 fn an_unadmitted_replacement_keeps_and_marks_the_close_repair() {
     use temper_engine_domain_forge_closer::{Running, Step};
     const FIRST: u64 = fixtures::CHANGE;

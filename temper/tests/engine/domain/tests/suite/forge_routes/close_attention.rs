@@ -1,6 +1,9 @@
 //! The goal part and change panel are live projections of the same close attempt.
 use super::*;
-use crate::root_routes::parts::attention::{acknowledge, delivered_attention, read_attention, watch_attention};
+use crate::root_routes::parts::{
+    attention::{acknowledge, delivered_attention, read_attention, watch_attention},
+    read_goal,
+};
 use jig_domain_core::documents::{Watched, Window};
 use skein_lib::List;
 use temper_client_protocol_wire::{CHANGE_PART, GOAL_PART, v1 as w};
@@ -124,7 +127,7 @@ fn a_confirmed_outside_move_expires_the_close_refusal_not_the_task_hold() {
     assert!(matches!(live_task(&world, close).phase, tasks::Phase::Held { .. }));
     let saved = row(&world, close);
     assert!(matches!(saved.close_refresh, Some(forge_top::CloseRefresh::Preparing { .. })));
-    let attention = read_attention(&mut world, GOAL_PART, run.task);
+    let attention = read_goal(&mut world, run.task).attention;
     assert!(
         matches!(attention, Some(w::Attention::Held(ref held)) if held.task == run.task),
         "the goal's own drift hold takes precedence: {attention:?}"

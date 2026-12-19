@@ -25,13 +25,14 @@ fn the_head_supplies_look_trailers_to_the_squash_alone() {
         )
         .as_bytes(),
     );
-    assert_eq!(
-        commit_message(&member, Kind::Merge { into_main: true }).as_ref(),
-        format!(
-            "TITLE\n\nAccounts names a model's week.\n\nChange: 17960\nPull-request: 6808\nHead: {HEX}\nGoal: 17816"
-        )
-        .as_bytes(),
-    );
+    for (into_main, goal) in [(true, "\nGoal: 17816"), (false, "")] {
+        assert_eq!(
+            commit_message(&member, Kind::Merge { into_main }).as_ref(),
+            format!("TITLE\n\nAccounts names a model's week.\n\nChange: 17960\nPull-request: 6808\nHead: {HEX}{goal}")
+                .as_bytes(),
+            "a merge names its goal only on a train into main",
+        );
+    }
 }
 
 #[test]

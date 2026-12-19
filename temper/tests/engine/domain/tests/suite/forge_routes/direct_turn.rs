@@ -7,7 +7,6 @@ use super::*;
 use skein_codec::Record as _;
 use skein_forge::api;
 use temper_engine_domain_forge_change::{State, Way};
-use temper_engine_domain_forge_landing::Phase;
 use temper_protocol_worker_wire::v1;
 
 const CHANNEL: Token = Token::new(7);
@@ -24,7 +23,6 @@ const REPO: &[u8] = b"org/repo";
 const MAIN: &[u8] = b"main";
 const CHANGE: &[u8] = br#"{"words":"Add a file","landing":"goal"}"#;
 const MAIN_CHANGE: &[u8] = br#"{"words":"Add a file"}"#;
-const FAIL: &[u8] = b"lease could not be pushed";
 
 pub(super) fn hello(world: &World) -> engine::Event {
     let mut event = hello_prepare(SLOTS);
@@ -300,64 +298,6 @@ fn a_lost_land_answer_is_settled_from_the_branch() {
     assert_eq!(branch_tip(&mut world, &branch), commit);
     await_landing_end(&mut world, task);
     assert!(world.jobs.is_empty(), "the readback made another job unnecessary");
-    world.close();
-}
-
-#[test]
-fn a_failed_land_job_holds_with_candidate_and_branch() {
-    let (mut world, goal) = direct_project();
-    let change = ready_change(&mut world, &goal, REQUEST, CHANGE, b"failure");
-    let branch = row(&world, change).base;
-    let before = branch_tip(&mut world, &branch);
-    world.release_landings();
-    let (job, request, task) = land_job(&mut world);
-    let v1::Land::Commit(rejected) = request.land else { panic!("commit request") };
-    let mut next = job;
-    for retry in 0..=world.env.limits.tasks.retries.permanent.retries {
-        if retry != 0 {
-            let (job, _, owner) = land_job(&mut world);
-            assert_eq!(owner, task);
-            assert_eq!(next.run, job.run, "jig's retry is the same job");
-            next = job;
-        }
-        let event = world.protocol.answer_job(
-            CHANNEL,
-            next.run.raw(),
-            next.attempt.raw(),
-            host::JobEnding::Failed {
-                failure: host::JobFailure::Undelivered(host::DeliveryOutcome::Refused),
-                detail: FAIL.into(),
-                work: host::Work { left: None, saved: None },
-            },
-        );
-        world.send(event);
-    }
-    for _ in 0..STEPS {
-        if matches!(landing(&world, task).landing.phase, Phase::Held { .. })
-            && matches!(live_task(&world, task).phase, tasks::Phase::Held { .. })
-        {
-            break;
-        }
-        world.tick();
-    }
-    let recorded = world.root.forge().landing_hold_words(task).expect("the failed push holds");
-    let expected = skein_lib::bytes::concat(&[
-        b"turn: push of ",
-        &forge_top::commit_text(&rejected.commit),
-        b" to ",
-        &branch,
-        b": ",
-        FAIL,
-    ]);
-    assert_eq!(String::from_utf8_lossy(&recorded), String::from_utf8_lossy(&expected));
-    assert_eq!(branch_tip(&mut world, &branch), before);
-    direct_change::release(&mut world, &goal, task);
-    let (retry, request, same_task) = land_job(&mut world);
-    assert_eq!(same_task, task);
-    assert_eq!(request.tip, translate::commit(before));
-    let commit = candidate(&world, task);
-    move_train(&mut world, &retry, &branch, commit);
-    direct_change::assert_landed_result(&mut world, change, &translate::commit(commit), "squashed");
     world.close();
 }
 

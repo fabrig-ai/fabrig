@@ -421,15 +421,30 @@ fn add_job(run: &mut api::Run, name: &[u8], conclusion: api::Conclusion, step: O
 }
 
 #[test]
-fn a_cancelled_job_names_the_runner_instead_of_broke() {
-    let (mut d, key, mut run) = prepared_gate(1, Some(Format::Lines), true, ONE_RETRY);
-    add_job(&mut run, b"build matrix", api::Conclusion::Cancelled, None);
-    let decision = before_and_after_retry(&mut d, &key, run, Err(api::Error::Missing), true);
-    assert_eq!(decision, policy::Decision::Hold(policy::Hold::Faults { member: 0, gate: 0 }));
-    hold_names(
-        &d,
-        &["gate gate", "runner's fault", "job build matrix was cancelled", "change wasn't judged", "retries: 1"],
-    );
+fn a_job_the_runner_failed_names_the_runner_instead_of_broke() {
+    let in_set_up = Some(api::Step { number: 0, name: b"Set up job".as_slice().into() });
+    // A cancelled run cannot be rerun, so its retry dispatches again; a job failed in set-up is rerun itself.
+    for (cancelled, fault) in [(true, "job build matrix was cancelled"), (false, "job build matrix failed in set-up")] {
+        let (mut d, key, mut run) = prepared_gate(1, Some(Format::Lines), true, ONE_RETRY);
+        if cancelled {
+            add_job(&mut run, b"build matrix", api::Conclusion::Cancelled, None);
+        } else {
+            run.jobs[0] = api::RunJob {
+                name: b"build matrix".as_slice().into(),
+                conclusion: Some(api::Conclusion::Failure),
+                step: in_set_up.clone(),
+                steps: 2,
+                ..run.jobs[0].clone()
+            };
+        }
+        let decision = before_and_after_retry(&mut d, &key, run, Err(api::Error::Missing), cancelled);
+        assert_eq!(decision, policy::Decision::Hold(policy::Hold::Faults { member: 0, gate: 0 }));
+        hold_names(&d, &["gate gate", "runner's fault", fault, "change wasn't judged", "retries: 1"]);
+        // The member's goal hears the whole hold, with its candidate and retry count, within a 256-byte message.
+        let (_, news) = d.landing_news_words(61, 0, LandingNews::Held).expect("hold news");
+        assert!(news.starts_with(b"landing 61: held: gate gate of org/repo: the runner's fault at "), "{news:?}");
+        assert!(news.len() <= 256, "{} bytes", news.len());
+    }
 }
 
 fn refused(d: &Domain, key: &ReceiptKey, decision: policy::Decision, report: &ReceiptReport) {

@@ -439,3 +439,56 @@ pub fn project_roster(
     assert!(output.is_empty(), "the roster exchange advances no work");
     facts
 }
+
+#[cfg(test)]
+mod words_tests {
+    use super::*;
+    use temper_engine_step_kit::change_row::change_row;
+
+    const HEAD: Commit = [0xab; 32];
+    const KEY: forge::ApprovalKey = forge::ApprovalKey { scope: 5, rule: 2, role: 1 };
+
+    fn direct_row() -> forge::ChangeRow {
+        let mut row = change_row(Some(7));
+        row.direct = true;
+        row.title = b"Add a file".as_slice().into();
+        row.branch = b"temper/1/c2".as_slice().into();
+        row.change.last_head = Some(HEAD);
+        row
+    }
+
+    /// A direct change's ask names its head and branch, where a pull request's names the pull; a rule's ask also
+    /// names the role and how many approvals it asks, and is made once for the rule at the head.
+    #[test]
+    fn an_ask_names_its_head_where_it_lands_and_what_it_asks() {
+        let row = direct_row();
+        let words = owner_words(&row, HEAD, b".temper/ci.toml").expect("a direct ask");
+        assert_eq!(
+            words.as_ref(),
+            b"Approve this change's landing as an owner?\n\n\"Add a file\" touches .temper/ci.toml. Its head is abababababab, on temper/1/c2."
+        );
+        let asked = rule_words(&row, (HEAD, KEY, 2)).expect("a rule's ask");
+        assert_eq!(
+            asked.as_ref(),
+            b"Approve this change's landing as maintainer?\n\n\"Add a file\" asks for 2 approvals by people holding maintainer. Its head is abababababab, on temper/1/c2."
+        );
+        let mut pulled = direct_row();
+        pulled.direct = false;
+        pulled.pull = Some(42);
+        let words = owner_words(&pulled, HEAD, b"x").expect("a pull's ask");
+        assert!(words.ends_with(b"Its head is abababababab, pull request #42."));
+        let mut moved = direct_row();
+        moved.change.last_head = Some([1; 32]);
+        assert_eq!(rule_words(&moved, (HEAD, KEY, 2)), None, "an ask for a head the change has left");
+        let mut asking = direct_row();
+        asking.direct_approvals = Some(Box::new(forge::DirectApprovals {
+            head: HEAD,
+            asks: Box::new([forge::RuleApprovalAsk {
+                key: KEY,
+                ask: forge::OwnerAsk { task: 9, revision: 0, head: HEAD, since: Wall::EPOCH },
+            }]),
+            ..forge::DirectApprovals::default()
+        }));
+        assert_eq!(rule_words(&asking, (HEAD, KEY, 2)), None, "the rule is already asking at the head");
+    }
+}

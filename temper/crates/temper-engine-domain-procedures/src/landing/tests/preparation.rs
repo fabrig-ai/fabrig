@@ -10,7 +10,7 @@ use temper_engine_step_kit::{
     task_rows::{self, Tasks},
 };
 
-fn turn_landing() -> (forge::Domain, Env<Limits>, forge::LandingRow, Tasks) {
+pub(super) fn turn_landing() -> (forge::Domain, Env<Limits>, forge::LandingRow, Tasks) {
     let (mut forge, env) = two_forges();
     let mut change = change_row(Some(7));
     change.repository = owned_repository(1).provider;

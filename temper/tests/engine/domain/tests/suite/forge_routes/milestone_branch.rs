@@ -5,7 +5,7 @@ use super::goal_landing::{finish_run, row, status};
 use super::milestones::{ask, stored};
 use super::{
     Key, Record, ReplyTo, StoryLimits, Token, Until, World, approval_identity, close_change, engine, forge_top,
-    goal_branch, goal_closer, goal_closes, host, live_task, people, raw, reviews, stock, tasks, ways, work,
+    goal_branch, goal_closes, host, live_task, people, raw, reviews, stock, tasks, ways, work,
 };
 use jig_domain_core::test_access;
 use temper_engine_domain::ways::WorkValues;
@@ -194,123 +194,6 @@ pub(super) fn totals(world: &mut World, milestone: u64) -> forge_top::MilestoneT
     }));
     until(world, "milestone totals", |world| !world.milestone_reads.is_empty());
     world.milestone_reads.pop().expect("answered milestone read").expect("milestone totals")
-}
-
-#[test]
-fn a_milestones_landing_question_reaches_its_maker_and_the_answer_reaches_the_repair() {
-    use jig_domain_core::{documents, reads};
-    use temper_engine_domain_forge_closer::relay::Stands;
-
-    const QUESTION: &[u8] = b"Should this changed example keep its old heading?";
-    const ANSWER: &[u8] = b"Keep the heading.";
-    let mut world = world(false);
-    let (milestone, branch) = start_milestone(&mut world);
-    land_goal(&mut world, milestone, branch.as_bytes(), false);
-    let head = branch_tip(&mut world, branch.as_bytes());
-    status(&mut world, head, raw::Check::Failed);
-    let closer = conclude(&mut world, milestone);
-    let landing = wait_landing(&mut world, closer);
-    let repair = goal_closer::producer_for(&mut world, landing);
-    let down = ask_landing_question(&mut world, &repair, landing, QUESTION);
-    let relayed = |world: &World| {
-        let row = goal_closer::closer_row(world, closer)?;
-        if let Stands::Asked { question, .. } = row.relay.open.as_ref()?.stands { Some(question) } else { None }
-    };
-    until(&mut world, "closer relayed the landing question", |world| relayed(world).is_some());
-    let up = relayed(&world).expect("closer's question");
-    let reads::Answer::Page(page) = world.party_read(reads::Read::Inbox {
-        group: reads::Group::Questions,
-        filter: reads::Filter { project: Some(1), goal: None },
-        from: None,
-    }) else {
-        panic!("maker's inbox")
-    };
-    assert!(page.rows.iter().any(|entry| matches!(entry, reads::PageRow::Inbox(entry)
-        if matches!(&entry.task, documents::TaskLink::Live(chip) if chip.number == milestone)
-        && entry.object == documents::InboxObject::Question { message: up })));
-    let reads::Answer::Document(document) = world.party_read(reads::Read::Question { task: milestone, message: up })
-    else {
-        panic!("maker reads the landing question")
-    };
-    let documents::Document::Question(question) = document.as_ref() else { panic!("question document") };
-    assert_eq!(question.from, tasks::Party::Task(closer));
-    let initial = std::str::from_utf8(QUESTION).expect("question words");
-    assert_eq!(
-        question.words.bytes.as_ref(),
-        format!("Change {landing}, the milestone's landing, asks:\n\n{initial}").as_bytes()
-    );
-    ask(
-        &mut world,
-        111,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Message {
-                task: milestone,
-                kind: jig_domain_contract::ops::MessageKind::Answer { question: up },
-                words: ANSWER.into(),
-            },
-        ),
-    );
-    let resumed = |world: &World| {
-        world
-            .assigned
-            .iter()
-            .find(|run| {
-                run.task == repair.task
-                    && run.attempt > repair.attempt
-                    && run.messages.iter().any(|word| {
-                        word.kind == tasks::MessageKind::Answer { question: down } && word.words.as_ref() == ANSWER
-                    })
-            })
-            .cloned()
-    };
-    until(&mut world, "maker's answer reaches the repair", |world| resumed(world).is_some());
-    let repair = resumed(&world).expect("repair resumed with the answer");
-    let head = world.run_push_edit(&repair, branch.as_bytes(), b"repair", b"Heading kept", 2);
-    status(&mut world, head, raw::Check::Passed);
-    let tasks::Contract::Change { connector, kind, .. } = live_task(&world, repair.task).contract else {
-        panic!("change repair's contract");
-    };
-    let at = world.assigned.len();
-    finish_run(
-        &mut world,
-        &repair,
-        tasks::TaskResult::Change {
-            raised: Box::new([]),
-            title: tasks::ChangeTitle::new(b"Keep the heading".as_slice().into()),
-            connector,
-            kind,
-            resource: forge_top::tag(1, 1),
-            words: b"Heading kept.".as_slice().into(),
-        },
-    );
-    let floor = ways::floor_words(&world);
-    let review = ways::reviewer(&mut world, landing, at, &floor);
-    ways::approve(&mut world, &review);
-    await_owner(&mut world, landing);
-    approval_identity::post_approval_read(&mut world, landing, OWNER);
-    ways::landed(&mut world, landing);
-    wait_ended(&mut world, milestone);
-    world.close();
-}
-
-fn ask_landing_question(world: &mut World, repair: &engine::Assignment, landing: u64, question: &[u8]) -> u64 {
-    assert_eq!(live_task(world, repair.task).requester, tasks::Party::Task(landing));
-    let answer = world.scripted_call(
-        repair,
-        110,
-        engine::Tool::Message { target: landing, form: engine::MessageForm::Question, words: question.into() },
-    );
-    let engine::CallAnswer::Sent { message, deferred: false, .. } = answer else {
-        let task = live_task(world, repair.task);
-        panic!(
-            "repair's question refused: {answer:?}, charter {}, tools {:?}, authority {:?}",
-            repair.charter, repair.run.policy.tools, task.authority.tools
-        )
-    };
-    let turns = live_task(world, repair.task).turn();
-    super::park_after_turn(world, repair, None, turns);
-    message
 }
 
 #[test]

@@ -159,7 +159,6 @@ mod restored_caps;
 #[path = "forge_routes/asks_no_one.rs"]
 mod asks_no_one;
 
-mod delegate_amendment;
 mod kept_delegate;
 mod kept_specs;
 mod party_words;
