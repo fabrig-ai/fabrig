@@ -1,6 +1,5 @@
 //! A change of the owner's role applies to the chats started after it: the earlier chat keeps what it was given.
-//! A port of `root_routes.rs`'s `a_policy_change_applies_to_later_decisions_only`. The port drops the replay across
-//! a restart and the role's tools: it changes what the owner may spend on a task.
+//! The change lowers what the owner may spend on one task.
 use temper_engine_kit::{Ask, Budgets, CHAT, deploy};
 
 #[test]

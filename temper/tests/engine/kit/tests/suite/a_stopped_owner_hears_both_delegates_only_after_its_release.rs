@@ -1,7 +1,6 @@
 //! A stopped owner hears the results of its delegates only after its release.
 //!
-//! A port of `root_routes/stopped_owner.rs`'s `a_stopped_owner_hears_both_delegates_only_after_release`. The
-//! port gives both delegates a report; the change contract's result is the change stories'.
+//! Both delegates report; the change contract's result is the change stories'.
 use temper_engine_kit::{Act, Ask, DIRECTED, Heard, Op, Who, deploy};
 
 #[test]

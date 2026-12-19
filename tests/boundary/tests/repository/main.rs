@@ -32,5 +32,6 @@ mod shared_test_code;
 mod sizes;
 mod skein_worlds;
 mod smith;
+mod suite_modules;
 mod support;
 mod temper;

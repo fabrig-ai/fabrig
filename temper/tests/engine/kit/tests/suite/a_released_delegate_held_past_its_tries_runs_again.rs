@@ -1,8 +1,6 @@
 //! A delegate held past its tries, released by the run that delegated it, runs again.
 //!
-//! A port of `root_routes.rs`'s `release_tool_resets_a_delegates_exhausted_tries`. The port keeps the tries'
-//! reset as the delegate's new run and its end; the count of tries and the call's answer are the domain
-//! world's.
+//! The tries' reset shows as the delegate's new run and its end, and the owner hears the delegate's result.
 use temper_engine_kit::{Act, Ask, CallAnswer, DIRECTED, Heard, Who, deploy};
 
 /// The tries a task has before it is held; the crashes are as many, so that the released run is not one.

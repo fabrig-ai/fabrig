@@ -1,6 +1,5 @@
 //! A task of a run, moved to its person, is funded from the person's own pool.
-//! A port of `root_routes.rs`'s `a_moved_task_is_funded_anew_by_its_new_requester`. The port drops the ledger rows
-//! and the task below the moved one: it keeps the task's budget as its page shows it.
+//! The story keeps the task's budget as its page shows it.
 use temper_engine_kit::{Act, Ask, Budgets, DIRECTED, Op, Who, deploy};
 
 #[test]

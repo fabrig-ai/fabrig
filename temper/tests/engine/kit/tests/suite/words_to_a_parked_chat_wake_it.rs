@@ -1,5 +1,7 @@
 //! Words sent to a chat parked after its report wake it: its next run hears them.
-//! A port of `root_routes.rs`'s `words_to_a_parked_chat_wake_it`.
+//!
+//! The chat parks after its first run with no reply of its own, so the story shows the wake alone; the replies
+//! a woken run keeps are `a_persons_words_wake_a_parked_open_chat_once`'s.
 use temper_engine_kit::{Act, Ask, CHAT, Who, deploy};
 
 #[test]
