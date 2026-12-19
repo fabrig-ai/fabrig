@@ -65,6 +65,19 @@ fn one_question_is_taken_asked_and_answered() {
 }
 
 #[test]
+fn a_milestones_landing_question_names_its_milestone() {
+    let room = Room { left: 1, batch: 2 };
+    for (subject, noun) in [(crate::Subject::Goal(GOAL), "goal"), (crate::Subject::Milestone(GOAL), "milestone")] {
+        let next = relay(&question(), subject, false, room, BOUND, HELD_AT, false);
+        let words = format!("Change 2, the {noun}'s landing, asks:\n\nWhich rule?\nI recommend the design.");
+        assert_eq!(
+            next.messages.as_ref(),
+            &[Message { target: GOAL, form: Form::Question, words: words.as_bytes().into() }]
+        );
+    }
+}
+
+#[test]
 fn the_closer_corrects_a_wrong_number_and_refuses_a_duplicate_answer() {
     let mut state = asked_landing();
     tell(&mut state, GOAL, GOAL_ANSWER, Form::Answer { question: OTHER_QUESTION }, b"Wrong number");

@@ -109,3 +109,29 @@ fn ended_milestones_are_project_scoped_inclusive_newest_first_and_counted() {
     assert!(d.ended_milestones(5, Wall::EPOCH, 0).is_empty());
     assert!(d.ended_milestones(5, Wall::from_nanos(31), 10).is_empty());
 }
+
+#[test]
+fn a_milestone_makes_a_row_and_no_issue_and_keeps_its_landing_and_end_when_projected_again() {
+    let mut d = domain();
+    let out = outputs(&mut d, Event::Milestone { row: milestone(7, None) });
+    assert_eq!(
+        out.as_ref(),
+        [Request::Save { read_afresh: None, release: None, record: Stored::Milestone(milestone(7, None)) }],
+        "the row alone is saved: no issue, no topic"
+    );
+    assert_eq!(d.issue(7), None);
+    assert!(outputs(&mut d, Event::Milestone { row: milestone(7, None) }).is_empty(), "the same row saves nothing");
+
+    // A later projection of the live milestone carries neither its landing nor its end.
+    let landing = MilestoneLanding { at: Wall::from_nanos(30), goal: 8, change: fixtures::CHANGE };
+    let mut kept = milestone(7, Some(50));
+    kept.last_landing = Some(landing);
+    d.milestones.insert(7, kept.clone()).expect("fixture milestone");
+    outputs(&mut d, Event::Milestone { row: milestone(7, None) });
+    assert_eq!(d.milestone(7), Some(&kept), "the landing and the end stand");
+    let mut renamed = milestone(7, None);
+    renamed.name = b"Store".as_slice().into();
+    outputs(&mut d, Event::Milestone { row: renamed });
+    assert_eq!(d.milestone(7).map(|row| &*row.name), Some(b"Store".as_slice()));
+    assert_eq!(d.milestone(7).and_then(|row| row.ended.clone()), kept.ended);
+}
