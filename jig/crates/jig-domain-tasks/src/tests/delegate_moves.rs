@@ -153,7 +153,7 @@ fn stopping_one_delegate_leaves_its_sibling_free_to_run_and_to_end_with_its_repo
     let Stored::Ended(ended) = &h.stored[&Key::Ended(OTHER_CHILD)] else { panic!("the sibling ended") };
     assert_eq!(ended.phase, Phase::Ended(crate::Ending::Done(result)));
     assert_eq!((ended.placed, ended.hold), (None, 0));
-    let mut runs = 0;
+    let mut runs = 0_u32;
     for row in h.stored.values() {
         if let Stored::Activity(line) = row
             && line.task == OTHER_CHILD

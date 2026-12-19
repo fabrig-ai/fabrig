@@ -2287,7 +2287,7 @@ fn a_saved_milestone_row_marks_its_task_parts_once() {
     out.push(forge::Request::Save { read_afresh: None, release: None, record: forge::Stored::Milestone(row) });
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     super::outputs(&mut domain, &env, &mut decision, &mut out);
-    let mut marked = 0;
+    let mut marked = 0_u32;
     while let Some(work) = domain.work.pop() {
         if let Work::Connector(Connector(connector), Up::Parts(jig_domain_contract::parts::Up::Marked { tasks })) = work
         {

@@ -112,6 +112,7 @@ fn a_change_refusal_keeps_the_named_producer_words() {
 #[test]
 fn an_amendment_names_the_fields_it_sets_and_the_tracking_it_carries() {
     use jig_domain_core::tasks;
+    type Amend = fn(&mut tasks::Amendment, &tasks::LlmChoice, &tasks::Spec);
     let empty = || tasks::Amendment {
         wake_mark: None,
         cadence: None,
@@ -140,7 +141,6 @@ fn an_amendment_names_the_fields_it_sets_and_the_tracking_it_carries() {
         parameters: Box::new([]),
         inputs: Box::new([]),
     };
-    type Amend = fn(&mut tasks::Amendment, &tasks::LlmChoice, &tasks::Spec);
     let rows: [(Amend, u8); 5] = [
         (|_, _, _| {}, 0),
         (|amendment, llm, _| amendment.llm = Some(llm.clone()), crate::Changed::LLM),

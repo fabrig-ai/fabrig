@@ -39,7 +39,7 @@ fn park(core: &mut crate::Core, env: &Env<crate::Limits>) {
 
 fn held_by_deadline(core: &crate::Core) -> bool {
     let tasks::Phase::Held { why, .. } = phase(core) else { return false };
-    why == tasks::Hold::Deadline
+    *why == tasks::Hold::Deadline
 }
 
 #[test]
