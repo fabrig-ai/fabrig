@@ -9,8 +9,9 @@ use temper_engine_domain_world::kinds;
 /// The seed project.
 const PROJECT: u32 = 1;
 
-/// A landing rule that asks one approval of the owner role, besides the agent reviews of the stock way.
-fn rule() -> settings::Value {
+/// A landing rule that asks one approval of the owner role, besides the agent reviews of the stock way, or the
+/// same rule asking none.
+fn rule(approvals: bool) -> settings::Value {
     settings::Value::Rule(settings::LandingRule {
         sets: Box::new([]),
         pattern: forge_top::GatePattern {
@@ -26,11 +27,11 @@ fn rule() -> settings::Value {
             blocking: true,
             freshness: forge_top::JudgeFreshness::Clean,
         }]),
-        approvals: Box::new([settings::RuleApproval {
-            role: 0,
-            people: 1,
-            freshness: forge_top::JudgeFreshness::Clean,
-        }]),
+        approvals: if approvals {
+            Box::new([settings::RuleApproval { role: 0, people: 1, freshness: forge_top::JudgeFreshness::Clean }])
+        } else {
+            Box::new([])
+        },
     })
 }
 
@@ -38,10 +39,19 @@ impl D {
     /// The owner asks every landing of the project to wait for one owner's approval: whether the root took the
     /// rule. It refuses one no person can fulfill.
     pub fn require_an_owners_approval(&mut self) -> bool {
+        self.set_the_owners_approval_rule(true)
+    }
+
+    /// The owner takes the approval out of the rule they set: the landings it held go on. Whether the root took it.
+    pub fn stop_requiring_an_owners_approval(&mut self) -> bool {
+        self.set_the_owners_approval_rule(false)
+    }
+
+    fn set_the_owners_approval_rule(&mut self, approvals: bool) -> bool {
         let owner = self.world.signed_in.expect("deployment owner signed in");
         let key = self.next_key();
         let revision = kinds::revision(&self.world.store.rows);
-        let item = kinds::item(PROJECT, 0, 1, &rule());
+        let item = kinds::item(PROJECT, 0, 1, &rule(approvals));
         self.world.send(kinds::change(owner, revision, key, Box::new([item])));
         self.run_until_quiet();
         kinds::revision(&self.world.store.rows) == revision + 1

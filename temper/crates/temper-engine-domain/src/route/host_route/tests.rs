@@ -211,3 +211,53 @@ fn a_rendered_read_answers_its_call_without_replacing_a_settled_mutation_answer(
     let Some(record) = before else { panic!("the mutation's call record") };
     assert_eq!(record.settled, Some(settled));
 }
+
+#[test]
+fn a_denied_branch_file_read_renders_the_phase_that_was_denied() {
+    use skein_forge::api::Read;
+    // The branch phase is the first read check; the file phase the next. Neither forge read has been made.
+    for (check_position, tool, read) in [
+        (0, b"read_branch".as_slice(), Some(Read::Branch { branch: b"other".as_slice().into() })),
+        (1, b"read_file", None),
+    ] {
+        let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
+        let key = CallKey { task, attempt: ATTEMPT, completion: 1, position: 1 };
+        let staged = Staged {
+            start_contract: false,
+            task,
+            attempt: ATTEMPT,
+            name: b"one read".as_slice().into(),
+            tool: b"read_forge".as_slice().into(),
+            body: Call {
+                completion: key.completion,
+                position: key.position,
+                tool: crate::Tool::ReadBranchFile {
+                    repository: None,
+                    branch: b"other".as_slice().into(),
+                    path: b"file".as_slice().into(),
+                    max_bytes: 0,
+                },
+            },
+            reply_bound: None,
+            first_read_check: 0,
+        };
+        let finding = jig_domain_authority::Finding::Grant { source: Source::Task };
+        let refusal = host::AdmissionRefusal {
+            check_position,
+            refused: ops::Refused {
+                at: None,
+                why: ops::Why::Denied { answer: Answer::Refuse, findings: Box::new([finding]) },
+            },
+            detail: host::AdmissionDetail::Read,
+        };
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        admission_refused(&mut domain, &env, &mut decision, ReplyTo::new(Token::new(1)), key, staged, refusal);
+        let flight = domain.host_calls.render(&Token::new(1)).expect("the denied call's flight");
+        assert_eq!(flight.tool.as_ref(), tool, "check {check_position}");
+        let read = match read {
+            Some(read) => Some(Box::new(read)),
+            None => None,
+        };
+        assert_eq!(flight.render.read(), read, "check {check_position}");
+    }
+}

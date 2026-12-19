@@ -251,22 +251,24 @@ fn green_ci_leaves_other_holds_and_reasons_held() {
 }
 
 #[test]
-fn a_held_repair_needs_green_at_head_and_no_run_or_drift() {
+fn a_held_repair_needs_green_at_head_and_no_run_drift_or_stop() {
     let c = change(State::Held {
         was: Box::new(repairing(Repair::Ci, true).state),
         hold: crate::Hold::new(Cause::Failed, Wall::EPOCH),
     });
-    for (ci, drift, writer, pull, running) in [
-        (Ci { head: BASE, status: Status::Passed }, None, false, Pull::Missing, false),
-        (Ci { head: HEAD, status: Status::Unknown }, None, false, Pull::Missing, false),
-        (Ci { head: HEAD, status: Status::Pending }, None, false, Pull::Missing, false),
-        (Ci { head: HEAD, status: Status::Failed }, None, false, Pull::Missing, false),
-        (Ci { head: HEAD, status: Status::Passed }, Some(Cause::BranchMoved), false, Pull::Missing, false),
-        (Ci { head: HEAD, status: Status::Passed }, None, true, Pull::Missing, false),
-        (Ci { head: HEAD, status: Status::Passed }, None, false, Pull::Closed, false),
-        (Ci { head: HEAD, status: Status::Passed }, None, false, Pull::Missing, true),
+    for (ci, drift, writer, pull, running, blocked) in [
+        (Ci { head: BASE, status: Status::Passed }, None, false, Pull::Missing, false, false),
+        (Ci { head: HEAD, status: Status::Unknown }, None, false, Pull::Missing, false, false),
+        (Ci { head: HEAD, status: Status::Pending }, None, false, Pull::Missing, false, false),
+        (Ci { head: HEAD, status: Status::Failed }, None, false, Pull::Missing, false, false),
+        (Ci { head: HEAD, status: Status::Passed }, Some(Cause::BranchMoved), false, Pull::Missing, false, false),
+        (Ci { head: HEAD, status: Status::Passed }, None, true, Pull::Missing, false, false),
+        (Ci { head: HEAD, status: Status::Passed }, None, false, Pull::Closed, false, false),
+        (Ci { head: HEAD, status: Status::Passed }, None, false, Pull::Missing, true, false),
+        // The task's own hold, a person's stop, is not the change's to end.
+        (Ci { head: HEAD, status: Status::Passed }, None, false, Pull::Missing, false, true),
     ] {
-        let f = Facts { ci, drift, writer_taken: writer, pull, ..facts() };
+        let f = Facts { ci, drift, writer_taken: writer, pull, release_blocked: blocked, ..facts() };
         let next = decide(&c, &f, &Heard { delegate_running: running, ..heard() });
         assert_eq!(next.decision, Decision::None);
         assert_eq!(next.change, c);

@@ -2989,6 +2989,7 @@ mod docs;
 mod json;
 mod reference;
 pub(crate) mod room;
+mod subscription_refused;
 
 #[test]
 fn flat_forge_reads_decode_the_repository_name_and_name_bad_members() {
@@ -4882,6 +4883,7 @@ mod record_words;
 mod wire;
 
 mod forge_reads;
+mod read_selection;
 
 #[test]
 fn task_reads_name_the_wait_hold_with_its_words() {
@@ -4932,3 +4934,5 @@ fn start_decodes_one_batch_and_checks_its_boundaries() {
         assert_eq!(decided(b"start", input), Err(problem));
     }
 }
+
+mod named_outcomes;

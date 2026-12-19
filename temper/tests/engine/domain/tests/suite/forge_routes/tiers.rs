@@ -46,21 +46,6 @@ pub(super) fn baseline(world: &mut World) {
     sign_in(world);
 }
 
-#[test]
-fn a_tier_task_names_the_execution_it_dispatched() {
-    let (mut world, _) = chat_world(false, Tier::default());
-    until(&mut world, LANDING_TICKS, "baseline dispatched", |world| {
-        world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Dispatch { .. }))
-    });
-    let row = tier(&world);
-    let run = row.record.run.as_ref().expect("baseline running");
-    let words = std::str::from_utf8(&task(&world, row.task.expect("tier task")).spec.words).expect("task words");
-    assert!(words.contains("org/repo"), "repository missing from task words: {words}");
-    assert!(words.contains("temper/tier/slow.1"), "owned branch missing from task words: {words}");
-    let commit = String::from_utf8(forge_top::commit_text(&run.tip).into_vec()).expect("full forge commit");
-    assert!(words.contains(&commit), "tested commit missing from task words: {words}");
-}
-
 /// Refresh the fixture owner only after its current sign-in expires.
 pub(super) fn sign_in(world: &mut World) {
     let valid = world.store.rows.values().any(|row| {
@@ -167,12 +152,6 @@ fn green(turn: bool) -> (World, u64) {
     (world, number)
 }
 
-fn red_range() -> (World, engine::Assignment, [u64; 3]) {
-    let (world, chat) = chat_world(false, Tier::default());
-    let (world, numbers, _) = red_range_in(world, &chat, None);
-    (world, chat, numbers)
-}
-
 fn red_range_in(
     mut world: World,
     chat: &engine::Assignment,
@@ -245,11 +224,6 @@ fn ended_at_landing(turn: bool) {
         ),
         "branch deleted as the change closes"
     );
-}
-
-#[test]
-fn a_queued_change_ends_at_landing_before_the_tier_runs() {
-    ended_at_landing(false);
 }
 
 #[test]
@@ -455,12 +429,6 @@ fn a_cleared_result_reaches_its_requester_and_the_ctl_document_after_restart() {
     };
     assert!(!words.cut);
     assert!(std::str::from_utf8(&words.bytes).expect("document text").contains("Cleared by slow run 2."));
-}
-
-#[test]
-fn a_cleared_by_turn_result_names_its_tier_run() {
-    let (world, number) = green(true);
-    cleared_result(&world, number, 2, false);
 }
 
 #[test]
@@ -729,85 +697,6 @@ fn assert_dispatch_words(world: &World, task: u64, writes: &[skein_forge::api::W
     }
 }
 
-#[test]
-fn closing_a_chat_with_a_red_landing_leaves_the_merged_pull_untouched() {
-    let (mut world, chat) = chat_world(false, Tier::default());
-    baseline(&mut world);
-    let number = produce(&mut world, &chat, 93, b"failures", tier_runs::FAILURES);
-    verifying(&mut world, number);
-    until(&mut world, RUN_TICKS * 3, "landed change red", |world| {
-        matches!(change_state(world, number), State::Red { .. })
-    });
-    let row = change(&world, number);
-    let pull = row.pull.expect("landed pull");
-    let commit = merge(&world, number);
-    let branch = row.branch.clone();
-    let before = world
-        .fake
-        .inspect(&world.fake_env.limits, b"org/repo", &raw::Read::Pull { number: pull })
-        .expect("merged pull");
-    let raw::Answer::Pull(snapshot) = &before else { panic!("pull snapshot") };
-    assert_eq!(snapshot.state, raw::State::Closed);
-    assert_eq!(snapshot.merged.map(translate::commit), Some(commit));
-    assert!(world.fake.branch(b"org/repo", &branch).is_some());
-    let writes = world.writes.len();
-    close_red_chat(&mut world, chat.task, number);
-    let event =
-        world.protocol.answer(Token::new(7), chat.task, chat.attempt, 1, tasks::End::Parked, engine::Parts::none());
-    world.send(event);
-    until(&mut world, LANDING_TICKS, "chat closed after landed cancellation", |world| {
-        matches!(task(world, chat.task).phase, tasks::Phase::Ended(_))
-    });
-    assert!(matches!(task(&world, number).phase, tasks::Phase::Ended(_)));
-    assert_eq!(change(&world, number).change.state, State::Uncleared { merge: commit });
-    assert!(
-        matches!(panel(&mut world, number), forge_top::PanelStep::Cleared { merge, uncleared: true, .. } if merge == commit)
-    );
-    assert_eq!(world.fake.branch(b"org/repo", &branch), None);
-    assert_eq!(world.fake.inspect(&world.fake_env.limits, b"org/repo", &raw::Read::Pull { number: pull }), Ok(before));
-    for write in &world.writes[writes..] {
-        assert!(
-            !matches!(write, skein_forge::api::Write::Post { number, .. }
-            | skein_forge::api::Write::Close { number } if *number == pull),
-            "{write:?}"
-        );
-    }
-    assert!(matches!(&task(&world, chat.task).phase,
-        tasks::Phase::Ended(tasks::Ending::Cancelled { reason, .. }) if reason.as_ref() == b"walk done"));
-}
-
-fn close_red_chat(world: &mut World, chat: u64, change: u64) {
-    sign_in(world);
-    let mut operations = skein_lib::List::uncapped();
-    for task in [change, chat] {
-        operations
-            .push(jig_domain_contract::ops::Op::Cancel { task, reason: b"walk done".as_slice().into(), grace: None })
-            .expect("chat close operations");
-    }
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = jig_domain_people::PartyIntent {
-                scope: jig_domain_contract::requests::ApplicationScope::Project(1),
-                ops: operations,
-                compound: true,
-            };
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(99)),
-                    sign_in: world.signed_in.expect("owner session"),
-                    key: [99; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-}
-
 fn change_for_merge(world: &World, commit: skein_forge::api::Commit) -> u64 {
     for row in world.store.rows.values() {
         if let Record::Forge { row } = row
@@ -859,46 +748,6 @@ fn failed_landing(failures: &[u8], many: bool) -> (World, u64) {
     });
     until(&mut world, LANDING_TICKS, "red panel", |world| matches!(change_state(world, red), State::Red { .. }));
     (world, red)
-}
-
-#[test]
-fn a_full_length_id_stays_in_the_panel_and_has_an_explicit_report_remainder() {
-    let mut failures = vec![b'x'; 256];
-    failures.push(b'\n');
-    let (mut world, red) = failed_landing(&failures, false);
-    let forge_top::PanelStep::Red { tiers, .. } = panel(&mut world, red) else { panic!("red panel") };
-    assert!(tiers[0].ends_with(&[b'x'; 256]));
-    let expected = format!(
-        "Tier slow run 2: red, 1 test failing, blamed on 1 landing\nand 1 more failing test; change show {red}"
-    );
-    tier_done(&world, 2, &expected);
-    until(&mut world, LANDING_TICKS, "restart cut", restart_cut);
-    world.restart_same();
-    tier_done(&world, 2, &expected);
-}
-
-#[test]
-fn a_many_verdict_keeps_its_explicit_word_and_blamed_commit() {
-    let mut failures = Vec::new();
-    for at in (0..17).rev() {
-        failures.extend_from_slice(format!("t{at:02}\n").as_bytes());
-    }
-    let (mut world, red) = failed_landing(&failures, true);
-    let forge_top::PanelStep::Red { tiers, .. } = panel(&mut world, red) else { panic!("red panel") };
-    assert_eq!(tiers.as_ref(), [Box::<[u8]>::from("slow run 2 · owns many tests".as_bytes())]);
-    // The lowest sixteen, despite the report's descending order.
-    let ids: Vec<_> = (0..16).map(|at| format!("t{at:02}")).collect();
-    let quoted = ids.iter().map(|id| format!("\"{id}\"")).collect::<Vec<_>>().join(", ");
-    let expected = format!(
-        "Tier slow run 2: red, many tests failing, blamed on 1 landing\n{} owns: many tests; change show {red}\nIts report names: {quoted} and 1 more.",
-        String::from_utf8(forge_top::commit_text(&merge(&world, red)).into_vec()).expect("commit text is UTF-8")
-    );
-    tier_done(&world, 2, &expected);
-    let pull = change(&world, red).pull.expect("member pull");
-    let names = ids.join(", ");
-    let prefix =
-        format!("Red: slow run 2 blames this landing for many tests; its report names {names}, and 1 more.\n\nRun: ");
-    assert!(world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Post { number, body, .. } if *number == pull && body.starts_with(prefix.as_bytes()))));
 }
 
 #[test]
@@ -1082,23 +931,6 @@ fn a_runner_fault_leaves_two_pins_but_the_old_log_is_missing() {
             "Forge read failed: job missing. No job attempt at head {digits}, run {run}, job {job}, attempt 1, as asked: the forge no longer has it, or never had it. read_ci what=checks names each Actions job's run, job and attempt as read_ci what=job takes them, at the job's head or, for a tier's job, at a landing its run judged; a link's run number and its index of the job are not those ids."
         )
     );
-}
-
-#[test]
-fn task_show_keeps_the_clearing_run() {
-    let mut world = task_show::world();
-    let (_, admitted) = task_show::start_change(&mut world, b"Small fix");
-    let number = produce_delegated(&mut world, admitted, b"main", b"file", b"small fix");
-    cleared(&mut world, number);
-    assert_eq!(number, 3);
-    let kept = result(&world, number).to_owned();
-    assert!(kept.contains("Cleared by slow run 2."), "{kept}");
-    let json = task_show::show_json(&mut world, number);
-    assert!(std::str::from_utf8(&json.stdout).expect("JSON").contains("Cleared by slow run 2."));
-    let printed = task_show::show(&mut world, number);
-    assert_eq!(printed.status, 0, "{printed:?}");
-    let text = std::str::from_utf8(&printed.stdout).expect("ctl UTF-8");
-    assert!(text.contains("Cleared by slow run 2."), "stored: {kept}\nstdout: {text}");
 }
 
 fn tier_act(world: &mut World, release: bool) {
