@@ -734,6 +734,74 @@ fn required_forge_context_without_optional_core_room_abandons_the_documents() {
     assert_drops(&mut domain, &env, &sections);
 }
 
+fn finding_for(goal: u64) -> forge::Finding {
+    forge::Finding {
+        project: 1,
+        number: 1,
+        kind: forge::FindingKind::Qa,
+        severity: forge::Severity::High,
+        state: forge::FindingState::Routed,
+        title: b"Broken test".as_slice().into(),
+        body: Box::default(),
+        filer: forge::Filer::Party(1),
+        at: skein_lib::Wall::EPOCH,
+        area: None,
+        why: None,
+        hander: None,
+        goal: Some(goal),
+        reason: None,
+        signature: None,
+        seen: None,
+        blame: None,
+        repair: None,
+        cleared: None,
+        escalation: None,
+        holding: None,
+        filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
+    }
+}
+
+#[test]
+fn a_goals_routed_finding_is_a_required_section_the_brief_cannot_drop() {
+    // A one-section brief has room for no finding, and a refusal is for good; a second section makes room.
+    for (sections, routed, failed) in [(1, false, false), (1, true, true), (2, true, false)] {
+        let (mut domain, env, plan) = plan_document_run(sections, Box::new([]));
+        let task = plan.task;
+        if routed {
+            domain.forge.restore_begin(env.wall);
+            forge::step(
+                &mut domain.forge,
+                &crate::translate::environment_forge(&env),
+                forge::Event::Restore { record: forge::Stored::Finding(finding_for(task)) },
+                &mut Queue::uncapped(),
+            );
+        }
+        let (planned, answer) = forge_plan(&mut domain, &env, plan);
+        assert_eq!(planned.len(), usize::from(routed), "the finding is the only forge section");
+        let out = step(&mut domain, &env, answer);
+        route(&mut domain, &env, out);
+        let fact = domain.pop_fact();
+        if failed {
+            let Some(crate::Fact::BriefFailed { task: refused, counts, reason }) = fact else {
+                panic!("a finding with no room refuses the brief for good: {fact:?}")
+            };
+            assert_eq!(
+                (refused, counts, reason.as_ref()),
+                (task, "permanent", b"brief: no room for its required sections".as_slice())
+            );
+        } else {
+            assert!(fact.is_none(), "{sections} sections, routed {routed}: {fact:?}");
+        }
+    }
+}
+
 fn assert_drops(domain: &mut Domain, env: &Env<Limits>, sections: &[parts::Section]) {
     let mut out = Queue::uncapped();
     for planned in sections {

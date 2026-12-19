@@ -79,8 +79,10 @@ impl D {
     }
 
     /// The chat's run commits the files it was asked (or one of its own) onto its copy, delivers the copy by the
-    /// exit `way` under `title`, and parks: the offer stands on the chat's page.
-    pub(crate) fn offer(&mut self, run: &engine::Assignment, way: &str, title: &str, edited: bool) {
+    /// exit `way` under `title`, and parks: the offer stands on the chat's page. `edited` says whether the run
+    /// commits an edit of its own (else the offer stands at the copy's base); `wake` asks to be woken when the
+    /// work ends.
+    pub(crate) fn offer(&mut self, run: &engine::Assignment, way: &str, title: &str, edited: bool, wake: bool) {
         // The documents the chat was told to save go first, so the offer hands them on.
         self.write_plan(run);
         let files = self.files.get(&run.task).cloned().unwrap_or_default();
@@ -108,7 +110,7 @@ impl D {
         let copy_branch = item.copy.as_ref().expect("a copy checkout").offer.clone();
         let expected = world.fake.branch(&repository, &copy_branch).expect("the offer's ref");
         let facts = wire::OfferFacts {
-            wake: way != "milestone",
+            wake,
             goals,
             way: Some(way.as_bytes().into()),
             hook: None,

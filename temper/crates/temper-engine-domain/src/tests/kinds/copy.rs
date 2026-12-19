@@ -6,6 +6,8 @@ use jig_domain_people::{ApplicationScope, Role};
 use jig_domain_tasks as tasks;
 use temper_engine_domain_ways::{RECIPE_CHANGE, RECIPE_OFFERS};
 
+#[path = "copy/started.rs"]
+mod started;
 #[path = "copy/ways.rs"]
 mod way_views;
 

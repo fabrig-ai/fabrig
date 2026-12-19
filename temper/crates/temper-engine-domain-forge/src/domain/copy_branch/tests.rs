@@ -82,6 +82,43 @@ fn a_link_takes_the_accepted_offers_wake_at_the_decision_wall() {
 }
 
 #[test]
+fn a_linked_changes_end_tells_its_chat_in_the_class_its_offers_wake_gives() {
+    use crate::Class;
+    let accepted = Wall::from_nanos(42);
+    // An offer that asked to wake gives the end a waking class; a quiet one, or one a repair made quiet, a kept one.
+    for (woken, repair, merge, class) in [
+        (true, None, Some(ONTO), Class::Wakes),
+        (false, None, Some(ONTO), Class::Kept),
+        (true, None, None, Class::Wakes),
+        (false, None, None, Class::Kept),
+        (true, Some(false), Some(ONTO), Class::Kept),
+        (false, Some(true), Some(ONTO), Class::Wakes),
+    ] {
+        let (mut d, mut out) = linked_with(None, woken, accepted);
+        let mut offer = 1;
+        if let Some(wake) = repair {
+            let update = crate::CopyUpdate {
+                wake,
+                holder: HOLDER,
+                number: 2,
+                head: HEAD,
+                commit: [4; 32],
+                base: BASE,
+                hook: false,
+                readback: false,
+            };
+            repaired(&mut d, CHANGE, &update, accepted, &mut out);
+            offer = 2;
+        }
+        out.clear();
+        finish_change(&mut d, Some(HOLDER), CHANGE, merge, &mut out);
+        let ended = Request::CopyChangeEnded { chat: HOLDER, change: CHANGE, offer, class, merge };
+        let told = requests(&mut out);
+        assert!(told.contains(&ended), "wake {woken}, repair {repair:?}, merge {merge:?}: {told:?}");
+    }
+}
+
+#[test]
 fn a_repair_replaces_the_landing_wait_or_clears_it() {
     let (mut d, mut out) = linked_with(None, true, Wall::from_nanos(42));
     out.clear();
