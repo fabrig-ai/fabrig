@@ -872,6 +872,30 @@ fn routing_to_a_goal_with_one_subscription_slot_left_writes_and_tells_it() {
 }
 
 #[test]
+fn routing_to_a_chat_is_refused_and_the_finding_stays_the_triagers() {
+    let (mut domain, env, source) = crate::tests::live_task(Some(1), tasks::Executor::Agent { charter: 1 });
+    let template = test_access::core(&domain.engine).tasks.task(source).unwrap().clone();
+    let chat = 40;
+    add(&mut domain, &env, chat, 1, 1, &template);
+    set_triager(&mut domain, &env, AreaOwner::Task(source));
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
+    let before = domain.forge.finding(1, 1).unwrap().clone();
+    assert_eq!(
+        triage_finding(
+            &mut domain,
+            &env,
+            &mut decision,
+            Filer::Task(source),
+            forge::TriageFinding { project: 1, number: 1, act: forge::Triage::Route(chat) },
+        ),
+        forge::TriageFindingAnswer::Refused(FindingRefusal::NoGoal)
+    );
+    assert_eq!(domain.forge.finding(1, 1), Some(&before), "the refused finding stays as it was");
+    assert!(queued_news(&domain, chat).is_empty(), "the chat is told nothing");
+}
+
+#[test]
 fn a_triager_with_no_person_and_no_culprit_cannot_make_a_question() {
     let (mut domain, env, task) = triager();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);

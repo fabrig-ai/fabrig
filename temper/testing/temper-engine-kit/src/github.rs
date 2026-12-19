@@ -29,8 +29,6 @@ pub struct ForgeView {
     pub ended: Option<Box<[u8]>>,
     /// What an admin's connect that ended without connecting the forge tells the person to mend.
     pub stop: Option<forge_top::AdminStop>,
-    /// Whether the App was connected read-only: its hook is left as GitHub has it.
-    pub read_only: bool,
 }
 
 impl D {
@@ -76,7 +74,7 @@ impl D {
 
     /// A person pastes the App's key to connect a new GitHub forge: its number, once the deployment is quiet.
     pub fn paste_app(&mut self, app: App) -> u16 {
-        let forge = self.paste(forge_top::Making::New(forge_top::ForgeAsk::GitHub), app, app, false);
+        let forge = self.paste(forge_top::Making::New(forge_top::ForgeAsk::GitHub), app, app);
         assert!(
             matches!(self.forge(forge).connection, forge_top::Connection::Connected { .. }),
             "the paste connected the forge"
@@ -84,20 +82,15 @@ impl D {
         forge
     }
 
-    /// The same, connecting the App read-only: its hook is left as GitHub has it.
-    pub fn paste_read_only_app(&mut self, app: App) -> u16 {
-        self.paste(forge_top::Making::New(forge_top::ForgeAsk::GitHub), app, app, true)
-    }
-
     /// A person pastes the key of `key_of` as `app`'s, which GitHub refuses: the forge made for it, left unconnected
     /// with its words.
     pub fn paste_a_key_of_another_app(&mut self, app: App, key_of: App) -> u16 {
-        self.paste(forge_top::Making::New(forge_top::ForgeAsk::GitHub), app, key_of, false)
+        self.paste(forge_top::Making::New(forge_top::ForgeAsk::GitHub), app, key_of)
     }
 
     /// A person pastes `app`'s key again on the forge they made, to connect it.
     pub fn paste_app_again(&mut self, forge: u16, app: App) {
-        self.paste(forge_top::Making::Kept(forge), app, app, false);
+        self.paste(forge_top::Making::Kept(forge), app, app);
     }
 
     /// A person replaces the key of the connected App on the forge by the key of `key_of`: the forge reconnects as the
@@ -117,16 +110,6 @@ impl D {
         self.run_until_quiet();
     }
 
-    /// The App's webhook URL on GitHub.
-    pub fn app_hook(&self, app: App) -> Option<Box<[u8]>> {
-        self.world.github_hook(app.id)
-    }
-
-    /// The App's owner points its webhook at `url`.
-    pub fn set_app_hook(&mut self, app: App, url: &str) {
-        self.world.github_set_hook(app.id, url.as_bytes());
-    }
-
     /// The pasted key of `key_of`, kept for a request to carry.
     fn carry(&mut self, key_of: App) -> jig_domain_core::Carried {
         let key = FakeHost::key(key_of.id);
@@ -136,10 +119,10 @@ impl D {
     }
 
     /// A paste of `key_of`'s key for `app`: the forge it was for, once the deployment is quiet.
-    fn paste(&mut self, forge: forge_top::Making, app: App, key_of: App, read_only: bool) -> u16 {
+    fn paste(&mut self, forge: forge_top::Making, app: App, key_of: App) -> u16 {
         let carried = self.carry(key_of);
         let before = self.forge_numbers();
-        let how = forge_top::How::GitHubApp { app: NonZeroU64::new(app.id).expect("an App id"), read_only };
+        let how = forge_top::How::GitHubApp { app: NonZeroU64::new(app.id).expect("an App id"), read_only: false };
         let kept = if let forge_top::Making::Kept(forge) = &forge { Some(*forge) } else { None };
         let ask = forge_top::Ask::Connect { forge, how };
         let answer = self.apply(engine::Application::Forge(ask), Some(carried));
@@ -229,7 +212,6 @@ impl D {
             installations: row.installations.to_vec(),
             ended: row.ended.clone(),
             stop: row.ended_stop,
-            read_only: row.read_only,
         }
     }
 

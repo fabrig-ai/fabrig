@@ -83,8 +83,6 @@ pub enum Act {
     Propose { way: &'static str, words: &'static str },
     /// A standing role's run answers the questions it heard, in these words, and parks.
     Answer(&'static str),
-    /// A goal's run hands the finding routed to it back to its owner, in these words, and parks.
-    Return { finding: u32, why: &'static str },
 }
 
 /// A question a scripted run asked.
@@ -247,7 +245,6 @@ impl D {
                     panic!("the repair was refused: {why}");
                 }
             }
-            Act::Return { finding, why } => self.name_return(run, finding, why),
             Act::Answer(words) => self.answer_heard(run, words),
             Act::Start { way, words } => self.call_start(run, way, words),
             Act::Propose { way, words } => self.call_propose(run, way, words),

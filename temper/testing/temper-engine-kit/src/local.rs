@@ -99,12 +99,6 @@ impl D {
         self.world.handover_unreadable(forge, errno);
     }
 
-    /// The forge's handover file cannot be removed: the kernel refuses it with `errno`. Told before the forge is
-    /// kept.
-    pub fn handover_removal_fails(&mut self, forge: u16, errno: i32) {
-        self.world.handover_removal_fails(forge, errno);
-    }
-
     /// Whether the forge's handover file is still there.
     #[must_use]
     pub fn handover_present(&self, forge: u16) -> bool {
