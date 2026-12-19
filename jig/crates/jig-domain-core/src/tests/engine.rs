@@ -362,15 +362,25 @@ fn idle_does_not_count_effect_staging() {
 
 #[test]
 fn construction_preserves_the_core_membership_refusal() {
-    let config = config(SEED);
-    let mut over = limits();
-    // One place fewer than the fixture's configured worker count.
-    let limit = u32::try_from(config.defaults.workers.len() - 1).expect("fixture worker count");
-    over.fleet.configured_workers = limit;
-    let declarations = super::empty_declarations(&config);
-    let problem = Core::new(config.clone(), &declarations, &over).expect_err("worker membership over its bound");
-    assert_eq!(problem, StartProblem::Membership(Problem::Workers { limit }));
-    assert_eq!(Engine::new(config, &declarations, &over).expect_err("same worker membership refusal"), problem);
+    for name_over_bound in [false, true] {
+        let mut config = config(SEED);
+        let mut over = limits();
+        let expected = if name_over_bound {
+            // One byte more than the worker name bound.
+            config.defaults.workers[0].name =
+                skein_lib::bytes::zeroed(usize::try_from(over.fleet.worker_name_bytes + 1).expect("name bound fits"));
+            Problem::WorkerName { worker: 0, limit: over.fleet.worker_name_bytes }
+        } else {
+            // One place fewer than the fixture's configured worker count.
+            let limit = u32::try_from(config.defaults.workers.len() - 1).expect("fixture worker count");
+            over.fleet.configured_workers = limit;
+            Problem::Workers { limit }
+        };
+        let declarations = super::empty_declarations(&config);
+        let problem = Core::new(config.clone(), &declarations, &over).expect_err("worker membership over its bound");
+        assert_eq!(problem, StartProblem::Membership(expected));
+        assert_eq!(Engine::new(config, &declarations, &over).expect_err("same worker membership refusal"), problem);
+    }
 }
 
 #[test]

@@ -331,6 +331,25 @@ fn an_answer_with_oversized_parts_skips_the_result_decoder() {
 }
 
 #[test]
+fn a_saved_tag_reaches_the_task_as_the_forge_and_repository_it_names() {
+    let (domain, _, task) = review_root();
+    let ending = host::Ending::Parked { work: host::Work { left: None, saved: Some(Token::new(11)) } };
+    let parts = Parts { saved: Some(Box::new([forge::tag(1, 3)])), ..Parts::none() };
+    let ended = decode(&domain, task, 1, ending, parts);
+    assert!(!ended.invalid);
+    assert_eq!(
+        ended.saved.as_deref(),
+        Some(
+            [jig_domain_tasks::SavedResource {
+                connector: 0,
+                path: Box::new([Box::from(1_u16.to_be_bytes()), Box::from(3_u32.to_be_bytes())])
+            }]
+            .as_slice()
+        )
+    );
+}
+
+#[test]
 fn a_forgotten_answer_discards_its_part_without_diagnostics_or_evidence() {
     let (mut domain, env, task) = review_root();
     let ending = host::Ending::Failed {

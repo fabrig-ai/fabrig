@@ -128,6 +128,15 @@ fn admission_names_the_workers_position_channel_and_reply_bound() {
 }
 
 #[test]
+fn a_hello_keeps_its_configured_worker_position_while_position_zero_is_occupied() {
+    let (mut engine, env) = fresh(Box::new([]));
+    hello(&mut engine, &env, SECOND, 0, Box::new([]));
+    hello(&mut engine, &env, FIRST, 1, Box::new([]));
+    let view = first_view(&engine).expect("position one joins");
+    assert_eq!((view.worker, view.connected), (Some(1), true), "its configured position, not the first free one");
+}
+
+#[test]
 fn hello_mismatch_and_loss_reach_the_worker_position() {
     let (mut engine, env) = fresh(Box::new([]));
     hello(&mut engine, &env, FIRST, 0, Box::new([]));
@@ -1323,6 +1332,39 @@ fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() 
             panic!("the root can still answer the original call: {out:?}");
         };
         assert_eq!((*actual, call.as_ref(), answer.as_ref()), (attempt, name, Some(&refusal)));
+    }
+}
+
+/// The answer bound counts the tool and the body together: an answer at the bound is kept and settled, one
+/// byte past it is refused and the root can still answer the original call.
+#[test]
+fn a_rendered_call_answer_is_admitted_at_its_byte_bound_and_refused_one_byte_past() {
+    const BOUND: u32 = 128;
+    for (extra, admitted) in [(0_u32, true), (1, false)] {
+        let (mut engine, mut env, attempt) = assigned();
+        env.limits.call_answer_bytes = BOUND;
+        let (to, key) = admit_staged(&mut engine, &env, attempt, b"answer-bound");
+        let to = retain_part(&mut engine, &env, to, key);
+        let mut call = terminal(false, b"");
+        let body = usize::try_from(BOUND + extra).expect("small bound") - call.tool.len();
+        call.answer = SettledAnswer::Host { error: false, body: skein_lib::bytes::zeroed(body) };
+        assert_eq!(call.owned_bytes(), Some(u64::from(BOUND + extra)), "the bound counts the tool and the body");
+        let out = step(
+            &mut engine,
+            &env,
+            Event::Hosting(Hosting::Rendered { to: ReplyTo::new(to.into_token()), key, call: call.clone() }),
+        );
+        let (mut saved, mut refused) = (false, false);
+        for request in &out {
+            if let Request::Write(crate::Write::Save(Record::Core(CoreRecord::Call(_)))) = request {
+                saved = true;
+            }
+            if let Request::Now(Peer::Hosting(Assemble::Refused { .. })) = request {
+                refused = true;
+            }
+        }
+        assert_eq!((saved, refused), (admitted, !admitted), "{extra} bytes past the bound");
+        assert_eq!(test_access::core(&engine).calls.settled(key).is_some(), admitted);
     }
 }
 

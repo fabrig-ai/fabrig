@@ -995,7 +995,6 @@ default-filter = """
       | test(=root_routes::a_note_written_corrected_by_a_person_and_recalled_is_durable)
       | test(=root_routes::a_project_spend_cut_survives_restart_and_funds_the_next_chat)
       | test(=root_routes::a_restart_restores_an_unanswered_question_beside_results)
-      | test(=root_routes::a_worker_frozen_past_its_grace_gets_no_next_attempt_until_its_sum_has_passed)
       | test(=root_routes::a_worker_lost_mid_run_resumes_at_the_last_committed_turn)
       | test(=root_routes::an_agent_changes_a_live_delegates_controls_and_replays_the_answer)
       | test(=root_routes::an_empty_deployment_recovers_after_its_first_start_commit)

@@ -1002,6 +1002,130 @@ fn a_move_offer_tracks_requester_changes_after_adoption() {
     );
 }
 
+/// An owner's pool change under one key is made once: the same key again returns the saved answer and carves
+/// nothing, and a new key resizes the pool and the period's reservation with it.
+#[test]
+fn an_owner_changes_a_pool_once_with_a_key() {
+    let (mut core, limits) = make_tree();
+    sign_in(&mut core, &limits);
+    let pool = tasks::Funder::Pool { project: 1, person: 1, period: core.period(1) };
+    let period = tasks::Funder::Period { project: 1, period: core.period(1) };
+    let set = |budget| {
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::SetPool { person: 1, budget },
+        )
+    };
+    let numbers = |core: &Core, funder| match core.tasks.funding(funder) {
+        Some(row) => Some(row.numbers),
+        None => None,
+    };
+    let before = numbers(&core, period).expect("the open period").reserved;
+    let first = ask_now(&mut core, &limits, 44, set(300));
+    assert_eq!(first, people::Outcome::PoolSet { project: 1, person: 1 });
+    assert_eq!(numbers(&core, pool).expect("the pool").budget, 300);
+    assert_eq!(numbers(&core, period).expect("the period").reserved, before + 300);
+    assert_eq!(ask_now(&mut core, &limits, 44, set(300)), first, "the saved answer replays");
+    assert_eq!(numbers(&core, period).expect("the period").reserved, before + 300, "it carves nothing again");
+    ask_now(&mut core, &limits, 45, set(250));
+    assert_eq!(numbers(&core, pool).expect("the pool").budget, 250);
+    assert_eq!(numbers(&core, period).expect("the period").reserved, before + 250);
+}
+
+/// A person who cannot fund the task from their own pool is refused the move, naming the budget the task needs
+/// against what the pool has left; the task is untouched.
+#[test]
+fn a_move_the_new_funder_cannot_cover_is_refused_naming_what_it_lacks() {
+    let (mut core, limits) = make_tree();
+    sign_in(&mut core, &limits);
+    policy(&mut core, true, 9);
+    let mut row = new_row(&core, 5, tasks::Funder::Task(1), None);
+    row.authority.delegation.tasks = 1;
+    row.authority.delegation.depth = 1;
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply_to: ReplyTo::new(Token::new(120)),
+            creator: tasks::Party::Task(1),
+            batch: Box::new([row]),
+        },
+    );
+    let before = core.tasks.task(5).unwrap().clone();
+    assert_eq!(
+        ask_now(
+            &mut core,
+            &limits,
+            1,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::Move { task: 5, reason: b"out of room".as_slice().into() }
+            )
+        ),
+        people::Outcome::refused(people::Refusal::Authority {
+            lacking: people::Lack::Budget { needs: 10, left: 9 },
+            proposable: Some(people::Accepter::Role(0))
+        })
+    );
+    assert_eq!(core.tasks.task(5).unwrap(), &before);
+}
+
+/// A proposal waiting at its proposer's requester task is rechecked when a person takes the proposer over: its
+/// decision now waits at that person.
+#[test]
+fn moving_a_proposer_rechecks_its_proposals_decision_holder() {
+    let (mut core, limits) = make_tree();
+    sign_in(&mut core, &limits);
+    let mut next = new_row(&core, 5, tasks::Funder::Task(2), None);
+    next.authority.delegation.tasks = 1;
+    next.authority.delegation.depth = 1;
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Propose {
+            reply_to: ReplyTo::new(Token::new(102)),
+            proposal: tasks::Proposal {
+                number: 10,
+                proposer: 2,
+                project: 1,
+                action: tasks::ProposalAction::Batch(Box::new([next])),
+                reason: b"need help".as_slice().into(),
+                as_holder: false,
+                state: tasks::ProposalState::Pending {
+                    holder: tasks::ProposalHolder::Task(1),
+                    since: Wall::EPOCH,
+                    holding: None,
+                },
+            },
+        },
+    );
+    let holder = |core: &Core| match core.tasks.proposal(2, 10).expect("the proposal").state {
+        tasks::ProposalState::Pending { holder, .. } => holder,
+        tasks::ProposalState::Accepted { .. }
+        | tasks::ProposalState::Rejected { .. }
+        | tasks::ProposalState::Withdrawn => {
+            panic!("still pending")
+        }
+    };
+    assert_eq!(holder(&core), tasks::ProposalHolder::Task(1));
+    assert_eq!(
+        ask_now(
+            &mut core,
+            &limits,
+            1,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::Move { task: 2, reason: b"adopt proposal".as_slice().into() }
+            )
+        ),
+        people::Outcome::Moved { task: 2 }
+    );
+    assert_eq!(holder(&core), tasks::ProposalHolder::Person(1));
+}
+
 #[test]
 fn a_requesters_move_preserves_closing_and_ended_cancellation_facts() {
     const TASK: u64 = 5;

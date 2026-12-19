@@ -130,6 +130,21 @@ fn parties_keep_the_old_answers_and_marks() {
 
     let out = step(&mut engine, &env, party::In::SignOut { reply_to: reply(), sign_in }, Class::New);
     held_reply(&out, true);
+    let mut out = step(
+        &mut engine,
+        &env,
+        party::In::Read {
+            reader: reads::Reader::Party { reply: reply(), sign_in },
+            read: reads::Read::Task { task: 999 },
+        },
+        Class::New,
+    );
+    let Some(Request::Held(Peer::Party(party::Out::Read {
+        answer: reads::Answer::None(reads::Why::SignedOut), ..
+    }))) = out.pop()
+    else {
+        panic!("a read of the signed-out session is answered signed out: {out:?}")
+    };
     for input in [watch(), party::In::WatchRun { watcher: WATCH, sign_in, task: 999, turn: None, offset: 0 }] {
         let mut out = step(&mut engine, &env, input, Class::New);
         let Some(Request::Now(Peer::Party(party::Out::WatchRefused { watcher: WATCH, why: WatchRefusal::SignedOut }))) =
