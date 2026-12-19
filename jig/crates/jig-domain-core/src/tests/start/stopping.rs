@@ -6,11 +6,17 @@ use crate::tests::new_core;
 use skein_lib::Token;
 
 fn wires() -> (Core, Env<crate::Limits>, crate::engine::Resume) {
-    let limits = limits();
+    wires_waiting(false, limits().fleet.restart_wait)
+}
+
+/// A start at its wires, with workers in or out of the engine's process and a restart wait.
+fn wires_waiting(in_process: bool, wait: skein_lib::Duration) -> (Core, Env<crate::Limits>, crate::engine::Resume) {
+    let mut limits = limits();
+    limits.fleet.restart_wait = wait;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut configured = config(41);
     configured.grants = Box::new([]);
-    configured.workers_in_process = false;
+    configured.workers_in_process = in_process;
     let mut core = new_core(configured, &limits).expect("core");
     let mut out = Queue::uncapped();
     core.start_begin(false, env.wall);
@@ -100,4 +106,32 @@ fn settling_a_marked_start_keeps_and_says_the_restart_word_before_drained() {
     let Some(Output::Port(Request::Held(drained))) = out.pop() else { panic!("drained") };
     let Peer::Application(application::Out::Drained) = drained else { panic!("drained after restart word") };
     assert!(out.is_empty());
+}
+
+#[test]
+fn a_settled_stop_says_no_restart_for_a_zero_wait_or_for_workers_in_the_engines_process() {
+    for (in_process, wait, says) in [
+        (false, skein_lib::Duration::from_secs(900), true),
+        (false, skein_lib::Duration::ZERO, false),
+        (true, skein_lib::Duration::from_secs(900), false),
+        (true, skein_lib::Duration::ZERO, false),
+    ] {
+        let (mut core, env, continuation) = wires_waiting(in_process, wait);
+        let mut out = Queue::uncapped();
+        step_phase(core.start_resume(&env, continuation, &mut out), Phase::AdoptRuns);
+        assert!(
+            crate::routing::step(&mut core, &env, crate::CoreEvent::Application(application::In::Settling)).is_empty()
+        );
+        let mut out = crate::routing::step(&mut core, &env, crate::CoreEvent::Application(application::In::Stopping));
+        let kept = core.counters.deployment().restart_wait_ms;
+        let (kept_words, said) = if says { (Some(wait.as_millis()), Some(wait)) } else { (None, None) };
+        assert_eq!(kept, kept_words, "in process {in_process}, wait {wait:?}");
+        let mut word = None;
+        while let Some(output) = out.pop() {
+            if let Output::Port(Request::Held(Peer::Application(application::Out::Restarting { wait }))) = output {
+                word = Some(wait);
+            }
+        }
+        assert_eq!(word, said, "in process {in_process}, wait {wait:?}");
+    }
 }

@@ -2962,6 +2962,7 @@ mod docs;
 mod json;
 mod reference;
 pub(crate) mod room;
+mod subscription_refused;
 
 #[test]
 fn flat_forge_reads_decode_the_repository_name_and_name_bad_members() {

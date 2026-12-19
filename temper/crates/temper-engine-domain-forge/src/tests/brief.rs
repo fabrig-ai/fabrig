@@ -2,6 +2,8 @@ use super::*;
 use skein_forge::api::{Answer, Check, JobAttempt, Read, Status, Step};
 use temper_engine_domain_forge_change as change;
 
+#[path = "brief/ci_reads.rs"]
+mod ci_reads;
 #[path = "brief/landing_pin.rs"]
 mod landing_pin;
 

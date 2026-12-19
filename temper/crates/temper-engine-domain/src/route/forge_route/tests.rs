@@ -44,6 +44,7 @@ mod round_ends;
 mod saved_branches;
 mod settling;
 mod settling_due;
+mod subscription_room;
 mod taking;
 mod watch_names;
 mod written;
