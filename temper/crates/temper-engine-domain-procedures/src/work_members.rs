@@ -553,3 +553,78 @@ fn handed_parameters(
     }
     Ok(parameters.into_boxed())
 }
+
+#[cfg(test)]
+#[expect(clippy::disallowed_types, reason = "tests compare texts with strings")]
+mod tests {
+    use super::{Recipe, RecipeCharter, RecipeExecutor, Refusal, Start, check_inputs, tasks};
+    use alloc::boxed::Box;
+    use jig_domain_core_vocabulary::{GATHERING, RECURRING};
+    use temper_engine_domain_translate::CHANGE_CODE;
+    use temper_engine_domain_ways::work::creation;
+
+    const FORGE: u16 = 3;
+    const NO_BRANCH: &str =
+        "--repository: way `plan` starts with a gathering, which holds no branch and makes no change";
+    const UNTRACKED: &str =
+        "--priority: `talk`, the start of way `plan`, isn't tracked; only tracked work has a priority";
+
+    fn recipe(name: &str, executor: RecipeExecutor, tracked: Option<u32>) -> Recipe {
+        Recipe {
+            name: name.as_bytes().into(),
+            template: tasks::RecipeTemplate {
+                executor,
+                contract: tasks::Contract::Report { words: 1 },
+                shallower: 0,
+                budget: tasks::TemplateBudget::Amount(1),
+                deadline: tasks::TemplateDeadline::None,
+                tracked,
+                flags: tasks::Flags::PLAIN,
+                label: 0,
+                grace: None,
+                llm: None,
+                resources: Box::new([]),
+                wake: None,
+            },
+            delegates: Box::new([]),
+            gathers: None,
+            kinds: Box::new([]),
+            parameters: Box::new([]),
+        }
+    }
+
+    fn start(repository: bool, priority: bool) -> Start {
+        let mut call = creation(1, b"Do it".as_slice().into());
+        if repository {
+            call.repository = Some(temper_engine_domain_forge::DraftRepository {
+                owner: b"org".as_slice().into(),
+                name: b"repo".as_slice().into(),
+            });
+        }
+        call.values.priority = priority.then_some(7);
+        call
+    }
+
+    #[test]
+    fn a_start_refuses_a_repository_or_priority_its_start_cannot_use() {
+        let agent = || RecipeExecutor::Agent(RecipeCharter::Deployment(1));
+        let change = || RecipeExecutor::Procedure { connector: FORGE, code: CHANGE_CODE };
+        let gathering = || RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING };
+        // The start's recipe, whether the call names a repository and a priority, and the refusal's words.
+        for (recipe, repository, priority, expected) in [
+            (recipe("milestone", gathering(), None), true, false, Some(NO_BRANCH)),
+            (recipe("talk", agent(), None), false, true, Some(UNTRACKED)),
+            (recipe("talk", agent(), None), false, false, None),
+            (recipe("goal", agent(), Some(0)), false, true, None),
+            (recipe("change", change(), None), true, true, None),
+        ] {
+            let refused = check_inputs(FORGE, b"plan", &recipe, &start(repository, priority));
+            let words = match refused {
+                Ok(()) => None,
+                Err(Refusal::Words(words)) => Some(String::from_utf8_lossy(&words).into_owned()),
+                Err(other) => panic!("a refusal in words: {other:?}"),
+            };
+            assert_eq!(words.as_deref(), expected, "{:?}, repository {repository}, priority {priority}", recipe.name);
+        }
+    }
+}

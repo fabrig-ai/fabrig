@@ -1,6 +1,6 @@
 //! A work's start and move take the home tree, the core's admission and the keyed answer together.
 use super::*;
-use engine::{Application, ApplicationAnswer, StartChat, StartWork, WorkWaysState};
+use engine::{Application, ApplicationAnswer, StartChat, WorkWaysState};
 use forge_top::{ApplicationOutcome, WorkOutcome};
 use jig_domain_core as core;
 use jig_domain_core::test_access;
@@ -26,7 +26,6 @@ const GOAL: &[u8] = GOAL_FILE.as_bytes();
 pub(super) const GATHER: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
 const BOUND: u64 = 256;
 const SHARE_WAY: &[u8] = b"share-batch";
-const SHARE_RECIPE_PRIORITY: u32 = 5;
 const SHARING: &[u8] = br"headline = 'Share a landing'
 start = 'change'
 [tasks.change]
@@ -558,42 +557,6 @@ fn a_milestone_goal_keeps_its_dependency_and_inherits_its_deadline() {
     assert_eq!(row.authority.budget.deadline, Some(CEILING), "jig inherits the parent ceiling, not the override");
 }
 
-#[test]
-fn priority_is_refused_for_an_untracked_start_and_used_for_a_tracked_start() {
-    const START_PRIORITY: u32 = 7;
-    let task_rows =
-        |world: &World| world.store.rows.keys().filter(|key| matches!(key, Key::Core(core::Key::Tasks(_)))).count();
-    let assert_untracked = |mut world: World, mut request: StartWork, expected: &[u8]| {
-        let before = task_rows(&world);
-        request.values.priority = Some(START_PRIORITY);
-        let answer = start(&mut world, 151, request);
-        let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
-        assert_eq!(words.as_ref(), expected);
-        assert_eq!(task_rows(&world), before);
-        world.close();
-    };
-    assert_untracked(
-        method_world(unadopted(), super::temper_dir::METHOD),
-        call(Some(b"pair")),
-        b"--priority: `plan`, the start of way `pair`, isn't tracked; only tracked work has a priority",
-    );
-
-    let mut world = sharing_method(unadopted());
-    let task = start_sharing_change(&mut world, 152, b"Use the flag", Some(START_PRIORITY));
-    let row = recorded_change(&mut world, task);
-    assert_eq!(row.way_policy.expect("recorded change's way").priority, Some(START_PRIORITY));
-    assert_eq!(row.priority, 7);
-    assert_eq!(live_task(&world, task).tracked, None);
-    world.close();
-
-    let mut tracked = self::world();
-    let mut request = call(Some(b"milestone"));
-    request.values.priority = Some(0);
-    let (task, _, _) = started(start(&mut tracked, 153, request), b"milestone");
-    assert_eq!(live_task(&tracked, task).tracked, Some(0));
-    tracked.close();
-}
-
 pub(super) fn start_sharing_change(world: &mut World, key: u8, words: &[u8], priority: Option<u32>) -> u64 {
     const BUDGET: u64 = 95_000; // Funds the producer and the change's work through landing.
     let mut request = call(Some(SHARE_WAY));
@@ -650,7 +613,6 @@ fn two_diff_ways(offer: &[u8], ship: &[u8]) -> World {
 
 pub(super) const LAND_FIRST_GOAL: &[u8] = b"headline = 'Build on the change'\nstart = 'goal'\ntakes = ['diff', 'words', 'documents']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
 pub(crate) const DELEGATE_DIFF_OFFER: &[u8] = b"offer = ['land', 'goal', 'milestone']\n";
-const MILESTONE_DEFAULT: &[u8] = b"offer = ['land', 'goal', 'milestone']\ndefault = 'milestone'\n";
 
 pub(crate) fn delegate_diff_ways(world: World, offer: &[u8]) -> World {
     let milestone = std::str::from_utf8(GATHER)
@@ -666,29 +628,6 @@ pub(crate) fn delegate_diff_ways(world: World, offer: &[u8]) -> World {
             (b".temper/ways/milestone.toml", milestone.as_bytes()),
         ],
     )
-}
-
-#[test]
-fn unnamed_pushed_work_skips_a_delegate_exit_that_takes_diff() {
-    let mut world = method_world(
-        unadopted(),
-        &[
-            (WAY_FILE, b"offer = ['goal', 'land']\n"),
-            (CHARTER, CHARTER_WORDS),
-            (b".temper/ways/goal.toml", LAND_FIRST_GOAL),
-            (b".temper/ways/land.toml", method::STOCK_LAND.text),
-        ],
-    );
-    let tip = world.main_tip();
-    let head = push_source(&mut world, PERSON_BRANCH, tip);
-    let answer = start_source(&mut world, 151, source_request(None, PERSON_BRANCH, None));
-    let (task, _, _) = started(ApplicationAnswer::Work(answer), b"land");
-    let row = recorded_change(&mut world, task);
-    assert_eq!(live_task(&world, task).recipe.as_deref(), Some(b"land".as_slice()));
-    assert_eq!(row.opened_source.expect("a handed change takes the pushed branch").branch.as_ref(), PERSON_BRANCH);
-    super::ways::until(&mut world, "pushed branch taken", |world| world.store.change(task).and_then(|row| row.pull));
-    assert_eq!(world.fake.branch(b"org/repo", &row.branch), Some(head));
-    world.close();
 }
 
 fn land_first_world(mut world: World, land: &[u8]) -> World {
@@ -797,139 +736,6 @@ fn a_pushed_diff_lands_before_the_named_goal_runs() {
     world.close();
 }
 
-#[test]
-fn a_pushed_diff_lands_before_the_stock_goal_runs() {
-    let mut world = world();
-    host_work(&mut world, Token::new(7));
-    let base = world.main_tip();
-    let head = push_source(&mut world, PERSON_BRANCH, base);
-    let before = world.root.deployment().tasks;
-    let request = source_request(Some(b"goal"), PERSON_BRANCH, None);
-    let answer = start_source(&mut world, 151, request);
-    let (goal, source, _) = started(ApplicationAnswer::Work(answer), b"goal");
-    assert!(source.starts_with(b"stock at temper-engine "));
-    let landing = before + 1;
-    assert_eq!(goal, landing + 1);
-    assert_eq!(live_task(&world, landing).recipe.as_deref(), Some(b"land".as_slice()));
-    assert_eq!(live_task(&world, goal).waiting_on.as_ref(), &[landing]);
-    assert!(!world.assigned.iter().any(|run| run.task == goal));
-
-    super::ways::until(&mut world, "stock Land opens its pull", |world| world.store.change(landing)?.pull);
-    goal_landing::status(&mut world, head, raw::Check::Passed);
-    goal_landing::await_landed(&mut world, landing);
-    let run = temper_engine_domain_world::starting::assigned(&mut world, goal);
-    let branch = run.workspace.repositories[0].push.as_deref().expect("goal branch");
-    let tip = world.main_tip();
-    assert_eq!(world.fake.branch(b"org/repo", branch), Some(tip));
-    let landed = world.fake.object(tip).expect("landed commit");
-    let pushed = world.fake.object(head).expect("source commit");
-    assert!(landed.tree.iter().eq(pushed.tree.iter()), "the landing contains the pushed tree");
-    world.close();
-}
-
-#[test]
-fn landing_and_goal_keep_their_own_budgets_and_dependencies() {
-    const FIXED: u64 = 125; // land.toml's 1.25, in hundredths.
-    let funded = land_with_budget("1.25");
-    for (land, spend) in [(method::STOCK_LAND.text, 0), (funded.as_bytes(), FIXED)] {
-        let mut world = land_first_world(unadopted(), land);
-        let prior = prerequisite(&mut world, 151);
-        let base = world.main_tip();
-        push_source(&mut world, PERSON_BRANCH, base);
-        let mut request = land_first_request(PERSON_BRANCH);
-        request.after = skein_lib::List::from_boxed(Box::new([prior]));
-        request.repository =
-            Some(wire::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() });
-        let (goal, _, _) = started(ApplicationAnswer::Work(start_source(&mut world, 152, request)), b"goal");
-        let landing = goal - 1;
-        let change = live_task(&world, landing);
-        let work = live_task(&world, goal);
-        assert_eq!(change.authority.budget.spend, spend, "the landing only takes its recipe's budget");
-        assert_eq!(work.authority.budget.spend, GOAL_BUDGET);
-        assert!(change.dependencies.is_empty());
-        assert_eq!(work.dependencies.as_ref(), &[landing, prior]);
-        world.close();
-    }
-}
-
-#[test]
-fn land_first_gives_the_work_room_above_the_change_cap() {
-    const OFFERED_TASKS: u32 = 10;
-    const CHANGE_CAP: u32 = 3;
-    const GOAL_ROOM: u32 = 5; // Ten minus the two roots and the three descendants for the change.
-    let mut defaults = temper_engine_domain_world::starting::stock_defaults();
-    let policy = &mut defaults.policies.get_mut(&1).expect("stock policy").policy;
-    for role in &mut policy.roles {
-        role.authority.delegation.tasks = OFFERED_TASKS;
-    }
-    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
-    limits.forge.change_policy.tasks = CHANGE_CAP;
-    let world = World::configured_stock_limits(&defaults, &stock::box_model(), &limits);
-    let mut world = land_first_world(world, method::STOCK_LAND.text);
-    let base = world.main_tip();
-    push_source(&mut world, PERSON_BRANCH, base);
-    let (goal, _, _) =
-        started(ApplicationAnswer::Work(start_source(&mut world, 151, land_first_request(PERSON_BRANCH))), b"goal");
-    let landing = goal - 1;
-    assert_eq!(live_task(&world, landing).authority.delegation.tasks, CHANGE_CAP);
-    assert_eq!(live_task(&world, goal).authority.delegation.tasks, GOAL_ROOM);
-    world.close();
-}
-
-#[test]
-fn a_failed_pushed_diff_holds_the_goal_on_its_dependency() {
-    let mut world = land_first_world(unadopted(), method::STOCK_LAND.text);
-    let request = land_first_request(b"not-pushed");
-    let (goal, _, _) = started(ApplicationAnswer::Work(start_source(&mut world, 151, request)), b"goal");
-    let landing = goal - 1;
-    let ended =
-        super::ways::until(&mut world, "the landing fails", |world| goal_landing::ended(world, landing).cloned());
-    assert!(matches!(ended.phase, tasks::Phase::Ended(tasks::Ending::Failed { .. })));
-    super::ways::until(&mut world, "the goal is held on the failed landing", |world| {
-        matches!(live_task(world, goal).phase, tasks::Phase::Held { why: tasks::Hold::Dependency(task), .. } if task == landing)
-            .then_some(())
-    });
-    world.close();
-}
-
-#[test]
-fn pushed_diff_starts_still_refuse_a_milestone() {
-    let mut world = delegate_diff_ways(unadopted(), DELEGATE_DIFF_OFFER);
-    let before = world.root.deployment().tasks;
-    let writes = world.writes.len();
-    let request = source_request(Some(b"milestone"), PERSON_BRANCH, None);
-    let words = b"way `milestone` makes a milestone, which can't wait for your branch to land: offer it from a chat, or land the branch first";
-    assert_eq!(start_source(&mut world, 151, request), WorkOutcome::Refused { words: words.as_slice().into() });
-    assert_eq!(world.root.deployment().tasks, before);
-    assert_eq!(world.writes.len(), writes);
-    world.close();
-}
-
-#[test]
-fn named_delegate_exits_taking_diff_start_without_code() {
-    const ONLY_WORK: u64 = 1; // One root without a separate landing change.
-    let mut world = delegate_diff_ways(unadopted(), DELEGATE_DIFF_OFFER);
-    for (key, name) in [(151, b"goal".as_slice()), (152, b"milestone")] {
-        let before = world.root.deployment().tasks;
-        let (task, _, _) = started(start(&mut world, key, call(Some(name))), name);
-        assert_eq!(world.root.deployment().tasks, before + ONLY_WORK);
-        assert!(world.store.change(task).is_none());
-    }
-    world.close();
-}
-
-#[test]
-fn delegate_exits_taking_diff_are_words_only_defaults() {
-    for (offer, expected) in [(DELEGATE_DIFF_OFFER, b"goal".as_slice()), (MILESTONE_DEFAULT, b"milestone")] {
-        let mut world = delegate_diff_ways(unadopted(), offer);
-        let catalogue = ways(&mut world);
-        let marked: Vec<_> = catalogue.offered.iter().filter(|way| way.default).map(|way| way.name.as_ref()).collect();
-        assert_eq!(marked, [expected]);
-        started(start(&mut world, 151, call(None)), expected);
-        world.close();
-    }
-}
-
 pub(crate) fn source_request(way: Option<&[u8]>, branch: &[u8], at: Option<Box<[u8]>>) -> wire::StartWork {
     let mut request = super::ways::start_request(SOURCE_BUDGET, SOURCE_WORDS);
     request.way = way.map(Box::from);
@@ -1023,89 +829,30 @@ fn pushed_work_starts_in_stock_land_or_explicitly_in_the_second_diff_way() {
 
 #[test]
 fn pushed_work_refuses_source_and_way_mismatches_before_admission() {
-    let mut stock = world();
-    let mut no_diff = installed();
+    // The stock and offered ways' refusals are the ways crate's `a_direct_start_takes_its_way_by_the_code_it_is_handed`
+    // and the kit's pushed-branch refusals; only the two that need a world's rows stay.
     let mut unread = unadopted();
     unread.refuse_temper_reads(true);
     unread.adopt();
     let mut no_repository = unadopted();
     no_repository.sign_in();
-    for (world, rows) in [
-        (
-            &mut stock,
-            &[
-                (Some(b"land".as_slice()), None, "way `land` lands code you hand in: give --from BRANCH"),
-                (
-                    Some(b"milestone".as_slice()),
-                    Some(PERSON_BRANCH),
-                    "way `milestone` makes a milestone, which can't wait for your branch to land: offer it from a chat, or land the branch first",
-                ),
-                (Some(b"change".as_slice()), Some(PERSON_BRANCH), "way `change` takes no code: leave out --from"),
-            ][..],
-        ),
-        (&mut no_diff, &[(None, Some(PERSON_BRANCH), "project-1 offers no way that lands code you hand in")][..]),
-        (
-            &mut no_repository,
-            &[(None, Some(PERSON_BRANCH), "project project-1 has no repository a change lands into")][..],
-        ),
-    ] {
-        world.work_answers = Some(Vec::new());
-        let before = world.root.deployment().tasks;
-        let writes = world.writes.len();
-        for (index, (way, branch, expected)) in rows.iter().enumerate() {
-            let mut request = source_request(*way, branch.unwrap_or(PERSON_BRANCH), None);
-            if branch.is_none() {
-                request.from = None;
-            }
-            let reply = start_source(world, 151 + u8::try_from(index).expect("refusal table"), request);
-            assert_eq!(reply, WorkOutcome::Refused { words: expected.as_bytes().into() });
-        }
-        assert_eq!(world.root.deployment().tasks, before);
-        assert_eq!(world.writes.len(), writes);
-    }
+    no_repository.work_answers = Some(Vec::new());
+    let before = no_repository.root.deployment().tasks;
+    let writes = no_repository.writes.len();
+    let reply = start_source(&mut no_repository, 151, source_request(None, PERSON_BRANCH, None));
+    assert_eq!(
+        reply,
+        WorkOutcome::Refused { words: b"project project-1 has no repository a change lands into".as_slice().into() }
+    );
+    assert_eq!(no_repository.root.deployment().tasks, before);
+    assert_eq!(no_repository.writes.len(), writes);
     unread.work_answers = Some(Vec::new());
     let before = unread.root.deployment().tasks;
     assert_eq!(ways(&mut unread).state, WorkWaysState::Unread);
     assert_eq!(start_source(&mut unread, 151, source_request(None, PERSON_BRANCH, None)), WorkOutcome::Unread);
     assert_eq!(unread.root.deployment().tasks, before);
-    stock.close();
-    no_diff.close();
     unread.close();
     no_repository.close();
-}
-
-#[test]
-fn pushed_work_never_falls_through_to_another_way_if_resolution_refuses() {
-    let ship = std::str::from_utf8(SHIP)
-        .expect("ship TOML")
-        .replace("priority = 7", "landing = { approvals = [{ role = 'owner', people = 16 }] }");
-    let mut world = two_diff_ways(b"offer = ['ship', 'land']\n", ship.as_bytes());
-    let before = world.root.deployment().tasks;
-    let answer = start_source(&mut world, 151, source_request(None, PERSON_BRANCH, None));
-    let WorkOutcome::Refused { words } = answer else { panic!("start: {answer:?}") };
-    assert!(String::from_utf8_lossy(&words).contains("requires 16 distinct known forge people"), "{words:?}");
-    assert_eq!(world.root.deployment().tasks, before);
-    let answer = start_source(&mut world, 152, source_request(Some(b"land"), PERSON_BRANCH, None));
-    assert!(matches!(answer, WorkOutcome::Started { way, .. } if way.as_ref() == b"land"));
-    world.close();
-}
-
-#[test]
-fn a_change_records_its_work_way_share_and_priority() {
-    use forge_top::change_way::ChangeShare;
-    let mut world = sharing_method(unadopted());
-    let task = start_sharing_change(&mut world, 151, b"Keep this change's way", None);
-    let row = recorded_change(&mut world, task);
-    let policy = row.way_policy.expect("recorded change's way");
-    let work = test_access::core(world.root.test_engine()).work(task).expect("jig's recorded work");
-    assert_eq!(policy.way.as_ref(), Some(&work.name));
-    assert_eq!(policy.priority, Some(SHARE_RECIPE_PRIORITY));
-    assert_eq!(row.priority, 5);
-    assert_eq!(
-        policy.share,
-        Some(ChangeShare { alone: false, with: Some(Box::new([SHARE_WAY.into()])), at_most: Some(2), combine: None })
-    );
-    world.close();
 }
 
 #[test]

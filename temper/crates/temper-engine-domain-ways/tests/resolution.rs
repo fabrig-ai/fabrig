@@ -703,11 +703,12 @@ fn change_text_records_only_the_recipe_share_and_own_priority() {
         combine: Some(Combine::Squash),
     };
     let branch_share = Share { alone: true, with: None, at_most: None, combine: None };
-    for (file, row, asked, priority, share) in [
-        (with_policy.as_str(), b"change".as_slice(), Some(7), Some(3), Some(share.clone())),
-        (root_change.as_str(), b"change", Some(7), Some(7), Some(share)),
-        (with_policy.as_str(), b"goal", Some(7), None, Some(branch_share)),
-        (PROJECT, b"change", None, None, None),
+    // A requested priority tracks a tracked start and is recorded by a change; it never tracks a change.
+    for (file, row, asked, priority, share, tracked) in [
+        (with_policy.as_str(), b"change".as_slice(), Some(7), Some(3), Some(share.clone()), None),
+        (root_change.as_str(), b"change", Some(7), Some(7), Some(share), None),
+        (with_policy.as_str(), b"goal", Some(7), None, Some(branch_share), Some(7)),
+        (PROJECT, b"change", None, None, None, None),
     ] {
         let way = read_way(b"release", file.as_bytes()).expect("way with a landing recipe");
         let values = WorkValues { priority: asked, ..WorkValues::EMPTY };
@@ -718,6 +719,7 @@ fn change_text_records_only_the_recipe_share_and_own_priority() {
         .expect("resolved recipe");
         let recorded = change(&work, row);
         assert_eq!((recorded.priority, recorded.share), (priority, share), "{row:?}, requested {asked:?}");
+        assert_eq!(recipe(&work, row).template.tracked, tracked, "{row:?}, requested {asked:?}");
     }
 }
 

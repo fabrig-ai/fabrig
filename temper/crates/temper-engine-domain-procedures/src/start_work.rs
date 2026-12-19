@@ -352,3 +352,34 @@ pub fn named_repository(name: &[u8]) -> Result<forge::DraftRepository, ChangeRef
     let repository = tail.strip_prefix(b"/").expect("separator at split");
     Ok(forge::DraftRepository { owner: owner.into(), name: repository.into() })
 }
+
+#[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests compare shares with vectors")]
+mod tests {
+    use super::{ChangeRefused, rooms, tasks};
+
+    #[test]
+    fn a_pushed_diff_gives_the_work_the_room_above_the_changes_cap() {
+        const CAP: u32 = 3;
+        // The caller's room, the batch's members (a change or not) and the shares each gets, or None where the
+        // tree has no room for them.
+        for (left, changes, expected) in [
+            // Ten leaves the change its cap of three and the work the five that remain.
+            (10, [true, false].as_slice(), Some([3, 5].as_slice())),
+            // The change needs a producer's room beside the work's own.
+            (3, [true, false].as_slice(), Some([1, 0].as_slice())),
+            (4, [true, false].as_slice(), Some([2, 0].as_slice())),
+            // Without room for both roots the start is refused; with none counted nothing is shared.
+            (1, [true, false].as_slice(), None),
+            (2, [true, false].as_slice(), None),
+            (0, [true, false].as_slice(), Some([0, 0].as_slice())),
+        ] {
+            let shared = match rooms(left, changes, CAP) {
+                Ok(rooms) => Some(rooms.to_vec()),
+                Err(ChangeRefused::Refusal(tasks::Refusal::Tree)) => None,
+                Err(other) => panic!("the tree refusal or the shares: {other:?}"),
+            };
+            assert_eq!(shared, expected.map(<[u32]>::to_vec), "{left} tasks for {changes:?}");
+        }
+    }
+}
