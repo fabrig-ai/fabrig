@@ -3,7 +3,6 @@ static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Co
 
 mod blame;
 mod blame_open;
-mod brief;
 mod catching_up_outbox;
 mod change_history;
 mod change_reads;
@@ -43,7 +42,6 @@ mod queue_turn_ci;
 mod readiness;
 mod replay;
 mod restarts;
-mod rules_by_path;
 mod runner_wait;
 mod settle;
 mod simulation;
@@ -80,7 +78,6 @@ mod fuzzy {
     mod queue_history;
     mod refusing;
     mod restarts;
-    mod rules_by_path;
     mod simulation;
     mod stale;
     mod temper_dir;

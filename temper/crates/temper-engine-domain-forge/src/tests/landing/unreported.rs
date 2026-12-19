@@ -402,6 +402,17 @@ fn a_missing_report_with_no_runner_fact_holds_as_broke() {
     hold_names(&d, &["gate gate", "check broke", "report was missing", "change wasn't judged", "retries: 1"]);
 }
 
+#[test]
+fn an_empty_blocking_gate_report_retries_once_then_holds_as_the_runners() {
+    // A report that names no failed test is not a failure to repair: the job is retried once at
+    // the same head and then the gate holds, with no receipt and no blame.
+    let (mut d, key, run) = prepared_gate(1, Some(Format::Lines), true, ONE_RETRY);
+    let answer = Ok(file(run.commit, b""));
+    let decision = before_and_after_retry(&mut d, &key, run, answer, false);
+    assert_eq!(decision, policy::Decision::Hold(policy::Hold::Faults { member: 0, gate: 0 }));
+    hold_names(&d, &["gate gate", "check broke", "report names no failed test", "change wasn't judged", "retries: 1"]);
+}
+
 fn add_job(run: &mut api::Run, name: &[u8], conclusion: api::Conclusion, step: Option<api::Step>) {
     const SECOND_JOB: u64 = 10;
     let job =

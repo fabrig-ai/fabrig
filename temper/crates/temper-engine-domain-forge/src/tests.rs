@@ -73,6 +73,7 @@ mod removal;
 pub(crate) mod repository_revision;
 mod requires;
 pub(crate) mod restore_fit;
+mod rules_by_path;
 mod runs;
 mod saved_close;
 mod seen_closed;
@@ -88,6 +89,7 @@ mod warm_jobs;
 mod workflows;
 #[path = "tests/writes.rs"]
 mod write_records;
+mod writer;
 mod writer_release;
 use alloc::boxed::Box;
 use skein_lib::{Duration, Env, Queue, Time, Token, Wall};

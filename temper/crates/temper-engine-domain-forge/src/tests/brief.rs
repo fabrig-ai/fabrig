@@ -2055,21 +2055,20 @@ fn resolving() -> change::State {
     change::State::Resolving { requested: true, base: fixtures::BASE }
 }
 
-fn compared(d: &mut Domain, owner: Token) {
-    let mut out = Queue::uncapped();
-    assert!(brief::brief_answer(
-        d,
-        owner,
-        Ok(Answer::PullFiles { head: HEAD, files: Box::new([]), more: false, cut: false }),
-        LIMITS.client.rows,
-        env().now,
-        &mut out,
-    ));
-}
-
 #[test]
 fn oversized_files_name_the_count_only_when_the_pull_gave_one() {
-    for count in [Some(17), None] {
+    use skein_forge::api::{Bound, Excess};
+    // The notice names the excess as the forge gave it: exactly, or at least.
+    for (count, clause, excess, size) in [
+        (Some(17), "the pull changes 17 files; ", Excess::exact(Bound::AnswerBytes, 4096, 5000), "5000 bytes"),
+        (None, "", Excess::exact(Bound::AnswerBytes, 4096, 5000), "5000 bytes"),
+        (
+            Some(2),
+            "the pull changes 2 files; ",
+            Excess::at_least(Bound::AnswerBytes, 4096, 4097),
+            "at least 4097 bytes",
+        ),
+    ] {
         let (mut d, owner) = pending_pull_item(b"Whole body", resolving(), HEAD);
         let mut pull = fixtures::open_pull();
         pull.commit = HEAD;
@@ -2079,18 +2078,32 @@ fn oversized_files_name_the_count_only_when_the_pull_gave_one() {
         };
         let mut out = Queue::uncapped();
         assert!(brief::brief_answer(&mut d, owner, Ok(Answer::Pull(pull)), LIMITS.client.rows, env().now, &mut out));
-        assert!(brief::brief_answer(
-            &mut d,
-            owner,
-            Err(skein_forge::api::Error::TooLarge(skein_forge::api::Excess::exact(
-                skein_forge::api::Bound::AnswerBytes,
-                4096,
-                5000
-            ))),
-            LIMITS.client.rows,
-            env().now,
-            &mut out,
-        ));
+        out.clear();
+        let error = skein_forge::api::Error::TooLarge(excess);
+        assert!(brief::brief_answer(&mut d, owner, Err(error), LIMITS.client.rows, env().now, &mut out));
+        assert_eq!(
+            out.pop(),
+            Some(Request::BriefReadRefused {
+                section: SECTION,
+                stage: "files",
+                reason: "the answer is past",
+                heads: None,
+                error: Some(error),
+            }),
+            "the refusal comes first"
+        );
+        assert_eq!(
+            out.pop(),
+            Some(Request::BriefClient {
+                event: skein_forge_client::Event::Read {
+                    owner,
+                    repository: REPO,
+                    read: Read::Compare { before: HEAD, after: fixtures::BASE },
+                },
+            }),
+            "the refused page ends the files reads and the comparison goes on"
+        );
+        assert!(out.is_empty());
         assert!(brief::brief_answer(
             &mut d,
             owner,
@@ -2099,7 +2112,7 @@ fn oversized_files_name_the_count_only_when_the_pull_gave_one() {
                 before: HEAD,
                 after: fixtures::BASE,
                 files: Box::new([]),
-                ahead: 0,
+                ahead: 2,
                 behind: 0,
                 changed: 0
             }),
@@ -2108,13 +2121,177 @@ fn oversized_files_name_the_count_only_when_the_pull_gave_one() {
             &mut out,
         ));
         let bytes = take(&mut d);
-        let clause = if count.is_some() { "the pull changes 17 files; " } else { "" };
         let notice = format!(
-            "[files omitted from page 1: past forge.client.answer_bytes (4096): 5000 bytes; {clause}read_issues what=pull_files from page 2 lists the rest, and read_forge what=file reads a path at the head or the base]\n"
+            "[files omitted from page 1: past forge.client.answer_bytes (4096): {size}; {clause}read_issues what=pull_files from page 2 lists the rest, and read_forge what=file reads a path at the head or the base]\n"
         );
         assert!(text(&bytes).contains(&notice), "{}", text(&bytes));
+        assert!(text(&bytes).contains("What landed in the base: 2 commits"), "{}", text(&bytes));
         assert_eq!(text(&bytes).contains("the pull changes"), count.is_some());
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the table formats the expected base listing")]
+fn a_resolutions_base_comparison_lists_its_rows_and_counts_the_rest() {
+    let rows = LIMITS.client.rows;
+    // (files the base changed, commits that landed in it): the listing stops at the client's rows.
+    for (changed, ahead) in [(8_u32, 2_u64), (9, 2), (16, 2), (3, 8), (3, 9), (12, 22)] {
+        let (mut d, owner) = pending_pull(b"Whole body", resolving());
+        let mut out = Queue::uncapped();
+        let ours = skein_forge::api::File {
+            path: b"shared".as_slice().into(),
+            before: Some(Box::new(*b"base")),
+            after: Some(Box::new(*b"ours")),
+        };
+        assert!(brief::brief_answer(
+            &mut d,
+            owner,
+            Ok(Answer::PullFiles { head: HEAD, files: Box::new([ours]), more: false, cut: false }),
+            rows,
+            env().now,
+            &mut out
+        ));
+        assert_eq!(
+            out.pop(),
+            Some(Request::BriefClient {
+                event: skein_forge_client::Event::Read {
+                    owner,
+                    repository: REPO,
+                    read: Read::Compare { before: HEAD, after: fixtures::BASE },
+                },
+            }),
+            "one pinned comparison"
+        );
+        assert!(out.is_empty());
+        let mut listed = skein_lib::List::with_capacity(rows);
+        listed.push(Box::<[u8]>::from(b"shared".as_slice())).expect("rows");
+        for number in 1..changed.min(rows) {
+            listed.push(Box::<[u8]>::from(format!("base-{number}").into_bytes())).expect("rows");
+        }
+        assert!(brief::brief_answer(
+            &mut d,
+            owner,
+            Ok(Answer::Compare {
+                base: None,
+                before: HEAD,
+                after: fixtures::BASE,
+                files: listed.into_boxed(),
+                ahead,
+                behind: 0,
+                changed: u64::from(changed),
+            }),
+            rows,
+            env().now,
+            &mut out
+        ));
+        assert!(matches!(out.pop(), Some(Request::BriefSized { section: SECTION, size: Ok(_) })));
+        assert!(out.is_empty(), "the comparison is the last read");
+        let bytes = take(&mut d);
+        let words = text(&bytes);
+        assert!(words.contains(&format!("What landed in the base: {ahead} commits")), "{words}");
+        let mut listed = 0_u32;
+        for line in words.lines() {
+            if line.starts_with("Base file: ") {
+                listed = listed.saturating_add(1);
+            }
+        }
+        assert_eq!(listed, changed.min(rows), "{words}");
+        assert!(words.contains("Base file: shared\nConflicting file: shared\n"), "{words}");
+        assert_eq!(words.contains("Base file: base-1"), changed > 1, "{words}");
+        let notice = format!(
+            "[{} more base files not listed: past forge.client.rows ({rows}); read them in your checkout]",
+            changed.saturating_sub(rows)
+        );
+        assert_eq!(words.contains(&notice), changed > rows, "{words}");
+        assert!(!words.contains("comparison omitted"), "{words}");
+    }
+}
+
+#[test]
+fn a_comparison_read_error_fails_the_section_with_its_fixed_words() {
+    let (mut d, owner) = pending_pull(b"Whole body", resolving());
+    let mut out = Queue::uncapped();
+    assert!(brief::brief_answer(
+        &mut d,
+        owner,
+        Ok(Answer::PullFiles { head: HEAD, files: Box::new([]), more: false, cut: false }),
+        LIMITS.client.rows,
+        env().now,
+        &mut out
+    ));
+    assert_eq!(
+        out.pop(),
+        Some(Request::BriefClient {
+            event: skein_forge_client::Event::Read {
+                owner,
+                repository: REPO,
+                read: Read::Compare { before: HEAD, after: fixtures::BASE },
+            },
+        })
+    );
+    assert!(brief::brief_answer(
+        &mut d,
+        owner,
+        Err(skein_forge::api::Error::Missing),
+        LIMITS.client.rows,
+        env().now,
+        &mut out
+    ));
+    assert!(matches!(out.pop(), Some(Request::BriefReadRefused { stage: "compare", .. })));
+    assert_eq!(
+        out.pop(),
+        Some(Request::BriefSized {
+            section: SECTION,
+            size: Err(BriefUnread {
+                fate: BriefFate::Permanent,
+                words: Box::from(b"the forge has no such object".as_slice())
+            }),
+        })
+    );
+    assert!(out.is_empty());
+    assert!(d.take_brief(SECTION).is_none(), "a failed section has no words");
+}
+
+#[test]
+fn a_reviews_pull_item_read_failure_fails_its_section_with_the_forges_fixed_words() {
+    use skein_forge::api::Error;
+    let mut d = fixtures::connected_domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    let mut row = fixtures::opening_row();
+    row.pull = Some(1);
+    row.change.last_head = Some(HEAD);
+    row.change.state = change::State::Gating { head: HEAD, asked: Box::new([]) };
+    outputs(&mut d, Event::Change { row });
+    let owner = planned_read(
+        &mut d,
+        BriefSource::Pull { item: BriefItem { repository: REPO.repository, number: 1 }, head: BriefCommit(HEAD) },
+        4608,
+    );
+    let mut out = Queue::uncapped();
+    assert!(brief::brief_answer(&mut d, owner, Err(Error::Missing), LIMITS.client.rows, env().now, &mut out));
+    assert_eq!(
+        out.pop(),
+        Some(Request::BriefReadRefused {
+            section: SECTION,
+            stage: "item",
+            reason: "the forge has no such object",
+            heads: None,
+            error: Some(Error::Missing),
+        }),
+        "the refusal precedes sizing"
+    );
+    assert_eq!(
+        out.pop(),
+        Some(Request::BriefSized {
+            section: SECTION,
+            size: Err(BriefUnread {
+                fate: BriefFate::Permanent,
+                words: Box::from(b"the forge has no such object".as_slice())
+            }),
+        })
+    );
+    assert!(out.is_empty());
+    assert!(d.take_brief(SECTION).is_none(), "a failed section has no words");
 }
 
 #[test]
@@ -2139,7 +2316,13 @@ fn busy_files_and_comparison_complete_at_the_cutoff_not_as_busy() {
     for compare in [false, true] {
         let (mut d, owner) = pending_pull(b"Whole body", resolving());
         if compare {
-            compared(&mut d, owner);
+            let shared = skein_forge::api::File {
+                path: b"shared".as_slice().into(),
+                before: Some(Box::new(*b"base")),
+                after: Some(Box::new(*b"ours")),
+            };
+            let files = Box::new([shared]);
+            answer_at(&mut d, owner, Answer::PullFiles { head: HEAD, files, more: false, cut: false }, env().now);
         }
         let mut out = Queue::uncapped();
         assert!(brief::brief_answer(
@@ -2174,6 +2357,7 @@ fn busy_files_and_comparison_complete_at_the_cutoff_not_as_busy() {
             "[files cut at the brief's deadline: 0 files read; read_issues what=pull_files from page 1 lists the rest, and read_forge what=file reads a path at the head or the base]\n[comparison cut at the brief's deadline: not read; read it in your checkout]\n"
         };
         assert!(text(&bytes).ends_with(notice), "{}", text(&bytes));
+        assert_eq!(text(&bytes).contains("File: shared"), compare, "the files read before the cut are kept");
         d.reclaim();
         brief::retry(&mut d, &mut out);
         assert!(out.is_empty());
@@ -2265,6 +2449,90 @@ fn an_answer_at_the_cutoff_starts_no_next_files_page_or_comparison() {
         assert!(!text(&bytes).contains("too late"));
         assert!(text(&bytes).contains("[files cut at the brief's deadline: 0 files read; read_issues what=pull_files from page 1 lists the rest, and read_forge what=file reads a path at the head or the base]"));
     }
+}
+
+#[test]
+fn an_answer_after_the_cutoff_does_not_size_again_or_touch_a_later_section() {
+    const LATER: Token = Token::new(100);
+    let (mut d, first) = pending_pull(b"Whole body", resolving());
+    let mut out = Queue::uncapped();
+    brief::expire(&mut d, cutoff_time(), &mut out);
+    assert_cut(&drain_requests(out), SECTION, "files");
+    // The next section takes a distinct token while the first still holds its words.
+    let pull_source =
+        BriefSource::Pull { item: BriefItem { repository: REPO.repository, number: 1 }, head: BriefCommit(HEAD) };
+    outputs(&mut d, Event::PlanBrief { section: LATER, source: pull_source, partner: None });
+    let mut clock = env();
+    clock.limits.brief_bytes = 4608;
+    let mut out = Queue::uncapped();
+    step(
+        &mut d,
+        &clock,
+        Event::GatherPlanned {
+            task: 9,
+            section: LATER,
+            parts: 2,
+            bytes: 4608,
+            ci_budget: SHIPPED_CI,
+            deadline: clock.now.saturating_add(Duration::from_secs(30)),
+        },
+        &mut out,
+    );
+    let Some(Request::BriefClient { event: skein_forge_client::Event::Read { owner: second, .. } }) = out.pop() else {
+        panic!("the later section's first read: {out:?}")
+    };
+    assert_ne!(first, second);
+    // The first section's late files answer is dropped: it sizes nothing and moves no other read.
+    let late = Answer::PullFiles {
+        head: HEAD,
+        files: Box::new([skein_forge::api::File { path: b"late".as_slice().into(), before: None, after: None }]),
+        more: false,
+        cut: false,
+    };
+    let mut out = Queue::uncapped();
+    assert!(!brief::brief_answer(&mut d, first, Ok(late), LIMITS.client.rows, cutoff_time(), &mut out));
+    assert!(out.is_empty());
+    // The later section completes on its own answers.
+    let item = skein_forge::api::Summary {
+        labels: Box::default(),
+        kind: skein_forge::api::Kind::Pull,
+        author: 7,
+        key: None,
+        updated: env().now,
+        number: 1,
+        title: b"Small fix".as_slice().into(),
+        body: b"Whole body".as_slice().into(),
+        state: skein_forge::api::State::Open,
+    };
+    let mut pull = fixtures::open_pull();
+    pull.commit = HEAD;
+    pull.base_commit = None;
+    let compare = Answer::Compare {
+        base: None,
+        before: HEAD,
+        after: fixtures::BASE,
+        files: Box::default(),
+        ahead: 2,
+        behind: 0,
+        changed: 0,
+    };
+    let none = Answer::PullFiles { head: HEAD, files: Box::new([]), more: false, cut: false };
+    let mut out = Queue::uncapped();
+    for answer in [Answer::Item { item, comments: Box::default(), more: false }, Answer::Pull(pull), none, compare] {
+        assert!(brief::brief_answer(&mut d, second, Ok(answer), LIMITS.client.rows, env().now, &mut out));
+    }
+    let mut sized = skein_lib::List::with_capacity(2);
+    for request in drain_requests(out) {
+        if let Request::BriefSized { section, size } = request {
+            sized.push((section, size.is_ok())).expect("one size per section");
+        }
+    }
+    assert_eq!(sized.as_slice(), [(LATER, true)], "the later section is sized once");
+    let later = d.take_brief(LATER).expect("the later section's words");
+    assert!(text(&later).contains("What landed in the base: 2 commits"), "{}", text(&later));
+    let first = take(&mut d);
+    assert!(!text(&first).contains("File: late"), "late files were dropped: {}", text(&first));
+    assert!(text(&first).contains("[files cut at the brief's deadline: 0 files read;"), "{}", text(&first));
 }
 
 fn cutoff_time() -> Time {

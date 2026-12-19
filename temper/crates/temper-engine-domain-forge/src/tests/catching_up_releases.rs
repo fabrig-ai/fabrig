@@ -519,6 +519,45 @@ fn a_failed_close_waits_for_fresh_pull_state_before_failing_release() {
 }
 
 #[test]
+fn a_refused_close_of_an_open_pull_holds_with_the_writes_account() {
+    let mut change = fixtures::opening_row();
+    change.pending = None;
+    change.pull = Some(1);
+    change.change.state = change::State::Checking { head: fixtures::HEAD };
+    let row = ReleaseRow { close_pull: Some(1), pending: Some((ENTRY, None)), ..release_row(fixtures::CHANGE) };
+    let mut entry = status(ENTRY, fixtures::CHANGE);
+    entry.effect.write = Write::Close { number: 1 };
+    let mut d = restored(
+        C,
+        Box::new([
+            Stored::Change(Box::new(change)),
+            Stored::Release(row),
+            Stored::Entry { entry: entry.clone(), held: true },
+        ]),
+    );
+    begin(&mut d);
+    let outcome = skein_forge_client::Outcome::Failed(Error::Forbidden);
+    let mut out = Queue::uncapped();
+    domain::scripted_outcome(&mut d, &env(), ENTRY, fixtures::CHANGE, outcome, &mut out);
+    // The pull is read again; it is still open, so the refusal stands and holds the cleanup.
+    let mut failed = None;
+    for batch in [collected(out), finish_reads(&mut d, Some(fixtures::HEAD))] {
+        for request in batch {
+            if let Request::ReleaseFailed { task: fixtures::CHANGE, entry: kept, words } = request {
+                failed = Some((kept, words));
+            }
+        }
+    }
+    let (kept, words) = failed.expect("a refused close holds with a write's account");
+    assert_eq!(kept, Some(ENTRY));
+    assert_eq!(Some(words.clone()), effect_words::account(&entry, Some(&adopted()), outcome));
+    for name in [b"close".as_slice(), b"permission", b"1"] {
+        assert!(skein_lib::bytes::find(&words, name).is_some(), "missing {name:?}: {words:?}");
+    }
+    assert!(d.releases.get(&fixtures::CHANGE).unwrap().failed, "the refused close holds cleanup");
+}
+
+#[test]
 fn release_effect_settlement_waits_for_fresh_reads() {
     let row = ReleaseRow { effects_settled: false, releasing: false, ..release_row(GOAL) };
     let mut d = restored(C, Box::new([Stored::Release(row)]));

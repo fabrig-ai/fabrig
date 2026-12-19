@@ -8,12 +8,6 @@ use temper_engine_forge_world::{
     landings::{self, CHANGE, LANDING},
 };
 
-#[test]
-fn a_starved_gate_is_the_runners() {
-    const SEED: u64 = 31;
-    check_starved_gate(&mut super::reported_gate(SEED, &[], false));
-}
-
 pub(crate) fn check_starved_gate(world: &mut World) {
     // The fake reports no failing ids. Its Lines format has no unobserved-tests field.
     world.take_calls();
