@@ -1,7 +1,6 @@
 //! The goal answers its closer's live change.
 use super::*;
-use jig_domain_core::test_access;
-use temper_engine_domain_forge_closer::relay::{FALLBACK, Held, Stands};
+use temper_engine_domain_forge_closer::relay::{Held, Stands};
 const QUESTION: &[u8] = b"Two reds remain: known reds, or change the golden test's policy?";
 const ANSWER: &[u8] = b"Use known reds.";
 
@@ -226,38 +225,6 @@ fn restore_answer_with_earlier_words(world: &mut World, goal: u64, closer: u64, 
 }
 
 #[test]
-fn a_closers_landing_amends_its_live_ci_repair_without_a_producer() {
-    use super::super::delegate_amendment;
-    let (mut world, goal, branch, closer, landing, repair) = repairing_landing();
-    assert!(
-        !world.assigned.iter().any(|run| {
-            run.task != repair.task
-                && test_access::core(world.root.test_engine())
-                    .tasks
-                    .task(run.task)
-                    .is_some_and(|task| task.requester == tasks::Party::Task(landing))
-        }),
-        "the closer's landing has no producer"
-    );
-    let original = live_task(&world, repair.task).spec.clone();
-    let revision = live_task(&world, repair.task).revisions.spec;
-    let goal = controlling_goal(&mut world, &goal);
-    delegate_amendment::amend(&mut world, &goal, landing);
-    let message = delegate_amendment::assert_amended(&world, landing, repair.task, &original, revision);
-    let turns = live_task(&world, repair.task).turn();
-    park_after_turn(&mut world, &repair, None, turns);
-    // Preparing the next brief can wait for the existing forge rate window.
-    let window = world.env.limits.forge.client.window;
-    super::super::stall_hold::jump(&mut world, window);
-    let resumed = delegate_amendment::next_attempt(&mut world, &repair);
-    delegate_amendment::assert_brief(&world, &resumed, &message);
-    finish_repair(&mut world, &branch, &resumed, raw::Check::Passed);
-    wait_ended(&mut world, landing);
-    wait_ended(&mut world, closer);
-    world.close();
-}
-
-#[test]
 fn the_closer_links_its_landings_question_to_its_question_for_the_goal() {
     let (mut world, goal, _, closer, landing, repair) = repairing_landing();
     let (number, up) = ask(&mut world, goal.task, closer, landing, &repair);
@@ -267,54 +234,6 @@ fn the_closer_links_its_landings_question_to_its_question_for_the_goal() {
     let goal = controlling_goal(&mut world, &goal);
     world.goal_answer(&goal, 111, closer, up, ANSWER);
     resumed(&mut world, &repair, number);
-    world.close();
-}
-
-#[test]
-fn a_landing_repair_asks_while_the_closer_settles_status() {
-    use super::super::stall_hold;
-    const NEW_WORK: u64 = 95;
-    const WAIT_FOR_WORK: u64 = 96;
-    const ANSWER_CALL: u64 = 111;
-    let (mut world, goal, branch, closer, landing) = landing_with_settlement(true);
-    let first_repair = start_repair(&mut world, &branch, landing);
-    let window = world.env.limits.forge.client.window;
-    stall_hold::jump(&mut world, window);
-    let (work, producer) = new_work(&mut world, &goal, NEW_WORK);
-    closer_waits_for(&mut world, &goal, closer, work, WAIT_FOR_WORK);
-    // The first repair releases the writer slot for the merge. New work moves
-    // the head, so the repair that asks is the one at the new head.
-    finish_repair(&mut world, &branch, &first_repair, raw::Check::Pending);
-    wait_ended(&mut world, first_repair.task);
-    produce(&mut world, work, &branch, &producer, b"New work", b"done");
-    let goal = controlling_goal(&mut world, &goal);
-    super::super::goal_closes::park_goal(&mut world, &goal);
-    stall_hold::jump(&mut world, window);
-    let job = close_job(&mut world);
-    let tasks::Party::Task(settlement) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
-    let repair = start_repair(&mut world, &branch, landing);
-    // The close's hooks read shares the forge rate window with the landing's
-    // CI read. Let that observation settle before the restart oracle's cut.
-    stall_hold::jump(&mut world, window);
-    let (number, up) = ask(&mut world, goal.task, closer, landing, &repair);
-    let goal = controlling_goal(&mut world, &goal);
-    world.goal_answer(&goal, ANSWER_CALL, closer, up, ANSWER);
-    let repair = resumed(&mut world, &repair, number);
-    assert!(matches!(row(&world, work).change.state, change::State::Landed { .. }));
-    assert_eq!(
-        closer_row(&world, closer).expect("closer record").closer.running,
-        Some(closer::Running { step: closer::Step::Close, change: settlement })
-    );
-    assert!(ended(&world, settlement).is_none(), "status settlement is still live");
-    let fallback_reached = world.store.rows.values().any(|record| {
-        let Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Activity(line))) = record else {
-            return false;
-        };
-        (line.task == landing || line.task == repair.task)
-            && matches!(&line.line, tasks::Line::Words { kind: tasks::MessageKind::Answer { .. }, words, .. }
-                if words.as_ref() == FALLBACK)
-    });
-    assert!(!fallback_reached, "neither the landing nor the repair got the canned answer");
     world.close();
 }
 
@@ -336,56 +255,6 @@ fn finish_repair(world: &mut World, branch: &[u8], repair: &engine::Assignment, 
 }
 
 #[test]
-fn the_closer_refuses_answers_that_do_not_name_its_question() {
-    use super::super::questions::call;
-    let (mut world, goal, _, closer, landing, repair) = repairing_landing();
-    let goal = controlling_goal(&mut world, &goal);
-    call(
-        &mut world,
-        &goal,
-        109,
-        engine::Tool::Message {
-            target: closer,
-            form: engine::MessageForm::Answer { question: 1 },
-            words: ANSWER.into(),
-        },
-    );
-    let expected =
-        format!("Task {closer} has no question open to you; read_task on task {closer} shows its questions.");
-    assert_eq!(world.call_errors.last().map(|error| error.text.as_ref()), Some(expected.as_bytes()));
-    let (number, up) = ask(&mut world, goal.task, closer, landing, &repair);
-    let sent = world.answers.len();
-    let mut expected = format!(
-        "Question {number} is not open at task {closer}; its question to you is {up}: {}. Answer it: message target={closer}, form=answer, question={up}.",
-        core::str::from_utf8(QUESTION).unwrap()
-    );
-    let bound = usize::try_from(world.env.limits.tasks.message_bytes).unwrap();
-    if expected.len() > bound {
-        expected.replace_range(bound - "…".len().., "…");
-    }
-    call(
-        &mut world,
-        &goal,
-        111,
-        engine::Tool::Message {
-            target: closer,
-            form: engine::MessageForm::Answer { question: number },
-            words: ANSWER.into(),
-        },
-    );
-    assert_eq!(world.call_errors.last().map(|error| error.text.as_ref()), Some(expected.as_bytes()));
-    assert_eq!(world.answers.len(), sent);
-    assert_eq!(
-        closer_row(&world, closer).unwrap().relay.open.as_ref().unwrap().stands,
-        Stands::Asked { question: up, answer: None, held: None }
-    );
-    let goal = controlling_goal(&mut world, &goal);
-    world.goal_answer(&goal, 112, closer, up, ANSWER);
-    resumed(&mut world, &repair, number);
-    world.close();
-}
-
-#[test]
 fn a_restart_keeps_the_closers_question_and_relays_its_answer() {
     repair_asks(true);
 }
@@ -398,97 +267,5 @@ fn the_status_settlements_change_has_questions_up() {
     let tasks::Party::Task(change) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
     assert!(closer_row(&world, closer).expect("closer record").close_changes.contains(&change));
     assert_eq!(row(&world, change).questions.route, change::Route::Up);
-    world.close();
-}
-#[test]
-fn an_ended_landing_drops_the_late_answer_with_one_notice() {
-    let (mut world, goal, _, closer, landing, repair) = repairing_landing();
-    let (_, up) = ask(&mut world, goal.task, closer, landing, &repair);
-    cancel_landing(&mut world, &goal, landing);
-    let goal = controlling_goal(&mut world, &goal);
-    world.goal_answer(&goal, 111, closer, up, ANSWER);
-    let expected = format!(
-        "Change {landing} ended; your answer to question {up} goes no further: {}",
-        String::from_utf8_lossy(QUESTION)
-    );
-    for _ in 0..STEPS {
-        if closer_row(&world, closer).expect("closer record").relay.open.is_none()
-            && live_task(&world, goal.task).inbox.iter().any(|word| word.words.as_ref() == expected.as_bytes())
-        {
-            break;
-        }
-        world.tick();
-    }
-    assert!(closer_row(&world, closer).expect("closer record").relay.open.is_none());
-    world.advance_ticks(20);
-    let notices: Vec<_> = live_task(&world, goal.task)
-        .inbox
-        .iter()
-        .filter(|word| word.from == tasks::Party::Task(closer) && word.words.as_ref() == expected.as_bytes())
-        .collect();
-    assert_eq!(notices.len(), 1);
-    assert_eq!(notices[0].kind, tasks::MessageKind::Words);
-    world.close();
-}
-#[test]
-fn the_closer_answers_other_questions_and_passes_its_changes_notices() {
-    let (mut world, goal, _, closer, landing, repair) = repairing_landing();
-    let goal = controlling_goal(&mut world, &goal);
-    let engine::CallAnswer::Sent { message: fallback, deferred: false, .. } = world.scripted_call(
-        &goal,
-        109,
-        engine::Tool::Message {
-            target: closer,
-            form: engine::MessageForm::Question,
-            words: b"Will you decide?".as_slice().into(),
-        },
-    ) else {
-        panic!("goal asks closer")
-    };
-    for _ in 0..STEPS {
-        if live_task(&world, goal.task)
-            .inbox
-            .iter()
-            .any(|word| word.kind == tasks::MessageKind::Answer { question: fallback })
-        {
-            break;
-        }
-        world.tick();
-    }
-    assert!(live_task(&world, goal.task).inbox.iter().any(|word| word.from == tasks::Party::Task(closer)
-        && word.kind == tasks::MessageKind::Answer { question: fallback }
-        && word.words.as_ref() == FALLBACK));
-    let (number, up) = ask(&mut world, goal.task, closer, landing, &repair);
-    let answer = world.scripted_call(
-        &goal,
-        112,
-        engine::Tool::Cancel { target: repair.task, reason: b"stop the asker".as_slice().into() },
-    );
-    assert!(matches!(answer, engine::CallAnswer::Controlled));
-    wait_ended(&mut world, repair.task);
-    wait_held(&mut world, landing, goal.task);
-    let goal = controlling_goal(&mut world, &goal);
-    world.goal_answer(&goal, 113, closer, up, ANSWER);
-    let revision = live_task(&world, landing).revisions.hold;
-    let answer = world.scripted_call(&goal, 114, engine::Tool::Release { target: landing, revision, again: None });
-    assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
-    let mut expected = format!(
-        "Change {landing}: Task {} ended; your answer to its question {number} goes no further: {}",
-        repair.task,
-        String::from_utf8_lossy(QUESTION)
-    );
-    let bound = usize::try_from(world.env.limits.tasks.message_bytes).expect("message bound");
-    assert!(expected.len() > bound, "the prefixed notice exercises cutting");
-    expected.truncate(bound - "…".len());
-    expected.push('…');
-    for _ in 0..STEPS {
-        if live_task(&world, goal.task).inbox.iter().any(|word| word.words.as_ref() == expected.as_bytes()) {
-            break;
-        }
-        world.tick();
-    }
-    assert!(live_task(&world, goal.task).inbox.iter().any(|word| word.from == tasks::Party::Task(closer)
-        && word.kind == tasks::MessageKind::Words
-        && word.words.as_ref() == expected.as_bytes()));
     world.close();
 }

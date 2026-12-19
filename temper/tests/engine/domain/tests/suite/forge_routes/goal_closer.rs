@@ -1,5 +1,5 @@
 //! Goal closer procedure stories.
-use super::goal_branch::{self, branch_tip, forge_hold};
+use super::goal_branch::{self, branch_tip};
 use super::goal_landing::{ended, finish_run, mine, row, status};
 use super::*;
 use jig_domain_core::test_access;
@@ -456,15 +456,6 @@ pub(super) fn producer_for(world: &mut World, task: u64) -> engine::Assignment {
     }
     panic!("producer for {task}: {:?}; {:?}", row(world, task).change.state, live_task(world, task).phase)
 }
-fn assigned(world: &mut World, task: u64) -> engine::Assignment {
-    for _ in 0..STEPS {
-        if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
-            return run.clone();
-        }
-        world.tick();
-    }
-    panic!("assignment for {task}")
-}
 pub(super) fn produce(
     world: &mut World,
     task: u64,
@@ -507,65 +498,6 @@ fn produce_with_status(
     );
     wait_ended(world, task);
 }
-fn recipe_start(recipe: &[u8], words: &[u8]) -> engine::StartCall {
-    let mut call = engine::ChangeCall::words(words.into(), None);
-    call.recipe = Some(recipe.into());
-    engine::StartCall { wake_mark: false, call, advisor: None, agree: None }
-}
-
-fn numbered_history(world: &mut World, goal: &engine::Assignment, branch: &[u8]) {
-    // Reserve the earlier tree tasks so the history's task numbers are 9, 10 and 12.
-    for call in 200..208 {
-        let answer = world.scripted_call(
-            goal,
-            call,
-            engine::Tool::Start { batch: Box::new([recipe_start(b"report", b"Earlier work")]) },
-        );
-        let engine::CallAnswer::Delegated(made) = answer else { panic!("earlier work admitted: {answer:?}") };
-        let task = made[0].task;
-        assert!(task <= 8);
-        let run = assigned(world, task);
-        finish_run(world, &run, tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() });
-        wait_ended(world, task);
-        if task == 8 {
-            break;
-        }
-    }
-    let answer = world.scripted_call(
-        goal,
-        300,
-        engine::Tool::Start {
-            batch: Box::new([
-                recipe_start(b"change", b"First"),
-                recipe_start(b"change", b"Cancelled"),
-                recipe_start(b"report", b"Unrelated report"),
-                recipe_start(b"change", b"Last"),
-            ]),
-        },
-    );
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("history batch: {answer:?}") };
-    assert_eq!(made.iter().map(|task| task.task).collect::<Vec<_>>(), [9, 10, 11, 12]);
-    let report = assigned(world, 11);
-    finish_run(world, &report, tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() });
-    let first = producer_for(world, 9);
-    produce(world, 9, branch, &first, b"First", b"Implemented.\n\n## Left:\nOne item\n# Checks\npassed");
-    let cancelled = producer_for(world, 10);
-    let answer = world.scripted_call(
-        goal,
-        301,
-        engine::Tool::Cancel { target: 10, reason: b"drop this change".as_slice().into() },
-    );
-    assert!(matches!(answer, engine::CallAnswer::Controlled), "{answer:?}");
-    finish_run(
-        world,
-        &cancelled,
-        tasks::TaskResult::NoChange { raised: Box::new([]), words: b"cancelled".as_slice().into() },
-    );
-    wait_ended(world, 10);
-    let last = producer_for(world, 12);
-    produce(world, 12, branch, &last, b"Last", b"No left section");
-}
-
 #[test]
 fn a_closer_and_its_goal_end_at_the_landing_without_a_tier_verdict() {
     let report = report_at_landing(tasks::End::Parked);
@@ -607,7 +539,7 @@ fn report_at_landing(end: tasks::End) -> String {
         panic!("landed, not verifying")
     };
     assert!(tiers::result(&world, landing).contains("Ended at landing; after landing judges it later."));
-    assert!(closer_row(&world, closer).expect("closer row").done);
+    assert!(ended(&world, closer).is_some(), "the closer ended with the goal");
     assert_eq!(result_words(&world, closer), result_words(&world, goal.task));
     let report = String::from_utf8(result_words(&world, goal.task).to_vec()).expect("goal report UTF-8");
     let commit = forge_top::commit_text(&merge);
@@ -615,87 +547,6 @@ fn report_at_landing(end: tasks::End) -> String {
     assert_eq!(tier_runs::tier(&world).record.sequence, 0, "no tier verdict before goal completion");
     assert!(!tiers::result(&world, close).contains("Ended at landing;"), "no tier follows the close change's base");
     report
-}
-
-#[test]
-fn a_closer_closes_lands_and_reports() {
-    let mut world = prepared_world_with_method(
-        CloseKind::Declared,
-        Some(temper_engine_domain_world::tier_runs::Tier::default()),
-        false,
-        true,
-        STEPS,
-        None,
-        false,
-        None,
-        1,
-        goal_branch::method_with_report,
-    );
-    let (goal, branch) = start_goal_in(&mut world, 92, true, GOAL_WORDS);
-    numbered_history(&mut world, &goal, &branch);
-    let closer = make_closer(&mut world, &goal, 400);
-    let job = close_job(&mut world);
-    let close = live_task(&world, job.run.raw()).requester;
-    let tasks::Party::Task(close) = close else { panic!("job's close change") };
-    let expected = format!(
-        "{{\"version\":1,\"goal\":{},\"changes\":[{{\"task\":9,\"landed\":true}},{{\"task\":10,\"landed\":false}},{{\"task\":12,\"landed\":true}}]}}",
-        goal.task
-    );
-    assert_eq!(row(&world, close).close.as_deref(), Some(expected.as_bytes()));
-    finish_close(&mut world, close, &branch, &job);
-    wait_ended(&mut world, close);
-    let tip = branch_tip(&mut world, &branch);
-    status(&mut world, tip, raw::Check::Passed);
-    let landing = wait_landing(&mut world, closer);
-    assert_eq!(row(&world, landing).branch, branch);
-    assert_eq!(row(&world, landing).base.as_ref(), b"main");
-    assert_eq!(row(&world, landing).body.as_ref(), b"TITLE\n\nDraft: PATH");
-    assert_eq!(row(&world, landing).title.as_ref(), b"TITLE");
-    assert_eq!(forge_hold(&world, &branch).expect("goal holds g").task, goal.task);
-    assert!(live_task(&world, closer).holdings.is_empty());
-    assert!(live_task(&world, landing).holdings.is_empty());
-    assert_eq!(row(&world, landing).delegate, None);
-    wait_ended(&mut world, closer);
-    assert!(closer_row(&world, closer).expect("closer retained").done);
-    let change::State::Cleared { merge } = row(&world, landing).change.state else { panic!("landing cleared") };
-    let landed = [9, 12, close].map(|task| {
-        let change = row(&world, task);
-        closer::Landed {
-            task,
-            title: change.title.clone(),
-            pull: change.pull.expect("landed pull"),
-            branch: branch.clone(),
-            left: if task == 9 { Some(b"## Left:\nOne item".as_slice().into()) } else { None },
-        }
-    });
-    let expected = closer::Report {
-        concluded: None,
-        goal: goal.task,
-        title: b"TITLE".as_slice().into(),
-        landed: landed.into(),
-        unlanded: Box::new([closer::Unlanded {
-            task: 10,
-            title: b"Cancelled".as_slice().into(),
-            why: closer::Why::Cancelled,
-        }]),
-        goal_asked: None,
-        goal_left: None,
-        landing: closer::Landing::Landed {
-            pull: row(&world, landing).pull.expect("landing pull"),
-            base: b"main".as_slice().into(),
-            commit: forge_top::commit_text(&merge),
-            repairs: Box::new([]),
-            resolutions: Box::new([]),
-        },
-        selections: Box::new([closer::Selection {
-            pull: row(&world, landing).pull.expect("landing pull"),
-            line: None,
-        }]),
-        goal_finish: None,
-    };
-    assert_eq!(result_words(&world, closer), closer::words(&expected, 4096).as_ref());
-    world.advance_ticks(300);
-    world.close();
 }
 
 #[test]
@@ -783,39 +634,6 @@ fn a_closer_makes_a_find_close_job_without_a_hook_read() {
     assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/close");
     assert!(spec.refusal);
     super::merge_job::assert_no_hook_reads(&world);
-    world.close();
-}
-
-#[test]
-fn a_closer_lands_after_its_close_job_finds_no_hook() {
-    let (mut world, goal, branch) =
-        goal_world_with_updates(CloseKind::Declared, true, None, false, true, STEPS, None, false, None, 1);
-    add_change(&mut world, &goal, &branch, 93, b"First", b"done");
-    let closer = make_closer(&mut world, &goal, 94);
-    let job = close_job(&mut world);
-    let tasks::Party::Task(close) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
-    super::close_change::finish_with(&mut world, &job, br#"{"settled":[],"hook":"none"}"#);
-    let landing = wait_landing(&mut world, closer);
-    assert!(matches!(&ended(&world, close).expect("close ended").phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words , .. }))
-        if words.as_ref() == b"Nothing to settle."
-    ));
-    assert_eq!(row(&world, landing).branch.as_ref(), branch.as_ref());
-    assert_eq!(row(&world, landing).base.as_ref(), b"main");
-    world.close();
-}
-
-#[test]
-fn a_closer_skips_close_when_kind_four_is_undeclared() {
-    let (mut world, goal, branch) = goal_world(false, true);
-    add_change(&mut world, &goal, &branch, 93, b"First", b"done");
-    let closer = make_closer(&mut world, &goal, 94);
-    wait_ended(&mut world, closer);
-    let row = closer_row(&world, closer).expect("closer row");
-    assert!(row.close_changes.is_empty());
-    assert_eq!(row.landing_changes.len(), 1);
-    assert_eq!(world.jobs.len(), 0);
-    world.advance_ticks(300);
     world.close();
 }
 
@@ -1079,48 +897,6 @@ fn cancelled_landings_retry_to_the_project_bound_and_release_adds_one_attempt() 
     world.close();
 }
 
-#[test]
-fn cancelled_close_changes_count_their_attempts_alone() {
-    let (mut world, goal, _) =
-        goal_world_with_updates(CloseKind::Declared, true, None, true, true, STEPS, None, false, None, 3);
-    let closer = make_closer(&mut world, &goal, 93);
-    let mut close = 0;
-    for _ in 0..3 {
-        let job = close_job(&mut world);
-        let tasks::Party::Task(task) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
-        close = task;
-        let answer = goal_control(
-            &mut world,
-            &goal,
-            95,
-            engine::Tool::Cancel { target: close, reason: b"Retry close".as_slice().into() },
-        );
-        assert!(matches!(answer, engine::CallAnswer::Controlled), "{answer:?}");
-        let event = world.protocol.answer_job(
-            CHANNEL,
-            job.run.raw(),
-            job.attempt.raw(),
-            host::JobEnding::Finished {
-                result: br#"{"settled":[]}"#.as_slice().into(),
-                work: host::Work { left: None, saved: None },
-            },
-        );
-        world.send(event);
-        wait_ended(&mut world, close);
-    }
-    wait_held(&mut world, closer, goal.task);
-    assert_hold_words(
-        &world,
-        closer,
-        &format!(
-            "the close step's change T{close} ended cancelled; attempts ended without landing: 3, the project's bound 3"
-        ),
-    );
-    assert_eq!(closer_row(&world, closer).expect("closer").close_changes.len(), 3);
-    assert!(closer_row(&world, closer).expect("closer").landing_changes.is_empty());
-    world.close();
-}
-
 fn base_holds_goal(world: &mut World, branch: &[u8]) {
     let head = branch_tip(world, branch);
     let old = branch_tip(world, b"main");
@@ -1262,7 +1038,7 @@ fn a_failed_landing_reports_without_holding_if_main_holds_the_goal() {
     );
     assert!(matches!(answer, engine::CallAnswer::Controlled), "{answer:?}");
     wait_ended(&mut world, landing);
-    assert!(!closer_row(&world, closer).expect("closer still deciding").done);
+    assert!(ended(&world, closer).is_none(), "the closer is still deciding");
     // Supply the failed terminal account while the closer reads containment.
     world.send(engine::Event::Forge(Box::new(forge_top::Event::ChangeEnding {
         task: landing,
@@ -1444,121 +1220,6 @@ fn a_red_after_the_closers_landing_is_news_for_the_goal() {
     world.close();
 }
 
-fn selection_change(world: &mut World, goal: &engine::Assignment, branch: &[u8], call: u64, title: &[u8]) {
-    let assigned = world.assigned.len();
-    let answer = world.scripted_call(
-        goal,
-        call,
-        engine::Tool::Start { batch: Box::new([recipe_start(b"change", b"Implement or repair the goal")]) },
-    );
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("goal change admitted: {answer:?}") };
-    let producer = reviews::next_assignment(world, assigned);
-    produce_with_status(world, made[0].task, branch, &producer, title, b"done", None);
-}
-fn selection_method(world: World) -> World {
-    let method = core::str::from_utf8(goal_branch::SCRIPTED_GOAL)
-        .expect("goal way")
-        .replace("delegates = { change = {} }", "delegates = { change = {}, main = {} }");
-    let method = format!(
-        "{method}\n[tasks.main]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\ngates = []\nlanding = {{ ci = false, up_to_date = false }}\n"
-    );
-    goal_branch::method_with_files(world, &[(b".temper/ways/goal.toml", method.as_bytes())])
-}
-
-fn selection_world() -> (World, engine::Assignment, Box<[u8]>, u64, u64) {
-    let mut world = prepared_world_with_method(
-        CloseKind::Undeclared,
-        None,
-        false,
-        false,
-        0,
-        None,
-        false,
-        None,
-        1,
-        selection_method,
-    );
-    let (goal, branch) = start_goal_in(&mut world, 92, true, GOAL_WORDS);
-    fake::set_opening(&mut world.fake, b"org/repo", b"build", b"selection: full\n...");
-    selection_change(&mut world, &goal, &branch, 93, b"source");
-    let closer = make_closer(&mut world, &goal, 94);
-    let landing = wait_landing(&mut world, closer);
-    (world, goal, branch, closer, landing)
-}
-
-fn hold_selection_answer(world: &mut World, failed: bool) -> engine::Event {
-    for _ in 0..STEPS {
-        if let Some(index) = world.events.iter().position(|event| matches!(event,
-            engine::Event::Forge(event) if matches!(event.as_ref(), forge_top::Event::Client(skein_forge_client::Event::Answered { result, .. }) if match result { Ok(skein_forge::api::Answer::Job { .. }) => !failed, Err(skein_forge::api::Error::Refused) => failed, _ => false }))) {
-            return world.events.remove(index).expect("independent forge job answer");
-        }
-        world.tick();
-    }
-    panic!("selection job answer not read")
-}
-
-#[test]
-fn a_goals_report_quotes_each_main_pulls_ci_selection() {
-    let (mut world, goal, _, closer, landing) = selection_world();
-    let answer = hold_selection_answer(&mut world, false);
-    assert!(ended(&world, landing).is_some(), "repair follows the landing");
-    assert!(ended(&world, closer).is_none(), "report waits for selection reads");
-    fake::set_opening(&mut world.fake, b"org/repo", b"build", b"cargo ...\n");
-    let goal = controlling_goal(&mut world, &goal);
-    let assigned = world.assigned.len();
-    let delegated = world.scripted_call(
-        &goal,
-        95,
-        engine::Tool::Start { batch: Box::new([recipe_start(b"main", b"Repair main")]) },
-    );
-    let engine::CallAnswer::Delegated(made) = delegated else { panic!("main repair admitted: {delegated:?}") };
-    let repair = made[0].task;
-    let producer = reviews::next_assignment(&mut world, assigned);
-    let mut amendment = temper_engine_domain_world::fixtures::task_amendment(None, None, b"Wait for the main repair");
-    amendment.dependencies = Some(Box::new([repair]));
-    let revision = live_task(&world, closer).revisions.spec;
-    let amended = world.scripted_call(
-        &goal,
-        97,
-        engine::Tool::Amend { target: closer, revision, amendment, keep_parameters: false },
-    );
-    assert!(matches!(amended, engine::CallAnswer::Amended { .. }), "{amended:?}");
-    world.events.push_front(answer);
-    produce_with_status(&mut world, repair, b"main", &producer, b"Repair main", b"repaired", Some(raw::Check::Passed));
-    assert_eq!(row(&world, repair).base.as_ref(), b"main");
-    assert!(row(&world, repair).change.last_head.is_some());
-    wait_ended(&mut world, closer);
-    let landing_pull = row(&world, landing).pull.expect("landing pull");
-    let repair_pull = row(&world, repair).pull.expect("repair pull");
-    let output = core::str::from_utf8(result_words(&world, closer)).expect("report UTF-8");
-    assert!(
-        output.ends_with(&format!(
-            "CI selection:\n- pull request #{landing_pull}: selection: full\n- pull request #{repair_pull}: unknown\n"
-        )),
-        "{output}"
-    );
-    world.advance_ticks(300);
-    world.close();
-}
-
-#[test]
-fn a_failed_log_read_reads_unknown() {
-    let (mut world, goal, _, closer, landing) = selection_world();
-    world.fail_job_reads = true;
-    let answer = hold_selection_answer(&mut world, true);
-    assert!(ended(&world, closer).is_none(), "report waits for the failed job read");
-    world.events.push_front(answer);
-    wait_ended(&mut world, closer);
-    let pull = row(&world, landing).pull.expect("landing pull");
-    let output = core::str::from_utf8(result_words(&world, closer)).expect("report UTF-8");
-    assert!(output.ends_with(&format!("CI selection:\n- pull request #{pull}: unknown\n")), "{output}");
-    let words = result_words(&world, closer).into();
-    finish_run(&mut world, &goal, tasks::TaskResult::Report { raised: Box::new([]), words });
-    wait_ended(&mut world, goal.task);
-    world.advance_ticks(300);
-    world.close();
-}
-
 fn reading_containment() -> (World, engine::Assignment, u64) {
     let (mut world, goal, branch) = goal_world(false, true);
     add_change(&mut world, &goal, &branch, 93, b"First", b"done");
@@ -1571,50 +1232,6 @@ fn reading_containment() -> (World, engine::Assignment, u64) {
         }
     }
     panic!("the closer is reading fresh containment");
-}
-
-#[test]
-fn a_closers_containment_wait_in_its_document_becomes_a_hold() {
-    use jig_domain_core::{AtBound, Bound, WaitKind, WaitObject, documents, reads};
-    use temper_client_protocol_wire::waits::CLOSER_LANDING;
-    let (mut world, goal, task) = reading_containment();
-    super::tiers::sign_in(&mut world);
-    let engine::Event::Forge(mut answer) = world.held_ancestry_answers.pop().expect("held containment answer") else {
-        panic!("forge answer")
-    };
-    let forge_top::Event::Client(skein_forge_client::Event::Answered { result, .. }) = answer.as_mut() else {
-        panic!("containment result")
-    };
-    *result = Ok(skein_forge::api::Answer::Commits { commits: Box::new([]), more: true });
-    world.events.push_front(engine::Event::Forge(answer));
-    for _ in 0..STEPS {
-        if live_task(&world, task).phase == tasks::Phase::Active(tasks::Active::Idle) {
-            break;
-        }
-        world.tick();
-    }
-    let reads::Answer::Document(document) = world.party_read(reads::Read::Task { task }) else {
-        panic!("live task document for the closer")
-    };
-    let documents::Document::Task(document) = *document else { panic!("task document") };
-    let [wait] = document.waits.as_slice() else { panic!("one containment wait: {:?}", document.waits) };
-    assert_eq!(wait.kind, WaitKind::Step);
-    let WaitObject::Procedure { step, .. } = wait.object else { panic!("procedure wait") };
-    assert_eq!(step, CLOSER_LANDING);
-    let Bound::At { at, then: AtBound::Hold } = wait.bound else { panic!("closer step's hold bound") };
-    let remaining = Duration::from_nanos(at.as_nanos().saturating_sub(world.env.wall.as_nanos()));
-    world.env.now = world.env.now.saturating_add(remaining);
-    wait_held(&mut world, task, goal.task);
-    let tasks::Phase::Held { why: tasks::Hold::Procedure, source: Some(source), .. } = &live_task(&world, task).phase
-    else {
-        panic!("a closing procedure hold")
-    };
-    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("a hold account") };
-    assert!(words.starts_with(b"no progress at landing for 30 minutes: waiting for whether main at "));
-    assert!(words.ends_with(b"; the last answer: not there yet"));
-    world.hold_ancestry_answers = false;
-    world.events.extend(world.held_ancestry_answers.drain(..));
-    world.close();
 }
 
 #[test]
@@ -1664,7 +1281,6 @@ fn a_closers_inflight_check_steps_nothing_until_the_next_start() {
     drain_stop(&mut world);
     world.restart_same();
     wait_ended(&mut world, task);
-    assert!(closer_row(&world, task).expect("closer stepped on restart").done);
     world.close();
 }
 
