@@ -153,16 +153,20 @@ fn stopping_one_delegate_leaves_its_sibling_free_to_run_and_to_end_with_its_repo
     let Stored::Ended(ended) = &h.stored[&Key::Ended(OTHER_CHILD)] else { panic!("the sibling ended") };
     assert_eq!(ended.phase, Phase::Ended(crate::Ending::Done(result)));
     assert_eq!((ended.placed, ended.hold), (None, 0));
-    let lines: Vec<_> = h
-        .stored
-        .values()
-        .filter_map(|row| match row {
-            Stored::Activity(line) if line.task == OTHER_CHILD => Some(&line.line),
-            _ => None,
-        })
-        .collect();
-    assert!(!lines.iter().any(|line| matches!(line, crate::Line::Decided { .. })), "no decision was asked of it");
-    assert_eq!(lines.iter().filter(|line| matches!(line, crate::Line::RunBegan { .. })).count(), 1);
+    let mut runs = 0;
+    for row in h.stored.values() {
+        if let Stored::Activity(line) = row
+            && line.task == OTHER_CHILD
+        {
+            if let crate::Line::Decided { .. } = line.line {
+                panic!("no decision was asked of it");
+            }
+            if let crate::Line::RunBegan { .. } = line.line {
+                runs += 1;
+            }
+        }
+    }
+    assert_eq!(runs, 1);
     assert_eq!(h.domain.task(CHILD).unwrap().phase, STOPPED, "the stopped one stays stopped");
 }
 

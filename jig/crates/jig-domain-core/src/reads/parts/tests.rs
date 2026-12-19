@@ -43,8 +43,7 @@ fn fixture_reading(
     priorities: &[Option<u32>],
     records: bool,
 ) -> (Engine, Env<crate::Limits>) {
-    let (mut engine, env) =
-        with_parent_reading(executor, jig_domain_contract::settings::Budgets::On, limits(), records);
+    let (mut engine, env) = with_parent(executor, jig_domain_contract::settings::Budgets::On, limits(), records);
     let mut delegates = List::with_capacity(env.limits.tasks.delegates);
     for (at, &tracked) in priorities.iter().enumerate() {
         let number = delegate_number(at);
@@ -65,16 +64,8 @@ fn fixture_reading(
     (engine, env)
 }
 
+/// The parent, its part kind reading its connector's records or not.
 fn with_parent(
-    executor: tasks::Executor,
-    budgets: jig_domain_contract::settings::Budgets,
-    limits: crate::Limits,
-) -> (Engine, Env<crate::Limits>) {
-    with_parent_reading(executor, budgets, limits, false)
-}
-
-/// The same parent, its part kind reading its connector's records or not.
-fn with_parent_reading(
     executor: tasks::Executor,
     budgets: jig_domain_contract::settings::Budgets,
     mut limits: crate::Limits,
@@ -400,7 +391,11 @@ fn a_record_kept_for_a_watched_task_asks_for_its_part_again() {
     // Nothing is asked again while nothing is marked.
     let mut quiet = Queue::uncapped();
     engine::finish(&mut engine, &env, &mut quiet);
-    assert!(!quiet.iter().any(|request| matches!(request, Request::Ask(_, Ask::Parts(_)))));
+    for request in quiet.iter() {
+        if let Request::Ask(_, Ask::Parts(_)) = request {
+            panic!("an unmarked task does not refresh its part");
+        }
+    }
     let marked = jig_domain_contract::Up::Parts(parts::Up::Marked { tasks: List::from_boxed(Box::new([PARENT])) });
     engine::step(&mut engine, &env, Event::Connector(connector, marked), &mut Queue::uncapped());
     let mut refresh = Queue::uncapped();

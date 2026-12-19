@@ -38,7 +38,8 @@ fn park(core: &mut crate::Core, env: &Env<crate::Limits>) {
 }
 
 fn held_by_deadline(core: &crate::Core) -> bool {
-    matches!(phase(core), tasks::Phase::Held { why: tasks::Hold::Deadline, .. })
+    let tasks::Phase::Held { why, .. } = phase(core) else { return false };
+    why == tasks::Hold::Deadline
 }
 
 #[test]
@@ -66,7 +67,10 @@ fn a_parked_task_is_held_when_the_wall_reaches_its_deadline_and_not_before() {
 
 fn delegate(core: &crate::Core, deadline: tasks::Deadline, ends: Option<u64>) -> crate::Delegate {
     let mut member = new_row(core, 2, tasks::Funder::Task(TASK), None);
-    member.authority.budget.deadline = ends.map(wall);
+    member.authority.budget.deadline = match ends {
+        Some(end) => Some(wall(end)),
+        None => None,
+    };
     crate::Delegate {
         wake_mark: false,
         recipe: None,

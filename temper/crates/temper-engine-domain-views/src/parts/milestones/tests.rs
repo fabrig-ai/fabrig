@@ -472,8 +472,9 @@ fn the_part_names_when_its_milestone_was_concluded_and_each_goals_report_headlin
             Some(Notes { report: Some((b"Goal landed".as_slice().into(), NOW)), document: None });
         let part = part(&mut memory, &forge, &row, &facts);
         assert_eq!(part.whole, whole);
-        let headlines: Vec<_> = part.goals.iter().map(|goal| goal.headline.as_deref()).collect();
-        assert_eq!(headlines, [None, Some(b"Goal landed".as_slice())]);
+        let [first, second] = &part.goals[..] else { panic!("two goals") };
+        assert_eq!(first.headline, None);
+        assert_eq!(second.headline.as_deref(), Some(b"Goal landed".as_slice()));
     }
 }
 

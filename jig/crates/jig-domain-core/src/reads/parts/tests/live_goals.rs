@@ -26,7 +26,7 @@ fn nested() -> (Engine, Env<Limits>) {
     // The change can be made while the closer is holding the goal's unused funding.
     let mut limits = limits();
     limits.tasks.depth = DEPTH;
-    let (mut engine, env) = with_parent(GATHERING, Budgets::Off, limits);
+    let (mut engine, env) = with_parent(GATHERING, Budgets::Off, limits, false);
     engine.core.tasks.set_kept_starts(Box::new([CLOSER_START]));
     let mut goal = new_row(&engine.core, GOAL, tasks::Funder::Task(PARENT), Some(TRACKED));
     goal.flags.ended_by =

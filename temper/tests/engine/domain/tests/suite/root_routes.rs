@@ -17,7 +17,6 @@ mod stopped_worker;
 
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
-use jig_domain_brief as brief;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_core::test_access;
 use jig_domain_host as host;
@@ -1819,14 +1818,6 @@ fn an_agent_changes_a_live_delegates_controls_and_replays_the_answer() {
 
 fn park_task(driver: &mut Driver, assignment: &engine::Assignment) {
     driver.answer(Token::new(7), assignment.task, assignment.attempt, 0, tasks::End::Parked, engine::Parts::none());
-    for _ in 0..30 {
-        driver.advance(true);
-    }
-}
-
-fn finish_task(driver: &mut Driver, assignment: &engine::Assignment, result: tasks::TaskResult) {
-    let end = tasks::End::Finished { result, cancel_delegates: false };
-    driver.answer(Token::new(7), assignment.task, assignment.attempt, 0, end, engine::Parts::none());
     for _ in 0..30 {
         driver.advance(true);
     }

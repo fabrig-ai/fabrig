@@ -2287,15 +2287,18 @@ fn a_saved_milestone_row_marks_its_task_parts_once() {
     out.push(forge::Request::Save { read_afresh: None, release: None, record: forge::Stored::Milestone(row) });
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     super::outputs(&mut domain, &env, &mut decision, &mut out);
-    let mut marked = Vec::new();
+    let mut marked = 0;
     while let Some(work) = domain.work.pop() {
         if let Work::Connector(Connector(connector), Up::Parts(jig_domain_contract::parts::Up::Marked { tasks })) = work
         {
             assert_eq!(connector, domain.config.forge_connector);
-            marked.extend(tasks.as_slice().iter().copied());
+            for task in tasks.as_slice() {
+                assert_eq!(*task, 812, "a saved row marks only its milestone's parts");
+                marked += 1;
+            }
         }
     }
-    assert_eq!(marked, [812], "the saved row marks its milestone's parts, and no other task's");
+    assert_eq!(marked, 1, "the milestone is marked once");
 }
 
 #[test]

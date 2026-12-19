@@ -13,7 +13,8 @@ fn a_note_a_run_wrote_is_in_the_next_runs_brief() {
     d.next(Who::Task(chat), Act::Call(vec![write_note(chat, "a seeded hint", "the full text")]));
     d.tell(chat, "Write it down");
     d.run_until_quiet();
-    let [note] = d.notes(d.owner(), Whose::Goal(chat)).try_into().expect("one note was written");
+    let owner = d.owner();
+    let [note] = d.notes(owner, Whose::Goal(chat)).try_into().expect("one note was written");
     d.next(Who::Task(chat), Act::Call(vec![recall_note(note.name)]));
     d.tell(chat, "Go on");
     d.run_until_quiet();

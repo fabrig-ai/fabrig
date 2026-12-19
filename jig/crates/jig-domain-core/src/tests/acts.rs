@@ -1935,7 +1935,7 @@ fn point_ask(key: u8, ask: jig_domain_people::PartyIntent) -> CoreEvent {
     }
 }
 
-fn assert_point_reply(out: &mut Queue<crate::engine::Request>, expected: people::Reply) {
+fn assert_point_reply(out: &mut Queue<Request>, expected: people::Reply) {
     use crate::engine::{Peer, Request, party};
     let mut replies = List::with_capacity(1);
     while let Some(output) = out.pop() {

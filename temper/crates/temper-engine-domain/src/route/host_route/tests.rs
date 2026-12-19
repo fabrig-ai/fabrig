@@ -140,7 +140,8 @@ fn an_amendment_names_the_fields_it_sets_and_the_tracking_it_carries() {
         parameters: Box::new([]),
         inputs: Box::new([]),
     };
-    let rows: [(fn(&mut tasks::Amendment, &tasks::LlmChoice, &tasks::Spec), u8); 5] = [
+    type Amend = fn(&mut tasks::Amendment, &tasks::LlmChoice, &tasks::Spec);
+    let rows: [(Amend, u8); 5] = [
         (|_, _, _| {}, 0),
         (|amendment, llm, _| amendment.llm = Some(llm.clone()), crate::Changed::LLM),
         (|amendment, _, spec| amendment.spec = Some(spec.clone()), crate::Changed::SPEC),

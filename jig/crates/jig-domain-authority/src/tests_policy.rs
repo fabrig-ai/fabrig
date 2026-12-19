@@ -525,7 +525,7 @@ fn a_creator_of_no_depth_is_denied_for_depth_alone_and_one_of_depth_one_is_not()
             assert_eq!(result.numbers, None, "a proposal reserves nothing");
         } else {
             assert!(why.is_empty(), "allow has no deficits");
-            assert_eq!(result.numbers.map(|numbers| numbers.reserved), Some(10));
+            assert_eq!(result.numbers.expect("an admitted task has numbers").reserved, 10);
         }
     }
 }
