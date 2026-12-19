@@ -44,6 +44,7 @@ mod playground_start;
 mod public;
 mod question_card;
 mod rail;
+mod reading;
 mod remembered;
 mod settings;
 mod task;

@@ -32,6 +32,7 @@ mod round_ends;
 mod settling;
 mod settling_due;
 mod taking;
+mod watch_names;
 mod written;
 
 fn step_and_judge_change(

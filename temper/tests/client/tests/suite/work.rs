@@ -402,16 +402,14 @@ fn accepted_change_names_its_task_and_only_the_accepting_party_sees_its_chat() {
     let owner = world.client_with(fixtures::PARTY, address.clone(), client_limits(), browser);
     dismiss_to_begin(&mut world, owner, FIRST);
     open_dashboard(&mut world, owner, FIRST);
-    let suffix = " · from your chat “Hand over the checked change”";
-    let hint = [title.as_slice(), suffix.as_bytes()].concat();
-    assert_accepted_root(&mut world, owner, change, chat, &title, &hint, Some(b"Hand over the checked change"));
+    assert_accepted_root(&mut world, owner, change, chat, &title, Some(b"Hand over the checked change"));
 
     let reader = ClientId(1);
     world.front().bind_dismissal_person(reader, READER, READER_SUBJECT);
     assert_eq!(world.client_with(READER, address, client_limits(), browser), reader);
     dismiss_to_begin(&mut world, reader, FIRST);
     open_dashboard(&mut world, reader, FIRST);
-    assert_accepted_root(&mut world, reader, change, chat, &title, &title, None);
+    assert_accepted_root(&mut world, reader, change, chat, &title, None);
     assert_eq!(world.front().task_read_ends.pop_front(), Some(c::ReadNone::Busy));
     assert_eq!(world.front().note_reads, 0);
 
@@ -434,7 +432,6 @@ fn assert_accepted_root(
     change: u64,
     chat: u64,
     title: &[u8],
-    hint: &[u8],
     source: Option<&[u8]>,
 ) {
     run(world, person, vec![see(Find::exactly_named(Role::Region, "In flight · 1".as_bytes()))]);
@@ -448,17 +445,9 @@ fn assert_accepted_root(
     let [piece] = flight.pieces.as_slice() else { panic!("one piece, got {flight:?}") };
     assert_eq!((piece.task, piece.title.as_ref()), (change, title));
     assert_ne!(piece.task, chat);
-    let links: Vec<_> = world
-        .tree(person)
-        .nodes()
-        .iter()
-        .filter(|node| {
-            node.role == Role::Link && node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_LINK)
-        })
-        .collect();
-    let [link] = links.as_slice() else { panic!("one Work root link, got {links:?}") };
-    assert_eq!(link.name.as_deref(), Some(temper_client_view::shared::row_title(title).as_ref()));
-    assert_eq!(link.hint.as_deref(), Some(hint));
+    // The piece takes its source chat from the part (`temper-client-domain`'s
+    // `a_roots_source_chat_comes_from_its_work_part`) and the link draws it as its hint
+    // (`temper-client-view-work`'s `a_pieces_link_names_the_chat_it_came_from_only_in_the_browser`).
 }
 
 fn changes_handle(world: &ClientWorld, person: ClientId) -> Handle {

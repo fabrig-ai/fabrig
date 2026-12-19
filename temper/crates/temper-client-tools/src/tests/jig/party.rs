@@ -82,5 +82,6 @@ fn party_reissue_explains_the_engines_refusals() {
         root.answered(call, c::Answer::Refused { refusal, at: None });
         let printed = root.answer(call).expect("engine refusal");
         assert_eq!((printed.status, printed.stderr.as_ref()), (2, message.as_bytes()));
+        assert!(printed.stdout.is_empty(), "a refused reissue emits no link");
     }
 }

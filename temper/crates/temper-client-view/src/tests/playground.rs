@@ -535,3 +535,41 @@ fn a_refused_tour_leaves_the_guide_with_a_quiet_reason() {
             .is_some()
     );
 }
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the test reads the panel's subtree and names a missing button"
+)]
+fn a_running_playground_offers_a_way_out_and_nothing_to_add_on_each_page() {
+    for address in [Address::Forges, Address::Accounts, Address::Chats { filter: ChatsFilter::All }] {
+        let root = f::playground_root(address.clone(), f::PROJECT, true);
+        assert!(root.forge().playground_running(), "the shared read says running");
+        let view = f::browser_page_view(&root);
+        let tree = view.tree();
+        let panel = subtree(tree, panel_node(tree).expect("the browser's Playground panel"));
+        for name in [HEAD, b"Exit playground".as_slice()] {
+            assert!(
+                panel.iter().any(|node| node.role == Role::Button && node.name.as_deref() == Some(name)),
+                "{address:?}: missing panel button {}",
+                String::from_utf8_lossy(name)
+            );
+        }
+        assert!(
+            f::find(tree, Role::Link, b"Exit playground").is_some(),
+            "{address:?}: the rail also provides a way out"
+        );
+        for name in
+            [b"Connect a forge".as_slice(), b"+ Connect a forge", b"Connect GitHub", b"Add key", b"Add an account"]
+        {
+            for role in [Role::Button, Role::Link] {
+                assert!(
+                    f::find(tree, role, name).is_none(),
+                    "{address:?}: playground offers {}",
+                    String::from_utf8_lossy(name)
+                );
+            }
+        }
+    }
+}

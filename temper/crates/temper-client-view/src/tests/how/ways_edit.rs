@@ -72,17 +72,27 @@ fn row(name: &[u8]) -> w::WayRow {
 
 impl World {
     fn open(written_default: Option<w::WrittenDefault>) -> Self {
-        Self::open_under(written_default, &f::domain_limits(), None)
+        Self::open_under(written_default, &f::domain_limits(), None, Self::stock_offer())
+    }
+
+    /// A world whose first panel already offers these ways, so that nothing pins a selection before them.
+    fn open_offering(offered: List<w::WayRow>) -> Self {
+        Self::open_under(Some(w::WrittenDefault { key: None }), &f::domain_limits(), None, offered)
+    }
+
+    fn stock_offer() -> List<w::WayRow> {
+        List::from_boxed(Box::new([row(CHANGE), row(MILESTONE), row(GOAL)]))
     }
 
     fn open_with_home(limits: &d::Limits) -> Self {
-        Self::open_under(Some(w::WrittenDefault { key: None }), limits, Some(super::forges(true)))
+        Self::open_under(Some(w::WrittenDefault { key: None }), limits, Some(super::forges(true)), Self::stock_offer())
     }
 
     fn open_under(
         written_default: Option<w::WrittenDefault>,
         limits: &d::Limits,
         forges: Option<List<w::ForgeRow>>,
+        offered: List<w::WayRow>,
     ) -> Self {
         let address = Address::Settings { project: f::PROJECT };
         let (mut root, ..) = f::root_at_with_values(
@@ -118,7 +128,7 @@ impl World {
             rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
             may_change: true,
             files: List::with_capacity(0),
-            offered: List::from_boxed(Box::new([row(CHANGE), row(MILESTONE), row(GOAL)])),
+            offered,
             gallery: List::with_capacity(0),
             writing: None,
             own_ways: true,
@@ -891,4 +901,170 @@ fn browser_opens_a_read_only_carousel_without_a_request() {
     let action = crate::act(&mut page, close, Act::Press).expect("bound close control");
     assert!(world.step(d::Event::Act { action }).is_empty(), "closing stays local too");
     assert!(f::find(view(&world.root, true).tree(), Role::Dialog, b"Examples").is_none());
+}
+
+/// The stops of an offered way, as the engine words them.
+fn stops(words: &[(w::Actor, w::PathStep, &str)]) -> w::BranchPath {
+    w::BranchPath {
+        gathered: None,
+        repository: None,
+        branch: b"main".as_slice().into(),
+        stops: List::from_boxed(
+            words
+                .iter()
+                .map(|(actor, step, words)| w::Stop {
+                    actor: actor.clone(),
+                    step: step.clone(),
+                    words: words.as_bytes().into(),
+                    needed: false,
+                    over: Box::default(),
+                    opens: w::Opens::Nothing,
+                    card: w::Card {
+                        name: Box::default(),
+                        who: Box::default(),
+                        line: None,
+                        facts: List::with_capacity(0),
+                    },
+                })
+                .collect(),
+        ),
+    }
+}
+
+fn offered(name: &[u8], headline: &[u8], line: &[u8], path: w::BranchPath) -> w::WayRow {
+    w::WayRow {
+        headline: headline.into(),
+        line: Some(line.into()),
+        exit: Some(w::ExitKind::Landing),
+        path: Some(path),
+        ..row(name)
+    }
+}
+
+fn is_named(nodes: &[skein_ui::Node], role: Role, name: &[u8]) -> bool {
+    nodes.iter().any(|node| node.role == role && node.name.as_deref() == Some(name))
+}
+
+/// The one rail the selected way draws: its headline, one figure without acts, one item for each stop.
+fn assert_rail(tree: &skein_ui::Tree, row: &w::WayRow) {
+    let pane = super::styled(tree, crate::look::CATALOGUE_PANE);
+    assert_eq!(pane[0].name.as_deref(), Some(row.headline.as_ref()));
+    let rails: Vec<_> =
+        tree.nodes().iter().filter(|node| node.styles.as_slice().contains(&crate::look::WAY_RAIL_FIGURE)).collect();
+    let figure = super::styled(tree, crate::look::WAY_RAIL_FIGURE);
+    assert_eq!(rails, [&figure[0]], "only the selected way draws a rail");
+    assert!(figure[0].drawing.is_some());
+    assert!(figure.iter().all(|node| node.binding.is_none()), "no project acts in the rail");
+    let list = super::named(figure, Role::List, b"The way a change goes");
+    let list = super::subtree(tree, list);
+    let path = row.path.as_ref().expect("the engine draws this way");
+    let items: Vec<_> = list.iter().enumerate().filter(|(_, node)| node.role == Role::Item).collect();
+    assert_eq!(items.len(), path.stops.as_slice().len());
+    for ((at, item), stop) in items.into_iter().zip(&path.stops) {
+        let item = list
+            .get(at..)
+            .and_then(|rest| rest.get(..usize::try_from(item.size).unwrap()))
+            .expect("the item's subtree");
+        if stop.actor == w::Actor::Bar {
+            assert_eq!(f::nodes_text(item).as_ref(), stop.words.as_ref());
+        } else {
+            let label = item
+                .iter()
+                .find(|node| node.role == Role::Disclosure)
+                .and_then(|node| node.name.as_deref())
+                .expect("a stop's disclosure");
+            let suffix = label.strip_prefix(stop.words.as_ref()).expect("the engine's words at this stop");
+            assert!(suffix.is_empty() || suffix.starts_with(b" ("), "only small words can follow a label");
+        }
+    }
+}
+
+#[test]
+fn the_selected_way_draws_one_rail_of_the_engines_stops_and_a_swap_replaces_it() {
+    use w::{
+        Actor::{Agent, Bar, Code, Person},
+        PathStep as S,
+    };
+    let with_checks = stops(&[
+        (Person, S::Ask, "you talk"),
+        (Agent, S::Produce, "it makes"),
+        (Code, S::Check, "CI"),
+        (Person, S::Approve, "you accept"),
+        (Code, S::Verify, "slow checks"),
+        (Bar, S::Branch, "main"),
+    ]);
+    let without_checks = stops(&[
+        (Person, S::Ask, "you talk"),
+        (Agent, S::Produce, "it makes"),
+        (Person, S::Approve, "you accept"),
+        (Bar, S::Branch, "main"),
+    ]);
+    let change = stops(&[(Person, S::Ask, "you talk"), (Agent, S::Produce, "it makes"), (Bar, S::Branch, "main")]);
+    for (what, land_path, may_change) in [
+        ("with checks", with_checks.clone(), true),
+        ("without checks", without_checks, true),
+        ("for a member", with_checks, false),
+    ] {
+        let mut world = World::open_offering(List::from_boxed(Box::new([
+            offered(b"land", b"Land a change", b"Hand in code and land it.", land_path),
+            offered(b"change", b"Change how work runs", b"Talk first, then review.", change.clone()),
+        ])));
+        world.panel.may_change = may_change;
+        world.publish_panel();
+        let first = world.panel.offered.get(0).unwrap().clone();
+        let next = world.panel.offered.get(1).unwrap().clone();
+        // With nothing pressed, the first offered way is the selected one and draws the rail.
+        let page = view(&world.root, true);
+        assert_rail(page.tree(), &first);
+        let tabs = |tree: &skein_ui::Tree, row: &w::WayRow| {
+            super::named(tree.nodes(), Role::Tab, &row.headline).states.as_slice().contains(&skein_ui::State::Selected)
+        };
+        assert!(tabs(page.tree(), &first), "{what}: the first way's tab is selected by default");
+        assert!(!tabs(page.tree(), &next), "{what}: the second way's tab is not");
+        world.select(&first.headline);
+        let page = view(&world.root, true);
+        let tree = page.tree();
+        assert_rail(tree, &first);
+        // No stock way is offered to take, and a member has no act on the ways at all.
+        for name in [b"Use this".as_slice(), b"Keep it"] {
+            assert!(!is_named(tree.nodes(), Role::Button, name), "{what}: no {}", String::from_utf8_lossy(name));
+        }
+        assert!(!is_named(tree.nodes(), Role::List, b"Stock ways:"), "{what}");
+        assert!(!is_named(tree.nodes(), Role::Menu, b"Stock ways"), "{what}");
+        // Selecting the next way swaps the one rail, whole, and no local card of the former rail carries over.
+        let before = super::styled(tree, crate::look::WAY_RAIL_FIGURE)[0].drawing.clone();
+        let slot = |tree: &skein_ui::Tree| {
+            super::styled(tree, crate::look::CATALOGUE_PANE)
+                .iter()
+                .find(|node| node.role == Role::Slot && node.key.is_some())
+                .expect("the selected rail has a keyed slot")
+                .key
+        };
+        let keyed = slot(tree);
+        world.select(&next.headline);
+        let page = view(&world.root, true);
+        let tree = page.tree();
+        assert_rail(tree, &next);
+        assert_ne!(super::styled(tree, crate::look::WAY_RAIL_FIGURE)[0].drawing, before, "{what}: the figure swaps");
+        assert_ne!(slot(tree), keyed, "{what}: the former rail's local card does not carry over");
+        let tab = super::named(tree.nodes(), Role::Tab, &next.headline);
+        assert!(tab.states.as_slice().contains(&skein_ui::State::Selected));
+        let moves = view(&world.root, false).tree().nodes().iter().any(|node| {
+            node.role == Role::Button
+                && node.name.as_deref().is_some_and(|name| name.starts_with(b"Move ") && name.ends_with(b" earlier"))
+        });
+        assert_eq!(moves, may_change, "{what}: only who may change the ways can reorder them");
+        // A terminal keeps every offered way's line row, each after its headline and in order.
+        let terminal = view(&world.root, false);
+        let mut print = skein_ui_text::Print::new(&terminal.limits().tree).expect("terminal print bounds");
+        skein_ui_text::render(terminal.tree(), b"temper", None, &mut print);
+        let mut output = core::str::from_utf8(print.text.as_slice()).expect("printed words");
+        for row in &world.panel.offered {
+            let headline = core::str::from_utf8(&row.headline).unwrap();
+            let line = core::str::from_utf8(row.line.as_deref().unwrap()).unwrap();
+            let (_, after) = output.split_once(headline).expect("the offered headline is printed in order");
+            let (_, after) = after.split_once('\n').expect("the end of the tab's line");
+            output = after.trim_start().strip_prefix(line).expect("the offered way's line follows its headline");
+        }
+    }
 }

@@ -299,16 +299,6 @@ pub fn reading_limits() -> Limits {
     limits.client.domain.document_bytes = READING_BYTES;
     limits
 }
-#[must_use]
-pub fn reading_world(seed: u64) -> World<Temper, Joint> {
-    let limits = reading_limits();
-    world_with(seed, Joint::with_reading_pages(seed, &limits))
-}
-pub fn reading_client(world: &mut World<Temper, Joint>, task: u64) -> jig_client_kit::harness::ClientId {
-    let limits = reading_limits();
-    world.front().next_client_limits(limits);
-    world.client_with(PARTY, chat_page(task), limits, reading_root)
-}
 /// A larger window; the client still refuses activity pages past its document byte bound.
 #[must_use]
 pub fn roomy_reading_limits() -> Limits {
@@ -323,41 +313,10 @@ pub fn roomy_reading_world(seed: u64, requests: u32) -> World<Temper, Joint> {
     let limits = roomy_reading_limits();
     world_with(seed, Joint::with_reading_requests(seed, &limits, requests))
 }
-pub fn roomy_reading_client(world: &mut World<Temper, Joint>, task: u64) -> jig_client_kit::harness::ClientId {
-    let limits = roomy_reading_limits();
-    world.front().next_client_limits(limits);
-    world.client_with(PARTY, chat_page(task), limits, roomy_reading_root)
-}
-fn roomy_reading_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    browser_root_with_limits(seed, &roomy_reading_limits())
-}
-fn reading_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    browser_root_with_limits(seed, &reading_limits())
-}
-/// A browser view and its root at the default client-world limits.
-#[must_use]
-pub fn browser_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    browser_root_with_limits(seed, &domain_limits())
-}
 
-fn browser_root_with_limits(seed: u64, limits: &Limits) -> (crate::app::Root, crate::app::View) {
-    let mut words = phrasebooks(limits);
-    words.shell = view::words::Shell::Browser;
-    let bounds = view_bounds(limits, &words);
-    (
-        crate::app::Root::Person(Box::new(temper_client_domain::unlinked(limits, seed))),
-        crate::app::View::Person(Box::new(view::View::new(&bounds, limits, words, FORGE))),
-    )
-}
 /// Commit another whole assistant turn on the running chat's worker link.
 pub fn reading_turn(front: &mut Joint, task: u64, words: &[u8]) {
     delegate_turn(front, task, None, words);
-}
-
-/// Commit a reply that takes the person's latest message from the run's inbox.
-pub fn reading_reply(front: &mut Joint, task: u64, words: &[u8]) {
-    let read = front.engine.task(task).expect("running chat").inbox.last().map(|message| message.number);
-    delegate_turn(front, task, read, words);
 }
 
 /// A live prefix for the current run's next turn, without committing it.
@@ -1745,29 +1704,6 @@ pub fn landing_way_files() -> [(u32, &'static [u8], &'static [u8]); 3] {
     ]
 }
 
-/// The Change offer starts a delegate with its own producer, rather than a handed landing.
-pub fn adopt_produced_change_exit(front: &mut Joint) {
-    adopt_client_ways(
-        front,
-        &[b"build"],
-        &[
-            (GOAL_REPOSITORY_ID, b".temper/ways.toml", work_ways::LANDING_CATALOG),
-            (GOAL_REPOSITORY_ID, b".temper/ways/change.toml", work_ways::PRODUCED_WAY),
-        ],
-    );
-}
-
-/// The scripted producer pushes checked work for its change.
-pub fn finish_change_producer(front: &mut Joint, change: u64) {
-    let run = front
-        .assignments
-        .iter()
-        .rev()
-        .find(|run| work_ways::is_producer(&front.engine, change, run))
-        .expect("the joined world took the producer's assignment");
-    work_ways::finish_producer_run(&mut front.engine, run, false);
-}
-
 /// Deliver a specific file edit through an assigned change's producer.
 pub fn finish_change_file(front: &mut Joint, change: u64, path: &[u8], bytes: &[u8]) {
     let run = front
@@ -1985,175 +1921,4 @@ fn hello_worker(driver: &mut Driver) {
         hello.bounds.message_bytes = driver.env.limits.tasks.message_bytes;
     }
     driver.send(event);
-}
-
-/// Whole browser-sized lines, with the world's two-row activity pages.
-#[must_use]
-pub fn long_messages_world(seed: u64) -> World<Temper, Joint> {
-    use temper_engine_domain_world::{store::Store, walking};
-    let limits = whole_turn_limits();
-    let mut engine_limits = crate::front::reading_engine_limits();
-    // The restart oracle's Sweep must cover both cases' rows.
-    engine_limits.loads.rows = 4;
-    engine_limits.people.words = 8192;
-    // Both long-message cases share this engine and its retained request keys.
-    engine_limits.people.requests = 256;
-    engine_limits.journal.result_bytes = engine_limits.journal.result_bytes.max(engine_limits.people.words);
-    engine_limits.tasks.message_bytes = 10_660;
-    engine_limits.tasks.inbox_bytes = 131_072;
-    engine_limits.tasks.inbox_messages = 128;
-    engine_limits.people.inbox_recipients = 2 * engine_limits.tasks.inbox_messages + engine_limits.authority.roles + 4;
-    let front = Joint::with_engine(
-        seed,
-        &limits,
-        Store::with_limits(&engine_limits),
-        [walking::config(seed), walking::config(seed)],
-        &engine_limits,
-        1,
-    );
-    world_with(seed, front)
-}
-
-pub fn long_messages_client(
-    world: &mut World<Temper, Joint>,
-    address: temper_client_domain::Address,
-) -> jig_client_kit::harness::ClientId {
-    let limits = whole_turn_limits();
-    world.front().next_client_limits(limits);
-    world.client_with(PARTY, address, limits, long_messages_root)
-}
-fn long_messages_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    let limits = whole_turn_limits();
-    let mut words = phrasebooks(&limits);
-    words.shell = view::words::Shell::Browser;
-    let bounds = view_bounds(&limits, &words);
-    (
-        crate::app::Root::Person(Box::new(temper_client_domain::unlinked(&limits, seed))),
-        crate::app::View::Person(Box::new(view::View::new(&bounds, &limits, words, FORGE))),
-    )
-}
-
-/// A person's message written at the engine, as a ctl caller writes it.
-pub fn long_message(front: &mut Joint, task: u64, number: u8, words: &[u8]) {
-    long_messages(front, task, number, &[words]);
-}
-
-/// Admit whole messages in order, settling when the engine holds an input for room.
-pub fn long_messages(front: &mut Joint, task: u64, first: u8, messages: &[&[u8]]) {
-    let driver = &mut front.engine;
-    let before = driver.delivered.len();
-    let replies: Vec<_> = messages
-        .iter()
-        .enumerate()
-        .map(|(index, words)| {
-            let number = first.checked_add(u8::try_from(index).expect("message index")).expect("message key");
-            let reply_to = send_long_message(driver, task, number, words);
-            if !driver.events.is_empty() {
-                driver.settle();
-            }
-            (number, reply_to)
-        })
-        .collect();
-    driver.settle();
-    let mut replies = replies.into_iter();
-    for delivery in &driver.delivered[before..] {
-        if let engine::Delivery::WebReply { to, reply } = delivery {
-            let (number, reply_to) = replies.next().expect("one acknowledgement per message");
-            assert!(
-                *to == reply_to
-                    && matches!(reply,
-                        jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Said { task: named, .. }) if *named == task
-                    ),
-                "the engine admitted message {number} in order: expected {reply_to:?}, got {to:?} {reply:?}"
-            );
-        }
-    }
-    assert!(replies.next().is_none(), "the engine acknowledged every message");
-}
-
-fn send_long_message(driver: &mut Driver, task: u64, number: u8, words: &[u8]) -> skein_lib::ReplyTo {
-    let token = Token::new(9000 + u64::from(number));
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: skein_lib::ReplyTo::new(token),
-                sign_in: driver.session(),
-                key: {
-                    let mut key = [77; 16];
-                    key[0] = number;
-                    key[1..9].copy_from_slice(&task.to_le_bytes());
-                    key
-                },
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Message {
-                task,
-                words: words.into(),
-                kind: jig_domain_contract::ops::MessageKind::Words,
-            },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    skein_lib::ReplyTo::new(token)
-}
-
-pub fn long_messages_task(front: &mut Joint, agent: bool, number: u8) -> u64 {
-    // walking's minimum run spend; each reading case leaves room for the next task.
-    const READING_TASK_SPEND: u64 = 1;
-    let driver = &mut front.engine;
-    driver.sign_in();
-    driver.settle();
-    let mut ask = driver.chat_ask(1, b"Read long messages");
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        ask.ops.get_mut(0)
-    else {
-        panic!("create")
-    };
-    batch[0].budget = jig_domain_people::Budget::Named;
-    batch[0].authority.spend = READING_TASK_SPEND;
-    if agent {
-        batch[0].label = 0;
-    }
-    let token = Token::new(CHAT_REPLY.raw() + u64::from(number));
-    let mut key = CHAT_KEY;
-    key[0] = number;
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = ask;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: skein_lib::ReplyTo::new(token),
-                    sign_in: driver.session(),
-                    key,
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let reply_to = skein_lib::ReplyTo::new(token);
-    driver
-        .delivered
-        .iter()
-        .rev()
-        .find_map(|delivery| {
-            if let engine::Delivery::WebReply {
-                to,
-                reply: jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Created { first, .. }),
-            } = delivery
-                && *to == reply_to
-            {
-                Some(*first)
-            } else {
-                None
-            }
-        })
-        .expect("created reading task")
 }

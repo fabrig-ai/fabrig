@@ -657,6 +657,7 @@ fn check_flakes_file_with_a_signature_and_count_only_equal_open_flakes_in_the_pr
     assert_eq!(write.erase, None);
     assert_eq!(write.row.kind, FindingKind::Flake);
     assert_eq!(write.row.severity, Severity::Low);
+    assert_eq!(write.row.proof, Some(ProofChoice { proof: FindingProof::Runs, why: None }));
     assert_eq!(write.row.area, None);
     assert_eq!(write.row.state, FindingState::New);
     assert_eq!(write.row.title.as_ref(), b"delivery flake");

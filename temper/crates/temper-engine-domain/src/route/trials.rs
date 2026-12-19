@@ -249,6 +249,8 @@ fn cancel(domain: &mut Domain, task: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jig_domain_contract::parts::ChipObservation;
+    use jig_domain_core::documents as d;
     use skein_lib::Wall;
 
     #[test]
@@ -275,6 +277,431 @@ mod tests {
         }
         assert_eq!(wait_limited(task, Some(TaskRunWait::Credential)), None);
         assert_eq!(wait_limited(task, None), None);
+    }
+
+    const PERSON: u64 = 5;
+    const ACCOUNT: u32 = 21;
+    const TASK: u64 = 31;
+
+    fn fixture() -> (Domain, Env<Limits>) {
+        crate::tests::resume_fixture::root()
+    }
+
+    fn step(domain: &mut Domain, env: &Env<Limits>, event: trials::Event) -> Queue<trials::Request> {
+        let mut out = Queue::uncapped();
+        trials::step(&mut domain.trials, &env.with(crate::limits::trial_limits(&env.limits)), event, &mut out);
+        out
+    }
+
+    /// A running trial of `ACCOUNT` for `PERSON`, its task made as `TASK`.
+    fn running() -> (Domain, Env<Limits>) {
+        let (mut domain, env) = fixture();
+        drop(step(&mut domain, &env, trials::Event::Try { account: ACCOUNT, person: PERSON, again: false }));
+        drop(step(&mut domain, &env, trials::Event::Made { account: ACCOUNT, task: TASK }));
+        (domain, env)
+    }
+
+    fn row(domain: &Domain) -> &trials::Row {
+        let mut rows = domain.trials.rows(PERSON);
+        let row = rows.next().expect("the person's trial");
+        assert!(rows.next().is_none(), "one trial");
+        row
+    }
+
+    fn work_of(domain: &mut Domain) -> List<Work> {
+        let mut work = List::uncapped();
+        while let Some(next) = domain.work.pop() {
+            work.push(next).expect("uncapped");
+        }
+        work
+    }
+
+    /// How many times the trials subject was marked.
+    fn marks(work: &List<Work>) -> u32 {
+        let mut marks = 0_u32;
+        for work in work {
+            if let Work::Connector(_, Up::Requests(requests::Up::Marked { subjects })) = work
+                && subjects.as_slice() == [Token::new(trials::TRIALS_SUBJECT)]
+            {
+                marks = marks.checked_add(1).expect("a few marks");
+            }
+        }
+        marks
+    }
+
+    fn unwatched(work: &List<Work>, task: u64) -> bool {
+        for work in work {
+            if let Work::Engine(core::Event::Party(party::In::UnwatchTaskForApplication { task: named })) = work
+                && *named == task
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn cancelled(work: &List<Work>, task: u64) -> bool {
+        for work in work {
+            if let Work::Connector(
+                _,
+                Up::Procedures(procedures::Up::Control {
+                    control: procedures::Control::Cancel(tasks::Cancel { task: named, .. }),
+                    ..
+                }),
+            ) = work
+                && *named == task
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn a_tasks_failure_class_is_its_trials_class() {
+        for (task, expected) in [
+            (tasks::Class::Transient, trials::Class::Transient),
+            (tasks::Class::Permanent, trials::Class::Permanent),
+            (tasks::Class::Run, trials::Class::Run),
+            (tasks::Class::Agent, trials::Class::Agent),
+            (tasks::Class::Lost, trials::Class::Lost),
+            (tasks::Class::Invalid, trials::Class::Invalid),
+            (tasks::Class::Infrastructure, trials::Class::Infrastructure),
+        ] {
+            assert_eq!(class(task), expected);
+        }
+    }
+
+    fn text(words: &[u8]) -> d::Text {
+        d::Text { bytes: words.into(), cut: false }
+    }
+    fn budget() -> d::BudgetLine {
+        d::BudgetLine {
+            numbers: tasks::Numbers { budget: 1250, spent: 123, spent_below: 101, reserved: 300 },
+            left: 726,
+            funder: tasks::Funder::Task(1),
+            deadline: None,
+        }
+    }
+    fn chip() -> d::Chip {
+        d::Chip {
+            number: 41,
+            title: text(b"Add CSV export"),
+            executor: d::ExecutorKind::Agent,
+            phase: d::PhaseLine::Active(tasks::Active::Running { attempt: 1 }),
+            details: Box::new(d::ChipDetails {
+                dependencies: List::uncapped(),
+                project: 7,
+                executor: tasks::Executor::Agent { charter: 2 },
+                scope: None,
+                kind: None,
+                phase_since: Wall::EPOCH,
+                run_since: None,
+                attempt: None,
+                retry: None,
+                wake: tasks::WakePolicy::DEFAULT,
+                person_wait: None,
+                hold: None,
+                budget: budget(),
+                activity: 1,
+                resources: List::uncapped(),
+                resources_cut: false,
+                resources_observed: false,
+                procedure: None,
+                live_delegates: 0,
+                closing_connectors: None,
+                ending: None,
+                ended_at: None,
+                observation: None,
+            }),
+        }
+    }
+    fn authority() -> d::AuthorityLine {
+        d::AuthorityLine {
+            models: tasks::Models::NONE,
+            tools: tasks::Tools(0),
+            grants: List::uncapped(),
+            executors: List::uncapped(),
+            tasks: 0,
+            depth: 0,
+            ceiling: tasks::Budget { spend: 0, deadline: None },
+            notes: tasks::Scopes(0),
+            note_resources: List::uncapped(),
+        }
+    }
+    fn task() -> Task {
+        Task {
+            work: 0,
+            recipe: None,
+            recipes: None,
+            tasks_left: 0,
+            concluded: None,
+            talk: None,
+            session: None,
+            settings: None,
+            waits_on: d::WaitsOn::Nothing,
+            wait: None,
+            nearest: None,
+            waits: List::with_capacity(0),
+            wait_count: 0,
+            received: List::with_capacity(0),
+            received_count: 0,
+            label: 2,
+            flags: tasks::Flags::PLAIN,
+            last_activity: Wall::EPOCH,
+            made: Wall::EPOCH,
+            chip: chip(),
+            acts: List::uncapped(),
+            project: 7,
+            goal: Some(12),
+            priority: Some(1),
+            executor: tasks::Executor::Agent { charter: 2 },
+            requester: tasks::Party::Person(9),
+            lineage: List::uncapped(),
+            delegates: List::uncapped(),
+            changed: Wall::EPOCH,
+            spec_revision: 1,
+            person_revision: None,
+            taken_by: None,
+            activity: 3,
+            spec: d::SpecLine {
+                words: text(b"Add CSV export"),
+                parameters: List::uncapped(),
+                inputs: List::uncapped(),
+                cut: false,
+                asks: false,
+            },
+            words: text(b"Add CSV export\nsecret metadata stays off the summary"),
+            parameters: List::uncapped(),
+            instructions: None,
+            llm: None,
+            kept_account: None,
+            output: None,
+            run_wait: None,
+            resources: List::uncapped(),
+            inputs: List::uncapped(),
+            dependencies: List::uncapped(),
+            dependency_facts: List::uncapped(),
+            unread: List::uncapped(),
+            references: List::uncapped(),
+            subscriptions: List::uncapped(),
+            wake: tasks::WakePolicy::DEFAULT,
+            contract: d::ContractLine::Report { words: 1024 },
+            result: None,
+            budget: budget(),
+            authority: authority(),
+            hold: None,
+            proposals: List::uncapped(),
+            cut: false,
+        }
+    }
+
+    fn document(work: Option<ChipWork>, wait: Option<TaskRunWait>, kept: Option<u32>) -> Task {
+        let mut document = task();
+        document.chip.number = TASK;
+        document.run_wait = wait;
+        document.kept_account = kept;
+        document.chip.details.observation = match work {
+            Some(work) => Some(ChipObservation {
+                channel: Token::new(7),
+                work,
+                since: Wall::EPOCH,
+                reported_at: Wall::EPOCH,
+                started: None,
+            }),
+            None => None,
+        };
+        document
+    }
+
+    fn late(env: &Env<Limits>) -> Env<Limits> {
+        Env { now: env.now, wall: Wall::from_nanos(trials::WAIT.as_nanos()), limits: env.limits }
+    }
+
+    fn seed(number: u64) -> Box<procedures::PersonSeed> {
+        use jig_domain_contract::ops;
+        Box::new(procedures::PersonSeed {
+            number,
+            funder: ops::Funder::Pool { project: 0, person: PERSON, period: 0 },
+            authority: ops::Authority {
+                tools: ops::Tools(0),
+                models: ops::Models::All,
+                grants: Box::new([]),
+                delegation: ops::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
+                budget: ops::Budget { spend: 0, deadline: None },
+                notes: ops::Scopes(0),
+                note_resources: Box::new([]),
+            },
+            opens: (None, None),
+        })
+    }
+
+    #[test]
+    fn a_trial_is_one_report_of_a_word_by_the_trial_charter_watched_for_its_account() {
+        let (mut domain, env) = fixture();
+        drop(step(&mut domain, &env, trials::Event::Try { account: ACCOUNT, person: PERSON, again: false }));
+        let mut out = Queue::uncapped();
+        seeded(&mut domain, &env, ACCOUNT, PERSON, None, Some(seed(TASK)), &mut out);
+        assert_eq!(out.pop(), Some(trials::Request::Changed { person: PERSON }));
+        assert_eq!(row(&domain).task, Some(TASK), "the made task is the row's");
+        let work = work_of(&mut domain);
+        let [
+            Work::Engine(core::Event::Application(application::In::PersonTask { seed, executor, llm, spec, contract })),
+            Work::Engine(core::Event::Party(party::In::WatchTaskForApplication { task, party, account })),
+        ] = work.as_slice()
+        else {
+            panic!("a person's task, then the watch of it: {work:?}")
+        };
+        assert_eq!(seed.number(), TASK);
+        assert_eq!(*executor, tasks::Executor::Agent { charter: 10 });
+        assert!(llm.is_none(), "the person's default account names no llm");
+        assert_eq!(spec.words.as_ref(), b"Say one word.");
+        assert!(spec.job.is_none() && !spec.asks && spec.parameters.is_empty() && spec.inputs.is_empty());
+        assert_eq!(*contract, tasks::Contract::Report { words: 64 });
+        assert_eq!((*task, *party, *account), (TASK, PERSON, ACCOUNT));
+    }
+
+    #[test]
+    fn a_trial_the_core_cannot_seed_is_refused() {
+        let (mut domain, env) = fixture();
+        drop(step(&mut domain, &env, trials::Event::Try { account: ACCOUNT, person: PERSON, again: false }));
+        let mut out = Queue::uncapped();
+        seeded(&mut domain, &env, ACCOUNT, PERSON, None, None, &mut out);
+        assert_eq!(row(&domain).state, trials::State::Failed { why: trials::Why::Refused });
+        assert!(work_of(&mut domain).is_empty(), "no task is made or watched");
+    }
+
+    #[test]
+    fn a_try_of_an_account_not_theirs_makes_no_trial_and_no_task() {
+        let (mut domain, env) = fixture();
+        for again in [false, true] {
+            assert_eq!(asked(&mut domain, &env, PERSON, ACCOUNT, again), TryAnswer::NotTheirs);
+            assert_eq!(domain.trials.rows(PERSON).count(), 0);
+            assert!(work_of(&mut domain).is_empty());
+        }
+    }
+
+    #[test]
+    fn a_run_refused_by_its_accounts_limit_is_limited_at_answers_and_keeps_the_account_it_took() {
+        for until in [None, Some(Wall::from_nanos(300))] {
+            let (mut domain, env) = running();
+            let refused =
+                TaskWatch::RunRefused { task: TASK, took: Some(ACCOUNT), limit: Some(AccountLimit { until }) };
+            watched(&mut domain, &env, refused);
+            let row = row(&domain);
+            assert_eq!(row.state, trials::State::Limited { reset: until });
+            assert_eq!((row.step, row.took), (trials::Step::Answers, Some(ACCOUNT)));
+        }
+    }
+
+    #[test]
+    fn a_run_refused_with_no_limit_fails_and_notes_no_account() {
+        let (mut domain, env) = running();
+        watched(&mut domain, &env, TaskWatch::RunRefused { task: TASK, took: Some(ACCOUNT), limit: None });
+        let row = row(&domain);
+        assert_eq!(row.state, trials::State::Failed { why: trials::Why::Ended { class: trials::Class::Refused } });
+        assert_eq!((row.step, row.took), (trials::Step::Starts, None));
+    }
+
+    #[test]
+    fn a_wait_on_a_limited_source_limits_the_row_with_the_account_the_task_kept() {
+        let (mut domain, env) = running();
+        let until = Some(Wall::from_nanos(300));
+        let wait = TaskRunWait::Account {
+            account: Some(ACCOUNT),
+            source: Some(12),
+            why: TaskWaitWhy::Source(TaskSourceState::Limited { until }),
+        };
+        updated(&mut domain, &env, &document(None, Some(wait), Some(ACCOUNT)));
+        let row = row(&domain);
+        assert_eq!(row.state, trials::State::Limited { reset: until });
+        assert_eq!((row.step, row.took), (trials::Step::Answers, Some(ACCOUNT)));
+    }
+
+    #[test]
+    fn a_document_moves_the_row_past_starting_once_its_run_works_and_marks_it_once() {
+        for (work, past) in [
+            (None, false),
+            (Some(ChipWork::Preparing), false),
+            (Some(ChipWork::Starting), false),
+            (Some(ChipWork::Active), true),
+            (Some(ChipWork::Writing), true),
+            (Some(ChipWork::Tool { call: Box::new([]), tool: Box::new([]) }), true),
+            (Some(ChipWork::Waiting), true),
+            (Some(ChipWork::Ending), true),
+        ] {
+            let (mut domain, env) = running();
+            drop(work_of(&mut domain));
+            let observed = document(work, None, None);
+            updated(&mut domain, &env, &observed);
+            let expected = if past { trials::Step::Answers } else { trials::Step::Starts };
+            assert_eq!(row(&domain).step, expected, "{:?}", observed.chip.details.observation);
+            assert_eq!(marks(&work_of(&mut domain)), u32::from(past));
+            updated(&mut domain, &env, &observed);
+            assert_eq!(marks(&work_of(&mut domain)), 0, "an unchanged observation marks nothing");
+        }
+    }
+
+    #[test]
+    fn a_rows_run_wait_follows_its_document_and_each_change_marks_once() {
+        let (mut domain, env) = running();
+        let empty = TaskRunWait::Account { account: None, source: None, why: TaskWaitWhy::Empty };
+        for (wait, marked) in [
+            (Some(empty), 1),
+            (Some(empty), 0),
+            (Some(TaskRunWait::Host), 1),
+            (Some(TaskRunWait::Host), 0),
+            (None, 1),
+            (None, 0),
+        ] {
+            updated(&mut domain, &env, &document(None, wait, None));
+            assert_eq!(domain.trial_waits.get(&TASK).copied(), wait);
+            assert_eq!(marks(&work_of(&mut domain)), marked, "{wait:?}");
+        }
+        assert_eq!(
+            (row(&domain).step, row(&domain).took, row(&domain).state),
+            (trials::Step::Starts, None, trials::State::Running)
+        );
+    }
+
+    #[test]
+    fn an_ended_task_drops_its_last_wait_and_marks_it() {
+        let (mut domain, env) = running();
+        updated(&mut domain, &env, &document(None, Some(TaskRunWait::Host), None));
+        drop(work_of(&mut domain));
+        watched(&mut domain, &env, TaskWatch::Ended { task: TASK });
+        assert!(domain.trial_waits.get(&TASK).is_none());
+        assert_eq!(marks(&work_of(&mut domain)), 1);
+        watched(&mut domain, &env, TaskWatch::Ended { task: TASK });
+        assert_eq!(marks(&work_of(&mut domain)), 0, "no wait, no mark");
+    }
+
+    #[test]
+    fn a_minute_fails_the_row_drops_its_wait_and_cancels_its_task() {
+        let (mut domain, env) = running();
+        updated(&mut domain, &env, &document(None, Some(TaskRunWait::Host), None));
+        drop(work_of(&mut domain));
+        route(&mut domain, &env, trials::Event::Due);
+        assert_eq!(row(&domain).state, trials::State::Running, "not yet a minute");
+        assert!(work_of(&mut domain).is_empty());
+        route(&mut domain, &late(&env), trials::Event::Due);
+        assert_eq!(row(&domain).state, trials::State::Failed { why: trials::Why::Waited });
+        assert!(domain.trial_waits.get(&TASK).is_none(), "a failed row drops its last wait");
+        let work = work_of(&mut domain);
+        assert_eq!(marks(&work), 1);
+        assert!(unwatched(&work, TASK));
+        assert!(cancelled(&work, TASK), "its task is cancelled: {:?}", work.as_slice());
+    }
+
+    #[test]
+    fn the_calendar_takes_no_period_of_project_zero() {
+        // Project zero is the people's pool: a project's first period gets a renewal, a person's never does.
+        for (project, renewed) in [(0, false), (1, true)] {
+            let (mut domain, env) = fixture();
+            let period = crate::PartyInput::Period { project, period: 0, budget: 1_000, next: None };
+            crate::route::step_routed(&mut domain, &env, crate::Event::Party(period), &mut Queue::uncapped());
+            assert_eq!(domain.calendar.next_start().is_some(), renewed, "project {project}");
+        }
     }
 
     #[test]

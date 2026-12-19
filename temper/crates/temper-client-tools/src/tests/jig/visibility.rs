@@ -108,17 +108,29 @@ fn made_private_prints_no_page() {
 }
 #[test]
 fn a_refused_visibility_exits_2() {
-    let mut root = f::signed_in(f::PARTY);
-    let mut membership = me(None);
-    membership.projects.get_mut(0).expect("fixture project").role = c::HeldRole::Member;
-    root.deliver(c::Delivery::Me(Box::new(membership)));
-    let call = root.submit(AMEND);
-    root.answered(call, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: None });
-    let printed = root.answer(call).expect("refusal needs no me change");
-    assert_eq!(printed.status, 2);
-    assert!(printed.stdout.is_empty());
-    assert!(!printed.stderr.is_empty());
-    assert!(skein_lib::bytes::find(&printed.stderr, WORDS).is_none());
+    for (refusal, words) in [
+        (c::Refusal::NotOffered, None),
+        // A member who is not its owner cannot widen the project.
+        (
+            c::Refusal::Role { held: None },
+            Some(b"project amend: The held role does not permit this action\n".as_slice()),
+        ),
+    ] {
+        let mut root = f::signed_in(f::PARTY);
+        let mut membership = me(None);
+        membership.projects.get_mut(0).expect("fixture project").role = c::HeldRole::Member;
+        root.deliver(c::Delivery::Me(Box::new(membership)));
+        let call = root.submit(AMEND);
+        root.answered(call, c::Answer::Refused { refusal, at: None });
+        let printed = root.answer(call).expect("refusal needs no me change");
+        assert_eq!(printed.status, 2);
+        assert!(printed.stdout.is_empty());
+        assert!(!printed.stderr.is_empty());
+        assert!(skein_lib::bytes::find(&printed.stderr, WORDS).is_none());
+        if let Some(words) = words {
+            assert_eq!(printed.stderr.as_ref(), words);
+        }
+    }
 }
 #[test]
 fn project_show_says_whether_it_is_public() {

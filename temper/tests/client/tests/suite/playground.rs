@@ -125,37 +125,3 @@ fn try_run_and_leave_the_playground_through_its_banner() {
     assert!(root.person().forge().playground().is_none());
     assert!(matches!(root.person().forges(), d::forge::forges::State::Rows(rows) if rows.is_empty()));
 }
-
-#[test]
-fn a_running_playground_read_does_not_start_it_again() {
-    let (mut front, mut root) = accounts::playground_fixture(f::SEED, true);
-    assert_eq!(front.playground_starts.len(), 0);
-    assert!(front.playground_reads > 0, "the already-running playground was read");
-    for address in [f::chats_page(), Address::Forges, f::chats_page()] {
-        go(&mut front, &mut root, address);
-        assert_panel(&root);
-        assert_eq!(front.playground_starts.len(), 0, "a visit is not a start");
-    }
-}
-
-#[test]
-fn running_playground_pages_list_the_scripted_facts_without_offering_to_add_anything() {
-    let (mut front, mut root) = accounts::playground_fixture(f::SEED, true);
-    for address in [Address::Forges, Address::Accounts, f::chats_page()] {
-        go(&mut front, &mut root, address);
-        assert_panel(&root);
-        assert!(has(&root, Role::Link, SET_UP), "the rail also provides a way out");
-        for name in
-            [b"Connect a forge".as_slice(), b"+ Connect a forge", b"Connect GitHub", b"Add key", b"Add an account"]
-        {
-            for role in [Role::Button, Role::Link] {
-                assert!(!has(&root, role, name), "playground offers {}", String::from_utf8_lossy(name));
-            }
-        }
-    }
-    go(&mut front, &mut root, Address::Accounts);
-    assert!(has(&root, Role::Disclosure, "Scripted model · the playground’s · held by the deployment".as_bytes()));
-    go(&mut front, &mut root, Address::Forges);
-    assert!(d::forge::listed::playground(root.person().forge()).is_some());
-    assert!(has(&root, Role::Disclosure, b"Playground forge"));
-}

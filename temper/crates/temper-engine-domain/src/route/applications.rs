@@ -518,3 +518,59 @@ fn sweep_answers(domain: &mut Domain, env: &Env<Limits>) {
         domain.try_answers.remove(token);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Event, PartyInput};
+    use jig_domain_contract::requests::ApplicationScope;
+
+    fn try_with(carried: Option<core::Carried>) -> Event {
+        Event::Party(PartyInput::Application {
+            scope: ApplicationScope::Own,
+            reply_to: ReplyTo::new(Token::new(96)),
+            sign_in: 1,
+            key: [96; 16],
+            digest: [96; 32],
+            carried,
+            request: Application::Try { account: 1, again: false },
+        })
+    }
+
+    #[test]
+    fn a_try_leaves_a_carried_value_unused() {
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        let carried = core::Carried { number: (1_u64 << 63) | 0x60, digest: [96; 32] };
+        let mut out = Queue::uncapped();
+        crate::route::step_routed(&mut domain, &env, try_with(Some(carried)), &mut out);
+        for _ in 0_u8..3_u8 {
+            crate::domain::release(&mut domain, &env, &mut out);
+        }
+        let Some(Request::Party(PartyRequest::Deliver(Delivery::CarriedUnused { number }))) = out.pop() else {
+            panic!("the carried value is the first thing returned")
+        };
+        assert_eq!(number, carried.number);
+    }
+
+    #[test]
+    fn a_tried_answer_is_kept_under_its_key_until_its_retention_ends() {
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        let (token, retention) = (Token::new(5), Duration::from_secs(120));
+        keep_trial_answer(&mut domain, token, retention, crate::TryAnswer::Tried, &env);
+        let Some(ApplicationAnswer::Try(kept)) = answer(&domain, token) else { panic!("the try's answer is kept") };
+        assert_eq!(kept, crate::TryAnswer::Tried);
+        assert!(answer(&domain, Token::new(6)).is_none(), "another key has no answer");
+        // The marker lasts while neither the monotonic nor the wall clock has reached its retention.
+        for (span, wall, kept) in [(119, 119, true), (120, 119, false), (119, 120, false)] {
+            let at = Env {
+                now: env.now.saturating_add(Duration::from_secs(span)),
+                wall: skein_lib::Wall::from_nanos(env.wall.as_nanos() + Duration::from_secs(wall).as_nanos()),
+                limits: env.limits,
+            };
+            let (mut domain, _) = crate::tests::resume_fixture::root();
+            keep_trial_answer(&mut domain, token, retention, crate::TryAnswer::NotTheirs, &env);
+            sweep_answers(&mut domain, &at);
+            assert_eq!(answer(&domain, token).is_some(), kept, "{span}s, {wall}s wall");
+        }
+    }
+}

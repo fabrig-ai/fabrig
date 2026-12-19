@@ -1,5 +1,5 @@
 //! Distinct people in the dismissal stories.
-use super::{Joint, client, fixtures, translate};
+use super::{Joint, fixtures, translate};
 use jig_client_kit::harness::{ClientId, Observed};
 use jig_domain_people as people;
 use skein_lib::{Duration, ReplyTo, Token};
@@ -10,27 +10,6 @@ const ROSTER_REQUEST: Token = Token::new(2101);
 const ROSTER_KEY: [u8; 16] = [81; 16];
 
 impl Joint {
-    /// Wire sends of project 1's Home skip, including any duplicate attempt.
-    #[must_use]
-    pub fn dismissal_sends(&self) -> usize {
-        self.dismissal_sends
-    }
-
-    pub(super) fn count_dismissal(&mut self, request: &client::Request) {
-        if let client::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { request, .. } },
-        } = request
-            && Some(request)
-                == client::forge::dismissed::ask(
-                    client::forge::dismissed::PersonFact::ToBegin { project: 1 },
-                    &self.limits.forge,
-                )
-                .as_ref()
-        {
-            self.dismissal_sends += 1;
-        }
-    }
-
     pub(super) fn restart_people(&mut self, offline: Duration, configs: [engine::Config; 2]) {
         let limits = self.engine.env.limits;
         let store = self.engine.take_store();

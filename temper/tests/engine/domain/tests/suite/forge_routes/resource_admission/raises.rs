@@ -2,23 +2,18 @@
 use super::*;
 use jig_domain_core::test_access;
 
-fn raise(world: &mut World, member: &[u8], figure: u32) {
+fn raise(world: &mut World, figure: u32) {
     use jig_domain_core::settings as s;
     temper_engine_domain_world::kinds::commit_limits(
         world,
         51,
         &[s::Override {
-            name: member.into(),
+            name: b"forge.entries".as_slice().into(),
             value: u64::from(figure),
             reason: b"room for held work".as_slice().into(),
         }],
     );
-    match member {
-        b"forge.entries" => world.env.limits.forge.entries = figure,
-        b"forge.holds" => world.env.limits.forge.holds = figure,
-        b"forge.tasks" => world.env.limits.forge.tasks = figure,
-        _ => unreachable!("this world's three held-work cases"),
-    }
+    world.env.limits.forge.entries = figure;
     // This world plays the service, whose decision is tested in the component.
     world.send(engine::Event::LimitsRaised);
 }
@@ -79,34 +74,22 @@ fn check_outbox_wait(world: &World, task: u64) {
         .expect("the core's records pass with a change waiting on the outbox");
 }
 
-#[expect(clippy::too_many_lines, reason = "one story keeps its filled bound, durable raise and resumed work together")]
-fn held_work(member: &[u8], figure: u32) {
+#[test]
+fn an_entries_raise_resumes_held_work_without_restart() {
     let owner = forge_top::user_key(1, 7_u64);
     let mut configured = branch_owner_world();
-    match member {
-        b"forge.entries" => configured.env.limits.forge.entries = 1,
-        b"forge.holds" => configured.env.limits.forge.holds = 2,
-        b"forge.tasks" => configured.env.limits.forge.tasks = 1,
-        _ => unreachable!("this world's three held-work cases"),
-    }
+    configured.env.limits.forge.entries = 1;
     let world = configured.with_settings_owner(&owner);
-    let mut world = if member == b"forge.entries" {
-        let bound = world.env.limits.tasks.result_bytes;
-        temper_engine_domain_world::forge_routes::change_method(
-            world,
-            temper_engine_domain_world::forge_routes::ChangeOwner::Untracked,
-            false,
-            bound,
-        )
-    } else {
-        adopted_method(world)
-    };
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = temper_engine_domain_world::forge_routes::change_method(
+        world,
+        temper_engine_domain_world::forge_routes::ChangeOwner::Untracked,
+        false,
+        bound,
+    );
     world.send(protocol::hello_slots(CHANNEL, SLOTS, Box::new([])));
     let chat = super::owner(&mut world, 92);
-    if member == b"forge.entries" {
-        fill_outbox(&mut world, &chat);
-    }
-    let before = world.assigned.len();
+    fill_outbox(&mut world, &chat);
     let engine::CallAnswer::Delegated(made) =
         super::super::change_tool::change(&mut world, &chat, 93, None, b"Small fix")
     else {
@@ -114,11 +97,10 @@ fn held_work(member: &[u8], figure: u32) {
     };
     let task = made[0].task;
     let mut delivered = false;
+    let before = world.assigned.len();
     for _ in 0..STEPS {
         world.tick();
-        if (member == b"forge.entries" && row(&world, task).room.is_some())
-            || world.root.forge_limit_holds().iter().any(|hold| hold.member.as_ref() == member)
-        {
+        if row(&world, task).room.is_some() {
             break;
         }
         if !delivered
@@ -129,51 +111,26 @@ fn held_work(member: &[u8], figure: u32) {
                 .find(|run| live_task(&world, run.task).requester == tasks::Party::Task(task))
                 .cloned()
         {
-            if member == b"forge.entries" {
-                world.hold_write_answers = Some(HoldWrite::All);
-            }
+            world.hold_write_answers = Some(HoldWrite::All);
             let branch = row(&world, task).branch.clone();
             super::super::change_tool::deliver_change(&mut world, &producer, &branch, b"Small fix");
             delivered = true;
         }
     }
-    let waiting = if member == b"forge.entries" {
-        assert!(row(&world, task).room.is_some(), "a full outbox waits for room without a limit hold");
-        assert!(world.root.forge_limit_holds().is_empty());
-        check_outbox_wait(&world, task);
-        task
-    } else {
-        let waits = world.root.forge_limit_holds();
-        let hold = waits
-            .iter()
-            .find(|hold| hold.member.as_ref() == member)
-            .unwrap_or_else(|| panic!("{member:?} must hold work: {waits:?}; task {:?}", live_task(&world, task)));
-        let bound = if member == b"forge.holds" { 2 } else { 1 };
-        assert_eq!(hold.configured, bound);
-        assert_eq!(hold.needed, bound + 1);
-        hold.task
-    };
-    raise(&mut world, member, figure + u32::from(member == b"forge.holds"));
+    assert!(row(&world, task).room.is_some(), "a full outbox waits for room without a limit hold");
+    assert!(world.root.forge_limit_holds().is_empty());
+    check_outbox_wait(&world, task);
+    raise(&mut world, 2);
     for _ in 0..STEPS {
-        if world.store.change(task).is_some_and(|row| row.room.is_none())
-            && !world.root.forge_limit_holds().iter().any(|hold| hold.task == waiting)
-        {
+        if world.store.change(task).is_some_and(|row| row.room.is_none()) {
             break;
         }
         world.tick();
     }
-    assert!(
-        row(&world, task).room.is_none() && !world.root.forge_limit_holds().iter().any(|hold| hold.task == waiting),
-        "a raise resumes waiting work without room freeing"
-    );
+    assert!(row(&world, task).room.is_none(), "a raise resumes waiting work without room freeing");
     world.hold_write_answers = None;
     for answer in std::mem::take(&mut world.held_write_answers) {
         world.send(answer);
-    }
-    if !delivered {
-        let producer = producer(&mut world, before, task);
-        let branch = row(&world, task).branch.clone();
-        super::super::change_tool::land_change(&mut world, &producer, &branch);
     }
     for _ in 0..STEPS {
         if matches!(row(&world, task).change.state, change_step::State::Landed { .. }) {
@@ -186,28 +143,12 @@ fn held_work(member: &[u8], figure: u32) {
         "held work completes: {:?}",
         row(&world, task)
     );
-    assert!(world.merges > 0);
-    if member == b"forge.entries" {
-        for _ in 0..STEPS {
-            if world.merges == 2 {
-                break;
-            }
-            world.tick();
+    for _ in 0..STEPS {
+        if world.merges == 2 {
+            break;
         }
-        assert_eq!(world.merges, 2, "both outbox writers finish before the restart oracle");
+        world.tick();
     }
+    assert_eq!(world.merges, 2, "both outbox writers finish before the restart oracle");
     world.close();
-}
-
-#[test]
-fn an_entries_raise_resumes_held_work_without_restart() {
-    held_work(b"forge.entries", 2);
-}
-#[test]
-fn a_holds_raise_resumes_held_work_without_restart() {
-    held_work(b"forge.holds", 4);
-}
-#[test]
-fn a_tasks_raise_resumes_held_work_without_restart() {
-    held_work(b"forge.tasks", 16);
 }

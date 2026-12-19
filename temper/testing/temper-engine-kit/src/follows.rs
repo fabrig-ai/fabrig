@@ -89,9 +89,8 @@ fn ready() -> Ready {
     limits.second_project = true;
     let defaults = starting::stock_defaults();
     let spend = defaults.rules.maximum_run_spend;
-    let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), limits)
+    let world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), limits)
         .with_forge_pages(b"https://forge.test/");
-    world.quiet_checks(false);
     let mut ready = D::over(starting::adopted(world));
     ready.run_until_quiet();
     ready.world.sign_in();

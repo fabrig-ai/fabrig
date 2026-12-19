@@ -120,21 +120,3 @@ fn fresh_ctl_replays_the_first_fund_edit_and_reads_todays_balances() {
         assert!(text.contains("now: period 1: budget 8.00,"), "{text}");
     }
 }
-
-#[test]
-fn a_role_cut_to_zero_refuses_chat_with_the_pool_remedy() {
-    let (mut front, mut root) = accounts::tools_fixture_with_spend(fixtures::SEED, 100);
-    call(&mut front, &mut root, 1, &[b"project", b"fund", b"1", b"0.00", b"--role", b"0", b"--key", b"cut"]);
-    let refused = invoke(
-        &mut front,
-        &mut root,
-        2,
-        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"Hello", b"--key", b"empty"],
-    );
-    assert_eq!(refused.status, 2, "{refused:?}");
-    let text = String::from_utf8_lossy(&refused.stderr);
-    assert!(text.starts_with("chat start: refused: your pool in project 1"), "{text}");
-    assert!(text.contains("\nread it: project show 1\n"), "{text}");
-    assert!(text.contains("raise it: project fund 1 AMOUNT --role 0"), "{text}");
-    assert!(text.ends_with("project fund 1 AMOUNT\n"), "{text}");
-}

@@ -1,6 +1,6 @@
-//! A ready deployment, built once per process and reopened per test, with the quiet-point checks off.
-//! Dedicated tests turn the checks on (skein/docs/foundation/testing-strategy.md, 1): a kit test spends
-//! its time on the story it tells, not on inspecting every quiet point again.
+//! A ready deployment, built once per process and reopened per test, with the world's quiet-point checks on:
+//! every story's quiet points are inspected as it runs, and a failed check names the wait or the table entry
+//! that broke.
 use jig_domain_contract::ops::{Act as Acting, Actor};
 use jig_domain_contract::parts::{Ending, ResultValue};
 use jig_domain_core::documents::{Document, PhaseLine, QueryOrder, TaskQuery};
@@ -50,6 +50,7 @@ mod goals;
 mod granted;
 mod identity;
 mod kept_keys;
+mod limits;
 mod link;
 mod local;
 mod making;
@@ -265,9 +266,8 @@ fn ready_with(timing: StoryLimits) -> Ready {
     let defaults = starting::stock_defaults();
     let spend = defaults.rules.maximum_run_spend;
     let closing = timing.close_kind.is_some();
-    let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), timing)
+    let world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), timing)
         .with_forge_pages(b"https://forge.test/");
-    world.quiet_checks(false);
     let mut ready = D::over(starting::adopted(world));
     ready.run_until_quiet();
     ready.world.sign_in();
@@ -294,7 +294,6 @@ pub fn deploy_with(limits: impl FnOnce(&mut StoryLimits)) -> D {
 
 fn open(ready: &Ready) -> D {
     let mut world = World::from_snapshot(&ready.snapshot);
-    world.quiet_checks(false);
     // A snapshot starts with empty captures; the work calls a test makes record their answers.
     world.work_answers = Some(Vec::new());
     // The cold root still knows the owner's session, which the store kept.
@@ -340,12 +339,6 @@ impl D {
     #[must_use]
     pub fn limits(&self) -> &Limits {
         &self.world.env.limits
-    }
-
-    /// Turn the world's quiet-point checks on for this deployment: it inspects every quiet point, and `close`
-    /// compares a cold root with the one that ran.
-    pub fn check_quiet_points(&mut self) {
-        self.world.quiet_checks(true);
     }
 
     fn over(world: World) -> D {

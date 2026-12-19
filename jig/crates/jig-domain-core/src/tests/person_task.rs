@@ -208,6 +208,36 @@ fn a_live_person_task_is_absent_from_chats_inbox_results_and_me_projects() {
         tasks::Party::Deployment { project: PROJECT },
         "a person's query must not select its requester"
     );
+    assert_absent_from_the_persons_lists(&core, &env);
+}
+
+#[test]
+fn an_ended_person_task_is_absent_from_chats_inbox_results_and_me_projects() {
+    let (mut core, env) = fixture();
+    let task = make_person(&mut core, &env);
+    // Without effect declarers, cancellation settles in this step.
+    let out = step(
+        &mut core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(2)),
+            by: tasks::Party::Deployment { project: PROJECT },
+            operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
+        }),
+    );
+    assert!(core.tasks.task(task).is_none(), "the task has ended");
+    // A person's list of ended tasks is the summaries naming them as the requester.
+    let mut requesters = List::with_capacity(4);
+    for request in &out {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Summary(row))))) = request {
+            requesters.push(row.requester).expect("one summary");
+        }
+    }
+    assert_eq!(requesters.as_slice(), [tasks::Party::Deployment { project: PROJECT }]);
+    assert_absent_from_the_persons_lists(&core, &env);
+}
+
+fn assert_absent_from_the_persons_lists(core: &Core, env: &Env<Limits>) {
     let subject = Subject::Query {
         query: TaskQuery {
             parts: List::with_capacity(0),
@@ -223,12 +253,12 @@ fn a_live_person_task_is_absent_from_chats_inbox_results_and_me_projects() {
             order: QueryOrder::Number,
         },
     };
-    let Document::Lines(chats) = make(&core, &env.limits, PERSON, &subject, &window(), env.wall).unwrap() else {
+    let Document::Lines(chats) = make(core, &env.limits, PERSON, &subject, &window(), env.wall).unwrap() else {
         panic!("Chats-style query")
     };
     assert!(chats.lines.is_empty());
     let Document::Inbox(inbox) = make(
-        &core,
+        core,
         &env.limits,
         PERSON,
         &Subject::Inbox { party: PERSON, project: None, parts: List::with_capacity(0) },
@@ -243,7 +273,7 @@ fn a_live_person_task_is_absent_from_chats_inbox_results_and_me_projects() {
     assert_eq!(inbox.cached_needs, 0);
     assert_eq!(inbox.cached_updates, Count::Known(0));
     let Document::Frame(me) =
-        make(&core, &env.limits, PERSON, &Subject::Frame { party: PERSON }, &window(), env.wall).unwrap()
+        make(core, &env.limits, PERSON, &Subject::Frame { party: PERSON }, &window(), env.wall).unwrap()
     else {
         panic!("me")
     };

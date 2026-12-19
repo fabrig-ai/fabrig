@@ -55,7 +55,10 @@ fn departing() -> (Domain, Env<Limits>, Token) {
 fn departing_watch_pressure_retries_without_a_persons_release() {
     let (mut d, mut env, call) = departing();
     let name = run_branch(b"8");
-    send(&mut d, &env, Event::Names { task: NEXT, resources: Box::new([name.clone()]) });
+    let pressed = send(&mut d, &env, Event::Names { task: NEXT, resources: Box::new([name.clone()]) });
+    for request in &pressed {
+        assert!(!matches!(request, Request::ResourceRefused { .. }), "pressure holds nothing: {pressed:?}");
+    }
     send(
         &mut d,
         &env,
@@ -138,6 +141,35 @@ fn oversized_watch_sets_name_the_bound_and_required_usage() {
     }
     assert!(refused, "{out:?}");
     assert_eq!(d.names(TASK), None, "an oversized batch keeps no desired names");
+}
+
+#[test]
+fn a_watch_set_past_a_forge_bound_names_that_bound_and_what_it_needs() {
+    for (member, configured, names) in [("forge.resources_per_task", 4_u32, 5_u8), ("forge.tasks", 1, 1)] {
+        let (mut d, mut env) = small();
+        env.limits.client.resources = 8;
+        env.limits.holds = 8;
+        if member == "forge.tasks" {
+            env.limits.tasks = 1;
+            send(&mut d, &env, Event::Names { task: TASK, resources: Box::new([branch()]) });
+        }
+        let mut resources = skein_lib::List::with_capacity(u32::from(names));
+        for number in 0..names {
+            resources.push(run_branch(&[b'2', b'0' + number])).expect("the set fits its list");
+        }
+        let resources = resources.into_boxed();
+        let out = send(&mut d, &env, Event::Names { task: NEXT, resources });
+        let expected =
+            RefusalCause::Limit { member, configured: u64::from(configured), needed: u64::from(configured) + 1 };
+        let mut refused = false;
+        for request in &out {
+            if let Request::ResourceRefused { task: NEXT, operation: b"watch resources", cause, .. } = request {
+                refused |= *cause == expected;
+            }
+        }
+        assert!(refused, "{member}: {out:?}");
+        assert_eq!(d.names(NEXT), None, "{member}: a refused set keeps no desired names");
+    }
 }
 
 fn gathering() -> Domain {

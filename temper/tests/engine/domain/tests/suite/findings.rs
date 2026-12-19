@@ -3,7 +3,6 @@ mod backstop;
 mod holdings;
 pub(super) mod home;
 mod person;
-mod proof;
 mod raised;
 mod saves;
 use jig_domain_core::documents::{Watched, Window};
