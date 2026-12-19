@@ -1,6 +1,6 @@
 //! Bounded charter and result records; this crate retains no runtime state and
 //! knows no domain, endpoint configuration or host policy. Records,
-//! encoders and decoders are generated from `smith/docs/design/protocol/charter.md`, sections 2-6.
+//! encoders and decoders are generated from the charter schema.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -38,7 +38,7 @@ impl Charter {
 /// Provider effort name, bounded to 32 UTF-8 bytes by the charter codec.
 pub type Effort = Box<[u8]>;
 
-/// This crate's spoken family and layout (temper/docs/design/protocol/wires.md, 3.1).
+/// This crate's spoken family and layout.
 pub mod wire {
     /// The family named by the current schema's header.
     pub const FAMILY: &str = "smith-charter";

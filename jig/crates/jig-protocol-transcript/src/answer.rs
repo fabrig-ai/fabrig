@@ -1,4 +1,4 @@
-//! Classify stored results by the smith shapes vocabulary (smith/docs/design/shapes.md, 3).
+//! Classify stored results by the smith shapes vocabulary.
 
 use smith_transcript::v8 as smith;
 

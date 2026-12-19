@@ -1,4 +1,4 @@
-//! Private, bounded request files (smith/docs/design/protocol/agent.status.md).
+//! Private, bounded request files.
 //! Keeps a directory, file counter and bound; knows no credentials or environment.
 //! `Dumps::new` configures the writer; the agent writes whole files before submissions.
 

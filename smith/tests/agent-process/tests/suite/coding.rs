@@ -132,7 +132,7 @@ fn report_delivery_charter() -> Box<[u8]> {
     })
 }
 
-/// Delivery is an independent grant beside a report (domain/run-start.md, 1.1, and domain/run-delivery.md, 1.4).
+/// Delivery is an independent grant beside a report.
 #[test]
 fn a_report_run_offers_its_delivery_grant_and_continues() {
     const REPORT: &[u8] = b"The files were delivered.";

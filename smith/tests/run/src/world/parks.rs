@@ -1,6 +1,5 @@
 //! Parks drawn against the noisy run world. The fake session owns opaque bodies;
 //! the run domain owns their numbering and grouping, its drain, and its answer.
-//! Contracts: smith/docs/design/parks.md, 2 and 3; smith/docs/design/domain/turn-parts.md, 2 to 4.
 
 use skein_world::{
     faults::{FaultLedger, Kind, Struck},

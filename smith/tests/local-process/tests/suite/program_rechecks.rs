@@ -1,5 +1,4 @@
-//! Program account checks before runs and source environment isolation
-//! (smith/docs/design/protocol/programs.md, sections 3 and 4.2).
+//! Program account checks before runs and source environment isolation.
 use skein_io::kernel::Exit;
 use skein_lib::Duration;
 use smith_fake_claude::{Observation, Seen, Status, Step, Story, Turn, observations, seen};

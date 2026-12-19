@@ -1,5 +1,4 @@
 //! Resolved failure feedback through the real session and its provider query.
-//! Contract: smith/docs/design/domain/tools.md, section 2; smith/docs/design/protocol/llm.md, section 5.
 
 use smith_session_world::bytes;
 

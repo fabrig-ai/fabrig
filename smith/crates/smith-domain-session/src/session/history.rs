@@ -1,4 +1,4 @@
-//! History admission and bounded result batches (smith/docs/design/domain/session-context.md, section 1.1).
+//! History admission and bounded result batches.
 //! Provider and note admissions count transcript places. A batch holds the
 //! shares of the calls it admits, but no tool outcomes or window text.
 

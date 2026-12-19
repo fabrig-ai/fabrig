@@ -1,5 +1,4 @@
-//! Run admission, main and child lifetimes, shared spend and terminal rights
-//! (smith/docs/design/domain/run-start.md, section 1, and smith/docs/design/domain/run-messages.md, section 1, and smith/docs/design/domain/run.md, section 7, and smith/docs/design/domain/run-delivery.md, section 1 and smith/docs/design/domain/budget.md and smith/docs/design/domain/run.md, section 9). State retains the charter, prepared
+//! Run admission, main and child lifetimes, shared spend and terminal rights. State retains the charter, prepared
 //! guides/checks, run identity, never-reused child ordinals, conversation bindings,
 //! call ownership, the wind-down's budget or host cause, and one pending ending.
 //! Entrances below act only through bounded queues, slabs and injected time.
@@ -12,12 +11,11 @@
 //! completion's maximum across all conversations before the root sends it and
 //! returns unused credit on its terminal. Global accounting sums monotonic own
 //! deltas, while inclusive subtree totals transfer only as child bills. A charge that cannot fit ends the
-//! session before it is added (smith/docs/design/domain/budget.md and smith/docs/design/domain/run.md, section 9).
+//! session before it is added.
 //!
 //! The run and its conversations move through these retained phases. Each row
 //! names the event that changes the phase; all issued operations still owe their
-//! typed terminal while the run winds down (smith/docs/design/domain/run.md, section 5.2, and smith/docs/design/domain/run-messages.md, section 1, and smith/docs/design/domain/run-delivery.md, section 1.2, and smith/docs/design/domain/run.md, section 9
-//! ).
+//! typed terminal while the run winds down.
 //!
 //! ```text
 //! run phase    event                              next phase   outward action
@@ -55,8 +53,7 @@
 //!               Ended, after its calls return Closed     release bill; maybe Answer
 //! ```
 //!
-//! The two calls with independent lower terminals keep their own phases
-//! (smith/docs/design/domain/run.md, section 5.2, and smith/docs/design/domain/run-delivery.md, section 1.2):
+//! The two calls with independent lower terminals keep their own phases:
 //!
 //! ```text
 //! operation  phase       event                          next        outward action

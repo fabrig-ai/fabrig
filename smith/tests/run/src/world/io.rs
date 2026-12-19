@@ -1,5 +1,4 @@
 //! Scripted files, executable checks and their outstanding terminal rights.
-//! Contract: smith/docs/design/domain/run-delivery.md, section 1.1, and smith/docs/design/domain/run.md, section 12.
 
 use std::collections::{BTreeMap, BTreeSet};
 

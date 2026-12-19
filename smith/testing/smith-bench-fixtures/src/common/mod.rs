@@ -1,4 +1,4 @@
-//! Shared benchmark observations and recorded inputs (smith/docs/design/testing.md, 7).
+//! Shared benchmark observations and recorded inputs.
 
 use std::path::{Path, PathBuf};
 

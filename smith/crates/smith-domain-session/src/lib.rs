@@ -32,13 +32,12 @@
 //! provider wire grammar, forge state or CI. [`resume`] drains bounded deferred
 //! tool handoffs; output queues are uncapped, and the caller delivers or
 //! discards owned records before reclaiming at iteration end
-//! (smith/docs/design/domain/session.md, sections 3–6; skein/docs/foundation/programming-model.md, sections
+//! (skein/docs/foundation/programming-model.md, sections
 //! 4.5 and 7).
 //! Exact own and inclusive activation spend are retained separately. The root's
 //! `BudgetDenied` and `UnsentClosed` entrances release only
 //! the current provider reservation; this domain never knows global prices or
-//! whether another session may start (smith/docs/design/domain/session.md, section 6;
-//! smith/docs/design/domain/budget.md).
+//! whether another session may start.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

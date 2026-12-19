@@ -404,7 +404,7 @@ pub fn completions(directory: &Path, limits: &codec::View) -> Result<u32, String
                 return Err(format!("assertion `left == right` failed: left: {observed_value:?}, right: {wanted:?}"));
             }
         }
-        // Smith's transcript.md, 1: a turn is one completion, including compaction.
+        // A smith turn is one completion, including compaction.
         count += 1;
         at += length;
     }

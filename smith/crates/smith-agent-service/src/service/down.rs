@@ -1,6 +1,6 @@
 //! Downward passes from queued domain requests to lower components.
 //! Facts, messages and lower requests stay in the service; this stage never
-//! chooses their domain meaning. Contract: smith/docs/design/protocol/agent.md, sections 4–6.
+//! chooses their domain meaning.
 
 use super::request::domain_request;
 use super::routing::component_owner;

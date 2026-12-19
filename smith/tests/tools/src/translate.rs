@@ -91,7 +91,7 @@ pub fn spawn(
 }
 
 /// Apply this world's plain-command fixture changes. File-tool grants do not
-/// confine commands before contained trees exist (smith/docs/design/protocol/agent.md, section 3).
+/// confine commands before contained trees exist.
 pub fn finish(checkout: &mut fake::Checkout, process: &fake::Process) {
     for (path, content) in &process.program.changes {
         match content {

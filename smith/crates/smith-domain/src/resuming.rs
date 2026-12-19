@@ -1,5 +1,5 @@
 //! Cut turns are selected by main's answer and rebuilt before any completion.
-//! No provider input is parsed here. Contract: domain/turn-parts.md, sections 5 and 6.
+//! No provider input is parsed here.
 use crate::{AnsweredCall, Limits};
 use alloc::boxed::Box;
 use skein_lib::List;

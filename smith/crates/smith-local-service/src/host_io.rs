@@ -1,4 +1,4 @@
-//! The local host's IO hub (protocol/host.md, sections 3 and 5.6).
+//! The local host's IO hub.
 //! It owns common terminal, file, signal and trace resources in both child modes.
 //! Delivery IO retains bounded git and plain-tree operations; store IO routes
 //! durable chat requests. Policy and credential meaning stay with their domains.
@@ -371,7 +371,7 @@ impl HostIo {
         self.failed
     }
 
-    // A completion's token names its lane (skein/docs/design/runtime/io/files.md).
+    // A completion's token names its lane.
     fn split(&mut self, complete: kernel::Complete) {
         self.signals.completed(complete.op);
         self.in_flight = self.in_flight.checked_sub(1).expect("one completion per submitted operation");
@@ -946,7 +946,7 @@ mod tests {
         );
         // The file driver releases its serial slot when it queues a terminal.
         // Accumulate both completed requests before the next markers_up pass;
-        // the chat handoff is now uncapped (protocol/limits-derivation.md, section 1.8).
+        // the chat handoff is now uncapped.
         match host_io.file_requests.pop().expect("store load") {
             (file::Request::Load { owner: STORE_OWNER, path, .. }, _) => {
                 assert_eq!(path.as_ref(), b"format");

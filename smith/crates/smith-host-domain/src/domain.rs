@@ -1,5 +1,4 @@
-//! Supervision cells and surviving terminal ledgers (domain/host.md, sections
-//! 2–7 and 9.2). Process exit never discards parent calls. A parent's drop
+//! Supervision cells and surviving terminal ledgers. Process exit never discards parent calls. A parent's drop
 //! releases held turns unacknowledged, retaining submitted send terminals.
 //! The kit knows channel send order, not private agent stop
 //! decisions; policy and durable decisions remain in the parent.
@@ -156,7 +155,7 @@ impl Domain {
         self.agents.len()
     }
 
-    /// The client and start held while its lower process is being spawned (domain/host.md, 4).
+    /// The client and start held while its lower process is being spawned.
     #[must_use]
     pub fn spawning(&self, owner: Token) -> Option<(Token, &Start)> {
         let agent = self.agents.get(Id::from_token(owner))?;

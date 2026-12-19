@@ -1,4 +1,4 @@
-//! Bounded account notices (smith/docs/design/protocol/channel.md, section 4).
+//! Bounded account notices.
 use super::Component;
 use crate::{Error, Heard, generated::channel};
 use alloc::boxed::Box;
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn a_refused_notice_keeps_its_bounds() {
-        // protocol/limits.md section 2.4 fixes these text bounds.
+        // The protocol fixes these text bounds.
         const CODE_BOUND: usize = 128;
         const REASON_BOUND: usize = 512;
         let limits = smith_channel::CEILINGS;

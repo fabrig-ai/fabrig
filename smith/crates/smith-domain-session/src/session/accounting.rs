@@ -1,5 +1,4 @@
 //! Retained bytes, receiving credit and completion spend. This module knows no provider wire form; admission and terminal handlers use its checked sums.
-//! Contract: smith/docs/design/domain/session.md, sections 3, 4 and 6.
 
 use core::mem;
 

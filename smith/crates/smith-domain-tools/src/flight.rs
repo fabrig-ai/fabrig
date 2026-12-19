@@ -61,7 +61,7 @@
 //! once it is Done ([`follow`]), which also ends a closing kit with its last
 //! flight and held owner.
 //!
-//! Contract: smith/docs/design/domain/tools.md, sections 3, 5 and 6; skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
+//! Contract: skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
 
 use alloc::boxed::Box;
 use core::mem;

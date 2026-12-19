@@ -1,5 +1,4 @@
 //! Recorded Codex evidence and adapter decisions over a laid filesystem.
-//! Contracts: smith/docs/design/benchmarks/README.md, 13; smith/docs/design/benchmarks/agents.md, 1.3.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

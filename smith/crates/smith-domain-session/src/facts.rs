@@ -1,6 +1,5 @@
-//! What the sessions tell whoever watches the agent (smith/docs/design/domain/session.md,
-//! sections 3–5): a fact for each thing that happened: bounded provider identity, counts and
-//! classifications, never prompts, tool inputs or results, in an uncapped
+//! What the sessions tell whoever watches the agent: a fact for each thing that happened: bounded provider identity,
+//! counts and classifications, never prompts, tool inputs or results, in an uncapped
 //! queue the parent drains while the named sessions and runs still exist.
 //!
 //! Facts are a separate step output; every observation keeps its emission time
@@ -26,7 +25,7 @@ pub struct Fact {
     pub response: Option<ResponseInfo>,
 }
 
-/// Content-free tool selection on the session completion request (smith/docs/design/protocol/llm.md, section 5).
+/// Content-free tool selection on the session completion request.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Choice {
     /// Any offered tool may be called.
@@ -116,7 +115,7 @@ pub enum FactKind {
         /// Content-free child observation, preserved in reserved output room.
         fact: tools::FactKind,
     },
-    /// A program starts its built-in call at `block` (smith/docs/design/protocol/programs-claude-code.md, 1.4–1.5).
+    /// A program starts its built-in call at `block`.
     BuiltinStarted { opener: Token, block: u32 },
     /// A program's result, or its retained stand-in, settles that call once.
     BuiltinAnswered { opener: Token, bytes: u64, error: bool },

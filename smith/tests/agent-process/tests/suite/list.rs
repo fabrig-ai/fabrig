@@ -1,4 +1,4 @@
-//! One list child, whose only effects are a request and a bounded wire answer (smith/docs/design/protocol/agent.md, 6.1).
+//! One list child, whose only effects are a request and a bounded wire answer.
 use skein_fake_peers::llm::Observation;
 use skein_lib::{Reader, Secret};
 use skein_llm::Provider;

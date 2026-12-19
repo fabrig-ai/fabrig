@@ -1,8 +1,7 @@
 //! Independent headroom uses each request's model and admitted run
 //! allowances. Startup-key names, ordinal joins and unavailable bounds are never
 //! guessed. Integer comparisons decide violations and half warnings; only the
-//! displayed fraction is approximate (protocol/events.md, sections3.3/3.5/3.8/3.10;
-//! ../../../../../docs/design/benchmarks/README.md, section11.2).
+//! displayed fraction is approximate.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -195,7 +194,7 @@ fn collect(totals: &mut Readings, session: &Session, index: usize) {
                     totals.spend.missing.push(format!("session-{index}/run-{}: answer lacks its admission", value.run));
                 }
                 // RunCompleted.turns counts durable activation turns, not
-                // completion-budget charges (domain/run.md, section9.1).
+                // completion-budget charges.
             }
             _ => {}
         }

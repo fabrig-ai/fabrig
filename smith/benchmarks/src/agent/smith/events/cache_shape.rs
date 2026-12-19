@@ -1,6 +1,5 @@
 //! Cache probes keep a fixed read schedule and sequential child returns.
-//! Checks require captured calls and parent-return identities
-//! (benchmarks/catalogue.md, section 1).
+//! Checks require captured calls and parent-return identities.
 
 use std::collections::{BTreeMap, BTreeSet};
 

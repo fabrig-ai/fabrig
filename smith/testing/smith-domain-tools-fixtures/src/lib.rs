@@ -1,6 +1,4 @@
 //! Small limits for step tests and deterministic tools worlds.
-//! Contract: smith/docs/design/domain/tools.md, section 4.
-//! Shared fixtures: smith/docs/design/testing.md, section 7.
 #![no_std]
 
 use skein_lib::Duration;

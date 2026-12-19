@@ -1,4 +1,4 @@
-//! Refusal names against the LLM contract (smith/docs/design/protocol/llm.md, 6).
+//! Refusal names against the LLM contract.
 
 #![cfg(test)]
 

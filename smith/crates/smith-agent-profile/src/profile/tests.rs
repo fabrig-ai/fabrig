@@ -131,7 +131,7 @@ fn the_host_admits_a_thousand_conflicted_paths_within_the_channel() {
     reason = "The profile regression prints its measured turn bound for the startup limits report"
 )]
 fn forty_eight_calls_per_response_derive_with_two_models() {
-    // smith/docs/design/protocol/limits.md, section 4: turn-in-channel.
+    // The turn-in-channel ceiling.
     const TURN_BODY_CEILING: u32 = 33_554_432;
     let mut selected = standard();
     selected.declared.read_window = 256;

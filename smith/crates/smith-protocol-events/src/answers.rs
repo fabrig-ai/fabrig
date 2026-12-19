@@ -1,7 +1,6 @@
 //! Pure projection of the exact answer sent by the agent, without host or provider IO.
 //! Only an accepted answer owns result content. The caller supplies its run fence,
 //! wind-down and elapsed time; no observation of stdout establishes acceptance.
-//! Contract: smith/docs/design/protocol/events.md, sections 3.3 and 3.10.
 
 use skein_lib::{Duration, List};
 use smith_domain::run;

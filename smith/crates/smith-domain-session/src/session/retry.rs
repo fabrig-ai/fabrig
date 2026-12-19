@@ -1,6 +1,5 @@
 //! Provider failure classification and retry timing. Time and randomness are
 //! inputs; the session machine follows the returned state.
-//! Contract: smith/docs/design/domain/session.md, section 4.
 
 use alloc::boxed::Box;
 

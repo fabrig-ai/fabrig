@@ -1,7 +1,6 @@
 //! Bounded turn records; this crate retains no runtime state and knows no
 //! session, provider configuration or host policy. Generated records,
-//! encoders and decoders are the entry points. Contract:
-//! `protocol/transcript.md`, sections 2-7.
+//! encoders and decoders are the entry points.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -40,7 +39,7 @@ impl Turn {
     };
 }
 
-/// The owner of the store's transcript frames (smith/docs/design/protocol/transcript.md, 12).
+/// The owner of the store's transcript frames.
 pub const OWNER: &str = "smith";
 
 /// The turn's family, as its schema header spells it.
@@ -50,7 +49,7 @@ pub const FAMILY: &str = wire::FAMILY;
 pub const ROOT: &str = "Turn";
 
 /// The mark of a smith patch across which a host closes each live window
-/// and starts the next run afresh from its brief (smith/docs/design/protocol/transcript.md, 12).
+/// and starts the next run afresh from its brief.
 pub const FRESH_WINDOWS: &str = "fresh-windows";
 
 /// Decode an archived version-6 or current turn; version 6 has no supplied system context.
@@ -67,7 +66,7 @@ pub fn decode_archived(limits: &v8::Limits, bytes: &[u8]) -> Result<Turn, Proble
     Turn::decode(limits, &mut skein_lib::Reader::new(&writer.finish()))
 }
 
-/// This crate's spoken family and layout (temper/docs/design/protocol/wires.md, 3.1).
+/// This crate's spoken family and layout.
 pub mod wire {
     /// The family named by the current schema's header.
     pub const FAMILY: &str = "smith-transcript";

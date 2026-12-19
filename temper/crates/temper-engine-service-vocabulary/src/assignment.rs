@@ -14,8 +14,7 @@ mod context;
 pub use context::ContextRoutes;
 
 /// A worker's charter allowance where the engine doesn't know it: smith's
-/// `run_bytes` at its floor (smith/docs/design/protocol/limits-derivation.md, 1.10;
-/// temper/docs/design/domain/agent/tools.md).
+/// `run_bytes` at its floor (temper/docs/design/domain/agent/tools.md).
 pub const WORKER_CHARTER_BYTES: u64 = 65_536;
 
 /// The bound a charter is fitted to: the hub's, and no more than its

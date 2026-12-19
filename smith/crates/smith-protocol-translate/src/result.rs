@@ -1,5 +1,4 @@
-//! Concrete accepted result decoding (smith/docs/design/protocol/charter.md, section 5;
-//! smith/docs/design/protocol/channel.md, section 5). No state or policy is kept here.
+//! Concrete accepted result decoding. No state or policy is kept here.
 use crate::generated::charter as mapped;
 use crate::{DecodeResultError, Error, ResultPart};
 use alloc::boxed::Box;

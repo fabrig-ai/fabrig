@@ -1,5 +1,5 @@
 //! Adapter collection and archives retain the attempt's evidence in runner order.
-//! Source selection checks the planned identity (../../../../docs/design/benchmarks/agents.md, section 1, and ../../../../docs/design/benchmarks/isolation.md, section 1).
+//! Source selection checks the planned identity.
 
 use crate::agent::Ended;
 use crate::run::{Archive, Work};

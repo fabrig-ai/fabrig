@@ -1,5 +1,5 @@
 //! Seeded full-endings and crossed terminal paths, with shared schedules and
-//! exactly-once ledgers (testing-strategy.md, sections 3 and 6; domain/host.md, 10).
+//! exactly-once ledgers (testing-strategy.md, sections 3 and 6).
 use skein_lib::{Duration, Rng, Token};
 use smith_host_domain::{
     Answer, Ask, CallName, Delivery, Effect, Fault, Input, ModelFault, Reply, RunFailure, RunResult, Up,

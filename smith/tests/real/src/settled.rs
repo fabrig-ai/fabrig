@@ -1,5 +1,4 @@
-//! Expected durable changes for these Smith scratch stories (testing.md,
-//! section 6; protocol/host.md, sections 5.3–5.4). Only named chat, token and
+//! Expected durable changes for these Smith scratch stories. Only named chat, token and
 //! checkout outputs may change; original records and fixture files stay put.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -240,8 +239,7 @@ impl Before {
 
 /// Outside observation after the loop drained: no git, rg, sh or check
 /// child remains, including a zombie awaiting wait. Hosted agents use the
-/// shared world's own process/descriptor ledger and exit assertions
-/// (smith/docs/design/testing.md, 6).
+/// shared world's own process/descriptor ledger and exit assertions.
 pub fn assert_no_children() {
     let children =
         skein_shell::unreaped_children().unwrap_or_else(|errno| panic!("child observation: error number {errno}"));

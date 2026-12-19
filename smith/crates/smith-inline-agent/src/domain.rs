@@ -1,4 +1,4 @@
-//! Slot ownership and routing (domain/host.md, sections 9.1, 9.2 and 9.4).
+//! Slot ownership and routing.
 //! Slots retain root domains and every emitted lower right through settlement.
 //! Lower requests, lifecycle facts and slot roots' facts are uncapped; the parent counts held facts.
 //! Root requests keep their owners, while a separate slab generation scopes

@@ -1,4 +1,4 @@
-//! Small channel bounds for deterministic worlds (protocol/channel.md, section 2).
+//! Small channel bounds for deterministic worlds.
 use crate::Limits;
 use smith_channel::Record;
 

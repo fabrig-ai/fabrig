@@ -12,7 +12,7 @@ pub fn check(records: &[Record]) -> Result<(), String> {
     check_transport(records, false)
 }
 
-/// Check program stream conformance with the unknown request measures of smith/docs/design/protocol/events.md 3.5.
+/// Check program stream conformance with the unknown request measures.
 ///
 /// # Errors
 /// Returns the first stream or sent-message difference, naming its position.

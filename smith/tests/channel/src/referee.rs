@@ -1,5 +1,5 @@
 //! Independent channel observations and liveness expectations
-//! (protocol/channel.md, section 10; testing-strategy.md, section 7).
+//! (testing-strategy.md, section 7).
 //!
 //! The referee sees submitted and received boundary events, never either
 //! channel component's state. Skein owns the judgment and deadline machinery.

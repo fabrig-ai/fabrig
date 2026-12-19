@@ -1,4 +1,4 @@
-//! Bounded `rg --json` match extraction (domain/tools.md, section 5).
+//! Bounded `rg --json` match extraction.
 //! The tokenizer validates each emitted JSON line; only match records outside
 //! git directories count. Dot-named paths remain eligible.
 

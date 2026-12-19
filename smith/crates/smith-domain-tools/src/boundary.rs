@@ -2,7 +2,6 @@
 //! child domain (skein/docs/foundation/programming-model.md, section 4.5), which hands the tools its LLM's calls and routes the
 //! file operations they ask for out to io and the terminal events back. The
 //! tools define them; the session depends on the tools.
-//! Contracts: smith/docs/design/domain/tools.md, sections 3–6.
 //! This module retains no runtime state and knows no provider schema, file
 //! contents or process state; [`Event`] and [`Request`] carry the typed calls
 //! and terminal rights of the tools domain.
@@ -70,7 +69,7 @@ pub enum Event {
     EndWait { kit: Token, call: Token },
     /// Terminal for `Io`.
     Done { owner: Token, done: Done },
-    /// The program observed this whole file version for the addressed session (smith/docs/design/domain/tools.md, 10).
+    /// The program observed this whole file version for the addressed session.
     ReadVersion { kit: Token, place: Place, version: Version },
 }
 
@@ -343,7 +342,7 @@ pub enum Done {
 /// Which version of a file io found, or made by storing it. io makes versions
 /// so that changed content has a new one; the domain compares versions and
 /// never looks inside. The machine uses a SHA-256 content digest, represented
-/// as four big-endian words (smith/docs/design/protocol/agent.md, section 2).
+/// as four big-endian words.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Version([u64; 4]);
 

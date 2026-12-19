@@ -1,5 +1,4 @@
 //! The synthetic billing envelope must mark the account, not the task.
-//! Contract: temper/docs/design/draft/failure-worlds.md, section 7 (P72).
 use smith_agent_process_world::{
     charter, program,
     program_world::{self, Case},

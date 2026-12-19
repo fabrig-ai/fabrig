@@ -1,6 +1,6 @@
-//! Shared fixtures (smith/docs/design/testing.md, section 7; smith/docs/design/shell/README.md, section 2.6).
+//! Shared fixtures.
 //! Small admitted configuration values and one model declaration for composition tests.
-//! No service is constructed here (smith/docs/design/shell/README.md, section 2.6).
+//! No service is constructed here.
 
 #![no_std]
 

@@ -1,5 +1,5 @@
 //! Independent checks over the local host's typed boundaries and content-free
-//! facts (domain/host.md, sections 2, 6 and 8–10).
+//! facts.
 
 use std::collections::{BTreeMap, BTreeSet};
 

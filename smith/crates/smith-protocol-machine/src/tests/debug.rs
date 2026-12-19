@@ -1,4 +1,4 @@
-//! Environment names remain visible without exposing values (domain/tools.md, section 5).
+//! Environment names remain visible without exposing values.
 
 use alloc::boxed::Box;
 use alloc::fmt::format;

@@ -1,5 +1,5 @@
 //! What smith holds at a quiet point: its waits, bounded tables, reserved
-//! room and its side of the host-call relation (smith/docs/design/testing.md, 6).
+//! room and its side of the host-call relation.
 //! These reads change no domain state and retain no observations of earlier points.
 
 mod room;

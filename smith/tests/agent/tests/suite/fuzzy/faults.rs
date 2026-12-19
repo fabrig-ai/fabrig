@@ -1,4 +1,4 @@
-//! A saved direct window crosses endpoint identity (smith/docs/design/faults.md, 5).
+//! A saved direct window crosses endpoint identity.
 use skein_fake_checkout::Checkout;
 use skein_fake_llm_domain::api::{Line, Script};
 use skein_lib::Time;

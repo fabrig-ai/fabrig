@@ -1,7 +1,6 @@
 //! Author mounts resolve only within this attempt's frozen private seed.
 //! The first mount is the native working directory; write authority stays
-//! explicit. No user path or runtime filesystem fact is known here
-//! (../../../../docs/design/benchmarks/isolation.md, section 1; domain/tools.md, section 2).
+//! explicit. No user path or runtime filesystem fact is known here.
 
 use crate::{Fault, Input, format, input, io, refuse_if};
 use std::collections::BTreeSet;

@@ -1,4 +1,4 @@
-//! Parity row fixtures (smith/docs/design/testing.md, 7).
+//! Parity row fixtures.
 
 use std::path::Path;
 

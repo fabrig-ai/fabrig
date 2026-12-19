@@ -1,5 +1,4 @@
 //! Small limits for step tests and deterministic tools worlds.
-//! Contract: smith/docs/design/domain/tools.md, section 4.
 
 use skein_lib::Duration;
 

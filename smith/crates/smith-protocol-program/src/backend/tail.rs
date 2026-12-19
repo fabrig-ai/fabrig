@@ -1,7 +1,6 @@
-//! One user message for a program's tail (protocol/programs-claude-code.md, 1.7–1.8).
+//! One user message for a program's tail.
 //! Borrows messages after the last assistant, measuring escaped bytes before
-//! allocating the exact JSON line, including an optional agent pause reason
-//! (protocol/programs-claude-code.md 1.9). No unescaped tail or quoted copy is kept.
+//! allocating the exact JSON line, including an optional agent pause reason. No unescaped tail or quoted copy is kept.
 //! An opted-in capture is the queued Prompt's separately priced owned payload;
 //! it moves into the measure without another text copy.
 //! A restored activation also sends its current system text (5.8), through
@@ -220,10 +219,7 @@ impl Output {
 
     // Encoder::string_parts requires all pieces together. Result renderings
     // are temporary, so escape each borrowed piece directly (RFC 8259, §7).
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "protocol/programs-claude-code.md 1.7: the JSON string encoder checks UTF-8 before output"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "the JSON string encoder checks UTF-8 before output")]
     fn text(&mut self, bytes: &[u8]) -> Option<()> {
         core::str::from_utf8(bytes).ok()?;
         self.text_length = self.text_length.checked_add(u32::try_from(bytes.len()).ok()?)?;

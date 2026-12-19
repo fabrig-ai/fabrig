@@ -1,4 +1,4 @@
-//! A change's criteria use its parent commit as the reference (benchmarks/codex-parity.md 6).
+//! A change's criteria use its parent commit as the reference.
 
 mod inputs;
 pub use inputs::{Input, Inputs, attach, attach_with, command, command_with, verify, verify_with};

@@ -3,8 +3,7 @@
 //! Full Debug payloads are bounded test encodings, not production codecs.
 //! The EOF control stops driving the simulated root after process exit:
 //! it proves retained parent ownership, never a post-EOF receipt or root Turn.
-//! Contract: smith/docs/design/domain/run-delivery.md, section 1.2, and smith/docs/design/domain/run.md, sections 9 and 12; smith/docs/design/domain/host.md, sections 2,
-//! 4, 6 and 9; skein/docs/foundation/testing-strategy.md, sections 2.3, 6 and 7.
+//! Contract: skein/docs/foundation/testing-strategy.md, sections 2.3, 6 and 7.
 
 use skein_lib::{Duration, Token};
 use skein_world::domain::Span;

@@ -1,4 +1,4 @@
-//! Translates granted Bash inputs and task notices (smith/docs/design/protocol/programs-claude-code.md, 1.12).
+//! Translates granted Bash inputs and task notices.
 //! The call ledger keeps metadata only until its result crosses the seam.
 
 use alloc::boxed::Box;

@@ -1,8 +1,7 @@
 //! The configured command environment, encoded once before machine startup.
 //! It retains only bounded `name=value` bytes, never domain authority, and
 //! does not interpret their values. `encode` validates the configuration; processes copy the owned
-//! entries according to their purpose (domain/tools.md, section 5;
-//! protocol/agent.md, section 3).
+//! entries according to their purpose.
 
 use alloc::boxed::Box;
 
@@ -18,7 +17,7 @@ pub struct Variable {
     pub value: Box<[u8]>,
 }
 
-// smith/docs/design/domain/tools.md, section 5: a variable prints its name alone.
+// A variable prints its name alone.
 #[expect(clippy::missing_fields_in_debug, reason = "a variable prints its name alone, never its value")]
 impl core::fmt::Debug for Variable {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -33,7 +32,7 @@ pub struct Environment {
     bytes: u32,
 }
 
-// smith/docs/design/domain/tools.md, section 5: a variable prints its name alone.
+// A variable prints its name alone.
 impl core::fmt::Debug for Environment {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Environment").field("names", &EnvNames(&self.entries)).field("bytes", &self.bytes).finish()

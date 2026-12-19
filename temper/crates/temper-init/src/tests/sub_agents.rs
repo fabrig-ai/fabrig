@@ -1,5 +1,4 @@
-//! Stock concurrency through Smith's domain (temper/docs/design/protocol/setup/init.md, 4;
-//! smith/docs/design/domain/session.md, 5; smith/docs/design/protocol/limits.md, 2.3).
+//! Stock concurrency through Smith's domain (temper/docs/design/protocol/setup/init.md, 4).
 
 #![expect(clippy::disallowed_methods, reason = "ordinary Rust test code traverses fake provider observations")]
 

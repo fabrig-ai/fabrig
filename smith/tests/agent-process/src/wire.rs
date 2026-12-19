@@ -1,5 +1,5 @@
 //! Wire fixtures for process stories; edits rebuild validated records without
-//! reaching into a service (smith/docs/design/testing.md, sections 4 and 5).
+//! reaching into a service.
 use skein_lib::Reader;
 use smith_channel::Record;
 

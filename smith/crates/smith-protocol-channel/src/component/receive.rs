@@ -1,4 +1,4 @@
-//! Agent-side receive transitions (smith/docs/design/protocol/channel.md, sections 2–5 and 7).
+//! Agent-side receive transitions.
 use super::cancellation::Cancellation;
 use super::state::{Active, State};
 use super::turns::Turns;
@@ -399,7 +399,7 @@ mod tests {
     use super::*;
     use crate::component::CallKey;
 
-    // smith/docs/design/protocol/limits-derivation.md, 1.10: stock tool payload.
+    // Stock tool payload.
     const HOST_REPLY_BYTES: u32 = 106_464;
     const HOST_CALL: CallKey = CallKey { activation: 1, completion: 1, position: 0 };
     const HOST_RELAY: run::RelayName = run::RelayName { owner: Token::new(5), attempt: 1 };

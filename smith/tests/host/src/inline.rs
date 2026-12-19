@@ -1,5 +1,5 @@
 //! Inline capability over the native fake provider, with the shared parent
-//! referee (domain/host.md, sections 9 and 10; testing-strategy.md, section 6).
+//! referee (testing-strategy.md, section 6).
 //! Stage, Schedule, Ledger and Trace own flow, time, races and observations.
 
 use skein_fake_llm_domain as provider;

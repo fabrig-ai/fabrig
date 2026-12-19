@@ -1,4 +1,4 @@
-//! Quiet-point controls for the session inspection (smith/docs/design/testing.md, 6).
+//! Quiet-point controls for the session inspection.
 
 use skein_lib::{Env, Queue, Time, Token};
 use skein_world::inspect::{Inspection, Moment, Release, Wake, check_tables, check_waits};

@@ -1,5 +1,4 @@
-//! Independent host-process obligations from boundary observations
-//! (protocol/host.md, section 7; domain/host.md, section 4).
+//! Independent host-process obligations from boundary observations.
 //! Skein owns the judgment, deadlines and replay machinery.
 
 extern crate alloc;
@@ -108,7 +107,7 @@ pub fn review(observations: &[Observation]) -> Referee<Meeting> {
 }
 
 /// Compare the host's Gone tail with the shipped agent's diagnostic
-/// writer (testing-tiers.md, section 1).
+/// writer.
 pub fn check_agent_errors(errors: &[u8], tail: &[u8], answered: bool) -> Result<(), String> {
     if tail != errors {
         return Err(format!(

@@ -6,7 +6,7 @@ use temper_limits_fixtures::engine_figures::{self, over as jig_limits_over};
 use temper_protocol_records_forge as forge_records;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
-// smith's protocol/agent.md, section 4: OpenAI's public Responses dialect.
+// OpenAI's public Responses dialect.
 pub const DIALECT: u32 = 3;
 
 const FIRST_START_WALL: skein_lib::Wall = skein_lib::Wall::from_nanos(1);

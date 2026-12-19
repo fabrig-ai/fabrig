@@ -1,4 +1,4 @@
-//! Incoming record laws (domain/host.md, section 6).
+//! Incoming record laws.
 //! Size checks precede sequence and terminal checks; no state changes here.
 use super::{Agent, Ask, Kind, SendState, Sent, within};
 use crate::{Limits, RunResult, Up};

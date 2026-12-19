@@ -27,7 +27,7 @@
 //! A call or a close to a kit that is not open is the session's bug. A kit is
 //! retired once it is Closed, after both calls and held owners have settled.
 //!
-//! Contract: smith/docs/design/domain/tools.md, sections 2–5; skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
+//! Contract: skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
 
 use alloc::boxed::Box;
 
@@ -502,7 +502,7 @@ fn fits(content: &[u8], limits: &Limits) -> Result<(), Outcome> {
     Ok(())
 }
 
-/// File-only calls cannot name the directory itself (smith/docs/design/domain/tools.md, section 2).
+/// File-only calls cannot name the directory itself.
 fn file(place: &path::Place) -> Result<(), Outcome> {
     if place.path.is_empty() { Err(Outcome::NotFile) } else { Ok(()) }
 }

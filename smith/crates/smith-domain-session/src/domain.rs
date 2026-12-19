@@ -1,5 +1,5 @@
-//! The session child domain's state and its entry points (smith/docs/design/domain/session.md,
-//! sections 3–7; skein/docs/foundation/programming-model.md, sections 4.5 and 6.3). [`Domain`]
+//! The session child domain's state and its entry points (skein/docs/foundation/programming-model.md, sections 4.5 and
+//! 6.3). [`Domain`]
 //! retains sessions, tools, alarms, deferred ready work, injected randomness
 //! and uncapped facts. [`step`], [`fire`] and [`resume`] emit owned requests.
 //! Facts are kept losslessly and drained by their queued count.
@@ -115,7 +115,7 @@ impl Domain {
     }
 
     /// The lowest numbered job whose terminal has not been returned and the count
-    /// of such jobs, for the opener's idle decision (session.md, section 5).
+    /// of such jobs, for the opener's idle decision.
     #[must_use]
     pub fn uncollected_jobs(&self, session: skein_lib::Token) -> Option<(u32, u32)> {
         session::uncollected_jobs(self, session)

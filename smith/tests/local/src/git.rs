@@ -1,6 +1,6 @@
 //! Finite local commit graph for the local-host world. Skein's fake checkout
 //! owns working trees and commits; this graph supplies world-owned objects and
-//! remote decisions (domain/host.md, section 8).
+//! remote decisions.
 
 use std::collections::BTreeMap;
 

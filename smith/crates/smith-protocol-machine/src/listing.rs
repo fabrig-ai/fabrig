@@ -3,7 +3,7 @@
 //! rule or glob is interpreted. Sorted files let one previous path prove which
 //! ancestors are new. Selected paths compare name by name, each name as bytes.
 //! Depth filters emitted entries, not the selected files.
-//! Contract: domain/tools.md, section 3; programming-model.md, sections 4.4 and 6.3.
+//! Contract: programming-model.md, sections 4.4 and 6.3.
 
 use crate::files::{in_git, other};
 use alloc::boxed::Box;

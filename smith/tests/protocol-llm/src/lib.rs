@@ -1,4 +1,4 @@
-//! Native protocol backend for the shared agent world (smith/docs/design/protocol/llm.md, section 10).
+//! Native protocol backend for the shared agent world.
 pub mod client_peer;
 pub mod codec;
 mod component_backend;

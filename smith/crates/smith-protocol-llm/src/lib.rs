@@ -10,8 +10,7 @@
 //! Completed, Failed or Cancelled; streaming text crosses as a byte count.
 //! The typed tools, their schemas, decoding and rendering live here.
 //! Public codec entrances also translate prompts and terminals independently.
-//! Contract: protocol/llm.md, sections 1 to 10;
-//! programming-model.md, sections 4.4 and 6.3.
+//! Contract: programming-model.md, sections 4.4 and 6.3.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

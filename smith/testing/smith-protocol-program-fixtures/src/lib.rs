@@ -1,5 +1,4 @@
 //! Small program protocol presets for other crates' tests.
-//! smith/docs/design/testing.md, section 7; smith/docs/design/protocol/programs.md, section 8.
 
 #![no_std]
 #![forbid(unsafe_code)]

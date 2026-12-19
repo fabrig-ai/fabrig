@@ -1,4 +1,4 @@
-//! Agent-side opening limits (protocol/channel.md, sections 2 and 7).
+//! Agent-side opening limits.
 
 /// Codec, framing and queue allowances fixed before the channel opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

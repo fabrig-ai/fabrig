@@ -1,4 +1,4 @@
-//! Service-owned values supply the domain's forms (domain/host.md, section 7).
+//! Service-owned values supply the domain's forms.
 
 use super::{Service, local};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! The pre-recovery layout check (domain/host.md, section 8).
+//! The pre-recovery layout check.
 //! Only complete empty scans and regular reserved marker residue permit creation.
 use super::Terminal;
 use super::{Action, Queue, RecordName, State, Store, file, kernel, local};

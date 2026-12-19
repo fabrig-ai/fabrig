@@ -1,5 +1,4 @@
-//! Agent composition and typed parent commands (domain/host.md, sections 8
-//! and 9.4). This module retains the child and its receiving bounds; it knows
+//! Agent composition and typed parent commands. This module retains the child and its receiving bounds; it knows
 //! no process descriptors, credentials or durable store format. Saved history
 //! moves with its uninterpreted bytes for the spawned child.
 //! Commands and terminals enter either child; its outputs remain ordered
@@ -109,7 +108,7 @@ pub(crate) fn saved_reply_to_host(answer: Answered) -> channel::SavedReply {
     }
 }
 
-/// Local-owned child behind the common parent face (domain/host.md, sections 8–9).
+/// Local-owned child behind the common parent face.
 #[derive(Debug)]
 #[expect(clippy::large_enum_variant, reason = "bounded child state is priced inline in the ownership bound")]
 pub(crate) enum Agent {
@@ -163,7 +162,7 @@ impl Agent {
         }
     }
 
-    /// Child facts and unrouted output counted by the local service (protocol/limits-derivation.md 1.8).
+    /// Child facts and unrouted output counted by the local service.
     pub(crate) fn backlog(&self) -> u32 {
         match self {
             Self::Inline { domain, out, .. } => {

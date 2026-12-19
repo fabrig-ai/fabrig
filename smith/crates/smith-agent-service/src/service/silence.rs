@@ -1,6 +1,5 @@
 //! One no-progress deadline for the framed agent's waits on its host.
-//! The inline effects have no host link to supervise. Contract:
-//! smith/docs/design/domain/host.md, section 4.
+//! The inline effects have no host link to supervise.
 
 use skein_lib::{Duration, Time};
 use smith_agent_profile::Link;

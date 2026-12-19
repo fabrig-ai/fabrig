@@ -1,4 +1,4 @@
-//! The channel's single terminal notification (smith/docs/design/protocol/channel.md, section 2).
+//! The channel's single terminal notification.
 use crate::Heard;
 use core::mem;
 use skein_channel::Closed;
