@@ -135,6 +135,18 @@ fn task_watches_and_topics_fit_in_either_order() {
     }
 }
 
+#[test]
+fn unsubscribing_removes_the_named_interest_alone_from_the_task_and_its_saved_row() {
+    let mut h = fixture(2);
+    assert_eq!(live(&h).subscriptions.as_ref(), [watch(1), watch(2)]);
+    remove(&mut h, 1);
+    assert_eq!(live(&h).subscriptions.as_ref(), [watch(2)]);
+    let Stored::Live(row) = h.stored.get(&Key::Live(HOLDER)).expect("stored subscriber") else { panic!("live row") };
+    assert_eq!(row.subscriptions.as_ref(), [watch(2)]);
+    remove(&mut h, 2);
+    assert!(live(&h).subscriptions.is_empty());
+}
+
 fn any_kind(number: u64) -> [Subscription; 3] {
     [Subscription { number, ..watch(1) }, timer(number, DUE, None), topic(number)]
 }
@@ -172,6 +184,40 @@ fn notice(h: &mut Harness, number: u64, kind: MessageKind) {
             passed: None,
         },
     });
+}
+
+fn news_hint(h: &mut Harness, number: u64, words: u8) {
+    h.send(Event::Notice {
+        task: HOLDER,
+        word: Word {
+            forced: false,
+            number,
+            from: Party::Task(HOLDER),
+            kind: MessageKind::News { subscription: TOPIC, class: NewsClass::Wakes },
+            words: Box::new([words]),
+            at: h.env.wall,
+            hits: 1,
+            eligible: false,
+            each: false,
+            passed: None,
+        },
+    });
+}
+
+#[test]
+fn news_repeating_the_waiting_merged_words_changes_nothing_but_other_words_merge_in() {
+    let mut h = fixture(3);
+    done(&subscribe(&mut h, timer(4, DUE, None)));
+    done(&subscribe(&mut h, topic(TOPIC)));
+    news_hint(&mut h, 1, 7);
+    let waiting = live(&h).clone();
+    let [word] = waiting.inbox.as_ref() else { panic!("one merged notice") };
+    assert_eq!((word.number, word.hits), (1, 1));
+    news_hint(&mut h, 2, 7);
+    assert_eq!(live(&h), &waiting, "the same words are already waiting");
+    news_hint(&mut h, 3, 8);
+    let [word] = live(&h).inbox.as_ref() else { panic!("one merged notice") };
+    assert_eq!((word.number, word.hits, word.words.as_ref()), (3, 2, [8].as_slice()));
 }
 
 #[test]

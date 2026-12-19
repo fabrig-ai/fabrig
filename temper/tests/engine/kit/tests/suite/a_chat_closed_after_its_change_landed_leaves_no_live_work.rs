@@ -18,7 +18,7 @@ fn a_chat_closed_after_its_change_landed_leaves_no_live_work() {
     let change = d.accept_offer(chat, 1);
     d.run_until_quiet();
     assert!(d.task(change).done, "the change landed: {:?}", d.task(change).result);
-    d.close_chat_within(chat, Duration::ZERO); // its change ended, so there is none to take over
+    d.close_chat(chat, Duration::ZERO); // its change ended, so there is none to take over
     d.run_until_quiet();
     assert!(matches!(d.task(chat).phase, PhaseLine::Ended), "closing ended the chat");
     assert_eq!(d.live_work(), [] as [u64; 0], "no live work remains");

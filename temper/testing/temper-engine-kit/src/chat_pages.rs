@@ -1,12 +1,11 @@
-//! A chat's person at its page: closing it with the grace the page gives a run that is still going, the work an
-//! accepted offer started, and the page's mark that the replies were read.
+//! A chat's person at its page: the work an accepted offer started, the tasks still live, and the page's mark that
+//! the replies were read.
 use crate::D;
 use crate::agents::live;
 use jig_domain_contract::ops::Op;
 use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::Duration;
 use temper_engine_domain::Record;
 
 /// The work an accepted offer started, as the engine keeps it.
@@ -35,13 +34,6 @@ impl D {
             },
             paid_from_pool: matches!(row.funder, tasks::Funder::Pool { .. }),
         }
-    }
-
-    /// The person closes the chat as the page's Close does while its run is going: the run is asked to finish
-    /// and has `grace` to do so before the chat's work is stopped.
-    pub fn close_chat_within(&mut self, chat: u64, grace: Duration) {
-        let reason = b"Chat closed".as_slice().into();
-        self.act_on(chat, Op::Cancel { task: chat, reason, grace: Some(grace) });
     }
 
     /// The tasks still live, in the order the engine keeps them.

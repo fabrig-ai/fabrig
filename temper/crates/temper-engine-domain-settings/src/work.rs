@@ -216,3 +216,6 @@ pub fn policy<'a>(
         exit,
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -165,6 +165,101 @@ fn title(bytes: &[u8]) -> Box<[u8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::parts::attention::chat_tests::{PRODUCING, PROJECT, changes, chat_facts};
+    use jig_domain_contract::parts::Text;
+    use temper_client_protocol_wire::v1::NeedPart;
+
+    const GATHERING: tasks::Executor =
+        tasks::Executor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
+    const AGENT: tasks::Executor = tasks::Executor::Agent { charter: 1 };
+    const MILESTONE: u64 = 7;
+    const GOAL: u64 = 8;
+    const ASKED: u64 = 1; // The task the chat fixture's need part describes.
+
+    fn above(number: u64, title: &[u8], executor: tasks::Executor, ended: bool) -> RelatedTask {
+        RelatedTask {
+            number,
+            title: Text { bytes: title.into(), cut: false },
+            executor,
+            tracked: None,
+            waiting: false,
+            application_delegate: false,
+            hold: None,
+            ended_at: ended.then_some(skein_lib::Wall::from_nanos(5)),
+            status: None,
+        }
+    }
+
+    fn from(task: u64, title: &[u8]) -> ChangeFrom {
+        ChangeFrom { task, title: title.into() }
+    }
+
+    fn part(requester: Option<ChangeFrom>, milestone: Option<ChangeFrom>, goal: Option<ChangeFrom>) -> NeedPart {
+        NeedPart { requester, milestone, goal, path: List::with_capacity(0), card: None }
+    }
+
+    #[test]
+    fn a_need_names_its_requester_and_the_goal_and_milestone_above_it() {
+        const BOUND: usize = 256; // The next two-byte character straddles the bound.
+        let (row, facts) = chat_facts();
+        let forge = changes(PROJECT, PRODUCING, PRODUCING);
+        let asked = row.chip.title.bytes.clone();
+        let kept = "a".repeat(BOUND - 1);
+        let long = format!("{kept}é").into_bytes();
+        let rows: [(&str, Box<[RelatedTask]>, NeedPart); 6] = [
+            ("nothing above", Box::new([]), part(None, None, None)),
+            (
+                "a delegate of a goal in a milestone",
+                Box::new([
+                    above(GOAL, b"Ship the store", AGENT, false),
+                    above(MILESTONE, b"Store shape", GATHERING, false),
+                ]),
+                part(
+                    Some(from(GOAL, b"Ship the store")),
+                    Some(from(MILESTONE, b"Store shape")),
+                    Some(from(GOAL, b"Ship the store")),
+                ),
+            ),
+            (
+                "a goal in a milestone",
+                Box::new([above(MILESTONE, b"Store shape", GATHERING, false)]),
+                part(
+                    Some(from(MILESTONE, b"Store shape")),
+                    Some(from(MILESTONE, b"Store shape")),
+                    Some(from(ASKED, &asked)),
+                ),
+            ),
+            (
+                "a delegate of a goal in no milestone",
+                Box::new([above(GOAL, b"Ship the store", AGENT, false)]),
+                part(Some(from(GOAL, b"Ship the store")), None, None),
+            ),
+            (
+                "an ended requester ends the names",
+                Box::new([
+                    above(GOAL, b"Ship the store", AGENT, true),
+                    above(MILESTONE, b"Store shape", GATHERING, false),
+                ]),
+                part(None, None, None),
+            ),
+            (
+                "a title the bound would split",
+                Box::new([above(GOAL, &long, AGENT, false), above(MILESTONE, b"Store shape", GATHERING, false)]),
+                part(
+                    Some(from(GOAL, kept.as_bytes())),
+                    Some(from(MILESTONE, b"Store shape")),
+                    Some(from(GOAL, kept.as_bytes())),
+                ),
+            ),
+        ];
+        for (story, chain, expected) in rows {
+            let mut facts = facts.clone();
+            facts.requester_chain = List::from_boxed(chain);
+            let made = make(&forge, &row.chip, row.requester, &facts, None);
+            assert_eq!(made, Some(expected), "{story}");
+            assert_eq!(of(&forge, &row, &facts, None), made, "{story}: a task query makes the inbox's part");
+        }
+    }
 
     #[test]
     fn a_relayed_asker_keeps_its_repair_or_resolution_kind() {

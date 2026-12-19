@@ -41,6 +41,18 @@ fn start(repository: &Repository, revision: Option<Stored>) -> Domain {
 }
 
 #[test]
+fn repositories_name_the_forge_host_the_owner_and_name_and_the_landing_branch_of_their_project() {
+    let repository = owned_repository();
+    let forge = start(&repository, None);
+    let identities = repositories(&forge, repository.project);
+    let [identity] = &*identities else { panic!("one repository, found {}", identities.len()) };
+    assert_eq!(identity.host.as_ref(), repository.host.as_ref());
+    assert_eq!((identity.owner.as_ref(), identity.name.as_ref()), (b"owner".as_slice(), b"repo".as_slice()));
+    assert_eq!(identity.landing.as_ref(), b"main");
+    assert!(repositories(&forge, repository.project + 1).is_empty(), "another project's repository is not named");
+}
+
+#[test]
 fn landing_reads_the_home_file_values_and_commit() {
     use temper_engine_domain_forge_change::Way;
     const FILE: &[u8] = b"[landing]\nby = 'turn'\ntier_retries = 4\n";

@@ -3,6 +3,7 @@ use super::*;
 pub(super) mod amended_review;
 mod close;
 pub(super) mod empty_repair;
+mod ended_askers;
 mod execution;
 mod fence;
 mod flake;
@@ -1737,6 +1738,36 @@ fn change_paragraph_keeps_title_punctuation_and_whole_body() {
     assert_eq!(body.as_ref(), words);
 }
 
+/// The pull is titled by what the producer sent, never by the words its brief opened with.
+#[test]
+#[expect(clippy::disallowed_types, reason = "the test builds its words and rows from owned text")]
+fn a_producers_title_is_its_pulls_whatever_its_brief_opened_with() {
+    use temper_engine_domain_forge_change as change;
+    for (brief, title) in [
+        (b"CSV has landed on main (PR #2, acd48a6). Add JSON export.".as_slice(), b"Add JSON export".as_slice()),
+        (b"In src/main.rs (which has `const TABLE`), add CSV export.", b"Add CSV export"),
+        (b"Context. Add a versioned export.", b"Add v1.2. JSON export! Keep CSV."),
+    ] {
+        let mut d = delegate_waiting(change::State::Producing { requested: true }, change::Delegate::Produce);
+        outputs(
+            &mut d,
+            Event::ProducedTitle {
+                task: fixtures::CHANGE,
+                child: 52,
+                title: title.into(),
+                report: b"pushed".as_slice().into(),
+            },
+        );
+        let kept = d.change(fixtures::CHANGE).expect("change").title.clone();
+        assert_eq!(kept.as_ref(), title, "{}", String::from_utf8_lossy(brief));
+        let skein_forge::api::Write::OpenPull { title: opened, body, .. } = projected_words(&kept, brief) else {
+            panic!("open pull")
+        };
+        assert_eq!(opened.as_ref(), title, "{}", String::from_utf8_lossy(brief));
+        assert_eq!(body.as_ref(), brief);
+    }
+}
+
 #[test]
 fn a_pull_opens_with_its_title_fitted_to_the_bound_or_the_default_when_empty() {
     let x = |count: usize| "x".repeat(count);
@@ -2381,6 +2412,33 @@ fn a_result_ends_only_a_stall_at_its_delegate_wait() {
             assert_engine_release_taken(&mut d);
             assert!(ready(&mut d).contains(&Request::WakeProcedure { task: fixtures::CHANGE }));
         }
+    }
+}
+
+#[test]
+fn a_stopped_task_keeps_its_hold_when_its_dependency_ends() {
+    use change::{Cause, State};
+    use temper_engine_domain_forge_change as change;
+    let held = State::Held {
+        was: Box::new(State::Producing { requested: false }),
+        hold: change::Hold::new(Cause::Stalled, Wall::EPOCH),
+    };
+    for (task_hold, ends) in [(TaskHold::Change { revision: 3 }, true), (TaskHold::Blocked, false)] {
+        let mut d = delegate_waiting(held.clone(), change::Delegate::Produce);
+        d.refresh_task_hold(fixtures::CHANGE, Some(task_hold));
+        let finished = outputs(&mut d, Event::DependenciesMet { task: fixtures::CHANGE });
+        let end = Request::ChangeDecision {
+            task: fixtures::CHANGE,
+            decision: change::Decision::EndHold,
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        };
+        let ended = finished.contains(&end);
+        assert_eq!(ended, ends, "{task_hold:?}");
+        let row = d.change(fixtures::CHANGE).expect("change");
+        assert_eq!(matches!(row.change.state, State::Held { .. }), !ends, "{task_hold:?}");
     }
 }
 

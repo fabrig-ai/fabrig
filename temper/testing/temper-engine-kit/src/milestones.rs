@@ -32,12 +32,6 @@ impl D {
         }
     }
 
-    /// Whether the milestone was concluded.
-    #[must_use]
-    pub fn is_concluded(&self, milestone: u64) -> bool {
-        live(&self.world, milestone).concluded().is_some()
-    }
-
     /// How many tasks the task may still delegate.
     #[must_use]
     pub fn delegation_room(&self, task: u64) -> u32 {

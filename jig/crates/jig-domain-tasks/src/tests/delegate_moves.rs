@@ -113,6 +113,64 @@ fn a_party_stop_and_lift_tell_the_procedure_its_delegates_new_phase() {
 }
 
 #[test]
+fn stopping_one_delegate_leaves_its_sibling_free_to_run_and_to_end_with_its_report() {
+    let mut h = parent(PROCEDURE);
+    h.send(make_children(&[CHILD, OTHER_CHILD]));
+    h.send(stop(CHILD));
+    assert_eq!(h.domain.task(CHILD).unwrap().phase, STOPPED);
+    let sibling = h.domain.task(OTHER_CHILD).unwrap();
+    assert_eq!((&sibling.phase, sibling.placed, sibling.revisions.hold), (&DUE, None, 0));
+    // Its run goes on as any task's does, and its report ends it.
+    h.send(Event::Prepare { reply_to: to(), task: OTHER_CHILD });
+    h.send(Event::Claim {
+        sources: None,
+        fresh: None,
+        session_end: None,
+        offered: Reasons::ALL,
+        reasons: Reasons::FIRST,
+        account: None,
+        reply_to: to(),
+        task: OTHER_CHILD,
+        attempt: 1,
+        resumed: false,
+        budget: 10,
+        writes: Box::new([]),
+    });
+    h.send(Event::Started { task: OTHER_CHILD, attempt: 1 });
+    let result = crate::TaskResult::Report { raised: Box::new([]), words: b"A remained free".as_slice().into() };
+    h.send(Event::Activation {
+        reads_project: false,
+        reply_to: to(),
+        task: OTHER_CHILD,
+        attempt: 1,
+        end: crate::End::Finished { result: result.clone(), cancel_delegates: false },
+        saved: None,
+        cause: crate::Cause::Unpriced,
+        stopped: crate::RunStop::empty(),
+    });
+    h.send(Event::EffectsSettled { task: OTHER_CHILD });
+    h.send(Event::Settled { task: OTHER_CHILD });
+    let Stored::Ended(ended) = &h.stored[&Key::Ended(OTHER_CHILD)] else { panic!("the sibling ended") };
+    assert_eq!(ended.phase, Phase::Ended(crate::Ending::Done(result)));
+    assert_eq!((ended.placed, ended.hold), (None, 0));
+    let mut runs = 0_u32;
+    for row in h.stored.values() {
+        if let Stored::Activity(line) = row
+            && line.task == OTHER_CHILD
+        {
+            if let crate::Line::Decided { .. } = line.line {
+                panic!("no decision was asked of it");
+            }
+            if let crate::Line::RunBegan { .. } = line.line {
+                runs += 1;
+            }
+        }
+    }
+    assert_eq!(runs, 1);
+    assert_eq!(h.domain.task(CHILD).unwrap().phase, STOPPED, "the stopped one stays stopped");
+}
+
+#[test]
 fn a_closing_delegate_tells_its_procedure() {
     let mut h = one_child();
     let out = h.send(cancel(CHILD));

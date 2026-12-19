@@ -269,41 +269,25 @@ fn a_chat_can_repair_only_in_the_way_of_its_older_accepted_offer_after_restart()
     world.close();
 }
 
+// The words of each refusal and the goals a file keeps are `temper-engine-domain-translate`'s
+// `a_milestones_goals_come_from_the_delivered_file_or_the_refusal_names_why`; the world keeps that a refusal comes
+// before a push, and that a way that gathers nothing takes no goals.
 #[test]
-fn only_a_gathering_refuses_bad_goals_and_overlong_titles_before_a_push() {
+fn only_a_gathering_refuses_a_missing_goals_file_before_a_push() {
     let (mut world, task) = start_watched_chat_in(adopted(unadopted().with_budgets_on()));
     let first = first_turn(&mut world, task);
     let (branch, _) = paths(&first);
-    let long = "é".repeat(72);
     let bad_wait = str::from_utf8(GOALS).unwrap().replacen("After: shape", "After: pages", 1);
-    let fault = b"documents/goals.md:9: `After:` names `pages`, which no goal before this one is";
-    let no_budget = b"# Goals\n\nIntro\n## reads: Reads\n\n## pages: Pages\nAfter: reads\nBudget: 20\n";
-    let cases: [(wire::DeliveryGoals, &[u8], &[u8]); 4] = [
-        (
-            wire::DeliveryGoals::None,
-            DELIVERY_TITLE,
-            b"way `milestone` makes its goals from documents/goals.md, which you haven't written",
-        ),
-        (goals_on_wire(bad_wait.as_bytes()), DELIVERY_TITLE, fault),
-        (
-            goals_on_wire(no_budget),
-            DELIVERY_TITLE,
-            b"documents/goals.md:4: goal `reads` gives no `Budget:`, and way `milestone` sets none for its goals",
-        ),
-        (
-            goals_on_wire(GOALS),
-            long.as_bytes(),
-            b"way `milestone` names its milestone by your title, at most 60 characters; yours has 72",
-        ),
-    ];
-    let mut run = first;
-    for (key, (goals, title, why)) in (211..).zip(cases) {
-        let commit = world.run_push_edit(&run, &branch, b"chat.txt", why, 1);
-        let facts =
-            wire::OfferFacts { goals, title: title.into(), ..offer_facts(wire::FinishHook::Same, Some(MILE), None) };
-        refuse_facts(&mut world, &run, commit, facts, why);
-        run = say(&mut world, task, key);
-    }
+    let why: &[u8] = b"way `milestone` makes its goals from documents/goals.md, which you haven't written";
+    let commit = world.run_push_edit(&first, &branch, b"chat.txt", why, 1);
+    let facts = wire::OfferFacts {
+        goals: wire::DeliveryGoals::None,
+        title: DELIVERY_TITLE.into(),
+        ..offer_facts(wire::FinishHook::Same, Some(MILE), None)
+    };
+    refuse_facts(&mut world, &first, commit, facts, why);
+
+    let run = say(&mut world, task, 211);
     let commit = world.run_push_edit(&run, &branch, b"chat.txt", b"Hand it over unchanged", 1);
     let facts = wire::OfferFacts {
         goals: goals_on_wire(bad_wait.as_bytes()),
@@ -321,14 +305,6 @@ fn only_a_gathering_refuses_bad_goals_and_overlong_titles_before_a_push() {
     deliver_milestone(&mut world, &run, GOALS);
     let pages = &copy(&world, task).offer(2).unwrap().goals[2];
     assert_eq!((pages.name.as_ref(), pages.budget, pages.budget_line), (b"pages".as_slice(), 2_000, Some(16)));
-
-    budgets_off(&mut world, 216);
-    let run = say(&mut world, task, 217);
-    deliver_milestone(&mut world, &run, no_budget);
-    let offer = copy(&world, task).offer(3).expect("the same goals are offered with budgets off");
-    let [reads, pages] = offer.goals.as_ref() else { panic!("two offered goals") };
-    assert_eq!((reads.name.as_ref(), reads.budget, reads.budget_line), (b"reads".as_slice(), 0, None));
-    assert_eq!((pages.name.as_ref(), pages.budget, pages.budget_line), (b"pages".as_slice(), 2_000, Some(8)));
     world.close();
 }
 

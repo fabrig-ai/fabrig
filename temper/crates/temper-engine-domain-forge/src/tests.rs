@@ -11,12 +11,14 @@ mod applications;
 mod binding;
 mod brief_direct;
 mod brief_document;
+mod brief_unread;
 mod catching_up_changes;
 mod catching_up_outbox;
 mod catching_up_releases;
 mod catching_up_repositories;
 mod catching_up_state;
 mod change;
+mod chat_cards;
 #[path = "tests/temper_dir.rs"]
 mod check_temper_dir;
 #[path = "tests/brief.rs"]
@@ -27,6 +29,7 @@ mod close_delegate;
 mod closer;
 mod completed_reads;
 mod connect;
+mod delegate_starts;
 mod devices;
 mod dial;
 mod dismissed;
@@ -57,6 +60,7 @@ mod outage_record;
 mod outbox_room;
 mod overturn_projects;
 mod panel;
+mod panel_tier_lines;
 mod person_links;
 mod playground;
 mod port;
@@ -79,11 +83,13 @@ mod seen_closed;
 mod settings;
 pub(crate) mod standing;
 mod stopping;
+mod subscription_words;
 pub(crate) mod temper_revision;
 pub(crate) mod tiers;
 mod unpushed;
 mod views;
 pub(crate) mod walk;
+mod warm_choice;
 mod warm_jobs;
 mod workflows;
 #[path = "tests/writes.rs"]
@@ -3044,7 +3050,7 @@ fn setup_names_are_validated_at_admission_on_both_sides_of_the_name_bound() {
         for org in [true, false] {
             let kit_bound = if org { 40 } else { 100 };
             let bound = domain_bound.min(kit_bound);
-            let mut cases = skein_lib::List::with_capacity(11);
+            let mut cases = skein_lib::List::with_capacity(16);
             for length in [0, 1, bound, bound + 1, kit_bound, kit_bound + 1] {
                 let mut bytes = skein_lib::Writer::new(usize::try_from(length).unwrap());
                 for _ in 0..length {
@@ -3052,7 +3058,18 @@ fn setup_names_are_validated_at_admission_on_both_sides_of_the_name_bound() {
                 }
                 cases.push(bytes.finish()).unwrap();
             }
-            for name in [b".".as_slice(), b"..", b"a/b", b"-a", b"a._-9"] {
+            for name in [
+                b".".as_slice(),
+                b"..",
+                b"a/b",
+                b"-a",
+                b"a._-9",
+                b"a b",
+                b"a\n",
+                b"a\0",
+                b"w\xc3\xb6rk",
+                b".hello_World-9.",
+            ] {
                 cases.push(Box::from(name)).unwrap();
             }
             for name in cases.as_slice() {
@@ -3128,6 +3145,32 @@ fn setup_names_are_validated_at_admission_on_both_sides_of_the_name_bound() {
     }
 }
 #[test]
+fn a_busy_setup_neither_starts_nor_replaces_the_admitted_intent() {
+    let mut d = setup_domain(&configured()[..1], true);
+    outputs(&mut d, Event::Connection { forge: 1, state: Connection::NotSetUp });
+    outputs(&mut d, setup_application(1, Token::new(91), Token::new(92)));
+    outputs(&mut d, Event::Connection { forge: 1, state: Connection::SettingUp { step: None } });
+    let admitted = d.forges().rows[0].first.clone();
+    assert!(admitted.is_some());
+    let ask = Ask::SetUp {
+        forge: Making::Kept(1),
+        first: SetUpFirst::Empty {
+            playground: false,
+            sample: false,
+            org: b"elsewhere".as_slice().into(),
+            repository: b"replacement".as_slice().into(),
+        },
+    };
+    let (request, token) = (Token::new(93), Token::new(94));
+    let emitted = outputs(
+        &mut d,
+        Event::Application { role: None, carried: None, request, token, retention: Duration::from_secs(60), ask },
+    );
+    assert_eq!(emitted.as_ref(), [Request::ApplicationDone { request, token }]);
+    assert_eq!(d.application_answer(token), Some(Answered::SetUp(SetUpAnswer::Refused(SetUpRefusal::Busy))));
+    assert_eq!(d.forges().rows[0].first, admitted, "busy keeps the admitted intent");
+}
+#[test]
 fn admitted_setup_projects_its_fields_as_making_and_the_next_admission_replaces_them() {
     let mut d = setup_domain(&configured(), true);
     for (number, org, repository) in [(91, b"work".as_slice(), b"hello".as_slice()), (93, b"team", b"widget")] {
@@ -3195,8 +3238,15 @@ fn first_repository_tells_mark_made_failed_and_retry_and_ignore_absent_intents()
     }
     outputs(&mut d, Event::Connection { forge: 1, state: Connection::NotSetUp });
     outputs(&mut d, setup_application(1, Token::new(91), Token::new(92)));
+    assert_eq!(d.forges().rows[0].first.as_ref().unwrap().state, FirstState::Making);
     assert_eq!(outputs(&mut d, Event::FirstMade { forge: 1, id: 42 }).as_ref(), [Request::MarkedForges]);
     assert_eq!(d.forges().rows[0].first.as_ref().unwrap().state, FirstState::Made { id: 42 });
+    outputs(&mut d, Event::FirstMade { forge: 1, id: u64::from(u32::MAX) });
+    assert_eq!(
+        d.forges().rows[0].first.as_ref().unwrap().state,
+        FirstState::Made { id: u64::from(u32::MAX) },
+        "made carries the forge's full repository id"
+    );
     for step in [CreateStep::Admin, CreateStep::Org, CreateStep::Repository, CreateStep::File] {
         assert_eq!(outputs(&mut d, Event::FirstFailed { forge: 1, step }).as_ref(), [Request::MarkedForges]);
         assert_eq!(d.forges().rows[0].first.as_ref().unwrap().state, FirstState::Failed { step });

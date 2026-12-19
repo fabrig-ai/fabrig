@@ -41,15 +41,3 @@ pub(crate) fn next_delegate(world: &mut World) -> engine::Assignment {
     }
     panic!("the change did not assign its next delegate");
 }
-
-pub(crate) fn assert_commit(world: &World, task: u64, name: u32, digits: &[u8]) {
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
-        world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(task))))
-    else {
-        panic!("task {task} has no durable live row");
-    };
-    let parameter = row.spec.parameters.iter().find(|parameter| {
-        matches!(parameter, tasks::Parameter::Bytes { name: parameter_name, .. } if *parameter_name == name)
-    });
-    assert_eq!(parameter, Some(&tasks::Parameter::Bytes { name, value: digits.into() }), "task {task}");
-}

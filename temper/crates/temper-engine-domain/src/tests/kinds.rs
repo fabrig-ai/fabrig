@@ -388,6 +388,74 @@ fn run_confinement_restore_keeps_an_equal_historical_list_for_review() {
 }
 
 #[test]
+fn run_confinement_restore_judges_a_differing_historical_list_against_current_projects() {
+    const KIND: u32 = 24;
+    const RETIRED_PROJECT: u32 = 42;
+    let (mut domain, env) = root();
+    let forge_env = crate::translate::environment_forge(&env);
+    let list =
+        |projects: &[u32], size| settings::SizedValue { value: settings::Value::RunConfinement(projects.into()), size };
+    let at = |value| settings::Asked { kind: KIND, scope: 0, number: 1, edit: settings::Edit::Set(value) };
+    // Revision 3 replaced a list naming a project the deployment no longer has.
+    for (revision, value) in [(2, list(&[PROJECT, RETIRED_PROJECT], 12)), (3, list(&[PROJECT], 8))] {
+        domain.forge.keep_settings(&forge_env, revision, None, &[at(value)], &mut Queue::uncapped());
+    }
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    restore_proposal(
+        &mut domain,
+        &env,
+        &mut decision,
+        RESTORE_OWNER,
+        Box::new([restored(KIND, 0, 1, application::RestoredEdit::Set { revision: 3 })]),
+    );
+    assert_eq!(
+        restored_answer(&mut domain, RESTORE_OWNER).as_ref(),
+        &[connector::Judged::Refuse { why: b"run-confinement: project 42 is unknown or closed".as_slice().into() }]
+    );
+    assert!(domain.forge.proposal_settings(PROPOSAL).is_empty(), "a refused restore keeps no proposal row");
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+}
+
+#[test]
+fn a_run_confinement_read_names_the_projects_no_longer_open() {
+    use jig_domain_people::{ApplicationScope, Role};
+    const KIND: u32 = 24;
+    const CLOSED: u32 = 42;
+    let (mut domain, env) = reader(Some(Role::Owner));
+    let list = |projects: &[u32]| settings::SizedValue {
+        value: settings::Value::RunConfinement(projects.into()),
+        size: 4 + 4 * u32::try_from(projects.len()).unwrap(),
+    };
+    domain.forge.give_settings_defaults(Box::new([settings::Stock {
+        kind: KIND,
+        scope: 0,
+        number: 1,
+        value: list(&[]),
+    }]));
+    let query = crate::ForgeRead::Setting { kind: KIND, scope: 0, number: 1 };
+    let read = |domain: &mut Domain| {
+        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { value, revision, inactive, .. }, .. } =
+            read_forge(domain, &env, READ_SIGN_IN, ApplicationScope::Deployment, query.clone())
+        else {
+            panic!("a setting answer")
+        };
+        let value = match value {
+            Some(value) => Some(value.value),
+            None => None,
+        };
+        (value, revision, inactive)
+    };
+    assert_eq!(read(&mut domain), (Some(settings::Value::RunConfinement([].into())), None, Box::default()));
+    let set = settings::Asked { kind: KIND, scope: 0, number: 1, edit: settings::Edit::Set(list(&[CLOSED, PROJECT])) };
+    keep_fixture_settings(&mut domain, &crate::translate::environment_forge(&env), 2, &[set]);
+    assert_eq!(
+        read(&mut domain),
+        (Some(settings::Value::RunConfinement([PROJECT, CLOSED].into())), None, Box::from([CLOSED])),
+        "the list keeps the closed number, and the answer names it"
+    );
+}
+
+#[test]
 fn a_refusal_carries_the_forges_words() {
     let (mut domain, env) = root();
     domain.kinds = Box::new([KindValue { kind: 3, scope: 0, number: 1, value: charter(0) }]);
@@ -407,12 +475,20 @@ fn a_refusal_carries_the_forges_words() {
 fn a_named_charter_owner_is_judged_by_form_not_existence() {
     use settings::{Area, AreaOwner, ProjectAreas, ProjectTriager};
     let (mut domain, env) = root();
+    let roles = env.limits.authority.roles;
+    let role_label = format!("role {roles}");
     assert_eq!(test_access::core(&domain.engine).charter_named(b"nobody"), None);
     for (owner, owner_bytes, refused) in [
         (AreaOwner::CharterNamed(b"Triager".as_slice().into()), 1 + 4 + 7, Some("charter Triager")),
         (AreaOwner::Charter(65), 1 + 4, Some("charter 65")),
         (AreaOwner::CharterNamed(b"nobody".as_slice().into()), 1 + 4 + 6, None),
         (AreaOwner::Charter(64), 1 + 4, None),
+        (AreaOwner::Task(u64::MAX), 1 + 8, Some("task 18446744073709551615")),
+        (AreaOwner::Party(u64::MAX), 1 + 8, Some("party 18446744073709551615")),
+        (AreaOwner::Role(roles), 1 + 4, Some(role_label.as_str())),
+        (AreaOwner::Charter(0), 1 + 4, Some("charter 0")),
+        (AreaOwner::Role(0), 1 + 4, None),
+        (AreaOwner::Charter(33), 1 + 4, None),
     ] {
         for (kind, value, size, label) in [
             (
@@ -454,6 +530,70 @@ fn a_named_charter_owner_is_judged_by_form_not_existence() {
             assert_eq!(answer(&mut domain).as_ref(), &[expected]);
             crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
         }
+    }
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_types,
+    reason = "the table assembles its expected words independently"
+)]
+fn an_area_owner_is_judged_a_person_of_the_project_or_one_of_its_live_tasks() {
+    use jig_domain_people::Role;
+    use jig_domain_tasks as tasks;
+    use settings::{Area, AreaOwner, ProjectAreas};
+    let (source, _, task) = live_task(None, tasks::Executor::Agent { charter: 1 });
+    let standing = test_access::core(&source.engine).tasks.task(task).unwrap().clone();
+    // The owner, whether the project holds them, and the refusal: its person is number 1; its task is 52.
+    for (owner, task_made, refused) in [
+        (AreaOwner::Party(1), false, None),
+        (AreaOwner::Party(2), false, Some("party 2")),
+        (AreaOwner::Task(52), true, None),
+        (AreaOwner::Task(52), false, Some("task 52")),
+        (AreaOwner::Task(53), true, Some("task 53")),
+    ] {
+        let (mut domain, env) = reader_in(Some(Role::Member), PROJECT);
+        if task_made {
+            make_follow_owner_task(&mut domain, &env, PROJECT, 3, &standing);
+        }
+        let area = Area { name: b"tests".as_slice().into(), words: b"C tests".as_slice().into(), owner: owner.clone() };
+        let value = settings::Value::ProjectAreas(ProjectAreas { areas: Box::new([area]) });
+        domain.kinds = Box::new([KindValue {
+            kind: 14,
+            scope: PROJECT,
+            number: 1,
+            value: settings::SizedValue { value, size: 64 },
+        }]);
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        let item =
+            application::Item { kind: 14, scope: PROJECT, number: 1, edit: application::Edit::Set(Box::default()) };
+        judge(&mut domain, &env, &mut decision, None, Box::new([item]));
+        let judged = answer(&mut domain);
+        match (refused, judged.as_ref()) {
+            (None, [connector::Judged::Accept { .. }]) => {}
+            (Some(owner), [connector::Judged::Refuse { why }]) => {
+                assert_eq!(String::from_utf8_lossy(why), format!("area tests: owner {owner} is not of the project"));
+            }
+            (expected, judged) => panic!("{owner:?}: expected {expected:?}, judged {judged:?}"),
+        }
+        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+    }
+}
+
+#[test]
+fn a_set_of_areas_a_triager_or_agents_without_a_value_that_decodes_is_refused_by_name() {
+    for (kind, scope, words) in [
+        (14, PROJECT, "areas: value does not decode"),
+        (15, PROJECT, "triager: value does not decode"),
+        (21, 0, "agents: value does not decode"),
+    ] {
+        let (mut domain, env) = root();
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        let edit = application::Edit::Set(Box::new([255]));
+        judge(&mut domain, &env, &mut decision, None, Box::new([application::Item { kind, scope, number: 1, edit }]));
+        assert_eq!(answer(&mut domain).as_ref(), &[connector::Judged::Refuse { why: words.as_bytes().into() }]);
+        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
     }
 }
 
@@ -1397,6 +1537,117 @@ fn a_proposals_items_say_whether_an_approval_covers_an_owned_forgejo() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the table assembles its expected words independently"
+)]
+fn a_call_is_refused_an_approval_the_known_forge_people_of_its_project_cannot_give() {
+    use forge::Mode::{Fake, Owned};
+    use jig_domain_contract::settings::{Member, PartyKind, Roster};
+    let person = |number: u64, user: Option<u64>| Member {
+        number,
+        kind: PartyKind::Person,
+        role: jig_domain_people::Role::Owner,
+        identity: match user {
+            Some(user) => temper_engine_domain_forge::user_key(1, user),
+            None => jig_domain_core_vocabulary::people::IdentityKey { provider: 1, subject: Box::new([3]) },
+        },
+    };
+    let owned = |required: u32, eligible: u32| {
+        format!(
+            "project 1 role 0 on forge forge.example requires {required} distinct known forge people; currently {eligible} eligible. Before accepting, add the person as a collaborator on the forge, give that role the permission in this project's policy if needed and adopt the repository again; then propose afresh against the newest revision, or remove the approval requirement."
+        )
+    };
+    let fake = "project 1: the playground's forge has no accounts, so no one can approve there. Name a branch pattern or a project that leaves its repository out, or remove the approval requirement.";
+    // Mode, the repository's project, the people asked of, the approvals required, and the call's refusal.
+    for (case, mode, project, members, required, expected) in [
+        ("one known person is short of two", Owned, 1, vec![person(1, Some(7))], 2, Some(owned(2, 1))),
+        ("one known person is enough", Owned, 1, vec![person(1, Some(7))], 1, None),
+        ("a person the forge does not know is none", Owned, 1, vec![person(1, None)], 1, Some(owned(1, 0))),
+        ("nobody to ask of", Owned, 1, vec![], 1, Some(owned(1, 0))),
+        ("the playground has no accounts to approve", Fake, 1, vec![person(1, Some(7))], 1, Some(fake.to_owned())),
+        ("another project's repository is judged at acceptance", Owned, 2, vec![person(1, None)], 1, None),
+    ] {
+        let mut config = resume_fixture::config(7);
+        config.forges.first_mut().unwrap().mode = mode;
+        let (mut domain, env) = resume_fixture::root_with_config(config);
+        let mut repository = owned_repository(1);
+        repository.project = project;
+        repository.prefix = Box::new([]);
+        domain.forge.restore_begin(env.wall);
+        restore_fixture_forge(&mut domain, &env, forge::Stored::Repository(repository));
+        let mut value = rule(false);
+        let settings::Value::Rule(rule) = &mut value.value else { panic!("landing rule") };
+        rule.pattern.segments = Box::new([Box::from(b"forge".as_slice())]);
+        rule.approvals =
+            Box::new([settings::RuleApproval { role: 0, people: required, freshness: forge::JudgeFreshness::Exact }]);
+        let kinds = [KindValue { kind: 1, scope: 0, number: RULE, value }];
+        let roster = Roster { scope: 1, members: members.into() };
+        let refused = temper_engine_domain_settings::kinds::call_approval_refusal(&domain.forge, &roster, &kinds);
+        assert_eq!(refused.as_deref().map(String::from_utf8_lossy).as_deref(), expected.as_deref(), "{case}");
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_types, reason = "the refusal's words are read as text")]
+fn acceptance_judges_a_deployment_approval_for_every_project_it_reaches() {
+    let mut config = resume_fixture::config(7);
+    config.forges.first_mut().unwrap().mode = forge::Mode::Owned;
+    let (mut domain, env) = resume_fixture::root_with_config(config);
+    let mut repository = owned_repository(1);
+    repository.project = 2;
+    repository.prefix = Box::new([]);
+    domain.forge.restore_begin(env.wall);
+    restore_fixture_forge(&mut domain, &env, forge::Stored::Repository(repository));
+    let mut value = rule(false);
+    let settings::Value::Rule(rule) = &mut value.value else { panic!("landing rule") };
+    rule.pattern.segments = Box::new([Box::from(b"forge".as_slice())]);
+    rule.approvals = Box::new([settings::RuleApproval { role: 2, people: 1, freshness: forge::JudgeFreshness::Exact }]);
+    domain.kinds = values(value);
+    let mut facts = facts(&domain);
+    // A project of its own, with no member to count: its own people are known only to the judge.
+    facts.projects = Box::new([jig_domain_contract::settings::Project {
+        number: 2,
+        name: None,
+        open: true,
+        template_overrides: Box::default(),
+        staged_template_overrides: None,
+        charter_set: None,
+        older_charter_sets: Box::new([]),
+    }]);
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    ask(
+        &mut domain,
+        &env,
+        &mut decision,
+        jig_domain_contract::settings::Ask::Judge {
+            owner: OWNER,
+            revision: 2,
+            proposal: None,
+            items: Box::new([application::Item {
+                kind: 1,
+                scope: 0,
+                number: EDITED_RULE,
+                edit: application::Edit::Set(Box::default()),
+            }]),
+            facts,
+        },
+    );
+    let judged = answer(&mut domain);
+    let [connector::Judged::Refuse { why }] = judged.as_ref() else { panic!("a refused rule") };
+    let why = String::from_utf8_lossy(why);
+    assert!(
+        why.starts_with(
+            "project 2 role 2 on forge forge.example requires 1 distinct known forge people; currently 0 eligible"
+        ),
+        "{why}"
+    );
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+}
+
+#[test]
 fn forge_reads_refuse_the_same_missing_membership_and_sign_in_as_settings() {
     use jig_domain_core::reads::Why;
     use jig_domain_people::{ApplicationScope, Role};
@@ -1412,6 +1663,40 @@ fn forge_reads_refuse_the_same_missing_membership_and_sign_in_as_settings() {
             let (mut domain, env) = reader(role);
             assert_eq!(read_forge(&mut domain, &env, sign_in, scope, query.clone()), task_read_refused(why));
         }
+    }
+}
+
+#[test]
+fn a_milestone_read_is_refused_without_a_role_a_sign_in_or_the_scope_of_its_project() {
+    use jig_domain_core::reads::Why;
+    use jig_domain_people::{ApplicationScope, Role};
+    let milestone = |project| crate::ForgeRead::Milestone { project, task: 999 };
+    // A member of the project reads no task of it that is not there as none; every other row is refused.
+    let none = Delivery::ForgeRead { reply: READ_REPLY, answer: crate::ForgeReadAnswer::Milestone(None) };
+    for (role, sign_in, scope, project, expected) in [
+        (Some(Role::Observer), READ_SIGN_IN, ApplicationScope::Project(PROJECT), PROJECT, none),
+        // A person with no role in the project reads no milestone of it.
+        (None, READ_SIGN_IN, ApplicationScope::Project(PROJECT), PROJECT, task_read_refused(Why::Unknown)),
+        (None, READ_SIGN_IN, ApplicationScope::Deployment, PROJECT, task_read_refused(Why::Unknown)),
+        (
+            Some(Role::Owner),
+            READ_SIGN_IN + 1,
+            ApplicationScope::Project(PROJECT),
+            PROJECT,
+            task_read_refused(Why::SignedOut),
+        ),
+        // The milestone's project is the scope's.
+        (
+            Some(Role::Owner),
+            READ_SIGN_IN,
+            ApplicationScope::Project(PROJECT),
+            PROJECT + 1,
+            task_read_refused(Why::Unknown),
+        ),
+        (Some(Role::Owner), READ_SIGN_IN, ApplicationScope::Own, PROJECT, task_read_refused(Why::Unknown)),
+    ] {
+        let (mut domain, env) = reader_in(role, PROJECT);
+        assert_eq!(read_forge(&mut domain, &env, sign_in, scope, milestone(project)), expected, "{role:?} {scope:?}");
     }
 }
 
@@ -2113,6 +2398,8 @@ fn dependency_structural_refusals_name_the_dependency_and_restore_rechecks_the_t
         (PROJECT, 0, 2, "dependency 0: a number this kind does not have"),
         (PROJECT, 5, 2, "dependency 5: a number this kind does not have"),
         (PROJECT, 1, 0, "dependency 1: a value of another kind"),
+        (PROJECT, 1, PROJECT, "dependency 1: project 1 cannot depend on itself"),
+        (PROJECT, 1, 99, "dependency 1: project 99 is not a project of this deployment"),
     ] {
         let (mut domain, env) = root();
         domain.kinds = Box::new([KindValue {
@@ -2327,6 +2614,109 @@ fn only_current_project_areas_show_the_home_file() {
         };
         assert_eq!(areas_from.as_deref(), expected, "{query:?}");
     }
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_types,
+    reason = "the table assembles its expected words independently"
+)]
+fn a_file_held_kind_14_accepts_only_real_owner_edits_or_unchanged_entries() {
+    use jig_domain_people::Role;
+    use settings::{Area, AreaOwner, ProjectAreas};
+    const AREAS_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 4, commit: [0xcd; 32] };
+    let (mut domain, env) = ready_reader(
+        home_root(),
+        Some(Role::Owner),
+        PROJECT,
+        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+    );
+    setting_home_revision(
+        &mut domain,
+        &env,
+        AREAS_REVISION,
+        b".temper/areas.toml",
+        b"[[areas]]\nname = 'tests'\nwords = 'The test suite'\n",
+    );
+    let entry =
+        |name: &str, words: &str, owner| Area { name: name.as_bytes().into(), words: words.as_bytes().into(), owner };
+    let stale = entry("stale", "Stale words", AreaOwner::Role(0));
+    // A kept entry the file no longer holds still stands unchanged.
+    restore_fixture_forge(
+        &mut domain,
+        &env,
+        forge::Stored::Setting(settings::SettingRow {
+            key: settings::SettingKey { kind: 14, scope: PROJECT, number: 1, slot: settings::SettingSlot::Change },
+            edit: settings::Edit::Set(settings::SizedValue {
+                value: settings::Value::ProjectAreas(ProjectAreas { areas: Box::new([stale.clone()]) }),
+                size: 64,
+            }),
+        }),
+    );
+    let owned = entry("tests", "The test suite", AreaOwner::Party(1));
+    let foreign = entry("ci", "CI", AreaOwner::Role(0));
+    let wrong_words = entry("tests", "Wrong words", AreaOwner::Party(1));
+    let stale_edit = entry("stale", "Stale words", AreaOwner::Party(1));
+    // The entries saved, and the first one the file and the kept owners cannot account for.
+    for (entries, refused) in [
+        (vec![stale.clone(), owned.clone()], None),
+        (vec![owned.clone()], None),
+        (vec![stale.clone(), foreign.clone(), wrong_words.clone()], Some("ci")),
+        (vec![wrong_words, foreign], Some("tests")),
+        (vec![owned, stale_edit], Some("stale")),
+    ] {
+        domain.kinds = Box::new([KindValue {
+            kind: 14,
+            scope: PROJECT,
+            number: 1,
+            value: settings::SizedValue {
+                value: settings::Value::ProjectAreas(ProjectAreas { areas: entries.clone().into_boxed_slice() }),
+                size: 64,
+            },
+        }]);
+        while domain.work.pop().is_some() {}
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        let mut facts = facts(&domain);
+        for project in &mut facts.projects {
+            project.name = Some("Fixture".into());
+        }
+        let item =
+            application::Item { kind: 14, scope: PROJECT, number: 1, edit: application::Edit::Set(Box::default()) };
+        ask(
+            &mut domain,
+            &env,
+            &mut decision,
+            jig_domain_contract::settings::Ask::Judge {
+                facts,
+                owner: OWNER,
+                revision: 2,
+                proposal: None,
+                items: Box::new([item]),
+            },
+        );
+        let judged = answer(&mut domain);
+        match (refused, judged.as_ref()) {
+            (None, [connector::Judged::Accept { .. }]) => {}
+            (Some(name), [connector::Judged::Refuse { why }]) => {
+                assert_eq!(
+                    String::from_utf8_lossy(why),
+                    format!(
+                        "area `{name}`: Fixture's areas are in org/repo's .temper/areas.toml at cdcdcdcdcdcd: change them by a landing; an entry here sets the owner of an area the file holds, with its words"
+                    )
+                );
+            }
+            (expected, judged) => panic!("{entries:?}: expected {expected:?}, judged {judged:?}"),
+        }
+        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+    }
+    // A reset asks for no owner entry at all.
+    while domain.work.pop().is_some() {}
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let item = application::Item { kind: 14, scope: PROJECT, number: 1, edit: application::Edit::Reset };
+    judge(&mut domain, &env, &mut decision, None, Box::new([item]));
+    let [connector::Judged::Accept { .. }] = answer(&mut domain).as_ref() else { panic!("a reset is accepted") };
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
 }
 
 #[test]

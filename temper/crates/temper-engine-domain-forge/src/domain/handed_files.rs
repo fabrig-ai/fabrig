@@ -287,3 +287,6 @@ pub(super) fn news(
 fn tell(d: &Domain, task: u64, words: Box<[u8]>, out: &mut Queue<Request>) {
     super::publish(d, Topic::Copy { holder: task }, News::UnhandedFile { words }, out);
 }
+
+#[cfg(test)]
+mod tests;

@@ -145,6 +145,48 @@ fn settings_admission_is_the_deployment_owners_and_replays_by_digest() {
 }
 
 #[test]
+fn a_settings_change_naming_a_project_is_for_that_projects_owner_whatever_the_deployment_role() {
+    let change = |project: u32| {
+        PartyIntent::one(
+            ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::ChangeSettings {
+                against: 1,
+                digest: [19; 32],
+                projects: Box::new([project]),
+            },
+        )
+    };
+    for held in [None, Some(Role::Observer), Some(Role::Member), Some(Role::Maintainer), Some(Role::Policy { role: 9 })]
+    {
+        let mut test = Test::new(LIMITS);
+        test.signin(PARTY, SIGN_IN, identity(0, PARTY));
+        // The project exists, held by someone else, before the party holds any role in it.
+        test.send(Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([Holding { person: OTHER, role: Role::Owner }]),
+        });
+        if let Some(role) = held {
+            test.send(Event::Roles { project: PROJECT, holdings: Box::new([Holding { person: PARTY, role }]) });
+        }
+        let rows = test.request(SIGN_IN, KEY, change(PROJECT));
+        assert_eq!(reply(&rows), Reply::Outcome(Outcome::refused(Refusal::Role { held })), "{held:?}");
+        let routed =
+            rows.iter().filter_map(|row| if let Request::Route { .. } = row { Some(()) } else { None }).count();
+        assert_eq!(routed, 0, "{held:?}: nothing routed");
+    }
+    let mut test = Test::new(LIMITS);
+    test.signin(PARTY, SIGN_IN, identity(0, PARTY));
+    test.send(Event::Roles { project: PROJECT, holdings: Box::new([Holding { person: PARTY, role: Role::Owner }]) });
+    let rows = test.request(SIGN_IN, KEY, change(PROJECT));
+    let routed = rows
+        .iter()
+        .find_map(|row| if let Request::Route { project, role, .. } = row { Some((*project, *role)) } else { None });
+    assert_eq!(routed, Some((DEPLOYMENT, None)), "the owner's change is routed at the deployment");
+    let rows = test.request(SIGN_IN, 2, change(PROJECT + 7));
+    assert_eq!(reply(&rows), Reply::Outcome(Outcome::refused(Refusal::Unknown)));
+}
+
+#[test]
 fn a_member_cannot_move_running_work_and_the_key_keeps_the_refusal() {
     let mut test = Test::new(LIMITS);
     test.signin(PARTY, SIGN_IN, identity(0, PARTY));

@@ -48,19 +48,18 @@ pub fn deploy_tiered() -> D {
     d
 }
 
-/// The time the tier's baseline run takes, with room for the forge to tell of it.
-const BASELINE: Duration = Duration::from_secs(120);
-
-/// A deployment like `deploy_tiered` whose runner never reports, and whose landings are given up as not cleared
-/// once `bound_ms` fake milliseconds have passed. Not cached: only a test about the bound needs one.
+/// A deployment of its own, from the ready one `deploy_tiered` takes, whose project ends a change at its landing
+/// and leaves the judging of main to the tier after landing. Its baseline run has not ended.
 #[must_use]
-pub fn deploy_silent_tier(bound_ms: u64) -> D {
-    let mut d = open(&ready_with(tiered(Tier { silent: true, ..Tier::default() })));
-    // The kit's home has no landing file of its own: the bound is the project's to say.
-    let file = format!("[landing]\nverification_bound_ms = {bound_ms}\n");
-    d.add_way(&[(b".temper/landing.toml", file.as_bytes())]);
+pub fn deploy_ending_at_landing() -> D {
+    let mut d = open(TIERED.get_or_init(|| ready_with(tiered(Tier::default()))));
+    // The kit's home has no landing file of its own: where a change ends is the project's to say.
+    d.add_way(&[(b".temper/landing.toml", b"[landing]\nwait = 'landed'\n")]);
     d
 }
+
+/// The time the tier's baseline run takes, with room for the forge to tell of it.
+const BASELINE: Duration = Duration::from_secs(120);
 
 /// How long the forge is given between looks at its runs, and how many looks before the kit gives up.
 const LOOK: Duration = Duration::from_secs(30);

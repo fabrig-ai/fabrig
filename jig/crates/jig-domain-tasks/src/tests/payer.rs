@@ -4,7 +4,7 @@
     reason = "unit tests build fixtures and inspect selected child events"
 )]
 use super::revisions::{Harness, LIMITS, task, to};
-use crate::{Event, Funder, Party, Payer, PayerLink};
+use crate::{Event, Funder, Party, Payer, PayerLink, Request, Stored};
 
 const ROOT: u64 = 1;
 const CHILD: u64 = 2;
@@ -47,6 +47,36 @@ fn payer_follows_funding_not_requester() {
     h.restart();
     assert_eq!(h.domain.payer(ROOT), Some(Payer::Party(OTHER)));
     assert_eq!(h.domain.payer(CHILD), Some(Payer::Party(OTHER)));
+}
+
+/// One step carries the move's whole effect: the task's new requester, the person's new pool holding the task's
+/// budget reserved, and the reply.
+#[test]
+fn a_move_carves_the_new_persons_pool_and_reserves_the_budget_in_the_same_step() {
+    let mut h = funded_tree();
+    assert!(h.domain.funding(Funder::Pool { project: PROJECT, person: OTHER, period: 0 }).is_none());
+    let out = h.send(Event::Move {
+        operation: crate::Move { task: CHILD, reason: b"adopt goal".as_slice().into() },
+        reply_to: to(),
+        person: OTHER,
+        period: 0,
+        pool_budget: 100,
+        period_budget: 10_000,
+    });
+    let pool = Funder::Pool { project: PROJECT, person: OTHER, period: 0 };
+    let (mut moved, mut carved, mut answered) = (false, false, false);
+    for request in &out {
+        if let Request::Save { record: Stored::Live(row) } = request {
+            moved |= row.number == CHILD && row.requester == Party::Person(OTHER);
+        }
+        if let Request::Save { record: Stored::Ledger(row) } = request {
+            carved |= row.funder == pool && row.numbers.reserved == 20;
+        }
+        if let Request::Done { .. } = request {
+            answered = true;
+        }
+    }
+    assert!(moved && carved && answered, "{out:?}");
 }
 
 #[test]

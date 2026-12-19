@@ -1121,6 +1121,13 @@ mod tests {
                 }
             }
             assert_eq!(report.finish().as_ref(), REPORT, "complete report, never specification bytes");
+            let (mut core, limits, row) = retained_fixture();
+            let past = len_u64(REPORT.len()) + 1;
+            assert_eq!(
+                retained_reply(&mut core, &limits, row, past),
+                Err(tasks::Refusal::Unknown),
+                "no text starts past the report's end"
+            );
         }
     }
 

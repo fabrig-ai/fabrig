@@ -187,6 +187,61 @@ fn document(core: &Core, limits: &Limits) -> Task {
     task_from_row(core, limits, 1, core.tasks.task(TASK).unwrap(), Wall::EPOCH).unwrap()
 }
 
+/// Keep each key account at its place in its holder's order, usable, as a restart restores them.
+fn ranked(core: &mut Core, limits: &Limits, rows: &[(u32, u32, u32)]) {
+    core.accounts = accounts::Domain::new(&limits.accounts, core.settings.configured().llm_providers.clone());
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.accounts };
+    let mut out = Queue::uncapped();
+    for &(number, source, place) in rows {
+        for record in [
+            accounts::Stored::Account {
+                number,
+                provider: OPENAI,
+                holder: accounts::Holder::Deployment,
+                place,
+                uses: None,
+                subject: Box::new([]),
+                display: Box::new([]),
+                list: None,
+            },
+            accounts::Stored::Source {
+                account: number,
+                number: source,
+                place: 0,
+                kind: accounts::Kind::Key,
+                name: Box::new([]),
+                held: None,
+            },
+        ] {
+            accounts::step(&mut core.accounts, &env, accounts::Event::Restore { record }, &mut out);
+        }
+    }
+    account(core, limits, accounts::Event::Want);
+    for &(_, source, _) in rows {
+        granted(core, limits, source);
+    }
+}
+
+#[test]
+fn the_first_ranked_account_is_the_next_runs_and_a_kept_account_stays_the_claimers() {
+    const OLD: (u32, u32) = (10, 11);
+    const NEW: (u32, u32) = (20, 21);
+    let chosen = |core: &Core| core.run_choice(TASK).unwrap().accounts[0].account;
+    let (mut core, limits) = fixture(false);
+    // The older account is ranked first, as it is when nothing moved it.
+    ranked(&mut core, &limits, &[(OLD.0, OLD.1, 0), (NEW.0, NEW.1, 1)]);
+    assert_eq!(chosen(&core), OLD.0);
+    claim(&mut core, &limits);
+    assert_eq!(core.tasks.task(TASK).unwrap().kept_account(), Some(OLD.0));
+    // The newer account moves to the first place: the claimer keeps its own, and the next task is given the newer.
+    ranked(&mut core, &limits, &[(OLD.0, OLD.1, 1), (NEW.0, NEW.1, 0)]);
+    assert_eq!(chosen(&core), OLD.0, "the kept account is the claimer's, whatever the order now");
+    assert_eq!(core.tasks.task(TASK).unwrap().kept_account(), Some(OLD.0));
+    let (mut next, limits) = fixture(false);
+    ranked(&mut next, &limits, &[(OLD.0, OLD.1, 1), (NEW.0, NEW.1, 0)]);
+    assert_eq!(chosen(&next), NEW.0, "a task not yet claimed takes the first ranked");
+}
+
 #[test]
 fn only_a_claude_login_runs_without_recording_a_choice() {
     let (mut core, limits) = fixture(false);

@@ -35,6 +35,7 @@ temper-engine-domain-ways.workspace = true
 temper-engine-domain-views.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 [dev-dependencies]
+jig-test-profile.workspace = true
 temper-engine-domain-forge-tiers.workspace = true
 temper-engine-step-kit.workspace = true
 

@@ -50,17 +50,6 @@ pub(in crate::forge_routes) fn wait_card(world: &mut World, change: u64) -> u64 
     })
 }
 
-pub(in crate::forge_routes) fn assert_card_link(world: &World, change: u64, asker: u64, question: u64, card: u64) {
-    assert_eq!(live_task(world, card).card, Some(tasks::CardLink { asker, question }));
-    let holding = live_task(world, change)
-        .question_lines
-        .iter()
-        .find(|line| line.message == question)
-        .and_then(|line| line.holding.as_ref())
-        .expect("the change holds the producer's question");
-    assert_eq!(holding.escalated, Some(tasks::AskedAbove::Task(card)));
-}
-
 #[test]
 fn a_step_records_its_delegate_and_card_separately() {
     let mut world = ways::configured_world();

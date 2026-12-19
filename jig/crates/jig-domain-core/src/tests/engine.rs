@@ -362,15 +362,25 @@ fn idle_does_not_count_effect_staging() {
 
 #[test]
 fn construction_preserves_the_core_membership_refusal() {
-    let config = config(SEED);
-    let mut over = limits();
-    // One place fewer than the fixture's configured worker count.
-    let limit = u32::try_from(config.defaults.workers.len() - 1).expect("fixture worker count");
-    over.fleet.configured_workers = limit;
-    let declarations = super::empty_declarations(&config);
-    let problem = Core::new(config.clone(), &declarations, &over).expect_err("worker membership over its bound");
-    assert_eq!(problem, StartProblem::Membership(Problem::Workers { limit }));
-    assert_eq!(Engine::new(config, &declarations, &over).expect_err("same worker membership refusal"), problem);
+    for name_over_bound in [false, true] {
+        let mut config = config(SEED);
+        let mut over = limits();
+        let expected = if name_over_bound {
+            // One byte more than the worker name bound.
+            config.defaults.workers[0].name =
+                skein_lib::bytes::zeroed(usize::try_from(over.fleet.worker_name_bytes + 1).expect("name bound fits"));
+            Problem::WorkerName { worker: 0, limit: over.fleet.worker_name_bytes }
+        } else {
+            // One place fewer than the fixture's configured worker count.
+            let limit = u32::try_from(config.defaults.workers.len() - 1).expect("fixture worker count");
+            over.fleet.configured_workers = limit;
+            Problem::Workers { limit }
+        };
+        let declarations = super::empty_declarations(&config);
+        let problem = Core::new(config.clone(), &declarations, &over).expect_err("worker membership over its bound");
+        assert_eq!(problem, StartProblem::Membership(expected));
+        assert_eq!(Engine::new(config, &declarations, &over).expect_err("same worker membership refusal"), problem);
+    }
 }
 
 #[test]
@@ -1027,6 +1037,39 @@ fn an_application_task_page_carries_each_holds_words() {
     let [wait, account] = facts.as_slice() else { panic!("two task facts: {facts:?}") };
     assert_eq!((wait.task, wait.hold_words.as_deref()), (HOLD_TASK, Some(WAIT_WORDS)));
     assert_eq!((account.task, account.hold_words.as_deref()), (ACCOUNT_TASK, Some(ACCOUNT_WORDS)));
+}
+
+#[test]
+fn a_task_page_holds_no_more_live_rows_than_the_configured_document_rows() {
+    use crate::documents::{QueryOrder, TaskQuery};
+    const SECOND_TASK: u64 = 2;
+    for (rows, expected) in [(1, 1), (2, 2)] {
+        let (mut engine, mut env) = retained_fixture();
+        env.limits.documents.rows = rows;
+        let funder = test_access::core(&engine).tasks.task(HOLD_TASK).expect("fixture task").funder;
+        let second = super::new_row(test_access::core(&engine), SECOND_TASK, funder, None);
+        fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Person(HOLD_PERSON), Box::new([second]));
+        let read = Read::Tasks {
+            query: TaskQuery {
+                project: None,
+                requester: None,
+                root: None,
+                parent: None,
+                label: None,
+                phase: None,
+                executor: None,
+                tracked: None,
+                work_roots: false,
+                order: QueryOrder::Number,
+                parts: List::uncapped(),
+            },
+            live: None,
+            ended: None,
+        };
+        let (answer, _) = read_for_party_and_application(&mut engine, &env, HOLD_PERSON, HOLD_SIGN_IN, read);
+        let Answer::Tasks(page) = answer else { panic!("task page: {answer:?}") };
+        assert_eq!(page.live.len(), expected, "rows {rows}: the page holds the configured number of document rows");
+    }
 }
 
 const WAITING: u64 = 4;

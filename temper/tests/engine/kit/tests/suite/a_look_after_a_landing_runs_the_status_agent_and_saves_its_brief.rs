@@ -10,13 +10,14 @@ use temper_engine_kit::{Ask, CHANGE, deploy};
 #[test]
 fn a_look_after_a_landing_runs_the_status_agent_and_saves_its_brief() {
     let mut d = deploy();
-    d.enable_status_agent();
+    let owner = d.owner();
+    d.enable_status_agent(owner).expect("the owner turns the agent on");
     d.look();
-    assert_eq!(d.status().written, None, "the first look writes nothing");
+    assert_eq!(d.status(owner).written, None, "the first look writes nothing");
     d.work(&CHANGE, Ask::words("Small fix"));
-    assert_eq!(d.status().points, Vec::<String>::new(), "nothing is written before the next sitting");
+    assert_eq!(d.status(owner).points, Vec::<String>::new(), "nothing is written before the next sitting");
     d.next_sitting();
-    let status = d.status();
+    let status = d.status(owner);
     assert_eq!(status.points, ["The widget fix has landed.", "The review passed and the branch is ready."]);
     assert_eq!(status.purposes, [("Widgets".to_owned(), vec![812])]);
     assert_eq!((status.landed, status.main), (1, 1));

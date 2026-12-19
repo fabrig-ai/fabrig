@@ -184,3 +184,6 @@ pub fn change_refusal(
     }
     finish_refusal(words, body)
 }
+
+#[cfg(test)]
+mod tests;

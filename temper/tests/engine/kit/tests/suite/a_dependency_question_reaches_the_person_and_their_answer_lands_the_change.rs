@@ -2,9 +2,9 @@
 //!
 //! The port of `judgement.rs`'s `on_as_set_the_chat_asks_by_a_card_and_answers_its_builder` puts a goal in place
 //! of the copy chat, so the goal puts the question to its person the way its charter has it: a card, and the
-//! question deferred until the card ends. It drops what the kit does not look at: `decided`'s `answers` (only a
-//! copy chat's call may carry it), the feedback text, the card's record and need part (asker, reach, path),
-//! the builder's own asked row, the copy's started work, and the chat's close.
+//! question deferred until the card ends. The copy chat's own card (`decided`'s `answers`, the page's work asking,
+//! the card's path) is the story `a_copy_chat_asks_its_person_by_a_card_and_their_answer_reaches_the_builder`,
+//! where the world test went. This one drops the builder's own asked row and the chat's close.
 use jig_domain_core::documents::PhaseLine;
 use temper_engine_kit::{Act, Ask, GOAL, NeedKind, Who, deploy};
 

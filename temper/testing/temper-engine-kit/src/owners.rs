@@ -31,21 +31,14 @@ impl D {
         }
     }
 
-    /// The owner takes the sign-off ask and approves it, as they do on its page: the landing it asked for is signed.
-    pub fn sign_off(&mut self, ask: &Need) {
-        if let Err(why) = self.try_sign_off(ask) {
-            panic!("the sign-off of task {} was refused: {why}", ask.task);
-        }
-    }
-
-    /// Like `sign_off`, but where the answer is refused, the refusal comes back in place of a panic.
-    pub fn try_sign_off(&mut self, ask: &Need) -> Result<(), String> {
-        let owner = self.owner();
-        self.take_ask(owner, ask)?;
+    /// The person takes the sign-off ask and approves it, as they do on its page: the landing it asked for is
+    /// signed. The refusal comes back where they may not, or where the ask can no longer be answered.
+    pub fn sign_off(&mut self, person: Person, ask: &Need) -> Result<(), String> {
+        self.take_ask(person, ask)?;
         let form = self.ask_form(ask.task);
         let ContractLine::Approval { state, .. } = &form.contract else { panic!("task {} asks no approval", ask.task) };
         let result = people::PersonResult::Approved { state: state.clone(), words: None };
-        self.answer_ask(ask, form.revision, result)
+        self.answer_ask(person, ask, form.revision, result)
     }
 
     /// The owner takes the sign-off ask and refuses it, in these words: the change is asked to be repaired.
@@ -56,7 +49,7 @@ impl D {
         }
         let form = self.ask_form(ask.task);
         let result = people::PersonResult::Failure { reason: words.as_bytes().into() };
-        if let Err(why) = self.answer_ask(ask, form.revision, result) {
+        if let Err(why) = self.answer_ask(owner, ask, form.revision, result) {
             panic!("the refusal of task {} was refused: {why}", ask.task);
         }
     }
@@ -87,9 +80,14 @@ impl D {
         self.run_until_quiet();
     }
 
-    fn answer_ask(&mut self, ask: &Need, revision: u64, result: people::PersonResult) -> Result<(), String> {
-        let owner = self.owner();
-        self.act_by(owner, Op::AnswerPerson { task: ask.task, revision, result })
+    fn answer_ask(
+        &mut self,
+        person: Person,
+        ask: &Need,
+        revision: u64,
+        result: people::PersonResult,
+    ) -> Result<(), String> {
+        self.act_by(person, Op::AnswerPerson { task: ask.task, revision, result })
     }
 
     /// The form of a person's task, as its page shows it.

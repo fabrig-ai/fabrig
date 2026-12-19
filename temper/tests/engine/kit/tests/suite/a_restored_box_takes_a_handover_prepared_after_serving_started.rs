@@ -7,11 +7,11 @@ fn a_restored_box_takes_a_handover_prepared_after_serving_started() {
     let mut d = deploy();
     let root = d.forgejo_user("root", true);
     let first = d.forgejo_token(root, "first");
-    let forge = d.owned_box_forge_with_sign_in(Some(&first));
+    let forge = d.owned_box_forge(Some(&first), true);
     let Connection::Connected { id, login } = d.forge(forge).connection else { panic!("connected before the restart") };
     assert!(!d.handover_present(forge), "the first file is gone");
     let later = d.forgejo_token(root, "later");
-    d.handover_prepared_later(forge, &later);
+    d.handover_left(forge, &later, true);
     let reads = d.handover_reads(forge);
     d.restart();
     let view = d.forge(forge);

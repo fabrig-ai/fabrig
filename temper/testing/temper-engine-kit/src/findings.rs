@@ -194,18 +194,6 @@ impl D {
         assert_eq!(self.world.finding_triages.last(), Some(&forge::TriageFindingAnswer::Triaged), "the route was kept");
     }
 
-    /// The goal's run hands the finding routed to it back to its owner, in these words, and parks.
-    pub(crate) fn name_return(&mut self, run: &engine::Assignment, finding: u32, why: &str) {
-        let number = self.call_number();
-        let tool = engine::Tool::Finding(engine::FindingCall::Return { number: finding, why: why.as_bytes().into() });
-        let engine::CallAnswer::Finding(answer) = self.world.scripted_call(run, number, tool) else {
-            panic!("the return's answer is no finding answer")
-        };
-        let engine::FindingToolAnswer::Write(reply) = *answer else { panic!("the return's answer is no write") };
-        assert!(reply.result.is_ok(), "the return was refused: {reply:?}");
-        self.park(run);
-    }
-
     /// The owner names a repair of these findings by the stock way `way` ("goal"), in these words, as the
     /// findings page offers it: the goal it made, whose change commits `failures` empty.
     pub fn repair_findings(&mut self, numbers: &[u32], words: &str, way: &str) -> u64 {

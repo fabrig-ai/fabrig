@@ -14,7 +14,7 @@ fn a_chat_amends_one_goal_to_wait_on_another() {
     d.run_until_quiet();
     let milestone = d.accept_offer(chat, 1);
     let [a, b, c] = d.children(milestone)[..] else { panic!("three goals") };
-    d.goals_make(a, &[("a.md", "layout")]);
+    d.commit_files(a, &[("a.md", "layout")]);
     d.next(Who::Task(b), Act::Wait);
     d.next(Who::Charter("chat"), Act::Steer(vec![Steer::After { goal: c, after: b }]));
     d.tell(chat, "Go on"); // the chat steers while the first goal is still at work

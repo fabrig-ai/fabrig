@@ -1,12 +1,12 @@
 //! Parts are made by the real root, from the durable note index and entries.
 use super::*;
-use crate::forge_routes::{goal_branch, goal_closes, live_task, milestones};
+use crate::forge_routes::live_task;
 use jig_domain_core::{documents as d, reads};
 use skein_lib::{List, Reader};
 use temper_client_protocol_wire::v1::Record as CodecRecord;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_engine_domain_boundary::{delivery_output, released_delivery};
-use temper_engine_domain_world::forge_routes::{Gate, StoryLimits, Until, World};
+use temper_engine_domain_world::forge_routes::World;
 
 #[path = "parts/attention.rs"]
 pub(crate) mod attention;
@@ -133,28 +133,6 @@ fn watched(driver: &Driver) -> &d::TaskLine {
         })
         .expect("query redelivered")
 }
-#[test]
-fn goal_parts_choose_the_newest_report_and_invalidate_the_kept_entry() {
-    let (mut driver, run) = fixture();
-    let page = read(&mut driver, query(wire::GOAL_PART));
-    assert!(goal(page.live.get(0).expect("part fixture")).report.is_none());
-    note(&mut driver, &run, 710, 0, b"report: Landing slices");
-    driver.env.wall = Wall::from_nanos(driver.env.wall.as_nanos() + 1);
-    let name = note(&mut driver, &run, 711, 0, b"report: Two of three landed");
-    let changed = stored_note(&driver, name).changed;
-    watch(&mut driver, wire::GOAL_PART);
-    let part = goal(watched(&driver));
-    assert_eq!(part.report.as_ref().expect("part fixture").headline.as_ref(), b"Two of three landed");
-    assert_eq!(part.report.as_ref().expect("part fixture").at, changed.as_nanos());
-    assert_eq!(part.milestone, None);
-    let loads = driver.loads.len();
-    read(&mut driver, query(wire::GOAL_PART));
-    assert_eq!(driver.loads.len(), loads, "kept notes avoid all loads");
-    delivered(&mut driver);
-    note(&mut driver, &run, 712, 0, b"report: All landed");
-    assert_eq!(goal(watched(&driver)).report.as_ref().expect("part fixture").headline.as_ref(), b"All landed");
-    assert!(driver.loads.len() > loads, "a saved scope note invalidates the entry");
-}
 pub(crate) fn goal_query(world: &World, task: u64) -> d::TaskQuery {
     let record = live_task(world, task);
     let mut query = query(wire::GOAL_PART);
@@ -173,53 +151,6 @@ pub(crate) fn read_goal(world: &mut World, task: u64) -> w::GoalPart {
 }
 
 #[test]
-fn a_goal_part_names_its_branch_under_a_milestone() {
-    let mut world = milestones::world();
-    let main = goal_branch::branch_tip(&mut world, b"main");
-    let milestone = milestones::branch_milestone(&mut world, b"Gather the work");
-    let run = milestones::goal_with_budget(&mut world, 181, milestone, true, b"Land the work whole", 300);
-    assert_ne!(milestone, run.task);
-    let branch = format!("temper/{milestone}/g{}", run.task);
-    assert_eq!(goal_branch::branch_tip(&mut world, branch.as_bytes()), main);
-    let part = read_goal(&mut world, run.task);
-    assert_eq!(part.milestone, Some(milestone));
-    assert!(part.own_branch);
-    milestones::conclude_with_goal(&mut world, milestone, &run);
-    world.close();
-}
-
-#[test]
-fn a_goal_part_names_its_branch_under_a_multi_segment_prefix() {
-    let mut world = World::configured_limits(
-        true,
-        true,
-        false,
-        1000,
-        Gate::default(),
-        None,
-        goal_branch::with_goals(StoryLimits::default()),
-    );
-    goal_branch::seed_method(&mut world);
-    let main = goal_branch::branch_tip(&mut world, b"main");
-    // A second slash would require nine authority segments, past the store's eight.
-    world.adopt_with_prefix(b"team/temper-");
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let run = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
-    world.until(Until::Ready);
-    let branch = format!("team/temper-{0}/g{0}", run.task);
-    assert_eq!(goal_branch::branch_tip(&mut world, branch.as_bytes()), main);
-    assert!(read_goal(&mut world, run.task).own_branch);
-    world.close();
-}
-
-#[test]
-fn a_task_by_task_goals_part_has_no_goal_branch() {
-    let (mut world, run, _) = goal_closes::goal_world(2);
-    assert!(!read_goal(&mut world, run.task).own_branch);
-    world.close();
-}
-
-#[test]
 fn chat_parts_keep_the_first_non_work_note_and_follow_its_edits() {
     let (mut driver, run) = fixture();
     assert_eq!(document(read(&mut driver, query(wire::CHAT_PART)).live.get(0).expect("part fixture")), None);
@@ -235,46 +166,6 @@ fn chat_parts_keep_the_first_non_work_note_and_follow_its_edits() {
     note(&mut driver, &run, 724, first, b"Edited document");
     assert_eq!(document(watched(&driver)).as_deref(), Some(b"Edited document".as_slice()));
 }
-#[test]
-fn a_non_milestone_has_nothing_for_a_milestone_part() {
-    let (mut driver, run) = fixture();
-    let page = read(&mut driver, query(wire::MILESTONE_PART));
-    let row = page.live.iter().find(|row| row.chip.number == run.task).expect("the live chat's row");
-    assert_eq!(row.parts.as_slice(), [d::RowPart::Nothing]);
-}
-
-#[test]
-fn milestone_encoding_keeps_a_sixteen_goal_prefix_within_its_bytes() {
-    let (mut driver, _) = fixture();
-    let page = read(&mut driver, query(wire::GOAL_PART));
-    let mut line = page.live.get(0).expect("part fixture").clone();
-    line.parts = List::with_capacity(0);
-    let totals = temper_engine_domain_forge::MilestoneTotals {
-        task: 99,
-        done: 0,
-        failed: 0,
-        closed: 0,
-        live: 17,
-        ended: None,
-        last_landing: None,
-        spent: 0,
-        reds: 0,
-    };
-    let goals = vec![(line.clone(), None); 17];
-    let encoded = temper_engine_service_vocabulary::family::parts::milestone(None, &totals, &goals, None, None, None)
-        .expect("part fixture");
-    let part = w::MilestonePart::decode(&w::CEILINGS, &mut Reader::new(&encoded)).expect("part fixture");
-    assert_eq!((part.goals.len(), part.more), (16, 1));
-    line.chip.title.bytes = vec![b'x'; 8000].into_boxed_slice();
-    let goals = vec![(line, None); 17];
-    let encoded = temper_engine_service_vocabulary::family::parts::milestone(None, &totals, &goals, None, None, None)
-        .expect("part fixture");
-    let part = w::MilestonePart::decode(&w::CEILINGS, &mut Reader::new(&encoded)).expect("part fixture");
-    assert!(encoded.len() <= usize::try_from(wire::MILESTONE_PART_BYTES).expect("part fixture"));
-    assert!(!part.goals.is_empty() && part.goals.len() < 16);
-    assert_eq!(part.goals.len() + part.more, 17);
-}
-
 fn open_part_watch(driver: &mut Driver, watcher: Token, kind: u32) {
     driver.send(engine::Event::Party(engine::PartyInput::Watch {
         watcher,

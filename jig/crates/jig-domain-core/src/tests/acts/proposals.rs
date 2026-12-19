@@ -143,3 +143,122 @@ fn a_procedure_step_proposing_what_nobody_may_accept_is_refused() {
     };
     assert_eq!(core.flights.procedure_proposal_flights(), 0);
 }
+
+/// A person's work, a task below it and a leaf below that, each with room beyond its own delegate.
+fn chain(root: tasks::Executor) -> (Core, Limits) {
+    let (mut core, limits) = tree_core();
+    for (number, parent, budget) in [(1, None, 200), (2, Some(1), 50), (3, Some(2), 10)] {
+        let funder = match parent {
+            Some(parent) => tasks::Funder::Task(parent),
+            None => tasks::Funder::Period { project: 1, period: 1 },
+        };
+        let mut row = new_row(&core, number, funder, None);
+        row.numbers.budget = budget;
+        row.authority.budget.spend = budget;
+        if parent.is_none() {
+            row.executor = root;
+        }
+        if number == 2 {
+            row.authority.delegation = tasks::Delegation { tasks: 3, depth: 2, ..row.authority.delegation };
+        }
+        let creator = match parent {
+            Some(parent) => tasks::Party::Task(parent),
+            None => tasks::Party::Person(1),
+        };
+        send_task(
+            &mut core,
+            &limits,
+            tasks::Event::Make {
+                reads_project: false,
+                maker: None,
+                places: Box::new([]),
+                reply_to: ReplyTo::new(Token::new(number)),
+                creator,
+                batch: Box::new([row]),
+            },
+        );
+    }
+    (core, limits)
+}
+
+#[test]
+fn a_proposals_holder_is_the_nearest_covering_task_then_the_requesting_person_and_a_stall_passes_it_up() {
+    use tasks::ProposalHolder::{Person, Task};
+    let agent = tasks::Executor::Agent { charter: 1 };
+    let procedure = tasks::Executor::Procedure { connector: 1, code: 1 };
+    for (label, root, proposer, amends, after, expected) in [
+        ("the covering requester", agent, 3, false, None, Task(2)),
+        ("a stall passes to its requester", agent, 3, false, Some(Task(2)), Task(1)),
+        ("a stall past the root", agent, 3, false, Some(Task(1)), Person(1)),
+        ("an amendment of the requester goes above it", agent, 3, true, None, Task(1)),
+        ("a procedure above does not decide", procedure, 2, false, None, Person(1)),
+    ] {
+        let (core, limits) = chain(root);
+        let action = if amends {
+            tasks::ProposalAction::Amend { task: 2, revision: 0, amendment: fixtures::unchanged(b"revise") }
+        } else {
+            let mut member = new_row(&core, 7, tasks::Funder::Task(proposer), None);
+            member.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+            tasks::ProposalAction::Batch(Box::new([member]))
+        };
+        let held = core.proposal_holder(&limits, proposer, &action, false, after, Wall::EPOCH);
+        assert_eq!(held, Some(expected), "{label}");
+    }
+}
+
+#[test]
+fn a_goal_accepted_as_its_persons_is_the_persons_own_and_outlives_the_task_that_proposed_it() {
+    let (mut core, limits) = make_tree();
+    sign_in(&mut core, &limits);
+    let mut goal = new_row(&core, 5, tasks::Funder::Task(1), None);
+    goal.authority.delegation.tasks = 1;
+    goal.authority.delegation.depth = 1;
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Propose {
+            reply_to: ReplyTo::new(Token::new(102)),
+            proposal: tasks::Proposal {
+                number: 10,
+                proposer: 2,
+                project: 1,
+                action: tasks::ProposalAction::Batch(Box::new([goal])),
+                reason: b"goal outlives chat".as_slice().into(),
+                as_holder: true,
+                state: tasks::ProposalState::Pending {
+                    holder: tasks::ProposalHolder::Person(1),
+                    since: Wall::EPOCH,
+                    holding: None,
+                },
+            },
+        },
+    );
+    let decided = ask_now(
+        &mut core,
+        &limits,
+        1,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::DecideProposal {
+                proposer: Proposer::Task(2),
+                proposal: 10,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
+    );
+    let people::Outcome::ProposalDecided { choice, .. } = decided else { panic!("decided: {decided:?}") };
+    assert_eq!(choice, people::ProposalChoice::Accepted);
+    let made = core.tasks.task(5).expect("the accepted goal is made");
+    assert_eq!(made.requester, tasks::Party::Person(1), "owned by the accepting person, not by the proposer");
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(104)),
+            by: tasks::Party::Task(1),
+            operation: tasks::Cancel { task: 2, reason: b"chat done".as_slice().into(), grace: None, message: None },
+        },
+    );
+    assert!(core.tasks.task(5).is_some(), "the person's goal survives the cancelled subtree");
+}

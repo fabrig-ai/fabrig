@@ -152,8 +152,6 @@ pub(crate) mod written;
 
 #[path = "forge_routes/context_projects.rs"]
 mod context_projects;
-#[path = "forge_routes/kind_charters.rs"]
-mod kind_charters;
 #[path = "forge_routes/resource_admission.rs"]
 pub(crate) mod resource_admission;
 mod restored_caps;
@@ -167,8 +165,6 @@ mod kept_specs;
 mod party_words;
 #[path = "forge_routes/plan_restart.rs"]
 mod plan_restart;
-#[path = "forge_routes/producer_amendment.rs"]
-mod producer_amendment;
 mod producer_words;
 #[path = "forge_routes/questions.rs"]
 pub(crate) mod questions;
@@ -192,12 +188,10 @@ mod paths;
 #[path = "forge_routes/delegates.rs"]
 mod delegates;
 
-mod branch_reads;
 #[path = "forge_routes/change_tool.rs"]
 pub(super) mod change_tool;
 mod copy_holding_checks;
 mod document_reads;
-mod read_contracts;
 
 #[path = "forge_routes/light_rules.rs"]
 pub(crate) mod light_rules;
@@ -225,32 +219,16 @@ pub(crate) mod landing;
 mod milestone_branch;
 pub(super) mod milestones;
 mod narrowed_executors;
-#[path = "forge_routes/producer_failure.rs"]
-mod producer_failure;
 mod question_target;
-#[path = "forge_routes/repair_cancel.rs"]
-mod repair_cancel;
-mod repair_cause;
-mod repair_empty;
-mod repair_green;
-mod resolution_head;
 mod resolution_release;
 mod stall_hold;
 mod stock_goal;
-
-#[path = "forge_routes/result.rs"]
-mod result;
 
 mod findings_cleared;
 pub(crate) mod red_findings;
 #[path = "forge_routes/tiers.rs"]
 mod tiers;
 mod triager_prover;
-mod warm_jobs;
-
-mod brief_deadline;
-#[path = "forge_routes/brief_failure.rs"]
-mod brief_failure;
 
 #[path = "forge_routes/repairs.rs"]
 mod repairs;
@@ -258,7 +236,6 @@ mod repairs;
 #[path = "forge_routes/goal_tier.rs"]
 mod goal_tier;
 
-mod amended_review;
 #[path = "forge_routes/reviews.rs"]
 pub(crate) mod reviews;
 
@@ -266,7 +243,6 @@ pub(crate) mod reviews;
 mod b2_tree;
 
 mod completed_change;
-mod completed_reads;
 mod pull_owner;
 mod saved_close;
 #[path = "forge_routes/saved_retry.rs"]
@@ -284,9 +260,6 @@ mod per_wake;
 
 #[path = "forge_routes/goal_changes.rs"]
 mod goal_changes;
-
-#[path = "forge_routes/change_producer.rs"]
-mod change_producer;
 
 #[path = "forge_routes/early_start.rs"]
 mod early_start;
@@ -320,9 +293,6 @@ mod hints;
 mod ci_poll;
 mod update_first;
 mod update_lost;
-
-#[path = "forge_routes/goal_landing_title.rs"]
-mod goal_landing_title;
 
 fn held_report(world: &World, owner: u64, words: &[u8]) -> engine::Delegate {
     let work = jig_domain_core::test_access::core(world.root.test_engine()).work(owner).expect("the owner's way");
@@ -559,159 +529,6 @@ fn a_pushed_change_is_recovered_before_its_worker_reports_the_head() {
         "the chat still owns the change result"
     );
     world.close_reobserved_method(1);
-}
-
-#[test]
-fn a_change_whose_ci_never_reports_is_stalled_and_held() {
-    let (mut world, chat, producer, branch) = change_world(true, 1000, None);
-    let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change producer") };
-    assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
-        raw::Answer::Branch(raw::Created::Created)
-    ));
-    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
-        .expect("producer pushed its branch");
-    let event = world.protocol.answer(
-        Token::new(7),
-        producer.task,
-        producer.attempt,
-        5,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Change {
-                raised: Box::new([]),
-                title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
-                connector: 0,
-                kind: 2,
-                resource: temper_engine_domain_forge::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-                words: Box::from(&b"pushed"[..]),
-            },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    world.send(event);
-    for _ in 0..1000 {
-        world.tick();
-        if questions::row(&world, change).change.clock.is_some() {
-            break;
-        }
-    }
-    world.until(Until::Ready);
-    let bound = world.env.limits.forge.change_policy.stall;
-    stall_hold::jump(&mut world, bound);
-    for _ in 0..1000 {
-        world.tick();
-        if matches!(questions::row(&world, change).change.state, temper_engine_domain_forge_change::State::Held { .. })
-        {
-            break;
-        }
-    }
-    assert!(
-        world.store.rows.values().any(|stored| matches!(stored,
-            Record::Forge { row, .. } if matches!(row.as_ref(), forge_top::Stored::ChangeHot(change)
-                if matches!(change.change.state, temper_engine_domain_forge_change::State::Held {
-                    hold: temper_engine_domain_forge_change::Hold { cause: temper_engine_domain_forge_change::Cause::Stalled, .. }, .. }))
-        )),
-        "CI silence did not stall the change: {:?}",
-        world.store.rows.values().filter(|row| matches!(row, Record::Forge { .. })).collect::<Vec<_>>()
-    );
-    assert!(
-        !world.store.rows.values().any(|stored| matches!(stored,
-            Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row))) if row.requester == tasks::Party::Task(chat.task)
-        )),
-        "stalled change must not report a landing"
-    );
-    world.close();
-}
-
-#[test]
-fn a_change_whose_ci_takes_minutes_lands_without_being_held() {
-    let stall = temper_limits_fixtures::small().forge.change_policy.stall;
-    let world = World::configured_limits(
-        true,
-        true,
-        true,
-        1000,
-        paths::Gate::default(),
-        None,
-        StoryLimits { stall: Some(stall), ..StoryLimits::default() },
-    );
-    let (mut world, _chat, producer, branch) =
-        change_world_in(world, paths::Change { no_ci: false, owner_gate: false, tracked: false });
-    assert!(matches!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() })),
-        raw::Answer::Branch(raw::Created::Created)
-    ));
-    let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
-        .expect("producer pushed its branch");
-    let event = world.protocol.answer(
-        Token::new(7),
-        producer.task,
-        producer.attempt,
-        5,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Change {
-                raised: Box::new([]),
-                title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
-                connector: 0,
-                kind: 2,
-                resource: temper_engine_domain_forge::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-                words: Box::from(&b"pushed"[..]),
-            },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    world.send(event);
-    // Three minutes of pending CI pass on the virtual clock, without a real wait.
-    world.advance_ticks(1800);
-    assert_eq!(world.merges, 0, "pending CI cannot land");
-    let waiting = world
-        .store
-        .rows
-        .values()
-        .find_map(|stored| match stored {
-            Record::Forge { row, .. } => match row.as_ref() {
-                forge_top::Stored::ChangeHot(change) => Some(change),
-                _ => None,
-            },
-            Record::Core(_) => None,
-        })
-        .expect("the change is durable");
-    assert!(
-        matches!(waiting.change.state, temper_engine_domain_forge_change::State::Checking { .. }),
-        "ordinary CI must still be waiting, never held: {:?}",
-        waiting.change.state
-    );
-    assert!(waiting.change.since.as_nanos() + Duration::from_secs(120).as_nanos() < world.env.wall.as_nanos());
-    world.external(
-        1,
-        raw::Op::Write(raw::Write::Status {
-            commit: head,
-            context: Box::from(&b"build"[..]),
-            state: raw::Check::Passed,
-            description: Box::new([]),
-            link: Box::new([]),
-        }),
-    );
-    // Main resumes the wait at its stall alarm; the fresh read then sees green.
-    // Jump the virtual clock instead of spending ticks on that quiet interval.
-    world.jump(stall);
-    for _ in 0..300 {
-        world.tick();
-        if world.store.rows.values().any(|stored| {
-            matches!(stored,
-            Record::Forge { row, .. } if matches!(row.as_ref(), forge_top::Stored::ChangeHot(change)
-                if matches!(change.change.state, temper_engine_domain_forge_change::State::Landed { .. })))
-        }) {
-            break;
-        }
-    }
-    assert_eq!(world.merges, 1, "ordinary CI lands when it passes");
-    assert!(world.store.rows.values().any(|stored| matches!(stored,
-        Record::Forge { row, .. } if matches!(row.as_ref(), forge_top::Stored::ChangeHot(change)
-            if matches!(change.change.state, temper_engine_domain_forge_change::State::Landed { .. })))));
-    world.close();
 }
 
 #[test]
@@ -1061,12 +878,6 @@ fn check_gate_repair(no_ci: bool) {
     world.close();
 }
 
-/// Temper 03.1's fake workflow step and log literals, read by hand.
-const BUILD_STEP: &[u8] = b"Failed step: 1 Run build\nEnd of its log:\n[log bytes cut]\n";
-const BUILD_LOG_END: &[u8] = b"failing check build 3\n";
-/// Temper 03.1's cancelled job's completion log, read by hand.
-const JOB_LOG_END: &[u8] = b"job build cancelled\n";
-
 /// Push the producer's head, fail the named checks, end the producer, and await its repair.
 fn failed_ci_repair(
     world: &mut World,
@@ -1125,6 +936,10 @@ fn start_failed_ci(world: &mut World, producer: &engine::Assignment, branch: &[u
     world.send(event);
 }
 
+fn contains(words: &[u8], part: &[u8]) -> bool {
+    words.windows(part.len()).any(|window| window == part)
+}
+
 /// The words of a repair's CI section.
 fn ci_words(repair: &engine::Assignment) -> &[u8] {
     repair
@@ -1137,105 +952,6 @@ fn ci_words(repair: &engine::Assignment) -> &[u8] {
             engine::BriefBody::Text(_) | engine::BriefBody::Missing(_) => None,
         })
         .unwrap_or_else(|| panic!("No CI section: {:?}", repair.sections))
-}
-
-fn contains(words: &[u8], part: &[u8]) -> bool {
-    words.windows(part.len()).any(|window| window == part)
-}
-
-#[test]
-fn a_failed_ci_repair_brief_names_the_failed_step_and_its_logs_end() {
-    let (mut world, _chat, producer, branch) = change_world(false, 0, None);
-    world.external(
-        1,
-        raw::Op::Write(raw::Write::Status {
-            commit: world.main_tip(),
-            context: Box::from(&b"build"[..]),
-            state: raw::Check::Passed,
-            description: Box::new([]),
-            link: Box::new([]),
-        }),
-    );
-    let repair = failed_ci_repair(&mut world, &producer, &branch, &[b"build"]);
-    assert!(
-        matches!(repair.workspace.repositories[0].start, engine::ForgeStart::Branch(ref name) if name.as_ref() == branch.as_ref())
-    );
-    let words = ci_words(&repair);
-    assert!(contains(words, BUILD_STEP), "{}", String::from_utf8_lossy(words));
-    assert!(contains(words, BUILD_LOG_END), "{}", String::from_utf8_lossy(words));
-    world.close();
-}
-
-#[test]
-fn a_failed_ci_repair_keeps_its_branch_start_without_a_named_pin() {
-    let (mut world, _chat, producer, branch) = change_world(false, 0, None);
-    let repair = failed_ci_repair(&mut world, &producer, &branch, &[b"build"]);
-    let repository = &repair.workspace.repositories[0];
-    assert_eq!(repository.pin, None);
-    assert_eq!(repository.start, engine::ForgeStart::Branch(branch));
-    assert_eq!(repository.landing, None);
-    world.close();
-}
-
-#[test]
-fn a_failed_ci_with_no_failed_step_briefs_the_end_of_the_jobs_log() {
-    const CHECKS: &[&[u8]] = &[b"build", b"lint"];
-    const CI_BYTES: u32 = 512; // Both check headings and their cut log tails must fit.
-    let mut brief = World::configured_policy(true, true, false, 0, Gate::default(), None).env.limits.brief;
-    // The required change context leaves the runner account and pull identity their room.
-    brief.brief_bytes = 4096;
-    brief.budgets.ci = CI_BYTES;
-    let world = World::configured_limits(
-        true,
-        true,
-        false,
-        0,
-        Gate::default(),
-        None,
-        StoryLimits { brief: Some(brief), ci_contexts: Some(CHECKS), ..StoryLimits::default() },
-    );
-    let (mut world, _chat, producer, branch) = change_world_in(world, Change::default());
-    fake::set_failing(&mut world.fake, b"org/repo", b"build", raw::Failing::NoStep);
-    // Lint's workflow failure asks for the repair; build's runner fault does not.
-    let repair = failed_ci_repair(&mut world, &producer, &branch, CHECKS);
-    let words = std::str::from_utf8(ci_words(&repair)).expect("CI text is UTF-8");
-    let check = |name| {
-        words.split("\nFailed check: ").skip(1).find(|part| part.starts_with(name)).unwrap_or_else(|| panic!("{words}"))
-    };
-    let build = check("build\n");
-    let lint = check("lint\n");
-    assert!(build.contains("the runner's: no step failed\n"), "{words}");
-    assert!(build.contains("No step failed. End of the job's log:\n[log bytes cut]\n"), "{words}");
-    assert!(contains(build.as_bytes(), JOB_LOG_END), "{words}");
-    assert!(!build.contains("Failed step: "), "{words}");
-    assert!(lint.contains("Failed step: 1 Run lint\n"), "{words}");
-    world.close();
-}
-
-#[test]
-fn an_unreadable_failed_job_log_is_named_and_repair_still_runs() {
-    let (mut world, _chat, producer, branch) = change_world(false, 0, None);
-    world.fail_job_reads = true;
-    let repair = failed_ci_repair(&mut world, &producer, &branch, &[b"build", b"lint"]);
-    let head = world.fake.branch(b"org/repo", &branch).expect("failed head");
-    let digits = engine::commit_text(&translate::commit(head));
-    let short = core::str::from_utf8(&digits[..12]).expect("commit digits");
-    assert!(
-        live_task(&world, repair.task)
-            .spec
-            .words
-            .starts_with(format!("Repair CI at {short}: build, lint\n").as_bytes())
-    );
-    let words = ci_words(&repair);
-    assert!(contains(words, b"[job log could not be read]"), "{}", String::from_utf8_lossy(words));
-    assert!(contains(words, b"Description:"), "{}", String::from_utf8_lossy(words));
-    assert!(contains(words, b"Link:"), "{}", String::from_utf8_lossy(words));
-    assert!(contains(words, b"Failed check: build\n"), "{}", String::from_utf8_lossy(words));
-    assert!(contains(words, b"Failed check: lint\n"), "{}", String::from_utf8_lossy(words));
-    assert_eq!(words.windows(b"Description:".len()).filter(|part| *part == b"Description:").count(), 2);
-    assert_eq!(words.windows(b"Link:".len()).filter(|part| *part == b"Link:").count(), 2);
-    assert!(words.ends_with(b"Repair the failed check.\n"), "{}", String::from_utf8_lossy(words));
-    world.close();
 }
 
 #[test]
@@ -2760,25 +2476,11 @@ fn a_goal_can_subscribe_to_main_without_guessing_repository_ids() {
 }
 
 #[test]
-fn a_stock_goal_can_subscribe_to_main_with_its_held_branches() {
-    stock_subscription(r#", "repository":{"forge":1,"repository":2}"#);
-}
-
-#[test]
-fn a_stock_goal_can_subscribe_to_main_by_repository_name() {
-    stock_subscription(r#", "repository":"org/repo""#);
-}
-
-#[test]
 fn a_stock_goal_can_subscribe_to_main_by_implicit_repository() {
-    stock_subscription("");
-}
-
-fn stock_subscription(repository: &str) {
     let (world, goal) = stock_subscription_goal();
     let branch = format!("temper/{}/g{}", goal.task, goal.task);
-    let json = format!(r#"{{"topic":{{"kind":"landings","branch":"main"{repository}}},"paths":["file"]}}"#);
-    subscription_after_first_batch(world, &goal, branch.as_bytes(), json.as_bytes());
+    let json = br#"{"topic":{"kind":"landings","branch":"main"},"paths":["file"]}"#;
+    subscription_after_first_batch(world, &goal, branch.as_bytes(), json);
 }
 
 fn stock_subscription_goal() -> (World, engine::Assignment) {
@@ -2904,153 +2606,13 @@ fn finish_subscription_batch(world: &mut World, goal: &engine::Assignment) {
 }
 
 #[test]
-fn forge_subscription_admission_names_the_failed_check() {
-    for (repository, expected) in [
-        ("{\"forge\":0,\"repository\":0}", "not adopted"),
-        ("{\"forge\":0,\"repository\":1}", "not adopted"),
-        ("{\"forge\":1,\"repository\":0}", "not adopted"),
-        ("{\"forge\":1,\"repository\":1}", "not adopted"),
-        ("{\"forge\":2,\"repository\":1}", "not adopted"),
-    ] {
-        let (mut world, goal, _) = subscription_goal();
-        let input = format!(r#"{{"topic":{{"kind":"landings","repository":{repository},"branch":"main"}}}}"#);
-        let answer = subscription_json(&mut world, &goal, b"subscribe_forge", 94, input.as_bytes());
-        subscription_feedback(&answer, expected);
-        subscription_feedback(&answer, "landings branch main repository {forge:");
-        world.close();
-    }
-}
-
-#[test]
-fn forge_subscription_rooms_name_their_limits() {
-    for (bound, tool, expected) in [
-        ("forge", b"subscribe_forge".as_slice(), "subscriptions (limit 1)"),
-        ("resources", b"subscribe_forge", "resources_per_task (limit 1)"),
-        ("task", b"subscribe_forge", "tasks.subscriptions (limit 2)"),
-        ("timer", b"subscribe", "it holds its most subscriptions (at most 2"),
-        ("delegate", b"subscribe", "it holds its most subscriptions (at most 2"),
-        ("paths", b"subscribe_forge", "paths_per_subscription (limit 0)"),
-        ("path_bytes", b"subscribe_forge", "path exceeds name_bytes"),
-        ("branch_bytes", b"subscribe_forge", "branch exceeds name_bytes"),
-        ("branch", b"subscribe_forge", "malformed branch"),
-    ] {
-        let task_room = bound == "timer" || bound == "delegate";
-        let (mut world, goal, _) = subscription_goal_bound(if bound == "timer" { "task" } else { bound });
-        let delegate = if bound == "delegate" {
-            let mut delegate = held_report(&world, goal.task, b"Wait for the goal");
-            delegate.executor = tasks::Executor::Agent { charter: goal.charter };
-            delegate.authority = live_task(&world, goal.task).authority.clone();
-            delegate.authority.budget.spend = 10;
-            delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-            let answer = world.scripted_call(&goal, 90, engine::Tool::Delegate { batch: Box::new([delegate]) });
-            let engine::CallAnswer::Delegated(made) = answer else { panic!("delegate admitted: {answer:?}") };
-            Some(made[0].task)
-        } else {
-            None
-        };
-        if bound == "forge" || bound == "task" || task_room {
-            let first = subscription_json(
-                &mut world,
-                &goal,
-                b"subscribe_forge",
-                93,
-                br#"{"topic":{"kind":"landings","branch":"main"}}"#,
-            );
-            assert!(matches!(first, engine::CallAnswer::Subscribed { .. }), "room at the bound: {first:?}");
-        }
-        if bound == "task" || task_room {
-            let second = subscription_json(
-                &mut world,
-                &goal,
-                b"subscribe_forge",
-                94,
-                br#"{"topic":{"kind":"landings","branch":"other"}}"#,
-            );
-            assert!(matches!(second, engine::CallAnswer::Subscribed { .. }), "shared extra room: {second:?}");
-        }
-        let long = "x".repeat(usize::try_from(world.env.limits.forge.name_bytes).expect("name bound") + 1);
-        let branch = match bound {
-            "branch_bytes" => long.as_str(),
-            "branch" => "bad//branch",
-            _ => "next",
-        };
-        let paths = match bound {
-            "path_bytes" => format!("[\"{long}\"]"),
-            "paths" => "[\"file\"]".into(),
-            _ => "[]".into(),
-        };
-        let input = if bound == "timer" {
-            format!(r#"{{"kind":"timer","at":{}}}"#, world.env.wall.as_nanos() + 1_000_000_000)
-        } else if let Some(target) = delegate {
-            assert_eq!(live_task(&world, target).requester, tasks::Party::Task(goal.task));
-            format!(r#"{{"kind":"task","target":{target}}}"#)
-        } else {
-            format!(r#"{{"topic":{{"kind":"landings","branch":"{branch}"}},"paths":{paths}}}"#)
-        };
-        let answer = subscription_json(&mut world, &goal, tool, 95, input.as_bytes());
-        let rendered = temper_engine_smith::answer_for_tool(
-            &answer,
-            tool,
-            world.env.limits.call_answer_bytes,
-            temper_engine_smith::ForgeReadBounds::STOCK,
-        );
-        assert_subscription_feedback(&rendered, expected);
-        world.close();
-    }
-}
-
-#[test]
-fn forge_subscription_selection_and_duplicate_feedback_are_actionable() {
-    for repository in ["\"org/repo\"", "\"\"", "{\"forge\":1,\"repository\":2}"] {
-        let (mut world, goal, _) = subscription_goal();
-        let input = format!(r#"{{"topic":{{"kind":"landings","repository":{repository},"branch":"main"}}}}"#);
-        let first = subscription_json(&mut world, &goal, b"subscribe_forge", 94, input.as_bytes());
-        assert!(matches!(first, engine::CallAnswer::Subscribed { .. }), "selected repository: {first:?}");
-        let replay = subscription_json(&mut world, &goal, b"subscribe_forge", 94, input.as_bytes());
-        assert_eq!(replay, first, "the named call replays its subscription number");
-        let duplicate = subscription_json(&mut world, &goal, b"subscribe_forge", 95, input.as_bytes());
-        subscription_feedback(&duplicate, "duplicate topic");
-        subscription_feedback(&duplicate, "landings branch main repository {forge: 1, repository: 2}");
-        world.close();
-    }
-    subscription_repository_feedback();
-    for (repository, expected) in [
-        (r#"{"forge":1}"#, temper_engine_smith::Problem::Missing(b"repository")),
-        (r#"{"owner":"org","name":"repo"}"#, temper_engine_smith::Problem::Missing(b"forge")),
-        ("[]", temper_engine_smith::Problem::Type(b"repository")),
-        ("1", temper_engine_smith::Problem::Type(b"repository")),
-    ] {
-        let json = format!(r#"{{"topic":{{"kind":"landings","repository":{repository},"branch":"main"}}}}"#);
-        let input = smith_domain_run::HostInput::attested(json.into_bytes().into()).expect("bounded JSON");
-        let Err(problem) = temper_engine_smith::call(
-            smith_domain_run::CallName { activation: 1, completion: 1, position: 1 },
-            b"subscribe_forge",
-            &input,
-        ) else {
-            panic!("malformed repository must fail decoding")
-        };
-        assert_eq!(problem, expected);
-    }
-}
-
-fn subscription_repository_feedback() {
+fn a_named_subscription_call_replays_its_answer_whether_it_was_refused_or_made() {
+    const MAIN: &[u8] = br#"{"topic":{"kind":"landings","branch":"main"}}"#;
     let (mut world, goal) = change_tool::chat_world_with_words(false, b"Watch main");
-    let answer = subscription_json(
-        &mut world,
-        &goal,
-        b"subscribe_forge",
-        94,
-        br#"{"topic":{"kind":"landings","branch":"main"}}"#,
-    );
+    let answer = subscription_json(&mut world, &goal, b"subscribe_forge", 94, MAIN);
     subscription_feedback(&answer, "this project has no repository to read");
     world.adopt();
-    let replay = subscription_json(
-        &mut world,
-        &goal,
-        b"subscribe_forge",
-        94,
-        br#"{"topic":{"kind":"landings","branch":"main"}}"#,
-    );
+    let replay = subscription_json(&mut world, &goal, b"subscribe_forge", 94, MAIN);
     assert_eq!(replay, answer, "a refused named subscription stays refused after adoption");
     world.until(Until::Ready);
     assert!(
@@ -3058,35 +2620,20 @@ fn subscription_repository_feedback() {
         Key::Forge(forge_top::Key::Subscription { task, .. }) if *task == goal.task)),
         "replaying a refused subscription must not install an interest after adoption"
     );
-    let corrected = subscription_json(
-        &mut world,
-        &goal,
-        b"subscribe_forge",
-        95,
-        br#"{"topic":{"kind":"landings","branch":"main"}}"#,
-    );
+    let corrected = subscription_json(&mut world, &goal, b"subscribe_forge", 95, MAIN);
     assert!(
         matches!(corrected, engine::CallAnswer::Subscribed { .. }),
         "a new call can use the adoption: {corrected:?}"
     );
+    let replay = subscription_json(&mut world, &goal, b"subscribe_forge", 95, MAIN);
+    assert_eq!(replay, corrected, "the named call replays its subscription number");
+    let duplicate = subscription_json(&mut world, &goal, b"subscribe_forge", 96, MAIN);
+    subscription_feedback(&duplicate, "duplicate topic");
     world.close();
+    // The root hands the refusal the project's repositories.
     let (mut world, goal) = change_tool::several_repositories();
-    let answer = subscription_json(
-        &mut world,
-        &goal,
-        b"subscribe_forge",
-        94,
-        br#"{"topic":{"kind":"landings","branch":"main"}}"#,
-    );
+    let answer = subscription_json(&mut world, &goal, b"subscribe_forge", 94, MAIN);
     subscription_feedback(&answer, "name the repository: org/repo, org/extra");
-    let answer = subscription_json(
-        &mut world,
-        &goal,
-        b"subscribe_forge",
-        95,
-        br#"{"topic":{"kind":"landings","repository":"org/missing","branch":"main"}}"#,
-    );
-    subscription_feedback(&answer, "no repository org/missing here; this project has:");
     world.close();
 }
 
@@ -3533,70 +3080,6 @@ fn an_authorized_forge_read_returns_a_bounded_typed_answer() {
 }
 
 #[test]
-fn a_tester_without_tools_cannot_write_a_forge_status() {
-    let mut world = World::configured(true, false);
-    world.adopt();
-    world.send(protocol::hello_slots(Token::new(7), 1, Box::new([])));
-    let mut ask = world.chat(1, b"Report one adversarial test");
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        ask.ops.get_mut(0)
-    else {
-        panic!("tester creation")
-    };
-    batch[0].authority.tools = 0;
-    batch[0].authority.grants = Box::new([]);
-    batch[0].authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = ask;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(92)),
-                    sign_in: world.signed_in.expect("owner session"),
-                    key: [92; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    world.until(Until::Assigned);
-    let tester = world.assigned[0].clone();
-    let before = world.writes.clone();
-    let answer = world.scripted_call(
-        &tester,
-        93,
-        engine::Tool::EffectForge {
-            repository: forge_world::REPO,
-            resource: forge_top::What::Repository,
-            write: Box::new(skein_forge::api::Write::Status {
-                commit: translate::commit(1),
-                context: b"tester-without-authority".as_slice().into(),
-                check: skein_forge::api::Check::Passed,
-                description: Box::new([]),
-                link: Box::new([]),
-            }),
-        },
-    );
-    assert!(
-        matches!(answer, engine::CallAnswer::ToolDenied { findings, .. } if findings.as_ref() == [jig_domain_authority::Finding::Tool])
-    );
-    assert_eq!(world.writes, before, "the refused tester writes nothing to the forge");
-    assert!(
-        !temper_engine_smith::charter(&tester)
-            .grants
-            .host_tools
-            .iter()
-            .any(|tool| tool.name.as_ref() == b"effect_forge")
-    );
-    world.close();
-}
-
-#[test]
 fn a_named_forge_effect_is_committed_before_its_write_and_made_once() {
     let mut world = World::configured(true, false);
     world.adopt();
@@ -3899,18 +3382,6 @@ fn a_settled_stop_says_its_configured_restart_wait_after_commit_before_drained()
     assert_eq!(world.store.header().restart_wait_ms, Some(900_000));
     assert_eq!(world.restarting.as_slice(), &[(wait, commits + 1)]);
     assert_eq!(world.drained, Some(commits + 1));
-}
-
-#[test]
-fn a_zero_wait_or_in_process_workers_says_no_restart() {
-    for (wait, in_process) in [(Duration::ZERO, false), (Duration::from_secs(900), true)] {
-        let mut world = World::new().with_restart_wait(wait, in_process);
-        world.advance_ticks(80);
-        world.send(engine::Event::Stop);
-        drain_stop(&mut world);
-        assert!(world.restarting.is_empty(), "wait {wait:?}, in process {in_process}");
-        assert_eq!(world.store.header().restart_wait_ms, None);
-    }
 }
 
 // A settled stop keeps its restart word; a committed forge effect stays

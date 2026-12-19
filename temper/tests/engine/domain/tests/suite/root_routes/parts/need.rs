@@ -4,12 +4,10 @@ use super::*;
 use temper_client_domain_forge::parts::asks;
 
 const PROJECT: u32 = 1;
-const OTHER_PROJECT: u32 = 2;
 const MILESTONE: u64 = 1; // First created task in a milestone story.
 const MILESTONE_TITLE: &[u8] = b"Store shape";
 const GOAL_TITLE: &[u8] = b"Ship the store";
 const DELEGATE_TITLE: &[u8] = b"Check the store";
-const PERSON_TITLE: &[u8] = b"Choose the store layout";
 const OWNER: u64 = 1; // The world signs in its first (and only) person.
 const INBOX_WATCH: Token = Token::new(810);
 const WATCH_ROWS: u32 = 1; // One inbox need or one task query row.
@@ -167,14 +165,6 @@ fn offered_question(driver: &mut Driver, asker: &engine::Assignment, target: u64
     d::InboxObject::Question { message: number }
 }
 
-fn goal_question(driver: &mut Driver, milestone: u64) -> (engine::Assignment, d::InboxObject) {
-    let goal = goal(driver, Some(milestone), GOAL_TITLE);
-    // The delegate reads its own questions, so only the offer reaches OWNER's inbox.
-    let delegate = make_delegate(driver, &goal);
-    let question = offered_question(driver, &goal, delegate);
-    (goal, question)
-}
-
 fn delegate_question(
     driver: &mut Driver,
     milestone: Option<u64>,
@@ -322,113 +312,4 @@ fn a_delegates_need_names_its_goal_and_milestone_without_loading() {
         watched(&mut restored, delegate.task, question),
         below_milestone(milestone, goal, GOAL_TITLE, from(goal, GOAL_TITLE)),
     );
-}
-
-#[test]
-fn a_goals_need_names_itself_below_its_requesting_milestone() {
-    let mut driver = world(false);
-    let milestone = make_milestone(&mut driver, false);
-    let (goal, question) = goal_question(&mut driver, milestone);
-    let mut restored = restore(driver, &goal);
-    assert_eq!(
-        watched(&mut restored, goal.task, question),
-        below_milestone(milestone, goal.task, GOAL_TITLE, from(milestone, MILESTONE_TITLE)),
-    );
-}
-
-fn requester_only(task: u64) -> w::NeedPart {
-    w::NeedPart {
-        requester: Some(from(task, GOAL_TITLE)),
-        milestone: None,
-        goal: None,
-        path: List::with_capacity(0),
-        card: None,
-    }
-}
-
-#[test]
-fn a_need_without_a_milestone_names_only_its_requester() {
-    let mut driver = world(false);
-    let (goal, delegate, question) = delegate_question(&mut driver, None, GOAL_TITLE);
-    let mut restored = restore(driver, &delegate);
-    assert_eq!(watched(&mut restored, delegate.task, question), requester_only(goal));
-}
-
-#[test]
-fn a_person_task_names_itself_below_its_requesting_milestone() {
-    let mut driver = world(true);
-    let milestone = make_milestone(&mut driver, true);
-    let mut work = temper_engine_domain_world::starting::call(None);
-    work.words = PERSON_TITLE.into();
-    work.into = Some(milestone);
-    work.values.budget = Some(tasks::TemplateBudget::Amount(5));
-    let task = driver.start_work(MAKE_MEMBER, work);
-    assert_eq!(
-        watched(&mut driver, task, d::InboxObject::PersonTask),
-        below_milestone(milestone, task, PERSON_TITLE, from(milestone, MILESTONE_TITLE)),
-    );
-}
-
-#[test]
-fn a_need_does_not_name_a_milestone_across_projects() {
-    let mut driver = world(false);
-    let milestone = make_milestone(&mut driver, false);
-    let (_, _, _) = delegate_question(&mut driver, Some(milestone), GOAL_TITLE);
-    // Link refuses a persisted work graph crossing projects before it can
-    // feed the inbox projection.
-    let mut foreign = live(&driver, milestone).clone();
-    foreign.project = OTHER_PROJECT;
-    driver.store.seed(Box::new([live_record(foreign)]), Box::new([]));
-    let config = driver.restart_configuration();
-    let bounds = driver.env.limits;
-    let mut restored = Driver::from_store_at(driver.take_store(), config, &bounds, driver.env.wall);
-    restored.broken("this fixture exercises a refused cross-project work link");
-    for _ in 0..200 {
-        if restored.root.start_stop().is_some() {
-            break;
-        }
-        restored.advance(true);
-    }
-    assert_eq!(
-        restored.root.start_stop(),
-        Some(engine::StartStop::Core {
-            phase: Some(jig_domain_core::start::Phase::Link),
-            failure: jig_domain_core::start::Failure::Accounting {
-                key: jig_domain_core::Key::Tasks(tasks::Key::Live(milestone))
-            },
-        })
-    );
-    assert!(!restored.root.ready());
-}
-
-#[test]
-fn a_need_cuts_its_chip_title_before_a_split_character() {
-    const PREFIX_BYTES: usize = 255; // The next two-byte character straddles ChangeFrom.title's 256-byte bound.
-    let prefix = "a".repeat(PREFIX_BYTES);
-    let words = format!("{prefix}é\nThe body is not the title.");
-    let mut driver = world(false);
-    let milestone = make_milestone(&mut driver, false);
-    let (goal, delegate, question) = delegate_question(&mut driver, Some(milestone), words.as_bytes());
-    let mut restored = restore(driver, &delegate);
-    assert_eq!(
-        watched(&mut restored, delegate.task, question),
-        below_milestone(milestone, goal, prefix.as_bytes(), from(goal, prefix.as_bytes())),
-    );
-}
-
-#[test]
-fn task_queries_and_inbox_watches_make_the_same_need_part() {
-    const QUERY_WATCH: Token = Token::new(811);
-    let mut driver = world(false);
-    let milestone = make_milestone(&mut driver, false);
-    let (goal, question) = goal_question(&mut driver, milestone);
-    let mut restored = restore(driver, &goal);
-    let mut query = query(wire::NEED_PART);
-    query.requester = Some(tasks::Party::Task(milestone));
-    let document = watch_document(&mut restored, QUERY_WATCH, d::Watched::Query { query });
-    let d::Document::Lines(lines) = document else { panic!("expected task lines, received {document:?}") };
-    let row = lines.lines.iter().find(|row| row.chip.number == goal.task).expect("goal's query row");
-    let query_part = decode(&row.parts);
-    let expected = below_milestone(milestone, goal.task, GOAL_TITLE, from(milestone, MILESTONE_TITLE));
-    assert_eq!((watched(&mut restored, goal.task, question), query_part), (expected.clone(), expected),);
 }

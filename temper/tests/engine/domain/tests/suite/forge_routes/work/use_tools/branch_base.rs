@@ -66,33 +66,6 @@ fn a_nested_goal_waits_for_its_parents_making_across_restart() {
 }
 
 #[test]
-fn a_recipe_closer_skips_landing_when_the_parent_contains_the_child() {
-    let (mut world, run) = nested();
-    let base = format!("temper/{}/g{}", run.task, run.task);
-    let child_tip = world.run_push_edit(&run, base.as_bytes(), b"plan", b"Parent design", 2);
-    let child = delegated(&mut world, &run, 91, goal_tool(None, false));
-    let goal = assigned(&mut world, child);
-    let branch = format!("temper/{}/g{child}", run.task);
-    assert_eq!(world.fake.branch(REPO, branch.as_bytes()), Some(child_tip));
-    let parent_tip = world.run_push_edit(&run, base.as_bytes(), b"plan", b"Later parent design", 2);
-    assert_ne!(parent_tip, child_tip, "containment, not tip equality");
-    assert_ne!(world.fake.branch(REPO, MAIN), Some(child_tip));
-    let closer = finish_nested_goal(&mut world, &goal);
-    for _ in 0..BOUND {
-        world.tick();
-        if let Some(row) = goal_closer::closer_row(&world, closer) {
-            assert!(row.landing_changes.is_empty(), "parent's ancestry already holds the child's tip");
-        }
-        if goal_landing::ended(&world, closer).is_some() {
-            break;
-        }
-    }
-    assert!(goal_landing::ended(&world, closer).is_some(), "the closer finishes without a land step");
-    assert_eq!(world.fake.branch(REPO, base.as_bytes()), Some(parent_tip));
-    world.oracle_settle();
-}
-
-#[test]
 fn an_outdated_nested_close_catches_up_from_its_parent_branch() {
     let defaults = goal_branch::stock_defaults();
     let limits = temper_engine_domain_world::forge_routes::box_limits();

@@ -1,7 +1,7 @@
 //! Answers to integrated claims through the real application and wall alarm.
 use super::{raised, *};
 use forge::findings::{FindingAsk, FindingClaim, HOLDING_RAISE_AFTER};
-use forge::{AnswerFinding, AnswerFindingAnswer, ClaimIntegration, Finding, FindingKind, FindingState};
+use forge::{ClaimIntegration, Finding, FindingKind, FindingState};
 use skein_lib::{Duration, Wall};
 
 const NUMBER: u32 = 1;
@@ -9,7 +9,6 @@ const OWNER: u64 = 1;
 const CLAIM: u32 = 3;
 const SINCE: Wall = Wall::EPOCH;
 const DUE: Wall = Wall::from_nanos(SINCE.as_nanos() + HOLDING_RAISE_AFTER);
-const WHY: &[u8] = b"The reset still fails";
 
 fn fixture() -> (Driver, engine::Assignment, u64, u64) {
     let mut bounds = limits();
@@ -78,21 +77,6 @@ fn at(driver: &mut Driver, wall: Wall) {
     driver.settle();
 }
 
-fn answer(
-    driver: &mut Driver,
-    sign_in: u64,
-    claim: Option<u32>,
-    accept: bool,
-    why: Option<&[u8]>,
-) -> AnswerFindingAnswer {
-    let call = AnswerFinding { project: 1, number: NUMBER, claim, accept, why: why.map(Box::from) };
-    let ApplicationAnswer::AnswerFinding(answer) = application_as(driver, sign_in, Application::AnswerFinding(call))
-    else {
-        panic!("a finding answer")
-    };
-    answer
-}
-
 #[test]
 fn acceptance_is_raised_at_its_kept_wall_deadline_and_restores_raised() {
     let (mut driver, run, member, filer) = fixture();
@@ -124,19 +108,4 @@ fn acceptance_is_raised_at_its_kept_wall_deadline_and_restores_raised() {
     restart(&mut driver, &run);
     assert_eq!(row(&driver, NUMBER).ask.as_ref(), Some(&ask));
     assert!(mine(&driver, OWNER).rows[0].ask.as_ref().unwrap().raised);
-}
-
-#[test]
-fn rejection_starts_the_owners_holding_with_the_reason() {
-    let (mut driver, run, member, filer) = fixture();
-    let finding = integrated(&driver, Some(filer));
-    restore(&mut driver, &run, finding);
-    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
-    let now = driver.env.wall;
-    assert_eq!(answer(&mut driver, member, Some(CLAIM), false, Some(WHY)), AnswerFindingAnswer::Answered);
-    let kept = row(&driver, NUMBER);
-    assert_eq!((kept.state, &kept.claim, &kept.ask, kept.claims), (FindingState::New, &None, &None, CLAIM));
-    assert_eq!((kept.goal, kept.hander, kept.why.as_deref()), (None, None, Some(WHY)));
-    let holding = kept.holding.as_ref().expect("the owner's new holding");
-    assert_eq!((holding.holder, holding.since, &holding.state), (Some(run.task), now, &forge::HoldingState::Delivered));
 }

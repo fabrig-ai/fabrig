@@ -151,3 +151,6 @@ fn holds_repository(forge: &forge::Domain, forge_connector: u16, project: u32, c
 fn writable(repository: &forge::Repository) -> bool {
     repository.role != forge::Role::Context && repository.kinds.push
 }
+
+#[cfg(test)]
+mod tests;

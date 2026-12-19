@@ -22,6 +22,6 @@ fn an_admins_token_with_a_first_repository_makes_it_with_the_starter_workflow_an
     assert!(d.forgejo_has("work/hello"), "the repository exists in its organization");
     let starter = d.forgejo_file("work/hello", ".forgejo/workflows/ci.yml").expect("the starter on main");
     assert!(String::from_utf8_lossy(&starter).contains("runs-on: docker\n"), "the runner label is the one asked");
-    assert!(d.forgejo_files("work/hello").contains(&".forgejo/workflows/ci.yml".to_string()));
+    assert!(d.forgejo_added("work/hello").contains(&".forgejo/workflows/ci.yml".to_string()));
     assert_eq!(d.forgejo_grant("work/hello", "temper"), temper_engine_kit::Permission::Write);
 }

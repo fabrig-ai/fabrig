@@ -356,28 +356,6 @@ fn adopt_context(world: &mut World) {
 }
 
 #[test]
-fn a_prepared_landing_refuses_parameters_for_another_producer() {
-    for extra in [
-        tasks::Parameter::Number { name: 11, value: 1 },
-        tasks::Parameter::Bytes { name: 16, value: b"0123456789abcdef0123456789abcdef01234567".as_slice().into() },
-        tasks::Parameter::Bytes { name: 17, value: br#"{"version":1,"goal":1}"#.as_slice().into() },
-        tasks::Parameter::Bytes { name: 18, value: b"commit".as_slice().into() },
-        tasks::Parameter::Bytes { name: 19, value: b"docs/change".as_slice().into() },
-    ] {
-        let (mut world, goal, source) = goal(false, false);
-        let task = made(&mut world, &goal, &source, Some(extra));
-        world.until(Until::Ready);
-        let tasks::Phase::Held { source: Some(account), .. } = &live_task(&world, task).phase else {
-            panic!("malformed change held")
-        };
-        let tasks::HoldSource::Account { words, .. } = account.as_ref() else { panic!("malformed parameter account") };
-        assert!(words.starts_with(b"malformed prepared landing parameter 22"), "{}", String::from_utf8_lossy(words));
-        assert!(world.jobs.is_empty(), "malformed starts receive no job");
-        world.close();
-    }
-}
-
-#[test]
 fn a_prepared_goal_enters_the_turn_at_its_prepared_head_and_lands_at_its_prefix() {
     let (mut world, goal, source) = goal(true, false);
     let tip = branch_tip(&mut world, &source);

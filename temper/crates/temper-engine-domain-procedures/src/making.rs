@@ -155,3 +155,57 @@ pub fn acted(key: forge::MakingKey, outcome: people::Outcome) -> forge::Event {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key() -> forge::MakingKey {
+        forge::MakingKey { forge: 1, org: b"org".as_slice().into(), name: b"repo".as_slice().into() }
+    }
+
+    fn failed_with(reason: forge::MakeFailure, words: &[u8]) -> forge::Event {
+        forge::Event::MakingActed {
+            key: key(),
+            outcome: Some(forge::MakingFailed { step: forge::MakeStep::Adoption, reason, words: words.into() }),
+        }
+    }
+
+    #[test]
+    fn the_connectors_act_answer_is_the_making_rows_next_step() {
+        assert_eq!(
+            acted(key(), people::Outcome::Adopted { project: 1 }),
+            forge::Event::MakingActed { key: key(), outcome: None },
+            "adopted"
+        );
+        assert_eq!(
+            acted(key(), people::Outcome::Again(people::Again::Busy)),
+            forge::Event::MakingAgain { key: key() },
+            "jig busy"
+        );
+        assert_eq!(
+            acted(key(), people::Outcome::SignedOut),
+            failed_with(forge::MakeFailure::Other, b"unexpected adoption act outcome"),
+            "another outcome"
+        );
+    }
+
+    #[test]
+    fn a_refused_act_fails_the_row_in_the_words_of_its_refusal() {
+        for (name, refusal, words) in [
+            (
+                "no grant",
+                people::Refusal::NotOffered,
+                b"the forge connector is not granted adopt (engine.acts)".as_slice(),
+            ),
+            ("deleted project", people::Refusal::Unknown, b"adopt project no longer exists"),
+            ("no first owner", people::Refusal::Role { held: None }, b"adopt has no configured first owner"),
+        ] {
+            assert_eq!(
+                acted(key(), people::Outcome::refused(refusal)),
+                failed_with(forge::MakeFailure::NotAllowed, words),
+                "{name}"
+            );
+        }
+    }
+}

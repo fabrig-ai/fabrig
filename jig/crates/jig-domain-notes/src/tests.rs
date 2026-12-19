@@ -750,16 +750,23 @@ fn range_new(body: &[u8]) -> New {
 
 #[test]
 fn a_range_write_saves_the_whole_body_at_the_next_revision() {
-    for (join, expected) in [(false, b"body\nnext".as_slice()), (true, b"bodynext".as_slice())] {
+    // (the entry's body, the range, the written text, the whole body saved)
+    for (old_body, range, text, expected) in [
+        (
+            b"body".as_slice(),
+            crate::LineRange { first: 2, remove: 0, join: false },
+            b"next".as_slice(),
+            b"body\nnext".as_slice(),
+        ),
+        (b"body", crate::LineRange { first: 2, remove: 0, join: true }, b"next", b"bodynext"),
+        (b"a\nb\nc", crate::LineRange { first: 2, remove: 1, join: false }, b"x", b"a\nx\nc"),
+        (b"a\nb\nc", crate::LineRange { first: 4, remove: 0, join: true }, b"d", b"a\nb\ncd"),
+    ] {
         let mut h = Harness::new();
         h.env.wall = Wall::from_nanos(900);
-        let got = range_write_with(
-            &mut h,
-            Some(entry(7, 20, b"old")),
-            range_new(b"next"),
-            1,
-            crate::LineRange { first: 2, remove: 0, join },
-        );
+        let mut old = entry(7, 20, b"old");
+        old.body = old_body.into();
+        let got = range_write_with(&mut h, Some(old), range_new(text), 1, range);
         let [
             Request::Save { record: Record::Entry(saved) },
             Request::Save { record: Record::Line(line) },

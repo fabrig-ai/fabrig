@@ -31,6 +31,7 @@ mod decided_facts;
 mod dismiss;
 mod document_call;
 pub(crate) mod documents;
+mod forge_effect_denied;
 mod forge_route;
 mod forge_task_facts;
 pub(crate) mod guides;
@@ -38,7 +39,7 @@ mod history;
 mod looked;
 mod project_charters;
 mod projection_room;
-mod projection_settled;
+pub(crate) mod projection_settled;
 mod public;
 mod remember;
 pub(crate) use projection_settled::{funded_task, live_task, make_task, make_task_with_budget, plain_task_batch};
@@ -57,6 +58,7 @@ mod setup;
 mod start_stop;
 mod start_wait;
 mod validity;
+mod watch_room;
 
 pub(crate) fn accept_step(domain: &mut Domain, env: &Env<crate::Limits>, decision: Decision) {
     accept_test_decision(domain, &env.limits.journal, decision, false);
@@ -208,6 +210,37 @@ fn new_work_waits_at_the_watermark_and_admitted_work_is_always_taken() {
     assert!(crate::limits::backlog(&domain) < u64::from(env.limits.watermark));
     crate::try_step(&mut domain, &env, returned).expect("after completion the returned call is taken");
     assert!(!domain.journal.stopped());
+}
+
+#[test]
+fn a_worker_call_at_the_watermark_is_handed_back_whole_and_taken_after_progress() {
+    use crate::{Call, CallInput, Event, StoreInput, Tool, WorkerInput};
+    let mut limits = resume_fixture::limits();
+    limits.watermark = limits.journal.commits + 2;
+    let (mut domain, env) = budget::turn_root(&limits);
+    for _ in 0..u64::from(env.limits.watermark) {
+        crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, Family::Message).unwrap();
+        crate::try_step(&mut domain, &env, Event::Resume).unwrap();
+    }
+    assert_eq!(crate::limits::backlog(&domain), u64::from(env.limits.watermark));
+    let call = || host_ports::arrival(1, 1, b"unavailable", Tool::Unavailable);
+    let returned = crate::try_step(&mut domain, &env, call()).expect_err("at the mark a call waits");
+    let Event::Worker(WorkerInput::Call { call: held, .. }) = &returned else {
+        panic!("the original call is returned")
+    };
+    assert_eq!((held.run, held.attempt), (Token::new(1), Token::new(1)));
+    assert_eq!(held.name.as_ref(), b"one typed call");
+    let CallInput::Tool(Call { tool: Tool::Unavailable, .. }) = &held.decoded else {
+        panic!("its decoded tool comes back with it");
+    };
+    let mut last = 0;
+    while let Some(Output::Commit { number, .. }) = crate::commit(&mut domain.journal, &env.limits.journal) {
+        last = number;
+    }
+    crate::try_step(&mut domain, &env, Event::Store(StoreInput::Committed { number: last, fill: 0 }))
+        .expect("store completion is always taken");
+    assert!(crate::limits::backlog(&domain) < u64::from(env.limits.watermark));
+    crate::try_step(&mut domain, &env, returned).expect("after progress the returned call is taken");
 }
 
 #[test]
@@ -654,6 +687,32 @@ fn zero_watermark_refuses_startup_and_the_default_saturates() {
     assert!(!crate::valid(&limits));
     let journal = crate::JournalLimits { commits: u32::MAX, ..limits.journal };
     assert_eq!(crate::default_watermark(&journal), u32::MAX);
+}
+
+/// A figure the root cannot start with is refused by `valid`, never by a panic: a transcript budget of no bytes,
+/// and child limits whose products overflow.
+#[test]
+fn limits_the_root_cannot_start_with_are_refused_and_their_edge_is_valid() {
+    type Change = fn(&mut crate::Limits);
+    let rows: [(&str, Change, bool); 5] = [
+        ("no transcript bytes", |limits| limits.transcript_memory = 0, false),
+        ("one transcript byte", |limits| limits.transcript_memory = 1, true),
+        ("tasks at the largest count", |limits| limits.tasks.tasks = u32::MAX, false),
+        (
+            "workers and slots at the largest count",
+            |limits| {
+                limits.fleet.workers = u32::MAX;
+                limits.fleet.slots = u32::MAX;
+            },
+            false,
+        ),
+        ("the fixture's own limits", |_| {}, true),
+    ];
+    for (name, change, valid) in rows {
+        let mut limits = resume_fixture::limits();
+        change(&mut limits);
+        assert_eq!(crate::valid(&limits), valid, "{name}");
+    }
 }
 
 #[test]

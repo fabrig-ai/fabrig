@@ -1,6 +1,6 @@
 //! Gallery worlds and the comparison of drawn and taken stops.
 //! Stock Change's capped review stays separate from an explicit floor review.
-use super::{StoryLimits, World, engine, fake, forge_top, light_rules, raw, stock, translate, ways, work};
+use super::{StoryLimits, World, engine, fake, forge_top, light_rules, raw, stock, ways, work};
 use engine::ways::{Opens, Path, Step, Stop};
 use jig_domain_core::test_access;
 use temper_engine_domain_forge::change_way::way_gate_number;
@@ -12,7 +12,6 @@ mod hand_it_over;
 mod milestones;
 mod reviews;
 mod rules;
-mod triage;
 mod turns;
 
 const PROJECT: u32 = 1;
@@ -442,56 +441,6 @@ fn a_stop_drawn_only_by_path_can_be_skipped() {
     let merge = Taken::Step(Step::Merge);
     assert_eq!(compare(&path, std::slice::from_ref(&merge)), Ok(()));
     assert_eq!(compare(&path, &[Taken::WayGate(b"safety".as_slice().into()), Taken::Step(Step::Check), merge]), Ok(()));
-}
-
-#[test]
-fn every_built_gallery_entry_reads_good() {
-    for entry in gallery().iter().filter(|entry| entry.needs.is_none() && entry.kind != GalleryKind::Grant) {
-        let mut world = gallery_world(entry.name);
-        let head = world.fake.branch(REPO, b"main").expect("home tip");
-        let good = world.root.project_temper_revision(PROJECT).expect("home read");
-        assert_eq!(good.commit, Some(translate::commit(head)), "{:?}", entry.name);
-        assert!(good.refused.is_none());
-        for file in entry.files.iter().filter(|file| file.path.starts_with(b".temper/")) {
-            assert!(
-                good.files.iter().any(|read| read.path.as_ref() == file.path && read.bytes.as_ref() == file.text),
-                "{file:?}"
-            );
-        }
-        let copied = match entry.name {
-            b"second-opinion" => Some(b"offer = [\"second-opinion\"]\n".as_slice()),
-            b"hotfix" => Some(b"offer = [\"hotfix\"]\n".as_slice()),
-            b"careful-newcomer" => Some(b"offer = [\"careful-newcomer\"]\n".as_slice()),
-            _ => None,
-        };
-        if let Some(bytes) = copied {
-            let offer = good.files.iter().find(|file| file.path.as_ref() == WAYS);
-            assert_eq!(offer.map(|file| file.bytes.as_ref()), Some(bytes), "{:?}", entry.name);
-        }
-        let revision = good.number;
-        let ways = work::ways(&mut world);
-        let names: Vec<_> = ways.offered.iter().map(|way| way.name.as_ref()).collect();
-        assert!(ways.refused.is_none(), "{ways:?}");
-        let own_defaults = entry.files.iter().any(|file| file.path == WAYS);
-        if copied.is_some() {
-            assert_eq!(names, [entry.name]);
-        } else if own_defaults {
-            assert_eq!(names, [b"land".as_slice(), b"change", b"milestone"]);
-            assert!(ways.offered[1].default, "Change remains the default with Land offered first");
-        } else {
-            assert_eq!(names, [b"land".as_slice(), b"change", b"goal", b"milestone"]);
-        }
-        if copied.is_some() || own_defaults {
-            assert!(matches!(ways.state, engine::WorkWaysState::Own { revision: read, .. } if read == revision));
-        } else {
-            assert_eq!(ways.state, engine::WorkWaysState::Stock);
-        }
-        if entry.name == DOCS_FAST_LANE {
-            let rule = project_file_rule(&world);
-            assert!(!rule.ci && rule.up_to_date && rule.gates.len() == 1);
-        }
-        world.close();
-    }
 }
 
 fn project_file_rule(world: &World) -> &forge_top::settings::LandingRule {

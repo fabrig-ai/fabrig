@@ -16,6 +16,8 @@ pub(crate) mod doing;
 #[cfg(test)]
 pub(crate) use attention::doing_tests;
 mod load;
+#[cfg(test)]
+mod load_tests;
 mod milestones;
 mod need;
 mod work;

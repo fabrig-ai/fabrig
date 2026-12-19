@@ -167,6 +167,17 @@ fn cancelling_a_copy_deletes_even_an_already_absent_ref() {
     made_at(&mut d, TAKING, COPY);
     take_second(&mut d);
     made_at(&mut d, OFFER_TAKING, OFFER);
+    let topic = Topic::Copy { holder: HOLDER };
+    let subscriber = Subscriber {
+        named: false,
+        task: HOLDER,
+        number: 9,
+        topic: topic.clone(),
+        own_change: None,
+        goal_tasks: None,
+        paths: Box::new([]),
+    };
+    d.subscriptions.insert((HOLDER, topic.clone()), subscriber).unwrap();
     outputs(
         &mut d,
         Event::Release { task: HOLDER, root: GOAL, ending: ReleaseEnding::Cancelled, reason: None, entry: CLOSING },
@@ -178,6 +189,11 @@ fn cancelling_a_copy_deletes_even_an_already_absent_ref() {
     fixtures::answer(&mut d, call, Ok(Answer::Done));
     let settled = outputs(&mut d, Event::ContinueRelease { task: HOLDER, entry: OFFER_CLOSING });
     assert!(settled.contains(&Request::Erase { key: Key::Copy(HOLDER) }), "{settled:?}");
+    assert!(
+        settled.contains(&Request::Erase { key: Key::Subscription { task: HOLDER, topic } }),
+        "the cancelled chat's copy subscription goes with it"
+    );
+    assert!(d.subscriptions.is_empty());
     marked_copy(&settled);
     assert!(settled.contains(&Request::Up(contract::Up::Effects(contract::effects::Up::Released { task: HOLDER }))));
 }
@@ -565,6 +581,103 @@ fn only_a_standing_offer_matches_an_identical_delivery() {
     }
 }
 
+fn documents_at(d: &mut Domain, head: Option<Commit>) {
+    outputs(
+        d,
+        Event::Restore {
+            record: Stored::Documents(Documents {
+                ending: None,
+                unsaved_holding: None,
+                work: HOLDER,
+                reference: b"refs/temper/temper/7/d8".as_slice().into(),
+                repository: REPO,
+                source: None,
+                head,
+                saved: None,
+            }),
+        },
+    );
+}
+
+#[test]
+fn a_delivery_matches_the_standing_offer_only_while_commit_documents_and_wake_all_agree() {
+    const DOCS: Commit = [56; 32];
+    const NEXT_DOCS: Commit = [57; 32];
+    // (name, first delivery: documents and wake, second delivery: documents and wake, the second's answer).
+    let rows = [
+        ("the same facts match the standing offer", (None, false), (None, false), (1, true)),
+        ("the same facts with documents match it too", (Some(DOCS), true), (Some(DOCS), true), (1, true)),
+        ("only the wake changing makes a new offer", (Some(DOCS), false), (Some(DOCS), true), (2, false)),
+        ("only the wake dropping makes a new offer", (Some(DOCS), true), (Some(DOCS), false), (2, false)),
+        ("only the documents moving makes a new offer", (Some(DOCS), true), (Some(NEXT_DOCS), true), (2, false)),
+        ("only the first documents appearing makes a new offer", (None, true), (Some(DOCS), true), (2, false)),
+    ];
+    for (case, (first_docs, first_wake), (docs, wake), (number, standing)) in rows {
+        let mut d = ready_copy(None);
+        claim_copy(&mut d, ATTEMPT, None);
+        documents_at(&mut d, first_docs);
+        let mut out = Queue::uncapped();
+        assert_eq!(admit_land_with_wake(&mut d, (TIP, AFTER), first_wake, &mut out).number, 1, "{case}");
+        d.observe(&name(OFFER), Some(AFTER), Actor::Writer, env().wall, &mut out);
+        documents_at(&mut d, docs);
+        let mut second = Queue::uncapped();
+        let answer = admit_land_with_wake(&mut d, (AFTER, AFTER), wake, &mut second);
+        assert_eq!((answer.number, answer.standing), (number, standing), "{case}");
+        if !standing {
+            // The new offer's write carries its number, its wake and the documents it pins.
+            let write = d.nearest_write(&name(OFFER)).unwrap();
+            let Some(CopyWrite::Offer { number, facts, .. }) = write.copy.as_deref() else {
+                panic!("{case}: an offer write")
+            };
+            assert_eq!((*number, facts.wake), (Some(2), wake), "{case}");
+            let mut pinned = None;
+            for request in &second {
+                if let Request::Save { record: Stored::PendingOfferDocuments(row), .. } = request {
+                    pinned = Some(row.commit);
+                }
+            }
+            assert_eq!(pinned, docs, "{case}");
+            assert_eq!(d.copy(HOLDER).unwrap().next_offer, 3, "{case}");
+        }
+    }
+}
+
+#[test]
+fn an_offer_keeps_the_documents_head_its_delivery_checked_though_documents_are_saved_before_it_settles() {
+    const CHECKED: Commit = [56; 32];
+    const LATER: Commit = [57; 32];
+    const HOOK: &[u8] = b"0123456789abcdef";
+    let mut d = ready_copy(None);
+    claim_copy(&mut d, ATTEMPT, None);
+    documents_at(&mut d, Some(CHECKED));
+    let base = d.copy(HOLDER).unwrap().base;
+    let push = CopyPush {
+        offer: Some(OfferFacts { hook: Some(HOOK.into()), ..facts() }),
+        rewind: false,
+        exit: Some(Box::new(land_exit(1))),
+    };
+    let mut out = Queue::uncapped();
+    d.admit_worker_push(
+        &env(),
+        &name(OFFER),
+        Some(TIP),
+        AFTER,
+        Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
+        push,
+        None,
+        &mut out,
+    )
+    .unwrap();
+    // The forge's observation of the offer may come after the next documents save.
+    documents_at(&mut d, Some(LATER));
+    d.observe(&name(OFFER), Some(AFTER), Actor::Writer, env().wall, &mut out);
+    let offer = d.copy(HOLDER).unwrap().offer.as_ref().expect("settled offer");
+    assert_eq!(
+        (offer.commit, offer.base, offer.documents, offer.hook.as_deref(), offer.finish),
+        (AFTER, base, Some(CHECKED), Some(HOOK), FinishHook::Other)
+    );
+}
+
 #[test]
 fn pending_offer_documents_survive_restart_and_leave_with_the_settled_write() {
     const DOCS: Commit = [56; 32];
@@ -898,6 +1011,40 @@ fn catch_up_gives_the_idle_bound_to_each_restored_copy_holding() {
                 words: b"release it to keep it, or cancel it to close it.".as_slice().into(),
             }),
         }))));
+    }
+}
+
+#[test]
+fn a_copy_hold_names_its_idle_bound_to_jig_at_the_projects_span_but_a_goal_branch_hold_does_not() {
+    use contract::resources::{IdleBound, Name as Resource, Up};
+    use skein_lib::Duration;
+    let mut d = fresh_with_home_read();
+    let resource = |branch: &[u8]| Resource {
+        connector: 1,
+        path: Box::new([REPO.forge.to_be_bytes().into(), REPO.repository.to_be_bytes().into(), branch.into()]),
+    };
+    for (entry, task, branch, bounded) in [
+        (TAKING, HOLDER, COPY, true),
+        (OFFER_TAKING, HOLDER, OFFER, true),
+        (TAKING + 2, GOAL, GOAL_BRANCH, false),
+        (TAKING + 3, GOAL, COPY, false), // a holder other than the chat's own is no copy holding
+    ] {
+        let notice = contract::resources::Ask::Hold {
+            task,
+            resource: resource(branch),
+            entry,
+            context: fixtures::holder_context(task),
+        };
+        let requests = outputs(&mut d, Event::Ask(contract::Ask::Resources(notice)));
+        let told = Request::Up(contract::Up::Resources(Up::IdleBound {
+            task,
+            resource: resource(branch),
+            bound: Some(IdleBound {
+                span: Duration::from_secs(259_200),
+                words: b"release it to keep it, or cancel it to close it.".as_slice().into(),
+            }),
+        }));
+        assert_eq!(requests.contains(&told), bounded, "{task} {branch:?}");
     }
 }
 

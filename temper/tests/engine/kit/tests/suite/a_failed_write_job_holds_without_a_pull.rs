@@ -9,7 +9,7 @@ use temper_engine_kit::{Act, Duration, Who, deploy_writing};
 #[test]
 fn a_failed_write_job_holds_without_a_pull() {
     let mut d = deploy_writing();
-    let retries = d.world().env.limits.tasks.retries.run.retries;
+    let retries = d.limits().tasks.retries.run.retries;
     let change = d.write_ways(&["change"], Some("change"), &[]);
     for _ in 0..=retries {
         d.next(Who::Task(change), Act::Fail("could not write a file"));

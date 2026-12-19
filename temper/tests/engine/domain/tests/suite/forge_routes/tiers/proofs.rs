@@ -15,7 +15,6 @@ const SLOW: &[u8] = b"slow";
 const WORKFLOW: &[u8] = b"slow.yml";
 const SECOND: &[u8] = b"second";
 const SECOND_WORKFLOW: &[u8] = b"goal.yml";
-const PASS: &[u8] = br"<testsuite><testcase classname='suite' name='findings::claimed'/></testsuite>";
 
 fn configuration(two: bool) -> ProjectLanding {
     let mut landing = super::super::landing::go_live::landing(Way::Queue);
@@ -149,43 +148,12 @@ fn script_report(world: &mut World, run: &raw::Run, file: &[u8], truncated: bool
     world.scripted_forge_reads.push((read, Ok(answer)));
 }
 
-fn artifact_reads(world: &World) -> Vec<u64> {
-    world
-        .forge_reads
-        .as_ref()
-        .expect("recorded forge reads")
-        .iter()
-        .filter_map(|(_, read)| match read {
-            Read::Artifact { run, .. } => Some(*run),
-            _ => None,
-        })
-        .collect()
-}
-
 fn judged(world: &mut World, source: &[u8], number: u64) {
     until(world, RUN_TICKS * 3, "tier kept the verdict", |world| {
         tier_runs::named_tier(world, source).record.last_run == Some(number)
             && tier_runs::named_tier(world, source).posting.is_none()
     });
     sign_in(world);
-}
-
-#[test]
-fn a_whole_pass_closes_the_claim_and_show_names_its_evidence() {
-    let (mut world, chat) = start_chat(qa_world(false));
-    baseline(&mut world);
-    assert_eq!(artifact_reads(&world), [] as [u64; 0], "the passing baseline has no waiter");
-    claim(&mut world, &chat, 93, b"checkout", b"repaired");
-    let run = dispatched(&mut world, WORKFLOW, 1);
-    script_report(&mut world, &run, PASS, false);
-    judged(&mut world, SLOW, 2);
-    assert_eq!(artifact_reads(&world), [run.id]);
-    assert_proved(&world, SLOW, 2, 1);
-    let answer = world.scripted_call(&chat, 94, engine::Tool::Finding(engine::FindingCall::Show { number: NUMBER }));
-    let answer = temper_engine_smith::answer(&answer);
-    let printed = std::str::from_utf8(answer.text()).expect("UTF-8 finding show");
-    assert!(printed.contains("proved: by slow run 2, test suite.findings::claimed, at "), "{printed}");
-    world.oracle_settle();
 }
 
 #[test]

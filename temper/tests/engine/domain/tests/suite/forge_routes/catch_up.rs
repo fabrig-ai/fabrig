@@ -1,4 +1,6 @@
-//! A goal catches its branch up through a change.
+//! A goal catches its branch up through a change. Its refusals are unit tests: a malformed commit
+//! (`a_malformed_merge_is_refused_naming_it`), a merge without control and one past the merge job's kind
+//! (`catch_up_refusals`).
 use super::goal_branch::branch_tip;
 use super::light_rules::change_row;
 use super::*;
@@ -205,18 +207,6 @@ pub(super) fn landed(world: &mut World, task: u64, branch: &[u8], base: u64) {
     assert_eq!(branch_tip(world, b"main"), base);
 }
 
-fn refused(kind: bool, control: bool, words: &[u8]) {
-    let (mut world, goal, _, _) = goal_world(kind, control);
-    let before = world.store.rows.clone();
-    let text = forge_top::commit_text(&translate::commit(1));
-    // Leave out landing so merge alone must trigger the control-family rule.
-    let input = format!(r#"{{"words":"Catch up","merge":"{}"}}"#, core::str::from_utf8(&text).expect("commit text"));
-    assert_eq!(call(&mut world, &goal, input.as_bytes()), Ok(None));
-    assert_eq!(world.call_errors[0].text.as_ref(), words);
-    assert_eq!(world.store.rows, before, "refusal makes no change or delegate");
-    world.close();
-}
-
 #[test]
 fn a_catch_up_makes_a_find_merge_job_at_the_goal_tip_without_a_hook_read() {
     let (mut world, goal, branch, head) = goal_world(true, true);
@@ -227,33 +217,5 @@ fn a_catch_up_makes_a_find_merge_job_at_the_goal_tip_without_a_hook_read() {
     let job = next_job(&mut world, task);
     check_job(&world, task, &job, &branch, head, base);
     super::merge_job::assert_no_hook_reads(&world);
-    world.close();
-}
-
-/// A catch-up requires delegation to Job(3).
-#[test]
-fn a_catch_up_is_refused_without_the_merge_kind() {
-    refused(false, true, b"change's merge: its authority does not delegate to the merge job.");
-}
-
-/// Merge is a plan member requiring control.
-#[test]
-fn a_catch_up_is_refused_without_control() {
-    refused(
-        true,
-        false,
-        b"change's merge is a plan's: this task's authority lacks the control family (amend, cancel, release).",
-    );
-}
-
-/// A malformed commit refuses merge before creating a change.
-#[test]
-fn a_catch_up_is_refused_for_a_malformed_commit() {
-    let (mut world, goal, _, _) = goal_world(true, true);
-    let before = world.store.rows.clone();
-    let problem = call(&mut world, &goal, br#"{"words":"Catch up","landing":"goal","merge":"not a commit"}"#)
-        .expect_err("malformed merge");
-    assert_eq!(problem, temper_engine_smith::Problem::Range(b"merge"));
-    assert_eq!(world.store.rows, before);
     world.close();
 }
