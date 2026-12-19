@@ -471,6 +471,26 @@ fn application_same_is_empty_without_a_keep_or_state_write() {
     assert_refused(&core, &out, people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged });
 }
 #[test]
+fn application_same_beside_a_change_is_neither_kept_nor_part_of_the_revision() {
+    let (mut core, limits) = application_core();
+    let out = change(
+        &mut core,
+        &limits,
+        Box::new([set(1), set(2)]),
+        Box::new([Box::new([connector::Judged::Same, accept(5, &[])])]),
+    );
+    assert_eq!(outcome(&out), people::Outcome::SettingsChanged { revision: 2 });
+    let items = kept(&out);
+    assert_eq!(items.len(), 1, "only the changed item is kept");
+    assert_eq!(items[0].number, 2);
+    assert_eq!(application_writes(&out), 1);
+    let told = &committed_facts(&out, 2, 2).applications;
+    assert_eq!(told.len(), 1, "the connector is told of the changed item alone");
+    assert_eq!(told[0].number, 2);
+    assert!(core.settings.current().applications.get(&setting(1)).is_none(), "the same item leaves no state");
+    assert!(core.settings.current().applications.get(&setting(2)).is_some());
+}
+#[test]
 fn application_removal_stays_removed_and_reset_follows_the_default() {
     let (mut core, limits) = application_core();
     change(&mut core, &limits, Box::new([set(1)]), Box::new([Box::new([accept(5, &[])])]));

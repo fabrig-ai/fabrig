@@ -388,6 +388,74 @@ fn run_confinement_restore_keeps_an_equal_historical_list_for_review() {
 }
 
 #[test]
+fn run_confinement_restore_judges_a_differing_historical_list_against_current_projects() {
+    const KIND: u32 = 24;
+    const RETIRED_PROJECT: u32 = 42;
+    let (mut domain, env) = root();
+    let forge_env = crate::translate::environment_forge(&env);
+    let list =
+        |projects: &[u32], size| settings::SizedValue { value: settings::Value::RunConfinement(projects.into()), size };
+    let at = |value| settings::Asked { kind: KIND, scope: 0, number: 1, edit: settings::Edit::Set(value) };
+    // Revision 3 replaced a list naming a project the deployment no longer has.
+    for (revision, value) in [(2, list(&[PROJECT, RETIRED_PROJECT], 12)), (3, list(&[PROJECT], 8))] {
+        domain.forge.keep_settings(&forge_env, revision, None, &[at(value)], &mut Queue::uncapped());
+    }
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    restore_proposal(
+        &mut domain,
+        &env,
+        &mut decision,
+        RESTORE_OWNER,
+        Box::new([restored(KIND, 0, 1, application::RestoredEdit::Set { revision: 3 })]),
+    );
+    assert_eq!(
+        restored_answer(&mut domain, RESTORE_OWNER).as_ref(),
+        &[connector::Judged::Refuse { why: b"run-confinement: project 42 is unknown or closed".as_slice().into() }]
+    );
+    assert!(domain.forge.proposal_settings(PROPOSAL).is_empty(), "a refused restore keeps no proposal row");
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+}
+
+#[test]
+fn a_run_confinement_read_names_the_projects_no_longer_open() {
+    use jig_domain_people::{ApplicationScope, Role};
+    const KIND: u32 = 24;
+    const CLOSED: u32 = 42;
+    let (mut domain, env) = reader(Some(Role::Owner));
+    let list = |projects: &[u32]| settings::SizedValue {
+        value: settings::Value::RunConfinement(projects.into()),
+        size: 4 + 4 * u32::try_from(projects.len()).unwrap(),
+    };
+    domain.forge.give_settings_defaults(Box::new([settings::Stock {
+        kind: KIND,
+        scope: 0,
+        number: 1,
+        value: list(&[]),
+    }]));
+    let query = crate::ForgeRead::Setting { kind: KIND, scope: 0, number: 1 };
+    let read = |domain: &mut Domain| {
+        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { value, revision, inactive, .. }, .. } =
+            read_forge(domain, &env, READ_SIGN_IN, ApplicationScope::Deployment, query.clone())
+        else {
+            panic!("a setting answer")
+        };
+        let value = match value {
+            Some(value) => Some(value.value),
+            None => None,
+        };
+        (value, revision, inactive)
+    };
+    assert_eq!(read(&mut domain), (Some(settings::Value::RunConfinement([].into())), None, Box::default()));
+    let set = settings::Asked { kind: KIND, scope: 0, number: 1, edit: settings::Edit::Set(list(&[CLOSED, PROJECT])) };
+    keep_fixture_settings(&mut domain, &crate::translate::environment_forge(&env), 2, &[set]);
+    assert_eq!(
+        read(&mut domain),
+        (Some(settings::Value::RunConfinement([PROJECT, CLOSED].into())), None, Box::from([CLOSED])),
+        "the list keeps the closed number, and the answer names it"
+    );
+}
+
+#[test]
 fn a_refusal_carries_the_forges_words() {
     let (mut domain, env) = root();
     domain.kinds = Box::new([KindValue { kind: 3, scope: 0, number: 1, value: charter(0) }]);

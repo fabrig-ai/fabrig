@@ -1218,3 +1218,67 @@ pub(crate) fn room_refusal(
         why: short.words(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jig_domain_contract::settings::{Member, Roster};
+    use people::Kind as PartyKind;
+    use people::Role::{Member as Plain, Owner};
+
+    fn member(number: u64, kind: PartyKind, role: people::Role, user: Option<u64>) -> Member {
+        let identity = match user {
+            Some(user) => forge::user_key(1, user),
+            None => {
+                jig_domain_contract::lifecycle::IdentityKey { provider: 0, subject: Box::from(number.to_be_bytes()) }
+            }
+        };
+        Member { number, kind, role, identity }
+    }
+
+    #[test]
+    fn a_roster_names_the_first_new_or_changed_service_or_forge_writer() {
+        const WRITER: u64 = 7;
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        domain.forge.restore_begin(env.wall);
+        let record = forge::Stored::Writer(skein_forge_client::Writer { forge: 1, author: WRITER });
+        forge::step(
+            &mut domain.forge,
+            &env.with(env.limits.forge),
+            forge::Event::Restore { record },
+            &mut Queue::uncapped(),
+        );
+        let owner = member(1, PartyKind::Person, Owner, None);
+        let other = member(2, PartyKind::Person, Plain, Some(8));
+        let service = |role| member(3, PartyKind::Service, role, None);
+        let writer = |role| member(4, PartyKind::Person, role, Some(WRITER));
+        // The roster at hand holds the service as a member, and nobody else but the two people.
+        let kept = Roster { scope: 1, members: Box::new([owner.clone(), other.clone(), service(Plain)]) };
+        for (label, proposed, expected) in [
+            (
+                "the service changed to owner, before a new writer",
+                [owner.clone(), other.clone(), service(Owner), writer(Plain)],
+                Some(3),
+            ),
+            (
+                "a new writer, before the service changed",
+                [owner.clone(), other.clone(), writer(Plain), service(Owner)],
+                Some(4),
+            ),
+            (
+                "the service unchanged beside the people",
+                [owner.clone(), other.clone(), service(Plain), owner.clone()],
+                None,
+            ),
+            ("people alone", [owner.clone(), other.clone(), owner.clone(), other.clone()], None),
+        ] {
+            let roles = application_port::RoleChange {
+                roster: Roster { scope: kept.scope, members: kept.members.clone() },
+                proposed: Box::new(proposed),
+            };
+            assert_eq!(roster_refusal(&domain, &roles), expected, "{label}");
+        }
+        let omitted = application_port::RoleChange { roster: kept, proposed: Box::new([owner, other]) };
+        assert_eq!(roster_refusal(&domain, &omitted), None, "omitting the service removes it, which no rule refuses");
+    }
+}
