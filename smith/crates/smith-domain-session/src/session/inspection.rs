@@ -1,5 +1,5 @@
 //! Read-only views of a session's waits, calls and room. The harness, not these reads,
-//! checks how the records agree (skein/docs/design/testing/inspection.md, 2).
+//! checks how the records agree.
 
 use alloc::boxed::Box;
 use skein_lib::{Id, Map, Time, Token};
@@ -31,19 +31,19 @@ pub struct RoomHeld {
 }
 
 impl Session {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_opener(&self) -> Token {
         self.conversation.opener
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_kit(&self) -> Token {
         self.conversation.kit
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_state(&self) -> InspectionState {
         match self.state {
@@ -57,7 +57,7 @@ impl Session {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_room(&self) -> RoomHeld {
         let conversation = &self.conversation;
@@ -68,13 +68,13 @@ impl Session {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_batch(&self) -> Option<&history::Batch> {
         self.tools()?.batch.as_ref()
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_running_slot(&self, slot: u32) -> Option<Id<Run>> {
         match self.tools()?.slots.get(slot)? {
@@ -83,7 +83,7 @@ impl Session {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_program(&self) -> &Map<Box<[u8]>, builtin::Claim> {
         self.conversation.builtin.inspection_entries()
@@ -99,19 +99,19 @@ impl Session {
 }
 
 impl Run {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_session(&self) -> Id<Session> {
         self.session
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_position(&self) -> (u32, u32) {
         (self.block, self.slot)
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_call(&self) -> Option<&crate::ToolCall> {
         match self.by {
@@ -122,7 +122,7 @@ impl Run {
 }
 
 impl Domain {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn provider_credit_for_test(&self, owner: Token) -> Option<(u64, Option<u64>)> {
         let session = self.sessions.get(Id::from_token(owner))?;
@@ -130,7 +130,7 @@ impl Domain {
         Some((conversation.reserved, conversation.provider.credit()))
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn result_credit_for_test(&self, owner: Token) -> Option<(u64, Option<u64>, u64, u64)> {
         let session = self.sessions.get(Id::from_token(owner))?;

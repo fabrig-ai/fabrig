@@ -1,5 +1,4 @@
-//! Native usage and serving speed through to the run's posted spend
-//! (smith/docs/design/protocol/llm.md, sections 6 and 10).
+//! Native usage and serving speed through to the run's posted spend.
 use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
 use skein_fake_llm_protocol::documents::{UsageField, UsageFields};
 use smith_domain::run;

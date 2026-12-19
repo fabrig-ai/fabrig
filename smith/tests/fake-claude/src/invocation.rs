@@ -1,4 +1,4 @@
-//! Print invocation shared by hosted and executable stories (smith/docs/design/testing.md, 7).
+//! Print invocation shared by hosted and executable stories.
 
 /// The synthetic conversation identity.
 pub const SESSION: &str = "12345678-1234-1234-1234-123456789abc";

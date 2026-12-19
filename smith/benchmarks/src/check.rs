@@ -1,6 +1,6 @@
 //! Offline checks keep no process state and never execute setup or graders.
 //! `check_tree` finds task manifests; `check_task` verifies prompts, frozen
-//! seeds and guards, following ../../docs/design/benchmarks/README.md, section 5.2, and ../../docs/design/benchmarks/agents.md, section 1.1, and ../../docs/design/benchmarks/README.md, section 13.
+//! seeds and guards.
 
 mod events;
 mod seed;
@@ -13,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 use crate::files::{Files, Kind as FileKind, Native};
 use crate::task::{Kind, OutcomeCheck, Refusal, Task, read_task_with};
 
-// The shipped run budget in shell/settings.md, section 2.4.
+// The shipped run budget.
 const RUN_DEFAULT_SECONDS: u64 = 3_600;
 
 /// The names of smith's packages, which a task's guards name.

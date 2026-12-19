@@ -1,4 +1,4 @@
-//! Host-owned Start data becomes one checked channel frame (protocol/channel.md, section 3).
+//! Host-owned Start data becomes one checked channel frame.
 //! The host service supplies opening paths and credential values; the host domain
 //! retains alias metadata and never credential values.
 use crate::generated::channel as mapped;
@@ -246,8 +246,7 @@ pub(crate) fn encode_reply(
     Ok(wire::frame(wire::Body::HostAnswer(record))?)
 }
 
-/// The form a service-owned value lends, checked against its grant
-/// (protocol/host.md, section 2).
+/// The form a service-owned value lends, checked against its grant.
 pub fn grant_form(value: &smith_protocol_translate::GrantValue) -> Result<host::Form, Error> {
     use smith_protocol_translate::GrantValue;
     match value {

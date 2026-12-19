@@ -1,4 +1,4 @@
-//! Bounded guide prefixes and delivery-hook probes (protocol/agent.md, section 2).
+//! Bounded guide prefixes and delivery-hook probes.
 //! The open descriptor is kept only until its close terminal; the component
 //! knows no file content before the file layer reports it.
 

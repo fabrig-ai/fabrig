@@ -1,8 +1,7 @@
 //! Original root Start, opaque host effect and cancellation over observed byte peers.
 //! Observations stay outside the domains: native continued arguments have explicit
 //! handwritten expectations; incoming host input remains byte exact.
-//! Contract: domain/run.md,
-//! sections 5.2, 9 and 12; testing-strategy.md, sections 2.3 and 6.
+//! Contract: testing-strategy.md, sections 2.3 and 6.
 
 use skein_fake_llm_domain::api::{Line, Part, Query, Script};
 use skein_lib::{Time, Wall};

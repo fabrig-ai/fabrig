@@ -1,4 +1,4 @@
-//! Native stable-prefix observations (smith/docs/design/protocol/llm.md, section 10).
+//! Native stable-prefix observations.
 use skein_lib::Token;
 use skein_world::domain::{Expectations, Judge};
 

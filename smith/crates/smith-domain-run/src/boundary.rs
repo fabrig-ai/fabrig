@@ -1,7 +1,5 @@
 //! The records that cross the boundary with the run's parent, the top-level
 //! domain (skein/docs/foundation/programming-model.md, section 4.5). The run defines them; its parent depends on it.
-//! Contracts: smith/docs/design/domain/run-start.md, section 1, and smith/docs/design/domain/run.md, section 5, and smith/docs/design/domain/run-messages.md, section 1, and smith/docs/design/domain/run-delivery.md, section 1 and smith/docs/design/domain/budget.md and smith/docs/design/domain/run.md, section 9;
-//! smith/docs/design/protocol/channel.md, sections 4, 5 and 7; smith/docs/design/protocol/transcript.md, section 2.
 //!
 //! All three of the run's faces cross here:
 //!
@@ -11,7 +9,7 @@
 //!   [`Event::Cancel`] can name it. A run's host call, [`Request::Deliver`], is
 //!   ended by exactly one [`Event::Delivered`]. After submission the
 //!   host operation is never abandoned; its deadline bounds the host terminal.
-//!   Duplicate or stale callback owners are inert (smith/docs/design/domain/run-delivery.md, section 1, and smith/docs/design/domain/run.md, section 9).
+//!   Duplicate or stale callback owners are inert.
 //! - io's, for what the run itself does in its workspace, which the parent
 //!   routes to and from the protocol layer. A [`Request::Read`] is ended by
 //!   exactly one [`Event::Read`], a [`Request::ProbeHooks`] by one
@@ -30,7 +28,7 @@
 //!   the run runs the race: past it, the run stops work before submission and
 //!   returns it as timed out once that settles. A submitted delivery always
 //!   owes its host terminal, including after withdrawal or expiry;
-//!   caller-only expiry does not decide the run's shutdown (smith/docs/design/domain/run-delivery.md, 1.2, and smith/docs/design/domain/run.md, 9).
+//!   caller-only expiry does not decide the run's shutdown.
 //!
 //! A request's `owner` is the run's token for what asked: the run itself for
 //! a read or a probe, or a delivery call for a check and its abort or host
@@ -47,8 +45,7 @@ use crate::budget::{Budget, Exhausted, Spend};
 use crate::charter::{Charter, Families, Llm, Tools};
 use crate::outcome::{Change, Declared, Problems};
 
-/// Host acknowledgement credit for one activation; the agent reserves the largest turn before another completion
-/// (smith/docs/design/protocol/channel.md, sections 3 and 7).
+/// Host acknowledgement credit for one activation; the agent reserves the largest turn before another completion.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Window {
     /// Turns that may be told without acknowledgement.
@@ -262,7 +259,7 @@ pub enum HeldWork {
     Background { words: Box<[u8]>, count: u32 },
 }
 
-/// Why the run refuses a host message at its entrance (smith/docs/design/domain/run-messages.md, section 1).
+/// Why the run refuses a host message at its entrance.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum MessageRefusal {
     /// The label, separator and text exceed the rendered-byte bound.
@@ -393,7 +390,7 @@ pub enum Request {
     Abort { owner: Token },
     /// To the host: checks of the run it names `host_run` start with
     /// `deadline`, so its watchdog waits that long. A check's reported wait
-    /// may extend this within the call's deadline (domain/run-delivery.md, 1.1). A notice,
+    /// may extend this within the call's deadline. A notice,
     /// with no terminal. It is a request, not only a fact (`CheckStarted`),
     /// because the watchdog decides on it, and nothing may depend on whether
     /// a fact is kept.
@@ -779,7 +776,7 @@ pub struct Opening {
     pub families: Families,
 }
 
-/// The run's child final note and allowance (smith/docs/design/domain/run.md, section 5.3).
+/// The run's child final note and allowance.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct FinalTurn {
     /// Appended by the session before its final answer.
@@ -898,8 +895,7 @@ pub enum Limit {
     Message,
 }
 
-/// The protocol's elapsed call phase, carried losslessly in timeout terminals
-/// (smith/docs/design/protocol/llm.md, sections 6 and 10).
+/// The protocol's elapsed call phase, carried losslessly in timeout terminals.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum CompletionPhase {
     /// The connection's socket admission deadline.
@@ -979,7 +975,7 @@ pub enum CompletionEvidence {
     Response { status: Option<u16> },
 }
 
-/// Bounded provider evidence, kept outside history and content-free facts (smith/docs/design/domain/run.md, section 9).
+/// Bounded provider evidence, kept outside history and content-free facts.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Report {
     /// HTTP status reported apart from transport evidence, such as a program result's status.
@@ -990,7 +986,7 @@ pub struct Report {
 }
 
 impl Report {
-    /// Three provider fields, each at the vocabulary's 128-byte bound (smith/docs/design/protocol/limits.md, 2.4).
+    /// Three provider fields, each at the vocabulary's 128-byte bound.
     pub const BYTES: u64 = 3 * 128;
 
     /// No provider evidence was supplied.
@@ -1127,7 +1123,7 @@ pub enum Invalid {
     Workspace,
     /// The host declarations exceed count/storage bounds, repeat/reserve a name,
     /// have empty opaque fields or a zero deadline, or the receiving retry limits are invalid,
-    /// or a grant this run cannot use (smith/docs/design/protocol/programs.md, section 2).
+    /// or a grant this run cannot use.
     Grants,
     /// The result contract permits no form, exceeds the verdict count cap,
     /// declares invalid or duplicate names/caps/ranges, or its smallest
@@ -1135,7 +1131,7 @@ pub enum Invalid {
     Outcome,
     /// The host's budget was refused before effects, naming its part and bound.
     Budget(crate::BudgetRefusal),
-    /// A model is unpriced at this rate, refused before effects (smith/docs/design/domain/budget.md).
+    /// A model is unpriced at this rate, refused before effects.
     Price(crate::Rate),
     /// A model is undeclared, its effective window/output are zero or above its
     /// declaration, its spare is negative, or the charter repeats a model or exceeds its model count.
@@ -1152,7 +1148,7 @@ pub enum Invalid {
 }
 
 impl Invalid {
-    /// Words for a missing-ripgrep start (smith/docs/design/protocol/agent.md, section 2).
+    /// Words for a missing-ripgrep start.
     pub const RIPGREP_WORDS: &'static [u8] =
         b"ripgrep (rg) not found on the agents' PATH or at /usr/bin/rg; list and search need it";
 }

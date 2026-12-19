@@ -1,4 +1,4 @@
-//! Projection of program call facts (smith/docs/design/protocol/events.md, section 3.6).
+//! Projection of program call facts.
 //! Only start times are held; terminal facts carry the session's same identity.
 //! The common session issuer names these calls without retaining result text.
 

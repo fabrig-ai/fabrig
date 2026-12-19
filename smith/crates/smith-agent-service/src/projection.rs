@@ -1,6 +1,5 @@
 //! Adapts composed source limits and program inventory to event projection.
 //! No event component retains the service configuration or its domain owner.
-//! Contract: smith/docs/design/protocol/events.md, sections 4–5.
 
 use alloc::boxed::Box;
 pub use smith_agent_profile::event_limits;

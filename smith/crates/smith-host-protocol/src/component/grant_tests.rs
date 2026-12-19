@@ -1,4 +1,4 @@
-//! Grant-form checks and crossing call terminals (protocol/channel.md, sections 3–4).
+//! Grant-form checks and crossing call terminals.
 
 use super::{Component, State};
 use crate::{Error, Values, grant_form};
@@ -19,8 +19,7 @@ fn channel() -> (Component, Queue<crate::Received>, Queue<Lower>) {
     (component, Queue::with_capacity(limits.channel.output_frames), Queue::with_capacity(limits.channel.kinds))
 }
 
-// The wire version and frame header size come from protocol/channel.md, section 2,
-// and skein/docs/design/net/channel.md, section 3.
+// The wire version and frame header size.
 const VERSION: u16 = smith_channel::kind::VERSION;
 const HEADER_BYTES: usize = 8;
 const CALL: Token = Token::new(1);

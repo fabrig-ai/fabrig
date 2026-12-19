@@ -1,4 +1,4 @@
-//! Settled delivery translation (smith/docs/design/protocol/channel.md, section 5).
+//! Settled delivery translation.
 use crate::{Error, channel_hand};
 use smith_domain::run;
 

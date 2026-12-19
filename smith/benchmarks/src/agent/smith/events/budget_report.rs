@@ -1,7 +1,6 @@
 //! Visibility retains the last child-usage values told before a report.
 //! Model reports compare that text, independently of later budget charges.
 //! Smith's comparison joins each returned call to its writing-step Budget.
-//! (benchmarks/catalogue.md, section 1; domain/budget.md, section 2).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;

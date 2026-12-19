@@ -1,5 +1,4 @@
-//! Small agent admission bounds (smith/docs/design/domain/run.md, section 12).
-//! Shared fixtures: smith/docs/design/testing.md, section 7.
+//! Small agent admission bounds.
 #![no_std]
 
 extern crate alloc;

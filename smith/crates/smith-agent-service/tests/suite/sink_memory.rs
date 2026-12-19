@@ -1,5 +1,5 @@
 //! Two slow event destinations retain maximal escaped call identities while
-//! every owning step is checked by Skein's allocator (smith/docs/design/protocol/events.md, section 5.3).
+//! every owning step is checked by Skein's allocator.
 #[cfg(test)]
 mod tests {
     #![expect(

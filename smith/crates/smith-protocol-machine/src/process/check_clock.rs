@@ -1,4 +1,4 @@
-//! A check's held time and fixed-space stderr line matcher (domain/run-delivery.md, 1.1).
+//! A check's held time and fixed-space stderr line matcher.
 //! Only whole newline-ended markers change the clock or record that the check
 //! didn't judge. The process keeps its bounded output tail independently.
 

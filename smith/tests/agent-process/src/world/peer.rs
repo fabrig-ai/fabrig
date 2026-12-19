@@ -1,5 +1,5 @@
 //! Provider scripts and charter edits for the process world's scenarios.
-//! The byte peer owns transport (smith/docs/design/testing.md, sections 4 and 5).
+//! The byte peer owns transport.
 use crate::fake;
 use skein_lib::Duration;
 

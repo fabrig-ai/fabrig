@@ -1,4 +1,4 @@
-//! Comparisons pair only the cross-agent basis in ../../../docs/design/benchmarks/results.md, section 2.
+//! Comparisons pair only the cross-agent basis.
 
 use std::collections::BTreeMap;
 

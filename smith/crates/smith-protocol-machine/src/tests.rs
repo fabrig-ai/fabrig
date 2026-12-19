@@ -969,7 +969,7 @@ fn a_cancel_before_spawn_reaches_group_close_and_waits_for_every_terminal() {
     assert!(to_domain.is_empty());
 }
 
-/// Missing rg fails like a failed spawn (smith/docs/design/protocol/agent.md, 2).
+/// Missing rg fails like a failed spawn.
 #[test]
 fn a_listing_or_search_without_rg_fails_without_io() {
     let owner = Token::new(50);

@@ -1,4 +1,4 @@
-//! Account allowance observations (protocol/channel.md, 4; protocol/host.md, 2).
+//! Account allowance observations.
 //! Provider resets are absolute wall times and are never measured on receipt.
 
 use alloc::boxed::Box;

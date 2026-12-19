@@ -1,6 +1,6 @@
-//! Small local receiving limits and typed chat setup (domain/host.md, sections 6 and 8).
+//! Small local receiving limits and typed chat setup.
 //! The caller supplies the native agent profile; the preset owns only local policy bounds.
-//! Shared fixtures (smith/docs/design/testing.md, section 7).
+//! Shared fixtures.
 
 #![forbid(unsafe_code)]
 

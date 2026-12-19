@@ -1,5 +1,5 @@
-//! Small supervision bounds for deterministic worlds (domain/host.md, section 10).
-//! Shared fixtures (smith/docs/design/testing.md, section 7).
+//! Small supervision bounds for deterministic worlds.
+//! Shared fixtures.
 
 #![forbid(unsafe_code)]
 

@@ -2,7 +2,7 @@ use crate::{limits, settings};
 use skein_lib::Token;
 use temper_limits_fixtures::engine_figures;
 
-// smith's protocol/agent.md, section 4: OpenAI's public Responses dialect.
+// OpenAI's public Responses dialect.
 pub const DIALECT: u32 = 3;
 
 // The stock catalogue holds twelve charters.

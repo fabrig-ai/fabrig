@@ -1,7 +1,6 @@
-//! Shared agent startup and shell pass (smith/docs/design/protocol/agent.md, sections 4–6).
+//! Shared agent startup and shell pass.
 //! It keeps the service, startup header, inherited mount descriptors and error
-//! output, and optional rendered request and program inputs for a private dump
-//! (smith/docs/design/protocol/agent.status.md). It never keeps credentials
+//! output, and optional rendered request and program inputs for a private dump. It never keeps credentials
 //! outside the service or knows the driving
 //! kernel, simulator or neighbours. `Agent::read` reads startup settings;
 //! `Agent::new` adopts caller resources; `Host::iterate` runs the same pass in
@@ -22,7 +21,7 @@ use smith_protocol_program::backend::RunFiles;
 
 use crate::config;
 
-/// Program resources supplied by the binary or a hosted process world (smith/docs/design/protocol/programs-claude-code.md, 1.1).
+/// Program resources supplied by the binary or a hosted process world.
 pub struct ProgramResources {
     pub relay: std::path::PathBuf,
     pub entropy: Secret,
@@ -535,8 +534,7 @@ fn read_configuration(path: &Path, errors: &mut dyn Write) -> Result<config::Con
 }
 
 /// The operator's line for one destination IO gave up, naming it and why in
-/// IO's terms; every shell prints it once per destination (smith/docs/design/protocol/events.md,
-/// section 5.2).
+/// IO's terms; every shell prints it once per destination.
 #[must_use]
 pub fn given_up_line(given_up: smith_protocol_events::GivenUp) -> String {
     let name = match given_up.destination {

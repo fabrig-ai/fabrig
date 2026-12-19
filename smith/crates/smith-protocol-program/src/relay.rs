@@ -1,4 +1,4 @@
-//! The agent binary's stdio relay (protocol/programs-claude-code.md, section 1.3, and protocol/programs.md, section 9).
+//! The agent binary's stdio relay.
 //! Keeps three stream owners, one chunk per direction and the handshake;
 //! knows no MCP messages or policy. `parse` admits loopback startup and
 //! `from_io`/`terminate` settle every stream before `ended` becomes visible.
@@ -17,14 +17,14 @@ mod tests;
 
 const CHUNK: u32 = 4096;
 
-/// Validated relay startup, sent by the shell (protocol/programs.md, section 9).
+/// Validated relay startup, sent by the shell.
 #[derive(Debug)]
 pub struct Target {
     pub addr: SocketAddr,
     pub secret: Secret,
 }
 
-/// A startup refusal returned to the shell (protocol/programs.md, section 9).
+/// A startup refusal returned to the shell.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Usage {
     /// The flag or argument count is wrong.
@@ -35,7 +35,7 @@ pub enum Usage {
     Secret,
 }
 
-/// The relay's settled outcome, returned to the shell (smith/docs/design/protocol/programs.md, section 9).
+/// The relay's settled outcome, returned to the shell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Exit {
     /// Both directions reached EOF.
@@ -51,7 +51,7 @@ pub enum Exit {
 }
 
 impl Exit {
-    /// The binary exit status required by protocol/programs.md, section 9.
+    /// The binary exit status the relay protocol requires.
     #[must_use]
     pub fn code(self) -> u8 {
         match self {
@@ -93,7 +93,7 @@ pub fn parse(arguments: &[Box<[u8]>], environment: &[Box<[u8]>]) -> Result<Targe
     Ok(Target { addr, secret: secret.ok_or(Usage::Secret)? })
 }
 
-/// Byte-copying step machine hosted by the shell (protocol/programs-claude-code.md, 1.3, protocol/programs.md, 9).
+/// Byte-copying step machine hosted by the shell.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "three independent stream lifecycles, their read/output demands and authentication are tracked separately"
@@ -162,13 +162,13 @@ impl Relay {
         }
     }
 
-    /// Whether this owner belongs to a relay stream (protocol/programs.md, 9).
+    /// Whether this owner belongs to a relay stream.
     #[must_use]
     pub fn owns(&self, owner: Token) -> bool {
         owner == self.input || owner == self.output || owner == self.socket_owner
     }
 
-    /// Consume a connect, stream or closure event (protocol/programs.md, 9).
+    /// Consume a connect, stream or closure event.
     pub fn from_io(&mut self, event: io::Event, below: &mut Queue<io::Request>) {
         match event {
             io::Event::Connecting { socket, .. } => {
@@ -388,12 +388,12 @@ impl Relay {
         }
     }
 
-    /// Abort on SIGTERM, settling before exit 143 (protocol/programs.md, 9).
+    /// Abort on SIGTERM, settling before exit 143.
     pub fn terminate(&mut self, below: &mut Queue<io::Request>) {
         self.stop(Exit::Terminated, below);
     }
 
-    /// The outcome once stdin, stdout and the socket are closed (smith/docs/design/protocol/programs.md, 9).
+    /// The outcome once stdin, stdout and the socket are closed.
     #[must_use]
     pub fn ended(&self) -> Option<Exit> {
         if self.open_input || self.open_output || self.open_socket { None } else { self.exit }

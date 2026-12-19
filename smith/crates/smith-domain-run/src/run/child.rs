@@ -1,6 +1,6 @@
 //! Sub-agent admission and its immutable opening.
 //! Calls retain their child until its terminal; admission never interprets provider
-//! syntax. Contract: smith/docs/design/domain/run.md, section 5.3.
+//! syntax.
 
 use alloc::boxed::Box;
 

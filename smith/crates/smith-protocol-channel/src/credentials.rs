@@ -1,4 +1,4 @@
-//! Bounded credential generations (protocol/channel.md, section 6).
+//! Bounded credential generations.
 use crate::{Error, GrantValue};
 use skein_lib::Map;
 

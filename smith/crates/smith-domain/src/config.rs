@@ -1,7 +1,6 @@
 //! Endpoint declarations retained by the root at startup. This module
 //! knows no destinations or credentials. Configuration is checked before the
 //! root starts; each charter is checked against its declared endpoint quantities.
-//! Contracts: smith/docs/design/domain/run.md, section 4; smith/docs/design/protocol/limits.md, section 2.1.
 
 use alloc::boxed::Box;
 use core::mem::size_of;
@@ -34,13 +33,13 @@ pub struct EndpointLimits {
 pub struct Config {
     /// Unique endpoint names, at most `Limits::endpoints`.
     pub endpoints: Box<[Endpoint]>,
-    /// Endpoints whose LLM a program runs (smith/docs/design/protocol/programs.md 3), each once.
+    /// Endpoints whose LLM a program runs, each once.
     pub programs: Box<[Program]>,
     /// One limits declaration per endpoint; declarations fit `Limits::configured_endpoint_bytes`.
     pub limits: Box<[EndpointLimits]>,
 }
 
-/// One endpoint's program name, supplied at startup for turns and events (smith/docs/design/protocol/programs.md 3).
+/// One endpoint's program name, supplied at startup for turns and events.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Program {
     pub endpoint: Endpoint,
@@ -111,7 +110,7 @@ impl Config {
         bytes <= limits.configured_endpoint_bytes
     }
 
-    /// The program configured for an endpoint, if any (smith/docs/design/protocol/programs.md 3).
+    /// The program configured for an endpoint, if any.
     #[must_use]
     #[expect(clippy::manual_find, reason = "programming-model.md 10.1 keeps domain lookups free of closures")]
     pub fn program(&self, endpoint: Endpoint) -> Option<&Program> {

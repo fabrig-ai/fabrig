@@ -272,7 +272,7 @@ fn parent_reply_text(length: usize) -> Box<[u8]> {
 
 #[test]
 fn a_parent_reply_at_the_stock_payload_stays_whole() {
-    // smith/docs/design/protocol/limits-derivation.md, 1.10: stock tool payload.
+    // The stock tool payload.
     const HOST_REPLY_BYTES: usize = 106_464;
     let body = parent_reply_text(HOST_REPLY_BYTES);
     let relay = run::RelayName { owner: Token::new(1), attempt: 1 };

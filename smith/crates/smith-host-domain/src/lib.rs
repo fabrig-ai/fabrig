@@ -1,4 +1,4 @@
-//! Host supervision (domain/host.md, sections 2–7 and 10).
+//! Host supervision.
 //! Keeps process proof, channel order, bounded call/turn metadata and terminal rights.
 //! Charter, transcript, post-transcript answers and host policy are opaque; credentials
 //! are names only. No IO, frame codec, durable policy record or agent internal state.
@@ -10,7 +10,7 @@
 //! Content-free facts are retained losslessly until the parent drains them.
 //! Deliveries survive EOF and tree cleanup; `Gone` is the separate process
 //! containment terminal, after every outstanding right. Reclaim at the iteration boundary
-//! (programming-model.md, sections 4.5, 5 and 6; domain/host.md, sections 4 and 6).
+//! (programming-model.md, sections 4.5, 5 and 6).
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(

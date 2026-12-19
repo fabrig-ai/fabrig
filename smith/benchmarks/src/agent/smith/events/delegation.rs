@@ -1,4 +1,4 @@
-//! Reported delegation only, from protocol/events.md, sections 3.4 and 3.6.
+//! Reported delegation only.
 
 use std::collections::{BTreeMap, BTreeSet};
 

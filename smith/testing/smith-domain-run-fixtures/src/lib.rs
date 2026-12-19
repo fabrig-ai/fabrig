@@ -1,6 +1,4 @@
 //! Small run limits for deterministic fixtures.
-//! Contract: smith/docs/design/domain/run.md, section 12.
-//! Shared fixtures: smith/docs/design/testing.md, section 7.
 #![no_std]
 
 use skein_lib::Duration;

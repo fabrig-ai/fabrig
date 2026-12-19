@@ -1,8 +1,8 @@
 use super::*;
 
-// smith/docs/design/protocol/limits.md, 2.4: the fixed vocabulary bound.
+// The fixed vocabulary bound.
 const HOST_ANSWER_CAP: usize = 262_144;
-// smith/docs/design/protocol/limits-derivation.md, 1.10: the stock payload at the transcript ceiling.
+// The stock payload at the transcript ceiling.
 const HOST_REPLY_BYTES: u32 = 106_464;
 
 fn host_text(length: usize) -> Box<[u8]> {

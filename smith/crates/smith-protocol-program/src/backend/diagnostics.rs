@@ -1,4 +1,4 @@
-//! Private payload boundaries (smith/docs/design/protocol/programs-claude-code.md, section 1.6, and smith/docs/design/protocol/programs.md, section 9). Debug keeps
+//! Private payload boundaries. Debug keeps
 //! lengths; upward diagnostics replace the secret and private run names.
 
 use super::{Backend, Below};

@@ -1,6 +1,5 @@
-//! The records that cross the boundary with the protocol layer (skein/docs/foundation/programming-model.md, section 4.4;
-//! smith/docs/design/domain/run.md, section 2, and smith/docs/design/domain/run-start.md, section 1, and smith/docs/design/domain/run.md, section 5, and smith/docs/design/domain/run-messages.md, section 1, and smith/docs/design/domain/run-delivery.md, section 1 and smith/docs/design/domain/budget.md and smith/docs/design/domain/run.md, sections 9 and 12;
-//! smith/docs/design/domain/session.md, sections 3–6). The
+//! The records that cross the boundary with the protocol layer (skein/docs/foundation/programming-model.md, section
+//! 4.4). The
 //! domain defines them; the protocol crate depends on it.
 //!
 //! Three peers are behind it, and each record names which by its variant:
@@ -11,7 +10,7 @@
 //!   [`Event::Cancel`] can name it. A run's host call, [`Request::Deliver`], is
 //!   ended by exactly one [`Event::Delivered`]. After submission the
 //!   host operation is never abandoned; its deadline bounds the host terminal.
-//!   Duplicate or stale callback owners are inert (smith/docs/design/domain/run-delivery.md, section 1, and smith/docs/design/domain/run.md, section 9).
+//!   Duplicate or stale callback owners are inert.
 //!   [`Request::Long`] and [`Request::LongDone`] bracket checks,
 //!   provider completions and commands, from issuance to their terminal.
 //! - LLM providers, for the sessions: a [`Lower::Complete`] is ended by one
@@ -46,7 +45,7 @@ use smith_domain_tools as tools;
 use crate::llm::{Completion, Failure, Prompt};
 use alloc::boxed::Box;
 
-/// Host credit for unacknowledged turns in one activation (smith/docs/design/protocol/channel.md, sections 3 and 7).
+/// Host credit for unacknowledged turns in one activation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Window {
     /// Maximum turns awaiting acknowledgement.
@@ -92,11 +91,11 @@ pub struct Grant {
     pub name: GrantName,
     /// Remaining monotonic validity of the granted credential.
     pub valid: Duration,
-    /// False for a key, which its host never renews (smith/docs/design/domain/session.md, section 4).
+    /// False for a key, which its host never renews.
     pub renewable: bool,
 }
 
-/// Host activation input retained until admission (smith/docs/design/domain/run.md, section 12).
+/// Host activation input retained until admission.
 #[derive(PartialEq, Eq, Debug)]
 pub struct Start {
     /// Single-use right to answer this call; exactly one terminal consumes it.
@@ -134,7 +133,7 @@ pub struct Start {
 /// one host answer; each lower terminal echoes the owner of its pending request.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Event {
-    /// The host cannot renew grants, or can again (domain/session.md, 4).
+    /// The host cannot renew grants, or can again.
     Renewals { held: bool },
     /// Terminal for one host relay attempt; old callbacks are inert.
     HostReturned {
@@ -321,8 +320,7 @@ pub enum Request {
     Lower(Lower),
 }
 
-/// Work below the run, reported to its host with its own deadline
-/// (smith/docs/design/domain/host.md, section 4; smith/docs/design/protocol/channel.md, section 4).
+/// Work below the run, reported to its host with its own deadline.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Operation {
     /// The run reports its checks before a delivery; their terminal ends this span.
@@ -353,13 +351,13 @@ pub struct ProgramBackground {
 /// Provider and machine terminals returned to the root or its inline owner.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Below {
-    /// Terminal of Classify: the cut answer, or unusable parts (domain/turn-parts.md, 5).
+    /// Terminal of Classify: the cut answer, or unusable parts.
     Classified { owner: Token, completion: Option<Completion> },
     /// One program allowance observation for the owning completion.
     Usage { owner: Token, window: crate::UsageWindow },
-    /// The program observed this whole file version for the addressed session (smith/docs/design/domain/tools.md, 10).
+    /// The program observed this whole file version for the addressed session.
     ReadVersion { owner: Token, place: tools::Place, version: tools::Version },
-    /// The program reports a built-in call's result after its completion (smith/docs/design/protocol/programs-claude-code.md, 1.5).
+    /// The program reports a built-in call's result after its completion.
     BuiltinResult { owner: Token, id: Box<[u8]>, text: Box<[u8]>, error: bool, background: Option<ProgramBackground> },
     /// A held shell job's process ended, independently of collection.
     JobEnded { owner: Token },
@@ -408,7 +406,7 @@ pub enum Below {
 /// Provider and machine operations emitted by the root or its inline owner.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Lower {
-    /// Classify a cut answer with the ordinary decoder, without a provider request (domain/turn-parts.md, 5).
+    /// Classify a cut answer with the ordinary decoder, without a provider request.
     Classify {
         owner: Token,
         content: Box<[crate::session::llm::Block]>,
@@ -456,7 +454,7 @@ pub enum Lower {
     /// an owner with no outstanding completion is ignored.
     Yield { owner: Token },
     /// The child conversation `owner` has ended and asks nothing more: a backend
-    /// that keeps a process for it ends it (protocol/programs-claude-code.md, 1.10). Sent once,
+    /// that keeps a process for it ends it. Sent once,
     /// after the terminal of the conversation's last `Complete`; nothing answers it.
     Close { owner: Token },
     /// Ask io for `op` for a session's tools, giving up at `deadline`.

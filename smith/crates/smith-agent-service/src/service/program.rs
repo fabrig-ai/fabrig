@@ -1,4 +1,4 @@
-//! Program backend admission and lower routing (smith/docs/design/protocol/programs.md, 2, 3, smith/docs/design/protocol/programs-claude-code.md, 1).
+//! Program backend admission and lower routing.
 //! Keeps main and owner-keyed child backends, grants and pipe routes; never reads source logins.
 //! The service calls these hooks at the same stages as its direct LLM component.
 
@@ -91,10 +91,7 @@ impl Child {
     }
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "protocol/programs-claude-code.md, section 1.1: the MCP command path must be JSON text"
-)]
+#[expect(clippy::disallowed_methods, reason = "the MCP command path must be JSON text")]
 fn new(
     config: ProgramBackend,
     limits: &mut Limits,
@@ -202,7 +199,7 @@ pub(super) fn use_run_files(stages: &mut Stages, run_files: backend::RunFiles) {
 }
 
 impl Service {
-    /// Adopt the shell's private programs root, closing it with the backend (5.1).
+    /// Adopt the shell's private programs root, closing it with the backend.
     pub fn adopt_program_root(&mut self, descriptor: kernel::Fd) -> Result<(), AdoptError> {
         let program = self.stages.program.as_mut().ok_or(AdoptError::Unconfigured)?;
         let file = self.stages.files.adopt_root(descriptor).ok_or(AdoptError::Full)?;

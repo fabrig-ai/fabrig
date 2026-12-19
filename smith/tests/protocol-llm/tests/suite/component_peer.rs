@@ -1,5 +1,4 @@
 //! Smith's LLM component routes io and TLS to skein's fake byte peer in both dialects.
-//! Contract: protocol/llm.md, sections 6 and 10.
 
 use core::net::Ipv4Addr;
 use std::collections::VecDeque;

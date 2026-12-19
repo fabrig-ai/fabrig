@@ -1,5 +1,4 @@
 //! Named projections of admitted layer limits, without retained state.
-//! Contract: smith/docs/design/protocol/limits.md, section 9.
 
 use super::list::Inventory;
 use super::{Layer, Value};

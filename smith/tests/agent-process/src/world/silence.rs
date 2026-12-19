@@ -1,6 +1,6 @@
 //! A scripted host can stop reading without hanging up, or wake a waiting run.
 //! The I/O observer timestamps progress and the first channel abort independently
-//! of the agent's deadline and failure state (smith/docs/design/domain/host.md, section 4).
+//! of the agent's deadline and failure state.
 
 use super::World;
 use skein_fake_channel::ScriptedPeer;

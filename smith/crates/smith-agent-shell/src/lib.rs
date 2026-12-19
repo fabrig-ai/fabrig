@@ -2,7 +2,6 @@
 //! trace and error writer. It never knows the driving kernel or neighbours.
 //! `Agent` hosts the service and `run` supplies its kernel and clock.
 //! The hosted face takes all resources from its caller; native startup is Unix-only.
-//! Contract: smith/docs/design/shell/README.md, sections 2.2 and 2.5; smith/docs/design/protocol/agent.md, sections 4–6.
 
 extern crate alloc;
 
@@ -10,7 +9,7 @@ extern crate alloc;
 mod generated {
     #[expect(
         clippy::needless_pass_by_value,
-        reason = "generated to-domain functions uniformly take ownership (skein/docs/design/data/codec/maps.md, 4.1)"
+        reason = "generated to-domain functions uniformly take ownership"
     )]
     pub mod channel {
         include!("generated/channel.rs");

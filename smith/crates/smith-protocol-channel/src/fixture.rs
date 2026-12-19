@@ -1,4 +1,4 @@
-//! Opening limits for deterministic channel tests (smith/docs/design/protocol/channel.md, section 2).
+//! Opening limits for deterministic channel tests.
 use crate::Limits;
 use smith_channel::Record;
 

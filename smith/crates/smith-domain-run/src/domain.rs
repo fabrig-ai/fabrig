@@ -1,5 +1,5 @@
-//! The run child domain's state and its entry points (smith/docs/design/domain/run-start.md, section 1, and smith/docs/design/domain/run.md, section 5, and smith/docs/design/domain/run-messages.md, section 1, and smith/docs/design/domain/run.md, section 9
-//! ; skein/docs/foundation/programming-model.md, sections 4.5 and 6.3). [`Domain`]
+//! The run child domain's state and its entry points (skein/docs/foundation/programming-model.md, sections 4.5 and
+//! 6.3). [`Domain`]
 //! retains seeded admission randomness, runs, conversations, delegated calls,
 //! alarms, deferred wind-down effects and uncapped facts.
 //! [`step`] accepts parent events, [`fire`] handles due alarms and [`resume`]
@@ -32,13 +32,13 @@ pub struct Domain {
 }
 
 impl Domain {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_runs(&self) -> &Slab<Run> {
         &self.runs
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_calls(&self) -> &Slab<crate::call::Call> {
         self.calls.inspection_slab()

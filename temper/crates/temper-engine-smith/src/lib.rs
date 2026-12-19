@@ -1,6 +1,5 @@
 //! Pure, typed translation from the engine's owned run and call vocabulary
-//! into Smith's generic agent boundary
-//! (smith's domain/run-start.md, section 1, and domain/run.md, sections 5 and 9).
+//! into Smith's generic agent boundary.
 //!
 //! Jig's core keeps task policy and numbered calls; the root wraps records and
 //! orders their commits. This crate keeps no state and performs no IO. Its `start` takes

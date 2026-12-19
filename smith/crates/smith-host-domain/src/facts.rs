@@ -1,5 +1,5 @@
-//! Content-free, losslessly retained host observations (domain/host.md, section 4;
-//! skein/docs/foundation/programming-model.md, section 7.1); the parent drains them.
+//! Content-free, losslessly retained host observations
+//! (skein/docs/foundation/programming-model.md, section 7.1); the parent drains them.
 use crate::{End, Fault};
 use skein_lib::Token;
 /// Parent-drained diagnostic observation; no payload or credential detail.

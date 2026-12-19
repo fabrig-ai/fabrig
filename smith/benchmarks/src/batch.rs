@@ -1,6 +1,6 @@
 //! Serial prepared suite dispatch; every attempt gets a fresh harness process.
 //! An adapter owns request preparation, not this dispatcher. The shared kit owns
-//! the child tree and the suite wall bound (../../docs/design/benchmarks/README.md, section 5.3, and ../../docs/design/benchmarks/isolation.md, section 1).
+//! the child tree and the suite wall bound.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;

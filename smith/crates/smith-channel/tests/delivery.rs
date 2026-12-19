@@ -1,4 +1,4 @@
-//! Delivery values on the channel (smith/docs/design/domain/run-delivery.md, 1.2).
+//! Delivery values on the channel.
 
 #[cfg(test)]
 mod delivery {

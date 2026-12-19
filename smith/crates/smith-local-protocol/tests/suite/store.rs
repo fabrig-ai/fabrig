@@ -1,5 +1,4 @@
 //! Real file-adapter proof of fresh-journal recovery and marker inode preservation.
-//! smith/docs/design/testing-tiers.md, 5.
 
 #[cfg(test)]
 mod tests {

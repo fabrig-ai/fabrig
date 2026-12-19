@@ -1,5 +1,4 @@
-//! Turns told by the agent and waiting to be saved and acknowledged
-//! (domain/host.md, sections 2 and 6). The chat holds its answer until this
+//! Turns told by the agent and waiting to be saved and acknowledged. The chat holds its answer until this
 //! queue drains, so store backpressure keeps the answer from being shown early.
 
 use skein_lib::Queue;

@@ -1,4 +1,4 @@
-//! Successive machine requests in one real activation (protocol/agent.md, 2).
+//! Successive machine requests in one real activation.
 //! It keeps only the fixture's outcome after every child and root has settled.
 
 use super::{Application, Job, Terminal, World, copy_terminal, job_terminals};

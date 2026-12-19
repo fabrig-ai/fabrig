@@ -11,7 +11,7 @@
 //! `..` is resolved by the names, not by the files: `a/link/..` is `a`
 //! wherever `link` points, and `..` at the root stays at the root.
 //!
-//! Contract: smith/docs/design/domain/tools.md, sections 2 and 4; skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
+//! Contract: skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
 
 use alloc::boxed::Box;
 
@@ -47,7 +47,6 @@ impl Name {
 
 /// Where a failed path resolved, normalized and bounded by tools' `path_bytes`.
 /// The tools send this in failures; the protocol renders it in the fixed namespace.
-/// Contract: smith/docs/design/domain/tools.md, section 2.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Resolved {
     /// Names beneath the working directory, empty for the directory itself.
@@ -72,7 +71,6 @@ impl Resolved {
 }
 
 /// How paths read in a conversation, fixed from its authority for its life.
-/// Contract: smith/docs/design/domain/run-start.md, section 1.3; smith/docs/design/domain/tools.md, section 2.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Namespace {
     /// No directories are mounted, so no workspace paths are offered.

@@ -1,4 +1,4 @@
-//! LLM sessions (smith/docs/design/domain/session.md, sections 3–7): a conversation with an LLM, driven turn by turn until the LLM
+//! LLM sessions: a conversation with an LLM, driven turn by turn until the LLM
 //! yields, a limit or the budget ends it, or its opener closes it.
 //!
 //! An `Open` opens a session, and its kit in the tools the session owns
@@ -21,8 +21,7 @@
 //! The session retains exact own and inclusive activation spend separately.
 //! A charge that cannot fit ends the session before the completion's calls or
 //! turn. An unsent root `BudgetDenied` releases the current
-//! Completing reservation without inventing a provider lease or cancellation
-//! (smith/docs/design/domain/session.md, section 6; smith/docs/design/domain/budget.md).
+//! Completing reservation without inventing a provider lease or cancellation.
 //!
 //! A session ends once, and only once nothing it asked for is in flight and
 //! its kit has closed: closing cancels its call to the LLM, withdraws its
@@ -963,7 +962,7 @@ pub fn preview_reservation(
 }
 
 /// Record the parent's accepted maximum before provider work. Missing input or
-/// output later charges this entire reservation (smith/docs/design/domain/session.md, section 6).
+/// output later charges this entire reservation.
 pub fn reserve_completion(
     domain: &mut Domain,
     owner: Token,

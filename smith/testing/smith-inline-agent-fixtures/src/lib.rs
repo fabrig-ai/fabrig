@@ -1,5 +1,5 @@
-//! Small slot bounds over a world's root configuration (smith/docs/design/domain/host.md, section 9.4).
-//! Shared fixtures: smith/docs/design/testing.md, section 7.
+//! Small slot bounds over a world's root configuration.
+//! Shared fixtures.
 #![no_std]
 
 use skein_lib::Duration;

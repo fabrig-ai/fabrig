@@ -7,7 +7,7 @@ use smith_bench::{Fault, FaultKind};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-// Resolve the crate only for commands that need it (smith/docs/design/benchmarks/README.md, 5.1).
+// Resolve the crate only for commands that need it.
 fn benchmark_directory() -> Result<PathBuf, Fault> {
     let directory = std::env::var_os("CARGO_MANIFEST_DIR").filter(|directory| !directory.is_empty());
     directory.map(PathBuf::from).ok_or_else(|| {

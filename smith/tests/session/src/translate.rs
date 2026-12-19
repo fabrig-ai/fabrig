@@ -1,8 +1,7 @@
 //! The mapping between the agent's vocabulary and the provider's: what the two
 //! protocol layers and the wire between them do, without the bytes. The
 //! agent's side owns the tools' schemas, decodes the arguments the LLM writes
-//! into typed calls, and renders owned outcomes as the product does
-//! (smith/docs/design/protocol/llm.md, sections 5 and 8).
+//! into typed calls, and renders owned outcomes as the product does.
 
 use std::collections::BTreeMap;
 

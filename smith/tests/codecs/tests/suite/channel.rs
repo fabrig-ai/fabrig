@@ -1,4 +1,4 @@
-//! Channel kind and body checks (protocol/channel.md, sections 2-4).
+//! Channel kind and body checks.
 
 use crate::support::fixed_values::FixedValues;
 use smith_channel::Record;

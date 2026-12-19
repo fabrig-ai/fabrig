@@ -1,7 +1,7 @@
 //! Named-thread collection retains immutable response ids and bounded raw files.
-//! It walks the attempt's rollouts to find named threads and their descendants
-//! (smith/docs/design/benchmarks/agents.md, 1.3), without reading credentials. A missing parent remains
-//! an unavailable child scope (../../../../docs/design/benchmarks/agents.md, section 1, and ../../../../docs/design/benchmarks/results.md, section 1.2, and ../../../../docs/design/benchmarks/isolation.md, section 1, and ../../../../docs/design/benchmarks/README.md, section 13).
+//! It walks the attempt's rollouts to find named threads and their descendants,
+//! without reading credentials. A missing parent remains
+//! an unavailable child scope.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

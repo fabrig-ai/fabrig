@@ -1,13 +1,17 @@
+Contract: the stored form of turns and transcripts, `smith-transcript`; hosts that keep turns, the agents that resume from them, and readers that show them depend on it.
+
 # Turns and transcripts
 
-Provisional, 2026-10-07, revised 2026-10-24. The records of a
+The records of a
 conversation kept beyond its process: a turn, as a run tells it, and a
-transcript, as a run resumes from it (domain/session.md, section 3). They
+transcript, as a run resumes from it. They
 are the family `smith-transcript`, versioned on their own, since a host
-keeps them as long as it likes and a later agent reads them (README.md,
-section 8).
+keeps them as long as it likes and a later agent reads them
+([versions.md](versions.md)). The schema is
+`smith/crates/smith-transcript/schema/transcript-v8.schema`; this document
+keeps what it can't say.
 
-## 1. In one page
+## In one page
 
 - **A turn is one completion:**
   - the messages around it, in order;
@@ -17,28 +21,28 @@ section 8).
   - what it used and cost.
 
   A window turn is a compaction's: its messages are the new window's
-  opening (../domain/session-context.md, section 1.2).
+  opening.
 - **A transcript is the current window's turns, in order:** from the
   conversation's first turn, or from its last window turn. A host keeps
   each turn's bytes as it was told and sends back, in order, those from
   the last turn whose `opens_window` is true to resume. It needs no codec
   of smith's to do so: the channel's turn record carries `opens_window`
-  beside the body (channel.md, section 4).
+  beside the body (channel.md).
 - **The affinity, the account and the backend are kept once,** in the
   transcript's opening turn, so a resumed conversation keeps its
   affinity, and a resume knows whether its window ran as its charter
-  now asks (../domain/session.md, section 2, and ../domain/session-context.md, section 1.2).
+  now asks.
 - **A window is carried over, not refused,** when it ran on another
   endpoint, dialect, account or backend: it is compacted on the
-  charter's LLM, and a new window opens there (section 4). Whether a
+  charter's LLM, and a new window opens there. Whether a
   host offers one from another endpoint or backend at all is the
-  host's decision (../domain/run-messages.md, section 1).
+  host's decision.
 - **Usage counts are optional.** A count the provider did not report is
   absent, not zero.
 - **Opaque provider blocks travel verbatim,** tagged with the dialect that
   wrote them, and go back only to the same endpoint and dialect. A
   window carried over sends none of them, and a program backend's turns
-  hold none (programs-claude-code.md, 1.5).
+  hold none (programs-claude-code.md).
 - **Results are kept as the domain holds them.** Text that the domain wrote
   is kept as text. A workspace tool's outcome is kept typed, and rendered
   for the LLM again when the conversation resumes.
@@ -48,34 +52,29 @@ section 8).
 - **Readers beyond the agent:** a host that shows turns, such as temper's
   web, decodes them with `smith-transcript` and renders them as it likes.
 
-## 2. A turn
+## A turn
 
 A versioned record. Every turn starts with its version.
 
-- **kind:** ordinary, or window, a compaction that opened a new window
-  (../domain/session-context.md, section 1.2);
+- **kind:** ordinary, or window, a compaction that opened a new window;
 - **endpoint:** the name of the endpoint it ran on, as the agent's
-  configuration names it, and the dialect of its provider, by its number
-  (protocol/agent.md, section 4); for a window turn, those of the window
+  configuration names it, and the dialect of its provider, by its number (agent.md); for a window turn, those of the window
   it opens, as with its model;
 - **model and effort:** for an ordinary turn, the model its completion
   was made with and the effort it asked for, if any; for a window turn,
   the model and effort of the window it opens, the charter's, whatever
   model and effort its compaction ran with. So the last turn always
-  names the window's model, which a resume compares with its charter's
-  (../domain/session-context.md, 1.2). The compaction's own model, usage and cost
-  are its conversation's records in the event stream (events.md, 3.4
-  and 3.5), and the window turn's usage and spend stay the compaction's
-  (../domain/session-context.md, 1.2);
+  names the window's model, which a resume compares with its charter's. The compaction's own model, usage and cost
+  are its conversation's records in the event stream (events.md), and the window turn's usage and spend stay the compaction's;
 - **its place in the conversation:** from one, going on across the
   activations that resume it and across windows. The channel numbers turns
-  per activation (channel.md, section 4);
-- **affinity,** in an opening turn only (section 3): the run tree's
+  per activation (channel.md);
+- **affinity,** in an opening turn only: the run tree's
   identity, sixteen opaque bytes, and the conversation's thread, an
-  ordinal, main's being zero (domain/session.md, section 2);
-- **account and backend,** in an opening turn only (section 3): the
+  ordinal, main's being zero;
+- **account and backend,** in an opening turn only: the
   account the window's completions are paid by, as its charter's LLM
-  names it, or none (charter.md, section 2), and the backend they run on, direct
+  names it, or none (charter.md), and the backend they run on, direct
   or a program, named as the agent's configuration names it,
   `claude_code` (programs.md). For a window turn they are the window's
   it opens;
@@ -84,16 +83,15 @@ A versioned record. Every turn starts with its version.
   turn ownership and channel credit; it is separate from replay messages.
   A missing value means unavailable context, never reconstructed text;
 - **context reference:** optional tokens for displaying an ordinary turn's
-  usage, taken from its charter model alongside that usage (`charter.md`, 2).
+  usage, taken from its charter model alongside that usage (charter.md).
   A recovered answer keeps its original reference; window turns and older
   archives may have none. It is not a provider limit.
 - **usage:** the tokens the provider counted, each optional and absent
   when not reported: input, output, cache reads, cache writes and
-  reasoning tokens (domain/session.md, section 6);
-- **spend:** the run's spend so far, in the host's unit, sub-agents included
-  (domain/session.md, section 6);
+  reasoning tokens;
+- **spend:** the run's spend so far, in the host's unit, sub-agents included;
 - **jobs:** the highest job number the conversation has given so far,
-  zero before its first (domain/tools.md, section 5);
+  zero before its first;
 - **messages,** oldest first, each from the user or the assistant, each a
   list of blocks:
   - **text,** with the provider's replay, if any;
@@ -103,39 +101,36 @@ A versioned record. Every turn starts with its version.
   - **a cut call:** the provider's id for it, the tool's name, and how many
     bytes of input it had when the completion reached its output limit.
     Its input is not kept, and its result is invalid with the problem *cut
-    off* (domain/session.md, section 4);
+    off*;
   - **an oversized call:** the provider's id for it, the tool's name, and
     the size of the input skein counted and never held. Its result is
-    invalid with the problem *too large* (domain/session.md, section 5);
+    invalid with the problem *too large*;
   - **a result:** the call's id, and one of:
-    - a workspace tool's outcome, typed (domain/tools.md's vocabulary: lines read,
+    - a workspace tool's outcome, typed (the tools' vocabulary: lines read,
       entries listed, an edit made, a file or empty directory removed,
       a directory refused as not empty, a command's exit and output, a
       command answered `running` with its job's number and its output so
       far, a job's output since its last answer with its end or
-      `running`, and, from version 8, a command or a `job` wait a
+      `running`, and a command or a `job` wait a
       drain cut midway, `interrupted`: how long it ran, in
       milliseconds, absent when not known, and its output read before
       the cut as `running` keeps it, its head, its last bytes and the
-      bytes dropped between (domain/turn-parts.md, section 4); the same
+      bytes dropped between; the same
       outcome, its time absent and its output empty, is a command's
-      start, told as it starts so that a crash leaves it interrupted
-      (domain/turn-parts.md, section 3));
+      start, told as it starts so that a crash leaves it interrupted);
     - text the domain wrote, as a result or an error: a served tool's, or a
       host tool's answer;
-    - invalid, with the problem found in the call (domain/tools.md,
-      section 4);
+    - invalid, with the problem found in the call;
     - not run, with why: outside the tool choice, naming the calls that
-      were allowed (protocol/llm.md, section 5); a completion's calls
+      were allowed; a completion's calls
       after its session ended; a compaction's; or a write or a command
       after a write of its completion that failed, naming that call by
       its position among the completion's calls, from 1, whose tool is
-      that call's in the same message (domain/session.md, section 5;
-      protocol/llm.md, section 5). A resumed history
+      that call's in the same message. A resumed history
       renders it as it rendered when told, so the prefix stays stable;
     - withdrawn;
   - **an opaque block:** the provider's bytes, tagged with its dialect's
-    number (protocol/agent.md, section 4).
+    number (agent.md).
 
 The working completion and history keep Responses replay with empty
 summary lists. Display replay belongs only to that completion's pending
@@ -149,9 +144,9 @@ A call's typed form is not kept. The agent decodes the input again when it
 resumes, as it did when the call was made.
 
 A turn's part, an answer or a result told as it comes to a host that
-asks (domain/turn-parts.md, section 2), is this record too, holding the
+asks, is this record too, holding the
 messages that part holds, and never enters a transcript: what it is,
-its thread and its call ride beside its bytes (channel.md, section 4).
+its thread and its call ride beside its bytes (channel.md).
 
 A window turn's messages are one user message holding text blocks, in
 this order: the conversation's task, the summary preamble and the
@@ -159,7 +154,7 @@ summary, each a block of its own, and the messages held back for the
 new window. It holds no call. Its usage and spend are
 the compaction's.
 
-## 3. A transcript
+## A transcript
 
 - **Its turns, in order,** each as its own bytes, from its opening turn:
   the conversation's first turn, or its last window turn. They must share a
@@ -169,7 +164,7 @@ the compaction's.
 - **`opens_window`** is true of a turn that can open a transcript: one
   of kind window, and the conversation's first turn, at place one. A
   told turn carries it, on the channel's turn record and in the run's
-  vocabulary to a host in one process (domain/host.md, section 2), so a
+  vocabulary to a host in one process, so a
   host finds the current window without decoding a turn. A host resuming
   a run sends back only the turns from the last one with `opens_window`.
 - **The opening turn carries the affinity, the account and the
@@ -182,12 +177,12 @@ the compaction's.
   was never told, or one the run withdrew and its host decided later, has
   no open place in the history. The start carries the host's answers to
   them beside the transcript, and the run tells the LLM of them as text in
-  its waking prompt (channel.md, section 3).
+  its waking prompt (channel.md).
 
 What a host keeps is therefore the turns' bytes, and nothing it must
 assemble.
 
-## 4. Resuming
+## Resuming
 
 A Responses reasoning item's display list can be kept in the archive's
 opaque replay. It is not working history. A resume sender reads a copy
@@ -209,31 +204,29 @@ The codec checks what a schema can:
 - a first turn that is a window turn or at place one, and no window turn
   after it.
 
-The session checks the rest before a completion starts (domain/session.md,
-section 3):
+The session checks the rest before a completion starts:
 
 - calls and results paired by their ids;
 - no unresolved ticket;
 - room for the waking prompt and a completion within its byte limits. A
   history that has that room but fails the window check is compacted
-  before its first ordinary completion (../domain/session-context.md, section 1.1).
+  before its first ordinary completion.
 
 **A window carried over.** A transcript whose window ran on another
 endpoint or dialect than its charter's main LLM, one the agent's
 configuration does not name, another account or another backend, or
-on a program whose session its host does not hold (programs-claude-code.md, 1.8),
+on a program whose session its host does not hold (programs-claude-code.md),
 is not refused. The session compacts it on the charter's LLM before its
 first ordinary completion, sending its history without opaque blocks or
 provider's replay, which go back only to the dialect that wrote them,
 and opens the new window there; its window turn records the new
-endpoint, dialect, account and backend (../domain/session-context.md, 1.2). A
+endpoint, dialect, account and backend. A
 message that history leaves with no block keeps a fixed text block in
-its place (../domain/session-context.md, 1.2). A host may instead start the run
+its place. A host may instead start the run
 fresh rather than offer a window from another endpoint or backend, and
-jig's engine does (../domain/run-messages.md, section 1).
+jig's engine does.
 
-Each refusal is distinct, and the run fails as transient, saying which
-(../domain/run-messages.md, section 1):
+Each refusal is distinct, and the run fails as transient, saying which:
 
 - another version;
 - malformed;
@@ -242,38 +235,35 @@ Each refusal is distinct, and the run fails as transient, saying which
 
 **No job is resumed.** A job does not survive its activation: a
 `running` result renders as it was told, and a later `job` call naming
-its job is answered as an invalid call (domain/tools.md, section 5). Its
+its job is answered as an invalid call. Its
 number is not reused: the resumed session's next job takes the number
-after the highest its last turn records (section 2), which counts the
+after the highest its last turn records, which counts the
 jobs of every earlier window and activation.
 
-## 5. Rendering
+## Rendering
 
 - **A workspace tool's outcome is rendered by the LLM component**
-  (llm.md), live and on resume alike. A later release may render an old
-  outcome in other words; what the LLM learns from it is the same.
+  (`smith-protocol-llm`), live and on resume alike. Another release may
+  render an old outcome in other words; what the LLM learns from it is the
+  same.
 - **Text the domain wrote** goes back to the LLM as it was written, so a
   served tool's and a host tool's results read the same after a resume.
 - **A cut or oversized call** goes back to the provider as a call with an
-  empty input, answered by its error, so the history stays replayable
-  (llm.md, section 4).
+  empty input, answered by its error, so the history stays replayable.
 - **The affinity is not text.** The session puts it into every prompt, and
-  skein's dialect renders it (domain/session.md, section 2).
+  skein's dialect renders it.
 - **For people,** a host renders turns itself. smith offers the decoded
   records, not a presentation.
 
-## 6. Versions
+## Versions
 
-- **Version 8 is current** (`transcript-v8.schema`), adding the
-  `interrupted` outcome (section 2), the one value of version 8 that a
-  plan to version 7's layout refuses (skein's `data/codec/layouts.md`,
-  2). The local host records its layout in each chat's
-  `format` (host.md, 5.3), so a local chat whose layout differs is
+- **Version 8 is current** (`transcript-v8.schema`). Its `interrupted`
+  outcome is the one value that a plan to version 7's layout refuses. The local host records its layout in each chat's
+  `format` (host.md), so a local chat whose layout differs is
   refused as an older store.
-- **A resuming reader reads one version,** the current, like every format
-  (README.md, section 8). Any other is the transcript refusal *another
+- **A resuming reader reads one version,** the current, like every format. Any other is the transcript refusal *another
   version*, and nothing is translated: its host starts the run afresh
-  from its brief (../domain/run-messages.md, section 1). A transcript of an older
+  from its brief. A transcript of an older
   version is refused the same way, and is never carried over to another
   endpoint.
 - **An archival client also reads version 6** by preserving its fields and
@@ -283,17 +273,16 @@ jobs of every earlier window and activation.
 - **A host may keep turns of several versions** for people to read. A
   reader is handed a transcript in one version, and only one in the
   current version resumes.
-- **From the baseline, a host that keeps turns converts them** to the
+- **A host that keeps turns converts them** to the
   current layout as it reads them, by plans from the texts it keeps, so
-  its agent and its people read the current layout alone (section 12).
-  Before it, a turn of another version stays refused.
+  its agent and its people read the current layout alone (Kept, and
+  converted, below).
 
-## 7. Limits
+## Limits
 
-- **A turn** is bounded by the bytes a session may hold (domain/session.md,
-  section 6), within the schema's ceilings.
+- **A turn** is bounded by the bytes a session may hold, within the schema's ceilings.
 - **A message's blocks** are bounded by a number derived from the declared
-  calls per response (protocol/limits.md). It is never below the
+  calls per response (limits.md). It is never below the
   completion's block bound, and leaves room for the text a message holds
   beside calls or results: the messages appended after results, and a
   window's opening.
@@ -302,7 +291,7 @@ jobs of every earlier window and activation.
   startup, naming it, so every completion a session accepts can be told.
 - **A search's hits** are one piece within an outcome, since they share
   one bound: at most `search_hits` hits within `search_bytes`, any one of
-  which may hold nearly all of them (protocol/limits.md, 2.2 and rule 6).
+  which may hold nearly all of them (limits.md).
   The piece holds each hit as the codec encodes a hit record, in order.
   The agent decodes them one by one, counting them against its
   `search_hits`, and refuses as malformed a piece whose hits do not end
@@ -311,114 +300,54 @@ jobs of every earlier window and activation.
 - **A transcript** is bounded by the resume limit, which is the host's and
   the agent's configuration's: the turns and bytes the agent takes in a
   start. Since a transcript holds one window, the resume limit is at least
-  the most a session holds in a window (protocol/limits.md), so every
+  the most a session holds in a window (limits.md), so every
   transcript a live session leaves can be resumed, however long its
   conversation.
 - **Generated bounds** describe one value: `encoded_bound` bounds its
   wire encoding, and `decoded_bound` its decoded ownership. Neither is
-  a process heap sum (limits-derivation.md, section 1).
+  a process heap sum.
 - **A host that keeps turns** bounds what it keeps unacknowledged with the
-  channel's window (channel.md, section 7).
+  channel's window (channel.md).
 
-## 8. What the domain is owed, and what skein owes
-
-- **The domain is owed** turns translated from `smith-domain-session`'s
-  entities as they are told, and back on resume, with their kind and an
-  opening turn's affinity, account and backend. Endpoint names are resolved through the agent's
-  configuration both ways.
-- **skein owes** the codec generator (skein's `data/codec/README.md`), and providers'
-  replay as bounded bytes, tagged by dialect, with a call cut off at the
-  output limit marked as such (skein's `llm/README.md`).
-
-## 9. The world
-
-- **The codec:**
-  - records-only drift (skein's
-    `data/codec/golden.md`, section 1); tests build their values with
-    public fields or take fixed-rule values from embedded text, without stored
-    family goldens or generated test targets; they check blocks, results,
-    turn kinds, opening affinity, and usage counts absent and zero;
-  - each decoder fuzzed;
-  - a domain turn encoded and decoded back unchanged;
-  - each refusal: an affinity, an account or a backend on a later turn,
-    a window turn after the first, a message's blocks over the bound.
-- **Resuming,** in the channel's protocol world (channel.md, section 10):
-  - from turns kept by a scripted host;
-  - from a window turn after several compactions, earlier windows not
-    sent;
-  - each refusal;
-  - a transcript from another dialect, another account, another
-    backend, and a program's whose session is gone, each carried over:
-    compacted on the charter's LLM with no opaque block sent, and its
-    window turn naming the new ones;
-  - a version-2 and a version-5 transcript refused as another version;
-  - a transcript holding a `running` result, resumed with no job, and a
-    `job` call naming that job answered as invalid;
-  - `opens_window` on a conversation's first turn and on each window
-    turn, and on no other, and a host resuming from the last of them.
-- **A large transcript:** at the resume limit, one window at its largest,
-  its measured total peak under a scenario ceiling with headroom.
-
-## 11. Open questions
-
-- **A window too large to carry over:** one larger than the charter's
-  model's window fails as a compaction's *context too long* does
-  (../domain/session-context.md, 1.2). Cutting it first, oldest turns first, waits
-  on a host that needs it.
-- **A search's hits under a change:** a plan opens pieces and converts
-  each by its item type (skein's `data/codec/layouts.md`, 2), so a change
-  of `Hit` converts as a record's does.
-- **The channel's records a host keeps as bytes:** jig's store keeps a
-  settled call's name and a delivery's evidence as the channel encodes
-  them (jig's `protocol/store/README.md`, section 11). The channel is versioned
-  whole, so its records carry no version of their own, and no host can
-  learn from their bytes which code reads them. Either smith keeps them as
-  a versioned family of their own, kept and converted as the turn is, or a
-  host keeps them in its own vocabulary, translated as a run's result is.
-
-## 12. Kept, and converted
+## Kept, and converted
 
 A host keeps turns beyond a release: jig's store keeps each in its
-transcript's frames and reads them back after its engine is upgraded
-(jig's `protocol/store/transcripts.md`, 6; temper's `draft/upgrades.md`, 7.2). That
+transcript's frames and reads them back after its engine is upgraded. That
 host keeps each turn at the layout it was written at and converts it to
 the current one as it reads it, by plans from the texts its registry
 holds, so a run resumes across a change of turns and people read old
 turns in the current layout; on the wire, jig's engine converts turns
-by plans too (jig's `protocol/channel/layouts.md`, 2.1). Every
-other reader reads one layout, its own (`transcript.md`, section 6), and its host hands it no
+by plans too. Every
+other reader reads one layout, its own (Versions, above), and its host hands it no
 other.
 
 - **The kept families** are the turn's and the local host's store's:
   - **the turn,** `smith-transcript`, its records `Turn`, each a
-    transcript's turn as its own bytes (section 3), its version first:
+    transcript's turn as its own bytes, its version first:
     the set below, which a host's store takes;
   - **the local host's store,** `smith-local-store`
     (`smith-local-protocol`'s `local-store-v1.schema`: its state, its
     turns and its deliveries), read after an upgrade by smith's local
-    host alone (host.md, 5.3). It is kept like the turn from
-    the baseline, under an owner of its own, `smith-local`; its
-    `Turn.body` already says `holds smith-transcript Turn`, so a turn it
-    keeps moves by the turn's own layout. Its set takes this section's
-    shape, written with the local host's reads at the baseline; no other
-    host takes it.
+    host alone (host.md). It is kept like the turn,
+    under an owner of its own, `smith-local`; its
+    `Turn.body` says `holds smith-transcript Turn`, so a turn it
+    keeps moves by the turn's own layout. No other host takes it.
 
   Nothing else of smith's is kept for a later release's reader:
   - **results:** a tool's outcome is part of its turn, kept and converted
-    with it. A run's result is its charter's (charter.md, section 3),
+    with it. A run's result is its charter's (charter.md),
     which its host translates into its own records (temper into jig's
     tasks' results) and never keeps as smith's bytes;
-  - **the event stream** is read as it is written (events.md, section
-    5), and is no host's store;
-  - **the channel's records** a host keeps as bytes are open (section
-    11).
-- **The words owed** (skein's `data/codec/README.md`, section 3): a turn's one field
+  - **the event stream** is read as it is written (events.md), and is no host's store;
+  - **the channel's records** a host keeps as bytes are `smith-pieces`,
+    a wire of its own ([versions.md](versions.md)).
+- **The words owed:** a turn's one field
   whose bytes are pieces says so, `hits: bytes 2097152 pieces Hit` in
   `Found`; the
   word moves the family's layout, no byte and no Rust. The local host
-  records that layout in each chat's `format` (host.md, 5.3),
+  records that layout in each chat's `format` (host.md),
   so a local chat made before the word is refused as an older store,
-  as every store before the baseline is. Every other
+  Every other
   `bytes` of a turn is opaque: a provider's replay and opaque blocks, a
   call's input, paths, a command's output and a hit's text. A host's own
   schema says it holds the turn: jig's `transcript: bytes 33554432 holds
@@ -430,21 +359,14 @@ other.
     the declaration a kept turn is;
   - `SCHEMA`, its current text, at 8, the one text it keeps: a store
     reads turns written at an older layout by the texts its registry
-    holds (jig's `protocol/store/transcripts.md`, 6), and no wire keeps
-    one (temper's `protocol/wires.md`, 3.1).
+    holds, and no wire keeps one.
 
-  jig's store takes the constants into its `Smith` slot (jig's
-  `protocol/store/opening-owners.md`, 1), handed by the host's shell.
+  jig's store takes the constants into its `Smith` slot, handed by the
+  host's shell.
 - **Frozen version.** `smith-transcript`'s version is frozen at 8, its
   layout its text's fingerprint: a variant appended, a bound widened or a
   declaration added is made in the current text alone and moves no
   version, and a change no plan derives needs smith's written
   converter, which the engine calls on the wire and a written job in
-  the store (jig's `protocol/channel/layouts.md`, 6;
-  `protocol/store/jobs.md`, 4). Version 6 remains available to
-  archival readers without system context; version 7 adds that context,
-  and version 8 the `interrupted` outcome (section 6).
-- **The tests** sit low, in the codec's world (`tests/codecs`): the real
-  set's constants as spelled, `SCHEMA` parsing at 8, and the pieces word
-  read from the schema at run time. These are focused tests;
-  the plans' mechanics are skein's (skein's `data/codec/layouts.md`).
+  the store. Version 6 remains available to
+  archival readers without system context (Versions, above).

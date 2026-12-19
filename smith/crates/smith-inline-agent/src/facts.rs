@@ -1,4 +1,4 @@
-//! Content-free slot observations (domain/host.md, sections 9.1 and 10).
+//! Content-free slot observations.
 //! The agent retains lifecycle facts in an uncapped queue, independently of root drains.
 //! The owner drains lifecycle facts before reclaim.
 

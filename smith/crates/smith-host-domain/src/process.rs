@@ -1,4 +1,4 @@
-//! The spawned capability's process face (domain/host.md, section 4).
+//! The spawned capability's process face.
 //! This stateless vocabulary carries process and channel effects and their
 //! exact terminals. It knows no parent policy or credential values; Reaped
 //! proves the contained tree is empty after Exited.

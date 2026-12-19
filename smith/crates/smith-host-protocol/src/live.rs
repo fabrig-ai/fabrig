@@ -1,4 +1,4 @@
-//! Order checks for live content (protocol/channel.md, section 5).
+//! Order checks for live content.
 use smith_channel::{Live, LiveKind};
 use smith_host_domain::channel::LiveAsk;
 

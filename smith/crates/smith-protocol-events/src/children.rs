@@ -1,8 +1,7 @@
 //! Scalar child joins from opening, raw provider usage and settled root facts.
 //! Each retained entry belongs to one live provider call, until its enclosing
 //! terminal. It keeps no child text, feedback or prompts, and never derives a
-//! child answer from wording. Contracts: smith/docs/design/protocol/events.md, sections 3.6 and 3.10;
-//! smith/docs/design/domain/run.md, section 5.3.
+//! child answer from wording.
 
 use skein_lib::{Map, Time, Token};
 use smith_domain::{llm, run, session};

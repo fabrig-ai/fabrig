@@ -1,5 +1,4 @@
-//! The test's scripts and recorded invocation names (smith/docs/design/protocol/programs-claude-code.md, section 1, and smith/docs/design/protocol/programs.md, section 8
-//! ; smith/docs/design/testing.md, section 4); no environment values are retained.
+//! The test's scripts and recorded invocation names; no environment values are retained.
 
 use serde::{Deserialize, Serialize};
 
@@ -37,7 +36,7 @@ pub struct Story {
     pub summary: String,
 }
 
-/// How the fake program speaks MCP to its server (programs.md, section 8).
+/// How the fake program speaks MCP to its server.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mcp {
     /// `initialize` at 2025-06-18, `notifications/initialized`, then
@@ -52,7 +51,7 @@ pub enum Mcp {
     Modern,
 }
 
-/// The local usage command's scripted answer (protocol/programs-claude-code.md, 1.11, and protocol/programs.md, 8).
+/// The local usage command's scripted answer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UsageReply {
     /// Prints this JSON value as one line, then exits zero.
@@ -293,7 +292,6 @@ pub enum Step {
 }
 
 /// A turn's terminal message, or its process exit without a result.
-/// Synthetic refusals follow temper/docs/design/testing/fakes.md, section 1.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum End {
     /// Completes successfully, optionally supplying the requested outcome.
@@ -317,7 +315,7 @@ pub enum End {
 }
 
 impl End {
-    /// A synthetic refused subscription (temper/docs/design/testing/fakes.md, 1).
+    /// A synthetic refused subscription.
     #[must_use]
     pub fn billing_refusal() -> Self {
         Self::Error {

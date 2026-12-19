@@ -1,5 +1,5 @@
 //! JSON startup records, with no resolution or filesystem effects.
-//! Durations are milliseconds (smith/docs/design/protocol/agent.md, section 4).
+//! Durations are milliseconds.
 use super::programs;
 use serde::Deserialize;
 

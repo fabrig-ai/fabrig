@@ -1,5 +1,4 @@
 //! A child answers its final turn through session boundaries.
-//! Contract: smith/docs/design/domain/session.md, section 7.
 
 use smith_session_world::bytes;
 

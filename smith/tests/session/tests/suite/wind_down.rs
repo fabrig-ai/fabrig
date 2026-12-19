@@ -1,5 +1,4 @@
 //! narrowed requests and concrete not-run replay through the session domain.
-//! Contract: smith/docs/design/domain/session.md, section 5; smith/docs/design/protocol/llm.md, section 5.
 
 use smith_session_world::bytes;
 

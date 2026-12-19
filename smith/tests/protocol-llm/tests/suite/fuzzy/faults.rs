@@ -1,4 +1,4 @@
-//! Provider faults on the direct backend (smith/docs/design/faults.md, 3 and 5).
+//! Provider faults on the direct backend.
 use skein_fake_llm_domain::api::{Line, Piece, Strike};
 use skein_lib::Duration;
 use skein_llm_kit::faults::{EXPIRED_SIGN_IN, HANG_AFTER_HEAD, IDLE_MID_STREAM, RATE_WINDOW, SPENT_CREDITS};

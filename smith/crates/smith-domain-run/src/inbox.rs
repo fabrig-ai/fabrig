@@ -1,6 +1,6 @@
 //! The admitted message queue, one outstanding offer and the read fence.
 //! The run calls admission, offering, told and unread; this module knows no
-//! session or provider state (smith/docs/design/domain/run-messages.md, section 1; smith/docs/design/protocol/limits-derivation.md, 1.9).
+//! session or provider state.
 
 use alloc::boxed::Box;
 

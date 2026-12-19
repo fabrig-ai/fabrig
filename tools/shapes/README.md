@@ -3,7 +3,7 @@
 ## Purpose
 
 `shapes.py` reads a deployment's task activity as completion shapes in the worlds' vocabulary
-(`smith/docs/design/shapes.md`), and names the shapes the deployment's runs hit that the
+(`smith/docs/design/testing/shapes.md`), and names the shapes the deployment's runs hit that the
 worlds' samples didn't reach, so the user can see which agent behaviour no world exercises. It
 runs on the user's word, after landing, never in a plan or a check; its tests read synthetic
 pages alone. Its command line and report are [`cli.md`](cli.md).
@@ -56,7 +56,7 @@ pages alone. Its command line and report are [`cli.md`](cli.md).
 ## Edges
 
 - Reads the vocabulary's file and its form, which `smith-shapes` (`smith/testing/smith-shapes`)
-  and `smith/docs/design/shapes.md` own.
+  and `smith/docs/design/testing/shapes.md` own.
 - Reads the worlds' `fuzzy shapes:` and `fuzzy shape:` lines, which skein's fuzzy sweeps print
   (`skein/docs/design/testing/sweeps.md`), directly or inside a campaign round's JUnit.
 - Reads temper ctl's `task list` and `task activity` pages in their JSON form, and the

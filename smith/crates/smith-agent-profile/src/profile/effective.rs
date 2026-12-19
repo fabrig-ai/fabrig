@@ -1,6 +1,5 @@
 //! Names and units retained for startup comparisons and effective-limit reporting.
-//! This module keeps no configuration or derived state. Contract:
-//! smith/docs/design/protocol/limits.md, sections 4, 8 and 9.
+//! This module keeps no configuration or derived state.
 
 use skein_lib::Duration;
 

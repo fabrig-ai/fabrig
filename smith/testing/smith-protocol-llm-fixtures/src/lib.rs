@@ -1,6 +1,5 @@
 //! Small translation and component presets for other crates' tests.
-//! Built on the public LLM entrances (smith/docs/design/testing.md, section 7;
-//! smith/docs/design/protocol/llm.md, sections 8 and 10). Callers supply client
+//! Built on the public LLM entrances. Callers supply client
 //! bounds and stated quantities; these presets supply admission capacities.
 
 #![no_std]

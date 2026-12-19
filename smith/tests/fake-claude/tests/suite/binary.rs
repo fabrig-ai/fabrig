@@ -1,5 +1,4 @@
-//! The same fake as an executable (smith/docs/design/protocol/programs.md, section 8;
-//! smith/docs/design/testing-tiers.md, sections 2 and 3, and smith/docs/design/testing.md, section 4). All process state stays in scratch.
+//! The same fake as an executable. All process state stays in scratch.
 
 use std::{
     fs,

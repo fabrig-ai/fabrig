@@ -1,4 +1,4 @@
-//! Text pieces at the channel boundary (protocol/channel.md, sections 4 and 7).
+//! Text pieces at the channel boundary.
 use crate::Error;
 use alloc::boxed::Box;
 use skein_channel::Frame;

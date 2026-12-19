@@ -48,7 +48,7 @@ fn start(room: u64, part: Option<usize>) -> Result<crate::Service, startup::Prob
     let limits = jig_domain_core::Limits { run_bytes: document.own.root.journal.run_bytes, ..engine.limits.core };
     for charter in &mut defaults.charters {
         if charter.number == 5 {
-            // Finish's object wrapper (smith/docs/design/protocol/llm.md, 3) costs 95 bytes; this fixture lowers the host bound, and charter 5 is not under test.
+            // Finish's object wrapper costs 95 bytes; this fixture lowers the host bound, and charter 5 is not under test.
             let resolved = jig_domain_core::settings::charters::resolved(charter, &defaults.models, &limits).unwrap();
             let shortfall = ENOUGH.saturating_sub(host.room(&resolved));
             if shortfall > 0 {

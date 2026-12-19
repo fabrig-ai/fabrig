@@ -3,7 +3,7 @@
 
 use super::{Block, Prompt, Session, agent};
 
-/// Check two requests of one window (smith/docs/design/domain/session.md, section 3 and smith/docs/design/domain/session-world.md).
+/// Check two requests of one window.
 ///
 /// # Errors
 /// Returns the first change to the window's fixed prefix or append-only history.
