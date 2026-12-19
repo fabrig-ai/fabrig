@@ -1,4 +1,4 @@
-//! The stage-one binary's paths through main (temper/docs/design/testing/tools.md, 6).
+//! The stage-one binary's paths through main.
 use std::process::{Command, Stdio};
 
 const HELP: &str = "temper-stage-one: configuring's stage 1: its golden, check, judge and evidence.";

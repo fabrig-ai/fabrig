@@ -1,4 +1,4 @@
-//! The box and its running steps end together (temper/docs/design/protocol/setup/testing.md, 1).
+//! The box and its running steps end together.
 use crate::box_link;
 use crate::support::{
     boxed,

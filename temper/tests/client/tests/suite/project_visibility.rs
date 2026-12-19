@@ -1,4 +1,4 @@
-//! A member cannot widen a project through ctl (protocol/sign-in.md, 2.5).
+//! A member cannot widen a project through ctl.
 use temper_client_world::fixtures;
 
 #[test]

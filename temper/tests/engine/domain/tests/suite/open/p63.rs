@@ -1,5 +1,4 @@
 //! P63's residual: restored fixed charter parts are checked before the first run.
-//! temper/docs/design/domain/root.md, 9; domain/agent/room.md, 4.
 use jig_domain_core::{self as core, settings};
 use temper_engine_domain::{Delivery, Record, StartStop, room::Refusal};
 use temper_engine_domain_world::{direct::Driver, fixtures, walking};

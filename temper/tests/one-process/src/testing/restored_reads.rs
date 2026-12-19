@@ -1,4 +1,4 @@
-//! Read the turn-landing setup on both sides of a settled stop (temper/docs/design/testing/tiers.md, 1.5).
+//! Read the turn-landing setup on both sides of a settled stop.
 use crate::{
     ctl::{self, Caller, Command},
     fixtures,

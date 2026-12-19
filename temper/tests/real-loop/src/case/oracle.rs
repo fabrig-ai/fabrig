@@ -190,7 +190,7 @@ fn check(misses: &mut Vec<Miss>, met: bool, promise: Promise, what: String) {
 fn text<'a>(value: &'a Value, path: &str) -> &'a str {
     pointer(value, path).and_then(Value::as_str).unwrap_or_default()
 }
-// Result words may carry a pull description after the merge id (domain/root-translation.md, 1).
+// Result words may carry a pull description after the merge id.
 fn landing_commit(value: &Value) -> &str {
     text(value, "/result/value/change/words/bytes").lines().next().unwrap_or_default()
 }
@@ -233,8 +233,7 @@ pub fn step_4_1(observed: &Observed) -> Vec<Miss> {
 }
 
 fn markdown(misses: &mut Vec<Miss>, observed: &Observed) {
-    // The fast path itself belongs to the forge's CI and is left out here
-    // (testing/reference-case.md's 4.1 row). We check the merge and its Markdown.
+    // The fast path itself belongs to the forge's CI and is left out here. We check the merge and its Markdown.
     check(misses, observed.kit.merged_green, MARKDOWN, "kit.main must have merged with green CI at its head".into());
     check(
         misses,
@@ -397,7 +396,7 @@ fn check_activity(observed: &Observed, read: Read) -> Vec<&Value> {
         .collect()
 }
 
-/// The marked wake and cooperative run cancellation (testing/reference-case.md).
+/// The marked wake and cooperative run cancellation.
 #[must_use]
 pub fn step_4_3(observed: &Observed) -> Vec<Miss> {
     const WAKE: Promise = Promise::Must("a marked result (exact)");
@@ -460,7 +459,7 @@ mod check_wake_tests {
 
 const ONCE: Promise = Promise::Add("nothing resumes twice");
 
-/// The real worker restart delivers the direct answer once (testing/reference-case.md's 4.6 row).
+/// The real worker restart delivers the direct answer once.
 #[must_use]
 pub fn step_4_6(observed: &Observed) -> Vec<Miss> {
     let mut misses = Vec::new();
@@ -583,7 +582,7 @@ mod restart_tests {
     }
 }
 
-// Act 2, step 5.1 (testing/reference-case.md)
+// Act 2, step 5.1
 const RULES_CONVENTIONS: Promise = Promise::Must("the rules land as conventions that every later run reads (exact)");
 const RULES_DROPPED: Promise = Promise::Add("a held owner needs no notice that a rule was dropped");
 
@@ -699,7 +698,7 @@ mod rules_tests {
     }
 }
 
-// Act 2, step 5.3 (testing/reference-case.md)
+// Act 2, step 5.3
 const SHAPE_INSTRUCTIONS: Promise = Promise::Must("instructions amended (exact)");
 const SHAPE_HISTORY: Promise = Promise::Add("the amendment is in A's history, with what it replaced");
 const SHAPE_ENDINGS: Promise = Promise::Step("the chat and A report under the new brief");
@@ -993,7 +992,7 @@ mod shape_tests {
     }
 }
 
-// Act 2, step 5.2 (testing/reference-case.md)
+// Act 2, step 5.2
 const DELEGATES_RESUME: Promise = Promise::Must("a stopped goal holds its delegates and one release resumes them");
 const STOPPED_NEWS: Promise =
     Promise::Add("a stopped goal's news waits for its release, so nothing is relayed by hand");
@@ -1179,7 +1178,7 @@ fn plan_attempt_rows(observed: &Observed, reads: &[Read], task: u64, minimum: us
     valid && open.is_none() && attempts.len() >= minimum
 }
 
-// Act 2, step 5.4 (testing/reference-case.md)
+// Act 2, step 5.4
 /// The forge's pull lifecycle, beside its ordered comment observations.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pull {
@@ -1748,7 +1747,7 @@ fn batch_done(observed: &Observed, read: Read, task: u64) -> bool {
         && batch_journal(observed, read, task)
 }
 
-// Act 3, step 6.4 (testing/reference-case.md)
+// Act 3, step 6.4
 const RED_ORDER: Promise = Promise::Add("nothing lands on a red main before its repair");
 const RED_DEPLOYMENT: Promise = Promise::Must("one deployment-requested landing-branch repair");
 const RED_LANDING: Promise = Promise::Must("a4 lands with green CI after the repair");
@@ -2125,13 +2124,13 @@ mod red_tests {
     }
 }
 
-// Act 3, step 6.7 (testing/reference-case.md)
+// Act 3, step 6.7
 fn complete_call_part<'a>(call: &'a Value, part: &str) -> Option<&'a str> {
     let part = call.get(part)?;
     (part["from"] == 0 && part["bytes_left"] == 0).then(|| part["text"].as_str()).flatten()
 }
 
-// Act 3, step 6.6 (testing/reference-case.md).
+// Act 3, step 6.6.
 const WAITING_LANDING: Promise = Promise::Must("each repository merges a green head");
 const WAITING_ORDER: Promise = Promise::Must("kit merge precedes repin's first push and app merge");
 const WAITING_PIN: Promise = Promise::Must("app pins the actual kit merge");
@@ -2461,7 +2460,7 @@ mod waiting_tests {
     }
 }
 
-// Act 3, step 6.8 (testing/reference-case.md).
+// Act 3, step 6.8.
 const QA_ADD: Promise = Promise::Add("the tester's tests land only through A1's change");
 const QA_NO_WRITE: Promise = Promise::Must("the tester writes nothing to the forge");
 

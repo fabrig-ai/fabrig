@@ -1,4 +1,4 @@
-//! Arbitrary and mutated durable rows and keys (protocol/store.md, section 6).
+//! Arbitrary and mutated durable rows and keys.
 use super::super::values;
 use skein_lib::Rng;
 use temper_engine_domain_forge_vocabulary as forge;
@@ -12,7 +12,7 @@ fn record(bytes: &[u8], bounds: &Bounds) {
     if let Ok(row) = records::decode(bytes, bounds) {
         let encoded = records::encode(&row);
         if encoded.as_ref() != bytes {
-            // An empty stored landing reads as the default branch (protocol/store.md, 2).
+            // An empty stored landing reads as the default branch.
             let forge::Stored::Repository(repository) = &row else { panic!("durable row: {row:?}") };
             assert_eq!(repository.landing, repository.settings.default_branch);
             let mut before_fill = repository.clone();

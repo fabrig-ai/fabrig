@@ -1,4 +1,4 @@
-//! Merge jobs in the whole worker world (temper/docs/design/domain/worker/jobs.md).
+//! Merge jobs in the whole worker world.
 
 use jig_domain_link::{JobBound, JobKind, OutputEnding, Phase};
 use skein_lib::{Duration, Token};
@@ -37,8 +37,7 @@ fn kind() -> tooling::Kind {
     }
 }
 
-/// A merge in progress, the scripted command, delivery, answer and teardown
-/// (temper/docs/design/domain/worker/jobs.md).
+/// A merge in progress, the scripted command, delivery, answer and teardown.
 pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     let mut limits = crate::limits();
     limits.checkout.conflicts = 1;

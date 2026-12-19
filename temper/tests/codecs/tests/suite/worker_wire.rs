@@ -1,4 +1,4 @@
-//! Identity kinds and repository accounts (protocol/channel.md, sections 4 and 6).
+//! Identity kinds and repository accounts.
 use super::values;
 use skein_lib::{List, Reader, Secret};
 use temper_protocol_worker_wire::v1::Record;

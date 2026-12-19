@@ -1,4 +1,4 @@
-//! Arrival latency at 1× (temper/docs/design/playground.md, 9).
+//! Arrival latency at 1×.
 use super::{BOUND, WHITEBOARD, send_followup};
 use skein_fake_person::Find;
 use skein_lib::{Time, Wall};

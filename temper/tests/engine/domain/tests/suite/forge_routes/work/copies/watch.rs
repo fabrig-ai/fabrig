@@ -1,4 +1,4 @@
-//! Copy watch deliveries of joined facts (domain/copies/following.md, 7).
+//! Copy watch deliveries of joined facts.
 use super::{
     attention::{numbers, watch_offers, watched_offers},
     delegate, milestone,

@@ -1,4 +1,4 @@
-//! The client release switch has no shipped callers (temper/docs/design/client/root.md, 1.1).
+//! The client release switch has no shipped callers.
 
 use fabrig_boundary::client_releases::findings;
 

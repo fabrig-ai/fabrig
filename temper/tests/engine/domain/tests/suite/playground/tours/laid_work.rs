@@ -1,4 +1,4 @@
-//! Tour work on the opened Whiteboard (temper/docs/design/protocol/setup/playground-laying.md, 6).
+//! Tour work on the opened Whiteboard.
 //!
 //! These walks arm the tours on the opened playground and read each step
 //! as its ordinary work reaches it.

@@ -1,4 +1,4 @@
-//! Stale-view fault kinds (`temper/docs/design/testing/workloads.md`, section 2.2).
+//! Stale-view fault kinds.
 
 use skein_world::faults::Kind;
 

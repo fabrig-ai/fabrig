@@ -1,4 +1,4 @@
-//! Stopped settings and people records through the shell's store-only opening (temper/docs/design/protocol/configuration/limit-settings.md, 3).
+//! Stopped settings and people records through the shell's store-only opening.
 use super::live::{OWNER, accounts, settle};
 use crate::{
     fixtures,

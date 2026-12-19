@@ -1,4 +1,4 @@
-//! Shared observations for the recorded ladder walks (temper/docs/design/testing/tiers.md, 1.1).
+//! Shared observations for the recorded ladder walks.
 use jig_domain_tasks::{self as tasks, TaskResult};
 use serde_json::Value;
 use skein_fake_forge_domain::{
@@ -253,7 +253,7 @@ pub(super) fn check_plan(world: &mut World, chat: u64, goal: u64, message: u64, 
     }
 }
 
-/// Read the approval as the owner's one waiting card (temper/docs/design/domain/copies/following.md, 5).
+/// Read the approval as the owner's one waiting card.
 pub(super) fn waiting_card(world: &mut World, chat: u64, goal: u64, card: u64, question: u64, plan: &str) -> u64 {
     use jig_domain_core::{documents, reads::PageRow};
     use jig_domain_tasks as tasks;

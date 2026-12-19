@@ -1,4 +1,4 @@
-//! Independent deployments share only the process that hosts them (temper/docs/design/testing/tiers.md, 1.5).
+//! Independent deployments share only the process that hosts them.
 use super::{FIRST, Proc, Start, WORDS, command, parked, peer};
 use crate::{
     ctl::{self, Caller, Command},

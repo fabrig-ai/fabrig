@@ -585,8 +585,7 @@ fn land_change_with_words(world: &mut World, work: &engine::Assignment, words: &
 
 #[test]
 fn b2s_tree_admits_every_run_under_the_stock() {
-    // A goal has half of a 24K chat, and each change half of what the goal has left
-    // (domain/agent/tools-change.md, 1): its three runs, a producer, a repair and a review.
+    // A goal has half of a 24K chat, and each change half of what the goal has left: its three runs, a producer, a repair and a review.
     const WORK_RUNS: u64 = 7;
     const CHANGE_RUNS: u64 = 3;
     let (mut world, chat) = stock_world();

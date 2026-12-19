@@ -1,4 +1,4 @@
-//! Settings and authentic party entrances for workloads (workloads.md, 5).
+//! Settings and authentic party entrances for workloads.
 use super::{Goal, Party, REMOTE, World, engine, parties, scripts, tasks};
 use skein_lib::{Duration, Map};
 use temper_engine_domain_forge as forge;

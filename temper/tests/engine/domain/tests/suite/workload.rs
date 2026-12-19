@@ -1,4 +1,4 @@
-//! The no-fault workload reaches its durable goals (`temper/docs/design/testing/workloads.md`, 9).
+//! The no-fault workload reaches its durable goals.
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use skein_world::streams::Streams;

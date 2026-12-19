@@ -1,4 +1,4 @@
-//! In-work changes and named forge reads (temper/docs/design/domain/ways/README.md, 6).
+//! In-work changes and named forge reads.
 use super::*;
 use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
 

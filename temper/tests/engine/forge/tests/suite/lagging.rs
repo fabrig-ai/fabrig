@@ -1,4 +1,4 @@
-//! Open lagging-view scenarios (draft/failure-worlds.md, 7).
+//! Open lagging-view scenarios.
 use skein_fake_forge_domain::{self as forge, Lag};
 use skein_lib::Duration;
 use skein_world::streams::Streams;

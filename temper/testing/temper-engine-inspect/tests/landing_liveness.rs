@@ -1,4 +1,4 @@
-//! Frozen counterexamples to the landing liveness invariant (engine-checks.md, 2.2).
+//! Frozen counterexamples to the landing liveness invariant.
 use skein_lib::{Duration, Env, Queue, Time, Wall};
 use skein_world::inspect::{Inspection, Moment};
 use temper_engine_domain_forge as forge;

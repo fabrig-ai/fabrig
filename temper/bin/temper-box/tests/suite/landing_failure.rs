@@ -1,4 +1,4 @@
-//! Failure evidence for the owned-forge story (testing/live-tier.md).
+//! Failure evidence for the owned-forge story.
 use crate::support;
 use std::{
     fs,

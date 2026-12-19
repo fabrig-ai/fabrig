@@ -1,4 +1,4 @@
-//! Small limits for tests alone (temper/docs/design/protocol/configuration/limits.md).
+//! Small limits for tests alone.
 #![no_std]
 extern crate alloc;
 pub mod engine_figures;
@@ -14,7 +14,7 @@ use temper_service_core::limits::{FORGE_INSTALLATIONS, FORGE_TOKEN_BYTES, Output
 const CHECKOUT: Checkout = Checkout {
     // Cached or held checkout workspaces, from the checkout world fixture.
     workspaces: 3,
-    // One preparation at a time per worker: draft/archive/redeploys.md, 6.4.
+    // One preparation at a time per worker.
     preparations: 1,
     // Held to the agent's two repository directories.
     repositories: 2,
@@ -89,13 +89,12 @@ const CLIENT: skein_forge_client::Limits = skein_forge_client::Limits {
     entries: 8,
     // Attempts of a write, from the engine forge world fixture.
     write_attempts: 3,
-    // Room for a real forge's merge, under Forgejo's 360 s git timeout
-    // (temper/docs/design/protocol/configuration/limits.md, "The forge client's lifetime and the forge call's deadline").
+    // Room for a real forge's merge, under Forgejo's 360 s git timeout.
     lifetime: Duration::from_secs(300),
     // Allowance for clock movement, from the engine forge world fixture.
     clock_margin: Duration::from_secs(1),
     // Three chat branches, six change names, two followed tier branches and
-    // four departing reads fit sixteen slots (domain/forge/keeping-up.md, 1).
+    // four departing reads fit sixteen slots.
     resources: 16,
     // Repositories retained, from the engine forge world fixture.
     repositories: 2,
@@ -115,7 +114,7 @@ const CLIENT: skein_forge_client::Limits = skein_forge_client::Limits {
     facts: 16,
 };
 const FORGE: forge::Limits = forge::Limits {
-    // Forges kept at most (temper/docs/design/protocol/forge/README.md, 6).
+    // Forges kept at most.
     forges: shared().peer.forges,
     // Repositories retained, from the engine forge world fixture.
     repositories: 2,
@@ -156,11 +155,11 @@ const FORGE: forge::Limits = forge::Limits {
     makings: 32,
     // Product capacity: keyed adoption answers retained for the request retention.
     applications: 32,
-    // protocol/sign-in.md, 5: small permits 64 durable member bindings.
+    // Small permits 64 durable member bindings.
     bindings: 64,
     // Collaborators kept by the forge, from the engine forge world fixture.
     collaborators: 8,
-    // Live landing tasks (domain/landing.md, 12).
+    // Live landing tasks.
     landings: 2,
     landing_members: 2,
     rerun_processes: 4,
@@ -173,7 +172,7 @@ const FORGE: forge::Limits = forge::Limits {
     receipts_per_gate: 4,
     ignored_paths: 4,
     // Entries of one tree a landing key reads: a real repository's root runs past the
-    // fixture's 16 (domain/landing-proof.md, 1.1); forge.key_entries overrides it.
+    // fixture's 16; forge.key_entries overrides it.
     key_entries: 256,
     key_path_bytes: 1024,
     trees_in_flight: 2,
@@ -239,13 +238,13 @@ const FORGE: forge::Limits = forge::Limits {
         resolutions: 3,
         // Update attempts, from the engine forge world fixture.
         updates: 3,
-        // The reference's bound (draft/reference-code-production.md, section 8).
+        // The reference's bound.
         questions: 4,
         // Small's producer, a review, and two repairs each followed by its review.
         tasks: 6,
-        // Outlast ordinary CI; report a silent forge within the same sitting (domain/forge/change/repairs.md).
+        // Outlast ordinary CI; report a silent forge within the same sitting.
         stall: Duration::from_secs(30 * 60),
-        // Execution unknown to CI has a grace before it counts (domain/forge/change/stalls.md, 2).
+        // Execution unknown to CI has a grace before it counts.
         unknown_grace: Duration::from_secs(30 * 60),
         // Waiting or blocked for a runner at checking has its own bound.
         runner_wait: Duration::from_secs(4 * 60 * 60),
@@ -316,10 +315,10 @@ const ROOT: Root = Root {
             dependencies: 128,
             // CI section: a failed job's last lines, with five failed checks sharing.
             ci: 4096,
-            // Gate remarks share the task and pull sections' working room (domain/forge/change/repairs.md).
+            // Gate remarks share the task and pull sections' working room.
             reviews: 4608,
             // A review receives a pull's title, body, files and diff, within the
-            // same read bound as the task section (domain/forge/change/gates.md, 1).
+            // same read bound as the task section.
             pull: 4608,
             // Attempts section's bytes, from the root world.
             attempts: 128,
@@ -333,14 +332,14 @@ const ROOT: Root = Root {
         },
         // Whole task, pull and review sections, with 768 bytes for other context.
         brief_bytes: 14_592,
-        // Outlast sequential forge reads and a retry; bound a stuck connector (domain/root.md, 9).
+        // Outlast sequential forge reads and a retry; bound a stuck connector.
         gather: Duration::from_secs(30),
     },
 };
 const CLIENTS: Clients = Clients {
-    // Files of a bundle, the page and both forms among them (client/web/serving.md, 1).
+    // Files of a bundle, the page and both forms among them.
     bundle_files: 128,
-    // Bytes of both forms in all, read into memory at start (protocol/configuration/limits.md).
+    // Bytes of both forms in all, read into memory at start.
     bundle_bytes: 32 << 20,
 };
 /// The application's small figures, without stock-agent derivations.

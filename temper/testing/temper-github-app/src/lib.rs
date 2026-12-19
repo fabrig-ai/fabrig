@@ -1,4 +1,4 @@
-//! A shared fixture for GitHub stories (testing/real-loop.md and testing/process-tier.md).
+//! A shared fixture for GitHub stories.
 mod store;
 use std::{net::SocketAddr, path::Path};
 use temper_protocol_records::{self as codec, Item};
@@ -15,7 +15,7 @@ pub struct App {
 /// The fixture App on the layer's first fixed, public test key.
 pub const APP: App = App { id: 4242, slug: "temper-test", bot: 4243, key: 0 };
 
-/// The App's six versioned records (protocol/credentials.md, 2.1).
+/// The App's six versioned records.
 /// `origin` names the forge API, as temper's start checks it. Accepted ids
 /// are sorted and deduplicated to match the record's canonical encoding.
 #[must_use]

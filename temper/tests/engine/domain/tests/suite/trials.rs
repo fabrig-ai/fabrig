@@ -1,5 +1,4 @@
-//! A person's trial through the root, without a project or a real host
-//! (temper/docs/design/domain/trial.md, 2 to 6).
+//! A person's trial through the root, without a project or a real host.
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_host as host;

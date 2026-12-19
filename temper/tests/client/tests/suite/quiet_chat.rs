@@ -1,5 +1,5 @@
 //! The kept launchpad and an idle chat on the shipped TUI host and the real
-//! engine watches (temper/docs/design/client/tui/pages/launchpad.md, 2 and 7).
+//! engine watches.
 use jig_client_kit::harness::{ClientId, World};
 use jig_client_protocol_wire::{self as w, Record as _};
 use jig_domain_contract::ops::{Act, Actor, Batch, Op};

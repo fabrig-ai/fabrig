@@ -1,4 +1,4 @@
-//! A finding's grouped person question and its one-use repair choice (domain/escalations.md, 2–7).
+//! A finding's grouped person question and its one-use repair choice.
 use super::*;
 use forge_top::{self as forge, settings as s};
 use temper_client_protocol_wire::{self as wire, v1 as w};

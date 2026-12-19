@@ -1,4 +1,4 @@
-//! A change relays its agents' questions (temper/docs/design/domain/forge/change/questions.md, 1).
+//! A change relays its agents' questions.
 #[path = "questions/person.rs"]
 pub(super) mod person;
 
@@ -489,7 +489,7 @@ fn encode_resolution_assignment(run: &engine::Assignment) {
         .expect("production resolution assignment encodes");
 }
 
-/// temper/docs/design/domain/agent/README.md, 5: an unchecked push is the next brief's head.
+/// An unchecked push is the next brief's head.
 #[test]
 fn a_resolution_that_saves_and_asks_reads_its_next_pull_brief_at_the_saved_head() {
     let (mut world, requester, change, producer) = up_world(None);
@@ -570,7 +570,7 @@ fn a_resolution_that_saves_and_asks_reads_its_next_pull_brief_at_the_saved_head(
     world.close();
 }
 
-/// temper/docs/design/domain/agent/README.md, 5: an unchecked push is the next brief's head.
+/// An unchecked push is the next brief's head.
 #[test]
 fn a_resolution_whose_save_is_not_reported_rebriefs_at_the_reread_head() {
     let (mut world, requester, change, producer) = up_world(None);
@@ -1063,7 +1063,7 @@ pub(crate) fn resume_after_sibling_lands(story: &mut AddedDependency) -> engine:
     resumed
 }
 
-// draft/archive/producer-reach.md, 5, story 1; questions.md, 1, Held for a dependency it did not start from.
+// Held for a dependency it did not start from.
 #[test]
 fn an_answer_waits_for_an_existing_sibling_and_resumes_at_its_landed_tip() {
     let mut story = existing_sibling_question();
@@ -1080,7 +1080,7 @@ fn a_restart_keeps_an_answer_held_until_its_added_dependency_lands() {
     land_sibling_and_resume(&mut story);
 }
 
-// questions.md, 1: a change into another repository orders landings, not answers.
+// A change into another repository orders landings, not answers.
 #[test]
 fn a_pending_change_into_another_repository_does_not_hold_an_answer() {
     let (mut world, requester) = plan_world_with(None, true);

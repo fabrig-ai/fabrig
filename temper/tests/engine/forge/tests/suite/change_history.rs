@@ -1,4 +1,4 @@
-//! Change effects are committed once at their deciding steps (domain/landing-history.md, 3.2).
+//! Change effects are committed once at their deciding steps.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use skein_lib::Duration;

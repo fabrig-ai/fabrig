@@ -1,4 +1,4 @@
-//! Print and read the joint world's terminal pages (client/line.md, 5).
+//! Print and read the joint world's terminal pages.
 use jig_client_kit::harness::{ClientId, Until, World};
 use skein_ui_text::{Command, Print};
 use skein_world::domain::Verdict;

@@ -1,4 +1,4 @@
-//! Checked push admissions over a fork from the landing pin (domain/finding-proofs.md, 3–4, 6).
+//! Checked push admissions over a fork from the landing pin.
 use super::{Case, World, heads_spec, prepare_single, release_heads, translate};
 use skein_lib::Token;
 use temper_fake_checkout::git::Remote;

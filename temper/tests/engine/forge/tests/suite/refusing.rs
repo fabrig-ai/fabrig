@@ -1,4 +1,4 @@
-//! Open other-user merge scenario (client/forge/README.md, 5.2).
+//! Open other-user merge scenario.
 use skein_fake_forge_domain::api as raw;
 use skein_lib::Duration;
 use temper_engine_domain_forge_change as change;

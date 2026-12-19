@@ -1,4 +1,4 @@
-//! A kept method that cannot be read at a start (temper/docs/design/domain/forge/temper-dir-stock.md, 8).
+//! A kept method that cannot be read at a start.
 use super::approval_identity::{approvals_of, settle};
 use super::light_rules::{
     approve_review_gate, change_row, pushed_path_change_before_result, pushed_path_change_with_key,

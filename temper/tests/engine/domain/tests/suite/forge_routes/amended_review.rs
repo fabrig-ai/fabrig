@@ -1,4 +1,4 @@
-//! Re-ask at the same head after amendment (gates.md, 1, Valid at a spec revision).
+//! Re-ask at the same head after amendment.
 use super::producer_amendment::amend;
 use super::questions::{make_change, next_producer, plan_world_with_gate, row};
 use super::reviews::{assert_review_head, finish_review, next_assignment, produce};

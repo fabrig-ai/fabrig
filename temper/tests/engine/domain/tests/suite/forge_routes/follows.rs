@@ -1,4 +1,4 @@
-//! Follow changes keep source landings, route questions up and wait for dependencies (domain/forge/follows.md, 4).
+//! Follow changes keep source landings, route questions up and wait for dependencies.
 use super::*;
 use temper_engine_domain_forge_change::{State, Way};
 

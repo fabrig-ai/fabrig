@@ -1,4 +1,4 @@
-//! Concurrent worker stories (`temper/docs/design/testing/workloads.md`, 4.4).
+//! Concurrent worker stories.
 //! Worker-wide endings are a cohort's story; parks replace only their struck run's ending.
 use skein_lib::Token;
 use skein_world::{

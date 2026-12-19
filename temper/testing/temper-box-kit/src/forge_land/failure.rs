@@ -1,4 +1,4 @@
-//! Failure evidence for the owned-forge sitting (temper/docs/design/testing/box/README.md, 3.16).
+//! Failure evidence for the owned-forge sitting.
 use super::files::FileKind;
 use std::{
     ffi::OsString,

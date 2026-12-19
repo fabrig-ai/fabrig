@@ -1,5 +1,5 @@
-//! Copy delivery through the worker’s link and checkout (temper/docs/design/domain/copies/offers.md, 2).
-//! The wake choice rides the offer's admission (temper/docs/design/domain/copies/wake.md, 2).
+//! Copy delivery through the worker’s link and checkout.
+//! The wake choice rides the offer's admission.
 use super::{Event, REMOTE, World, agent, assignment, host, translate, wire};
 use std::fmt::Write as _;
 use temper_fake_checkout::git::Tree;

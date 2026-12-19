@@ -1,4 +1,4 @@
-//! A goal catches its branch up through a change (temper/docs/design/domain/forge/updates.md, 1).
+//! A goal catches its branch up through a change.
 use super::goal_branch::branch_tip;
 use super::light_rules::change_row;
 use super::*;
@@ -217,7 +217,6 @@ fn refused(kind: bool, control: bool, words: &[u8]) {
     world.close();
 }
 
-// temper/docs/design/domain/forge/updates.md, 1 and protocol/hooks.md, 4.2.
 #[test]
 fn a_catch_up_makes_a_find_merge_job_at_the_goal_tip_without_a_hook_read() {
     let (mut world, goal, branch, head) = goal_world(true, true);
@@ -231,13 +230,13 @@ fn a_catch_up_makes_a_find_merge_job_at_the_goal_tip_without_a_hook_read() {
     world.close();
 }
 
-/// temper/docs/design/domain/forge/updates.md, 1: a catch-up requires delegation to Job(3).
+/// A catch-up requires delegation to Job(3).
 #[test]
 fn a_catch_up_is_refused_without_the_merge_kind() {
     refused(false, true, b"change's merge: its authority does not delegate to the merge job.");
 }
 
-/// temper/docs/design/domain/forge/updates.md, 1: merge is a plan member requiring control.
+/// Merge is a plan member requiring control.
 #[test]
 fn a_catch_up_is_refused_without_control() {
     refused(
@@ -247,7 +246,7 @@ fn a_catch_up_is_refused_without_control() {
     );
 }
 
-/// temper/docs/design/domain/forge/updates.md, 1: a malformed commit refuses merge before creating a change.
+/// A malformed commit refuses merge before creating a change.
 #[test]
 fn a_catch_up_is_refused_for_a_malformed_commit() {
     let (mut world, goal, _, _) = goal_world(true, true);

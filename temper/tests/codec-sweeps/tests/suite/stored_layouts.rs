@@ -1,4 +1,4 @@
-//! Deployed layouts, not generated-code drift (temper/docs/design/protocol/floor.md, 6).
+//! Deployed layouts, not generated-code drift.
 use jig_protocol_store::{self as store, HeldLayouts, JobLayout, KeptFamily, OwnerSets, ValueType};
 use sha2::{Digest, Sha256};
 use skein_codec::{

@@ -1,5 +1,4 @@
-//! Ready's copies on the service (temper/docs/design/testing/tiers.md, 1.5 and temper/docs/design/testing/process-tier.md;
-//! temper/docs/design/domain/forge/adoption.md, 9; temper/docs/design/protocol/setup/box.md, 1).
+//! Ready's copies on the service.
 use crate::{
     copy::{self, Source},
     ctl::{Caller, Command},

@@ -1,4 +1,4 @@
-//! A test-only box with the Widget playground (temper/docs/design/playground.md, 5.1).
+//! A test-only box with the Widget playground.
 fn main() -> std::process::ExitCode {
     skein_shell::helper::dispatch();
     skein_fail_stop::install();

@@ -1,6 +1,6 @@
 [package]
 name = "temper"
-description = "The deployment's client (temper/docs/design/cli/README.md, 7.4)"
+description = "The deployment's client"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

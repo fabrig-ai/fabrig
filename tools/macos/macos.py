@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dispatch and report macOS parts (temper/docs/design/testing/macos.md, 1–8)."""
+"""Dispatch and report macOS parts."""
 
 import argparse
 import copy
@@ -531,7 +531,7 @@ def install():
 
 
 def install_ripgrep():
-    """Install smith's checked ripgrep pin (temper/docs/design/testing/macos.md, 6)."""
+    """Install smith's checked ripgrep pin."""
     root = Path(os.environ["RUNNER_TEMP"])
     version = os.environ["RIPGREP_VERSION"]
     release = f"ripgrep-{version}-aarch64-apple-darwin"
@@ -553,7 +553,7 @@ def install_ripgrep():
 
 
 def wasm_compiler():
-    """Select wasm C tools (temper/docs/design/testing/macos.md, 6)."""
+    """Select wasm C tools."""
     def query(name, command):
         require(name, command)
         return (Path(os.environ["RUNNER_TEMP"]) / "logs" / (name + ".log")).read_text()

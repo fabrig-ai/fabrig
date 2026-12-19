@@ -1,4 +1,4 @@
-//! The person's acceptance of a copy chat's stock change exit (temper/docs/design/domain/copies/offers.md, 3.2).
+//! The person's acceptance of a copy chat's stock change exit.
 use serde_json::Value;
 
 pub(crate) const REQUEST: &str = "Offer this work for the `change` way so I can accept it. \

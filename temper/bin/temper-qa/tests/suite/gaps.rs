@@ -1,4 +1,4 @@
-//! Gap commands and their read-only views (qa/gaps.md, 8).
+//! Gap commands and their read-only views.
 use super::commands::{home, run, success};
 use std::fs;
 use temper_qa_tool::faces::RealFiles;

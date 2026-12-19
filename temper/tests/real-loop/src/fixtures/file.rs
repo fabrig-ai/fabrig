@@ -1,4 +1,4 @@
-//! A world's file gives a start's document; limits and seeds stay typed (configuration/file.md, 3.2 and 4).
+//! A world's file gives a start's document; limits and seeds stay typed.
 use std::{net::SocketAddr, path::Path};
 use temper_config_shell::{File, Read, Shape};
 

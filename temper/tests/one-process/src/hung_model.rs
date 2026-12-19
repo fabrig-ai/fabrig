@@ -1,4 +1,4 @@
-//! The provider holds a response after receiving a shell result (temper/docs/design/testing/tiers.md, 1.5).
+//! The provider holds a response after receiving a shell result.
 use crate::{
     ctl::{Caller, Command},
     fixtures,

@@ -1,5 +1,4 @@
-//! A run's repositories copied from their remotes' bases (temper/docs/design/domain/worker/checkouts-prepare.md,
-//! 1.1 and 2; temper/docs/design/domain/worker/bases.md, 4.1).
+//! A run's repositories copied from their remotes' bases.
 
 use temper_fake_checkout::{
     git::{Remote, Tree},

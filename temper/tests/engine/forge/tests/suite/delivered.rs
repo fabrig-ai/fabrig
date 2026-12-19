@@ -1,4 +1,4 @@
-//! Acceptance of a run's heads, apart from observing its branch (domain/landing-history.md, 3.2).
+//! Acceptance of a run's heads, apart from observing its branch.
 use skein_forge::api;
 use skein_lib::Token;
 use temper_engine_domain_forge::{self as top, history as h};

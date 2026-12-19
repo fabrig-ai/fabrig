@@ -1,4 +1,4 @@
-//! The domain-face machine's disk layout (temper/docs/design/testing/fakes.md, 3).
+//! The domain-face machine's disk layout.
 
 use skein_lib::Token;
 

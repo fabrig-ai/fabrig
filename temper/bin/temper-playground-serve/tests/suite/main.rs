@@ -1,4 +1,4 @@
-//! The static host's table and refusals (temper/docs/design/testing/tools.md, 6).
+//! The static host's table and refusals.
 use std::process::{Command, Stdio};
 
 fn empty(text: &str) -> bool {

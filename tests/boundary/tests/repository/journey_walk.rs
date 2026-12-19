@@ -1,4 +1,4 @@
-//! The walk binary starts no browser (temper/docs/design/client/journey-walks.md, 7).
+//! The walk binary starts no browser.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 

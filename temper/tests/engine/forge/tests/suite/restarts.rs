@@ -1,4 +1,4 @@
-//! Each restart fault alone, at a named boundary (testing/restarts.md, 5 and 10).
+//! Each restart fault alone, at a named boundary.
 use jig_domain_contract as contract;
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api::{Error, Op, Read};

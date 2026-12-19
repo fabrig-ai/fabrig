@@ -1,4 +1,4 @@
-//! Unit signals and previous-release starts (temper/docs/design/testing/restarts.md, 3 and 8).
+//! Unit signals and previous-release starts.
 use crate::{fixtures, golden, referee, world};
 use skein_io::kernel::{Complete, Done, Exit, ServiceSignal, Signalled};
 use skein_lib::{Rng, Time};

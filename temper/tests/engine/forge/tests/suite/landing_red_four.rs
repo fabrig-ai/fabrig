@@ -1,5 +1,4 @@
-//! Four units, a red third, and its later repaired landing (domain/landing.md, 16;
-//! domain/landing-search.md, 3–7, 10).
+//! Four units, a red third, and its later repaired landing.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use temper_engine_domain_forge as top;

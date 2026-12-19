@@ -1,4 +1,4 @@
-//! A holder's copy and offer on the fake forge (temper/docs/design/domain/copies/README.md, 2).
+//! A holder's copy and offer on the fake forge.
 use jig_domain_tasks as tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as top;

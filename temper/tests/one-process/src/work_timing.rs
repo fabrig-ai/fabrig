@@ -1,4 +1,4 @@
-//! By-hand native work timing (temper/docs/design/playground.md, 9).
+//! By-hand native work timing.
 use crate::{
     ctl::{self, Caller, Command},
     world::HarnessProcess,

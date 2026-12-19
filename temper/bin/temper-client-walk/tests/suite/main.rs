@@ -1,4 +1,4 @@
-//! The binary's table (temper/docs/design/testing/tools.md, 6).
+//! The binary's table.
 use skein_scratch::{Scratch, paths};
 use std::{
     fs,

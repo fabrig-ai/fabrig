@@ -1,4 +1,4 @@
-//! Random records and real triage keep the root's derived reads honest (red-findings.md, 11).
+//! Random records and real triage keep the root's derived reads honest.
 use crate::findings as f;
 use jig_domain_people as people;
 use skein_lib::{ReplyTo, Rng, Token, Wall};

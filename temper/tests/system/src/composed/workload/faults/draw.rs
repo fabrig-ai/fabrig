@@ -1,4 +1,4 @@
-//! The composed fault and party draw, without a world (temper/docs/design/testing/workloads.md, 5).
+//! The composed fault and party draw, without a world.
 use super::{CAMPAIGN_KINDS, GATE_KINDS, Plan, bounds, cells, forge_faults, parks, people, restarts, stale, worker};
 use skein_lib::Duration;
 use skein_world::{
@@ -16,7 +16,7 @@ type Eligible = fn(&Goal) -> bool;
 
 // The injected catalogue kinds and their eligible targets. Bounds draw
 // their coins separately because they have no target; WRONG_TREE takes no
-// coin (temper/docs/design/testing/composed-catalogue.md, 1).
+// coin.
 const INJECTED_CATALOGUE: &[(Kind, Eligible)] = &[
     // busy
     (forge_faults::UNAVAILABLE, |_| true),

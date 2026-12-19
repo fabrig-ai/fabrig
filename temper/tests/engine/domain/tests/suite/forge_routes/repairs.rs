@@ -1,5 +1,4 @@
-//! A goal's repair names a red landing and keeps it across restart
-//! (temper/docs/design/domain/agent/tools-change.md, 1; after-landing.md, 7).
+//! A goal's repair names a red landing and keeps it across restart.
 use super::tiers::{baseline, cleared, produce, result};
 use super::*;
 use temper_engine_domain_forge_change::State;

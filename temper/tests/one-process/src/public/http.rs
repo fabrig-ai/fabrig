@@ -1,4 +1,4 @@
-//! Bounded heads parsed by skein-http (temper/docs/design/protocol/sign-in.md, 2.4).
+//! Bounded heads parsed by skein-http.
 use skein_http::{client, server};
 use skein_lib::{Env, Queue, Time, Wall, stream::Up};
 

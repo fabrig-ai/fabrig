@@ -588,8 +588,7 @@ fn merge_supplied(
     Some(git::merge_trees(disk, at, theirs, &forge.tree(base), &forge.tree(head), &forge.tree(their_tree)))
 }
 
-/// `perform`, with the git layer's rules on the checkout's `conflicts`
-/// (temper/docs/design/protocol/git-operations.md, 1.6 and 1.7).
+/// `perform`, with the git layer's rules on the checkout's `conflicts`.
 pub fn perform_within(
     forge: &mut impl temper_fake_git::counts::Remote,
     disk: &mut Checkout,

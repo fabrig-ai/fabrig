@@ -209,7 +209,7 @@ pub fn step_4_6(_base: usize) -> Vec<calls::Step> {
     ]
 }
 
-// Act 2, step 5.1 (testing/reference-case.md)
+// Act 2, step 5.1
 #[must_use]
 pub fn step_5_1() -> Vec<calls::Step> {
     use super::{NEW_RULES, RULES, RULES_FILE, RULES_HOLD_REVISION, RULES_PERSON, SCOPE};
@@ -233,7 +233,7 @@ pub fn step_5_1() -> Vec<calls::Step> {
     ]
 }
 
-// Act 2, step 5.3 (testing/reference-case.md)
+// Act 2, step 5.3
 const SHAPE_ENDED: usize = 6;
 pub const READS_5_3: &[(Read, usize)] =
     &[(Read::MoverEnded, 9), (Read::ShapeReported, 10), (Read::ShapeParked, 11), (Read::ShapeEnded, SHAPE_ENDED)];
@@ -276,7 +276,7 @@ pub fn step_5_3() -> Vec<calls::Step> {
     ]
 }
 
-// Act 2, step 5.2 (testing/reference-case.md)
+// Act 2, step 5.2
 pub const READS_5_2: &[(Read, usize)] =
     &[(Read::BHeld, 10), (Read::H1Held, 11), (Read::H1ReviewerHeld, 12), (Read::H1Ended, 15)];
 
@@ -308,7 +308,7 @@ pub fn step_5_2() -> Vec<calls::Step> {
     ]
 }
 
-// Act 2, step 5.4 (testing/reference-case.md)
+// Act 2, step 5.4
 pub const READS_5_4: &[(Read, usize)] = &[
     (Read::X3Produced, 8),
     (Read::DirectionBHeld, 13),
@@ -367,7 +367,7 @@ pub fn step_5_4() -> Vec<calls::Step> {
     ]
 }
 
-// Act 3, step 6.4 (testing/reference-case.md)
+// Act 3, step 6.4
 pub const READS_6_4: &[(Read, usize)] = &[
     (Read::RedRootsPending, 3),
     (Read::RedChangeEnded, 5),

@@ -1,4 +1,4 @@
-//! A range's kept forge job identities (temper/docs/design/domain/after-landing-runs.md, 3).
+//! A range's kept forge job identities.
 use super::*;
 use forge_top::{LoggedVerdict, ReceiptJob, ReceiptRun, TierAttempt, TierAttemptPart, TierExecution, TierJobOutcome};
 

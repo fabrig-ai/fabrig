@@ -1,4 +1,4 @@
-//! The read and watch of a person's live copies (temper/docs/design/domain/copies/following.md, 7).
+//! The read and watch of a person's live copies.
 use super::{attention::sign_in_other, delegate::hearing, *};
 use jig_domain_core::reads::Answer;
 use jig_protocol_engine_clients::ToApplication;

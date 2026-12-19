@@ -1,5 +1,4 @@
-//! A chat's saved `.temper/` through a view or `read_ways` (temper/docs/design/domain/copies/ways.md, 2–5;
-//! temper/docs/design/domain/agent/tools-ways.md, 3–5).
+//! A chat's saved `.temper/` through a view or `read_ways`.
 use super::*;
 use jig_domain_core::reads::{Answer, Read as TaskRead, Why};
 use jig_protocol_engine_clients::ToApplication;

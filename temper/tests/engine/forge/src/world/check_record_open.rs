@@ -1,4 +1,4 @@
-//! Evidence exposed to the scripted repair agent (domain/forge/change/repairs.md).
+//! Evidence exposed to the scripted repair agent.
 use super::{World, raw, top};
 use temper_engine_domain_forge_change as change;
 

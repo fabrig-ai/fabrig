@@ -1,4 +1,4 @@
-//! Card shapes and retained call replies (temper/docs/design/domain/copies/following.md, 8).
+//! Card shapes and retained call replies.
 use crate::fixture;
 use skein_codec::{
     Record,

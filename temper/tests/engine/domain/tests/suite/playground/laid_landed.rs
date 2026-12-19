@@ -1,5 +1,4 @@
 //! Completed history and the copy handoff, laid in one commit and opened by restart.
-//! temper/docs/design/protocol/setup/playground-laying.md, 3.3 and 6.
 use super::{Driver, ForgeStand, laid};
 use jig_domain_core::{self as core, documents, reads, tasks as t};
 use skein_fake_forge_domain::{self as fake, lay};

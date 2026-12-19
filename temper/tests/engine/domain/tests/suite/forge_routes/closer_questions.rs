@@ -1,4 +1,4 @@
-//! The goal answers its closer's live change (temper/docs/design/domain/forge/branches-closer.md, 1).
+//! The goal answers its closer's live change.
 use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_closer::relay::{FALLBACK, Held, Stands};

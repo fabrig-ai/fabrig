@@ -1,4 +1,4 @@
-//! A tier verdict proves a finding's current claim (temper/docs/design/domain/finding-proofs.md, 8).
+//! A tier verdict proves a finding's current claim.
 use super::*;
 use crate::forge_routes::{change_claims, finding_claim_landings as claims, red_findings};
 use forge_top::{Finding, FindingKind, FindingState, ProofEvidence, ProvedRun};

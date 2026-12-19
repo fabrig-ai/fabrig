@@ -1,5 +1,4 @@
-//! A goal's design delivery (temper/docs/design/domain/agent/README.md, 5 and 7;
-//! domain/forge/branches.md, 3) uses the repository's checks (domain/worker/checkouts.md).
+//! A goal's design delivery uses the repository's checks.
 use super::{World, call};
 use skein_fake_forge_domain::Observation;
 use skein_fake_llm_domain::api::{Part, Script};

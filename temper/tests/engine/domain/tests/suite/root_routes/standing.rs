@@ -1,4 +1,4 @@
-//! A standing role keeps a person after theirs leaves (domain/agent/standing.md, 3).
+//! A standing role keeps a person after theirs leaves.
 use super::*;
 use jig_domain_core::{self as core, documents, reads};
 

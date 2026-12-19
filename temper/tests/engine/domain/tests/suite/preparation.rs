@@ -246,7 +246,7 @@ fn parked_windows_checked(
     (driver, parked, initial_commit)
 }
 
-/// temper/docs/design/domain/root.md, 7: a large window turn starts fresh,
+/// A large window turn starts fresh,
 /// with its place kept in the tail, without spending a preparation try.
 #[test]
 fn a_window_with_a_large_turn_starts_fresh_from_the_tail_that_fits() {
@@ -375,7 +375,7 @@ fn large_window_row(limits: &engine::Limits, name: &str, bytes: u32, around: boo
     }
 }
 
-/// temper/docs/design/domain/root.md, 7, and temper/docs/design/domain/root-restart.md, 1.1: due windows wait for load room.
+/// Due windows wait for load room.
 #[test]
 fn tasks_due_together_past_the_load_slots_each_load_their_window() {
     due_windows(None);
@@ -541,7 +541,7 @@ fn no_brief_failure(driver: &mut Driver) {
     }
 }
 
-/// temper/docs/design/domain/root.md, 7: preparations wait for engine load slots.
+/// Preparations wait for engine load slots.
 #[test]
 fn tasks_due_together_past_the_load_slots_each_read_their_ended_dependency() {
     let (mut driver, parked) = parked_windows_with_results(&[3, 3, 3], true);
@@ -879,7 +879,7 @@ fn waiting_ended_tasks_are_dropped_at_stop() {
     );
 }
 
-/// temper/docs/design/domain/root.md, 7: later pages keep the first page's slot.
+/// Later pages keep the first page's slot.
 #[test]
 fn a_window_of_any_length_loads_while_another_load_holds_a_slot() {
     for window_len in [2, 3, 7] {
@@ -1026,7 +1026,7 @@ fn chat_after_start_reports() -> (Driver, engine::Assignment) {
 }
 
 // A permanent preparation failure names its repository beside the answer;
-// the root reports it as a fact of the attempt (domain/root-translation.md, 2.4).
+// the root reports it as a fact of the attempt.
 #[test]
 fn a_permanent_preparation_failure_is_reported_as_a_fact_of_its_attempt() {
     let (mut driver, run) = chat_after_start_reports();

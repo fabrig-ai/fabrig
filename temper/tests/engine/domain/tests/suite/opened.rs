@@ -1,5 +1,4 @@
-//! A person's opening is their own Create batch, not the deployment's
-//! (temper/docs/design/domain/forge/change/opened.md, 2 and 3).
+//! A person's opening is their own Create batch, not the deployment's.
 use jig_domain_authority as authority;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;

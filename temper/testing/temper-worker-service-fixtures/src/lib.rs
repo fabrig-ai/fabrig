@@ -1,4 +1,4 @@
-//! Public worker fixtures for composition tests (temper/docs/design/protocol/services.md, 8).
+//! Public worker fixtures for composition tests.
 use jig_domain_link::{Bounds, EndpointBound};
 use temper_worker_service::settings;
 
@@ -211,7 +211,7 @@ pub fn pinned_agent(agent: &jig_protocol_config::Agent) -> jig_protocol_config::
 pub const WORKER_SECRET: &[u8] = b"worker-secret-value";
 pub const NOW: skein_lib::Time = skein_lib::Time::ZERO;
 
-/// The worker's wire texts, prepared once a process (temper/docs/design/protocol/floor.md, 3): each worker a test
+/// The worker's wire texts, prepared once a process: each worker a test
 /// builds takes them, where it would parse and fingerprint the same five texts again.
 #[must_use]
 pub fn schemas() -> &'static [skein_codec::schema::Schema] {

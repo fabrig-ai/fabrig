@@ -1,4 +1,4 @@
-//! The gallery's default change, through review and CI to main (temper/docs/design/protocol/way-gallery.md, 5).
+//! The gallery's default change, through review and CI to main.
 use super::{approve_stock_named_review, assert_taken, gallery_world};
 use crate::forge_routes::{
     Token, decided, engine, forge_top, goal_closes, light_rules::change_row, raw, reviews::producer_for, ways,

@@ -86,7 +86,7 @@ pub struct Outcome {
     hook_receipt: Option<HookReceipt>,
     adopt_answer: Option<CtlAnswer>,
 }
-/// The signal's run and its next start (temper/docs/design/protocol/service-process.md, 1).
+/// The signal's run and its next start.
 #[derive(Debug)]
 pub struct Stopped {
     pub task: u64,
@@ -189,7 +189,7 @@ pub(crate) fn playground_records() {
         }
     });
 }
-/// The one-process world's harness (temper/docs/design/playground.md, 3).
+/// The one-process world's harness.
 pub(crate) struct OneProcess;
 pub(crate) type Proc = programs::Process<OneProcess>;
 pub(crate) type ServiceHost = temper_playground::service::ServiceHost<OneProcess>;
@@ -804,8 +804,7 @@ impl Person {
     }
 }
 // Select the story's project and provision its real account before its own acts.
-/// The switcher's button for a project `me` leaves unnamed, "Project N"
-/// (client/view-navigation.md, 1).
+/// The switcher's button for a project `me` leaves unnamed, "Project N".
 fn an_unnamed_project(name: Option<&[u8]>) -> bool {
     let Some(number) = name.and_then(|name| name.strip_prefix(b"project-".as_slice())) else { return false };
     !number.is_empty() && number.iter().all(u8::is_ascii_digit)

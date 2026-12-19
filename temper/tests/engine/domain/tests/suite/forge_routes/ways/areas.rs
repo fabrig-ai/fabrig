@@ -1,4 +1,4 @@
-//! The findings watch and owner news follow the saved home (domain/areas.md, 5).
+//! The findings watch and owner news follow the saved home.
 use super::*;
 use forge_top::{Findings, FindingsFilter, Holder, settings};
 use jig_domain_core::documents::{Watched, Window};

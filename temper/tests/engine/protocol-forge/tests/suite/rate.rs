@@ -4,7 +4,7 @@
 //! 1800-second stall stays outside the window. CI takes 7200 virtual seconds.
 //! Set `TEMPER_TEST_RATE` to a nonempty value to print the installation's HTTP routes and costs.
 //! An empty value is unset.
-//! The recorded window includes 30-second execution gathers (change/stalls.md, 2.1),
+//! The recorded window includes 30-second execution gathers,
 //! alongside 5-second listings, 20-second checks and 40-second slow reads.
 //! Its per-kind counts retain the phase and shared base reads for each cohort.
 //!
@@ -14,8 +14,7 @@
 //! 600 s in the second shape. The upper envelope allows two fast/slow passes
 //! per endpoint at the boundary: 12*(7*N+1) requests/hour. Cohort checks pin
 //! required observations independently of a traffic floor. Fake replies take no time.
-//! Busy changes have a one-update budget, reserved for their turn
-//! (temper/docs/design/domain/forge/change/README.md, 2),
+//! Busy changes have a one-update budget, reserved for their turn,
 //! so these read-only traffic measurements do not issue pre-CI updates.
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -461,9 +460,7 @@ fn busy(moving: bool) {
         let band = 12 * (7 * u64::try_from(count).expect("count") + 1);
         // The domain's own base-lag hint (StepStage::Base) keeps this unhooked
         // repository hearing, so checking pulls rest poll doubling to poll_max,
-        // unstretched (temper/docs/design/domain/forge/keeping-up.md, 2,
-        // "Where a change waits"; skein/docs/design/forge/client.md, 4.1).
-        // See "Design departs" in temper/docs/design/domain/forge/keeping-up.status.md.
+        // unstretched (skein/docs/design/forge/client.md, 4.1).
         assert!(total * 6 <= nominal[count - 1] + band, "N={count}: {table:?}");
         let exact = sharing(&world, read_start, 1);
         let second = sharing(&world, read_start, 1_000_000_000);

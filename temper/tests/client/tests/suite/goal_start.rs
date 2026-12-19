@@ -1,4 +1,4 @@
-//! Starting and reading goals without the start sheet (temper/docs/design/client/pages/goal.md, 2–3).
+//! Starting and reading goals without the start sheet.
 use jig_client_kit::harness::{Until, World};
 use skein_fake_person::{Find, Step};
 use skein_ui::Role;

@@ -1,5 +1,4 @@
-//! Run reads join the core's settings documents with the forge's values
-//! (temper/docs/design/domain/agent/agents.md, 1).
+//! Run reads join the core's settings documents with the forge's values.
 use jig_domain_core as core;
 use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};

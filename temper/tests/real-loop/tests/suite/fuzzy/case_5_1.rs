@@ -1,4 +1,4 @@
-//! Retained first-edition story (testing/reference-case.md): a pushed guide reaches fresh checkouts.
+//! Retained first-edition story: a pushed guide reaches fresh checkouts.
 use temper_real_loop_world::{
     Exit,
     case::{
@@ -14,7 +14,7 @@ fn released_runs_read_the_pushed_guide_without_the_dropped_rule() {
     // check: its charter starts every run fresh. The four hours are a person's
     // release, never a timer; the new shape's rules are words checked, never
     // judged. Kit is context, mounted read-only, and the person's edit is a push
-    // to main, not a change through temper (testing/reference-case.md's 5.1 row).
+    // to main, not a change through temper.
     let ran = run_cluster_forge(
         &["ws", "s1"],
         &[],

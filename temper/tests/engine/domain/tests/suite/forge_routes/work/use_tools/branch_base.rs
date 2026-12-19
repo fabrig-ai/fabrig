@@ -1,4 +1,4 @@
-//! A way's branch base is its immediate parent's held branch (temper/docs/design/domain/forge/branches.md, 1).
+//! A way's branch base is its immediate parent's held branch.
 use super::super::super::{catch_up, close_change, goal_branch, goal_closer, goal_closes, goal_landing};
 use super::*;
 use temper_engine_service_vocabulary::limits::close_bound;

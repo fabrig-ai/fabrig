@@ -1,4 +1,4 @@
-//! The box's binary (temper/docs/design/cli/README.md, 2).
+//! The box's binary.
 fn main() -> std::process::ExitCode {
     skein_shell::helper::dispatch();
     skein_fail_stop::install();

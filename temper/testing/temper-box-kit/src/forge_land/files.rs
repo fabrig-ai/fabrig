@@ -1,4 +1,4 @@
-//! File admission and reservation (temper/docs/design/testing/box/README.md, 3.16).
+//! File admission and reservation.
 use super::{LiveModel, require};
 use std::{
     ffi::OsString,

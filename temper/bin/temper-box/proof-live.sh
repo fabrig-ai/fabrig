@@ -1,5 +1,5 @@
 #!/bin/sh
-# A person's sitting (testing/live-tier.md): fresh ChatGPT sign-in and real stories.
+# A person's sitting: fresh ChatGPT sign-in and real stories.
 set -eu
 umask 077
 cd "$(dirname "$0")/../.."
@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 if [ "${1-}" = rung-b0-offline ]; then
     [ "$#" -eq 1 ] || { printf '%s\n' 'usage: bin/temper-box/proof-live.sh rung-b0-offline' >&2; exit 2; }
     export NEXTEST_DOUBLE_SPAWN=0
-    # No live account is admitted by the offline proofs (testing/process-tier.md).
+    # No live account is admitted by the offline proofs.
     exec ${TEMPER_TEST_WRAPPER:+"$TEMPER_TEST_WRAPPER"} cargo nextest run -p temper-box --test proof_live --profile process-temper --no-fail-fast
 fi
 case ${1-} in
@@ -54,7 +54,7 @@ if metadata.st_size == 0:
 PYTHON
 fi
 # Inspect only metadata, and at Claude admission list entry names once, without
-# opening any entry (temper/docs/design/testing/live-tier.md, 5).
+# opening any entry.
 held_metadata() {
     python3 -I - "$1" "$2" <<'PYTHON'
 import os
@@ -176,7 +176,7 @@ if [ "${1-}" = forge-land ] || [ "${1-}" = forge-land-claude ] || [ "${1-}" = fo
     store=$(resolved "$store")
     if [ "$rung" = true ]; then export TEMPER_TEST_LIVE_STORE="$store"; fi
     if [ -n "${TEMPER_TEST_LIVE_ACCOUNT-}" ]; then
-        # A held record moved in by ctl account import (client/ctl/areas.md), which removes it.
+        # A held record moved in by ctl account import, which removes it.
         [ "$rerun" = false ] || { printf '%s\n' 'a held account moves into a fresh store only' >&2; exit 2; }
         # Its path goes to ctl account import alone, never into this script's words.
         held_metadata account-in "$TEMPER_TEST_LIVE_ACCOUNT" || exit 2

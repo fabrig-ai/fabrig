@@ -1,4 +1,4 @@
-//! Claims take the effective setting in decision order (temper/docs/design/domain/root-translation.md, 2.1).
+//! Claims take the effective setting in decision order.
 use super::{ASK_TEMPLATE, CHANNEL, PROJECT, World, config, worker_hello};
 use jig_domain_host::LinkDown;
 use jig_domain_people as people;

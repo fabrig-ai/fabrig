@@ -1,4 +1,4 @@
-//! Blocking judgement at the round prefix (domain/landing.md, 3, 15).
+//! Blocking judgement at the round prefix.
 use skein_forge::api;
 use temper_engine_domain_forge as top;
 use temper_engine_domain_forge_change as change;

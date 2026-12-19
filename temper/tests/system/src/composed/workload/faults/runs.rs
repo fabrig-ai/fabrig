@@ -1,4 +1,4 @@
-//! Account strikes and the shared run-table referee (checks.md, 6.3).
+//! Account strikes and the shared run-table referee.
 use super::{Faults, World};
 use crate::composed::{Key, accounts, engine, people, run, tasks};
 use skein_fake_llm_domain::api::{Error, Strike};

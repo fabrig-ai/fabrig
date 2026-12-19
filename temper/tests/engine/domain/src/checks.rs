@@ -1,5 +1,4 @@
-//! The root world's quiet-point invariants and bounded-wait referee
-//! (temper/docs/design/testing/engine-checks.md, 3).
+//! The root world's quiet-point invariants and bounded-wait referee.
 
 use jig_domain_core::test_access;
 use skein_lib::{Time, Wall};

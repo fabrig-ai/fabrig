@@ -1,5 +1,4 @@
-//! Two reviewed goals released by one person form one green turn
-//! (temper/docs/design/domain/landing.md, 16).
+//! Two reviewed goals released by one person form one green turn.
 use super::super::{goal_landing, reviews, tiers};
 use super::*;
 use jig_domain_core::test_access;

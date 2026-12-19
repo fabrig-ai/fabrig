@@ -1,4 +1,4 @@
-//! Logical moments are read only from committed rows (`temper/docs/design/testing/workloads.md`, 4.1).
+//! Logical moments are read only from committed rows.
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use temper_engine_domain::Record;

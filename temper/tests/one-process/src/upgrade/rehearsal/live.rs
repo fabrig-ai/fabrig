@@ -1,5 +1,4 @@
-//! The stopped engine's opening, catch-up and worker verdict on the settled image
-//! (temper/docs/design/protocol/wires.md, 10.2).
+//! The stopped engine's opening, catch-up and worker verdict on the settled image.
 use crate::{
     fixtures, golden,
     testing::{Disk, USER},

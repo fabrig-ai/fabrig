@@ -1,4 +1,4 @@
-//! Quiet-point evidence for finding delivery and receipts (temper/docs/design/domain/finding-holdings.md, 11).
+//! Quiet-point evidence for finding delivery and receipts.
 use super::*;
 use forge::HoldingState;
 use jig_domain_core::{CoreRecord, Record as Core};

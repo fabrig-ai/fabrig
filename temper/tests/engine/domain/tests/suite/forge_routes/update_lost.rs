@@ -1,5 +1,4 @@
-//! Lost updates hold only at their bound, with the last write's account
-//! (temper/docs/design/domain/forge/updates.md, 1).
+//! Lost updates hold only at their bound, with the last write's account.
 use super::early_start::{make, observe_push, push, stop};
 use super::light_rules::change_row;
 use super::reviews::next_assignment;

@@ -1,4 +1,4 @@
-//! Seeded turns and landing requests for a chat's milestone (temper/docs/design/domain/milestones.md, 11).
+//! Seeded turns and landing requests for a chat's milestone.
 use crate::forge_routes::{
     goal_landing, live_task,
     work::copies::{

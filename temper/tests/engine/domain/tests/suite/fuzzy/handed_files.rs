@@ -1,4 +1,4 @@
-//! Seeded hands, reads, refusals and endings (temper/docs/design/domain/copies/files.md, 9).
+//! Seeded hands, reads, refusals and endings.
 use crate::forge_routes::work::copies::handed::seeded_hands;
 
 #[test]

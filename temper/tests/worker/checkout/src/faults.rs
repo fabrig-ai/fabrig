@@ -1,4 +1,4 @@
-//! Per-run fault draws and ledger (temper/docs/design/testing/worker.md, 3.1, 3.2 and 4).
+//! Per-run fault draws and ledger.
 
 use skein_lib::{Rng, Time, Token};
 use skein_world::faults::{FaultLedger, Injection, Struck};

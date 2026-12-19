@@ -1,4 +1,4 @@
-//! Completed changes stop reading their work (domain/forge/keeping-up.md, 3).
+//! Completed changes stop reading their work.
 use super::*;
 use skein_forge::api::{Change as HintChange, Commit, Hint, Op, Read};
 use temper_engine_domain_forge_change as change;
@@ -29,8 +29,7 @@ fn watched() -> forge_world::World {
 }
 
 // A move of the home's landing branch still compares its revisions. This
-// assertion admits exactly that read and no comparison of the change's work
-// (temper/docs/design/domain/forge/temper-dir.md, 2).
+// assertion admits exactly that read and no comparison of the change's work.
 fn home_comparison(calls: &[Op], before: Commit, after: Commit) {
     let compares: Vec<_> = calls.iter().filter(|op| matches!(op, Op::Read(Read::Compare { .. }))).collect();
     assert_eq!(compares, [&Op::Read(Read::Compare { before, after })], "only the home comparison: {calls:?}");

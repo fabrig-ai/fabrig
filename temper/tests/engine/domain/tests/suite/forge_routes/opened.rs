@@ -1,4 +1,4 @@
-//! Opened changes delegate their gates and trouble as any change (forge/change/opened.md, 5).
+//! Opened changes delegate their gates and trouble as any change.
 use super::light_rules::change_row;
 use super::*;
 use jig_domain_core::test_access;

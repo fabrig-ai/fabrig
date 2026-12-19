@@ -10,7 +10,7 @@ use jig_tasks_kit::{PERSON, PERSON_PARTY, PROJECT, TASK};
 use skein_lib::{Reader, Wall, Writer};
 
 // A goal whose words and parameter each exceed the shells' short text bound,
-// but fit together under stock's tasks.spec_bytes (client-bounds.notes.md, 1).
+// but fit together under stock's tasks.spec_bytes.
 const SPEC_BYTES: usize = 4_000;
 // Stock's people.words, the admission bound for a person's rejection reason.
 const REASON_BYTES: usize = 8_192;

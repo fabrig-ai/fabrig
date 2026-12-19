@@ -1,4 +1,4 @@
-//! Restart faults over the connector's existing steps (testing/restarts.md, 9).
+//! Restart faults over the connector's existing steps.
 use jig_domain_contract as contract;
 use std::convert::Infallible;
 

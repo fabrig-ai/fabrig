@@ -1,4 +1,4 @@
-//! Reading histories made before the page opens (temper/docs/design/client/web/testing.md, 3).
+//! Reading histories made before the page opens.
 use crate::{PROJECT_NAME, Tier, WITHIN, temper};
 use skein_fake_person::Step as PersonStep;
 use skein_fake_person_browser::{Command, Opens, Script, Sent, Setup, Stdin, Step, harness::Output};
@@ -7,7 +7,7 @@ use std::path::Path;
 
 impl Tier {
     /// Make the ordinary stories' project as its owner before opening the browser's fresh link.
-    /// The deployment seeds none (temper/docs/design/protocol/configuration/moved.md, 2).
+    /// The deployment seeds none.
     #[must_use]
     pub fn project_face(&self) -> Script {
         self.ctl_face(self.project_calls().into())

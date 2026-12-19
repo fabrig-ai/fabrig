@@ -1,4 +1,4 @@
-//! Ordinary continuations after Whiteboard opens (temper/docs/design/protocol/setup/playground-laying.md, 4 and 6).
+//! Ordinary continuations after Whiteboard opens.
 use super::{Driver, core, engine, history, laid, whiteboard::load_whiteboard};
 use core::tasks as t;
 use jig_domain_contract::ops::{Batch, MessageKind, Op, party};

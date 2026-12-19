@@ -1,4 +1,4 @@
-//! The operator's pre-deploy settings change (temper/docs/design/protocol/floor.md, 5).
+//! The operator's pre-deploy settings change.
 mod layouts;
 #[cfg(test)]
 mod tests;

@@ -1,5 +1,5 @@
 //! Rebasing equal filtered candidates on different generated bases must not
-//! invalidate a non-base gate (domain/landing-proof.md, 1.1).
+//! invalidate a non-base gate.
 use skein_lib::Rng;
 use skein_world::sweep::cases;
 use std::convert::Infallible;

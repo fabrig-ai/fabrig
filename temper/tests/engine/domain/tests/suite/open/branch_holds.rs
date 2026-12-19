@@ -1,5 +1,4 @@
-//! A prepare refused at the holds bound must be admitted when those holds free
-//! (`temper/docs/design/testing/engine-checks.md`, 5.2).
+//! A prepare refused at the holds bound must be admitted when those holds free.
 use skein_world::{streams::Streams, sweep::Sweep};
 use temper_engine_domain_world::{forge_routes, workload};
 

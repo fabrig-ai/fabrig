@@ -1,4 +1,4 @@
-//! Amendments reach live repairs (temper/docs/design/domain/forge/change/questions.md, 1).
+//! Amendments reach live repairs.
 use super::questions::{call, replies};
 use super::*;
 use jig_domain_core::test_access;

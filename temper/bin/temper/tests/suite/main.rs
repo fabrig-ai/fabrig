@@ -1,4 +1,4 @@
-//! The client's binary wiring (temper/docs/design/cli/README.md, 7.4 and 10).
+//! The client's binary wiring.
 #![forbid(unsafe_code)]
 
 mod help;

@@ -1,10 +1,7 @@
-//! Rules cover a change's own diff at its judged head, and a sign-off waits outside the queue
-//! (temper/docs/design/domain/forge/change/gates.md, 2; queues.md; change/questions.md, 2).
-//! A turn takes its matching branch rule from the home (temper/docs/design/domain/landing-settings.md, 1.5).
-//! The stock's rule 1 has no gate and no approvals
-//! (temper/docs/design/protocol/configuration/stock-settings.md, 1), so the gates these
-//! stories wait on are declared in their home's landing file
-//! (temper/docs/design/protocol/landing-file.md, 2).
+//! Rules cover a change's own diff at its judged head, and a sign-off waits outside the queue.
+//! A turn takes its matching branch rule from the home.
+//! The stock's rule 1 has no gate and no approvals, so the gates these
+//! stories wait on are declared in their home's landing file.
 use super::approval_identity::{approvals_of, forge_with_only_temper, post_approval, post_approval_read, settle};
 use super::landing::task_row;
 use super::landing_file::EVERY_LANDING_REVIEW;

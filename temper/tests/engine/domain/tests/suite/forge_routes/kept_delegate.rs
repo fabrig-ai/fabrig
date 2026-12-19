@@ -1,5 +1,4 @@
-//! A settled landing meets an added dependency before its kept delegate runs
-//! (temper/docs/design/testing/checks.md, 1).
+//! A settled landing meets an added dependency before its kept delegate runs.
 use super::*;
 use temper_engine_domain_world::fixtures::task_amendment;
 

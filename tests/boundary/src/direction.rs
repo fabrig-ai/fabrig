@@ -1,4 +1,4 @@
-//! Dependency direction and restricted packages (AGENTS.md, 1; temper/docs/design/release.md, 3).
+//! Dependency direction and restricted packages (AGENTS.md, 1).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

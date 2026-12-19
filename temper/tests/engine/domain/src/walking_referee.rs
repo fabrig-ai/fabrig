@@ -1,6 +1,5 @@
 //! Walking-story obligations derived from the scripted person and worker,
-//! checked against durable fake-store rows, never the root's private state
-//! (domain/root.md, section 11).
+//! checked against durable fake-store rows, never the root's private state.
 
 use crate::walking::Story;
 use jig_domain_brief as brief;
@@ -25,7 +24,7 @@ pub const TURNS: &[(u32, u64, &[u8])] = &[(1, 3, b"first"), (2, 8, b"second")];
 /// Terminal price includes expense after the last transcript turn.
 pub const FINAL_SPEND: u64 = 12;
 
-/// An outside observer of the complete walking story (domain/root.md, 11).
+/// An outside observer of the complete walking story.
 /// Prices, words and logical deliveries come from the script, not root facts.
 #[derive(Clone, Hash, Debug, Default)]
 pub struct WalkingReferee {

@@ -1,4 +1,4 @@
-//! Repair holdings (temper/docs/design/domain/copies/holdings.md, 4–6).
+//! Repair holdings.
 use super::super::super::copy_holding_checks::Held;
 use super::*;
 use forge_top::{FindingHolding, HoldingState};

@@ -27,8 +27,7 @@ fn identity(key: Key) -> Option<CardKey> {
     };
     Some(observe::key(object))
 }
-// Copy offers use their own AcceptOffer act and answer line, not a jig proposal card
-// (temper/docs/design/client/pages/chat/README.md, 1).
+// Copy offers use their own AcceptOffer act and answer line, not a jig proposal card.
 fn copy_offers(node: &skein_ui::Node) -> bool {
     node.role == Role::Region && node.name.as_deref() == Some(b"Offers")
 }
@@ -51,7 +50,7 @@ pub fn enclosing(tree: &Tree, node: NodeId) -> Option<CardKey> {
 }
 pub fn seen(tree: &Tree) -> Vec<Seen> {
     let mut seen = Vec::new();
-    // Dependency lines contain links keyed by task, not decision cards (client/pages/goal.md, 2).
+    // Dependency lines contain links keyed by task, not decision cards.
     let mut outside_cards = 0;
     for (index, node) in tree.nodes().iter().enumerate() {
         if node.styles.as_slice().contains(&temper_client_view::look::DEPENDENCIES)
@@ -61,7 +60,7 @@ pub fn seen(tree: &Tree) -> Vec<Seen> {
             outside_cards =
                 index.checked_add(usize::try_from(node.size).expect("non-card subtree fits")).expect("tree fits");
         }
-        // A taskbar or chat bar remains the release surface on an own pause (client/pages/README.md and client/pages/task.md, 4).
+        // A taskbar or chat bar remains the release surface on an own pause.
         if node.styles.as_slice().contains(&temper_client_view::look::TASKBAR)
             || node.styles.as_slice().contains(&temper_client_view::look::SESSION_TOP)
         {
@@ -83,7 +82,7 @@ pub fn seen(tree: &Tree) -> Vec<Seen> {
             }
         }
         // The editor is the task's visible decision, named by its number, as
-        // "Hold revision N" names a card's revision (client/pages/task.md, 4).
+        // "Hold revision N" names a card's revision.
         let amending = node.role == Role::Region
             && (node.styles.as_slice().contains(&temper_client_view::look::TASK_AMEND)
                 || node.styles.as_slice().contains(&temper_client_view::look::GOAL_FIELD));
@@ -128,11 +127,11 @@ pub fn seen(tree: &Tree) -> Vec<Seen> {
     seen
 }
 
-/// Temper's sheets and immediate Pause/Resume replace jig's deciding text (client/root.md, 1.6).
+/// Temper's sheets and immediate Pause/Resume replace jig's deciding text.
 /// The view's confirmation tests hold their titles, active counts, fates and retry rules.
 pub fn decision(ask: &jig_client::contract::Ask) -> Option<&jig_client::contract::Ask> {
     use jig_client::contract::{Ask, DecideOn, Decision, Operation};
-    // A short preference is deleted at once, without a deciding region (client/pages/remembered.md).
+    // A short preference is deleted at once, without a deciding region.
     if matches!(ask, Ask::DeleteNote { project: 0, scope: jig_client::contract::NoteScope::Party { .. }, .. }) {
         return None;
     }

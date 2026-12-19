@@ -1,4 +1,4 @@
-//! Selected landing probes and their durable outcomes (domain/landing-search-by-test.md, 3–6, 9).
+//! Selected landing probes and their durable outcomes.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use temper_engine_domain_forge as top;

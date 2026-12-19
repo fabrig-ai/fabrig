@@ -1,4 +1,4 @@
-//! Every narrowed member names its sender's bound (temper/docs/design/client/testing.md, 5).
+//! Every narrowed member names its sender's bound.
 use super::kit::{self, Profile};
 use jig_client_protocol_wire as jig;
 use jig_protocol_worker_wire as worker;

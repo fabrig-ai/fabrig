@@ -1,5 +1,4 @@
-//! The TUI's shipped host in the joint world (temper/docs/design/client/tui/host.md, 1 and temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md;
-//! temper/docs/design/testing/checks.md, 3).
+//! The TUI's shipped host in the joint world.
 use crate::{app::Temper, front::Joint};
 use jig_client_kit::harness::{ClientId, Until, World};
 use jig_client_protocol_wire::{self as wire, Record as _};
@@ -14,8 +13,7 @@ use temper_client_tui::{BoxLine, BoxStage, Note, Scheme};
 
 pub const ADDRESS: &[u8] = b"127.0.0.1:8367";
 
-/// The engine's link file holds the engine's local link
-/// (temper/docs/design/client/tui/directory.md, 1 and temper/docs/design/client/tui/pages/README.md).
+/// The engine's link file holds the engine's local link.
 pub enum File {
     Absent,
     Bytes(Secret),

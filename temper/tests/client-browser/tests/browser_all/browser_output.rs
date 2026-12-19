@@ -1,4 +1,4 @@
-//! Following a job's output across its end in Chromium (temper/docs/design/client/pages/task-output.md, 4, 6 and 8).
+//! Following a job's output across its end in Chromium.
 use skein_browser::boundary::Key;
 use skein_fake_person::{Find, Found, Next, Step as PersonStep, Target};
 use skein_fake_person_browser::{BrowserFace, Harness, Lent, Play, Script, Step};

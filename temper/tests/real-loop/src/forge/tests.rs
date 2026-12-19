@@ -1,4 +1,4 @@
-//! Frozen forge history retains each changed state (temper/docs/design/testing/real-loop.md).
+//! Frozen forge history retains each changed state.
 use super::*;
 use skein_lib::{Queue, ReplyTo, Token};
 

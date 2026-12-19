@@ -1,4 +1,4 @@
-//! File-held owners are judged where kind 14 is saved (domain/areas.md, 2).
+//! File-held owners are judged where kind 14 is saved.
 use super::*;
 use skein_forge::api;
 use temper_engine_domain_world::{fixtures, forge_stand::ForgeStand};

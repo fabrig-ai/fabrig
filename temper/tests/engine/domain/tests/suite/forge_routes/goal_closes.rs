@@ -1,6 +1,5 @@
 //! Stock way goals close without an agent's judgement after their work lands
-//! (temper/docs/design/protocol/configuration/stock.md;
-//! temper/docs/design/domain/forge/branches-closer.md, 1; jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 use super::close_change::{CLOSE_COUNTS, CLOSE_FAILURE, finish_with, refusal_with};
 use super::goal_branch::{self, branch_tip, stock_defaults};
 use super::goal_closer::{
@@ -593,7 +592,7 @@ fn assert_closer_hold(
     assert_hold_words(world, closer, words);
 }
 
-/// temper/docs/design/domain/forge/branches-closer.md, 1: close again, but never catch up the same request again.
+/// Close again, but never catch up the same request again.
 #[test]
 fn a_close_outdated_again_after_its_catch_up_holds_naming_both() {
     use temper_engine_domain_forge_closer::Step;
@@ -624,7 +623,7 @@ fn a_close_outdated_again_after_its_catch_up_holds_naming_both() {
     world.close();
 }
 
-/// temper/docs/design/domain/forge/branches-closer.md, 1: a failed catch-up needs a release even below the attempt bound.
+/// A failed catch-up needs a release even below the attempt bound.
 #[test]
 fn a_catch_up_that_ends_without_landing_holds_the_closer_naming_both() {
     use temper_engine_domain_forge_closer::Step;
@@ -690,7 +689,7 @@ fn a_catch_up_that_ends_without_landing_holds_the_closer_naming_both() {
     world.close();
 }
 
-/// temper/docs/design/domain/forge/change/repairs-releases.md, 1: untyped job failure is not an outdated finding.
+/// Untyped job failure is not an outdated finding.
 #[test]
 fn an_older_workers_broken_close_holds_as_today() {
     const BROKE: &[u8] =

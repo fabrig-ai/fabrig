@@ -1,5 +1,4 @@
-//! The root makes each reader's ways through the core's watch and commit barrier
-//! (temper/docs/design/domain/forge/change/branch-path.md; temper/docs/design/client/forge/records.md).
+//! The root makes each reader's ways through the core's watch and commit barrier.
 use jig_domain_core::{
     documents::{Watched, Window},
     settings as core_settings,

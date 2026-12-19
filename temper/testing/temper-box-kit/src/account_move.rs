@@ -1,4 +1,4 @@
-//! client/ctl/testing.md, 4: ctl moves an account between two shipped deployments.
+//! Ctl moves an account between two shipped deployments.
 use super::{
     Process, ctl, sign_in,
     story_socket::{Scope, Socket},

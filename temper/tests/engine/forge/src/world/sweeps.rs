@@ -1,4 +1,4 @@
-//! Finite forge faults and other users' writes (testing/fakes.md, 2).
+//! Finite forge faults and other users' writes.
 use super::{World, forge, raw, top};
 use skein_lib::{Duration, Time};
 use skein_world::faults::{Injection, Kind, Struck};

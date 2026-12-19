@@ -68,8 +68,7 @@ pub mod story_socket;
 use std::{fs, net::SocketAddr, os::unix::fs::PermissionsExt, path::Path};
 
 /// `N` distinct loopback addresses that no listener holds now, none of them
-/// in `taken`, which a story may let go of and listen on again
-/// (temper/docs/design/testing/process-tier.md). Two equal listeners fail
+/// in `taken`, which a story may let go of and listen on again. Two equal listeners fail
 /// temper-forge-setup's `check.rs:112`.
 #[must_use]
 pub fn free_addresses<const N: usize>(taken: &[SocketAddr]) -> [SocketAddr; N] {
@@ -178,7 +177,7 @@ pub fn write_file(path: &Path, file: &temper_config_shell::File, shape: temper_c
     write_private(path, &temper_config_shell::render(file, shape));
 }
 
-/// The start's document stays JSON only in memory (configuration/file.md, 4).
+/// The start's document stays JSON only in memory.
 #[must_use]
 pub fn start_document(path: &Path, shape: temper_config_shell::Shape) -> serde_json::Value {
     serde_json::from_slice(&read_start(path, shape).document).expect("start document")
@@ -275,7 +274,7 @@ fn serve_command(directory: &Path) -> Command {
         Signal::Kill,
     )
 }
-/// Serve the cluster fixture's engine directory on the deployment's engine binary (protocol/binaries.md, 2).
+/// Serve the cluster fixture's engine directory on the deployment's engine binary.
 #[must_use]
 pub fn serve_engine(directory: &Path) -> Binary {
     temper_agent_fixtures::providers::restore(&directory.join("data"));
@@ -343,7 +342,7 @@ fn is_printed_link(line: &[u8]) -> bool {
             .any(|path| line.split_once(path).is_some_and(|(_, secret)| !secret.is_empty()))
         && !line.bytes().any(|byte| byte.is_ascii_whitespace())
 }
-/// A box's stdout holds its links alone, one to a line (temper/docs/design/testing/process-tier.md).
+/// A box's stdout holds its links alone, one to a line.
 #[must_use]
 pub fn printed_links(stdout: &[u8]) -> usize {
     stdout.split_inclusive(|byte| *byte == b'\n').filter(|line| is_printed_link(line)).count()
@@ -848,7 +847,7 @@ pub fn run_ask(directory: &Path, words: &[u8], answer: &[u8], deadline: Duration
 pub fn run_box(directory: &Path, script: person::Script, deadline: Duration) -> Seen {
     run_story(directory, script, None, deadline, Ending::Box)
 }
-/// testing/process-tier.md bounds each landing story at 360 seconds.
+/// The process tier bounds each landing story at 360 seconds.
 pub const LANDING: Duration = Duration::from_secs(360);
 // Sign-in, inventory, whole template read, then one owner settings change.
 const NATIVE_SETUP_CALLS: usize = 4;

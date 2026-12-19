@@ -1,4 +1,4 @@
-//! Derived trains against the independent forge (domain/landing.md, 4.1, domain/landing-turn.md, 2, domain/landing.md, 15).
+//! Derived trains against the independent forge.
 use temper_engine_domain_forge::{
     self as top,
     change_way::{ChangeShare, ChangeWay, WayRequirements},

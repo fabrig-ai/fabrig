@@ -1,4 +1,4 @@
-//! Stock ways at the client/engine boundary (temper/docs/design/client/pages/settings.md, 2).
+//! Stock ways at the client/engine boundary.
 use super::{EngineSetup, Joint, client, core_rows, engine, engine_limits, fixtures};
 use crate::app::{Root, Temper, View};
 use jig_client_kit::harness::{ClientId, World};
@@ -43,7 +43,7 @@ pub enum Repository {
 }
 
 /// Room for the four offered stock paths over a home repository in one ways document
-/// and its stream envelope (temper/docs/design/draft/ways-only.md, 3.2).
+/// and its stream envelope.
 #[must_use]
 pub fn limits() -> client::Limits {
     const WAYS_DOCUMENT_BYTES: u64 = 96 * 1024;
@@ -80,7 +80,7 @@ pub fn fixture(seed: u64, limits: &client::Limits, reader: Reader) -> Joint {
 pub fn with_repository(seed: u64, limits: &client::Limits, reader: Reader, repository: Option<Repository>) -> Joint {
     configured(seed, limits, reader, repository, false)
 }
-/// A follow's target and a separately owned source project (client/pages/settings.md, 2).
+/// A follow's target and a separately owned source project.
 #[must_use]
 pub fn follows(seed: u64, limits: &client::Limits) -> Joint {
     configured(seed, limits, Reader::Owner, None, true)

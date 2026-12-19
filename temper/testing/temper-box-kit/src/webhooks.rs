@@ -13,8 +13,7 @@ use std::{
 };
 
 pub const SECRET: &[u8] = b"fixture-hook-secret";
-// protocol/forge/README.md 4 and protocol/configuration/engine.md give forge 1 the
-// listener path; forge 9 is not configured.
+// Forge 1 has the listener path; forge 9 is not configured.
 pub const KNOWN_FORGE: &str = "/hooks/1";
 pub const UNKNOWN_FORGE: &str = "/hooks/9";
 // The listener stories allow ten seconds for each socket operation.

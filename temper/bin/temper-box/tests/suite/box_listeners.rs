@@ -1,4 +1,4 @@
-//! The real box's first block and held socket (temper/docs/design/protocol/setup/box-supervision.md, 1, and temper/docs/design/protocol/setup/testing.md, 4).
+//! The real box's first block and held socket.
 use box_link::command;
 use skein_world::{Deadline, Expired};
 use std::{

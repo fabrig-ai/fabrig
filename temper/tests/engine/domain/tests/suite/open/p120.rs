@@ -1,5 +1,4 @@
 //! P120: the latest authorized amendment must reach a released resolution.
-//! temper/docs/design/domain/forge/change/questions.md, 1, What every delegate is told.
 use super::*;
 use crate::forge_routes::{light_rules::pushed_change_into_owner, merge_job, reviews};
 

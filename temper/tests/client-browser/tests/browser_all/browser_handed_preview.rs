@@ -1,4 +1,4 @@
-//! Open, paint and reauthorize numbered snapshots (temper/docs/design/client/web/handed-preview.md, 3).
+//! Open, paint and reauthorize numbered snapshots.
 use skein_fake_person::{Find, Step as PersonStep};
 use skein_fake_person_browser::{Outcome, Step, harness::TabSeen};
 use skein_ui::Role;

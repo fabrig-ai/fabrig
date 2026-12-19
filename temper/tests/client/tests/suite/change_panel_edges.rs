@@ -26,13 +26,11 @@ fn tick(world: &mut ClientWorld) {
 
 fn panel(world: &ClientWorld, client: ClientId) -> &wire::ChangePanel {
     let state = &world.root(client).person().forge().panel().as_ref().expect("task page's panel slot").state;
-    let State::Shown(panel) = state else {
-        panic!("design client/forge/served.md 2 promises the known change's panel, got {state:?}")
-    };
+    let State::Shown(panel) = state else { panic!("the known change's panel is served, got {state:?}") };
     panel
 }
 
-// client/forge/served.md, 2: a change ended before its page opens keeps its last panel.
+// A change ended before its page opens keeps its last panel.
 #[test]
 fn late_open_landed_change_keeps_its_final_panel() {
     let (mut world, task) = change_world();
@@ -86,9 +84,7 @@ fn late_open_landed_change_keeps_its_final_panel() {
     }
     let value = panel(&world, client);
     let wire::Step::Landed(landed) = &value.step else {
-        panic!(
-            "design client/forge/served.md 2: a page first opened after landing must receive its final panel: {value:?}"
-        );
+        panic!("a page first opened after landing must receive its final panel: {value:?}");
     };
     let merge = landed.merge;
     let number = value.pull.as_ref().expect("retained pull").number;
@@ -99,11 +95,7 @@ fn late_open_landed_change_keeps_its_final_panel() {
     ) else {
         panic!("landed pull on fake forge")
     };
-    assert_eq!(
-        pull.merged,
-        Some(merge),
-        "design client/forge/served.md 2: a late-open panel must retain the forge's merge commit"
-    );
+    assert_eq!(pull.merged, Some(merge), "a late-open panel must retain the forge's merge commit");
     assert!(world.front().watching_change(client, task));
 }
 

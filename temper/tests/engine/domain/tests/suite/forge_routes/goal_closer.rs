@@ -1,4 +1,4 @@
-//! Goal closer procedure stories (temper/docs/design/domain/forge/branches-closer.md, 1).
+//! Goal closer procedure stories.
 use super::goal_branch::{self, branch_tip, forge_hold};
 use super::goal_landing::{ended, finish_run, mine, row, status};
 use super::*;
@@ -757,7 +757,6 @@ fn a_closer_does_not_take_party_words() {
     super::party_words::not_offered(&mut world, closer);
 }
 
-// temper/docs/design/protocol/hooks.md, 4.2 and 5.
 #[test]
 fn a_closer_makes_a_find_close_job_without_a_hook_read() {
     use temper_protocol_worker_wire::v1::{self, Record};

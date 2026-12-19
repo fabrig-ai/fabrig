@@ -1,4 +1,4 @@
-//! The root's inspection reads the hub's hosted slots (testing/worker.md, 2).
+//! The root's inspection reads the hub's hosted slots.
 
 use skein_lib::{Env, Queue, Time, Token, Wall};
 use skein_world::inspect::{Moment, Release, check_tables};

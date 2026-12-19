@@ -1,5 +1,4 @@
-//! Open problems (temper/docs/design/draft/failure-worlds.md, 6–7;
-//! temper/docs/design/testing/engine-checks.md, 5.1).
+//! Open problems.
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_lib::{ReplyTo, Token};

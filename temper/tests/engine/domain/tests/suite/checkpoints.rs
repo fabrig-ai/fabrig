@@ -1,4 +1,4 @@
-//! The ctl act through the root and the world's real memory store (temper/docs/design/protocol/checkpoints.md, 5).
+//! The ctl act through the root and the world's real memory store.
 use jig_client::{self as client, contract as c};
 use jig_domain_core::{documents::Document, reads};
 use jig_domain_people as people;

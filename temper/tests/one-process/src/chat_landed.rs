@@ -1,4 +1,4 @@
-//! The box's scripted copy chat through native ctl (temper/docs/design/testing/qa/setups.md, 2).
+//! The box's scripted copy chat through native ctl.
 use crate::{
     ctl::{self, Answer, Caller, Command},
     fixtures,

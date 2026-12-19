@@ -1,4 +1,4 @@
-//! The short path through main on fakes (temper/docs/design/testing/process-tier.md).
+//! The short path through main on fakes.
 use crate::support;
 
 #[test]

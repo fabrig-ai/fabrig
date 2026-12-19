@@ -1,5 +1,5 @@
-//! The managed sitting's Ready on the fake (temper/docs/design/testing/process-tier.md)
-//! and its owner-run relay against github.com (temper/docs/design/testing/live-tier.md).
+//! The managed sitting's Ready on the fake
+//! and its owner-run relay against github.com.
 #[path = "support/managed_client.rs"]
 mod managed_client;
 #[path = "support/managed_sitting.rs"]
@@ -29,7 +29,7 @@ fn managed_relay() {
 }
 
 /// Runs the fake sitting, or its client with the sitting's mode and stdin link
-/// when `TEMPER_TEST_MANAGED_CLIENT` is set (temper/docs/design/testing/process-tier.md).
+/// when `TEMPER_TEST_MANAGED_CLIENT` is set.
 #[test]
 fn managed_ready_client() {
     match managed_client::role() {

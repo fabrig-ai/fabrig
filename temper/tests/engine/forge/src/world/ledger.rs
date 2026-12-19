@@ -1,4 +1,4 @@
-//! The forge world's ledger and streams (temper/docs/design/testing/fakes.md, 2).
+//! The forge world's ledger and streams.
 use super::{InitialHome, LIMITS, REPO, World, forge, raw};
 use crate::translate;
 use skein_world::{

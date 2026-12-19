@@ -1,5 +1,4 @@
 //! S7 is a symptom, not a claim about the deployment's lost child's cause.
-//! temper/docs/design/domain/landing-liveness.md, 4; landing-preparing.md, 2.
 use super::*;
 use crate::forge_routes::landing::{
     produced_turn_change,

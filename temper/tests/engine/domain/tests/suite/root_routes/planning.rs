@@ -1,4 +1,4 @@
-//! Owner plans and sub-owners (temper/docs/design/testing/reference-case.md).
+//! Owner plans and sub-owners.
 use super::*;
 
 fn owner(words: &[u8], depth: u32, spend: u64) -> engine::Delegate {

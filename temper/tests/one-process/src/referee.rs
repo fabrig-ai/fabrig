@@ -1,5 +1,5 @@
 //! Outside conformance over transmitted bytes and independently decoded durable records.
-//! The stock chat ceiling includes the delegation brought at start (temper/docs/design/protocol/configuration/stock.md, 2).
+//! The stock chat ceiling includes the delegation brought at start.
 use crate::world::HarnessProcess;
 pub(crate) mod durable;
 pub(crate) use durable::{Capture, Store};
@@ -83,8 +83,7 @@ pub(crate) struct Referee {
 impl Referee {
     fn story_deadline(&self) -> Time {
         Time::from_nanos(if self.story.is_playground() {
-            // The paced story takes 44.8 simulated seconds in the playground world
-            // (temper/docs/design/testing/checks.md, 1).
+            // The paced story takes 44.8 simulated seconds in the playground world.
             60_000_000_000
         } else {
             10_000_000_000
@@ -654,8 +653,7 @@ impl skein_world::Referee<Proc> for Referee {
                     rules::Observed::Durable { number: commit.number, snapshot: snapshot(&run.rows) },
                 )
                 .map_err(|why| format!("durable conformance: {why:?}"))?;
-            // A result in its requester's durable inbox has reached that task
-            // (temper/docs/design/testing/tiers.md, 1.5).
+            // A result in its requester's durable inbox has reached that task.
             for row in run.rows.values() {
                 if let root::Record::Core(core::Record::Tasks(
                     jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
@@ -750,7 +748,7 @@ impl skein_world::Referee<Proc> for Referee {
             }
         }
         // Serve's stop includes supervised agent cancellation. Only its recorded
-        // end leaves teardown waiting on IO alone (protocol/service-process.md, 1).
+        // end leaves teardown waiting on IO alone.
         self.ended = service.service.end().is_some();
         self.observe_drain(now, service)?;
         if !std::mem::replace(&mut self.ticked, true) {

@@ -12,7 +12,7 @@ use temper_engine_domain_forge_change::{Repair, State, Way};
 
 const PROJECT: u32 = 1; // The settings owner's project in the forge world.
 
-// Exercise sign-off on a method that passes the judgement (temper/docs/design/protocol/way-file.md, 2 and 9).
+// Exercise sign-off on a method that passes the judgement.
 pub(super) const METHOD: &[(&[u8], &[u8])] = &[
     (b".temper/ways.toml", b"offer = ['pair']\n"),
     (

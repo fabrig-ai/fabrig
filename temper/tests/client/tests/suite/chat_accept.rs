@@ -1,5 +1,4 @@
-//! Decisions on a chat's settings card use its proposal's project
-//! (temper/docs/design/client/pages/settings.md, 2, and temper/docs/design/client/root.md, 1.6).
+//! Decisions on a chat's settings card use its proposal's project.
 use jig_client::contract as c;
 use jig_client_kit::harness::{ClientId, Until, World};
 use skein_fake_person::{Find, Step, Target};

@@ -1,4 +1,4 @@
-//! Fault compositions over the whole worker (temper/docs/design/testing/worker.md, 3–4).
+//! Fault compositions over the whole worker.
 use super::{ATTEMPT, Case, RUN, World, assignment, translate};
 use skein_lib::{Duration, Time, Token};
 use skein_world::{

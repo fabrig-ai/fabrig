@@ -1,4 +1,4 @@
-//! A made repository's connector act (temper/docs/design/domain/forge/adoption.md, 9).
+//! A made repository's connector act.
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_core as core;
 use jig_domain_people as people;

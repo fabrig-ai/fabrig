@@ -1,5 +1,4 @@
-//! Start and inspect the deployed build's immutable image (temper/docs/design/protocol/floor.md, 5;
-//! temper/docs/design/testing/restarts.md, 8).
+//! Start and inspect the deployed build's immutable image.
 use super::{Golden, Proc, UPGRADED, files, load_reader};
 use crate::{
     ctl, fixtures,

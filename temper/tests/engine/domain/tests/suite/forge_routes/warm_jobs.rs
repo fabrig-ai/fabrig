@@ -1,4 +1,4 @@
-//! Warm jobs at each move of the landing branch a tier follows (temper/docs/design/domain/forge/warm-jobs.md, 2–6 and 8).
+//! Warm jobs at each move of the landing branch a tier follows.
 use super::*;
 use jig_domain_core::settings::{Edit, Item, Setting, WorkerSetting};
 use jig_domain_link::{JobAssignment, JobBound, JobKind};

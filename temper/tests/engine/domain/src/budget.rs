@@ -1,4 +1,4 @@
-//! Budget questions and effort changes, without a forge (testing/reference-case.md, checks.md step 5).
+//! Budget questions and effort changes, without a forge.
 use crate::{direct::Driver, fixtures, protocol, store::Store, walking};
 use jig_domain_core::{documents, reads};
 use jig_domain_tasks as tasks;

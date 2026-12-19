@@ -63,7 +63,7 @@ fn assert_endpoint_and_profile_edits_are_not_refused(
 
 #[test]
 fn the_terminal_adds_the_launchpads_room_to_the_browsers() {
-    // The launchpad's room (temper/docs/design/client/tui/pages/launchpad.md, 2).
+    // The launchpad's room.
     const LAUNCHPAD: u32 = 17;
     let mut web = temper_client_shell_web::limits::client();
     let terminal = temper_client_domain::Limits {

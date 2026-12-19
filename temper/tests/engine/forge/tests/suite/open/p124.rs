@@ -1,4 +1,4 @@
-//! Room behind live and ended writers (engine-checks.md, 5.1).
+//! Room behind live and ended writers.
 use jig_domain_contract as contract;
 use skein_lib::{Duration, Wall};
 use temper_engine_domain_forge as top;

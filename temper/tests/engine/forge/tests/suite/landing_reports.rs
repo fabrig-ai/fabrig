@@ -1,4 +1,4 @@
-//! Gate reports at the receipt boundary (domain/landing-search-by-test.md, 2).
+//! Gate reports at the receipt boundary.
 mod claims;
 
 use skein_fake_forge_domain::api as raw;
@@ -68,7 +68,7 @@ fn clean_landing_steps(world: &mut World) -> impl Iterator<Item = landing::Decis
 
 fn clean_steps(world: &mut World, task: u64, start: u64) -> impl Iterator<Item = landing::Decision> + '_ {
     // Report the clean merge after the scripted worker pushes it. A missing
-    // prepare report leaves the settlement unknown (landing-prepare.md, 1.4).
+    // prepare report leaves the settlement unknown.
     const CLEAN_PREPARE: &[u8] = br#"{"combined":[{"member":1,"by":"merge"}]}"#;
     const STEPS: u64 = 80;
     let mut report: &[u8] = b"";

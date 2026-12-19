@@ -1,4 +1,4 @@
-//! A claim on a change landing directly into the base (temper/docs/design/domain/finding-proofs.md, 5–8).
+//! A claim on a change landing directly into the base.
 use super::*;
 use crate::forge_routes::{finding_claim_landings as stories, red_findings};
 

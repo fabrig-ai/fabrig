@@ -1,4 +1,4 @@
-//! Pass recording through the binary, with ledger-created sessions (qa/ledger.md, 4.9–4.11 and 5).
+//! Pass recording through the binary, with ledger-created sessions.
 use super::commands::{home, run, success};
 use serde_json::{Value, json};
 use skein_scratch::Scratch;

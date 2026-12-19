@@ -1,4 +1,4 @@
-//! A seed replays ownership, triage and delivery (domain/areas.md, 8; domain/finding-holdings.md, 11).
+//! A seed replays ownership, triage and delivery.
 mod holdings;
 use crate::findings as f;
 use crate::findings::{finding_read, findings_document};

@@ -1,4 +1,4 @@
-//! A proposed ways order cannot select the way that writes it (temper/docs/design/domain/forge/change/written.md, 4).
+//! A proposed ways order cannot select the way that writes it.
 use crate::forge_routes::written::{assert_save_order, competing_saves};
 use skein_lib::Rng;
 use skein_world::sweep::cases;

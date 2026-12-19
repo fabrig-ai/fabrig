@@ -1,4 +1,4 @@
-//! Copy chats take the model and account the starting person sees (temper/docs/design/domain/copies/README.md, 6).
+//! Copy chats take the model and account the starting person sees.
 use super::{PROJECT, World, assigned, engine, live_task, tasks, work};
 use crate::forge_routes::work::copies::chat_request;
 use jig_domain_accounts::{self as accounts, Stored};
@@ -79,8 +79,7 @@ fn configured_chat_world(
     let mut world = work::unadopted().with_settings_owner_configured(&user_key(1, SIGNED_IN_OWNER), |config| {
         config.core.defaults.charters = defaults.charters;
         if bind_to_reviewer {
-            // The stock reviewer is Sol-first, unlike stock chat
-            // (temper/docs/design/protocol/configuration/stock.md, 8).
+            // The stock reviewer is Sol-first, unlike stock chat.
             let reviewer = config
                 .core
                 .defaults

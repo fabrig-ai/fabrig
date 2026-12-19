@@ -1,4 +1,4 @@
-//! World-side restart faults (temper/docs/design/testing/restarts.md, 3 and 5).
+//! World-side restart faults.
 //! Neither scheduling nor fault draws consume the connector world's generator.
 use super::{REPO, World, forge, top};
 use skein_forge::api::{Answer, Error, Op, Read, Write};
@@ -331,7 +331,7 @@ impl World {
     }
 
     /// Only the still-held rows laid by the impossible ended-owner fixture
-    /// are exempt from their release rule (testing/restarts.md, 3).
+    /// are exempt from their release rule.
     pub(super) fn synthetic_held_entries(&self) -> Vec<u64> {
         let Some(scripts) = &self.restart_scripts else { return Vec::new() };
         scripts

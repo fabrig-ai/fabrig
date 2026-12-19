@@ -1,5 +1,4 @@
-//! Admission, watches, production and landing of written changes
-//! (temper/docs/design/domain/forge/change/written.md, 2, 4–7).
+//! Admission, watches, production and landing of written changes.
 use super::*;
 use skein_lib::List;
 use temper_client_protocol_wire::v1 as w;

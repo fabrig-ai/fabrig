@@ -1,4 +1,4 @@
-//! A tier's reports against the independent forge (temper/docs/design/domain/after-landing.md, 12).
+//! A tier's reports against the independent forge.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use skein_lib::Duration;

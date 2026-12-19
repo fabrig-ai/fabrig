@@ -1,4 +1,4 @@
-//! Deadline ordering belongs to the injected clock (testing/reference-case.md).
+//! Deadline ordering belongs to the injected clock.
 use super::*;
 
 // A one-second delegate span made at ten seconds, with both park orders around its wall.

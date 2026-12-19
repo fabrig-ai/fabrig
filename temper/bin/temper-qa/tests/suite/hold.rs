@@ -1,4 +1,4 @@
-//! Shipped holder commands against a script's drive session (temper/docs/design/testing/qa/places.md, 8).
+//! Shipped holder commands against a script's drive session.
 use skein_scratch::Scratch;
 use std::{
     fs,

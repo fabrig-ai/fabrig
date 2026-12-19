@@ -1,5 +1,4 @@
-//! Restart-rebuilt document fields (jig/docs/design/domain/engine/world.md, 1;
-//! temper/docs/design/domain/forge/waits.md, 2 and 10).
+//! Restart-rebuilt document fields (jig/docs/design/domain/engine/world.md, 1).
 use jig_domain_core::{WaitKind, documents as docs, reads::Answer};
 use jig_domain_tasks::Active;
 
@@ -170,7 +169,7 @@ pub fn forge(
 }
 fn durable_panel(panel: &mut temper_engine_domain_forge::Panel) {
     use temper_engine_domain_forge::{PanelStep, ReviewRead};
-    // Last judged reviews are unsaved observations (domain/forge/change/gates.md, 2).
+    // Last judged reviews are unsaved observations.
     panel.unmapped_reviews = Box::new([]);
     for approval in &mut panel.approvals {
         approval.read = ReviewRead::Unread;
@@ -190,8 +189,7 @@ fn durable_panel(panel: &mut temper_engine_domain_forge::Panel) {
     }
 }
 
-/// Routing rebuilds connection, setup and installation observations at startup
-/// (temper/docs/design/domain/forge/adoption-connection.md, 1). Adopted rows persist.
+/// Routing rebuilds connection, setup and installation observations at startup. Adopted rows persist.
 #[must_use]
 pub fn forges(mut document: temper_engine_domain_forge::Forges) -> temper_engine_domain_forge::Forges {
     document.full = Box::new([]);

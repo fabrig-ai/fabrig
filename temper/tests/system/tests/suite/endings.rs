@@ -1,4 +1,4 @@
-//! Requester news reaches the model once (temper/docs/design/domain/agent/README.md, 7).
+//! Requester news reaches the model once.
 use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Part, Script};

@@ -100,7 +100,7 @@ fn text(world: &ClientWorld, client: ClientId) -> String {
     value
 }
 
-// client/pages/task.md 3: "Its ended ones are 5.8's ended rows, read once from
+// "Its ended ones are 5.8's ended rows, read once from
 // the engine" and "read again when its tree or its document changes";
 // their state is their ending.
 #[test]
@@ -124,7 +124,7 @@ fn a_review_stays_in_its_tasks_after_it_leaves_the_live_tree_and_after_reopening
     assert!(!text(&world, client).contains("None."), "an ended procedure with an ended child is not empty");
 }
 
-// client/pages/task.md 3: the query reads "its children in the order they
+// The query reads "its children in the order they
 // were made" (QueryOrder::Ended, by number);
 // a page for the ended child itself must never list that child as its own child.
 #[test]

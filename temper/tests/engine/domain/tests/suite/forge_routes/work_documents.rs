@@ -1,4 +1,4 @@
-//! A goal's documents travel beside its code (temper/docs/design/domain/documents/README.md, 2–5).
+//! A goal's documents travel beside its code.
 use super::goal_branch::{GOAL_PLAN_LINE, assert_design_home, branch_tip, forge_hold};
 use super::*;
 use jig_domain_contract::{

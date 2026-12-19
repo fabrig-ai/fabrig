@@ -1,4 +1,4 @@
-//! A change's claims at registration and at checked admission (temper/docs/design/domain/finding-proofs.md, 3–4).
+//! A change's claims at registration and at checked admission.
 use super::*;
 
 mod landings;

@@ -1,6 +1,4 @@
-//! Cold restart evidence through the native person, ctl and the owned Forgejo
-//! (temper/docs/design/domain/landing-proof.md, 2, and temper/docs/design/domain/landing.md, 15;
-//! temper/docs/design/protocol/forge/engine.md, 1).
+//! Cold restart evidence through the native person, ctl and the owned Forgejo.
 use super::{
     ANSWER, ChatJudge, ChatPhase, LANDING, Process, WITHIN, ctl, fake_llm,
     forgejo::{JobBarrier, Throwaway},
@@ -182,7 +180,6 @@ fn stage_files(batch: u16, report: bool, stage: &mut impl FnMut(Stage<'_>)) {
 const STAGING_LIFETIME: skein_lib::Duration = skein_lib::Duration::from_secs(300);
 
 /// Staging's deployment limits, shared by the owned Forgejo stories.
-/// temper/docs/design/protocol/configuration/limits.md.
 pub fn staging_limits(value: &mut temper_playground::documents::Configuration) {
     value.temper_over("forge.client.lifetime_ms", STAGING_LIFETIME.as_millis());
     value.temper_over("forge.client.op_bytes", 63_738);
@@ -215,13 +212,11 @@ fn configure_base(
     stage: &mut impl FnMut(Stage<'_>),
 ) -> Configured {
     let Inputs { configuration: mut config, mut agent, data, programs } = inputs;
-    // Each member and the train need watched branches
-    // (temper/docs/design/protocol/configuration/limits.md, forge.landing_members).
+    // Each member and the train need watched branches.
     let members = u32::from(batch);
     config.temper_over("forge.landing_members", members);
     config.temper_over("forge.resources_per_task", members + 1);
-    // The turn needs the prepare kind, declared only when its carriers fit
-    // (temper/docs/design/domain/worker/jobs.md, kind 1).
+    // The turn needs the prepare kind, declared only when its carriers fit.
     let bound = temper_service::limits::prepare_bound();
     config.jig_over("tasks.spec_bytes", bound.spec);
     config.jig_over("tasks.message_bytes", bound.result);
@@ -245,7 +240,7 @@ fn configure_base(
     Configured { configuration: config, agent, setting }
 }
 
-/// Leave landing tasks a share of the seeded project's open period (domain/landing.md, 4.2).
+/// Leave landing tasks a share of the seeded project's open period.
 pub(super) fn setup(root: &Path) -> Vec<ctl::Step> {
     let agents = super::agents_value(&fs::read(root.join("agents.setting")).expect("agents setting copy"));
     let mut steps = native_settings_setup(root, Some(agents), super::NativeChat::Copy);

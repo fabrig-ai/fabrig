@@ -1,4 +1,4 @@
-//! A cohort holds forming while its readiness read waits (temper/docs/design/domain/landing-turn.md, 2, temper/docs/design/domain/landing.md, 14).
+//! A cohort holds forming while its readiness read waits.
 use super::*;
 use jig_domain_core::test_access;
 

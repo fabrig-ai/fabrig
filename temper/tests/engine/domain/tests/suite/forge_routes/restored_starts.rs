@@ -1,4 +1,4 @@
-//! Stock starts across a reopen (temper/docs/design/protocol/configuration/stock.md, 2).
+//! Stock starts across a reopen.
 use super::*;
 use jig_domain_core::{settings, test_access};
 use temper_client_protocol_wire::v1 as wire;

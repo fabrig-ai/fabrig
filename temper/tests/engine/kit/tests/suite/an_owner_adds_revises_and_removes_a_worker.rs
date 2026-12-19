@@ -1,4 +1,4 @@
-//! A worker's settings are the owner's to add, revise and remove, by number (temper/docs/design/client/pages/workers.md, 2).
+//! A worker's settings are the owner's to add, revise and remove, by number.
 use temper_engine_kit::{WorkerLine, deploy_with};
 
 const DIGEST: [u8; 32] = [0xab; 32];

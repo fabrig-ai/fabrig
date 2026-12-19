@@ -1,5 +1,5 @@
 //! Whole job stories with the real root, hub, capability and checkout, and
-//! the fake disk and forge (temper/docs/design/domain/worker/jobs.md).
+//! the fake disk and forge.
 
 use jig_domain_link::{JobBound, JobKind, Output, OutputEnding, OutputPipe};
 use std::collections::VecDeque;
@@ -713,7 +713,7 @@ impl World {
 /// Drives a complete job through its checkout and process terminals.
 pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     let delivers = matches!(case, Case::Delivered | Case::Stale | Case::Cancelled);
-    // The hello story advertises trial (jobs.md, 1); the command stories use a fake kind.
+    // The hello story advertises trial; the command stories use a fake kind.
     let (kind, limits) =
         if case == Case::Hello { super::trial::declaration() } else { (kind(delivers), crate::limits()) };
     let bound = kind.bound;

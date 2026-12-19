@@ -1,4 +1,4 @@
-//! Hello refusals retain the live settings' shortfall (protocol/cluster.md, 3).
+//! Hello refusals retain the live settings' shortfall.
 use jig_domain_core::{documents, reads, settings as s};
 use jig_domain_fleet::{AgentShortfall, Figures, HelloRefusal, HelloRefused};
 use skein_lib::{ReplyTo, Token};
@@ -70,7 +70,7 @@ fn a_charter_set_after_start_refuses_with_its_new_figures() {
 
 #[test]
 fn a_worker_with_less_output_runs_the_catalogue_model() {
-    // Same window, different outputs, as in domain/agent/charter.md, 5.
+    // Same window, different outputs.
     const WINDOW: u32 = 1_048_576;
     const CATALOGUE_OUTPUT: u32 = 128_000;
     const AGENT_OUTPUT: u32 = 48_000;

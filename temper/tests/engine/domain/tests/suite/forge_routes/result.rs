@@ -36,7 +36,7 @@ fn next(world: &mut World, index: usize) -> engine::Assignment {
     panic!("delegate {index} was not assigned");
 }
 const REPORT: &[u8] = b"Done: edited README.\n## Left\n- none";
-const STOCK_RESULT: u32 = 10_660; // temper/docs/design/protocol/configuration/stock.md.
+const STOCK_RESULT: u32 = 10_660; // Stock's result bound.
 const LARGE_REPORT: usize = 3_585; // The multi-kilobyte producer-report fixture.
 
 #[test]

@@ -1,4 +1,4 @@
-//! What a standing role or recipe agent can start (temper/docs/design/domain/agent/tools-start.md, 5).
+//! What a standing role or recipe agent can start.
 use super::*;
 use crate::forge_routes::questions::next_producer;
 

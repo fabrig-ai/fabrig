@@ -1,4 +1,4 @@
-//! Composed turn-landing documents and agent (temper/docs/design/testing/qa/setups.md, 5–6).
+//! Composed turn-landing documents and agent.
 use crate::configuration_fixture::DOCUMENT;
 use serde_json::Value;
 use std::path::{Path, PathBuf};

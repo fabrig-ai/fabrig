@@ -206,8 +206,7 @@ pub fn program_checked(front: &mut Joint, root: &mut Root, usable: bool) {
     settle(front, root);
 }
 
-/// Settle the welcome's trial before a story scripts its own worker attempt
-/// (temper/docs/design/domain/trial.md, 2; temper/docs/design/testing/checks.md, 3).
+/// Settle the welcome's trial before a story scripts its own worker attempt.
 pub fn answer_trial(front: &mut Joint, root: &mut Root) {
     settle(front, root);
     let tasks: Vec<_> = root
@@ -334,7 +333,7 @@ fn fixture_root(
         if trial_story || lending_story {
             config.core.workers_in_process = true;
         }
-        // The joined world's worker scripts trials through the same model as its chats (domain/trial.md, 2).
+        // The joined world's worker scripts trials through the same model as its chats.
         let mut trial = walking::charter();
         trial.number = 10;
         trial.policy.turns = 2;

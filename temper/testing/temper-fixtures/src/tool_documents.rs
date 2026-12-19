@@ -687,7 +687,7 @@ pub fn ended_chat(mut latest: client::Latest, phase: c::Phase) -> client::Latest
 pub fn party_wait(whom: c::Whom, kind: c::WaitedFor) -> c::WaitsOn {
     c::WaitsOn::Party { whom, task: OTHER_TASK, kind, entries: ONE_NEED }
 }
-/// The descendant's question in client/ctl/results.md, 1.
+/// The descendant's question.
 pub const QUESTION_TASK: u64 = 44;
 pub const QUESTION_SINCE: Wall = Wall::from_nanos(1_792_854_120_000_000_000);
 const QUESTION_BOUND: Wall = Wall::from_nanos(1_792_882_920_000_000_000);
@@ -706,7 +706,7 @@ fn descendant_question() -> c::Wait {
         deferral: None,
     }
 }
-// The change's holder defers the task-show question in ctl/results.md, 1.
+// The change's holder defers the task-show question.
 pub const OWN_QUESTION: u64 = 228_316;
 pub const QUESTION_ANSWERER: u64 = 34;
 const OWN_QUESTION_SINCE: Wall = Wall::from_nanos(1_795_500_420_000_000_000);

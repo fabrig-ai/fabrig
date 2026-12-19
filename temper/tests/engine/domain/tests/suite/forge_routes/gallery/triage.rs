@@ -1,4 +1,4 @@
-//! The gallery's standing triager starts changes and proposes milestones (temper/docs/design/protocol/way-gallery.md, 5).
+//! The gallery's standing triager starts changes and proposes milestones.
 use super::{PROJECT, REPO, gallery_world};
 use crate::forge_routes::{Token, Until, World, assigned_chat, engine, goal_closes, live_task, tasks};
 use engine::{ChangeCall, RoleWork, Tool};

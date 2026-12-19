@@ -1,4 +1,4 @@
-//! Hold the reading story's serve without stopping its browser (temper/docs/design/client/web/testing.md, 6).
+//! Hold the reading story's serve without stopping its browser.
 use skein_fake_person_browser::{Play, Script, Step};
 use skein_io::kernel::Signal;
 use std::path::PathBuf;

@@ -1,4 +1,4 @@
-//! Checkout stories on the fake forge and fake disk (temper/docs/design/domain/worker/README.md, 9).
+//! Checkout stories on the fake forge and fake disk.
 
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;

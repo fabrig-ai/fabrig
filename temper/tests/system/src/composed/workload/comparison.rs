@@ -1,4 +1,4 @@
-//! Comparable composed runs (temper/docs/design/testing/workloads.md, 7).
+//! Comparable composed runs.
 use super::{World, engine};
 use crate::composed::restarts::{Injector, Point, Restart};
 use skein_lib::Duration;

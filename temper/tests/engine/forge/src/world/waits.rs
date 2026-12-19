@@ -1,4 +1,4 @@
-//! Kept procedure reports (temper/docs/design/testing/engine-checks.md, 3.2).
+//! Kept procedure reports.
 use super::{List, Wall, World, top};
 use jig_domain_core::{AtBound, Bound, Figures, ReportRefusal, Reported, Wait, check_report, reported_wait};
 use jig_inspect::{Taking, check_outcomes, check_records};

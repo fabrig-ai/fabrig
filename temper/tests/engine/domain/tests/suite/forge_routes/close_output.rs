@@ -1,4 +1,4 @@
-//! A close job across its goal's end (temper/docs/design/client/pages/task-output.md, 8).
+//! A close job across its goal's end.
 use super::*;
 use jig_domain_core::{documents, reads};
 use jig_domain_link::{Output, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputPart, OutputPipe, OutputRun};

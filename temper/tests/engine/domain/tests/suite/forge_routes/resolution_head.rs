@@ -1,4 +1,4 @@
-//! A moved pin ends an idle resolution (temper/docs/design/domain/forge/change/repairs.md).
+//! A moved pin ends an idle resolution.
 use super::light_rules::{change_row, pushed_change_in};
 use super::merge_job::{NONE, find_spec, finish_job, next_job};
 use super::*;

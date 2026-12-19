@@ -1,4 +1,4 @@
-//! The retired design session's document is erased at start (temper/docs/design/domain/agent/agents.md, 4).
+//! The retired design session's document is erased at start.
 use super::fixture::{ASK_CHARTER, ASK_TEMPLATE, CHANNEL, PROJECT, World, config, limits};
 use jig_domain_authority as authority;
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};

@@ -75,7 +75,7 @@ fn name_pull(world: &mut Protocol) {
     let Some(forge::Stored::ChangeHot(row)) = world.stored().get(&forge::Key::ChangeHot(51)) else {
         panic!("durable change")
     };
-    // QA: domain/forge/effects.md, 1, domain/forge/change/README.md, 2: post-pull cases require the confirmed opening.
+    // QA: post-pull cases require the confirmed opening.
     let number = row.pull.unwrap_or_else(|| {
         panic!("admitted opening has its pull: state {:?}, outputs {:?}", row.change.state, world.seen())
     });
@@ -148,7 +148,7 @@ fn assert_forge_passed_and_change_woke(world: &Protocol) {
     );
     assert!(
         world.seen().iter().any(|request| matches!(request, forge::Request::WakeProcedure { task: 51 })),
-        "QA: protocol/forge/README.md 9: CI completion must wake its enrolled change"
+        "QA: CI completion must wake its enrolled change"
     );
 }
 
@@ -238,17 +238,13 @@ fn scheduled_landing(world: &mut Protocol, first_entry: u64, seconds: u64) -> Ve
             world.run_until_output(until.unwrap_or(deadline).min(deadline));
         }
     }
-    assert_eq!(finishes.len(), 1, "QA: domain/forge/change/README.md 2: confirming read must Finish by {deadline:?}");
+    assert_eq!(finishes.len(), 1, "QA: confirming read must Finish by {deadline:?}");
     finishes
 }
 
 fn landed_once(world: &Protocol, finishes: &[[u8; 32]], expected_writes: u32) {
-    assert_eq!(
-        finishes,
-        [commit(world.branch(b"main"))],
-        "QA: domain/forge/change/README.md 2: Finish names main's actual landing commit"
-    );
-    assert_eq!(world.writes(), expected_writes, "QA: domain/forge/effects.md 1: no effect lost or repeated");
+    assert_eq!(finishes, [commit(world.branch(b"main"))], "QA: Finish names main's actual landing commit");
+    assert_eq!(world.writes(), expected_writes, "QA: no effect lost or repeated");
     let merges: Vec<_> = world.observations().iter().filter(|o| matches!(o, Observation::Merged { .. })).collect();
     assert!(
         matches!(merges.as_slice(), [Observation::Merged { head, commit: merge, .. }]
@@ -267,19 +263,19 @@ fn landed_once(world: &Protocol, finishes: &[[u8; 32]], expected_writes: u32) {
         .expect("CI passed the merged head");
     let landing_at =
         world.observations().iter().position(|o| matches!(o, Observation::Merged { .. })).expect("merge observed");
-    assert!(checked < landing_at, "QA: domain/forge/change/README.md 2: CI must pass before the merge");
+    assert!(checked < landing_at, "QA: CI must pass before the merge");
     assert_eq!(world.tally().routes.get(&Route::Merge), Some(&1));
     assert!(!world.observations().iter().any(|o| matches!(o, Observation::Enqueued { .. })));
     assert!(
         !world.requests().any(|(_, line)| line.windows(5).any(|s| s == b"/jobs")),
-        "QA: domain/forge/change/repairs.md: passing CI needs no Job or JobLog"
+        "QA: passing CI needs no Job or JobLog"
     );
     assert!(world.token_kept());
 }
 
 #[test]
 fn failed_ci_requests_repair_without_merge() {
-    // QA: domain/forge/change/README.md, 2 and domain/forge/change/gates.md, 1 and domain/forge/change/repairs.md: a failed head is repaired before landing.
+    // QA: a failed head is repaired before landing.
     let mut world = Protocol::github_with_checks(749, joint::checks(0));
     opened(&mut world);
     let failed_head = world.branch(b"temper/51");
@@ -308,7 +304,7 @@ fn failed_ci_requests_repair_without_merge() {
 
 #[test]
 fn pending_pull_wakes_after_ci_verdict() {
-    // QA: protocol/forge/README.md 9; draft/github-app.md 3: changed CI wakes its waiter.
+    // QA: changed CI wakes its waiter.
     let mut limits = temper_engine_forge_world::LIMITS;
     limits.change_policy.stall = Duration::from_secs(1800);
     let mut world = Protocol::github_with_limits(747, delayed_checks(90), &limits);
@@ -322,7 +318,7 @@ fn pending_pull_wakes_after_ci_verdict() {
 
 #[test]
 fn pending_pull_survives_token_renewal() {
-    // QA: testing/tiers.md 1.2; draft/github-app.md 7 P1, 17: watch through the hour.
+    // QA: watch through the hour.
     let mut limits = temper_engine_forge_world::LIMITS;
     // Deliberate long-stall story; shipped silent-CI stall remains 1800 s.
     limits.change_policy.stall = Duration::from_secs(7200);
@@ -340,7 +336,7 @@ fn pending_pull_survives_token_renewal() {
 
 #[test]
 fn pushed_change_requests_its_pull_once() {
-    // QA: domain/forge/effects.md, 1, domain/forge/change/README.md, 2: opening waits for parent admission.
+    // QA: opening waits for parent admission.
     let mut world = Protocol::github(741);
     prepared(&mut world);
     world.take_seen();
@@ -384,7 +380,7 @@ fn pushed_change_requests_its_pull_once() {
 
 #[test]
 fn direct_landing_finish_and_two_writes() {
-    // QA: domain/forge/effects.md, 1, domain/forge/change/README.md, 2, domain/forge/change/gates.md, 2; protocol/forge/README.md 9; Q8.
+    // QA: Q8.
     let mut world = Protocol::github(742);
     world.watch_token();
     opened(&mut world);
@@ -532,7 +528,7 @@ fn conflicting_update_requests_resolution_without_merge() {
 
 #[test]
 fn update_conflict_resolved_then_merged() {
-    // QA: domain/forge/change/README.md, 2, domain/forge/change/repairs.md, domain/forge/updates.md, 1; Q3.
+    // QA: Q3.
     let mut world = Protocol::github(744);
     world.watch_token();
     let entry = conflicting_update(&mut world);
@@ -550,7 +546,7 @@ fn mints(world: &Protocol) -> usize {
 
 #[test]
 fn pending_ci_across_token_hour_completes_on_fresh_token() {
-    // QA: testing/tiers.md 1.2; draft/github-app.md 7 P1, 17; Q4.
+    // QA: Q4.
     let mut limits = temper_engine_forge_world::LIMITS;
     // Explicitly extend this story's stall; do not claim silent CI may wait
     // out an hour under the shipped 1800 s policy.
@@ -582,7 +578,7 @@ fn pending_ci_across_token_hour_completes_on_fresh_token() {
 
 #[test]
 fn restart_after_merge_before_read_never_merges_twice() {
-    // QA: domain/forge/effects.md 1, 2; protocol/forge/README.md 9; Q5.
+    // QA: Q5.
     let mut world = Protocol::github(746);
     world.watch_token();
     opened(&mut world);

@@ -1,4 +1,4 @@
-//! The ended goal and its kept close output (temper/docs/design/client/pages/task-output.md, 8).
+//! The ended goal and its kept close output.
 use super::{Joint, LandingMode, client, engine, fixtures};
 use jig_domain_host::{JobEnding, LinkUp, Work};
 use jig_domain_link::{Output, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputPart, OutputPipe, OutputRun};

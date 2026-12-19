@@ -1,4 +1,4 @@
-//! A landing of one and its documentation successor (domain/landing.md, 16).
+//! A landing of one and its documentation successor.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use temper_engine_domain_forge as top;

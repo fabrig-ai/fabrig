@@ -1,4 +1,4 @@
-//! A goal's two landing branches under the stock (temper/docs/design/domain/forge/change/direct.md, 9).
+//! A goal's two landing branches under the stock.
 use super::goal_branch::{self, branch_tip, stock_defaults};
 use super::goal_landing::{mine, row};
 use super::*;

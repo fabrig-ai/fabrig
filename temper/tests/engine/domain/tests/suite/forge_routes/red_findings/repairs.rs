@@ -1,4 +1,4 @@
-//! A standing triager's named repair call makes one funded goal (domain/red-repairs.md, 4).
+//! A standing triager's named repair call makes one funded goal.
 use super::*;
 use forge_top::{self as forge, settings as s};
 use skein_lib::Wall;
@@ -686,7 +686,7 @@ fn assert_live_deadline(world: &World, goal: u64, number: u32, deadline: Wall) {
     }
     assert_eq!(repair.until, None, "no other repair deadline replaces it");
     // The connector judges at Ask::Release, after the run, delegates and effects settle,
-    // but before Jig publishes the ended row (red-repairs.md, 5.1).
+    // but before Jig publishes the ended row.
     let phase = &task(world, goal).phase;
     assert!(
         matches!(

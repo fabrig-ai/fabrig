@@ -1,5 +1,5 @@
 //! Engine-shaped first-run transcripts: owner lifecycle rows, generated Person
-//! inputs, assistant calls, and Person results (client/pages/README.md).
+//! inputs, assistant calls, and Person results.
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
 pub const CSV: &[u8] = b"Add CSV export to widget";

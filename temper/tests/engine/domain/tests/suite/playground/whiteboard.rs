@@ -1,4 +1,4 @@
-//! Whiteboard opened by restart (temper/docs/design/protocol/setup/playground-laying.md, 3.2 and 6).
+//! Whiteboard opened by restart.
 mod kept;
 pub(super) use kept::open as load_whiteboard;
 

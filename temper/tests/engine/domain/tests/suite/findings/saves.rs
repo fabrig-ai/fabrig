@@ -1,4 +1,4 @@
-//! Settings ownership news crosses the save's commit barrier (domain/areas.md, 5).
+//! Settings ownership news crosses the save's commit barrier.
 use super::*;
 use jig_domain_core::test_access;
 

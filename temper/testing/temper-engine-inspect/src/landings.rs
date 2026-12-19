@@ -1,4 +1,4 @@
-//! The landing liveness finding (temper/docs/design/testing/engine-checks.md, 2.2).
+//! The landing liveness finding.
 use crate::{View, landing_ended, task_name};
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;

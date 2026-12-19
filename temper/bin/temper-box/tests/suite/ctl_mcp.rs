@@ -1,4 +1,4 @@
-//! The shipped MCP server over stdio (temper/docs/design/client/ctl/mcp.md, 11).
+//! The shipped MCP server over stdio.
 use crate::support::{self, box_link, parent::Guard};
 use serde_json::{Value, json};
 use skein_io::kernel::{Fd, Signal};

@@ -1,5 +1,5 @@
 //! Real engine root on its direct store driver, with jig's protocol correlation.
-//! Forge records and playground scripts (temper/docs/design/client/forge/deployment.md; temper/docs/design/client/testing.md).
+//! Forge records and playground scripts.
 pub mod account_acts;
 mod close_output;
 mod dismissed;
@@ -131,7 +131,7 @@ pub struct Joint {
     sign_outs: BTreeMap<ClientId, VecDeque<Option<u64>>>,
     truth: jig_client_kit::joint::truth::Truth,
 }
-/// Typed replies observed by a scripted run (temper/docs/design/testing/checks.md, 3).
+/// Typed replies observed by a scripted run.
 #[derive(Debug)]
 #[expect(
     clippy::large_enum_variant,
@@ -460,7 +460,7 @@ impl Joint {
     }
 
     /// The next chat run's reply, written in these pieces: the first is sent at the
-    /// run's assignment and each later part at one `release_reply` (testing/checks.md 3).
+    /// run's assignment and each later part at one `release_reply`.
     pub fn reply_in_pieces(&mut self, pieces: &'static [&'static [u8]]) {
         assert!(self.reply_script.is_none() && self.held_reply.is_none(), "one scripted reply at a time");
         assert!(!pieces.is_empty() && pieces.iter().all(|piece| !piece.is_empty()), "a reply has nonempty pieces");
@@ -840,8 +840,7 @@ impl Joint {
         heard.extend(self.component.heard(who));
         heard
     }
-    /// Ask temper's stock charter and template in the joined world
-    /// (temper/docs/design/domain/agent/ask-temper.md).
+    /// Ask temper's stock charter and template in the joined world.
     #[must_use]
     pub fn with_asking(seed: u64, limits: client::Limits, member: bool) -> Self {
         Self::with_asking_projects(seed, limits, member, 1)
@@ -1035,7 +1034,7 @@ impl Joint {
         let mut engine_limits = engine_limits();
         let configs = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
-            // Copy watches use the client's forge family (temper/docs/design/domain/copies/README.md, 6).
+            // Copy watches use the client's forge family.
             config.core.connectors = Box::new([fixtures::FORGE]);
             for permission in &mut config.core.seed_projects[0].policy.permissions {
                 permission.connector = fixtures::FORGE;
@@ -1321,7 +1320,7 @@ impl Joint {
         })
     }
 
-    /// client/engine.md and client/testing.md: a pushed change lands through CI and an agent gate.
+    /// A pushed change lands through CI and an agent gate.
     #[must_use]
     pub fn with_change_landing(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::Change, false, None, None)
@@ -1369,7 +1368,7 @@ impl Joint {
         const SETTINGS_EXECUTORS: u32 = 4;
         const SETTINGS_DEPTH: u32 = 3;
         const SETTINGS_OWNERS: u32 = 2;
-        // domain/forge/change/repairs.md: six descendants, plus the change itself.
+        // Six descendants, plus the change itself.
         const CHANGE_DESCENDANTS: u32 = 6;
         use jig_domain_authority as a;
         let role_rules = matches!(mode, LandingMode::StandingRule);
@@ -1403,8 +1402,7 @@ impl Joint {
                 limits.people.sign_in_lifetime = session;
             }
             let connector = config.core.connectors[0];
-            // Same agent gate and rule as forge_routes.rs's configured_policy
-            // (domain/forge/change/gates.md, 1 and 2), on the client world's repository.
+            // Same agent gate and rule as forge_routes.rs's configured_policy, on the client world's repository.
             let mut landing: Box<[engine::LandingRule]> = Box::new([engine::LandingRule {
                 connector,
                 kind: 4,
@@ -1751,7 +1749,7 @@ impl Joint {
         let EngineSetup { refuse_hello, budgets_on, forge } = setup;
         let (transport, component) = Self::client_parts(&configs[1], limits, &engine_limits.people);
         let hello = Self::worker_hello(&configs[1], engine_limits, slots, refuse_hello);
-        // protocol/configuration/limits.md: documents fit the client this world serves.
+        // Documents fit the client this world serves.
         // Smaller text projections still retain the full task spec and brief.
         let mut engine_limits = *engine_limits;
         engine_limits.documents.text_bytes = engine_limits.documents.text_bytes.min(limits.client.domain.text);

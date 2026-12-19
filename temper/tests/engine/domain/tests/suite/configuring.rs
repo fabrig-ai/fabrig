@@ -1,5 +1,4 @@
-//! Scripted Ask temper and settings-family chats through the root and jig's store
-//! (temper/docs/design/testing/checks.md, 4; temper/docs/design/domain/agent/ask-temper.md).
+//! Scripted Ask temper and settings-family chats through the root and jig's store.
 mod asking_forge;
 pub(crate) mod asking_person;
 mod asking_proposal;
@@ -343,8 +342,7 @@ fn adopted_approval(world: &mut World, run: &engine::Assignment) {
 #[test]
 fn an_inventory_names_its_own_projects_people() {
     let (mut world, _) = project_people_world(temper_engine_domain_forge::Mode::Owned, b"box-person");
-    // The inventory still labels a retained writer, but SetRoles cannot grant it a role
-    // (temper/docs/design/domain/forge/adoption.md, 3).
+    // The inventory still labels a retained writer, but SetRoles cannot grant it a role.
     let (config, _) = project_people_setup(temper_engine_domain_forge::Mode::Owned, b"box-person");
     world.restore_writer_holding(config, WRITER_PERSON, b"box-person");
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
@@ -1010,7 +1008,7 @@ fn an_accepted_proposal_moves_running_work() {
 }
 
 // The home file supplies project rule 1, independently of the deployment's
-// held settings revision (temper/docs/design/domain/landing-settings.md, 1.5).
+// held settings revision.
 fn landing_rule_projects() -> (World, u32) {
     let mut world = World::stock();
     world.ask(
@@ -1405,7 +1403,7 @@ fn an_asking_chat_reads_each_address() {
 #[test]
 fn propose_settings_refuses_a_stale_revision_and_an_item_out_of_shape() {
     use serde_json::json;
-    // A charter's line holds at most 120 bytes (protocol/configuration/settings-kinds.md, 1).
+    // A charter's line holds at most 120 bytes.
     const PAST_LINE_BYTES: usize = 121;
     let mut world = World::stock();
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
@@ -1903,7 +1901,7 @@ fn bounded_call(
     input: &serde_json::Value,
 ) -> (Box<[u8]>, bool) {
     let input = input.to_string();
-    // protocol/configuration/settings-output.md, 1: init's output 48,000 leaves 63,740 payload bytes.
+    // Init's output 48,000 leaves 63,740 payload bytes.
     assert!(input.len() <= 63_740, "call exceeds configured payload ceiling: {}", input.len());
     host_tool(&mut world.driver, run, completion, tool, input.as_bytes())
 }

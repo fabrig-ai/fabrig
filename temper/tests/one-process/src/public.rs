@@ -1,4 +1,4 @@
-//! Visitors through the service and a caching proxy (temper/docs/design/protocol/sign-in.md, 2.5).
+//! Visitors through the service and a caching proxy.
 mod abandoned;
 mod checks;
 mod deployment;

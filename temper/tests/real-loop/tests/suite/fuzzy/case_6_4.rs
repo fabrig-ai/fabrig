@@ -1,4 +1,4 @@
-//! The real git/forge seam of the red-main repair (testing/reference-case.md).
+//! The real git/forge seam of the red-main repair.
 use temper_real_loop_world::{Exit, case, run_cluster_forge};
 
 #[test]

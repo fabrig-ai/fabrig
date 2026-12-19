@@ -1,5 +1,4 @@
-//! A runner wait keeps a queue turn; running alone spends the stall
-//! (domain/forge/change/stalls.md, 2.1–2.4).
+//! A runner wait keeps a queue turn; running alone spends the stall.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api as client;
 use skein_lib::Duration;

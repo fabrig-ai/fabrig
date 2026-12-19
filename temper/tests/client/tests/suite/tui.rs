@@ -1,4 +1,4 @@
-//! The shipped TUI host on the engine (temper/docs/design/client/testing.md).
+//! The shipped TUI host on the engine.
 use jig_client::{ApprovalCode, contract as c};
 use jig_client_kit::harness::{ClientId, Settings, World};
 use skein_lib::{Duration, Secret};
@@ -19,7 +19,7 @@ const CONNECTED: &str = " · project-1";
 // Walking's one seeded project is party 1's project in `me`.
 const PROJECTS: &str = "/ for commands";
 const STEP: Duration = Duration::from_millis(50);
-// The launchpad draws by this bound even if a startup read has no value (launchpad.md, 2).
+// The launchpad draws by this bound even if a startup read has no value.
 const LAUNCHPAD_WAIT: Duration = Duration::from_secs(3);
 // One printed-link sign-in writes its credential once.
 const CREDENTIAL_WRITES: usize = 1;
@@ -156,7 +156,7 @@ fn choose_idle_role(tui: &mut Tui, world: &mut World<Temper, Joint>) {
     assert!(tui.text().contains("Owns the tests"), "{}", tui.text());
 }
 
-// Lending's joint round trip (temper/docs/design/client/tui/box.md, Lending's tests); the browser's cards, the
+// Lending's joint round trip; the browser's cards, the
 // host's duties and the engine's login rules each have their own tests.
 fn browser_accounts(world: &World<Temper, Joint>, browser: ClientId) -> &c::Accounts {
     client::pages::accounts::document(world.root(browser).person().client()).expect("the browser's accounts watch")

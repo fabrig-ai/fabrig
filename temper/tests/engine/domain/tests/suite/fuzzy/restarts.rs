@@ -1,4 +1,4 @@
-//! Restart-family coverage over the follows workload (testing/restarts.md, 9).
+//! Restart-family coverage over the follows workload.
 use skein_world::sweep::Sweep;
 use temper_faults::restarts::ENGINE;
 

@@ -1,4 +1,4 @@
-//! Cross-repository dependencies keep landing order, not producer order (testing/reference-case.md).
+//! Cross-repository dependencies keep landing order, not producer order.
 use super::*;
 
 const APP: &[u8] = b"org/lib";

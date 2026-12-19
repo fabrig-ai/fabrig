@@ -1,6 +1,4 @@
 //! One owned Forgejo signing in its owner and a Google member through temper.
-//! temper/docs/design/protocol/openid-provider.md, 8 and 9.
-//! temper/docs/design/testing/process-tier.md, Forgejo signing in through temper.
 use super::{
     configuration,
     forge_sign_in::{command, configure, success},
@@ -732,7 +730,7 @@ fn ctl(directory: &Path, arguments: &[&str]) -> std::process::Output {
 }
 
 fn owned_command(directory: &Path, printed_command: &str) -> String {
-    // temper/docs/design/protocol/setup/owned-sign-in.md, 1: sign-in instructions name no kept forge.
+    // Sign-in instructions name no kept forge.
     // Supply this disposable server's binary and work path around that generic command.
     let quote = |path: &Path| {
         use std::os::unix::ffi::OsStrExt;

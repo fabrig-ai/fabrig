@@ -1,4 +1,4 @@
-//! History reads through the scripted root's durable rows (landing-history.md, 5.1).
+//! History reads through the scripted root's durable rows.
 use skein_lib::Wall;
 use temper_engine_domain_forge::{
     self as forge,

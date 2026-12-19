@@ -1,4 +1,4 @@
-//! A conflict waits for the producer's terminal (domain/forge/change/repairs.md).
+//! A conflict waits for the producer's terminal.
 use super::*;
 use jig_domain_core::test_access;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;

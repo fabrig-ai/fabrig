@@ -1,5 +1,4 @@
-//! Loaded golden deployments for the simulated world and shell command tests
-//! (temper/docs/design/protocol/floor.md, 5).
+//! Loaded golden deployments for the simulated world and shell command tests.
 mod frame_registry;
 pub mod log;
 mod operator_settings;

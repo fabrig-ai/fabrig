@@ -1,4 +1,4 @@
-//! The copy's landing-gate repair (temper/docs/design/domain/copies/offers.md, 5 and 9).
+//! The copy's landing-gate repair.
 use super::*;
 
 const REPORT: &[u8] =

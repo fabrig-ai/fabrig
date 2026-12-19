@@ -1,4 +1,4 @@
-//! Only a start in a way makes work (temper/docs/design/domain/ways/roots.md, 5).
+//! Only a start in a way makes work.
 use crate::forge_routes::{assigned_chat, goal_branch::stock_defaults, live_task, work};
 use jig_domain_contract::{
     ops::{Act, Actor, Batch, Op, Proposed},

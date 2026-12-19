@@ -1,4 +1,4 @@
-//! The same home before and after it lands its ways (temper/docs/design/domain/ways/README.md, 12).
+//! The same home before and after it lands its ways.
 mod areas;
 #[path = "ways/triager.rs"]
 mod triager;
@@ -257,8 +257,7 @@ fn a_copied_reviewer_draws_only_the_floor_until_one_byte_changes() {
     assert_ne!(edited_words.as_slice(), words.as_ref());
     let copy = charter(b"reviewer", words);
     let edited = charter(b"reviewer", &edited_words);
-    // Test sharing by charter bytes with an uncapped review
-    // (temper/docs/design/domain/forge/change/review-rounds.md, 1-2).
+    // Test sharing by charter bytes with an uncapped review.
     let hand = std::str::from_utf8(stock_way(HAND)).expect("stock way text").replace("\nmax_verdicts = 1\n", "\n");
     let edited_way = hand.replace("agent = \"reviewer\"", "agent = \"edited-reviewer\"");
     let build = charter(b"implementer", BUILD_WORDS);
@@ -579,8 +578,7 @@ fn land_method_change(
     reviewer(world, task, at, &floor);
     let row = change_row(world, task);
     let named = way_gate_number(0);
-    // The deployment floor stays independent of the capped named review
-    // (temper/docs/design/domain/forge/change/review-rounds.md, 2).
+    // The deployment floor stays independent of the capped named review.
     assert_eq!(row.change.gates.iter().map(|gate| gate.number).collect::<Vec<_>>(), [1, named]);
     approve_review_gate(world, task, 1);
     reviewer(world, task, at + 1, project_review.unwrap_or(&floor));

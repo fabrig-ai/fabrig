@@ -1,4 +1,4 @@
-//! The pass commands cross main, the scripted build and the archive process (qa/places.md, 8).
+//! The pass commands cross main, the scripted build and the archive process.
 use skein_scratch::Scratch;
 use std::{
     fs,

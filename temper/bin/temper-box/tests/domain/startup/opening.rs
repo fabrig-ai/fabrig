@@ -1,4 +1,4 @@
-//! Workers' admission on the subprocess bootstrap figures (temper/docs/design/testing/box/README.md, 2.1).
+//! Workers' admission on the subprocess bootstrap figures.
 use super::{EngineFixture, engine_fixtures, resolve_held};
 use crate::support;
 use jig_domain_core::settings::{WorkerSetting, fleet_needs};

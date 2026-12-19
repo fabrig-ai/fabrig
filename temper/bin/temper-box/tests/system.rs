@@ -1,5 +1,4 @@
 //! Live settings over the joined client and engine, on composed profiles.
-//! temper/docs/design/testing/box/README.md, 2.7.
 use serde_json::{Value, json};
 use std::path::Path;
 use temper_box_kit::forge_land::{LiveModel, LiveProfile, live_apply, live_settings};
@@ -7,7 +6,7 @@ use temper_box_kit::forge_land::{LiveModel, LiveProfile, live_apply, live_settin
 type ClientWorld = jig_client_kit::harness::World<temper_client_world::app::Temper, temper_client_world::front::Joint>;
 
 /// The live deployment's stock catalogue, endpoints, providers and charters 17, 2 and 4
-/// on the joined client world's engine (temper/docs/design/testing/live-tier.md and temper/docs/design/testing/checks.md, 3).
+/// on the joined client world's engine.
 fn live_model_world(model: LiveModel<'_>) -> ClientWorld {
     use jig_client_kit::harness::{Settings, World};
     use temper_client_world::{
@@ -141,7 +140,7 @@ fn assert_live_settings(model: LiveModel<'_>) {
     assert_eq!(value["estimated"], true);
     assert_eq!(value["model"]["effort"], "low");
     assert!(value["model"]["efforts"].as_array().expect("offered efforts").contains(&json!("low")));
-    // temper/docs/design/testing/live-tier.md, 2: the three per-activation bounds and stock reserve.
+    // The three per-activation bounds and stock reserve.
     for (number, turns) in [(b"17".as_slice(), 5), (b"2", 10), (b"4", 4)] {
         let charter = read(&mut world, &[b"settings", b"show", b"charter", number, b"--json"]);
         let value = &charter["value"];

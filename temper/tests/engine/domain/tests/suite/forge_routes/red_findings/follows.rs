@@ -1,4 +1,4 @@
-//! A target tier's red belongs to the follow owner's first standing area (follows.md, 6).
+//! A target tier's red belongs to the follow owner's first standing area.
 use super::*;
 use forge_top::{Holder, settings as s};
 use skein_forge::api::{Commit, Repository};

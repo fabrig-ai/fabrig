@@ -1,4 +1,4 @@
-//! The gallery binary's table (temper/docs/design/testing/tools.md, 6).
+//! The gallery binary's table.
 use std::{
     path::Path,
     process::{Command, Stdio},

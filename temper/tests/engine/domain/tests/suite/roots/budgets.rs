@@ -1,4 +1,4 @@
-//! Fresh and kept deployment budgets (temper/docs/design/protocol/configuration/stock.md, 5).
+//! Fresh and kept deployment budgets.
 use super::{PROJECT, World, live_task, worker};
 use jig_domain_contract::{
     ops::{Act, Actor, Op},

@@ -1,5 +1,4 @@
-//! Scrolling the repository sheet and measuring its phone geometry
-//! (temper/docs/design/client/forge/family.md, 4; temper/docs/design/client/forge/repositories.md, 1).
+//! Scrolling the repository sheet and measuring its phone geometry.
 use skein_fake_person::{Find, Step as PersonStep};
 use skein_fake_person_browser::{Command, Harness, Lent, Opens, Script, Sent, Stdin, Step, harness::Output};
 use skein_ui::Role;

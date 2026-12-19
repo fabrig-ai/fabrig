@@ -1,5 +1,4 @@
-//! A hosted ctl and a recording provider on a disk that can be reopened after drain
-//! (temper/docs/design/testing/tiers.md, 1.5).
+//! A hosted ctl and a recording provider on a disk that can be reopened after drain.
 mod drain;
 pub mod history;
 pub use drain::receipts_across_drained_services;

@@ -1,4 +1,4 @@
-//! Reactions observed on committed-output requests, with causes read only from the ledger (blame.md, 4).
+//! Reactions observed on committed-output requests, with causes read only from the ledger.
 use super::{Faults, World, forge::REMOTE};
 use crate::composed::engine;
 use skein_fake_forge_domain::{self as fake, api as raw};

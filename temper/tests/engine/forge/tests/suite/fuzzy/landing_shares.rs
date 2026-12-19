@@ -1,4 +1,4 @@
-//! Seeded packing of sealed units (temper/docs/design/domain/landing-share.md, 3 and 8).
+//! Seeded packing of sealed units.
 use super::super::trains::{recorded, shared_ready};
 use core::convert::Infallible;
 use skein_lib::Rng;

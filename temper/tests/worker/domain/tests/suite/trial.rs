@@ -1,4 +1,4 @@
-//! Trial jobs run fresh hooks at the pinned revision (temper/docs/design/domain/worker/jobs.md, 2).
+//! Trial jobs run fresh hooks at the pinned revision.
 
 use temper_worker_domain_world::whole::trial::{Case, run};
 

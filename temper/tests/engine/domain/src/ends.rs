@@ -1,4 +1,4 @@
-//! Durable-outcome referee (temper/docs/design/testing/engine-checks.md, 4).
+//! Durable-outcome referee.
 
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;

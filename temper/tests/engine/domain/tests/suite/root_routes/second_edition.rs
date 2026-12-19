@@ -1,4 +1,4 @@
-//! The director, P and its implementers (temper/docs/design/testing/tiers.md, 1.2).
+//! The director, P and its implementers.
 use super::*;
 use jig_domain_link::EndpointBound;
 

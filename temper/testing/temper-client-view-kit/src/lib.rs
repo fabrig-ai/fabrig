@@ -1,4 +1,4 @@
-//! Shared view fixtures staged for the kit (temper/docs/design/client/view-crates.md, 4.2–4.3).
+//! Shared view fixtures staged for the kit.
 
 #![expect(
     clippy::unwrap_used,
@@ -142,8 +142,7 @@ pub fn english(shell: crate::words::Shell) -> crate::words::Words {
     english_at(64, shell)
 }
 /// The forge's English at a text bound: loaded once per process for each bound and shell, as the view kit's
-/// tests need few of them, and copied for each caller, since a view owns its phrasebook
-/// (temper/docs/design/client/view.md, 1).
+/// tests need few of them, and copied for each caller, since a view owns its phrasebook.
 #[must_use]
 pub fn english_at(text: u32, shell: crate::words::Shell) -> crate::words::Words {
     static LOADED: std::sync::Mutex<Vec<(u32, crate::words::Shell, crate::words::Words)>> =

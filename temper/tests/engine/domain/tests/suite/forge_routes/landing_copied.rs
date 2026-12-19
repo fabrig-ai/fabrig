@@ -1,5 +1,4 @@
-//! Copied project ceilings on shipped capacities (domain/landing.md, 4.2, and domain/landing-prepare.md, 1.1, and domain/landing-proof.md, 2.3, and domain/landing.md, 13 and 16
-//! ; domain/landing-search.md, 3–5).
+//! Copied project ceilings on shipped capacities.
 use super::*;
 use jig_domain_contract::{
     ops::{Amending, Batch, Op},
@@ -636,8 +635,7 @@ fn a_batch_of_four_narrows_its_breaking_member_with_deployment_limits() {
             world.store.change_hot(*number)
         );
     }
-    // Queue priority, not the concurrent readiness gathers' finish order, puts the red member second
-    // (domain/forge/queues.md, 1).
+    // Queue priority, not the concurrent readiness gathers' finish order, puts the red member second.
     for (index, change) in changes.iter().enumerate() {
         world.send(engine::Event::Forge(Box::new(forge_top::Event::Priority {
             task: *change,

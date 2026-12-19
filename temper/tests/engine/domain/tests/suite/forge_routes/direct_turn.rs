@@ -1,4 +1,4 @@
-//! Direct turns, including their writer and readback (temper/docs/design/domain/forge/change/direct.md, 4).
+//! Direct turns, including their writer and readback.
 use super::direct_change;
 use super::goal_branch::{branch_tip, forge_hold, writer};
 use super::goal_landing::{mine, row};

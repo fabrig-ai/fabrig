@@ -1,4 +1,4 @@
-//! The stock box's first arrival, then Start over and leave (setup/testing.md, 4).
+//! The stock box's first arrival, then Start over and leave.
 use super::super::{Ended, Scratch, boxed, ctl};
 use ctl::{Call, Step, json};
 use skein_io::kernel::Exit;
@@ -67,7 +67,7 @@ fn steps(data: &Path) -> Vec<Step> {
             assert!(!first.join("box/groups/1").exists() && !first.join("playground-1").exists());
             assert!(!boxed::box_log(&first).contains("Playground: starting"));
             // See the arrival's in-flight work, not a race with its first landings.
-            // The laid restart reads this operator hold (landing-settings.md, 1.3).
+            // The laid restart reads this operator hold.
             crate::write_private(&first.join("landing-held"), b"");
             call(START)
         })),

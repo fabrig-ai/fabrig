@@ -1,4 +1,4 @@
-//! Change history and catch-up production (temper/docs/design/domain/forge/change/README.md, 2, and temper/docs/design/domain/forge/updates.md, 1).
+//! Change history and catch-up production.
 use jig_domain_contract as contract;
 use temper_engine_domain_forge as top;
 use temper_engine_domain_forge_change as change;
@@ -157,7 +157,7 @@ fn another_hands_merge_ends_cancelled_or_no_change_without_pull_cleanup() {
     }
 }
 
-// Catch-ups use ancestry without the goal's full diff (temper/docs/design/domain/forge/change/README.md, 2, and temper/docs/design/domain/forge/updates.md, 1).
+// Catch-ups use ancestry without the goal's full diff.
 fn catch_up_world(advance_main: bool) -> (World, skein_forge::api::Commit, skein_forge::api::Commit) {
     let mut world = World::ancestry_only(SEED);
     world.adopt();

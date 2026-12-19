@@ -1,5 +1,4 @@
-//! Ways and their previews reach the client's pages from the engine
-//! (temper/docs/design/client/pages/settings-workflow.md, 1; temper/docs/design/testing/tiers.md, 1.1).
+//! Ways and their previews reach the client's pages from the engine.
 use jig_client_kit::harness::{ClientId, Settings, Until, World};
 use skein_ui::{Node, Role, Style};
 use skein_world::domain::Verdict;

@@ -1,4 +1,4 @@
-//! Per-account provider faults leave another party's goal running (checks.md, 6.3).
+//! Per-account provider faults leave another party's goal running.
 use skein_fake_llm_domain::api::Strike;
 use skein_lib::Duration;
 use skein_llm_kit::faults::{EXPIRED_SIGN_IN, RATE_WINDOW, SPENT_CREDITS};

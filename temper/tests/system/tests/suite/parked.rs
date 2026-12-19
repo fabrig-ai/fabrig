@@ -1,5 +1,4 @@
-//! Saved producer work survives answers across landing merges
-//! (temper/docs/design/domain/worker/checkouts.md).
+//! Saved producer work survives answers across landing merges.
 use skein_fake_llm_domain::api::{Script, Turn};
 use temper_system_world::composed::{World, call};
 

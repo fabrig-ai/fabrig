@@ -1,4 +1,4 @@
-//! Held reviewers remain readable after restart (temper/docs/design/testing/tiers.md, 1.1).
+//! Held reviewers remain readable after restart.
 use super::*;
 
 fn unclaimed_review() -> (World, u64) {

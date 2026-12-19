@@ -1,4 +1,4 @@
-//! The goal half of the landing check over the fake forge (domain/forge/goal-plan.md, 5).
+//! The goal half of the landing check over the fake forge.
 use super::goal_branch::{branch_tip, forge_hold};
 use super::light_rules::{change_row, pushed_path_change_with_base_edit};
 use super::prepared_landing::{self as prepared, goal, goal_after, head_worker, landed, made, next_job, restart};

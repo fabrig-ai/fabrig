@@ -1,4 +1,4 @@
-//! Repair starts and their refusals (temper/docs/design/domain/red-repairs.md, 4 and 10).
+//! Repair starts and their refusals.
 use super::*;
 
 const WORDS: &[u8] = b"Triage today's findings";

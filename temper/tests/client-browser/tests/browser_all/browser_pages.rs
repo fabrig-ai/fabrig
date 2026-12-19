@@ -1,7 +1,7 @@
 //! Only a browser shows Back and Forward, a replaced history entry, the composer's focus,
 //! a filter's address across a reload, and an address that's no page. Ask temper's boxes at
 //! phone width, disclosures, keys in a text area, where project rename returns focus and
-//! the panic page stay here too (client/web/testing.md, 6, stories 2, 4, 5, 11 and 15).
+//! the panic page stay here too.
 use skein_browser::boundary::Key;
 use skein_fake_person::{Find, Step as PersonStep, Target};
 use skein_fake_person_browser::{Harness, Script, Step};
@@ -17,7 +17,7 @@ mod tasks;
 mod work;
 use serve::ReadingSteps;
 
-/// Sending keeps the focus in the composer, by a press or a key (client/pages/README.md).
+/// Sending keeps the focus in the composer, by a press or a key.
 #[test]
 fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
     let tier = Tier::demo("composer");
@@ -386,7 +386,7 @@ fn keep_node(selector: &str, name: &str) -> Step {
     }
 }
 
-/// One `temper box`, three chats through ctl, a page load for each story (client/web/testing.md, 6, item 14).
+/// One `temper box`, three chats through ctl, a page load for each story.
 #[test]
 fn a_chat_opens_at_its_end_and_reads_back_keeping_its_place() {
     let tier = Tier::reading("reading");

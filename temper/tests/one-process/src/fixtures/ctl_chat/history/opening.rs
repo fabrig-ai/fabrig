@@ -1,4 +1,4 @@
-//! The store-only part of `temper-box serve` on the world's kernel (temper/docs/design/protocol/configuration/limit-settings.md, 3).
+//! The store-only part of `temper-box serve` on the world's kernel.
 use super::History;
 use crate::referee::Capture;
 use skein_fake_machine::Machine;

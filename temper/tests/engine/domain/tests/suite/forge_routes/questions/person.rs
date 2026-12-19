@@ -1,4 +1,4 @@
-//! A person's change asks them (temper/docs/design/domain/forge/change/questions.md, 1).
+//! A person's change asks them.
 use super::row;
 use crate::forge_routes::{
     Key, Record, World, engine, forge_top, goal_landing, live_task, milestones, park_after_turn, people, reviews,

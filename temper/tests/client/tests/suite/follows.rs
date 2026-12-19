@@ -1,4 +1,4 @@
-//! Accepted follow and one queued source landing, read through ctl (domain/forge/follows.md, 7).
+//! Accepted follow and one queued source landing, read through ctl.
 use jig_client_kit::harness::{App, ClientId, Settings, Until, World};
 use jig_domain_people as people;
 use skein_lib::{Duration, ReplyTo, Token};

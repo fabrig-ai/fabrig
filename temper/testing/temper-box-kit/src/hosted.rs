@@ -1,4 +1,4 @@
-//! One real loop for serve and its serial ctl one-shots (temper/docs/design/client/web/testing.md, 3).
+//! One real loop for serve and its serial ctl one-shots.
 use crate::{
     Ended,
     boxed::BOX_DEADLINE,

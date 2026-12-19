@@ -1,4 +1,4 @@
-//! Shared forge-world starts in a way (temper/docs/design/domain/ways/roots.md, 1).
+//! Shared forge-world starts in a way.
 use crate::forge_routes::{World, box_limits};
 use crate::stock;
 use jig_domain_core as core;

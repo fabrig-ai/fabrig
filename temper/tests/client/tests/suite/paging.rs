@@ -1,4 +1,4 @@
-//! Paging belongs to the tools' root against the engine root (client/ctl/testing.md, 2).
+//! Paging belongs to the tools' root against the engine root.
 mod reasoning;
 use jig_client_kit::harness::{ClientId, World};
 use temper_client_tools::jig::Printed;

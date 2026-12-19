@@ -1,4 +1,4 @@
-//! A standing role requests, funds and answers its follow (follows.md, 4 and 11).
+//! A standing role requests, funds and answers its follow.
 use super::*;
 
 fn standing_ask(world: &World, budget: u64) -> jig_domain_people::PartyIntent {

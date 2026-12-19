@@ -1,5 +1,4 @@
-//! Warm jobs drive the checkout's update and report its outcome through the hub
-//! (temper/docs/design/domain/worker/jobs.md, 2, kind 11; temper/docs/design/domain/worker/bases.md, 6).
+//! Warm jobs drive the checkout's update and report its outcome through the hub.
 
 use jig_domain_link::{OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputPart, OutputPipe, OutputRun};
 use skein_lib::{Duration, Token};

@@ -1,4 +1,4 @@
-//! Guards from the home's revision, without a restart (temper/docs/design/domain/forge/guards.md, 7).
+//! Guards from the home's revision, without a restart.
 use super::approval_identity::settle;
 use super::light_rules::{approve_review_gate, change_row};
 use super::ways::{landed, produce, until};

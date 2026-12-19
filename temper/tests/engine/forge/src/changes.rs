@@ -135,8 +135,7 @@ pub fn change_row() -> top::ChangeRow {
     }
 }
 
-/// Register an opened change on its own held branch, without a producing task
-/// (domain/forge/change/opened.md, 4). The caller pushes the source first.
+/// Register an opened change on its own held branch, without a producing task. The caller pushes the source first.
 pub fn open_change(world: &mut World, task: u64, source: &[u8], at: Option<skein_forge::api::Commit>) {
     let mut row = change_row();
     row.task = task;

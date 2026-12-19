@@ -1,4 +1,4 @@
-//! Reds of no goal's reach the triager without holding verification (after-landing.md, 7).
+//! Reds of no goal's reach the triager without holding verification.
 mod escalations;
 mod filtered;
 mod follows;

@@ -1,5 +1,4 @@
-//! Subprocess fixtures apply their figures through ctl before restarting
-//! (temper/docs/design/protocol/configuration/limit-settings.md, 8).
+//! Subprocess fixtures apply their figures through ctl before restarting.
 use super::ctl::Step;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core::settings::Override;

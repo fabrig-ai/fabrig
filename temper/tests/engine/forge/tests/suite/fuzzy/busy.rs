@@ -1,4 +1,4 @@
-//! A finite busy spell keeps the batch checks (testing/fakes.md, 2).
+//! A finite busy spell keeps the batch checks.
 use super::landing_batches::{self, Skipped};
 use core::convert::Infallible;
 use skein_fake_forge_domain::Called;

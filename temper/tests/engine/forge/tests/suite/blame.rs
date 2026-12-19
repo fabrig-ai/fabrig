@@ -1,4 +1,4 @@
-//! Controls for the cause, not merely the colour, of CI (testing/blame.md, 5).
+//! Controls for the cause, not merely the colour, of CI.
 use skein_fake_forge_domain::api as raw;
 use skein_world::{
     faults::{Counter, FaultLedger},

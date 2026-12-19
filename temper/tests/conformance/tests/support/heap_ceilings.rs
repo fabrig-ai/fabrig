@@ -1,6 +1,5 @@
 //! Fixed ceilings for the stories and simulation tests and their crash sweeps.
-//! Each is three times its measured peak plus a quarter, rounded up
-//! (temper/docs/design/testing/scenarios.md, 1.2).
+//! Each is three times its measured peak plus a quarter, rounded up.
 use crate::stories::Story;
 use jig_conformance::scenarios::Scenario;
 

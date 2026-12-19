@@ -1,4 +1,4 @@
-//! Completed changes close delegates whose work no longer counts (domain/forge/change/README.md, 2).
+//! Completed changes close delegates whose work no longer counts.
 use super::goal_landing::{ended, row};
 use super::*;
 use temper_engine_domain_forge_change as change;

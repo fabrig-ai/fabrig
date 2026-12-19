@@ -1,4 +1,4 @@
-//! Fixture providers committed through ctl (protocol/configuration/providers.md, 3).
+//! Fixture providers committed through ctl.
 use super::ctl::{Call, Step};
 use std::path::{Path, PathBuf};
 

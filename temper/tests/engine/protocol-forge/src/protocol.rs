@@ -316,7 +316,7 @@ impl Protocol {
             self.secrets_kept &= fixtures::token_absent(value);
         }
     }
-    /// Routing reports the fake's access after each start (temper/docs/design/domain/forge/adoption-connection.md, 1).
+    /// Routing reports the fake's access after each start.
     fn connected(&mut self) {
         self.event(top::Event::Connection {
             forge: REPO.forge,
@@ -452,8 +452,7 @@ impl Protocol {
         self.joint.fake_env.limits.latency_min = delay;
         self.joint.fake_env.limits.latency_max = delay;
     }
-    /// Stop after the next applied merge, before delivering its answer to the caller
-    /// (temper/docs/design/domain/forge/effects.md, 2).
+    /// Stop after the next applied merge, before delivering its answer to the caller.
     pub fn cut_after_next_merge(&mut self) {
         self.merge_cut = Some(self.joint.observations.len());
         self.cut_taken = false;
@@ -476,8 +475,7 @@ impl Protocol {
         forge::grant(&mut self.joint.domain, self.fixture.path, self.fixture.writer, permission);
     }
 
-    /// Write branch protection as the repository's admin, outside the component's requests
-    /// (temper/docs/design/testing/fakes.md, 2).
+    /// Write branch protection as the repository's admin, outside the component's requests.
     pub fn protect(&mut self, protection: raw::Protection) {
         self.external(raw::Op::Write(raw::Write::SetProtection { protection: Some(protection) }), self.fixture.writer);
     }

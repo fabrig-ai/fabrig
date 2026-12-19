@@ -1,4 +1,4 @@
-"""Scratch merges for temper/docs/design/protocol/tooling.md, 4.1."""
+"""Scratch merges for the merge job."""
 import json
 import os
 from pathlib import Path

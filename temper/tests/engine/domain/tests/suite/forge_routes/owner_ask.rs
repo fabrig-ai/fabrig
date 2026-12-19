@@ -1,4 +1,4 @@
-//! Owner sign-off through the root, jig and the fake forge (temper/docs/design/domain/forge/temper-dir.md, 7).
+//! Owner sign-off through the root, jig and the fake forge.
 use super::approval_identity::{adopt_with_identity, box_owner, settle};
 use super::goal_landing::ended;
 use super::light_rules::{change_row, pushed_path_change_after_adoption};

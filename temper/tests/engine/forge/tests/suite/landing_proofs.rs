@@ -1,4 +1,4 @@
-//! Proof intervals and their round transitions (domain/landing-history.md, 2–3).
+//! Proof intervals and their round transitions.
 use skein_fake_forge_domain::api as raw;
 use skein_lib::Duration;
 use temper_engine_domain_forge::{
@@ -509,7 +509,7 @@ fn restarts_in_proving_probing_and_turn_keep_every_identity_once() {
     }
 }
 
-/// A key's follower survives its dispatcher's departure (domain/landing-proof.md, 1 and 2).
+/// A key's follower survives its dispatcher's departure.
 #[test]
 fn a_departed_landings_run_proves_a_successor_with_the_same_key() {
     for restart in [false, true] {

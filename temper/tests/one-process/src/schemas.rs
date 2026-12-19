@@ -1,4 +1,4 @@
-//! Immutable binary texts shared by store opens and the durable observer (store-check.md, 2).
+//! Immutable binary texts shared by store opens and the durable observer.
 use skein_codec::schema::Schema;
 use std::sync::OnceLock;
 use temper_engine_service::store::OWNER_SETS;

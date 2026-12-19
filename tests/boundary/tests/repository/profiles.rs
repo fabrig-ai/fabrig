@@ -4,7 +4,7 @@
 //! `--profile` with no name after it is a failure, never a skip. Each profile's own
 //! wall is three times the gate's. Every profile doubles
 //! its slow timeouts on macOS; only the helper's `browser-temper` global timeout
-//! exceeds the root profile's (`temper/docs/design/testing/macos.md`, 7).
+//! exceeds the root profile's.
 
 use std::collections::BTreeSet;
 use std::path::Path;

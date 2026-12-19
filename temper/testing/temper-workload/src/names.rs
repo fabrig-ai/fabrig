@@ -1,4 +1,4 @@
-//! Logical names and the tasks a world made for them (`temper/docs/design/testing/workloads-kit.md`, 1.2).
+//! Logical names and the tasks a world made for them.
 
 use std::collections::BTreeMap;
 

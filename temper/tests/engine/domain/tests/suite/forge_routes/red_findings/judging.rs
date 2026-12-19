@@ -1,4 +1,4 @@
-//! Routine repairs are judged in the act (temper/docs/design/domain/red-repairs.md, 4.1–4.2).
+//! Routine repairs are judged in the act.
 use super::{super::decided, *};
 use forge_top as forge;
 use skein_lib::Wall;

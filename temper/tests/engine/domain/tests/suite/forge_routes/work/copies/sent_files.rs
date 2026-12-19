@@ -1,4 +1,4 @@
-//! Sending chat files through the real application and worker fences (copies/files.md, 3).
+//! Sending chat files through the real application and worker fences.
 use super::super::super::copy_holding_checks::{self as checks, Held};
 use super::*;
 use forge_top::{FileAnswer, FilePiece, SendFile, SentFile, WaitingFileRecord};
@@ -12,7 +12,7 @@ const PERSON: u64 = 1; // The world's signed-in owner starts the chat.
 const PNG: &[u8] = b"shot.png";
 const A: &[u8] = b"a.txt";
 const B: &[u8] = b"b.txt";
-const PIECE: usize = 65_536; // copies/files.md, 3.1.
+const PIECE: usize = 65_536;
 const SHOT: usize = 150_000; // Three pieces, the last partial.
 const FILE_BYTES: u32 = 196_608; // The small profile: three pieces.
 const WAITING_BYTES: u32 = 327_680;
@@ -258,7 +258,7 @@ fn a_whole_upload_keeps_three_pieces_and_wakes_the_chat() {
 fn file_starts_refuse_names_before_sizes_and_waiting_bounds() {
     let mut story = Story::new(false);
     let task = story.run.task;
-    let long = [b'x'; 129]; // One past files.md, 2.
+    let long = [b'x'; 129]; // One past the bound.
     for name in [b".x".as_slice(), b"a/b", &long, b"a\x1fb"] {
         assert_eq!(story.start_header(task, name, FILE_BYTES + 1, [0; 32]), refused(NAME_WORDS));
     }
@@ -575,7 +575,7 @@ fn prepare_failure_without_a_tell_reoffers_the_owed_file() {
 
 #[test]
 fn an_unheard_sent_file_is_signalled_then_raised() {
-    const RAISE_AFTER: Duration = Duration::from_secs(6 * 60 * 60); // holdings.md, 6.
+    const RAISE_AFTER: Duration = Duration::from_secs(6 * 60 * 60);
     let mut story = Story::new(true);
     let task = story.run.task;
     story.world.send(protocol::lost(CHANNEL));

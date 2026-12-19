@@ -1,4 +1,4 @@
-//! Engine restarts during a worker's turn (temper/docs/design/testing/restarts.md, 3 and 7).
+//! Engine restarts during a worker's turn.
 use skein_lib::{Rng, Time};
 use skein_world::{
     faults::{FaultLedger, Injection, Kind, Struck},

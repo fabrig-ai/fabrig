@@ -1,4 +1,4 @@
-//! People's logical moments (`temper/docs/design/testing/workloads.md`, 4.1 and 6).
+//! People's logical moments.
 //! Only committed store rows are observed; the composed world uses this watch unchanged.
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;

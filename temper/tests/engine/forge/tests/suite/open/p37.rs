@@ -1,4 +1,4 @@
-//! Empty gate reports do not name a failure to repair (landing-proof.md, 2.4).
+//! Empty gate reports do not name a failure to repair.
 use skein_forge::api;
 use temper_engine_domain_forge as top;
 use temper_engine_domain_forge_change as change;

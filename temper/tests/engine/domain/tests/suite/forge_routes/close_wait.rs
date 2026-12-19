@@ -1,4 +1,4 @@
-//! The close job's wait (temper/docs/design/protocol/wires.md, 8 and 11).
+//! The close job's wait.
 use super::super::close_change::finish_job_on;
 use super::*;
 use jig_domain_core::{documents, reads, settings::WorkerSetting};

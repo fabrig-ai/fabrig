@@ -1,5 +1,4 @@
-//! GitHub's failed check is read at its Actions job, repaired and merged once
-//! (temper/docs/design/protocol/forge/README.md, 9).
+//! GitHub's failed check is read at its Actions job, repaired and merged once.
 use super::*;
 use skein_fake_forge_domain::api::{Check, Cue};
 use skein_forge::api::{Answer, LogPart, Read};

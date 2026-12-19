@@ -1,4 +1,4 @@
-//! Read an adopted home's landed change across a crash (temper/docs/design/testing/tiers.md, 1.5).
+//! Read an adopted home's landed change across a crash.
 use super::{CHANGE_TASK, MERGE_PULL, PLAN_REQUEST, PLAN_TASK, see};
 use crate::{
     fixtures,

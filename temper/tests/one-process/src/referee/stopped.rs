@@ -1,4 +1,4 @@
-//! Signal and restart boundaries, independently decoded (temper/docs/design/protocol/service-process.md, 1).
+//! Signal and restart boundaries, independently decoded.
 use super::{AgentRecord, RunFrame, Store, Wire};
 use crate::world::{Counts, Proc, Stopped, Story};
 use jig_domain_core::{CoreRecord, Record};

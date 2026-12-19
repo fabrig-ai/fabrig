@@ -1,4 +1,4 @@
-//! Offline B0 driver proof (temper/docs/design/testing/live-tier.md).
+//! Offline B0 driver proof.
 use temper_box_kit as support;
 
 #[test]

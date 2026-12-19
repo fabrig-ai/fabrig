@@ -1,6 +1,6 @@
 #!/bin/sh
 # .temper/hooks/close: the worker passes close and the request path; this
-# fixture settles no files. See temper/docs/design/protocol/tooling.md, 4.2.
+# fixture settles no files.
 set -eu
 [ "$1" = close ] && [ -f "$2" ] || exit 1
 

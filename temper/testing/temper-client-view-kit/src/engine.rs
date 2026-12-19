@@ -1,4 +1,4 @@
-//! A wave-at-a-time engine double for linked page budgets (temper/docs/design/client/pages/work.md, 1).
+//! A wave-at-a-time engine double for linked page budgets.
 use jig_client::{Event, Message, Request, Streamed};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;

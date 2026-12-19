@@ -1,4 +1,4 @@
-//! Settings edits are encoded at the registered layouts of the loaded store (floor.md, 5).
+//! Settings edits are encoded at the registered layouts of the loaded store.
 use crate::log;
 use jig_protocol_store::{STORE_FAMILIES, keys, registry_v1};
 use skein_codec::{

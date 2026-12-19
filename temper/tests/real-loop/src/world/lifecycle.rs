@@ -1,4 +1,4 @@
-//! Judge decisions over host snapshots (temper/docs/design/testing/real-loop.md).
+//! Judge decisions over host snapshots.
 use crate::calls::Caller;
 
 #[derive(Clone, Copy, Default)]

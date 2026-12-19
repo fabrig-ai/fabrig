@@ -1,4 +1,4 @@
-//! Copy leases and the watch of a person's standing offers (domain/copies/following.md, 6–7).
+//! Copy leases and the watch of a person's standing offers.
 use super::{multiple::deliver_exit, *};
 use forge_top::{Attend, AttendAnswer};
 use temper_client_protocol_wire::{self as client, v1 as c};

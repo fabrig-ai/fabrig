@@ -1,5 +1,4 @@
-//! The checked offer pins the landing exit as well as the work that follows it
-//! (temper/docs/design/domain/copies/offers.md, 3.4 and 9).
+//! The checked offer pins the landing exit as well as the work that follows it.
 use super::super::super::{
     goal_landing,
     work_documents::{edit, record, save},

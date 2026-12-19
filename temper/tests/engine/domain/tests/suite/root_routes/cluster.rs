@@ -1,4 +1,4 @@
-//! Placement and fencing at the engine's worker link (temper/docs/design/protocol/cluster.md, 6).
+//! Placement and fencing at the engine's worker link.
 use super::*;
 use jig_domain_core::{documents, reads};
 

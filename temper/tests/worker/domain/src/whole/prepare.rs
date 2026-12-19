@@ -1,4 +1,4 @@
-//! Temper's prepare in the whole worker world (temper/docs/design/domain/worker/jobs.md).
+//! Temper's prepare in the whole worker world.
 use super::jobs::{PrepareHooks, Report, World};
 use jig_domain_link::{JobBound, JobKind};
 use skein_lib::{Duration, Token};

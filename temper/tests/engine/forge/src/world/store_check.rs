@@ -1,5 +1,4 @@
-//! Rehearse the forge's half of Link over a private store image at a committed batch
-//! (temper/docs/design/testing/store-check.md, 2–3).
+//! Rehearse the forge's half of Link over a private store image at a committed batch.
 use super::{Env, Map, Queue, REPO, StoreChecks, World, configure_landing, configured_forge, tasks, top};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_landing as landing;

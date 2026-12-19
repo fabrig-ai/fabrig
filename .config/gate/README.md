@@ -6,10 +6,10 @@ check. Commands start at the checkout root; a caller may wrap each in its own
 build command.
 
 Which of fabrig's workflows temper runs as these, and how it reads their
-reports, is `.temper/ci.toml` (`temper/docs/design/protocol/ci-file.md`): the
+reports, is `.temper/ci.toml`: the
 gate `gate`, `.forgejo/workflows/gate.yml`, and the tier `after`,
 `.forgejo/workflows/tier-main.yml`. A change of that file lands only on an
-owner's approval (`temper/docs/design/domain/forge/temper-dir.md`, 5).
+owner's approval.
 
 ## The gate
 
@@ -66,8 +66,7 @@ an `all of them` command to rerun with `--keep-going`.
    with none, each runs the whole workspace. The walls file holds
    the gate's wall limits, 270 s focused and 215 s fuzzy, in place of the
    profiles' own (`tools/tiers/cli.md`, `one-process`), until the user sets the
-   figures of the runs without the real loop and end to end
-   (`temper/docs/design/draft/test-budgets.md`, 7). `--gate` asks for the
+   figures of the runs without the real loop and end to end. `--gate` asks for the
    gate's verdict on each tree's layers against `tools/tiers/budgets.toml`
    (`tools/tiers/README.md`). `LEDGER` is main's ledger for that suite,
    where the gate's runner keeps one; omit `--ledger LEDGER` until it does.
@@ -145,11 +144,11 @@ an `all of them` command to rerun with `--keep-going`.
     `tools/tiers/cli.md`, `figures.py`; every figure there is the user's
     (`skein/docs/foundation/testing-strategy.md`, 8.1).
 18. **The merge job's tests:** `python3 -I -B tools/merge/test_merge.py`,
-    its one test with the real generator building `skein-codegen`. Rules:
-    `tools/merge/README.md` and `temper/docs/design/protocol/tooling.md`, 4.1.
+    its one test with the real generator building `skein-codegen`. Rule:
+    `tools/merge/README.md`.
 19. **The released format fixtures' check:** `tools/tiers/one-process default -p fabrig-boundary`,
-    part of item 4's focused suite. Rule: `temper/docs/design/protocol/configuration/file-formats.md`, 7,
-    and `tests/boundary/tests/repository/formats.rs`: each fixture in the landing base stays at its path with the
+    part of item 4's focused suite. Rule:
+    `tests/boundary/tests/repository/formats.rs`: each fixture in the landing base stays at its path with the
     same bytes. New files and directories pass.
 
 ## The gate's lists
@@ -213,12 +212,11 @@ Each list has one entry per line; `#` starts a comment line.
   pairs above, once its runner lists them;
   `tools/tiers/run smith live` runs `live-smith` (`smith/docs/design/testing-tiers.md`, 3),
   and `tools/tiers/run temper live -- --run-ignored only` runs `live-temper`'s
-  owned-forge landing pair (`temper/docs/design/testing/live-tier.md`).
+  owned-forge landing pair.
   The inputs for `live-smith` are `SMITH_LIVE`, the directory holding smith's
   ChatGPT record and Claude Code's login (smith's section 2.3); for `live-temper`,
   `TEMPER_TEST_LIVE_ANTHROPIC_KEY` (the key's file), `TEMPER_TEST_LIVE_CLAUDE` (Claude Code's
-  login), `claude` on `PATH`, `TEMPER_TEST_LIVE_STORE` and a private `TMPDIR` (temper's
-  section 2.7).
+  login), `claude` on `PATH`, `TEMPER_TEST_LIVE_STORE` and a private `TMPDIR`.
   On fabrig's own Forgejo, temper dispatches `.forgejo/workflows/tier-main.yml`,
   the tier `after`, at a move of main, at most one start an hour: it runs the runner's `$CI_TIER` at `temper_commit`, with
   `temper_tests` as `CI_TIER_TESTS`, and uploads `junit.xml` as the artifact `junit`.
@@ -228,7 +226,7 @@ Each list has one entry per line; `#` starts a comment line.
   `tier-macos-suites.yml`, on the runner label `relay`, run the runner's
   `$CI_TIER --tier macos-e2e` or `macos-suites` as tier main's runs `$CI_TIER`;
   it hands the run to GitHub's `.github/workflows/macos.yml` at the same commit
-  and brings back its report (`temper/docs/design/testing/macos.md`, 9). A macOS
+  and brings back its report. A macOS
   red blocks nothing.
 - **What red means:** a failure observed after landing is red; repair starts in
   the lowest tier that shows it (`skein/docs/foundation/testing-strategy.md`, 9).
@@ -247,18 +245,17 @@ Each list has one entry per line; `#` starts a comment line.
   (`tools/pre-pr/README.md`). A goal is checked once, by its close,
   before it reaches the landing's gate.
 
-- **`.temper/hooks/merge`:** the reference's merge job, `tools/merge/merge.py`
-  (`temper/docs/design/protocol/tooling.md`, 4.1).
+- **`.temper/hooks/merge`:** the reference's merge job, `tools/merge/merge.py`.
 - **`.temper/hooks/close`:** fabrig's close command. It writes a result that
   settles nothing, `{"settled":[]}`, then runs only the delivery check's close
   scope, `tools/pre-pr/pre_pr.py --close`, which checks the goal
-  (`tools/pre-pr/cli.md`; `temper/docs/design/protocol/tooling.md`, 4.2).
+  (`tools/pre-pr/cli.md`).
 - **`.temper/hooks/warm`:** fetches locked dependencies and builds the base
   with `cargo nextest run --workspace --no-run` and the two Clippy commands
-  above (`temper/docs/design/protocol/hooks.md`, 2). A change to it takes the
+  above. A change to it takes the
   same Gate route as a change to `deliver` or `finish`.
 - **`.temper/hooks/config.toml`:** the non-executable hook time file, which sets
-  the `close` timeout to 1,800 seconds (`temper/docs/design/protocol/hooks.md`, 2.3).
+  the `close` timeout to 1,800 seconds.
   A change to it takes the same Gate route as a change to `deliver` or `finish`.
 - **`.config/fixture-readers.toml`:** the readers and generators of every tracked
   `**/fixtures/**` file, which the delivery check reads to find a fixture's tests

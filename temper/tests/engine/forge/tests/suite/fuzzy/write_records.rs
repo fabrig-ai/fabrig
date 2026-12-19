@@ -1,4 +1,4 @@
-//! Writes and lagging reads through the connector (temper/docs/design/domain/forge/writes.md, 3–6).
+//! Writes and lagging reads through the connector.
 use jig_domain_contract as contract;
 use std::collections::BTreeMap;
 

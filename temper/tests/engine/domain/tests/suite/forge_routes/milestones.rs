@@ -1,4 +1,4 @@
-//! The forge keeps milestone rows, never milestone issues (domain/milestones.md, 8).
+//! The forge keeps milestone rows, never milestone issues.
 use super::goal_landing::{ended, finish_goal, mine, row};
 use super::*;
 const STEPS: u32 = 1000;

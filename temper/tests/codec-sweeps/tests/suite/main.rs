@@ -1,4 +1,4 @@
-//! Codec sweeps over constants (temper/docs/design/testing/README.md, 5).
+//! Codec sweeps over constants.
 
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;

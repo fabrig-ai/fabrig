@@ -1,4 +1,4 @@
-//! A pushed source stays the person's across retries and restarts (temper/docs/design/domain/forge/change/opened.md, 3).
+//! A pushed source stays the person's across retries and restarts.
 use skein_forge::api::{Op, Read, Write};
 use skein_lib::{Duration, Rng};
 use std::convert::Infallible;

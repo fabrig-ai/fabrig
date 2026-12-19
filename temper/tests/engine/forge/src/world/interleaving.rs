@@ -1,4 +1,4 @@
-//! Real forge actions between connector calls (testing/fakes.md, 2).
+//! Real forge actions between connector calls.
 use super::{World, forge, raw, top};
 use skein_lib::{Env, Time};
 use skein_world::{faults::Kind, sweep::Exclusion};

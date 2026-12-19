@@ -1,5 +1,4 @@
 //! A released owner's first model query takes both queued endings once.
-//! Contract: temper/docs/design/testing/checks.md, 1.
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Finish, Line, Part, Query, Script, Turn};
 use skein_lib::{ReplyTo, Token};

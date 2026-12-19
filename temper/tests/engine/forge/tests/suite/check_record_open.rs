@@ -1,4 +1,4 @@
-//! Open check-record scenarios (draft/failure-worlds.md, 6–7; testing/fakes.md, 2).
+//! Open check-record scenarios.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use skein_lib::Duration;

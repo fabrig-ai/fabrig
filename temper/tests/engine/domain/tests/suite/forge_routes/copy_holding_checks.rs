@@ -1,4 +1,4 @@
-//! Checks shared by the repair and documents stories (temper/docs/design/domain/copies/holdings.md, 4–6).
+//! Checks shared by the repair and documents stories.
 use super::*;
 use forge_top::{FindingHolding, HoldingState};
 use skein_lib::Wall;

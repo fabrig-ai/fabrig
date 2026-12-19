@@ -1,4 +1,4 @@
-//! Deliveries and accepts for independent exits (temper/docs/design/domain/copies/offers.md, 2 and 3.1).
+//! Deliveries and accepts for independent exits.
 use super::*;
 use forge_top::{CopyOfferState as State, LandRefusal};
 

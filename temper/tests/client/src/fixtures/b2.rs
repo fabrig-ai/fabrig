@@ -1,5 +1,4 @@
-//! Roadmap B2 (wave 2), retaining the first-edition fixture (testing/reference-case.md).
-//! B2's advisor: testing/live-tier.md.
+//! Roadmap B2 (wave 2), retaining the first-edition fixture.
 use super::{
     DELEGATE_COMPLETION, Joint, QUESTION_WORKER, SEED, delegate_turn, domain_limits, engine, make_goal, report_task,
     tasks, work_ways::work_report_delegate,

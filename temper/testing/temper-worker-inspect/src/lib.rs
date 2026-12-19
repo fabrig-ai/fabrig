@@ -1,4 +1,4 @@
-//! The worker's frozen waits and tables (temper/docs/design/testing/worker.md, 2).
+//! The worker's frozen waits and tables.
 
 use std::collections::{BTreeMap, BTreeSet};
 

@@ -1,4 +1,4 @@
-//! Each job attempt ends by its cause (domain/landing-history.md, 2.2).
+//! Each job attempt ends by its cause.
 use super::*;
 use forge_top::history as h;
 use jig_domain_core::test_access;
@@ -115,7 +115,7 @@ fn merge_job_attempt_history_names_worker_failures_before_the_retry_and_then_don
     }
 }
 
-/// temper/docs/design/domain/forge/change/repairs.md: only a conflict asks the merge job; a clean update takes none.
+/// Only a conflict asks the merge job; a clean update takes none.
 #[test]
 fn a_clean_update_records_no_merge_job_for_its_change() {
     let (mut world, task, head, base) = pushed_change_in(world(true, true, true), false, b"main");

@@ -1,4 +1,4 @@
-//! Accept races against deliveries, project revisions and closes (temper/docs/design/domain/copies/offers.md, 9).
+//! Accept races against deliveries, project revisions and closes.
 use crate::forge_routes::{seeded_copy_accepts, seeded_multiple_exits};
 
 #[test]

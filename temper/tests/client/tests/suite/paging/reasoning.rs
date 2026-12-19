@@ -1,4 +1,4 @@
-//! Carry one summary through the engine, client link, Tasks and ctl (temper/docs/design/client/pages/tasks.md, 3–4).
+//! Carry one summary through the engine, client link, Tasks and ctl.
 use super::call;
 use jig_client::{Readout, contract as c};
 use jig_client_kit::harness::{ClientId, Until, World};

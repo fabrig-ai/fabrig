@@ -1,4 +1,4 @@
-//! Shared fault names (temper/docs/design/testing/worker.md, 3.5).
+//! Shared fault names.
 
 use skein_world::faults::Kind;
 

@@ -1,4 +1,4 @@
-//! Scripted root for landing-by-turn stories (domain/landing.md, 16).
+//! Scripted root for landing-by-turn stories.
 use crate::{REPO, World, changes};
 use jig_domain_contract as contract;
 use skein_fake_forge_domain::{api as raw, commit_count};
@@ -40,8 +40,7 @@ pub fn setup_fault_hold_words(row: &top::LandingRow, inspect: impl Fn(&raw::Read
     )
 }
 
-/// The scripted root takes the landing's branch holds as it forms the task
-/// (domain/landing.md, 4.2, domain/landing-prepare.md, 1.1).
+/// The scripted root takes the landing's branch holds as it forms the task.
 pub fn register(world: &mut World, row: top::LandingRow) {
     for member in &row.landing.members {
         world.event(top::Event::Hold {

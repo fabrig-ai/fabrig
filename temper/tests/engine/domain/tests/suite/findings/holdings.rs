@@ -1,4 +1,4 @@
-//! The finding and its owner task agree across commits and restarts (temper/docs/design/domain/finding-holdings.md, 11).
+//! The finding and its owner task agree across commits and restarts.
 use super::*;
 use forge::{FindingHolding, HoldingState};
 use jig_domain_core::{CoreRecord, Record as Core};

@@ -130,7 +130,6 @@ fn cluster_turn_wrapper_holds_delivery_not_the_saved_push() {
 #[test]
 fn the_retained_cluster_charter_overrides_have_no_documents() {
     // The process story overlays these values on current settings before decoding.
-    // Charter documents follow temper/docs/design/protocol/configuration/settings.md, 6.
     let fixture: serde_json::Value =
         serde_json::from_slice(support::cluster::SETTINGS).expect("retained cluster settings overrides");
     let items = fixture["items"].as_array().expect("cluster settings items");
@@ -258,7 +257,6 @@ fn cluster_passed_accepts_only_a_successful_settled_verdict() {
 
 #[test]
 fn cluster_the_retained_charter_overrides_name_no_documents() {
-    // Charter documents follow temper/docs/design/protocol/configuration/settings.md, 6.
     // The process harness overlays these members on current settings before decoding whole values.
     let settings: serde_json::Value =
         serde_json::from_slice(support::cluster::SETTINGS).expect("cluster overrides JSON");

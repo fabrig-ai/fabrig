@@ -1,4 +1,4 @@
-//! The browser tier (client/web/testing.md, 3): Chromium against `temper box`, on a scratch deployment whose
+//! The browser tier: Chromium against `temper box`, on a scratch deployment whose
 //! forge and LLM endpoint are unreached, or the box's first-run demo with its own fakes, serving the
 //! bundle scripts/browser.sh builds. Its helpers are jig's
 //! `tests/client-browser/src/lib.rs`'s, for temper's binary and bundle.
@@ -54,8 +54,8 @@ pub const FIRST_CHAT_ADDRESS: &[u8] = b"/chats/1";
 
 const PAGE_QUERY: &[u8] = b"internal-loopback-navigation=1&internal-small-window=1";
 
-/// The page's addresses (client/web/testing.md, 3), excluding the service's
-/// GitHub routes and their closed queries (client/forge/served.md, 1).
+/// The page's addresses, excluding the service's
+/// GitHub routes and their closed queries.
 fn is_page(address: &[u8]) -> bool {
     let address = address.split(|byte| *byte == b'?' || *byte == b'#').next().expect("address before query");
     let path = if let Some(scheme) = skein_lib::bytes::find(address, b"://") {
@@ -69,7 +69,7 @@ fn is_page(address: &[u8]) -> bool {
     digits == 0 || !matches!(&forge[digits..], b"/github/manifest" | b"/github/redirect" | b"/github/setup")
 }
 
-/// A fresh load, adding the tier's settings only to the page (client/web/testing.md, 3).
+/// A fresh load, adding the tier's settings only to the page.
 #[must_use]
 pub fn page_address(address: &[u8]) -> Box<[u8]> {
     skein_fake_person_browser::harness::page_with_query(address, PAGE_QUERY, is_page)
@@ -87,7 +87,7 @@ pub fn temper() -> PathBuf {
     binary("temper-box")
 }
 
-/// The static host built for the browser tier (temper/docs/design/testing/tools.md, 5).
+/// The static host built for the browser tier.
 #[must_use]
 pub fn playground_serve() -> PathBuf {
     binary("temper-playground-serve")
@@ -106,8 +106,7 @@ enum Server {
     Playground { program: PathBuf, bundle: PathBuf, downloads: PathBuf },
 }
 
-/// Both starts use the server's original pipes and process identity
-/// (`temper/docs/design/testing/fixture-lifetime.md`, 1 and 2).
+/// Both starts use the server's original pipes and process identity.
 fn server_setup(wrapper: PathBuf, chromium: PathBuf, server: Server) -> Setup<'static> {
     let (mut server, mut args, mut restart, downloads, signal) = match server {
         Server::Box(args) => (wrapper.clone(), args.clone(), args, None, "terminate"),
@@ -189,7 +188,7 @@ pub fn bundle() -> PathBuf {
 pub fn first_chat(title: &[u8]) -> Find {
     Find::exactly_named(Role::Heading { level: 1 }, &[b"T1 \xc2\xb7 ".as_slice(), title].concat())
 }
-/// Open the rail's New chat link (temper/docs/design/client/view-navigation.md, 1).
+/// Open the rail's New chat link.
 #[must_use]
 pub fn start_change() -> [Step; 2] {
     let find = Find::exactly_named(Role::Link, b"New chat");
@@ -201,7 +200,7 @@ pub fn playground_ready() -> Vec<Step> {
     playground_button(b"Try the playground")
 }
 /// Choose the playground from Forge, then let ctl seed the histories before
-/// any page starts watching them (temper/docs/design/client/web/testing.md, 3).
+/// any page starts watching them.
 #[must_use]
 pub fn scripted_playground_ready() -> Vec<Step> {
     let mut steps = playground_button(b"Try the playground instead");
@@ -219,7 +218,7 @@ fn playground_button(button: &[u8]) -> Vec<Step> {
     let button = Find::exactly_named(Role::Button, button);
     let mut steps = vec![see(button.clone()), Step::Person(PersonStep::Press { find: button })];
     steps.extend(dismiss_playground_guide());
-    // The running panel and arrival guide mark readiness (temper/docs/design/client/pages/welcome.md, 2).
+    // The running panel and arrival guide mark readiness.
     steps.extend([
         see(Find::exactly_named(Role::Complementary, b"Playground")),
         Step::Person(PersonStep::Gone { find: Find::exactly_named(Role::Status, b"Starting"), within: WITHIN }),
@@ -237,8 +236,7 @@ const PLAYGROUND_GUIDE: &[u8] = b"This is the playground";
 /// The desktop playground panel button that opens the guide.
 pub const PLAYGROUND_HEAD: &[u8] = b"Playground: scripted model, in-memory forge. About the playground";
 
-/// The arrival dialog opens in each fresh client in the running playground
-/// (temper/docs/design/client/pages/welcome.md, 2).
+/// The arrival dialog opens in each fresh client in the running playground.
 #[must_use]
 pub fn dismiss_playground_guide() -> [Step; 3] {
     let close = Find::exactly_named(Role::Button, b"Close playground guide")
@@ -261,8 +259,7 @@ fn playground_guide_through(dismiss: Step) -> [Step; 3] {
     ]
 }
 
-/// Leave Home's optional "To begin" card so the Dashboard and full rail are available
-/// (temper/docs/design/client/pages/home-to-begin.md, 1).
+/// Leave Home's optional "To begin" card so the Dashboard and full rail are available.
 #[must_use]
 pub fn dismiss_to_begin() -> [Step; 2] {
     use skein_fake_person::{Find, Target};
@@ -274,8 +271,7 @@ pub fn dismiss_to_begin() -> [Step; 2] {
     ]
 }
 
-/// Read the project's settled stock catalogue before starting named work or a copy chat
-/// (temper/docs/design/client/pages/settings-workflow.md, 1).
+/// Read the project's settled stock catalogue before starting named work or a copy chat.
 #[must_use]
 pub fn await_stock_ways() -> [Step; 3] {
     use skein_fake_person::Find;
@@ -287,8 +283,7 @@ pub fn await_stock_ways() -> [Step; 3] {
     ]
 }
 
-/// Browser scripts separated by checks for a history arrival's guide
-/// (temper/docs/design/client/pages/welcome.md, 2).
+/// Browser scripts separated by checks for a history arrival's guide.
 #[derive(Default)]
 pub struct PlaygroundHistory {
     parts: VecDeque<HistoryPart>,
@@ -497,8 +492,7 @@ pub fn playground_chat(words: &[u8]) -> Vec<Step> {
 fn live() -> Find {
     Find::exactly_named(Role::Button, b"Owner")
 }
-/// Read the positive Live DOM marker, which the project rail hides from accessibility
-/// (temper/docs/design/client/view-navigation.md, 1), after the page's readiness observation.
+/// Read the positive Live DOM marker, which the project rail hides from accessibility, after the page's readiness observation.
 #[must_use]
 pub fn connected() -> Step {
     Step::Keep {
@@ -718,7 +712,7 @@ impl Tier {
         configuration::persist(tier.scratch.path(), &value);
         tier
     }
-    /// The serve step after the playground's planned restart (temper/docs/design/protocol/setup/box-supervision.md, 1).
+    /// The serve step after the playground's planned restart.
     #[must_use]
     pub fn restarted_box_serve(&self) -> Vec<std::ffi::OsString> {
         let mut args = vec!["internal".into(), "serve".into()];
@@ -747,8 +741,7 @@ impl Tier {
 
     fn box_setup(&self, program: PathBuf) -> Setup<'_> {
         let _sitting = configuration::install(self.scratch.path());
-        // The box supplies serve's pipe and --box at every start, including its welcome default
-        // (temper/docs/design/protocol/configuration/settings-kinds.md, 1, kind 20).
+        // The box supplies serve's pipe and --box at every start, including its welcome default.
         server_setup(program, chromium(), Server::Box(self.box_arguments()))
     }
     /// Owner observes the signed-in document; `connected` checks Live even when hidden.
@@ -805,7 +798,7 @@ fn account_provider(value: &mut temper_playground::documents::Configuration, sig
 }
 
 /// The welcome's own provider on the same issuer, whose one subject would renew on the first
-/// provider (temper/docs/design/client/web/testing.md, 2). Its models are bound in the setup sitting.
+/// provider. Its models are bound in the setup sitting.
 fn welcome_provider(value: &mut serde_json::Value, sign_in: &serde_json::Value) {
     let mut endpoint = temper_agent_fixtures::providers::input(value)["endpoints"][0].clone();
     endpoint["name"] = "anthropic".into();

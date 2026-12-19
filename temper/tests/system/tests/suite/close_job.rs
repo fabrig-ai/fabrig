@@ -1,4 +1,4 @@
-//! A close job's delivery (temper/docs/design/domain/worker/jobs.md).
+//! A close job's delivery.
 use temper_system_world::composed::{World, close_job::Row};
 
 #[test]
@@ -39,7 +39,7 @@ fn a_close_changes_job_runs_on_its_worker() {
     }
 }
 
-// temper/docs/design/protocol/hooks.md, 4.2: the closer and worker meet at the hook path.
+// The closer and worker meet at the hook path.
 #[test]
 fn the_goals_close_hook_settles_its_status_without_a_project_command() {
     let report = World::close_hook(928).run_close_job();

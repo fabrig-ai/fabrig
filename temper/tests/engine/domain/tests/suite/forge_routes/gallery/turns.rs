@@ -1,4 +1,4 @@
-//! The hotfix and night-batch gallery ways under turn (temper/docs/design/protocol/way-gallery.md, 5).
+//! The hotfix and night-batch gallery ways under turn.
 use super::{REPO, approve_stock_named_review, assert_taken, gallery_world_with};
 use crate::forge_routes::{
     StoryLimits, Token, World, decided, engine, fake, forge_top,

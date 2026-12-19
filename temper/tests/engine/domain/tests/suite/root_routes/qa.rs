@@ -1,4 +1,4 @@
-//! Milestone messages and report-only testers (testing/reference-case.md).
+//! Milestone messages and report-only testers.
 use super::*;
 use jig_domain_core::test_access;
 

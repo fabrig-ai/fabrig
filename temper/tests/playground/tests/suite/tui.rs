@@ -1,4 +1,4 @@
-//! Both shipped hosts in one world (temper/docs/design/client/journey-walks.md, 3.3).
+//! Both shipped hosts in one world.
 use skein_fake_person::Find;
 use skein_lib::Duration;
 use skein_ui::{Act, Role};

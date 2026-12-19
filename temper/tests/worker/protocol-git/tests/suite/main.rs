@@ -1,4 +1,4 @@
-//! Git protocol worlds (temper/docs/design/testing/tiers.md, 1).
+//! Git protocol worlds.
 
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;

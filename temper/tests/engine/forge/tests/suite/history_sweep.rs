@@ -1,4 +1,4 @@
-//! Whole-change retention through stored rows and the forge's wall deadline (landing-history.md, 4.5).
+//! Whole-change retention through stored rows and the forge's wall deadline.
 use jig_domain_contract as contract;
 use skein_lib::Wall;
 use temper_engine_domain_forge::{

@@ -1,4 +1,4 @@
-//! Durable outcomes in logical names (`temper/docs/design/testing/workloads.md`, 7).
+//! Durable outcomes in logical names.
 use jig_domain_core::test_access;
 use std::collections::{BTreeMap, BTreeSet};
 

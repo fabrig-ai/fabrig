@@ -1,4 +1,4 @@
-//! Commands in a scratch home, no inherited environment (qa/README.md, 6).
+//! Commands in a scratch home, no inherited environment.
 use skein_scratch::Scratch;
 use std::{
     io::Write,

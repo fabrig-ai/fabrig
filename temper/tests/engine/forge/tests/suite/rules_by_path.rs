@@ -1,4 +1,4 @@
-//! A home landing rule covers the whole branch (change/gates.md, 2).
+//! A home landing rule covers the whole branch.
 use skein_lib::Wall;
 use temper_engine_domain_forge::{self as top, settings};
 use temper_engine_domain_forge_change as change;

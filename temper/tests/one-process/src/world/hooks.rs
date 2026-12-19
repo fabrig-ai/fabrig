@@ -1,5 +1,4 @@
-//! Observe the simulated hook listener's accepted streams and completed writes
-//! (temper/docs/design/protocol/forge/README.md, 4).
+//! Observe the simulated hook listener's accepted streams and completed writes.
 use skein_io::kernel::{Complete, Done, Fd, Op};
 use std::collections::BTreeMap;
 

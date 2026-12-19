@@ -1,4 +1,4 @@
-//! Reading the world's indexed history (domain/landing-history.md, 2.1 and 4.1).
+//! Reading the world's indexed history.
 use temper_engine_domain_forge::{self as top, history};
 use temper_engine_forge_world::{REPO, World, changes};
 

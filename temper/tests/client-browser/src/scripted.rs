@@ -1,4 +1,4 @@
-//! A world's scripted provider, installed through ctl (protocol/configuration/providers.md, 6).
+//! A world's scripted provider, installed through ctl.
 use crate::{Tier, WITHIN, configuration, temper};
 use serde_json::{Value, json};
 use std::{

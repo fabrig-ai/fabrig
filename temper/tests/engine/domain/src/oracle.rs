@@ -1,5 +1,4 @@
-//! Cold restart/readback (jig/docs/design/domain/engine/world.md, 1;
-//! temper/docs/design/testing/scenarios.md, 1.2).
+//! Cold restart/readback (jig/docs/design/domain/engine/world.md, 1).
 pub(crate) enum Fixture {
     Checked,
     Closed,
@@ -300,7 +299,7 @@ fn task_kind(executor: Executor) -> tasks::AuthorityExecutor {
     }
 }
 
-// temper/docs/design/domain/forge/temper-dir.md, 2–3.1: an identical startup
+// An identical startup
 // read of the home or an adopted repository advances the observation, not the revision.
 fn startup_observed_temper_tree(before: &Record, after: Option<&Record>) -> bool {
     let (Record::Forge { row: before }, Some(Record::Forge { row: after })) = (before, after) else { return false };

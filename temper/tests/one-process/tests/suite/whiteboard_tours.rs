@@ -1,4 +1,4 @@
-//! Whiteboard's web tours leave the terminal on the ordinary project (temper/docs/design/playground.md, 9).
+//! Whiteboard's web tours leave the terminal on the ordinary project.
 use skein_fake_person::{Find, Target};
 use skein_lib::Duration;
 use skein_ui::{Act, NodeId, Role};

@@ -1,4 +1,4 @@
-//! Cleared findings leave mine lists and ownership handoffs (domain/red-findings.md, 6).
+//! Cleared findings leave mine lists and ownership handoffs.
 use super::super::findings as fixture;
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;

@@ -1,4 +1,4 @@
-//! The once-made floor deployment (temper/docs/design/protocol/floor.md, 5).
+//! The once-made floor deployment.
 pub(crate) mod dev;
 pub(crate) mod files;
 use crate::{
@@ -947,7 +947,7 @@ fn restart_history(store: &Store) -> Result<(), String> {
 }
 
 /// The permanent floor keeps its bytes; only its working copy spells out
-/// the fixture figures that its retired profile selected (protocol/floor.md, 5).
+/// the fixture figures that its retired profile selected.
 pub(crate) fn bridge_kept_profiles(mut document: serde_json::Value) -> temper_playground::documents::Configuration {
     let jig = jig_protocol_config_fixtures::small();
     let limits = document.pointer_mut("/workers/0/limits").expect("kept worker limits");

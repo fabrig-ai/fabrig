@@ -1,4 +1,4 @@
-//! A registry and job upgrade at the build's levels (temper/docs/design/draft/archive/store-floor.md, 4.4),
+//! A registry and job upgrade at the build's levels,
 //! including registration of job specs and output records (jig/docs/design/protocol/store/job-specs.md, 5;
 //! jig/docs/design/protocol/store/output.md, 7).
 pub mod check;

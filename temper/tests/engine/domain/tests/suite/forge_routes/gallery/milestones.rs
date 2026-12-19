@@ -1,4 +1,4 @@
-//! Milestone gallery stories from a goal's branch to main (temper/docs/design/protocol/way-gallery.md, 5).
+//! Milestone gallery stories from a goal's branch to main.
 use super::{REPO, assert_taken, gallery_world_with};
 use crate::forge_routes::{
     StoryLimits, Token, World, approval_identity, engine, forge_top,

@@ -1,4 +1,4 @@
-//! Visitor stories against the independent forge (temper/docs/design/client/forge/README.md, 9.5).
+//! Visitor stories against the independent forge.
 use jig_domain_contract as contract;
 use skein_lib::Reader;
 use temper_client_protocol_wire::public_v1 as w;

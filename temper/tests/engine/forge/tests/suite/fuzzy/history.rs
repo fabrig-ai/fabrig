@@ -1,4 +1,4 @@
-//! Shared history referee (temper/docs/design/domain/landing-history.md, 2.2–2.3, 3.2 and 8).
+//! Shared history referee.
 use std::{
     collections::{BTreeMap, BTreeSet},
     mem::discriminant,

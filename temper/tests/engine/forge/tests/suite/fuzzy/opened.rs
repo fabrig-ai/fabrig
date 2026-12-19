@@ -1,4 +1,4 @@
-//! Taking, cancellation and source moves before batch turns (forge/change/opened.md, 4–5).
+//! Taking, cancellation and source moves before batch turns.
 use super::super::landing_batches::{heard, workflow};
 use jig_domain_contract as contract;
 use skein_fake_forge_domain::{Observation, api as raw};

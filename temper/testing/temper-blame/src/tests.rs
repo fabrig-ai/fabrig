@@ -1,4 +1,4 @@
-//! Step tests of blame.md, 2–5, with ledgers and observations built by hand.
+//! Step tests of blame, with ledgers and observations built by hand.
 
 use skein_lib::Time;
 use skein_world::faults::{Counter, FaultLedger, Kind, Struck};

@@ -1,4 +1,4 @@
-//! Milestone row fixtures for the client's grouped lists (client/forge/parts.md, 3).
+//! Milestone row fixtures for the client's grouped lists.
 use jig_client::contract as c;
 use jig_client_protocol_wire as j;
 use jig_client_test_records as records;

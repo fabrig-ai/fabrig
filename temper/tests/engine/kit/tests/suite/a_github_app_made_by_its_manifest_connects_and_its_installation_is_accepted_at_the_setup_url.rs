@@ -1,5 +1,5 @@
 //! A person asks for temper's App on GitHub: the manifest's page, GitHub's redirect back with its code, then the
-//! App's installation, whose setup URL accepts it (protocol/forge/engine.md, 6).
+//! App's installation, whose setup URL accepts it.
 use temper_engine_kit::{Browser, Connection, deploy};
 
 #[test]

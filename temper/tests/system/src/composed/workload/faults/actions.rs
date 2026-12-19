@@ -1,4 +1,4 @@
-//! The composed party route and its moments (temper/docs/design/testing/workloads.md, 5).
+//! The composed party route and its moments.
 use super::{Act, Faults, Struck, World};
 use crate::composed::{Key, engine, people, tasks};
 use temper_engine_domain_forge::LandingPhase;

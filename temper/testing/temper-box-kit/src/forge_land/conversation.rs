@@ -1,5 +1,4 @@
 //! Landing evidence from conversation words and detailed committed activity.
-//! See temper/docs/design/client/ctl/tools-reads.md, 1, and temper/docs/design/client/ctl/results.md, 2.
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 

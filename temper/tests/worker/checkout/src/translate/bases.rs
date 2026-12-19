@@ -1,4 +1,4 @@
-//! Bases on the domain-face fake disk (temper/docs/design/protocol/git-bases.md, 2–6).
+//! Bases on the domain-face fake disk.
 
 use skein_lib::Token;
 use temper_fake_checkout::git::{self, Remote};

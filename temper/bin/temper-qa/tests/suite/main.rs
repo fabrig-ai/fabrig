@@ -1,4 +1,4 @@
-//! The tool's front and real command boundary (testing/tools.md, 6).
+//! The tool's front and real command boundary.
 mod builds;
 mod commands;
 mod gaps;

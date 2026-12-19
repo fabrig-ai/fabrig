@@ -1,4 +1,4 @@
-//! The two Whiteboard tours through the web host (temper/docs/design/playground.md, 9).
+//! The two Whiteboard tours through the web host.
 use super::{
     Arrived, BOUND, BRIEF, OWNER, QUESTION, REPOSITORY, engine, find_task, go, open_arrival_card, press, see, task,
 };

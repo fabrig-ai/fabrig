@@ -1,4 +1,4 @@
-//! A real owned slot driven over the box pipe without serve (temper/docs/design/protocol/setup/box.md, 1).
+//! A real owned slot driven over the box pipe without serve.
 use super::support;
 use skein_io::kernel::{Complete, Exit, Fd, ServiceSignal, Submit};
 use skein_lib::{Duration, Queue, Time, Wall};

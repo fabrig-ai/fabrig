@@ -1,4 +1,4 @@
-//! Raw captured bytes; tests never run git to refresh them (temper/docs/design/protocol/git.md, 9).
+//! Raw captured bytes; tests never run git to refresh them.
 pub use skein_checks::MutationBatch;
 /// The four files of a real-git invocation.
 #[derive(Debug)]

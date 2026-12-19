@@ -1,4 +1,4 @@
-//! Released makings return to their place (temper/docs/design/domain/forge/room.md, 3).
+//! Released makings return to their place.
 use super::*;
 
 fn created(world: &mut World, key: u8, budget: u64) -> u64 {

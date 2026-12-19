@@ -1,4 +1,4 @@
-//! Native keyboard scrolling and layout of an addressed agent's transcript (temper/docs/design/client/pages/tasks.md, 3–4).
+//! Native keyboard scrolling and layout of an addressed agent's transcript.
 use super::*;
 use skein_browser::boundary::Point;
 

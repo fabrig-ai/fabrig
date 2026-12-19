@@ -1,4 +1,4 @@
-//! A chat's milestone accept, cut only at committed acts (copies/offers.md, 3.3).
+//! A chat's milestone accept, cut only at committed acts.
 use super::super::super::{
     decided, goal_closer, goal_landing,
     work_documents::{edit, record, save},

@@ -89,7 +89,7 @@ const STOCK_RUN_BYTES: u32 = 32_768;
 /// The world's own charter for the settings family, distinct from the stock charters.
 pub const SETTINGS_CHARTER: u32 = 19;
 
-/// The settings family's tools run on a world's charter (temper/docs/design/testing/checks.md, 4).
+/// The settings family's tools run on a world's charter.
 pub fn add_settings_charter(defaults: &mut jig_domain_core::settings::Defaults) {
     const SETTINGS_TEMPLATE: u32 = 12;
     let mut charter = defaults.charters[0].clone();
@@ -383,7 +383,7 @@ const _: () = {
     send_sync::<Snapshot>();
 };
 
-/// Room for a goal, its changes and their foremen (domain/forge/change/questions.md, 1).
+/// Room for a goal, its changes and their foremen.
 #[derive(Clone, Copy)]
 pub struct GoalQuestionRoom {
     pub tasks: u32,
@@ -939,8 +939,7 @@ impl World {
         Self::configured_settings(with_read, with_change, silent_ci, passes, gate, documents, &timing, None, &[])
     }
 
-    /// Charter documents through the core's plan, root binding and forge gather
-    /// (temper/docs/design/testing/checks.md, 4).
+    /// Charter documents through the core's plan, root binding and forge gather.
     #[must_use]
     pub fn configured_documents(documents: &[jig_domain_core::Document]) -> Self {
         Self::configured_settings(
@@ -2664,7 +2663,7 @@ impl World {
         self.restart_config.under_box = true;
     }
 
-    /// An owned forge on a box, before bootstrap (temper/docs/design/testing/checks.md, 4).
+    /// An owned forge on a box, before bootstrap.
     #[must_use]
     pub fn with_box_setup(mut self) -> Self {
         assert_eq!(self.env.now, Time::ZERO, "box setup precedes startup");
@@ -3513,7 +3512,7 @@ impl World {
         self.crash_restart(seed);
     }
 
-    /// Crash at a tick boundary, not a drained cut (draft/reconciling-start.md, 7).
+    /// Crash at a tick boundary, not a drained cut.
     /// The independent forge keeps running; only this process's reply rights and
     /// uncommitted store work are lost. Hosted worker attempts survive as on `restart_same`.
     pub fn crash_restart(&mut self, seed: u64) {
@@ -5038,7 +5037,7 @@ impl World {
             let period = engine::PartyInput::Period { project: 1, period: 1, budget: self.period_budget, next: None };
             self.send(engine::Event::Party(period));
             // The repository's git identity, an application credential from
-            // temper's own source (domain/root-translation.md, 2.1).
+            // temper's own source.
             self.send(engine::Event::Credential { number: 1, generation: 1, valid: Duration::from_secs(3600) });
         }
         // Store work submitted by an earlier root pass becomes input for a later pass.

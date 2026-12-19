@@ -1,4 +1,4 @@
-//! The system row of temper/docs/design/testing/restarts.md, section 9.
+//! The system row of the restart sweeps.
 use skein_fake_llm_domain::api::Line;
 use skein_lib::Duration;
 use skein_world::{faults::FaultLedger, sweep::Sweep};

@@ -1,4 +1,4 @@
-//! Need parts on the root's inbox watches (temper/docs/design/client/forge/parts.md, 3–4).
+//! Need parts on the root's inbox watches.
 use super::super::milestones as fixture;
 use super::*;
 use temper_client_domain_forge::parts::asks;

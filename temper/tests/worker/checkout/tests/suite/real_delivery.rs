@@ -1,5 +1,4 @@
 //! Delivery and isolation from a run's git, against real git and a throwaway HTTP remote.
-//! temper/docs/design/protocol/git.md, 3, temper/docs/design/protocol/git-operations.md, 1.7, temper/docs/design/protocol/git.md, 9; domain/worker/checkouts.md, Two git directories.
 use skein_lib::{Duration, Env, Queue, Secret, Time, Token, Wall};
 use skein_throwaway_forgejo::{Forgejo, Init, Settings};
 use std::{
@@ -1006,7 +1005,6 @@ fn a_merge_delivery_pages_past_the_bound_after_the_run_stages_two_files() {
     instance.stop().expect("stopped");
 }
 
-// temper/docs/design/protocol/git-operations.md, 1.7; temper/docs/design/domain/landing-prepare.md, 1.2.
 #[test]
 fn delivery_cannot_drop_the_base_then_land_its_own_tree() {
     let (_scratch, instance, mut world, remote) = view_fixture_with("kept-merge", Init::Empty);
@@ -1134,7 +1132,6 @@ fn assert_kept_tree(world: &World, directory: &str, shared: &str) {
     }
 }
 
-// temper/docs/design/protocol/git-operations.md, 1.6 and 1.15.
 const MOVED: &str = "## Section\nold text\n";
 const HEAD_EDIT: &str = "## Section\nhead edit\n";
 const BASE_EDIT: &str = "## Section\nbase edit\n";

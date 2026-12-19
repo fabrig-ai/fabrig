@@ -522,7 +522,7 @@ impl World {
     }
 
     /// The details of the copies that failed and were cloned instead, by client, in order: what the
-    /// worker's log line for each says (temper/docs/design/domain/worker/checkouts-prepare.md, 1.1).
+    /// worker's log line for each says.
     #[must_use]
     pub fn copy_failures(&self) -> &[(u64, Box<[u8]>)] {
         &self.copy_failures
@@ -1079,7 +1079,7 @@ impl World {
             let mut tree = self.tree(workspace, &repo.name);
             let expected = self.forge.tree(commit);
             if client.asked.iter().any(|op| matches!(op, Op::CopyBase { at, .. } if *at.repository == *repo.name)) {
-                // A copy keeps the ignored files its base held (domain/worker/checkouts-prepare.md, 1.1).
+                // A copy keeps the ignored files its base held.
                 let ignored: Vec<&[u8]> = expected
                     .get(b".gitignore".as_slice())
                     .into_iter()

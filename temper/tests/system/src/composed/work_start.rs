@@ -1,4 +1,4 @@
-//! The fake person's keyed starts (temper/docs/design/domain/ways/README.md, 2).
+//! The fake person's keyed starts.
 use super::{ReplyTo, Token, World, engine, parties, people, tasks};
 use temper_engine_domain_forge::{ApplicationOutcome, WorkOutcome};
 use temper_engine_service_stock::stock::charter_set;

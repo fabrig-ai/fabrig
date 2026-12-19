@@ -1,4 +1,4 @@
-//! Cold starts over the world's copied disk (temper/docs/design/testing/store-check.md, 2–4).
+//! Cold starts over the world's copied disk.
 use crate::{upgrade::rehearsal, world::Settings};
 use jig_conformance::store_check::{StoreChecks, finding};
 use std::{cell::RefCell, rc::Rc};

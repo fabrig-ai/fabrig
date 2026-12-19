@@ -1,4 +1,4 @@
-//! Restart fault kinds (`temper/docs/design/testing/restarts.md`, section 2).
+//! Restart fault kinds.
 
 use skein_world::faults::Kind;
 

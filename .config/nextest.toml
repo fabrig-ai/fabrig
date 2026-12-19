@@ -42,7 +42,7 @@ temper-sign-in-callback = { max-threads = 1 }
 
 [profile.default]
 # The temper block keeps the drivers' helpers focused and excludes their offline
-# process proofs (temper/docs/design/testing/process-tier.md).
+# process proofs.
 # Four worlds were left out of the focused suite for now, to cut its wall (the user, 12-01): temper's
 # engine-domain, one-process and client worlds, and jig's core world. Temper's first two are back but for
 # what follows (the pyramid goal's plan of 12-17, 7; temper/docs/development/pyramid-2026-12-17.md, 4).
@@ -728,7 +728,7 @@ default-filter = """
 global-timeout = "810s"
 slow-timeout = { period = "6s" }
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.default.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
@@ -789,7 +789,7 @@ default-filter = """
 global-timeout = "645s"
 slow-timeout = { period = "40s" }
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.fuzzy.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
@@ -815,7 +815,7 @@ global-timeout = "4m"
 slow-timeout = { period = "40s", terminate-after = 3 }
 test-threads = 1
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.browser-skein.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
@@ -834,7 +834,7 @@ test-threads = 1
 retries = 0
 fail-fast = false
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.live-skein.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
@@ -852,7 +852,7 @@ test-threads = 1
 retries = 0
 fail-fast = false
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.live-smith.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
@@ -869,7 +869,7 @@ slow-timeout = { period = "10m", terminate-after = 1 }
 test-threads = 1
 retries = 0
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.live-jig.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "test(=a_person_signs_in_to_chatgpt_and_a_real_model_answers)"
@@ -895,7 +895,7 @@ global-timeout = "120s"
 slow-timeout = { period = "40s", terminate-after = 3 }
 test-threads = 1
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.browser-jig.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
@@ -905,15 +905,14 @@ slow-timeout = { period = "2000ms" }
 platform = 'cfg(target_os = "macos")'
 slow-timeout = { period = "80s", terminate-after = 3 }
 
-# Process stories and the two drivers' offline proofs, three at a time
-# (temper/docs/design/testing/process-tier.md).
+# Process stories and the two drivers' offline proofs, three at a time.
 [profile.process-temper]
 junit = { path = "junit.xml" }
 default-filter = "(binary(=process) | (binary(=proof_live) & test(/^rung_b0s_/)) | (binary(=live_github_managed) & test(=managed_ready_client))) & package(/^temper(-|$)/)"
 global-timeout = "25m"
 test-threads = 3
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.process-temper.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
@@ -929,9 +928,8 @@ filter = "package(=temper-box) & binary(=process) & test(=fake_backends::walk::s
 test-group = "temper-sign-in-callback"
 
 # The after-landing tier, under --run-ignored only: the owned-forge landing pair on the
-# Anthropic key and Claude Code login the tier takes as inputs
-# (temper/docs/design/testing/live-tier.md). The owner's scripts ignore this filter
-# and name their own story.
+# Anthropic key and Claude Code login the tier takes as inputs.
+# The owner's scripts ignore this filter and name their own story.
 [profile.live-temper]
 junit = { path = "junit.xml" }
 default-filter = "(binary(=live) & (test(=a_person_asks_claude_on_an_api_key_to_land_a_change_on_the_owned_forge) | test(=a_person_asks_claude_code_to_land_a_change_on_the_owned_forge))) & package(/^temper(-|$)/)"
@@ -939,7 +937,7 @@ global-timeout = "50m"
 test-threads = 1
 retries = 0
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.live-temper.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
@@ -956,7 +954,7 @@ global-timeout = "120s"
 slow-timeout = { period = "40s" }
 test-threads = 1
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.browser-temper.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
@@ -1142,7 +1140,7 @@ slow-timeout = { period = "60s", terminate-after = 2 }
 retries = 0
 fail-fast = false
 
-# macOS doubles the Linux slow periods (temper/docs/design/testing/macos.md, 7).
+# macOS doubles the Linux slow periods.
 [[profile.conformance-hearth.overrides]]
 platform = 'cfg(target_os = "macos")'
 filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"

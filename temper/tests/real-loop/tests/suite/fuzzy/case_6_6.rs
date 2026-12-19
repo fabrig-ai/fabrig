@@ -1,4 +1,4 @@
-//! Retained first-edition story (testing/reference-case.md): two landings, with a cross-repository sibling dependency.
+//! Retained first-edition story: two landings, with a cross-repository sibling dependency.
 use temper_real_loop_world::{Exit, case, run_cluster_forge};
 
 #[test]

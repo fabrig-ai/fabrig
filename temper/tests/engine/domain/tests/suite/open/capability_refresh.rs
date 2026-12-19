@@ -1,5 +1,4 @@
-//! A refused close must refresh adoption once the read table has room
-//! (`temper/docs/design/testing/engine-checks.md`, 5.1).
+//! A refused close must refresh adoption once the read table has room.
 use crate::forge_routes::assigned_chat;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_forge::api;

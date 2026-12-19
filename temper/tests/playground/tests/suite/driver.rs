@@ -1,4 +1,4 @@
-//! Journey driver behaviour (temper/docs/design/client/journey-walks.md, 3.2).
+//! Journey driver behaviour.
 use skein_fake_person::{Face, Find, Found, TreeFace};
 use skein_lib::Duration;
 use skein_ui::{Act, Role, State};

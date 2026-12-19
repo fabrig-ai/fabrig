@@ -1,5 +1,4 @@
-//! A direct landing made below its goal and refused for what the goal holds is held at once
-//! (temper/docs/design/domain/landing-forming.md, 3, *Refused below its goal*).
+//! A direct landing made below its goal and refused for what the goal holds is held at once.
 use super::direct_change;
 use super::direct_turn::{await_landing_end, candidate, hello, land_job, landing, move_train, ready_change};
 use super::goal_branch::branch_tip;

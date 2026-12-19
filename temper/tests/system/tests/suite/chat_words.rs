@@ -1,4 +1,4 @@
-//! A person's words during a turn (temper/docs/design/domain/agent/README.md, 7).
+//! A person's words during a turn.
 use super::text::occurrences;
 use jig_domain_core::{CoreRecord, Record as CoreRow};
 use jig_domain_tasks as tasks;

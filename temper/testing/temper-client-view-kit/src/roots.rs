@@ -364,8 +364,7 @@ fn root_at_with_documents(
     let watch = Token::new(0);
     let mut inbox_watch = None;
     let mut cards_watch = None;
-    // The rail keeps the party-wide watch, not Home/Work's project watch
-    // (temper/docs/design/client/pages/needs-you-state.md, 1, The project's needs).
+    // The rail keeps the party-wide watch, not Home/Work's project watch.
     let mut needs_watch = None;
     let mut tree_watch = None;
     let mut account_watch = None;
@@ -1488,7 +1487,7 @@ pub fn playground_accounts(model: bool) -> c::Accounts {
     }
 }
 
-/// Playground read fixtures (temper/docs/design/client/forge/family.md, 7).
+/// Playground read fixtures.
 pub fn deliver_playground(
     root: &mut temper_client_domain::Domain,
     read: Token,

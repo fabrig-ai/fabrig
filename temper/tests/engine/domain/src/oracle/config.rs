@@ -1,4 +1,4 @@
-//! Fixture-owned restart configuration (temper/docs/design/domain/root.md, 11).
+//! Fixture-owned restart configuration.
 use jig_domain_core as core;
 use skein_fake_forge_domain::api as raw;
 use temper_engine_domain as engine;

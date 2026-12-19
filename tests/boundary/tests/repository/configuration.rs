@@ -1,5 +1,4 @@
-//! The configuration file has one reader and vocabulary
-//! (temper/docs/design/protocol/configuration/file.md, 8).
+//! The configuration file has one reader and vocabulary.
 use std::path::Path;
 
 use aho_corasick::AhoCorasick;

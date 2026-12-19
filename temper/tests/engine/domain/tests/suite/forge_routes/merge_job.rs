@@ -1,4 +1,4 @@
-//! Merge jobs precede resolutions (temper/docs/design/domain/forge/change/repairs.md).
+//! Merge jobs precede resolutions.
 use super::light_rules::{change_row, pushed_change_in};
 use super::*;
 use jig_domain_core::test_access;
@@ -230,7 +230,7 @@ pub(super) fn landed(world: &mut World, task: u64, head: u64) {
     assert!(world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Merge { head: merged, .. } if *merged == translate::commit(head))));
 }
 
-/// temper/docs/design/domain/forge/change/repairs.md: a deleted file's record and rule reach the resolver together.
+/// A deleted file's record and rule reach the resolver together.
 #[test]
 fn a_file_deleted_on_the_base_reaches_the_resolution_with_its_deleting_commit() {
     const LEFT: &[u8] = b"{\"settled\":[],\"left\":[{\"path\":\".temper/known-reds.md\",\"kind\":\"deleted\",\"by\":\"base\",\"commit\":\"0123456789ab\"}]}";
@@ -299,7 +299,6 @@ pub(crate) fn finish_resolution_words(world: &mut World, resolution: &engine::As
     world.send(event);
 }
 
-// temper/docs/design/protocol/hooks.md, 4.2.
 #[test]
 fn an_update_conflict_makes_a_find_merge_job_without_a_hook_read() {
     let mut world = world(true, true, true);
@@ -350,7 +349,7 @@ pub(crate) fn next_resolution(world: &mut World, task: u64) -> engine::Assignmen
     panic!("resolution was not assigned: {:?}", change_row(world, task));
 }
 
-/// temper/docs/design/domain/forge/change/repairs.md: the declared kind, its spec bound and the change's authority gate merge jobs.
+/// The declared kind, its spec bound and the change's authority gate merge jobs.
 #[test]
 fn a_merge_job_needs_its_declared_kind_authority_and_spec_room() {
     // With kind and authority present, the commit request alone needs more than 64 bytes.
@@ -438,7 +437,7 @@ fn a_failed_merge_job_is_held_after_its_retries() {
     world.close();
 }
 
-/// temper/docs/design/domain/worker/jobs.md: a retry prepares its workspace afresh after a transient failure.
+/// A retry prepares its workspace afresh after a transient failure.
 #[test]
 fn a_failed_merge_jobs_retry_keeps_the_changes_workspace() {
     let (mut world, task, head, base) = pushed_change_in(world(false, true, true), true, GOAL);

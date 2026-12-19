@@ -1,4 +1,4 @@
-//! The shipped print command's report and destination (temper/docs/design/client/web/journeys.md, 6).
+//! The shipped print command's report and destination.
 use skein_scratch::{Scratch, paths};
 use std::{fs, process::Command};
 use temper_client_shell_web::journey;

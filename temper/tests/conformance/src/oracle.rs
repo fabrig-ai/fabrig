@@ -1,4 +1,4 @@
-//! Public readback through the conformance harness (temper testing/tiers.md, 1).
+//! Public readback through the conformance harness.
 use crate::{Event, Temper};
 use jig_conformance::{
     Harness,

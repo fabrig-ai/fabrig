@@ -1,4 +1,4 @@
-//! The recorder binary's table (temper/docs/design/testing/tools.md, 6).
+//! The recorder binary's table.
 use std::process::{Command, Stdio};
 
 fn empty(text: &str) -> bool {

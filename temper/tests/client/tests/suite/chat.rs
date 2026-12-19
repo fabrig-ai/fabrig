@@ -1,4 +1,4 @@
-//! A new chat starts its own copy and takes the address from New chat (client/pages/README.md and client/view.md, 5).
+//! A new chat starts its own copy and takes the address from New chat.
 use jig_client_kit::harness::Until;
 use skein_fake_person::{Find, Step};
 use skein_ui::Role;

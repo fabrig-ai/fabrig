@@ -1,4 +1,4 @@
-//! The kept Whiteboard cut (temper/docs/design/protocol/setup/playground-laying.md, 6).
+//! The kept Whiteboard cut.
 use super::{Store, engine, jig, protocol, tasks};
 use engine::{Deployment, Key, Record, Write};
 use jig::settings::ModelName;

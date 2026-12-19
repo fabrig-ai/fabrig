@@ -1,4 +1,4 @@
-//! Failed section reads in a repair's paired brief (temper/docs/design/domain/forge/change/repairs.md).
+//! Failed section reads in a repair's paired brief.
 use super::*;
 use jig_domain_core::{documents, reads};
 use skein_forge::api::Error;

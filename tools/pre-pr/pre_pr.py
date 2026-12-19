@@ -1592,7 +1592,7 @@ def check_keys(path, name, bound):
 
 
 def check_results(path, tree_id, base_id, verdict, keys, outcomes, errors):
-    """Report observed reds and watched keys atomically (forge/reds.md, 5.5)."""
+    """Report observed reds and watched keys atomically."""
     lines = ['temper-check 1', f'check {tree_id} {base_id or "-"} {verdict}']
     failed_tests = {e['key'] for e in errors if e['name'].startswith('test ')}
     for entry in sorted(keys, key=' '.join):
@@ -1712,7 +1712,7 @@ def timed(name, action, pending=None):
 
 def summary(base_id, tests, groups, verdict, failures_tail, scope, base_name):
     """Keep the first failure whole and count what the host's tail cannot hold."""
-    # The whole base id: a red's base is read from this line (forge/reds.md).
+    # The whole base id: a red's base is read from this line.
     compared = 'current tree' if base_id is None else f'base {base_id}, {base_name}'
     header = f'pre-pr: {verdict} ({scope}, {compared})\n'
     counts = counts_by_class(groups)
@@ -1767,7 +1767,7 @@ def close_result_bound(env):
 
 
 def refusal_bytes(head, tree, base, counts, failures, bound):
-    """Bound the close result in whole names (temper/docs/design/protocol/tooling.md, 4.2)."""
+    """Bound the close result in whole names."""
     refused = dict(head=head, tree=tree, base=base, counts=counts, failures=failures)
 
     def encode():

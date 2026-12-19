@@ -1,4 +1,4 @@
-//! A person's change on the owned forge, signed in with `ChatGPT` (testing/process-tier.md and testing/live-tier.md).
+//! A person's change on the owned forge, signed in with `ChatGPT`.
 pub mod conversation;
 use super::{Process, sign_in};
 use skein_fake_llm_domain::api::{self, Finish, Line, Script, Turn};
@@ -21,8 +21,7 @@ pub use files::{
     story_store, story_store_with,
 };
 
-/// forge-setup's first repository goes into project 1, the first made
-/// (temper/docs/design/client/ctl/areas.md): work/hello is project 1's.
+/// forge-setup's first repository goes into project 1, the first made: work/hello is project 1's.
 const FIRST_PROJECT: &str = "1";
 
 /// The model side: processes a story adds beside the box and ctl.
@@ -264,7 +263,7 @@ pub fn check_landed_identity(task: &str, page: &str) -> Result<(String, String),
 }
 
 /// The chat's ended delegates and its change's, read whole, a page at a time, by `--after`
-/// and the cursor each page prints (temper/docs/design/testing/live-tier.md).
+/// and the cursor each page prints.
 pub struct EndedDelegates {
     project: u64,
     parents: [u64; 2],
@@ -719,7 +718,7 @@ pub fn live_store(account: bool) -> (PathBuf, bool) {
 }
 
 /// The owned-forge landing story's own store under `TEMPER_TEST_LIVE_STORE`, so the pair runs
-/// in one invocation, each on its own deployment (testing/live-tier.md).
+/// in one invocation, each on its own deployment.
 #[must_use]
 pub fn landing_store(model: LiveModel<'_>) -> (PathBuf, bool) {
     let stores = PathBuf::from(
@@ -991,7 +990,7 @@ pub(super) fn check_scoped_token(
 
 /// Commands are admitted one at a time so a failure cannot start the next act.
 /// A fresh store's account comes from a person's sign-in, or from a held
-/// record moved in by `import` (client/ctl/areas.md), or a
+/// record moved in by `import`, or a
 /// held Claude Code directory declared and verified on the worker. A held `ChatGPT`
 /// record is imported again after its first box returned it, with a distinct key.
 #[must_use]
@@ -1355,8 +1354,7 @@ pub struct LiveChange {
     pub file: serde_json::Value,
 }
 
-/// The key story disables catalogue discovery in the store, not in its startup copy
-/// (temper/docs/design/testing/live-tier.md, the key story's configuration).
+/// The key story disables catalogue discovery in the store, not in its startup copy.
 pub fn key_provider_change(row: &serde_json::Value) -> Result<LiveChange, String> {
     require(
         row["setting"] == serde_json::json!({"kind":"provider","number":2})
@@ -1389,10 +1387,10 @@ fn key_provider_steps(data: &std::path::Path) -> Vec<super::ctl::Step> {
     ]
 }
 
-// temper/docs/design/testing/live-tier.md, 2: chat, producer and reviewer turns per activation.
+// Chat, producer and reviewer turns per activation.
 const LIVE_CHARTERS: [(&str, u32); 3] = [("17", 5), ("2", 10), ("4", 4)];
 
-/// The settings changes a fresh sitting applies in order (temper/docs/design/testing/live-tier.md, 2):
+/// The settings changes a fresh sitting applies in order:
 /// a model taken by name first, alone, at the highest model number the inventory
 /// leaves free, from the stock row it copies (`live-model`); then the charter bounds,
 /// with chat and producer naming the story's model alone (`live-settings`).
@@ -1498,7 +1496,7 @@ pub struct LivePlan<'a> {
 
 impl LivePlan<'_> {
     /// The sitting's client directory, `client` beneath the run's root: every ctl call's
-    /// DIRECTORY, the held record's import and give-back included (testing/live-tier.md).
+    /// DIRECTORY, the held record's import and give-back included.
     #[must_use]
     pub fn client_directory(&self) -> PathBuf {
         self.client.join("client")
@@ -1652,7 +1650,7 @@ fn live_json(call: &super::Ended) -> Result<serde_json::Value, String> {
     serde_json::from_slice(&call.stdout).map_err(|error| format!("live ctl JSON: {error}"))
 }
 
-/// The landing's two sittings (temper/docs/design/testing/live-tier.md, 2).
+/// The landing's two sittings.
 enum LivePhase {
     ProgramDeclared,
     Setup,

@@ -1,5 +1,4 @@
-//! A close change's job through both roots (temper/docs/design/domain/worker/jobs.md;
-//! temper/docs/design/protocol/tooling.md, 4.2).
+//! A close change's job through both roots.
 use super::{Duration, Script, Token, World, call, engine, host, job_io::disk_path, link, tasks, worker};
 use jig_domain_link::JobBound;
 use temper_fake_checkout::git::Remote;
@@ -8,7 +7,7 @@ use temper_worker_domain::tooling;
 const REMOTE: &[u8] = b"org/repo";
 const COMMAND: &[u8] = b"world close command\n";
 
-/// Whether the command stages the status file (temper/docs/design/protocol/tooling.md, 4.2).
+/// Whether the command stages the status file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Row {
     Settled,
@@ -70,7 +69,7 @@ fn config(seed: u64) -> engine::Config {
     let mut config = super::agreement::config(seed);
     let mut jig = jig_protocol_config_fixtures::small();
     jig.core.tasks = temper_engine_domain_world::forge_routes::box_limits().tasks;
-    // The close story's worker runs no warm jobs; warm-jobs.md's are the engine world's (section 8).
+    // The close story's worker runs no warm jobs; the engine world has them.
     let mut jobs = temper_engine_service_vocabulary::limits::jobs(&jig).into_vec();
     jobs.retain(|bound| bound.kind.0 != temper_engine_domain_forge::WARM_KIND);
     config.core.jobs = jobs.into_boxed_slice();
@@ -130,8 +129,7 @@ impl World {
     }
 
     // This story still compares the goal's branch with main. It runs with the
-    // hold of a goal that already owned .goal/ on the previous build
-    // (temper/docs/design/domain/documents/README.md, 10).
+    // hold of a goal that already owned .goal/ on the previous build.
     pub(super) fn close_hook_restore_plan_hold(&mut self) {
         use temper_engine_domain_forge::{DotGoal, Event, Stored, What};
         let hold = self
@@ -157,8 +155,7 @@ impl World {
         after: skein_forge::api::Commit,
     ) {
         use temper_engine_forge_world::translate::commit;
-        // The closer compares the goal to main to detect a plan-only change
-        // (temper/docs/design/domain/forge/goal-plan.md, 6). The hooks-only
+        // The closer compares the goal to main to detect a plan-only change. The hooks-only
         // landing needs no second comparison for the .temper check.
         assert_eq!(Some(before), self.forge.branch(REMOTE, b"main").map(commit));
         assert_eq!(Some(after), self.forge.branch(REMOTE, b"temper/1/g1").map(commit));

@@ -1,4 +1,4 @@
-//! Findings blamed on a goal, milestone or piece (domain/red-findings.md, 10 and 10.1).
+//! Findings blamed on a goal, milestone or piece.
 use super::*;
 use forge_top::{FindingState, FindingsFilter};
 

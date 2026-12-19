@@ -1,5 +1,4 @@
-//! Branch-relative patterns share full resource paths' exact and open matching
-//! (temper/docs/design/protocol/configuration/settings-kinds.md, 1, and temper/docs/design/protocol/configuration/settings.md, 3).
+//! Branch-relative patterns share full resource paths' exact and open matching.
 use skein_lib::Rng;
 use skein_world::sweep::cases;
 use std::convert::Infallible;

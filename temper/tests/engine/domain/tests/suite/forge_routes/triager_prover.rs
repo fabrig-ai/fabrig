@@ -1,5 +1,4 @@
-//! A red with no goal subscriber meets its triager and prover (domain/areas.md, 4–5;
-//! domain/after-landing.md, 7; draft/standing-roles.md, 11).
+//! A red with no goal subscriber meets its triager and prover.
 use super::*;
 use forge_top::settings::{self as settings, AreaOwner};
 use temper_engine_domain_forge_change::State;

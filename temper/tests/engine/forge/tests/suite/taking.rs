@@ -1,4 +1,4 @@
-//! Taking and its meeting with landing (temper/docs/design/domain/forge/change/opened.md, 4).
+//! Taking and its meeting with landing.
 use jig_domain_contract as contract;
 use skein_forge::api::{Commit, Error, Op, Read, Write};
 use skein_lib::Duration;

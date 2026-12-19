@@ -1,5 +1,4 @@
 //! Owner document fixtures for Temper's client consumers.
-//! See temper/docs/design/client/testing.md.
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
 use temper_client_protocol_wire::v1::Record;

@@ -1,6 +1,4 @@
-//! A queue owner keeps its turn through a clean update and CI at its new head
-//! (temper/docs/design/domain/forge/queues.md, opening list;
-//! temper/docs/design/domain/forge/change/stalls.md, 2.4).
+//! A queue owner keeps its turn through a clean update and CI at its new head.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api::{Commit, Op, UpdateStyle, Write};
 use temper_engine_domain_forge as top;

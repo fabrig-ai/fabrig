@@ -1,6 +1,5 @@
 //! A goal's landing exhausts its repairs, stays held through a change into g,
-//! then checks and lands g's released head (temper/docs/design/domain/forge/change/README.md, 1 and temper/docs/design/domain/forge/change/repairs.md and temper/docs/design/domain/forge/change/drift.md, 1
-//! ; temper/docs/design/draft/archive/reference-landing.md, 3 and 9).
+//! then checks and lands g's released head.
 use super::goal_branch::{branch_tip, writer};
 use super::goal_landing::{assert_goal_holds, ended, finish_run, land_into_goal, producing_into_goal, row, status};
 use super::*;
@@ -228,7 +227,7 @@ fn release(world: &mut World, goal: &engine::Assignment, landing: u64) {
     );
 }
 
-/// temper/docs/design/domain/agent/README.md, 5: a save also pins a goal landing's repair.
+/// A save also pins a goal landing's repair.
 #[expect(clippy::too_many_lines, reason = "one story follows the save, question, writer reread and resumed pull")]
 fn saving_repair_rebriefs(reported: bool) {
     // The pull's identity, saved content and CI reason share the resumed brief.

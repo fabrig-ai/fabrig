@@ -1,4 +1,4 @@
-//! Readiness is history of decisions, not of polls (domain/landing-history.md, 2.4 and 3).
+//! Readiness is history of decisions, not of polls.
 use skein_fake_forge_domain::api as raw;
 use temper_engine_domain_forge::{self as top, history as h};
 use temper_engine_domain_forge_change as c;

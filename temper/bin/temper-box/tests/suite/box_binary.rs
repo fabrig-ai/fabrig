@@ -1,5 +1,4 @@
-//! The client fetches from a fake HTTPS site, survives an interrupted fetch, and execs
-//! (temper/docs/design/client/box-binary.md, 7). Process tier only.
+//! The client fetches from a fake HTTPS site, survives an interrupted fetch, and execs. Process tier only.
 use crate::support;
 use skein_lib::{Duration, sha256::Sha256};
 use skein_world::{Deadline, Expired};

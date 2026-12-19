@@ -1,4 +1,4 @@
-//! A coordinator's legacy call is resolved from its work (temper/docs/design/domain/ways/README.md, 6).
+//! A coordinator's legacy call is resolved from its work.
 use super::*;
 use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
 
