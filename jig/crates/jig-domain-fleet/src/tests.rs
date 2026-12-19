@@ -456,6 +456,23 @@ fn a_start_waits_for_a_worker_then_for_a_slot() {
 }
 
 #[test]
+fn a_second_workers_hello_takes_the_start_waiting_for_a_slot_and_the_first_keeps_its_run() {
+    let mut h = Harness::new(LIMITS);
+    assert!(h.hello(C1, 1, &[], &[]).is_empty());
+    assert!(h.start(R1, A1, 1).is_empty());
+    assert_eq!(&*h.settle(), &[assign(C1, R1, A1), placed(R1, A1)]);
+    // The only slot is taken: the second start waits for a worker with room.
+    assert!(h.start(R2, A2, 2).is_empty());
+    assert!(h.settle().is_empty());
+    assert_eq!(h.domain.waiting(), 1);
+    assert_eq!(&*h.hello(C2, 1, &[], &[]), &[]);
+    assert_eq!(&*h.settle(), &[assign(C2, R2, A2), placed(R2, A2)]);
+    assert_eq!(h.domain.waiting(), 0);
+    // The first run stays where it was: its answer reaches its own worker.
+    assert_eq!(&*h.answer(C1, R1, A1, Answer::Ended, 1), &[answered(C1, A1, R1, Answer::Ended, 1)]);
+}
+
+#[test]
 fn a_hello_is_turned_away_only_when_there_is_no_room_for_a_worker() {
     let mut h = Harness::new(LIMITS);
     for channel in [C1, C2, C3] {

@@ -64,6 +64,10 @@ fn role_refusal(caller: &tasks::RunContext, words: &[u8]) -> Box<[u8]> {
 }
 
 #[cfg(test)]
+#[path = "roots/tests.rs"]
+mod role_refusal_tests;
+
+#[cfg(test)]
 #[expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,

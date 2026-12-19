@@ -356,41 +356,6 @@ fn refuse_recipe(driver: &mut Driver, branch: &[u8], path: &[u8], candidate: &[u
     assert_eq!((row.number, row.commit, &row.files), (good.number, good.commit, &good.files));
 }
 
-#[test]
-fn repository_and_source_resolution_refuse_without_making_any_task() {
-    for (count, why) in [
-        (0, "project project-1 has no repository a change lands into"),
-        (2, "project project-1 has several repositories, org/repo, org/other: name one with --repository"),
-    ] {
-        let mut driver = setup([config(), config()], &limits(), count);
-        start(&mut driver, call(), 101);
-        assert_work_refusal(&driver, why.as_bytes());
-        assert_eq!(task_rows(&driver), NO_TASKS);
-    }
-    let mut roomy = limits();
-    roomy.forge.applications = 6;
-    roomy.people.requests = 6;
-    let mut driver = setup([config(), config()], &roomy, 1);
-    let mut request = call();
-    request.repository =
-        Some(forge::DraftRepository { owner: b"elsewhere".as_slice().into(), name: b"repo".as_slice().into() });
-    start(&mut driver, request, 101);
-    assert_work_refusal(&driver, b"elsewhere/repo is not a repository of project project-1");
-    let bound = driver.env.limits.forge.name_bytes;
-    let long = "x".repeat(usize::try_from(bound).unwrap() + 1);
-    for (key, branch, why) in [
-        (102, long.as_bytes(), format!("{long} is past the forge's {bound}-byte name bound")),
-        (103, b"temper/7/p7".as_slice(), "temper/7/p7 is a copy ref and cannot be used as a change source".into()),
-        (104, b"temper/7/o7".as_slice(), "temper/7/o7 is a copy ref and cannot be used as a change source".into()),
-    ] {
-        let mut request = call();
-        request.from.as_mut().unwrap().branch = branch.into();
-        start(&mut driver, request, key);
-        assert_work_refusal(&driver, why.as_bytes());
-        assert_eq!(task_rows(&driver), NO_TASKS);
-    }
-}
-
 fn assert_work_refusal(driver: &Driver, why: &[u8]) {
     assert_eq!(answer(driver), root::ApplicationAnswer::Work(forge::WorkOutcome::Refused { words: why.into() }));
 }

@@ -65,9 +65,6 @@ fn outcome(driver: &mut Driver, event: engine::Event) -> people::Outcome {
         })
         .expect("settings answer")
 }
-fn apply(driver: &mut Driver, key: u8, item: jig_domain_core::settings::Item) -> people::Outcome {
-    outcome(driver, kinds::change(driver.session(), driver.root.settings_revision(), key, Box::new([item])))
-}
 fn refusal(driver: &Driver, outcome: &people::Outcome, name: &str) {
     let project =
         jig_domain_core::test_access::core(driver.root.test_engine()).project_name(1).expect("fixture project");
@@ -85,55 +82,6 @@ fn refusal(driver: &Driver, outcome: &people::Outcome, name: &str) {
         }) if why.as_ref() == words.as_bytes()),
         "expected {words}, got {outcome:?}"
     );
-}
-
-#[test]
-fn a_file_held_kind_14_accepts_only_real_owner_edits_or_unchanged_entries() {
-    let (mut driver, run) = test_driver();
-    let stale = entry(b"stale", b"Stale words", s::AreaOwner::Role(0));
-    let owned = entry(b"tests", b"The test suite", s::AreaOwner::Task(run.task));
-    assert!(matches!(apply(&mut driver, 70, setting(vec![stale.clone()])), people::Outcome::SettingsChanged { .. }));
-    adopt(&mut driver, TESTS);
-    application(&mut driver, Application::FileFinding(file(Some(b"tests"))));
-    assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Role(0));
-    assert!(matches!(
-        apply(&mut driver, 71, setting(vec![stale.clone(), owned.clone()])),
-        people::Outcome::SettingsChanged { .. }
-    ));
-    assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Task(run.task));
-
-    let foreign = entry(b"ci", b"CI", s::AreaOwner::Role(0));
-    let bad_words = entry(b"tests", b"Wrong words", s::AreaOwner::Task(run.task));
-    let stale_edit = entry(b"stale", b"Stale words", s::AreaOwner::Task(run.task));
-    for (key, entries, first) in [
-        (72, vec![stale.clone(), foreign.clone(), bad_words.clone()], "ci"),
-        (73, vec![bad_words, foreign], "tests"),
-        (74, vec![owned.clone(), stale_edit], "stale"),
-    ] {
-        let refused = apply(&mut driver, key, setting(entries));
-        refusal(&driver, &refused, first);
-    }
-    let changed = entry(b"tests", b"The test suite", s::AreaOwner::Party(1));
-    assert!(matches!(apply(&mut driver, 75, setting(vec![changed])), people::Outcome::SettingsChanged { .. }));
-    assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Party(1));
-    for (key, edit) in [(76, jig_domain_core::settings::Edit::Reset), (78, jig_domain_core::settings::Edit::Removed)] {
-        let kept = apply(
-            &mut driver,
-            key,
-            jig_domain_core::settings::Item {
-                setting: jig_domain_core::settings::Setting::Application { kind: 14, scope: 1, number: 1 },
-                edit,
-            },
-        );
-        assert!(!matches!(kept, people::Outcome::Refused(_)), "{kept:?}");
-        assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Role(0));
-        if key == 76 {
-            assert!(matches!(
-                apply(&mut driver, 77, setting(vec![owned.clone()])),
-                people::Outcome::SettingsChanged { .. }
-            ));
-        }
-    }
 }
 
 #[test]

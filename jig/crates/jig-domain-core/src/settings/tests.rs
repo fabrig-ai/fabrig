@@ -2216,3 +2216,62 @@ fn a_project_charter_sets_followers_take_the_configured_charter_bound() {
         Err(ProjectChartersFault::FollowerCount { follower: followers[fits].clone(), bound: BOUND })
     );
 }
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Step {
+    Copy(u32),
+    EraseHeld(u32),
+    EraseHistory(u32),
+    SaveRevision,
+    Extent(u32),
+    Other,
+}
+
+fn steps(writes: List<crate::Write>) -> ([Step; 8], usize) {
+    use crate::Write;
+    let mut said = [Step::Other; 8];
+    let mut count = 0_usize;
+    for write in &writes.into_boxed() {
+        said[count] = match write {
+            Write::CopySettingsRevision(number) => Step::Copy(*number),
+            Write::Erase(crate::Key::Core(crate::CoreKey::Settings(Key::Held(number)))) => Step::EraseHeld(*number),
+            Write::Erase(crate::Key::Core(crate::CoreKey::Settings(Key::History(number)))) => {
+                Step::EraseHistory(*number)
+            }
+            Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Revision { .. }))) => Step::SaveRevision,
+            Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent { oldest, .. }))) => {
+                Step::Extent(*oldest)
+            }
+            Write::Erase(_)
+            | Write::Save(_)
+            | Write::Output { .. }
+            | Write::DropTranscript { .. }
+            | Write::DropHistory { .. }
+            | Write::Wires => Step::Other,
+        };
+        count = count.checked_add(1).expect("a few writes");
+    }
+    (said, count)
+}
+
+#[test]
+fn a_revisions_old_held_row_is_copied_before_its_erase_and_older_history_is_pruned() {
+    let (core, _limits) = crate::tests::core();
+    let head = |number: u32| {
+        Some(Revision { head: version_head(&core, number), items: Box::new([]), applications: Box::default() })
+    };
+    // Room for one history revision: revision 2 archives revision 1; revision 3 archives revision 2 and
+    // prunes revision 1.
+    let (writes, oldest) = revision_writes(head(2), List::with_capacity(0), 0, 2, 2, 1, 16);
+    assert_eq!(oldest, 1);
+    let (said, count) = steps(writes);
+    assert_eq!(said[..count], [Step::Copy(1), Step::EraseHeld(1), Step::SaveRevision, Step::Extent(1)]);
+    let (writes, oldest) = revision_writes(head(3), List::with_capacity(0), oldest, 3, 3, 1, 16);
+    assert_eq!(oldest, 2);
+    let (said, count) = steps(writes);
+    assert_eq!(
+        said[..count],
+        [Step::Copy(2), Step::EraseHeld(2), Step::SaveRevision, Step::EraseHistory(1), Step::Extent(2)],
+        "the copy precedes the held erase, and the revision past the kept history goes"
+    );
+}

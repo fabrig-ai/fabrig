@@ -368,7 +368,7 @@ fn attending_keeps_only_changes_without_goal_or_chat() {
     assert_eq!(view.attending_more, 0);
 }
 
-fn held_change_root(requester: tasks::Party) -> (Domain, Env<Limits>) {
+pub(super) fn held_change_root(requester: tasks::Party) -> (Domain, Env<Limits>) {
     let repository = super::resume::repository();
     let mut change = super::change_row::change_row(None);
     change.repository = repository.provider;

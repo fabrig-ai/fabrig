@@ -55,3 +55,91 @@ fn a_rejected_escalation_still_held_offers_not_waiting() {
         );
     }
 }
+
+#[test]
+fn a_failed_read_of_an_ended_escalation_answers_busy_and_the_same_key_retries_to_the_archived_decision() {
+    const ENDED: u64 = 77;
+    let (mut core, limits) = make_tree();
+    sign_in(&mut core, &limits);
+    core.counters.deployment.tasks = ENDED;
+    assert_eq!(fresh(&mut core.counters, Family::Person), Some(1));
+    let ask = || {
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::DecideEscalation { task: ENDED, revision: 1, decision: people::EscalationDecision::Release },
+        )
+    };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let asked = |core: &mut Core| {
+        let mut out = step_act(core, &env, ask());
+        let mut load = None;
+        while let Some(output) = out.pop() {
+            if let Output::Port(Request::Held(Peer::Store(engine_store::Out::Load {
+                load: request,
+                range: engine_store::Range::Record(Key::Core(CoreKey::EscalationDecision { task: ENDED, revision: 1 })),
+            }))) = output
+            {
+                load = Some(request);
+            }
+            if let Output::Port(Request::Write(_)) = output {
+                panic!("a read writes nothing");
+            }
+        }
+        load.expect("the ended decision is read from the store")
+    };
+    let load = asked(&mut core);
+    let failed = crate::routing::step_store(&mut core, &env, point_answer(load, None, true));
+    assert_eq!(reply(failed), Some(people::Reply::Again(people::Again::Busy)));
+    let load = asked(&mut core);
+    let row = EscalationDecisionRecord {
+        project: 1,
+        requester: 1,
+        task: ENDED,
+        revision: 1,
+        by: 1,
+        at: Wall::from_nanos(5),
+        decision: people::EscalationDecision::Release,
+    };
+    let kept = crate::routing::step_store(
+        &mut core,
+        &env,
+        point_answer(load, Some(Record::Core(CoreRecord::EscalationDecision(row))), false),
+    );
+    assert_eq!(
+        reply(kept),
+        Some(people::Reply::Outcome(people::Outcome::EscalationDecided {
+            task: ENDED,
+            revision: 1,
+            by: 1,
+            at: Wall::from_nanos(5),
+            choice: people::EscalationChoice::Released,
+        }))
+    );
+}
+
+fn step_act(core: &mut Core, env: &Env<Limits>, ask: people::PartyIntent) -> Queue<Output> {
+    step(
+        core,
+        env,
+        CoreEvent::Act {
+            act: Box::new(ops::Act {
+                by: ops::Actor::Party { reply: ReplyTo::new(Token::new(101)), sign_in: 9, key: [9; 16] },
+                scope: ask.scope,
+                ops: ask.ops,
+                compound: ask.compound,
+            }),
+            carrying: None,
+            models: Box::new([]),
+        },
+    )
+}
+
+fn reply(mut out: Queue<Output>) -> Option<people::Reply> {
+    let mut found = None;
+    while let Some(output) = out.pop() {
+        if let Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Reply { reply, .. }))) = output {
+            found = Some(reply.clone());
+        }
+    }
+    found
+}

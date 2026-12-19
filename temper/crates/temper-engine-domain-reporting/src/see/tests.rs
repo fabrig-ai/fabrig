@@ -392,3 +392,289 @@ fn a_tree_page_reads_its_group_first_and_the_other_group_afresh() {
         assert_eq!(value.read, SeeRead::Tree { number: 5, live: task_page(1), ended: task_page(2) });
     }
 }
+
+/// A forge that holds one repository of project 1 on `forge.example:3847`, and the user `writer` as temper's own.
+fn inventory_forge(writer: u64) -> (temper_engine_domain_forge::Domain, Env<temper_engine_domain_forge::Limits>) {
+    use temper_engine_domain_forge as forge;
+    let limits = temper_engine_step_kit::start::limits().forge;
+    let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
+    let config = forge::Config {
+        namespace: b"inventory".as_slice().into(),
+        writers: Box::new([skein_forge_client::Writer { forge: 1, author: writer }]),
+        push: None,
+    };
+    let forges = temper_limits_fixtures::start_forge::configured_forges();
+    let mut domain = forge::Domain::new(&env.limits, 7, config, &[], &forges, false).unwrap();
+    domain.restore_begin(env.wall);
+    let repository = forge::Repository {
+        project: 1,
+        host: b"forge.example:3847".as_slice().into(),
+        ..temper_engine_step_kit::project_charters::owned_repository(1)
+    };
+    let record = forge::Stored::Repository(repository);
+    forge::step(&mut domain, &env, forge::Event::Restore { record }, &mut Queue::uncapped());
+    (domain, env)
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the test compares the rows it collects and matches the answer it reads"
+)]
+fn an_inventory_lists_the_people_of_its_project_and_not_its_services() {
+    use crate::calls::{Flight, FlightRender};
+    use jig_domain_core_vocabulary::engine::host::{SettingsFacts, SettingsInventory, SettingsMember};
+    use temper_engine_domain_forge::user_key;
+    let member = |person, role, kind, login: &[u8], key| SettingsMember {
+        person,
+        role,
+        kind,
+        identity: people::Identity { key, login: login.into(), name: b"A display name".as_slice().into() },
+    };
+    let facts = || {
+        let unknown = people::IdentityKey { provider: 1, subject: Box::new([3]) };
+        SettingsFacts::Inventory(SettingsInventory {
+            project: 1,
+            members: Box::new([
+                member(1, people::Role::Owner, people::Kind::Person, b"owner", user_key(1, 7)),
+                member(2, people::Role::Member, people::Kind::Service, b"deployment-service", user_key(1, 9)),
+                member(4, people::Role::Member, people::Kind::Person, b"member", user_key(1, 8)),
+                member(5, people::Role::Member, people::Kind::Person, b"", user_key(1, 1)),
+                member(6, people::Role::Maintainer, people::Kind::Person, b"", unknown),
+            ]),
+            payer: None,
+            models: Box::new([]),
+        })
+    };
+    let (forge, _env) = inventory_forge(1);
+    // Whoever the chat's task was requested by is told so of their own row, and of no other.
+    for requester in [1, 4] {
+        let key = temper_engine_domain_store::CallKey { task: 1, attempt: 1, completion: 1, position: 0 };
+        let render = FlightRender::Settings { see: None, from: 0, requested: None, asked: None };
+        let mut flight = Flight::new(key, b"call".as_slice().into(), b"settings".as_slice().into(), render);
+        flight.requester = Some(jig_domain_contract::ops::Party::Person(requester));
+        let delivery = crate::host_reads::settings(
+            &forge,
+            &flight,
+            ReplyTo::new(Token::new(5)),
+            Box::new(core::SettingsAnswer::Unknown),
+            Some(Box::new(facts())),
+        );
+        let temper_engine_domain_boundary::HostDelivery::Settings { people: told, .. } = delivery else {
+            panic!("an inventory's delivery")
+        };
+        let rows: Vec<_> = told.iter().map(|person| (person.person, person.you, person.login.to_vec())).collect();
+        assert_eq!(
+            rows,
+            [
+                (1, requester == 1, b"owner".to_vec()),
+                (4, requester == 4, b"member".to_vec()),
+                (5, false, b"".to_vec()),
+                (6, false, b"".to_vec()),
+            ],
+            "the service is not a person of the project; {requester} asks"
+        );
+        // Each is known on the repository's forge as the forge knows them: its own writer is flagged.
+        let forges: Vec<_> = told
+            .iter()
+            .map(|person| person.forges.iter().map(|forge| (forge.user, forge.writer)).collect::<Vec<_>>())
+            .collect();
+        assert_eq!(
+            forges,
+            [vec![(Some(7), false)], vec![(Some(8), false)], vec![(Some(1), true)], vec![(None, false)]]
+        );
+    }
+}
+
+#[test]
+fn companion_settings_read_by_number_up_to_the_numbers_bound_and_no_further() {
+    use crate::calls::{Flight, FlightRender};
+    use jig_domain_core::SettingsAnswer;
+    use jig_domain_core::settings::Setting;
+    use jig_domain_core_vocabulary::engine::host::SettingsFacts;
+    let newest = 2;
+    let bound = jig_domain_core_vocabulary::people::NUMBERS;
+    let (forge, _env) = inventory_forge(1);
+    // Charter words (kind 9) and a template's goal (kind 11), asked at a number and a revision; a number the
+    // deployment may have is read, kept or not, and no other.
+    for kind in [9, 11] {
+        for (number, revision, read) in [
+            (1, 0, true),
+            (bound / 2 + 1, 0, true),
+            (bound, 0, true),
+            (bound + 1, 0, false),
+            (0, 0, false),
+            (1, newest, true),
+            (1, 1, false),
+        ] {
+            let setting = Setting::Application { kind, scope: 0, number };
+            let key = temper_engine_domain_store::CallKey { task: 1, attempt: 1, completion: 1, position: 0 };
+            let render =
+                FlightRender::Settings { see: None, from: 0, requested: None, asked: Some((setting, revision)) };
+            let flight = Flight::new(key, b"call".as_slice().into(), b"settings".as_slice().into(), render);
+            let delivery = crate::host_reads::settings(
+                &forge,
+                &flight,
+                ReplyTo::new(Token::new(5)),
+                Box::new(SettingsAnswer::Unknown),
+                Some(Box::new(SettingsFacts::Setting { project: 1, head: newest, scope_exists: false })),
+            );
+            let temper_engine_domain_boundary::HostDelivery::Settings { answer, .. } = delivery else {
+                panic!("a settings read's delivery")
+            };
+            let found = if let SettingsAnswer::Setting(document) = &*answer {
+                document.setting == setting && document.revision == newest
+            } else {
+                false
+            };
+            assert_eq!(found, read, "kind {kind} number {number} at revision {revision}: {answer:?}");
+        }
+    }
+}
+
+#[test]
+fn a_kept_companion_setting_is_read_as_kept_and_another_is_read_as_none_kept() {
+    use crate::calls::{Flight, FlightRender};
+    use jig_domain_core::SettingsAnswer;
+    use jig_domain_core::settings::Setting;
+    use jig_domain_core_vocabulary::engine::host::SettingsFacts;
+    use temper_engine_domain_forge::settings::{Asked, Edit, SizedValue, TemplateGoal, Value};
+    let (mut forge, env) = inventory_forge(1);
+    let goal = SizedValue { value: Value::Goal(TemplateGoal { design: true, close_out: true }), size: 2 };
+    let words = SizedValue { value: Value::CharterWords(b"Reviews each change".as_slice().into()), size: 19 };
+    let kept = |kind, number, value: &SizedValue| Asked { kind, scope: 0, number, edit: Edit::Set(value.clone()) };
+    forge.keep_settings(&env, 2, None, &[kept(11, 4, &goal), kept(9, 4, &words)], &mut Queue::uncapped());
+    let read = |kind, number| {
+        let setting = Setting::Application { kind, scope: 0, number };
+        let key = temper_engine_domain_store::CallKey { task: 1, attempt: 1, completion: 1, position: 0 };
+        let render = FlightRender::Settings { see: None, from: 0, requested: None, asked: Some((setting, 0)) };
+        let flight = Flight::new(key, b"call".as_slice().into(), b"settings".as_slice().into(), render);
+        let facts = SettingsFacts::Setting { project: 1, head: 2, scope_exists: false };
+        let delivery = crate::host_reads::settings(
+            &forge,
+            &flight,
+            ReplyTo::new(Token::new(5)),
+            Box::new(SettingsAnswer::Unknown),
+            Some(Box::new(facts)),
+        );
+        let temper_engine_domain_boundary::HostDelivery::Settings { application, .. } = delivery else {
+            panic!("a settings read's delivery")
+        };
+        application
+    };
+    assert_eq!(read(11, 4), Some(goal));
+    assert_eq!(read(9, 4), Some(words));
+    assert_eq!(read(11, 5), None, "another number keeps none");
+    assert_eq!(read(9, 5), None);
+}
+
+#[expect(clippy::disallowed_methods, reason = "the fixture boxes an optional address in one closure")]
+/// A settings read's delivery, from a flight asking `asked` (and `see` the address, when it is a `see`).
+fn settings_delivery(
+    forge: &temper_engine_domain_forge::Domain,
+    see: Option<&[u8]>,
+    asked: (jig_domain_core::settings::Setting, u32),
+    answer: jig_domain_core::SettingsAnswer,
+    facts: jig_domain_core_vocabulary::engine::host::SettingsFacts,
+) -> temper_engine_domain_boundary::HostDelivery {
+    use crate::calls::{Flight, FlightRender, SeeFlight, SeeReading};
+    let key = temper_engine_domain_store::CallKey { task: 1, attempt: 1, completion: 1, position: 0 };
+    let see = see.map(|line| Box::new(SeeFlight { line: line.into(), page: None, reading: SeeReading::Settings }));
+    let render = FlightRender::Settings { see, from: 0, requested: None, asked: Some(asked) };
+    let flight = Flight::new(key, b"call".as_slice().into(), b"settings".as_slice().into(), render);
+    crate::host_reads::settings(forge, &flight, ReplyTo::new(Token::new(5)), Box::new(answer), Some(Box::new(facts)))
+}
+
+#[test]
+fn a_forge_value_joins_the_core_document_only_at_the_newest_revision() {
+    use jig_domain_core::SettingsAnswer;
+    use jig_domain_core::reads::SettingDocument;
+    use jig_domain_core::settings::Setting;
+    use jig_domain_core_vocabulary::engine::host::SettingsFacts;
+    use temper_engine_domain_forge::settings::{Asked, Edit, SizedValue, Value};
+    const NEWEST: u32 = 2;
+    let (mut forge, env) = inventory_forge(1);
+    let rule = SizedValue { size: 0, value: Value::Charter(7) };
+    let setting = Setting::Application { kind: 3, scope: 0, number: 1 };
+    forge.keep_settings(
+        &env,
+        u64::from(NEWEST),
+        None,
+        &[Asked { kind: 3, scope: 0, number: 1, edit: Edit::Set(rule.clone()) }],
+        &mut Queue::uncapped(),
+    );
+    // The core answers the document of the revision asked; a revision it holds but the newest has no forge value.
+    for (revision, expected) in [(NEWEST, Some(rule)), (1, None)] {
+        let document = SettingDocument {
+            project: None,
+            overlay: None,
+            setting,
+            revision,
+            value: None,
+            application: None,
+            proposed: None,
+        };
+        let delivery = settings_delivery(
+            &forge,
+            None,
+            (setting, revision),
+            SettingsAnswer::Setting(document),
+            SettingsFacts::Setting { project: 1, head: NEWEST, scope_exists: false },
+        );
+        let temper_engine_domain_boundary::HostDelivery::Settings { application, .. } = delivery else {
+            panic!("a settings read's delivery")
+        };
+        assert_eq!(application, expected, "revision {revision}");
+    }
+}
+
+#[test]
+#[expect(clippy::wildcard_enum_match_arm, reason = "the read answers its rule, or no setting, or the test fails")]
+fn a_project_landing_rule_read_answers_the_home_files_rule_at_the_files_commit() {
+    use jig_domain_core::SettingsAnswer;
+    use jig_domain_core::settings::Setting;
+    use jig_domain_core_vocabulary::engine::host::SettingsFacts;
+    use temper_engine_domain_boundary::HostDelivery;
+    use temper_engine_domain_forge as forge;
+    use temper_engine_forge_world::{REPO, World};
+    const PROJECT: u32 = 5;
+    const FILE: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'open', value = '' }\nenforce = true\nci = true\nup_to_date = false\n";
+    let mut world = World::new(21);
+    world.adopt();
+    world.store_before_restart(forge::Stored::DotTemperRevision(forge::DotTemperRevision {
+        project: PROJECT,
+        number: 1,
+        home: REPO,
+        commit: Some([1; 32]),
+        method: true,
+        delivery_hook: false,
+        files: Box::new([forge::DotTemperFile { path: b".temper/landing.toml".as_slice().into(), bytes: FILE.into() }]),
+        roles: Box::default(),
+        observed: 1,
+        refused: None,
+    }));
+    world.restart();
+    let line = b"settings landing-rule 1 project".as_slice();
+    // The file's one rule is rule 1; a number past the file's list is no setting. The file replaces the stock.
+    for (number, found) in [(1, true), (2, false)] {
+        let asked = (Setting::Application { kind: 2, scope: PROJECT, number }, 0);
+        let facts = SettingsFacts::Setting { project: PROJECT, head: 1, scope_exists: true };
+        let delivery = settings_delivery(world.domain(), Some(line), asked, SettingsAnswer::Unknown, facts);
+        let HostDelivery::See { answer, .. } = delivery else { panic!("a see delivery") };
+        match *answer {
+            temper_engine_domain_see::SeeAnswer::LandingRule { rule, commit } => {
+                assert!(found, "rule {number}");
+                assert_eq!(commit, [1; 32]);
+                assert_eq!(rule.scope, PROJECT);
+                assert_eq!(rule.number, 1);
+                let forge::GateLast::Open(prefix) = &rule.rule.pattern.last else { panic!("an open pattern") };
+                assert!(prefix.is_empty());
+                assert_eq!(rule.rule.pattern.segments.as_ref(), &[Box::from(b"branch".as_slice())]);
+            }
+            temper_engine_domain_see::SeeAnswer::NotRead(SeeNotRead::NoSetting) => assert!(!found, "rule {number}"),
+            other => panic!("rule {number}: {other:?}"),
+        }
+    }
+}

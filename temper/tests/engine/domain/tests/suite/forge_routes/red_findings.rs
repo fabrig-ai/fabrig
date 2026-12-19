@@ -66,42 +66,10 @@ fn world_with_findings(wait: temper_engine_domain_forge_change::Wait, bound: u32
 }
 
 fn world_with_sessions(wait: temper_engine_domain_forge_change::Wait, bound: u32, lifetime: Duration) -> (World, u64) {
-    triager_world(wait, bound, lifetime, TriagerRun::Chat)
-}
-
-pub(crate) fn incident_world(brief: Option<u32>) -> (World, u64) {
-    triager_world(
-        temper_engine_domain_forge_change::Wait::Landed,
-        2,
-        Duration::from_secs(3600),
-        TriagerRun::Incident { brief },
-    )
-}
-
-#[derive(Clone, Copy)]
-enum TriagerRun {
-    Chat,
-    Incident { brief: Option<u32> },
-}
-
-fn triager_world(
-    wait: temper_engine_domain_forge_change::Wait,
-    bound: u32,
-    lifetime: Duration,
-    run: TriagerRun,
-) -> (World, u64) {
     let options = tier_runs::Tier { wait, ..tier_runs::Tier::default() };
-    let mut world = match run {
-        TriagerRun::Chat => tier_runs::findings_world_for_milestones(options),
-        TriagerRun::Incident { .. } => tier_runs::findings_world_with(options),
-    }
-    .with_sign_in_lifetime(lifetime);
+    let mut world = tier_runs::findings_world_for_milestones(options).with_sign_in_lifetime(lifetime);
     // The triager's findings can add Holdings to Task, Now and Ways.
     world.env.limits.brief.sections = 4;
-    if let TriagerRun::Incident { brief: Some(brief) } = run {
-        world.env.limits.tasks.run_inbox = 1;
-        world.env.limits.brief.budgets.holdings = brief;
-    }
     world.env.limits.forge.findings_per_project = bound;
     world.env.limits.tasks.project_goals = world.env.limits.tasks.project_goals.max(bound);
     let client = world.env.limits.forge.client;
@@ -123,10 +91,6 @@ fn triager_world(
         panic!("triager")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
-    if matches!(run, TriagerRun::Incident { .. }) {
-        batch[0].flags.conversation = false;
-        batch[0].flags.ended_by = people::EndedBy::Standing;
-    }
     let triager = assigned_chat(
         &mut world,
         92,

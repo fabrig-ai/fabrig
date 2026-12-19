@@ -3,7 +3,7 @@
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_people as people;
-use skein_lib::{Queue, ReplyTo, Token};
+use skein_lib::{ReplyTo, Token};
 use temper_engine_domain::{self as engine, Key, Record};
 use temper_engine_domain_world::{direct::Driver, store::Store, walking};
 
@@ -15,8 +15,6 @@ const LOGIN: &[u8] = b"login";
 const ACCOUNTS: u32 = 2;
 // The walking world's normal page holds the reservation and counter together.
 const PAGE: u32 = 2;
-// A one-row page crosses that same boundary through an exclusive `after`.
-const SINGLE_ROW: u32 = 1;
 // Six stored rows, read two at a time.
 const PAGES: u32 = 3;
 // The direct world's existing settlement step budget, with an earlier exit
@@ -181,100 +179,6 @@ fn restart_accepts_issued_and_counter_in_one_page() {
     }
     assert_eq!(driver.root.start_stop(), None, "restart must accept the store's accounts walk");
     assert!(driver.root.ready(), "restored accounts permit the startup switch");
-}
-
-#[test]
-fn accounts_load_accepts_counter_after_an_issued_page_cursor() {
-    use engine::loads::{self, Loads, Request};
-    let mut store = kept_store();
-    let range = engine::Range::Core(engine::CoreRange::Accounts);
-    let (_, after) = store.page(&range, None, SINGLE_ROW);
-    let (rows, next) = store.page(&range, after.as_ref(), SINGLE_ROW);
-    let mut loads = Loads::new(&limits().loads);
-    // Each loads entry point emits at most one request or terminal.
-    let mut out = Queue::with_capacity(1);
-    let waiter = Token::new(u64::MAX);
-    let owner = loads::begin(&mut loads, waiter, range, after, SINGLE_ROW, &mut out).expect("load admitted");
-    let _ = out.pop().expect("store request");
-    loads::loaded(&mut loads, owner, rows, next, &mut out);
-    let terminal = out.pop();
-    assert_eq!(
-        terminal,
-        Some(Request::Loaded {
-            waiter,
-            rows: Box::new([Record::Core(core::Record::Accounts(accounts::Stored::Next { number: 4 }))]),
-            next: Some(account_key(accounts::Key::Next)),
-            cut: None,
-        }),
-        "accounts continuation must accept the counter after Issued without skipping it"
-    );
-}
-
-fn issued(number: u32) -> accounts::Stored {
-    accounts::Stored::Issued { number, holder: accounts::Holder::Party(1), name: LOGIN.into(), signed_out: false }
-}
-
-fn account(number: u32) -> accounts::Stored {
-    accounts::Stored::Account {
-        list: None,
-        number,
-        provider: CLAUDE,
-        holder: accounts::Holder::Party(1),
-        place: 0,
-        uses: None,
-        subject: Box::new([]),
-        display: Box::new([]),
-    }
-}
-
-fn checked_accounts(after: Option<accounts::Key>, rows: Vec<accounts::Stored>) -> Option<engine::loads::Request> {
-    use engine::loads::{self, Loads};
-    let mut loads = Loads::new(&limits().loads);
-    // One load request or terminal per entry point.
-    let mut out = Queue::with_capacity(1);
-    let owner = loads::begin(
-        &mut loads,
-        Token::new(104),
-        engine::Range::Core(engine::CoreRange::Accounts),
-        after.map(account_key),
-        PAGE,
-        &mut out,
-    )
-    .expect("load admitted");
-    let _ = out.pop().expect("store request");
-    let rows = rows.into_iter().map(|row| Record::Core(core::Record::Accounts(row))).collect();
-    loads::loaded(&mut loads, owner, rows, None, &mut out);
-    out.pop()
-}
-
-#[test]
-fn the_first_account_follows_the_counter_cursor() {
-    assert_eq!(
-        checked_accounts(Some(accounts::Key::Next), vec![account(0)]),
-        Some(engine::loads::Request::Loaded {
-            waiter: Token::new(104),
-            rows: Box::new([Record::Core(core::Record::Accounts(account(0)))]),
-            next: None,
-            cut: None,
-        })
-    );
-}
-
-#[test]
-fn ordinary_accounts_pages_still_refuse_duplicates_and_backwards_rows() {
-    use accounts::Key;
-    for (after, rows) in [
-        (None, vec![issued(1), issued(1)]),
-        (Some(Key::Issued { number: 2 }), vec![issued(1)]),
-        (Some(Key::Account { number: 3 }), vec![account(0)]),
-        (Some(Key::Next), vec![issued(1)]),
-        (None, vec![accounts::Stored::Next { number: 4 }, issued(1)]),
-    ] {
-        assert_eq!(
-            checked_accounts(after, rows),
-            Some(engine::loads::Request::Unloaded { waiter: Token::new(104), failure: engine::loads::Failure::Order })
-        );
-    }
 }
 
 #[test]

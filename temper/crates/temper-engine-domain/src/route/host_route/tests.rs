@@ -110,6 +110,109 @@ fn a_change_refusal_keeps_the_named_producer_words() {
 }
 
 #[test]
+fn an_amendment_names_the_fields_it_sets_and_the_tracking_it_carries() {
+    use jig_domain_core::tasks;
+    type Amend = fn(&mut tasks::Amendment, &tasks::LlmChoice, &tasks::Spec);
+    let empty = || tasks::Amendment {
+        wake_mark: None,
+        cadence: None,
+        name: None,
+        tracked: None,
+        addressed: None,
+        instructions: None,
+        release: None,
+        spec: None,
+        wake: None,
+        dependencies: None,
+        authority: None,
+        llm: None,
+        reason: Box::new([]),
+    };
+    let llm = tasks::LlmChoice {
+        account: None,
+        main: Some(tasks::ModelEffort { model: 0, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
+        later: None,
+    };
+    let spec = tasks::Spec {
+        job: None,
+        asks: false,
+        words: b"new words".as_slice().into(),
+        parameters: Box::new([]),
+        inputs: Box::new([]),
+    };
+    let rows: [(Amend, u8); 5] = [
+        (|_, _, _| {}, 0),
+        (|amendment, llm, _| amendment.llm = Some(llm.clone()), crate::Changed::LLM),
+        (|amendment, _, spec| amendment.spec = Some(spec.clone()), crate::Changed::SPEC),
+        (|amendment, _, _| amendment.instructions = Some(b"go".as_slice().into()), crate::Changed::INSTRUCTIONS),
+        (|amendment, _, _| amendment.dependencies = Some(Box::new([])), crate::Changed::DEPENDENCIES),
+    ];
+    for (set, fields) in rows {
+        let mut amendment = empty();
+        set(&mut amendment, &llm, &spec);
+        assert_eq!(crate::Changed::amendment(&amendment), crate::Changed { tracked: None, fields });
+    }
+    // Several fields at once name each, and an amendment's tracking rides beside them.
+    let mut amendment = empty();
+    amendment.llm = Some(llm);
+    amendment.spec = Some(spec);
+    amendment.tracked = Some(tasks::Tracking::Tracked { priority: 1 });
+    assert_eq!(
+        crate::Changed::amendment(&amendment),
+        crate::Changed { tracked: amendment.tracked, fields: crate::Changed::LLM | crate::Changed::SPEC }
+    );
+}
+
+#[test]
+fn a_rendered_read_answers_its_call_without_replacing_a_settled_mutation_answer() {
+    const NAME: &[u8] = b"one call";
+    const MUTATION: &[u8] = b"mutation answer";
+    const READ: &[u8] = b"read answer";
+    let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
+    let key = CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 };
+    let state = test_access::core_mut(&mut domain.engine);
+    let right = fleet::admit_call(
+        &mut state.fleet,
+        &env.limits.fleet,
+        CHANNEL,
+        (Token::new(task), Token::new(ATTEMPT)),
+        NAME,
+        false,
+        true,
+    )
+    .expect("a pending read call")
+    .into_token();
+    state.calls.seed_decision(key, CallPart::Unavailable);
+    let settled = SettledCall {
+        serial: 1,
+        tool: b"delegate".as_slice().into(),
+        answer: SettledAnswer::Host { error: false, body: MUTATION.into() },
+    };
+    state.calls.seed_settled(key, settled.clone());
+    let mut flight = Flight::new(key, NAME.into(), b"read_task".as_slice().into(), FlightRender::RunRead);
+    flight.kept = Some(Box::new(calls::KeptAnswer { bytes: Some(0), executors: Box::new([]) }));
+    domain.host_calls.begin_render(right, flight).unwrap();
+    let rendered = crate::WorkerInput::RenderedHostCall {
+        to: ReplyTo::new(right),
+        answer: SettledAnswer::Host { error: false, body: READ.into() },
+    };
+    let before = test_access::core(&domain.engine).call_record(key);
+    crate::try_step(&mut domain, &env, crate::Event::Worker(rendered)).unwrap();
+    let Request::Worker(crate::WorkerRequest::Deliver(Delivery::Host(delivery))) =
+        crate::tests::host_ports::next(&mut domain, &env)
+    else {
+        panic!("the read's answer reaches the worker")
+    };
+    let HostDelivery::Answer { name, call, .. } = *delivery else { panic!("an answer: {delivery:?}") };
+    assert_eq!(name.as_ref(), NAME);
+    assert_eq!(call.answer, SettledAnswer::Host { error: false, body: READ.into() }, "the read is answered");
+    assert_eq!(test_access::core(&domain.engine).call_record(key), before, "the mutation's retained answer stays");
+    let Some(record) = before else { panic!("the mutation's call record") };
+    assert_eq!(record.settled, Some(settled));
+}
+
+#[test]
 fn a_denied_branch_file_read_renders_the_phase_that_was_denied() {
     use skein_forge::api::Read;
     // The branch phase is the first read check; the file phase the next. Neither forge read has been made.

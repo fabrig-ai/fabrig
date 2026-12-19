@@ -1042,6 +1042,130 @@ fn a_move_offer_tracks_requester_changes_after_adoption() {
     );
 }
 
+/// An owner's pool change under one key is made once: the same key again returns the saved answer and carves
+/// nothing, and a new key resizes the pool and the period's reservation with it.
+#[test]
+fn an_owner_changes_a_pool_once_with_a_key() {
+    let (mut core, limits) = make_tree();
+    sign_in(&mut core, &limits);
+    let pool = tasks::Funder::Pool { project: 1, person: 1, period: core.period(1) };
+    let period = tasks::Funder::Period { project: 1, period: core.period(1) };
+    let set = |budget| {
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::SetPool { person: 1, budget },
+        )
+    };
+    let numbers = |core: &Core, funder| match core.tasks.funding(funder) {
+        Some(row) => Some(row.numbers),
+        None => None,
+    };
+    let before = numbers(&core, period).expect("the open period").reserved;
+    let first = ask_now(&mut core, &limits, 44, set(300));
+    assert_eq!(first, people::Outcome::PoolSet { project: 1, person: 1 });
+    assert_eq!(numbers(&core, pool).expect("the pool").budget, 300);
+    assert_eq!(numbers(&core, period).expect("the period").reserved, before + 300);
+    assert_eq!(ask_now(&mut core, &limits, 44, set(300)), first, "the saved answer replays");
+    assert_eq!(numbers(&core, period).expect("the period").reserved, before + 300, "it carves nothing again");
+    ask_now(&mut core, &limits, 45, set(250));
+    assert_eq!(numbers(&core, pool).expect("the pool").budget, 250);
+    assert_eq!(numbers(&core, period).expect("the period").reserved, before + 250);
+}
+
+/// A person who cannot fund the task from their own pool is refused the move, naming the budget the task needs
+/// against what the pool has left; the task is untouched.
+#[test]
+fn a_move_the_new_funder_cannot_cover_is_refused_naming_what_it_lacks() {
+    let (mut core, limits) = make_tree();
+    sign_in(&mut core, &limits);
+    policy(&mut core, true, 9);
+    let mut row = new_row(&core, 5, tasks::Funder::Task(1), None);
+    row.authority.delegation.tasks = 1;
+    row.authority.delegation.depth = 1;
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply_to: ReplyTo::new(Token::new(120)),
+            creator: tasks::Party::Task(1),
+            batch: Box::new([row]),
+        },
+    );
+    let before = core.tasks.task(5).unwrap().clone();
+    assert_eq!(
+        ask_now(
+            &mut core,
+            &limits,
+            1,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::Move { task: 5, reason: b"out of room".as_slice().into() }
+            )
+        ),
+        people::Outcome::refused(people::Refusal::Authority {
+            lacking: people::Lack::Budget { needs: 10, left: 9 },
+            proposable: Some(people::Accepter::Role(0))
+        })
+    );
+    assert_eq!(core.tasks.task(5).unwrap(), &before);
+}
+
+/// A proposal waiting at its proposer's requester task is rechecked when a person takes the proposer over: its
+/// decision now waits at that person.
+#[test]
+fn moving_a_proposer_rechecks_its_proposals_decision_holder() {
+    let (mut core, limits) = make_tree();
+    sign_in(&mut core, &limits);
+    let mut next = new_row(&core, 5, tasks::Funder::Task(2), None);
+    next.authority.delegation.tasks = 1;
+    next.authority.delegation.depth = 1;
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Propose {
+            reply_to: ReplyTo::new(Token::new(102)),
+            proposal: tasks::Proposal {
+                number: 10,
+                proposer: 2,
+                project: 1,
+                action: tasks::ProposalAction::Batch(Box::new([next])),
+                reason: b"need help".as_slice().into(),
+                as_holder: false,
+                state: tasks::ProposalState::Pending {
+                    holder: tasks::ProposalHolder::Task(1),
+                    since: Wall::EPOCH,
+                    holding: None,
+                },
+            },
+        },
+    );
+    let holder = |core: &Core| match core.tasks.proposal(2, 10).expect("the proposal").state {
+        tasks::ProposalState::Pending { holder, .. } => holder,
+        tasks::ProposalState::Accepted { .. }
+        | tasks::ProposalState::Rejected { .. }
+        | tasks::ProposalState::Withdrawn => {
+            panic!("still pending")
+        }
+    };
+    assert_eq!(holder(&core), tasks::ProposalHolder::Task(1));
+    assert_eq!(
+        ask_now(
+            &mut core,
+            &limits,
+            1,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::Move { task: 2, reason: b"adopt proposal".as_slice().into() }
+            )
+        ),
+        people::Outcome::Moved { task: 2 }
+    );
+    assert_eq!(holder(&core), tasks::ProposalHolder::Person(1));
+}
+
 #[test]
 fn a_requesters_move_preserves_closing_and_ended_cancellation_facts() {
     const TASK: u64 = 5;
@@ -1811,7 +1935,7 @@ fn point_ask(key: u8, ask: jig_domain_people::PartyIntent) -> CoreEvent {
     }
 }
 
-fn assert_point_reply(out: &mut Queue<crate::engine::Request>, expected: people::Reply) {
+fn assert_point_reply(out: &mut Queue<Request>, expected: people::Reply) {
     use crate::engine::{Peer, Request, party};
     let mut replies = List::with_capacity(1);
     while let Some(output) = out.pop() {
@@ -1824,4 +1948,109 @@ fn assert_point_reply(out: &mut Queue<crate::engine::Request>, expected: people:
         }
     }
     assert_eq!(replies.as_slice(), [expected]);
+}
+
+#[test]
+fn a_persons_amendment_changes_a_live_tasks_words_and_is_recorded_as_theirs() {
+    let (mut core, limits) = make_tree();
+    sign_in(&mut core, &limits);
+    let task = 2;
+    let revision = core.tasks.task(task).expect("live task").revisions.spec;
+    let mut amendment = fixtures::person_unchanged(b"new context");
+    amendment.spec = Some(people::Spec {
+        words: b"revised goal".as_slice().into(),
+        parameters: Box::new([]),
+        inputs: Box::new([]),
+        asks: false,
+    });
+    let (outcome, out) = ask_with_outputs(
+        &mut core,
+        &limits,
+        215,
+        people::PartyIntent::one(
+            contract::requests::ApplicationScope::Project(1),
+            ops::Op::Amend {
+                task,
+                revision,
+                change: ops::Amending::People { amendment: Box::new(amendment), release: None },
+            },
+        ),
+    );
+    assert_eq!(outcome, people::Outcome::Amended { task, released: false });
+    let amended = core.tasks.task(task).expect("amended task");
+    assert_eq!(amended.spec.words.as_ref(), b"revised goal");
+    assert!(amended.revisions.spec > revision, "the amendment is a new specification revision");
+    let mut history = 0_u32;
+    for request in &out {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::History(row))))) = request
+            && row.task == task
+            && row.change == tasks::Change::Amended
+        {
+            assert_eq!(row.by, tasks::Party::Person(1));
+            history += 1_u32;
+        }
+    }
+    assert_eq!(history, 1_u32, "one history line says who amended it: {out:?}");
+}
+
+/// A project whose person holds a role that may create and accept and amend or cancel nothing of others', with a
+/// task of their own (5) and a task of another's (6).
+fn requesters_core() -> (Core, Limits) {
+    let (mut core, limits) = tree_core();
+    sign_in(&mut core, &limits);
+    let mut policy = core.authority.policy(1).unwrap().clone();
+    let mut narrow = policy.roles[0].clone();
+    narrow.number = 5;
+    narrow.requests = authority::Requests(1 | 4);
+    policy.roles = Box::new([policy.roles[0].clone(), narrow]);
+    let mut bounds = *core.authority.limits();
+    bounds.roles = 2;
+    core.authority = authority::Domain::new(core.authority.rules().clone(), bounds).unwrap();
+    let mut out = Queue::uncapped();
+    authority::step(&mut core.authority, authority::Event::Policy { project: 1, policy }, &mut out);
+    assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));
+    holding(&mut core, &limits, people::Role::Policy { role: 5 });
+    for (task, creator) in [(5, 1), (6, 2)] {
+        let row = new_row(&core, task, tasks::Funder::Period { project: 1, period: 1 }, None);
+        send_task(
+            &mut core,
+            &limits,
+            tasks::Event::Make {
+                reads_project: false,
+                maker: None,
+                places: Box::new([]),
+                reply_to: ReplyTo::new(Token::new(120)),
+                creator: tasks::Party::Person(creator),
+                batch: Box::new([row]),
+            },
+        );
+    }
+    (core, limits)
+}
+
+#[test]
+fn a_requester_amends_and_cancels_their_own_task_without_the_roles_amend_and_cancel_bits() {
+    let unknown = people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown));
+    for (task, amends, expected) in [
+        (5, true, people::Reply::Outcome(people::Outcome::Amended { task: 5, released: false })),
+        (5, false, people::Reply::Outcome(people::Outcome::Cancelled { task: 5 })),
+        (6, true, unknown.clone()),
+        (6, false, unknown),
+    ] {
+        let (mut core, limits) = requesters_core();
+        let op = if amends {
+            ops::Op::Amend {
+                task,
+                revision: core.tasks.task(task).unwrap().revisions.spec,
+                change: ops::Amending::People {
+                    amendment: Box::new(fixtures::person_unchanged(b"requester decides")),
+                    release: None,
+                },
+            }
+        } else {
+            ops::Op::Cancel { task, reason: b"requester closes".as_slice().into(), grace: None }
+        };
+        let ask = people::PartyIntent::one(contract::requests::ApplicationScope::Project(1), op);
+        assert_eq!(ask_reply(&mut core, &limits, 47, ask), expected, "task {task}, amending: {amends}");
+    }
 }

@@ -494,6 +494,91 @@ fn an_adoption_keeps_its_landing_apart_from_the_default_branch() {
 }
 
 #[test]
+fn an_adoption_answers_what_temper_may_do_with_the_repository() {
+    use skein_forge::api;
+    let all = Kinds {
+        read: true,
+        push: true,
+        open: true,
+        land: true,
+        review: true,
+        status: true,
+        comment: true,
+        issue: true,
+        branch: true,
+    };
+    for (permission, merges, kinds) in [
+        (api::Permission::Write, true, all),
+        (api::Permission::Admin, true, all),
+        (api::Permission::Write, false, Kinds { land: false, ..all }),
+    ] {
+        let mut d = domain();
+        fixtures::begin_adoption(&mut d, Token::new(4), fixtures::adoption());
+        let mut settings = adopted().settings;
+        settings.merge = merges;
+        settings.squash = false;
+        settings.rebase = false;
+        for answer in [
+            api::Answer::Permission(api::UserPermission { user: 1, login: Box::new([]), permission }),
+            api::Answer::Branches(Box::new([])),
+            api::Answer::Settings(settings),
+            api::Answer::Protection(None),
+        ] {
+            fixtures::answer_next(&mut d, Ok(answer));
+        }
+        let requests =
+            fixtures::answer_next(&mut d, Ok(api::Answer::Collaborators { collaborators: Box::new([]), more: false }));
+        let Some(Request::Adopted { result: Ok(value), .. }) = requests.last() else { panic!("adopted: {requests:?}") };
+        let project = value.repository.project;
+        outputs(
+            &mut d,
+            Event::ApplicationAnswered { request: Token::new(4), outcome: people::Outcome::Adopted { project } },
+        );
+        assert_eq!(
+            d.application_outcome(Token::new(4)),
+            Some(&ApplicationOutcome::Adopted(AdoptedRepository {
+                landing: b"main".as_slice().into(),
+                repository: REPO,
+                owner: b"org".as_slice().into(),
+                name: b"repo".as_slice().into(),
+                role: Role::Owned,
+                home: true,
+                kinds,
+                protection: Protection::Absent,
+            })),
+            "{permission:?}, merging {merges}"
+        );
+    }
+}
+
+#[test]
+fn an_adoption_the_forge_will_not_read_is_refused_as_the_forge_says() {
+    use skein_forge::api::Error;
+    for (error, why) in [
+        (Error::Forbidden, AdoptionRefusal::NoAccess),
+        (Error::Missing, AdoptionRefusal::NotFound),
+        (Error::NotInstalled, AdoptionRefusal::NotInstalled),
+    ] {
+        let mut d = domain();
+        fixtures::begin_adoption(&mut d, Token::new(4), fixtures::adoption());
+        let requests = fixtures::answer_next(&mut d, Err(error));
+        let Some(Request::Adopted { result: Err(held), .. }) = requests.last() else {
+            panic!("the refused read ends the adoption: {requests:?}")
+        };
+        assert_eq!(*held, error);
+        outputs(
+            &mut d,
+            Event::ApplicationAnswered {
+                request: Token::new(4),
+                outcome: people::Outcome::refused(people::Refusal::Unknown),
+            },
+        );
+        assert_eq!(d.application_outcome(Token::new(4)), Some(&ApplicationOutcome::ForgeRefused(why)), "{error:?}");
+        assert!(d.repository(REPO).is_none());
+    }
+}
+
+#[test]
 fn an_adoption_locates_its_repository_before_any_other_read() {
     let mut d = domain();
     d.configured.get_mut(&1).unwrap().mode = Mode::Connected;

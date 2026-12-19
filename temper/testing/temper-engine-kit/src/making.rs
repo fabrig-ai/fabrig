@@ -69,6 +69,22 @@ impl D {
             from,
             into,
         };
+        self.send_making(ask)
+    }
+
+    /// Dismiss a failed making in this project, as its page allows, and return the answer.
+    pub fn dismiss_making(&mut self, forge: u16, project: u32, org: &str, name: &str) -> forge_top::MakeAnswer {
+        let ask = self.send_making(forge_top::Ask::DismissMaking {
+            forge,
+            org: org.as_bytes().into(),
+            name: name.as_bytes().into(),
+            into: Some(project),
+        });
+        self.run_until_quiet();
+        self.answered(ask)
+    }
+
+    fn send_making(&mut self, ask: forge_top::Ask) -> MakeAsk {
         let key = self.next_key();
         let reply = Token::new(u64::from(key));
         self.world.send(engine::Event::Party(engine::PartyInput::Application {

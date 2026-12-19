@@ -1,5 +1,6 @@
 //! A member's symbols and connector refusals.
 
+mod deadline;
 mod idle;
 use super::{
     fill::{ask, goal, signed_in},

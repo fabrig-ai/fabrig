@@ -318,6 +318,7 @@ fn judge_reads_the_forge_charters() {
     let rows = [
         ("number zero", Item { number: 0, ..base.clone() }, Refusal::Number),
         ("number three", Item { number: 3, ..base.clone() }, Refusal::Number),
+        ("number four", Item { number: 4, ..base.clone() }, Refusal::Number),
         ("scope before number", Item { scope: 1, number: 0, ..base.clone() }, Refusal::Scope),
         ("number before removal", Item { number: 3, value: None, ..base.clone() }, Refusal::Number),
         ("number before value", Item { number: 0, value: Some(Value::Rule(main_rule())), ..base }, Refusal::Number),

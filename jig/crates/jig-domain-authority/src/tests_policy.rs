@@ -508,6 +508,29 @@ fn batch_cells_count_direct_creation_and_reserve_only_after_every_check_allows()
 }
 
 #[test]
+fn a_creator_of_no_depth_is_denied_for_depth_alone_and_one_of_depth_one_is_not() {
+    // Both sides of the boundary keep the creator's task room, executor kinds and funding unchanged.
+    for (depth, answer) in [(0, Answer::Propose), (1, Answer::Allow)] {
+        let mut creator = authority();
+        creator.delegation.depth = depth;
+        let ask = BatchAsk { project: 1, creator, numbers: numbers(100), tasks_left: 10, tasks: Box::new([child(10)]) };
+        let mut why = findings();
+        let result = check_batch(&domain(), &ask, &mut why);
+        assert_eq!(result.answer, answer, "depth {depth}");
+        if depth == 0 {
+            let lacks = crate::Lacks { depth: true, ..NO_LACKS };
+            let finding = Finding::Authority { source: Source::Task, lacks, executor: None };
+            assert!(saw(&why, finding), "it lacks depth alone");
+            assert_eq!(why.len(), 1, "and nothing else");
+            assert_eq!(result.numbers, None, "a proposal reserves nothing");
+        } else {
+            assert!(why.is_empty(), "allow has no deficits");
+            assert_eq!(result.numbers.expect("an admitted task has numbers").reserved, 10);
+        }
+    }
+}
+
+#[test]
 fn a_ceiling_names_the_first_missing_executor_in_the_delegates_own_delegation() {
     use crate::{Executor::Charter, Lacks};
     let mut creator = authority();

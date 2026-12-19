@@ -97,6 +97,7 @@ mod recipes;
 mod refusals;
 pub(crate) mod revisions;
 mod subscriptions;
+mod subtree;
 mod summary;
 mod waiting;
 
