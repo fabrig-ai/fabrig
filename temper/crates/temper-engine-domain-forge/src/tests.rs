@@ -5,6 +5,7 @@ use jig_domain_core_vocabulary::waits::{
 };
 
 use temper_engine_domain_forge_issues as issues;
+mod acceptance;
 mod admission;
 mod adoption;
 mod applications;

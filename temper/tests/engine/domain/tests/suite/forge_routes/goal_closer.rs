@@ -835,27 +835,6 @@ pub(super) fn wait_held(world: &mut World, task: u64, goal: u64) {
     )
 }
 
-pub(super) fn refuse_close(world: &mut World) -> u64 {
-    let mut close = None;
-    for _ in 0..=world.env.limits.tasks.retries.permanent.retries {
-        let job = close_job(world);
-        let tasks::Party::Task(task) = live_task(world, job.run.raw()).requester else { panic!("close change") };
-        close = Some(task);
-        let event = world.protocol.answer_job(
-            CHANNEL,
-            job.run.raw(),
-            job.attempt.raw(),
-            host::JobEnding::Failed {
-                failure: host::JobFailure::Undelivered(host::DeliveryOutcome::Refused),
-                detail: b"close delivery refused".as_slice().into(),
-                work: host::Work { left: None, saved: None },
-            },
-        );
-        world.send(event);
-    }
-    close.expect("close attempted")
-}
-
 #[test]
 fn a_goal_reads_the_resolution_under_its_closers_conflicting_landing() {
     use crate::host_calls::scripted_task_read;

@@ -312,6 +312,19 @@ fn red_news_on_a_goal_branch_marks_new_and_still_failing_tests() {
 }
 
 #[test]
+fn red_news_on_a_goal_branch_ends_with_the_run_and_the_end_of_each_failed_jobs_log() {
+    let on = || super::forge::RedOn::Goal {
+        branch: Box::from(b"temper/root/g42".as_slice()),
+        tip: SHA256,
+        new: news_failures(&[b"test::a"]),
+        still: news_failures(&[]),
+    };
+    let logs = Box::new([news_log(b"tests", Some(b"failed again\n")), news_log(b"lint", None)]);
+    let expected: &[u8] = b"Red on temper/root/g42: tier fuzzy run 7 at abababababab: 1 new, 0 still failing.\nnew: test::a\nRun: https://forge.example/runs/7\nEnd of job tests's log:\nfailed again\n\nEnd of job lint's log: [no log]";
+    assert_eq!(news_words(&red_news(on(), logs), 1024).as_ref(), expected);
+}
+
+#[test]
 fn red_news_on_a_goal_branch_names_many_and_zero_failures() {
     let news = red_news(
         super::forge::RedOn::Goal {

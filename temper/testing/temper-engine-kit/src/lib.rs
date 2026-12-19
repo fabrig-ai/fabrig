@@ -50,6 +50,7 @@ mod forgejo;
 mod gallery;
 mod github;
 mod github_setup;
+mod goal_tiers;
 mod goals;
 mod granted;
 mod host_reads;
@@ -112,6 +113,7 @@ pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact, legac
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use follows::{FOLLOWING, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following};
 pub use github::{App, Browser, ForgeView};
+pub use goal_tiers::deploy_goal_tiered;
 pub use granted::Granted;
 pub use host_reads::moved_spec;
 pub use identity::Awaiting;
