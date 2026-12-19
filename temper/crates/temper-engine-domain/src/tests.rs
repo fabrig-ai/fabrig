@@ -38,7 +38,7 @@ mod history;
 mod looked;
 mod project_charters;
 mod projection_room;
-mod projection_settled;
+pub(crate) mod projection_settled;
 mod public;
 mod remember;
 pub(crate) use projection_settled::{funded_task, live_task, make_task, make_task_with_budget, plain_task_batch};

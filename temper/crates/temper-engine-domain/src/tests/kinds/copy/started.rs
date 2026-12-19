@@ -191,6 +191,9 @@ fn a_copy_shows_the_work_its_offer_started_by_the_fact_joined_to_it() {
         assert_eq!(view.state.as_ref(), row.state, "{}", row.fact);
         assert_eq!(!view.title.is_empty(), row.live, "{}: the title of a task the engine still has", row.fact);
         assert_eq!(view.reds.len(), row.reds, "{}", row.fact);
+        for red in &view.reds {
+            assert_eq!((red.goal, red.key.as_ref()), (work, b"missing-tests".as_slice()), "{}", row.fact);
+        }
         let milestone = match &view.milestone {
             Some(progress) => Some((progress.goals, progress.landed)),
             None => None,

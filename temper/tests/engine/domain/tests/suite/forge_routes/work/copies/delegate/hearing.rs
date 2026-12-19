@@ -1,7 +1,6 @@
 //! A copy chat follows the work named by its offers.
 use super::super::super::super::{change_tool, goal_landing};
 use super::*;
-use engine::{RedCall, Tool};
 
 const BOUND_BYTES: usize = 128;
 const WORK_BUDGET: u64 = 200_000;
@@ -133,12 +132,6 @@ fn accept_goal(world: &mut World, start_key: u8, offer_key: u8) -> (u64, engine:
     deliver_exit(world, &run, GOAL_WAY, b"Proposed goal");
     let goal = accept_work_at(world, chat, 1, offer_key);
     (chat, first_turn(world, goal))
-}
-
-pub(in super::super) fn red(world: &mut World, goal: &engine::Assignment, call: u64, act: RedCall) {
-    let answer = world.scripted_call(goal, call, Tool::Red(act));
-    let engine::CallAnswer::Red(answer) = answer else { panic!("red answer: {answer:?}") };
-    assert!(matches!(*answer, engine::RedToolAnswer::Write(reply) if reply.result.is_ok()));
 }
 
 #[test]

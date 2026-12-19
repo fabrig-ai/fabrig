@@ -887,3 +887,115 @@ fn a_charter_card_keeps_the_withdrawn_configured_models_shown_name() {
     let agent = project_ways::agent(&project, 1, false).unwrap();
     assert_eq!((agent.model, agent.usable), (None, false), "a withdrawn model cannot be chosen");
 }
+
+const STRANGER: u64 = 2;
+const HOST_READ: Token = Token::new(73);
+const COPY_BASE: [u8; 32] = [5; 32];
+
+/// A live chat requested by `requester`, with a copy where `copy` is set, in a project whose home tree is read
+/// where `home` is set.
+fn chat_of(requester: jig_domain_tasks::Party, copy: bool, home: bool) -> (Domain, Env<Limits>, u64) {
+    let (mut domain, env) = way_view_fixture(home.then_some(&[]));
+    let person = |number, subject| people::Stored::Person {
+        number,
+        identity: people::Identity { key: forge::user_key(1, subject), login: Box::new([]), name: Box::new([]) },
+    };
+    let owner = people::Stored::Roles {
+        project: PROJECT,
+        holdings: Box::new([people::Holding { person: READER, role: people::Role::Owner }]),
+    };
+    crate::tests::restore_people(&mut domain, &env, [person(READER, 7), person(STRANGER, 8), owner], None);
+    let task = crate::tests::projection_settled::make_task(
+        &mut domain,
+        &env,
+        None,
+        jig_domain_tasks::Executor::Agent { charter: 1 },
+        requester,
+    );
+    if copy {
+        let repository = repository(PROJECT, true, 1, b"home");
+        let tag = forge::tag(repository.provider.forge, repository.provider.repository);
+        let record = forge::Stored::Copy(Box::new(forge::CopyRecord::new(task, tag, COPY_BASE)));
+        forge::step(
+            &mut domain.forge,
+            &env.with(env.limits.forge),
+            forge::Event::Restore { record },
+            &mut Queue::uncapped(),
+        );
+    }
+    (domain, env, task)
+}
+
+/// What a chat's run is told when it reads `what` of its copy, and whether the root asked the forge anything.
+fn run_reads(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    read: crate::WaysRead,
+) -> (Option<crate::WaysAnswer>, bool) {
+    let key = crate::CallKey { task, attempt: 1, completion: 1, position: 0 };
+    let flight = crate::route::host_route::Flight::new(
+        key,
+        b"call".as_slice().into(),
+        b"read_ways".as_slice().into(),
+        crate::route::host_route::FlightRender::Plain,
+    );
+    domain.host_calls.begin_render(HOST_READ, flight).expect("one render flight");
+    let caller = requests::Caller {
+        context: test_access::core(&domain.engine).tasks.run_context(task).unwrap(),
+        delegation: test_access::core(&domain.engine).tasks.delegation(task).unwrap(),
+        project_open: true,
+        tools: jig_domain_tasks::Tools(0),
+        tool_families: jig_domain_core::ToolFamilies::JIG,
+        creating_offer: None,
+        roster: jig_domain_contract::settings::Roster { scope: 1, members: Box::new([]) },
+        tail_priority: 0,
+    };
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    read_call(domain, env, &mut decision, skein_lib::ReplyTo::new(HOST_READ), &caller, read, 1);
+    let forge_asked = !domain.work.is_empty() || !domain.task_forge_reading.is_empty();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, false);
+    if let Some(crate::JournalOutput::Commit { number, .. }) = crate::commit(&mut domain.journal, &env.limits.journal) {
+        crate::committed(&mut domain.journal, number);
+    }
+    let mut released = Queue::uncapped();
+    let mut answer = None;
+    for _ in 0_u32..8 {
+        crate::resume(&mut domain.journal, &mut released);
+        while let Some(output) = released.pop() {
+            let delivery = match output {
+                crate::JournalOutput::Deliver(delivery)
+                | crate::JournalOutput::Now(crate::Request::Worker(crate::WorkerRequest::Deliver(delivery))) => {
+                    Some(delivery)
+                }
+                crate::JournalOutput::Now(_) | crate::JournalOutput::Commit { .. } | crate::JournalOutput::Stop => None,
+            };
+            if let Some(crate::Delivery::Host(delivery)) = delivery
+                && let crate::HostDelivery::Ways { answer: ways, .. } = *delivery
+            {
+                answer = Some(ways);
+            }
+        }
+    }
+    (answer, forge_asked)
+}
+
+#[test]
+fn a_run_reads_its_copy_only_with_a_copy_a_read_home_and_a_person_who_can_read_the_project() {
+    use jig_domain_tasks::Party;
+    for (rule, requester, copy, home, words) in [
+        ("no copy", Party::Person(READER), false, true, NO_COPY),
+        ("an unread home", Party::Person(READER), true, false, b".temper/: the home's tree isn't read yet".as_slice()),
+        ("no person served", Party::Deployment { project: PROJECT }, true, true, NO_READER),
+        ("a person without a role", Party::Person(STRANGER), true, true, NO_READER),
+    ] {
+        let (mut domain, env, task) = chat_of(requester, copy, home);
+        let (answer, forge_asked) = run_reads(&mut domain, &env, task, crate::WaysRead::Copy);
+        assert_eq!(answer, Some(crate::WaysAnswer::Refused(words.into())), "{rule}");
+        assert!(!forge_asked, "{rule}: the refusal makes no forge read");
+    }
+    // A person who can read the project lets the read go on to the forge.
+    let (mut domain, env, task) = chat_of(Party::Person(READER), true, true);
+    let (answer, forge_asked) = run_reads(&mut domain, &env, task, crate::WaysRead::Copy);
+    assert_eq!((answer, forge_asked), (None, true));
+}

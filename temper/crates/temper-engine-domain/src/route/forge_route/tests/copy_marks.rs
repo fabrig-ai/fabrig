@@ -192,3 +192,37 @@ fn red_of(goal: u64) -> forge::Red {
 fn milestone_of(task: u64) -> forge::MilestoneRow {
     forge::MilestoneRow { project: 1, task, name: b"Ship it".as_slice().into(), last_landing: None, ended: None }
 }
+
+/// The subjects of every mark the decision so far has made, in order.
+fn marks(domain: &mut Domain) -> Box<[u64]> {
+    let mut marks = List::uncapped();
+    while let Some(work) = domain.work.pop() {
+        if let Work::Connector(Connector(_), Up::Requests(requests::Up::Marked { subjects })) = work {
+            for subject in &subjects {
+                marks.push(subject.raw()).expect("an uncapped list");
+            }
+        }
+    }
+    marks.into_boxed()
+}
+
+#[test]
+fn a_mark_of_a_copy_marks_the_chats_list_beside_it_once() {
+    let copy = forge::copy_subject(CHAT);
+    // (what the forge marks, what the decision marks)
+    for (rule, tasks, expected) in [
+        ("a copy", &[copy][..], &[copy, forge::CHATS_SUBJECT][..]),
+        (
+            "a copy beside the offers",
+            &[copy, forge::OFFERS_SUBJECT],
+            &[copy, forge::OFFERS_SUBJECT, forge::CHATS_SUBJECT],
+        ),
+        ("a copy and the chats already", &[copy, forge::CHATS_SUBJECT], &[copy, forge::CHATS_SUBJECT]),
+        ("the offers alone", &[forge::OFFERS_SUBJECT], &[forge::OFFERS_SUBJECT]),
+    ] {
+        let (mut domain, _, _) = following(false);
+        marks(&mut domain); // the fixture's own marks are not these
+        crate::route::forge_route::marked(&mut domain, tasks);
+        assert_eq!(marks(&mut domain).as_ref(), expected, "{rule}");
+    }
+}

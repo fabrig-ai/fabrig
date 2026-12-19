@@ -12,8 +12,6 @@ use temper_protocol_worker_wire::v1 as wire;
 mod attention;
 #[path = "copies/branches.rs"]
 mod branches;
-#[path = "copies/chats.rs"]
-mod chats;
 #[path = "copies/delegate.rs"]
 pub(crate) mod delegate;
 pub(crate) use delegate::hearing::accepted_goal;
@@ -43,8 +41,6 @@ mod preparation;
 pub(crate) mod steering;
 #[path = "copies/watch.rs"]
 mod watch;
-#[path = "copies/ways.rs"]
-mod way_views;
 
 const CHANNEL: Token = Token::new(7);
 const REPO_PATH: &[u8] = b"org/repo";

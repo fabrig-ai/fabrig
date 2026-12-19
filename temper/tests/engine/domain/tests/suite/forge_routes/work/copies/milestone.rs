@@ -1,10 +1,9 @@
 //! A chat's milestone accept, cut only at committed acts.
 use super::super::super::{
-    decided, goal_closer, goal_landing,
+    decided, goal_landing,
     work_documents::{edit, save},
 };
 use super::{
-    delegate::hearing::landed,
     multiple::{GOALS, UNBUDGETED_GOALS, deliver_exit, deliver_milestone, deliver_milestone_at_base},
     *,
 };
@@ -365,31 +364,6 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
     assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(_), .. }), "{answer:?}");
     assert!(decided::rows(&world).iter().any(|row| row.task == goal.task && row.party == 1));
     world.close();
-}
-
-pub(super) fn land_goal(world: &mut World, first: u64) -> (u64, String) {
-    let goal = first_turn(world, first);
-    push_goal_work(world, &goal, b"store.txt", b"Store layout");
-    goal_landing::finish_run(
-        world,
-        &goal,
-        tasks::TaskResult::Report { raised: Box::new([]), words: b"Implemented the layout".as_slice().into() },
-    );
-    let closer = (0..BOUND)
-        .find_map(|_| {
-            world.tick();
-            live_task(world, goal.task).closer
-        })
-        .expect("goal's closer");
-    let change = goal_closer::wait_landing(world, closer);
-    let merge = landed(world, change);
-    for _ in 0..BOUND {
-        if goal_landing::ended(world, goal.task).is_some() {
-            break;
-        }
-        world.tick();
-    }
-    (change, merge)
 }
 
 pub(crate) fn push_goal_work(world: &mut World, goal: &engine::Assignment, path: &[u8], words: &[u8]) {

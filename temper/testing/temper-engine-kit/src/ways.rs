@@ -56,6 +56,16 @@ pub struct WaysWatch {
     seen: usize,
 }
 
+/// What a person sees of a `view` block that names a way.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Viewed {
+    /// The way drawn: its name and line, whether it runs as the project's own way of that name does now, and
+    /// the stops of its path.
+    Way { name: String, line: String, current: bool, stops: usize },
+    /// The one line that says why it is not drawn.
+    NotDrawn(String),
+}
+
 /// A batch of files laid over the home's ways, drawn and judged and saved nowhere.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct WaysPreview {
@@ -112,6 +122,40 @@ pub fn deploy_unread() -> D {
 }
 
 impl D {
+    /// The person reads a `view` block in the home project, as the page that shows it does: what they see, or the
+    /// refusal where they may not read it, as for a chat that is not theirs.
+    pub fn view_way(&mut self, person: crate::link::Person, address: &str) -> Result<Viewed, String> {
+        const REPLY: ReplyTo = ReplyTo::new(Token::new(0x5003));
+        let world = &mut self.world;
+        world.send(engine::Event::Party(engine::PartyInput::ForgeRead {
+            reply: REPLY,
+            sign_in: person.sign_in,
+            scope: people::ApplicationScope::Project(HOME),
+            query: engine::ForgeRead::View { project: HOME, address: address.as_bytes().into() },
+        }));
+        for _ in 0..crate::TICKS {
+            if let Some(index) = world.view_reads.iter().position(|(reply, _)| *reply == REPLY) {
+                return match *world.view_reads.remove(index).1 {
+                    engine::ways::View::Way(way) => Ok(Viewed::Way {
+                        name: String::from_utf8_lossy(&way.name).into_owned(),
+                        line: String::from_utf8_lossy(&way.line).into_owned(),
+                        current: way.current,
+                        stops: way.path.stops.len(),
+                    }),
+                    engine::ways::View::NotDrawn(words) => {
+                        Ok(Viewed::NotDrawn(String::from_utf8_lossy(&words).into_owned()))
+                    }
+                    other => panic!("a way's view is drawn or not: {other:?}"),
+                };
+            }
+            if let Some(index) = world.reads.iter().position(|(reply, _)| *reply == REPLY) {
+                return Err(format!("{:?}", world.reads.remove(index).1));
+            }
+            world.tick();
+        }
+        panic!("the view was not answered");
+    }
+
     /// The ways page of the home project, as its person opens it.
     pub fn ways(&mut self) -> Ways {
         self.watch_ways().1
