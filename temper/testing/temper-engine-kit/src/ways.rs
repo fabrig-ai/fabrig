@@ -36,6 +36,8 @@ pub struct Ways {
     pub repository: Option<Box<[u8]>>,
     /// Whether its person may change the ways.
     pub may_change: bool,
+    /// Whether the ways come from the project's own files, not from the stock.
+    pub own_ways: bool,
 }
 
 /// A batch of files laid over the home's ways, drawn and judged and saved nowhere.
@@ -114,6 +116,7 @@ impl D {
                     offered: lines(&document.offered),
                     repository: document.own.repository.clone(),
                     may_change: document.may_change,
+                    own_ways: document.own_ways,
                 };
             }
             world.tick();

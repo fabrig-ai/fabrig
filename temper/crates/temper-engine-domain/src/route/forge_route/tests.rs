@@ -11,11 +11,14 @@ use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 
 mod ask_dropped;
+mod branch_reads;
 mod call_room;
 mod cancel_stale;
 mod catch_up_refusals;
+mod changed_charter;
 mod close_delegate;
 mod closer_landing;
+mod delegate_commits;
 mod due_ready;
 mod flake;
 pub(in crate::route) mod follows_waits;

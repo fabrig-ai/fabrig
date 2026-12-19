@@ -152,8 +152,6 @@ pub(crate) mod written;
 
 #[path = "forge_routes/context_projects.rs"]
 mod context_projects;
-#[path = "forge_routes/kind_charters.rs"]
-mod kind_charters;
 #[path = "forge_routes/resource_admission.rs"]
 pub(crate) mod resource_admission;
 mod restored_caps;
@@ -192,12 +190,10 @@ mod paths;
 #[path = "forge_routes/delegates.rs"]
 mod delegates;
 
-mod branch_reads;
 #[path = "forge_routes/change_tool.rs"]
 pub(super) mod change_tool;
 mod copy_holding_checks;
 mod document_reads;
-mod read_contracts;
 
 #[path = "forge_routes/light_rules.rs"]
 pub(crate) mod light_rules;

@@ -309,4 +309,19 @@ mod tests {
             alloc::format!("way `change` is not in the grant; granted ways: fast, deliver, missing, gather{ASK}")
         );
     }
+
+    #[test]
+    fn the_galleries_standing_triage_grants_change_and_milestone_and_refuses_the_other_ways() {
+        let entry = temper_protocol_ways::gallery().iter().find(|entry| entry.name == b"standing-triage").unwrap();
+        let text = entry.files.iter().find(|file| file.path == b"grant").expect("the gallery's grant").text;
+        let given = grant(&[b"Triage the project's findings.\n\n".as_slice(), text].concat());
+        for (name, expected) in [(b"change".as_slice(), true), (b"milestone", true), (b"careful-newcomer", false)] {
+            assert_eq!(allowed(given.as_ref(), name), expected, "{}", String::from_utf8_lossy(name));
+        }
+        let words = refusal(Err(disallowed(given.as_ref(), b"careful-newcomer"))).expect("a refusal");
+        assert!(
+            words.starts_with("way `careful-newcomer` is not in the grant; granted ways: change, milestone;"),
+            "{words}"
+        );
+    }
 }

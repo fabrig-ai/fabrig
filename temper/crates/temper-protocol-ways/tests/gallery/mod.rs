@@ -8,6 +8,7 @@ use temper_protocol_temper_dir::{LANDING_TOML, read_landing_file};
 use temper_protocol_ways::{GalleryKind, gallery, gallery_reference, read_grant, read_way, read_ways_toml, stock_ways};
 
 mod copy;
+mod path_copies;
 
 #[test]
 fn gallery_has_ordered_unique_names_and_complete_entries() {
@@ -113,6 +114,12 @@ fn gallery_landing_files_read_one_rule_without_ci() {
             let [rule] = landing.rules.as_ref() else { panic!("{name}: expected one landing rule") };
             assert!(!rule.rule.ci, "{name}: the floor leaves CI to the way");
             assert!(rule.rule.up_to_date, "{name}: the floor still requires updates");
+            if name == "docs-fast-lane" {
+                let [gate] = rule.rule.gates.as_ref() else {
+                    panic!("{name}: the fast lane keeps the floor's one gate")
+                };
+                assert_eq!((gate.number, gate.blocking), (1, true), "{name}: the floor's blocking review");
+            }
         }
     }
 }

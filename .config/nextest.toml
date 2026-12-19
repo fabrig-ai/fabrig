@@ -246,7 +246,6 @@ default-filter = """
       | test(=forge_routes::forge_subscription_admission_names_the_failed_check)
       | test(=forge_routes::forge_subscription_rooms_name_their_limits)
       | test(=forge_routes::forge_subscription_selection_and_duplicate_feedback_are_actionable)
-      | test(=forge_routes::gallery::every_built_gallery_entry_reads_good)
       | test(=forge_routes::gallery::hand_it_over::hand_it_over_takes_its_drawn_stops)
       | test(=forge_routes::gallery::milestones::milestone_lands_its_goal_branch_whole)
       | test(=forge_routes::gallery::milestones::milestone_started_with_owner_two_waits_for_both_owners)

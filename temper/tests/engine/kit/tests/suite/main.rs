@@ -337,6 +337,7 @@ mod copying_a_public_repository_on_a_connected_managed_forge_makes_it;
 mod deciding_answers_the_builder_without_a_card;
 mod direct_funding;
 mod duplicate_approvals_count_once;
+mod every_built_gallery_entry_gives_its_files_and_the_ways_it_offers;
 mod filing_a_departure_requires_a_why;
 mod filing_shows_the_named_or_default_proof;
 mod handed_documents_reach_the_producer_review_and_repair;

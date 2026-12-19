@@ -111,6 +111,7 @@ pub use directors::{Bound, DIRECTED, Heard};
 pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact, legacy_fact};
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use follows::{FOLLOWING, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following};
+pub use gallery::{BuiltEntry, built_gallery};
 pub use github::{App, Browser, ForgeView};
 pub use granted::Granted;
 pub use host_reads::moved_spec;
