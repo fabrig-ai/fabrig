@@ -753,6 +753,29 @@ mod tests {
     }
 
     #[test]
+    fn an_unrecognized_finished_close_breaks_naming_the_start_of_its_result() {
+        let other_head: Vec<u8> = REFUSAL.iter().map(|byte| if *byte == b'1' { b'2' } else { *byte }).collect();
+        for (result, reason) in [
+            (br#"{"other":1}"#.as_slice(), r#"{"other":1}"#),
+            (b"not JSON".as_slice(), "not JSON"),
+            (&other_head, r#"{"refused":{"head":"22222222222222222222222222222222222222222222"#),
+        ] {
+            let (row, goal_words) = finished_with_words(AT, result, false);
+            let expected = format!(
+                "the close check broke and didn't judge the goal: it finished with {reason}; its release runs it again."
+            );
+            assert_eq!(row.producer_failure.as_deref(), Some(expected.as_bytes()), "{reason}");
+            assert_eq!(
+                row.delegate_status,
+                change::Status::Failed,
+                "{reason}: no judgment, so a hold and no second try"
+            );
+            assert_eq!(row.close_at.expect("the attempt").refused, None, "{reason}");
+            assert_eq!(goal_words, None, "{reason}");
+        }
+    }
+
+    #[test]
     fn a_finished_close_accepts_settlement_with_or_without_a_found_hook() {
         let at = change::CloseAt { outdated: Some(change::CloseOutdated::Window), ..AT };
         for result in [br#"{"settled":[]}"#.as_slice(), br#"{"settled":[],"hook":"none"}"#.as_slice()] {

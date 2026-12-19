@@ -16,6 +16,7 @@ mod cancel_stale;
 mod catch_up;
 mod close_delegate;
 mod close_holds;
+mod close_start;
 mod due_ready;
 mod flake;
 pub(in crate::route) mod follows_waits;
