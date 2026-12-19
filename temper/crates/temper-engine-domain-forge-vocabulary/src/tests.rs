@@ -8,6 +8,7 @@ mod landing_settings;
 mod news_delivery;
 mod parts;
 mod purpose;
+mod relay_words;
 mod rules_by_path;
 
 #[test]

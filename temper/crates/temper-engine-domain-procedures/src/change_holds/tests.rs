@@ -177,6 +177,54 @@ fn a_record_judged_hold_names_the_deciding_read_and_its_nearest_write() {
 }
 
 #[test]
+fn a_stall_over_unanswered_reads_names_the_step_and_what_it_waits_for() {
+    use forge_change as change;
+    let head = [
+        0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0,
+    ];
+    for (was, words) in [
+        (
+            change::State::Producing { requested: true },
+            b"no progress at producing for 30 minutes: waiting for the forge to answer its reads".as_slice(),
+        ),
+        (
+            change::State::Checking { head },
+            b"no progress at checking for 30 minutes: waiting for CI at 0123456789ab".as_slice(),
+        ),
+    ] {
+        let mut row = change_row(Some(1));
+        row.change.last_head = Some(head);
+        row.change.state = change::State::Held {
+            was: Box::new(was.clone()),
+            hold: change::Hold::new(change::Cause::Stalled, Wall::EPOCH),
+        };
+        let prior = row.change.clone();
+        let (forge, mut env) = restored_change([forge::Stored::Change(Box::new(row))]);
+        env.limits.forge.change_policy.stall = skein_lib::Duration::from_secs(1800);
+        // The gather's reads are still out: the change's evidence holds none of their answers.
+        let evidence = forge::ChangeEvidence {
+            behind: None,
+            nearest_write: None,
+            readback_owed: false,
+            touched: forge::Touched::UNKNOWN,
+            temper_dir: forge::TemperDirEvidence::UNCOVERED,
+            prior,
+            head: None,
+            base_tip: [0; 32],
+            contains_base: change::Status::Unknown,
+            ci: change::Status::Unknown,
+            gates: Box::new([]),
+            reviews: Box::new([]),
+            reviews_complete: false,
+            size: None,
+        };
+        let decision = delegates::change_hold_step(&forge, CONNECTOR, &env, 7, change::Cause::Stalled, Some(&evidence));
+        assert_eq!(decision.end, account_hold(tasks::Hold::Stalled, words), "{was:?}");
+    }
+}
+
+#[test]
 fn checking_holds_name_the_bound_the_execution_clock_reached() {
     use forge_change as change;
     use skein_lib::{Duration, Wall};

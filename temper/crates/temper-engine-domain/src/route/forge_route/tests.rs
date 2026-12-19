@@ -10,14 +10,17 @@ use jig_domain_core::engine::application;
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 
+mod amend_producer;
 mod ask_dropped;
 mod branch_reads;
 mod call_room;
 mod cancel_stale;
 mod catch_up_refusals;
+mod change_tool_choices;
 mod changed_charter;
 mod close_delegate;
 mod closer_landing;
+mod completed;
 mod delegate_commits;
 mod delegate_running;
 mod due_ready;
@@ -3845,6 +3848,10 @@ fn change_choice_world_with_producer_speeds(
     let mut review = chat.clone();
     review.number = 4;
     review.policy.model.name = b"review".as_slice().into();
+    let (mut chat, mut producer) = (chat, producer);
+    chat.name = Some(b"chat".as_slice().into());
+    producer.name = Some(b"producer".as_slice().into());
+    review.name = Some(b"review".as_slice().into());
     config.core.settings.models =
         Box::new([chat.policy.model.clone(), producer.policy.model.clone(), review.policy.model.clone()]);
     config.core.defaults.charters = Box::new([chat, producer, review]);

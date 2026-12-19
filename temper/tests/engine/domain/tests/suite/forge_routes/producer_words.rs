@@ -1,7 +1,6 @@
 //! Requester words reach the live producer without answering it.
 use super::questions::{
-    answer, ask, call, finish_producing, make_change, make_raw_change, next_producer, plan_world_with_limits, replies,
-    row, up_world, wait_answer,
+    answer, ask, call, make_change, next_producer, plan_world_with_limits, replies, row, up_world, wait_answer,
 };
 use super::*;
 use temper_engine_domain_forge_change::{Delegate, Stands, Waiting};
@@ -121,42 +120,6 @@ fn words_leave_the_question_asked_and_are_offered_with_its_answer() {
     let resumed = next_attempt(&mut world, &producer);
     assert!(resumed.messages.contains(&message));
     assert!(resumed.messages.iter().any(|word| word.kind == tasks::MessageKind::Answer { question }));
-}
-
-#[test]
-fn route_none_passes_its_requesters_words_too() {
-    let (mut world, requester) = questions::plan_world(None);
-    let change = make_raw_change(&mut world, &requester, CALL - 1, false);
-    let producer = next_producer(&mut world, change);
-    send(&mut world, &requester, change);
-    settle_words(&mut world, requester.task, change);
-    passed(&world, requester.task, change, producer.task);
-    told(&world, requester.task, change, producer.task);
-}
-
-#[test]
-fn words_without_a_live_producer_keep_the_routes_fallback() {
-    for route in [false, true] {
-        let (mut world, requester) = plan_world_with_limits(None, &StoryLimits::default(), true);
-        let change = make_raw_change(&mut world, &requester, CALL - 1, route);
-        let producer = next_producer(&mut world, change);
-        finish_producing(&mut world, change, &producer);
-        send(&mut world, &requester, change);
-        world.until(Until::Ready);
-        let found = replies(&world, requester.task, change);
-        assert_eq!(found.len(), 1);
-        let text = core::str::from_utf8(&found[0].words).expect("reply UTF-8");
-        if route {
-            assert!(text.starts_with("Relays questions"), "{text}");
-        } else {
-            assert_eq!(
-                text,
-                format!("A change takes no questions, answers or words; its requester is task {}.", requester.task)
-            );
-        }
-        assert!(row(&world, change).questions.waiting.is_empty());
-        assert_ne!(row(&world, change).delegate, Some((producer.task, Delegate::Produce)));
-    }
 }
 
 #[test]
