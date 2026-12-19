@@ -22,6 +22,7 @@ mod accepts;
 mod accounts;
 mod activity;
 mod agents;
+mod agreed;
 mod approval;
 mod ask_proposals;
 mod ask_reaches;
@@ -45,19 +46,25 @@ mod directors;
 mod dismissals;
 mod documents;
 mod early;
+mod family_goals;
 mod findings;
 mod follows;
 mod forgejo;
 mod gallery;
 mod github;
+mod goal_closing;
+mod goal_tiers;
 mod goals;
 mod granted;
 mod identity;
 mod kept_keys;
+mod landing_news;
+mod libraries;
 mod limits;
 mod link;
 mod local;
 mod making;
+mod milestone_pages;
 mod milestones;
 mod models;
 mod need_cards;
@@ -72,6 +79,7 @@ mod project_page;
 mod project_repositories;
 mod questions;
 mod remembering;
+mod repairing;
 mod roles;
 mod rules;
 mod script;
@@ -84,6 +92,7 @@ mod starts;
 mod status;
 mod steering;
 mod tiers;
+mod train;
 mod trying;
 mod ways;
 mod welcome;
@@ -93,6 +102,7 @@ mod workers;
 mod written;
 
 pub use accounts::{AccountsShown, Kept, KeptSource, Provider};
+pub use agreed::COORDINATE;
 pub use ask_proposals::{Decision, chat_instructions, project_areas};
 pub use asking_chats_of::remember_change;
 pub use authority::Allow;
@@ -107,20 +117,25 @@ pub use close::deploy_closing;
 pub use delegation::RoleMember;
 pub use directors::{CHECKED, DIRECTED, Heard};
 pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact};
+pub use family_goals::{FAMILY, child_goal, deploy_family, own_change};
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use follows::{
     FOLLOWING, FollowOwner, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following,
 };
 pub use gallery::{BuiltEntry, built_gallery};
 pub use github::{App, Browser, CreateStep, FirstRow, FirstState, ForgeView, InstallationChange};
+pub use goal_closing::Closing;
+pub use goal_tiers::deploy_goal_tiered;
 pub use granted::Granted;
 pub use identity::Awaiting;
 pub use jig_domain_contract::ops::{Cadence, Op};
 pub use jig_domain_contract::settings::Budgets;
 pub use jig_domain_people::{AccountChange, Proposer, Role};
+pub use landing_news::deploy_batching;
 pub use link::{LinkAccountAnswer, LinkRefusal, Person};
 pub use local::LOCAL;
 pub use making::{MakeAsk, Making};
+pub use milestone_pages::{ChangesPage, LandedChange, LastLanding};
 pub use need_cards::NeedCard;
 pub use notes::{Note, Told, Whose, recall_note, write_note};
 pub use offers::{ChatPage, Offer};
@@ -129,6 +144,7 @@ pub use persons::Decided;
 pub use project_page::Listed;
 pub use raw::{Permission, Pull};
 pub use remembering::remember;
+pub use repairing::deploy_repairing;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use settings::SettingShown;
 pub use settings_kinds::{charter_item, landing_rule_item};
@@ -143,6 +159,7 @@ pub use temper_engine_domain_forge::{
     SetUpAnswer,
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_ending_at_landing, deploy_tiered};
+pub use train::{TRAIN, catch_up_call, deploy_train};
 pub use ways::{Viewed, WayLine, Ways, WaysPreview, WaysWatch, Writing, deploy_unread};
 pub use welcome::welcome_item;
 pub use workers::{DeploymentShown, HostLine, WorkerLine};
@@ -196,6 +213,8 @@ pub struct D {
     quiet_closes: Vec<u64>,
     /// The file a goal's repair commits when a held task escalates to it.
     repairs: BTreeMap<u64, (String, String, bool)>,
+    /// A report a goal will keep in its notes when it next runs.
+    reports: BTreeMap<u64, String>,
     /// What the triager's tries at a repair were answered, in order: the goal made, or the refusal's words.
     named: Vec<Result<u64, String>>,
     /// The person tasks the triager's questions made, in order.
@@ -382,6 +401,7 @@ impl D {
             refusals: Vec::new(),
             quiet_closes: Vec::new(),
             repairs: BTreeMap::new(),
+            reports: BTreeMap::new(),
             named: Vec::new(),
             escalated: Vec::new(),
             plans: BTreeMap::new(),

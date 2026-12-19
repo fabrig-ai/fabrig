@@ -160,13 +160,8 @@ pub fn news_world() -> World {
     news_world_with(Tier::default(), false, crate::starting::MAIN_GOAL, None)
 }
 
-/// The news world with a second tier following goal branches every 20 minutes.
-#[must_use]
-pub fn goal_world() -> World {
-    goal_world_with_slots(None)
-}
-
-/// The goal-tier world with room for several hosted goal attempts.
+/// The news world with a second tier following goal branches every 20 minutes, and room for several hosted goal
+/// attempts where `slots` says so.
 #[must_use]
 pub fn goal_world_with_slots(slots: Option<u32>) -> World {
     news_world_with(

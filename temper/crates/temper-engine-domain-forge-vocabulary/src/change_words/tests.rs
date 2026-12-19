@@ -346,6 +346,19 @@ fn red_news_on_a_goal_branch_marks_new_and_still_failing_tests() {
 }
 
 #[test]
+fn red_news_on_a_goal_branch_ends_with_the_run_and_the_end_of_each_failed_jobs_log() {
+    let on = || super::forge::RedOn::Goal {
+        branch: Box::from(b"temper/root/g42".as_slice()),
+        tip: SHA256,
+        new: news_failures(&[b"test::a"]),
+        still: news_failures(&[]),
+    };
+    let logs = Box::new([news_log(b"tests", Some(b"failed again\n")), news_log(b"lint", None)]);
+    let expected: &[u8] = b"Red on temper/root/g42: tier fuzzy run 7 at abababababab: 1 new, 0 still failing.\nnew: test::a\nRun: https://forge.example/runs/7\nEnd of job tests's log:\nfailed again\n\nEnd of job lint's log: [no log]";
+    assert_eq!(news_words(&red_news(on(), logs), 1024).as_ref(), expected);
+}
+
+#[test]
 fn red_news_on_a_goal_branch_names_many_and_zero_failures() {
     let news = red_news(
         super::forge::RedOn::Goal {
@@ -931,6 +944,52 @@ fn landing_repair_words_keep_whole_failure_lines_and_name_missing_facts() {
             super::repair_words(&row, &why, None, &[], 4096).unwrap(),
             skein_lib::bytes::concat(&[&required, b"\nGate run: the landing no longer keeps its failure"])
         );
+    }
+}
+
+#[test]
+fn a_landing_repairs_ci_section_names_its_evidence_and_says_when_its_failure_is_reused() {
+    use super::forge_change::Repair;
+    use skein_lib::bytes::concat;
+    const URL: &[u8] = b"https://forge.example/o/r/actions/runs/998";
+    let failed = |key: &[u8]| super::forge::ReceiptTest { key: key.into(), matched: false };
+    let header = super::landing_log_header(b"gate", URL, &commit_text(&SHA1), &commit_text(&SHA256));
+    let receipt = super::forge::Receipt {
+        report: super::forge::ReceiptReport::Tests(super::forge::ReceiptTests {
+            tests: Box::new([failed(b"test suite first"), failed(b"test suite second")]),
+            matched: None,
+            rest: None,
+        }),
+        base: Some(SHA256),
+        jobs: Box::new([]),
+        logs: concat(&[&header, b"failing check test 3\n"]),
+        failures: None,
+        passed: false,
+        run: super::forge::ReceiptRun { id: 4211, number: 998, url: URL.into() },
+        candidate: SHA1,
+        ended: skein_lib::Wall::EPOCH,
+    };
+    let evidence = concat(&[
+        b"Gate: gate\nGate run: 4211 at ",
+        &commit_text(&SHA1),
+        b", base ",
+        &commit_text(&SHA256),
+        b": ",
+        URL,
+    ]);
+    let tests = b"\nFailed test: test suite first\nFailed test: test suite second";
+    let logs = b"\n\nfailing check test 3\n";
+    let reused = concat(&[b"\nGate result reused for landing candidate ", &commit_text(&SHA256), b"."]);
+    // (what the repair is for, whether its words say the failure is reused)
+    let cases = [
+        (Repair::LandingAt { gate: 1, candidate: SHA1, settled: None, below: None }, false),
+        (Repair::LandingAt { gate: 1, candidate: SHA256, settled: None, below: None }, true),
+        (Repair::Landing { gate: 1 }, false),
+    ];
+    for (why, says_reused) in cases {
+        let words = super::landing_ci_words(&why, b"gate", &receipt);
+        let expected = concat(&[&evidence, if says_reused { &reused } else { b"" }, tests, logs]);
+        assert_eq!(words, expected, "{why:?}");
     }
 }
 
@@ -1982,4 +2041,52 @@ fn a_resolution_after_a_merge_job_carries_its_result() {
         ),
         Some((super::forge_change::Status::Failed, true, false))
     );
+}
+
+/// What an early producer's spec says, before and after the change's words are amended: the start lines follow the
+/// dependencies in the order they were started from, whatever the tasks' numbers, and the context names the revision.
+#[test]
+fn production_words_keep_start_lines_in_dependency_order_through_amendments() {
+    use super::forge_change::{Early, Questions, StartedFrom};
+    /// The dependencies as the change names them, and the title and the rest of its words, then of its amended words.
+    type Row<'a> = (Box<[StartedFrom]>, [(&'a [u8], &'a [u8]); 2]);
+    let (sha1, sha256) = (StartedFrom { task: 12, head: SHA1 }, StartedFrom { task: 13, head: SHA256 });
+    let line = |from: &StartedFrom| {
+        word_parts(&[
+            b"[Started from change ",
+            skein_lib::Decimal::of(from.task).as_bytes(),
+            b" at ",
+            &commit_text(&from.head),
+            b", not landed]\n",
+        ])
+    };
+    let rows: [Row<'_>; 3] = [
+        (
+            Box::new([sha256, sha1]),
+            [(b"Fix the parser", b"## Goal\n..."), (b"Fix the parser completely", b"## Goal\nNew words")],
+        ),
+        (Box::new([sha1, sha256]), [(b"Fix the parser", b""), (b"Fix the parser completely", b"")]),
+        (Box::new([sha1]), [(b"Fix the parser", b"## Goal\n..."), (b"Fix the parser", b"## Goal\nNew words")]),
+    ];
+    for (started, requests) in rows {
+        let mut row = change_row(Some(7));
+        row.change.early = Early::Started(started.clone());
+        let mut lines = Box::<[u8]>::default();
+        for from in &started {
+            lines = word_parts(&[&lines, &line(from)]);
+        }
+        for (revision, (title, rest)) in requests.into_iter().enumerate() {
+            let revision = u64::try_from(revision).unwrap();
+            let request = if rest.is_empty() { title.into() } else { word_parts(&[title, b"\n", rest]) };
+            let required = word_parts(&[title, b"\n", &lines, rest]);
+            let made = super::production_words((revision, &request), &row, &Questions::default(), 4096).unwrap();
+            assert!(made.starts_with(&required), "revision {revision}: {made:?}");
+            let opening = context_opening(row.task, revision);
+            let after = word_parts(&[b"\n\n", super::PRODUCE_SCOPE, opening.as_bytes()]);
+            assert!(
+                made[required.len()..].starts_with(&after),
+                "the scope and the revision's context follow the lines"
+            );
+        }
+    }
 }

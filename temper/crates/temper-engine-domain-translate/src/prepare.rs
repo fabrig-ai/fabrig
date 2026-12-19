@@ -390,7 +390,16 @@ mod tests {
     }
 
     fn train(world: &mut World, into: &[u8], share: Option<Combine>) -> PrepareRequest {
-        let mut change = changes::change_row();
+        train_of(world, into, share, changes::change_row(), &[])
+    }
+
+    fn train_of(
+        world: &mut World,
+        into: &[u8],
+        share: Option<Combine>,
+        mut change: forge::ChangeRow,
+        head_trailers: &[forge::LandingHeadTrailers],
+    ) -> PrepareRequest {
         change.base = into.into();
         change.title = TITLE.into();
         change.pull = Some(FIRST_PULL);
@@ -412,7 +421,7 @@ mod tests {
         row.landing.members[0].head = Some(HEAD);
         world.event(forge::Event::Restore { record: forge::Stored::Change(Box::new(change)) });
         world.event(forge::Event::Restore { record: forge::Stored::Landing(row) });
-        super::request(world.domain(), LANDING, LIMITS.landing_members, &[]).expect("prepare request")
+        super::request(world.domain(), LANDING, LIMITS.landing_members, head_trailers).expect("prepare request")
     }
 
     #[test]
@@ -447,6 +456,63 @@ mod tests {
             world.restart();
             keep_retired_landing(&mut world, LIVE_REVISION);
             assert_eq!(train(&mut world, into, None).combine, expected);
+        }
+    }
+
+    #[track_caller]
+    fn assert_member_message(mut actual: &[u8], trailers: &[u8], goal: &[u8]) {
+        const INTRO: &[u8] = b"Change title\n\nSquashes each change.\n\n";
+        const CHANGE: &[u8] = b"Change: 51\nPull-request: 1\nHead: \
+            0202020202020202020202020202020202020202020202020202020202020202";
+        for part in [INTRO, trailers, CHANGE] {
+            let Some(rest) = actual.strip_prefix(part) else {
+                panic!("expected {part:?} at the start of {actual:?}");
+            };
+            actual = rest;
+        }
+        assert_eq!(actual, goal);
+    }
+
+    #[test]
+    fn a_members_messages_follow_its_target_its_words_and_the_heads_trailers() {
+        const WORDS: &[u8] = b"Squashes each change.\n\nMore text.";
+        const WITH_TRAILER: &[u8] = b"Squashes each change.\n\nMore text.\n\nLook-request: squash-trailers";
+        const REPORT_TRAILER: &[u8] = b"Look-request: squash-trailers\n";
+        const HEAD_TRAILERS: &[u8] = b"Look-request: usage-model-week\nLook-landed: usage-model-week";
+        const SQUASH_HEAD_TRAILERS: &[u8] = b"Look-request: usage-model-week\nLook-landed: usage-model-week\n";
+        const GOAL: u64 = 92;
+        const GOAL_LINE: &[u8] = b"\nGoal: 92";
+        const NONE: &[u8] = b"";
+        let head_trailers = [forge::LandingHeadTrailers { member: 0, block: HEAD_TRAILERS.into() }];
+        let head_trailers = head_trailers.as_slice();
+        let no_trailers: &[forge::LandingHeadTrailers] = &[];
+        // Target, producer words, trailers read back, combine, merge goal, squash trailers, ask for trailers.
+        let cases = [
+            // A goal branch's merge message names no goal; its squash does.
+            (SIDE, WITH_TRAILER, no_trailers, Combine::Squash, NONE, REPORT_TRAILER, false),
+            (MAIN, WITH_TRAILER, &[], Combine::Merge, GOAL_LINE, REPORT_TRAILER, false),
+            // Words with no trailers take the head's; the worker is asked in case the round read none.
+            (SIDE, WORDS, head_trailers, Combine::Squash, NONE, SQUASH_HEAD_TRAILERS, true),
+            (SIDE, WORDS, &[], Combine::Squash, NONE, NONE, true),
+            (MAIN, WORDS, &[], Combine::Merge, GOAL_LINE, NONE, false),
+        ];
+        for (into, words, read, combine, merge_goal, squash_trailers, asks) in cases {
+            let mut world = World::turn();
+            world.adopt();
+            keep_retired_landing(&mut world, START_REVISION);
+            keep_home_revision(&mut world, None, true);
+            world.restart();
+            keep_retired_landing(&mut world, LIVE_REVISION);
+            let mut change = changes::change_row();
+            change.report = words.into();
+            change.goal = Some(GOAL);
+            let request = train_of(&mut world, into, None, change, read);
+            let [member] = request.members.as_ref() else { panic!("one member") };
+            assert_eq!(request.combine, combine, "{into:?}");
+            assert_eq!(member.combine, combine, "{into:?}");
+            assert_member_message(&member.message, NONE, merge_goal);
+            assert_member_message(&member.squash, squash_trailers, GOAL_LINE);
+            assert_eq!(member.head_trailers, asks, "{into:?}: {words:?}");
         }
     }
 

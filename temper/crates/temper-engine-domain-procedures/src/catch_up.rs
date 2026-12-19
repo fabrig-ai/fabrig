@@ -322,6 +322,9 @@ pub fn draft(
 }
 
 #[cfg(test)]
+mod rules;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use temper_engine_domain_ways::RECIPE_CHANGE;

@@ -138,6 +138,7 @@ impl D {
     fn goal(&mut self, run: &engine::Assignment) {
         self.answer_questions(run);
         self.release_spent(run);
+        self.write_report(run);
         self.write_plan(run);
         if self.repair(run) {
             return;

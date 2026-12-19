@@ -299,6 +299,46 @@ mod tests {
     }
 
     #[test]
+    fn each_effect_kind_names_its_operation_and_its_resource() {
+        for (kind, operation) in [
+            (3, "open pull request"),
+            (4, "merge pull request"),
+            (6, "set status"),
+            (9, "create branch"),
+            (12, "close or reopen pull request"),
+            (15, "delete branch"),
+            (16, "dispatch workflow"),
+            (17, "rerun job"),
+            (19, "fast-forward branch"),
+            (u16::MAX, "forge effect"),
+        ] {
+            let description = EffectDescription {
+                connector: 0,
+                purpose: 1,
+                effect: authority::Effect {
+                    connector: 0,
+                    kind,
+                    name: authority::Name {
+                        segments: Box::new([
+                            b"forge".as_slice().into(),
+                            b"org".as_slice().into(),
+                            b"repo".as_slice().into(),
+                        ]),
+                    },
+                    state: [0; 32],
+                    price: None,
+                    access: authority::EffectAccess::Owned,
+                    additional: Box::new([]),
+                    guards: Box::new([]),
+                },
+            };
+            let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
+            effect(&mut words, &description);
+            assert_eq!(words.as_slice(), format!("{operation} on forge/org/repo").as_bytes(), "kind {kind}");
+        }
+    }
+
+    #[test]
     fn a_full_account_keeps_whole_findings_then_the_way_out() {
         let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
         let prefix = b"Delegate refused";

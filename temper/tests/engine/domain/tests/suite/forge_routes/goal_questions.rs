@@ -369,13 +369,6 @@ pub(super) fn land(
     tip
 }
 
-fn settle_a(story: &mut Story) -> u64 {
-    let (question, up) = ask_up(&mut story.world, &story.producer, story.a);
-    story.world.goal_answer(&story.goal, 105, story.a, up, ANSWER);
-    let producer = resumed(&mut story.world, &story.producer, story.a, question, ANSWER);
-    land(&mut story.world, story.goal.task, story.a, &producer, story.main, b"A", A_REPORT)
-}
-
 pub(super) fn passed_up(world: &mut World, goal: u64, change: u64, words: &[u8]) -> u64 {
     for _ in 0..STEPS {
         world.tick();
@@ -470,41 +463,6 @@ fn amend_spec(story: &mut Story, target: u64, spec: &str, completion: u32) {
     };
     let answer = story.world.scripted_call(&story.goal, u64::from(completion), call.tool);
     assert!(matches!(answer, engine::CallAnswer::Amended { .. }), "words amended: {answer:?}");
-}
-
-#[test]
-fn amending_with_explicit_parameters_replaces_them() {
-    let cases: [(u32, &str, Box<[tasks::Parameter]>); 2] = [
-        (94, "[]", Box::new([])),
-        (95, r#"[{"kind":"number","name":14,"value":2}]"#, Box::new([tasks::Parameter::Number { name: 14, value: 2 }])),
-    ];
-    let mut story = start(None);
-    let change = story.producer.task;
-    for (completion, parameters, expected) in cases {
-        let spec = format!(r#"{{"words":"Widen the close-out scope.","parameters":{parameters}}}"#);
-        amend_spec(&mut story, change, &spec, completion);
-        assert_eq!(live_task(&story.world, change).spec.parameters, expected, "explicit replacement: {parameters}");
-    }
-    settle_a(&mut story);
-    finish_story(&mut story);
-}
-
-#[test]
-fn amending_only_words_preserves_change_parameters() {
-    let mut story = start(None);
-    let before = live_task(&story.world, story.a);
-    let parameters = before.spec.parameters.clone();
-    let revision = before.revisions.spec;
-    assert!(!parameters.is_empty(), "the live change has its procedure parameters");
-    let change = story.a;
-    amend_spec(&mut story, change, r#"{"words":"Widen the close-out scope."}"#, 94);
-    let after = live_task(&story.world, story.a);
-    assert_eq!(after.spec.words.as_ref(), b"Widen the close-out scope.");
-    assert_eq!(after.spec.parameters, parameters, "a words amendment keeps every procedure parameter");
-    assert_eq!(after.revisions.spec, revision + 1);
-    let tip = settle_a(&mut story);
-    assert_ne!(tip, story.main, "the amended change proceeds through questions and landing");
-    finish_story(&mut story);
 }
 
 pub(super) fn assert_relay_link(world: &World, holder: u64, question: u64, above: u64) {

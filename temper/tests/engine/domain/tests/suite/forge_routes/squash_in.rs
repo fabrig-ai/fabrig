@@ -9,18 +9,13 @@ use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 
-fn goal_world(carries_prepare: bool) -> (World, engine::Assignment, Box<[u8]>, u64) {
+fn goal_world() -> (World, engine::Assignment, Box<[u8]>, u64) {
     // The prepare carries both messages and the goal train's upstream beside its member.
-    let (mut world, goal, branch, head) = super::catch_up::goal_world_with_limits(
-        true,
-        true,
-        &StoryLimits { turn: true, spec_bytes: (!carries_prepare).then_some(4096), ..StoryLimits::default() },
-    );
-    if carries_prepare {
-        let revision = world.root.project_temper_revision(1).expect("goal train's home revision");
-        assert_eq!(revision.commit, Some(translate::commit(head)));
-        assert_eq!(world.root.forge().landing_way(1), change::Way::Turn, "effective home rule");
-    }
+    let (mut world, goal, branch, head) =
+        super::catch_up::goal_world_with_limits(true, true, &StoryLimits { turn: true, ..StoryLimits::default() });
+    let revision = world.root.project_temper_revision(1).expect("goal train's home revision");
+    assert_eq!(revision.commit, Some(translate::commit(head)));
+    assert_eq!(world.root.forge().landing_way(1), change::Way::Turn, "effective home rule");
     world.manual_prepare_jobs();
     assert_eq!(forge_hold(&world, &branch).expect("goal holds its train").task, goal.task);
     assert_eq!(branch_tip(&mut world, b"main"), head, "G starts at main's tip");
@@ -117,7 +112,7 @@ fn landed(world: &mut World, task: u64, branch: &[u8], base: u64, head: u64, mer
 
 #[test]
 fn a_clean_catch_up_lands_merged_on_the_goals_turn() {
-    let (mut world, goal, branch, head) = goal_world(true);
+    let (mut world, goal, branch, head) = goal_world();
     let main = main_moves(&mut world);
     let task = catch_up(&mut world, &goal, main);
     let job = next_job(&mut world, task);
@@ -155,30 +150,6 @@ fn finish_producer(world: &mut World, producer: &engine::Assignment) {
     world.send(event);
 }
 
-#[test]
-fn a_contained_catch_up_ends_without_a_landing_under_turn() {
-    let (mut world, goal, branch, head) = goal_world(false);
-    let task = catch_up(&mut world, &goal, head);
-    for _ in 0..STEPS {
-        if ended(&world, task).is_some() {
-            break;
-        }
-        world.tick();
-    }
-    assert!(matches!(
-        ended(&world, task).expect("contained catch-up ends").phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { .. }))
-    ));
-    assert!(landing(&world, task).is_none());
-    assert!(change_row(&world, task).delegate.is_none());
-    assert!(change_row(&world, task).pull.is_none());
-    assert_eq!(world.jobs, []);
-    assert_eq!(world.assigned.len(), 1);
-    assert_eq!(world.merges, 0);
-    assert_eq!(branch_tip(&mut world, &branch), head);
-    world.close();
-}
-
 fn new_change(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, engine::Assignment) {
     let index = world.assigned.len();
     let engine::CallAnswer::Delegated(made) =
@@ -194,7 +165,7 @@ fn new_change(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, 
 
 #[test]
 fn a_change_after_a_squashed_turn_starts_from_the_goal_tip_on_its_own_branch() {
-    let (mut world, goal, branch, base) = goal_world(true);
+    let (mut world, goal, branch, base) = goal_world();
     let (a, producer_a) = new_change(&mut world, &goal, 94);
     let a_branch = producer_a.workspace.repositories[0].push.clone().expect("A branch");
     assert_eq!(

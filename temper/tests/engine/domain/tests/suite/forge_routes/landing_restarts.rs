@@ -634,57 +634,6 @@ fn lost_prepare(reboot: bool) {
     world.close();
 }
 
-#[test]
-fn a_prepare_answer_kept_before_restart_is_read_without_asking_again() {
-    let (mut world, change, landing) = marked_prepare();
-    let job = start_prepare(&mut world, landing);
-    let branch = member_branch(&world, landing);
-    world.forge_reads = Some(Vec::new());
-    answer_prepare(&mut world);
-    let prefix = world.fake.branch(b"org/repo", &branch).expect("answered prefix");
-    let mut held = Vec::new();
-    for _ in 0..PAIR_TICKS {
-        held.extend(take_member_answers(&mut world, b"main"));
-        world.tick();
-        if !held.is_empty()
-            && ended(&world, job.0)
-            && goal_branch::writer(&world, &branch).is_none()
-            && world.events.is_empty()
-            && world.store.pending.is_empty()
-            && world.pending.is_empty()
-        {
-            break;
-        }
-    }
-    assert!(!held.is_empty(), "landing's base read waits after the answer is saved");
-    assert_eq!(goal_branch::writer(&world, &branch), None, "ended answer frees its writer before restart");
-    assert!(ended(&world, job.0));
-    let row = landing_rows(&world).into_iter().find(|row| row.landing.task == landing).expect("landing");
-    assert_eq!(row.landing.phase, forge_top::LandingPhase::Preparing);
-    let owner = task_row(&world, landing).expect("landing task");
-    assert!(
-        owner
-            .inbox
-            .iter()
-            .any(|word| word.from == tasks::Party::Task(job.0) && matches!(word.kind, tasks::MessageKind::Result(_))),
-        "answer kept unread before a landing decision"
-    );
-    assert_eq!(row.landing.members[0].candidate, None, "answer not decided yet");
-    assert_eq!(claimed_attempts(&world, job.0), [job.1]);
-    assert_eq!(prepare_children(&world, landing), [job.0]);
-    assert!(world.jobs.is_empty(), "worker ended");
-    // The inbox answer survives; startup replaces the old process's withheld base read.
-    world.restart_same();
-    world.send(worker_hello(&world));
-    await_landed(&mut world, landing);
-    assert_first_round_landed(&world, landing, &[change]);
-    assert_eq!(landing_rows(&world)[0].landing.members[0].landed, Some(translate::commit(prefix)));
-    assert_eq!(prepare_children(&world, landing), [job.0]);
-    assert_eq!(claimed_attempts(&world, job.0), [job.1]);
-    assert_prepare_history(&world, change, landing, &[job]);
-    world.close();
-}
-
 pub(super) fn person(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
@@ -1378,17 +1327,6 @@ fn a_restart_repeats_a_taskless_turns_unfinished_readback() {
     pause_taskless_turn_readback(&mut world, changes[0].repository);
     resume_taskless_turn_readback(&mut world);
     expect_taskless_turn_landed(&mut world, &changes, prefixes, &[]);
-    close_taskless_turn_story(&mut world, &changes);
-}
-
-#[test]
-fn a_taskless_turn_reading_its_base_ends_without_landing() {
-    let (mut world, changes) = ready_unmade_pair(None);
-    seed_taskless_turn(&mut world, &changes, ReadbackTip::Base);
-    let repository = changes[0].repository;
-    pause_taskless_turn_readback(&mut world, repository);
-    resume_taskless_turn_readback(&mut world);
-    expect_taskless_turn_waiting(&mut world, &changes, &[]);
     close_taskless_turn_story(&mut world, &changes);
 }
 

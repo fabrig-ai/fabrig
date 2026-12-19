@@ -1461,3 +1461,45 @@ fn a_stale_capped_queue_owner_cannot_rank_ahead_of_ready_work() {
     assert_eq!(ready.len(), 1);
     assert_eq!(ready.as_slice()[0].task, OTHER);
 }
+
+/// A direct rule's approvals count distinct people's sign-offs at the change's own head: too few wait, enough
+/// meet, a decline at the head refuses, and a head the change has left waits.
+#[test]
+fn a_direct_rules_approvals_are_met_by_enough_sign_offs_at_its_own_head() {
+    use crate::{
+        ApprovalDecline, ApprovalKey, Criterion, DirectApprovals, JudgeFreshness, JudgeVerdict, RuleSignOff, SignOff,
+    };
+    let key = ApprovalKey { scope: 1, rule: 2, role: 1 };
+    let signed = |person, head| RuleSignOff { key, signed: SignOff { person, head, at: env().wall } };
+    let criterion = |people| Criterion::Approval { key, people, freshness: JudgeFreshness::Clean };
+    let other = [7; 32];
+    let row = |signed: &[RuleSignOff], decline: Option<ApprovalDecline>| {
+        let mut row = opening_row();
+        row.direct = true;
+        row.change.last_head = Some(HEAD);
+        row.direct_approvals = Some(Box::new(DirectApprovals {
+            head: HEAD,
+            signed: signed.into(),
+            decline,
+            ..DirectApprovals::default()
+        }));
+        row
+    };
+    let verdict =
+        |row: &ChangeRow, people, head| crate::standing::direct_approval_verdict(row, criterion(people), head, None);
+    let one = row(&[signed(1, HEAD)], None);
+    assert_eq!(verdict(&one, 2, Some(HEAD)), Some(JudgeVerdict::Wait), "one of two");
+    assert_eq!(verdict(&one, 1, Some(HEAD)), Some(JudgeVerdict::Met), "one of one");
+    let two = row(&[signed(1, HEAD), signed(2, HEAD)], None);
+    assert_eq!(verdict(&two, 2, Some(HEAD)), Some(JudgeVerdict::Met), "two of two");
+    let stale = row(&[signed(1, HEAD), signed(2, other)], None);
+    assert_eq!(verdict(&stale, 2, Some(HEAD)), Some(JudgeVerdict::Wait), "a sign-off at another head");
+    assert_eq!(verdict(&two, 2, Some(other)), Some(JudgeVerdict::Wait), "a head the change has left");
+    assert_eq!(verdict(&two, 2, None), Some(JudgeVerdict::Wait), "no head");
+    let declined =
+        row(&[signed(1, HEAD), signed(2, HEAD)], Some(ApprovalDecline { key, words: Box::from(b"No".as_slice()) }));
+    assert_eq!(verdict(&declined, 2, Some(HEAD)), Some(JudgeVerdict::Refuse), "a decline at the head");
+    let mut pull = two;
+    pull.direct = false;
+    assert_eq!(verdict(&pull, 2, Some(HEAD)), None, "a pull's approvals are the forge's");
+}

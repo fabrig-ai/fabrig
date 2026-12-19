@@ -499,6 +499,59 @@ fn a_default_branch_merge_keeps_only_a_newer_milestone_landing() {
     assert_eq!(d.milestone(40).unwrap().last_landing, Some(expected));
 }
 
+/// Only a landing on the repository's landing branch counts, for a goal's change or for the land step on the
+/// milestone's own held branch; the close and catch-up changes land into a branch and leave the milestone alone.
+#[test]
+fn a_milestones_landing_follows_goal_changes_and_its_own_held_branch_into_the_landing_branch() {
+    const MILESTONE: u64 = 40;
+    const OTHER: u64 = 41;
+    let name = Name {
+        forge: 1,
+        repository: 2,
+        what: What::Branch(Box::new([Box::from(&b"temper"[..]), Box::from(&b"51"[..])])),
+    };
+    for (base, goal, holder, expected) in [
+        (b"main".as_slice(), Some(42), None, Some(42)),
+        (b"main".as_slice(), Some(42), Some(OTHER), Some(42)),
+        (b"main".as_slice(), None, Some(MILESTONE), Some(MILESTONE)),
+        (b"main".as_slice(), None, Some(OTHER), None),
+        (b"main".as_slice(), None, None, None),
+        (b"temper/40/g42".as_slice(), Some(42), None, None),
+    ] {
+        let mut d = configured_domain(&[]);
+        let milestone = MilestoneRow {
+            project: 5,
+            task: MILESTONE,
+            name: b"Store shape".as_slice().into(),
+            last_landing: None,
+            ended: None,
+        };
+        step(&mut d, &env(), Event::Milestone { row: milestone }, &mut Queue::uncapped());
+        add_change(&mut d, CHANGE, base);
+        let row = d.changes.get_mut(&CHANGE).unwrap();
+        row.goal = goal;
+        row.milestone = Some(MILESTONE);
+        if let Some(task) = holder {
+            let event = Event::Hold { entry: 0, task, resource: name.clone(), from: None };
+            step(&mut d, &env(), event, &mut Queue::uncapped());
+        }
+        merged(&mut d, CHANGE, FIRST);
+        let expected = match expected {
+            Some(goal) => Some(MilestoneLanding { at: env().wall, goal, change: CHANGE }),
+            None => None,
+        };
+        assert_eq!(d.milestone(MILESTONE).unwrap().last_landing, expected, "{base:?} {goal:?} {holder:?}");
+    }
+    // A change of no milestone leaves every milestone as it was.
+    let mut d = configured_domain(&[]);
+    let row = MilestoneRow { project: 5, task: MILESTONE, name: Box::default(), last_landing: None, ended: None };
+    step(&mut d, &env(), Event::Milestone { row }, &mut Queue::uncapped());
+    add_change(&mut d, CHANGE, b"main");
+    d.changes.get_mut(&CHANGE).unwrap().goal = Some(42);
+    merged(&mut d, CHANGE, FIRST);
+    assert_eq!(d.milestone(MILESTONE).unwrap().last_landing, None);
+}
+
 fn signed(d: &mut Domain, task: u64, signed: SignOff) -> Queue<Request> {
     let mut out = Queue::uncapped();
     step(d, &env(), Event::Signed { task, signed: Box::new([signed]) }, &mut out);

@@ -3,6 +3,7 @@
 use crate::{CHANNEL, D, deploy_with};
 use jig_domain_host as host;
 use jig_domain_link::JobBound;
+use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use std::fmt::Write as _;
@@ -52,6 +53,37 @@ impl D {
     /// a held close.
     pub fn goal_repairs(&mut self, goal: u64, path: &str, bytes: &str, releases: bool) {
         self.repairs.insert(goal, (path.to_owned(), bytes.to_owned(), releases));
+    }
+
+    /// Have the goal record this report in a goal note the next time it runs.
+    pub fn goal_reports(&mut self, goal: u64, report: &str) {
+        self.reports.insert(goal, report.to_owned());
+    }
+
+    pub(crate) fn write_report(&mut self, run: &engine::Assignment) {
+        let Some(report) = self.reports.remove(&run.task) else { return };
+        let number = self.call_number();
+        let answer = self.world.scripted_call(
+            run,
+            number,
+            engine::Tool::Note {
+                entry: notes::New {
+                    name: 0,
+                    scope: notes::Scope::Goal { project: 1, goal: run.task },
+                    description: b"report: the goal's work so far.".as_slice().into(),
+                    body: report.as_bytes().into(),
+                    references: skein_lib::List::with_capacity(1),
+                    author: notes::Author::Task { task: run.task, attempt: run.attempt },
+                },
+                recalled: None,
+                headline: None,
+                records: Box::new([]),
+            },
+        );
+        assert!(
+            matches!(answer, engine::CallAnswer::NoteWritten { .. }),
+            "the goal's report was not written: {answer:?}"
+        );
     }
 
     /// The owner moves main to the tip of this branch of the home repository: main holds the work the branch has.

@@ -443,4 +443,6 @@ fn fit(words: &[u8], bound: u32) -> Box<[u8]> {
 }
 
 #[cfg(test)]
+mod goal_closer_rows;
+#[cfg(test)]
 mod tests;

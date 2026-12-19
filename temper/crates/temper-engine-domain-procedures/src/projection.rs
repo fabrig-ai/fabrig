@@ -176,3 +176,125 @@ pub fn projection_failed(
         work.push(Work::Connector(Connector(connector_number), Up::Projections(projections::Up::Settled { goal })));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jig_domain_contract::ops::{Active, Party, Phase};
+    use jig_domain_contract::projections::{ProjectionGoal, ProjectionTask};
+    use skein_lib::{Time, Wall};
+    use temper_engine_step_kit::{change_row::change_row, project_charters::owned_repository, start::limits};
+
+    const GOAL: u64 = 5;
+    const PRIORITY: i32 = 24;
+
+    fn way(priority: Option<u32>) -> Box<forge::change_way::ChangeWay> {
+        use forge::change_way::{ChangeWay, WayRequirements};
+        Box::new(ChangeWay {
+            producer: None,
+            producer_recipe: None,
+            producer_doing: None,
+            landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
+            gates: Box::new([]),
+            rules: Box::new([]),
+            way: None,
+            priority,
+            share: None,
+        })
+    }
+
+    fn feed(plan: &[u64]) -> ProjectionFeed {
+        let phase = Phase::Active(Active::Idle);
+        let mut tasks = List::with_capacity(8);
+        for number in plan {
+            let task = ProjectionTask {
+                number: *number,
+                requester: Party::Task(GOAL),
+                words: b"A change".as_slice().into(),
+                phase: phase.clone(),
+            };
+            tasks.push(task).expect("room for the plan");
+        }
+        ProjectionFeed {
+            goal: ProjectionGoal {
+                number: GOAL,
+                project: 5,
+                priority: u32::try_from(PRIORITY).expect("a priority"),
+                words: b"A goal".as_slice().into(),
+                phase,
+            },
+            plan: tasks.into_boxed(),
+            milestones: Box::new([]),
+            closing: false,
+        }
+    }
+
+    /// One change of the goal's plan: its own priority, the priority its way names, its state, and whether the goal moves it.
+    struct Plan {
+        task: u64,
+        priority: i32,
+        own: Option<u32>,
+        state: forge_change::State,
+        moved: bool,
+    }
+
+    fn restore(forge: &mut forge::Domain, env: &Env<Limits>, record: forge::Stored) {
+        forge::step(forge, &env.with(env.limits.forge), forge::Event::Restore { record }, &mut Queue::uncapped());
+    }
+
+    #[test]
+    fn a_goals_priority_moves_the_live_changes_that_follow_it_and_no_other() {
+        use forge_change::State;
+        let queued = State::Queued { head: [1; 32], ready_since: Wall::EPOCH };
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits() };
+        let config = forge::Config { push: None, namespace: b"root".as_slice().into(), writers: Box::new([]) };
+        let mut forge =
+            forge::Domain::new(&env.limits.forge, 7, config, &[], &[], false).expect("bounded forge fixture");
+        forge.restore_begin(env.wall);
+        let plans = [
+            // A change that follows its goal moves with it, queued or still checking.
+            Plan { task: 10, priority: 0, own: None, state: queued.clone(), moved: true },
+            Plan { task: 11, priority: 0, own: None, state: State::Checking { head: [1; 32] }, moved: true },
+            // One whose way names its own priority keeps it.
+            Plan { task: 12, priority: 19, own: Some(19), state: queued.clone(), moved: false },
+            // One already at the goal's priority needs no move.
+            Plan { task: 13, priority: PRIORITY, own: None, state: queued, moved: false },
+            // A change that has landed, or ended, is left alone.
+            Plan {
+                task: 14,
+                priority: 0,
+                own: None,
+                state: State::Landed { merge: [1; 32], since: Wall::EPOCH },
+                moved: false,
+            },
+            Plan { task: 15, priority: 0, own: None, state: State::Ended, moved: false },
+        ];
+        restore(&mut forge, &env, forge::Stored::Repository(owned_repository(1)));
+        let mut numbers = List::with_capacity(8);
+        for plan in &plans {
+            let mut row = change_row(None);
+            row.task = plan.task;
+            row.change.task = plan.task;
+            row.priority = plan.priority;
+            row.way_policy = Some(way(plan.own));
+            row.change.state = plan.state.clone();
+            restore(&mut forge, &env, forge::Stored::Change(Box::new(row)));
+            numbers.push(plan.task).expect("room for the plan");
+        }
+        let restored = forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic };
+        forge::step(&mut forge, &env.with(env.limits.forge), restored, &mut Queue::uncapped());
+        // A task of the plan with no change is passed by.
+        numbers.push(99).expect("room for the plan");
+        let mut work = Queue::uncapped();
+        goal_priorities(&forge, &mut work, &feed(numbers.as_slice()));
+        for plan in &plans {
+            if plan.moved {
+                let Some(Work::Forge(forge::Event::Priority { task, priority })) = work.pop() else {
+                    panic!("the goal moves task {}", plan.task)
+                };
+                assert_eq!((task, priority), (plan.task, PRIORITY));
+            }
+        }
+        assert!(work.is_empty());
+    }
+}

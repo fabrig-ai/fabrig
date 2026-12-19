@@ -1,7 +1,12 @@
-//! The closer's acceptance of routed findings.
+//! The closer's acceptance of routed findings, where only a world shows it: a landing rechecked at a moved head
+//! before it merges, a revert that holds it, a claim's landing that releases and reopens the close, and the one
+//! decision that commits a return with its release. The rules are the steps': `tests::acceptance` of the forge
+//! step, `policy::tests` of the closer's and `closer_route::tests::recheck` of the route's; what a person sees
+//! of them is the kit's `an_unclaimed_finding_holds_the_goals_landing_until_released` and
+//! `a_goal_that_returns_its_routed_findings_goes_on_to_land`.
 use super::{
-    Until, World, change_claims, close_change, engine, finding_claim_landings, forge_top, forge_world, goal_branch,
-    goal_closer, goal_closes, goal_delivery, goal_landing, live_task, raw, red_findings, tiers, translate,
+    Until, World, change_claims, close_change, engine, finding_claim_landings, forge_top, goal_branch, goal_closer,
+    goal_closes, goal_delivery, goal_landing, live_task, raw, red_findings, tiers, translate,
 };
 use forge_top::{
     FindingKind, FindingState, Triage,
@@ -13,7 +18,6 @@ use temper_engine_domain_world::{starting::send_application, tier_runs};
 
 const PROJECT: u32 = 1;
 const FINDING: u32 = 1;
-const LATE: u32 = 2;
 const WORDS: &str = "the goal's routed findings are neither claimed nor returned: finding 1/1. Claim each with a change that names it, and its test where its proof needs one, or return it with why.";
 const CLAIM: &[u8] = b"Fix checkout\n\nFixes-finding: 1\nFinding-test: 1 suite.findings::claimed";
 const CLOSE_DONE: &[u8] = br#"{"settled":[],"hook":"none"}"#;
@@ -84,129 +88,6 @@ fn hold_after_close(
     goal_closer::wait_ended(&mut world, close);
     goal_closer::wait_held(&mut world, closer, goal.task);
     (world, goal, branch, closer)
-}
-
-#[test]
-fn an_unclaimed_finding_holds_when_close_is_skipped() {
-    let (mut world, goal, branch) = unclaimed_goal(false);
-    goal_closer::add_change(&mut world, &goal, &branch, 93, b"First", b"done");
-    let closer = goal_closer::make_closer(&mut world, &goal, 94);
-    assert_held(&mut world, goal.task, closer);
-    assert!(goal_closer::closer_row(&world, closer).expect("closer row").close_changes.is_empty());
-    world.close();
-}
-
-#[test]
-fn a_claim_on_the_goal_branch_accepts_the_containment_head() {
-    let (mut world, goal, branch) = finding_claim_landings::routed_qa_goal(FINDING);
-    finding_claim_landings::land_goal_change(&mut world, &goal, &branch, 93, CLAIM);
-    let closer = goal_closer::make_closer(&mut world, &goal, 94);
-    let job = goal_closer::close_job(&mut world);
-    close_change::finish_with(&mut world, &job, CLOSE_DONE);
-    goal_closer::wait_landing(&mut world, closer);
-    let head = translate::commit(goal_branch::branch_tip(&mut world, &branch));
-    let acceptance = &goal_closer::closer_row(&world, closer).expect("closer row").closer.acceptance;
-    assert_eq!((acceptance.stands, acceptance.head), (AcceptanceStands::Passed, Some(head)));
-    assert_eq!(acceptance.set.as_ref(), [FINDING]);
-    assert!(acceptance.left.is_empty());
-    assert_eq!(live_task(&world, closer).revisions.hold, 0);
-    goal_closer::wait_ended(&mut world, closer);
-    world.drain_cut();
-    world.oracle_settle();
-}
-
-#[test]
-fn a_cleared_routed_red_needs_no_claim() {
-    let (mut world, goal, branch) = unclaimed_goal(false);
-    let mut red = finding_claim_landings::finding(&world, FINDING).clone();
-    red.kind = FindingKind::Red;
-    red.blame = Some(forge_top::FindingBlame {
-        moved: None,
-        strength: forge_top::BlameStrength::Owned,
-        landings: Box::new([]),
-    });
-    red.cleared = Some(forge_top::FindingCleared { run: 1, at: red.at });
-    world.store.seed(Box::new([change_claims::finding_record(red)]), Box::new([]));
-    world.restart_same();
-    let goal = goal_closer::controlling_goal(&mut world, &goal);
-    assert!(finding_claim_landings::finding(&world, FINDING).claim.is_none());
-    goal_closer::add_change(&mut world, &goal, &branch, 93, b"First", b"done");
-    let closer = goal_closer::make_closer(&mut world, &goal, 94);
-    goal_closer::wait_ended(&mut world, closer);
-    let row = goal_closer::closer_row(&world, closer).expect("closer row");
-    assert_eq!(row.landing_changes.len(), 1);
-    assert_eq!(row.closer.acceptance.stands, AcceptanceStands::Passed);
-    assert_eq!(row.closer.acceptance.set.as_ref(), [FINDING]);
-    assert_ne!(goal_closer::result_words(&world, closer), b"");
-    assert_eq!(goal_landing::ended(&world, closer).expect("closed").revisions.hold, 0);
-    world.close();
-}
-
-fn release(world: &mut World, goal: &engine::Assignment, closer: u64) {
-    let run = goal_closer::controlling_goal(world, goal);
-    let revision = live_task(world, closer).revisions.hold;
-    let answer = world.scripted_call(&run, 110, engine::Tool::Release { target: closer, revision, again: None });
-    assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
-    world.until(Until::Ready);
-}
-
-#[test]
-fn releasing_acceptance_returns_only_what_the_hold_left() {
-    let (mut world, goal, branch, closer) = held_goal();
-    let (owner, _) = goal_closer::start_goal_in(&mut world, 108, true, b"Own findings");
-    red_findings::save_finding_settings(
-        &mut world,
-        PROJECT,
-        15,
-        &Value::ProjectTriager(ProjectTriager { owner: AreaOwner::Task(owner.task) }),
-        109,
-    );
-    let run = goal_closer::controlling_goal(&mut world, &goal);
-    let (work, producer) = goal_landing::start_goal_child(&mut world, &run, &branch, 111, b"New work", b"other", b"");
-    release(&mut world, &run, closer);
-    let returned = finding_claim_landings::finding(&world, FINDING);
-    assert_eq!((returned.state, returned.goal, returned.hander), (FindingState::New, None, None));
-    assert_eq!(returned.why.as_deref(), Some(format!("goal {} landed without it", goal.task).as_bytes()));
-    let holding = returned.holding.as_ref().expect("a holding at the owner");
-    assert_eq!(holding.holder, Some(owner.task));
-    let row = goal_closer::closer_row(&world, closer).expect("released closer");
-    assert_eq!(row.closer.acceptance.stands, AcceptanceStands::Released);
-    assert!(row.landing_changes.is_empty(), "the goal is still working");
-    file(&mut world, 112, LATE);
-    route(&mut world, 113, LATE, goal.task);
-    goal_landing::finish_goal_change(&mut world, work, &producer);
-    let run = goal_closer::controlling_goal(&mut world, &goal);
-    goal_closes::park_goal(&mut world, &run);
-    let job = goal_closer::close_job(&mut world);
-    close_change::finish_with(&mut world, &job, CLOSE_DONE);
-    goal_closer::wait_landing(&mut world, closer);
-    let row = goal_closer::closer_row(&world, closer).expect("closer row");
-    assert_eq!(row.closer.acceptance.stands, AcceptanceStands::Released);
-    assert_eq!(row.closer.acceptance.set.as_ref(), [FINDING]);
-    assert_eq!(finding_claim_landings::finding(&world, LATE).goal, Some(goal.task));
-    world.oracle_settle();
-}
-
-#[test]
-fn measurement_checks_again_at_the_current_routing() {
-    let (mut world, goal, branch, closer) = held_goal();
-    let revision = measure(&mut world, &goal, closer, 110);
-    assert_held(&mut world, goal.task, closer);
-    assert!(live_task(&world, closer).revisions.hold > revision);
-    let (other, _) = goal_closer::start_goal_in(&mut world, 108, true, b"Fix it elsewhere");
-    // Restore a route changed outside a deciding write so only measurement rechecks it.
-    let mut redirected = finding_claim_landings::finding(&world, FINDING).clone();
-    redirected.goal = Some(other.task);
-    world.store.seed(Box::new([change_claims::finding_record(redirected)]), Box::new([]));
-    world.restart_same();
-    measure(&mut world, &goal, closer, 111);
-    goal_closer::wait_landing(&mut world, closer);
-    let acceptance = &goal_closer::closer_row(&world, closer).expect("closer row").closer.acceptance;
-    assert_eq!(acceptance.stands, AcceptanceStands::Passed);
-    assert!(acceptance.set.is_empty());
-    let head = goal_branch::branch_tip(&mut world, &branch);
-    goal_landing::status(&mut world, head, raw::Check::Passed);
-    world.close();
 }
 
 const WAIT_STEPS: u32 = 1000; // A held-branch landing's world bound, including its forge reads.
@@ -338,67 +219,6 @@ fn reverting_new_work_holds_the_landing_until_release() {
     world.oracle_settle();
 }
 
-#[test]
-fn late_routes_stay_out_of_a_live_landings_recheck() {
-    let (mut world, goal, _, closer, landing, old, _) = checking_claim();
-    file(&mut world, 112, LATE);
-    route(&mut world, 113, LATE, goal.task);
-    let head = goal_delivery::deliver(&mut world, &goal, old, b"late-design.md");
-    goal_landing::assert_landing_at(&mut world, landing, head);
-    assert_eq!(acceptance(&world, closer).set.as_ref(), [FINDING]);
-    goal_landing::finish_goal(&mut world, &goal);
-    let late = finding_claim_landings::finding(&world, LATE);
-    assert_eq!((late.state, late.goal), (FindingState::New, None));
-    assert_eq!(late.why.as_deref(), Some(format!("routed after goal {}'s landing", goal.task).as_bytes()));
-    world.close();
-}
-
-#[test]
-fn a_released_check_does_not_pin_the_landing_head() {
-    let (mut world, goal, branch) = checked_findings_goal();
-    let old = goal_landing::land_into_goal(&mut world, &goal, &branch, 93, b"implementation");
-    goal_landing::status(&mut world, old, raw::Check::Pending);
-    let closer = goal_closer::make_closer(&mut world, &goal, 94);
-    assert_held(&mut world, goal.task, closer);
-    release(&mut world, &goal, closer);
-    let landing = goal_closer::wait_landing(&mut world, closer);
-    goal_landing::wait_checking(&mut world, landing, old);
-    let goal = goal_closer::controlling_goal(&mut world, &goal);
-    let head = goal_delivery::deliver(&mut world, &goal, old, b"released-design.md");
-    goal_landing::assert_landing_at(&mut world, landing, head);
-    assert_eq!(
-        (acceptance(&world, closer).stands, acceptance(&world, closer).head),
-        (AcceptanceStands::Released, Some(translate::commit(old)))
-    );
-    goal_landing::finish_goal(&mut world, &goal);
-    world.close();
-}
-
-fn measure(world: &mut World, goal: &engine::Assignment, closer: u64, call: u64) -> u64 {
-    let run = goal_closer::controlling_goal(world, goal);
-    let revision = live_task(world, closer).revisions.hold;
-    let answer = world.scripted_call(&run, call, engine::Tool::Measure { target: closer, revision });
-    assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
-    world.until(Until::Ready);
-    revision
-}
-
-#[test]
-fn an_unclaimed_finding_holds_before_a_contained_goal_reports() {
-    let (mut world, goal, branch) = unclaimed_goal(false);
-    let base = goal_branch::branch_tip(&mut world, b"main");
-    assert_eq!(goal_branch::branch_tip(&mut world, &branch), base);
-    goal_closes::park_goal(&mut world, &goal);
-    if let Some(run) = red_findings::reminded_run(&mut world, &goal) {
-        goal_closes::park_goal(&mut world, &run);
-    }
-    let closer = goal_closes::closer_of(&mut world, goal.task);
-    assert_held(&mut world, goal.task, closer);
-    let acceptance = &goal_closer::closer_row(&world, closer).expect("closer row").closer.acceptance;
-    assert_eq!(acceptance.head, Some(translate::commit(base)));
-    world.close();
-}
-
 fn releases(world: &World, closer: u64) -> Vec<tasks::Party> {
     world
         .store
@@ -446,11 +266,6 @@ fn assert_returned(answer: &engine::CallAnswer) {
         matches!(answer, engine::CallAnswer::Finding(answer) if matches!(answer.as_ref(), engine::FindingToolAnswer::Write(forge_top::FindingReply { result: Ok(forge_top::FindingDone::Returned(_)), .. }))),
         "return refused: {answer:?}"
     );
-}
-
-fn return_finding(world: &mut World, goal: &engine::Assignment, number: u32) {
-    let run = goal_closer::controlling_goal(world, goal);
-    assert_returned(&world.scripted_call(&run, 110, return_tool(number)));
 }
 
 #[test]
@@ -541,112 +356,5 @@ fn returning_the_last_finding_releases_without_moving_the_branch() {
     assert_eq!((row.state, row.goal, row.why.as_deref()), (FindingState::New, None, Some(WHY)));
     assert_eq!(row.holding.as_ref().expect("owner holds the returned finding").holder, Some(owner.task));
     assert_eq!(row.hander, Some(forge_top::Filer::Task(goal.task)));
-    world.close();
-}
-
-#[test]
-fn only_the_last_departure_releases_a_closer_held_on_two_findings() {
-    let (mut world, goal, branch) = unclaimed_goal(true);
-    file(&mut world, 107, LATE);
-    route(&mut world, 108, LATE, goal.task);
-    let (mut world, goal, branch, closer) = hold_after_close(world, goal, branch);
-    let revision = live_task(&world, closer).revisions.hold;
-    let kept = goal_closer::closer_row(&world, closer).unwrap().closer.acceptance.clone();
-    assert_eq!(kept.left.as_ref(), [FINDING, LATE]);
-    return_finding(&mut world, &goal, FINDING);
-    assert_eq!(releases(&world, closer), [] as [tasks::Party; 0]);
-    assert_eq!(live_task(&world, closer).revisions.hold, revision);
-    assert_eq!(goal_closer::closer_row(&world, closer).unwrap().closer.acceptance, kept);
-    let (other, _) = goal_closer::start_goal_in(&mut world, 109, true, b"Fix it elsewhere");
-    route(&mut world, 111, LATE, other.task);
-    assert_deployment_release(&world, closer);
-    finish_landing(&mut world, closer, &branch);
-    world.close();
-}
-
-#[test]
-fn a_clear_run_releases_the_closer_held_on_a_red() {
-    let (mut world, goal, branch) = goal_closer::goal_world_with_finding_tier(false, Some(landing_tier()));
-    file(&mut world, 105, FINDING);
-    route(&mut world, 106, FINDING, goal.task);
-    let mut red = finding_claim_landings::finding(&world, FINDING).clone();
-    red.kind = FindingKind::Red;
-    red.blame = Some(forge_top::FindingBlame {
-        moved: None,
-        strength: forge_top::BlameStrength::Unblamed,
-        landings: Box::new([]),
-    });
-    red.signature = Some(forge_top::findings::FindingSignature {
-        repository: forge_world::REPO,
-        source: b"slow".as_slice().into(),
-        ids: Box::new([b"suite.alpha".as_slice().into()]),
-        first: Box::new([]),
-        many: false,
-    });
-    world.drain_cut();
-    world.store.seed(Box::new([change_claims::finding_record(red)]), Box::new([]));
-    world.restart_same();
-    let goal = goal_closer::controlling_goal(&mut world, &goal);
-    goal_closer::add_change(&mut world, &goal, &branch, 93, b"First", b"done");
-    let closer = goal_closer::make_closer(&mut world, &goal, 94);
-    assert_held(&mut world, goal.task, closer);
-    assert!(finding_claim_landings::finding(&world, FINDING).uncleared_red());
-
-    // The pending baseline's enumerated pass clears the seeded red without a branch write.
-    let head = goal_branch::branch_tip(&mut world, &branch);
-    tier_runs::until(&mut world, 2000, "red cleared by the tier", |world| {
-        finding_claim_landings::finding(world, FINDING).cleared.is_some()
-    });
-    assert_deployment_release(&world, closer);
-    let row = finding_claim_landings::finding(&world, FINDING);
-    assert_eq!((row.state, row.goal, row.cleared.unwrap().run), (FindingState::Routed, Some(goal.task), 1));
-    assert_eq!(goal_branch::branch_tip(&mut world, &branch), head);
-    finish_landing(&mut world, closer, &branch);
-    tier_runs::until(&mut world, 2000, "landing tier settled", |world| {
-        let row = tier_runs::tier(world);
-        row.record.sequence == 2 && row.posting.is_none()
-    });
-    world.close();
-}
-
-#[test]
-fn a_finding_write_does_not_release_a_held_closing_step() {
-    let (mut world, goal, branch) = unclaimed_goal(true);
-    goal_closer::add_change(&mut world, &goal, &branch, 93, b"First", b"done");
-    world.pace_forge_resume_on_tick();
-    let closer = goal_closer::make_closer(&mut world, &goal, 94);
-    let close = goal_closer::refuse_close(&mut world);
-    goal_closer::wait_held(&mut world, close, goal.task);
-    let run = goal_closer::controlling_goal(&mut world, &goal);
-    let answer = world.scripted_call(
-        &run,
-        108,
-        engine::Tool::Cancel { target: close, reason: b"close interrupted".as_slice().into() },
-    );
-    assert!(matches!(answer, engine::CallAnswer::Controlled), "{answer:?}");
-    goal_closer::wait_ended(&mut world, close);
-    goal_closer::wait_held(&mut world, closer, goal.task);
-    let mut row = goal_closer::closer_row(&world, closer).unwrap().clone();
-    let hold = row.closer.hold.clone();
-    assert_eq!(
-        hold,
-        Some(temper_engine_domain_forge_closer::Hold::ClosingStep {
-            step: temper_engine_domain_forge_closer::Step::Close,
-            change: close
-        })
-    );
-    // Even a retained acceptance marker cannot release a hold from a different cause.
-    row.closer.acceptance.stands = AcceptanceStands::Held;
-    row.closer.acceptance.set = Box::new([FINDING]);
-    row.closer.acceptance.left = Box::new([FINDING]);
-    world.store.seed(Box::new([engine::Record::Forge { row: Box::new(forge_top::Stored::Closer(row)) }]), Box::new([]));
-    world.restart_same();
-    world.until(Until::Ready);
-    let revision = live_task(&world, closer).revisions.hold;
-    return_finding(&mut world, &goal, FINDING);
-    assert_eq!(releases(&world, closer), [] as [tasks::Party; 0]);
-    assert_eq!(live_task(&world, closer).revisions.hold, revision);
-    assert!(matches!(live_task(&world, closer).phase, tasks::Phase::Held { .. }));
-    assert_eq!(goal_closer::closer_row(&world, closer).unwrap().closer.hold, hold);
     world.close();
 }

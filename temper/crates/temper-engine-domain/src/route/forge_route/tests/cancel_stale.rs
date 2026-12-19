@@ -7,13 +7,16 @@ use jig_domain_contract::ops::Op;
 use temper_engine_domain_procedures::delegates::{cancel_change_repair, cancel_moved_change_delegate};
 
 /// The cancelled head is `[1; 32]`: sixty-four hexadecimal digits.
-const GREEN: &[u8] = b"CI passed at head 0101010101010101010101010101010101010101010101010101010101010101";
+const CI_PASSED: &[u8] = b"CI passed at head 0101010101010101010101010101010101010101010101010101010101010101";
 const MOVED: &[u8] = b"the change's head moved to 0101010101010101010101010101010101010101010101010101010101010101";
 
 #[test]
 fn a_stale_idle_delegate_needs_no_context_of_its_own_to_be_cancelled() {
+    // The words each ends the stale delegate in: a green head and a moved head differ.
+    let landing_at = forge_change::Repair::LandingAt { gate: 0, candidate: [2; 32], settled: None, below: None };
     for (kind, green, said) in [
-        (forge_change::Delegate::Repair(forge_change::Repair::Ci), true, GREEN),
+        (forge_change::Delegate::Repair(forge_change::Repair::Ci), true, CI_PASSED),
+        (forge_change::Delegate::Repair(landing_at), false, MOVED),
         (forge_change::Delegate::Resolve { base: [0; 32] }, false, MOVED),
     ] {
         let (mut domain, env, mut context) = change_start_fixture();

@@ -836,6 +836,9 @@ fn submit(row: forge::CloserRow, decision: ProcedureStep, wait: Option<forge::Cl
 use temper_engine_domain_views::closer::report_hold_words;
 
 #[cfg(test)]
+mod goal_closer_rows;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use jig_domain_contract::ops::{AncestorContext, WorkBinding};

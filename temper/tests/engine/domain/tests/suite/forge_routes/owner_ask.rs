@@ -191,24 +191,6 @@ fn assert_landed_by(world: &World, change: u64, owner: u64, head: Commit) {
     assert_eq!(row.signed.iter().map(|signed| (signed.person, signed.head)).collect::<Vec<_>>(), [(owner, head)]);
 }
 
-pub(super) fn assert_withdrawn(world: &mut World, change: u64, form: &documents::PersonTask, why: &str) {
-    let task = form.task.number;
-    let ended = goal_landing::ended(world, task).expect("ask ended");
-    let tasks::Phase::Ended(tasks::Ending::Cancelled { reason, .. }) = &ended.phase else {
-        panic!("ask was not cancelled: {:?}", ended.phase)
-    };
-    let reason = String::from_utf8_lossy(reason);
-    assert!(reason.contains(why), "withdrawal reason: {reason}");
-    let outcome = act(world, sign_in(world), 102, approval(form));
-    assert!(
-        matches!(outcome, people::Outcome::Refused(people::Refused {
-        why: people::Why::Refusal(people::Refusal::Ended { how: people::Ending::Cancelled { by: people::Party::Task(by), .. } }),
-        ..
-    }) if by == change),
-        "late answer: {outcome:?}"
-    );
-}
-
 #[test]
 fn an_open_ask_keeps_its_identity_and_wait_since_through_restart() {
     let (mut world, change, head) = waiting_change();
@@ -388,10 +370,6 @@ fn a_live_landing_keeps_alpha_while_the_next_takes_beta() {
     assert!(ended(&world, second).is_some());
     assert_eq!(&dispatches(&world)[old..], [b"beta.yml".as_slice()]);
     world.close();
-}
-
-pub(super) fn set_roles(world: &mut World, session: u64, key: u8, holdings: Box<[people::Holding]>) {
-    assert_eq!(act(world, session, key, Op::SetRoles { holdings }), people::Outcome::RolesSet { project: PROJECT });
 }
 
 #[test]

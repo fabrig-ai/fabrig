@@ -10,6 +10,9 @@ use temper_engine_domain_forge_closer as c;
 
 pub mod catch_up;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Debug)]
 pub struct Options {
     pub close_job: c::CloseJob,

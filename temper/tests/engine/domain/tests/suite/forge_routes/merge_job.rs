@@ -217,34 +217,6 @@ pub(super) fn landed(world: &mut World, task: u64, head: u64) {
     assert!(world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Merge { head: merged, .. } if *merged == translate::commit(head))));
 }
 
-/// A deleted file's record and rule reach the resolver together.
-#[test]
-fn a_file_deleted_on_the_base_reaches_the_resolution_with_its_deleting_commit() {
-    const LEFT: &[u8] = b"{\"settled\":[],\"left\":[{\"path\":\".temper/known-reds.md\",\"kind\":\"deleted\",\"by\":\"base\",\"commit\":\"0123456789ab\"}]}";
-    let (mut world, task, head, base) = pushed_change_in(world(false, true, true), true, GOAL);
-    let job = next_job(&mut world, task, false);
-    check_job(&world, task, &job, head, base);
-    finish_job(&mut world, &job, LEFT);
-    let resolution = super::reviews::next_assignment(&mut world, 2);
-    let words = &live_task(&world, resolution.task).spec.words;
-    assert_preserving_resolution(words);
-    let text = core::str::from_utf8(words).expect("resolution text");
-    assert!(text.contains("a file deleted on the base stays deleted unless the requested change needs it"));
-    assert!(text.contains("Read the commit that deleted a file before you restore anything"));
-    assert!(contains(
-        words,
-        format!(
-            "\n\nThe merge job settled what the project's merge command knows and left the rest:\n{}",
-            core::str::from_utf8(LEFT).expect("result text")
-        )
-        .as_bytes()
-    ));
-    let merged = push_merge(&mut world, Writer::Run(&resolution), head, base);
-    finish_resolution(&mut world, &resolution);
-    landed(&mut world, task, merged);
-    world.close();
-}
-
 fn assert_preserving_resolution(words: &[u8]) {
     let text = core::str::from_utf8(words).expect("resolution text");
     assert!(text.starts_with("Resolve the merge conflict."));
@@ -287,20 +259,6 @@ pub(crate) fn finish_resolution_words(world: &mut World, resolution: &engine::As
 }
 
 #[test]
-fn an_update_conflict_makes_a_find_merge_job_without_a_hook_read() {
-    let mut world = world(true, true, true);
-    world.forge_reads = Some(Vec::new());
-    let (mut world, task, head, base) = pushed_change_in(world, true, b"main");
-    passed_ci(&mut world, head);
-    passed_ci(&mut world, base);
-    let job = next_job(&mut world, task, false);
-    check_job(&world, task, &job, head, base);
-    assert_no_hook_reads(&world);
-    assert!(world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Update { .. })));
-    world.close();
-}
-
-#[test]
 fn an_unmergeable_pull_makes_a_find_merge_job_without_a_hook_read() {
     let mut world = world(false, true, true);
     world.forge_reads = Some(Vec::new());
@@ -334,23 +292,6 @@ pub(crate) fn next_resolution(world: &mut World, task: u64) -> engine::Assignmen
         world.tick();
     }
     panic!("resolution was not assigned: {:?}", change_row(world, task));
-}
-
-/// The declared kind, its spec bound and the change's authority gate merge jobs.
-#[test]
-fn a_merge_job_needs_its_declared_kind_authority_and_spec_room() {
-    // With kind and authority present, the commit request alone needs more than 64 bytes.
-    for (kind, authority, spec) in [(false, true, None), (true, false, None), (true, true, Some(64))] {
-        let configured = world_with_spec(false, kind, authority, Some(2048), spec);
-        let (mut world, task, _, _) = pushed_change_in(configured, true, GOAL);
-        let _ = next_resolution(&mut world, task);
-        assert_eq!(world.jobs.len(), 0);
-        assert_eq!(
-            live_task(&world, task).authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(3)),
-            authority
-        );
-        world.close();
-    }
 }
 
 /// Transport failures exhaust retries and hold the job.

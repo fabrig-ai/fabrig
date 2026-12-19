@@ -367,46 +367,6 @@ fn a_turn_preparation_waits_for_its_producers_final_head() {
     world.close();
 }
 
-#[test]
-fn a_merge_job_waits_for_the_producers_final_head() {
-    let (mut world, task, producer, _, base) = live_producer(world(true, true, true));
-    wait_for_conflict(&mut world, task, base, 2);
-    let producer = resume(&mut world, &producer);
-    let parent = world.fake.branch(b"org/repo", BRANCH).expect("producer branch");
-    let head = world.worker_commit(parent, b"file", b"producer H2");
-    Writer::Run(&producer).push(&mut world, head);
-    finish_resolution(&mut world, &producer);
-    let job = next_job(&mut world, task, false);
-    check_job(&world, task, &job, head, base);
-    assert_eq!(change_row(&world, task).change.last_head, Some(translate::commit(head)));
-    let merged = push_merge(&mut world, Writer::Job(CHANNEL, &job), head, base);
-    passed_ci(&mut world, merged);
-    finish_job(&mut world, &job, RESULT);
-    landed(&mut world, task, merged);
-    assert_eq!(change_row(&world, task).result.head, Some(translate::commit(merged)));
-    world.close();
-}
-
-#[test]
-fn a_producer_that_cleans_the_conflict_needs_no_resolution() {
-    let (mut world, task, producer, first, base) = live_producer(world(true, true, true));
-    wait_for_conflict(&mut world, task, base, 2);
-    let producer = resume(&mut world, &producer);
-    let head = push_merge(&mut world, Writer::Run(&producer), first, base);
-    finish_resolution(&mut world, &producer);
-    world.advance_ticks(STEPS);
-    let row = change_row(&world, task);
-    assert_eq!(row.change.resolutions, 0);
-    assert_eq!(row.change.last_head, Some(translate::commit(head)));
-    assert_eq!(row.change.state, change::State::Checking { head: translate::commit(head) });
-    assert_eq!(row.result.head, Some(translate::commit(head)), "the final push is checked afresh");
-    assert_eq!(world.jobs.len(), 0);
-    assert_eq!(world.assigned.len(), 3, "no resolution");
-    passed_ci(&mut world, head);
-    landed(&mut world, task, head);
-    world.close();
-}
-
 pub(crate) fn displaced_producer() -> (World, u64, engine::Assignment, u64, u64, usize) {
     displaced_producer_in(displaced_producer_fixture())
 }
@@ -448,44 +408,4 @@ pub(crate) fn displaced_producer_in(configured: World) -> (World, u64, engine::A
         },
     );
     (world, task, producer, head, base, assignments)
-}
-
-#[test]
-fn a_producer_displaced_by_a_gate_still_keeps_the_conflict_waiting() {
-    let (mut world, task, producer, head, base, assignments) = displaced_producer();
-    wait_for_conflict(&mut world, task, base, assignments);
-    assert_eq!(change_row(&world, task).delegate, None, "the producer is no longer the current delegate");
-    world.sign_in();
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(1),
-                jig_domain_contract::ops::Op::Cancel {
-                    task: producer.task,
-                    reason: b"finish pushing".as_slice().into(),
-                    grace: None,
-                },
-            );
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(951)),
-                    sign_in: world.signed_in.expect("person"),
-                    key: [96; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    let resolution = super::super::reviews::next_assignment(&mut world, assignments);
-    assert!(
-        matches!(change_row(&world, task).delegate, Some((child, change::Delegate::Resolve { .. })) if child == resolution.task)
-    );
-    assert_eq!(change_row(&world, task).change.last_head, Some(translate::commit(head)));
-    assert_eq!(change_row(&world, task).change.resolutions, 1);
-    world.close();
 }
