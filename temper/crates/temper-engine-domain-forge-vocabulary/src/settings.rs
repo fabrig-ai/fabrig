@@ -1,6 +1,4 @@
-//! Values and edits of the forge's kinds of settings
-//! (temper/docs/design/protocol/configuration/settings-kinds.md, 1, and temper/docs/design/protocol/configuration/settings.md, 3;
-//! temper/docs/design/domain/forge/change/gates.md, 3).
+//! Values and edits of the forge's kinds of settings.
 use alloc::boxed::Box;
 #[expect(clippy::disallowed_types, reason = "the shared policy value carries the project numbers as a Vec")]
 use alloc::vec::Vec;
@@ -25,21 +23,21 @@ pub enum Kind {
     ProjectQuestions,
     ProjectWays,
     ProjectClasses,
-    /// A charter's words (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+    /// A charter's words.
     CharterWords,
-    /// A project's words (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+    /// A project's words.
     ProjectWords,
-    /// A goal template's work (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+    /// A goal template's work.
     TemplateGoal,
-    /// A project's follow (temper/docs/design/domain/forge/follows.md, 2).
+    /// A project's follow.
     Follow,
-    /// A project dependency (temper/docs/design/domain/forge/dependencies.md, 2).
+    /// A project dependency.
     Dependency,
     ProjectAreas,
     ProjectTriager,
     Agents,
     Welcome,
-    /// Deployment overrides (protocol/configuration/limit-settings.md, 2.3).
+    /// Deployment overrides.
     Limits,
     ProjectStatusAgent,
     RunConfinement,
@@ -113,7 +111,7 @@ pub struct LandingRule {
     pub pull_request: bool,
 }
 
-/// The stock's project rules 1 and 2 (temper/docs/design/protocol/configuration/stock-settings.md, 1).
+/// The stock's project rules 1 and 2.
 #[must_use]
 pub fn stock_project_rule() -> [LandingRule; 2] {
     [
@@ -160,22 +158,22 @@ pub struct RuleApproval {
     pub freshness: JudgeFreshness,
 }
 
-/// The deployment's welcome (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+/// The deployment's welcome.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Welcome {
     pub shown: bool,
 }
 
-/// The project's status agent switch (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+/// The project's status agent switch.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct StatusAgent {
     pub on: bool,
 }
 
-/// A charter's line's byte bound (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+/// A charter's line's byte bound.
 pub const LINE_BYTES: u32 = 120;
 
-/// Project ownership (temper/docs/design/domain/areas.md, 2 and 3).
+/// Project ownership.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum AreaOwner {
     Task(u64),
@@ -212,7 +210,7 @@ pub struct ProjectTriager {
 }
 
 /// Words saved with a setting fit `most`: 1 to `most` bytes of UTF-8 holding no
-/// control character (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+/// control character.
 #[must_use]
 #[expect(clippy::disallowed_methods, reason = "the forge judges whether setting words are UTF-8 at its boundary")]
 pub fn words_fit(words: &[u8], most: u32) -> bool {
@@ -230,7 +228,7 @@ pub fn words_fit(words: &[u8], most: u32) -> bool {
     true
 }
 
-/// A goal template's work, kind 11 (temper/docs/design/protocol/configuration/settings-kinds.md, 1):
+/// A goal template's work, kind 11:
 /// whether its coordinator designs first and makes a close-out; neither with none.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct TemplateGoal {
@@ -238,7 +236,7 @@ pub struct TemplateGoal {
     pub close_out: bool,
 }
 
-/// A project's follow, kind 12 (temper/docs/design/domain/forge/follows.md, 2).
+/// A project's follow, kind 12.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Follow {
     pub source: FollowSource,
@@ -285,7 +283,7 @@ pub struct FollowCheck {
 mod follow;
 pub use follow::{follow_from, follow_record};
 
-/// A dependency on another project (temper/docs/design/domain/forge/dependencies.md, 2).
+/// A dependency on another project.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Dependency {
     pub project: u32,
@@ -308,12 +306,12 @@ pub enum Value {
     /// An empty, retired setting retained for stored rows.
     Ways,
     Classes(temper_protocol_reaches::Classes),
-    /// A charter's line (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+    /// A charter's line.
     CharterWords(Box<[u8]>),
-    /// A project's headline and lede (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+    /// A project's headline and lede.
     /// An empty, retired setting retained for stored rows.
     ProjectWords,
-    /// A goal template's work (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+    /// A goal template's work.
     Goal(TemplateGoal),
     Follow(Follow),
     Dependency(Dependency),
@@ -323,15 +321,14 @@ pub enum Value {
 }
 
 /// A value and the bytes of its encoding counted by jig, measured where it
-/// was decoded or made (temper/docs/design/domain/routing.md, 6).
+/// was decoded or made.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct SizedValue {
     pub value: Value,
     pub size: u32,
 }
 
-/// The stock gives no values to individual projects
-/// (temper/docs/design/protocol/configuration/stock-settings.md, 1).
+/// The stock gives no values to individual projects.
 #[must_use]
 pub const fn project_stock(_kind: u32) -> Option<SizedValue> {
     None
@@ -391,7 +388,7 @@ pub enum SettingSlot {
     Replaced(u64),
 }
 
-/// The store's key order (temper/docs/design/protocol/store.md, sections 2 and 3).
+/// The store's key order.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct SettingKey {
     pub kind: u32,
@@ -484,7 +481,7 @@ pub enum Refusal {
     RetiredWays,
     RetiredProjectWords,
     RetiredClasses,
-    /// Invalid setting words (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+    /// Invalid setting words.
     Words,
     Overrides(OverrideFault),
     FollowPaths,
@@ -1078,7 +1075,7 @@ impl Held {
     }
 }
 
-/// Current rules by scope (temper/docs/design/domain/forge/change/gates.md, 3).
+/// Current rules by scope.
 #[derive(Hash, Debug)]
 pub struct HeldRules {
     pub deployment: Box<[Held]>,
@@ -1088,8 +1085,7 @@ pub struct HeldRules {
     pub file_projects: skein_lib::Map<u32, Box<[Held]>>,
 }
 
-/// The procedure's waits over the supplied scopes' rules, enforcing or not
-/// (temper/docs/design/domain/forge/change/gates.md, 2).
+/// The procedure's waits over the supplied scopes' rules, enforcing or not.
 #[must_use]
 pub fn requires(held: &[Held], repository: &Repository, branch: &[u8], touched: Touched) -> Requires {
     let mut result = Requires { ci: false, up_to_date: false, pull_request: false };
@@ -1174,7 +1170,7 @@ fn area_name_fits(name: &[u8]) -> bool {
     true
 }
 
-/// Name a retired stored setting in ctl's terms (protocol/configuration/settings-kinds.md, 1).
+/// Name a retired stored setting in ctl's terms.
 #[must_use]
 pub fn retired_words(key: SettingKey) -> Box<[u8]> {
     let (name, number) = if key.kind == 6 {
@@ -1197,8 +1193,7 @@ pub fn retired_words(key: SettingKey) -> Box<[u8]> {
     words.finish()
 }
 
-/// Typed agents figures use the client's bounded records directly
-/// (temper/docs/design/protocol/configuration/figures.md, 5).
+/// Typed agents figures use the client's bounded records directly.
 pub use temper_client_protocol_wire::v1::{AgentEndpointLimits, AgentFigure, AgentFigures, AgentLimits, Oversized};
 #[path = "settings/agents.rs"]
 pub mod agents;

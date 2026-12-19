@@ -1,5 +1,5 @@
 //! The findings section of a goal's brief: whole lines, whole characters, the count of the rest, and the budget
-//! it is cut to (domain/finding-acceptance.md, 3).
+//! it is cut to.
 use super::*;
 use crate::BriefSource;
 use crate::brief_findings::{CLOSE, OPEN, render};

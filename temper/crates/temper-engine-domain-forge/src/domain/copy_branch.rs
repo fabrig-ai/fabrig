@@ -1,4 +1,4 @@
-//! A copy's two refs share a base and an idle bound (temper/docs/design/domain/copies/README.md, 2 and 5).
+//! A copy's two refs share a base and an idle bound.
 use super::{Domain, Env, Key, Limits, Name, Request, Stored, emit, goal_branch};
 use crate::items::{Item, Start, branch_bytes};
 use crate::workspace::CopyCheckout;
@@ -83,7 +83,7 @@ impl Domain {
         self.copies.get(&task)
     }
 
-    /// The chat whose own landing change this is (domain/copies/README.md, 6).
+    /// The chat whose own landing change this is.
     #[must_use]
     pub fn linked_copy(&self, task: u64) -> Option<u64> {
         let holder = super::handed_holder(self, self.change(task)?)?;
@@ -792,7 +792,6 @@ fn save_news(outcome: &CopyLanding) -> Option<Box<[u8]>> {
     })
 }
 
-// temper/docs/design/client/forge/repositories.md, 4.
 const WORKFLOWS_REFUSAL: &[u8] = b"GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permission. Grant it on the App's page on GitHub, or leave the workflow change out.";
 
 pub(super) fn push_words(failure: &CopyPushFailure) -> &[u8] {

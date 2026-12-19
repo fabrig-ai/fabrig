@@ -1,4 +1,4 @@
-//! A landing keeps the run, not its dispatch's room (domain/landing-proof.md, 2.1; domain/landing.md, 15).
+//! A landing keeps the run, not its dispatch's room.
 use super::{
     Domain, LandingEntry, LandingRow, Operation, ReceiptKey, Request, gate_key, input_commit, repository, runs,
 };
@@ -271,7 +271,7 @@ fn rebuild_one(d: &Domain, row: &LandingRow, record: &LandingFollow) -> Option<(
     Some((key, follow))
 }
 
-// Goes once dev.fabrig.ai has run this build (temper/docs/design/draft/archive/store-floor.md):
+// Goes once dev.fabrig.ai has run this build:
 // reconstruct follows once from dispatch/rerun entries retained by the old writer.
 fn legacy(d: &Domain, row: &LandingRow, flights: &mut List<(ReceiptKey, runs::Follow)>) -> Option<LandingRow> {
     let mut moved = List::with_capacity(super::follow_slots(&d.landing.limits).expect("landing follow bound"));

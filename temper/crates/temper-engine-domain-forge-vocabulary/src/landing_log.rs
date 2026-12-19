@@ -1,8 +1,8 @@
-//! Pending landings and retained verdicts (temper/docs/design/domain/after-landing-storage.md, 1).
+//! Pending landings and retained verdicts.
 use crate::{LandingLog, LoggedChange, LoggedLanding, RecentLanding, SignOff};
 use core::mem::size_of;
 
-/// A logged title's UTF-8 byte bound (temper/docs/design/domain/after-landing-storage.md, 1).
+/// A logged title's UTF-8 byte bound.
 pub const LOGGED_TITLE_BYTES: usize = 256;
 /// Retained rows per repository, matching the store's recent list ceiling.
 pub const RECENT_LANDINGS: u32 = 512;

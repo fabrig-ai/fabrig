@@ -1,4 +1,4 @@
-//! The relay's policy alone (temper/docs/design/domain/forge/change/questions.md, 1).
+//! The relay's policy alone.
 use crate::{
     ANSWERS_KEPT, Answered, Asked, Blocked, Open, QUESTION_LINE, QUESTIONS_OPEN, Questions, RelayAct, RelayAnswer,
     RelayHeard, Route, Stands, relay,
@@ -93,7 +93,7 @@ fn ask(reasons: &[u8]) -> RelayAct {
     RelayAct::Ask { asker: ASKER, number: NUMBER, reasons: bytes::copy_of(reasons) }
 }
 
-/// questions.md, 1, Its answers, kept for later work: relayed, held and ended are all taken once.
+/// Answers kept for later work: relayed, held and ended are all taken once.
 #[test]
 fn answers_are_kept_at_the_step_that_takes_them_once() {
     let question = Open {
@@ -572,7 +572,7 @@ fn a_first_line_at_the_byte_bound_is_kept_whole() {
     assert_eq!(result.questions.open[1].line, words);
 }
 
-/// questions.md, 1, Its amendments, kept for later work: bounded reasons survive either route.
+/// Amendments kept for later work: bounded reasons survive either route.
 #[test]
 fn amendments_keep_the_sixteen_newest_reasons_and_the_steps_revision_under_either_route() {
     use crate::{AMENDMENTS_KEPT, Amended};

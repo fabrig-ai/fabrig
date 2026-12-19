@@ -1,4 +1,4 @@
-//! Temper's own branch and pull writes (temper/docs/design/domain/forge/writes.md, sections 1 and 4).
+//! Temper's own branch and pull writes.
 use crate::Name;
 use alloc::boxed::Box;
 use skein_forge::api::Commit;

@@ -1,4 +1,4 @@
-//! The forge's durable judgement of each card (temper/docs/design/domain/copies/following.md, 5).
+//! The forge's durable judgement of each card.
 use crate::{ChatCard, Domain};
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Map};

@@ -1,4 +1,4 @@
-//! The home's rules and landing are taken together (temper/docs/design/domain/landing-settings.md, 1.5).
+//! The home's rules and landing are taken together.
 use super::*;
 use crate::settings::{
     Asked, Flakes, Held, LandingRule, LandingWait, LandingWay, ProjectLanding, RuleGate, stock_project_rule,

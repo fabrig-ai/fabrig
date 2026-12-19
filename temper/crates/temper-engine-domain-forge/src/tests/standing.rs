@@ -1,5 +1,4 @@
-//! Held landing rules (temper/docs/design/protocol/configuration/settings.md, 3;
-//! temper/docs/design/domain/forge/change/gates.md, 2).
+//! Held landing rules.
 use super::*;
 use crate::change_way::WayPathRule;
 use crate::settings::{Asked, Edit, LandingRule, RuleApproval, RuleGate, SizedValue, Value};
@@ -1360,7 +1359,7 @@ fn a_sign_off_reports_readiness_and_stays_out_of_queue() {
     use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound, WaitKind};
     use temper_client_protocol_wire::waits as code;
     const RULE: u32 = 1;
-    const ROLES: [u32; 4] = [1, 2, 3, 4]; // One more than the three roles in the object (forge/waits.md, 4).
+    const ROLES: [u32; 4] = [1, 2, 3, 4]; // One more than the three roles in the object.
     const READY: Wall = Wall::from_nanos(95_000_000_000);
     let (mut d, _) = fixture();
     let mut required = rule();

@@ -1,4 +1,4 @@
-//! A gather short of a fact reads again at the client's pace (temper/docs/design/domain/forge/keeping-up.md, 3).
+//! A gather short of a fact reads again at the client's pace.
 use super::*;
 use fixtures::{GATHER_BACKOFF, assert_gather_wait, gather_clock, wall_after};
 use skein_forge::api::{Answer, Error, Op, Read};

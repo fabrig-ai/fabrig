@@ -1,4 +1,4 @@
-//! An overturn names its project's decision: the numbers are each project's own (domain/forge/attention.md, 5).
+//! An overturn names its project's decision: the numbers are each project's own.
 use super::*;
 use temper_protocol_reaches::{Class, Kind, Reach, Reason};
 

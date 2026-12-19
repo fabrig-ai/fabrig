@@ -1,5 +1,4 @@
-//! Pure row-part encodings, shared by the root and service vocabulary
-//! (temper/docs/design/client/forge/parts.md, 3–4).
+//! Pure row-part encodings, shared by the root and service vocabulary.
 #![expect(clippy::manual_map, reason = "pure encodings spell out optional fields without closures")]
 use crate::{MilestoneTotals, generated::client_wire::milestone_totals_to_record};
 use alloc::boxed::Box;
@@ -126,7 +125,7 @@ pub fn milestone(
     record.encode(&w::CEILINGS).ok()
 }
 
-/// A change row's part (temper/docs/design/client/forge/parts.md, 3).
+/// A change row's part.
 pub fn change(
     attention: Option<w::Attention>,
     landing: Option<crate::GoalBranchLanding>,
@@ -149,17 +148,17 @@ pub fn change(
     w::ChangePart { attention, goal_branch_landing, recipe, step, doing }.encode(&w::CEILINGS).ok()
 }
 
-/// Facts carried by a card's need (temper/docs/design/client/forge/parts.md, 3).
+/// Facts carried by a card's need.
 pub fn need_card(row: &crate::ChatCard) -> w::NeedCard {
     w::NeedCard { asker: row.asker, question: row.question, reach: temper_protocol_reaches::reach_record(&row.reach) }
 }
 
-/// An inbox need row's part (temper/docs/design/client/forge/parts.md, 3).
+/// An inbox need row's part.
 pub fn need(record: &w::NeedPart) -> Option<Box<[u8]>> {
     record.encode(&w::CEILINGS).ok()
 }
 
-/// A live way root's part (temper/docs/design/client/forge/parts.md, 3).
+/// A live way root's part.
 pub fn work(record: &w::WorkPart) -> Option<Box<[u8]>> {
     if record.measure(&w::CEILINGS).ok()? > wire::WORK_PART_BYTES {
         return None;

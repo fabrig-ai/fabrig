@@ -1,5 +1,4 @@
-//! The keep supplies observations; only the write record judges them
-//! (temper/docs/design/domain/forge/writes.md, 4–5).
+//! The keep supplies observations; only the write record judges them.
 use super::{Actor, Domain, Limits, Name, Queue, Request, Seen};
 use skein_forge::api::Commit;
 use skein_forge_client::{Event, Resource};

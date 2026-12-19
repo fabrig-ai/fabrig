@@ -1,4 +1,4 @@
-//! Closer reclamation (temper/docs/design/domain/forge/branches-closer.md, 1).
+//! Closer reclamation.
 use super::*;
 use skein_lib::List;
 use temper_engine_domain_forge_closer::LandingCheck;

@@ -1,4 +1,4 @@
-//! Owner acts retained until the follow's next decision (follows.md, 5).
+//! Owner acts retained until the follow's next decision.
 use super::{FollowRefusal, FollowRow, FollowState};
 use crate::{Domain, Limits, Request};
 use skein_lib::{Duration, Env, Queue, Token};

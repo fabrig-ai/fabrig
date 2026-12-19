@@ -1,4 +1,4 @@
-//! A project's follows, from settings and retained facts (domain/forge/follows.md, 7).
+//! A project's follows, from settings and retained facts.
 use crate::{FollowParity, FollowSkip, FollowState, settings};
 use alloc::boxed::Box;
 use core::mem::size_of_val;
@@ -13,7 +13,7 @@ pub struct FollowsView {
     pub follows: Box<[FollowView]>,
     pub dependencies: Box<[DependencyView]>,
 }
-/// A dependency beside the follows (temper/docs/design/domain/forge/dependencies.md, 2 and 4).
+/// A dependency beside the follows.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DependencyView {
     pub number: u32,

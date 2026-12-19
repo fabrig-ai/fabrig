@@ -1,4 +1,4 @@
-//! Visitor projections from retained forge facts (temper/docs/design/client/forge/README.md, 9).
+//! Visitor projections from retained forge facts.
 pub use temper_engine_domain_forge_vocabulary::public::*;
 mod change;
 mod landing;
@@ -39,7 +39,7 @@ impl Names {
     }
 }
 impl Domain {
-    /// Make only the visitor's record, or the single unknown result (client/forge/README.md, 9.2).
+    /// Make only the visitor's record, or the single unknown result.
     #[must_use]
     pub fn public(&self, ask: &PublicAsk<'_>, limits: &Limits) -> Option<PublicMade> {
         if ask.version != w::PUBLIC_VERSION {
@@ -167,7 +167,7 @@ fn phase(phase: &policy::Phase) -> w::PublicLandingPhase {
     }
 }
 
-/// Select the panels' order over exactly the supplied candidates (domain/forge/queues.md).
+/// Select the panels' order over exactly the supplied candidates.
 pub(crate) fn order_ready(
     mut candidates: List<temper_engine_domain_forge_change::Ready>,
     repair: Option<u64>,

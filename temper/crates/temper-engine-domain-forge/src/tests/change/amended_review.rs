@@ -1,4 +1,4 @@
-//! The report keeps the revision read when asked, not when it ends (gates.md, 1, Valid at a spec revision).
+//! The report keeps the revision read when asked, not when it ends.
 use super::*;
 use skein_forge::api::Answer;
 use temper_engine_domain_forge_change as c;

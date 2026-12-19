@@ -1,4 +1,4 @@
-//! Hearing source landings (temper/docs/design/domain/forge/follows.md, 3, 7 and 9).
+//! Hearing source landings.
 use crate::Limits;
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
@@ -88,7 +88,7 @@ pub struct FollowLag {
 pub fn capacity(l: &Limits) -> Option<u32> {
     l.judge_projects.checked_mul(l.follows)
 }
-/// Refusals of the domain's owner-word entrance (follows.md, 5).
+/// Refusals of the domain's owner-word entrance.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum FollowRefusal {
     UnknownFollow,
@@ -158,7 +158,7 @@ pub(crate) fn row_bytes(row: &FollowRow) -> Option<u64> {
     Some(bytes)
 }
 
-/// A new requester remakes only the prefix before an independently ended entry (follows.md, 4).
+/// A new requester remakes only the prefix before an independently ended entry.
 pub fn remaking(row: &mut FollowRow) {
     row.questions = Box::new([]);
     for entry in &mut row.queue {

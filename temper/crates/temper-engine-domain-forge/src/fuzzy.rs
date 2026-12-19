@@ -1,4 +1,4 @@
-//! Seeded approval selection invariants (temper/docs/design/domain/forge/change/gates.md, 2).
+//! Seeded approval selection invariants.
 use crate::{ChangeEvidence, Criterion, JudgeFreshness as Freshness, Reviewer, SIGN_OFFS, judge, tests};
 use alloc::collections::BTreeSet;
 use skein_forge::api::Verdict;
@@ -336,7 +336,7 @@ fn branch_heads_free_exactly_the_unneeded_subset() {
     }
 }
 
-/// A small independent live-record oracle (domain/forge/reds.md, 8).
+/// A small independent live-record oracle.
 #[test]
 #[expect(clippy::too_many_lines, reason = "one seeded oracle compares writes, ends, releases and every live goal read")]
 fn goal_reds_remain_bounded_unique_ordered_and_live_under_random_writes_and_releases() {

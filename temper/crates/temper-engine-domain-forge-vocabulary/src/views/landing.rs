@@ -1,4 +1,4 @@
-//! Search evidence shown to clients (temper/docs/design/domain/landing-search-by-test.md, 8).
+//! Search evidence shown to clients.
 use alloc::boxed::Box;
 use core::mem::size_of_val;
 use temper_engine_domain_forge_landing::Combine;

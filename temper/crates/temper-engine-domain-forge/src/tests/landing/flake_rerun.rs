@@ -1,4 +1,4 @@
-//! A gate's known-flake rerun (domain/landing-regate.md, 2, 4, 5).
+//! A gate's known-flake rerun.
 use super::*;
 use skein_forge::api::{self, Answer, Op, Read, Write};
 use skein_lib::List;
@@ -287,7 +287,7 @@ fn only_refusals_publish_a_failure_when_no_flake_rerun_applies() {
         }
         let (decision, _) = gather(&mut d, &run, report);
         if matches!(case, 4 | 7) {
-            // A promised report that is unread or empty names no failure (domain/forge/judgement.md, 2).
+            // A promised report that is unread or empty names no failure.
             assert_eq!(decision, policy::Decision::Retry { member: 0, gate: 0, key: key.key, try_: 2 }, "case {case}");
             assert!(d.receipt(&key).is_none(), "case {case}");
             assert!(d.change(fixtures::CHANGE).unwrap().asks.is_empty(), "case {case}");

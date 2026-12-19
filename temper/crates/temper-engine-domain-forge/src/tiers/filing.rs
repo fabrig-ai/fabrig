@@ -1,4 +1,4 @@
-//! A landing verdict files only failures not held by its tier (domain/red-findings.md, 2–5 and 9).
+//! A landing verdict files only failures not held by its tier.
 use super::{Domain, Env, Limits, List, Request, TierRow, p, red};
 use crate::findings::{
     BlameStrength, BlamedLanding, FindingBlame, FindingKind, FindingState, FindingWrite, VerdictFiling,
@@ -79,7 +79,7 @@ pub(super) fn finish(
     row.waiting = waiting.into_boxed();
     true
 }
-/// Preserve each unrepaired red before its verification leaves (domain/red-findings.md, 8).
+/// Preserve each unrepaired red before its verification leaves.
 pub(crate) fn switched(d: &mut Domain, task: u64, verification: &crate::Verification, out: &mut Queue<Request>) {
     let Some(change) = d.change(task) else { return };
     let branch = change.base.clone();

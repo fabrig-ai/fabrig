@@ -1,4 +1,4 @@
-//! Judge a goal's routed findings from kept claims and branch holds (temper/docs/design/domain/finding-acceptance.md, 5).
+//! Judge a goal's routed findings from kept claims and branch holds.
 use super::{Finding, FindingKind, FindingState};
 use crate::{CloserRow, Domain, Request};
 use alloc::boxed::Box;

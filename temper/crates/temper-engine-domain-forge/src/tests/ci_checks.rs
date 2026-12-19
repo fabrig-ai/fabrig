@@ -1,4 +1,4 @@
-//! File-held checks without the settings carrier (temper/docs/design/protocol/ci-file.md, 5).
+//! File-held checks without the settings carrier.
 use super::{LIMITS, REPO};
 use crate::{Follows, GateTries, Limits, RepositoryGates, Tier, Tries, ci_checks};
 use skein_lib::Duration;

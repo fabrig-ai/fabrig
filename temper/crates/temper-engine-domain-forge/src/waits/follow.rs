@@ -1,4 +1,4 @@
-//! The follow's own waits (temper/docs/design/domain/forge/waits.md, 12).
+//! The follow's own waits.
 use crate::domain::outage;
 use crate::follows::{self, ReadWait};
 use crate::{Domain, FollowEntry, FollowRow, FollowState, Limits, Request, settings::FollowOwner};
@@ -64,7 +64,7 @@ impl Progress {
 }
 
 impl Domain {
-    /// Oldest unanswered owner wait, its clock and remaining entries (waits.md, 12).
+    /// Oldest unanswered owner wait, its clock and remaining entries.
     /// The clock is kept even while the follow task is held.
     #[must_use]
     pub fn follow_owner_wait<'a>(&self, row: &'a FollowRow) -> Option<(&'a FollowEntry, Wall, u32)> {

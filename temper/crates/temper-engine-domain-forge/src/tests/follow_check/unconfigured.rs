@@ -1,4 +1,4 @@
-//! Removing, renumbering or editing a live follow check (temper/docs/design/domain/forge/follows.md, 6).
+//! Removing, renumbering or editing a live follow check.
 use super::*;
 use api::{Answer, Error, Op, Read, Write};
 use fixtures::{BASE, CHANGE, HEAD, OPEN};

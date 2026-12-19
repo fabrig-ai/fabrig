@@ -1,7 +1,7 @@
 //! Checkout items (jig's domain/connectors.md, section 10). The connector
 //! selects starts and write destinations from its adopted and procedure facts.
 //! Items are returned whole with their byte size; no copy is retained here.
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! Landing targets use the adoption.
 use crate::{Domain, Role};
 use alloc::boxed::Box;
 use skein_forge::api;
@@ -46,7 +46,7 @@ impl Domain {
         }
     }
 
-    /// Workspace selection waits for the restart's forge facts (domain/forge/catching-up.md, 4).
+    /// Workspace selection waits for the restart's forge facts.
     #[must_use]
     pub fn workspace_reads_waiting(&self) -> bool {
         !crate::domain::fresh_reads_in(self)
@@ -91,7 +91,7 @@ impl Domain {
         })
     }
 
-    /// One landing job's repository and new writable branch (temper/docs/design/domain/worker/jobs.md).
+    /// One landing job's repository and new writable branch.
     #[must_use]
     pub fn prepare_item(
         &self,
@@ -158,15 +158,13 @@ impl Domain {
         }
         Some(selected.into_boxed())
     }
-    /// A modifying goal waits for its held branch's taking and owned head
-    /// (temper/docs/design/domain/forge/branches.md, 3).
+    /// A modifying goal waits for its held branch's taking and owned head.
     #[must_use]
     pub fn design_workspace_waiting(&self, task: u64) -> bool {
         self.goal_workspace_waiting(task, true)
     }
 
-    /// A goal's checkout waits for its making, even when it does not write design
-    /// (temper/docs/design/domain/forge/branches.md, 1).
+    /// A goal's checkout waits for its making, even when it does not write design.
     #[must_use]
     pub fn goal_workspace_waiting(&self, task: u64, modify: bool) -> bool {
         for (name, hold) in &self.holds {
@@ -437,8 +435,7 @@ impl Domain {
     }
 
     /// A modifying goal delivers design straight to its confirmed goal branch;
-    /// other tasks start at the repository's base
-    /// (temper/docs/design/domain/forge/branches.md, 1).
+    /// other tasks start at the repository's base.
     fn task_workspace_item(&self, seed: &Seed, repository: &crate::Repository) -> Option<CheckoutSelection> {
         if seed.modify && repository.role != Role::Context && !self.repository_fresh(seed.repository) {
             return None;
@@ -480,7 +477,7 @@ impl Domain {
         Some((Start::Base(repository.landing.clone()), Some(seed.run_branch.clone()), None, None, false))
     }
 
-    /// Repairs and resolutions write under the branch's hold (temper/docs/design/domain/forge/change/README.md, 1).
+    /// Repairs and resolutions write under the branch's hold.
     fn change_branch_holder(&self, row: &crate::ChangeRow) -> u64 {
         match crate::domain::branch_hold(self, row.repository, row.writing_branch()) {
             Some((holder, _)) => holder,
@@ -572,7 +569,7 @@ pub(crate) fn branch_starts_with(name: &crate::Name, prefix: &[u8]) -> bool {
     rest.is_empty()
 }
 
-/// The goal's own branch (temper/docs/design/domain/forge/branches.md, 1).
+/// The goal's own branch.
 pub(crate) fn goal_branch(name: &crate::Name, prefix: &[u8]) -> Option<(u64, u64)> {
     task_branch(name, prefix, b"g")
 }

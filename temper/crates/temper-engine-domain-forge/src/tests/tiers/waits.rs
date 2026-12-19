@@ -1,4 +1,4 @@
-//! Tier run waits (temper/docs/design/domain/forge/waits.md, 11).
+//! Tier run waits.
 use super::*;
 use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
 use skein_lib::List;

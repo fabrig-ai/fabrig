@@ -1,4 +1,4 @@
-//! Milestones in Home's status words (temper/docs/design/domain/milestones.md, 6, 9).
+//! Milestones in Home's status words.
 use super::{Domain, append};
 use crate::MilestoneOutcome;
 use skein_lib::{Decimal, List, Wall};

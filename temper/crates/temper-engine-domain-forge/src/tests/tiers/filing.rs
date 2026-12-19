@@ -1,4 +1,4 @@
-//! Landed projects file a verdict's unheld failures, not a red per landing (red-findings.md, 2–5).
+//! Landed projects file a verdict's unheld failures, not a red per landing.
 use super::*;
 pub(crate) mod runs;
 use crate::findings::{BlameStrength, FindingBlame, FindingCleared, FindingSignature, VerdictFiling};

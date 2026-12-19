@@ -1,9 +1,9 @@
-//! Forge judgements over a change's own facts (domain/forge/change/gates.md, 2).
+//! Forge judgements over a change's own facts.
 //!
 //! The connector judges the criteria of its held rules. The root supplies verified
 //! project roles for authenticated reviewers; it does not interpret the forge's
 //! CI, containment, gate or review facts. Judgements are for one named head.
-//! Agent verdicts also name the current spec revision (gates.md, 1, Valid at a spec revision).
+//! Agent verdicts also name the current spec revision.
 
 use alloc::boxed::Box;
 use skein_lib::List;

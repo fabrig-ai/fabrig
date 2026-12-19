@@ -1,4 +1,4 @@
-//! Rule approvals at a direct change's own head (temper/docs/design/domain/forge/change/direct.md, 5).
+//! Rule approvals at a direct change's own head.
 use super::{Domain, Env, Limits, Request, change, emit, save_change, save_queue_change, wake_after_turn};
 use crate::{
     ApprovalDecline, ApprovalKey, ChangeRow, DirectApprovals, OwnerAsk, OwnerAskEnd, PanelApproval, RuleApprovalAsk,

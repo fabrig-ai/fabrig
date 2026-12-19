@@ -1,4 +1,4 @@
-//! A bounded comparison of two trees (temper/docs/design/domain/forge/tree-walk.md, 3–4).
+//! A bounded comparison of two trees.
 
 use alloc::boxed::Box;
 use skein_forge::{

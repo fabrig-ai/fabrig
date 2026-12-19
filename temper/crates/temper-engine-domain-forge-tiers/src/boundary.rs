@@ -1,20 +1,20 @@
-//! Top-owned tier records and verdicts (temper/docs/design/domain/after-landing-runs.md, sections 1–3, and temper/docs/design/domain/after-landing.md, section 5).
+//! Top-owned tier records and verdicts.
 use alloc::boxed::Box;
 
 pub type Commit = [u8; 32];
-/// A tier's key at a commit (temper/docs/design/domain/landing-proof.md, 1.1), computed by the top.
+/// A tier's key at a commit, computed by the top.
 pub type Key = [u8; 32];
 /// A test's id, at most `Limits::test_id_bytes` bytes.
 pub type TestId = Box<[u8]>;
 
-/// Bounds on what a run reports (temper/docs/design/domain/after-landing-runs.md, 3).
+/// Bounds on what a run reports.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Limits {
     pub failing_tests: u32,
     pub test_id_bytes: u32,
 }
 
-/// A project's settings the verdict reads (temper/docs/design/domain/after-landing.md, 11).
+/// A project's settings the verdict reads.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Settings {
     pub retries: u32,
@@ -27,7 +27,7 @@ pub enum Suspects {
     TellAll,
 }
 
-/// A tier's report file's format (temper/docs/design/domain/after-landing-runs.md, 1).
+/// A tier's report file's format.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Format {
     Junit,
@@ -44,7 +44,7 @@ pub enum Failures {
     Many,
 }
 
-/// What a report read as many still names (domain/after-landing-runs.md, section 3).
+/// What a report read as many still names.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ManyTests {
     /// Failed ids read whole within `test_id_bytes`: the lowest `failing_tests`, sorted, unique.
@@ -65,12 +65,12 @@ pub enum Outcome {
     Passed,
     /// Failed naming these tests: never `Tests` empty.
     Failed(Failures),
-    /// The runner's fault (temper/docs/design/domain/landing-proof.md, 2.4), or a failed run whose
-    /// report is absent, unreadable or names no test (temper/docs/design/domain/after-landing-runs.md, 3).
+    /// The runner's fault, or a failed run whose
+    /// report is absent, unreadable or names no test.
     Fault,
 }
 
-/// A receipt at the tip's key, as a tier reads it (temper/docs/design/domain/landing-proof.md, 1.2).
+/// A receipt at the tip's key, as a tier reads it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Receipt {
     Passed,
@@ -104,8 +104,7 @@ pub struct Flake {
     pub count: u32,
 }
 
-/// The repository's own revision whose file supplied this start's gates and tiers
-/// (temper/docs/design/domain/landing-settings.md, 1.4).
+/// The repository's own revision whose file supplied this start's gates and tiers.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ChecksRevision {
     pub number: u64,
@@ -128,7 +127,7 @@ pub struct Run {
     pub checks: Option<ChecksRevision>,
 }
 
-/// One landing in a run's range (temper/docs/design/domain/after-landing-runs.md, 2): its commit, the
+/// One landing in a run's range: its commit, the
 /// last of its own range, and the tier's key there (the last landing's
 /// is the tip's).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -142,12 +141,12 @@ pub struct Landing {
 pub enum Part {
     /// The whole tier at the tip.
     Whole,
-    /// The failed tests alone, again at the tip (5.2, 1).
+    /// The failed tests alone, again at the tip.
     Rerun { failed: Box<[TestId]> },
-    /// A probe: `tests` alone at landing `landing`'s commit (5.2, 4).
+    /// A probe: `tests` alone at landing `landing`'s commit.
     Probe { landing: u32, low: u32, high: u32, tests: Selection, waiting: Box<[Group]>, finding: Finding },
 }
-/// Failures whose owner lies between `low` and `high`, inclusive (5.2, 4).
+/// Failures whose owner lies between `low` and `high`, inclusive.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Group {
     pub low: u32,
@@ -173,7 +172,7 @@ pub struct Finding {
     pub blamed: Box<[Blame]>,
 }
 
-/// What a verdict lays on one landing for this tier (5.2, 5.3).
+/// What a verdict lays on one landing for this tier.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Blame {
     /// Nothing: cleared.
@@ -204,7 +203,7 @@ pub enum Next {
     Dispatch(Run),
     /// Judged: the top saves the verdict, then the record `judged` makes.
     Judged(Verdict),
-    /// Past `retries`: held for a person's release (3), its landings
+    /// Past `retries`: held for a person's release, its landings
     /// still verifying. The release dispatches `run` again, faults 0.
     Held(Run),
 }

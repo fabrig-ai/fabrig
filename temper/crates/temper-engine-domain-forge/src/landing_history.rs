@@ -1,4 +1,4 @@
-//! Round transitions, per member (temper/docs/design/domain/landing-history.md, 2.2, 3.2–3.3).
+//! Round transitions, per member.
 use crate::{Domain, LandingRow, Request, history, preparation::Prepared};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};

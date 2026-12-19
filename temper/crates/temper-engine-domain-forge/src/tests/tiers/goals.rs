@@ -1,4 +1,4 @@
-//! Goal branches run independently and tell their own reds (temper/docs/design/domain/after-landing-runs.md, 2, and temper/docs/design/domain/after-landing.md, 7).
+//! Goal branches run independently and tell their own reds.
 use super::*;
 use jig_domain_contract as contract;
 

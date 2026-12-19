@@ -1,4 +1,4 @@
-//! Sources and observations for a fresh read of named tests (temper/docs/design/domain/after-landing.md, 9).
+//! Sources and observations for a fresh read of named tests.
 use crate::{Domain, LoggedVerdict, TierExecution};
 use alloc::boxed::Box;
 use skein_forge::api::{self, Commit, Repository};

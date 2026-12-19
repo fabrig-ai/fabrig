@@ -1,5 +1,4 @@
-//! The landing check at a change's own head (temper/docs/design/domain/forge/temper-dir.md, 4–5,
-//! and temper/docs/design/domain/forge/goal-plan.md, 5).
+//! The landing check at a change's own head.
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, State};
 use skein_lib::{Decimal, Env, List, Overflow, Queue, Token, Wall, Writer};

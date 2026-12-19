@@ -1,4 +1,4 @@
-//! A closing task's cleanup read bound (temper/docs/design/domain/forge/waits.md, 8–10).
+//! A closing task's cleanup read bound.
 use super::{Domain, Env, Limits, List, Name, Queue, Request, goal_branch, outage, release_failure};
 use alloc::boxed::Box;
 use skein_forge::api::Error;

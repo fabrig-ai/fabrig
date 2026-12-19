@@ -1,4 +1,4 @@
-//! Document sections at a branch head (temper/docs/design/protocol/configuration/settings.md, 6).
+//! Document sections at a branch head.
 use super::*;
 use skein_forge::api::{Answer, Error, Read};
 

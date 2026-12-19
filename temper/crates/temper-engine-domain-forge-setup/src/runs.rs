@@ -1,5 +1,4 @@
-//! The setup runs in flight and the rule that admits, holds, queues or refuses a plan
-//! (temper/docs/design/protocol/forge/engine.md, 6).
+//! The setup runs in flight and the rule that admits, holds, queues or refuses a plan.
 //!
 //! A forge has one writing run at a time, beside any number of Reachable reads. The routing keeps what each run
 //! carries beyond that in `extra`, tells `admit` the facts it reads off the engine, and does what it answers.

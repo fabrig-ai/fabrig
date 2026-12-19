@@ -1,4 +1,4 @@
-//! Periodic CI execution readings (temper/docs/design/domain/forge/change/stalls.md, 2.1).
+//! Periodic CI execution readings.
 use alloc::boxed::Box;
 use skein_forge::api;
 use skein_lib::Map;

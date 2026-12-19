@@ -1,4 +1,4 @@
-//! Whole repository retirement and link-preserving pages (domain/forge/adoption-connection.md, 1).
+//! Whole repository retirement and link-preserving pages.
 use super::{Domain, Env, Key, Limits, List, Map, Queue, Request, Stored, Topic, child, emit, take_entry};
 use alloc::boxed::Box;
 use skein_forge::api::Repository;

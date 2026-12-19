@@ -1,14 +1,14 @@
-//! The connector's whole change document (domain/forge/change/panel.md, 1; client/forge/README.md, 2.1).
+//! The connector's whole change document.
 use alloc::boxed::Box;
 use temper_engine_domain_forge_change as change;
 
-/// Tasks ahead of a queued change (client/forge/records.md).
+/// Tasks ahead of a queued change.
 pub const PANEL_AHEAD: u32 = 64;
-/// Gates in a change document (client/forge/records.md).
+/// Gates in a change document.
 pub const PANEL_GATES: u32 = 64;
-/// Bytes in each repository or branch name (client/forge/records.md).
+/// Bytes in each repository or branch name.
 pub const PANEL_NAME_BYTES: u32 = 1024;
-/// Subjects marked together (domain/root.md, section 9).
+/// Subjects marked together.
 pub const MARKED: u32 = 32;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -73,7 +73,7 @@ pub struct PanelUsed {
     pub used: u32,
     pub limit: u32,
 }
-/// A change's questions (domain/forge/change/questions.md, 1; client/forge/records.md).
+/// A change's questions.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PanelQuestions {
     pub route: change::Route,
@@ -93,7 +93,7 @@ pub enum PanelStands {
     Asked,
     Held { blocked: Option<change::Blocked> },
 }
-/// Last judged reviews, unsaved and bound to the merge head (domain/forge/change/gates.md, 2).
+/// Last judged reviews, unsaved and bound to the merge head.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ReviewFacts {
     pub size: Option<skein_forge::api::Size>,
@@ -132,20 +132,20 @@ pub struct PanelApproval {
     pub remaining: Option<u32>,
     pub refused: bool,
 }
-/// Why a change waits (domain/forge/room.md, 7).
+/// Why a change waits.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PanelWait {
     OutboxRoom,
 }
 
-/// The pushed source and selected head (domain/forge/change/opened.md, 6).
+/// The pushed source and selected head.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PanelSource {
     pub branch: Box<[u8]>,
     pub at: Option<[u8; 32]>,
     pub kept: Option<[u8; 32]>,
 }
-/// A direct change's comparison at the displayed head (domain/forge/change/direct.md, 7).
+/// A direct change's comparison at the displayed head.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PanelCompare {
     pub base: [u8; 32],
@@ -187,7 +187,7 @@ pub struct Panel {
     pub questions: PanelQuestions,
 }
 impl Panel {
-    /// The operator's run-wide waiting reason (domain/landing-settings.md, 1.3).
+    /// The operator's run-wide waiting reason.
     #[must_use]
     pub fn landing_hold(&self) -> Option<&'static [u8]> {
         if self.landing_held { Some(b"landing held until the engine starts without landing-held") } else { None }

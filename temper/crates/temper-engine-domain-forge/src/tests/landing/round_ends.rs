@@ -1,4 +1,4 @@
-//! Round cleanup leaves the next prepare or turn due (domain/landing-waits.md, 3).
+//! Round cleanup leaves the next prepare or turn due.
 use super::*;
 use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
 use skein_forge::api::{self, Answer, Error, Op, Read, Write};

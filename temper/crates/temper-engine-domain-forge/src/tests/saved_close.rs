@@ -1,4 +1,4 @@
-//! Saved branches join the stored release path (temper/docs/design/domain/forge/branches.md).
+//! Saved branches join the stored release path.
 use super::*;
 use jig_domain_contract as contract;
 use skein_forge::api::{Answer, Error, Op, Write};

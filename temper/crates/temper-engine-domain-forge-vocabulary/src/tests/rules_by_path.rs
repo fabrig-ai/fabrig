@@ -1,4 +1,4 @@
-//! Rules cover paths at their judged head (domain/forge/change/gates.md, 2).
+//! Rules cover paths at their judged head.
 use super::*;
 #[test]
 fn setting_rules_count_every_number_as_touched() {

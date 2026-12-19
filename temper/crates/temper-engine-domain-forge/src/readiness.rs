@@ -1,4 +1,4 @@
-//! Change intervals, decided with their policy step (domain/landing-history.md, 2.4 and 3.2).
+//! Change intervals, decided with their policy step.
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue};
 use temper_engine_domain_forge_change as c;

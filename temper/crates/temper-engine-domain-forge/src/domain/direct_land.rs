@@ -1,4 +1,4 @@
-//! Queue land jobs and their write readback (temper/docs/design/domain/forge/change/direct.md, 3).
+//! Queue land jobs and their write readback.
 use super::{Domain, PendingStep, change, writes};
 use crate::{ChangeRow, Limits, Name};
 use alloc::boxed::Box;

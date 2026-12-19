@@ -1,4 +1,4 @@
-//! The landing check at a goal's own or prepared head (goal-plan.md, 5).
+//! The landing check at a goal's own or prepared head.
 use super::*;
 
 const GOAL: u64 = 7;

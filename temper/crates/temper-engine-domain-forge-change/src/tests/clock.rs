@@ -1,4 +1,4 @@
-//! The shared execution clock (domain/forge/change/stalls.md, 2.2, 2.5).
+//! The shared execution clock.
 use super::{Clock, Execution, HEAD, NEW, Reading, at, reading};
 use skein_lib::{Duration, Wall};
 

@@ -1,5 +1,4 @@
-//! Sealed, indivisible units selected in queue order (temper/docs/design/domain/landing.md, 4.1;
-//! temper/docs/design/domain/landing-share.md, 3).
+//! Sealed, indivisible units selected in queue order.
 use crate::{ChangeDependencies, Domain, change_way::ChangeWay};
 use alloc::boxed::Box;
 use skein_lib::{List, Wall};
@@ -178,7 +177,7 @@ impl Domain {
         selection
     }
 
-    /// Task dependencies used to seal a train's units (domain/landing.md, 4.1).
+    /// Task dependencies used to seal a train's units.
     #[must_use]
     pub fn forming_dependencies(&self, project: u32, limit: u32) -> Box<[ChangeDependencies]> {
         let mut graph = List::with_capacity(limit);
@@ -204,7 +203,7 @@ impl Domain {
         false
     }
 
-    /// Form a member from the connector's adoption and gate facts (domain/landing.md, 4.2).
+    /// Form a member from the connector's adoption and gate facts.
     #[must_use]
     pub fn forming_member(&self, task: u64, gate_limit: u32) -> Option<temper_engine_domain_forge_landing::Member> {
         use temper_engine_domain_forge_landing as landing;
@@ -269,7 +268,7 @@ impl Domain {
         true
     }
 
-    /// A landing ends for its train alone (domain/landing.md, 4.2, and domain/landing-turn.md, 2).
+    /// A landing ends for its train alone.
     #[must_use]
     pub fn waiting_after_landing(&self, task: u64, limit: u32) -> Box<[u64]> {
         let mut waiting = List::with_capacity(limit);

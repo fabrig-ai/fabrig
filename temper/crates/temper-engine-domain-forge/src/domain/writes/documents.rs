@@ -1,5 +1,4 @@
-//! Admission and settlement of a work's full documents ref
-//! (temper/docs/design/domain/documents/README.md, 4).
+//! Admission and settlement of a work's full documents ref.
 use super::super::copy_holdings;
 use super::{Domain, Limits, Name, Operation, Request, Sender, Stored, What, WriteState, Written, save};
 use crate::{

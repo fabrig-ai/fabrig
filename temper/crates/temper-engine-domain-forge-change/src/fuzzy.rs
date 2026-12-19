@@ -1,4 +1,4 @@
-//! The release property (temper/docs/design/domain/forge/change/repairs-releases.md, 6).
+//! The release property.
 use crate::boundary::Commit;
 use crate::tests::{BASE, LIMITS, at, change, facts, heard};
 use crate::{

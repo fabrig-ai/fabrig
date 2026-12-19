@@ -1,4 +1,4 @@
-//! Start’s taskless landings and holds (temper/docs/design/domain/landing-liveness.md, 6.2 and landing-forming.md, 4).
+//! Start’s taskless landings and holds.
 use crate::{Domain, Key, LandingRow, Limits, Request, Stored, Writer, landing};
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};

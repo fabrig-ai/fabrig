@@ -1,4 +1,4 @@
-//! Fresh, pinned reads for write intents and completed attempts (writes.md, sections 3–4 and 7).
+//! Fresh, pinned reads for write intents and completed attempts.
 use super::{
     Domain, Name, Operation, Queue, Request, Sender, Tip, WriteState, advance, after, before, prune_refused,
     save_changed,

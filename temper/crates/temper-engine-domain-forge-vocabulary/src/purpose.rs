@@ -1,4 +1,4 @@
-//! Stable forge effect identities (domain/forge/effects.md, section 1).
+//! Stable forge effect identities.
 use alloc::boxed::Box;
 use skein_lib::List;
 
@@ -6,7 +6,7 @@ use skein_lib::List;
 /// (jig's domain/connectors-effects.md, section 1.4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum EffectPurpose {
-    /// A tier run operation (temper/docs/design/domain/after-landing-storage.md, 1).
+    /// A tier run operation.
     Tier {
         repository: skein_forge::api::Repository,
         tier: u16,

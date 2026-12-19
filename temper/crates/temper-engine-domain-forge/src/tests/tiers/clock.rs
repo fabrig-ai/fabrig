@@ -1,4 +1,4 @@
-//! The runner wait across an outage (temper/docs/design/domain/after-landing-runs.md, 2).
+//! The runner wait across an outage.
 use super::*;
 
 // Both stories spend one answered minute of the fixture's four-minute runner wait.

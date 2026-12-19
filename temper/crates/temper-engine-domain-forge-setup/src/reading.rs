@@ -1,4 +1,4 @@
-//! How a repository picker's read ends (temper/docs/design/protocol/forge/engine.md, 6): a `Reachable` page or a
+//! How a repository picker's read ends: a `Reachable` page or a
 //! Welcome discovery's run becomes the root's `ReachableAnswer`. These reads run on every kind of forge.
 use skein_forge_setup::reachable::Reached as Row;
 use skein_forge_setup::reconcile::{Outcome, Why};

@@ -1,4 +1,4 @@
-//! Stored forming refusals (temper/docs/design/domain/landing-forming.md, 3).
+//! Stored forming refusals.
 use crate::{Domain, FormingRefusal, LandingTrain, RefusedTrain, RefusedTrainCause, Request, Stored, TrainRefusal};
 use alloc::boxed::Box;
 use skein_forge::api::Repository;

@@ -1,4 +1,4 @@
-//! Verdict writes belong to the judged task, and refusal never holds it (after-landing.md, 9).
+//! Verdict writes belong to the judged task, and refusal never holds it.
 use super::*;
 
 const STATUS: u64 = 301;

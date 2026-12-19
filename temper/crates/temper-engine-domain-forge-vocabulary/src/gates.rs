@@ -1,4 +1,4 @@
-//! Forge landing patterns and gate selection (temper/docs/design/domain/forge/change/gates.md, 2).
+//! Forge landing patterns and gate selection.
 use crate::{Limits, Repository};
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -22,7 +22,7 @@ pub struct GateCandidate {
     pub project_scope: bool,
     pub freshness: change::Freshness,
 }
-/// The procedure's waits from landing rules (temper/docs/design/domain/forge/change/gates.md, 2).
+/// The procedure's waits from landing rules.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Requires {
     pub ci: bool,
@@ -52,7 +52,7 @@ pub(crate) fn covers_name(pattern: &GatePattern, name: &[Box<[u8]>]) -> bool {
 }
 /// Whether `pattern` covers `branch` of `repository`: a pattern beginning at
 /// `branch` is judged against the branch's resource path past its
-/// repository's four segments (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+/// repository's four segments.
 #[must_use]
 pub fn covers_branch(pattern: &GatePattern, repository: &Repository, branch: &[u8]) -> bool {
     match crate::domain::branch_resource_name(repository, branch) {
@@ -61,7 +61,7 @@ pub fn covers_branch(pattern: &GatePattern, repository: &Repository, branch: &[u
     }
 }
 
-/// Paths touched at one judged head (temper/docs/design/domain/forge/change/gates.md, 2).
+/// Paths touched at one judged head.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Touched {
     pub sets: u8,

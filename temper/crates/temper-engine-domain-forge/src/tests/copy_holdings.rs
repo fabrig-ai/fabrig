@@ -1,4 +1,4 @@
-//! Repair settlements after the waiting state ends (temper/docs/design/domain/copies/holdings.md, 4).
+//! Repair settlements after the waiting state ends.
 use super::*;
 use crate::tests::{adopted, domain, env, fixtures, outputs};
 use crate::{CopyChange, CopyHolding, CopyRecord, CopyUpdate, FindingHolding, HoldingState};

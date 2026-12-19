@@ -1,4 +1,4 @@
-//! Restart waiters judge only their repositories (domain/forge/catching-up.md, 2 and 4).
+//! Restart waiters judge only their repositories.
 use super::{
     Domain, Env, Limits, List, Name, Queue, Request, claim, continue_release_once, emit, finish_release_outcome,
     fresh_reads_in, repository_fresh, take_entry, wake_once,

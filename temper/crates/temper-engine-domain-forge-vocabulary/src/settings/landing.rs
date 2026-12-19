@@ -1,4 +1,4 @@
-//! The configuration of `.temper/landing.toml` and `.temper/ci.toml` (temper/docs/design/protocol/landing-file.md, 6; temper/docs/design/protocol/ci-file.md, 5).
+//! The configuration of `.temper/landing.toml` and `.temper/ci.toml`.
 use super::Refusal;
 use crate::{Follows, Tier};
 use alloc::boxed::Box;
@@ -14,7 +14,7 @@ pub use temper_engine_domain_forge_change::{Wait as LandingWait, Way as LandingW
 
 pub const CARRIER: u32 = jig_client_protocol_wire::CEILINGS.application_value_bytes;
 
-/// Whether a project's checks can flake (temper/docs/design/domain/forge/judgement.md, 4).
+/// Whether a project's checks can flake.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Flakes {
     /// `"none"`.
@@ -102,7 +102,7 @@ pub fn judge_gate_timeout(ms: u64) -> Result<(), Refusal> {
 }
 
 /// Kind 5's bounds on the gates and tiers of one repository, without the
-/// settings carrier's bounds (temper/docs/design/protocol/ci-file.md, 5).
+/// settings carrier's bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct RepositoryGateBounds {
     pub gates: u32,

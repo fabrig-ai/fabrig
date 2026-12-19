@@ -1,4 +1,4 @@
-//! Goal-owned records and their release (domain/forge/reds.md, 8).
+//! Goal-owned records and their release.
 use super::*;
 use skein_lib::List;
 

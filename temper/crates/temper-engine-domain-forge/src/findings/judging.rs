@@ -1,5 +1,4 @@
-//! Routed findings at their goal's end (temper/docs/design/domain/finding-acceptance.md, 7;
-//! temper/docs/design/domain/red-repairs.md, 4.3, 5–6).
+//! Routed findings at their goal's end.
 use super::{Finding, FindingCleared, FindingKind, FindingRepair, FindingState, FindingWrite, RepairJudging};
 use crate::{Domain, Follows, Limits, LoggedVerdict, ReleaseEnding, Request, TierRow};
 use alloc::boxed::Box;

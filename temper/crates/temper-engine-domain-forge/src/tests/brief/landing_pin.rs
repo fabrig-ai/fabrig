@@ -1,4 +1,4 @@
-//! A landing repair keeps its round's comparison base (forge/change/repairs.md).
+//! A landing repair keeps its round's comparison base.
 use super::*;
 use skein_forge::api;
 

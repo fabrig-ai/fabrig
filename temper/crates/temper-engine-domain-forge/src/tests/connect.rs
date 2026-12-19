@@ -1407,7 +1407,7 @@ const LINK_FORGE: u16 = 1;
 const LINK_REQUEST: Token = Token::new(61);
 const LINK_PERSON: u64 = 43;
 const LINK_CLIENT: &[u8] = b"forgejo-client";
-// .goal/contracts.md, 1: a client ID has at most 255 bytes.
+// A client ID has at most 255 bytes.
 const CLIENT_AT_BOUND: [u8; 255] = [b'~'; 255];
 const CLIENT_OVER_BOUND: [u8; 256] = [b'~'; 256];
 

@@ -1,4 +1,4 @@
-//! Repair limits resolved at engine start (temper/docs/design/domain/red-repairs.md, 7–8).
+//! Repair limits resolved at engine start.
 use core::ops::RangeInclusive;
 
 pub const REPAIR_GOALS: RangeInclusive<u8> = 1..=16;

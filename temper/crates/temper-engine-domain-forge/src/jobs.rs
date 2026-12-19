@@ -1,5 +1,4 @@
-//! Merge and close job specs name the hook the worker finds by the job's kind
-//! (temper/docs/design/protocol/hooks.md, 4.2; temper/docs/design/protocol/wires.md, 8).
+//! Merge and close job specs name the hook the worker finds by the job's kind.
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::{List, bytes};
@@ -52,7 +51,7 @@ pub fn close(repository: &[u8], request: &[u8], bound: u32) -> Option<Box<[u8]>>
     encode(&hook_spec(repository, CLOSE_HOOK, bytes::copy_of(request), true), bound)
 }
 
-/// The commandless head job (temper/docs/design/domain/worker/jobs.md, 2).
+/// The commandless head job.
 #[must_use]
 pub fn head(goal: u64, source: &Commit, base: &Commit, bound: u32) -> Option<Box<[u8]>> {
     let request = bytes::concat(&[
@@ -111,8 +110,7 @@ fn commandless(request: Box<[u8]>) -> v1::JobSpec {
     v1::JobSpec { command: Box::new([]), request, refusal: false, result: DEFAULT_JOB_RESULT_BYTES, outdated: false }
 }
 
-/// Space for a request inside the write job's commandless envelope
-/// (temper/docs/design/domain/worker/jobs.md, 2).
+/// Space for a request inside the write job's commandless envelope.
 #[must_use]
 pub fn write_request_room() -> u32 {
     let empty = commandless(Box::new([]));
@@ -127,7 +125,7 @@ fn encode(spec: &v1::JobSpec, bound: u32) -> Option<Box<[u8]>> {
     spec.encode(&v1::CEILINGS).ok()
 }
 
-/// Check the offered commit without a push (temper/docs/design/domain/copies/offers.md, 4).
+/// Check the offered commit without a push.
 #[must_use]
 pub fn finish(bound: u32, result: u32, hook: bool, push: bool) -> Option<Box<[u8]>> {
     let request = v1::FinishRequest { hook, push }.encode(&v1::CEILINGS).ok()?;
@@ -177,7 +175,7 @@ pub(crate) fn finished(bytes: &[u8]) -> Finish {
 // Land job records carry their request unchanged inside the JobSpec envelope.
 pub use v1::{Land, LandCombine, LandMember, LandRequest};
 
-/// The commandless direct landing job (temper/docs/design/domain/worker/jobs.md, kind 10).
+/// The commandless direct landing job.
 #[must_use]
 pub fn land(bound: u32, request: &LandRequest) -> Option<Box<[u8]>> {
     let request = request.encode(&v1::CEILINGS).ok()?;

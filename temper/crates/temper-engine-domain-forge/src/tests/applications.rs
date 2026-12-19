@@ -1,4 +1,4 @@
-//! Places bound storage, not the request rate (domain/forge/adoption.md, 13).
+//! Places bound storage, not the request rate.
 use super::*;
 use jig_domain_people as people;
 

@@ -1,4 +1,4 @@
-//! The bounds common to an escalation's entrances (domain/escalations.md, 2 and 6).
+//! The bounds common to an escalation's entrances.
 use super::{EscalateAct, Escalation, body_fits};
 use crate::settings::words_fit;
 

@@ -1,4 +1,4 @@
-//! Cleanup shares the outbox line, without keeping an uncommitted number (forge/room.md, 3–4).
+//! Cleanup shares the outbox line, without keeping an uncommitted number.
 use super::*;
 use jig_domain_contract as contract;
 use skein_forge::api::{Answer, Write};

@@ -6,9 +6,9 @@ use crate::Repository;
 use alloc::boxed::Box;
 use skein_lib::List;
 
-/// The title for an empty explicit pull title (domain/forge/change/README.md, 1).
+/// The title for an empty explicit pull title.
 pub const DEFAULT_CHANGE_TITLE: &[u8] = b"Update repository";
-/// Pack a repository's complete forge identity (domain/forge/adoption.md).
+/// Pack a repository's complete forge identity.
 #[must_use]
 pub const fn tag(forge: u16, repository: u32) -> u64 {
     let [forge_high, forge_low] = forge.to_be_bytes();

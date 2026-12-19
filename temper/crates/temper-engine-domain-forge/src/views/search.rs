@@ -1,4 +1,4 @@
-//! Bounded search summaries (temper/docs/design/domain/landing-search-by-test.md, 8).
+//! Bounded search summaries.
 use super::{Domain, LandingSearch, LandingSearchTests, SearchPass, SearchSelection, policy};
 use skein_lib::List;
 

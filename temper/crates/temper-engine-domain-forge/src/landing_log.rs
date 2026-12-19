@@ -1,4 +1,4 @@
-//! Pending landings and retained verdicts (temper/docs/design/domain/after-landing-storage.md, 1).
+//! Pending landings and retained verdicts.
 use crate::{
     ChecksRevision, Domain, Follows, Key, LandingLog, LoggedChange, LoggedLanding, LoggedTier, LoggedVerdict,
     RecentLanding, RecentMain, Request, Stored, TierAttempt, TierExecution,
@@ -305,7 +305,7 @@ fn keep_recent(kept: &mut Queue<RecentLanding>, change: RecentLanding) {
     kept.push(change);
 }
 
-// A goal counts once across a project's landing branches (temper/docs/design/domain/forge/attention.md, 2).
+// A goal counts once across a project's landing branches.
 fn goal_landed_on_main(d: &Domain, project: u32, goal: u64, repository: Repository, commit: Commit) -> bool {
     for (logged_repository, log) in &d.landing_logs {
         let Some(adopted) = d.repositories.get(logged_repository) else { continue };

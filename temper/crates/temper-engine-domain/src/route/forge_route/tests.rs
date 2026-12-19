@@ -5591,7 +5591,7 @@ fn a_unit_holds_its_first_dependency_and_a_release_refuses_it_again() {
     assert_eq!(*why, tasks::Hold::Procedure);
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("hold account") };
     assert!(words.starts_with(b"unit of 2 changes: C8, C7: a unit across repositories"));
-    assert!(skein_lib::bytes::find(words, b"merge-queue.md, 13)").is_some());
+    assert!(skein_lib::bytes::find(words, b"lands with the merge queue's later batches").is_some());
     let revision = test_access::core(&domain.engine).tasks.task(8).unwrap().revisions.hold;
     crate::tests::queue_task(
         &mut domain,

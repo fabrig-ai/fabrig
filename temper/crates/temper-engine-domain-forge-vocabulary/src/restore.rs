@@ -1,4 +1,4 @@
-//! Configured restoration fit before linking (temper/docs/design/domain/forge/effects.md, 2).
+//! Configured restoration fit before linking.
 use crate::RecordKind;
 
 /// A connector-owned retained or reconstructed set.

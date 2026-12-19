@@ -1,4 +1,4 @@
-//! Workflow failures and runner faults (domain/landing-proof.md, 2.3–2.4).
+//! Workflow failures and runner faults.
 use crate::Commit;
 use alloc::boxed::Box;
 
@@ -46,13 +46,12 @@ pub enum Fault {
     OtherCommit,
     Lost,
     /// A tier dispatch refused because its workflow is absent at the run's commit.
-    /// See temper/docs/design/domain/after-landing-runs.md, 2.
     MissingWorkflow,
     /// A missing report retained in older tier records.
     Unreported,
 }
 
-/// What a check showed of its verdict (temper/docs/design/domain/forge/judgement.md, 1).
+/// What a check showed of its verdict.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Shown {
     /// A passed verdict: a passed run, a settled close.
@@ -63,7 +62,7 @@ pub enum Shown {
     Nothing,
 }
 
-/// A check's class (temper/docs/design/domain/forge/judgement.md, 2).
+/// A check's class.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Judgement {
     Passed,

@@ -1,4 +1,4 @@
-//! Demand-loaded pages, never restored events (landing-history.md, 4.4 and 5.1).
+//! Demand-loaded pages, never restored events.
 use super::{Cursor, Event, HOUR_NS, HistoryRange, Of, Query, Reply};
 use crate::{Domain, Key, Request, Stored};
 use alloc::boxed::Box;

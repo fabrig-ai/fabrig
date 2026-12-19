@@ -1,5 +1,4 @@
-//! CI on a commit, folded over the adoption's contexts (domain/forge/keeping-up.md, 3;
-//! temper/docs/design/domain/after-landing.md, 9, Not CI).
+//! CI on a commit, folded over the adoption's contexts.
 use alloc::boxed::Box;
 use skein_forge::api::{Check, Ci, Status};
 

@@ -1,6 +1,5 @@
 //! Forge-owned brief sections, gathered from current provider facts
-//! (jig's domain/connectors.md, section 9). Pull sections stop at their cutoff
-//! (temper/docs/design/domain/forge/change/repairs.md, A resolution).
+//! (jig's domain/connectors.md, section 9). Pull sections stop at their cutoff.
 use crate::{BriefRead, brief_words::bounds};
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -10,7 +9,7 @@ use skein_lib::List;
 /// `PANEL_NAME_BYTES` (1,024 bytes for each owner and repository name).
 pub const HOME_SECTION_BYTES: u32 = 209 + 6 * crate::PANEL_NAME_BYTES;
 
-/// The adoption hold's words (domain/forge/branches.md), bounded by the
+/// The adoption hold's words, bounded by the
 /// caller's read allotment and the longest admitted names. Omitted bytes follow
 /// the other forge sections' cuts.
 #[must_use]

@@ -1,4 +1,4 @@
-//! After-landing transitions (temper/docs/design/domain/after-landing.md, 6).
+//! After-landing transitions.
 use super::*;
 use crate::{Hold, Verification, Wait};
 

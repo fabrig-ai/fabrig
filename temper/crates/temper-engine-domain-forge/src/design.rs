@@ -1,4 +1,4 @@
-//! A goal's design writers live beside its slot (domain/forge/branches.md, 3).
+//! A goal's design writers live beside its slot.
 use super::{Domain, Env, Limits, List, Name, Queue, Request, emit, goal_branch, save_hold};
 
 pub(super) fn design_claim_permitted(
@@ -88,7 +88,7 @@ pub(super) fn goal_run(d: &Domain, name: &Name) -> bool {
     false
 }
 
-/// An unpublished c or r holding releases without a forge write (domain/forge/branches.md, 1).
+/// An unpublished c or r holding releases without a forge write.
 pub(super) fn unpublished_branch(d: &Domain, name: &Name) -> bool {
     if d.branch_head(name).is_some() {
         return false;

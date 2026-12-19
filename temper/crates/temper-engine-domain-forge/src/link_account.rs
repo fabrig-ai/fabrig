@@ -1,4 +1,4 @@
-//! The applications that configure and claim a person's Forgejo link (temper/docs/design/domain/forge/adoption-person.md, 4).
+//! The applications that configure and claim a person's Forgejo link.
 use crate::{
     Answered, Domain, ForgeRecord, ForgeRefusal, ForgeState, Kind, LinkAccount, LinkAccountAnswer, LinkEvidence,
     LinkNote, LinkRefusal, LinkStart, LinkStartAddress, Linking, Mode, Request,

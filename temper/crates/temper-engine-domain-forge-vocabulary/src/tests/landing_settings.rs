@@ -1,4 +1,4 @@
-//! The landing file's check of its requested reruns (temper/docs/design/protocol/landing-file.md, 4).
+//! The landing file's check of its requested reruns.
 use crate::settings::judge_reruns;
 
 const RERUN_PROCESSES: u32 = 3;

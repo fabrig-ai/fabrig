@@ -1,4 +1,4 @@
-//! Demand loads and read pages (temper/docs/design/domain/landing-history.md, 4.3 and 5.1).
+//! Demand loads and read pages.
 use super::Event;
 use crate::Key;
 use alloc::boxed::Box;

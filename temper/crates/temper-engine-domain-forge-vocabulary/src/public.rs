@@ -1,14 +1,14 @@
-//! Visitor projections from retained forge facts (temper/docs/design/client/forge/README.md, 9).
+//! Visitor projections from retained forge facts.
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
-/// A task handed by jig, with the public goal of its tree (client/forge/README.md, 9.2).
+/// A task handed by jig, with the public goal of its tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PublicTask {
     pub task: u64,
     pub goal: Option<u64>,
 }
-/// The core's public ask, with tasks ascending (client/forge/README.md, 9.1).
+/// The core's public ask, with tasks ascending.
 #[derive(Debug)]
 pub struct PublicAsk<'a> {
     pub kind: u16,

@@ -1,4 +1,4 @@
-//! The owner's acts on a follow's queue and their refusals (domain/forge/follows.md, 5).
+//! The owner's acts on a follow's queue and their refusals.
 use super::*;
 use crate::follows::{FollowAct, FollowEntry, FollowRefusal, FollowRow, FollowSkip, FollowState};
 use skein_forge::api::Commit;

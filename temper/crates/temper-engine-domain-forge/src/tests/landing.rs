@@ -438,7 +438,7 @@ fn landing_shared_gather_row((same, other_repository): (bool, bool)) {
     }
     let repo = change.repository;
     d.changes.insert(52, change).expect("second member");
-    // A stack's gather can name one repository more than once (domain/landing-prepare.md, 1.3).
+    // A stack's gather can name one repository more than once.
     let mut row = d.landing(61).expect("landing").clone();
     let first = row.landing.members.first().expect("first member").clone();
     let mut second = first.clone();
@@ -1123,7 +1123,7 @@ fn a_record_waiting_on_authority_is_unknown_not_failed() {
     assert_eq!(d.landing.results.get(&(61, 0, 0, 9)), Some(&(policy::Status::Unknown, false)));
 }
 
-/// A restored merge is recovered by its outbox entry, not proposed again (domain/landing.md, 12).
+/// A restored merge is recovered by its outbox entry, not proposed again.
 #[test]
 fn a_restored_turn_waits_for_its_existing_merge_entry() {
     let mut d = turn_fixture();
@@ -1176,7 +1176,7 @@ fn a_restored_turn_waits_for_its_existing_merge_entry() {
     assert!(d.entries.get(&91).is_none(), "no second merge is proposed");
 }
 
-/// Startup's coherent read does not replace the idle procedure's lost poll (domain/landing.md, 12).
+/// Startup's coherent read does not replace the idle procedure's lost poll.
 #[test]
 fn a_restored_turn_keeps_a_poll_after_its_startup_read() {
     use skein_forge::api::Answer;
@@ -1517,7 +1517,7 @@ fn landing_hearing_row((hint, fallback, elapsed, other, delay): (bool, u64, u64,
             until = found;
         }
     }
-    // A read wait may wake before the hearing deadline at the stall (landing-waits.md, 3).
+    // A read wait may wake before the hearing deadline at the stall.
     let stall = fixtures::wall_after(&clock, clock.limits.change_policy.stall);
     assert_eq!(until, Some(expected.min(stall)), "missing fact wait");
 }
@@ -1859,7 +1859,7 @@ fn a_projects_landings_list_shows_both_causes_and_clears_them() {
 
 #[test]
 fn the_landings_list_keeps_only_the_oldest_refusals() {
-    const ROWS: u8 = 18; // Two more than landing-forming.md, 3's panel.
+    const ROWS: u8 = 18; // Two more than the panel shows.
     const SHOWN: usize = 16;
     const FIRST: u64 = TRAIN_WAITER;
     const SHOWN_CHANGES: u64 = 8;
@@ -3563,7 +3563,7 @@ fn a_busy_landing_read_retries_before_the_hearing_fallback() {
     assert!(d.is_ready(), "the retained read is immediately runnable after reclamation");
 }
 
-/// A successor reads the key's run even after its dispatcher ends (domain/landing-proof.md, 1 and 2).
+/// A successor reads the key's run even after its dispatcher ends.
 #[test]
 fn a_waiting_landing_reads_and_takes_a_departed_landings_run() {
     use skein_forge::api::{Answer, Op, Read};

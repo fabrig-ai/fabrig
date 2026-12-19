@@ -249,7 +249,7 @@ fn only_the_home_repositorys_landing_queue_is_home() {
 
 #[test]
 fn the_queue_cut_keeps_home_when_it_sorts_last() {
-    const QUEUE_LIMIT: u32 = 32; // records.md, 9.
+    const QUEUE_LIMIT: u32 = 32;
     const QUEUE_COUNT: u32 = QUEUE_LIMIT + 1;
     const MORE: u32 = QUEUE_COUNT - QUEUE_LIMIT; // One change per branch.
     let limits = Limits { changes: QUEUE_COUNT, changes_rows: QUEUE_LIMIT, ..LIMITS };

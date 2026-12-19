@@ -1,4 +1,4 @@
-//! One level-triggered decision (domain/landing.md, 3–4, and domain/landing-prepare.md, 1, and domain/landing-proof.md, 1–2, and domain/landing-turn.md, 1–2, and domain/landing.md, 10).
+//! One level-triggered decision.
 use crate::{
     Awaited, Decision, Facts, Flight, GateFacts, GateProof, Hold, Landing, Limits, Member, Phase, Posted, Posting,
     Project, Proof, Status, Stepped, Verdict,
@@ -7,7 +7,7 @@ use alloc::boxed::Box;
 use skein_lib::{List, Wall};
 
 /// Cancel a change still held by this landing. In a train, retain its identity
-/// and leave with its whole unit (temper/docs/design/domain/landing.md, 4.3).
+/// and leave with its whole unit.
 #[must_use]
 pub fn leave(mut landing: Landing, change: u64) -> Landing {
     match landing.phase {
@@ -117,7 +117,7 @@ fn notify_leave(landing: &mut Landing) -> Option<Decision> {
 }
 
 /// Leave the members marked by the turn's candidate check, before any merge
-/// of that candidate is committed (domain/forge/temper-dir.md, 4).
+/// of that candidate is committed.
 #[must_use]
 pub fn candidate_fault(mut landing: Landing, facts: &Facts, departing: &[bool], why: crate::Leave) -> Stepped {
     assert_eq!(landing.members.len(), departing.len(), "one departure fact per member");
@@ -236,7 +236,7 @@ fn open(mut landing: Landing, facts: &Facts) -> Stepped {
 }
 
 // A verdict at another prefix only finishes its posting. It never retries,
-// holds, repairs or moves the current probe's bounds (landing-search.md, 3, 6).
+// holds, repairs or moves the current probe's bounds.
 fn followed_post(landing: &mut Landing, facts: &Facts) -> Option<Decision> {
     let current = if landing.round.ending.is_none() { probe(landing).or(top(landing)) } else { None };
     for (index, (member, fresh)) in landing.members.iter_mut().zip(&facts.members).enumerate() {
@@ -690,7 +690,7 @@ fn preparing(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) ->
 
 // The same prepare, its member, head, main and suffix unchanged, is asked at most
 // twice in a row: again no sooner than one poll after the step that read its
-// absence, and a third time only after a person's release (landing-preparing.md, 5).
+// absence, and a third time only after a person's release.
 fn asked_again(
     landing: &mut Landing,
     member: u16,
@@ -763,7 +763,7 @@ pub fn cleanup_hold(mut landing: Landing) -> Stepped {
 
 fn closing(mut landing: Landing, facts: &Facts, ending: crate::RoundEnd) -> Stepped {
     // A released prepare can finish before its prefixes enter the round.
-    // Its pushes settle before cleanup (domain/landing-prepare.md, 1.1–1.2).
+    // Its pushes settle before cleanup.
     if facts.preparation == crate::Preparation::Running {
         return wait(landing, None, Awaited::Prepare);
     }
@@ -793,7 +793,7 @@ fn closing(mut landing: Landing, facts: &Facts, ending: crate::RoundEnd) -> Step
     for member in &landing.members {
         remaining |= active(member);
     }
-    // With no next round, task closure releases the held branches (domain/landing-prepare.md, 1.1).
+    // With no next round, task closure releases the held branches.
     for (index, (member, fresh)) in landing.members.iter().zip(&facts.members).enumerate() {
         if !remaining || index < usize::from(first) || member.candidate.is_none() {
             continue;
@@ -1291,7 +1291,7 @@ fn tell_landed(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) 
             }
             if !member.told {
                 // Give manual-merge detection one poll from merge readback;
-                // the branch readback remains authoritative (domain/landing-turn.md, 1).
+                // the branch readback remains authoritative.
                 if member.pull.is_some()
                     && member.combined == Some(crate::Combine::Merge)
                     && fresh.merged != Some(prefix)
@@ -1330,7 +1330,7 @@ fn tell_landed(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) 
 }
 
 // A probe takes only blocking receipts at its own prefix; older flights are
-// followed by the top and cannot move these bounds (landing-search.md, 3, 6).
+// followed by the top and cannot move these bounds.
 fn probing(mut landing: Landing, facts: &Facts, project: Project, limits: &Limits, now: Wall) -> Stepped {
     let by_test = match &landing.round.search.as_ref().expect("search").tests {
         crate::SearchTests::ByTest { .. } => true,
@@ -1429,7 +1429,7 @@ fn boundary(mut landing: Landing, facts: &Facts) -> Stepped {
     done(landing, decision)
 }
 
-// The room includes one line feed per id (landing-search-by-test.md, 3).
+// The room includes one line feed per id.
 fn selection(fresh: &crate::MemberFacts, limits: &Limits) -> crate::SearchTests {
     let mut gates = List::with_capacity(u32::try_from(fresh.gates.len()).expect("gates"));
     for (number, fact) in fresh.gates.iter().enumerate() {

@@ -1,5 +1,4 @@
-//! A change's claims are checked in one fixed order, and counted before the findings they name are looked up
-//! (temper/docs/design/domain/finding-proofs.md, 3–4).
+//! A change's claims are checked in one fixed order, and counted before the findings they name are looked up.
 use super::*;
 use crate::change_claims::{AdmitClaims, ClaimLine};
 

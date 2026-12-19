@@ -1,4 +1,4 @@
-//! A flake's Wilson trial count (temper/docs/design/domain/finding-proofs.md, 10).
+//! A flake's Wilson trial count.
 
 const FRACTION_BITS: u32 = 96;
 const HALF_BITS: u32 = FRACTION_BITS / 2;

@@ -1,4 +1,4 @@
-//! The setup coordinator the routing hosts beside the root (temper/docs/design/protocol/forge/engine.md, 6).
+//! The setup coordinator the routing hosts beside the root.
 //!
 //! It decides what the engine's setup routing used to decide in place, over values a test can build: the
 //! person's links to GitHub, which only GitHub uses, the installations GitHub reports, how a picker read ends, and

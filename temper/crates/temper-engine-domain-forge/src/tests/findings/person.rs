@@ -1,4 +1,4 @@
-//! A party's answer to an integrated claim's acceptance (domain/finding-proofs.md, 7 and 9): who may answer,
+//! A party's answer to an integrated claim's acceptance: who may answer,
 //! what an answer closes or returns, and when an unanswered ask is raised.
 use super::*;
 use crate::findings::{

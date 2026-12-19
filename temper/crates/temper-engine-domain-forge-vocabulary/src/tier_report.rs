@@ -1,4 +1,4 @@
-//! Bounded completed tier reports (temper/docs/design/domain/after-landing-storage.md, 1).
+//! Bounded completed tier reports.
 use alloc::boxed::Box;
 use skein_lib::List;
 

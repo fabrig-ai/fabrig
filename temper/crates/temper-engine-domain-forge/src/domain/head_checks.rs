@@ -1,4 +1,4 @@
-//! Exact-head evidence (temper/docs/design/domain/forge/change/direct.md, 7).
+//! Exact-head evidence.
 use super::{Domain, Limits, writes};
 use crate::writes::DeliveryFacts;
 use crate::{ChangeRow, FinishCheck, HeadChecks};

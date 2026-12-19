@@ -1,5 +1,4 @@
-//! A gate's run can prove a finding independently of the round's receipts
-//! (temper/docs/design/domain/landing-proof.md, 2.2; temper/docs/design/domain/finding-proofs.md, 8).
+//! A gate's run can prove a finding independently of the round's receipts.
 use super::{Check, Domain, Env, Limits, ReceiptKey, Request, api, dispatched_base};
 use crate::findings::run_proofs::{self, TestOutcome, compare_needed, current, integrated, waiting};
 use alloc::boxed::Box;

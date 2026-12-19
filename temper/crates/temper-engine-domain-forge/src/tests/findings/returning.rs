@@ -1,4 +1,4 @@
-//! A routed goal's return of a finding (domain/finding-acceptance.md, 4).
+//! A routed goal's return of a finding.
 use super::*;
 use crate::findings::{FindingRepair, RepairJudging};
 

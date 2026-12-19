@@ -1,5 +1,4 @@
-//! Keep a work's documents when it releases, or a legacy goal's plan at its landing
-//! (temper/docs/design/domain/documents/README.md, 7; forge/goal-plan.md, 7).
+//! Keep a work's documents when it releases, or a legacy goal's plan at its landing.
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error, Read, Repository};
 use skein_lib::{Duration, Env, List, Map, Queue, Set, Time, Token, bytes, usize_of};

@@ -1,4 +1,4 @@
-//! The verdict after a landing's ordinary decision (temper/docs/design/domain/landing-liveness.md, 2–3).
+//! The verdict after a landing's ordinary decision.
 use super::step::{decide, prefix, stack, stack_facts, stacked};
 use crate::{Awaited, Combine, Decision, Hold, Phase, RoundPull, Status, Stepped, Stuck, liveness::check};
 use skein_lib::Wall;

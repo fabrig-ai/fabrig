@@ -1,5 +1,4 @@
-//! Values owned by the connector top and passed to the change policy
-//! (domain/forge/change/README.md and domain/forge/queues.md and domain/forge/updates.md, section 1).
+//! Values owned by the connector top and passed to the change policy.
 //!
 //! The top keeps `Change`, including its pending phase, counters and clean
 //! predecessor heads. This module keeps nothing and knows no API tokens.
@@ -10,7 +9,7 @@ use skein_lib::{Duration, Wall};
 /// A forge commit identifier, translated at the connector top.
 pub type Commit = [u8; 32];
 
-/// What a close job measures (temper/docs/design/domain/forge/change/repairs-releases.md, 1).
+/// What a close job measures.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CloseAt {
     pub branch: Commit,
@@ -89,8 +88,7 @@ pub struct Gate {
     pub eager: bool,
 }
 
-/// A gate's verdict at its head and asked spec revision
-/// (temper/docs/design/domain/forge/change/gates.md, 1, Valid at a spec revision).
+/// A gate's verdict at its head and asked spec revision.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct GateReport {
     pub number: u64,
@@ -123,17 +121,17 @@ pub enum Repair {
     Gate(u64),
     /// CI failed after a clean update from the base.
     Semantic,
-    /// A landing's gate failed at its candidate (domain/landing-proof.md, 2.3).
+    /// A landing's gate failed at its candidate.
     Landing { gate: u16 },
-    /// A person's request for changes on the forge, at the head they reviewed (domain/forge/change/gates.md, 1).
+    /// A person's request for changes on the forge, at the head they reviewed.
     Review { head: Commit },
     /// Temper’s own check found faults in `.temper/` at this head.
     TemperDir { head: Commit },
-    /// The failed prefix pins its receipt; a blamed unit also keeps the green context (domain/landing-search.md, 7).
+    /// The failed prefix pins its receipt; a blamed unit also keeps the green context.
     LandingAt { gate: u16, candidate: Commit, below: Option<Below>, settled: Option<Settlement> },
     /// A project owner's request for changes in temper, at the head they answered for.
     Owner { head: Commit },
-    /// A rule approver asked for changes in temper at this head (domain/forge/change/direct.md, 5).
+    /// A rule approver asked for changes in temper at this head.
     Approval { head: Commit },
 }
 
@@ -154,7 +152,7 @@ impl Repair {
     }
 }
 
-/// The green context of a blamed unit (domain/landing-search.md, 7; landing-search-by-test.md, 7).
+/// The green context of a blamed unit.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Below {
     pub green: Commit,
@@ -166,7 +164,7 @@ pub struct Below {
     pub top: bool,
 }
 
-/// The change's own conflict settled by hooks in the stack (domain/landing-search.md, 7).
+/// The change's own conflict settled by hooks in the stack.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Settlement {
     pub earlier: bool,
@@ -176,7 +174,7 @@ pub struct Settlement {
     pub cut: bool,
 }
 
-/// A change landing in the green prefix, in stack order (domain/landing-search.md, 7).
+/// A change landing in the green prefix, in stack order.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Landed {
     pub change: u64,
@@ -200,7 +198,7 @@ pub struct AuthorityRecovery {
     pub tasks: u64,
 }
 
-/// A precise, durable authority hold (domain/forge/change/repairs.md).
+/// A precise, durable authority hold.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct AuthorityHold {
     pub recovery: AuthorityRecovery,
@@ -276,7 +274,7 @@ impl Cause {
     }
 }
 
-/// The single record retained with a held change (temper/docs/design/domain/forge/change/repairs-releases.md, 2).
+/// The single record retained with a held change.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Hold {
     pub cause: Cause,
@@ -298,10 +296,10 @@ impl Hold {
     }
 }
 
-/// A change's committed place through verification (temper/docs/design/domain/after-landing.md, 6).
+/// A change's committed place through verification.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum State {
-    /// Make the kept pushed head ours (temper/docs/design/domain/forge/change/opened.md, 4).
+    /// Make the kept pushed head ours.
     Taking { requested: bool },
     /// A producing delegate has yet to push the branch.
     Producing { requested: bool },
@@ -315,9 +313,9 @@ pub enum State {
     Checking { head: Commit },
     /// Required gates are sought on the checked head.
     Gating { head: Commit, asked: Box<[u64]> },
-    /// Ready at `head`: its landing prepares, proves and lands it (domain/landing.md, 3).
+    /// Ready at `head`: its landing prepares, proves and lands it.
     Ready { head: Commit, ready_since: Wall },
-    /// The prepare's rebase onto `main` is outstanding (domain/landing-prepare.md, 1.2).
+    /// The prepare's rebase onto `main` is outstanding.
     Preparing { from: Commit, main: Commit, ready_since: Wall },
     /// CI failed; cancelled gate delegates must end before repair is funded.
     CancellingGates { head: Commit },
@@ -351,7 +349,7 @@ pub enum State {
     Cleared { merge: Commit },
     /// The verification bound expired or the verifying change was cancelled.
     Uncleared { merge: Commit },
-    /// Blocking judgement at a landing prefix (domain/landing.md, 3, 15).
+    /// Blocking judgement at a landing prefix.
     Judging { head: Commit, ready_since: Wall, target: Judgement, asked: Box<[u64]> },
 }
 
@@ -375,23 +373,21 @@ pub struct JudgedPaths {
     pub way: u8,
 }
 
-/// How the change's project lands (domain/landing.md, 1; domain/forge/change/README.md, 2).
+/// How the change's project lands.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Way {
     Queue,
     Turn,
 }
 
-/// Whether a change into a branch a tier follows lives to cleared or ends at landed
-/// (temper/docs/design/domain/after-landing.md, 6).
+/// Whether a change into a branch a tier follows lives to cleared or ends at landed.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Wait {
     Cleared,
     Landed,
 }
 
-/// A pending dependency of the change as the top reads it each step
-/// (temper/docs/design/domain/forge/change/questions.md, 1).
+/// A pending dependency of the change as the top reads it each step.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Pending {
     pub task: u64,
@@ -416,7 +412,7 @@ pub struct StartedFrom {
     pub head: Commit,
 }
 
-/// The change's early start (temper/docs/design/domain/forge/change/questions.md, 1).
+/// The change's early start.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Early {
     /// No producer has started early.
@@ -427,7 +423,7 @@ pub enum Early {
     Spent(Box<[StartedFrom]>),
 }
 
-/// Bounded progress for a named review (temper/docs/design/domain/forge/change/review-rounds.md, 3–4).
+/// Bounded progress for a named review.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CappedReview {
     pub number: u64,
@@ -475,7 +471,7 @@ pub struct Change {
     pub task: u64,
     pub way: Way,
     pub state: State,
-    /// Its hold as it became `Ended` (temper/docs/design/domain/forge/branches-closer.md, 1).
+    /// Its hold as it became `Ended`.
     pub ended_held: Option<Cause>,
     pub gates: Box<[Gate]>,
     pub clean: Box<[Commit]>,
@@ -484,7 +480,7 @@ pub struct Change {
     pub capped_reviews: Box<[CappedReview]>,
     /// An admitted release awaiting a fresh snapshot; its held step may still owe readback.
     pub released: Option<Cause>,
-    /// A failed resolution or merge job was retired; fresh facts decide its replacement (change/repairs.md, A release).
+    /// A failed resolution or merge job was retired; fresh facts decide its replacement.
     pub released_resolution: bool,
     pub repairs: u32,
     pub resolutions: u32,
@@ -492,14 +488,14 @@ pub struct Change {
     /// The first stale refusal of the update outstanding, for its backoff.
     pub stale: Option<Wall>,
     pub since: Wall,
-    /// CI's execution clock at checking (domain/forge/change/stalls.md, 2).
+    /// CI's execution clock at checking.
     pub clock: Option<crate::Clock>,
     pub ready_since: Option<Wall>,
     pub owns_turn: bool,
     pub last_head: Option<Commit>,
-    /// The last delegate push whose checks passed (questions.md, 1, A checked head).
+    /// The last delegate push whose checks passed.
     pub last_checked: Option<Commit>,
-    /// The delegate task whose checked report set `last_checked` (questions.md, 1, Who pushed it).
+    /// The delegate task whose checked report set `last_checked`.
     pub last_checked_by: Option<u64>,
 }
 
@@ -548,7 +544,7 @@ pub struct Ci {
     pub status: Status,
 }
 
-/// What its landing asks of the change (domain/landing.md, 3).
+/// What its landing asks of the change.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Rebase the last known head onto the requested main tip.
@@ -574,7 +570,7 @@ pub enum Ask {
     Judge(Judgement),
 }
 
-/// A landing's numbered ask (temper/docs/design/domain/landing-members.md, 3).
+/// A landing's numbered ask.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Handed {
     pub number: u32,
@@ -583,8 +579,7 @@ pub struct Handed {
     pub ask: Ask,
 }
 
-/// What the top reads of the landing's verification each step
-/// (temper/docs/design/domain/after-landing.md, 6).
+/// What the top reads of the landing's verification each step.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Verification {
     /// No tier follows its landing branch, or it has not landed.
@@ -651,7 +646,7 @@ pub struct Facts {
     /// A fresh branch read verified the ended final repair at this named gate.
     pub verified_review_repair: Option<u64>,
     pub wait: Wait,
-    /// The head selected once from the source (temper/docs/design/domain/forge/change/opened.md, 4).
+    /// The head selected once from the source.
     pub taken: Option<Commit>,
     /// The failed checks at `ci.head`, or Change when CI did not fail or its runs could not be read.
     pub fault: Fault,
@@ -675,12 +670,12 @@ pub struct Facts {
     pub settled_prefix: Option<Commit>,
     pub landing: Option<u64>,
     pub branch: Option<Commit>,
-    /// The change has a title or an existing pull request (domain/forge/change/README.md, 1).
+    /// The change has a title or an existing pull request.
     pub titled: bool,
     pub expected_base: Commit,
     pub pull: Pull,
     pub ci: Ci,
-    /// Pending CI's execution reading (domain/forge/change/stalls.md, 2).
+    /// Pending CI's execution reading.
     pub execution: Option<crate::Reading>,
     /// Outage time between the clock's last reading and this one.
     pub execution_outage: Duration,
@@ -691,7 +686,7 @@ pub struct Facts {
     /// Whether the head contains `Updating.base` while updating, otherwise `base_tip`.
     /// The asked base remains the update's even when its landing branch moves on.
     pub contains_base: Status,
-    /// Whether the landing branch's tip contains the change's head (temper/docs/design/domain/forge/change/README.md, 2).
+    /// Whether the landing branch's tip contains the change's head.
     pub contains_head: Status,
     pub temper_dir: TemperDir,
     /// Whether the declared merge kind is within the change's delegation authority.
@@ -701,9 +696,9 @@ pub struct Facts {
     pub delegate: Option<Delegate>,
     /// A catch-up's commit (`ChangeRow::catch_up`), `None` for every other change.
     pub catch_up: Option<Commit>,
-    /// This change follows source landings and never starts early (domain/forge/follows.md, 4).
+    /// This change follows source landings and never starts early.
     pub follows: bool,
-    /// A close job produces this change (temper/docs/design/domain/forge/change/README.md, 1).
+    /// A close job produces this change.
     pub close: bool,
     /// A write job produces this change. Its initial branch pin is `taken`.
     pub written: bool,
@@ -711,16 +706,16 @@ pub struct Facts {
     pub close_tips: Option<CloseAt>,
     /// The tips read for the last close job that was admitted.
     pub close_at: Option<CloseAt>,
-    /// Whether the landing tip contains the catch-up commit (temper/docs/design/domain/forge/change/README.md, 2).
+    /// Whether the landing tip contains the catch-up commit.
     pub contains_catch_up: Status,
-    /// Whether its landing branch's rules ask up to date (domain/forge/change/gates.md, 2).
+    /// Whether its landing branch's rules ask up to date.
     pub updates: bool,
     pub mergeable: Status,
     pub gates: Box<[GateReport]>,
     /// The head of the top's outstanding gate delegate, until its terminal result.
     pub live_gate: Option<Commit>,
     pub writer_taken: bool,
-    /// Its branch is its requester's held branch (domain/forge/change/README.md, 1).
+    /// Its branch is its requester's held branch.
     pub requester_branch: bool,
     pub drift: Option<Cause>,
     /// The step is reading a state older than the record, counted from its first read.
@@ -732,18 +727,18 @@ pub struct Facts {
     pub queue_repair_active: bool,
     /// The task has a pending dependency (jig's `domain/tasks/lifecycle-endings.md`, 1), so it is not ready.
     pub kept: bool,
-    /// An open question of the change's current agent stands (domain/forge/change/repairs.md and domain/forge/change/questions.md, 1).
+    /// An open question of the change's current agent stands.
     pub asking: bool,
     /// The end of the window Forgejo is still settling in, when open.
     pub settling: Option<Wall>,
     pub verification: Verification,
-    /// The project's `verification_bound` (temper/docs/design/protocol/configuration/engine.md).
+    /// The project's `verification_bound`.
     pub verification_bound: Duration,
     /// The step figure's instant for the red wait as it stands or begins this step.
     pub red_until: Option<Wall>,
 }
 
-/// Whose failure the head's failed checks establish (change/README.md, 2, step 3).
+/// Whose failure the head's failed checks establish.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Fault {
     Change,
@@ -764,8 +759,7 @@ pub enum EffectResult {
     Made,
     /// A mechanical update conflicted with the base.
     Conflict,
-    /// Refused by the client's check before any send: the forge was never asked
-    /// (domain/forge/updates.md, 1).
+    /// Refused by the client's check before any send: the forge was never asked.
     Stale,
     /// An effect failed permanently.
     Failed,
@@ -784,7 +778,7 @@ pub struct DelegateSpend {
 #[expect(clippy::struct_excessive_bools, reason = "independent task and effect standing")]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Heard {
-    /// A counted person's request refused the merge (temper/docs/design/domain/forge/change/gates.md, 1).
+    /// A counted person's request refused the merge.
     pub review_request: Option<Commit>,
     /// The head its live producing delegate conflicted on, until that delegate ends.
     pub start_conflict: Option<Commit>,
@@ -797,10 +791,10 @@ pub struct Heard {
     /// The repair found no failed test.
     pub no_test: bool,
     /// Its delegate has a claimed or running attempt, or is closing: it finishes
-    /// as a run does (temper/docs/design/domain/forge/change/repairs.md).
+    /// as a run does.
     pub delegate_running: bool,
     /// Any pushing child (producer, repair, resolution or merge job) is still live,
-    /// independent of the current delegate slot (domain/forge/change/repairs.md).
+    /// independent of the current delegate slot.
     pub delegate_live: bool,
     /// The requesting closer is waiting on the goal's new work.
     pub closer_waiting: bool,
@@ -809,7 +803,7 @@ pub struct Heard {
     pub cancelled: bool,
 }
 
-/// Readback of the queue's branch-write job (temper/docs/design/domain/forge/change/direct.md, 3).
+/// Readback of the queue's branch-write job.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DirectLand {
     Landed { commit: Commit, tip: Commit, merged: Option<bool> },
@@ -832,7 +826,7 @@ pub enum Delegate {
     Resolve { base: Commit },
     /// Obtain a gate's verdict at the current head.
     Gate { number: u64, head: Commit },
-    /// Merge `base` into the head `from`, absent for a catch-up (temper/docs/design/domain/forge/change/repairs.md).
+    /// Merge `base` into the head `from`, absent for a catch-up.
     Merge { base: Commit, from: Option<Commit> },
     /// Combine the current head onto the landing branch at its leased tip.
     Land { tip: Commit, upstream: Option<Commit> },
@@ -876,7 +870,7 @@ pub enum Effect {
     Retarget,
     /// Merge the landing branch into the change's branch.
     Update { head: Commit, base: Commit },
-    /// Rebase the pull request onto `main` (domain/landing-prepare.md, 1.2).
+    /// Rebase the pull request onto `main`.
     Prepare { head: Commit, main: Commit },
     /// Merge the pull request at its checked head.
     Merge { head: Commit, base: Commit },
@@ -885,7 +879,7 @@ pub enum Effect {
 /// What the top does with the procedure's one decision.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Decision {
-    /// Taking refused its source; the top keeps its failure words (opened.md, 4).
+    /// Taking refused its source; the top keeps its failure words.
     Failed,
     /// Nothing is due in this snapshot.
     None,
@@ -899,15 +893,15 @@ pub enum Decision {
     Effect(Effect),
     /// Cancel live gate delegates at the head whose CI failed.
     CancelGates { head: Commit },
-    /// Cancel the live producing delegate: its early start conflicted (domain/forge/change/questions.md, 1).
+    /// Cancel the live producing delegate: its early start conflicted.
     CancelProducer,
-    /// Cancel the live CI repair: CI passed at this head and no run is in progress (8.4).
+    /// Cancel the live CI repair: CI passed at this head and no run is in progress.
     CancelRepair { head: Commit },
-    /// Cancel an idle resolution or landing or CI repair whose pin moved (repairs.md, A resolution's moved head).
+    /// Cancel an idle resolution or landing or CI repair whose pin moved.
     CancelMovedDelegate { head: Commit },
-    /// A CI repair ended at this green head. The top records it and steps on (8.4).
+    /// A CI repair ended at this green head. The top records it and steps on.
     RepairEnded { head: Commit },
-    /// The change's CI hold ended; the root releases its task as the deployment's (8.4).
+    /// The change's CI hold ended; the root releases its task as the deployment's.
     EndHold,
     /// Tell the top this change is ready for its queue or landing.
     Ready,
@@ -957,8 +951,7 @@ pub enum Took {
     Dropped(u32),
 }
 
-/// Bounds on delegates, updates, stalls and supplied gate facts
-/// (temper/docs/design/domain/agent/tools-change.md, 1).
+/// Bounds on delegates, updates, stalls and supplied gate facts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Limits {
     /// Re-runs of a job the runner failed at one head, counted by the forge's attempts.
@@ -966,20 +959,20 @@ pub struct Limits {
     pub repairs: u32,
     pub resolutions: u32,
     pub updates: u32,
-    /// Questions a change takes from its making or its last release (domain/forge/change/questions.md, 1).
+    /// Questions a change takes from its making or its last release.
     pub questions: u32,
     /// Tasks a change's delegate may make beside its foremen.
     pub tasks: u32,
     pub stall: Duration,
-    /// Unknown CI execution time exempt from the stall (domain/forge/change/stalls.md, 2).
+    /// Unknown CI execution time exempt from the stall.
     pub unknown_grace: Duration,
-    /// Wait for a runner at checking (domain/forge/change/stalls.md, 2).
+    /// Wait for a runner at checking.
     pub runner_wait: Duration,
     pub gates: u32,
     pub clean_heads: u32,
 }
 
-/// How a change takes its agents' questions (domain/forge/change/questions.md, 1).
+/// How a change takes its agents' questions.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Route {
     #[default]
@@ -987,12 +980,12 @@ pub enum Route {
     Up,
 }
 
-/// Open questions a change's record keeps at most (domain/forge/change/questions.md, 1).
+/// Open questions a change's record keeps at most.
 pub const QUESTIONS_OPEN: usize = 128;
 /// Bytes of a question's first line kept on the record and shown on the panel.
 pub const QUESTION_LINE: usize = 256;
 
-/// A change's relay of its agents' questions (domain/forge/change/questions.md, 1).
+/// A change's relay of its agents' questions.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Questions {
     pub route: Route,
@@ -1009,7 +1002,7 @@ pub struct Questions {
     pub replies: Box<[Reply]>,
 }
 
-/// Feedback owed to the sender of a message (domain/forge/change/notices.md, 3).
+/// Feedback owed to the sender of a message.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Reply {
     pub target: u64,
@@ -1023,16 +1016,14 @@ pub const ANSWERS_KEPT: usize = 16;
 /// Amendments kept for later work at most.
 pub const AMENDMENTS_KEPT: usize = 16;
 
-/// An amendment kept for later work (domain/forge/change/questions.md, 1,
-/// Its amendments, kept for later work).
+/// An amendment kept for later work.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Amended {
     pub revision: u64,
     pub reason: Box<[u8]>,
 }
 
-/// A ruling kept for later work (temper/docs/design/domain/forge/change/questions.md, 1,
-/// Its answers, kept for later work).
+/// A ruling kept for later work.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Answered {
     pub revision: u64,
@@ -1042,7 +1033,7 @@ pub struct Answered {
     pub answer: Box<[u8]>,
 }
 
-/// Words retained until the requester is told (domain/forge/change/questions.md, 1).
+/// Words retained until the requester is told.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Waiting {
     pub from: u64,
@@ -1079,7 +1070,7 @@ pub enum Stands {
     Held { answer: Box<[u8]>, question: u64, blocked: Option<Blocked> },
 }
 
-/// The current blocker of a held answer (temper/docs/design/domain/forge/change/notices.md, 2).
+/// The current blocker of a held answer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Blocked {
     /// None means the step has insufficient message room.
@@ -1128,7 +1119,7 @@ impl State {
         }
     }
 
-    /// The change's procedure step, in accounts (domain/forge/waits.md, 9).
+    /// The change's procedure step, in accounts.
     #[must_use]
     pub fn step_name(&self) -> &'static [u8] {
         match self {

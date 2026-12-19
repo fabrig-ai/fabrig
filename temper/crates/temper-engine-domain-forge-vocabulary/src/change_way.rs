@@ -1,5 +1,4 @@
-//! The rule and share a change keeps from its work (temper/docs/design/domain/ways/README.md, 7;
-//! temper/docs/design/domain/landing-share.md, 2).
+//! The rule and share a change keeps from its work.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks::{CharterRef, CharterScope, Executor, LlmChoice};
 use temper_engine_domain_forge_change as change;
@@ -176,8 +175,7 @@ pub fn delegate_gate(row: &crate::ChangeRow, number: u64, touched: Touched) -> O
     }
 }
 
-/// Display facts held until the offered procedure child is admitted
-/// (temper/docs/design/domain/ways/doing.md, 4).
+/// Display facts held until the offered procedure child is admitted.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct DelegateRecipe {
     pub name: Box<[u8]>,

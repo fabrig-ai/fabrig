@@ -1,4 +1,4 @@
-//! Dial and decision rules (temper/docs/design/domain/forge/attention.md, 4, 5).
+//! Dial and decision rules.
 use super::*;
 use jig_domain_contract as contract;
 use jig_domain_people::ApplicationScope;

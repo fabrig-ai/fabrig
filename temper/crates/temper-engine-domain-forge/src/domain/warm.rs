@@ -1,11 +1,11 @@
-//! Volatile warm scheduling and rows (temper/docs/design/domain/forge/warm-jobs.md, sections 2–7).
+//! Volatile warm scheduling and rows.
 use super::{Domain, Env, Limits, Name, Request, emit, from_client};
 use crate::{Role, WarmTarget};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{List, Map, Queue, Time, bytes};
 
-/// A warm entry shown on the workers tab (warm-jobs.md, section 7).
+/// A warm entry shown on the workers tab.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WarmRow {
     pub worker: u32,

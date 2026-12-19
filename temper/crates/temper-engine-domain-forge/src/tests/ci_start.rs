@@ -1,4 +1,4 @@
-//! Taking CI and landing files at the start (temper/docs/design/domain/landing-settings.md, 1.4–1.5).
+//! Taking CI and landing files at the start.
 #![expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "ordinary forge world setup and assertions")]
 pub(crate) mod project_file;
 use super::ci_checks::{GATE_A, GATE_B};

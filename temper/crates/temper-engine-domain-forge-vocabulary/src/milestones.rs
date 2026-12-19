@@ -1,8 +1,8 @@
-//! The forge's milestone row (temper/docs/design/domain/milestones.md, 8).
+//! The forge's milestone row.
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
-/// Totals composed at the root (temper/docs/design/domain/milestones.md, 7).
+/// Totals composed at the root.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct MilestoneTotals {
     pub task: u64,

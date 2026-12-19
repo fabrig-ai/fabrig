@@ -1,5 +1,4 @@
-//! Connector-owned fresh reads and never-sent writes ride a forge away
-//! (temper/docs/design/domain/forge/keeping-up.md, 5). The forge-wide outage
+//! Connector-owned fresh reads and never-sent writes ride a forge away. The forge-wide outage
 //! history and the owners' retry state are both volatile.
 use super::read_line::{self, Waiter};
 use super::{Domain, Env, Handoff, Limits, Request, Topic, erase_flight, save_entry_progress};
@@ -146,7 +145,7 @@ pub(super) fn gap(since: Wall, start: Wall, end: Wall) -> Duration {
     Duration::from_nanos(end.as_nanos().saturating_sub(start.max(since).as_nanos()))
 }
 
-/// A procedure's wait behind the forge's current outage (temper/docs/design/domain/forge/waits.md, 2).
+/// A procedure's wait behind the forge's current outage.
 pub(crate) fn behind(d: &Domain, forge: u16, step: u32, own: Wall) -> Option<Reported> {
     let (_, start) = since(d, forge)?;
     Some(behind_since(forge, step, start.max(own)))
@@ -336,8 +335,7 @@ impl State {
 }
 
 impl Domain {
-    /// The current outage's wall start, for the worlds' inspection adapter
-    /// (temper/docs/design/domain/forge/keeping-up.md, 5).
+    /// The current outage's wall start, for the worlds' inspection adapter.
     #[must_use]
     pub fn inspection_outage(&self, forge: u16) -> Option<Wall> {
         let (_, wall) = since(self, forge)?;

@@ -1,4 +1,4 @@
-//! Completed changes keep their facts without reading their work again (forge/keeping-up.md, 3).
+//! Completed changes keep their facts without reading their work again.
 use super::*;
 use skein_forge::api::{Answer, Op, Read};
 use temper_engine_domain_forge_change as change;

@@ -1,4 +1,4 @@
-//! The change source table (temper/docs/design/client/forge/README.md, 9.3).
+//! The change source table.
 use super::{Names, PublicAsk, w};
 use crate::{
     ChangeRow, Domain, Limits, PanelGate, PanelUsed,

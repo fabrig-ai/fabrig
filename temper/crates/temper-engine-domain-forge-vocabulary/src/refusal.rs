@@ -1,4 +1,4 @@
-//! Refusal causes cross the in-process root boundary (temper/docs/design/domain/forge/keeping-up.md, 1).
+//! Refusal causes cross the in-process root boundary.
 use alloc::boxed::Box;
 use skein_lib::List;
 
@@ -172,7 +172,7 @@ pub fn resource_limit(
     });
 }
 
-/// A refused forge bound, in the words of domain/forge/change/repairs.md.
+/// A refused forge bound, in words.
 #[must_use]
 pub fn bound_words(excess: skein_forge::api::Excess) -> Box<[u8]> {
     use skein_forge::api::Bound;

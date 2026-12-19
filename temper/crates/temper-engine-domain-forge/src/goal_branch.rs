@@ -1,10 +1,8 @@
 //! A held goal branch is made across restarts and releases of a failed making.
-//! Closing deletes it once a change landed it, and keeps it otherwise
-//! (temper/docs/design/domain/forge/README.md, 2, and temper/docs/design/domain/forge/branches.md, 1, and temper/docs/design/domain/forge/effects.md, 2).
+//! Closing deletes it once a change landed it, and keeps it otherwise.
 //! Copies share this taking machinery, with the base and pair ownership kept in
-//! `copy_branch` (temper/docs/design/domain/copies/README.md, 2).
-//! The root binds a recipe's parent branch; otherwise the adoption supplies the base
-//! (temper/docs/design/domain/forge/branches.md, 1).
+//! `copy_branch`.
+//! The root binds a recipe's parent branch; otherwise the adoption supplies the base.
 use super::copy_branch;
 use super::read_line::{self, Waiter};
 use super::{
@@ -39,8 +37,7 @@ enum MakingRead {
     Source,
 }
 
-/// Outbox room waits reserve no number; fresh numbers follow wait order
-/// (temper/docs/design/domain/forge/branches.md, 1).
+/// Outbox room waits reserve no number; fresh numbers follow wait order.
 #[derive(Hash, Debug)]
 pub(crate) struct RoomWait {
     pub(crate) order: u64,
@@ -102,7 +99,7 @@ impl Domain {
 }
 
 /// A taking retains its outbox number through branch reads and read retries,
-/// but gives it up while waiting for outbox room (domain/forge/branches.md, 1).
+/// but gives it up while waiting for outbox room.
 pub(super) fn reserved_before(d: &Domain, number: u64) -> bool {
     for (_, pending) in &d.makings {
         if let Some(entry) = pending.entry
@@ -187,8 +184,7 @@ pub(super) fn reading(d: &Domain, name: &Name) -> bool {
     false
 }
 
-/// A making belongs to the fresh reads only while its read is out
-/// (temper/docs/design/domain/forge/branches.md, 1).
+/// A making belongs to the fresh reads only while its read is out.
 pub(crate) fn read_out(pending: &Making) -> bool {
     pending.state == LostReadState::Asked && pending.retry_at.is_none() && pending.outbox_wait.is_none()
 }
@@ -216,7 +212,7 @@ pub(super) fn base_wait(d: &Domain, repository: skein_forge::api::Repository, ba
     false
 }
 
-/// A released drift is read before the goal can write design again (domain/forge/branches.md, 3).
+/// A released drift is read before the goal can write design again.
 pub(super) fn accept_release(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     let mut names = List::with_capacity(env.limits.holds);
     for (name, hold) in &d.holds {
@@ -515,7 +511,7 @@ fn read_result(
 }
 
 /// Missing with no creation entry, a making joins the line and asks nothing
-/// before the outbox settles (temper/docs/design/domain/forge/branches.md, 1).
+/// before the outbox settles.
 fn missing(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: Making, out: &mut Queue<Request>) {
     if let Some(entry) = held_entry(d, &pending.name) {
         super::resolve(d, env, entry.number, true, out);
@@ -687,8 +683,7 @@ fn entry_in_use(number: u64) -> Box<[u8]> {
     words.finish()
 }
 
-/// A wait keeps its position while giving up its entry number
-/// (temper/docs/design/domain/forge/branches.md, 1).
+/// A wait keeps its position while giving up its entry number.
 fn wait_for_room(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: Making, out: &mut Queue<Request>) {
     if pending.outbox_wait.is_none() {
         pending.outbox_wait = Some(RoomWait { order: crate::room::next_place(d), since: env.wall });
@@ -717,7 +712,7 @@ fn held_entry(d: &Domain, name: &Name) -> Option<Entry> {
     None
 }
 
-/// The client's unrecoverable branch creation is conditional for a goal (11.1).
+/// The client's unrecoverable branch creation is conditional for a goal.
 pub(super) fn remake_held(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) -> bool {
     let Some(row) = d.entries.get(&number) else { return false };
     let mut name = None;

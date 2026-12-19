@@ -1,4 +1,4 @@
-//! A goal's reds (temper/docs/design/domain/forge/reds.md, 2, 4 and 6).
+//! A goal's reds.
 use crate::{Domain, Key, Limits, RecordRed, Red, RedPass, RedRecorded, RedRefusal, Request, Stored};
 use alloc::boxed::Box;
 use core::ops::Bound;
@@ -109,7 +109,7 @@ impl Domain {
         }
     }
 
-    /// Each key's latest observation; unnamed keys retain their pass (reds.md, 5.7).
+    /// Each key's latest observation; unnamed keys retain their pass.
     pub fn observe_reds(
         &mut self,
         change: u64,
@@ -139,7 +139,7 @@ impl Domain {
             erase_pass(self, change, key.clone(), out);
         }
     }
-    /// The caller admits the key, head and why at its decoding boundary (reds.md, 3).
+    /// The caller admits the key, head and why at its decoding boundary.
     pub fn record_red(
         &mut self,
         limits: &Limits,
@@ -194,7 +194,7 @@ pub(crate) fn erase_passes(d: &mut Domain, change: u64, out: &mut Queue<Request>
         erase_pass(d, change, key, out);
     }
 }
-/// Called in each decision first recording a merge into the destination (reds.md, 5.7).
+/// Called in each decision first recording a merge into the destination.
 pub(crate) fn landed(d: &mut Domain, limits: &Limits, row: &crate::ChangeRow, out: &mut Queue<Request>) {
     let resource = skein_forge_client::Resource {
         repository: row.repository,

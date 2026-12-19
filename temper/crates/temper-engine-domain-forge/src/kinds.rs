@@ -1,6 +1,4 @@
-//! Judging, keeping and holding the forge's kinds
-//! (temper/docs/design/protocol/configuration/settings-kinds.md, 1;
-//! temper/docs/design/domain/forge/change/gates.md, 3, and temper/docs/design/domain/forge/effects.md, 2).
+//! Judging, keeping and holding the forge's kinds.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::application::{Restored, RestoredEdit};
 use skein_lib::{Env, List, Map, Queue, Set};
@@ -400,7 +398,7 @@ impl Domain {
         dropped.into_boxed()
     }
 
-    /// Preserve changed defaults before a release replaces them (temper/docs/design/client/forge/served.md).
+    /// Preserve changed defaults before a release replaces them.
     pub fn remember_settings_defaults(&mut self, revision: u64, out: &mut Queue<Request>) {
         let mut replaced = List::uncapped();
         for (key, edit) in &self.setting_rows {
@@ -481,7 +479,7 @@ impl Domain {
         self.rebuild_settings();
     }
 
-    /// The current welcome, read without a restart (protocol/configuration/settings-kinds.md, 1).
+    /// The current welcome, read without a restart.
     #[must_use]
     pub fn welcome(&self) -> bool {
         match self.setting(20, 0, 1) {
@@ -543,7 +541,7 @@ impl Domain {
         }
     }
 
-    /// The classes from the home in force (temper/docs/design/domain/forge/attention.md, 6).
+    /// The classes from the home in force.
     #[must_use]
     pub fn project_classes(&self, project: u32) -> temper_protocol_reaches::Classes {
         use temper_engine_domain_ways::work::offers::{Catalog, catalog};
@@ -572,8 +570,7 @@ impl Domain {
         Classes { items: items.into_boxed(), sets: sets.into_boxed() }
     }
 
-    /// A charter's words as held: its change, else the stock's; none where removed or never given
-    /// (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+    /// A charter's words as held: its change, else the stock's; none where removed or never given.
     #[must_use]
     pub fn charter_words(&self, charter: u32) -> Option<&[u8]> {
         match self.setting(9, 0, charter) {
@@ -605,7 +602,7 @@ impl Domain {
     }
 
     /// A goal template's work as held: its change, else the stock's; none where removed
-    /// or never given (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+    /// or never given.
     #[must_use]
     pub fn template_goal(&self, template: u32) -> Option<TemplateGoal> {
         match self.setting(11, 0, template) {
@@ -636,7 +633,7 @@ impl Domain {
         }
     }
 
-    /// Current dependencies in number order (temper/docs/design/domain/forge/dependencies.md, 4).
+    /// Current dependencies in number order.
     #[must_use]
     pub fn dependencies(&self, project: u32) -> Box<[(u32, &settings::Dependency)]> {
         let mut dependencies = List::uncapped();
@@ -652,7 +649,7 @@ impl Domain {
         dependencies.into_boxed()
     }
 
-    /// Current kind 12, with no stock default (temper/docs/design/domain/forge/follows.md, 2).
+    /// Current kind 12, with no stock default.
     #[must_use]
     pub fn follow(&self, project: u32, number: u32) -> Option<&settings::Follow> {
         let key = SettingKey { kind: 12, scope: project, number, slot: SettingSlot::Change };
@@ -664,8 +661,7 @@ impl Domain {
         }
     }
 
-    /// Current follows in number order, excluding proposals and replaced values
-    /// (temper/docs/design/domain/forge/follows.md, 2).
+    /// Current follows in number order, excluding proposals and replaced values.
     #[must_use]
     pub fn follows(&self, project: u32) -> Box<[(u32, &settings::Follow)]> {
         let mut follows = List::uncapped();
@@ -739,8 +735,7 @@ impl Domain {
         projects
     }
 
-    /// The current agents figures, or the stock installed at startup
-    /// (temper/docs/design/protocol/configuration/figures.md, 5).
+    /// The current agents figures, or the stock installed at startup.
     #[must_use]
     pub fn agent_figures(&self) -> &settings::AgentFigures {
         let value = self.setting(21, 0, 1).expect("agents default installed at startup");
@@ -748,7 +743,7 @@ impl Domain {
         value
     }
 
-    /// Read a set item's value before its next overwrite (temper/docs/design/client/forge/served.md).
+    /// Read a set item's value before its next overwrite.
     /// The caller verifies that the retained revision set this item.
     #[must_use]
     pub fn revision_setting(&self, kind: u32, scope: u32, number: u32, revision: u32) -> Option<&settings::SizedValue> {

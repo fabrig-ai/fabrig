@@ -1,4 +1,4 @@
-//! Playground records and reset (temper/docs/design/protocol/setup/playground.md).
+//! Playground records and reset.
 use crate::{
     Answered, Bot, BoxKind, Connection, Domain, EndAnswer, ForgeState, Key, Kind, Mode, Playground, PlaygroundConfig,
     PlaygroundState, Request, ResetAct, ResetStep, SetUpAnswer, StartAnswer, StartFailure, Stored,
@@ -16,7 +16,7 @@ impl Domain {
         self.playground_config.as_ref()
     }
 
-    /// Keep completed start acts in the row that a restart resets (8.4).
+    /// Keep completed start acts in the row that a restart resets.
     pub fn playground_progress(&mut self, project: Option<u32>, account: Option<u32>) -> Option<Stored> {
         let mut row = self.playground?;
         if row.state != PlaygroundState::Starting {
@@ -338,7 +338,7 @@ fn reset(d: &mut Domain, out: &mut Queue<Request>) {
                 if crate::removal::begin(d, row.forge, out) {
                     return;
                 }
-                // An ended forge can still be waiting for its secrets or box (temper/docs/design/domain/forge/adoption-connection.md, 1).
+                // An ended forge can still be waiting for its secrets or box.
                 removed(d, out);
                 return;
             }

@@ -1,4 +1,4 @@
-//! What a landed change actually saw (domain/forge/change/README.md, 2).
+//! What a landed change actually saw.
 use alloc::boxed::Box;
 use skein_forge::api::{Check, Commit, Status};
 use skein_lib::{Decimal, Writer};
@@ -161,13 +161,12 @@ impl ChangeResult {
             }
         }
     }
-    /// The current landing repair is judged against its failed round's base
-    /// (domain/forge/change/repairs.md, A landing's repair).
+    /// The current landing repair is judged against its failed round's base.
     pub fn judged(&mut self, base: &Commit, bound: u32) {
         self.repairs.add(b", judged against ", bound);
         self.repairs.add(&crate::commit_text(base), bound);
     }
-    /// A CI repair ended by a green head (domain/forge/change/repairs.md). Nothing to say where none was asked.
+    /// A CI repair ended by a green head. Nothing to say where none was asked.
     pub fn ci_passed(&mut self, head: &Commit, bound: u32) {
         if self.repair_count == 0 {
             return;
@@ -228,7 +227,7 @@ impl ChangeResult {
         words
     }
 
-    /// The verdicts and repairs of a landing without CI (forge/change/direct.md, 3).
+    /// The verdicts and repairs of a landing without CI.
     #[must_use]
     pub fn direct_words(&self, bound: u32) -> ResultText {
         let mut words = ResultText::empty();

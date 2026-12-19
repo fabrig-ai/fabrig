@@ -1,4 +1,4 @@
-//! Temper's own writes (domain/forge/writes.md, sections 1–4, 6–7).
+//! Temper's own writes.
 use super::{REPO, adopted, collected, env, fixtures, outputs, refusals};
 use crate::writes::{Actor, Operation, Seen, Sender, WRITES, WriteState, Writes, Written};
 use crate::{BranchHead, Domain, Event, Key, Name, Request, Stored};

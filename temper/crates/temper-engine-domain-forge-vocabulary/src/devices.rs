@@ -1,11 +1,11 @@
-//! A person's push devices and deliveries (temper/docs/design/domain/forge/being-told.md, 1–2).
+//! A person's push devices and deliveries.
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
 pub const DEVICES_SUBJECT: u64 = 1 << 59;
 pub const DEVICES: u32 = 8;
 
-/// One need's delivery to a device (domain/forge/being-told.md, 2).
+/// One need's delivery to a device.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Push {
     pub party: u64,

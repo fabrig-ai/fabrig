@@ -1,4 +1,4 @@
-//! Limit overrides at the client boundary (protocol/configuration/limit-settings.md, 2).
+//! Limit overrides at the client boundary.
 use crate::generated::client_wire::{limit_override_to_domain, limit_override_to_record};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::{OVERRIDES, Override, OverrideFault};

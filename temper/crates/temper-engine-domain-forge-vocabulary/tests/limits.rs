@@ -1,4 +1,4 @@
-//! The deployment hook ceiling's conversion (configuration/limit-settings.md, 2.3).
+//! The deployment hook ceiling's conversion.
 #![cfg(test)]
 use temper_engine_domain_forge_vocabulary::Limits;
 use temper_limits_fixtures::root_resume::FORGE_LIMITS;

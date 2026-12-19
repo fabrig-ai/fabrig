@@ -1,4 +1,4 @@
-//! Waiting uploads and their sent history (temper/docs/design/domain/copies/files.md, 3 and 5.4).
+//! Waiting uploads and their sent history.
 use super::{Domain, Env, Key, Limits, Request, Stored, copy_branch, copy_holdings};
 use crate::workspace::WaitingFile;
 use crate::{

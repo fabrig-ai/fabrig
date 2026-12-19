@@ -1,4 +1,4 @@
-//! Finding notifications and their bounded text (temper/docs/design/domain/areas.md, 5).
+//! Finding notifications and their bounded text.
 
 use super::{self as forge, Filer};
 use alloc::boxed::Box;
@@ -115,7 +115,7 @@ pub fn news_words(row: &forge::Finding, hand: bool, limit: u32) -> Box<[u8]> {
     append(&mut out, &row.body);
     cut_words(out.as_slice(), limit)
 }
-/// The connector subject (temper/docs/design/domain/finding-holdings.md, 2).
+/// The connector subject.
 pub fn holding_subject(project: u32, number: u32) -> Box<[u8]> {
     let mut out = List::uncapped();
     append(&mut out, b"finding ");
@@ -125,7 +125,7 @@ pub fn holding_subject(project: u32, number: u32) -> Box<[u8]> {
     out.into_boxed()
 }
 
-/// The connector's one-line offer (temper/docs/design/domain/finding-holdings.md, 2).
+/// The connector's one-line offer.
 pub fn holding_line(finding: &forge::Finding) -> Box<[u8]> {
     let mut out = List::uncapped();
     append_description(&mut out, finding);
@@ -135,7 +135,7 @@ pub fn holding_line(finding: &forge::Finding) -> Box<[u8]> {
     skein_lib::bytes::utf8_prefix(words, FINDING_LINE_BYTES).into()
 }
 
-/// One finding in the goal's acceptance brief (temper/docs/design/domain/finding-acceptance.md, 3).
+/// One finding in the goal's acceptance brief.
 pub fn routed_brief_line(finding: &forge::Finding) -> Box<[u8]> {
     let mut out = List::uncapped();
     append(&mut out, &holding_subject(finding.project, finding.number));

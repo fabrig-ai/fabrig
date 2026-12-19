@@ -1,4 +1,4 @@
-//! A goal's ordered, repeatable closing steps (temper/docs/design/domain/forge/branches-closer.md, 1).
+//! A goal's ordered, repeatable closing steps.
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 

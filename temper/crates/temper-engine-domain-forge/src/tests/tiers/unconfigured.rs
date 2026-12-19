@@ -1,4 +1,4 @@
-//! Removing or renaming a live tier (temper/docs/design/domain/after-landing-runs.md, 2).
+//! Removing or renaming a live tier.
 use super::*;
 
 const AFTER: &[u8] = b"after";

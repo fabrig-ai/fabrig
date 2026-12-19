@@ -1,6 +1,4 @@
-//! Checks shared by kinds 1 and 2 and a home's landing file
-//! (temper/docs/design/protocol/configuration/settings-kinds.md, 1;
-//! temper/docs/design/protocol/landing-file.md, 5).
+//! Checks shared by kinds 1 and 2 and a home's landing file.
 use super::{Bounds, RuleApproval, RuleGate, within};
 use crate::{GateLast, GatePattern};
 

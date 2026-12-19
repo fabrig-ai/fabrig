@@ -45,7 +45,7 @@ pub struct BriefItem {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct BriefCommit(pub [u8; 32]);
 
-/// A charter's document to gather (temper/docs/design/protocol/configuration/settings.md, 6).
+/// A charter's document to gather.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BriefDocument {
     pub host: Box<[u8]>,
@@ -68,11 +68,11 @@ pub enum BriefSource {
     CopyLandingRepair { holder: u64, change: u64, ask: u32 },
     /// Reviews and remarks on a pinned head.
     Reviews { item: BriefItem, head: BriefCommit },
-    /// A person's request at the reviewed head, pinned to the change's head (domain/forge/change/repairs.md).
+    /// A person's request at the reviewed head, pinned to the change's head.
     Request { item: BriefItem, head: BriefCommit, reviewed: BriefCommit },
     /// A pull request against its base at a pinned head.
     Pull { item: BriefItem, head: BriefCommit },
-    /// A change or landing prefix read by commit (domain/forge/change/direct.md, 5).
+    /// A change or landing prefix read by commit.
     Change { task: u64, head: BriefCommit, base: Option<BriefCommit> },
     /// A direct repair's own gate remarks, with no forge reviews.
     ChangeReviews { task: u64, head: BriefCommit },
@@ -134,7 +134,7 @@ pub enum BriefRead {
     Failed(crate::BriefUnread),
 }
 
-/// A resource of one configured forge repository (domain/forge/README.md, section 2).
+/// A resource of one configured forge repository.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Name {
     pub forge: u16,
@@ -179,17 +179,17 @@ pub struct Kinds {
     pub issue: bool,
     pub branch: bool,
 }
-/// Forge read grants (domain/forge/README.md, section 2).
+/// Forge read grants.
 pub const READ_KINDS: [u16; 1] = [1];
 
-/// Forge grants needed by the change procedure (domain/forge/effects.md, section 1 and domain/forge/change/README.md).
+/// Forge grants needed by the change procedure.
 pub const CHANGE_KINDS: [u16; 7] = [2, 3, 4, 10, 11, 12, 17];
 
 /// One adopted repository, with provider name and project ownership.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Repository {
     pub project: u32,
-    /// Other projects reading this repository (domain/forge/follows.md, 8).
+    /// Other projects reading this repository.
     pub contexts: Box<[u32]>,
     /// This project's selected repository for goal issue projections and chats' saved work.
     pub home: bool,
@@ -206,14 +206,14 @@ pub struct Repository {
     pub kinds: Kinds,
     pub protection: Protection,
     pub settings: skein_forge::api::Settings,
-    /// The landing branch the adoption names, never empty (temper/docs/design/domain/forge/adoption.md, 12).
+    /// The landing branch the adoption names, never empty.
     pub landing: Box<[u8]>,
-    /// CI workflow file names (temper/docs/design/domain/forge/adoption.md, 11).
+    /// CI workflow file names.
     pub workflows: Box<[Box<[u8]>]>,
     pub refusals: Box<[TrainRefusal]>,
 }
 
-/// A train's forming episode (temper/docs/design/domain/landing-forming.md, 3).
+/// A train's forming episode.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TrainRefusal {
     pub branch: Box<[u8]>,
@@ -230,7 +230,7 @@ pub enum FormingRefusal {
 }
 
 impl Repository {
-    /// This project's adoption role (domain/forge/follows.md, 8).
+    /// This project's adoption role.
     #[must_use]
     pub fn role_for(&self, project: u32) -> Option<Role> {
         if self.project == project {
@@ -267,8 +267,7 @@ impl Repository {
     }
 }
 /// The git identity a forge's repositories are pushed and fetched with: an
-/// application credential numbered by the deployment's configuration
-/// (protocol/credentials.md, "each repository to a git identity").
+/// application credential numbered by the deployment's configuration.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct GitIdentity {
     pub forge: u16,
@@ -300,7 +299,7 @@ pub struct Adoption {
     pub ci: bool,
     pub checks: Box<[u32]>,
 }
-/// The source of a guarded first-home adoption (domain/forge/adoption.md, 1).
+/// The source of a guarded first-home adoption.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum FirstSource {
     Made,
@@ -316,7 +315,7 @@ pub struct AdoptFirst {
     pub name: Box<[u8]>,
     pub source: FirstSource,
 }
-/// A FORGE request admitted by the core (client/engine.md).
+/// A FORGE request admitted by the core.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     DismissMaking {
@@ -370,12 +369,12 @@ pub enum Ask {
         forge: u16,
         installation: u64,
     },
-    /// A GitHub App's new key or a connected Forgejo's new tokens, carried (client/forge/records.md).
+    /// A GitHub App's new key or a connected Forgejo's new tokens, carried.
     Replace {
         forge: u16,
     },
 }
-/// The first repository requested when connecting a Forgejo (client/engine.md).
+/// The first repository requested when connecting a Forgejo.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FirstAsk {
     pub org: Box<[u8]>,
@@ -395,10 +394,10 @@ pub enum How {
     GitHubManifest {
         back: Option<Box<[u8]>>,
     },
-    /// A connected Forgejo's bot's tokens, carried (protocol/setup/README.md, section 4).
+    /// A connected Forgejo's bot's tokens, carried.
     ForgejoTokens,
 }
-/// The App records' provenance since this engine started (client/forge/records.md).
+/// The App records' provenance since this engine started.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AppWay {
     Manifest,
@@ -435,13 +434,13 @@ pub enum Answered {
     AnswerFinding(crate::AnswerFindingAnswer),
     TriageFinding(crate::TriageFindingAnswer),
 }
-/// Making admission (temper/docs/design/domain/forge/adoption.md, 9).
+/// Making admission.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum MakeAnswer {
     Kept,
     Refused(crate::MakeRefusal),
 }
-/// Public forge admission refusals (client/engine.md).
+/// Public forge admission refusals.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeRefusal {
     Role,
@@ -452,12 +451,12 @@ pub enum ForgeRefusal {
     Busy,
     NoKey,
     /// A first repository's organization named as the bot's login: Forgejo's users and organizations
-    /// share names (protocol/setup/reconcile.md, 5).
+    /// share names.
     FirstIsBot,
     Full(ForgeFull),
 }
 
-/// The configured capacity of a forge admission table (temper/docs/design/client/forge/records-requests.md, 1).
+/// The configured capacity of a forge admission table.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ForgeFull {
     pub table: ForgeTable,
@@ -481,7 +480,7 @@ pub enum InstallAnswer {
     Connecting,
     Refused(ForgeRefusal),
 }
-/// A person's request to start or finish a link (adoption-person.md, 4).
+/// A person's request to start or finish a link.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct LinkAccount {
     pub forge: u16,
@@ -493,7 +492,7 @@ impl core::fmt::Debug for LinkAccount {
     }
 }
 
-/// The connector's answer to configuring or making a person's link (adoption-person.md, 4).
+/// The connector's answer to configuring or making a person's link.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum LinkAccountAnswer {
     ClientKept,
@@ -525,7 +524,7 @@ pub enum LinkRefusal {
     Full,
 }
 
-/// The service's answer to a person's Forgejo authorization start (adoption-person.md, 4).
+/// The service's answer to a person's Forgejo authorization start.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub enum LinkStart {
     Address(Box<[u8]>),
@@ -578,7 +577,7 @@ pub struct Reached {
     pub private: bool,
 }
 /// The start is answered *running* at the configured answer boundary, or
-/// *start failed* if a preceding act refuses (protocol/setup/playground.md, 2).
+/// *start failed* if a preceding act refuses.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum StartAnswer {
     Running,
@@ -592,14 +591,14 @@ pub enum StartFailure {
     Adoption,
     NotConnected,
 }
-/// The playground's scripted provider, story and start deadline (temper/docs/design/protocol/setup/playground.md).
+/// The playground's scripted provider, story and start deadline.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PlaygroundConfig {
     pub provider: u32,
     pub deadline: skein_lib::Duration,
     pub story: crate::playground_story::Story,
 }
-/// The reset's acts (temper/docs/design/protocol/setup/playground.md).
+/// The reset's acts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ResetAct {
     RemoveProject { project: u32 },
@@ -611,7 +610,7 @@ pub enum SetUpAnswer {
     SettingUp,
     Refused(SetUpRefusal),
 }
-/// The configured forge provider (domain/forge/adoption-connection.md, 1).
+/// The configured forge provider.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Kind {
     Forgejo,
@@ -625,7 +624,7 @@ pub enum Mode {
     Owned,
     Fake,
 }
-/// Public owned-forge startup details (protocol/setup/owned.md, 5).
+/// Public owned-forge startup details.
 /// The password field is an absolute file path, never the password itself.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Owned {
@@ -651,34 +650,34 @@ pub struct Configured {
     /// The configuration's `start: asked`; false is the ordinary automatic start.
     pub asked: bool,
 }
-/// Where a forge's API is reached (temper/docs/design/protocol/forge/engine.md, 1).
+/// Where a forge's API is reached.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Address {
     pub host: Box<[u8]>,
     pub port: u16,
     pub tls: Option<Box<[u8]>>,
 }
-/// A forge's API, remote base and pages (temper/docs/design/protocol/forge/engine.md, 1).
+/// A forge's API, remote base and pages.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Place {
     pub api: Address,
     pub git: Box<[u8]>,
     pub web: Option<Box<[u8]>>,
 }
-/// The machine's places (temper/docs/design/protocol/configuration/engine.md).
+/// The machine's places.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Machine {
     pub github: Place,
     pub github_git_program: Option<Box<[u8]>>,
 }
-/// The bot's login and commit author (temper/docs/design/protocol/forge/engine.md, 1).
+/// The bot's login and commit author.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Bot {
     pub login: Box<[u8]>,
     pub name: Box<[u8]>,
     pub email: Box<[u8]>,
 }
-/// The first repository's intent (temper/docs/design/protocol/forge/engine.md, 1).
+/// The first repository's intent.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct EmptyIntent {
     pub playground: bool,
@@ -687,29 +686,28 @@ pub struct EmptyIntent {
     pub repository: Box<[u8]>,
     pub label: Box<[u8]>,
 }
-/// The set up's durable choice (temper/docs/design/protocol/setup/owned-repositories.md, 1).
+/// The set up's durable choice.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum FirstIntent {
     Empty(EmptyIntent),
     Copies { addresses: Box<[Box<[u8]>]> },
     Nothing,
 }
-/// The set up's admitted input (temper/docs/design/client/forge/records.md).
+/// The set up's admitted input.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum SetUpFirst {
     Empty { org: Box<[u8]>, repository: Box<[u8]>, playground: bool, sample: bool },
     Copies { addresses: Box<[Box<[u8]>]> },
     Nothing,
 }
-/// The row's first-repository choice (temper/docs/design/protocol/setup/owned-repositories.md, 1).
+/// The row's first-repository choice.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum StartsWith {
     Repository,
     Copies { addresses: Box<[Box<[u8]>]> },
     Nothing,
 }
-/// A forge's link to a box's one person: on this forge, that party is that user
-/// (temper/docs/design/protocol/forge/engine.md, 1; temper/docs/design/domain/forge/adoption-person.md, 1).
+/// A forge's link to a box's one person: on this forge, that party is that user.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Link {
     /// The forge's user, never 0.
@@ -718,7 +716,7 @@ pub struct Link {
     pub person: u64,
 }
 
-/// What setup read of the forge's person (temper/docs/design/domain/forge/adoption-person.md, 1).
+/// What setup read of the forge's person.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PersonAnswer {
     /// The person's user: a Forgejo `Reconcile`'s `Person` id or a manifest-made App's `User` account.
@@ -729,7 +727,7 @@ pub enum PersonAnswer {
     NotTheirs,
 }
 
-/// What happened to the forge's link (temper/docs/design/domain/forge/adoption-person.md, 1).
+/// What happened to the forge's link.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LinkNote {
     StartUnclaimed,
@@ -740,7 +738,7 @@ pub enum LinkNote {
     Cleared,
 }
 
-/// A person's own link, kept independently of a box's link (temper/docs/design/protocol/store.md, 2).
+/// A person's own link, kept independently of a box's link.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PersonLink {
     pub forge: u16,
@@ -749,7 +747,7 @@ pub struct PersonLink {
     pub at: u64,
 }
 
-/// The result of a person's link decision (temper/docs/design/domain/forge/adoption-person.md, 2).
+/// The result of a person's link decision.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Linking {
     Linked { was: Option<u64>, from: Option<u64> },
@@ -759,7 +757,7 @@ pub enum Linking {
     Ended,
 }
 
-/// What a person's link decision notes (temper/docs/design/domain/forge/adoption-person.md, 2).
+/// What a person's link decision notes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PersonLinkNote {
     Linked { user: u64 },
@@ -769,7 +767,7 @@ pub enum PersonLinkNote {
     Full { user: u64 },
 }
 
-/// A forge kept in the connector's store (temper/docs/design/protocol/forge/engine.md, 1).
+/// A forge kept in the connector's store.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ForgeRecord {
     pub number: u16,
@@ -780,27 +778,27 @@ pub struct ForgeRecord {
     pub git_program: Option<Box<[u8]>>,
     pub read_only: bool,
     pub bot: Bot,
-    /// The setup entry's `start: asked` (protocol/setup/init.md).
+    /// The setup entry's `start: asked`.
     pub asked: bool,
     pub first: Option<FirstIntent>,
-    /// The forge's link to a box's person, or none (temper/docs/design/protocol/forge/engine.md, 1).
+    /// The forge's link to a box's person, or none.
     pub person: Option<Link>,
     /// The forge's `OAuth2` application for people's own links, if configured.
     pub link_client: Option<Box<[u8]>>,
 }
-/// Kept, or ended with removal's answers (temper/docs/design/domain/forge/adoption-connection.md, 1).
+/// Kept, or ended with removal's answers.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeState {
     Kept,
     Ended { secrets_erased: bool, box_removed: bool },
 }
-/// A kept forge or a new one numbered next (temper/docs/design/protocol/forge/engine.md, 1).
+/// A kept forge or a new one numbered next.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Making {
     Kept(u16),
     New(ForgeAsk),
 }
-/// A new forge's input, completed by the machine's places (temper/docs/design/protocol/configuration/engine.md).
+/// A new forge's input, completed by the machine's places.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeAsk {
     GitHub,
@@ -809,19 +807,19 @@ pub enum ForgeAsk {
         place: Place,
         git_program: Option<Box<[u8]>>,
     },
-    /// A Forgejo of the person's connected with its bot's tokens (protocol/setup/README.md, section 4).
+    /// A Forgejo of the person's connected with its bot's tokens.
     Connected {
         place: Place,
         git_program: Option<Box<[u8]>>,
     },
 }
-/// The box group's kind (temper/docs/design/protocol/setup/box.md, 1).
+/// The box group's kind.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum BoxKind {
     Owned,
     Fake,
 }
-/// The playground's row; no row is none (temper/docs/design/protocol/setup/playground.md).
+/// The playground's row; no row is none.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Playground {
     pub state: PlaygroundState,
@@ -829,7 +827,7 @@ pub struct Playground {
     pub project: Option<u32>,
     pub account: Option<u32>,
 }
-/// The playground's progress (temper/docs/design/protocol/setup/playground.md).
+/// The playground's progress.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PlaygroundState {
     Starting,
@@ -837,27 +835,27 @@ pub enum PlaygroundState {
     Resetting(ResetStep),
     Laid,
 }
-/// The reset's ordered acts (temper/docs/design/protocol/setup/playground.md).
+/// The reset's ordered acts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ResetStep {
     Project,
     Forge,
     Account,
 }
-/// Removal's answer (temper/docs/design/domain/forge/adoption-connection.md, 1).
+/// Removal's answer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum RemoveAnswer {
     Removed,
     Refused(ForgeRefusal),
 }
-/// Reset's answer (temper/docs/design/protocol/setup/playground.md).
+/// Reset's answer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EndAnswer {
     Reset,
     NotOffered,
 }
 
-/// The row's setup offer, also used to admit `SetUp` (domain/forge/adoption-connection.md, 1).
+/// The row's setup offer, also used to admit `SetUp`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Offer {
     NotOffered,
@@ -906,7 +904,7 @@ pub struct First {
     pub label: Box<[u8]>,
 }
 
-/// A repository already adopted on this forge (client/forge/records.md).
+/// A repository already adopted on this forge.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AdoptedRow {
     pub owner: Box<[u8]>,
@@ -915,7 +913,7 @@ pub struct AdoptedRow {
     pub landing: Option<Box<[u8]>>,
 }
 
-/// What one forge still owes after a restart (domain/forge/catching-up.md, 5).
+/// What one forge still owes after a restart.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CatchingUp {
     pub fresh: u32,
@@ -954,13 +952,13 @@ pub struct Row {
     pub admin: bool,
     pub ended_stop: Option<AdminStop>,
 }
-/// The deployment's forges, ordered by number (domain/forge/adoption-connection.md, 1).
+/// The deployment's forges, ordered by number.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Forges {
     pub rows: Box<[Row]>,
     pub full: Box<[FullTable]>,
 }
-/// Tables full past the report bound (protocol/service-process.md, 1.3).
+/// Tables full past the report bound.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum FullKind {
     Outbox,
@@ -999,8 +997,7 @@ pub enum ApplicationOutcome {
     WaysWriteFailed(WaysWriteFailed),
 }
 
-/// Publication of a person's branch, not the admission of a task
-/// (temper/docs/design/domain/forge/change/written.md, 4).
+/// Publication of a person's branch, not the admission of a task.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WaysPushed {
     pub branch: Box<[u8]>,
@@ -1068,7 +1065,7 @@ pub enum OpenRefusal {
     NamePast { bound: u32 },
     CopyRef { branch: Box<[u8]> },
 }
-/// Accept a chat's offer (temper/docs/design/domain/copies/offers.md, 3).
+/// Accept a chat's offer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct AcceptOffer {
     pub project: u32,
@@ -1097,7 +1094,7 @@ pub enum LandRefusal {
     NotLanded,
 }
 
-/// The repository facts shown by the adoption's terminal (client/forge/records.md).
+/// The repository facts shown by the adoption's terminal.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AdoptedRepository {
     pub repository: skein_forge::api::Repository,
@@ -1109,7 +1106,7 @@ pub struct AdoptedRepository {
     pub kinds: Kinds,
     pub protection: Protection,
 }
-/// A forge refusal stated in the adoption form's vocabulary (client/engine.md).
+/// A forge refusal stated in the adoption form's vocabulary.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AdoptionRefusal {
     NoSuchForge,
@@ -1151,7 +1148,7 @@ pub const fn reason(error: skein_forge::api::Error) -> AdoptionRefusal {
         | skein_forge::api::Error::InvalidAnswer => AdoptionRefusal::InvalidAnswer,
     }
 }
-/// Whose `.goal/` the branch holds (temper/docs/design/domain/forge/goal-plan.md, 2).
+/// Whose `.goal/` the branch holds.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum DotGoal {
     #[default]
@@ -1167,7 +1164,7 @@ pub struct Hold {
     pub name: Name,
     pub task: u64,
     pub writer: Option<Writer>,
-    /// Runs writing design beside the slot (domain/forge/branches.md, 3).
+    /// Runs writing design beside the slot.
     pub design_writers: Box<[DesignWriter]>,
     /// A design head recorded beside another write, and that write waiting on ancestry.
     pub beside: Option<HeadBeside>,
@@ -1180,7 +1177,7 @@ pub struct Hold {
     pub start_head: Option<skein_forge::api::Commit>,
 }
 
-/// Heads ordered by containment before a late write is recorded (domain/forge/branches.md, 3).
+/// Heads ordered by containment before a late write is recorded.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct HeadBeside {
     pub head: skein_forge::api::Commit,
@@ -1202,7 +1199,7 @@ pub enum DriftChange {
 /// Durable progress while a closing task releases its connector resources.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ReleaseRow {
-    /// Its durable place in the outbox line (domain/forge/room.md, 3–4).
+    /// Its durable place in the outbox line.
     pub room: Option<u64>,
     pub task: u64,
     pub root: u64,
@@ -1234,7 +1231,7 @@ pub struct Pushed {
     pub commit: skein_forge::api::Commit,
     pub checked: bool,
 }
-/// A goal's design-writing attempt, retained with its hold (domain/forge/branches.md, 3).
+/// A goal's design-writing attempt, retained with its hold.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct DesignWriter {
     pub task: u64,
@@ -1253,7 +1250,7 @@ pub enum Writer {
     /// An outbox entry making a change to the resource.
     Entry(u64),
 }
-/// A subject published by the forge (domain/forge/topics.md, section 1).
+/// A subject published by the forge.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Topic {
     /// A branch's tip moved.
@@ -1416,7 +1413,7 @@ pub struct EffectAccount {
     pub entry: u64,
     pub words: Box<[u8]>,
 }
-/// A change's terminal account (temper/docs/design/domain/forge/branches-closer.md, 1).
+/// A change's terminal account.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ending {
     Landed,
@@ -1424,13 +1421,13 @@ pub enum Ending {
     Cancelled,
     Failed { line: Box<[u8]> },
 }
-/// The source landings a change follows (temper/docs/design/domain/forge/follows.md, 4).
+/// The source landings a change follows.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeFollows {
     pub follow: u32,
     pub commits: Box<[skein_forge::api::Commit]>,
 }
-/// The change's durable exact-head workflow progress (domain/forge/follows.md, 6).
+/// The change's durable exact-head workflow progress.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FollowCheck {
     pub follow: u32,
@@ -1443,7 +1440,7 @@ pub struct FollowCheck {
     pub faults: u32,
     pub held: Option<Box<[u8]>>,
 }
-/// A task release consumed by its change (temper/docs/design/domain/forge/change/repairs.md, A release).
+/// A task release consumed by its change.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TaskRelease {
     pub revision: u64,
@@ -1451,7 +1448,7 @@ pub struct TaskRelease {
     pub measure: bool,
 }
 
-/// A pushed branch selected once (temper/docs/design/domain/forge/change/opened.md, 3.1 and 4).
+/// A pushed branch selected once.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeSource {
     pub branch: Box<[u8]>,
@@ -1473,14 +1470,14 @@ pub struct GoalBranchLanding {
     pub at: skein_lib::Wall,
 }
 
-/// A finding named by a change (temper/docs/design/domain/finding-proofs.md, 3).
+/// A finding named by a change.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeClaim {
     pub finding: u32,
     pub test: Option<crate::findings::ClaimTest>,
 }
 
-/// How the exact head was checked (temper/docs/design/domain/forge/change/direct.md, 7).
+/// How the exact head was checked.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct HeadChecks {
     pub head: skein_forge::api::Commit,
@@ -1495,7 +1492,7 @@ pub enum FinishCheck {
     NotRun,
 }
 
-/// A change task's parameters and progress (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/branches-closer.md, 1).
+/// A change task's parameters and progress.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
 pub struct ChangeRow {
@@ -1555,7 +1552,7 @@ pub struct ChangeRow {
     pub asks: Box<[change::Handed]>,
     pub handed: u32,
     pub previous: Option<PreviousLink>,
-    /// Last exact-head CI observation retained when the change lands or ends (domain/forge/change/panel.md, 1).
+    /// Last exact-head CI observation retained when the change lands or ends.
     pub ci: Option<change::Ci>,
     pub pull: Option<u64>,
     pub pending: Option<u64>,
@@ -1565,7 +1562,7 @@ pub struct ChangeRow {
     pub delegate_status: change::Status,
     /// Root projection of the change task's `revisions.spec`; jig owns the revision.
     pub spec_revision: u64,
-    /// Spec revision read by the step that asked the live review (gates.md, 1, Valid at a spec revision).
+    /// Spec revision read by the step that asked the live review.
     pub gate_revision: u64,
     /// A flake terminal awaiting the branch read after its end.
     pub delegate_flake: bool,
@@ -1587,14 +1584,14 @@ pub struct ChangeRow {
     pub queue_repair: Option<u64>,
     /// Repairs attempted for this landing queue while this change owned it.
     pub queue_repairs: u32,
-    /// Charter numbers captured when the change is made (protocol/configuration/settings.md, 5).
+    /// Charter numbers captured when the change is made.
     pub producing_charter: u32,
     pub review_charter: u32,
-    /// The LLM choices by role it was made with (domain/forge/change/README.md, 1, and domain/forge/change/gates.md, 3).
+    /// The LLM choices by role it was made with.
     pub producing_llm: Option<jig_domain_core_vocabulary::tasks::LlmChoice>,
     pub review_llm: Option<jig_domain_core_vocabulary::tasks::LlmChoice>,
     pub effect_account: Option<EffectAccount>,
-    /// Words of the hold its delegate's end made, within the hold account bound (domain/forge/change/repairs.md).
+    /// Words of the hold its delegate's end made, within the hold account bound.
     pub producer_failure: Option<Box<[u8]>>,
     pub temper_dir_fault: Option<Box<[u8]>>,
     pub owner_ask: Option<OwnerAsk>,
@@ -1605,25 +1602,25 @@ pub struct ChangeRow {
     pub close_at: Option<change::CloseAt>,
     pub close_failures: Option<CloseFailures>,
     pub close_refresh: Option<CloseRefresh>,
-    /// Its producing task's last successful result words (domain/forge/change/README.md, 2 step 7)
+    /// Its producing task's last successful result words
     pub report: Box<[u8]>,
-    /// Its agents' questions and their relay (domain/forge/change/questions.md, 1).
+    /// Its agents' questions and their relay.
     pub questions: change::Questions,
-    /// The red landing this change repairs (temper/docs/design/domain/agent/tools-change.md, 1).
+    /// The red landing this change repairs.
     pub repairs: Option<skein_forge::api::Commit>,
     pub follows: Option<ChangeFollows>,
     pub follow_check: Option<FollowCheck>,
-    /// The commit this catch-up merges (temper/docs/design/domain/forge/change/README.md, 2).
+    /// The commit this catch-up merges.
     pub catch_up: Option<skein_forge::api::Commit>,
-    /// The close request (temper/docs/design/domain/forge/change/README.md, 1).
+    /// The close request.
     pub close: Option<Box<[u8]>>,
-    /// The last merge job's result, at most 512 bytes (temper/docs/design/domain/forge/change/repairs.md).
+    /// The last merge job's result, at most 512 bytes.
     pub merge_result: Option<Box<[u8]>>,
     pub land: Option<change::DirectLand>,
-    /// Open intervals and the last event (landing-history.md, 3.2).
+    /// Open intervals and the last event.
     pub history: Option<crate::history::ChangeHistory>,
 }
-/// A typed close refusal's whole-name prefix and omitted count (temper/docs/design/domain/forge/change/repairs-releases.md, 1).
+/// A typed close refusal's whole-name prefix and omitted count.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CloseFailures {
     pub names: Box<[Box<[u8]>]>,
@@ -1638,7 +1635,7 @@ pub enum CloseRefresh {
     /// A refusal being repaired; its original hold still dates the repair.
     Preparing { since: skein_lib::Wall },
 }
-/// A change's runner hold and its renewed allowance (domain/forge/change/README.md, 2, step 3).
+/// A change's runner hold and its renewed allowance.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum RunnerCi {
     Held {
@@ -1650,21 +1647,21 @@ pub enum RunnerCi {
         attempts: Box<[skein_forge::api::JobAttempt]>,
     },
 }
-/// A failed receipt superseded by a repair that changed nothing (temper/docs/design/domain/landing-regate.md, 3–5).
+/// A failed receipt superseded by a repair that changed nothing.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Regate {
     pub receipt: ReceiptKey,
     pub run: u64,
     pub taken: Option<u64>,
 }
-/// The job an unchanged CI repair ran again, and its first completed measurement (temper/docs/design/domain/forge/change/repairs.md, 1).
+/// The job an unchanged CI repair ran again, and its first completed measurement.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CiRecheck {
     pub job: skein_forge::api::JobAttempt,
     pub taken: Option<u32>,
     pub semantic: bool,
 }
-/// A change's cold store part (temper/docs/design/protocol/store.md, 2).
+/// A change's cold store part.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
     pub direct: bool,
@@ -1698,8 +1695,7 @@ pub struct ChangeCold {
     pub follows: Option<ChangeFollows>,
     pub report: Box<[u8]>,
 }
-/// A procedure child's display name and word, captured at admission
-/// (temper/docs/design/domain/ways/doing.md, 4).
+/// A procedure child's display name and word, captured at admission.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChildRecipe {
     pub task: u64,
@@ -1723,7 +1719,7 @@ impl ChildRecipe {
     }
 }
 
-/// A change's hot store part (temper/docs/design/protocol/store.md, 2).
+/// A change's hot store part.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the hot part keeps independent release, cohort and delegate facts")]
 pub struct ChangeHot {
@@ -1763,7 +1759,7 @@ pub struct ChangeHot {
     pub delegate_status: change::Status,
     /// Root projection of the change task's `revisions.spec`; jig owns the revision.
     pub spec_revision: u64,
-    /// Spec revision read by the step that asked the live review (gates.md, 1, Valid at a spec revision).
+    /// Spec revision read by the step that asked the live review.
     pub gate_revision: u64,
     /// A flake terminal awaiting the branch read after its end.
     pub delegate_flake: bool,
@@ -2218,7 +2214,7 @@ impl ChangeRow {
         None
     }
 
-    /// Its facts are frozen from the step that ends it (domain/forge/keeping-up.md, 3).
+    /// Its facts are frozen from the step that ends it.
     #[must_use]
     pub fn frozen(&self) -> bool {
         self.ending.is_some() || self.terminal()
@@ -2266,7 +2262,7 @@ impl ChangeRow {
         }
     }
 }
-/// A project's test gates in configuration order (domain/landing.md, 13.1).
+/// A project's test gates in configuration order.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RepositoryGates {
     pub repository: skein_forge::api::Repository,
@@ -2274,7 +2270,7 @@ pub struct RepositoryGates {
     pub tiers: Box<[Tier]>,
 }
 /// What a repository's CI file sets of kind 4's tries, by position.
-/// `None` takes the project's setting (temper/docs/design/domain/landing-settings.md, 1.4).
+/// `None` takes the project's setting.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Tries {
     /// One per gate of its `RepositoryGates`, in order.
@@ -2289,10 +2285,10 @@ pub struct GateTries {
     pub timeout_ms: Option<u64>,
 }
 
-/// A tier description's byte bound (temper/docs/design/protocol/configuration/engine.md).
+/// A tier description's byte bound.
 pub const DESCRIPTION_BYTES: usize = 120;
 
-/// A repository's tier and followed branch (temper/docs/design/domain/after-landing-runs.md, 1).
+/// A repository's tier and followed branch.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Tier {
     pub name: Box<[u8]>,
@@ -2305,7 +2301,7 @@ pub struct Tier {
     pub span: Option<skein_lib::Duration>,
     pub description: Box<[u8]>,
 }
-/// What a tier follows (temper/docs/design/domain/after-landing-runs.md, 1).
+/// What a tier follows.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Follows {
     /// The repository's landing branch, its adoption's default.
@@ -2315,14 +2311,14 @@ pub enum Follows {
     /// The goals' own branches of the repository; judges no landing.
     Goals,
 }
-/// A project's verification settings (temper/docs/design/domain/after-landing.md, 11).
+/// A project's verification settings.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct AfterLanding {
     pub wait: temper_engine_domain_forge_change::Wait,
     pub verdict: temper_engine_domain_forge_tiers::Settings,
     pub bound: skein_lib::Duration,
 }
-/// Why a landing cannot be made (domain/landing.md, 12).
+/// Why a landing cannot be made.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LandingRefusal {
     Train,
@@ -2331,7 +2327,7 @@ pub enum LandingRefusal {
     Repository,
     Way,
 }
-/// Engine log for a run of fresh-read waits (domain/landing-waits.md, 4).
+/// Engine log for a run of fresh-read waits.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingReadNote {
     pub task: u64,
@@ -2345,7 +2341,7 @@ pub enum LandingReadNoteKind {
     Read { elapsed: skein_lib::Duration },
     Held { elapsed: skein_lib::Duration, words: Box<[u8]> },
 }
-/// Test gates and their resolved tries as this landing formed (domain/landing-turn.md, 2).
+/// Test gates and their resolved tries as this landing formed.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingFormed {
     pub checks: Option<ChecksRevision>,
@@ -2358,7 +2354,7 @@ pub struct FormedGate {
     pub timeout_ms: u64,
 }
 
-/// Family 23, committed together with its task's decision (domain/landing.md, 12).
+/// Family 23, committed together with its task's decision.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingRow {
     pub direct: bool,
@@ -2447,7 +2443,7 @@ impl LandingRow {
         None
     }
 }
-/// A spent key and its durable job cursor (domain/landing-regate.md, 2, 4, 5).
+/// A spent key and its durable job cursor.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FlakeRerun {
     pub key: ReceiptKey,
@@ -2469,7 +2465,7 @@ pub struct LandingEntry {
     pub operation: Operation,
     pub run: Option<LandingRun>,
 }
-/// Observation of a dispatch's current run (domain/landing-history.md, 3.2).
+/// Observation of a dispatch's current run.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct LandingRun {
     pub id: u64,
@@ -2489,10 +2485,10 @@ pub enum Operation {
     Delete,
     Record,
 }
-/// The stored push failure's word bound (domain/forge/change/direct.md, 4).
+/// The stored push failure's word bound.
 pub const LANDING_PUSH_WORDS: usize = 512;
 
-/// A terminal land job answer, kept through the turn's forge readback (domain/forge/change/direct.md, 4).
+/// A terminal land job answer, kept through the turn's forge readback.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum LandingPush {
     Landed,
@@ -2509,7 +2505,7 @@ pub enum PushHearing {
     Answer(LandingPush),
 }
 
-/// A step's hearing, with no preparation at start (temper/docs/design/domain/landing-preparing.md, 3).
+/// A step's hearing, with no preparation at start.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingHeard {
     pub push: PushHearing,
@@ -2517,8 +2513,7 @@ pub struct LandingHeard {
     pub outcomes: Box<[crate::preparation::Prepared]>,
     pub dependencies: Box<[ChangeDependencies]>,
     pub held: Box<[HeldMember]>,
-    /// Members whose task is closing, ended or not among jig's live tasks
-    /// (landing-liveness.md, 4). The top reads each as `MemberFacts::cancelled`.
+    /// Members whose task is closing, ended or not among jig's live tasks. The top reads each as `MemberFacts::cancelled`.
     pub ended: Box<[u64]>,
     pub failure: Box<[u8]>,
     pub preparation: Option<landing::Preparation>,
@@ -2533,13 +2528,13 @@ pub struct HeldMember {
     pub change: u64,
     pub party: Option<u64>,
 }
-/// Family 24, a result of a run dispatched by temper (domain/landing-proof.md, 1.2).
+/// Family 24, a result of a run dispatched by temper.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Receipt {
     pub report: ReceiptReport,
     pub base: Option<skein_forge::api::Commit>,
     pub jobs: Box<[ReceiptJob]>,
-    /// Failed workflow jobs, captured before this receipt is published (domain/landing-proof.md, 2.3).
+    /// Failed workflow jobs, captured before this receipt is published.
     pub logs: Box<[u8]>,
     pub failures: Option<temper_engine_domain_forge_tiers::Failures>,
     pub passed: bool,
@@ -2547,7 +2542,7 @@ pub struct Receipt {
     pub candidate: skein_forge::api::Commit,
     pub ended: skein_lib::Wall,
 }
-/// Failed tests retained independently of a tier's failures (domain/landing-proof.md, 2.3).
+/// Failed tests retained independently of a tier's failures.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ReceiptReport {
     Unset,
@@ -2568,14 +2563,14 @@ pub struct ReceiptTest {
     pub matched: bool,
 }
 
-/// A failed gate job, retained for `read_job` (domain/landing-proof.md, 1.2).
+/// A failed gate job, retained for `read_job`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ReceiptJob {
     pub job: u64,
     pub attempt: u32,
     pub name: Box<[u8]>,
 }
-/// The pinned failure used by a landing repair (domain/forge/change/repairs.md).
+/// The pinned failure used by a landing repair.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingFailure {
     pub report: ReceiptReport,
@@ -2591,7 +2586,7 @@ pub struct ReceiptRun {
     pub number: u64,
     pub url: Box<[u8]>,
 }
-/// The forge execution of a tier part (temper/docs/design/domain/after-landing-storage.md, 1).
+/// The forge execution of a tier part.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierExecution {
     pub run: ReceiptRun,
@@ -2676,7 +2671,7 @@ pub struct ReadBehind {
     pub found: Option<skein_forge::api::Commit>,
 }
 
-/// A caller's stall on a view behind the write record (temper/docs/design/domain/forge/writes.md, 5).
+/// A caller's stall on a view behind the write record.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct BehindWait {
     pub since: skein_lib::Wall,
@@ -2784,8 +2779,7 @@ pub enum CallPayload {
     Red(Box<crate::RedReply>),
 }
 
-/// A project's last good repository revision and latest observation
-/// (temper/docs/design/domain/forge/temper-dir.md, 3).
+/// A project's last good repository revision and latest observation.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DotTemperRevision {
     pub project: u32,
@@ -2800,7 +2794,7 @@ pub struct DotTemperRevision {
     pub roles: Box<[DotTemperRole]>,
 }
 
-/// A role last applied from a file (temper/docs/design/domain/forge/role-files.md, 2).
+/// A role last applied from a file.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DotTemperRole {
     pub name: Box<[u8]>,
@@ -2808,7 +2802,7 @@ pub struct DotTemperRole {
     pub file: [u8; 32],
 }
 
-/// Why a project runs by temper's stock (temper/docs/design/domain/forge/temper-dir-stock.md, 2).
+/// Why a project runs by temper's stock.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct TemperStock {
     /// The commit whose tree isn't read.
@@ -2819,7 +2813,7 @@ pub struct TemperStock {
     pub since: skein_lib::Wall,
 }
 
-/// What a project's readers take of its home `.temper/` (temper/docs/design/domain/forge/temper-dir-stock.md, 2).
+/// What a project's readers take of its home `.temper/`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum InForce<'a> {
     Unread,
@@ -2857,7 +2851,7 @@ pub struct DotTemperRefusal {
 
 pub use temper_engine_domain_forge_tiers::ChecksRevision;
 
-/// A writable repository's own revision (temper/docs/design/domain/forge/temper-dir.md, 3.1).
+/// A writable repository's own revision.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RepositoryRevision {
     pub repository: skein_forge::api::Repository,
@@ -2883,7 +2877,7 @@ impl RepositoryRevision {
     }
 }
 
-/// The last settled head and save of a work's documents (temper/docs/design/domain/documents/README.md, 2 and 4).
+/// The last settled head and save of a work's documents.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Documents {
     pub work: u64,
@@ -2911,7 +2905,7 @@ pub enum DocumentsSavePhase {
     RunEnd,
 }
 
-/// The edits waiting on one admitted documents correction (temper/docs/design/domain/documents/README.md, 5).
+/// The edits waiting on one admitted documents correction.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PendingDocumentsChange {
     pub work: u64,
@@ -2919,7 +2913,7 @@ pub struct PendingDocumentsChange {
     pub change: crate::DocumentsChange,
 }
 
-/// The documents commit fixed at an offer's admission (temper/docs/design/domain/copies/offers.md, 2).
+/// The documents commit fixed at an offer's admission.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PendingOfferDocuments {
     pub name: Name,
@@ -2927,7 +2921,7 @@ pub struct PendingOfferDocuments {
     pub commit: skein_forge::api::Commit,
 }
 
-/// The snapshot of a work's documents (temper/docs/design/domain/forge/goal-plan.md, 7).
+/// The snapshot of a work's documents.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct KeptDocuments {
     pub work: u64,
@@ -2971,7 +2965,7 @@ pub enum Stored {
     ProposedEffect(ProposedEffect),
     /// One adopted repository.
     Repository(Repository),
-    /// A task held on a configured limit (protocol/configuration/limit-settings.md, 6).
+    /// A task held on a configured limit.
     LimitHold(LimitHold),
     Copy(Box<crate::CopyRecord>),
     WaitingFile(crate::WaitingFileRecord),
@@ -2990,7 +2984,7 @@ pub enum Stored {
     },
     /// One held resource.
     Hold(Hold),
-    /// A live task's resources, or a kept task's repositories (temper/docs/design/domain/forge/adoption-connection.md, 1).
+    /// A live task's resources, or a kept task's repositories.
     Names {
         task: u64,
         resources: Box<[Name]>,
@@ -3009,7 +3003,7 @@ pub enum Stored {
     },
     /// An unsettled outbox entry. A held one is out of the client's outbox,
     /// keeping its room until a person makes it again or it is settled not
-    /// made (domain/forge/effects.md, 1; jig's `domain/connectors-effects.md`, 1.3).
+    /// made (jig's `domain/connectors-effects.md`, 1.3).
     Entry {
         entry: skein_forge_client::Entry,
         held: bool,
@@ -3029,16 +3023,16 @@ pub enum Stored {
         until: skein_lib::Wall,
         outcome: ApplicationOutcome,
     },
-    /// A forge's writer, kept before any restored effect (domain/forge/adoption-connection.md, 1).
+    /// A forge's writer, kept before any restored effect.
     Writer(skein_forge_client::Writer),
-    /// First Google subject for a member address (protocol/sign-in.md, 5).
+    /// First Google subject for a member address.
     Binding {
         address: Box<[u8]>,
         subject: Box<[u8]>,
     },
-    /// The forge's kinds (temper/docs/design/protocol/store.md, 2; temper/docs/design/domain/forge/change/gates.md, 3).
+    /// The forge's kinds.
     Setting(crate::settings::SettingRow),
-    /// A sent write not yet settled (domain/forge/effects.md, 1; protocol/store.md, 2).
+    /// A sent write not yet settled.
     Flight {
         task: u64,
         entry: u64,
@@ -3048,14 +3042,14 @@ pub enum Stored {
         key: ReceiptKey,
         receipt: Receipt,
     },
-    /// A forge's durable setup and removal state (temper/docs/design/protocol/forge/engine.md, 1; temper/docs/design/domain/forge/adoption-connection.md, 1).
+    /// A forge's durable setup and removal state.
     Forge(ForgeRecord),
-    /// The last forge number given (temper/docs/design/protocol/forge/engine.md, 1).
+    /// The last forge number given.
     PersonLink(PersonLink),
     ForgeNumber {
         last: u16,
     },
-    /// The playground's durable progress (temper/docs/design/protocol/setup/playground.md).
+    /// The playground's durable progress.
     Playground(Playground),
     Follow(crate::FollowRow),
     Tier(TierRow),
@@ -3063,7 +3057,7 @@ pub enum Stored {
     LandingLog(LandingLog),
     Milestone(crate::MilestoneRow),
     Making(crate::RepositoryMaking),
-    /// A person's dismissals (temper/docs/design/domain/forge/attention.md, 1).
+    /// A person's dismissals.
     Dismissed {
         party: u64,
         what: crate::PersonFact,
@@ -3098,8 +3092,7 @@ pub enum Stored {
     HistoryLast(crate::history::Last),
     Writes(crate::writes::Writes),
 }
-/// One durable limit hold; `room` is the operation's additional occupancy
-/// (temper/docs/design/protocol/configuration/limit-settings.md, 6).
+/// One durable limit hold; `room` is the operation's additional occupancy.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LimitHold {
     pub task: u64,
@@ -3138,7 +3131,6 @@ pub struct ProposedEffect {
 }
 
 /// Stable store key of a connector record.
-/// The settings family is temper/docs/design/protocol/store.md, 2; temper/docs/design/domain/forge/change/gates.md, 3.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Key {
     Call(NamedCall),
@@ -3213,17 +3205,17 @@ pub enum Key {
     HandedPiece { task: u64, number: u64, index: u32 },
 }
 pub use jig_domain_contract::lifecycle::RestartStage;
-/// Volatile connection information, rebuilt from routing at every start (domain/forge/adoption-connection.md, 1).
+/// Volatile connection information, rebuilt from routing at every start.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Connection {
     NotConnected,
-    /// An owned forge the box starts when asked, its files absent (protocol/forge/README.md, 7.1).
+    /// An owned forge the box starts when asked, its files absent.
     NotSetUp,
-    /// The box runs the forge's group, at the step it last named (protocol/forge/engine.md, 8).
+    /// The box runs the forge's group, at the step it last named.
     SettingUp {
         step: Option<SetUpStep>,
     },
-    /// The box's `failed`, or its pipe closed during the ask, with why (protocol/forge/engine.md, 8).
+    /// The box's `failed`, or its pipe closed during the ask, with why.
     SetUpFailed {
         why: Box<[u8]>,
     },
@@ -3236,7 +3228,7 @@ pub enum Connection {
         reason: Box<[u8]>,
     },
 }
-/// The box's word for the step it runs (protocol/setup/box.md, 1).
+/// The box's word for the step it runs.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SetUpStep {
     Fetch,
@@ -3244,20 +3236,20 @@ pub enum SetUpStep {
     Run,
     Source,
 }
-/// The binary named by the box's fetch line (protocol/forge/engine.md, 8).
+/// The binary named by the box's fetch line.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SetUpBinary {
     Forgejo,
     Runner,
 }
-/// The latest fetch line, kept in memory alone (protocol/forge/engine.md, 8).
+/// The latest fetch line, kept in memory alone.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct SetUpFetched {
     pub binary: SetUpBinary,
     pub done: u64,
     pub total: Option<u64>,
 }
-/// The held connection's step when setup failed (domain/forge/adoption-connection.md, 1).
+/// The held connection's step when setup failed.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum FailedStep {
     Fetch,
@@ -3265,7 +3257,7 @@ pub enum FailedStep {
     Run,
     Connect,
 }
-/// Why a `SetUp` is refused (protocol/forge/engine.md, 8; domain/forge/adoption-connection.md, 1).
+/// Why a `SetUp` is refused.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SetUpRefusal {
     NotOffered,
@@ -3274,7 +3266,7 @@ pub enum SetUpRefusal {
     Invalid,
     Full(ForgeFull),
 }
-/// Installation information for the deployment's page (protocol/forge/engine.md, 4).
+/// Installation information for the deployment's page.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Installation {
     pub account: Option<(u64, Box<[u8]>)>,
@@ -3289,8 +3281,7 @@ pub struct ChangeDependencies {
     pub pending: Box<[u64]>,
 }
 
-/// A held branch's making when it does not start at the landing branch's tip
-/// (temper/docs/design/protocol/way-file.md, 4.2 and 4.4).
+/// A held branch's making when it does not start at the landing branch's tip.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum GoalBase {
     /// Start from this commit, with the repository's landing branch as the base.
@@ -3315,7 +3306,7 @@ pub enum Event {
     Released(jig_domain_contract::Released),
     /// Take the checked, raised environment's at-once limits in every holder.
     LimitsRaised,
-    /// Routing's chosen place, or busy after the bounded attempts (protocol/setup/place.md, 2).
+    /// Routing's chosen place, or busy after the bounded attempts.
     SetupPerson {
         forge: u16,
         login: Box<[u8]>,
@@ -3342,7 +3333,7 @@ pub enum Event {
         task: u64,
         signed: Box<[SignOff]>,
     },
-    /// The service's terminal for a push (domain/forge/being-told.md, 2).
+    /// The service's terminal for a push.
     Pushed {
         party: u64,
         device: u32,
@@ -3473,7 +3464,7 @@ pub enum Event {
         task: u64,
         entry: u64,
     },
-    /// Removal completions (temper/docs/design/domain/forge/adoption-connection.md, 1).
+    /// Removal completions.
     SecretsErased {
         forge: u16,
     },
@@ -3493,8 +3484,7 @@ pub enum Event {
         branch: Box<[u8]>,
         cause: Option<FormingRefusal>,
     },
-    /// Hold each ready change a train refused below its goal would have taken, at once
-    /// (temper/docs/design/domain/landing-forming.md, 3, *Refused below its goal*).
+    /// Hold each ready change a train refused below its goal would have taken, at once.
     HoldRefusedMembers {
         changes: Box<[u64]>,
         words: Box<[u8]>,
@@ -3513,7 +3503,7 @@ pub enum Event {
         entry: u64,
         heard: LandingHeard,
     },
-    /// The engine stops: finish sent entries without starting another write (domain/forge/effects.md, 1).
+    /// The engine stops: finish sent entries without starting another write.
     Settle,
     /// A successful conversion kept its App records.
     AppRecorded {
@@ -3534,7 +3524,7 @@ pub enum Event {
         key: [u8; 16],
         keep: bool,
     },
-    /// The box ended its pipe (domain/forge/adoption-connection.md, 1).
+    /// The box ended its pipe.
     BoxClosed,
     /// The routing's answer to a core-admitted connect request.
     ConnectAnswered {
@@ -3574,7 +3564,7 @@ pub enum Event {
         request: Token,
         answer: LinkEvidence,
     },
-    /// The latest held GitHub way ended without an installation (client/forge/served.md, 1).
+    /// The latest held GitHub way ended without an installation.
     WayEnded {
         forge: u16,
         why: Box<[u8]>,
@@ -3637,7 +3627,7 @@ pub enum Event {
         project: u32,
         act: crate::LookAct,
     },
-    /// A core-admitted dismissal (temper/docs/design/domain/forge/attention.md, 1).
+    /// A core-admitted dismissal.
     Dismiss {
         request: Token,
         token: Token,
@@ -3835,7 +3825,7 @@ pub enum Event {
         entry: u64,
         goal: u64,
     },
-    /// A milestone's identity and end from the tracked-task projection (domain/milestones.md, 8).
+    /// A milestone's identity and end from the tracked-task projection.
     Milestone {
         row: crate::MilestoneRow,
     },
@@ -3856,11 +3846,11 @@ pub enum Event {
         entry: u64,
         goal: u64,
     },
-    /// Give a full table an unpinned row's room, settled first (domain/forge/change/records.md, 1).
+    /// Give a full table an unpinned row's room, settled first.
     DropChange {
         task: u64,
     },
-    /// Drop an unpinned change with its task's record, full table or not (domain/forge/change/records.md, 1).
+    /// Drop an unpinned change with its task's record, full table or not.
     DropErased {
         task: u64,
     },
@@ -3868,7 +3858,7 @@ pub enum Event {
     Change {
         row: ChangeRow,
     },
-    /// A change's goal's priority moved (domain/forge/queues.md).
+    /// A change's goal's priority moved.
     Priority {
         task: u64,
         priority: i32,
@@ -3962,13 +3952,13 @@ pub enum Event {
         questions: change::Questions,
         words: Box<[u8]>,
     },
-    /// The live producer's preparation could not merge a dependency head (domain/forge/change/questions.md, 1).
+    /// The live producer's preparation could not merge a dependency head.
     StartConflicted {
         child: u64,
         tag: u64,
         head: skein_forge::api::Commit,
     },
-    /// A counted person's request refused the change's merge (domain/forge/change/gates.md, 1).
+    /// A counted person's request refused the change's merge.
     ReviewRequested {
         task: u64,
         head: skein_forge::api::Commit,
@@ -3989,13 +3979,13 @@ pub enum Event {
         task: u64,
         words: Box<[u8]>,
     },
-    /// A linked owner ask ended (temper/docs/design/domain/forge/temper-dir.md, 5.3).
+    /// A linked owner ask ended.
     OwnerAskEnded {
         change: u64,
         task: u64,
         end: OwnerAskEnd,
     },
-    /// Re-derive the queue after the root keeps changed review facts (domain/forge/queues.md).
+    /// Re-derive the queue after the root keeps changed review facts.
     ReviewsChanged {
         task: u64,
     },
@@ -4005,7 +3995,7 @@ pub enum Event {
     },
     /// Gather fresh forge facts and step one registered change.
     StepChange {
-        /// The change's current authority delegates to the merge kind (domain/forge/change/repairs.md).
+        /// The change's current authority delegates to the merge kind.
         merge_job: bool,
         task: u64,
         entry: u64,
@@ -4058,7 +4048,7 @@ pub enum Event {
         task: u64,
         release: Option<TaskRelease>,
     },
-    /// A held goal is active again after its drift was released (domain/forge/branches.md, 3).
+    /// A held goal is active again after its drift was released.
     GoalReleased {
         task: u64,
     },
@@ -4069,7 +4059,7 @@ pub enum Event {
         ending: ReleaseEnding,
     },
     /// A closing task's saved work: each branch becomes its hold before the
-    /// release that follows (domain/forge/branches.md).
+    /// release that follows.
     SavedWork {
         task: u64,
         branches: Box<[Name]>,
@@ -4087,7 +4077,7 @@ pub enum Event {
         task: u64,
         entry: u64,
     },
-    /// Supply a fresh entry for a missing goal branch (domain/forge/branches.md, 1).
+    /// Supply a fresh entry for a missing goal branch.
     ContinueGoalBranch {
         task: u64,
         entry: u64,
@@ -4105,7 +4095,7 @@ pub enum Event {
         entry: u64,
     },
     /// A person settled a held entry: make it again, or record it not made
-    /// (domain/forge/effects.md, 1; jig's `domain/connectors-effects.md`, 1.3).
+    /// (jig's `domain/connectors-effects.md`, 1.3).
     Resolve {
         entry: u64,
         again: bool,
@@ -4153,16 +4143,16 @@ pub enum Event {
         why: jig_domain_core_vocabulary::ReportRefusal,
     },
     /// A connected Forgejo's Check found the user its tokens answer as: the connector keeps its
-    /// login as the record's bot (protocol/forge/engine.md, 2).
+    /// login as the record's bot.
     BotLogin {
         forge: u16,
         login: Box<[u8]>,
     },
-    /// The deployment's sole owner, handed by the root at each start (temper/docs/design/domain/root-restart.md, 1.1).
+    /// The deployment's sole owner, handed by the root at each start.
     Owner {
         party: Option<u64>,
     },
-    /// What a setup run read of the forge's person (temper/docs/design/domain/forge/adoption-person.md, 1).
+    /// What a setup run read of the forge's person.
     PersonOf {
         forge: u16,
         answer: PersonAnswer,
@@ -4188,7 +4178,7 @@ pub enum Event {
     },
 }
 /// The owner of the root's fresh read `serial`: bit 61 alone of the top five
-/// bits, the serial below 2^59; `None` past that (temper/docs/design/domain/forge/keeping-up.md, 3).
+/// bits, the serial below 2^59; `None` past that.
 #[must_use]
 pub fn root_read(serial: u64) -> Option<Token> {
     if serial < 1_u64.checked_shl(59).expect("read serial bound fits u64") {
@@ -4199,14 +4189,13 @@ pub fn root_read(serial: u64) -> Option<Token> {
 }
 
 /// Whether a client owner is in the root's read range: bits 63 to 59 are
-/// 0, 0, 1, 0, 0 (temper/docs/design/domain/forge/keeping-up.md, 3).
+/// 0, 0, 1, 0, 0.
 #[must_use]
 pub fn is_root_read(owner: Token) -> bool {
     owner.raw().checked_shr(59).expect("read range shift fits u64") == 0b0_0100
 }
 
-/// A warm job's selected worker, repository and landing tip
-/// (temper/docs/design/domain/forge/warm-jobs.md, sections 2–4).
+/// A warm job's selected worker, repository and landing tip.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WarmTarget {
     pub worker: u32,
@@ -4222,11 +4211,11 @@ pub struct WarmTarget {
 pub enum Request {
     /// An answer or fact for the engine's connector port.
     Up(jig_domain_contract::Up),
-    /// A table report, words after `serve: ` (protocol/service-process.md, 1.3).
+    /// A table report, words after `serve: `.
     FullTableFact {
         words: Box<[u8]>,
     },
-    /// Choose a loopback port before making the record (protocol/setup/place.md, 2).
+    /// Choose a loopback port before making the record.
     ChoosePlace {
         request: Token,
         kind: BoxKind,
@@ -4258,7 +4247,7 @@ pub enum Request {
         adoption: Adoption,
         repository: skein_forge::api::Repository,
     },
-    /// Make Home's brief task (temper/docs/design/domain/forge/status-agent.md, 1).
+    /// Make Home's brief task.
     StatusRun {
         project: u32,
         party: u64,
@@ -4294,14 +4283,14 @@ pub enum Request {
     WarmJob(WarmTarget),
     /// The deployment's warm rows changed.
     MarkedBases,
-    /// File a landing's red under `wait: cleared`, after its news (domain/red-findings.md, 2).
+    /// File a landing's red under `wait: cleared`, after its news.
     FileRedFinding {
         task: u64,
         /// The lowest-numbered goal told, subject to the root's route admission.
         goal: Option<u64>,
         filing: crate::findings::VerdictFiling,
     },
-    /// File a landing tier's verdict in the decision keeping it (domain/red-findings.md, 9).
+    /// File a landing tier's verdict in the decision keeping it.
     FileVerdict {
         task: u64,
         filing: crate::findings::VerdictFiling,
@@ -4344,19 +4333,19 @@ pub enum Request {
         projection: Option<TierProjection>,
         entry: Option<u64>,
     },
-    /// Make or refresh the runtime (temper/docs/design/protocol/forge/engine.md, 2).
+    /// Make or refresh the runtime.
     ForgeKept(ForgeRecord),
-    /// Drop the runtime and erase secrets (temper/docs/design/protocol/forge/engine.md, 3).
+    /// Drop the runtime and erase secrets.
     ForgeGone {
         forge: u16,
     },
-    /// Start a box group by kind (temper/docs/design/protocol/setup/box.md, 1).
+    /// Start a box group by kind.
     BoxGroup {
         forge: u16,
         kind: BoxKind,
         request: Token,
     },
-    /// Remove the box group (temper/docs/design/protocol/setup/box.md, 1).
+    /// Remove the box group.
     BoxRemove {
         forge: u16,
     },
@@ -4403,17 +4392,17 @@ pub enum Request {
         request: Token,
         answer: BindAnswer,
     },
-    /// Make the playground's ordinary records (temper/docs/design/protocol/setup/playground.md).
+    /// Make the playground's ordinary records.
     PlaygroundActs {
         request: Token,
         forge: u16,
     },
-    /// Send the reset's kept act (temper/docs/design/protocol/setup/playground.md).
+    /// Send the reset's kept act.
     ResetAct {
         key: [u8; 16],
         act: ResetAct,
     },
-    /// Ask the box link to set up the forge (protocol/forge/engine.md, 8).
+    /// Ask the box link to set up the forge.
     SetUp {
         forge: u16,
         request: Token,
@@ -4481,11 +4470,11 @@ pub enum Request {
     },
     /// The deployment's forges document changed.
     MarkedForges,
-    /// The chat named by an erased judgement of its work (domain/copies/following.md, 7).
+    /// The chat named by an erased judgement of its work.
     CopyJudgementErased {
         chat: u64,
     },
-    /// A finding's blame marks its goals' and milestones' parts (domain/red-findings.md, 10).
+    /// A finding's blame marks its goals' and milestones' parts.
     PartMarked {
         task: u64,
     },
@@ -4499,7 +4488,7 @@ pub enum Request {
         task: u64,
         words: Box<[u8]>,
     },
-    /// Changed panel subjects, bounded by `MARKED` (domain/root.md, 9).
+    /// Changed panel subjects, bounded by `MARKED`.
     Marked {
         tasks: Box<[u64]>,
     },
@@ -4532,7 +4521,7 @@ pub enum Request {
         request: Token,
         refusal: Option<Box<[u8]>>,
     },
-    /// A pushed or first-read change head can enable its dependents (domain/forge/change/questions.md, 1).
+    /// A pushed or first-read change head can enable its dependents.
     StepDependents {
         task: u64,
     },
@@ -4552,7 +4541,7 @@ pub enum Request {
         hold: crate::resources::HoldKind,
     },
 
-    /// Drop a goal's core CI subscription at restart (domain/forge/topics.md, 1.2).
+    /// Drop a goal's core CI subscription at restart.
     GoalUntopic {
         goal: u64,
         topic: Topic,
@@ -4571,7 +4560,7 @@ pub enum Request {
         section: Token,
         size: Result<u32, crate::BriefUnread>,
     },
-    /// A section read failed, whether or not its paired brief goes on (domain/forge/change/repairs.md).
+    /// A section read failed, whether or not its paired brief goes on.
     BriefReadRefused {
         section: Token,
         stage: &'static str,
@@ -4629,14 +4618,14 @@ pub enum Request {
         resource: Option<Name>,
         cause: crate::RefusalCause,
     },
-    /// A new head did not fit (temper/docs/design/domain/forge/keeping-up.md, 1).
+    /// A new head did not fit.
     HeadRefused {
         task: Option<u64>,
         resource: Name,
         configured: u64,
         needed: u64,
     },
-    /// A goal's own branch could not be made (domain/forge/branches.md, 1).
+    /// A goal's own branch could not be made.
     MakeFailed {
         task: u64,
         resource: Name,
@@ -4661,7 +4650,7 @@ pub enum Request {
     ContinueRelease {
         task: u64,
     },
-    /// A missing goal branch needs a fresh outbox number (domain/forge/branches.md, 1).
+    /// A missing goal branch needs a fresh outbox number.
     ContinueGoalBranch {
         task: u64,
     },
@@ -4692,7 +4681,7 @@ pub enum Request {
     ProjectionFailed {
         goal: u64,
     },
-    /// A ready change's fresh review evidence for the root to judge (domain/forge/change/gates.md, 2).
+    /// A ready change's fresh review evidence for the root to judge.
     Reviewed {
         task: u64,
         evidence: ChangeEvidence,
@@ -4772,8 +4761,7 @@ pub enum Request {
         owner: Token,
         result: Result<skein_forge::api::Answer, skein_forge::api::Error>,
     },
-    /// Run a Replace: Check on a connected Forgejo, Paste with the kept App id on GitHub
-    /// (protocol/forge/engine.md, 2).
+    /// Run a Replace: Check on a connected Forgejo, Paste with the kept App id on GitHub.
     Replace {
         forge: u16,
         request: Token,
@@ -4783,7 +4771,7 @@ pub enum Request {
     StartupWarning {
         line: Box<[u8]>,
     },
-    /// A stored link disagreed with the rows, or an old ask could not fit (domain/landing-members.md, 4.2).
+    /// A stored link disagreed with the rows, or an old ask could not fit.
     LinkDisagreed {
         change: u64,
         named: u64,
@@ -4794,7 +4782,7 @@ pub enum Request {
         landing: u64,
         kind: &'static str,
     },
-    /// A taskless landing ended at start (temper/docs/design/domain/landing-liveness.md, 6.2).
+    /// A taskless landing ended at start.
     LandingUnmade {
         task: u64,
         repository: skein_forge::api::Repository,
@@ -4810,12 +4798,12 @@ pub enum Request {
         name: Name,
         task: u64,
     },
-    /// A forge's link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 1).
+    /// A forge's link changed or was refused.
     LinkNoted {
         forge: u16,
         note: LinkNote,
     },
-    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    /// A person's own link changed or was refused.
     PersonLinkNoted {
         forge: u16,
         person: u64,
@@ -4828,7 +4816,7 @@ pub enum Request {
 pub enum BindAnswer {
     Bound,
     Another,
-    /// Every binding row is taken: rows outlive their members (protocol/sign-in.md, 5).
+    /// Every binding row is taken: rows outlive their members.
     Full,
 }
 
@@ -4839,7 +4827,7 @@ pub struct Unfinished {
     pub task: u64,
 }
 
-/// Execution facts for the tier task's specification (temper/docs/design/domain/after-landing-storage.md, 1).
+/// Execution facts for the tier task's specification.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierProjection {
     pub parts: Box<[u8]>,
@@ -4847,7 +4835,7 @@ pub struct TierProjection {
     pub landing_tip: Option<skein_forge::api::Commit>,
 }
 
-/// A tier task's step (temper/docs/design/domain/after-landing-storage.md, 1).
+/// A tier task's step.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TierDecision {
     Wait { until: Option<skein_lib::Wall> },
@@ -4860,7 +4848,7 @@ pub struct TierHeard {
     /// The root's `tasks.message_bytes`, for the red finding's news body.
     pub message_bytes: u32,
 }
-/// A goal branch a tier following goal branches follows (temper/docs/design/domain/after-landing-runs.md, 2).
+/// A goal branch a tier following goal branches follows.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierGoal {
     /// The goal task holding the branch.
@@ -4876,7 +4864,7 @@ pub struct TierGoal {
     /// When its last run started.
     pub started: Option<skein_lib::Time>,
 }
-/// Why a tier's run is held (temper/docs/design/domain/after-landing-runs.md, section 2).
+/// Why a tier's run is held.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TierHeld {
     /// Past the project's `tier_retries`: the last runner fault's kind.
@@ -4886,7 +4874,7 @@ pub enum TierHeld {
     /// A step or room wait held without changing the run or its fault budget.
     Stalled(Box<[u8]>),
 }
-/// Family 28's policy and task (temper/docs/design/domain/after-landing-storage.md, 1).
+/// Family 28's policy and task.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierRow {
     /// Forge id of the whole workflow run, not the rerun or probe.
@@ -4924,7 +4912,7 @@ pub struct TierRow {
     pub goal: Option<u64>,
     pub started: Option<skein_lib::Time>,
 }
-/// Kept verdict projections (temper/docs/design/domain/after-landing.md, section 9, and temper/docs/design/domain/after-landing-storage.md, section 1).
+/// Kept verdict projections.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierPosting {
     pub number: u64,
@@ -4960,7 +4948,7 @@ pub enum TierCommentKind {
     Verdict { at: u16 },
     Repaired { by: Option<u64> },
 }
-/// A person's independent hold of a tier (domain/after-landing-runs.md, section 2, and domain/after-landing-storage.md, section 1).
+/// A person's independent hold of a tier.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierHold {
     pub party: u64,
@@ -4999,7 +4987,7 @@ pub struct TierFlight {
     /// A failed part awaiting its artifact, read again after restart.
     pub report: Option<ReceiptRun>,
 }
-/// Family 29's landing verdicts (temper/docs/design/domain/after-landing-storage.md, 1).
+/// Family 29's landing verdicts.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Verification {
     pub repository: skein_forge::api::Repository,
@@ -5019,7 +5007,7 @@ pub struct TierVerdict {
     pub blame: temper_engine_domain_forge_tiers::Blame,
 }
 
-/// The run that passed a landing's blamed failures (client/forge/README.md, 2.1).
+/// The run that passed a landing's blamed failures.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct TierRepair {
     pub run: u64,
@@ -5027,7 +5015,7 @@ pub struct TierRepair {
     pub by: Option<skein_forge::api::Commit>,
 }
 
-/// Family 30's ring, oldest first (temper/docs/design/domain/after-landing-storage.md, 1).
+/// Family 30's ring, oldest first.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingLog {
     pub repository: skein_forge::api::Repository,
@@ -5102,7 +5090,7 @@ pub struct LoggedChange {
     pub draft: Option<Box<[u8]>>,
 }
 
-/// The landing transitions reported to its member's goal (domain/landing.md, 4.2).
+/// The landing transitions reported to its member's goal.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LandingNews {
     Probing,
@@ -5114,7 +5102,7 @@ pub enum LandingNews {
     WholeAgain,
     Cancelled(landing::Stuck),
 }
-/// Approval evidence retained at admission (temper/docs/design/domain/forge/change/gates.md, 2).
+/// Approval evidence retained at admission.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct SignOff {
     pub person: u64,
@@ -5122,7 +5110,7 @@ pub struct SignOff {
     pub at: skein_lib::Wall,
 }
 
-/// The change's linked owner approval task (temper/docs/design/domain/forge/temper-dir.md, 5.1).
+/// The change's linked owner approval task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct OwnerAsk {
     pub task: u64,
@@ -5131,7 +5119,7 @@ pub struct OwnerAsk {
     pub since: skein_lib::Wall,
 }
 
-/// One enforcing rule's approval (temper/docs/design/domain/forge/change/direct.md, 5).
+/// One enforcing rule's approval.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ApprovalKey {
     pub scope: u32,
@@ -5205,7 +5193,7 @@ impl DirectApprovals {
     }
 }
 
-/// A linked ask's ending as admitted by jig (temper/docs/design/domain/forge/temper-dir.md, 5.3).
+/// A linked ask's ending as admitted by jig.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum OwnerAskEnd {
     Approved { by: u64, at: skein_lib::Wall },

@@ -1,4 +1,4 @@
-//! Turn `.temper/ci.toml` into the repository’s checks (temper/docs/design/protocol/ci-file.md, 5–6).
+//! Turn `.temper/ci.toml` into the repository’s checks.
 use crate::settings::{Refusal, RepositoryGateBounds, judge_gate_timeout};
 use crate::{Follows, GateTries, Limits, RepositoryGates, Tier, Tries};
 use alloc::boxed::Box;

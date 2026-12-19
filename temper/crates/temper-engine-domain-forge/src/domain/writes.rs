@@ -1,5 +1,4 @@
-//! The connector's own writes, independent of the forge client's kept view
-//! (temper/docs/design/domain/forge/writes.md, sections 1–7).
+//! The connector's own writes, independent of the forge client's kept view.
 use super::{Domain, Limits, Name, Queue, Request, Stored, What, copy_branch, emit, from_client};
 use crate::{CopyPush, CopyWrite, OfferAdmission};
 use alloc::boxed::Box;
@@ -133,7 +132,7 @@ pub(super) fn nearest_order(d: &Domain, name: &Name) -> Option<u64> {
 }
 
 impl Domain {
-    /// The entry named by a deciding change's read (drift.md, 1).
+    /// The entry named by a deciding change's read.
     #[must_use]
     #[expect(clippy::manual_find, reason = "step code searches the bounded record without a closure")]
     pub fn write_entry(&self, name: &Name, order: u64) -> Option<&Written> {

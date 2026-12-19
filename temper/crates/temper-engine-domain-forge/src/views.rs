@@ -1,4 +1,4 @@
-//! Forge documents from retained facts (domain/landing.md, 14; domain/forge/attention.md, 1).
+//! Forge documents from retained facts.
 use crate::{Check, DISMISSED_SUBJECT, Domain, Limits, ReceiptKey};
 use jig_domain_core_vocabulary::people::ApplicationScope;
 use jig_domain_core_vocabulary::waits::{Bound, ReportedBound};
@@ -515,7 +515,7 @@ fn proof_key(proof: policy::Proof) -> Option<[u8; 32]> {
     }
 }
 
-/// The adopted repository's project owns its changes document (domain/forge/queues.md).
+/// The adopted repository's project owns its changes document.
 pub(crate) fn changes_mark(d: &Domain, repository: skein_forge::api::Repository) -> Option<[u64; 2]> {
     let project = d.repositories.get(&repository)?.project;
     Some([changes_subject(project), APPROVALS_SUBJECT])

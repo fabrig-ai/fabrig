@@ -1,4 +1,4 @@
-//! Acceptance of an integrated claim (temper/docs/design/domain/finding-proofs.md, 7 and 9).
+//! Acceptance of an integrated claim.
 use super::{AnswerFinding, Domain, Finding, FindingAsk, FindingProof, FindingProved, FindingRefusal, FindingState};
 use crate::{FindingWrite, Limits, ProofEvidence, ProvedPerson, Request};
 use alloc::boxed::Box;

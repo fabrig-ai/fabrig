@@ -1,4 +1,4 @@
-//! People's own links (temper/docs/design/domain/forge/adoption-person.md, 2 and 3).
+//! People's own links.
 use super::*;
 use crate::PersonLinkNote as Note;
 

@@ -1,4 +1,4 @@
-//! The waits of a landing (temper/docs/design/domain/forge/waits.md, 5).
+//! The waits of a landing.
 use crate::{
     Domain, LandingRow, Limits,
     domain::outage,

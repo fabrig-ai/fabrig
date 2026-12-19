@@ -1,4 +1,4 @@
-//! A selected probe proves only its cases (domain/landing-search-by-test.md, 3–7).
+//! A selected probe proves only its cases.
 use super::step::{prefix, stacked};
 use crate::{
     Awaited, Decision, Facts, Flight, GateProof, Landing, Leave, Limits, Phase, Posted, Posting, Probed, Project,

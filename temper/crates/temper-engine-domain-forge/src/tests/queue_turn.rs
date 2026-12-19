@@ -1,4 +1,4 @@
-//! A queue's exclusive turn and same-step handoff (temper/docs/design/domain/forge/queues.md).
+//! A queue's exclusive turn and same-step handoff.
 use super::*;
 use crate::tests::{adopted, domain, env, fixtures, outputs, standing};
 use skein_lib::Wall;

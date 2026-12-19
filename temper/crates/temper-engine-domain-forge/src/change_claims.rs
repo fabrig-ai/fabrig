@@ -1,4 +1,4 @@
-//! Claims on a change's row (temper/docs/design/domain/finding-proofs.md, 3, 4 and 6).
+//! Claims on a change's row.
 use crate::{ChangeClaim, ChangeRow, ClaimTest, Domain, EFFECT_ACCOUNT_BYTES, FindingProof, Request, Stored};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};

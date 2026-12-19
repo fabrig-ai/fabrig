@@ -1,4 +1,4 @@
-//! Playground starts and reset cuts (temper/docs/design/protocol/setup/playground.md).
+//! Playground starts and reset cuts.
 #![expect(clippy::disallowed_methods, reason = "ordinary tests inspect their captured request stream")]
 #![expect(clippy::match_like_matches_macro, reason = "explicit test patterns keep matches out of step crates")]
 use super::*;

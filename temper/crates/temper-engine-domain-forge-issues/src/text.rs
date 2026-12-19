@@ -1,4 +1,4 @@
-//! UTF-8 projections fitted to forge byte bounds (domain/forge/change/README.md, 1 and domain/forge/issues.md).
+//! UTF-8 projections fitted to forge byte bounds.
 use alloc::boxed::Box;
 use skein_lib::Writer;
 

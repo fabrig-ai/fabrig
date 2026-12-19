@@ -1,4 +1,4 @@
-//! Runner failures at a change's head (domain/forge/change/README.md, 2, step 3).
+//! Runner failures at a change's head.
 use alloc::boxed::Box;
 use skein_forge::api::{self, Check, Commit, JobAttempt, Read};
 use skein_lib::{Decimal, List, Map};

@@ -1,4 +1,4 @@
-//! A change's own workflow gate (temper/docs/design/domain/forge/follows.md, 6–7).
+//! A change's own workflow gate.
 use crate::FollowCheck;
 use skein_forge::api;
 

@@ -1,5 +1,4 @@
-//! Bounded words for forge news, producers, reviews, repairs and resolutions
-//! (temper/docs/design/domain/forge/change/questions.md and repairs.md).
+//! Bounded words for forge news, producers, reviews, repairs and resolutions.
 use crate as forge;
 use crate::change_way::{WayCharter, shared_review};
 use crate::commit::commit_text;
@@ -37,8 +36,7 @@ pub fn landing_words(
     out.into_boxed()
 }
 
-/// Name each landing's retained clearing run before its verification row is released
-/// (temper/docs/design/domain/after-landing.md, 6).
+/// Name each landing's retained clearing run before its verification row is released.
 pub fn verification_words(
     state: &forge_change::State,
     verification: Option<&forge::Verification>,
@@ -272,7 +270,7 @@ fn review_failure(row: &forge::ChangeRow, number: u64, head: skein_forge::api::C
     None
 }
 
-/// A direct gate's comparison base, kept in its task like a resolution's base (direct.md, 5).
+/// A direct gate's comparison base, kept in its task like a resolution's base.
 pub const REVIEW_BASE_PARAMETER: u32 = 6;
 
 #[must_use]
@@ -294,7 +292,7 @@ pub fn review_base_parameter(parameters: &[tasks::Parameter]) -> Option<forge::B
     None
 }
 
-/// domain/forge/change/gates.md, 1: identity precedes the change's words and change section.
+/// Identity precedes the change's words and change section.
 pub fn review_words(
     row: &forge::ChangeRow,
     gate: u64,
@@ -311,7 +309,7 @@ pub fn review_words(
         }
     }
     let mut words = List::with_capacity(room);
-    // domain/forge/change/gates.md, 1: the retry's own context precedes the common review words.
+    // The retry's own context precedes the common review words.
     if let Some(failure) = review_failure(row, gate, *head) {
         append(&mut words, b"Retry at the same head. The last review failed: ");
         append(&mut words, failure);
@@ -452,7 +450,7 @@ fn repair_opening(row: &forge::ChangeRow, why: &forge_change::Repair) -> Option<
     Some(writer.finish())
 }
 
-/// domain/forge/change/repairs.md: both sides keep their intended content.
+/// Both sides keep their intended content.
 pub fn resolution_words(result: Option<&[u8]>, parameters: &[tasks::Parameter], bound: u32) -> Option<Box<[u8]>> {
     let words = concat!(
         "Resolve the merge conflict. Preserve the requested change, as its current spec and rulings state it, and unrelated content ",
@@ -575,7 +573,7 @@ fn context_fixed_with_opening(
     fixed
 }
 
-/// questions.md, 1, What every delegate is told: whole fixed lines, newest rulings and a marked spec cut.
+/// What every delegate is told: whole fixed lines, newest rulings and a marked spec cut.
 pub fn change_context(
     task: u64,
     revision: u64,
@@ -689,7 +687,7 @@ fn context_rulings(questions: &forge_change::Questions) -> List<Box<[u8]>> {
 }
 
 /// Leave room for the required identity and preservation words, then fit the
-/// current context before adding optional evidence (change/questions.md, 1).
+/// current context before adding optional evidence.
 pub fn delegate_words(
     row: &forge::ChangeRow,
     kind: &forge_change::Delegate,
@@ -800,7 +798,7 @@ pub fn parameter_word_room(parameters: &[tasks::Parameter], bound: u32) -> u32 {
     room
 }
 
-/// domain/forge/change/repairs.md: a cut task read still names what the repair repairs.
+/// A cut task read still names what the repair repairs.
 pub fn repair_words(
     row: &forge::ChangeRow,
     why: &forge_change::Repair,
@@ -973,7 +971,7 @@ fn temper_dir_repair_words(row: &forge::ChangeRow, head: skein_forge::api::Commi
     Some(words.into_boxed())
 }
 
-/// temper/docs/design/domain/forge/temper-dir.md, 5.3: keep the reason and the head even under a small task bound.
+/// Keep the reason and the head even under a small task bound.
 fn temper_approval_repair_words(
     opening: &[u8],
     account: &[u8],
@@ -1001,7 +999,7 @@ fn temper_approval_repair_words(
     Some(words.into_boxed())
 }
 
-/// domain/landing-search.md, 7: the boundary and preservation survive a cut list.
+/// The boundary and preservation survive a cut list.
 fn blamed_repair_words(
     row: &forge::ChangeRow,
     why: &forge_change::Repair,
@@ -1096,7 +1094,7 @@ fn repair_settlement(why: &forge_change::Repair) -> Option<&forge_change::Settle
     if let forge_change::Repair::LandingAt { settled, .. } = why { settled.as_ref() } else { None }
 }
 
-/// The settlement sentence is required; only whole paths yield to the bound (domain/landing-search.md, 7).
+/// The settlement sentence is required; only whole paths yield to the bound.
 fn settlement_words(settled: Option<&forge_change::Settlement>, room: usize, keep_files: bool) -> Box<[u8]> {
     let Some(settled) = settled else { return Box::new([]) };
     let mut words = List::uncapped();
@@ -1131,7 +1129,7 @@ fn settlement_words(settled: Option<&forge_change::Settlement>, room: usize, kee
     words.into_boxed()
 }
 
-/// The choice and its instruction use the same receipt snapshot (change/repairs.md).
+/// The choice and its instruction use the same receipt snapshot.
 pub fn repair_flake(why: &forge_change::Repair, failure: Option<&forge::LandingFailure>) -> bool {
     match why {
         forge_change::Repair::Landing { .. } | forge_change::Repair::LandingAt { .. } => {
@@ -1420,8 +1418,7 @@ pub fn started_from(early: &forge_change::Early) -> &[forge_change::StartedFrom]
     }
 }
 
-/// Early-start facts follow the title; the scope gives way before them
-/// (temper/docs/design/domain/forge/change/questions.md, 1, Early starts).
+/// Early-start facts follow the title; the scope gives way before them.
 pub fn produce_words(
     words: &[u8],
     heads: &[forge_change::StartedFrom],

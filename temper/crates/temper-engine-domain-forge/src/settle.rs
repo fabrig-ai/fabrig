@@ -25,7 +25,7 @@ pub(crate) struct Push {
     pub(crate) actor: u64,
 }
 
-/// One reverse ancestry answer per unchanged head and tip (domain/forge/change/README.md, 2).
+/// One reverse ancestry answer per unchanged head and tip.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct HeadContainment {
     pub(crate) head: Commit,

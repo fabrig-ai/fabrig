@@ -1,4 +1,4 @@
-//! Task execution facts (temper/docs/design/domain/after-landing-storage.md, 1).
+//! Task execution facts.
 use super::{Box, Domain, TierRow, candidate, joined, part_branch};
 use crate::{TierAttempt, TierAttemptPart, TierJobOutcome, TierProjection};
 use skein_lib::{Decimal, List};

@@ -1,4 +1,4 @@
-//! Forge addresses for pulls, comparisons and charter files (temper/docs/design/client/forge/served.md, 2; records.md, 7).
+//! Forge addresses for pulls, comparisons and charter files.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Writer};
 
@@ -103,8 +103,7 @@ fn bounded_address(parts: &[&[u8]]) -> Option<Box<[u8]>> {
     Some(writer.finish())
 }
 
-/// Keep the git authority used by repository resource names, including its port
-/// (temper/docs/design/protocol/configuration/settings.md, 6).
+/// Keep the git authority used by repository resource names, including its port.
 #[must_use]
 pub fn host(git: &[u8]) -> Box<[u8]> {
     let Some(start) = skein_lib::bytes::find(git, b"://") else { return Box::default() };

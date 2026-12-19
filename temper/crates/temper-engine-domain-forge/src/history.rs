@@ -1,4 +1,4 @@
-//! The one event writer (temper/docs/design/domain/landing-history.md, 3.1).
+//! The one event writer.
 use crate::{Domain, Key, Request, Stored};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};
@@ -101,7 +101,7 @@ impl Domain {
 }
 
 // The ending step writes its own end; interval writers pair and retire their open starts.
-// After its end, only verification and those interval ends remain (landing-history.md, 2.2).
+// After its end, only verification and those interval ends remain.
 fn after_end(row: &crate::ChangeRow, step: &Step) -> bool {
     match step.what {
         What::Landed

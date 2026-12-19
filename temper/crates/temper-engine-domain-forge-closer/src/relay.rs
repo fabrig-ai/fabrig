@@ -1,4 +1,4 @@
-//! One question at a time, without a closer allowance (temper/docs/design/domain/forge/branches-closer.md, 1).
+//! One question at a time, without a closer allowance.
 use crate::{Closer, Running, Step, first_line};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Wall, bytes};
@@ -12,7 +12,7 @@ pub const CLOSE_FAILURES: &[u8] = b"; every failure its result names, in the che
 
 const NO_WORDS: &[u8] = b"This closer takes no words: it relays its open steps' questions and their answers alone. To answer, message form=answer with the question's number.";
 
-/// Feedback for both relays (temper/docs/design/domain/forge/change/notices.md, 3).
+/// Feedback for both relays.
 #[must_use]
 pub fn answer_refusal(target: u64, named: u64, open: Option<(u64, &[u8])>) -> Box<[u8]> {
     let mut text = List::uncapped();

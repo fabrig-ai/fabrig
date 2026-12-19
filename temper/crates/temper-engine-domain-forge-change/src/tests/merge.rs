@@ -1,4 +1,4 @@
-//! Merge jobs and catch-ups (temper/docs/design/domain/forge/change/repairs.md).
+//! Merge jobs and catch-ups.
 use super::*;
 
 fn catch_up(requested: bool) -> (Change, Facts) {
@@ -13,7 +13,7 @@ fn catch_up(requested: bool) -> (Change, Facts) {
     (c, f)
 }
 
-/// A conflict uses the job where available under either rule (temper/docs/design/domain/forge/change/repairs.md).
+/// A conflict uses the job where available under either rule.
 #[test]
 fn a_conflict_with_a_merge_job_goes_to_the_job_before_a_resolution() {
     for updates in [true, false] {
@@ -48,7 +48,7 @@ fn a_conflict_with_a_merge_job_goes_to_the_job_before_a_resolution() {
     }
 }
 
-/// A refused merge resolves against the last read base (temper/docs/design/domain/forge/change/repairs.md).
+/// A refused merge resolves against the last read base.
 #[test]
 fn a_refused_merge_goes_to_the_merge_job_at_once() {
     for updates in [true, false] {
@@ -74,7 +74,7 @@ fn a_refused_merge_goes_to_the_merge_job_at_once() {
     }
 }
 
-/// A failed merge holds for a person (temper/docs/design/domain/forge/effects.md, 1).
+/// A failed merge holds for a person.
 #[test]
 fn a_failed_merge_effect_holds_until_released() {
     let mut c = change(State::Landing { head: HEAD });
@@ -90,7 +90,7 @@ fn a_failed_merge_effect_holds_until_released() {
     assert_eq!(decide(&next.change, &f, &heard()).decision, Decision::None);
 }
 
-/// A pushed merge starts checking with no clean history (temper/docs/design/domain/forge/change/repairs.md).
+/// A pushed merge starts checking with no clean history.
 #[test]
 fn a_merge_job_that_pushed_moves_the_change_on_from_its_merge() {
     let mut c = change(State::Resolving { requested: true, base: BASE });
@@ -109,7 +109,7 @@ fn a_merge_job_that_pushed_moves_the_change_on_from_its_merge() {
     assert!(!next.change.owns_turn);
 }
 
-/// Job then resolution counts the conflict once (temper/docs/design/domain/forge/change/repairs.md).
+/// Job then resolution counts the conflict once.
 #[test]
 fn a_merge_job_that_left_conflicts_makes_a_resolution_of_the_same_base() {
     let mut c = change(State::Updating { from: HEAD, base: BASE, ready_since: at(0) });
@@ -135,7 +135,7 @@ fn a_merge_job_that_left_conflicts_makes_a_resolution_of_the_same_base() {
     assert_eq!(pushed.change.resolutions, LIMITS.resolutions);
 }
 
-/// A job's terminal failure holds as a resolution's does (temper/docs/design/domain/forge/change/repairs.md).
+/// A job's terminal failure holds as a resolution's does.
 #[test]
 fn a_failed_merge_job_holds_the_resolution() {
     let mut c = change(State::Resolving { requested: true, base: BASE });
@@ -148,7 +148,7 @@ fn a_failed_merge_job_holds_the_resolution() {
     assert_eq!(next.change.resolutions, 1);
 }
 
-/// Unknown results and missing branch reads wait (temper/docs/design/domain/forge/change/repairs.md).
+/// Unknown results and missing branch reads wait.
 #[test]
 fn a_merge_job_waits_for_its_result_and_a_branch_read() {
     let c = change(State::Resolving { requested: true, base: BASE });
@@ -164,7 +164,7 @@ fn a_merge_job_waits_for_its_result_and_a_branch_read() {
     assert_eq!(decide(&c, &f, &h).decision, Decision::Wait { until: Some(at(30)) });
 }
 
-/// Jobs obey the same conflict bound at every entrance (temper/docs/design/domain/forge/change/repairs.md).
+/// Jobs obey the same conflict bound at every entrance.
 #[test]
 fn a_merge_job_past_the_resolution_bound_holds() {
     for state in [
@@ -182,7 +182,7 @@ fn a_merge_job_past_the_resolution_bound_holds() {
     }
 }
 
-/// Asking a resolution again does not ask a job (temper/docs/design/domain/forge/change/repairs.md).
+/// Asking a resolution again does not ask a job.
 #[test]
 fn a_resolution_asked_again_is_not_a_merge_job() {
     let c = change(State::Resolving { requested: false, base: BASE });
@@ -194,7 +194,7 @@ fn a_resolution_asked_again_is_not_a_merge_job() {
     assert_eq!(next.change.resolutions, 0);
 }
 
-/// Containment ends a catch-up with its commit in words (temper/docs/design/domain/forge/change/repairs.md).
+/// Containment ends a catch-up with its commit in words.
 #[test]
 fn a_catch_up_already_contained_ends_with_no_change() {
     let sha1 = [
@@ -216,7 +216,7 @@ fn a_catch_up_already_contained_ends_with_no_change() {
     }
 }
 
-/// A contained pushed head ends only when no work or hold stands (temper/docs/design/domain/forge/change/README.md, 2).
+/// A contained pushed head ends only when no work or hold stands.
 #[test]
 #[expect(clippy::large_stack_arrays, reason = "the phase table carries facts with bounded Copy repair context")]
 fn a_pushed_head_already_contained_ends_with_no_change() {
@@ -261,7 +261,7 @@ fn a_pushed_head_already_contained_ends_with_no_change() {
     }
 }
 
-/// From its turn, a contained head lands at the observed tip, ahead of any merge outcome (change/README.md, 2).
+/// From its turn, a contained head lands at the observed tip, ahead of any merge outcome.
 #[test]
 fn a_contained_head_from_its_turn_has_landed() {
     for state in [State::First { head: HEAD, ready_since: at(0) }, State::Landing { head: HEAD }] {
@@ -308,7 +308,7 @@ fn a_contained_head_from_its_turn_has_landed() {
     }
 }
 
-/// A release judges containment in its fresh step, not after retrying the merge (change/README.md, 2).
+/// A release judges containment in its fresh step, not after retrying the merge.
 #[test]
 fn a_released_failed_merge_lands_at_the_tip_holding_its_head() {
     let c = change(State::Held {
@@ -328,7 +328,7 @@ fn a_released_failed_merge_lands_at_the_tip_holding_its_head() {
     assert_eq!(decide(&c, &f, &heard()).decision, Decision::None, "a hold is not released by containment");
 }
 
-/// A catch-up asks a merge job without counting a conflict (temper/docs/design/domain/forge/change/repairs.md).
+/// A catch-up asks a merge job without counting a conflict.
 #[test]
 fn a_catch_ups_producer_is_the_merge_job() {
     let (mut c, f) = catch_up(false);
@@ -341,7 +341,7 @@ fn a_catch_ups_producer_is_the_merge_job() {
     assert_eq!(decide(&next.change, &f, &heard()).decision, Decision::Wait { until: Some(at(30)) });
 }
 
-/// A catch-up waits for its containment read (temper/docs/design/domain/forge/change/repairs.md).
+/// A catch-up waits for its containment read.
 #[test]
 fn a_catch_up_waits_until_containment_is_known() {
     let (c, mut f) = catch_up(false);
@@ -353,7 +353,7 @@ fn a_catch_up_waits_until_containment_is_known() {
     }
 }
 
-/// A catch-up's pushed branch goes to opening (temper/docs/design/domain/forge/change/repairs.md).
+/// A catch-up's pushed branch goes to opening.
 #[test]
 fn a_catch_up_opens_the_branch_its_job_or_resolution_pushed() {
     for delegate in [Delegate::Merge { base: BASE, from: None }, Delegate::Resolve { base: BASE }] {
@@ -369,7 +369,7 @@ fn a_catch_up_opens_the_branch_its_job_or_resolution_pushed() {
     }
 }
 
-/// A catch-up's unresolved job asks one counted resolution (temper/docs/design/domain/forge/change/repairs.md).
+/// A catch-up's unresolved job asks one counted resolution.
 #[test]
 fn a_catch_up_job_that_left_conflicts_makes_one_resolution() {
     let (c, mut f) = catch_up(true);
@@ -390,7 +390,7 @@ fn a_catch_up_job_that_left_conflicts_makes_one_resolution() {
     assert_eq!(no_push.change.resolutions, 1);
 }
 
-/// The catch-up's resolution is bounded too (temper/docs/design/domain/forge/change/repairs.md).
+/// The catch-up's resolution is bounded too.
 #[test]
 fn a_catch_up_resolution_obeys_the_resolution_bound() {
     let (mut c, mut f) = catch_up(true);
@@ -409,7 +409,7 @@ fn a_catch_up_resolution_obeys_the_resolution_bound() {
     );
 }
 
-/// A failed catch-up job holds as a failed producer does (temper/docs/design/domain/forge/change/repairs.md).
+/// A failed catch-up job holds as a failed producer does.
 #[test]
 fn a_failed_catch_up_job_holds_the_producer() {
     let (c, mut f) = catch_up(true);

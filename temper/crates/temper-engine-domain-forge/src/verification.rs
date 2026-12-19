@@ -1,5 +1,5 @@
-//! Retained landing verdicts (temper/docs/design/domain/after-landing.md, 5.3 and 6, and temper/docs/design/domain/after-landing-storage.md, 1).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! Retained landing verdicts.
+//! Landing targets use the adoption.
 use crate::{Domain, Verification};
 use crate::{Key, Request, Stored, TierVerdict, TierVerification};
 use alloc::boxed::Box;
@@ -55,7 +55,7 @@ impl Domain {
         if tiers.is_empty() { change::Verification::Unfollowed } else { fact(tiers) }
     }
 
-    /// Whether the change was registered to end at landing (domain/after-landing.md, 6).
+    /// Whether the change was registered to end at landing.
     #[must_use]
     pub fn change_waits_landed(&self, task: u64) -> bool {
         let Some(row) = self.change(task) else { return false };
@@ -84,7 +84,7 @@ impl Domain {
         false
     }
 
-    /// The live row of this repository and commit (temper/docs/design/domain/after-landing.md, 6).
+    /// The live row of this repository and commit.
     #[must_use]
     pub fn landing_verification(&self, repository: Repository, commit: &Commit) -> Option<&Verification> {
         self.verifications.get(&(repository, *commit))

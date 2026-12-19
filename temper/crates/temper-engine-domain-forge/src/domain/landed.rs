@@ -1,4 +1,4 @@
-//! Room for landed commits (temper/docs/design/domain/forge/change/records.md, 1).
+//! Room for landed commits.
 #[cfg(test)]
 mod tests;
 use super::{Domain, Env, Key, Limits, Queue, Request, Stored, emit};

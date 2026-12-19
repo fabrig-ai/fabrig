@@ -1,4 +1,4 @@
-//! A change's own workflow gate (temper/docs/design/domain/forge/follows.md, 6–7).
+//! A change's own workflow gate.
 use crate::{
     ChangeRow, Check, Domain, FollowCheck, FollowParity, FollowVerdict, Limits, Receipt, ReceiptKey, ReceiptRun,
     Request, Stored, runs, settings,

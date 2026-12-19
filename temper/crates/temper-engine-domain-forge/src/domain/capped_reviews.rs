@@ -1,4 +1,4 @@
-//! Consumption and push proof for named review rounds (temper/docs/design/domain/forge/change/review-rounds.md, 3–4).
+//! Consumption and push proof for named review rounds.
 use super::{Domain, Env, Limits, PendingStep, change, writes};
 use crate::ChangeRow;
 use alloc::boxed::Box;

@@ -1,5 +1,4 @@
-//! Landing proof observations, written with their durable transitions
-//! (temper/docs/design/domain/landing-history.md, 2.2 and 3.2–3.4).
+//! Landing proof observations, written with their durable transitions.
 use crate::{Domain, LandingRow, LandingRun, Limits, Operation, Request, history, runs};
 use skein_forge::api;
 use skein_lib::{Env, List, Queue, Wall};

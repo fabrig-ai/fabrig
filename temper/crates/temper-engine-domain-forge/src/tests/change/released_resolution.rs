@@ -1,4 +1,4 @@
-//! A release retires failed evidence and takes its fresh branch (change/repairs.md, A release).
+//! A release retires failed evidence and takes its fresh branch.
 use super::*;
 use temper_engine_domain_forge_change::{Cause, Delegate, State, Status};
 

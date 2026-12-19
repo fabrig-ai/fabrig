@@ -1,4 +1,4 @@
-//! Step-figure bounds for answers held for message room (temper/docs/design/domain/forge/waits.md, 4, 6 and 9).
+//! Step-figure bounds for answers held for message room.
 use crate::{ChangeRow, Domain, Limits, Request};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Duration, Env, List, Queue, Wall, bytes};

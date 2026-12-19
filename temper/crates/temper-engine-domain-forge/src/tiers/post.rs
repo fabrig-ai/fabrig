@@ -1,4 +1,4 @@
-//! Verdict projections and their ordered writes (temper/docs/design/domain/after-landing-runs.md, 2, and temper/docs/design/domain/after-landing.md, 9, and temper/docs/design/domain/after-landing-storage.md, 1).
+//! Verdict projections and their ordered writes.
 use super::{Box, Commit, Domain, EffectPurpose, Env, Limits, List, Request, TierRow, Write, api, joined, p};
 use skein_lib::Queue;
 
@@ -168,7 +168,7 @@ fn repairing_pull(d: &Domain, row: &TierRow, commit: Commit, range: &[p::Landing
     None
 }
 
-/// Repairs are projected once per retained pull, after verification's repairs (red-findings.md, 6).
+/// Repairs are projected once per retained pull, after verification's repairs.
 fn finding_repairs(d: &Domain, row: &TierRow, number: u64, range: &[p::Landing], comments: &mut List<Comment>) {
     let project = d.repositories.get(&row.repository).expect("adopted tier").project;
     let mut cleared = List::uncapped();

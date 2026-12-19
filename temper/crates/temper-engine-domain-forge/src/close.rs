@@ -1,5 +1,4 @@
-//! Classify a close job at the branch read after it ends (temper/docs/design/protocol/tooling.md, 4.2;
-//! temper/docs/design/domain/forge/change/repairs-releases.md, 1; temper/docs/design/client/forge/parts.md, 5).
+//! Classify a close job at the branch read after it ends.
 use crate::{ChangeRow, CloseFailures, CloseRefresh, CloserRow, Domain, Name, Request};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;

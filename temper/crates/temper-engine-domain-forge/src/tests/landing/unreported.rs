@@ -1,4 +1,4 @@
-//! Gate judgement and the failed receipt boundary (domain/landing-proof.md, 2.4).
+//! Gate judgement and the failed receipt boundary.
 use super::*;
 use crate::history::{Event as HistoryEvent, GateVerdict, What};
 use skein_forge::api::{self, Answer, Op, Read, Write};

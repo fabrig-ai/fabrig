@@ -1,4 +1,4 @@
-//! A need's push goes to each of its person's devices and to no one else's (domain/forge/being-told.md, 2).
+//! A need's push goes to each of its person's devices and to no one else's.
 use super::*;
 
 const PARTY: u64 = 7;

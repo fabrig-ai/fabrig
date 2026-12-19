@@ -1,11 +1,11 @@
-//! Volatile public connects; only handles cross this boundary (client/engine.md).
+//! Volatile public connects; only handles cross this boundary.
 use crate::{AcceptAnswer, Answered, Ask, ConnectAnswer, Connection, Domain, ForgeRefusal, InstallAnswer, Request};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::Carried;
 use jig_domain_core_vocabulary::people::Role;
 use skein_lib::{Map, Queue, Token};
 
-/// The run's admission determines its end (temper/docs/design/protocol/forge/engine.md, 2).
+/// The run's admission determines its end.
 #[derive(Clone, Copy, Hash, Debug, PartialEq, Eq)]
 enum RunKind {
     Admin,
@@ -239,7 +239,7 @@ fn resolve(
         | Ask::Replace { .. }) => Ok(ask),
     }
 }
-/// Admission precedes the first save (temper/docs/design/protocol/forge/engine.md, 2; temper/docs/design/protocol/setup/owned-repositories.md, 1).
+/// Admission precedes the first save.
 fn make(
     d: &mut Domain,
     forge: crate::ForgeAsk,
@@ -420,7 +420,7 @@ fn with_intent(d: &Domain, forge: u16, how: crate::How) -> crate::How {
         | crate::How::ForgejoTokens) => how,
     }
 }
-/// Tokens and replacement preserve the connection until their run finishes (temper/docs/design/protocol/forge/engine.md, 2).
+/// Tokens and replacement preserve the connection until their run finishes.
 #[expect(clippy::too_many_arguments, reason = "the admitted request and its caller travel together")]
 fn tokens_or_replace(
     d: &mut Domain,
@@ -490,7 +490,7 @@ fn tokens_or_replace(
     }
 }
 
-/// Admission for the string-managed Forgejo form (client/engine.md).
+/// Admission for the string-managed Forgejo form.
 #[expect(clippy::too_many_arguments, reason = "the admitted request and its caller travel together")]
 fn admin(
     d: &mut Domain,
@@ -598,7 +598,7 @@ fn keep_first(d: &mut Domain, forge: u16, out: &mut Queue<Request>) {
         }
     }
 }
-/// Keep the user found by Check (temper/docs/design/protocol/forge/engine.md, 2).
+/// Keep the user found by Check.
 pub(crate) fn bot_login(d: &mut Domain, forge: u16, login: Box<[u8]>, out: &mut Queue<Request>) {
     if login.is_empty() || login.len() > 255 || d.forge_ended(forge) {
         return;
@@ -710,7 +710,7 @@ pub(crate) fn ended(
     }
 }
 
-/// The routing's latest held way ends like a stopped run (client/forge/served.md, 1).
+/// The routing's latest held way ends like a stopped run.
 pub(crate) fn way_ended(d: &mut Domain, forge: u16, why: &[u8], out: &mut Queue<Request>) {
     if d.connect.running.contains_key(&forge) || !d.configured.contains_key(&forge) || d.forge_ended(forge) {
         return;
@@ -718,7 +718,7 @@ pub(crate) fn way_ended(d: &mut Domain, forge: u16, why: &[u8], out: &mut Queue<
     stopped_end(d, forge, why, None, out);
 }
 
-/// Volatile per-forge diagnostics, bounded in bytes without splitting UTF-8 (client/forge/deployment.md).
+/// Volatile per-forge diagnostics, bounded in bytes without splitting UTF-8.
 fn stopped_end(d: &mut Domain, forge: u16, why: &[u8], stop: Option<crate::AdminStop>, out: &mut Queue<Request>) {
     // The host supplies UTF-8. Back over continuation bytes at the cut;
     // text validation belongs to the protocol boundary.

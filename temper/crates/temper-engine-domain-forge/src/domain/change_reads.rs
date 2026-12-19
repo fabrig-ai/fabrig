@@ -1,5 +1,5 @@
-//! One change's reads through the write record (domain/forge/change/drift.md, 1).
-//! Re-reads follow the client's pace (temper/docs/design/domain/forge/keeping-up.md, 3).
+//! One change's reads through the write record.
+//! Re-reads follow the client's pace.
 use super::{Domain, Env, Limits, PendingStep, Request, change, writes};
 use crate::{Actor, BehindRead, ChangeRow, ReadBehind, Seen};
 use skein_forge::api::{Commit, State};

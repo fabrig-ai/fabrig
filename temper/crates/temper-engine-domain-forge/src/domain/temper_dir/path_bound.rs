@@ -1,6 +1,4 @@
-//! Forge settings and nested-path checks in the shared `.temper/` judgement
-//! (temper/docs/design/protocol/ci-file.md, 5; temper/docs/design/protocol/landing-file.md, 5;
-//! temper/docs/design/protocol/way-file.md, 9).
+//! Forge settings and nested-path checks in the shared `.temper/` judgement.
 use crate::{Domain, Limits, Repository, ci_checks, settings::Bounds};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharter;
@@ -250,7 +248,7 @@ fn path_fault(path: &[u8], recipe: &[u8], count: usize) -> Fault {
 }
 
 impl Domain {
-    /// The repository floor of a work's path (temper/docs/design/domain/forge/change/branch-path.md, 1).
+    /// The repository floor of a work's path.
     #[must_use]
     pub fn path_repository(&self, repository: &Repository, other: bool) -> ways::Repository {
         let mut workflows = List::uncapped();

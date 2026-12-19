@@ -1,4 +1,4 @@
-//! One repository's unread facts hold none of another's decisions (forge/catching-up.md, 2 and 4).
+//! One repository's unread facts hold none of another's decisions.
 #![expect(clippy::disallowed_types, clippy::disallowed_methods, reason = "step stories collect and inspect requests")]
 use super::*;
 use jig_domain_contract as contract;

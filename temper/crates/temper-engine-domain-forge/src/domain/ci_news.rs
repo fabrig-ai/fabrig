@@ -1,4 +1,4 @@
-//! Commit-only fresh reads and counted job ends (domain/forge/keeping-up.md, 2).
+//! Commit-only fresh reads and counted job ends.
 use super::{Domain, Duration, Env, Limits, List, Queue, Request, ci_refresh, hints};
 use skein_forge::api::{Check, Ci, Commit, Repository as Provider, Status};
 use skein_lib::Time;

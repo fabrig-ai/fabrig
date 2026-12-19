@@ -1,4 +1,4 @@
-//! Cleanup failures keep their operation, resource and cause (temper/docs/design/domain/forge/releases.md, 2).
+//! Cleanup failures keep their operation, resource and cause.
 use super::{Domain, Name, Queue, ReleaseEnding, ReleaseRow, Request, Stored, Writer, emit, repository_reads};
 use alloc::boxed::Box;
 use skein_forge::api::{Bound, Excess, Repository, Write};

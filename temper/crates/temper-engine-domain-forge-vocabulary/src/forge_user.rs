@@ -1,4 +1,4 @@
-//! Forge users in jig's parties (domain/forge/adoption.md; protocol/store.md, 2).
+//! Forge users in jig's parties.
 
 use jig_domain_core_vocabulary::people::IdentityKey;
 use skein_lib::{Reader, Writer};

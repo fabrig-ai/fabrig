@@ -1,4 +1,4 @@
-//! Passing the two tips of a close attempt (temper/docs/design/domain/forge/change/repairs-releases.md, 1).
+//! Passing the two tips of a close attempt.
 use super::*;
 use skein_forge::api::{Answer, Error};
 use temper_engine_domain_forge_change as change;

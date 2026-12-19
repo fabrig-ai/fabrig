@@ -1,5 +1,5 @@
 //! The installations temper knows of a GitHub forge, the accepted ones GitHub deleted, and the one Reconcile after
-//! Connected (temper/docs/design/protocol/forge/engine.md, 6).
+//! Connected.
 //!
 //! The routing feeds it what the connection heard and the forge's accepted set, and does what it answers: root
 //! events, token removal, the rewrite of the accepted set and the Reconcile run itself.

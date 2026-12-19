@@ -1,5 +1,4 @@
-//! Restart's unfinished terms, without changing them (domain/forge/effects.md, 2;
-//! protocol/service-process.md, 1.3). Tokens in each pending table share a kind tag;
+//! Restart's unfinished terms, without changing them. Tokens in each pending table share a kind tag;
 //! their low sequence bits, and hence table order, are their order of making.
 use super::{Domain, RestartStage};
 use alloc::boxed::Box;

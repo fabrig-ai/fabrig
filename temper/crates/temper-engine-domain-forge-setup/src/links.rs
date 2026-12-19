@@ -1,4 +1,4 @@
-//! The person's links to GitHub, which only GitHub uses (temper/docs/design/protocol/forge/engine.md, 6): manifest
+//! The person's links to GitHub, which only GitHub uses: manifest
 //! pages, each link's return state and which link is the latest, setup visits waiting for the forge's run, Installs
 //! held behind the engine's own run, and when each expires.
 //!
@@ -8,7 +8,7 @@ use alloc::boxed::Box;
 use core::num::NonZeroU64;
 use skein_lib::{Duration, List, Map, Queue, Time, Token};
 
-/// The link ended before it was finished (client/forge/served.md, 1).
+/// The link ended before it was finished.
 pub const EXPIRED_WHY: &[u8] = b"the link to GitHub expired before it was finished";
 /// GitHub sent a member's request, which installs nothing.
 pub const REQUEST_WHY: &[u8] = b"GitHub sent an organization member's request, not an installation";
@@ -39,7 +39,7 @@ pub struct Ended {
     pub why: &'static [u8],
 }
 
-/// GitHub's setup visit for a forge busy with its one run, held until that run ends (client/forge/served.md, 1).
+/// GitHub's setup visit for a forge busy with its one run, held until that run ends.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Visit {
     pub forge: u16,
@@ -51,8 +51,7 @@ pub struct Visit {
     pub until: Time,
 }
 
-/// A person's Install that met only the engine's own run on its forge, held until that run ends
-/// (protocol/setup/reconcile.md, 1): the forge's one person's request, so at most one per forge.
+/// A person's Install that met only the engine's own run on its forge, held until that run ends: the forge's one person's request, so at most one per forge.
 #[derive(Debug, PartialEq, Eq)]
 pub struct HeldInstall {
     pub run: Token,
@@ -172,7 +171,7 @@ impl Links {
         found
     }
 
-    /// Whether the held state is the forge's latest, a consumed one included (client/forge/served.md, 1).
+    /// Whether the held state is the forge's latest, a consumed one included.
     #[must_use]
     pub fn latest(&self, forge: u16, held: Option<&[u8]>) -> bool {
         match (held, self.latest.get(&forge)) {
@@ -181,7 +180,7 @@ impl Links {
         }
     }
 
-    /// Only the latest link's end reaches the row (client/forge/served.md, 1).
+    /// Only the latest link's end reaches the row.
     #[must_use]
     pub fn ended(&self, forge: u16, held: Option<&[u8]>, why: &'static [u8]) -> Option<Ended> {
         if self.latest(forge, held) { Some(Ended { forge, why }) } else { None }

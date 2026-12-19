@@ -1,4 +1,4 @@
-//! Exact source inputs, receipts, reports and parity (domain/forge/follows.md, 6–7).
+//! Exact source inputs, receipts, reports and parity.
 #![expect(clippy::disallowed_methods, reason = "ordinary step tests inspect bounded workflow actions")]
 use super::*;
 use crate::follow_check::{self as check, Action, ReadKind};

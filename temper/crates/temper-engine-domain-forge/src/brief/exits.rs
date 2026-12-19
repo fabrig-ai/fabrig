@@ -1,4 +1,4 @@
-//! A chat's Exits section (temper/docs/design/domain/copies/README.md, 4).
+//! A chat's Exits section.
 use super::{BriefWords, append, bounds, brief_part};
 use crate::{BriefRead, Domain, routing::documents_directory};
 use alloc::boxed::Box;
@@ -49,8 +49,7 @@ fn project_ways(domain: &Domain, project: u32) -> Result<Box<[Way]>, Refusal> {
 }
 
 /// The project's landing exit, the first landing exit in `offer` order,
-/// through which an exit that lands first lands the chat's commits
-/// (temper/docs/design/protocol/way-file.md, 4.4).
+/// through which an exit that lands first lands the chat's commits.
 fn landing(ways: &[Way]) -> Option<&[u8]> {
     for way in ways {
         if exit_kind(way) == Some(ExitKind::Landing) {

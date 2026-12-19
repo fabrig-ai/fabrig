@@ -1,4 +1,4 @@
-//! Receipt checks for a landing repair (temper/docs/design/domain/forge/change/repairs.md, A landing's repair).
+//! Receipt checks for a landing repair.
 use crate::{LandingFailure, LoggedTier, LoggedVerdict, TierAttempt, TierAttemptPart, TierJobOutcome};
 use alloc::boxed::Box;
 use skein_forge::api;
@@ -46,8 +46,7 @@ pub fn append_gate_checks(statuses: &mut Box<[api::Status]>, failure: LandingFai
     *statuses = combined.into_boxed();
 }
 
-/// Overlay logged red tiers, their job evidence and a repair's gate jobs
-/// (temper/docs/design/domain/after-landing.md, 9). Gate words and pins stay the receipt's.
+/// Overlay logged red tiers, their job evidence and a repair's gate jobs. Gate words and pins stay the receipt's.
 pub fn append_tier_checks(
     statuses: &mut Box<[api::Status]>,
     tiers: &[LoggedTier],

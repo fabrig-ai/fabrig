@@ -1,4 +1,4 @@
-//! Start stories for previous branch rows (temper/docs/design/domain/forge/writes.md, 7).
+//! Start stories for previous branch rows.
 #![expect(clippy::disallowed_types, reason = "ordinary Rust task fixtures")]
 use super::*;
 use crate::writes::{Actor, Operation, Seen};

@@ -1,4 +1,4 @@
-//! The check of the tree a turn will land (temper/docs/design/domain/forge/temper-dir.md, 4).
+//! The check of the tree a turn will land.
 use super::{
     GatherRead, Pending, Stage, ask, decide, observe_tip, park_walk, path_patterns, policy, read_failed, repository,
     step, wait_for_record,

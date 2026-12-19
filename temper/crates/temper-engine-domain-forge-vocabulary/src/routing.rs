@@ -1,8 +1,4 @@
-//! Forge names and pure judgements at the root boundary
-//! (temper/docs/design/domain/forge/README.md, 2–3;
-//! temper/docs/design/domain/forge/branches.md, 1;
-//! temper/docs/design/domain/forge/change/README.md, 1;
-//! temper/docs/design/protocol/channel.md, 4).
+//! Forge names and pure judgements at the root boundary.
 use crate as forge;
 use crate::workspace::{ForgeRepository, ForgeStart};
 use alloc::boxed::Box;
@@ -333,7 +329,7 @@ pub fn documents_reference(home: &forge::Repository, root: u64, task: u64, bound
     Some(bytes::concat(&[DOCUMENTS_REF_PREFIX, &branch]))
 }
 
-/// Another documents ref in the same tree (domain/documents/README.md, 2).
+/// Another documents ref in the same tree.
 pub fn documents_sibling(reference: &[u8], task: u64, sibling: u64, bound: u32) -> Option<Box<[u8]>> {
     let task = Decimal::of(task);
     let tree = reference.strip_prefix(DOCUMENTS_REF_PREFIX)?.strip_suffix(task.as_bytes())?.strip_suffix(b"/d")?;
@@ -372,7 +368,7 @@ pub fn documents_directory(index: u64) -> Box<[u8]> {
 pub const RECEIVED_DIRECTORY: &[u8] = b"received";
 pub const TO_HAND_DIRECTORY: &[u8] = b"to-hand";
 
-/// An engine-owned copy or offer ref (temper/docs/design/domain/copies/README.md, 2).
+/// An engine-owned copy or offer ref.
 #[must_use]
 pub fn copy_ref(prefix: &[u8], branch: &[u8]) -> Option<(u64, u64)> {
     let own = branch.strip_prefix(prefix)?;
@@ -473,8 +469,7 @@ pub fn include_repository(selected: &mut List<forge::Repository>, repository: &f
     selected.push(repository.clone()).ok()
 }
 
-/// Translate a connector item after its write destination is checked
-/// (temper/docs/design/protocol/channel.md, 4).
+/// Translate a connector item after its write destination is checked.
 pub fn workspace_repository(
     item: forge::items::Item,
     push: Option<Box<[u8]>>,
@@ -597,8 +592,7 @@ pub fn change_delegate_status(
     }
 }
 
-// Every live pushing child counts, even after a gate takes the current delegate slot
-// (temper/docs/design/domain/forge/change/repairs.md). Jig keeps these through their terminals.
+// Every live pushing child counts, even after a gate takes the current delegate slot. Jig keeps these through their terminals.
 pub fn repair_verdict(kind: &forge_change::Delegate, code: u32) -> bool {
     match kind {
         forge_change::Delegate::Repair(
@@ -660,16 +654,16 @@ pub fn own_hold_phase(phase: &tasks::Phase, placed: Option<u64>) -> bool {
     }
 }
 
-/// The retained change-recipe text on a task made in a way (temper/docs/design/domain/ways/README.md, 6).
+/// The retained change-recipe text on a task made in a way.
 pub use crate::change_way::WAY_CHANGE;
 
-/// The held goal branch projected by a prepared landing (temper/docs/design/domain/forge/goal-plan.md, 4).
+/// The held goal branch projected by a prepared landing.
 pub const PREPARED_SOURCE: u32 = 22;
 
-/// The documents snapshot given by an offer (temper/docs/design/domain/documents/README.md, 5).
+/// The documents snapshot given by an offer.
 pub const HANDED_DOCUMENTS: u32 = 23;
 
-/// Base64 of the write job’s request (temper/docs/design/domain/forge/change/written.md, 4.1).
+/// Base64 of the write job’s request.
 pub const WRITTEN_FILES: u32 = 24;
 
 /// The written producer is identified by its task's spec, not a second stored form.
@@ -717,7 +711,7 @@ fn documents_pin(value: &[u8]) -> Option<forge::HandedDocuments> {
 }
 
 /// The code-2 procedure's repository and landing parameters, shared by chat
-/// changes and deployment queue repairs (domain/agent/tools-change.md, 1).
+/// changes and deployment queue repairs.
 pub fn change_parameters(
     connector: u16,
     provider: skein_forge::api::Repository,
@@ -765,7 +759,7 @@ pub fn child_authority(context: &tasks::DelegationContext, budgets: Budgets) -> 
 
 pub use temper_engine_domain_forge_closer::relay::answer_refusal;
 
-/// Feedback names the question route and answer form (domain/forge/change/README.md, 1, domain/forge/change/questions.md, 1).
+/// Feedback names the question route and answer form.
 pub fn takes_no_messages(requester: tasks::Party, route: forge_change::Route, limit: u32) -> Box<[u8]> {
     let mut words = List::uncapped();
     let limit = usize::try_from(limit).expect("message bound");
@@ -794,7 +788,7 @@ pub fn gate_executor(row: &forge::ChangeRow, kind: forge_change::GateKind) -> ta
     }
 }
 
-/// Installation is missing access, not a transient busy adoption (domain/forge/adoption.md, 7).
+/// Installation is missing access, not a transient busy adoption.
 pub fn adoption_failure(error: skein_forge::api::Error) -> people::Outcome {
     match error {
         skein_forge::api::Error::NotConnected
@@ -828,7 +822,7 @@ pub fn adoption_failure(error: skein_forge::api::Error) -> people::Outcome {
     }
 }
 
-/// Parameter 18's decimal follow and ordered landings (domain/forge/follows.md, 4).
+/// Parameter 18's decimal follow and ordered landings.
 pub fn change_follows(text: &[u8], limit: u32) -> Option<forge::ChangeFollows> {
     let colon = bytes::find(text, b":")?;
     let follow = u32::try_from(bytes::decimal(text.get(..colon)?)?).ok()?;
@@ -846,7 +840,7 @@ pub fn change_follows(text: &[u8], limit: u32) -> Option<forge::ChangeFollows> {
     Some(forge::ChangeFollows { follow, commits: commits.into_boxed() })
 }
 
-/// The source parameter (temper/docs/design/domain/forge/change/opened.md, 3.1).
+/// The source parameter.
 pub fn change_source(text: &[u8], limit: u32) -> Option<forge::ChangeSource> {
     let mut last_colon = None;
     for (index, byte) in text.iter().enumerate() {

@@ -1,4 +1,4 @@
-//! Repair admission owns the forge's checks, without making a task (domain/red-repairs.md, 4.2).
+//! Repair admission owns the forge's checks, without making a task.
 use super::{Domain, Filer, FindingRefusal, FindingState, FindingWrite, RepairAct};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Map};

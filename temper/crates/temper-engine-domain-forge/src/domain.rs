@@ -1,8 +1,7 @@
 //! Top-level forge routing and commit fence (jig's domain/connectors.md, sections 2–3, and domain/connectors-effects.md, section 1, and domain/connectors-facts.md, section 1
 //! ). Durable rows are held here and mirrored by root store
 //! writes.
-//! A requester's confirmed branch moves become its change's new head
-//! (temper/docs/design/domain/forge/change/drift.md, 1).
+//! A requester's confirmed branch moves become its change's new head.
 mod fresh_change;
 mod head_checks;
 mod taking;
@@ -223,7 +222,7 @@ pub(crate) struct ReviewHead {
     since: Option<skein_lib::Wall>,
 }
 
-/// Volatile branch reads of an unpushed change (keeping-up.md, 2).
+/// Volatile branch reads of an unpushed change.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct BranchRead {
     at: Option<skein_lib::Time>,
@@ -236,7 +235,7 @@ impl BranchRead {
     pub(crate) const NEW: Self = Self { at: None, due: false, present: false, producer: change::Status::Unknown };
 }
 
-/// Keep an offered step until the parent can judge its observations (forge/catching-up.md, 4).
+/// Keep an offered step until the parent can judge its observations.
 /// This never retains the deployment's budget switch.
 #[derive(Hash, Debug)]
 enum FreshStep {
@@ -257,7 +256,7 @@ struct StepInput {
 
 /// One committed outbox entry. A held one is out of the client's outbox and
 /// keeps its room until a person makes it again or it is settled not made
-/// (domain/forge/effects.md, 1; jig's `domain/connectors-effects.md`, 1.3).
+/// (jig's `domain/connectors-effects.md`, 1.3).
 #[derive(Hash, Debug)]
 pub(crate) struct Outboxed {
     pub(crate) entry: skein_forge_client::Entry,
@@ -306,8 +305,7 @@ pub enum TaskHold {
     Blocked,
 }
 
-/// A copy walk's next read, bound by the root's admitted reads
-/// (temper/docs/design/domain/copies/changes.md, 5).
+/// A copy walk's next read, bound by the root's admitted reads.
 #[derive(Hash, Debug)]
 struct CopyRead {
     owner: Token,
@@ -325,8 +323,7 @@ pub struct Domain {
     pub(crate) records: Map<u16, crate::ForgeRecord>,
     pub(crate) forge_number: u16,
     pub(crate) configured: Map<u16, crate::Configured>,
-    /// The connector was built with `--box`; a closed pipe does not change it
-    /// (temper/docs/design/domain/forge/adoption-person.md, 1).
+    /// The connector was built with `--box`; a closed pipe does not change it.
     pub(crate) built_under_box: bool,
     pub(crate) under_box: bool,
     pub(crate) owner: Option<u64>,
@@ -361,7 +358,7 @@ pub struct Domain {
     pub(crate) looked: Map<(u64, u32), crate::Looked>,
     pub(crate) dismissed: Map<(u64, crate::PersonFact), ()>,
     pub(crate) connections: Map<u16, ConnectionState>,
-    /// One setup runs at a time (temper/docs/design/protocol/forge/engine.md, 8).
+    /// One setup runs at a time.
     pub(crate) fetched: Option<(u16, crate::SetUpFetched)>,
     pub(crate) first: Map<u16, crate::First>,
     pub(crate) ended: Map<u16, (Box<[u8]>, Option<crate::AdminStop>)>,
@@ -432,7 +429,7 @@ pub struct Domain {
     release_waits: Map<u64, Box<[skein_forge::api::Repository]>>,
     release_reads: Map<u64, release_reads::Clock>,
     waiting_release_outcomes: Map<u64, (skein_forge_client::Outcome, Option<crate::EffectAccount>)>,
-    /// Restored procedures and entries awaiting their restart observations (forge/catching-up.md, 4).
+    /// Restored procedures and entries awaiting their restart observations.
     pub(crate) fresh_waits: Map<u64, Box<[skein_forge::api::Repository]>>,
     fresh_steps: Map<u64, FreshStep>,
     entry_looks: Set<u64>,
@@ -452,15 +449,14 @@ pub struct Domain {
     pub(crate) change_hot: Map<u64, crate::ChangeHot>,
     pub(crate) steps: Map<Token, PendingStep>,
     pub(crate) tree_walks: tree_reads::Walks,
-    /// Last-step queue merges withheld by the operator
-    /// (temper/docs/design/testing/engine-checks.md, 2.2).
+    /// Last-step queue merges withheld by the operator.
     merge_withheld: Set<u64>,
     pub(crate) stall_words: Map<u64, crate::stall::Report>,
     pub(crate) read_sessions: Map<u64, read_session::Session>,
-    // Volatile, bounded by changes (temper/docs/design/domain/forge/adoption-connection.md, 1).
+    // Volatile, bounded by changes.
     change_connections: Option<Box<Map<u64, connection_wait::Wait>>>,
     start_conflicts: Map<u64, skein_forge::api::Commit>,
-    // Volatile input for the next change step, never restored (domain/forge/change/gates.md, 1).
+    // Volatile input for the next change step, never restored.
     review_requests: Map<u64, skein_forge::api::Commit>,
     pub(crate) makings: Map<Token, goal_branch::Making>,
     pub(crate) room: crate::room::State,
@@ -476,7 +472,7 @@ pub struct Domain {
     pub(crate) writers: Map<u16, u64>,
     pub(crate) person_links: crate::link::PersonLinks,
     /// Each forge's git identity, the application credential its runs push
-    /// and fetch with (protocol/credentials.md).
+    /// and fetch with.
     pub(crate) identities: Map<u16, u32>,
     pub(crate) workflows: crate::workflows::State,
     pub(crate) temper_revisions: crate::temper_revision::State,
@@ -502,7 +498,7 @@ pub struct Domain {
     pub(crate) charter_revision: u64,
     pub(crate) landing_logs: Map<skein_forge::api::Repository, crate::LandingLog>,
     pub(crate) verifications: Map<(skein_forge::api::Repository, skein_forge::api::Commit), crate::Verification>,
-    /// Restored timers stay passive until the scripted fresh-read stage (domain/root-restart.md, 1.1).
+    /// Restored timers stay passive until the scripted fresh-read stage.
     restore_phase: RestorePhase,
     pub(crate) reconciliation: crate::reconcile::Reconciliation,
     pub(crate) restore_started: Option<skein_lib::Wall>,
@@ -529,8 +525,7 @@ pub struct Domain {
     projection_due: Map<u64, skein_lib::Wall>,
     pub(crate) call_room: Set<Token>,
     pub(crate) projection_room: Set<u64>,
-    /// Volatile: a projection met the full outbox since the root's step began
-    /// (temper/docs/design/domain/forge/issues.md). Never saved; false after a restore.
+    /// Volatile: a projection met the full outbox since the root's step began. Never saved; false after a restore.
     full_outbox_met: bool,
     change_due: Map<u64, skein_lib::Wall>,
     /// True wakes the procedure too; false steps only its pending dependents.
@@ -542,7 +537,7 @@ impl Domain {
     pub(crate) fn poll_at(&self, env: &Env<Limits>, repository: skein_forge::api::Repository) -> skein_lib::Time {
         self.client.poll_at(&env.limits.client, env.now, repository, env.limits.client.poll)
     }
-    /// The party's rows in key order (temper/docs/design/domain/forge/attention.md, 1).
+    /// The party's rows in key order.
     #[must_use]
     pub fn dismissals(&self, party: u64) -> Box<[crate::PersonFact]> {
         let mut rows = List::with_capacity(self.dismissed.len());
@@ -555,12 +550,12 @@ impl Domain {
         rows.into_boxed()
     }
 
-    /// The core's declared merge bounds (temper/docs/design/domain/worker/jobs.md).
+    /// The core's declared merge bounds.
     pub fn merge_kind(&mut self, spec: u32, result: u32) {
         self.merge_kind = Some((spec, result));
     }
 
-    /// The core's declared close bounds (temper/docs/design/domain/worker/jobs.md).
+    /// The core's declared close bounds.
     pub fn close_kind(&mut self, spec: u32, result: u32) {
         self.close_kind = Some((spec, result));
     }
@@ -586,7 +581,7 @@ impl Domain {
     pub fn setup_person(&mut self, request: Token, login: Box<[u8]>) {
         self.setup_people.insert(request, login).expect("one person per admitted setup");
     }
-    /// The machine's person login for an owned forge (domain/agent/agents.md, 1).
+    /// The machine's person login for an owned forge.
     #[must_use]
     pub fn owned_person(&self, forge: u16) -> Option<&[u8]> {
         let config = self.configured(forge)?;
@@ -767,7 +762,7 @@ impl Domain {
         }
         rows.into_boxed()
     }
-    /// One decision shared by the document and setup admission (domain/forge/adoption-connection.md, 1).
+    /// One decision shared by the document and setup admission.
     #[must_use]
     pub fn offer(&self, forge: u16) -> crate::Offer {
         let Some(config) = self.configured.get(&forge) else { return crate::Offer::NotOffered };
@@ -850,7 +845,7 @@ impl Domain {
         self.installations.get(&(forge, installation))
     }
 
-    /// Read the landing branch's procedure waits (temper/docs/design/domain/forge/change/gates.md, 2).
+    /// Read the landing branch's procedure waits.
     #[must_use]
     pub fn requires(&self, repository: &Repository, branch: &[u8], touched: crate::Touched) -> crate::Requires {
         self.held_requires(repository, branch, touched)
@@ -943,7 +938,7 @@ impl Domain {
         gate_touched(self, row, self.touched_at(row))
     }
 
-    /// The base pinned by the decision that asks a direct gate (direct.md, 5).
+    /// The base pinned by the decision that asks a direct gate.
     #[must_use]
     pub fn review_base(&self, row: &ChangeRow, head: skein_forge::api::Commit) -> Option<skein_forge::api::Commit> {
         if let change::State::Judging { .. } = row.change.state {
@@ -987,7 +982,7 @@ impl Domain {
 
     /// Retain the last judged reviews for a live change without writing its record.
     /// The same facts answer false; facts at the kept head keep their first time,
-    /// and facts at another head take `wall` (domain/forge/change/gates.md, 2, and domain/forge/change/questions.md, 2).
+    /// and facts at another head take `wall`.
     /// Returns whether a watched panel needs a new document.
     pub fn keep_review_facts(&mut self, wall: skein_lib::Wall, task: u64, facts: crate::ReviewFacts) -> bool {
         let Some(row) = self.changes.get(&task) else { return false };
@@ -1071,7 +1066,7 @@ impl Domain {
         self.change_due.insert(task, until).expect("one bounded change deadline");
     }
 
-    /// A place in the shared outbox line (domain/forge/room.md, 3).
+    /// A place in the shared outbox line.
     #[must_use]
     pub fn waiting_for_room(&self, task: u64) -> bool {
         match self.changes.get(&task) {
@@ -1081,7 +1076,7 @@ impl Domain {
     }
 
     /// A failed making still holds its resource, and a passed-over making
-    /// keeps its outbox place (domain/forge/branches.md, 1; domain/forge/room.md, 3).
+    /// keeps its outbox place.
     #[must_use]
     pub fn making_retry_candidates(&self) -> Set<u64> {
         let mut tasks = Set::with_capacity(self.holds.len().saturating_add(self.makings.len()));
@@ -1096,7 +1091,7 @@ impl Domain {
         tasks
     }
 
-    /// A making keeps its place while its task is held (domain/forge/room.md, 3).
+    /// A making keeps its place while its task is held.
     #[must_use]
     pub fn making_waits(&self, task: u64) -> bool {
         for (_, pending) in &self.makings {
@@ -1140,8 +1135,7 @@ impl Domain {
         self.projection_due.remove(&goal);
     }
 
-    /// Whether a projection met the full outbox since the root's step began
-    /// (temper/docs/design/domain/forge/issues.md).
+    /// Whether a projection met the full outbox since the root's step began.
     #[must_use]
     pub fn full_outbox_met(&self) -> bool {
         self.full_outbox_met
@@ -1152,13 +1146,13 @@ impl Domain {
         self.full_outbox_met = false;
     }
 
-    /// Free outbox room behind the line (domain/forge/room.md, 2).
+    /// Free outbox room behind the line.
     #[must_use]
     pub fn effect_room(&self, limits: &Limits) -> bool {
         crate::room::check(self, limits, None)
     }
 
-    /// Promise a described call's room until its entry or terminal ask (domain/forge/room.md, 5).
+    /// Promise a described call's room until its entry or terminal ask.
     pub fn reserve_call(&mut self, env: &Env<Limits>, owner: Token, task: u64) -> bool {
         assert!(!self.call_room.contains(&owner), "one outbox reservation for call flight {owner:?} of task {task}");
         let limits = &env.limits;
@@ -1176,7 +1170,7 @@ impl Domain {
         true
     }
 
-    /// Check the forge end of the root's staged call flight (domain/forge/room.md, 2.2).
+    /// Check the forge end of the root's staged call flight.
     pub fn assert_call_reservation(&self, owner: Token, task: u64) {
         assert!(self.call_room.contains(&owner), "call flight {owner:?} of task {task} holds an outbox reservation");
         self.full.assert_owner(full::Reservation::Call(owner), task);
@@ -1213,7 +1207,7 @@ impl Domain {
         last
     }
 
-    /// Check the forge end of the root's staged goal projection (domain/forge/room.md, 2.2).
+    /// Check the forge end of the root's staged goal projection.
     pub fn assert_projection_reservation(&self, entry: u64, goal: u64) {
         assert!(
             self.projection_room.contains(&entry),
@@ -1517,7 +1511,7 @@ impl Domain {
         })
     }
 
-    /// Update the live caps and raise every holder of the at-once limits (configuration/limit-settings.md, 5).
+    /// Update the live caps and raise every holder of the at-once limits.
     fn raise(&mut self, limits: &Limits) {
         self.catching_up_seen.raise(limits.forges);
         let before = self.landing.limits;
@@ -1591,7 +1585,7 @@ impl Domain {
         match requirement {
             5 => self.judge_held_landing(false, task, head, evidence, reviews),
             6 => self.judge_held_landing(true, task, head, evidence, reviews),
-            // temper/docs/design/domain/forge/change/gates.md, 2: requirements 1 to 4 attached
+            // Requirements 1 to 4 attached
             // by owners wait; their parameters no longer index a criteria table.
             1..=4 => Some(crate::JudgeVerdict::Wait),
             _ => None,
@@ -1894,7 +1888,7 @@ impl Domain {
         }
     }
 
-    /// A released task's repositories (temper/docs/design/domain/forge/adoption-connection.md, 1).
+    /// A released task's repositories.
     #[must_use]
     pub fn kept_names(&self, task: u64) -> Option<&[Name]> {
         match self.kept.get(&task) {
@@ -1903,7 +1897,7 @@ impl Domain {
         }
     }
 
-    /// Split restored live and kept names (temper/docs/design/domain/forge/effects.md, 2).
+    /// Split restored live and kept names.
     pub fn link_names(&mut self, tasks: &Set<u64>, limits: &Limits) {
         if self.restore_fit.is_some() {
             return;
@@ -1940,7 +1934,7 @@ impl Domain {
     }
 
     /// Resolve worker head reports against this attempt's durable forge writers.
-    /// Design writers read their branch afresh instead (domain/forge/branches.md, 3).
+    /// Design writers read their branch afresh instead.
     /// Prepared assignments leave the root when delivered; their temporary
     /// lifetime must not determine whether a finished writer can be released.
     #[must_use]
@@ -1970,7 +1964,7 @@ impl Domain {
         names.into_boxed()
     }
 
-    /// Whether this branch's own readers must wait for its making (domain/forge/branches.md, 1).
+    /// Whether this branch's own readers must wait for its making.
     #[must_use]
     pub fn goal_branch_waiting(&self, name: &Name) -> bool {
         goal_branch::waiting(self, name)
@@ -1980,7 +1974,7 @@ impl Domain {
         goal_branch::base_wait(self, repository, branch)
     }
 
-    /// Occupancy at a refused entrance (protocol/configuration/limit-settings.md, 6).
+    /// Occupancy at a refused entrance.
     #[must_use]
     pub fn limit_usage(&self, set: &crate::LimitSet) -> Option<u64> {
         use crate::LimitSet;
@@ -2015,7 +2009,7 @@ impl Domain {
         self.holds.get(name)
     }
 
-    /// Held branches admitted by the branch maker, including restored ones (updates.md, 1).
+    /// Held branches admitted by the branch maker, including restored ones.
     #[must_use]
     pub fn made_branches(&self) -> Box<[Name]> {
         let mut names = List::with_capacity(self.holds.len());
@@ -2055,7 +2049,7 @@ impl Domain {
         }
     }
 
-    /// A producer's refused early start, retained until that delegate ends (domain/forge/change/questions.md, 1).
+    /// A producer's refused early start, retained until that delegate ends.
     #[must_use]
     pub fn start_conflict(&self, task: u64) -> Option<skein_forge::api::Commit> {
         self.start_conflicts.get(&task).copied()
@@ -2070,7 +2064,7 @@ impl Domain {
         }
     }
 
-    /// The project's role on a repository (temper/docs/design/domain/forge/adoption-connection.md, 1).
+    /// The project's role on a repository.
     #[must_use]
     pub fn repository_role(&self, project: u32, repository: skein_forge::api::Repository) -> Option<Role> {
         let row = self.repository(repository)?;
@@ -2105,8 +2099,7 @@ impl Domain {
         repositories.into_boxed()
     }
 
-    /// Repositories a person's change may land into
-    /// (temper/docs/design/domain/forge/change/opened.md, 2).
+    /// Repositories a person's change may land into.
     #[must_use]
     pub fn opening_repositories(&self, project: u32) -> Box<[&Repository]> {
         let mut repositories = List::with_capacity(self.repositories.capacity());
@@ -2166,7 +2159,7 @@ impl Domain {
         None
     }
 
-    /// Retained changes in task order (temper/docs/design/domain/forge/branches-closer.md, 1).
+    /// Retained changes in task order.
     #[must_use]
     pub fn change_tasks(&self) -> Box<[u64]> {
         let mut tasks = List::with_capacity(self.changes.len());
@@ -2191,8 +2184,7 @@ impl Domain {
         }
     }
 
-    /// Refresh jig's revision projection before reading verdicts. The forge never advances it
-    /// (temper/docs/design/domain/forge/change/gates.md, 1, Valid at a spec revision).
+    /// Refresh jig's revision projection before reading verdicts. The forge never advances it.
     pub fn refresh_spec_revision(&mut self, task: u64, revision: u64, out: &mut Queue<Request>) {
         let Some(row) = self.changes.get_mut(&task) else { return };
         if row.frozen() || row.spec_revision == revision {
@@ -2214,7 +2206,7 @@ impl Domain {
         save_change(self, out, saved);
     }
 
-    /// Retained change rows in task order (client/forge/parts.md, 4).
+    /// Retained change rows in task order.
     pub fn changes(&self) -> impl Iterator<Item = (&u64, &ChangeRow)> {
         self.changes.iter()
     }
@@ -2321,7 +2313,7 @@ impl Domain {
         self.issues.get(&goal)
     }
 
-    /// Save a changed goal priority and invalidate the affected queue panels (domain/forge/queues.md).
+    /// Save a changed goal priority and invalidate the affected queue panels.
     pub fn priority(&mut self, env: &Env<Limits>, task: u64, priority: i32, out: &mut Queue<Request>) {
         let Some(row) = self.changes.get_mut(&task) else { return };
         if row.priority == priority {
@@ -2568,8 +2560,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                         writer(d, env, skein_forge_client::Writer { forge, author: *id }, out),
                         "same forge writer"
                     );
-                    // A restart's NotConnected narrows nothing (domain/forge/effects.md,
-                    // 2). Resume these reads as client call room becomes free.
+                    // A restart's NotConnected narrows nothing. Resume these reads as client call room becomes free.
                     let mut waiting = List::with_capacity(env.limits.holds);
                     for (owner, pending) in &d.lost {
                         if pending.name.forge == forge && pending.state == LostReadState::WaitingForConnection {
@@ -3484,7 +3475,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     }
 }
 
-/// Give a forge its writer once access is known (domain/forge/adoption-connection.md, 1).
+/// Give a forge its writer once access is known.
 /// A refusal keeps neither a writer nor a durable row.
 pub fn writer(d: &mut Domain, env: &Env<Limits>, writer: skein_forge_client::Writer, out: &mut Queue<Request>) -> bool {
     let before = out.len();
@@ -3511,8 +3502,7 @@ pub(crate) fn child(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client
 }
 
 // Pass the reclaimed places to the walks before dispatching any output that
-// could ask another read. Only these reads go around the connector's line
-// (temper/docs/design/domain/forge/keeping-up.md, 3).
+// could ask another read. Only these reads go around the connector's line.
 fn admit_copy_reads(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let reclaimed = d.copy_reads_reclaimed;
     if reclaimed == 0 {
@@ -3725,7 +3715,7 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     skein_forge_client::Outcome::Uncertain | skein_forge_client::Outcome::Queued => {}
                     skein_forge_client::Outcome::Held if !landing_settles => {
                         if lost_comment {
-                            // domain/forge/issues.md: an unfindable milestone counts
+                            // An unfindable milestone counts
                             // as posted. Retire its entry without sending it again.
                             not_made(d, env, task, entry, out);
                         } else {
@@ -4043,8 +4033,7 @@ fn save_hold(out: &mut Queue<Request>, hold: Hold) {
     emit(out, Request::Save { record: Stored::Hold(hold), release: None, read_afresh });
 }
 
-// Saved-work branches join their task's release without a hub holding or a head read
-// (temper/docs/design/domain/forge/branches.md).
+// Saved-work branches join their task's release without a hub holding or a head read.
 fn saved_work(d: &mut Domain, env: &Env<Limits>, task: u64, branches: &[Name], out: &mut Queue<Request>) {
     for name in branches {
         if !valid_name(d, &env.limits, name) || d.holds.contains_key(name) || d.holds.len() == env.limits.holds {
@@ -4147,7 +4136,7 @@ fn unnamed(d: &mut Domain, env: &Env<Limits>, task: u64, keep: bool, out: &mut Q
     drain(d, env, out);
 }
 
-// Keep repository names alone, in name order (temper/docs/design/domain/forge/adoption-connection.md, 1).
+// Keep repository names alone, in name order.
 fn keep_names(d: &mut Domain, env: &Env<Limits>, task: u64, resources: Box<[Name]>, out: &mut Queue<Request>) {
     let mut repositories = Map::with_capacity(env.limits.resources_per_task);
     for name in resources {
@@ -4381,7 +4370,7 @@ fn claim(
         save_hold(out, saved);
     }
     // A read begun while the delegate was idle must see a run that claims
-    // before it finishes (temper/docs/design/domain/forge/change/repairs.md, A resolution's moved head).
+    // before it finishes.
     for (_, row) in &d.changes {
         if let Some((delegate, _)) = row.delegate
             && delegate == task
@@ -4448,7 +4437,7 @@ fn answered(
 }
 
 /// A delegate's last push, including an unchecked save, pins its next brief
-/// without completing its delegation (temper/docs/design/domain/agent/README.md, 5).
+/// without completing its delegation.
 fn record_delegate_head(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -4764,7 +4753,7 @@ fn enqueue(
 }
 
 /// Take one place for a new entry. A writer with a reservation gives it
-/// back before this step (domain/forge/room.md, 2.2).
+/// back before this step.
 pub(crate) fn keep_entry(
     d: &mut Domain,
     entry: skein_forge_client::Entry,
@@ -5244,7 +5233,7 @@ fn unasked(row: &mut ChangeRow, kind: &change::Delegate) -> change::State {
 }
 
 // A result ends a stall at its delegate's wait; a close result also ends its
-// failed producing hold (domain/forge/change/repairs.md).
+// failed producing hold.
 #[expect(clippy::too_many_arguments, reason = "one child's terminal carries its status, failure standing and words")]
 #[expect(clippy::too_many_lines, reason = "one delegate result records its answer, ending and readiness together")]
 #[expect(
@@ -5505,7 +5494,7 @@ fn producing_state(state: &change::State) -> bool {
         || *state == (change::State::Producing { requested: true })
 }
 
-/// The last done dependency refreshes readiness before forming (domain/landing-turn.md, 2).
+/// The last done dependency refreshes readiness before forming.
 fn dependencies_met(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     read_session::ended(d, env, task, env.wall, out);
     let Some(row) = d.changes.get(&task) else { return };
@@ -5551,8 +5540,7 @@ fn dependencies_met(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queu
     }
 }
 
-/// Keep a failed delegate's identity and ending after its live slot is cleared
-/// (temper/docs/design/domain/forge/change/repairs.md).
+/// Keep a failed delegate's identity and ending after its live slot is cleared.
 fn failed_delegate_words(
     row: &ChangeRow,
     kind: &change::Delegate,
@@ -5639,7 +5627,7 @@ fn bounded_delegate_account(parts: &[&[u8]], tail: &[&[u8]]) -> Box<[u8]> {
     account.finish()
 }
 
-/// A delegate's cancellation account (temper/docs/design/domain/forge/change/repairs.md).
+/// A delegate's cancellation account.
 fn cancelled_delegate_words(kind: &change::Delegate, child: u64, words: &[u8]) -> Option<Box<[u8]>> {
     let name: &[u8] = match kind {
         change::Delegate::Produce | change::Delegate::Close => b"producer",
@@ -5885,7 +5873,7 @@ fn retry_gathers(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     for owner in due.into_boxed() {
         if let Some(mut pending) = d.steps.remove(&owner) {
             // Only invalidation starts the gather again; admission pressure keeps
-            // every answered fact (domain/forge/keeping-up.md, 1 and 3).
+            // every answered fact.
             if pending.woken {
                 branch_due(d, pending.task);
                 restart_step(d, env, pending, out);
@@ -5939,7 +5927,7 @@ fn step_owner(d: &Domain, task: u64) -> Option<Token> {
 }
 
 // A read session survives restarts and capacity retries independently of the
-// completed policy step's wait (change/repairs.md, Stalls).
+// completed policy step's wait.
 fn arm_gather(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out: &mut Queue<Request>) {
     read_session::refresh(d, env, pending, out);
     crate::waits::changed(d, pending.task);
@@ -6442,8 +6430,7 @@ fn status(ci: skein_forge::api::Ci) -> change::Status {
     }
 }
 
-// Any listed commit, or a range too large to list, disproves containment
-// (temper/docs/design/domain/forge/keeping-up.md, 3).
+// Any listed commit, or a range too large to list, disproves containment.
 pub(crate) fn ancestry_status(result: Result<skein_forge::api::Answer, skein_forge::api::Error>) -> change::Status {
     match result {
         Ok(skein_forge::api::Answer::Commits { commits, more }) => {
@@ -7519,8 +7506,7 @@ fn step_touched(d: &Domain, row: &ChangeRow, pending: &PendingStep) -> crate::To
     d.walked_touched(row, pending.walked)
 }
 
-/// Reverse ancestry is asked only when the head lacks the tip, once per pair
-/// (temper/docs/design/domain/forge/change/README.md, 2).
+/// Reverse ancestry is asked only when the head lacks the tip, once per pair.
 fn read_contains_head(d: &mut Domain, pending: &mut PendingStep) -> Option<skein_forge::api::Read> {
     let head = pending.branch?;
     let tip = pending.base_tip.expect("base read before ancestry");
@@ -7657,7 +7643,7 @@ pub(crate) fn first_in_queue(d: &Domain, row: &ChangeRow, now: skein_lib::Wall, 
     change::first(ready.as_slice(), l.queue_window, now)
 }
 
-/// Only a live turn can exclude a ready change (temper/docs/design/domain/forge/queues.md).
+/// Only a live turn can exclude a ready change.
 pub(crate) fn owns_turn(row: &ChangeRow) -> bool {
     if !row.change.owns_turn || row.ending.is_some() {
         return false;
@@ -9031,7 +9017,7 @@ fn drive_check(
     }
 }
 
-/// Poll both the first reading after entering checking and later readings (stalls.md, 2.1).
+/// Poll both the first reading after entering checking and later readings.
 fn execution_poll(
     env: &Env<Limits>,
     facts: &change::Facts,
@@ -9168,7 +9154,7 @@ fn wake_queue(d: &mut Domain, row: &ChangeRow) {
     }
 }
 
-/// The change's branch hold, including its shared writer slot (temper/docs/design/domain/forge/change/README.md, 1).
+/// The change's branch hold, including its shared writer slot.
 pub(crate) fn change_branch_hold(d: &Domain, row: &ChangeRow) -> Option<(u64, bool)> {
     branch_hold(d, row.repository, &row.branch)
 }
@@ -9644,7 +9630,7 @@ fn emit_change_effect(
             skein_forge_client::Condition::Update { head, base }
         }
         change::Effect::Merge { .. } => skein_forge_client::Condition::Merge { base: row.base.clone() },
-        // landing.md 3: the top's task
+        // The top's task
         change::Effect::FollowCheck { .. }
         | change::Effect::Open
         | change::Effect::CreateBranch { .. }
@@ -9798,7 +9784,6 @@ fn emit_change_effect(
 }
 
 /// What a forge takes in a pull request's body, in bytes at most (a forge counts characters).
-/// temper/docs/design/domain/forge/change/README.md, 1.
 const PULL_BODY_BYTES: usize = 65_536;
 
 fn change_write(
@@ -9822,7 +9807,7 @@ fn change_write(
         change::Effect::Rerun { head } => Some(skein_forge::api::Write::Rerun { attempt: failed.job(head)? }),
         change::Effect::Open if row.pull.is_some() => None,
         change::Effect::Open => {
-            // domain/forge/change/README.md, 1: fit the explicit title independently of the brief.
+            // Fit the explicit title independently of the brief.
             let room = skein_lib::usize_of(limits.client.op_bytes)
                 .saturating_sub(row.branch.len())
                 .saturating_sub(row.base.len());
@@ -9882,7 +9867,7 @@ fn take_landed_merge(d: &Domain, row: &mut ChangeRow) -> Option<u64> {
     None
 }
 
-/// A lost update keeps its account and decides again (temper/docs/design/domain/forge/updates.md, 1).
+/// A lost update keeps its account and decides again.
 #[expect(
     clippy::too_many_lines,
     reason = "one settlement keeps its result, account, drift baseline and procedure signal together"
@@ -10215,8 +10200,7 @@ fn accept_released_branch(
     row.history = d.changes.get(&row.task).expect("retained change").history;
 }
 
-/// Removing the durable delegate reference retires its terminal from recovery
-/// (temper/docs/design/domain/forge/change/repairs.md, A release).
+/// Removing the durable delegate reference retires its terminal from recovery.
 fn retire_failed_delegate(row: &mut ChangeRow) {
     // The close change keeps the last job's account and observation for its own release.
     if row.close.is_some()
@@ -10448,7 +10432,7 @@ fn release_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<
     due
 }
 
-// The change fences its branch and pull, not its shared base (keeping-up.md, 3).
+// The change fences its branch and pull, not its shared base.
 fn fence_release_reads(d: &mut Domain, env: &Env<Limits>, row: &ChangeRow, out: &mut Queue<Request>) {
     child(
         d,
@@ -10521,7 +10505,7 @@ fn fresh_release_reads(d: &mut Domain, env: &Env<Limits>, row: &ChangeRow, out: 
     }
 }
 
-// Cancellation never writes to a pull whose merge is already recorded (domain/forge/change/README.md, 4).
+// Cancellation never writes to a pull whose merge is already recorded.
 fn cancellation_pull(d: &Domain, task: u64) -> Option<u64> {
     let change = d.changes.get(&task)?;
     if change.direct {
@@ -10540,7 +10524,7 @@ fn cancellation_pull(d: &Domain, task: u64) -> Option<u64> {
     change.pull
 }
 
-/// No-change closes its open pull with its retained words (domain/forge/change/README.md, 2 and 4).
+/// No-change closes its open pull with its retained words.
 fn no_change_words(d: &Domain, task: u64) -> Option<&[u8]> {
     let row = d.changes.get(&task)?;
     match &row.change.state {
@@ -10621,7 +10605,7 @@ fn release_row(
     }
 }
 
-// A failed release can take another ending from the same root (forge/change/README.md, 4).
+// A failed release can take another ending from the same root.
 fn retarget_release(row: &mut ReleaseRow, root: u64, ending: ReleaseEnding, close_pull: Option<u64>) -> bool {
     if row.root != root || (row.ending != ending && ending != ReleaseEnding::Cancelled && !row.failed) {
         return false;
@@ -10813,7 +10797,7 @@ fn continue_release(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u64, ou
     release_reads::ready(d, env, task);
     crate::room::stepping(d, task);
     continue_release_inner(d, env, task, entry, out);
-    // A turn waiting on facts rather than room gives its promise back (room.md, 3).
+    // A turn waiting on facts rather than room gives its promise back.
     if crate::room::asked(d, crate::room::Waiter::Release(task)) {
         leave_room_release(d, task, out);
     }
@@ -11049,7 +11033,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
     unreachable!("every release pass removes a hold or completes");
 }
 
-// Removed forges and pulls seen closed need no remote cleanup (domain/forge/adoption-connection.md, 1; forge/change/README.md, 4).
+// Removed forges and pulls seen closed need no remote cleanup.
 fn release_pull(d: &mut Domain, env: &Env<Limits>, row: &mut ReleaseRow, entry: u64, out: &mut Queue<Request>) -> bool {
     let Some(number) = row.close_pull else { return true };
     let Some(change) = d.changes.get(&row.task) else {
@@ -11408,7 +11392,7 @@ fn finish_release_outcome(
         None => false,
     };
     if removed {
-        // Removal leaves the remote forge untouched (temper/docs/design/domain/forge/adoption-connection.md, 1).
+        // Removal leaves the remote forge untouched.
         if let Some(name) = resource {
             d.remove_hold(&name);
             crate::tiers::released(d, &name, out);
@@ -11557,7 +11541,7 @@ fn project(
     if prior.failed {
         // An Open lost to a crash consumes its committed open bit without
         // yielding an issue number. It can never be sent again, even after
-        // its held outbox entry has settled (domain/forge/effects.md, 1 and domain/forge/issues.md).
+        // its held outbox entry has settled.
         if view.finished.is_some() || (prior.state.opened && prior.number.is_none()) {
             settled_projection(d, goal, out);
             return;
@@ -11635,8 +11619,7 @@ fn project(
     }
 }
 
-/// A projection meeting the full outbox waits the policy's interval
-/// (temper/docs/design/domain/forge/issues.md).
+/// A projection meeting the full outbox waits the policy's interval.
 fn wait_for_room(d: &mut Domain, env: &Env<Limits>, goal: u64, out: &mut Queue<Request>) {
     let when =
         skein_lib::Wall::from_nanos(env.wall.as_nanos().saturating_add(env.limits.issue_policy.interval.as_nanos()));
@@ -11784,7 +11767,7 @@ fn projection_outcome(
     match outcome {
         skein_forge_client::Outcome::Uncertain | skein_forge_client::Outcome::Queued => return,
         // The projected milestone prefix already includes this comment. A
-        // crash-lost creation must never be resent (domain/forge/effects.md, 1 and domain/forge/issues.md).
+        // crash-lost creation must never be resent.
         skein_forge_client::Outcome::Held if lost_comment => {}
         skein_forge_client::Outcome::Held if row.number.is_none() => {
             // Keep the consumed Open bit so future feeds cannot create again.
@@ -12714,7 +12697,7 @@ pub(crate) fn pull_changed(
         Some(name) => d.pulls.get(name).cloned(),
         None => None,
     };
-    // Only what the gather reads wakes the change: an unchanged poll does not (8.3).
+    // Only what the gather reads wakes the change: an unchanged poll does not.
     let facts = match (&prior, &name) {
         (Some(row), Some(name)) => {
             row.head != pull.commit || row.state != pull.state || d.pull_mergeable.get(name) != Some(&pull.mergeable)
@@ -12731,7 +12714,7 @@ pub(crate) fn pull_changed(
     let mut changed = List::with_capacity(env.limits.changes);
     for (_, row) in &d.changes {
         if !row.direct && !row.frozen() && row.repository == resource.repository && row.pull == Some(pull.number) {
-            // A cancelled change's release closes its own pull (8.6): no drift.
+            // A cancelled change's release closes its own pull: no drift.
             let cancelling = match d.releases.get(&row.task) {
                 Some(release) => release.ending == ReleaseEnding::Cancelled,
                 None => false,
@@ -12858,7 +12841,7 @@ fn publish(d: &Domain, topic: Topic, news: News, out: &mut Queue<Request>) {
     }
 }
 
-// temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/change/drift.md, 1: the holder's delegates share its branch.
+// The holder's delegates share its branch.
 fn change_on_held_branch(row: &ChangeRow, name: &Name, holder: u64) -> bool {
     row.task != holder
         && row.repository.forge == name.forge
@@ -12867,7 +12850,7 @@ fn change_on_held_branch(row: &ChangeRow, name: &Name, holder: u64) -> bool {
         && !row.frozen()
 }
 
-// The requester goes on beside its change; every other writer still stops it (domain/forge/change/drift.md, 1).
+// The requester goes on beside its change; every other writer still stops it.
 fn change_requester_writing(d: &Domain, row: &ChangeRow) -> bool {
     for (name, hold) in &d.holds {
         if change_on_held_branch(row, name, hold.task) {
@@ -13057,7 +13040,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
         Stored::HistoryProject(row) => {
             d.history_projects.insert(row.project, row).expect("restored history project room checked");
         }
-        // Demand-loaded history is never restored (landing-history.md, 4.4).
+        // Demand-loaded history is never restored.
         Stored::HistoryEvent(_)
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
@@ -13259,7 +13242,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
             d.bindings.insert(address, subject).expect("restored binding within limits");
         }
         Stored::Flight { task, entry } => {
-            // Cross-record reconciliation is the later restart stage (domain/root-restart.md, 1.1).
+            // Cross-record reconciliation is the later restart stage.
             d.flights.insert((task, entry), ()).expect("restored flights within entry limit");
         }
         Stored::Writer(row) => {
@@ -13301,7 +13284,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
             }
             let (cold, _) = row.clone().split();
             d.change_cold.insert(row.task, cold).expect("restored change room checked");
-            // Volatile waits are rebuilt by stepping every restored change (domain/forge/effects.md, 2).
+            // Volatile waits are rebuilt by stepping every restored change.
             d.change_due.insert(row.task, env.wall).expect("a wake per restored change");
             d.remember_change_step(&row);
             d.changes.insert(row.task, *row).expect("restored change within limits");
@@ -13605,7 +13588,7 @@ fn retire_ended(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     admission::refresh(d, env, out);
 }
 
-/// One pass over the forge's repositories (temper/docs/design/domain/forge/adoption-connection.md, 1).
+/// One pass over the forge's repositories.
 pub(crate) fn erase_removed_repositories(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -13650,7 +13633,7 @@ pub(crate) fn erase_removed_repositories(
 }
 
 // A making's write belongs to its line and lane; reading afresh ends on reads
-// alone (temper/docs/design/domain/forge/branches.md, 1).
+// alone.
 fn read_afresh_complete(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if d.restart_fresh == Some(true)
         && d.landing.pending.is_empty()
@@ -13674,7 +13657,7 @@ fn read_afresh_complete(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reque
     }
 }
 
-/// One repository's restart reads are in (temper/docs/design/domain/forge/catching-up.md, 2).
+/// One repository's restart reads are in.
 pub(crate) fn repository_fresh(d: &Domain, repository: skein_forge::api::Repository) -> bool {
     if fresh_reads_in(d) {
         return true;
@@ -13708,7 +13691,7 @@ pub(crate) fn repository_fresh(d: &Domain, repository: skein_forge::api::Reposit
     true
 }
 
-/// The restart's fresh reads are in (temper/docs/design/domain/forge/catching-up.md, 2).
+/// The restart's fresh reads are in.
 pub(crate) fn fresh_reads_in(d: &Domain) -> bool {
     d.restore_phase != RestorePhase::Restoring && d.restart_fresh.is_none()
 }
@@ -13920,7 +13903,7 @@ fn save_change_parts_marking(d: &mut Domain, out: &mut Queue<Request>, mut row: 
     }
 }
 
-/// Every saved record invalidates its own panel (domain/forge/change/panel.md, 1).
+/// Every saved record invalidates its own panel.
 pub(crate) fn save_change(d: &mut Domain, out: &mut Queue<Request>, mut row: ChangeRow) {
     if row.frozen() {
         crate::room::leave(d, crate::room::Waiter::Change(row.task));
@@ -14060,7 +14043,7 @@ pub(crate) fn keep_panel_ci(d: &mut Domain, task: u64, read: change::Ci, out: &m
 }
 
 // Admission mirrors skein's Create grammar without an io dependency in this domain.
-// The tests pin both grammars to the same boundary cases (protocol/setup/owned-repositories.md, 1).
+// The tests pin both grammars to the same boundary cases.
 fn setup_login(name: &[u8]) -> bool {
     temper_client_protocol_wire::source::org(name)
 }
@@ -14068,7 +14051,7 @@ fn setup_repository(name: &[u8]) -> bool {
     temper_client_protocol_wire::source::repository(name)
 }
 
-// One rule for a producer's failure and the box pipe closing (domain/forge/adoption-connection.md, 1).
+// One rule for a producer's failure and the box pipe closing.
 fn failed_at(held: &crate::Connection, failed: Option<crate::FailedStep>) -> Option<crate::FailedStep> {
     match held {
         crate::Connection::SettingUp { step: Some(crate::SetUpStep::Fetch) } => Some(crate::FailedStep::Fetch),
@@ -14087,7 +14070,7 @@ fn failed_at(held: &crate::Connection, failed: Option<crate::FailedStep>) -> Opt
 }
 
 impl Domain {
-    /// Find a referencing row only on an unmade link (temper/docs/design/domain/root-restart.md, 1.1).
+    /// Find a referencing row only on an unmade link.
     #[expect(clippy::too_many_lines, reason = "one exhaustive failure-path scan of the referencing family")]
     pub(super) fn restored_link_key(
         &self,

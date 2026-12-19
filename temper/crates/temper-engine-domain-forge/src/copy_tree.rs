@@ -1,4 +1,4 @@
-//! Copy trees kept in memory (temper/docs/design/domain/copies/ways.md, 2).
+//! Copy trees kept in memory.
 use skein_forge::api::{Commit, Repository};
 use skein_lib::Env;
 use temper_protocol_temper_dir::Reading;

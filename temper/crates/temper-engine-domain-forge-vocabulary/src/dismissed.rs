@@ -1,4 +1,4 @@
-/// Facts a party keeps (temper/docs/design/domain/forge/attention.md, 1).
+/// Facts a party keeps.
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum PersonFact {
@@ -12,7 +12,7 @@ pub enum PersonFact {
     Ways { project: u32 },
 }
 
-/// A dismissal's answer (temper/docs/design/domain/forge/attention.md, 1).
+/// A dismissal's answer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DismissAnswer {
     Dismissed,

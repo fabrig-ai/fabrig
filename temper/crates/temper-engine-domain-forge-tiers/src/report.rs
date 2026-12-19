@@ -1,4 +1,4 @@
-//! Report bytes to failing test ids (temper/docs/design/domain/after-landing-runs.md, sections 1 and 3).
+//! Report bytes to failing test ids.
 //!
 //! This boundary reads the two report encodings; the connector top owns
 //! artifact retrieval and run conclusions.
@@ -179,7 +179,7 @@ fn keys(failures: NamedFailures, capacity: u32) -> Failures {
     }
 }
 
-/// A failed test's repair key and unjoined name (domain/forge/change/repairs.md).
+/// A failed test's repair key and unjoined name.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct NamedTest {
     pub key: TestId,
@@ -208,8 +208,7 @@ fn read(format: Format, file: &[u8], limits: Limits, form: KeyForm) -> Result<Na
     }
 }
 
-/// A gate's failed cases only, safe to send as a selection
-/// (temper/docs/design/domain/landing-search-by-test.md, 2).
+/// A gate's failed cases only, safe to send as a selection.
 #[must_use]
 pub fn selection(format: Format, file: &[u8], limits: &Limits) -> Option<Failures> {
     let failures = keys(

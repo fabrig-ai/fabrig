@@ -1,4 +1,4 @@
-//! Ways and Recipes in a brief (temper/docs/design/domain/agent/tools-start.md, 5).
+//! Ways and Recipes in a brief.
 use super::{BriefWords, append, bounds, brief_part};
 use crate::{BriefGrant, BriefRead, BriefRecipe, Domain};
 use skein_lib::Decimal;

@@ -1,5 +1,5 @@
-//! Top-owned landing rows, coherent reads, receipts and effects (domain/landing.md, 2–4, and domain/landing-prepare.md, 1, and domain/landing-proof.md, 1–2, and domain/landing-turn.md, 1–2, and domain/landing.md, 10–15).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! Top-owned landing rows, coherent reads, receipts and effects.
+//! Landing targets use the adoption.
 use crate::domain::read_line::{self, Waiter};
 use crate::domain::writes::{
     self,
@@ -81,7 +81,7 @@ pub(crate) struct State {
     pub(crate) flights: Map<ReceiptKey, runs::Follow>,
     pub(crate) claim_proofs: claim_proofs::State,
     pub(crate) faults: Map<Position, runs::Follow>,
-    /// Effect status and whether its outcome is a known refusal (domain/landing-turn.md, 1).
+    /// Effect status and whether its outcome is a known refusal.
     pub(crate) results: Map<(u64, u16, u16, u8), (policy::Status, bool)>,
     pub(crate) limits: Limits,
 }
@@ -249,7 +249,7 @@ impl Domain {
     }
 
     /// The read-admission retry that wakes this landing's retained gather.
-    /// For its worlds' inspection adapter (testing/engine-checks.md, 2.2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_landing_read_retry(&self, task: u64) -> Option<skein_lib::Time> {
         for (owner, pending) in &self.landing.pending {
@@ -443,7 +443,7 @@ fn valid_tier(tier: &crate::Tier, limits: &Limits) -> bool {
     true
 }
 impl Domain {
-    /// The operator's immutable start fact (domain/landing-settings.md, 1.3).
+    /// The operator's immutable start fact.
     pub fn hold_landings(&mut self, held: bool) {
         self.landing.held = held;
     }
@@ -493,7 +493,7 @@ impl Domain {
             Some(crate::settings::Flakes::Rerun(_)) | None => true,
         }
     }
-    /// The start's room for repair specs (red-repairs.md, 7).
+    /// The start's room for repair specs.
     pub fn give_repair_spec_bytes(&mut self, spec_bytes: u32) {
         self.landing.repair_specs_fit = spec_bytes >= 8_192;
     }
@@ -503,7 +503,7 @@ impl Domain {
     pub fn take_project_repairs(&mut self, project: u32, repairs: Result<crate::settings::Repairs, &'static [u8]>) {
         self.landing.repairs.insert(project, repairs).expect("restored project repairs");
     }
-    /// Repairs in force (red-repairs.md, 4.2).
+    /// Repairs in force.
     pub fn project_repairs(&self, project: u32) -> Result<&crate::settings::Repairs, Box<[u8]>> {
         let field = match self.landing.repairs.get(&project) {
             Some(Ok(repairs)) => return Ok(repairs),
@@ -524,7 +524,7 @@ impl Domain {
         }
     }
 
-    /// A project's way and repository test gates (domain/landing-settings.md, 1.1).
+    /// A project's way and repository test gates.
     pub fn project_landing(
         &mut self,
         project: u32,
@@ -613,7 +613,7 @@ impl Domain {
         self.tier_ops.dirty |= saved && tiers_changed;
         saved
     }
-    /// The project's forming cap, checked against its deployment (domain/landing-settings.md, 1.1).
+    /// The project's forming cap, checked against its deployment.
     pub fn project_batch(&mut self, project: u32, batch: u16) -> bool {
         if batch == 0 || u32::from(batch) > self.landing.limits.landing_members {
             return false;
@@ -622,8 +622,7 @@ impl Domain {
         *cap = batch;
         true
     }
-    /// Main and direct trains take the project's batch; other trains take one whole unit
-    /// (domain/landing-turn.md, 2; domain/forge/change/direct.md, 4).
+    /// Main and direct trains take the project's batch; other trains take one whole unit.
     #[must_use]
     pub fn train_batch(&self, repository: api::Repository, branch: &[u8]) -> u16 {
         let Some(repo) = self.repository(repository) else { return 1 };
@@ -635,7 +634,7 @@ impl Domain {
             None => 1,
         }
     }
-    /// A project's landing way: queue where its configuration gives none (domain/landing-settings.md, 1.1).
+    /// A project's landing way: queue where its configuration gives none.
     #[must_use]
     pub fn landing_way(&self, project: u32) -> change::Way {
         self.landing.way(project)
@@ -675,7 +674,7 @@ impl Domain {
     fn gate_tries(&self, project: u32, repository: api::Repository, gate: usize) -> Option<&crate::GateTries> {
         self.landing.file_checks(project, repository)?.tries.gates.get(gate)
     }
-    /// The project's retained verification settings (domain/after-landing.md, 11).
+    /// The project's retained verification settings.
     #[must_use]
     pub fn after_landing(&self, project: u32) -> Option<crate::AfterLanding> {
         if let Some((_, _, after, _, _)) = self.landing.projects.get(&project) {
@@ -693,7 +692,7 @@ impl Domain {
     }
     /// The connected changes of a pending cross-repository dependency, upstream
     /// first. The root supplies jig's current graph on each decision; no graph is
-    /// stored here (domain/landing.md, 4.1–4.2).
+    /// stored here.
     #[must_use]
     pub fn joined_changes(&self, project: u32, task: u64, graph: &[crate::ChangeDependencies]) -> Box<[u64]> {
         let mut joined = List::with_capacity(self.landing.limits.changes);
@@ -810,7 +809,7 @@ impl Domain {
         }
         holders.first().copied()
     }
-    /// The hold account for a unit beyond this milestone (domain/landing.md, 4.1).
+    /// The hold account for a unit beyond this milestone.
     #[must_use]
     pub fn unit_words(&self, joined: &[u64]) -> Box<[u8]> {
         let mut words = List::with_capacity(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES);
@@ -835,20 +834,20 @@ impl Domain {
         append_words(
             &mut words,
             if across {
-                b": a unit across repositories lands with the merge queue's later batches (temper/docs/design/draft/merge-queue.md, 13)"
+                b": a unit across repositories lands with the merge queue's later batches"
             } else {
                 b": unit passes forge.landing_members"
             },
         );
         words.into_boxed()
     }
-    /// Trains and their waiting changes are derived, never reserved (domain/landing-turn.md, 2).
+    /// Trains and their waiting changes are derived, never reserved.
     #[must_use]
     pub fn train_free(&self, repository: api::Repository, branch: &[u8]) -> bool {
         self.train_holder(repository, branch).is_none()
     }
 
-    /// The live landing keeping this train (temper/docs/design/domain/landing-turn.md, 2).
+    /// The live landing keeping this train.
     #[must_use]
     pub fn train_holder(&self, repository: api::Repository, branch: &[u8]) -> Option<u64> {
         for (task, row) in &self.landing.rows {
@@ -883,7 +882,7 @@ impl Domain {
         }
         trains.into_boxed()
     }
-    /// The first eligible waiting change of a free train with room (domain/landing-turn.md, 2).
+    /// The first eligible waiting change of a free train with room.
     #[must_use]
     pub fn first_waiting(&self, repository: api::Repository, branch: &[u8], kept: &[u64], now: Wall) -> Option<u64> {
         if !self.landing_room() {
@@ -915,7 +914,7 @@ impl Domain {
         }
         ready.into_boxed()
     }
-    /// The top owns each landing's bounded retry deadline (domain/landing.md, 4.2).
+    /// The top owns each landing's bounded retry deadline.
     pub fn wait_landing(&mut self, env: &Env<Limits>, task: u64, until: Option<Wall>) {
         if let Some(row) = self.landing.rows.get(&task)
             && (row.room.is_some() || read_wait::fresh_wait(self, task).is_some())
@@ -1005,7 +1004,7 @@ fn ready_reviews(d: &Domain, row: &crate::ChangeRow) -> bool {
     }
 }
 
-/// A change with queued asks cannot wait for a new landing (domain/landing-members.md, 3.2).
+/// A change with queued asks cannot wait for a new landing.
 pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
     row.change.way == change::Way::Turn
         && ready_state(&row.change.state)
@@ -1080,7 +1079,7 @@ fn joinable(d: &Domain, project: u32, task: u64) -> bool {
     }
 }
 
-/// Formed landings are sealed (domain/landing.md, 4.1).
+/// Formed landings are sealed.
 pub(crate) fn order(_d: &mut Domain, _task: u64, _changes: &[u64], _out: &mut Queue<Request>) {}
 
 fn member_position(row: &LandingRow, prior: &LandingRow, old: u16) -> Option<u16> {
@@ -1448,7 +1447,7 @@ fn pending_for(d: &Domain, task: u64) -> Option<Token> {
     }
     None
 }
-// A procedure consumes its result even when a prefix read is busy (domain/landing-prepare.md, 1.2).
+// A procedure consumes its result even when a prefix read is busy.
 fn remember_preparation(d: &mut Domain, env: &Env<Limits>, task: u64, heard: &LandingHeard, out: &mut Queue<Request>) {
     let preparation = heard.preparation.unwrap_or(policy::Preparation::Running);
     if heard.outcomes.is_empty()
@@ -1551,8 +1550,7 @@ fn unread_evidence(member: u64, change: &crate::ChangeRow) -> crate::LandingEvid
 }
 
 // No prepare can belong to a train round before its base is initialized.
-// Retire repeated results before prefix reads can wait on a deleted branch
-// (temper/docs/design/domain/landing-prepare.md, 1.1–1.2, and temper/docs/design/domain/landing.md, 15).
+// Retire repeated results before prefix reads can wait on a deleted branch.
 fn retire_preparation(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -1625,7 +1623,7 @@ pub(crate) fn step(
         return;
     }
     let pending = pending_for(d, task);
-    // The start leaves a real step's entry and hearing untouched (landing-preparing.md, 3).
+    // The start leaves a real step's entry and hearing untouched.
     if entry == 0 && pending.is_some() {
         return;
     }
@@ -1885,7 +1883,7 @@ fn wall_at(env: &Env<Limits>, at: skein_lib::Time) -> Wall {
     Wall::from_nanos(env.wall.as_nanos().saturating_add(at.as_nanos().saturating_sub(env.now.as_nanos())))
 }
 fn wait(d: &mut Domain, task: u64, entry: u64, failure: read_wait::Failure, out: &mut Queue<Request>) {
-    // Every end of the start's read is a wake, never a decision (landing-preparing.md, 3).
+    // Every end of the start's read is a wake, never a decision.
     if entry == 0 {
         emit(out, Request::WakeProcedure { task });
     } else {
@@ -3427,7 +3425,7 @@ fn squash_head(message: &[u8], head: api::Commit) -> bool {
 }
 
 /// A receipt is shared by project, repository, gate and filtered tree, independent
-/// of the landing that dispatched it (domain/landing-proof.md, 1 and 2).
+/// of the landing that dispatched it.
 fn reads_key(d: &Domain, row: &LandingRow, key: &ReceiptKey) -> bool {
     if row.landing.project != key.project {
         return false;
@@ -3737,7 +3735,7 @@ fn result(d: &Domain, task: u64, member: u16, gate: u16, operation: u8) -> polic
     if let Some(status) = d.landing.results.get(&(task, member, gate, operation)) {
         return status.0;
     }
-    // Recovery keeps each effect's identity in the landing and outbox (landing.md, 12).
+    // Recovery keeps each effect's identity in the landing and outbox.
     if let Some(row) = d.landing.rows.get(&task) {
         for item in &row.entries {
             if item.member == member
@@ -3774,8 +3772,7 @@ impl Domain {
         self.landing.decisions.contains_key(&task)
     }
 
-    /// Admit gathered facts before any decision state or write is kept
-    /// (domain/landing-waits.md, 3). A refused handoff gathers again in its next due step.
+    /// Admit gathered facts before any decision state or write is kept. A refused handoff gathers again in its next due step.
     pub fn decide_landing(&mut self, env: &Env<Limits>, task: u64, due: bool, out: &mut Queue<Request>) {
         let Some(ready) = self.landing.decisions.remove(&task) else { return };
         let before = out.len();
@@ -3930,7 +3927,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
     if continue_flake_rerun(d, env, &mut row, p.entry, out) || continue_retry(d, env, &mut row, p.entry, out) {
         return;
     }
-    // A hearing with none decides nothing about the prepare (landing-preparing.md, 3).
+    // A hearing with none decides nothing about the prepare.
     let preparation = p.heard.preparation.unwrap_or(policy::Preparation::Running);
     let outcomes = crate::preparation::outcomes(&row.landing.round.failure, env.limits.landing_members)
         .unwrap_or(p.heard.outcomes.clone());
@@ -4874,8 +4871,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
     } else {
         decision
     };
-    // A landed landing still follows its dispatched runs for their receipts
-    // (domain/landing-proof.md, 2.1), while its members are free to land again.
+    // A landed landing still follows its dispatched runs for their receipts, while its members are free to land again.
     let decision = if decision == policy::Decision::Finish
         && let Some(on) = following_wait(d, p.task)
     {
@@ -5006,7 +5002,7 @@ fn purpose_identity(row: &LandingRow, member: u16, gate: u16, operation: u8, att
     .identity()
     .expect("fixed purpose")
 }
-/// Probe inputs and room use the same selection slot (domain/landing-search-by-test.md, 3–4).
+/// Probe inputs and room use the same selection slot.
 fn probe_inputs(
     row: &LandingRow,
     member: u16,
@@ -5160,7 +5156,7 @@ pub(crate) fn inputs(
     }
     inputs.into_boxed()
 }
-/// The account of a direct turn that could not push (domain/forge/change/direct.md, 4).
+/// The account of a direct turn that could not push.
 #[must_use]
 pub fn push_words(candidate: api::Commit, branch: &[u8], why: &[u8]) -> Box<[u8]> {
     concat(&[b"turn: push of ", &commit_hex(candidate), b" to ", branch, b": ", why])
@@ -5398,8 +5394,7 @@ fn finish_flight(
     emit(out, Request::WakeProcedure { task: flight.task });
     saved_follow::wake_project(d, key.project, flight.task, out);
 }
-/// A turn's merge belongs to its member's change; its effect is the landing's
-/// (domain/forge/topics.md, 1.3; domain/landing-turn.md, 1).
+/// A turn's merge belongs to its member's change; its effect is the landing's.
 pub(crate) fn merged_owner(d: &Domain, task: u64, entry: u64) -> u64 {
     let Some(row) = d.landing.rows.get(&task) else {
         return task;
@@ -5413,7 +5408,7 @@ pub(crate) fn merged_owner(d: &Domain, task: u64, entry: u64) -> u64 {
     unreachable!("landing merge has a saved member entry");
 }
 
-/// A merge refusal requires a fresh read of the pull and base (domain/landing-turn.md, 1).
+/// A merge refusal requires a fresh read of the pull and base.
 fn merge_refused(outcome: skein_forge_client::Outcome) -> bool {
     match outcome {
         skein_forge_client::Outcome::Failed(error) => match error {
@@ -5659,7 +5654,7 @@ pub(crate) fn hinted(d: &mut Domain, hint: &api::Hint, out: &mut Queue<Request>)
         }
     }
 }
-/// The boundary context of domain/landing-search.md, 7 and landing-search-by-test.md, 7.
+/// The boundary context of a landing search and of a search by test.
 pub(crate) fn repair_ask(
     member: &policy::Member,
     gate: u16,
@@ -5710,7 +5705,7 @@ pub(crate) fn change_advanced(d: &Domain, row: &crate::ChangeRow, prior: &change
     }
 }
 // Dispatch inputs retain their exact key and prefix after the round cut clears
-// the member's proof (landing-search.md, 6).
+// the member's proof.
 pub(crate) fn input_commit(inputs: &[api::Input], name: &[u8]) -> Option<api::Commit> {
     for input in inputs {
         if input.name.as_ref() != name {
@@ -5796,7 +5791,7 @@ fn followed_measurement(row: &LandingRow, round: u16, member: u16, gate: u16, ru
 
 /// A successful rerun write may precede the forge's next attempt. Only a terminal
 /// reading beyond every kept job attempt can make its receipt; runner faults keep
-/// their retry path (landing-regate.md, 2; domain/landing-proof.md, 2.4).
+/// their retry path.
 fn old_flake_attempt(d: &Domain, key: &ReceiptKey, answer: &Result<api::Answer, api::Error>) -> bool {
     let Ok(api::Answer::Run(run)) = answer else { return false };
     if run.state != api::RunState::Completed {
@@ -5878,8 +5873,7 @@ fn reset_results(d: &mut Domain, row: &mut LandingRow, prior: &LandingRow) {
         saved_follow::prune(row, &d.landing.limits);
     }
 }
-/// Keep the spent key before any write, including when another landing observed the red
-/// (domain/landing-regate.md, 2, 4, 5).
+/// Keep the spent key before any write, including when another landing observed the red.
 fn start_flake_rerun(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -5968,7 +5962,7 @@ fn count_gate_flakes(d: &mut Domain, env: &Env<Limits>, task: u64, key: &Receipt
 }
 
 /// The root supplies one entry per decision. Persist the remaining jobs beside that
-/// entry, draining them without spending `gate_retries` (domain/landing-regate.md, 2).
+/// entry, draining them without spending `gate_retries`.
 fn continue_flake_rerun(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -6179,8 +6173,7 @@ fn following_wait(d: &Domain, task: u64) -> Option<policy::Awaited> {
     })
 }
 
-/// Startup's fresh-read wake may precede task activation; rebuild the poll at `CatchUp`
-/// (domain/landing.md, 12; domain/root-restart.md, 1.1).
+/// Startup's fresh-read wake may precede task activation; rebuild the poll at `CatchUp`.
 pub(crate) fn restoring(d: &mut Domain, env: &Env<Limits>, row: &LandingRow) {
     read_wait::advanced(d, env, row);
 }
@@ -6404,8 +6397,7 @@ pub(crate) fn flight_fact(state: &State, key: &ReceiptKey, position: Position) -
     }
 }
 
-/// Terminal rows with no effects left surrender their live slot on admission
-/// (domain/landing.md, 12); receipts have their independent retention.
+/// Terminal rows with no effects left surrender their live slot on admission; receipts have their independent retention.
 fn retire_finished(d: &mut Domain, out: &mut Queue<Request>) -> bool {
     let mut finished = None;
     for (task, row) in &d.landing.rows {
@@ -6607,7 +6599,7 @@ impl Domain {
             }
         }
     }
-    /// The one source of a member's leaving words (domain/landing.md, 4.3).
+    /// The one source of a member's leaving words.
     #[must_use]
     pub fn landing_leave_words(&self, task: u64, member: u16) -> Option<Box<[u8]>> {
         let row = self.landing.rows.get(&task)?;
@@ -6903,7 +6895,7 @@ impl Domain {
         }
         words
     }
-    /// The news lines are formed from the committed landing (domain/landing.md, 4.2).
+    /// The news lines are formed from the committed landing.
     #[must_use]
     pub fn landing_news_words(&self, task: u64, position: u16, step: crate::LandingNews) -> Option<(u64, Box<[u8]>)> {
         let row = self.landing.rows.get(&task)?;
@@ -7076,8 +7068,7 @@ impl Domain {
         Some((kept.repository, what, crate::AgentEffect { effect: kept.effect.clone(), kind, state }))
     }
 }
-/// Authority's wait is not a refused merge: it spent no send and keeps its turn
-/// (domain/forge/catching-up.md, 4; domain/landing-turn.md, 1).
+/// Authority's wait is not a refused merge: it spent no send and keeps its turn.
 pub(crate) fn defer_merge(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u64, out: &mut Queue<Request>) {
     if !matches_entry(d, task, entry) {
         return;
@@ -7245,7 +7236,7 @@ pub(crate) fn hand_landed(
     members::hand(d, row, member, change::Ask::Landed { prefix }, out);
 }
 
-/// Ends a live landing row as its task's closing does (landing-liveness.md, 5):
+/// Ends a live landing row as its task's closing does:
 /// phase `Cancelled`, members told or left ready, index entries and own
 /// asks gone, runs no longer followed, train woken, history closed. A row
 /// already ended is left as it is.
@@ -7305,7 +7296,7 @@ pub(crate) fn end_row(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Qu
     wake_train_ready(d, task, out);
 }
 
-// An ending landing frees only its repository and branch (domain/landing.md, 4.2, and domain/landing-turn.md, 2).
+// An ending landing frees only its repository and branch.
 fn wake_train_ready(d: &Domain, task: u64, out: &mut Queue<Request>) {
     let Some(landing) = d.landing.rows.get(&task) else { return };
     let Some(member) = landing.landing.members.first() else { return };
@@ -7513,7 +7504,7 @@ fn matches_failed(left: Option<policy::Leave>, gate: u16) -> bool {
     }
 }
 
-/// A failed step's end waits until the gate's report decides its verdict (domain/landing-proof.md, 2.3–2.4).
+/// A failed step's end waits until the gate's report decides its verdict.
 fn reported_end(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -7624,7 +7615,7 @@ fn unjudged_end(d: &mut Domain, env: &Env<Limits>, key: &ReceiptKey, problem: Ga
     retain_fault(d, env, key, out);
 }
 
-/// Keep the failed run's job attempts for the policy's retry, never a receipt (domain/landing-proof.md, 2.4).
+/// Keep the failed run's job attempts for the policy's retry, never a receipt.
 fn retain_fault(d: &mut Domain, env: &Env<Limits>, key: &ReceiptKey, out: &mut Queue<Request>) {
     let flight = d.landing.flights.get(key).expect("faulting flight");
     let dispatching = d.landing.rows.get(&flight.task).expect("dispatching landing");
@@ -7707,7 +7698,7 @@ fn judge_run(
     judge_end(d, env, owner, p, key, ended, problem, out);
 }
 
-/// Snapshot each failed job before publishing the failed receipt (domain/landing-proof.md, 2.3).
+/// Snapshot each failed job before publishing the failed receipt.
 #[expect(clippy::too_many_arguments, reason = "one coherent failed run and its bounded log cursor")]
 fn failed_jobs(
     d: &mut Domain,
@@ -8087,7 +8078,7 @@ pub(crate) fn erase_repository_receipts(d: &mut Domain, repository: api::Reposit
     }
 }
 
-/// Keep the wait of the decision carried out by the top (domain/landing-waits.md, 4).
+/// Keep the wait of the decision carried out by the top.
 fn emit_decision(out: &mut Queue<Request>, request: Request, d: &mut Domain, env: &Env<Limits>) {
     if let Request::LandingDecision { task, decision, .. } = &request {
         if let policy::Decision::Wait { on: on @ policy::Awaited::Run { .. }, .. } = decision

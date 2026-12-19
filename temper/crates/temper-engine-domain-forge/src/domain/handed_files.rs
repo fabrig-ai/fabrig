@@ -1,4 +1,4 @@
-//! A copy keeps file records, not their pieces (temper/docs/design/domain/copies/files.md, 4 and 5.1).
+//! A copy keeps file records, not their pieces.
 use super::{Domain, Env, Limits, Request, copy_branch, emit};
 use crate::{ChatFilePiece, HandedFileLine, HandedFileRecord, Key, News, Stored, Topic, Unhand, Unhanded};
 use alloc::boxed::Box;

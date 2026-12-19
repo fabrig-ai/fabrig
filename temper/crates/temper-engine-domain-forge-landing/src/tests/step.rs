@@ -1257,7 +1257,7 @@ fn a_prepare_intent_waits_only_once_its_job_is_admitted() {
     let mut f = stack_facts(3);
     f.preparation = crate::Preparation::Absent;
     let asked = decide(&stack(3), &f);
-    // A second absence asks again once its poll has passed (landing-preparing.md, 5).
+    // A second absence asks again once its poll has passed.
     let reoffered = step(&decide(&asked.landing, &f).landing, &f, &PROJECT, &LIMITS, at(15));
     assert_eq!(reoffered.decision, asked.decision);
     assert_eq!(reoffered.landing.preparation, asked.landing.preparation);

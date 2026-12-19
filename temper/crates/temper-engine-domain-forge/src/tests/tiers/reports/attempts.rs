@@ -1,4 +1,4 @@
-//! Tier job evidence and its retention (temper/docs/design/domain/after-landing-storage.md, 1).
+//! Tier job evidence and its retention.
 use super::*;
 use crate::{ReceiptJob, ReceiptRun, TierAttempt, TierAttemptPart, TierExecution, TierJobOutcome};
 

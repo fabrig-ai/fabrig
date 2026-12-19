@@ -1,4 +1,4 @@
-//! The forge's shared wall alarm (temper/docs/design/domain/copies/holdings.md, 6; domain/finding-proofs.md, 9).
+//! The forge's shared wall alarm.
 use super::{Domain, Finding, FindingState, Request};
 use crate::{CopyHolding, CopyHoldingKind, HoldingOwner};
 use skein_lib::{List, Queue, Wall};

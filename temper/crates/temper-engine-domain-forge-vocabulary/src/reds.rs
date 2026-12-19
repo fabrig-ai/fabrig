@@ -1,4 +1,4 @@
-//! A goal's reds (temper/docs/design/domain/forge/reds.md, 2, 3 and 6).
+//! A goal's reds.
 pub use crate::Filer as Recorder;
 use alloc::boxed::Box;
 
@@ -12,7 +12,7 @@ pub struct Red {
     pub at: u64,
     pub generation: u64,
 }
-/// A change's latest passed check of a goal's red (reds.md, 5.7).
+/// A change's latest passed check of a goal's red.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RedPass {
     pub change: u64,
@@ -40,7 +40,7 @@ pub enum RedRefusal {
     NoSuch,
 }
 
-/// The deciding snapshot includes the address needed to replay refusals (reds.md, 3).
+/// The deciding snapshot includes the address needed to replay refusals.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RedReply {
     pub goal: u64,
@@ -110,7 +110,7 @@ pub fn row_bytes(red: &Red) -> Option<u64> {
         .checked_add(skein_lib::len_u64(red.why.len()))
 }
 
-/// The check's opaque, single-line key, without surrounding whitespace (reds.md, 2).
+/// The check's opaque, single-line key, without surrounding whitespace.
 #[must_use]
 #[expect(clippy::disallowed_methods, reason = "the red decoding boundary judges UTF-8 and whitespace")]
 pub fn key_fits(key: &[u8], most: u32) -> bool {
