@@ -6,8 +6,8 @@
 parts of the tests a dispatch runs, installs and builds each part, runs its tests through the
 tested tree's tier tools, tells a compiler red from a fault, and joins the parts' JUnit into one
 report. The workflow checks the helper out at the workflow's commit, beside the commit it
-tests. temper's design of testing on macOS is
-`temper/docs/design/testing/macos.md`; the helper's command line is [`cli.md`](cli.md).
+tests. temper's map of its testing is
+`temper/docs/design/testing/README.md`; the helper's command line is [`cli.md`](cli.md).
 
 ## Ideas
 

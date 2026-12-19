@@ -6,4 +6,8 @@ skein/docs/foundation/cli.md temper/docs/design/draft/cli.notes.md # temper's cl
 skein/docs/foundation/cli.md temper/docs/design/draft/cli.execution.md # temper's cli draft's execution file was deleted when its command-line area was converted; the foundation is kept as it stands.
 skein/docs/foundation/cli.md temper/docs/design/client/web/bundle.md # temper's browser bundle document was deleted when its web client area was converted; the foundation is kept as it stands.
 skein/docs/foundation/notes.md draft/archive/crate-graph.md # temper's crate-graph draft was archived and then deleted; the foundation is kept as it stands.
+skein/docs/foundation/notes.md draft/misbehaving-agents.notes.md # temper's misbehaving-agents draft's notes were deleted when its testing area was converted; the foundation is kept as it stands.
+skein/docs/foundation/testing-strategy.md temper/docs/design/draft/fuzzy-campaigns.md # temper's fuzzy-campaigns draft was deleted when its testing area was converted; the foundation is kept as it stands.
+skein/docs/foundation/testing-strategy.md temper/docs/design/draft/misbehaving-agents.md # temper's misbehaving-agents draft was deleted when its testing area was converted; the foundation is kept as it stands.
+skein/docs/foundation/testing-strategy.md temper/docs/design/draft/test-budgets.md # temper's test-budgets draft was deleted when its testing area was converted; the foundation is kept as it stands.
 temper/docs/design/* * # temper's design is converting area by area and areas delete documents others cite; the tree map's change fixes every citation and removes this line.
