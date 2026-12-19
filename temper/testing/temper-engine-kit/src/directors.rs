@@ -106,8 +106,11 @@ impl D {
         let mut batch = batch.into_vec();
         for member in &mut batch {
             member.authority.tools = run.authority.tools;
-            member.authority.delegation =
-                tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(charter)]), tasks: onward, depth: 1 };
+            member.authority.delegation = tasks::Delegation {
+                kinds: Box::new([tasks::AuthorityExecutor::Charter(charter)]),
+                tasks: onward,
+                depth: 1,
+            };
         }
         engine::Tool::Delegate { batch: batch.into() }
     }

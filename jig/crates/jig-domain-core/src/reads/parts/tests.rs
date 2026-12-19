@@ -391,7 +391,7 @@ fn a_record_kept_for_a_watched_task_asks_for_its_part_again() {
     // Nothing is asked again while nothing is marked.
     let mut quiet = Queue::uncapped();
     engine::finish(&mut engine, &env, &mut quiet);
-    for request in quiet.iter() {
+    for request in &quiet {
         if let Request::Ask(_, Ask::Parts(_)) = request {
             panic!("an unmarked task does not refresh its part");
         }

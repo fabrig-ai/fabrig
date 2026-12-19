@@ -19,7 +19,8 @@ impl D {
     pub fn change_attention(&mut self, task: u64) -> Option<ChangeAttention> {
         let record = live(&self.world, task);
         let mut parts = List::with_capacity(1);
-        parts.push(PartAsk { owner: wire::FORGE, kind: wire::CHANGE_PART, version: wire::CLIENT_VERSION })
+        parts
+            .push(PartAsk { owner: wire::FORGE, kind: wire::CHANGE_PART, version: wire::CLIENT_VERSION })
             .expect("one part asked");
         let query = TaskQuery {
             project: Some(self.projects.get(&task).copied().unwrap_or(HOME)),
