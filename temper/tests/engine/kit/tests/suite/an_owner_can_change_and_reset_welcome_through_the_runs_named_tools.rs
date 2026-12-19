@@ -1,6 +1,6 @@
 //! An owner's asking chat changes whether the welcome is shown, then resets it to the deployment's default.
-//! A port of `configuring.rs`'s `an_owner_can_change_and_reset_welcome_through_the_runs_named_tools`; the tools'
-//! JSON, the review's items and a value that does not decode are the step tests of the translation and the forge.
+//! The tools' JSON, the review's items and a value that does not decode are the step tests of the translation and
+//! the forge.
 use temper_engine_kit::{Act, Decision, Who, deploy, welcome_item, welcome_proposal, welcome_reset};
 
 #[test]

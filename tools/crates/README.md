@@ -98,7 +98,7 @@ build's cost. The figure's command line is [`cli.md`](cli.md).
 ## In the code
 
 - `fabrig_boundary` (`tests/boundary/src/lib.rs`): the metadata and module-tree readers;
-  `sizes`, `shared_test_code`, `codecs`, `features`, `generated_tests` for the rules, each with
+  `sizes`, `shared_test_code`, `suite_modules`, `codecs`, `features`, `generated_tests` for the rules, each with
   fixture tests in `tests/boundary/tests/`.
 - `tests/boundary/tests/repository/{sizes,shared_test_code,codecs,features,generated_tests}.rs`:
   the real-tree checks and their exception tables.

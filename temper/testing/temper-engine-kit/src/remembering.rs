@@ -11,7 +11,7 @@ use temper_engine_domain::{RememberAction, Tool};
 
 /// A line kept about a person, as their page lists it.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Kept {
+pub struct KeptLine {
     /// The line's words.
     pub words: Box<[u8]>,
     /// The line's name: its number.
@@ -26,15 +26,9 @@ pub fn remember(words: &str) -> Tool {
     Tool::Remember { action: RememberAction::Add { text: words.as_bytes().into() } }
 }
 
-/// A run's tool call changing the person's line `line` (counted from 1) to these words.
-#[must_use]
-pub fn remember_change(line: u32, words: &str) -> Tool {
-    Tool::Remember { action: RememberAction::Change { line, text: words.as_bytes().into() } }
-}
-
 impl D {
     /// The lines kept about `of`, as `reader` lists them: none where the reader may not read them.
-    pub fn kept_lines(&mut self, reader: Person, of: Person) -> Vec<Kept> {
+    pub fn kept_lines(&mut self, reader: Person, of: Person) -> Vec<KeptLine> {
         let read = Read::ScopedNotes { scope: notes::Scope::Party { party: of.party }, description: None, from: None };
         let owner = self.world.signed_in.replace(reader.sign_in);
         let answer = self.world.party_read(read);
@@ -43,7 +37,7 @@ impl D {
         let rows = page.rows.iter();
         rows.filter_map(|row| match row {
             PageRow::Note(note) => {
-                Some(Kept { words: note.description.bytes.clone(), name: note.number, revision: note.revision })
+                Some(KeptLine { words: note.description.bytes.clone(), name: note.number, revision: note.revision })
             }
             _ => None,
         })
@@ -52,13 +46,13 @@ impl D {
 
     /// `by` deletes the line kept about `of`, naming the revision they saw. The refusal's words come back where
     /// they may not.
-    pub fn delete_kept_line(&mut self, by: Person, of: Person, line: &Kept) -> Result<(), String> {
+    pub fn delete_kept_line(&mut self, by: Person, of: Person, line: &KeptLine) -> Result<(), String> {
         self.edit_kept_line(by, of, line, people::NoteChange::Delete { recalled: line.revision })
     }
 
     /// `by` corrects the line kept about `of` to these words, naming the revision they saw. The refusal's words
     /// come back where they may not.
-    pub fn correct_kept_line(&mut self, by: Person, of: Person, line: &Kept, words: &str) -> Result<(), String> {
+    pub fn correct_kept_line(&mut self, by: Person, of: Person, line: &KeptLine, words: &str) -> Result<(), String> {
         let change = people::NoteChange::Correct {
             description: words.as_bytes().into(),
             body: Box::new([]),
@@ -72,7 +66,7 @@ impl D {
         &mut self,
         by: Person,
         of: Person,
-        line: &Kept,
+        line: &KeptLine,
         change: people::NoteChange,
     ) -> Result<(), String> {
         // A person's own lines are acted on in scope 0, as their page does.
@@ -84,7 +78,7 @@ impl D {
         }
     }
 
-    /// What the newest run of the task read of its brief's "Kept about this person", none where its brief
+    /// What the newest run of the task read of its brief's "`KeptLine` about this person", none where its brief
     /// holds no such section.
     #[must_use]
     pub fn preferences(&self, task: u64) -> Option<String> {

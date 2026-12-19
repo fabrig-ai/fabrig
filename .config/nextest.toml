@@ -50,11 +50,15 @@ temper-sign-in-callback = { max-threads = 1 }
 # prefix up to its second `::`) where a whole module stays out, by test name elsewhere, the failing tests
 # apart; the engine domain world's kept list, the `not (...)` under its names, stays at the gate whichever
 # of the names matches it.
-#   engine domain world, 565 of 2,172 left-out tests stay out: those past the layer's per-test reference (a
-#     count less the binary's start of more than 0.2 s, 876 M instructions), 550 of 559, the 9 others being
-#     what slimmed stories' rows rely on; and the 15 that fail, named after the modules. 1,607 come back.
-#   one-process world, 20 of 100 stay out: all past its 2 s reference (8.8 G); none fails.
-#     80 come back, among them the long story that stays at the gate.
+#   engine domain world, of its 2,100 tests (listed 2026-12-19), 1,415 are at the gate and 685 stay out: the
+#     44 fuzzy ones, 157 restart and fault tests (97 outside forge_routes::, 60 in it; each area keeping its
+#     plainest one, the user's decision of 2026-12-18, Free Ekanayaka) and 484 left out before: those past the
+#     layer's per-test reference (a count less the binary's start of more than 0.2 s, 876 M instructions)
+#     but for what slimmed stories' rows rely on, and the failing tests, named after the modules.
+#   one-process world, 28 of 100 stay out: 20 past its 2 s reference (8.8 G), none failing, and 8 restart
+#     and fault tests, each area keeping its plainest one (the user's decision of 2026-12-18, Free Ekanayaka:
+#     extensive crash and fault testing runs outside the gate). 72 come back, among them the long story
+#     that stays at the gate.
 #   Both layers stay within their aims, the accepted levels less 3%, and the suite within its wall's aim.
 #   client world, the left-out tests came back (the user's filter of 12-01 is undone for it: their
 #     unit-test material moved to the client crates), but for 3 that stay out under the user's decision of
@@ -67,6 +71,19 @@ temper-sign-in-callback = { max-threads = 1 }
 # jig's core world is still left out but for the named list below.
 # Whiteboard's two tour orders run outside the gate to stay within its wall
 # (.config/gate/walls.toml; the user, 2026-12-05). The arrival walk stays in.
+# Restart and fault tests of the worlds run outside the gate (the user, Free Ekanayaka, 2026-12-18: extensive
+# crash and fault testing runs outside the gate; a suite of its own will be planned separately; this departs
+# from skein/docs/foundation/testing-strategy.md, section 8). Of the tests at the gate, those whose name or body
+# restarts (a restart, a crash, a power loss, a cut, a fork, a lost worker, an injected or drawn fault) leave it,
+# but one plain test per area (a world module: a test's name less its last `::` segment) that shows its state
+# surviving a restart; the restart oracle, `close()` at a test's end, stays on everywhere. Each world's moves
+# are named in a clause of its own (engine domain, engine forge, system) or in its block above (one-process,
+# client), and apply whatever the blocks' kept lists keep. They run after landing in worlds-temper and
+# restarts-temper. Tests moved, and the CPU the gate no longer spends on them (each binary's moved tests run
+# alone in one process as the gate runs a binary, tools/tiers/one-process under the after-landing profile, on
+# the 8-core Linux x86_64 machine of 2026-12-19): engine domain world 157 (14.7 s), engine forge world 128
+# (15.0 s; 473 at the gate before, 345 after), system world 5 (0.7 s; 86 before, 81), one-process world 8
+# (9.6 s; 80 before, 72), client world 0 (the 3 it keeps out are its block's own, none measured); 298 tests, 40.0 s in all.
 default-filter = """
 (
   (package(/^skein-/) | package(=forgejo-conformance) | package(=github-conformance))
@@ -104,6 +121,13 @@ default-filter = """
   & not binary(/^(process|live|live_github)$/)
   & not (binary(=proof_live) & test(/^rung_b0s_/))
   & not (binary(=live_github_managed) & test(=managed_ready_client))
+  & not (binary_id(=temper-system-world::suite) & (
+    test(=absence::a_said_restart_keeps_the_attempt_past_grace_while_its_turns_go_on)
+    | test(=absence::past_the_engine_away_bound_the_attempt_is_interrupted_and_resumes_without_a_try)
+    | test(=absence::stopping_a_worker_before_the_first_turn_keeps_the_first_message_once)
+    | test(=absence::two_refused_engine_starts_within_the_bound_keep_the_same_attempt)
+    | test(=restarts::crashed_engine_at_second_query_reopens_with_the_same_attempt)
+  ))
   & not binary(/^browser_/)
   & not (
     (binary_id(=temper-engine-domain-world::suite) & (
@@ -619,7 +643,6 @@ default-filter = """
       | test(=forge_routes::work::copies::delegate::the_stock_copy_chats_steering_grant_still_admits_only_the_answers_form)
       | test(=forge_routes::work::copies::delegate::decision_brief::a_copy_chat_lists_the_open_work_questions_by_the_table_that_judges_them)
       | test(=forge_routes::work::copies::delegate::a_question_without_a_started_offer_is_not_of_the_chats_work)
-      | test(=forge_routes::work::copies::a_kept_chat_gets_the_stock_shell_on_its_next_run_after_upgrade)
       | test(=forge_routes::work::copies::land_first::a_chats_landing_wait_is_listed_while_parked_until_landing)
       | test(=forge_routes::work::copies::landing_repair::a_landing_failure_wakes_its_chat_with_both_failures_and_the_accepted_repair_regates)
       | test(=forge_routes::work::copies::preparation::a_copy_waits_for_worker_room_and_both_confirmed_refs)
@@ -643,12 +666,8 @@ default-filter = """
       | test(=ways::a_chat_reads_the_same_ways_as_ask_temper)
       | test(=ways::a_goals_delegate_reads_ways_for_the_goals_requester)
       | test(=ways::the_copy_form_refuses_a_goal_without_a_copy)
-      | test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time)
-      | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_added_run_after_the_switch)
-      | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_dropped_run_after_the_switch)
       | test(=forge_routes::kept_specs::a_spec_that_decodes_at_no_layout_is_assigned_as_it_was_stored)
       | test(=forge_routes::landing::a_landing_completes_with_production_owner_sets)
-      | test(=forge_routes::landing::a_receipt_from_before_the_switch_reads_at_the_current_layout)
       | test(=forge_routes::landing::restarts::a_landing_released_while_its_prepare_lives_waits_then_asks_once)
       | test(=forge_routes::raised_closer::a_raised_closer_lands_in_the_same_period)
       | test(=forge_routes::raised_closer::a_raised_closer_lands_after_the_period_renews)
@@ -657,6 +676,68 @@ default-filter = """
       | test(/^forge_routes::roots_tools::/)
       | test(/^forge_routes::restored_starts::/)
       | test(=forge_routes::role_topics::a_standing_role_hears_only_its_named_and_manual_topics_after_amending)
+    ))
+    | (binary_id(=temper-engine-domain-world::suite) & (
+      test(=forge_routes::a_chat_made_before_its_home_was_adopted_reads_the_home_and_says_why)
+      | test(=forge_routes::a_pushed_change_is_recovered_before_its_worker_reports_the_head)
+      | test(=forge_routes::a_stop_commits_the_answer_of_a_forge_write_already_sent)
+      | test(=forge_routes::a_stop_waits_for_a_sent_merge_to_be_proved)
+      | test(=forge_routes::a_stop_with_a_committed_forge_effect_only_commits_the_restart_word_and_makes_no_write)
+      | test(=forge_routes::a_tracked_goals_changes_install_their_landing_topic_alone_without_agent_calls)
+      | test(=forge_routes::a_worker_frozen_past_its_grace_resumes_with_a_push_in_hand_and_lands_nothing_twice)
+      | test(=forge_routes::a_write_unanswered_past_its_lifetime_stops_unsettled_naming_it)
+      | test(=forge_routes::settling_places_no_run_and_answers_a_call_busy)
+      | test(=forge_routes::asks_no_one::a_hold_notice_keeps_its_place_before_replies)
+      | test(=forge_routes::asks_no_one::replies_past_the_batch_are_capped)
+      | test(=forge_routes::close_change::a_close_job_starts_at_the_tip_read_before_assignment)
+      | test(=forge_routes::contained_landing::a_failed_merge_released_after_its_base_holds_its_head_lands_without_resending)
+      | test(=forge_routes::delivered_change::a_release_recovering_an_old_end_starts_a_fresh_stall_allowance)
+      | test(=forge_routes::document_reads::offered_documents_keep_the_pinned_history_before_and_after_the_first_save)
+      | test(=forge_routes::flights::a_forge_write_in_flight_keeps_its_row_until_settled)
+      | test(=forge_routes::follow_changes::role::role_question_survives_restart_words_answer_nothing_and_answer_resumes_producer)
+      | test(=forge_routes::goal_acceptance::a_claim_on_the_goal_branch_accepts_the_containment_head)
+      | test(=forge_routes::goal_acceptance::a_clear_run_releases_the_closer_held_on_a_red)
+      | test(=forge_routes::goal_acceptance::a_cleared_routed_red_needs_no_claim)
+      | test(=forge_routes::goal_acceptance::a_finding_write_does_not_release_a_held_closing_step)
+      | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_added_run_after_the_switch)
+      | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_dropped_run_after_the_switch)
+      | test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time)
+      | test(=forge_routes::landing::a_receipt_from_before_the_switch_reads_at_the_current_layout)
+      | test(=forge_routes::landing::an_undeclared_prepare_holds_the_landing_with_its_reason)
+      | test(=forge_routes::producer_failure::a_refused_failure_notice_still_holds_and_escalates_the_change)
+      | test(=forge_routes::questions::a_change_sends_batch_one_feedback_once_after_a_restart)
+      | test(=forge_routes::questions::a_retried_step_relays_the_question_once)
+      | test(=forge_routes::questions::an_asker_that_ends_drops_its_question)
+      | test(=forge_routes::restart_faults::an_unlisted_committed_claim_is_replaced_only_after_the_restart_hold)
+      | test(=forge_routes::restart_faults::crash_with_an_unanswered_commit_and_forge_call_keeps_or_loses_the_commit)
+      | test(=forge_routes::restart_faults::second_signal_aborts_before_the_stop_commits)
+      | test(=forge_routes::restart_faults::settled_stop_after_opening_restarts_from_its_durable_word)
+      | test(=forge_routes::restored_starts::stock_branch_hand_in_opens_the_pushed_head_after_restore)
+      | test(=forge_routes::restored_starts::stock_copy_chat_still_refuses_a_member_without_chat_delegation)
+      | test(=forge_routes::restored_starts::stock_hand_in_still_refuses_a_member_without_change_delegation)
+      | test(=forge_routes::restored_starts::stock_save_starts_its_written_change_after_restore)
+      | test(=forge_routes::restored_starts::stock_save_still_refuses_a_member_without_a_branch_grant)
+      | test(=forge_routes::tiers::a_cancelled_tier_task_restarts_with_its_next_number_and_branch)
+      | test(=forge_routes::tiers::proofs::flake_trials::two_unrunnable_jobs_wait_for_a_later_cleared_landing_then_ask_the_owners)
+      | test(=forge_routes::update_lost::an_update_whose_base_went_on_while_lost_takes_the_new_tip)
+      | test(=forge_routes::work::copies::a_chat_cannot_offer_while_its_home_temper_dir_is_unread)
+      | test(=forge_routes::work::copies::a_kept_chat_gets_the_stock_shell_on_its_next_run_after_upgrade)
+      | test(=forge_routes::work::copies::an_idle_copy_asks_again_after_release_and_closes_only_on_cancel)
+      | test(=forge_routes::work::copies::branches::direct_start_replay_keeps_one_head_across_two_restart_cuts)
+      | test(=forge_routes::work::copies::delegate::a_pool_tightened_after_delivery_refuses_the_whole_handover)
+      | test(=forge_routes::work::copies::delegate::an_answer_by_message_leaves_the_late_decided_row_without_another_answer)
+      | test(=forge_routes::work::copies::delegate::stock_handover_keeps_the_party_funded_work_and_answer_across_restart)
+      | test(=forge_routes::work::copies::exits::a_restored_pair_lists_the_stock_exits)
+      | test(=forge_routes::work::copies::handed::a_closing_chat_refuses_hands_and_its_release_erases_kept_files)
+      | test(=forge_routes::work::copies::milestone::a_milestone_goal_asks_the_chat_and_decides_for_its_person)
+      | test(=forge_routes::work::copies::milestone::milestone_accept_resumes_on_its_live_session_after_the_gathering_and_after_one_goal)
+      | test(=forge_routes::work::copies::milestone::turning_budgets_on_refuses_the_first_unbudgeted_goal_and_tells_the_chat)
+      | test(=forge_routes::work::copies::sent_files::a_keyed_start_replays_the_same_answer_after_restart)
+      | test(=forge_routes::work::copies::sent_files::a_surviving_attempt_can_fetch_its_file_after_restart)
+      | test(=forge_routes::work::copies::sent_files::an_unheard_sent_file_is_signalled_then_raised)
+      | test(=forge_routes::work::copies::sent_files::the_sent_record_keeps_the_newest_sixty_four_receipts)
+      | test(=forge_routes::work::copies::watch::a_copy_watch_follows_work_whose_question_stays_with_its_chat)
+      | test(=forge_routes::work::copies::watch::the_copy_and_offers_watches_close_at_the_start_of_the_stock_grace)
     ))
     | (binary_id(=temper-one-process-world::suite) & (
       test(=m15::whole_run_and_renewal_scan_every_fake_issued_token_byte)
@@ -681,15 +762,281 @@ default-filter = """
       | test(=push::a_question_pushes_on_the_wire_and_gone_removes_the_device)
       | test(=restarts::a_unit_signal_interrupts_the_held_chat_and_reopens_the_same_disk)
       | test(=upgrade::a_killed_services_in_flight_write_recovers_through_the_upgrade_once)
+
+      | test(=copy::a_copy_cut_short_is_deleted_and_copied_again)
+      | test(=core_after_project::a_store_made_with_the_two_membership_client_answers_after_restart)
+      | test(=restart::a_cold_ctl_read_keeps_the_reply_and_waiting_across_a_provider_rebind)
+      | test(=restart::a_chat_restarts_its_claimed_third_run_with_the_full_context)
+      | test(=restart::the_box_store_opening_keeps_settled_and_interrupted_chats_whole)
+      | test(=restart::a_second_termination_signal_aborts_the_chat_and_its_retry_keeps_context)
+      | test(=restart::a_chat_committed_before_power_loss_reopens_without_calling_the_model)
+      | test(=upgrade::a_story_keeps_its_history_through_a_settled_upgrade)
     ))
     | (binary_id(=temper-client-world::suite) & (
       test(=question::lost_confirmation_retries_without_losing_the_answer)
       | test(=adoption::a_reload_with_an_adoption_pending_sends_it_once)
       | test(=stories::signed_out_mid_request_is_made_once_after_signing_in)
     ))
+    | (binary_id(=temper-engine-forge-world::suite) & (
+      test(=blame_open::a_green_head_releases_the_runner_hold_and_continues)
+      | test(=blame_open::a_runner_fault_past_its_reruns_holds_without_repair)
+
+      | test(=change_history::a_cancelled_changes_history_is_frozen_across_push_close_reopen_and_restart)
+      | test(=change_history::a_conflicting_update_and_its_resolution_have_distinct_intervals)
+      | test(=change_history::a_delegates_interval_open_at_the_changes_end_closes_once)
+      | test(=change_history::a_jobs_interval_open_at_the_changes_end_closes_once_but_no_new_claim_starts)
+      | test(=change_history::a_lost_push_found_again_and_restarted_is_written_once_per_head)
+      | test(=change_history::a_lost_update_pairs_by_outbox_entry_across_restarts)
+      | test(=change_history::a_merge_refused_for_conflict_records_it_once_when_the_write_settles)
+      | test(=change_history::a_retried_update_does_not_repeat_its_start_or_settlement)
+      | test(=change_history::a_turn_member_lands_at_its_prefix_with_its_round_and_unit)
+      | test(=change_history::after_landing_records_red_then_cleared_and_timeout_uncleared)
+      | test(=change_history::queue_merge_records_the_merge_base_and_clearing_in_order)
+      | test(=change_history::repair_and_judgement_results_record_their_own_outcomes_once)
+
+      | test(=copy_branch::a_restored_copy_hold_releases_to_one_waking_message)
+
+      | test(=delivered::a_checked_answer_is_delivered_after_its_observed_push_only_once)
+
+      | test(=goal_branch_restart::a_full_outbox_lines_up_a_restarted_goal_making_until_a_holder_is_released)
+
+      | test(=history::change_history_keeps_order_and_missing_rows_across_restarts)
+
+      | test(=history_sweep::project_release_sweeps_every_change_and_survives_a_restart_midway)
+
+      | test(=inspect::a_landed_change_waits_for_its_timed_out_merge_to_settle)
+      | test(=inspect::a_landed_change_without_its_settling_merge_has_no_live_wake)
+      | test(=inspect::a_making_without_its_ask_or_holders_has_no_live_wake)
+      | test(=inspect::an_asked_making_has_the_forges_room_wake)
+      | test(=inspect::ended_outbox_owners_are_found_by_each_check)
+
+      | test(=kept_change::landed_change_without_required_ci_does_not_stay_pending)
+      | test(=kept_change::restart_rebuilds_original_queue_order_after_met)
+      | test(=kept_change::same_head_keeps_its_blocking_verdict_across_keep_and_restart)
+
+      | test(=landing::a_moving_base_reruns_only_the_gate_that_reads_it)
+      | test(=landing::a_restart_finds_the_dispatched_run_without_dispatching_again)
+
+      | test(=landing_batches::a_blamed_repair_keeps_its_settled_files_across_restart)
+      | test(=landing_batches::a_blamed_repair_keeps_the_green_members_and_the_red_receipts_brief)
+      | test(=landing_batches::a_probe_ending_after_its_round_only_makes_a_receipt_and_a_later_probe_uses_it)
+      | test(=landing_batches::an_outside_base_move_rebuilds_every_member_after_restart)
+      | test(=landing_batches::batches_restart_preparing_proving_turn_recording_and_ended_without_repeating_writes)
+      | test(=landing_batches::every_exact_judgement_uses_its_members_prefix_branch_and_survives_restart)
+      | test(=landing_batches::searching_restarts_after_probes_leaves_cut_open_and_merge_without_repeating_writes)
+
+      | test(=landing_history::a_reported_settlement_is_written_when_the_prefix_is_taken_and_not_again)
+      | test(=landing_history::a_stored_job_end_survives_restart_before_readback_and_retry_closes_loss)
+      | test(=landing_history::cancellation_and_the_last_departure_record_the_landings_end)
+      | test(=landing_history::landing_holds_and_releases_pair_for_every_member)
+      | test(=landing_history::recovery_of_partial_preparation_and_each_phase_never_repeats_history)
+
+      | test(=landing_judgement::an_unreported_prefix_asks_for_clean_review_at_the_prefix_and_waits)
+      | test(=landing_judgement::exact_reviews_and_checks_wait_at_the_round_pull_beside_tests_and_survive_restart)
+
+      | test(=landing_merge_readback::a_closed_unmerged_round_prepares_again_without_dispatching_its_gate_again)
+      | test(=landing_merge_readback::a_timed_out_merge_found_merged_lands_every_member_at_its_prefix)
+      | test(=landing_merge_readback::a_tip_pushed_above_the_merged_candidate_lands_every_prefix_without_a_stale_round)
+
+      | test(=landing_proofs::a_departed_landings_run_proves_a_successor_with_the_same_key)
+      | test(=landing_proofs::a_runner_fault_and_its_same_id_rerun_have_distinct_attempts)
+      | test(=landing_proofs::a_squashed_member_is_recorded_at_its_prefix_once)
+      | test(=landing_proofs::leaving_mid_proof_supersedes_the_open_interval_once)
+      | test(=landing_proofs::restarts_in_proving_probing_and_turn_keep_every_identity_once)
+      | test(=landing_proofs::timeout_closes_the_running_gate_once)
+
+      | test(=landing_rounds::a_prepare_ending_after_its_base_moves_starts_one_fresh_round)
+      | test(=landing_rounds::a_refused_record_holds_with_the_member_landed_and_release_records_it_again)
+      | test(=landing_rounds::a_successful_prepare_report_is_forgotten_when_the_round_changes)
+      | test(=landing_rounds::a_successful_prepare_report_takes_its_branch_without_repeating_the_round)
+
+      | test(=landing_search_tests::a_late_selected_pass_makes_nothing_and_the_next_top_waits_then_dispatches_whole)
+      | test(=landing_search_tests::a_late_selected_red_keeps_its_ids_and_a_later_top_fails_on_its_receipt_without_a_run)
+      | test(=landing_search_tests::an_unrelated_whole_failure_at_three_does_not_move_red_or_prevent_a_selected_dispatch)
+      | test(=landing_search_tests::restarts_keep_selections_passes_and_boundary_cleanup_once)
+      | test(=landing_search_tests::selected_jobs_rerun_and_fresh_dispatch_keep_their_inputs_through_restart)
+      | test(=landing_search_tests::selected_probe_news_and_the_next_round_name_the_search_once_across_restart)
+      | test(=landing_search_tests::the_search_line_is_not_repeated_when_an_opened_round_goes_stale)
+
+      | test(=ledger::fault_records_drain_at_capacity_and_count_overflow)
+      | test(=ledger::late_intervals_use_the_fakes_times_and_faults_stream)
+      | test(=ledger::lost_ci_names_the_gate_run_and_engine_candidate)
+      | test(=ledger::streams_replay_and_keep_the_engine_on_its_scheduling_seed)
+      | test(=ledger::world_injections_start_and_stop_at_world_time_and_can_be_taken)
+
+      | test(=open::p124::a_change_waiting_for_room_has_a_bound)
+
+      | test(=protection::a_writer_adopts_with_protection_unknown_never_absent)
+      | test(=protection::adoption_keeps_every_protection_fact_as_answered)
+      | test(=protection::capability_refresh_keeps_every_protection_fact_as_answered)
+
+      | test(=readiness::a_branch_red_pauses_each_waiter_and_green_resumes_it_once)
+      | test(=readiness::a_cancelled_ready_change_ends_without_becoming_unready)
+      | test(=readiness::a_change_event_in_a_live_landing_names_its_task_round_and_unit)
+      | test(=readiness::a_no_change_producer_result_records_the_ending_once)
+      | test(=readiness::a_queued_head_move_closes_both_intervals_and_the_next_ready_is_new)
+      | test(=readiness::a_turn_dependency_flips_the_readiness_interval_not_its_policy_state)
+      | test(=readiness::a_turn_hold_closes_ready_and_its_release_pairs_with_the_hold)
+      | test(=readiness::a_yielded_turn_records_each_selection_with_its_own_identity)
+      | test(=readiness::an_approval_lapse_closes_readiness_but_not_the_counted_queue_interval)
+      | test(=readiness::an_idle_queue_records_ready_joined_selected_and_not_a_departure)
+      | test(=readiness::an_update_keeps_the_same_selection_through_a_restart)
+      | test(=readiness::restoring_each_turn_interval_and_polling_writes_nothing_twice)
+      | test(=readiness::turn_availability_tracks_approval_without_changing_its_ready_state)
+
+      | test(=restarts::crash_drops_the_in_flight_answer_and_finds_the_write_once)
+      | test(=restarts::ended_entries_outside_the_fixture_still_fail_the_release_check)
+      | test(=restarts::forge_down_for_good_refuses_through_the_horizon)
+      | test(=restarts::forge_down_until_refuses_every_call_then_reads_and_settles)
+      | test(=restarts::lost_made_writes_find_is_refused_after_restart)
+      | test(=restarts::missing_held_branch_is_read_before_it_is_made)
+      | test(=restarts::startup_read_is_rate_limited_on_every_attempt)
+
+      | test(=simulation::a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery)
+      | test(=simulation::a_ci_subscription_reads_its_head_and_restarts_without_repeating_old_news)
+      | test(=simulation::a_created_issue_with_its_answer_lost_is_found_after_restart)
+      | test(=simulation::a_failed_producer_keeps_its_words_through_restart_and_holds_at_producing)
+      | test(=simulation::a_goal_branch_with_its_creations_answer_lost_is_found_after_restart_once)
+      | test(=simulation::a_landings_subscription_watches_main_without_named_resources)
+      | test(=simulation::a_lost_writer_restarts_its_unfinished_fresh_read_before_releasing)
+      | test(=simulation::a_merge_seen_by_the_base_read_before_the_pull_read_is_not_a_retarget)
+      | test(=simulation::a_merge_with_its_answer_lost_is_found_after_restart_without_merging_twice)
+      | test(=simulation::a_pull_opened_with_its_answer_lost_is_found_by_its_branches_after_restart_once)
+      | test(=simulation::a_released_failed_ci_repair_replaces_its_persisted_result_across_restart)
+      | test(=simulation::a_removed_forge_reads_nothing_after)
+      | test(=simulation::a_restart_drops_goal_ci_topics_and_keeps_tasks_own_ci_subscriptions)
+      | test(=simulation::a_restored_write_runs_while_the_fresh_repository_read_keeps_failing)
+      | test(=simulation::a_reused_branch_lands_its_own_pull_after_an_earlier_deployment)
+      | test(=simulation::an_outage_moves_a_checking_changes_reported_stall)
+      | test(=simulation::goal_landing_above_compare_limits_lands_up_to_date)
+      | test(=simulation::goal_landing_refuses_to_merge_without_complete_ancestry)
+      | test(=simulation::goal_landing_updates_a_moved_base_with_a_fresh_ancestry_range)
+      | test(=simulation::goals_classify_landings_from_their_subtree_heads_and_planned_paths_after_restart)
+      | test(=simulation::new_projection_feeds_retain_unwritten_milestones_across_a_pending_write_and_restart)
+      | test(=simulation::runner_reruns_keep_gates_and_only_a_workflow_red_asks_repair)
+
+      | test(=taking::a_made_branch_with_its_answer_lost_is_found_after_restart_without_another_make)
+
+      | test(=tiers::a_lost_runner_is_retried_then_green)
+      | test(=tiers::a_selected_probe_survives_a_cold_restart)
+      | test(=tiers::a_tier_waiting_for_a_runner_holds_with_its_jobs_then_releases)
+
+      | test(=trains::a_newer_restored_landing_ends_without_moving_its_members_in_the_queue)
+      | test(=trains::a_newer_restored_landing_with_a_landed_prefix_holds_with_read_hold_words)
+
+      | test(=update_lost::a_copy_landing_after_the_change_moved_on_holds_and_lands_nothing_unchecked)
+      | test(=update_lost::a_lost_prepare_waits_for_its_jobs_retry_and_the_landing_goes_on)
+      | test(=update_lost::a_lost_update_is_found_under_a_queue)
+      | test(=update_lost::a_lost_update_is_made_again_and_lands_under_a_queue)
+      | test(=update_lost::an_update_lost_for_good_holds_at_its_count_and_a_release_lands_it)
+      | test(=update_lost::an_update_whose_base_went_on_while_lost_takes_the_new_tip)
+
+      | test(=workflow_flights::retries_keep_the_workflow_reserved_and_the_original_inputs)
+
+      | test(=writer::a_goal_started_after_a_landing_reads_the_current_default_tip)
+    ))
     | (binary_id(=temper-playground-world::suite) & (
       test(=walk::whiteboard_walks_the_pair_tour_then_the_milestone)
       | test(=walk::whiteboard_walks_the_milestone_then_the_pair_tour)
+    ))
+    | (binary_id(=temper-engine-domain-world::suite) & (
+      test(=accounts_restart::a_connected_plan_stays_usable_after_a_restart_without_reconnecting)
+      | test(=accounts_restart::restored_imported_account_answers_export_and_finishes_the_move)
+      | test(=applications::an_adoption_sent_again_after_a_restart_is_answered_its_kept_outcome)
+      | test(=applications::policy_maps_connector_permissions_to_seeded_roles_after_restart)
+      | test(=configuring::a_projects_changed_rule_and_charter_are_read_after_a_restart)
+      | test(=configuring::an_owners_dependency_proposal_is_accepted_kept_and_read_after_restart_and_target_removal)
+      | test(=configuring::an_owners_follow_proposal_is_accepted_kept_and_read_after_restart)
+      | test(=configuring::drafter_notes::a_restart_erases_the_live_drafters_document_only_once)
+      | test(=configuring::the_stock_gives_each_project_two_rules_and_reset_restores_them)
+      | test(=deleted_project::a_deletion_cut_after_the_forge_commit_reasks_without_a_write)
+      | test(=deleted_project::a_deletion_cut_before_release_restarts_and_releases)
+      | test(=findings::backstop::clock::a_due_page_is_one_commit_and_its_news_keeps_whole_subjects)
+      | test(=findings::backstop::clock::legacy_findings_are_taken_once_but_routed_ones_are_left)
+      | test(=findings::backstop::clock::one_restored_backstop_pages_findings_and_documents_together)
+      | test(=findings::people_reads_triage_and_capacity_keep_their_rules)
+      | test(=first_repository::a_forge_whose_start_was_never_heard_stays_unfinished_across_a_restart)
+      | test(=first_repository::first_repository_row_is_volatile_across_restart)
+      | test(=host_calls::a_named_blame_move_and_repair_refusal_keep_their_replies_across_restart)
+      | test(=issue_projection::a_pending_closing_projection_finishes_after_a_cold_restart)
+      | test(=issue_projection::a_projection_that_keeps_failing_holds_neither_the_goal_nor_its_close)
+      | test(=issue_projection::a_refused_projection_holds_neither_the_goal_nor_its_close)
+      | test(=issue_projection::failed_unfinished_issue_history_restores_after_goal_end_and_home_change)
+      | test(=kept_change::a_kept_run_goes_on_after_engine_restart_and_last_met)
+      | test(=loads::a_census_missing_owner_is_a_typed_link_on_open_and_after_crash)
+      | test(=loads::a_forge_row_survives_the_real_store_byte_for_byte)
+      | test(=loads::an_ended_conversation_query_joins_its_owner_and_read_position_after_restart)
+      | test(=loads::paged_walks_repeat_on_open_and_after_crash)
+      | test(=making::a_restart_during_the_act_joins_it_and_adopts_once)
+      | test(=notes_load::restart_notes_need_no_window_slot_reclaim)
+      | test(=panels::a_partys_dial_is_its_own)
+      | test(=panels::decided_is_the_asking_partys_own)
+      | test(=periods::a_first_period_with_no_next_start_after_a_crash_is_given_one)
+      | test(=preparation::tasks_due_together_past_the_load_slots_each_read_their_ended_dependency)
+      | test(=reconcile::a_missing_configured_forge_refuses_the_start_before_the_switch)
+      | test(=reconcile::a_missing_flight_entry_refuses_the_start_before_the_switch)
+      | test(=reconcile::a_missing_repository_refuses_the_start_before_the_switch)
+      | test(=reconcile::a_missing_task_refuses_the_start_before_the_switch)
+      | test(=reconcile::a_taskless_hold_on_an_ended_forge_is_not_dropped_or_warned)
+      | test(=reconcile::a_taskless_landing_settles_its_held_entry_and_its_members_wait_again)
+      | test(=reconcile::a_taskless_landing_withdraws_its_unsent_entry)
+      | test(=reconcile::a_taskless_proving_landing_closes_its_round_in_link)
+      | test(=reconcile::an_empty_unmade_landing_ends_without_a_warning)
+      | test(=reconcile::an_unmade_landing_ends_at_start_and_its_members_wait_again)
+      | test(=reconcile::an_unmade_landings_hold_with_a_live_writer_still_refuses_the_start)
+      | test(=reconcile::unmade_members_leave_judging_and_keep_landed_records_and_other_links)
+      | test(=removal::an_ended_chat_reads_its_removed_forges_repository_until_its_project_is_deleted)
+      | test(=reset::reset_cut_after_account_ends_whole)
+      | test(=reset::reset_cut_after_forge_ends_whole)
+      | test(=root_routes::a_call_asked_twice_across_a_restart_is_decided_once)
+      | test(=root_routes::a_lost_attempt_is_told_of_the_calls_committed_after_its_last_turn)
+      | test(=root_routes::a_lost_workers_run_is_placed_on_the_other_worker_past_its_grace)
+      | test(=root_routes::a_missing_current_proof_refuses_before_any_restored_closing_effect_or_result)
+      | test(=root_routes::a_new_runs_brief_carries_the_durable_note_index)
+      | test(=root_routes::a_note_written_corrected_by_a_person_and_recalled_is_durable)
+      | test(=root_routes::a_project_spend_cut_survives_restart_and_funds_the_next_chat)
+      | test(=root_routes::a_restart_restores_an_unanswered_question_beside_results)
+      | test(=root_routes::a_worker_frozen_past_its_grace_gets_no_next_attempt_until_its_sum_has_passed)
+      | test(=root_routes::a_worker_lost_mid_run_resumes_at_the_last_committed_turn)
+      | test(=root_routes::an_agent_changes_a_live_delegates_controls_and_replays_the_answer)
+      | test(=root_routes::an_empty_deployment_recovers_after_its_first_start_commit)
+      | test(=root_routes::cluster::a_fenced_attempts_late_traffic_changes_no_turn_and_its_worker_takes_new_work)
+      | test(=root_routes::cluster::a_lost_attempts_reply_never_commits_and_its_replacement_commits_it_once)
+      | test(=root_routes::held_restart::messaged_released_amended_delegate_survives_cold_restart)
+      | test(=root_routes::held_restart::person_messaged_delegate_survives_cold_restart)
+      | test(=root_routes::held_restart::unmessaged_released_amended_delegate_survives_cold_restart)
+      | test(=root_routes::invalid_nonfinal_task_restore_page_stops_before_issuing_its_continuation)
+      | test(=root_routes::link_notice_routes_its_source_and_generation_through_the_fleet)
+      | test(=root_routes::maximum_cold_hello_batch_and_duplicate_losses_fit_one_startup_decision)
+      | test(=root_routes::parts::need::a_delegates_need_names_its_goal_and_milestone_without_loading)
+      | test(=root_routes::parts::need::a_goals_need_names_itself_below_its_requesting_milestone)
+      | test(=root_routes::parts::need::a_need_cuts_its_chip_title_before_a_split_character)
+      | test(=root_routes::parts::need::a_need_does_not_name_a_milestone_across_projects)
+      | test(=root_routes::parts::need::task_queries_and_inbox_watches_make_the_same_need_part)
+      | test(=root_routes::repeated_unknown_losses_under_commit_pressure_consume_no_callback_room)
+      | test(=root_routes::restart_refuses_live_tasks_or_claims_past_lowered_limits_without_dropping_them)
+      | test(=root_routes::restart_replays_no_raw_notice_of_an_ended_result)
+      | test(=root_routes::restored_rejection_reaches_jigs_link_pass_after_temper_loads_it)
+      | test(=root_routes::restored_unreported_claim_spends_no_try_without_committed_work)
+      | test(=root_routes::restored_waiting_keeps_its_committed_holder_despite_current_membership)
+      | test(=root_routes::root_restore_loads_linked_task_shapes_and_refuses_a_missing_charter)
+      | test(=root_routes::stopped_worker::a_stopped_report_retries_elsewhere_with_a_fenced_journal)
+      | test(=settings::a_stored_change_that_no_longer_checks_refuses_the_start)
+      | test(=settings::a_stored_project_policy_at_the_byte_bound_is_admitted)
+      | test(=settings::a_stored_project_policy_one_byte_over_the_new_bound_refuses_by_project)
+      | test(=settings::a_stored_settings_policy_at_the_byte_bound_is_admitted)
+      | test(=settings::a_stored_settings_policy_one_byte_over_the_new_bound_refuses_by_setting_and_source)
+      | test(=settings::changed_release_defaults_record_a_revision_once)
+      | test(=settings::kinds::a_restart_holds_the_rules_and_finds_the_stock_unchanged)
+      | test(=trials::a_restart_starts_nothing)
+      | test(=trials::a_suspended_trial_is_not_a_failed_run_and_can_answer_after_its_worker_returns)
+      | test(=trials::a_trials_row_carries_its_changing_run_wait_without_a_task_watch)
+      | test(=walking::final_transaction_survives_a_lost_completion_and_its_retained_answer_recovers)
+      | test(=walking::independent_referee_rejects_recommitted_terminal_and_unscripted_ack)
+      | test(=walking::independent_terminal_cut_referee_rejects_missing_or_altered_evidence)
+      | test(=walking::saturated_observation_queues_change_no_walking_decision)
+      | test(=walking::terminal_restart_is_unchanged_when_observation_queues_saturate)
+      | test(=walking::walking_story_replays_exactly_with_store_and_page_latency)
     ))
   )
 ) | (
@@ -1336,7 +1683,8 @@ platform = 'cfg(target_os = "macos")'
 slow-timeout = { period = "12s" }
 
 # After landing, what the gate ran and runs no more (the user, 12-01; tools/tiers/README.md): fuzzy-TREE, the
-# fuzzy suite as the gate ran it, and worlds-TREE, the worlds the focused profile leaves out. Each is a pair as
+# fuzzy suite as the gate ran it, worlds-TREE, the worlds the focused profile leaves out, and restarts-temper,
+# the restart and fault tests it left out of the worlds it keeps (the user, 2026-12-18). Each is a pair as
 # real-TREE is, with its own report and the macOS overrides that double its Linux slow periods.
 
 [profile.fuzzy-skein]
@@ -1620,5 +1968,23 @@ filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
 slow-timeout = { period = "2000ms" }
 
 [[profile.worlds-temper.overrides]]
+platform = 'cfg(target_os = "macos")'
+slow-timeout = { period = "12s" }
+
+[profile.restarts-temper]
+junit = { path = "junit.xml" }
+default-filter = """
+(
+  binary_id(=temper-engine-forge-world::suite) |
+  binary_id(=temper-system-world::suite)
+) & not test(/^fuzzy::/)
+"""
+
+[[profile.restarts-temper.overrides]]
+platform = 'cfg(target_os = "macos")'
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "2000ms" }
+
+[[profile.restarts-temper.overrides]]
 platform = 'cfg(target_os = "macos")'
 slow-timeout = { period = "12s" }

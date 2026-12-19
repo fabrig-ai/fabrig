@@ -1,5 +1,4 @@
 //! A held delegate is asked of its requester; moved to its person, it is the person who is asked.
-//! A port of `root_routes.rs`'s `moving_a_held_delegate_rechecks_its_escalation_recipient`.
 use temper_engine_kit::{Act, Ask, DIRECTED, Duration, NeedKind, Op, Who, deploy};
 
 #[test]

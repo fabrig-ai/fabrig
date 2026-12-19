@@ -1,4 +1,4 @@
-//! The root's policy, as its owner reaches it.
+//! The project's policy, as its owner reaches it.
 use crate::D;
 use crate::palette::HOME;
 use jig_domain_contract::ops::Op;
