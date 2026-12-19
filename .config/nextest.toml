@@ -155,7 +155,6 @@ default-filter = """
       | test(=forge_routes::warm_jobs::no_hook_clears_the_base_and_the_mark)
       | test(=forge_routes::ways::a_home_lands_its_ways_and_runs_work_by_them)
       | test(=memory::a_full_watch_room_fits_its_heap_ceiling)
-      | test(=open::p85::a_held_answer_is_listed_before_the_producers_delegate_wait)
       | test(=ways::views_draw_stored_ways_paths_charters_and_waiting_proposals)
 
       | test(=change_panel::landing_rule_approval_wait_is_visible_to_requester)

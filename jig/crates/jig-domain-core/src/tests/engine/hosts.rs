@@ -849,6 +849,26 @@ fn a_hosts_bound_reaches_the_committed_run_end_as_the_tasks_bound() {
     }
 }
 
+#[test]
+fn an_unprepared_run_fails_by_its_preparations_class_and_counts_that_try() {
+    for (preparation, class, permanent) in [
+        (link::Preparation::Permanent { resource: None }, tasks::Class::Permanent, 1),
+        (link::Preparation::Transient, tasks::Class::Infrastructure, 0),
+    ] {
+        let (mut engine, env, attempt) = assigned();
+        let ending = link::Ending::Failed {
+            failure: link::Failure::Unprepared(preparation),
+            detail: Box::new([]),
+            work: work(),
+            model: None,
+        };
+        drop(host(&mut engine, &env, FIRST, host::In::Ended(Box::new(run_answer(attempt, ending, 0, None)))));
+        assert_eq!(recorded(&engine).end, tasks::End::Failed(class), "{class:?}");
+        let tries = test_access::core(&engine).tasks.task(RUN.raw()).expect("the task lives on").tries();
+        assert_eq!(tries.permanent, permanent, "{class:?}");
+    }
+}
+
 const CONNECTOR: Connector = Connector(8);
 const OWNER: Token = Token::new(56);
 const DEADLINE: Duration = Duration::from_secs(30);

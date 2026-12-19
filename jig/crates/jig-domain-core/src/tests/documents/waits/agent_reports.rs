@@ -101,6 +101,41 @@ fn a_parked_agent_lists_the_report_before_its_delegate() {
     assert_eq!(doc.waits_on, WaitsOn::Nothing);
 }
 
+/// A parked agent lists its dependency, then the report it was sent, then its live delegate: a
+/// relayed answer a sibling holds sits among the reports, ahead of the producer it delegated to.
+#[test]
+fn a_parked_agents_waits_are_listed_dependency_then_report_then_delegate() {
+    const DEPENDENCY: u64 = 3;
+    for (depends, reports, expected) in [
+        (true, true, &[WaitKind::Dependency, WaitKind::Step, WaitKind::Delegate][..]),
+        (true, false, &[WaitKind::Dependency, WaitKind::Delegate]),
+        (false, true, &[WaitKind::Step, WaitKind::Delegate]),
+        (false, false, &[WaitKind::Delegate]),
+    ] {
+        let (mut core, env) = agent(Some(REPORTER), true);
+        let other = new_row(&core, DEPENDENCY, tasks::Funder::Period { project: 1, period: 1 }, None);
+        make_batch(&mut core, &env.limits, tasks::Party::Person(REQUESTER), Box::new([other]));
+        activity(&mut core, &env, tasks::Active::Idle);
+        if depends {
+            let mut row = core.tasks.task(AGENT).expect("agent task").clone();
+            row.dependencies = Box::new([DEPENDENCY]);
+            row.waiting_on = Box::new([DEPENDENCY]);
+            let delegate = core.tasks.task(BLOCKING).expect("delegate").clone();
+            restore(&mut core, &env.limits, Box::new([row, delegate]));
+        }
+        if reports {
+            drop(send(&mut core, &env, Box::new([reported()])));
+        }
+        let doc = document(&core, &env);
+        let waits = doc.waits.as_slice();
+        assert_eq!(waits.len(), expected.len(), "dependency {depends}, report {reports}: {waits:?}");
+        for (wait, kind) in waits.iter().zip(expected) {
+            assert_eq!(wait.kind, *kind, "dependency {depends}, report {reports}: {waits:?}");
+        }
+        assert_eq!(doc.wait.as_ref(), waits.first(), "the first wait leads");
+    }
+}
+
 #[test]
 fn a_topic_report_does_not_send_agent_wait_facts() {
     let (mut core, env) = agent(Some(REPORTER), false);

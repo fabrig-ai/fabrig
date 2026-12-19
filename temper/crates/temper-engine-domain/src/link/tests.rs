@@ -309,25 +309,33 @@ fn unkept_piece_kinds_and_offsets_are_dropped_and_counted() {
 #[test]
 fn an_answer_with_oversized_parts_skips_the_result_decoder() {
     let (domain, _, task) = review_root();
-    let ending = host::Ending::Ended {
-        outcome: b"opaque outcome".as_slice().into(),
-        work: host::Work { left: None, saved: None },
+    let saved = domain.limits.tasks.saved_resources.saturating_add(1);
+    let pushed = domain.limits.forge.resources_per_task.saturating_add(1);
+    let tags = |count: u32| {
+        let mut tags = skein_lib::List::with_capacity(count);
+        for _ in 0..count {
+            tags.push(forge::tag(1, 1)).unwrap();
+        }
+        tags.into_boxed()
     };
-    let parts = Parts {
-        saved: Some({
-            let count = domain.limits.tasks.saved_resources.saturating_add(1);
-            let mut tags = skein_lib::List::with_capacity(count);
-            for _ in 0..count {
-                tags.push(forge::tag(1, 1)).unwrap();
-            }
-            tags.into_boxed()
-        }),
-        ..Parts::none()
-    };
-    let ended = decode(&domain, task, 1, ending, parts);
-    assert!(ended.invalid);
-    assert!(ended.end.is_none(), "oversized parts leave no end for the result codec");
-    assert!(ended.saved.is_none());
+    let mut heads = skein_lib::List::with_capacity(pushed);
+    for tag in 0..pushed {
+        heads.push(forge::Pushed { tag: u64::from(tag), commit: [7; 32], checked: true }).unwrap();
+    }
+    let heads = heads.into_boxed();
+    for (name, parts) in [
+        ("saved tags", Parts { saved: Some(tags(saved)), ..Parts::none() }),
+        ("pushed heads", Parts { pushed: heads, ..Parts::none() }),
+    ] {
+        let ending = host::Ending::Ended {
+            outcome: b"opaque outcome".as_slice().into(),
+            work: host::Work { left: None, saved: None },
+        };
+        let ended = decode(&domain, task, 1, ending, parts);
+        assert!(ended.invalid, "{name}");
+        assert!(ended.end.is_none(), "{name}: oversized parts leave no end for the result codec");
+        assert!(ended.saved.is_none(), "{name}");
+    }
 }
 
 #[test]
@@ -383,6 +391,17 @@ fn a_forgotten_answer_discards_its_part_without_diagnostics_or_evidence() {
 
 #[test]
 fn left_applies_the_answer_diagnostic_and_preparation_once() {
+    for preparation in [
+        Some(crate::Preparation::Refused { tag: forge::tag(1, 1) }),
+        Some(crate::Preparation::Missing { tag: 3, missing: crate::Missing::Branch }),
+        None,
+    ] {
+        left_applies(preparation);
+    }
+}
+
+/// An answer's preparation is one fact of its attempt; an answer without one makes none.
+fn left_applies(preparation: Option<crate::Preparation>) {
     use jig_domain_contract::{Ask, resources};
     let (mut domain, env, task) = review_root();
     let attempt = 1;
@@ -402,13 +421,8 @@ fn left_applies_the_answer_diagnostic_and_preparation_once() {
             work: host::Work { left: None, saved: None },
         },
     }));
-    let preparation = crate::Preparation::Refused { tag: forge::tag(1, 1) };
-    let link = domain.decode_answer(
-        Token::new(task),
-        Token::new(attempt),
-        answer,
-        Parts { preparation: Some(preparation), ..Parts::none() },
-    );
+    let link =
+        domain.decode_answer(Token::new(task), Token::new(attempt), answer, Parts { preparation, ..Parts::none() });
     let core::Event::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(7), link) else {
         panic!("decoded answer")
     };
@@ -423,11 +437,17 @@ fn left_applies_the_answer_diagnostic_and_preparation_once() {
     let row = domain.run_diagnostics.failed.pop().expect("one diagnostic");
     assert_eq!((row.task, row.attempt, row.failure, row.detail.as_ref()), (task, attempt, failure, detail));
     assert!(domain.run_diagnostics.failed.is_empty());
-    let Some(crate::Fact::PreparationFailed { task: named, attempt: at, preparation: found }) = domain.facts.pop()
-    else {
-        panic!("preparation evidence")
-    };
-    assert_eq!((named, at, found), (task, attempt, preparation));
+    match preparation {
+        Some(preparation) => {
+            let Some(crate::Fact::PreparationFailed { task: named, attempt: at, preparation: found }) =
+                domain.facts.pop()
+            else {
+                panic!("preparation evidence")
+            };
+            assert_eq!((named, at, found), (task, attempt, preparation));
+        }
+        None => assert!(domain.facts.pop().is_none(), "no preparation, no fact"),
+    }
     assert!(domain.facts.is_empty());
 }
 
