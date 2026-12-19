@@ -1,6 +1,6 @@
 //! Notes and the proposals a run's tasks and standing roles make: a run writes and recalls notes by its tools, a
-//! person corrects or deletes them where their scope lets them, and a person rejects the proposal of a run and
-//! the run is told why.
+//! person lists, corrects or deletes them where their scope lets them (the notes of a goal, the lines kept about a
+//! person), and a person rejects the proposal of a run and the run is told why.
 use crate::agents::live;
 use crate::palette::HOME;
 use crate::{D, Person};
@@ -11,13 +11,22 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use temper_engine_domain::Tool;
 
-/// A note of a goal's scope, as its page shows it.
+/// Whose notes: the scope they are kept in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Whose {
+    /// The notes of a goal's scope, which a chat keeps in its own.
+    Goal(u64),
+    /// The lines an asking chat keeps about a person, whose words are the notes' descriptions.
+    Person(Person),
+}
+
+/// A note, as the page of its scope shows it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Note {
     /// The note's name: its number.
     pub name: u64,
-    /// The goal whose scope it is in.
-    pub goal: u64,
+    /// The scope it is in.
+    pub whose: Whose,
     pub description: Box<[u8]>,
     pub body: Box<[u8]>,
     /// The revision a person must name to correct or delete it.
@@ -58,17 +67,23 @@ pub fn recall_note(name: u64) -> Tool {
 }
 
 impl D {
-    /// The notes of the goal's scope, as its page shows them.
-    pub fn goal_notes(&mut self, goal: u64) -> Vec<Note> {
-        let read =
-            Read::ScopedNotes { scope: notes::Scope::Goal { project: HOME, goal }, description: None, from: None };
-        let Answer::Page(page) = self.world.party_read(read) else { panic!("the goal's notes are no page") };
+    /// The notes of the scope, as `reader` lists them: none where the reader may not read them.
+    pub fn notes(&mut self, reader: Person, whose: Whose) -> Vec<Note> {
+        let scope = match whose {
+            Whose::Goal(goal) => notes::Scope::Goal { project: HOME, goal },
+            Whose::Person(of) => notes::Scope::Party { party: of.party },
+        };
+        let read = Read::ScopedNotes { scope, description: None, from: None };
+        let owner = self.world.signed_in.replace(reader.sign_in);
+        let answer = self.world.party_read(read);
+        self.world.signed_in = owner;
+        let Answer::Page(page) = answer else { return Vec::new() };
         page.rows
             .iter()
             .filter_map(|row| match row {
                 PageRow::Note(note) => Some(Note {
                     name: note.number,
-                    goal,
+                    whose,
                     description: note.description.bytes.clone(),
                     body: note.body.bytes.clone(),
                     revision: note.revision,
@@ -78,27 +93,32 @@ impl D {
             .collect()
     }
 
-    /// The person corrects the note in these words, as its page does, naming the revision they saw.
-    /// The refusal's words come back where the note has moved or the person may not.
-    pub fn correct_note(&mut self, person: Person, note: &Note, description: &str, body: &str) -> Result<(), String> {
+    /// `by` corrects the note in these words, as its page does, naming the revision they saw. The refusal's words
+    /// come back where the note has moved or they may not.
+    pub fn correct_note(&mut self, by: Person, note: &Note, description: &str, body: &str) -> Result<(), String> {
         let change = people::NoteChange::Correct {
             description: description.as_bytes().into(),
             body: body.as_bytes().into(),
             references: Box::new([]),
             recalled: note.revision,
         };
-        self.edit_note(person, note.name, change, people::NoteScope::Goal { goal: note.goal })
+        self.edit_note(by, note, change)
     }
 
-    fn edit_note(
-        &mut self,
-        person: Person,
-        name: u64,
-        change: people::NoteChange,
-        scope: people::NoteScope,
-    ) -> Result<(), String> {
-        let op = Op::EditNote { name, change: Box::new(change), place: Box::new(NotePlace::People(scope)) };
-        match self.try_act_as(person, Some(HOME), op)? {
+    /// `by` deletes the note, naming the revision they saw. The refusal's words come back where the note has moved
+    /// or they may not.
+    pub fn delete_note(&mut self, by: Person, note: &Note) -> Result<(), String> {
+        self.edit_note(by, note, people::NoteChange::Delete { recalled: note.revision })
+    }
+
+    fn edit_note(&mut self, by: Person, note: &Note, change: people::NoteChange) -> Result<(), String> {
+        // A goal's notes are acted on in the home, a person's own lines in scope 0, as their pages do.
+        let (scope, project) = match note.whose {
+            Whose::Goal(goal) => (people::NoteScope::Goal { goal }, HOME),
+            Whose::Person(of) => (people::NoteScope::Party { party: of.party }, 0),
+        };
+        let op = Op::EditNote { name: note.name, change: Box::new(change), place: Box::new(NotePlace::People(scope)) };
+        match self.try_act_as(by, Some(project), op)? {
             people::Outcome::NoteEdited { .. } => Ok(()),
             other => Err(format!("the note was not edited: {other:?}")),
         }

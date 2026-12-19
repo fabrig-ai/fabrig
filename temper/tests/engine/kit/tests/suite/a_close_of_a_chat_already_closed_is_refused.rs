@@ -4,7 +4,7 @@
 //! Carries the engine's half of the world's `chat::a_refused_close_stays_in_its_sheet_until_kept`; the sheet
 //! that keeps the refusal until Keep it is `temper-client-domain`'s `a_failed_close_keeps_its_fates_and_restarting`.
 use jig_domain_core::documents::PhaseLine;
-use temper_engine_kit::{Ask, CHAT, Op, deploy};
+use temper_engine_kit::{Ask, CHAT, Duration, Op, deploy};
 
 #[test]
 fn a_close_of_a_chat_already_closed_is_refused() {
@@ -12,7 +12,7 @@ fn a_close_of_a_chat_already_closed_is_refused() {
     let owner = d.owner();
     let chat = d.work(&CHAT, Ask::words("Close elsewhere while I consider closing"));
     d.run_until_quiet();
-    d.close_chat(chat);
+    d.close_chat(chat, Duration::ZERO);
     d.run_until_quiet();
     assert!(matches!(d.task(chat).phase, PhaseLine::Ended), "closed meanwhile");
     let close = Op::Cancel { task: chat, reason: b"Chat closed".as_slice().into(), grace: None };

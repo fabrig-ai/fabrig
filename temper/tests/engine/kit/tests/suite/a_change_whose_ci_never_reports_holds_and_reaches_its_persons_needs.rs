@@ -14,7 +14,7 @@ fn a_change_whose_ci_never_reports_holds_and_reaches_its_persons_needs() {
     d.next(Who::Charter("chat"), Act::Rest); // the change wakes the chat once it has news
     d.run_until_quiet();
     let expected = Offer { number: 1, way: b"change".as_slice().into(), title: b"Wait for CI".as_slice().into() };
-    assert_eq!(d.offers(chat), [expected]);
+    assert_eq!(d.chat_page(chat).offers, [expected]);
     let change = d.accept_offer(chat, 1);
     d.run_until_ci_silent(change);
     d.run_until_quiet();

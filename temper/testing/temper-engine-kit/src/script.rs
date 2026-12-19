@@ -191,7 +191,7 @@ impl D {
             Act::Decide { kind, question, options } => self.decide(run, name == b"chat", kind, question, options),
             Act::Deliver(files) if !matches!(run.requester, tasks::Party::Task(_)) => {
                 // A chat's run keeps the files for its offer and reports as it does by default.
-                self.chat_edits(run.task, &files);
+                self.commit_files(run.task, &files);
                 self.finish(run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() });
             }
             Act::Offer { way, title } => self.offer(run, way, title),
