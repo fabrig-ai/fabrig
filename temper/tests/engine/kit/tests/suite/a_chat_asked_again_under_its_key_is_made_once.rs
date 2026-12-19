@@ -11,13 +11,13 @@ const SECOND: u8 = 42;
 fn a_chat_asked_again_under_its_key_is_made_once() {
     let mut d = deploy();
     let before = d.live_tasks();
-    let chat = d.chat_under_key(FIRST, "Hello");
+    let chat = d.chat_under_key(FIRST, None, "Hello");
     assert_eq!(d.live_tasks(), before + 1);
-    let again = d.chat_under_key(FIRST, "Hello");
+    let again = d.chat_under_key(FIRST, None, "Hello");
     assert_eq!(again, chat, "the replay is the first answer");
     assert_eq!(d.live_tasks(), before + 1, "no second chat");
     assert_eq!(d.runs(chat), 1);
-    let other = d.chat_under_key(SECOND, "Again");
+    let other = d.chat_under_key(SECOND, None, "Again");
     assert_ne!(other, chat, "another key is another chat");
     assert_eq!(d.live_tasks(), before + 2);
     d.close();

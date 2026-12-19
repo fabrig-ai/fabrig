@@ -1,5 +1,5 @@
 //! An asking chat proposes settings to the deployment's owners: the chat that has the settings tools, the
-//! proposal as its run makes it, and the settings revision the owners' decision moves.
+//! proposal as its run makes it, and the owners' decision on it.
 use crate::D;
 use crate::palette::HOME;
 use jig_domain_contract::ops::{Batch, Op};
@@ -8,6 +8,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use temper_engine_domain as engine;
 use temper_engine_domain::{CallAnswer, Tool};
+use temper_engine_domain_world::kinds;
 
 /// The stock template of an asking chat, and the stock chat charter whose words a story proposes to change.
 const ASK_TEMPLATE: u32 = 5;
@@ -26,7 +27,7 @@ pub fn chat_instructions(words: &str) -> s::Item {
     s::Item { setting: s::Setting::Charter(CHAT_CHARTER), edit: s::Edit::Set(s::Value::Charter(Box::new(charter))) }
 }
 
-/// How an owner decides a chat's settings proposal.
+/// How a person decides a settings proposal.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Decision {
     /// Accept it; running work stays on its revision, or moves to the new one.
@@ -64,28 +65,16 @@ impl D {
     /// The call that proposes `items` against the revision `against`, for the owners to decide.
     #[must_use]
     pub fn propose_settings(against: u32, items: Vec<s::Item>, reason: &str) -> Tool {
-        Tool::ProposeSettings {
-            against,
-            items: items.into(),
-            reason: reason.as_bytes().into(),
-            kinds: Box::new([]),
-            more: false,
-        }
+        let kinds = kinds::decoded(&items);
+        Tool::ProposeSettings { against, items: items.into(), reason: reason.as_bytes().into(), kinds, more: false }
     }
 
-    /// The owner decides the chat's proposal, and the deployment settles.
-    pub fn decide_settings(&mut self, chat: u64, proposal: u64, decision: Decision) {
-        let owner = self.owner();
-        if let Err(why) = self.try_decide_settings(owner, chat, proposal, decision) {
-            panic!("the decision on proposal {proposal} was refused: {why}");
-        }
-    }
-
-    /// The person decides the chat's proposal: the refusal's words where they may not.
-    pub fn try_decide_settings(
+    /// The person decides the settings proposal of `proposer`, a run's chat or a party: the refusal's words where
+    /// they may not.
+    pub fn decide_settings(
         &mut self,
         person: crate::Person,
-        chat: u64,
+        proposer: people::Proposer,
         proposal: u64,
         decision: Decision,
     ) -> Result<(), String> {
@@ -96,7 +85,7 @@ impl D {
             ),
             Decision::Reject(reason) => (people::ProposalDecision::Reject { reason: reason.as_bytes().into() }, None),
         };
-        let op = Op::DecideProposal { proposer: people::Proposer::Task(chat), proposal, decision, running };
+        let op = Op::DecideProposal { proposer, proposal, decision, running };
         self.try_act_as(person, Some(people::DEPLOYMENT), op).map(|_| ())
     }
 

@@ -33,7 +33,7 @@ fn an_owners_refusal_repairs_the_change() {
     let [renewed] = needs.as_slice() else { panic!("the repaired head is asked anew: {needs:?}") };
     assert_ne!(renewed.task, ask.task);
     assert!(!d.task(change).done, "the change waits for the new ask");
-    d.sign_off(renewed);
+    d.sign_off(owner, renewed).expect("the owner signs off the renewed ask");
     assert!(d.task(change).done, "the change landed on the new ask: {:?}", d.task(change).phase);
     d.close();
 }

@@ -8,7 +8,7 @@ use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::documents::{self, Document, Watched, Window};
 use jig_domain_core::{Carried, Carrying};
 use jig_domain_host::LinkUp;
-use jig_domain_people as people;
+use jig_domain_people::{self as people, AccountChange};
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
 use temper_engine_domain_world::forge_routes::Until;
@@ -32,6 +32,15 @@ pub struct Kept {
     /// Whether the deployment's account waits for its limit to reset (the person's accounts are not told).
     pub limited: bool,
     pub sources: Vec<KeptSource>,
+}
+
+/// A person's accounts page, as it shows their accounts.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct AccountsShown {
+    /// Their accounts, in the order a run takes them.
+    pub accounts: Vec<Kept>,
+    /// Whether no sign-in of theirs is under way and no source made waits for its first grant.
+    pub settled: bool,
 }
 
 /// A provider the deployment offers its people to connect, as their frame shows it.
@@ -58,13 +67,27 @@ fn sources(lines: &[documents::SourceLine]) -> Vec<KeptSource> {
         .collect()
 }
 
+/// The accounts of the deployment's document, as the owner sees them in its settings.
+pub(crate) fn deployment_kept(lines: &[documents::Account]) -> Vec<Kept> {
+    lines
+        .iter()
+        .map(|line| Kept {
+            number: line.number,
+            provider: line.provider,
+            deployment: line.holder == accounts::Holder::Deployment,
+            limited: matches!(line.state, documents::AccountState::Later { .. }),
+            sources: sources(line.sources.as_slice()),
+        })
+        .collect()
+}
+
 impl D {
     /// The person adds a key for `provider` (joining the account `join` where one is named), as the page and
     /// the tools send it: the act is keyed by `request`, so that sending it again is a replay of the first.
     /// The source it keeps, or the refusal's words.
     pub fn add_key(&mut self, person: Person, request: u8, provider: u32, join: Option<u32>) -> Result<u32, String> {
         let digest = [request; 32];
-        let change = people::AccountChange::AddKey { provider, join, digest };
+        let change = AccountChange::AddKey { provider, join, digest };
         let carried = Carried { number: (1_u64 << 63) + u64::from(request), digest };
         match self.account_act(person, request, ApplicationScope::Own, Some(carried), change)? {
             people::Outcome::AccountKeyKept { source } => Ok(source),
@@ -123,28 +146,18 @@ impl D {
         source
     }
 
-    /// The person moves the account to the place `place` (counted from zero) among theirs.
-    pub fn rank_account(&mut self, person: Person, request: u8, account: u32, place: u32) -> Result<(), String> {
-        let change = people::AccountChange::MoveAccount { account, place };
+    /// The person changes their accounts as the accounts page does, by `change`: moving an account to a place
+    /// among theirs, resuming a source that reached its limit, or removing an account with every source it holds.
+    /// The refusal's words come back where it is refused.
+    pub fn change_account(&mut self, person: Person, request: u8, change: AccountChange) -> Result<(), String> {
         self.account_act(person, request, ApplicationScope::Own, None, change).map(|_| ())
     }
 
-    /// The person resumes the source that reached its limit.
-    pub fn retry_source(&mut self, person: Person, request: u8, source: u32) -> Result<(), String> {
-        let change = people::AccountChange::Resume { source };
-        self.account_act(person, request, ApplicationScope::Own, None, change).map(|_| ())
-    }
-
-    /// The person removes the account with every source it holds.
-    pub fn forget_account(&mut self, person: Person, request: u8, account: u32) -> Result<(), String> {
-        let change = people::AccountChange::Remove { account };
-        self.account_act(person, request, ApplicationScope::Own, None, change).map(|_| ())
-    }
-
-    /// The person's accounts, in the order a run takes them.
-    pub fn accounts_of(&mut self, person: Person) -> Vec<Kept> {
+    /// The person's accounts page: their accounts in the order a run takes them, and whether they are settled
+    /// (no sign-in of theirs is under way and no source made waits for its first grant).
+    pub fn accounts_of(&mut self, person: Person) -> AccountsShown {
         let document = self.accounts_document(person);
-        document
+        let accounts = document
             .accounts
             .iter()
             .map(|line| Kept {
@@ -154,13 +167,8 @@ impl D {
                 limited: false,
                 sources: sources(line.sources.as_slice()),
             })
-            .collect()
-    }
-
-    /// Whether the person's accounts are settled: no sign-in of theirs is under way and no source made waits for
-    /// its first grant.
-    pub fn accounts_settled(&mut self, person: Person) -> bool {
-        self.accounts_document(person).settled
+            .collect();
+        AccountsShown { accounts, settled: document.settled }
     }
 
     fn accounts_document(&mut self, person: Person) -> Box<documents::Accounts> {
@@ -213,37 +221,6 @@ impl D {
             .collect()
     }
 
-    /// The deployment's own accounts, as the owner sees them in its settings.
-    pub fn deployment_accounts(&mut self) -> Vec<Kept> {
-        let owner = self.owner();
-        let watcher = Token::new(9_000 + u64::from(self.next_key()));
-        self.world.send(engine::Event::Party(engine::PartyInput::Watch {
-            watcher,
-            sign_in: owner.sign_in,
-            subject: Watched::Deployment,
-            window: Window { rows: 8, after: None },
-        }));
-        self.world.until(Until::Ready);
-        let found = self.world.documents.iter().rev().find_map(|(name, document)| match document {
-            Document::Deployment(deployment) if *name == watcher => Some(deployment.clone()),
-            _ => None,
-        });
-        let document = found.expect("the deployment was delivered to the watch");
-        self.world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher }));
-        self.world.until(Until::Ready);
-        document
-            .accounts
-            .iter()
-            .map(|line| Kept {
-                number: line.number,
-                provider: line.provider,
-                deployment: line.holder == accounts::Holder::Deployment,
-                limited: matches!(line.state, documents::AccountState::Later { .. }),
-                sources: sources(line.sources.as_slice()),
-            })
-            .collect()
-    }
-
     /// The worker tells the root that the run of `task` reached the limit of the source `source`, to reset after
     /// `reset` where it says when.
     pub fn worker_limited(&mut self, task: u64, source: u32, reset: Option<Duration>) {
@@ -260,7 +237,7 @@ impl D {
         request: u8,
         scope: ApplicationScope,
         carried: Option<Carried>,
-        change: people::AccountChange,
+        change: AccountChange,
     ) -> Result<people::Outcome, String> {
         let op = Op::AccountChange { holder: people::AccountHolder::Own, change };
         self.act_carrying(person, request, scope, carried, op)

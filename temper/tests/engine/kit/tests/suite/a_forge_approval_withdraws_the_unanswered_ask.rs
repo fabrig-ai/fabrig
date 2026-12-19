@@ -29,6 +29,6 @@ fn a_forge_approval_withdraws_the_unanswered_ask() {
     let withdrawn = d.task(ask.task);
     assert!(!withdrawn.done && withdrawn.result.is_some(), "the ask was cancelled: {withdrawn:?}");
     assert!(d.needs().is_empty(), "the withdrawn ask has left Needs you");
-    assert!(d.try_sign_off(ask).is_err(), "a late answer is refused");
+    assert!(d.sign_off(owner, ask).is_err(), "a late answer is refused");
     d.close();
 }

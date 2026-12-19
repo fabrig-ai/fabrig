@@ -1,5 +1,5 @@
 //! The deployment's application settings, the kinds the forge judges: an owner's landing rule, a charter number,
-//! and a proposal of them the owner decides.
+//! and a proposal of them the owner makes and takes back.
 use crate::{D, TICKS};
 use jig_domain_contract::ops::{Act, Actor, Op, Proposed as Asking};
 use jig_domain_contract::requests::ApplicationScope;
@@ -76,29 +76,12 @@ impl D {
         panic!("the proposal of settings got no outcome");
     }
 
-    /// The owner accepts their own settings proposal `proposal`: the revision it made comes back.
-    pub fn accept_owned_proposal(&mut self, proposal: u64) -> u32 {
-        let decision = people::ProposalDecision::Accept;
-        let op = Op::DecideProposal {
-            proposer: people::Proposer::Party(self.owner().party),
-            proposal,
-            decision,
-            running: Some(people::Running::Stays),
-        };
-        self.decide_owned(op);
-        self.settings_revision()
-    }
-
     /// The owner withdraws their own settings proposal `proposal`: the settings are as they were.
     pub fn withdraw_owned_proposal(&mut self, proposal: u64) {
-        self.decide_owned(Op::Withdraw { proposal });
-    }
-
-    fn decide_owned(&mut self, op: Op) {
         let sign_in = self.world.signed_in.expect("deployment owner signed in");
-        match self.act_in(sign_in, ApplicationScope::Project(people::DEPLOYMENT), op) {
+        match self.act_in(sign_in, ApplicationScope::Project(people::DEPLOYMENT), Op::Withdraw { proposal }) {
             Ok(_) => self.run_until_quiet(),
-            Err(why) => panic!("the owner's decision on their proposal was refused: {why}"),
+            Err(why) => panic!("the owner's withdrawal of their proposal was refused: {why}"),
         }
     }
 }

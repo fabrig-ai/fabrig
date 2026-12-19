@@ -4,13 +4,14 @@
 //! The carrier of the world's `asking_chat` test `an_asking_proposal_of_project_areas_reaches_its_needs_and_its_rail`,
 //! as to the engine's rows. The rail's count is `temper-client-domain`'s
 //! (`the_rail_counts_a_settings_proposal_in_each_project_it_shows_in`).
-use temper_engine_kit::{Act, D, Decision, Who, deploy, project_areas_item};
+use temper_engine_kit::{Act, D, Decision, Proposer, Who, deploy, project_areas_item};
 
 const HOME: u32 = 1;
 
 #[test]
 fn a_proposal_of_project_areas_waits_in_that_projects_needs_until_an_owner_accepts() {
     let mut d = deploy();
+    let owner = d.owner();
     let chat = d.asking_chat("Name an area for tests");
     let before = d.settings_revision();
     d.next(
@@ -22,7 +23,8 @@ fn a_proposal_of_project_areas_waits_in_that_projects_needs_until_an_owner_accep
     let [proposal] = d.proposals()[..] else { panic!("one proposal: {:?}", d.proposals()) };
     assert_eq!(d.proposal_projects(proposal), [HOME]);
     assert_eq!(d.waiting_proposals(HOME), [proposal]);
-    d.decide_settings(chat, proposal, Decision::Accept { moves: false });
+    d.decide_settings(owner, Proposer::Task(chat), proposal, Decision::Accept { moves: false })
+        .expect("the owner decides");
     assert_eq!(d.settings_revision(), before + 1);
     assert_eq!(d.waiting_proposals(HOME), [] as [u64; 0]);
 }

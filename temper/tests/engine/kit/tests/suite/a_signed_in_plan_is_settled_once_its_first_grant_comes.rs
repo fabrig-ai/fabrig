@@ -9,9 +9,9 @@ const PROVIDER: u32 = 1;
 fn a_signed_in_plan_is_settled_once_its_first_grant_comes() {
     let mut d = deploy();
     let pat = d.sign_in_person("pat");
-    assert!(d.accounts_settled(pat), "nothing is under way");
+    assert!(d.accounts_of(pat).settled, "nothing is under way");
     let plan = d.sign_in_plan_awaiting_grant(pat, 41, PROVIDER);
-    assert!(!d.accounts_settled(pat), "the plan made waits for its grant");
+    assert!(!d.accounts_of(pat).settled, "the plan made waits for its grant");
     d.grant_source(plan);
-    assert!(d.accounts_settled(pat), "the grant settles it");
+    assert!(d.accounts_of(pat).settled, "the grant settles it");
 }

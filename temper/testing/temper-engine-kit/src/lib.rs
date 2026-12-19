@@ -87,7 +87,7 @@ mod words;
 mod workers;
 mod written;
 
-pub use accounts::{Kept, KeptSource, Provider};
+pub use accounts::{AccountsShown, Kept, KeptSource, Provider};
 pub use ask_proposals::{Decision, chat_instructions};
 pub use ask_reaches::project_areas_item;
 pub use authority::Allow;
@@ -106,7 +106,7 @@ pub use granted::Granted;
 pub use identity::Awaiting;
 pub use jig_domain_contract::ops::{Cadence, Op};
 pub use jig_domain_contract::settings::Budgets;
-pub use jig_domain_people::Role;
+pub use jig_domain_people::{AccountChange, Proposer, Role};
 pub use link::{LinkAccountAnswer, LinkRefusal, Person};
 pub use local::LOCAL;
 pub use making::{MakeAsk, Making};
@@ -132,8 +132,8 @@ pub use temper_engine_domain_forge::{
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
 pub use ways::{WayLine, Ways};
-pub use welcome::{welcome_item, welcome_proposal, welcome_reset};
-pub use workers::{HostLine, WorkerLine};
+pub use welcome::welcome_item;
+pub use workers::{DeploymentShown, HostLine, WorkerLine};
 pub use written::deploy_writing;
 
 /// The home repository of the seed project.

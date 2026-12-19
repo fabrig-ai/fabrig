@@ -4,7 +4,6 @@ use crate::agents::live;
 use crate::palette::{Ask, HOME, Way};
 use crate::{D, Need, Person};
 use jig_domain_contract::ops::{Op, Proposed};
-use jig_domain_core::documents::ContractLine;
 use jig_domain_people as people;
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge;
@@ -99,15 +98,6 @@ impl D {
     /// The person gives a card back, as its page's Hand back does: another may take it.
     pub fn hand_back(&mut self, person: Person, ask: &Need) -> Result<(), String> {
         self.try_act_as(person, Some(HOME), Op::HandBackPerson { task: ask.task }).map(|_| ())
-    }
-
-    /// The person signs off the ask, as its page does where they hold it: the landing it asked for is approved.
-    pub fn sign_off_as(&mut self, person: Person, ask: &Need) -> Result<(), String> {
-        let form = self.ask_form(ask.task);
-        let ContractLine::Approval { state, .. } = &form.contract else { panic!("task {} asks no approval", ask.task) };
-        let result = people::PersonResult::Approved { state: state.clone(), words: None };
-        self.try_act_as(person, Some(HOME), Op::AnswerPerson { task: ask.task, revision: form.revision, result })
-            .map(|_| ())
     }
 
     /// The owner stops the task's run, as its page's Stop does: the task is held where the owner placed it, and its
