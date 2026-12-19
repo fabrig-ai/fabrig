@@ -647,6 +647,35 @@ fn a_chat_whose_spend_is_below_its_reserve_is_held_for_budget() {
         if matches!(task.phase, tasks::Phase::Held { why: tasks::Hold::Budget, .. }))));
 }
 
+/// An open chat whose allowance cannot fund its run is held, saying so, and stays open as time passes: it is not
+/// ended and no run is made for it.
+#[test]
+fn an_open_chat_that_meets_its_budget_is_held_and_stays_open() {
+    use jig_core_world::fixtures::live_row;
+    let (config, limits) = reserve_fixture(143, 19);
+    let mut world = World::new(Setup {
+        seed: 143,
+        configuration: Some(config),
+        limits,
+        require_assignment: false,
+        ..Setup::default()
+    });
+    world.advance(skein_lib::Duration::from_secs(24 * 60 * 60));
+    let row = live_row(&world, 1);
+    assert!(
+        matches!(row.phase, tasks::Phase::Held { why: tasks::Hold::Budget, .. }),
+        "the chat is held for budget: {:?}",
+        row.phase
+    );
+    assert!(row.flags.conversation, "the held task is the open chat");
+    assert!(
+        !world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(1)))),
+        "the chat is not ended"
+    );
+    assert!(world.assigned.is_none(), "no run was made for it");
+    assert!(!activity(&world).iter().any(|line| matches!(line, tasks::Line::RunBegan { .. })), "no run began");
+}
+
 #[test]
 fn a_chat_whose_spend_holds_its_reserve_is_assigned() {
     let (config, limits) = reserve_fixture(140, 20);

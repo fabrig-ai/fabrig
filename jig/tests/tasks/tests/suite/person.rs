@@ -155,6 +155,41 @@ fn a_persons_zero_word_verdict_is_answered_by_its_code() {
 }
 
 #[test]
+fn a_reason_past_its_choice_is_refused_and_the_task_stays_live() {
+    const BOUND: u32 = 128;
+    let mut world = World::new(229, REPORT_LIMITS);
+    let mut new = task(1, &[]);
+    new.executor = Executor::Person(PersonAddress::Person(10));
+    new.contract = Contract::Verdict {
+        choices: Box::new([Verdict { fields: Box::new([]), code: 1, words: BOUND, followups: 0 }]),
+    };
+    assert_eq!(world.make(PERSON_PARTY, vec![new]), Reply::Made(vec![1]));
+    let choose = |words: u32| TaskResult::Verdict {
+        raised: Box::new([]),
+        fields: Box::new([]),
+        code: 1,
+        words: vec![b'x'; usize::try_from(words).expect("a bound fits usize")].into_boxed_slice(),
+    };
+    let before = world.records.clone();
+    let reply = response(&mut world, |reply_to| Event::AnswerPerson {
+        reply_to,
+        task: 1,
+        person: 10,
+        result: choose(BOUND + 1),
+    });
+    assert!(matches!(reply, Reply::Refused(_)), "a reason past the bound is refused: {reply:?}");
+    assert_eq!(world.records, before, "the refusal changes nothing");
+    assert_eq!(world.record(1).phase, Phase::Active(tasks::Active::Due), "the task still waits");
+    assert_eq!(
+        response(&mut world, |reply_to| Event::AnswerPerson { reply_to, task: 1, person: 10, result: choose(BOUND) }),
+        Reply::Done,
+        "a reason of exactly the bound is taken"
+    );
+    world.settle(1);
+    assert_eq!(world.results[&1], tasks::Ending::Done(choose(BOUND)));
+}
+
+#[test]
 fn an_agents_zero_word_report_is_admitted() {
     for words in [EMPTY_REPORT, ONE_BYTE_REPORT] {
         let mut world = World::new(228, LIMITS);

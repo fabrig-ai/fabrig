@@ -62,6 +62,29 @@ fn a_commit_failed_or_lost_releases_no_reply_and_the_retry_makes_one_task() {
     world.assert_settled();
 }
 
+/// A create asked again under its key answers as it did and makes no second task; another key makes another task.
+#[test]
+fn a_create_asked_again_under_its_key_is_made_once_and_another_key_is_made_anew() {
+    let mut world = World::new(Settings::calm(60));
+    member(&mut world);
+    let first = world.ask(SIGN_IN, [1; 16], b"hello");
+    world.commit_all();
+    let Some(Reply::Outcome(Outcome::Created { first: made, .. })) = world.reply(first) else { panic!("chat made") };
+    assert_eq!(world.tasks(), 1);
+    let again = world.ask(SIGN_IN, [1; 16], b"hello");
+    world.commit_all();
+    assert_eq!(world.reply(again), world.reply(first), "the replay is the first answer");
+    assert_eq!(world.tasks(), 1, "no second chat");
+    let other = world.ask(SIGN_IN, [2; 16], b"again");
+    world.commit_all();
+    let Some(Reply::Outcome(Outcome::Created { first: another, .. })) = world.reply(other) else {
+        panic!("another chat made")
+    };
+    assert_ne!(another, made, "another key is another chat");
+    assert_eq!(world.tasks(), 2);
+    world.assert_settled();
+}
+
 #[test]
 fn a_request_sent_twice_is_made_once_across_a_restart() {
     let mut world = World::new(Settings::calm(6));
