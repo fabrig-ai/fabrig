@@ -419,6 +419,7 @@ fn finding_answers_use_the_tools_words_and_mark_refusals_as_errors() {
         (f::FindingDone::Routed(40), "Routed finding 3/12 to task 40."),
         (f::FindingDone::Backlog, "Finding 3/12 is in the backlog."),
         (f::FindingDone::Dropped, "Dropped finding 3/12."),
+        (f::FindingDone::ProofChanged, "Changed finding 3/12's proof."),
     ] {
         let rendered = answer(&write(Ok(done)));
         assert!(!rendered.error());
@@ -426,6 +427,7 @@ fn finding_answers_use_the_tools_words_and_mark_refusals_as_errors() {
     }
     for (why, expected) in [
         (f::FindingRefusal::NotYours(f::Holder::Task(40)), "finding 3/12 is not yours: its owner is task 40"),
+        (f::FindingRefusal::NotYours(f::Holder::Role(0)), "finding 3/12 is not yours: its owner is role 0"),
         (
             f::FindingRefusal::NoArea(Box::new([b"ui".as_slice().into(), b"docs".as_slice().into()])),
             "no area tests in project 3; its areas: ui, docs",
@@ -451,6 +453,74 @@ fn finding_answers_use_the_tools_words_and_mark_refusals_as_errors() {
     })));
     assert!(!shown.error());
     assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nproof: runs\nfiler: task 2\nat: 19\nwhy: flake\ngoal: task 99\nreason: duplicate\n\nreproduce é".as_bytes());
+}
+#[test]
+fn a_filing_and_a_change_of_proof_decode_their_proof_and_why_and_show_prints_them() {
+    let file = |proof: Option<f::FindingProof>, why: Option<&str>| Call::File {
+        kind: f::FindingKind::Qa,
+        severity: f::Severity::High,
+        area: None,
+        title: b"Broken test".as_slice().into(),
+        body: b"Try a fresh start".as_slice().into(),
+        proof,
+        proof_why: match why {
+            Some(why) => Some(why.as_bytes().into()),
+            None => None,
+        },
+    };
+    let base = r#""act":"file","kind":"qa","severity":"high","title":"Broken test","body":"Try a fresh start""#;
+    for (members, expected) in [
+        ("", file(None, None)),
+        (r#","proof":"test","proof_why":"unneeded""#, file(Some(f::FindingProof::Test), Some("unneeded"))),
+        (
+            r#","proof":"person","proof_why":"needs a person's eye""#,
+            file(Some(f::FindingProof::Person), Some("needs a person's eye")),
+        ),
+    ] {
+        let input = format!("{{{base}{members}}}");
+        assert_eq!(decided(b"finding", input.as_bytes()).unwrap().tool, engine::Tool::Finding(expected), "{input}");
+    }
+    assert_eq!(
+        decided(b"finding", br#"{"act":"proof","number":1,"proof":"person","why":"needs a person's eye"}"#)
+            .unwrap()
+            .tool,
+        engine::Tool::Finding(Call::Triage {
+            number: 1,
+            act: f::Triage::Proof(f::ProofAct {
+                proof: f::FindingProof::Person,
+                why: b"needs a person's eye".as_slice().into()
+            })
+        })
+    );
+    for (proof, why, printed) in [
+        (f::FindingProof::Test, None, "proof: test"),
+        (f::FindingProof::Person, Some("needs a person's eye"), "proof: person, because needs a person's eye"),
+        (f::FindingProof::Test, Some("can automate it"), "proof: test, because can automate it"),
+    ] {
+        let proof_why = match why {
+            Some(why) => Some(why.as_bytes().into()),
+            None => None,
+        };
+        let finding = f::FindingRow { proof, proof_why, ..row(12) };
+        let shown = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
+            project: 3,
+            number: 12,
+            finding: Some(Box::new(f::FindingAnswer {
+                row: finding,
+                body: b"reproduce".as_slice().into(),
+                filer: f::Filer::Task(2),
+                blame: None,
+                outlook: Box::new([]),
+                rate: None,
+                trials: None,
+            })),
+        })));
+        assert!(!shown.error());
+        let expected = format!(
+            "3/12 new red high tests task 40: boot flaké\n{printed}\nfiler: task 2\nat: 19\nwhy: flake\n\nreproduce"
+        );
+        assert_eq!(shown.text(), expected.as_bytes());
+    }
 }
 #[test]
 fn finding_list_and_show_name_a_tier_no_longer_run() {

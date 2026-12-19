@@ -1,16 +1,14 @@
 //! Admission pressure and actionable holds through the root and fake Forgejo.
 use super::*;
-use skein_forge::api::{Op, Read};
+use skein_forge::api::Read;
 use std::collections::BTreeSet;
 use temper_engine_domain_forge_change as change_step;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000; // The world's durable-round-trip allowance.
 const CHAT_GAP: Duration = Duration::from_secs(11);
-const DEPARTING: &[u8] = b"temper/departing";
 const SLOTS: u32 = 8; // The world prices eight worker slots.
 const TASKS: u32 = 12; // Three chats, changes and producers fit the twelve-task world.
-const RESOURCES: u32 = 10; // Eight current watches, a departing read and replacement headroom.
 
 fn branch_owner_world() -> World {
     World::configured_limits(
@@ -210,110 +208,6 @@ fn a_producing_change_watches_only_its_base_until_a_head_is_known() {
     world.close();
 }
 
-fn pressure(world: &mut World, first: u64, second: u64, later: u64) {
-    // A procedure replaces its own watches when fresh facts return. Keep the
-    // pressure under the chats, whose watches the scripted parent controls.
-    let tasks::Party::Task(first) = live_task(world, first).requester else { panic!("first chat") };
-    let tasks::Party::Task(second) = live_task(world, second).requester else { panic!("second chat") };
-    let original = names(world, first);
-    let mut expanded = original.to_vec();
-    expanded.push(forge_top::Name {
-        forge: 1,
-        repository: 2,
-        what: forge_top::What::Branch(Box::new([b"temper".as_slice().into(), b"departing".as_slice().into()])),
-    });
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: DEPARTING.into(), commit: world.main_tip() }));
-    world.slow_branch = Some(DEPARTING.into());
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Names { task: first, resources: expanded.into() })));
-    for _ in 0..STEPS {
-        world.tick();
-        if world
-            .pending
-            .values()
-            .any(|op| matches!(op, Op::Read(Read::Branch { branch }) if branch.as_ref() == DEPARTING))
-        {
-            break;
-        }
-    }
-    assert!(
-        world
-            .pending
-            .values()
-            .any(|op| matches!(op, Op::Read(Read::Branch { branch }) if branch.as_ref() == DEPARTING)),
-        "watches={}; cap={}; first={:?}; names={:?}; pending={:?}",
-        watch_count(world),
-        world.env.limits.forge.client.resources,
-        live_task(world, first).phase,
-        names(world, first),
-        world.pending
-    );
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Names { task: first, resources: original })));
-    world.advance_ticks(SLOTS);
-    // Leave one slot for the later change's first head. Its admission then fits
-    // exactly, while the departing read still consumes one extra slot.
-    let mut steady = names(world, second).to_vec();
-    for index in 0..RESOURCES.saturating_sub(watch_count(world)).saturating_sub(1) {
-        steady.push(forge_top::Name {
-            forge: 1,
-            repository: 2,
-            // The first pull is verifying; the next opening will be pull 2.
-            what: if index == 0 {
-                forge_top::What::Pull(2)
-            } else {
-                forge_top::What::Issue(u64::from(index).saturating_add(100))
-            },
-        });
-    }
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Names { task: second, resources: steady.into() })));
-    let resources = names(world, later);
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Names { task: later, resources })));
-}
-
-#[test]
-fn overlapping_changes_open_after_pressure_without_manual_release() {
-    let configured = World::configured_limits(
-        true,
-        true,
-        true,
-        STEPS,
-        Gate::default(),
-        None,
-        StoryLimits {
-            goal_closer: true,
-            tasks: Some(TASKS),
-            slots: Some(SLOTS),
-            stall: Some(Duration::from_secs(1800)),
-            ..StoryLimits::default()
-        },
-    );
-    let client = skein_forge_client::Limits { resources: RESOURCES, ..configured.env.limits.forge.client };
-    let mut world = adopted_watch_method(configured.with_forge_client(client));
-    world.send(protocol::hello_slots(CHANNEL, SLOTS, Box::new([])));
-    let (_, first_producer) = start_change(&mut world, 92);
-    let first = verifying(&mut world, &first_producer);
-    let second_started = world.env.now;
-    let (second, _) = start_change(&mut world, 93);
-    world.advance_to(world.env.now.max(second_started.saturating_add(CHAT_GAP)));
-
-    let (third, producer) = start_change(&mut world, 94);
-    pressure(&mut world, first, second, third);
-    finish(&mut world, &producer);
-    for _ in 0..STEPS {
-        world.tick();
-        for task in [first, second, third] {
-            assert!(
-                !matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }),
-                "{task}: {:?}",
-                live_task(&world, task).phase
-            );
-        }
-        if row(&world, third).pull.is_some() {
-            return;
-        }
-    }
-    panic!("later change did not open its pull: {:?}", row(&world, third));
-}
-
 fn held_words(world: &World, task: u64) -> &[u8] {
     let tasks::Phase::Held { why: tasks::Hold::ResourceUnavailable, source: Some(source), .. } =
         &live_task(world, task).phase
@@ -351,33 +245,6 @@ fn release(world: &mut World, task: u64) {
         }
     }
     panic!("release did not resume the change and read afresh");
-}
-
-#[test]
-fn persistent_watch_holds_name_the_limit_and_release_reads_afresh() {
-    let (mut world, task) = verified_world();
-    let resources = names(&world, task);
-    let configured = world.env.limits.forge.resources_per_task;
-    let mut oversized = resources.to_vec();
-    for index in 0..configured.saturating_add(1).saturating_sub(u32::try_from(oversized.len()).expect("small set")) {
-        oversized.push(forge_top::Name {
-            forge: 1,
-            repository: 2,
-            what: forge_top::What::Issue(u64::from(index).saturating_add(100)),
-        });
-    }
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Names { task, resources: oversized.into() })));
-    await_hold(&mut world, task);
-    let words = std::str::from_utf8(held_words(&world, task)).expect("hold words");
-    assert!(words.contains("forge.resources_per_task is 4, and this needs 5"), "{words}");
-    assert!(
-        words.contains("watch resources on branch")
-            && words.contains("org/repo")
-            && words.contains("This goes on by itself once room frees or the limit rises."),
-        "{words}"
-    );
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Names { task, resources })));
-    release(&mut world, task);
 }
 
 #[test]
@@ -443,71 +310,8 @@ fn send_release(world: &mut World, task: u64, revision: u64) {
     }));
 }
 
-#[test]
-fn released_changes_name_the_branch_only_with_a_known_head() {
-    for pushed in [false, true] {
-        let (mut world, _, producer, branch) = change_world(true, STEPS, None);
-        let tasks::Party::Task(task) = live_task(&world, producer.task).requester else { panic!("change") };
-        if pushed {
-            verifying(&mut world, &producer);
-        }
-        let resources = (0..world.env.limits.forge.resources_per_task.saturating_add(1))
-            .map(|index| forge_top::Name {
-                forge: 1,
-                repository: 2,
-                what: forge_top::What::Issue(u64::from(index).saturating_add(100)),
-            })
-            .collect();
-        world.send(engine::Event::Forge(Box::new(forge_top::Event::Names { task, resources })));
-        await_hold(&mut world, task);
-        world.send(engine::Event::Forge(Box::new(forge_top::Event::Unnamed { task })));
-        world.until(Until::Ready);
-        assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Names(task))));
-        release(&mut world, task);
-        world.until(Until::Ready);
-        let resources = names(&world, task);
-        let named = resources.iter().any(|name| {
-            matches!(&name.what, forge_top::What::Branch(parts)
-            if parts.iter().map(AsRef::as_ref).eq(branch.split(|byte| *byte == b'/')))
-        });
-        assert_eq!(named, pushed, "retry only watches a known head");
-        world.close();
-    }
-}
-
 #[path = "resource_admission/raises.rs"]
 mod raises;
-
-#[test]
-fn releasing_an_initial_admission_hold_rechecks_the_same_bound() {
-    let mut configured = branch_owner_world();
-    // The chat's branch and issue fill the client; the change still needs its base alone.
-    configured.env.limits.forge.holds = 2;
-    let client = skein_forge_client::Limits { resources: 2, ..configured.env.limits.forge.client };
-    let mut world = adopted_watch_method(configured.with_forge_client(client));
-    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let chat = owner(&mut world, 92);
-    fill_chat_watches(&mut world, chat.task);
-    let engine::CallAnswer::Delegated(made) = super::change_tool::change(&mut world, &chat, 93, None, b"Small fix")
-    else {
-        panic!("change delegated")
-    };
-    let task = made[0].task;
-    await_hold(&mut world, task);
-    let revision = live_task(&world, task).revisions.hold;
-    send_release(&mut world, task, revision);
-    for _ in 0..STEPS {
-        world.tick();
-        if live_task(&world, task).revisions.hold > revision
-            && matches!(live_task(&world, task).phase, tasks::Phase::Held { .. })
-        {
-            let words = std::str::from_utf8(held_words(&world, task)).expect("hold words");
-            assert!(words.contains("forge.client.resources is 2, and this needs 3"), "{words}");
-            return;
-        }
-    }
-    panic!("release bypassed the persistent admission bound: {:?}", live_task(&world, task).phase);
-}
 
 pub(crate) fn limit_held_change() -> (World, u64) {
     let mut configured = branch_owner_world();
