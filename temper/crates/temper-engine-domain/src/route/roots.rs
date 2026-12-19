@@ -62,3 +62,6 @@ fn role_refusal(caller: &tasks::RunContext, words: &[u8]) -> Box<[u8]> {
     };
     bytes::concat(&[words, b"; a standing role starts work with start; ", &granted])
 }
+
+#[cfg(test)]
+mod tests;

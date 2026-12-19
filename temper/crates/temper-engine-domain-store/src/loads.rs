@@ -533,3 +533,6 @@ pub fn valid(limits: &Limits) -> bool {
         && limits.reply_bytes >= limits.bytes
         && u64::from(limits.bytes) >= u64::try_from(size_of::<Record>()).expect("usize fits u64")
 }
+
+#[cfg(test)]
+mod tests;

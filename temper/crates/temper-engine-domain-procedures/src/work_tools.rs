@@ -208,7 +208,7 @@ pub fn refused(why: Refusal) -> ChangeRefused {
     reason = "tests build fixtures and compare texts with iterators, strings and vectors"
 )]
 mod tests {
-    use super::{allowed, check_grant, disallowed};
+    use super::{allowed, check_grant, disallowed, work_recipes};
     use crate::change::ChangeRefused;
     use alloc::string::String;
     use temper_engine_domain_boundary::{ChangeCall, RoleWork};
@@ -308,5 +308,16 @@ mod tests {
             words,
             alloc::format!("way `change` is not in the grant; granted ways: fast, deliver, missing, gather{ASK}")
         );
+    }
+
+    #[test]
+    fn a_chats_copy_recipe_is_no_work_and_any_other_kept_recipe_is() {
+        let mut run = temper_engine_step_kit::goal_hold::holder(Box::new([]));
+        for (name, work) in [(b"goal".as_slice(), true), (b"chat", false), (b"chats", true)] {
+            run.recipes.as_mut().expect("the fixture keeps recipes").name = name.into();
+            assert_eq!(work_recipes(&run).is_some(), work, "{name:?}");
+        }
+        run.recipes = None;
+        assert!(work_recipes(&run).is_none(), "a run with no recipes has no work's");
     }
 }

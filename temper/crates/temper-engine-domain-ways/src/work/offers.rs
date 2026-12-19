@@ -740,7 +740,10 @@ pub fn source(home: &forge::Repository, commit: &[u8; 32]) -> Box<[u8]> {
     reason = "tests build fixtures and compare texts with iterators, strings and vectors"
 )]
 mod tests {
-    use super::{Catalog, Refusal, WaysToml, default, follow_change, granted, ignored_line, method, offerings, select};
+    use super::{
+        Catalog, Refusal, WaysToml, default, follow_change, granted, ignored_line, method, offerings, select,
+        start_names,
+    };
     use alloc::boxed::Box;
     use temper_engine_domain_forge_vocabulary::{CopyExitTake, DotTemperFile, DotTemperRevision};
 
@@ -818,6 +821,31 @@ mod tests {
                 Some(way) => assert_eq!(Some(way.name.as_ref()), expected, "{text:?}"),
                 None => assert_eq!(None, expected, "{text:?}"),
             }
+        }
+    }
+
+    #[test]
+    fn a_start_lists_the_ways_but_the_landing_exits_unless_all_are() {
+        const GOAL: &[u8] = b"headline = 'Build on the change'\nstart = 'goal'\ntakes = ['diff', 'words', 'documents']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+        let row = revision(Box::new([
+            DotTemperFile { path: b".temper/ways/land.toml".as_slice().into(), bytes: method::STOCK_LAND.text.into() },
+            DotTemperFile { path: b".temper/ways/goal.toml".as_slice().into(), bytes: GOAL.into() },
+            DotTemperFile { path: b".temper/ways/milestone.toml".as_slice().into(), bytes: GOAL.into() },
+        ]));
+        // (what, the offer, the names a start lists)
+        for (what, text, expected) in [
+            (
+                "the exits taking a diff beside a landing exit",
+                b"offer = ['land','goal','milestone']\n".as_slice(),
+                "goal, milestone",
+            ),
+            ("the offer's own order", b"offer = ['milestone','land','goal']\n", "milestone, goal"),
+            ("a landing exit alone", b"offer = ['land']\n", "land"),
+            ("a way whose file is missing", b"offer = ['land','absent']\n", "absent"),
+        ] {
+            let ways = Box::new(method::read_ways_toml(text).expect("valid catalogue"));
+            let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+            assert_eq!(String::from_utf8_lossy(&start_names(&catalog)), expected, "{what}");
         }
     }
 
@@ -921,6 +949,26 @@ mod tests {
             (names(&["unlisted", "fix"]), Some(b"fix")),
             (names(&["ship", "unlisted"]), None),
             (names(&[]), None),
+        ] {
+            let way = granted(&catalog, &grant).expect("valid ways");
+            assert_eq!(way.as_ref().map(|way| way.name.as_ref()), expected, "{grant:?}");
+        }
+    }
+
+    #[test]
+    fn a_role_starts_a_granted_delegate_exit_though_it_takes_a_diff() {
+        const GOAL: &[u8] = b"headline = 'Build on the change'\nstart = 'goal'\ntakes = ['diff', 'words', 'documents']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+        let row = revision(Box::new([
+            DotTemperFile { path: b".temper/ways/land.toml".as_slice().into(), bytes: method::STOCK_LAND.text.into() },
+            DotTemperFile { path: b".temper/ways/goal.toml".as_slice().into(), bytes: GOAL.into() },
+        ]));
+        let ways = Box::new(method::read_ways_toml(b"offer = ['land','goal']\n").expect("valid catalogue"));
+        let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+        let names = |names: &[&str]| names.iter().map(|name| Box::from(name.as_bytes())).collect::<Box<[_]>>();
+        for (grant, expected) in [
+            (names(&["land", "goal"]), Some(b"goal".as_slice())),
+            (names(&["goal", "land"]), Some(b"goal")),
+            (names(&["land"]), None),
         ] {
             let way = granted(&catalog, &grant).expect("valid ways");
             assert_eq!(way.as_ref().map(|way| way.name.as_ref()), expected, "{grant:?}");
