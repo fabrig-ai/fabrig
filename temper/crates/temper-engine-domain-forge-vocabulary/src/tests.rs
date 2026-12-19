@@ -9,6 +9,7 @@ mod news_delivery;
 mod parts;
 mod purpose;
 mod rules_by_path;
+mod tree_branches;
 
 #[test]
 fn a_recipe_for_a_producer_does_not_supply_its_pull_title() {

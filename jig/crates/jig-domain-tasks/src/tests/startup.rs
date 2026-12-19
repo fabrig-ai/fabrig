@@ -292,6 +292,18 @@ fn a_broken_task_link_refuses_at_link() {
 }
 
 #[test]
+fn a_task_kept_in_another_project_than_its_work_refuses_at_link() {
+    const OTHER_PROJECT: u32 = 2;
+    let mut source = Harness::new();
+    source.make(vec![super::recipes::root(super::recipes::recipes(1, 1))]);
+    let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(1)) else { panic!("live work root") };
+    assert_ne!(row.project, OTHER_PROJECT);
+    row.project = OTHER_PROJECT;
+    let mut cold = cold(&source);
+    link_refused(&mut cold, Key::Live(1), crate::RestoreCause::Accounting);
+}
+
+#[test]
 fn a_missing_ledger_requires_zero_budget_and_a_newer_project_period() {
     for (project, period, budget) in [(1, 0, 1), (1, 1, 0), (1, 2, 0), (2, 0, 0)] {
         for funder in [

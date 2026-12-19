@@ -7,14 +7,6 @@ mod planning;
 mod milestones;
 #[path = "root_routes/parts.rs"]
 pub(crate) mod parts;
-#[path = "root_routes/qa.rs"]
-mod qa;
-
-#[path = "root_routes/opener.rs"]
-mod opener;
-
-#[path = "root_routes/standing.rs"]
-mod standing;
 
 #[path = "root_routes/budget.rs"]
 mod budget;

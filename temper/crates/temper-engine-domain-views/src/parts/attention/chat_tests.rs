@@ -292,6 +292,66 @@ fn a_change_save_marks_step_moves_not_saves_with_the_same_step() {
     assert!(marks.as_slice().contains(&FIRST));
 }
 
+#[test]
+fn a_change_leaving_its_repair_marks_its_goal_milestone_and_chat() {
+    const DEPTH: u32 = 2;
+    const HEAD: [u8; 32] = [1; 32];
+    const GOAL: u64 = 30;
+    const MILESTONE: u64 = 31;
+    let mut first = change_row(None);
+    first.change.state = REPAIRING;
+    first.goal = Some(GOAL);
+    first.milestone = Some(MILESTONE);
+    let forge = with_changes(PROJECT, [first, change_row(None)]);
+    let mut memory = Memory::new();
+    restored(&mut memory, &forge);
+    let (_, mut hot) = forge.change(FIRST).unwrap().clone().split();
+    assert_eq!(change_saved(&mut memory, &forge, DEPTH, &hot), None, "restore seeds the saved repair");
+    hot.change.state = change::State::Checking { head: HEAD };
+    let marks = change_saved(&mut memory, &forge, DEPTH, &hot).expect("leaving the repair marks the piece");
+    for task in [FIRST, GOAL, MILESTONE] {
+        assert!(marks.as_slice().contains(&task), "task {task} is marked: {marks:?}");
+    }
+    assert_eq!(change_saved(&mut memory, &forge, DEPTH, &hot), None, "the same step marks nothing again");
+}
+
+#[test]
+fn a_held_change_outside_the_live_tree_shows_on_its_goal_and_milestone_parts() {
+    const RETAINED: u64 = 50;
+    const MILESTONE: u64 = 51;
+    let (core, limits) = chat();
+    let row = chat_line(&core, &limits);
+    let mut forge = changes(PROJECT, PRODUCING, PRODUCING);
+    let mut retained = change_row(None);
+    retained.task = RETAINED;
+    retained.change.task = RETAINED;
+    retained.repository = owned_repository(1).provider;
+    retained.branch = b"temper/50".as_slice().into();
+    retained.change.since = NOW;
+    retained.change.state = held(change::Cause::Failed, OLDEST);
+    retained.goal = Some(CHAT);
+    retained.milestone = Some(MILESTONE);
+    let env = Env { now: Time::ZERO, wall: NOW, limits: temper_engine_step_kit::start::limits().forge };
+    let record = forge::Stored::Change(Box::new(retained));
+    forge::step(&mut forge, &env, forge::Event::Restore { record }, &mut Queue::uncapped());
+    let held = Some(w::Attention::ForgeHeld(w::AttentionForgeHeld { since: OLDEST.as_nanos(), hold: w::Hold::Failed }));
+    assert_eq!(goal(&forge, &row, &facts(&core, &row), 0), held, "the goal's part");
+    let mut milestone_row = row.clone();
+    milestone_row.chip.number = MILESTONE;
+    let totals = forge::MilestoneTotals {
+        task: MILESTONE,
+        done: 0,
+        failed: 0,
+        closed: 0,
+        live: 0,
+        ended: None,
+        last_landing: None,
+        spent: 0,
+        reds: 0,
+    };
+    assert_eq!(milestone(&forge, &milestone_row, &facts(&core, &row), None, &totals), held, "the milestone's part");
+}
+
 fn chat_line(core: &Core, limits: &Limits) -> TaskLine {
     let row = core.tasks.task(CHAT).expect("live chat");
     d::task_line(core, limits, PARTY, row, None).expect("visible chat")
