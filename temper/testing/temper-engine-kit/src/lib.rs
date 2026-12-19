@@ -117,6 +117,7 @@ pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use follows::{
     FOLLOWING, FollowOwner, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following,
 };
+pub use gallery::{BuiltEntry, built_gallery};
 pub use github::{App, Browser, CreateStep, FirstRow, FirstState, ForgeView, InstallationChange};
 pub use goal_closing::Closing;
 pub use goal_tiers::deploy_goal_tiered;
@@ -151,7 +152,7 @@ pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeRefusal, MakingState,
     SetUpAnswer,
 };
-pub use tiers::{FAILING, PASSING, TierRun, deploy_tiered};
+pub use tiers::{FAILING, PASSING, TierRun, deploy_ending_at_landing, deploy_tiered};
 pub use train::{TRAIN, catch_up_call, deploy_train};
 pub use ways::{Viewed, WayLine, Ways, WaysPreview, WaysWatch, Writing, deploy_unread};
 pub use welcome::welcome_item;

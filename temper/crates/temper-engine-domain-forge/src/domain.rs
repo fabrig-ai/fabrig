@@ -14391,6 +14391,10 @@ mod direct_land_tests;
 mod queue_turn_tests;
 
 #[cfg(test)]
+#[path = "tests/update_facts.rs"]
+mod update_facts_tests;
+
+#[cfg(test)]
 #[path = "tests/verification.rs"]
 mod verification_tests;
 

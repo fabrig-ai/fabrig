@@ -333,6 +333,29 @@ model = 'alt'
 }
 
 #[test]
+fn a_changes_questions_setting_is_the_route_of_its_questions() {
+    use temper_engine_domain_forge_change::Route;
+    let fixture = Fixture::new(false, FIRST, None);
+    for (questions, route) in [("up", Route::Up), ("none", Route::None)] {
+        let text = format!(
+            "into = 'base'\nquestions = '{questions}'\nrules = []\n[producer]\ncharter = 'builder'\nscope = 'deployment'\n\
+             [landing]\nci = false\nup_to_date = false\napprovals = []\n\
+             [[gates]]\nfrom = 'way'\nname = 'review'\ncharter = 'builder'\nscope = 'deployment'\n"
+        );
+        let policy = Policy {
+            charters: fixture.charters.view(),
+            reviewer: None,
+            models: &fixture.catalogue,
+            set: None,
+            work: None,
+            exit: None,
+        };
+        let change = read_for_models(policy, BOTH, None, text.as_bytes(), None, CHARTER).unwrap();
+        assert_eq!(change.route, route, "questions = {questions}");
+    }
+}
+
+#[test]
 fn resuming_charter_drops_later_whole() {
     let fixture = Fixture::new(true, FIRST, Some(ALT));
     let (kept, ignored) =

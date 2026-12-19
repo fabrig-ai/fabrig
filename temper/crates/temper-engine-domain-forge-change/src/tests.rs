@@ -2168,6 +2168,7 @@ fn a_bare_authority_release_holds_again_and_a_funded_one_retries() {
 }
 mod follow;
 mod turn;
+mod update_turn;
 
 #[test]
 fn ci_failing_while_a_review_runs_cancels_it_then_repairs() {

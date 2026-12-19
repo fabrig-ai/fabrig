@@ -11,3 +11,6 @@ pub mod project_charters;
 pub mod startup;
 pub mod stock_charters;
 pub mod work;
+
+#[cfg(test)]
+mod tests;

@@ -1,16 +1,13 @@
 //! The gallery's rules by path.
-use super::{
-    DOCS_FAST_LANE, PROJECT, REVIEW_RULE, approve_stock_named_review, assert_taken, gallery_world, project_file_rule,
-};
+use super::{DOCS_FAST_LANE, PROJECT, approve_stock_named_review, assert_taken, gallery_world, project_file_rule};
 use crate::forge_routes::{
     Token, World, approval_identity, engine, forge_top, goal_closes, goal_landing, light_rules::change_row, people,
-    raw, reviews::producer_for, temper_dir, translate, ways, work,
+    raw, reviews::producer_for, translate, ways,
 };
 use engine::ways::Step;
 use jig_domain_core::test_access;
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::{State, Status};
-use temper_protocol_ways::{Into, gallery, read_way, stock_ways};
 
 const SENSITIVE_PATHS: &[u8] = b"sensitive-paths";
 const HAND_IT_OVER: &[u8] = b"change";
@@ -140,76 +137,4 @@ fn sensitive_paths_only_asks_owners_for_the_named_paths() {
     assert!(change_row(&world, source).signed.is_empty());
     assert_taken(&world, source, party, &[source]);
     world.close();
-}
-
-fn gallery_file(entry: &[u8], path: &[u8]) -> &'static [u8] {
-    gallery()
-        .iter()
-        .find(|row| row.name == entry)
-        .expect("gallery entry")
-        .files
-        .iter()
-        .find(|file| file.path == path)
-        .expect("gallery file")
-        .text
-}
-
-#[test]
-fn path_gallery_copies_differ_from_stock_only_as_documented() {
-    for name in [b"land".as_slice(), HAND_IT_OVER, b"milestone"] {
-        let stock = stock_ways().iter().find(|way| way.name == name).expect("stock way");
-        let path = [b".temper/ways/", name, b".toml"].concat();
-        let copy = read_way(name, gallery_file(DOCS_FAST_LANE, &path)).expect("gallery way");
-        let mut expected = read_way(name, stock.text).expect("stock way");
-        let mut base_landings = expected.tasks.iter_mut().filter(|recipe| recipe.into == Some(Into::Base)).peekable();
-        assert!(base_landings.peek().is_some(), "the stock way has a landing into base");
-        for recipe in base_landings {
-            assert_eq!(recipe.landing.ci.take(), Some(true), "stock's landing into base sets CI");
-        }
-        let name = std::str::from_utf8(name).expect("stock way name");
-        let omissions = if name == "change" {
-            let review =
-                expected.tasks.iter_mut().find(|recipe| recipe.name.as_ref() == b"review").expect("stock review");
-            assert_eq!(review.max_verdicts.take(), Some(1), "stock Change caps its review at one verdict");
-            "CI into base and max_verdicts on Change's review"
-        } else {
-            "CI into base"
-        };
-        assert_eq!(copy, expected, "{name} omits only {omissions}");
-    }
-
-    let mut stock = work::method_world(
-        temper_dir::before_adoption_as(
-            &forge_top::user_key(FORGE, AUTHOR),
-            forge_top::Mode::Connected,
-            None,
-            &[],
-            temper_engine_domain_forge_change::Way::Queue,
-            None,
-        ),
-        &[],
-    );
-    assert!(stock.root.forge().file_landing_rules(PROJECT).is_none());
-    let rule = stock
-        .root
-        .forge()
-        .landing_rules(PROJECT)
-        .into_iter()
-        .find(|held| (held.scope, held.number) == (PROJECT, REVIEW_RULE))
-        .expect("stock project rule")
-        .rule;
-    assert!(rule.ci && rule.gates.is_empty());
-    stock.close();
-
-    let mut fast_lane = gallery_world(DOCS_FAST_LANE);
-    let mut gallery_rule = rule;
-    gallery_rule.pattern.last = forge_top::GateLast::Open(Box::default());
-    gallery_rule.ci = false;
-    gallery_rule.gates = Box::new([forge_top::settings::RuleGate {
-        number: 1,
-        blocking: true,
-        freshness: forge_top::JudgeFreshness::Clean,
-    }]);
-    assert_eq!(project_file_rule(&fast_lane), &gallery_rule);
-    fast_lane.close();
 }

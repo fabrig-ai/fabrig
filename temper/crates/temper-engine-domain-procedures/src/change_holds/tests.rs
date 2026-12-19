@@ -2,6 +2,8 @@ use super::*;
 use skein_lib::{Time, Wall};
 use temper_engine_step_kit::{change_row::change_row, project_charters::owned_repository, start::limits};
 
+mod updates;
+
 const CONNECTOR: u16 = 0;
 const SHA1: [u8; 32] = [
     0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
@@ -171,6 +173,54 @@ fn a_record_judged_hold_names_the_deciding_read_and_its_nearest_write() {
         };
         let decision = delegates::change_hold_step(&forge, CONNECTOR, &env, 7, why, Some(&evidence));
         assert_eq!(decision.end, account_hold(category, words));
+    }
+}
+
+#[test]
+fn a_stall_over_unanswered_reads_names_the_step_and_what_it_waits_for() {
+    use forge_change as change;
+    let head = [
+        0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0,
+    ];
+    for (was, words) in [
+        (
+            change::State::Producing { requested: true },
+            b"no progress at producing for 30 minutes: waiting for the forge to answer its reads".as_slice(),
+        ),
+        (
+            change::State::Checking { head },
+            b"no progress at checking for 30 minutes: waiting for CI at 0123456789ab".as_slice(),
+        ),
+    ] {
+        let mut row = change_row(Some(1));
+        row.change.last_head = Some(head);
+        row.change.state = change::State::Held {
+            was: Box::new(was.clone()),
+            hold: change::Hold::new(change::Cause::Stalled, Wall::EPOCH),
+        };
+        let prior = row.change.clone();
+        let (forge, mut env) = restored_change([forge::Stored::Change(Box::new(row))]);
+        env.limits.forge.change_policy.stall = skein_lib::Duration::from_secs(1800);
+        // The gather's reads are still out: the change's evidence holds none of their answers.
+        let evidence = forge::ChangeEvidence {
+            behind: None,
+            nearest_write: None,
+            readback_owed: false,
+            touched: forge::Touched::UNKNOWN,
+            temper_dir: forge::TemperDirEvidence::UNCOVERED,
+            prior,
+            head: None,
+            base_tip: [0; 32],
+            contains_base: change::Status::Unknown,
+            ci: change::Status::Unknown,
+            gates: Box::new([]),
+            reviews: Box::new([]),
+            reviews_complete: false,
+            size: None,
+        };
+        let decision = delegates::change_hold_step(&forge, CONNECTOR, &env, 7, change::Cause::Stalled, Some(&evidence));
+        assert_eq!(decision.end, account_hold(tasks::Hold::Stalled, words), "{was:?}");
     }
 }
 
@@ -369,5 +419,41 @@ fn cancelled_resolutions_and_merge_jobs_keep_bounded_procedure_accounts() {
                 assert!(skein_lib::bytes::is_utf8(words));
             }
         }
+    }
+}
+
+#[test]
+fn releasing_a_rejection_again_keeps_its_original_account_behind_one_replay_line() {
+    use forge_change as change;
+    const HEAD: [u8; 32] = [0xab; 32];
+    const ORIGINAL: &[u8] =
+        b"a person rejected its required gate; resolve the rejection before releasing; change was gating";
+    const REPLAY: &[u8] = b"not measured again: its rejection at abababababab stands; it goes on once the person answers their gate again.\n\n";
+    let mut row = change_row(Some(7));
+    row.change.state = change::State::Held {
+        was: Box::new(change::State::Gating { head: HEAD, asked: Box::new([]) }),
+        hold: change::Hold::new(change::Cause::Rejected, Wall::EPOCH),
+    };
+    let (forge, env) = restored_change([forge::Stored::Change(Box::new(row))]);
+    let replay = change::Replay::Rejected { head: HEAD };
+    let expected = skein_lib::bytes::concat(&[REPLAY, ORIGINAL]);
+    // The first hold, then each release's replay of what the last one kept.
+    let first = delegates::compose_hold_account(&forge, CONNECTOR, &env, 7, change::Cause::Rejected, None, None, false);
+    assert_eq!(first.end, account_hold(tasks::Hold::EffectFailed, ORIGINAL));
+    let mut kept: Box<[u8]> = ORIGINAL.into();
+    for release in 1_u32..=3_u32 {
+        let step = delegates::compose_hold_account(
+            &forge,
+            CONNECTOR,
+            &env,
+            7,
+            change::Cause::Rejected,
+            None,
+            Some((replay, &kept)),
+            false,
+        );
+        let account = step.end.clone();
+        assert_eq!(account, account_hold(tasks::Hold::EffectFailed, &expected), "release {release}");
+        kept = delegates::into_hold_account_words(step);
     }
 }

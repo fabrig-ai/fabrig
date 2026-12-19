@@ -190,3 +190,30 @@ fn a_persons_rejection_needs_a_new_answer_and_a_release() {
     assert_eq!(lifted.change.state, State::Gating { head: HEAD, asked: Box::new([]) });
     assert!(matches!(decide(&lifted.change, &read, &heard()).change.state, State::Queued { head: HEAD, .. }));
 }
+
+#[test]
+fn a_released_repairs_hold_asks_the_next_repair_and_counts_it_anew() {
+    let mut held = change(State::Held {
+        was: Box::new(State::Gating { head: HEAD, asked: Box::new([9]) }),
+        hold: crate::Hold::new(Cause::Repairs, at(3)),
+    });
+    held.gates = Box::new([Gate {
+        number: 9,
+        kind: GateKind::Agent,
+        blocking: true,
+        freshness: Freshness::Exact,
+        eager: false,
+    }]);
+    held.repairs = LIMITS.repairs;
+    let failed = Facts {
+        gates: Box::new([GateReport { number: 9, head: HEAD, status: Status::Failed, revision: 0 }]),
+        ..facts()
+    };
+    let still = decide(&held, &failed, &heard());
+    assert_eq!(still.decision, Decision::None, "the spent allowance keeps it held until released");
+    let lifted = decide(&released(&held, at(10)), &failed, &heard());
+    assert_eq!(lifted.change.state, State::Gating { head: HEAD, asked: Box::new([]) });
+    let asked = decide(&lifted.change, &failed, &heard());
+    assert_eq!(asked.decision, Decision::Delegate(Delegate::Repair(Repair::Gate(9))));
+    assert_eq!(asked.change.repairs, 1, "the release counts its repairs anew");
+}

@@ -118,9 +118,20 @@ pub(super) fn claim_with_goal_notes() -> (Domain, Env<Limits>, u64) {
 }
 
 fn claim(remove: u64, tracked: Option<u32>, records: &[crate::Record], notes: u8) -> (Domain, Env<Limits>, u64) {
+    claim_offering(remove, 0, tracked, records, notes)
+}
+
+/// A claim offered the families it keeps, less `remove`, and `add` besides.
+pub(super) fn claim_offering(
+    remove: u64,
+    add: u64,
+    tracked: Option<u32>,
+    records: &[crate::Record],
+    notes: u8,
+) -> (Domain, Env<Limits>, u64) {
     let mut config = fixture::config(7);
     let families = config.core.settings.tools;
-    let offered = (families.ask.0 | families.note.0 | families.recall.0 | families.settings) & !remove;
+    let offered = ((families.ask.0 | families.note.0 | families.recall.0 | families.settings) & !remove) | add;
     config.core.defaults.rules.ceiling.tools.0 |= offered;
     config.core.seed_projects[0].policy.policy.ceiling.tools.0 |= offered;
     config.core.defaults.rules.ceiling.notes.0 |= notes;

@@ -27,3 +27,27 @@ fn an_update_account_names_a_moved_base_apart_from_a_changed_head() {
         assert_eq!(words.as_ref(), expected, "{error:?}");
     }
 }
+
+#[test]
+fn an_update_lost_to_the_forge_names_what_was_lost_and_why() {
+    let entry = Entry {
+        number: 1,
+        task: 2,
+        repository: REPO,
+        effect: Effect {
+            write: Write::Update { number: 9, style: UpdateStyle::Merge },
+            condition: Condition::Update { head: [1; 32], base: [2; 32] },
+        },
+        start: None,
+        attempt: None,
+        failures: 0,
+        queued: false,
+    };
+    for (error, expected) in [
+        (Error::Timeout, b"update pull request: forge timed out; resource org/repo #9".as_slice()),
+        (Error::Unavailable, b"update pull request: forge unavailable; resource org/repo #9".as_slice()),
+    ] {
+        let words = effect_words::account(&entry, Some(&adopted()), Outcome::Failed(error)).expect("failure account");
+        assert_eq!(words.as_ref(), expected, "{error:?}");
+    }
+}
