@@ -690,6 +690,63 @@ fn a_welcome_row_is_given_only_if_the_installations_were_not_told_again_while_it
     }
 }
 #[test]
+fn a_suspended_installation_shows_suspended_on_its_forges_row_and_is_not_read() {
+    let mut d = reachable_domain(Kind::GitHub, Mode::Connected);
+    assert!(
+        application(&mut d, 2, reachable(Some(11)), Some(PartyRole::Owner), None)
+            .iter()
+            .any(|r| matches!(r, Request::Reachable { installation: Some(11), .. }))
+    );
+    let page = ReachableAnswer::Page(Page { rows: Box::new([]), more: false });
+    outputs(&mut d, Event::ReachableAnswered { forge: 1, request: Token::new(2), answer: page });
+    let suspended = Installation { account: Some((10, b"acme".as_slice().into())), suspended: true, stray: false };
+    outputs(&mut d, Event::Installation { forge: 1, installation: 11, state: Some(suspended.clone()) });
+    assert_eq!(d.forges().rows[0].installations.as_ref(), [(11, suspended)]);
+    refused(&mut d, reachable(Some(11)), Some(PartyRole::Owner), None, ForgeRefusal::NotTaken);
+}
+#[test]
+fn a_welcome_is_asked_only_for_the_forges_one_accepted_installation() {
+    let installation =
+        |account: &[u8], suspended| Installation { account: Some((10, account.into())), suspended, stray: false };
+    let welcome = |d: &mut Domain, request: u64, forge: u16, installation: u64| {
+        let ask = Ask::WelcomeRepository { forge, installation };
+        let out = application(d, request, ask, Some(PartyRole::Owner), None);
+        let asked = out
+            .iter()
+            .any(|r| matches!(r, Request::WelcomeRepository { installation: asked, .. } if *asked == installation));
+        let answer = d.application_answer(Token::new(request));
+        (asked, answer)
+    };
+    let not_taken = Some(Answered::Reachable(ReachableAnswer::Refused(ForgeRefusal::NotTaken)));
+    let mut d = reachable_domain(Kind::GitHub, Mode::Connected);
+    assert_eq!(welcome(&mut d, 1, 1, 11), (true, None), "the one accepted installation is read");
+    outputs(
+        &mut d,
+        Event::ReachableAnswered {
+            forge: 1,
+            request: Token::new(1),
+            answer: ReachableAnswer::WelcomeRepository { forge: 1, installation: 11, row: None },
+        },
+    );
+    assert_eq!(welcome(&mut d, 2, 1, 111), (false, not_taken.clone()), "an installation the forge does not know");
+    let no_such = Some(Answered::Reachable(ReachableAnswer::Refused(ForgeRefusal::NoSuchForge)));
+    assert_eq!(welcome(&mut d, 3, 99, 11), (false, no_such), "a forge that is not there");
+    outputs(&mut d, Event::Installation { forge: 1, installation: 11, state: Some(installation(b"acme", true)) });
+    assert_eq!(welcome(&mut d, 4, 1, 11), (false, not_taken.clone()), "a suspended installation");
+    outputs(&mut d, Event::Installation { forge: 1, installation: 11, state: Some(installation(b"acme", false)) });
+    assert_eq!(welcome(&mut d, 5, 1, 11), (true, None), "no longer suspended");
+    outputs(
+        &mut d,
+        Event::ReachableAnswered {
+            forge: 1,
+            request: Token::new(5),
+            answer: ReachableAnswer::WelcomeRepository { forge: 1, installation: 11, row: None },
+        },
+    );
+    outputs(&mut d, Event::Installation { forge: 1, installation: 12, state: Some(installation(b"other", false)) });
+    assert_eq!(welcome(&mut d, 6, 1, 11), (false, not_taken), "a second installation makes the welcome ambiguous");
+}
+#[test]
 fn read_only_app_refuses_a_manifest_but_accepts_a_paste() {
     let mut d = github(Kind::GitHub, Mode::Connected);
     d.configured.get_mut(&1).unwrap().read_only = true;
@@ -1499,6 +1556,37 @@ fn link_account_refuses_before_asking_the_service() {
         let out = link_account(&mut d, person);
         link_refused(&d, &out, answer);
     }
+}
+
+fn finish_link(d: &mut Domain, request: u64, user: u64) -> Option<Answered> {
+    let request = Token::new(request);
+    outputs(
+        d,
+        Event::LinkAccount {
+            request,
+            token: request,
+            person: Some(LINK_PERSON),
+            call: LinkAccount { forge: LINK_FORGE, code: Some(b"code".as_slice().into()) },
+        },
+    );
+    let answer = LinkEvidence::User { person: LINK_PERSON, user, login: b"login".as_slice().into() };
+    outputs(d, Event::LinkFinished { forge: LINK_FORGE, request, answer });
+    d.application_answer(request)
+}
+
+#[test]
+fn a_writers_link_is_refused_and_leaves_the_persons_link_as_it_was() {
+    const WRITER: u64 = 17;
+    const USER: u64 = 7;
+    let forge = ForgeRecord { link_client: Some(LINK_CLIENT.into()), ..records::record(LINK_FORGE) };
+    let mut d = links(Some(forge));
+    d.writers.insert(LINK_FORGE, WRITER).expect("retained writer");
+    let linked = finish_link(&mut d, 62, USER);
+    assert!(matches!(linked, Some(Answered::LinkAccount(LinkAccountAnswer::Linked { user: USER, .. }))), "{linked:?}");
+    let refused = finish_link(&mut d, 63, WRITER);
+    assert_eq!(refused, Some(Answered::LinkAccount(LinkAccountAnswer::Refused(LinkRefusal::Writer))));
+    assert_eq!(d.linked_user(LINK_FORGE, LINK_PERSON), Some(USER), "the refused link left the person's link as it was");
+    assert_eq!(d.linked_person(LINK_FORGE, WRITER), None, "no person holds the writer");
 }
 
 fn finishing(d: &mut Domain, code: &[u8]) -> Box<[Request]> {

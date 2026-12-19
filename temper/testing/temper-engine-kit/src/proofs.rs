@@ -20,13 +20,6 @@ pub fn file_call(kind: FindingKind, proof: Option<FindingProof>, why: Option<&st
     })
 }
 
-/// The call that changes the proof of the finding `number`, as a run does.
-#[must_use]
-pub fn proof_call(number: u32, proof: FindingProof, why: &str) -> engine::Tool {
-    let act = forge::Triage::Proof(forge::ProofAct { proof, why: why.as_bytes().into() });
-    engine::Tool::Finding(engine::FindingCall::Triage { number, act })
-}
-
 /// The call that shows the finding `number`.
 #[must_use]
 pub fn show_call(number: u32) -> engine::Tool {

@@ -1,15 +1,10 @@
 //! A delegating run's tree: the project way whose runs delegate, the call a run makes to delegate to the tasks
-//! below it, what a task heard of its hold and of those tasks' results, and a run that meets a bound its host
-//! sets.
+//! below it, what a task heard of its hold and of those tasks' results.
+use crate::D;
 use crate::agents::live;
-use crate::{CHANNEL, D};
-use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use temper_engine_domain::{self as engine, Record};
 use temper_engine_domain_world::fixtures::report_delegate;
-use temper_engine_domain_world::protocol;
-
-pub use jig_domain_host::Bound;
 
 /// What a task's journal says it heard.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -106,28 +101,5 @@ impl D {
                 _ => None,
             })
             .collect()
-    }
-
-    /// The run of `task` that a script left unanswered (`Act::Wait`) ends failed, its host saying it met `bound`.
-    pub fn exceeds(&mut self, task: u64, bound: Bound) {
-        let attempt = live(&self.world, task).attempt;
-        let exceeded = host::Exceeded { bound, value: 2048 };
-        let answer = host::RunAnswer {
-            bound: None,
-            cut: Box::new([]),
-            read: None,
-            refused: Box::new([]),
-            turns: 0,
-            spent: 0,
-            ending: host::Ending::Failed {
-                detail: Box::new([]),
-                failure: host::Failure::Run(host::RunFailure::Exceeded(exceeded)),
-                work: host::Work { left: None, saved: None },
-                model: None,
-            },
-        };
-        let (run, attempt) = (skein_lib::Token::new(task), skein_lib::Token::new(attempt));
-        self.world.send(protocol::up(CHANNEL, host::LinkUp::Answer { run, attempt, answer }, engine::Parts::none()));
-        self.run_until_quiet();
     }
 }

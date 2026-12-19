@@ -19,7 +19,7 @@ pub struct Decided {
 }
 
 impl D {
-    /// The person starts work in a way, as `try_work` does for the owner: the refusal comes back where their role
+    /// The person starts work in a way, as `work` does for the owner: the refusal comes back where their role
     /// does not let them, or where the work they ask for is past what their role may spend, as words.
     pub fn try_work_as(&mut self, person: Person, way: &Way, ask: Ask) -> Result<u64, String> {
         let owner = self.world.signed_in.replace(person.sign_in);

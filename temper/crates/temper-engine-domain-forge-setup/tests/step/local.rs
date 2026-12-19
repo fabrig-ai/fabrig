@@ -434,6 +434,21 @@ fn an_unserved_or_unreachable_forge_stops_the_start_missing() {
 }
 
 #[test]
+fn a_takeover_stopped_for_a_handover_that_is_not_an_admins_names_its_step_and_removes_nothing() {
+    let (mut setup, facts) = started(Source::Prepared, Trigger::Asked, read_of(Admin::Valid, None));
+    let run = reading(&tick(&mut setup, &facts));
+    read_ended(&mut setup, &facts, run, Ok(Some(secret("plain-token"))));
+    let out = tick(&mut setup, &facts);
+    let Some(Request::Run { run: takeover, .. }) = out.get(1) else { panic!("no TakeOver: {out:?}") };
+    let out = step(&mut setup, &facts, Event::Stop { run: *takeover, failure: failure(Stage::Admin, Why::NotAdmin) });
+    assert_eq!(shape(&out).as_ref(), ["note", "state"], "a stopped takeover asks no removal of the handover");
+    let expected = Stop::Stopped { plan: Stopped::TakeOver, stage: Stage::Admin, why: Why::NotAdmin };
+    assert_eq!(stop_of(&out), &expected);
+    assert_eq!(states(&out).as_ref(), [failed("taking the handover: Admin: NotAdmin")]);
+    assert!(setup.runs().is_empty());
+}
+
+#[test]
 fn a_takeover_or_reconcile_stop_fails_the_start_with_its_words() {
     let (mut setup, facts) = started(Source::Prepared, Trigger::Asked, read_of(Admin::Valid, None));
     let run = reading(&tick(&mut setup, &facts));
