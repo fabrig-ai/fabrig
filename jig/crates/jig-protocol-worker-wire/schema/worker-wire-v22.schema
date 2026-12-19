@@ -2,11 +2,11 @@ family jig-worker-wire 22
 
 enum Opening { link, figures }
 
-# The worker's credential.
+# The worker's credential (protocol/channel/README.md, 4.1).
 record Wire { name: text 32 layout: fixed 32 text: bytes 65536 }
 record Credential { name: text 256 secret: secret 1024 wires: list 8 Wire output: u32 opening: Opening }
 
-# The worker's hello and agent bounds.
+# The worker's hello and agent bounds (protocol/channel/records.md, 1).
 record JobBound { kind: u32 spec: u32 result: u32 deadline: duration }
 record EndpointBound { endpoint: u32 window: u32 output: u32 }
 record Bounds {
@@ -35,7 +35,7 @@ record Hello {
     application: bytes 393216 = 0x
 }
 
-# Other worker-to-engine records.
+# Other worker-to-engine records (protocol/channel/records.md, 1, and protocol/channel/owners.md, 1.4).
 enum MessageRefusal { too_large, full, name_in_use, ending }
 record Refused { name: u64 reason: MessageRefusal }
 record Turn {
@@ -129,7 +129,7 @@ record Unauthorized { task: u64 attempt: u64 account: u32 generation: u64 }
 record Limited { task: u64 attempt: u64 account: u32 reset: option duration }
 record AccountRefused { task: u64 attempt: u64 account: u32 code: text 128 reason: text 512 }
 
-# Engine-to-worker records.
+# Engine-to-worker records (protocol/channel/records.md, 2, and protocol/channel/README.md, 6 and 7).
 record Message { name: u64 sender: text 1024 words: text 1048576 finish_requested: bool }
 record Workspace { workstream: u64 items: bytes 1048576 }
 record HostAnswer { error: bool body: bytes 1048576 }
@@ -137,7 +137,7 @@ enum DeliveryOutcome { delivered, nothing, stale, refused, failed }
 record DeliveryAnswer { outcome: DeliveryOutcome evidence: bytes 1048576 }
 enum SettledAnswer { host: HostAnswer, delivery: DeliveryAnswer }
 record AnsweredCall { name: bytes 64 tool: text 64 answer: SettledAnswer }
-# A grant's value: an LLM account's credential with
+# A grant's value (protocol/channel/README.md, 7): an LLM account's credential with
 # its scheme, or the application's secret; its arm names whose table it is in.
 enum Scheme { bearer, key }
 record CredentialValue { scheme: Scheme bytes: secret 8192 }
@@ -146,7 +146,7 @@ record ProgramValue { name: text 32 }
 enum GrantValue { credential: CredentialValue, application: ApplicationValue, program: ProgramValue }
 record Grant { number: u32 generation: u64 valid: duration value: GrantValue }
 record LiveAsk { text: bool reasoning: bool input: bool }
-# Parts of a turn.
+# Parts of a turn (protocol/channel/records.md, 5).
 enum PartKind { answer, result, window }
 record Part { task: u64 attempt: u64 number: u32 turn: u32 thread: u32 call: u32 kind: PartKind body: bytes 33554432 }
 record PartKept { task: u64 attempt: u64 number: u32 }
@@ -166,7 +166,7 @@ record Assignment {
     grants: list 64 Grant
     parts: bytes 134217728 = 0x
 }
-# Jobs carry the application's bytes.
+# Jobs carry the application's bytes (jig/docs/design/protocol/channel/records.md, 4).
 record Job {
     task: u64 attempt: u64 kind: u32
     spec: bytes 67108864
@@ -199,7 +199,7 @@ record Acknowledge { task: u64 attempt: u64 }
 record Cancel { task: u64 attempt: u64 }
 record Granted { task: u64 attempt: u64 grant: Grant }
 
-# Host-wide program sources. Every Logins is whole.
+# Host-wide program sources (protocol/channel/records.md). Every Logins is whole.
 record ProgramSource { name: text 32 }
 record Sources { sources: list 65536 ProgramSource }
 record Check { name: text 32 }
@@ -213,7 +213,7 @@ record Logins { logins: list 65536 Login }
 enum SignOutResult { signed_out, failed: SourceFailed }
 record SignedOut { name: text 32 result: SignOutResult }
 
-# Account list reads.
+# Account list reads (protocol/channel/records.md, 1 and 2, and protocol/channel/README.md, 7).
 record ReadList { read: u64 endpoint: u32 grant: Grant }
 record ListRow { name: bytes 128 shown: option bytes 64 window: option u32 output: option u32 efforts: list 8 bytes 16 }
 record ListRefused { status: u16 }
@@ -224,7 +224,7 @@ enum ListOutcome { listed: ListedRows, failed: ListFailureValue }
 record ListRead { read: u64 outcome: ListOutcome }
 
 # Reset times are wall-clock nanoseconds since the Unix epoch.
-# Usage windows.
+# Usage windows (protocol/channel/records.md, 1 and 2).
 record UsageWindow { label: text 32 length: option duration used: option u16 resets: option u64 state: u16 }
 record Usage { task: u64 attempt: u64 account: u32 label: text 32 length: option duration used: option u16 resets: option u64 state: u16 }
 record UsageWindows { windows: list 8 UsageWindow }
@@ -232,10 +232,10 @@ enum UsageOutcome { read: UsageWindows, not_signed_in, spent, failed: SourceFail
 record UsageRead { read: u64 outcome: UsageOutcome }
 record ReadUsage { read: u64 source: text 32 }
 
-# A shutting worker leaves placement.
+# A shutting worker leaves placement (jig/docs/design/protocol/channel/records.md, 1).
 record Draining {}
 
-# Application reads.
+# Application reads (domain/hosts/hub.md, 10).
 record Ask { run: u64 attempt: u64 number: u64 bytes: bytes 1048576 }
 record AskBytes { bytes: bytes 1048576 }
 # Reuse the opaque application byte envelope: an older engine knows its bound
@@ -246,7 +246,7 @@ record Asked { run: u64 attempt: u64 number: u64 answer: AskAnswer }
 
 record Restarting { wait_ms: u64 }
 
-# The worker's figures.
+# The worker's figures (protocol/channel/figures.md, 2).
 record Limit { name: text 64 value: u64 }
 record Header { name: text 4096 value: text 4096 }
 record Tls { server_name: text 4096 trust: option text 4096 }
@@ -261,7 +261,7 @@ record AgentEndpoint {
 record Agents { profile: list 128 Limit endpoints: list 64 AgentEndpoint }
 record Figures { places: u32 limits: list 1024 Limit agents: Agents }
 
-# Pausing and draining.
+# Pausing and draining (protocol/channel/pause.md, 2).
 enum PauseMode { resume, pause, drain }
 record Pause { mode: PauseMode }
 enum PauseState { taking, paused, draining, drained }
@@ -273,7 +273,7 @@ record ModelWords { words: text 1024 }
 enum ModelAnswer { llm: ModelLlm, refused: ModelWords, busy }
 record ModelGiven { task: u64 attempt: u64 name: bytes 64 answer: ModelAnswer }
 
-# A record of a process's output, told by a job.
+# A record of a process's output, told by a job (protocol/channel/output.md, 2).
 record OutputBegin { label: text 256 started: u64 }
 enum OutputPipe { stdout, stderr }
 record OutputRun { pipe: OutputPipe length: u32 }
@@ -288,7 +288,7 @@ record Output { task: u64 attempt: u64 number: u32 process: u32 at: u64 part: Ou
 record OutputKept { task: u64 attempt: u64 number: u32 }
 record OutputBusy { task: u64 attempt: u64 number: u32 }
 
-# The channel's kinds.
+# The channel's kinds (protocol/channel/wires.md, 4).
 enum FromWorker {
     hello: Hello, turn: Turn, call: Call, answer: Answer, fact: Fact,
     unauthorized: Unauthorized, limited: Limited, account_refused: AccountRefused,

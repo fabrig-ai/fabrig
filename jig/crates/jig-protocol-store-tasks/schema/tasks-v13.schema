@@ -100,7 +100,7 @@ record Flags { conversation: bool listed: bool retention: Retention ended_by: En
 record DeadlineSpan { value: duration }
 enum Deadline { named, span: DeadlineSpan }
 enum CharterScope { project, deployment }
-# Work recipes.
+# Work recipes (domain/tasks/recipes.md, 2 and 7).
 record CharterProject { value: bytes 32 }
 record CharterComposed { way: bytes 32 recipe: bytes 32 }
 enum CharterRef { project: CharterProject, composed: CharterComposed }
@@ -524,7 +524,7 @@ enum HoldMode { stop, drain }
 record SubtreeScope { task: u64 }
 enum HoldScope { subtree: SubtreeScope, project }
 record PlacedHold { number: u64 project: u32 owner: HoldOwner mode: HoldMode scope: HoldScope reason: bytes 524288 placed_at: u64 revision: u64 exempt: list 4096 u64 lifted: bool }
-# Ended task summaries and next stages.
+# Ended task summaries and next stages (protocol/store/retention.md, 3–4).
 record SummaryCancelled { by: Party at: u64 }
 enum SummaryEnding { done, failed, cancelled: SummaryCancelled }
 record SummaryVerdict { code: u32 }

@@ -155,7 +155,7 @@ enum OutputEnding { exited: OutputExited, signalled: OutputSignalled, deadline, 
 # How the process ended and when, and its totals: the bytes it printed and the bytes left out.
 record OutputEnd { ending: OutputEnding ended: u64 read: u64 dropped: u64 }
 enum OutputPart { begin: OutputBegin, chunk: OutputChunk, gap: OutputGap, end: OutputEnd }
-# A record of a task's output log.
+# A record of a task's output log (protocol/store/output.md, 2).
 versioned record OutputRecord { attempt: u64 process: u32 at: u64 part: OutputPart }
 record Created { first: u64 last: u64 }
 record ProposalDecisionRecord { project: u32 proposer: Proposer proposal: u64 kind: ProposalKind by: u64 at: u64 choice: ProposalChoice created: option Created }
