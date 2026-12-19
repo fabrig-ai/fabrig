@@ -756,6 +756,68 @@ fn a_backstop_page_breaks_ties_by_project_then_number() {
 }
 
 #[test]
+#[expect(clippy::disallowed_types, reason = "the shared fake forge fixture takes its initial files as a Vec")]
+fn one_backstop_pages_findings_and_documents_together_by_due_then_owner() {
+    let due = Wall::from_nanos(20);
+    let mut row = blamed_red(1, FindingState::New);
+    let mut holding = FindingHolding::unassigned(Wall::EPOCH);
+    holding.generation = 1;
+    holding.holder = Some(41);
+    holding.state = HoldingState::Delivered;
+    holding.due = Some(due);
+    row.holding = Some(holding.clone());
+    let mut rows = List::uncapped();
+    for project in [1, 2] {
+        for number in 1..=20 {
+            row.project = project;
+            row.number = number;
+            rows.push(Stored::Finding(row.clone())).unwrap();
+        }
+    }
+    // Four unsaved documents are due before the findings; four at the same instant, after them.
+    for work in 100..108_u64 {
+        let mut copy = holding.clone();
+        copy.holder = Some(work);
+        copy.state = HoldingState::Blocked;
+        copy.due = Some(if work < 104 { Wall::from_nanos(19) } else { due });
+        rows.push(Stored::Documents(Documents {
+            work,
+            repository: skein_forge::api::Repository { forge: 1, repository: 2 },
+            reference: format!("refs/temper/test/{work}/d{work}").into_bytes().into_boxed_slice(),
+            head: None,
+            saved: None,
+            source: None,
+            unsaved_holding: Some(CopyHolding { holding: copy, line: b"Documents were not saved".as_slice().into() }),
+            ending: None,
+        }))
+        .unwrap();
+    }
+    let mut w = temper_revision::World::new(1, Vec::new());
+    w.restart_rows(rows.as_slice());
+    let mut expected = List::with_capacity(32);
+    for holder in 100..104 {
+        expected.push(HoldingOwner::Copy { holder, kind: CopyHoldingKind::Documents }).unwrap();
+    }
+    for (project, numbers) in [(1, 1..=20), (2, 1..=8)] {
+        for number in numbers {
+            expected.push(HoldingOwner::Finding { project, number }).unwrap();
+        }
+    }
+    let fired = fire_at(&mut w.d, &env(), due);
+    let mut pages = List::with_capacity(1);
+    for output in &fired {
+        if let Request::HoldingBackstop { owners } = output {
+            pages.push(owners.as_ref()).expect("one page a fire");
+        }
+    }
+    assert_eq!(
+        pages.as_slice(),
+        [expected.as_slice()],
+        "a page is the earliest 32 by due, then findings before documents, then number"
+    );
+}
+
+#[test]
 fn finding_row_projects_the_holding_or_its_legacy_delivery() {
     use crate::findings::{DeferUntil, Delivery, FindingHolding, HoldingState};
 

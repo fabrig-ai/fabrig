@@ -2617,6 +2617,109 @@ fn only_current_project_areas_show_the_home_file() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_types,
+    reason = "the table assembles its expected words independently"
+)]
+fn a_file_held_kind_14_accepts_only_real_owner_edits_or_unchanged_entries() {
+    use jig_domain_people::Role;
+    use settings::{Area, AreaOwner, ProjectAreas};
+    const AREAS_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 4, commit: [0xcd; 32] };
+    let (mut domain, env) = ready_reader(
+        home_root(),
+        Some(Role::Owner),
+        PROJECT,
+        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+    );
+    setting_home_revision(
+        &mut domain,
+        &env,
+        AREAS_REVISION,
+        b".temper/areas.toml",
+        b"[[areas]]\nname = 'tests'\nwords = 'The test suite'\n",
+    );
+    let entry =
+        |name: &str, words: &str, owner| Area { name: name.as_bytes().into(), words: words.as_bytes().into(), owner };
+    let stale = entry("stale", "Stale words", AreaOwner::Role(0));
+    // A kept entry the file no longer holds still stands unchanged.
+    restore_fixture_forge(
+        &mut domain,
+        &env,
+        forge::Stored::Setting(settings::SettingRow {
+            key: settings::SettingKey { kind: 14, scope: PROJECT, number: 1, slot: settings::SettingSlot::Change },
+            edit: settings::Edit::Set(settings::SizedValue {
+                value: settings::Value::ProjectAreas(ProjectAreas { areas: Box::new([stale.clone()]) }),
+                size: 64,
+            }),
+        }),
+    );
+    let owned = entry("tests", "The test suite", AreaOwner::Party(1));
+    let foreign = entry("ci", "CI", AreaOwner::Role(0));
+    let wrong_words = entry("tests", "Wrong words", AreaOwner::Party(1));
+    let stale_edit = entry("stale", "Stale words", AreaOwner::Party(1));
+    // The entries saved, and the first one the file and the kept owners cannot account for.
+    for (entries, refused) in [
+        (vec![stale.clone(), owned.clone()], None),
+        (vec![owned.clone()], None),
+        (vec![stale.clone(), foreign.clone(), wrong_words.clone()], Some("ci")),
+        (vec![wrong_words, foreign], Some("tests")),
+        (vec![owned, stale_edit], Some("stale")),
+    ] {
+        domain.kinds = Box::new([KindValue {
+            kind: 14,
+            scope: PROJECT,
+            number: 1,
+            value: settings::SizedValue {
+                value: settings::Value::ProjectAreas(ProjectAreas { areas: entries.clone().into_boxed_slice() }),
+                size: 64,
+            },
+        }]);
+        while domain.work.pop().is_some() {}
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        let mut facts = facts(&domain);
+        for project in &mut facts.projects {
+            project.name = Some("Fixture".into());
+        }
+        let item =
+            application::Item { kind: 14, scope: PROJECT, number: 1, edit: application::Edit::Set(Box::default()) };
+        ask(
+            &mut domain,
+            &env,
+            &mut decision,
+            jig_domain_contract::settings::Ask::Judge {
+                facts,
+                owner: OWNER,
+                revision: 2,
+                proposal: None,
+                items: Box::new([item]),
+            },
+        );
+        let judged = answer(&mut domain);
+        match (refused, judged.as_ref()) {
+            (None, [connector::Judged::Accept { .. }]) => {}
+            (Some(name), [connector::Judged::Refuse { why }]) => {
+                assert_eq!(
+                    String::from_utf8_lossy(why),
+                    format!(
+                        "area `{name}`: Fixture's areas are in org/repo's .temper/areas.toml at cdcdcdcdcdcd: change them by a landing; an entry here sets the owner of an area the file holds, with its words"
+                    )
+                );
+            }
+            (expected, judged) => panic!("{entries:?}: expected {expected:?}, judged {judged:?}"),
+        }
+        crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+    }
+    // A reset asks for no owner entry at all.
+    while domain.work.pop().is_some() {}
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let item = application::Item { kind: 14, scope: PROJECT, number: 1, edit: application::Edit::Reset };
+    judge(&mut domain, &env, &mut decision, None, Box::new([item]));
+    let [connector::Judged::Accept { .. }] = answer(&mut domain).as_ref() else { panic!("a reset is accepted") };
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+}
+
+#[test]
 fn only_current_project_areas_reads_carry_stock() {
     use jig_domain_people::{ApplicationScope, Role};
     let (mut domain, env) = ready_reader(
