@@ -10,12 +10,22 @@ use jig_domain_core::engine::application;
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 
+mod amend_producer;
 mod ask_dropped;
+mod branch_reads;
 mod call_room;
 mod cancel_stale;
+mod catch_up_refusals;
+mod change_tool_choices;
+mod changed_charter;
 mod close_delegate;
+mod closer_landing;
+mod completed;
 mod copy_marks;
+mod delegate_commits;
+mod delegate_running;
 mod due_ready;
+mod failure_notice;
 mod flake;
 pub(in crate::route) mod follows_waits;
 mod handed_documents;
@@ -25,14 +35,18 @@ mod optional_push;
 mod owner_answer;
 mod owner_ask;
 mod prepared;
+mod prepared_conflict;
 mod raised;
 mod reds;
 mod refused;
 mod release;
+mod repair_refusals;
 mod room;
 mod round_ends;
+mod saved_branches;
 mod settling;
 mod settling_due;
+mod subscription_room;
 mod taking;
 mod watch_names;
 mod written;
@@ -3293,26 +3307,6 @@ fn repairs_without_control_is_refused_as_a_plan_member() {
     assert_eq!(words.as_ref(), b"change's landing, branch, name, after, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
 }
 
-#[test]
-fn repairs_naming_no_live_landing_is_refused() {
-    let (domain, env) = two_forges();
-    let repository = adopted(1);
-    let change = crate::ChangeCall { repairs: Some(SHA1), ..crate::ChangeCall::words(b"Fix".as_slice().into(), None) };
-    let Err(super::ChangeRefused::Words(words)) = temper_engine_domain_procedures::change::change_repairs(
-        &domain.forge,
-        &env,
-        &change,
-        &repository,
-        &repository.landing,
-    ) else {
-        panic!("unknown landing refused")
-    };
-    assert_eq!(
-        words.as_ref(),
-        b"repairs: abcdef0123456789abcdef0123456789abcdef01 is no live landing of temper's in org/repo."
-    );
-}
-
 fn start_repairs(digits: Option<&[u8]>) -> (bool, skein_lib::Queue<super::Work>, Option<super::forge::ChangeRow>) {
     let (mut domain, mut env) = two_forges();
     // forge, host, owner, repository, branch marker, main.
@@ -3857,6 +3851,10 @@ fn change_choice_world_with_producer_speeds(
     let mut review = chat.clone();
     review.number = 4;
     review.policy.model.name = b"review".as_slice().into();
+    let (mut chat, mut producer) = (chat, producer);
+    chat.name = Some(b"chat".as_slice().into());
+    producer.name = Some(b"producer".as_slice().into());
+    review.name = Some(b"review".as_slice().into());
     config.core.settings.models =
         Box::new([chat.policy.model.clone(), producer.policy.model.clone(), review.policy.model.clone()]);
     config.core.defaults.charters = Box::new([chat, producer, review]);

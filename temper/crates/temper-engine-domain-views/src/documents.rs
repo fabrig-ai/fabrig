@@ -466,3 +466,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "documents_reading_tests.rs"]
+mod reading;

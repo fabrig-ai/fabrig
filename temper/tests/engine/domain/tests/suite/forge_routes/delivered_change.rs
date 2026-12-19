@@ -26,14 +26,8 @@ fn push_for_delivery(world: &mut World, task: u64, producer: &engine::Assignment
     }
 }
 
-fn held_reads(ci: bool) -> (World, u64) {
+fn held_reads() -> (World, u64) {
     let (mut world, _, task, producer) = preparing(false);
-    if ci {
-        waiting(&mut world, task, &producer, true);
-        let _unanswered = super::ci_poll::hold_reviews(&mut world);
-        assert!(matches!(row(&world, task).change.state, State::Checking { .. }));
-        return (world, task);
-    }
     let parts = push_for_delivery(&mut world, task, &producer);
     world.hold_reads_at_any_step = true;
     world.held_reads = Some(Vec::new());
@@ -61,14 +55,6 @@ fn stalled_words(world: &World, task: u64, step: &str, what: &str) {
         String::from_utf8_lossy(words),
         format!("no progress at {step} for {minutes} minutes: waiting for {what}")
     );
-}
-
-#[test]
-fn an_unanswered_producing_gather_holds_its_row_and_task() {
-    let (mut world, task) = held_reads(false);
-    let bound = world.env.limits.forge.change_policy.stall;
-    jump(&mut world, bound.saturating_add(Duration::from_secs(1)));
-    stalled_words(&world, task, "producing", "the forge to answer its reads");
 }
 
 #[test]
@@ -111,18 +97,6 @@ fn a_busy_client_retries_then_holds_at_producing() {
         world.tick();
     }
     stalled_words(&world, task, "producing", "the forge to answer its reads");
-}
-
-#[test]
-fn an_unanswered_checking_gather_names_its_ci_head() {
-    let (mut world, task) = held_reads(true);
-    let State::Checking { head } = row(&world, task).change.state else { panic!("checking") };
-    let printed = forge_top::commit_text(&head);
-    let short = core::str::from_utf8(printed.get(..12).expect("short head")).expect("hex head");
-    let what = format!("CI at {short}");
-    let bound = world.env.limits.forge.change_policy.stall;
-    jump(&mut world, bound.saturating_add(Duration::from_secs(1)));
-    stalled_words(&world, task, "checking", &what);
 }
 
 #[test]
@@ -204,7 +178,7 @@ fn seed_projection(world: &mut World, projection: forge_top::ChangeRow) {
 
 #[expect(clippy::too_many_lines, reason = "one release race through durable recovery")]
 fn release_with_result_in_record(placed: bool) {
-    let (mut world, task) = held_reads(false);
+    let (mut world, task) = held_reads();
     let ended = ended_producer(&world, task);
     let mut projection = row(&world, task).clone();
     projection.delegate = Some((ended.number, temper_engine_domain_forge_change::Delegate::Produce));
@@ -337,39 +311,6 @@ fn a_release_abandons_the_old_gather_and_reads_the_producers_record() {
 #[test]
 fn a_partys_release_refreshes_an_unheld_change_too() {
     release_with_result_in_record(true);
-}
-
-#[test]
-fn a_stored_question_of_an_ended_asker_no_longer_exempts_the_stall() {
-    let (mut world, _, task, producer) = preparing(false);
-    waiting(&mut world, task, &producer, false);
-    let ended = ended_producer(&world, task);
-    world.drain_cut();
-    let mut projection = row(&world, task).clone();
-    projection.title = Box::new([]);
-    projection.delegate = Some((ended.number, temper_engine_domain_forge_change::Delegate::Produce));
-    projection.questions.open = Box::new([temper_engine_domain_forge_change::Open {
-        asker: ended.number,
-        number: 910,
-        line: b"Old question".as_slice().into(),
-        words: b"Old question".as_slice().into(),
-        stands: temper_engine_domain_forge_change::Stands::Asked,
-        person: None,
-    }]);
-    seed_projection(&mut world, projection);
-    let bound = world.env.limits.forge.change_policy.stall;
-    let half = Duration::from_nanos(bound.as_nanos() / 2);
-    jump(&mut world, half);
-    assert!(!matches!(row(&world, task).change.state, State::Held { .. }));
-    jump(&mut world, half.saturating_add(Duration::from_secs(1)));
-    for _ in 0..STEPS {
-        if matches!(row(&world, task).change.state, State::Held { .. }) {
-            break;
-        }
-        world.tick();
-    }
-    assert_stalled(&world, task);
-    assert_eq!(row(&world, task).change.since, ended.ended_at.expect("asker's end"));
 }
 
 #[test]

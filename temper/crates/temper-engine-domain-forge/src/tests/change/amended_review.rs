@@ -49,6 +49,11 @@ fn a_review_ending_after_amendment_reports_at_its_asked_revision() {
     let mut revision_output = Queue::uncapped();
     d.refresh_spec_revision(fixtures::CHANGE, 1, &mut revision_output);
     assert_eq!(d.change(fixtures::CHANGE).expect("amended").gate_revision, 0);
+    assert_eq!(
+        d.change(fixtures::CHANGE).expect("amended").delegate,
+        Some((52, kind.clone())),
+        "the review asked before the amendment runs on"
+    );
     outputs(
         &mut d,
         Event::DelegateResult {
