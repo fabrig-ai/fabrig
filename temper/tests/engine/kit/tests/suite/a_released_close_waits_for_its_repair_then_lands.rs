@@ -11,7 +11,7 @@ fn a_released_close_waits_for_its_repair_then_lands() {
     let mut d = deploy_closing();
     let goal = d.work(&GOAL, Ask::words("Add a file").file("added.md", "one"));
     d.close_refuses(goal, &["test A::rules rule_00"]);
-    d.goal_repairs_and_releases(goal, "repair.md", "fixed");
+    d.goal_repairs(goal, "repair.md", "fixed", true);
     d.run_until("the goal's repair", |d| d.runs(goal) == 2);
     let [_, closer] = d.children(goal)[..2] else { panic!("the goal's change and its closer") };
     let [close] = d.children(closer)[..] else { panic!("one close under the closer") };

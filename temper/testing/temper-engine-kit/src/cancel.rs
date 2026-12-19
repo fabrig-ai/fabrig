@@ -52,12 +52,6 @@ impl D {
         self.run_until_quiet();
     }
 
-    /// The person cancels the card of a need in these words, as its page's Cancel does.
-    pub fn cancel_card(&mut self, card: &crate::Need, words: &str) {
-        let task = card.task;
-        self.act_on(task, Op::Cancel { task, reason: words.as_bytes().into(), grace: None });
-    }
-
     /// The runs a task's delegates left unanswered (`Act::Wait`) answer as their roles do by default: a producer
     /// delivers its change.
     pub fn resume(&mut self, task: u64) {

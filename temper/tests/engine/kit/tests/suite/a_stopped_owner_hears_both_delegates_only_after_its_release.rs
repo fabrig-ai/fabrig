@@ -6,9 +6,9 @@ use temper_engine_kit::{Act, Ask, DIRECTED, Heard, Op, Who, deploy};
 #[test]
 fn a_stopped_owner_hears_both_delegates_only_after_its_release() {
     let mut d = deploy();
-    d.add_directed_way();
+    d.add_directing_ways();
     let owner = d.work(&DIRECTED, Ask::words("Own the work"));
-    let call = d.delegates(owner, "owner", &["implement", "survey"]);
+    let call = d.delegates(owner, "owner", &["implement", "survey"], &[]);
     d.next(Who::Task(owner), Act::Call(vec![call]));
     d.next(Who::Task(owner), Act::Wait);
     d.next(Who::Task(owner), Act::Wait);

@@ -63,7 +63,6 @@ mod palette;
 mod persons;
 mod plans;
 mod project_repositories;
-mod proofs;
 mod questions;
 mod remembering;
 mod roles;
@@ -93,11 +92,12 @@ pub use catch_up::{HELD, PLAIN, deploy_catching_up};
 pub use chat_pages::Made;
 pub use choices::{Heard as ResultHeard, Wanted, Whom};
 pub use close::deploy_closing;
-pub use delegation::CHECKED;
-pub use directors::{DIRECTED, Heard};
+pub use directors::{CHECKED, DIRECTED, Heard};
 pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact};
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
-pub use follows::{FOLLOWING, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following};
+pub use follows::{
+    FOLLOWING, FollowOwner, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following,
+};
 pub use github::{App, Browser, CreateStep, FirstRow, FirstState, ForgeView, InstallationChange};
 pub use granted::Granted;
 pub use identity::Awaiting;
@@ -111,7 +111,6 @@ pub use notes::{Note, Told, Whose, recall_note, write_note};
 pub use offers::{ChatPage, Offer};
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use persons::Decided;
-pub use proofs::{FindingKind, FindingProof, file_call, finding_refusal, show_call, shown_proof};
 pub use raw::{Permission, Pull};
 pub use remembering::remember;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
@@ -126,7 +125,7 @@ pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeRefusal, MakingState,
     SetUpAnswer,
 };
-pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
+pub use tiers::{FAILING, PASSING, TierRun, deploy_tiered};
 pub use ways::{WayLine, Ways};
 pub use welcome::welcome_item;
 pub use workers::{DeploymentShown, HostLine, WorkerLine};
@@ -192,14 +191,14 @@ pub struct D {
     granted: Vec<Granted>,
     /// The host calls the runs made by `Act::Call`.
     called: Vec<Called>,
-    /// The way the next follow offered starts its changes in.
-    follow_way: Option<Box<[u8]>>,
 }
 
 /// A task as its page shows it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TaskView {
     pub phase: PhaseLine,
+    /// The words the task was given, as the page shows them.
+    pub words: Box<[u8]>,
     /// The words of its result, once it has one.
     pub result: Option<Box<[u8]>>,
     /// Whether the page cut the words of its result.
@@ -376,7 +375,6 @@ impl D {
             steered: Vec::new(),
             granted: Vec::new(),
             called: Vec::new(),
-            follow_way: None,
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d
@@ -641,6 +639,7 @@ impl D {
         };
         TaskView {
             phase: page.chip.phase.clone(),
+            words: page.words.bytes.clone(),
             result: page.result.as_ref().map(ending_words),
             result_cut: page.result.as_ref().is_some_and(ending_cut),
             done: matches!(page.result, Some(Ending::Done(_))),

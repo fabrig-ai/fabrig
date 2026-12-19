@@ -12,15 +12,15 @@ use temper_engine_kit::{Ask, CHANGE, Duration, FollowStart, FollowState, OwnerAc
 fn an_accepted_follow_makes_its_target_change_for_each_source_landing() {
     let mut d = deploy_following();
     let owner = d.owner();
-    d.offer_follow(owner, FollowStart::Owner);
+    d.offer_follow(owner, FollowStart::Owner, None);
     let task = d.follow().task.expect("the follow has its task");
-    assert_eq!(&*d.task_words(task), b"Follow 1 of project 2: org/repo main into org/vsr-rs main");
+    assert_eq!(&*d.task(task).words, b"Follow 1 of project 2: org/repo main into org/vsr-rs main");
     d.work(&CHANGE, Ask::words("Fix handoff").file("src/handoff.c", "int x;\n"));
     d.run_until_quiet();
     let [first] = d.follow().queue.try_into().expect("the landing is queued");
     let a = first.change.expect("the landing has its change");
     assert_eq!(first.state, FollowState::WaitsWord);
-    let words = String::from_utf8_lossy(&d.task_words(a)).into_owned();
+    let words = String::from_utf8_lossy(&d.task(a).words).into_owned();
     assert!(words.starts_with("Follow org/repo "), "{words}");
     assert!(words.contains("Files in the follow's paths:\n- src/handoff.c"), "{words}");
     assert!(words.contains("Compare: https://forge.test/org/repo/compare/"), "{words}");

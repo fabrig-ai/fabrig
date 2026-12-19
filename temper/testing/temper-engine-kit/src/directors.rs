@@ -15,7 +15,6 @@ pub enum Heard {
     Result(u64),
 }
 
-const WAYS: &[u8] = b"offer = ['directed']\n";
 const DIRECTED_WAY: &[u8] = br"
 headline = 'Directed'
 start = 'director'
@@ -28,27 +27,45 @@ delegates = { report = {} }
 [tasks.report]
 executor = { agent = 'director' }
 ";
+const WAYS: &[u8] = b"offer = ['directed', 'checked']\n";
+const CHECKED_WAY: &[u8] = br"
+headline = 'Checked'
+start = 'director'
+[tasks.director]
+executor = { agent = 'director' }
+delegates = { check = {}, respond = {} }
+[tasks.check]
+executor = { agent = 'director' }
+contract = 'verdict'
+[tasks.respond]
+executor = { agent = 'director' }
+";
 const DIRECTOR: &[u8] = b"+++\nsettings = 'chat'\n+++\nOwn the work you are given.\n";
 
 /// The way of the project whose runs delegate: a director, its owners and the reports below them.
 pub const DIRECTED: crate::Way = crate::Way::project("directed");
+/// The way of the project whose director delegates a check, which gives a verdict, and the tasks that respond to
+/// it and finish, which report.
+pub const CHECKED: crate::Way = crate::Way::project("checked");
 
 impl D {
-    /// Add the project's way `DIRECTED`. Its charter acts as a chat's does: it ends with a report unless a test
-    /// scripts it.
-    pub fn add_directed_way(&mut self) {
+    /// Add the project's ways `DIRECTED` and `CHECKED`. Their charter acts as a chat's does: it ends with a report
+    /// unless a test scripts it.
+    pub fn add_directing_ways(&mut self) {
         self.add_way(&[
             (b".temper/ways.toml", WAYS),
             (b".temper/ways/directed.toml", DIRECTED_WAY),
+            (b".temper/ways/checked.toml", CHECKED_WAY),
             (b".temper/charters/director.md", DIRECTOR),
         ]);
         self.script_as("director", "chat");
     }
 
     /// The call by which a run of the work `work` delegates a task of the way's recipe `recipe` for each of
-    /// these words, in order. The tasks may only report.
+    /// these words, in order. The tasks may only report. Each may spend as many as `spends` says, in order: the
+    /// tasks past its end spend as the recipe has them.
     #[must_use]
-    pub fn delegates(&self, work: u64, recipe: &str, words: &[&str]) -> engine::Tool {
+    pub fn delegates(&self, work: u64, recipe: &str, words: &[&str], spends: &[u64]) -> engine::Tool {
         let recipes = jig_domain_core::test_access::core(self.world.root.test_engine());
         let found = recipes.work(work).expect("a work with recipes");
         let recipe = found.named(recipe.as_bytes()).expect("a recipe of the work");
@@ -57,7 +74,8 @@ impl D {
         };
         let batch = words
             .iter()
-            .map(|words| {
+            .enumerate()
+            .map(|(at, words)| {
                 let mut member = report_delegate(words.as_bytes(), Box::new([]));
                 member.recipe = Some(recipe.name.clone());
                 member.charter = recipe.charter_ref(&found.name);
@@ -68,6 +86,9 @@ impl D {
                 member.tracked = recipe.template.tracked;
                 member.wake = recipe.template.wake;
                 member.authority.tools = tasks::Tools(0);
+                if let Some(spend) = spends.get(at) {
+                    member.authority.budget.spend = *spend;
+                }
                 member
             })
             .collect();

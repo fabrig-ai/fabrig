@@ -9,7 +9,7 @@ use temper_engine_kit::{Act, Granted, Who, deploy};
 #[test]
 fn a_stock_triager_starts_its_granted_ways() {
     let mut d = deploy();
-    let role = d.seat_granted_triager("Ways: goal, change");
+    let role = d.seat_standing_role(1, "Triage the project's findings.\n\nWays: goal, change");
     for way in [Some("goal"), Some("change"), None] {
         d.next(Who::Task(role), Act::Start { way, words: "Improve the first example" });
         d.tell(role, "Start the next.");

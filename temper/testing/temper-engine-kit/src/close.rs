@@ -46,16 +46,12 @@ impl D {
         self.quiet_closes.push(goal);
     }
 
-    /// The goal, when a held task escalates to it, starts a change for this file and parks, leaving the task held: its
-    /// next wake only. Work that lands in the goal's branch supersedes a held close.
-    pub fn goal_repairs(&mut self, goal: u64, path: &str, bytes: &str) {
-        self.repairs.insert(goal, (path.to_owned(), bytes.to_owned(), false));
-    }
-
-    /// Like `goal_repairs`, and the goal releases the held task once it has started the repair: the task waits for
-    /// the repair, then goes on.
-    pub fn goal_repairs_and_releases(&mut self, goal: u64, path: &str, bytes: &str) {
-        self.repairs.insert(goal, (path.to_owned(), bytes.to_owned(), true));
+    /// The goal, when a held task escalates to it, starts a change for this file and parks: its next wake only.
+    /// With `releases` the goal also releases the held task once it has started the repair, and the task waits for
+    /// the repair, then goes on; without, the task stays held, and work that lands in the goal's branch supersedes
+    /// a held close.
+    pub fn goal_repairs(&mut self, goal: u64, path: &str, bytes: &str, releases: bool) {
+        self.repairs.insert(goal, (path.to_owned(), bytes.to_owned(), releases));
     }
 
     /// The owner moves main to the tip of this branch of the home repository: main holds the work the branch has.

@@ -10,7 +10,7 @@ use temper_engine_kit::{Act, Granted, Who, deploy};
 #[test]
 fn the_triagers_milestone_is_made_only_by_its_person() {
     let mut d = deploy();
-    let role = d.seat_granted_triager("Ways: change, milestone");
+    let role = d.seat_standing_role(1, "Triage the project's findings.\n\nWays: change, milestone");
     d.next(Who::Task(role), Act::Propose { way: "milestone", words: "Ship the next release" });
     d.tell(role, "Propose the release.");
     d.run_until_quiet();

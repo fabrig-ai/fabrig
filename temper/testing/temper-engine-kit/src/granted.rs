@@ -3,8 +3,8 @@
 //! made only when its person accepts.
 use crate::D;
 use crate::agents::live;
-use crate::palette::HOME;
 use jig_domain_contract::ops::{Batch, Op};
+use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::reads::{Answer, Read};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -28,17 +28,19 @@ pub enum Granted {
 }
 
 impl D {
-    /// The owner makes a standing triager of the stock charter whose words carry `grant`, as the roles page does,
-    /// and it parks. Returns its task. It is not the project's triager: it holds no findings.
-    pub fn seat_granted_triager(&mut self, grant: &str) -> u64 {
-        let words = format!("Triage the project's findings.\n\n{grant}");
-        let ask = self.world.standing(HOME, TRIAGER, BUDGET, words.as_bytes());
+    /// The owner makes a standing role in `project`, of the stock charter the triager acts by, with these words, as
+    /// the roles page does, and it parks. Returns its task. A grant in its words (`Ways: change, milestone`) is the
+    /// role's own. It is not the project's triager: it holds no findings.
+    pub fn seat_standing_role(&mut self, project: u32, words: &str) -> u64 {
+        let ask = self.world.standing(project, TRIAGER, BUDGET, words.as_bytes());
         let Some(Op::Create { batch: Batch::People(batch) }) = ask.ops.into_boxed().into_iter().next() else {
             panic!("the standing role's creation")
         };
-        self.act_on(0, Op::Create { batch: Batch::People(batch) });
+        let sign_in = self.world.signed_in.expect("deployment owner signed in");
+        let made = self.act_in(sign_in, ApplicationScope::Project(project), Op::Create { batch: Batch::People(batch) });
+        made.expect("the standing role was made");
         self.run_until_quiet();
-        let triager = self
+        let role = self
             .world
             .store
             .rows
@@ -51,8 +53,10 @@ impl D {
                 }
                 _ => None,
             })
-            .max();
-        triager.expect("the granted triager was made")
+            .max()
+            .expect("the standing role was made");
+        self.projects.insert(role, project);
+        role
     }
 
     /// What the standing roles' tool calls were answered, in order.

@@ -12,7 +12,7 @@ fn an_unrelated_member_cannot_act_on_a_follow() {
     let owner = d.owner();
     let (ada, eve) = (d.sign_in_person("ada"), d.sign_in_person("eve"));
     d.set_following_roles(owner, &[(owner, Role::Owner), (ada, Role::Member), (eve, Role::Member)]).expect("roster");
-    d.offer_follow(ada, FollowStart::Owner);
+    d.offer_follow(ada, FollowStart::Owner, None);
     d.work(&CHANGE, Ask::words("Fix handoff").file("src/handoff.c", "int x;\n"));
     d.run_until_quiet();
     let after = d.follow().queue[0].after;
