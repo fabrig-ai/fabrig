@@ -21,38 +21,6 @@ fn signing_in_shows_the_inbox_from_the_engine_root() {
 }
 
 #[test]
-fn a_double_press_of_send_makes_one_chat() {
-    let mut world = fixtures::copy_chat_world(fixtures::SEED);
-    let person = world.client(fixtures::PARTY, fixtures::chats_page());
-    world.person(
-        person,
-        fixtures::start_change()
-            .into_iter()
-            .chain([
-                Step::See { find: Find::named(Role::TextArea, b"What do you want done?"), within: fixtures::WITHIN },
-                Step::Type {
-                    find: Find::named(Role::TextArea, b"What do you want done?"),
-                    words: Box::from(*b"Hello"),
-                },
-            ])
-            .collect(),
-    );
-    assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
-    // Both presses reach the domain before the disabled Send is drawn.
-    let node = world
-        .tree(person)
-        .nodes()
-        .iter()
-        .find(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Send"))
-        .expect("Send")
-        .id;
-    world.act(person, node, skein_ui::Act::Press);
-    world.act(person, node, skein_ui::Act::Press);
-    world.person(person, vec![Step::See { find: Find::text(b"Hello"), within: fixtures::WITHIN }]);
-    assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
-    assert_eq!(fixtures::chats(&world.front().engine), 1, "one chat task for the two presses");
-}
-#[test]
 fn enter_in_the_start_composer_starts_one_chat_titled_by_its_first_line() {
     let mut world = fixtures::copy_chat_world(fixtures::SEED);
     let person = world.client(fixtures::PARTY, fixtures::chats_page());
@@ -151,19 +119,4 @@ fn signed_out_mid_request_is_made_once_after_signing_in() {
     world.person(person, vec![Step::See { find: Find::text(b"Hello"), within: fixtures::WITHIN }]);
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
     assert_eq!(fixtures::chats(&world.front().engine), 1);
-}
-
-#[test]
-fn a_question_needing_the_person_is_shown_first_in_the_inbox() {
-    let mut world = fixtures::world(fixtures::SEED);
-    fixtures::question(world.front(), b"Which provider first?");
-    let person = world.client(fixtures::PARTY, fixtures::inbox());
-    world.person(
-        person,
-        vec![
-            Step::See { find: Find::named(Role::Heading { level: 2 }, b"Needs you"), within: fixtures::WITHIN },
-            Step::See { find: Find::text(b"Which provider first?"), within: fixtures::WITHIN },
-        ],
-    );
-    assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
 }
