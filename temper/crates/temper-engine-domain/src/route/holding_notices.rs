@@ -59,3 +59,28 @@ fn number(digits: &[u8]) -> Option<u64> {
     let value = bytes::decimal(digits)?;
     if Decimal::of(value).as_bytes() == digits { Some(value) } else { None }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_work_line_of_a_plain_number_is_a_work_line() {
+        for (subject, work_line) in [
+            ("work line 1", true),
+            ("work line 42", true),
+            ("work line 18446744073709551615", true),
+            ("work line 0", false),
+            ("work line 01", false),
+            ("work line +1", false),
+            ("work line 1 ", false),
+            ("work line ", false),
+            ("work line", false),
+            ("work line 18446744073709551616", false),
+            ("work lines 1", false),
+            ("Work line 1", false),
+        ] {
+            assert_eq!(matches!(parse(subject.as_bytes()), Some(Subject::WorkLine)), work_line, "{subject:?}");
+        }
+    }
+}

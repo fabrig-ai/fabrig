@@ -1,4 +1,4 @@
-use super::{person, tasks};
+use super::{caller_person, person, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{AncestorContext, ChatContext};
 use jig_domain_core::test_access;
@@ -35,6 +35,81 @@ fn a_chat_requested_changes_delegate_does_not_decide_for_the_chats_person() {
 
     caller.lineage[0].executor = tasks::Executor::Agent { charter: 1 };
     assert_eq!(person(forge, &caller), Some(9), "other delegates still use their served chat");
+}
+
+const FORGE_COMMIT: [u8; 32] = [1; 32];
+
+/// A builder of a change that its chat's person asked for, who its caller decides for.
+#[test]
+fn a_builder_decides_for_the_person_of_the_chat_whose_work_it_builds() {
+    const PERSON: u64 = 9;
+    let rows: [(&str, fn(&mut Caller), Option<u64>); 7] = [
+        ("a change the chat's work started", |_| {}, Some(PERSON)),
+        ("a review, which delivers a verdict", |c| c.caller.contract = verdict(), None),
+        ("a change of another kind", |c| set_kind(&mut c.caller, 3), None),
+        ("a change not yet made as work", |c| c.caller.lineage[0].work.as_mut().unwrap().revision = 0, None),
+        ("a change made by another chat", |c| c.caller.served_chat.as_mut().unwrap().task += 1, None),
+        ("a chat with no copy", |c| c.copy = false, None),
+        ("a change a person made", |c| c.caller.lineage[0].requester = tasks::Party::Person(4), Some(4)),
+    ];
+    for (name, setup, expected) in rows {
+        let mut caller = Caller::new();
+        setup(&mut caller);
+        let forge = caller.domain.config.forge_connector;
+        let copies = if caller.copy { Some(&caller.domain.forge) } else { None };
+        assert_eq!(caller_person(forge, &caller.caller, copies), expected, "{name}");
+    }
+}
+
+struct Caller {
+    domain: crate::Domain,
+    caller: Box<tasks::RunContext>,
+    copy: bool,
+}
+
+fn set_kind(caller: &mut tasks::RunContext, kind: u16) {
+    let tasks::Contract::Change { connector, words, choices, .. } = caller.contract.clone() else {
+        unreachable!("a change contract")
+    };
+    caller.contract = tasks::Contract::Change { connector, kind, words, choices };
+}
+
+fn verdict() -> tasks::Contract {
+    tasks::Contract::Verdict { choices: Box::new([]) }
+}
+
+impl Caller {
+    fn new() -> Self {
+        let (mut domain, env, task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
+        let mut caller = test_access::core(&domain.engine).tasks.run_context(task).expect("caller facts");
+        let forge = domain.config.forge_connector;
+        let (change, chat) = (task + 1, task + 2);
+        caller.contract = tasks::Contract::Change { connector: forge, kind: 2, words: 1, choices: Box::new([]) };
+        caller.requester = tasks::Party::Task(change);
+        caller.lineage = Box::new([AncestorContext {
+            task: change,
+            executor: tasks::Executor::Procedure { connector: forge, code: crate::route::forge_route::CHANGE_CODE },
+            contract: caller.contract.clone(),
+            requester: tasks::Party::Task(chat),
+            work: Some(jig_domain_contract::ops::WorkBinding {
+                name: b"change".as_slice().into(),
+                revision: 1,
+                recipe: None,
+                charters: 0,
+            }),
+            flags: caller.flags,
+        }]);
+        caller.served_chat = Some(ChatContext { task: chat, requester: tasks::Party::Person(9) });
+        domain.forge.restore_begin(env.wall);
+        let copy = super::forge::CopyRecord::new(chat, super::forge::tag(1, 1), FORGE_COMMIT);
+        super::forge::step(
+            &mut domain.forge,
+            &env.with(env.limits.forge),
+            super::forge::Event::Restore { record: super::forge::Stored::Copy(Box::new(copy)) },
+            &mut skein_lib::Queue::uncapped(),
+        );
+        Self { domain, caller, copy: true }
+    }
 }
 
 fn chat_context() -> tasks::RunContext {

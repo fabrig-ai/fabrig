@@ -410,7 +410,7 @@ fn a_refused_move_leaves_the_chat_and_its_work_open() {
 }
 
 use super::super::super::decided;
-use temper_protocol_reaches::{Class, Kind, Reason};
+use temper_protocol_reaches::{Class, Kind};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Always {

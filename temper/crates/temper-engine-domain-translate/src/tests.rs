@@ -1,6 +1,7 @@
 mod advisor;
 mod change;
 mod change_relay;
+mod copy_decisions;
 mod copy_holdings;
 
 #[test]

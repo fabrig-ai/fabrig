@@ -56,6 +56,15 @@ pub struct NeedNames {
     pub goal: Option<Named>,
 }
 
+/// A card a chat made for a question of its work: whose question it is, and the tasks from that asker up to the
+/// chat, each with the kind of work it is ("build", "change", "chat").
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct NeedCard {
+    pub asker: u64,
+    pub question: u64,
+    pub path: Vec<(u64, &'static str)>,
+}
+
 fn named(from: Option<w::ChangeFrom>) -> Option<Named> {
     from.map(|from| Named { task: from.task, title: from.title })
 }
@@ -121,6 +130,20 @@ impl D {
 
     /// The requester, milestone and goal `need` names, as its line in Needs you shows them.
     pub fn need_names(&mut self, need: &Need) -> NeedNames {
+        let part = self.need_part(need);
+        NeedNames { requester: named(part.requester), milestone: named(part.milestone), goal: named(part.goal) }
+    }
+
+    /// The question of a chat's work that `need` is a card for, and the tasks between the person and the asker
+    /// that its line in Needs you shows; none where the need is no card a chat made.
+    pub fn need_card(&mut self, need: &Need) -> Option<NeedCard> {
+        let part = self.need_part(need);
+        let card = part.card?;
+        let path = part.path.iter().map(|node| (node.task, node_kind(&node.kind))).collect();
+        Some(NeedCard { asker: card.asker, question: card.question, path })
+    }
+
+    fn need_part(&mut self, need: &Need) -> w::NeedPart {
         let watcher = Token::new(8_000 + u64::from(self.next_key()));
         let project = self.projects.get(&need.task).copied().unwrap_or(HOME);
         let mut parts = List::with_capacity(1);
@@ -148,7 +171,19 @@ impl D {
             })
             .unwrap_or_else(|| panic!("Needs you shows no row for {need:?}"));
         let [RowPart::Made(record)] = row.parts.as_slice() else { panic!("no need part: {:?}", row.parts) };
-        let part = wire::decode_need_part(record, &w::CEILINGS).expect("decode need part");
-        NeedNames { requester: named(part.requester), milestone: named(part.milestone), goal: named(part.goal) }
+        wire::decode_need_part(record, &w::CEILINGS).expect("decode need part")
+    }
+}
+
+fn node_kind(kind: &w::NeedNodeKind) -> &'static str {
+    match kind {
+        w::NeedNodeKind::Build => "build",
+        w::NeedNodeKind::Repair => "repair",
+        w::NeedNodeKind::Resolution => "resolution",
+        w::NeedNodeKind::Change => "change",
+        w::NeedNodeKind::Goal => "goal",
+        w::NeedNodeKind::Milestone => "milestone",
+        w::NeedNodeKind::Chat => "chat",
+        w::NeedNodeKind::Task => "task",
     }
 }

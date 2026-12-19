@@ -268,6 +268,42 @@ fn a_landing_repair_that_keeps_its_head_owes_a_new_gate_run() {
     assert_eq!((linked.offer, linked.commit, linked.wake), (2, Some(HEAD), None));
 }
 
+fn work_lines_of(out: &Queue<Request>, chat: u64) -> Vec<u64> {
+    out.iter()
+        .filter_map(|request| match request {
+            Request::Save { record: Stored::Copy(copy), .. } if copy.task == chat => Some(copy.work_lines),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn work_line_numbers_belong_to_each_copy_and_continue_from_a_restored_count() {
+    const OTHER: u64 = 9;
+    const NONE: u64 = 10;
+    let (mut domain, _) = waiting();
+    let repository = adopted();
+    let tag = tag(repository.provider.forge, repository.provider.repository);
+    outputs(&mut domain, Event::Restore { record: Stored::Copy(Box::new(CopyRecord::new(OTHER, tag, HEAD))) });
+    let mut out = Queue::uncapped();
+    let numbers = [CHAT, CHAT, OTHER, CHAT, OTHER].map(|chat| domain.number_work_line(chat, &mut out));
+    assert_eq!(numbers, [Some(1), Some(2), Some(1), Some(3), Some(2)], "each copy counts its own lines");
+    assert_eq!(work_lines_of(&out, CHAT), [1, 2, 3], "each number is saved with its copy");
+    assert_eq!(work_lines_of(&out, OTHER), [1, 2]);
+    assert_eq!(domain.number_work_line(NONE, &mut out), None, "a task with no copy has no lines");
+
+    let mut restored = domain.copy(CHAT).expect("chat copy").clone();
+    assert_eq!(restored.work_lines, 3);
+    let mut fresh = self::domain();
+    outputs(&mut fresh, Event::Restore { record: Stored::Repository(repository) });
+    outputs(&mut fresh, Event::Restore { record: Stored::Copy(Box::new(restored.clone())) });
+    assert_eq!(fresh.number_work_line(CHAT, &mut out), Some(4), "a restore keeps counting where the copy stopped");
+
+    restored.work_lines = u64::MAX;
+    outputs(&mut fresh, Event::Restore { record: Stored::Copy(Box::new(restored)) });
+    assert_eq!(fresh.number_work_line(CHAT, &mut Queue::uncapped()), None, "the count has no room past its last");
+}
+
 #[test]
 fn a_chat_leaving_while_its_change_is_held_for_it_ends_the_hold_and_leaves_the_change_to_temper() {
     let (mut domain, mut row) = waiting();

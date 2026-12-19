@@ -124,7 +124,7 @@ pub use making::{MakeAsk, Making};
 pub use notes::{Note, Told, recall_note, write_note};
 pub use offers::Offer;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
-pub use parts::{Attention, Named, NeedNames, Part};
+pub use parts::{Attention, Named, NeedCard, NeedNames, Part};
 pub use persons::Decided;
 pub use project_repositories::{IntoAsk, MakingFor};
 pub use proofs::{FindingKind, FindingProof, file_call, finding_refusal, proof_call, show_call, shown_proof};
@@ -138,7 +138,7 @@ pub use skein_forge::api::Error as ForgeError;
 pub use starts::deploy_staged;
 pub use status::Status;
 pub use steering::{Started, Steer, Steered};
-pub use temper_engine_domain::{CallAnswer, DocumentAction, DocumentOutcome, DocumentRefusal, Tool};
+pub use temper_engine_domain::{CallAnswer, DocumentAction, DocumentOutcome, DocumentRefusal, RedCall, Tool};
 pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
     MakingState, ReachableAnswer, SetUpAnswer,

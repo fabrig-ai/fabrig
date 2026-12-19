@@ -308,6 +308,8 @@ reaches = 'decide'
 fn classes_judge_every_call_and_keep_its_reach() {
     for (kind, on, custom, class, reason) in [
         (Kind::Wording, false, false, Class::Decide, Reason::Kind),
+        (Kind::Dependency, false, false, Class::Ask, Reason::Kind),
+        (Kind::Dependency, true, false, Class::Ask, Reason::Kind),
         (Kind::Implementation, false, false, Class::Ask, Reason::Kind),
         (Kind::Implementation, true, false, Class::Ask, Reason::Kind),
         (Kind::Money, true, false, Class::Wait, Reason::Kind),
@@ -749,6 +751,103 @@ fn rows_past_their_bound_are_refused_at_restart() {
     );
     assert!(!d.decisions.contains_key(&(PROJECT, 65)));
     assert_eq!(Limits { judge_projects: u32::MAX, ..LIMITS }.decided(), u32::MAX);
+}
+
+const ASKER: u64 = 21;
+const QUESTION: u64 = 5;
+const ORIGINAL: &[u8] = b"Can I add crc32fast?\n\nOur patch needs a checksum.";
+
+fn judging(call: DecidedCall, original: &[u8]) -> Event {
+    let Event::Decided { to, key, party, project, task, always, work_classes, call, .. } = decide_event(call, None)
+    else {
+        unreachable!("a decided event")
+    };
+    let answering = Some((DecisionAnswer { asker: ASKER, question: QUESTION, head: None }, Box::from(original)));
+    Event::Decided { to, key, party, project, task, always, work_classes, answering, call }
+}
+
+fn card_call(question: &[u8], options: &[&[u8]], took: u8, why: &[u8]) -> DecidedCall {
+    DecidedCall {
+        question: question.into(),
+        options: options.iter().map(|option| Box::from(*option)).collect(),
+        took,
+        why: why.into(),
+        kind: Kind::Dependency,
+        paths: Box::new([]),
+        under: 0,
+        answers: Some(QUESTION),
+    }
+}
+
+/// The words of the card a chat's person reads: the chat's own question, its reason, the work's first line and
+/// the choices, the one it recommends first, each on a line of its own.
+#[test]
+fn a_card_reads_the_chats_question_its_reason_the_works_first_line_and_the_choices() {
+    let long = "é".repeat(DECIDED_QUESTION_BYTES);
+    let cut = "é".repeat(DECIDED_QUESTION_BYTES / 2);
+    for (name, call, original, expected) in [
+        (
+            "line breaks fold to spaces, the reason keeps its own",
+            card_call(
+                b"Add crc32fast\r\nas a dependency?",
+                &[b"Write\nour own", b"Add crc32fast"],
+                1,
+                b"It is small and maintained.\nChoice: This line is context.",
+            ),
+            ORIGINAL.to_vec(),
+            "Add crc32fast as a dependency?\n\nIt is small and maintained.\nChoice: This line is context.\n\nYour work asks: Can I add crc32fast?\n\nChoice: Add crc32fast (recommended)\nChoice: Write our own".to_owned(),
+        ),
+        (
+            "the others keep their order beside the recommended",
+            card_call(b"Which?", &[b"a", b"b", b"c"], 1, b"Because"),
+            b"One line".to_vec(),
+            "Which?\n\nBecause\n\nYour work asks: One line\n\nChoice: b (recommended)\nChoice: a\nChoice: c".to_owned(),
+        ),
+        (
+            "the work's first line is cut at a character",
+            card_call(b"Which?", &[b"a"], 0, b"Because"),
+            long.clone().into_bytes(),
+            format!("Which?\n\nBecause\n\nYour work asks: {cut}\n\nChoice: a (recommended)"),
+        ),
+    ] {
+        let words = decided_card_words(&call, &original, &call.options[usize::from(call.took)]);
+        assert_eq!(String::from_utf8_lossy(&words), expected, "{name}");
+    }
+}
+
+/// A chat's judgement of a work question that asks makes the card and keeps a row with no choice in it (the list's
+/// bound is `a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking_by_card_does_not`).
+#[test]
+fn a_chats_judgement_that_asks_makes_the_card_and_keeps_a_bare_row() {
+    let call = card_call(
+        b"Add crc32fast as a dependency?",
+        &[b"Write our own", b"Add crc32fast"],
+        1,
+        b"It is small and maintained.",
+    );
+    let reach = reach(Kind::Dependency, Class::Ask, false, Reason::Kind);
+    let answered = DecisionAnswer { asker: ASKER, question: QUESTION, head: None };
+    let words = decided_card_words(&call, ORIGINAL, b"Add crc32fast");
+    let told = || Request::Decided {
+        to: ReplyTo::new(REQUEST),
+        key: KEY,
+        took: None,
+        reach: Some(reach),
+        question: Some(QuestionDecision::Ask { asker: ASKER, question: QUESTION, words: words.clone() }),
+    };
+    let mut d = domain();
+    let row = Decided {
+        question: call.question.clone(),
+        reach,
+        answered: Some(answered),
+        ..asked(Decided { took: Some(1), options: call.options.clone(), why: call.why.clone(), ..decision(1) })
+    };
+    assert_eq!(
+        run(&mut d, NOW, judging(call.clone(), ORIGINAL)).as_ref(),
+        [saved(Stored::Decided(row.clone())), mark(decided_subject(PROJECT)), told()],
+        "a bare row, then the card's words"
+    );
+    assert_eq!(d.decisions.get(&(PROJECT, 1)), Some(&row));
 }
 
 #[test]

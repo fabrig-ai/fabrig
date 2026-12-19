@@ -53,6 +53,8 @@ pub struct Started {
     pub answered: u32,
     /// The questions of the work that wait for the person: each one's number, and the card the chat made of it.
     pub waiting: Vec<(u64, Option<u64>)>,
+    /// The reds the work's goals have open, by their keys.
+    pub reds: Vec<String>,
 }
 
 impl D {
@@ -69,6 +71,7 @@ impl D {
                 state: work.state.clone(),
                 answered: work.answered,
                 waiting: work.questions.iter().map(|question| (question.number, question.card)).collect(),
+                reds: work.reds.iter().map(|red| String::from_utf8_lossy(&red.key).into_owned()).collect(),
             })
             .collect()
     }

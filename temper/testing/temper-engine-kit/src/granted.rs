@@ -131,10 +131,15 @@ impl D {
 
     /// The run answers each question it heard from a task, in these words, and parks.
     pub(crate) fn answer_heard(&mut self, run: &engine::Assignment, words: &str) {
-        for word in run.messages.iter().filter(|word| word.kind == tasks::MessageKind::Question) {
+        for word in &run.messages {
+            let question = match word.kind {
+                tasks::MessageKind::Question => word.number,
+                tasks::MessageKind::DeferralMet { question } => question,
+                _ => continue,
+            };
             let tasks::Party::Task(asker) = word.from else { panic!("the question comes from a task") };
             let number = self.call_number();
-            self.world.goal_answer(run, number, asker, word.number, words.as_bytes());
+            self.world.goal_answer(run, number, asker, question, words.as_bytes());
         }
         self.park(run);
     }

@@ -86,7 +86,7 @@ pub enum Act {
     Start { way: Option<&'static str>, words: &'static str },
     /// A standing role's run proposes a goal in this way by its `goal` tool, and parks (`D::granted`).
     Propose { way: &'static str, words: &'static str },
-    /// A standing role's run answers the questions it heard, in these words, and parks.
+    /// A run answers the questions it heard, or whose deferral has just met, in these words, and parks.
     Answer(&'static str),
     /// A goal's run hands the finding routed to it back to its owner, in these words, and parks.
     Return { finding: u32, why: &'static str },
@@ -181,9 +181,10 @@ impl D {
     /// Do what the test told this run, if it did: true when the run is dealt with.
     pub(crate) fn scripted(&mut self, run: &engine::Assignment, name: &[u8]) -> bool {
         let heard = run.messages.iter().any(|word| word.kind == tasks::MessageKind::Question);
+        let met = run.messages.iter().any(|word| matches!(word.kind, tasks::MessageKind::DeferralMet { .. }));
         let at = self.script.iter().position(|(who, act)| {
             // A decision is for the run that heard a question; the runs before it have nothing to decide.
-            (heard || !matches!(act, Act::Decide { .. } | Act::Answer(_)))
+            (heard || (met && matches!(act, Act::Answer(_))) || !matches!(act, Act::Decide { .. } | Act::Answer(_)))
                 && !matches!(act, Act::Leave)
                 && match who {
                     Who::Task(task) => self.within(run.task, *task),
