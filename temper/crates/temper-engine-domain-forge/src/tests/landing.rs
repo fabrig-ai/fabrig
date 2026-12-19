@@ -22,6 +22,8 @@ mod room;
 mod round_ends;
 #[path = "landing/temper_dir.rs"]
 mod temper_dir;
+#[path = "landing/trains.rs"]
+mod trains;
 #[path = "landing/unreported.rs"]
 mod unreported;
 #[path = "landing/wait_reports.rs"]

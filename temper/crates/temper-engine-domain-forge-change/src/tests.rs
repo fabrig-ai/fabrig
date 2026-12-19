@@ -681,6 +681,15 @@ fn an_unkept_change_is_ready_again_at_its_old_time_with_its_gate_verdict() {
     assert_eq!(ready.change.state, State::Queued { head: HEAD, ready_since: at(0) });
     assert_eq!(ready.change.ready_since, Some(at(0)));
     assert!(!ready.change.owns_turn);
+    // A verdict for another head cannot make the returning change ready.
+    f.gates = Box::new([GateReport { revision: 0, number: 9, head: NEW, status: Status::Passed }]);
+    let other = step(&waiting.change, &f, &heard(), at(62), &LIMITS);
+    assert!(
+        !matches!(other.decision, Decision::Ready | Decision::Effect(Effect::Merge { .. })),
+        "a verdict for a different head cannot restore readiness: {:?}",
+        other.decision
+    );
+    assert_ne!(other.change.state, ready.change.state);
 }
 #[test]
 fn a_change_is_produced_opened_checked_queued_and_landed() {

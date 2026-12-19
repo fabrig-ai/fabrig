@@ -16,7 +16,6 @@ mod follow_check;
 mod follows;
 mod goal_branch_restart;
 mod goal_siblings;
-mod green;
 mod history_world;
 mod hooks;
 mod inspect;

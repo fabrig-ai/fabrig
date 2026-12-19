@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use skein_world::streams::{Stream, Streams};
 
-use crate::draw::{COMPOSED, Party, Workload};
+use crate::draw::{COMPOSED, Change, Goal, Party, Workload};
 use crate::parties::{self, AFTER_MOST, Act, When};
 
 const ACTS: [Act; 11] = [
@@ -130,4 +130,39 @@ fn parties_reserve_targets_order_acts_and_keep_streams_independent() {
             );
         }
     }
+}
+
+/// A train's party draw is its own stream's, independent of any workload's draws.
+#[test]
+fn a_trains_first_party_draw_is_independent_of_its_workload_and_pinned() {
+    let train = |count: u64| Workload {
+        goals: vec![Goal {
+            name: "train".into(),
+            party: Party::First,
+            after: None,
+            train: true,
+            changes: (0..count)
+                .map(|index| Change {
+                    name: format!("m{index}"),
+                    after: vec![],
+                    files: vec![],
+                    asks: false,
+                    red_once: false,
+                })
+                .collect(),
+        }],
+        tier: false,
+    };
+    let acts = [Act::CancelLanding, Act::HoldMember, Act::ReleaseMember, Act::CancelChange];
+    let streams = Streams::new(1);
+    let before = parties::draw(&streams, &train(4), &acts);
+    // Another workload's own draws, as the landing batches' fuzzy workload makes, move nothing.
+    let _ = Workload::draw(&Streams::new(streams.seed_of(Stream::Workload, "landing_batches")), &COMPOSED);
+    let _ = streams.rng(Stream::Workload, "landing_batches").next_u64();
+    assert_eq!(parties::draw(&streams, &train(4), &acts), before);
+    assert_eq!(
+        before.iter().map(|action| (action.act, action.after)).collect::<Vec<_>>(),
+        [(Act::CancelChange, 7), (Act::HoldMember, 46), (Act::ReleaseMember, 49)],
+        "the first party uses its own stream, not the workload's"
+    );
 }
