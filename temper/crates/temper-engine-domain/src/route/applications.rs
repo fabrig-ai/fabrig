@@ -538,6 +538,43 @@ mod tests {
     }
 
     #[test]
+    fn a_making_or_a_dismissal_is_admitted_in_the_scope_its_destination_names() {
+        let make = |into| {
+            Application::Forge(forge::Ask::MakeRepository {
+                forge: 1,
+                org: b"org".as_slice().into(),
+                name: b"repo".as_slice().into(),
+                from: forge::MakeFrom::Empty,
+                into,
+            })
+        };
+        let into = |project| Some(forge::MakeInto { project, home: true, host: b"forge.example".as_slice().into() });
+        let dismiss = |into| {
+            Application::Forge(forge::Ask::DismissMaking {
+                forge: 1,
+                org: b"org".as_slice().into(),
+                name: b"repo".as_slice().into(),
+                into,
+            })
+        };
+        let set_up =
+            Application::Forge(forge::Ask::SetUp { forge: forge::Making::Kept(1), first: forge::SetUpFirst::Nothing });
+        for (name, request, claimed, scope) in [
+            ("make into a project, claimed deployment", make(into(2)), ApplicationScope::Deployment, 2),
+            ("make into a project, claimed own", make(into(2)), ApplicationScope::Own, 2),
+            ("make into none, claimed a project", make(None), ApplicationScope::Project(2), 0),
+            ("make into none, claimed own", make(None), ApplicationScope::Own, 0),
+            ("dismiss into a project, claimed own", dismiss(Some(1)), ApplicationScope::Own, 1),
+            ("dismiss into a project, claimed deployment", dismiss(Some(1)), ApplicationScope::Deployment, 1),
+            ("dismiss into none, claimed a project", dismiss(None), ApplicationScope::Project(2), 0),
+            ("set up, claimed own", set_up, ApplicationScope::Own, 0),
+        ] {
+            let expected = if scope == 0 { ApplicationScope::Deployment } else { ApplicationScope::Project(scope) };
+            assert_eq!(application_scope(&request, claimed), expected, "{name}");
+        }
+    }
+
+    #[test]
     fn a_device_registration_is_routed_as_a_persons_only_for_a_person_party() {
         for (kind, person) in [(PartyKind::Person, true), (PartyKind::Service, false)] {
             let (mut domain, env) = crate::tests::resume_fixture::root();

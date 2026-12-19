@@ -159,6 +159,32 @@ fn forge_news_is_numbered_by_the_engine_and_kept_in_the_task_inbox() {
 }
 
 #[test]
+fn a_collaborators_permission_seeds_the_role_the_policy_maps_it_to() {
+    use jig_domain_contract::ops::party::PermissionRole;
+    use jig_domain_people as people;
+    use skein_forge::api::Permission::{Admin, None as Nobody, Read, Write};
+    let policy = [
+        PermissionRole { connector: 0, permission: 3, role: 3 },
+        PermissionRole { connector: 0, permission: 2, role: 1 },
+    ];
+    for (name, mappings, permission, role) in [
+        ("admin maps to the role the policy gives it", policy.as_slice(), Admin, Some(people::Role::Observer)),
+        ("write maps to the role the policy gives it", policy.as_slice(), Write, Some(people::Role::Maintainer)),
+        ("an unmapped read seeds no one", policy.as_slice(), Read, None),
+        ("no permission seeds no one", policy.as_slice(), Nobody, None),
+        ("an empty policy seeds no one", &[], Write, None),
+        (
+            "the first mapping of a permission wins",
+            [policy[1], PermissionRole { connector: 0, permission: 2, role: 0 }].as_slice(),
+            Write,
+            Some(people::Role::Maintainer),
+        ),
+    ] {
+        assert_eq!(super::seeded_role(mappings, permission), role, "{name}");
+    }
+}
+
+#[test]
 fn not_installed_ends_the_roots_adoption_part_as_missing_access() {
     use jig_domain_people as people;
     assert_eq!(

@@ -942,7 +942,6 @@ default-filter = """
       | test(=findings::backstop::clock::one_restored_backstop_pages_findings_and_documents_together)
       | test(=findings::people_reads_triage_and_capacity_keep_their_rules)
       | test(=first_repository::a_forge_whose_start_was_never_heard_stays_unfinished_across_a_restart)
-      | test(=first_repository::first_repository_row_is_volatile_across_restart)
       | test(=host_calls::a_named_blame_move_and_repair_refusal_keep_their_replies_across_restart)
       | test(=issue_projection::a_pending_closing_projection_finishes_after_a_cold_restart)
       | test(=issue_projection::a_projection_that_keeps_failing_holds_neither_the_goal_nor_its_close)

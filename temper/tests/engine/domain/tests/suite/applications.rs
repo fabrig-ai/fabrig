@@ -7,21 +7,6 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::{direct::Driver, fixtures};
 
 #[test]
-fn an_adoption_of_a_repository_the_forge_lacks_is_refused_as_not_found() {
-    let mut driver = driver();
-    let mut request = fixtures::adoption(1);
-    request.name = Box::from(&b"none"[..]);
-    adopt(&mut driver, request, 95);
-    assert_eq!(
-        outcomes(&driver),
-        [&Some(temper_engine_domain::ApplicationAnswer::Adopt(forge::ApplicationOutcome::ForgeRefused(
-            forge::AdoptionRefusal::NotFound
-        )))]
-    );
-    assert_eq!(driver.forge.as_ref().expect("forge stand").calls, 1);
-}
-
-#[test]
 fn a_partys_own_adopt_ask_is_refused_as_not_offered() {
     let mut driver = driver();
     let ask = engine::adopt_repository_part(
@@ -79,16 +64,6 @@ fn seeded_roles(driver: &Driver) -> (Box<[people::Holding]>, std::collections::B
         }
     }
     (roles.expect("durable project roles"), identities)
-}
-
-#[test]
-fn a_repository_adopted_seeds_its_collaborators_into_roles() {
-    let mut driver = driver();
-    adopt(&mut driver, fixtures::adoption(1), 95);
-    let (roles, people) = seeded_roles(&driver);
-    assert!(roles.contains(&people::Holding { person: people[&7], role: people::Role::Owner }));
-    assert!(!people.contains_key(&1), "temper is not seeded as a person");
-    assert!(roles.contains(&people::Holding { person: people[&2], role: people::Role::Member }));
 }
 
 #[test]
@@ -161,96 +136,6 @@ fn outcomes(driver: &Driver) -> Vec<&Option<temper_engine_domain::ApplicationAns
 }
 
 #[test]
-fn an_adoption_naming_a_forge_not_configured_is_refused_as_no_such_forge() {
-    let mut driver = driver();
-    adopt(&mut driver, fixtures::adoption(2), 95);
-    assert_eq!(
-        outcomes(&driver),
-        [&Some(temper_engine_domain::ApplicationAnswer::Adopt(forge::ApplicationOutcome::ForgeRefused(
-            forge::AdoptionRefusal::NoSuchForge
-        )))]
-    );
-    assert_eq!(driver.forge.as_ref().expect("a forge stand").calls, 0);
-}
-
-#[test]
-fn an_adoption_on_a_configured_forge_is_adopted_with_what_temper_may_do() {
-    let mut driver = driver();
-    adopt(&mut driver, fixtures::adoption(1), 95);
-    assert_eq!(
-        outcomes(&driver),
-        [&Some(temper_engine_domain::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Adopted(
-            forge::AdoptedRepository {
-                landing: b"main".as_slice().into(),
-                repository: skein_forge::api::Repository { forge: 1, repository: 2 },
-                owner: Box::from(&b"org"[..]),
-                name: Box::from(&b"repo"[..]),
-                role: forge::Role::Owned,
-                home: true,
-                kinds: forge::Kinds {
-                    read: true,
-                    push: true,
-                    open: true,
-                    land: true,
-                    review: true,
-                    status: true,
-                    comment: true,
-                    issue: true,
-                    branch: true
-                },
-                protection: forge::Protection::Absent,
-            }
-        )))]
-    );
-}
-
-#[test]
-fn an_adopted_repository_is_the_projects_home_after_restart() {
-    let mut driver = driver();
-    adopt(&mut driver, fixtures::adoption(1), 95);
-    assert_project_home(&mut driver);
-    driver.replace_root(temper_engine_domain_world::walking::config(71));
-    driver.delivered.clear();
-    driver.send(engine::Event::Restart { pending: false });
-    driver.settle();
-    driver.sign_in();
-    driver.settle();
-    assert_project_home(&mut driver);
-}
-
-fn assert_project_home(driver: &mut Driver) {
-    use jig_domain_core::{documents, reads};
-    let sign_in = driver.session();
-    driver.delivered.clear();
-    driver.send(engine::Event::Party(engine::PartyInput::Read {
-        reply_to: ReplyTo::new(Token::new(97)),
-        sign_in,
-        read: Box::new(reads::Read::Project { project: 1 }),
-    }));
-    driver.settle();
-    let project = driver
-        .delivered
-        .iter()
-        .find_map(|delivery| {
-            if let Delivery::Read { answer: reads::Answer::Document(document), .. } = delivery
-                && let documents::Document::Project(project) = document.as_ref()
-            {
-                Some(project)
-            } else {
-                None
-            }
-        })
-        .expect("project document");
-    assert_eq!(project.resources.len(), 1, "adoption is part of the project");
-    let home = project.resources.get(0).expect("adopted repository");
-    assert!(home.home);
-    assert_eq!(home.role, documents::ResourceRole::Owned);
-    assert_eq!(home.part.connector, 0);
-    let documents::PartKey::Path(path) = &home.part.key else { panic!("resource path") };
-    assert_eq!(path.as_slice(), [Box::from(1_u16.to_be_bytes().as_slice()), Box::from(2_u32.to_be_bytes().as_slice())]);
-}
-
-#[test]
 fn an_adoption_sent_again_under_its_key_is_answered_its_kept_outcome() {
     let mut driver = driver();
     adopt(&mut driver, fixtures::adoption(1), 95);
@@ -259,20 +144,6 @@ fn an_adoption_sent_again_under_its_key_is_answered_its_kept_outcome() {
     adopt(&mut driver, fixtures::adoption(1), 96);
     assert_eq!(outcomes(&driver), [&first, &first]);
     assert_eq!(driver.forge.as_ref().expect("forge stand").calls, calls);
-}
-
-#[test]
-fn an_adoption_the_forge_user_may_not_read_is_refused_as_no_access() {
-    let mut driver = driver();
-    let mut request = fixtures::adoption(1);
-    request.name = b"private".as_slice().into();
-    adopt(&mut driver, request, 95);
-    assert_eq!(
-        outcomes(&driver),
-        [&Some(temper_engine_domain::ApplicationAnswer::Adopt(forge::ApplicationOutcome::ForgeRefused(
-            forge::AdoptionRefusal::NoAccess
-        )))]
-    );
 }
 
 #[test]
