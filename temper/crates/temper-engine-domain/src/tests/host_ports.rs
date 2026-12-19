@@ -19,18 +19,28 @@ const EXPECTED_REVISION: u32 = 3;
 const NOTE_BODY: &[u8] = b"{\"items\":[]}";
 
 pub(super) fn arrival(task: u64, attempt: u64, tool: &[u8], decoded: Tool) -> Event {
+    named_arrival(
+        task,
+        attempt,
+        CALL,
+        tool,
+        CallInput::Tool(Call { completion: COMPLETION, position: 0, tool: decoded }),
+    )
+}
+
+fn named_arrival(task: u64, attempt: u64, name: &[u8], tool: &[u8], decoded: CallInput) -> Event {
     Event::Worker(WorkerInput::Call {
         channel: CHANNEL,
         call: Box::new(IncomingCall {
             start_contract: false,
             run: Token::new(task),
             attempt: Token::new(attempt),
-            name: CALL.into(),
+            name: name.into(),
             tool: tool.into(),
             input: Box::new([]),
             writes: false,
             deadline: Duration::from_secs(30),
-            decoded: CallInput::Tool(Call { completion: COMPLETION, position: 0, tool: decoded }),
+            decoded,
         }),
     })
 }
@@ -54,6 +64,114 @@ pub(crate) fn next(root: &mut Domain, env: &Env<Limits>) -> Request {
         }
     }
     panic!("the call's next output is due")
+}
+
+/// The call's outputs once it is stepped and released: what the worker is told and whether anything commits.
+fn outputs_of(root: &mut Domain, env: &Env<Limits>, event: Event) -> Queue<Request> {
+    crate::try_step(root, env, event).unwrap();
+    let mut out = Queue::uncapped();
+    let mut all = Queue::uncapped();
+    for _ in 0_u32..4 {
+        if !root.work.is_empty() {
+            crate::try_step(root, env, Event::Resume).unwrap();
+        }
+        crate::release(root, env, &mut out);
+        while let Some(request) = out.pop() {
+            if let Request::Store(StoreRequest::Commit { number, .. }) = &request {
+                crate::try_step(root, env, Event::Store(StoreInput::Committed { number: *number, fill: 0 })).unwrap();
+            }
+            all.push(request);
+        }
+    }
+    all
+}
+
+/// The answers the worker is given under `name`, and whether any commit came with them.
+fn answered_under(outputs: &Queue<Request>, name: &[u8]) -> (Option<core::SettledAnswer>, u32, bool) {
+    let (mut answer, mut relays, mut commit) = (None, 0_u32, false);
+    for request in outputs {
+        if let Request::Worker(WorkerRequest::Deliver(Delivery::Host(host))) = request
+            && let HostDelivery::Answer { name: named, call, .. } = host.as_ref()
+            && named.as_ref() == name
+        {
+            answer = Some(call.answer.clone());
+            relays = relays.saturating_add(1);
+        } else if let Request::Worker(WorkerRequest::Deliver(Delivery::Link {
+            down: jig_domain_host::LinkDown::Relayed { call, .. },
+            ..
+        })) = request
+            && call.as_ref() == name
+        {
+            relays = relays.saturating_add(1);
+        } else if let Request::Store(StoreRequest::Commit { .. }) = request {
+            commit = true;
+        }
+    }
+    (answer, relays, commit)
+}
+
+#[test]
+fn a_call_answered_at_decode_is_relayed_with_no_commit_and_leaves_no_record() {
+    for (error, text) in [(true, b"unknown tool".as_slice()), (false, b"answer made at decode")] {
+        let (mut root, env, task) = claimed_in(jig_domain_link::Phase::Active);
+        outputs_of(&mut root, &env, Event::Resume);
+        let answer = core::SettledAnswer::Host { error, body: text.into() };
+        let event = named_arrival(task, ATTEMPT, b"undecodable", b"unknown", CallInput::Answered(answer.clone()));
+        let outputs = outputs_of(&mut root, &env, event);
+        let (given, relays, commit) = answered_under(&outputs, b"undecodable");
+        assert_eq!((given, relays), (Some(answer), 1), "error {error}: relayed once, as given");
+        assert!(!commit, "error {error}: nothing commits: {outputs:?}");
+        let state = core::test_access::core(&root.engine);
+        assert!(state.calls.decisions().is_empty(), "error {error}: the call leaves no retained decision");
+        // A corrected call under a new name is decided on its own, once.
+        let corrected = named_arrival(
+            task,
+            ATTEMPT,
+            b"corrected",
+            b"engine",
+            CallInput::Tool(Call { completion: COMPLETION, position: 1, tool: Tool::Unavailable }),
+        );
+        let outputs = outputs_of(&mut root, &env, corrected);
+        let (_, relays, _) = answered_under(&outputs, b"corrected");
+        assert_eq!(relays, 1, "error {error}: the corrected call is relayed once: {outputs:?}");
+    }
+}
+
+/// A call's reply bound is its worker's, else the local agent's, and a task read's room follows it
+/// within the call answer and the journal's room, or the documents' window where none is named.
+#[test]
+fn a_task_reads_room_follows_its_workers_reply_bound_then_the_local_agents() {
+    const WINDOW: u32 = 512;
+    const REPLY: u32 = 2048;
+    const SMALL: u32 = 1024;
+    const ANSWER: u32 = 16_384;
+    // (case, the local agent's bound, the one the worker names, the call's bound, the task read's room)
+    for (case, local, worker, bound, room) in [
+        ("no bound named: the documents' window", None, None, None, WINDOW),
+        ("the local agent's where the worker names none", Some(REPLY), None, Some(REPLY), REPLY),
+        ("the worker's past the documents' window", None, Some(REPLY), Some(REPLY), REPLY),
+        ("the worker's smaller one over the local agent's", Some(REPLY), Some(SMALL), Some(SMALL), SMALL),
+        ("the worker's larger one over the local agent's", Some(SMALL), Some(REPLY), Some(REPLY), REPLY),
+        ("a bound past the call answer is cut to it", None, Some(65_536), Some(65_536), ANSWER),
+    ] {
+        let (mut root, _env, _task) = claimed_in(jig_domain_link::Phase::Active);
+        root.limits.documents.text_bytes = WINDOW;
+        root.limits.call_answer_bytes = ANSWER;
+        root.limits.journal.transcript_bytes = 262_144;
+        root.limits.host_reply_bytes = local;
+        if worker.is_some() {
+            let admitted = crate::link::Worker { position: 0, reply_bound: worker };
+            assert!(root.worker_admissions.insert(CHANNEL, admitted).unwrap().is_none(), "{case}");
+        }
+        assert_eq!(root.attempt_reply_bound(CHANNEL), bound, "{case}");
+        assert_eq!(crate::limits::task_read_room(&root.limits, bound), room, "{case}");
+    }
+    // The journal's room, less the answer's carrier, holds a bound the call answer would allow.
+    let (mut root, _env, _task) = claimed_in(jig_domain_link::Phase::Active);
+    root.limits.call_answer_bytes = 65_536;
+    root.limits.journal.transcript_bytes = 32_768;
+    let held = crate::limits::task_read_room(&root.limits, Some(65_536));
+    assert!(held < 32_768 && held > 16_384, "the journal bound holds a worker's large bound: {held}");
 }
 
 fn see() -> Tool {

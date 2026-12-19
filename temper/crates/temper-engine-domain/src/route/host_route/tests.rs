@@ -108,3 +108,51 @@ fn a_change_refusal_keeps_the_named_producer_words() {
         }))))
     );
 }
+
+#[test]
+fn a_rendered_read_answers_its_call_without_replacing_a_settled_mutation_answer() {
+    const NAME: &[u8] = b"one call";
+    const MUTATION: &[u8] = b"mutation answer";
+    const READ: &[u8] = b"read answer";
+    let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
+    let key = CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 };
+    let state = test_access::core_mut(&mut domain.engine);
+    let right = fleet::admit_call(
+        &mut state.fleet,
+        &env.limits.fleet,
+        CHANNEL,
+        (Token::new(task), Token::new(ATTEMPT)),
+        NAME,
+        false,
+        true,
+    )
+    .expect("a pending read call")
+    .into_token();
+    state.calls.seed_decision(key, CallPart::Unavailable);
+    let settled = SettledCall {
+        serial: 1,
+        tool: b"delegate".as_slice().into(),
+        answer: SettledAnswer::Host { error: false, body: MUTATION.into() },
+    };
+    state.calls.seed_settled(key, settled.clone());
+    let mut flight = Flight::new(key, NAME.into(), b"read_task".as_slice().into(), FlightRender::RunRead);
+    flight.kept = Some(Box::new(calls::KeptAnswer { bytes: Some(0), executors: Box::new([]) }));
+    domain.host_calls.begin_render(right, flight).unwrap();
+    let rendered = crate::WorkerInput::RenderedHostCall {
+        to: ReplyTo::new(right),
+        answer: SettledAnswer::Host { error: false, body: READ.into() },
+    };
+    let before = test_access::core(&domain.engine).call_record(key);
+    crate::try_step(&mut domain, &env, crate::Event::Worker(rendered)).unwrap();
+    let Request::Worker(crate::WorkerRequest::Deliver(Delivery::Host(delivery))) =
+        crate::tests::host_ports::next(&mut domain, &env)
+    else {
+        panic!("the read's answer reaches the worker")
+    };
+    let HostDelivery::Answer { name, call, .. } = *delivery else { panic!("an answer: {delivery:?}") };
+    assert_eq!(name.as_ref(), NAME);
+    assert_eq!(call.answer, SettledAnswer::Host { error: false, body: READ.into() }, "the read is answered");
+    assert_eq!(test_access::core(&domain.engine).call_record(key), before, "the mutation's retained answer stays");
+    let Some(record) = before else { panic!("the mutation's call record") };
+    assert_eq!(record.settled, Some(settled));
+}

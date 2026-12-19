@@ -315,3 +315,26 @@ fn a_sibling_may_not_amend_another_sibling() {
     assert_eq!(out, vec![Request::Refused { reply_to: to(), problem: Problem::new(Some(TARGET), Refusal::Reference) }]);
     assert_eq!(test.stored, before);
 }
+
+#[test]
+fn a_cancelled_prerequisite_holds_the_task_waiting_on_it() {
+    use crate::{Cancel, Hold, Phase, Was};
+    let mut test = Harness::new();
+    test.make(vec![task(1, &[]), task(2, &[1]), task(3, &[])]);
+    test.send(Event::Cancel {
+        reply_to: to(),
+        by: Party::Person(9),
+        operation: Cancel { task: 1, reason: Box::new([]), grace: None, message: None },
+    });
+    test.send(Event::EffectsSettled { task: 1 });
+    test.send(Event::Settled { task: 1 });
+    assert_eq!(
+        test.domain.task(2).expect("dependent stays live").phase,
+        Phase::Held { was: Was::Waiting, why: Hold::Dependency(1), source: None },
+        "the dependent is held on the cancelled prerequisite"
+    );
+    assert_eq!(test.domain.task(2).expect("dependent").dependencies.as_ref(), &[1]);
+    let Phase::Active(_) = test.domain.task(3).expect("unrelated task").phase else {
+        panic!("an unrelated task is not held");
+    };
+}
