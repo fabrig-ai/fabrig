@@ -16,7 +16,7 @@ fn a_members_wider_amendment_waits_for_a_maintainer_to_accept() {
     let chat = d.try_work_as(mia, &CHAT, Ask::words("hello")).expect("a member starts a chat");
     let proposal = d.propose_spend(mia, chat, 150).expect("the member proposes more spend");
     assert_eq!(d.task(chat).budget, 100, "the proposal changes nothing until it is decided");
-    let decided = d.decide_proposal(max, mia, proposal, None).expect("a maintainer decides");
+    let decided = d.decide_party_proposal(max, mia, proposal, None).expect("a maintainer decides");
     assert!(decided.accepted && decided.by == max.party, "the maintainer accepted it: {decided:?}");
     assert!(d.task(chat).budget > 100, "the accepted amendment widens the task: {}", d.task(chat).budget);
 }

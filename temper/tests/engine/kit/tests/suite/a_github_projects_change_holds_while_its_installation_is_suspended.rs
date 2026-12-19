@@ -1,7 +1,7 @@
 //! While the installation of a GitHub project's repository is suspended, its change does not land and shows held;
 //! once the installation is unsuspended and its person releases the hold, it lands.
 use jig_domain_core::documents::PhaseLine;
-use temper_engine_kit::{Ask, CHANGE, deploy};
+use temper_engine_kit::{Ask, CHANGE, InstallationChange, deploy};
 
 #[test]
 fn a_github_projects_change_holds_while_its_installation_is_suspended() {
@@ -16,13 +16,13 @@ fn a_github_projects_change_holds_while_its_installation_is_suspended() {
     let project = d.adopted_project("acme/kit");
     let change = d.work(&CHANGE, Ask::words("Add a file").file("change.md", "words").project(project));
     d.run_until("the pull is open", |d| !d.pulls_in("acme/kit").is_empty());
-    d.suspend(installation);
+    d.installation_changed(installation, InstallationChange::Suspended);
     d.run_until_quiet();
     let view = d.task(change);
     assert!(!matches!(view.phase, PhaseLine::Ended), "the change did not end: {:?}", view.phase);
     assert_eq!(d.file_in("acme/kit", b"main", b"change.md"), None, "nothing landed");
     assert!(view.hold.is_some(), "the change shows held: {:?}", view.phase);
-    d.unsuspend(installation);
+    d.installation_changed(installation, InstallationChange::Unsuspended);
     d.release(change);
     d.run_until_quiet();
     let view = d.task(change);

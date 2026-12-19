@@ -703,6 +703,7 @@ fn not_installed_is_a_terminal_application_refusal_rather_than_a_retry() {
         d.application_outcome(Token::new(9)),
         Some(&ApplicationOutcome::ForgeRefused(AdoptionRefusal::NotInstalled))
     );
+    assert!(d.adoptions.is_empty(), "nothing is adopted");
 }
 
 #[test]

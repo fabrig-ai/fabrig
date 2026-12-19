@@ -295,16 +295,21 @@ fn a_fake_start_without_a_handover_is_not_set_up() {
 
 #[test]
 fn an_unreadable_file_stops_and_discards_what_the_start_held() {
-    let words = "the handover is unreadable: forge 3's admin_token: TooLarge";
-    for (trigger, state) in [(Trigger::Asked, failed(words)), (Trigger::Start, Connection::NotConnected)] {
-        let (mut setup, facts) = started(Source::Prepared, trigger, read_of(Admin::Valid, None));
-        let run = reading(&tick(&mut setup, &facts));
-        read_ended(&mut setup, &facts, run, Err(Unread::TooLarge));
-        let out = tick(&mut setup, &facts);
-        assert_eq!(shape(&out).as_ref(), ["note", "state"]);
-        assert_eq!(stop_of(&out), &Stop::Unreadable { why: Unread::TooLarge });
-        assert_eq!(states(&out).as_ref(), [state], "{trigger:?}");
-        assert!(start(&setup).handover.is_none() && start(&setup).file.idle());
+    for (why, words) in [
+        (Unread::TooLarge, "the handover is unreadable: forge 3's admin_token: TooLarge"),
+        (Unread::Kernel(13), "the handover is unreadable: forge 3's admin_token: Kernel(13)"),
+    ] {
+        for (trigger, state) in [(Trigger::Asked, failed(words)), (Trigger::Start, Connection::NotConnected)] {
+            let (mut setup, facts) = started(Source::Prepared, trigger, read_of(Admin::Valid, None));
+            let run = reading(&tick(&mut setup, &facts));
+            read_ended(&mut setup, &facts, run, Err(why));
+            let out = tick(&mut setup, &facts);
+            // No removal is asked: the unreadable file is left where it is.
+            assert_eq!(shape(&out).as_ref(), ["note", "state"], "{why:?}");
+            assert_eq!(stop_of(&out), &Stop::Unreadable { why });
+            assert_eq!(states(&out).as_ref(), [state], "{why:?} {trigger:?}");
+            assert!(start(&setup).handover.is_none() && start(&setup).file.idle());
+        }
     }
 }
 
@@ -429,6 +434,21 @@ fn an_unserved_or_unreachable_forge_stops_the_start_missing() {
 }
 
 #[test]
+fn a_takeover_stopped_for_a_handover_that_is_not_an_admins_names_its_step_and_removes_nothing() {
+    let (mut setup, facts) = started(Source::Prepared, Trigger::Asked, read_of(Admin::Valid, None));
+    let run = reading(&tick(&mut setup, &facts));
+    read_ended(&mut setup, &facts, run, Ok(Some(secret("plain-token"))));
+    let out = tick(&mut setup, &facts);
+    let Some(Request::Run { run: takeover, .. }) = out.get(1) else { panic!("no TakeOver: {out:?}") };
+    let out = step(&mut setup, &facts, Event::Stop { run: *takeover, failure: failure(Stage::Admin, Why::NotAdmin) });
+    assert_eq!(shape(&out).as_ref(), ["note", "state"], "a stopped takeover asks no removal of the handover");
+    let expected = Stop::Stopped { plan: Stopped::TakeOver, stage: Stage::Admin, why: Why::NotAdmin };
+    assert_eq!(stop_of(&out), &expected);
+    assert_eq!(states(&out).as_ref(), [failed("taking the handover: Admin: NotAdmin")]);
+    assert!(setup.runs().is_empty());
+}
+
+#[test]
 fn a_takeover_or_reconcile_stop_fails_the_start_with_its_words() {
     let (mut setup, facts) = started(Source::Prepared, Trigger::Asked, read_of(Admin::Valid, None));
     let run = reading(&tick(&mut setup, &facts));
@@ -457,6 +477,21 @@ fn a_takeover_or_reconcile_stop_fails_the_start_with_its_words() {
     let reconcile = reconciling(&tick(&mut setup, &facts));
     let out = step(&mut setup, &facts, Event::Stop { run: reconcile, failure: failure(Stage::Bot, Why::Missing) });
     assert_eq!(states(&out).as_ref(), [Connection::NotConnected], "a prepared start that began with the box hides it");
+}
+
+#[test]
+fn an_asked_start_with_no_file_reconciles_the_kept_token_and_names_its_stop() {
+    let (mut setup, facts) = started(Source::Prepared, Trigger::Asked, read_of(Admin::Valid, None));
+    let run = reading(&tick(&mut setup, &facts));
+    read_ended(&mut setup, &facts, run, Ok(None));
+    let reconcile = reconciling(&tick(&mut setup, &facts));
+    let refused = failure(Stage::Admin, Why::Refused(401));
+    let out = step(&mut setup, &facts, Event::Stop { run: reconcile, failure: refused });
+    assert_eq!(shape(&out).as_ref(), ["note", "state"]);
+    let expected = Stop::Stopped { plan: Stopped::Reconcile, stage: Stage::Admin, why: Why::Refused(401) };
+    assert_eq!(stop_of(&out), &expected);
+    assert_eq!(states(&out).as_ref(), [failed("reconciling: Admin: Refused(401)")]);
+    assert!(setup.runs().is_empty());
 }
 
 #[test]

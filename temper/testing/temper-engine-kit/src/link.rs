@@ -105,14 +105,13 @@ impl D {
     }
 
     /// The person authorizes temper on the forge as its user `user`: the code the forge gives them to bring back.
-    pub fn authorize(&mut self, person: Person, forge: u16, user: u64) -> String {
+    fn authorize(&mut self, person: Person, forge: u16, user: u64) -> String {
         let code = self.world.authorize(person.party, forge, user);
         String::from_utf8(code.into_vec()).expect("a code is text")
     }
 
-    /// The person returns from the forge with `code`, one it never gave them or one already used: the answer they
-    /// see.
-    pub fn finish_link(&mut self, person: Person, forge: u16, code: &str) -> LinkAccountAnswer {
+    /// The person returns from the forge with `code`: the answer they see.
+    fn finish_link(&mut self, person: Person, forge: u16, code: &str) -> LinkAccountAnswer {
         let call = forge_top::LinkAccount { forge, code: Some(code.as_bytes().into()) };
         self.ask_link(person, engine::Application::LinkAccount(call))
     }

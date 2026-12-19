@@ -44,7 +44,7 @@ const LISTENER: core::net::SocketAddr =
 /// The tokens a Forgejo's paste carries: the item codes with their values.
 type Tokens = Box<[(u16, Secret)]>;
 
-/// A local forge's handover file, as the world keeps it: what is on disk, and how reading or removing it fails.
+/// A local forge's handover file, as the world keeps it: what is on disk, and how reading it fails.
 #[derive(Default)]
 struct Handover {
     content: Option<Secret>,
@@ -53,7 +53,6 @@ struct Handover {
     /// How many times the file has been read.
     reads: u32,
     unreadable: Option<Unread>,
-    removal: Option<i32>,
 }
 
 /// What the world keeps of its forges' setup.
@@ -450,8 +449,8 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             todo.push_back(Event::HandoverRead { forge, run, result });
         }
         Request::RemoveHandover { forge, run } => {
-            let result = world.setup.remove_handover(forge);
-            todo.push_back(Event::HandoverRemoved { forge, run, result });
+            world.setup.remove_handover(forge);
+            todo.push_back(Event::HandoverRemoved { forge, run, result: Ok(()) });
         }
         Request::TokenRemoved { .. } | Request::Note(_) => {}
     }
@@ -581,14 +580,11 @@ impl ForgeSetup {
         found
     }
 
-    /// The handover file is removed, or the errno the story set fails it with.
-    fn remove_handover(&mut self, forge: u16) -> Result<(), i32> {
-        let Some(file) = self.handovers.get_mut(&forge) else { return Ok(()) };
-        if let Some(errno) = file.removal {
-            return Err(errno);
+    /// The handover file is removed.
+    fn remove_handover(&mut self, forge: u16) {
+        if let Some(file) = self.handovers.get_mut(&forge) {
+            file.content = None;
         }
-        file.content = None;
-        Ok(())
     }
 
     /// The forge a live run belongs to.
@@ -1217,11 +1213,6 @@ impl World {
         self.setup.handovers.entry(forge).or_default().unreadable = Some(Unread::Kernel(errno));
     }
 
-    /// The forge's handover file cannot be removed: the kernel refuses it with `errno`.
-    pub fn handover_removal_fails(&mut self, forge: u16, errno: i32) {
-        self.setup.handovers.entry(forge).or_default().removal = Some(errno);
-    }
-
     /// The fake forge's start finds `count` seeded repositories, numbered from 1, and adopts each.
     pub fn seeded_repositories(&mut self, forge: u16, count: u64) {
         self.setup.seeded.insert(forge, count);
@@ -1321,17 +1312,6 @@ impl World {
             generation: 1,
             valid: skein_lib::Duration::from_secs(3600),
         });
-    }
-
-    /// The App's webhook URL, as the fake GitHub holds it.
-    #[must_use]
-    pub fn github_hook(&self, app: u64) -> Option<Box<[u8]>> {
-        self.fake.app(app).and_then(|app| app.hook.clone())
-    }
-
-    /// Point the App's webhook at `url`, as its owner may on GitHub.
-    pub fn github_set_hook(&mut self, app: u64, url: &[u8]) {
-        fake::set_hook(&mut self.fake, app, Some(url.into())).expect("a known App");
     }
 
     /// Revoke the App's key on GitHub: the forges connected as it stop, as the connection ends on a refused key.

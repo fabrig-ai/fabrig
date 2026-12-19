@@ -12,7 +12,7 @@ impl D {
     pub fn try_account(&mut self) -> u64 {
         let owner = self.owner();
         self.add_key(owner, 8, 1, None).expect("the key is kept");
-        let [account] = self.accounts_of(owner).try_into().expect("the person's one key account");
+        let [account] = self.accounts_of(owner).accounts.try_into().expect("the person's one key account");
         let (key, sign_in) = (self.next_key(), owner.sign_in);
         self.world.send(engine::Event::Party(engine::PartyInput::Application {
             scope: ApplicationScope::Own,

@@ -8,13 +8,6 @@ use temper_engine_domain_forge as forge_top;
 
 pub use forge_top::{DismissAnswer, PersonFact};
 
-/// The fact only older rows keep: a new dismissal of it is refused.
-#[must_use]
-pub fn legacy_fact() -> PersonFact {
-    let subject = temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Tests);
-    PersonFact::KeepAsking { project: PROJECT, subject, at: 10 }
-}
-
 /// The forge the dismissals are kept by.
 const FORGE: u16 = 1;
 /// The seed project, where a dismissal is asked.
@@ -25,8 +18,6 @@ const PROJECT: u32 = 1;
 pub enum Dismissed {
     /// The root answered it.
     Answered(DismissAnswer),
-    /// The root refused the person before it reached the forge, for the role they hold in the project.
-    RoleRefused { held: Option<people::Role> },
 }
 
 /// A page's watch of the person's dismissals.
@@ -55,13 +46,7 @@ impl D {
         {
             return Dismissed::Answered(*answer);
         }
-        match self.world.web_replies[replies..].last() {
-            Some(people::Reply::Outcome(outcome)) => match outcome.refusal().map(|refused| &refused.why) {
-                Some(people::Why::Refusal(people::Refusal::Role { held })) => Dismissed::RoleRefused { held: *held },
-                _ => panic!("a dismissal's outcome: {outcome:?}"),
-            },
-            other => panic!("no answer to the dismissal {key}: {other:?}"),
-        }
+        panic!("no answer to the dismissal {key}: {:?}", self.world.web_replies[replies..].last());
     }
 
     /// The dismissals the store keeps, as (party, fact) in key order.

@@ -4,12 +4,12 @@
 //! which stays for the rest: the settings read's text and its saving no row, the proposal's text, the review
 //! document and the next run's inbox line.
 use jig_domain_core::settings::{Edit, Item, Setting, Value};
-use temper_engine_kit::{Act, Ask, CHAT, CallAnswer, Tool, Who, deploy};
+use temper_engine_kit::{Act, Ask, CHAT, CallAnswer, Decision, Proposer, Tool, Who, deploy};
 
 #[test]
 fn a_run_proposes_a_settings_change_an_owner_accepts() {
     let mut d = deploy();
-    let Some(Value::Rules(mut rules)) = d.read_setting(Setting::Rules).value else { panic!("the rules have a value") };
+    let Some(Value::Rules(mut rules)) = d.setting(Setting::Rules).value else { panic!("the rules have a value") };
     rules.minimum_run_spend += 1;
     let spend = rules.minimum_run_spend;
     let against = d.settings_revision();
@@ -28,8 +28,10 @@ fn a_run_proposes_a_settings_change_an_owner_accepts() {
     d.run_until_quiet();
     let CallAnswer::Proposed { proposal, .. } = d.called()[0].answer else { panic!("{:?}", d.called()) };
     assert_eq!(d.settings_revision(), against, "a proposal changes nothing");
-    let revision = d.accept_settings_proposal(chat, proposal);
-    assert_eq!(revision, against + 1);
-    let Some(Value::Rules(rules)) = d.read_setting(Setting::Rules).value else { panic!("the rules have a value") };
+    let owner = d.owner();
+    d.decide_settings(owner, Proposer::Task(chat), proposal, Decision::Accept { moves: false })
+        .expect("the owner accepts");
+    assert_eq!(d.settings_revision(), against + 1);
+    let Some(Value::Rules(rules)) = d.setting(Setting::Rules).value else { panic!("the rules have a value") };
     assert_eq!(rules.minimum_run_spend, spend);
 }

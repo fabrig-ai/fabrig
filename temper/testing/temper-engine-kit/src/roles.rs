@@ -10,7 +10,7 @@ use jig_domain_contract::ops::{Amending, Batch, Cadence, Op};
 use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{Time, Wall};
+use skein_lib::Wall;
 
 /// The stock charter the standing role acts by.
 const ROLE: u32 = 14;
@@ -18,12 +18,6 @@ const ROLE: u32 = 14;
 const BUDGET: u64 = 95_000;
 
 impl D {
-    /// The wall clock now.
-    #[must_use]
-    pub fn wall(&self) -> Wall {
-        self.world.env.wall
-    }
-
     /// The wall clock `span` from now.
     #[must_use]
     pub fn wall_after(&self, span: Duration) -> Wall {
@@ -105,12 +99,6 @@ impl D {
         world.restart_same();
         crate::hello(world, self.spend, self.closing);
         self.run_until_quiet();
-    }
-
-    /// The deployment's clock.
-    #[must_use]
-    pub fn now(&self) -> Time {
-        self.world.env.now
     }
 
     /// The owner's act in the home project, refused or not, for a test of a refusal.

@@ -1,10 +1,10 @@
 //! The deployment's application settings, the kinds the forge judges: an owner's landing rule, a charter number,
-//! a value as an older client wrote it; the refusal that judged them, and a proposal of them the owner decides.
+//! and a proposal of them the owner makes and takes back.
 use crate::{D, TICKS};
 use jig_domain_contract::ops::{Act, Actor, Op, Proposed as Asking};
 use jig_domain_contract::requests::ApplicationScope;
 use jig_domain_core::Carrying;
-use jig_domain_core::settings::{Edit, Item, Proposed, Setting, Value};
+use jig_domain_core::settings::{Item, Proposed};
 use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
@@ -39,26 +39,7 @@ pub fn charter_item(number: u32, charter: u32) -> Item {
     kinds::item(3, 0, number, &settings::Value::Charter(charter))
 }
 
-/// The setting `kind` of `scope` and `number`, as an older client writes its value: the bytes `value`.
-#[must_use]
-pub fn raw_application_item(kind: u32, scope: u32, number: u32, value: &[u8]) -> Item {
-    Item { setting: Setting::Application { kind, scope, number }, edit: Edit::Set(Value::Application(value.into())) }
-}
-
 impl D {
-    /// The words of the newest refusal the forge judged of a settings change, as the settings page shows them: the
-    /// item's setting, then why.
-    pub fn settings_refusal(&self) -> String {
-        let refused = self.world.web_replies.iter().rev().find_map(|reply| match reply {
-            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
-                why: people::Why::Refusal(people::Refusal::Judged { setting, why, .. }),
-                ..
-            })) => Some(format!("{setting:?}: {}", String::from_utf8_lossy(why))),
-            _ => None,
-        });
-        refused.expect("a settings change was refused by judgement")
-    }
-
     /// The owner proposes `items` against the newest revision, as the settings page does: the proposal's number
     /// comes back and the settings are as they were.
     pub fn propose_items(&mut self, items: Vec<Item>) -> u64 {
@@ -95,29 +76,12 @@ impl D {
         panic!("the proposal of settings got no outcome");
     }
 
-    /// The owner accepts their own settings proposal `proposal`: the revision it made comes back.
-    pub fn accept_owned_proposal(&mut self, proposal: u64) -> u32 {
-        let decision = people::ProposalDecision::Accept;
-        let op = Op::DecideProposal {
-            proposer: people::Proposer::Party(self.owner().party),
-            proposal,
-            decision,
-            running: Some(people::Running::Stays),
-        };
-        self.decide_owned(op);
-        self.settings_revision()
-    }
-
     /// The owner withdraws their own settings proposal `proposal`: the settings are as they were.
     pub fn withdraw_owned_proposal(&mut self, proposal: u64) {
-        self.decide_owned(Op::Withdraw { proposal });
-    }
-
-    fn decide_owned(&mut self, op: Op) {
         let sign_in = self.world.signed_in.expect("deployment owner signed in");
-        match self.act_in(sign_in, ApplicationScope::Project(people::DEPLOYMENT), op) {
+        match self.act_in(sign_in, ApplicationScope::Project(people::DEPLOYMENT), Op::Withdraw { proposal }) {
             Ok(_) => self.run_until_quiet(),
-            Err(why) => panic!("the owner's decision on their proposal was refused: {why}"),
+            Err(why) => panic!("the owner's withdrawal of their proposal was refused: {why}"),
         }
     }
 }

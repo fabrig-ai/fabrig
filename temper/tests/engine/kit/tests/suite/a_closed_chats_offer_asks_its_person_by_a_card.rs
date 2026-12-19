@@ -4,7 +4,7 @@
 //! A port of `work/copies/delegate.rs`'s `a_closed_chats_handover_asks_its_person_by_a_person_task`. The port drops
 //! the card's record (its requester, its executor, its revision) and the producer's inbox: it reads the card in
 //! Needs you, the question as its page shows it, and the file in main once the change lands.
-use temper_engine_kit::{Act, Ask, CHAT, NeedKind, Who, deploy};
+use temper_engine_kit::{Act, Ask, CHAT, Duration, NeedKind, Who, deploy};
 
 #[test]
 fn a_closed_chats_offer_asks_its_person_by_a_card() {
@@ -13,7 +13,7 @@ fn a_closed_chats_offer_asks_its_person_by_a_card() {
     d.next(Who::Charter("chat"), Act::Offer { way: "change", title: "Fix the typo" });
     d.run_until_quiet();
     let change = d.accept_offer(chat, 1);
-    d.close_chat(chat);
+    d.close_chat(chat, Duration::ZERO);
     d.next(Who::Charter("implementer"), Act::Ask("Which behaviour should we keep?"));
     d.run_until_quiet();
     let needs = d.needs();

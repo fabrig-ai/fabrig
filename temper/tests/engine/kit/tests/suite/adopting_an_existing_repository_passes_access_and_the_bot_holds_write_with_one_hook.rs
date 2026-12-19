@@ -10,7 +10,8 @@ fn adopting_an_existing_repository_passes_access_and_the_bot_holds_write_with_on
     let token = d.forgejo_token(root, "admin");
     let forge = d.connect_managed(&token, None);
     assert_eq!(d.forgejo_grant("ann/app", "temper"), Permission::None, "the bot holds nothing before");
-    let outcome = d.adopt_forgejo(forge, "ann", "app");
+    let project = d.project_named("ann-app");
+    let outcome = d.adopt_forgejo_into(forge, project, "ann", "app", true);
     assert!(matches!(outcome, ApplicationOutcome::Adopted(_)), "adopted: {outcome:?}");
     assert_eq!(d.forgejo_grant("ann/app", "temper"), Permission::Write);
     assert_eq!(d.forgejo_hooks("ann/app"), vec![d.forgejo_listener(forge)]);

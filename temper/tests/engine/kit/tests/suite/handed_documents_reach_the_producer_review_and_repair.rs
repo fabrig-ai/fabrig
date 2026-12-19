@@ -13,7 +13,7 @@ const HANDED: &[u8] = b"The documents you were handed are the read-only director
 fn handed_documents_reach_the_producer_review_and_repair() {
     let mut d = deploy();
     let chat = d.work(&CHAT, Ask::words("Draft the change").file("notes.md", "the change"));
-    d.chat_documents(chat, "contracts.md", "One decision per change.\n");
+    d.save_document(chat, "contracts.md", "One decision per change.\n");
     d.next(Who::Charter("chat"), Act::Offer { way: "change", title: "Make the change" });
     d.next(Who::Charter("chat"), Act::Rest);
     d.run_until_quiet();

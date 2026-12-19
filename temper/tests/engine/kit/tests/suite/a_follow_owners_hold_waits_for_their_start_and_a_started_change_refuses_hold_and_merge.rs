@@ -9,7 +9,7 @@ use temper_engine_kit::{Ask, CHANGE, FollowStart, FollowState, OwnerAct, deploy_
 fn a_follow_owners_hold_waits_for_their_start_and_a_started_change_refuses_hold_and_merge() {
     let mut d = deploy_following();
     let owner = d.owner();
-    d.offer_follow(owner, FollowStart::Owner);
+    d.offer_follow(owner, FollowStart::Owner, None);
     for words in ["Fix handoff", "Fix build"] {
         d.work(&CHANGE, Ask::words(words).file(format!("src/{}.c", words.len()), "int x;\n"));
         d.run_until_quiet();

@@ -11,7 +11,7 @@ use temper_engine_kit::{Act, Granted, Who, deploy};
 #[test]
 fn the_triagers_granted_change_lands_by_hand_it_over() {
     let mut d = deploy();
-    let role = d.seat_granted_triager("Ways: change, milestone");
+    let role = d.seat_standing_role(1, "Triage the project's findings.\n\nWays: change, milestone");
     d.next(Who::Task(role), Act::Start { way: Some("change"), words: "Improve the first example" });
     d.tell(role, "Start the change.");
     d.run_until_quiet();

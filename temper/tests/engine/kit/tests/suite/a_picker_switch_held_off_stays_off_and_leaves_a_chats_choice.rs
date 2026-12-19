@@ -7,7 +7,7 @@ use temper_engine_kit::deploy;
 fn a_picker_switch_held_off_stays_off_and_leaves_a_chats_choice() {
     let mut d = deploy();
     d.add_model("gpt-6.1-mini");
-    let chat = d.chat_on("gpt-6.1-mini", "Hello");
+    let chat = d.chat_under_key(41, Some("gpt-6.1-mini"), "Hello");
     d.run_until_quiet();
     assert!(d.on_picker("gpt-6.1-mini"));
     d.set_picker("gpt-6.1-mini", false);

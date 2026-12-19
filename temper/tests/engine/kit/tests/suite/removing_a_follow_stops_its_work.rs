@@ -11,7 +11,7 @@ use temper_engine_kit::{Ask, CHANGE, Duration, FollowStart, deploy_following};
 fn removing_a_follow_stops_its_work() {
     let mut d = deploy_following();
     let owner = d.owner();
-    d.offer_follow(owner, FollowStart::Owner);
+    d.offer_follow(owner, FollowStart::Owner, None);
     d.work(&CHANGE, Ask::words("First").file("src/a.c", "int x;\n"));
     d.run_until_quiet();
     let page = d.follow();
@@ -22,7 +22,7 @@ fn removing_a_follow_stops_its_work() {
     assert!(page.stopped.is_some(), "the follow stopped");
     assert_eq!(page.task, Some(task), "its task is the one that was cancelled");
     assert_eq!(d.task(change).phase, PhaseLine::Ended, "its change ended with it");
-    d.offer_follow(owner, FollowStart::Code);
+    d.offer_follow(owner, FollowStart::Code, None);
     let page = d.follow();
     assert!(page.stopped.is_none() && page.task != Some(task), "the accepted edit made a task anew");
     d.pass(Duration::from_secs(3600));
@@ -33,7 +33,7 @@ fn removing_a_follow_stops_its_work() {
 
     let mut d = deploy_following();
     let owner = d.owner();
-    d.offer_follow(owner, FollowStart::Owner);
+    d.offer_follow(owner, FollowStart::Owner, None);
     d.work(&CHANGE, Ask::words("Live removal").file("src/a.c", "int x;\n"));
     d.run_until_quiet();
     let page = d.follow();
