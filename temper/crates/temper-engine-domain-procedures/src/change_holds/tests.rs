@@ -421,3 +421,39 @@ fn cancelled_resolutions_and_merge_jobs_keep_bounded_procedure_accounts() {
         }
     }
 }
+
+#[test]
+fn releasing_a_rejection_again_keeps_its_original_account_behind_one_replay_line() {
+    use forge_change as change;
+    const HEAD: [u8; 32] = [0xab; 32];
+    const ORIGINAL: &[u8] =
+        b"a person rejected its required gate; resolve the rejection before releasing; change was gating";
+    const REPLAY: &[u8] = b"not measured again: its rejection at abababababab stands; it goes on once the person answers their gate again.\n\n";
+    let mut row = change_row(Some(7));
+    row.change.state = change::State::Held {
+        was: Box::new(change::State::Gating { head: HEAD, asked: Box::new([]) }),
+        hold: change::Hold::new(change::Cause::Rejected, Wall::EPOCH),
+    };
+    let (forge, env) = restored_change([forge::Stored::Change(Box::new(row))]);
+    let replay = change::Replay::Rejected { head: HEAD };
+    let expected = skein_lib::bytes::concat(&[REPLAY, ORIGINAL]);
+    // The first hold, then each release's replay of what the last one kept.
+    let first = delegates::compose_hold_account(&forge, CONNECTOR, &env, 7, change::Cause::Rejected, None, None, false);
+    assert_eq!(first.end, account_hold(tasks::Hold::EffectFailed, ORIGINAL));
+    let mut kept: Box<[u8]> = ORIGINAL.into();
+    for release in 1_u32..=3_u32 {
+        let step = delegates::compose_hold_account(
+            &forge,
+            CONNECTOR,
+            &env,
+            7,
+            change::Cause::Rejected,
+            None,
+            Some((replay, &kept)),
+            false,
+        );
+        let account = step.end.clone();
+        assert_eq!(account, account_hold(tasks::Hold::EffectFailed, &expected), "release {release}");
+        kept = delegates::into_hold_account_words(step);
+    }
+}

@@ -165,8 +165,6 @@ mod kept_specs;
 mod party_words;
 #[path = "forge_routes/plan_restart.rs"]
 mod plan_restart;
-#[path = "forge_routes/producer_amendment.rs"]
-mod producer_amendment;
 mod producer_words;
 #[path = "forge_routes/questions.rs"]
 pub(crate) mod questions;
@@ -238,7 +236,6 @@ mod repairs;
 #[path = "forge_routes/goal_tier.rs"]
 mod goal_tier;
 
-mod amended_review;
 #[path = "forge_routes/reviews.rs"]
 pub(crate) mod reviews;
 

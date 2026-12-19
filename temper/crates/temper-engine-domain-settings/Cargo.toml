@@ -30,6 +30,8 @@ temper-protocol-ways.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 [dev-dependencies]
 jig-tasks-kit.workspace = true
+skein-forge-client.workspace = true
+temper-engine-step-kit.workspace = true
 
 [lints]
 workspace = true

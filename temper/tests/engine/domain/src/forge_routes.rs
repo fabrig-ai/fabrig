@@ -1030,6 +1030,8 @@ impl World {
             limits.people.amendment_bytes = jig_protocol_config_fixtures::small().core.people.amendment_bytes;
             limits.people.people = 4;
             limits.people.holdings = 4;
+            // A story renews its owner's sign-in before the first one expires: the limit leaves room for three.
+            limits.people.sign_ins = 4;
             limits.journal.writes = journal::WALKING_WRITES;
             let mut config = walking::config(71);
             let mut landings = skein_lib::Map::with_capacity(limits.authority.projects);
