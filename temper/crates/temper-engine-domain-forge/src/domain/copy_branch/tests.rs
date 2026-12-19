@@ -1,6 +1,6 @@
 use super::*;
 use crate::tests::{collected, fixtures, outputs, step_wait, wait_report, wait_thing};
-use crate::{Event, FinishHook, HandedOffer, Subscriber, Topic};
+use crate::{Event, FinishHook, HandedOffer, LandRefusal, Subscriber, Topic};
 use jig_domain_core_vocabulary::waits::{Reported, ReportedBound, Unbounded};
 
 const HOLDER: u64 = 11;
@@ -204,4 +204,146 @@ fn ending_without_landing_unlinks_without_reopening_the_accepted_offer() {
     let copy = d.copy(HOLDER).unwrap();
     assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Landed);
     assert!(copy.change.is_none() && copy.due.is_none());
+}
+
+const DOCUMENTS: Commit = [5; 32];
+
+/// A chat with one standing delegate offer, the number `number`, kept under `way`.
+fn standing_delegate(way: &[u8], number: u32) -> Domain {
+    let (mut d, _) = fixtures::opening();
+    outputs(&mut d, Event::Subscribe { subscription: subscription(HOLDER) });
+    let mut row = CopyRecord::new(HOLDER, 1, BASE);
+    let offer = CopyOffer {
+        wake: true,
+        landing: None,
+        kept_at: Wall::EPOCH,
+        goals: Box::default(),
+        documents: Some(DOCUMENTS),
+        number,
+        commit: HEAD,
+        base: BASE,
+        finish: FinishHook::Other,
+        title: b"Handover patch".as_slice().into(),
+        body: b"Checked changes".as_slice().into(),
+        repairs: None,
+        state: CopyOfferState::Standing,
+        way: Some(way.into()),
+        revision: 4,
+        recipe: b"old recipe".as_slice().into(),
+        spend: None,
+        prompt: Box::new([]),
+        hook: None,
+        recipe_digest: Some([7; 32]),
+    };
+    row.next_offer = number.checked_add(1).expect("a number below the last");
+    row.offers = Box::new([CopyExitOffer { offer, saves_after: 0 }]);
+    d.copies.insert(HOLDER, row).unwrap();
+    d
+}
+
+fn current_exit(way: &[u8], revision: u64) -> OfferExit {
+    OfferExit {
+        landing: None,
+        goals: Box::default(),
+        way: way.into(),
+        revision,
+        recipe: b"current recipe".as_slice().into(),
+        recipe_digest: Some([8; 32]),
+        spend: None,
+        prompt: Box::new([]),
+        offered_ways: Box::new([way.into()]),
+    }
+}
+
+/// One refusal of a stale offer: what is kept under `way`, why it is refused, what takes its place, the number
+/// of the offer that stands for the same commit and the way it is kept under, and the words the chat is told.
+struct Stale {
+    way: &'static [u8],
+    reason: LandRefusal,
+    replacement: Option<OfferExit>,
+    stands: Option<(u32, &'static [u8])>,
+    words: &'static str,
+}
+
+fn not_an_exit(replacement: Option<OfferExit>, stands: Option<(u32, &'static [u8])>, words: &'static str) -> Stale {
+    let exits = Box::new([b"land".as_slice().into(), b"change".as_slice().into(), b"goal".as_slice().into()]);
+    let reason = LandRefusal::WayNotExit { way: b"hand-it-over".as_slice().into(), exits, again: None };
+    Stale { way: b"hand-it-over", reason, replacement, stands, words }
+}
+
+#[test]
+fn a_stale_offers_refusal_names_why_and_the_offer_that_stands_for_the_same_commit() {
+    use crate::{AcceptOffer, ApplicationOutcome, Class, News, OpenBudget};
+    const REQUEST: skein_lib::Token = skein_lib::Token::new(5);
+    let rows = [
+        not_an_exit(
+            Some(current_exit(b"change", 6)),
+            Some((4, b"change")),
+            "Accept of offer 3 refused: way `hand-it-over` is no longer an exit; offer 4 stands for the same commit",
+        ),
+        not_an_exit(None, None, "Accept of offer 3 refused: way `hand-it-over` is no longer an exit"),
+        Stale {
+            way: b"goal",
+            reason: LandRefusal::RecipeChanged {
+                way: b"goal".as_slice().into(),
+                offered_revision: 4,
+                current_revision: 7,
+                again: None,
+            },
+            replacement: Some(current_exit(b"goal", 7)),
+            stands: Some((4, b"goal")),
+            words: "Accept of offer 3 refused: way `goal` changed at revision 7 since revision 4; offer 4 stands for the same commit",
+        },
+    ];
+    for Stale { way, reason, replacement, stands, words } in rows {
+        let mut d = standing_delegate(way, 3);
+        let mut out = Queue::uncapped();
+        let call = AcceptOffer { project: 5, task: HOLDER, offer: 3, budget: OpenBudget::AsAllowed };
+        let env = crate::tests::env();
+        let mut kept_reason = reason.clone();
+        d.refuse_stale_offer(&env, REQUEST, REQUEST, Duration::from_secs(60), call, reason, replacement, &mut out);
+        let requests = requests(&mut out);
+        let mut told = None;
+        let mut writes_a_ref = false;
+        for request in &requests {
+            if let Request::News { task: HOLDER, news: News::Copy { words, .. }, class: Class::Kept, .. } = request {
+                assert!(told.is_none(), "the chat is told once");
+                told = Some(words.as_ref());
+            }
+            writes_a_ref |= matches!(request, Request::Save { record: Stored::Writes(_), .. } | Request::Call { .. });
+        }
+        assert_eq!(told, Some(words.as_bytes()), "the chat is told in these words");
+        assert!(!writes_a_ref, "the refusal and the reoffer write no ref and start nothing");
+        if let LandRefusal::WayNotExit { again, .. } | LandRefusal::RecipeChanged { again, .. } = &mut kept_reason {
+            *again = match stands {
+                Some((number, _)) => Some(number),
+                None => None,
+            };
+        } else {
+            panic!("a stale refusal: {kept_reason:?}");
+        }
+        assert_eq!(
+            d.application_outcome(REQUEST),
+            Some(&ApplicationOutcome::LandRefused { task: HOLDER, offer: 3, reason: kept_reason }),
+            "the refusal is kept to answer a repeated accept alike"
+        );
+        assert!(requests.contains(&Request::ApplicationDone { request: REQUEST, token: REQUEST }));
+        let copy = d.copy(HOLDER).unwrap();
+        let Some((number, kept_way)) = stands else {
+            let state = copy.offer(3).expect("the refused offer stands").state;
+            assert_eq!((state, copy.next_offer), (CopyOfferState::Standing, 4));
+            continue;
+        };
+        assert!(copy.offer(3).is_none(), "the stale offer is replaced");
+        let mut recorded = false;
+        for old in &copy.older_offers {
+            recorded |= old.number == 3 && old.way.as_deref() == Some(way);
+        }
+        assert!(recorded, "its number and way are kept");
+        let kept = copy.offer(number).expect("the replacement stands");
+        assert_eq!(kept.state, CopyOfferState::Standing);
+        assert_eq!((kept.commit, kept.documents), (HEAD, Some(DOCUMENTS)), "for the same commit and documents");
+        assert_eq!(kept.way.as_deref(), Some(kept_way));
+        assert_eq!(copy.next_offer, number.checked_add(1).expect("a number below the last"));
+    }
 }

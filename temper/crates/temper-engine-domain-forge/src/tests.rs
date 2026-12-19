@@ -17,6 +17,7 @@ mod catching_up_releases;
 mod catching_up_repositories;
 mod catching_up_state;
 mod change;
+mod chat_cards;
 #[path = "tests/temper_dir.rs"]
 mod check_temper_dir;
 #[path = "tests/brief.rs"]

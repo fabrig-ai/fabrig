@@ -750,3 +750,72 @@ fn rows_past_their_bound_are_refused_at_restart() {
     assert!(!d.decisions.contains_key(&(PROJECT, 65)));
     assert_eq!(Limits { judge_projects: u32::MAX, ..LIMITS }.decided(), u32::MAX);
 }
+
+#[test]
+fn a_chat_answering_for_its_person_needs_a_slot_in_their_decided_list_but_asking_by_card_does_not() {
+    const ASKER: u64 = 12;
+    const QUESTION: u64 = 4;
+    let answering =
+        || Some((DecisionAnswer { asker: ASKER, question: QUESTION, head: None }, Box::from(b"Original?".as_slice())));
+    let event = |always: bool| Event::Decided {
+        to: ReplyTo::new(REQUEST),
+        key: KEY,
+        party: PARTY,
+        project: PROJECT,
+        task: KEY.task,
+        always,
+        work_classes: None,
+        answering: answering(),
+        call: call(Kind::Retry),
+    };
+    // (the room the list has, whether the person's words ask, what the forge hands back with the reply)
+    for (rows, always, took, question) in [
+        (4, false, Some(&b"second"[..]), Some("answer")),
+        // A full list leaves the question with the chat: nothing is taken, nothing is sent.
+        (1, false, None, None),
+        // Asking makes a card, which needs no slot.
+        (4, true, None, Some("ask")),
+        (1, true, None, Some("ask")),
+    ] {
+        let mut env = env();
+        env.limits.decided_per_project = rows;
+        env.wall = Wall::from_nanos(DECIDED_KEPT_NS + 1);
+        let mut d = domain_with_limits(&env.limits);
+        outputs(&mut d, Event::Restore { record: Stored::Decided(Decided { at: env.wall, ..decision(1) }) });
+        let mut out = Queue::uncapped();
+        step(&mut d, &env, event(always), &mut out);
+        let mut last = None;
+        while let Some(request) = out.pop() {
+            last = Some(request);
+        }
+        let Some(Request::Decided { took: told, reach, question: sent, .. }) = last else {
+            panic!("the forge answers the call last")
+        };
+        assert_eq!(told.as_deref(), took, "rows {rows}, always {always}");
+        let reach = reach.expect("the call is judged");
+        assert_eq!(reach.class == Class::Decide, !always, "rows {rows}, always {always}");
+        let kind = match sent {
+            Some(QuestionDecision::Answer { asker, question, words }) => {
+                assert_eq!((asker, question), (ASKER, QUESTION));
+                assert_eq!(words.as_ref(), b"second\n\nBecause");
+                Some("answer")
+            }
+            Some(QuestionDecision::Ask { asker, question, words }) => {
+                assert_eq!((asker, question), (ASKER, QUESTION));
+                assert!(words.starts_with(b"Which?\n\nBecause\n\nYour work asks: Original?"), "{words:?}");
+                Some("ask")
+            }
+            None => None,
+        };
+        assert_eq!(kind, question, "rows {rows}, always {always}");
+        let mut kept = false;
+        for (_, row) in &d.decisions {
+            kept |= row.answered.is_some();
+        }
+        assert_eq!(
+            kept,
+            rows > 1,
+            "the decision row is kept only where the list has room, and a card is made all the same: rows {rows}"
+        );
+    }
+}

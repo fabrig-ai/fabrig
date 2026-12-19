@@ -220,3 +220,25 @@ fn busy_copy_names_its_live_change() {
 fn ended_wins_over_the_missing_offer() {
     refusal(9, 5, Some(State::Standing), false, Some(LIVE_CHANGE), Why::Ended);
 }
+
+#[test]
+fn an_accepted_offer_gives_the_work_only_the_inputs_its_exit_takes() {
+    let mut delivered = offer(State::Standing);
+    delivered.title = b"The chat's edit".as_slice().into();
+    delivered.body = b"Checked changes".as_slice().into();
+    delivered.documents = Some([9; 32]);
+    let titled: Box<[u8]> = b"The chat's edit".as_slice().into();
+    let whole: Box<[u8]> = b"The chat's edit\n\nChecked changes".as_slice().into();
+    // (what the exit takes, the words the work starts with, the documents it starts from)
+    for (takes, words, documents) in [
+        (&[Take::Words, Take::Documents][..], &whole, Some([9; 32])),
+        (&[Take::Documents], &titled, Some([9; 32])),
+        (&[Take::Words], &whole, None),
+        (&[Take::Diff, Take::Branch], &titled, None),
+        (&[], &titled, None),
+    ] {
+        assert_eq!(offer_inputs(&delivered, takes), (words.clone(), documents), "{takes:?}");
+    }
+    delivered.documents = None;
+    assert_eq!(offer_inputs(&delivered, &[Take::Documents]).1, None, "an offer with no documents hands none on");
+}
