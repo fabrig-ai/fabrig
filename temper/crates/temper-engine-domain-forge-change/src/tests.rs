@@ -2148,6 +2148,7 @@ fn a_bare_authority_release_holds_again_and_a_funded_one_retries() {
     }
 }
 mod follow;
+mod moves;
 mod turn;
 
 #[test]
