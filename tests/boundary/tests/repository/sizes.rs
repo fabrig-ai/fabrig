@@ -16,6 +16,10 @@ const EXCEPTIONS: &[Exception] = &[
         until: "the warm jobs' route and the workers' links move to a crate of their own",
     },
     Exception { what: "temper-client-domain", until: "the workers page's bases move to a crate of their own" },
+    Exception {
+        what: "temper-client-view",
+        until: "the conversation reading and ways editor tests move to a crate of their own",
+    },
     Exception { what: "jig-client-protocol-wire client", until: "a crate of its own for public" },
     Exception { what: "temper-client-protocol-wire client_wire", until: "a crate of its own for public" },
 ];

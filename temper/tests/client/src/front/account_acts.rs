@@ -139,24 +139,11 @@ pub fn tui_lending_front(seed: u64) -> Joint {
     front
 }
 
-/// The first-run forge is owned by the box; the test scripts its connection rows.
-#[must_use]
-pub fn forge_fixture(seed: u64) -> (Joint, Root) {
-    let (mut front, root) = fixture_root(seed, Tools::Off, 2, None, false, WelcomeForge::Owned, false);
-    // The scripted box's Create makes the first repository available to Adopt.
-    front.engine.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with(&[
-        (b"acme", b"shop", 7),
-        (b"acme", b"second", 8),
-        (b"work", b"hello", 42),
-    ]));
-    (front, root)
-}
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WelcomeForge {
     None,
     Empty,
     FirstRun,
-    Owned,
     Playground { running: bool, printed: bool },
 }
 #[must_use]
@@ -323,7 +310,7 @@ fn fixture_root(
     let anthropic = tools == Tools::Anthropic;
     let tools = matches!(tools, Tools::Amend | Tools::Anthropic | Tools::GoalChoice | Tools::Spend(_));
     let welcome = forge != WelcomeForge::None;
-    let forge_setup = matches!(forge, WelcomeForge::Owned | WelcomeForge::Playground { .. });
+    let forge_setup = matches!(forge, WelcomeForge::Playground { .. });
     let mut limits = if tools { temper_client_tools::limits::client() } else { fixtures::domain_limits() };
     if let Some(rows) = rows {
         limits.client.domain.rows = rows;
@@ -542,7 +529,7 @@ fn fixture_root(
         // Each extra grant adds one entry to each of the four fleet routing cohorts.
         engine_limits.journal.writes =
             engine_limits.journal.writes.checked_add((engine_limits.fleet.grants - 2) * 4).expect("grant cohorts fit");
-        if trial_story || matches!(forge, WelcomeForge::Owned | WelcomeForge::Empty | WelcomeForge::FirstRun) {
+        if trial_story || matches!(forge, WelcomeForge::Empty | WelcomeForge::FirstRun) {
             super::first_run_projects(&mut config, &mut engine_limits);
         }
         if trial_story {
@@ -569,13 +556,6 @@ fn fixture_root(
     }
     // A running trial keeps its deadline armed while the story plays the worker.
     front.settles_with_a_deadline_armed = true;
-    if forge_setup && !matches!(forge, WelcomeForge::Playground { .. }) {
-        front.engine.send(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Connection {
-            forge: 1,
-            state: temper_engine_domain_forge::Connection::NotSetUp,
-        })));
-        front.engine.settle();
-    }
     if let WelcomeForge::Playground { running: true, .. } = forge {
         let running = true;
         let playground = playground_answer(running);

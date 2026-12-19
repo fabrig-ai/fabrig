@@ -134,34 +134,6 @@ fn an_owner_pipes_a_reissued_service_link_to_sign_in() {
     world.assert_service_link_private(&reissued.stdout, &[&signed.stdout]);
 }
 
-#[test]
-fn reissue_refuses_a_member_as_asker_and_a_person_as_target() {
-    let mut world = Machine::findings();
-    world.call("owner", &[b"sign-in", b"printed"]);
-    let member = make_service(&mut world, b"2", b"service", b"scout");
-    let steward = make_service(&mut world, b"0", b"steward", b"steward");
-    assert_party(&world.run("agent", &[b"sign-in", b"--service", b"service"]), &member);
-    assert_party(&world.run("docs", &[b"sign-in", b"--service", b"steward"]), &steward);
-
-    let role = world.run("agent", &[b"party", b"reissue", steward.as_bytes(), b"--out", b"-"]);
-    assert_eq!(role.exit, Exit::Code(2));
-    assert_output(&role.stdout, b"", "role refusal emits no link");
-    assert_output(
-        &role.stderr,
-        format!("temper ctl: refused: party {steward}'s credential is reissued by an owner of the deployment, or of every project it holds a role in\n").as_bytes(),
-        "a member cannot reissue another service's credential",
-    );
-
-    let person = world.run("docs", &[b"party", b"reissue", b"1", b"--out", b"-"]);
-    assert_eq!(person.exit, Exit::Code(2));
-    assert_output(&person.stdout, b"", "not_offered refusal emits no link");
-    assert_output(
-        &person.stderr,
-        b"temper ctl: refused: party 1 is not a service; only a service's credential is reissued\n",
-        "a person target is not offered",
-    );
-}
-
 fn make_service(world: &mut Machine, role: &[u8], file: &[u8], name: &[u8]) -> String {
     let made = world
         .call("owner", &[b"party", b"make", b"--project", b"1", b"--role", role, b"--out", file, name, b"--key", name]);

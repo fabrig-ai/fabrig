@@ -202,6 +202,7 @@ fn every_state_renders_as_text_and_structured_json() {
     without.offer = Offer::NotUnderTheBox;
     let plain = print_rows(Some(&[without.clone()]), false, None, &f::limits_root());
     assert!(skein_lib::bytes::find(&plain.stdout, b"Not set up: start temper with temper box").is_some());
+    assert!(skein_lib::bytes::find(&plain.stdout, b"temper forge fetch").is_none());
     let json = print_rows(Some(&[without]), true, None, &f::limits_root());
     assert!(skein_lib::bytes::find(&json.stdout, b"not_under_the_box").is_some());
 }
@@ -517,6 +518,8 @@ fn setup_carries_repository_fields_with_each_project_argument() {
         (&[][..], b"work".as_slice(), b"hello".as_slice()),
         (&["--org", "team"][..], b"team", b"hello"),
         (&["--repository", "widget"][..], b"work", b"widget"),
+        (&["--org", ""][..], b"", b"hello"),
+        (&["--repository", ""][..], b"work", b""),
         (&["--project", "7"][..], b"work", b"hello"),
         (&["--project", "shop"][..], b"work", b"hello"),
     ] {

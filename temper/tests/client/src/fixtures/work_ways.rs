@@ -52,17 +52,6 @@ producer = 'handed'
 into = 'base'
 ";
 
-pub(super) const PRODUCED_WAY: &[u8] = br"headline = 'Change'
-start = 'change'
-takes = ['words']
-[tasks.change]
-executor = 'change'
-producer = 'build'
-[tasks.build]
-executor = { agent = 'scripted' }
-contract = 'change'
-";
-
 /// A worker's report batch uses the same named edge as the adopted goal.
 pub(super) fn work_report_delegate(
     driver: &Driver,

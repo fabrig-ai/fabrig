@@ -93,16 +93,6 @@ impl Composition {
         Self::build(configuration, limits, None, false, None, None, 0)
     }
 
-    #[must_use]
-    pub fn with_printed_link(
-        configuration: &root::Config,
-        limits: jig_client::DomainLimits,
-        identity: people::Identity,
-        secret: Secret,
-    ) -> Self {
-        Self::build(configuration, limits, None, false, Some(identity), Some(secret), 0)
-    }
-
     #[expect(
         clippy::too_many_lines,
         reason = "the world's constructor names every limit and setting of the joint component"
@@ -586,21 +576,9 @@ impl Composition {
         self.link(client, event);
     }
 
-    pub fn ask_approval(&mut self, client: ClientId, port: Option<u16>, via: clients::Via, source: Option<IpAddr>) {
-        self.exchange_from(client, via, source);
-        self.approval(client, jig_client::ApprovalAct::Ask { port });
-    }
-
     #[must_use]
     pub fn asked(&self, client: ClientId) -> Option<(jig_client::ApprovalCode, Wall)> {
         self.asked.get(&client).map(|(_, code, expires)| (*code, *expires))
-    }
-
-    pub fn take_approval(&mut self, client: ClientId, grant: Option<Secret>) {
-        let (secret, _, _) = self.asked.get(&client).expect("client asked for approval");
-        let secret = secret.clone();
-        self.pending_reply = Some(Reply::SignIn { client });
-        self.link(client, link::Event::SignIn { with: link::With::Approval { secret, grant } });
     }
 
     /// Bind the identity answered by the engine before the front releases parked work.

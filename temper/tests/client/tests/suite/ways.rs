@@ -23,9 +23,6 @@ use temper_client_world::{
 const PROJECT: u32 = 1;
 type Clients = World<Temper, Joint>;
 
-fn world(reader: Reader) -> (Clients, ClientId) {
-    with_repository(reader, None)
-}
 fn with_repository(reader: Reader, repository: Option<Repository>) -> (Clients, ClientId) {
     let mut world = World::new(
         Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
@@ -92,13 +89,6 @@ fn offered<'a>(world: &'a Clients, person: ClientId, name: &[u8]) -> &'a w::WayR
     panel(world, person).offered.iter().find(|row| row.name.as_ref() == name).expect("engine offers the way")
 }
 
-fn rail_slot(nodes: &[Node]) -> &Node {
-    styled(nodes, look::CATALOGUE_PANE)
-        .iter()
-        .find(|node| node.role == Role::Slot && node.key.is_some())
-        .expect("the selected rail has a keyed slot")
-}
-
 fn assert_rail(nodes: &[Node], row: &w::WayRow) {
     let pane = styled(nodes, look::CATALOGUE_PANE);
     assert_eq!(pane[0].name.as_deref(), Some(row.headline.as_ref()));
@@ -150,48 +140,8 @@ fn how_work_runs_draws_the_way_with_or_without_checks() {
         );
         assert_eq!(stops.iter().any(|stop| stop.words.as_ref() == b"CI"), checks);
         assert_eq!(stops.iter().any(|stop| stop.step == w::PathStep::Verify), checks);
-        let nodes = world.tree(person).nodes();
-        assert_rail(nodes, land);
-        assert!(!named(nodes, Role::Group, b"How work runs"));
-        assert!(named(nodes, Role::Heading { level: 1 }, b"Talk first, then pick how it runs"));
-        no_acts(nodes);
-    }
-}
-
-#[test]
-fn selection_swaps_one_rail_and_keeps_all_line_rows() {
-    let (mut world, person) = with_repository(Reader::Owner, Some(Repository::Neither));
-    act(&mut world, person, Act::Go { address: Address::Settings { project: PROJECT } });
-    let first = offered(&world, person, b"land");
-    // Swap two ways whose words fit the rail. The milestone still has a line row,
-    // but its gathered path crowds both judgement lines and uses the stop list.
-    let next = offered(&world, person, b"change");
-    assert_ne!(first.path, next.path);
-    assert_rail(world.tree(person).nodes(), first);
-    let nodes = world.tree(person).nodes();
-    let before = styled(nodes, look::WAY_RAIL_FIGURE)[0].drawing.clone();
-    let slot = rail_slot(nodes).key;
-    let headline = next.headline.clone();
-    press(&mut world, person, Role::Tab, &headline);
-
-    let nodes = world.tree(person).nodes();
-    let selected = offered(&world, person, b"change");
-    assert_rail(nodes, selected);
-    assert_ne!(styled(nodes, look::WAY_RAIL_FIGURE)[0].drawing, before);
-    assert_ne!(rail_slot(nodes).key, slot, "the former rail's local card does not carry over");
-    assert!(under(nodes, Role::Tab, &headline)[0].states.as_slice().contains(&skein_ui::State::Selected));
-
-    let limits = ways::limits();
-    let bounds = fixtures::view_bounds(&limits, &fixtures::phrasebooks(&limits));
-    let mut print = skein_ui_text::Print::new(&bounds.tree).expect("line client limits");
-    skein_ui_text::render(world.tree(person), b"temper", None, &mut print);
-    let mut output = std::str::from_utf8(print.text.as_slice()).expect("line client words");
-    for row in &panel(&world, person).offered {
-        let headline = std::str::from_utf8(&row.headline).expect("offered headline");
-        let line = std::str::from_utf8(row.line.as_deref().expect("stock way's line")).expect("line");
-        let (_, after_headline) = output.split_once(headline).expect("offered headline printed in order");
-        let (_, after_tab) = after_headline.split_once('\n').expect("end of the tab's line");
-        output = after_tab.trim_start().strip_prefix(line).expect("the offered way's line follows its headline");
+        // How the rail and the page draw these stops is `temper-client-view`'s
+        // `the_selected_way_draws_one_rail_of_the_engines_stops_and_a_swap_replaces_it`.
     }
 }
 
@@ -302,16 +252,6 @@ fn a_custom_rule_is_read_on_how_work_runs_not_ask() {
     act(&mut world, person, Act::Go { address: Address::Settings { project: PROJECT } });
     let land = offered(&world, person, b"land");
     assert_rail(world.tree(person).nodes(), land);
-}
-
-#[test]
-fn a_member_reads_the_ways_without_an_act() {
-    let (mut world, person) = world(Reader::Member);
-    assert!(!panel(&world, person).may_change);
-    act(&mut world, person, Act::Go { address: Address::Settings { project: PROJECT } });
-    let nodes = world.tree(person).nodes();
-    assert_rail(nodes, offered(&world, person, b"land"));
-    no_acts(nodes);
 }
 
 #[test]
