@@ -253,3 +253,42 @@ fn released_documents_are_kept_from_the_pinned_root_and_erased_with_the_work() {
     assert!(w.erased.contains(&Key::KeptDocuments { work: GOAL }));
     assert!(w.erased.contains(&Key::Documents { work: GOAL }));
 }
+
+#[test]
+fn a_change_landed_from_the_goals_own_plan_branch_keeps_the_plan_at_its_source_head() {
+    const BRANCH: &[u8] = b"temper/71/g71";
+    let held = |ownership| Hold {
+        name: branch_name(REPO, BRANCH),
+        task: GOAL,
+        writer: None,
+        design_writers: Box::new([]),
+        beside: None,
+        caught_up: None,
+        start_head: None,
+        dot_goal: ownership,
+        drift: None,
+    };
+    let tip = [9; 32];
+    // The plan is kept for a landing from the goal's branch where the goal owns its plan, and for no other.
+    for (ownership, source, head, goal, kept) in [
+        (DotGoal::Goal, Some(BRANCH), Some(tip), Some(GOAL), true),
+        (DotGoal::Project, Some(BRANCH), Some(tip), Some(GOAL), false),
+        (DotGoal::Documents, Some(BRANCH), Some(tip), Some(GOAL), false),
+        (DotGoal::Unrecorded, Some(BRANCH), Some(tip), Some(GOAL), false),
+        (DotGoal::Goal, None, Some(tip), Some(GOAL), false),
+        (DotGoal::Goal, Some(BRANCH), None, Some(GOAL), false),
+        (DotGoal::Goal, Some(BRANCH), Some(tip), Some(GOAL + 1), false),
+        (DotGoal::Goal, Some(b"temper/72/g72".as_slice()), Some(tip), Some(GOAL), false),
+    ] {
+        let mut w = World::new(36, Vec::new());
+        w.restore_home();
+        w.event(Event::Restore { record: Stored::Hold(held(ownership)) });
+        let mut row = fixtures::opening_row();
+        row.goal = goal;
+        row.source = source.map(Box::from);
+        row.source_head = head;
+        crate::goal_plan::landed(&mut w.d, &row);
+        let expected = KeptDocuments { work: GOAL, repository: REPO, commit: tip, state: KeptState::Reading };
+        assert_eq!(w.d.goal_plan(GOAL), kept.then_some(&expected), "{ownership:?} {source:?} {head:?} {goal:?}");
+    }
+}
