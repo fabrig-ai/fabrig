@@ -110,6 +110,21 @@ fn a_start_layers_its_flags_over_the_recipe_models() {
 }
 
 #[test]
+fn an_unoffered_flag_with_no_recipe_models_leaves_the_task_on_its_charters_default() {
+    let world = charter(false, false);
+    for (flag, notices) in [
+        (flags(Some("unoffered"), None, None), "--model unoffered: charter implementer's settings offer no such model"),
+        (
+            flags(None, Some("unoffered"), None),
+            "--effort unoffered: charter implementer's settings offer no such effort",
+        ),
+    ] {
+        let (choice, ignored) = choose(&world, Models::ALL, None, Some(&flag));
+        assert_eq!((choice, ignored), (None, vec![notices.to_owned()]), "{flag:?}");
+    }
+}
+
+#[test]
 fn a_start_with_no_recipe_models_and_no_flags_chooses_nothing() {
     let (choice, ignored) = choose(&charter(false, true), Models::ALL, None, None);
     assert_eq!((choice, ignored), (None, vec![]));

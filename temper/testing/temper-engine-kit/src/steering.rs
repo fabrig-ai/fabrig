@@ -47,6 +47,14 @@ pub struct Started {
     pub title: Box<[u8]>,
     /// For a milestone: how many goals it made, and how many have landed.
     pub goals: Option<(u32, u32)>,
+    /// Where the work stands, in the words the page uses: `working`, `asks you`, `landed`.
+    pub state: Box<[u8]>,
+    /// How many of the work's questions the chat has answered by its judgement.
+    pub answered: u32,
+    /// The questions of the work that wait for the person: each one's number, and the card the chat made of it.
+    pub waiting: Vec<(u64, Option<u64>)>,
+    /// The reds the work's goals have open, by their keys.
+    pub reds: Vec<String>,
 }
 
 impl D {

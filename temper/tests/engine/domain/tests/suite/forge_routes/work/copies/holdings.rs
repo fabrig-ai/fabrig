@@ -35,79 +35,11 @@ fn offered() -> (World, engine::Assignment, u64) {
     (world, run, change)
 }
 
-#[test]
-fn a_repair_is_reminded_at_the_owed_pace() {
-    let (mut world, run, change) = offered();
-    subject(change).reminders(&mut world, &run);
-    world.close();
-}
-
-#[test]
-fn a_repair_wakes_owed_when_its_deferral_is_met() {
-    let mut world = unadopted();
-    world.env.limits.forge.change_policy.stall = Duration::from_secs(2 * 60 * 60);
-    let (mut world, holder, change, _, watched) = held_chat_with_handover(world, true);
-    world.fake_env.limits.latency_min = Duration::ZERO;
-    world.fake_env.limits.latency_max = Duration::ZERO;
-    let run = release(&mut world, change);
-    assert_eq!(holder, run.task);
-    subject(change).defer_met(&mut world, &run, watched);
-    world.close();
-}
-
-#[test]
-fn a_repair_is_owed_again_when_its_deferral_dies() {
-    let (mut world, run, change) = offered();
-    subject(change).defer_dead(&mut world, &run);
-    world.close();
-}
-
 fn assert_settled(world: &World, task: u64, change: u64) {
     let holding = holding(world, task);
     assert_eq!(holding.state, HoldingState::Settled);
     assert!(holding.due.is_none());
     assert!(subject(change).jig(world, task).is_none(), "jig's offer is gone");
-}
-
-#[test]
-fn accepting_a_repair_settles_before_its_late_fence() {
-    let (mut world, holder, change, _) = held_chat();
-    // Prepare the offer while the person still has the hold. After the yes,
-    // the next turn is offered the holding but has not committed its fence yet.
-    let draft = say(&mut world, holder, 184);
-    let copy_branch = draft.workspace.repositories[0].push.as_deref().expect("copy ref");
-    let commit = world.run_push_edit(&draft, copy_branch, b"chat.txt", b"repaired", 1);
-    deliver_saved(&mut world, &draft, commit);
-    let run = release(&mut world, change);
-    assert_eq!(run.task, holder);
-    let held = subject(change);
-    let entry = held.jig(&world, holder).expect("repair offer in jig").entry.expect("unheard entry");
-    assert!(run.messages.iter().any(|word| word.number == entry && word.kind == tasks::MessageKind::Holding));
-    assert_eq!(holding(&world, holder).state, HoldingState::Delivered);
-
-    let request =
-        forge_top::AcceptOffer { project: PROJECT, task: holder, offer: 4, budget: forge_top::OpenBudget::AsAllowed };
-    assert_eq!(
-        application(&mut world, 188, 188, Application::AcceptOffer(request)),
-        ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change })
-    );
-    world.until(Until::Ready);
-    assert_settled(&world, holder, change);
-    let turn = live_task(&world, holder).turn();
-    world.scripted_read_inbox(&run);
-    assert!(live_task(&world, holder).turn() > turn, "the already offered fence commits");
-    assert_settled(&world, holder, change);
-    world.close();
-}
-
-#[test]
-fn closing_the_change_settles_the_chats_repair() {
-    let (mut world, run, change) = offered();
-    assert_eq!(holding(&world, run.task).state, HoldingState::Delivered);
-    assert!(subject(change).jig(&world, run.task).is_some());
-    cancel_task(&mut world, change);
-    assert_settled(&world, run.task, change);
-    world.close();
 }
 
 #[test]

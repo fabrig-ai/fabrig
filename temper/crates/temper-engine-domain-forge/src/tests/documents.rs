@@ -372,6 +372,103 @@ fn a_final_documents_save_reports_the_failure_and_keeps_the_head() {
     }
 }
 
+/// A goal designer's documents are the project's home repository's, named `documents`, writable from nothing, on
+/// the ref of its own.
+#[test]
+fn a_designers_documents_item_is_the_homes_and_writable_on_its_own_ref() {
+    let mut d = fixtures::connected_domain();
+    let home = adopted();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(home.clone()) });
+    let reference = routing::documents_reference(&home, WORK, WORK, LIMITS.name_bytes).expect("a bounded ref");
+    assert_eq!(reference.as_ref(), REFERENCE);
+    let item = d.documents_item(&home, b"documents".as_slice().into(), reference, None, true, None).expect("an item");
+    assert_eq!((item.tag, item.provider), (tag(home.provider.forge, home.provider.repository), home.provider));
+    assert_eq!((item.owner.as_ref(), item.repository.as_ref()), (home.owner.as_ref(), home.name.as_ref()));
+    assert_eq!((item.name.as_ref(), item.reference.as_ref(), item.start), (b"documents".as_slice(), REFERENCE, None));
+    assert!(item.writable && item.destination.is_none());
+}
+
+/// A run that ends with nothing to save makes no documents record and no ref write.
+#[test]
+fn a_run_ending_with_nothing_to_save_makes_no_documents_record_and_no_ref_write() {
+    let mut d = domain();
+    let name = reference();
+    let mut out = Queue::uncapped();
+    d.documents_answered(env().wall, &name, SENDER, CopyLanding::Unchanged, &mut out);
+    assert!(d.documents(WORK).is_none());
+    assert!(d.nearest_write(&name).is_none());
+    assert!(out.is_empty(), "{:?}", out.into_boxed());
+}
+
+/// A final push told as failed waits for the run's end: the prior save stays until then, and the end keeps the
+/// failure and starts the holding.
+#[test]
+fn a_told_final_push_failure_keeps_the_prior_save_until_the_run_ends() {
+    let mut d = domain();
+    let name = reference();
+    let mut out = Queue::uncapped();
+    let at = env().wall;
+    d.admit_documents_push(&LIMITS, &name, None, None, FIRST, SENDER, DocumentsChange::default(), &mut out).unwrap();
+    d.tell_documents_push(at, &name, SENDER, CopyLanding::Landed { commit: FIRST }, None, &mut out).unwrap();
+    let before = d.documents(WORK).unwrap().saved.clone();
+    d.admit_documents_push(&LIMITS, &name, Some(FIRST), None, NEXT, SENDER, DocumentsChange::default(), &mut out)
+        .unwrap();
+    d.tell_documents_push(at, &name, SENDER, CopyLanding::Failed, Some(DocumentsSavePhase::RunEnd), &mut out).unwrap();
+    let waiting = d.documents(WORK).unwrap();
+    assert_eq!(waiting.saved, before, "a told final push leaves the prior outcome until the end");
+    assert!(waiting.unsaved_holding.is_none());
+    assert_eq!(waiting.head, Some(FIRST));
+    d.documents_answered(at, &name, SENDER, CopyLanding::Failed, &mut out);
+    let ended = d.documents(WORK).unwrap();
+    assert!(ended.ending.is_none());
+    assert_eq!(ended.saved, Some(CopySave { at, outcome: CopyLanding::Failed }));
+    assert_eq!(ended.head, Some(FIRST));
+    assert_eq!(ended.unsaved_holding.as_ref().unwrap().holding.generation, 1);
+}
+
+/// An unsaved-documents holding is delivered, heard and settled in its own generation: a failure repeated while
+/// it stands keeps it, a save with nothing to keep settles it once heard, and a failure after it makes the next.
+#[test]
+fn an_unsaved_documents_holding_survives_failure_and_settles_on_a_noop_delivery() {
+    use jig_domain_contract::topics::HoldingNews;
+    let mut d = domain();
+    let name = reference();
+    let mut out = Queue::uncapped();
+    let at = env().wall;
+    let run = |attempt| Sender::Attempt { task: WORK, attempt };
+    let holding = |d: &Domain| d.documents(WORK).unwrap().unsaved_holding.clone().expect("a holding");
+    let noop = |d: &mut Domain, attempt, out: &mut Queue<Request>| {
+        d.tell_documents_push(at, &name, run(attempt), CopyLanding::Unchanged, Some(DocumentsSavePhase::Delivery), out)
+            .unwrap();
+    };
+    let hear = |d: &mut Domain, generation, attempt, out: &mut Queue<Request>| {
+        d.copy_holding_notice(WORK, CopyHoldingKind::Documents, generation, HoldingNews::Heard { attempt, at }, out);
+    };
+    d.documents_answered(at, &name, run(1), explained(), &mut out);
+    let kept = holding(&d);
+    assert_eq!((kept.holding.generation, &kept.holding.state), (1, &HoldingState::Delivered));
+    assert_eq!(
+        kept.line.as_ref(),
+        format!("Your documents weren't saved as run {WORK} ended: draft.md is past its bound. They stay empty; the edits since weren't kept.")
+            .as_bytes()
+    );
+    noop(&mut d, 2, &mut out);
+    assert_eq!(holding(&d), kept, "a save without receipt settles nothing");
+    hear(&mut d, 1, 2, &mut out);
+    assert_eq!(holding(&d).holding.state, HoldingState::Heard { attempt: 2, at });
+    noop(&mut d, 2, &mut out);
+    assert_eq!(holding(&d).holding.state, HoldingState::Settled);
+
+    d.documents_answered(at, &name, run(2), explained(), &mut out);
+    hear(&mut d, 2, 3, &mut out);
+    let owed = holding(&d);
+    assert_eq!((owed.holding.generation, &owed.holding.state), (2, &HoldingState::Heard { attempt: 3, at }));
+    d.documents_answered(at, &name, run(3), explained(), &mut out);
+    assert_eq!(holding(&d), owed, "repeat failure keeps the same generation and receipt");
+    d.documents_answered(at, &name, run(4), CopyLanding::Moved, &mut out);
+    assert_eq!(holding(&d).holding.state, HoldingState::Settled, "a stale save is done once heard");
+}
+
 #[test]
 fn a_pending_correction_survives_restart_and_is_consumed_by_readback() {
     const READER: u64 = 9;

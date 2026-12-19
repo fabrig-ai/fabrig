@@ -375,6 +375,27 @@ mod tests {
     }
 
     #[test]
+    fn a_batch_over_no_home_or_an_unread_home_is_refused_whole() {
+        use super::super::copy::tests::fixture;
+        use temper_engine_step_kit::project_charters::PROJECT;
+        for (home, words) in [
+            (false, b".temper/: this project has no home repository".as_slice()),
+            (true, b".temper/: the home's tree isn't read yet"),
+        ] {
+            let (forge, _) = fixture(home, None);
+            let batch = WaysBatchRead {
+                project: PROJECT,
+                offer: Box::new([b"change".as_slice().into()]),
+                default: None,
+                files: Box::default(),
+            };
+            let refused = prepare(&forge, batch).expect_err("a home that cannot be judged");
+            assert_eq!(refused.faults.as_ref(), [Box::<[u8]>::from(words)].as_slice(), "home {home}");
+            assert_eq!((refused.ways.len(), refused.past, refused.exits.len()), (0, 0, 0), "home {home}");
+        }
+    }
+
+    #[test]
     fn a_bad_way_is_named_with_its_fault_and_the_other_ways_are_still_drawn() {
         use super::super::copy::tests::{
             BUILD_WORDS, CHANGE, CHANGE_PATH, REVIEW_WORDS, SHIP, SHIP_PATH, boxed_files, charter_bases, facts,

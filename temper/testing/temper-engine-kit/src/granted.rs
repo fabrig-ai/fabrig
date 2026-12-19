@@ -72,10 +72,9 @@ impl D {
     /// The run starts work by its `start` tool, in `way` or its first granted way, and parks.
     pub(crate) fn call_start(&mut self, run: &engine::Assignment, way: Option<&str>, words: &str) {
         let work = engine::RoleWork { way: way.map(|way| way.as_bytes().into()), ..engine::RoleWork::default() };
-        let call = engine::ChangeCall {
-            work,
-            ..engine::ChangeCall::words(words.as_bytes().into(), Some(crate::HOME_REPOSITORY.as_bytes().into()))
-        };
+        // A gathering holds no branch and makes no change: it takes no repository.
+        let repository = (way != Some("milestone")).then(|| crate::HOME_REPOSITORY.as_bytes().into());
+        let call = engine::ChangeCall { work, ..engine::ChangeCall::words(words.as_bytes().into(), repository) };
         let tool = engine::Tool::Start {
             batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
         };
@@ -85,10 +84,26 @@ impl D {
                 let [member] = made.as_ref() else { panic!("one start: {made:?}") };
                 Granted::Started(member.task)
             }
+            engine::CallAnswer::Proposed { proposal, holder } => self.proposed(run, proposal, holder),
             other => Granted::Refused(format!("{other:?}")),
         };
         self.granted.push(outcome);
         self.park(run);
+    }
+
+    /// The proposal the run's call made: its number, the task it will be and who it waits for.
+    fn proposed(&self, run: &engine::Assignment, proposal: u64, holder: tasks::ProposalHolder) -> Granted {
+        let tasks::ProposalAction::Batch(batch) =
+            &live(&self.world, run.task).proposal.as_ref().expect("the pending proposal").action
+        else {
+            panic!("a batch proposal")
+        };
+        let owner = self.world.signed_in.map(|sign_in| self.party_of(sign_in));
+        Granted::Proposed {
+            proposal,
+            task: batch[0].number,
+            owner: matches!((holder, owner), (tasks::ProposalHolder::Person(person), Some(owner)) if person == owner),
+        }
     }
 
     /// The run proposes a goal of `way` by its `goal` tool, and parks.
@@ -98,19 +113,7 @@ impl D {
             engine::Tool::Goal { words: words.as_bytes().into(), work, recipe: None, advisor: false, agree: false };
         let number = self.call_number();
         let outcome = match self.world.scripted_call(run, number, tool) {
-            engine::CallAnswer::Proposed { proposal, holder } => {
-                let tasks::ProposalAction::Batch(batch) =
-                    &live(&self.world, run.task).proposal.as_ref().expect("the pending proposal").action
-                else {
-                    panic!("a batch proposal")
-                };
-                let owner = self.world.signed_in.map(|sign_in| self.party_of(sign_in));
-                Granted::Proposed {
-                    proposal,
-                    task: batch[0].number,
-                    owner: matches!((holder, owner), (tasks::ProposalHolder::Person(person), Some(owner)) if person == owner),
-                }
-            }
+            engine::CallAnswer::Proposed { proposal, holder } => self.proposed(run, proposal, holder),
             other => Granted::Refused(format!("{other:?}")),
         };
         self.granted.push(outcome);
@@ -119,10 +122,15 @@ impl D {
 
     /// The run answers each question it heard from a task, in these words, and parks.
     pub(crate) fn answer_heard(&mut self, run: &engine::Assignment, words: &str) {
-        for word in run.messages.iter().filter(|word| word.kind == tasks::MessageKind::Question) {
+        for word in &run.messages {
+            let question = match word.kind {
+                tasks::MessageKind::Question => word.number,
+                tasks::MessageKind::DeferralMet { question } => question,
+                _ => continue,
+            };
             let tasks::Party::Task(asker) = word.from else { panic!("the question comes from a task") };
             let number = self.call_number();
-            self.world.goal_answer(run, number, asker, word.number, words.as_bytes());
+            self.world.goal_answer(run, number, asker, question, words.as_bytes());
         }
         self.park(run);
     }

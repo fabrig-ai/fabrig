@@ -34,6 +34,7 @@ fn a_handed_branchs_title_is_fitted_to_the_bound_or_defaults_when_empty() {
         |words: &[u8]| initial_change_title(&[Parameter::Bytes { name: 10, value: words.into() }, branch.clone()]);
     let cut = |prefix: &[u8], times: usize| [prefix.repeat(times).as_slice(), "…".as_bytes()].concat();
     for (words, title) in [
+        (b"Export v1.2. JSON! Keep CSV.".to_vec(), b"Export v1.2. JSON! Keep CSV.".to_vec()),
         (b"x".repeat(255), b"x".repeat(255)),
         (b"x".repeat(256), b"x".repeat(256)),
         (b"x".repeat(257), cut(b"x", 253)),

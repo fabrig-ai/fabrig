@@ -1433,3 +1433,18 @@ fn selected_first_home_refuses_occupied_fallback_and_failed_branch_reads() {
         assert!(ready(&mut d).is_empty(), "no read after refusing {why:?}");
     }
 }
+
+#[test]
+fn a_refused_save_keeps_no_store_row_and_answers_its_key_with_the_same_faults() {
+    let mut d = domain();
+    let faults: Box<[Box<[u8]>]> = Box::new([b".temper/: the batch changes no file".as_slice().into()]);
+    let mut out = Queue::uncapped();
+    let refusal = WaysRefusal { faults: faults.clone(), past: 2 };
+    d.refuse_ways(&env(), Token::new(4), Token::new(9), Duration::from_secs(60), refusal, &mut out);
+    let requests = collected(out);
+    assert_eq!(requests.as_ref(), [Request::ApplicationDone { request: Token::new(4), token: Token::new(9) }]);
+    assert_eq!(d.application_outcome(Token::new(9)), None, "the refusal is no stored application");
+    let replay = Some(Answered::WaysRefused { faults, past: 2 });
+    assert_eq!(d.application_answer(Token::new(9)), replay);
+    assert_eq!(d.application_answer(Token::new(9)), replay, "every replay of the key reads the same answer");
+}

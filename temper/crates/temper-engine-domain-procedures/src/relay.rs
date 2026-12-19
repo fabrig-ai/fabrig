@@ -676,3 +676,37 @@ pub struct Inbox<'a> {
 
 const REPORT_IN_FINISH: &[u8] =
     b"Your report goes in finish; this change takes no words. To ask: message target=this change, form=question.";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_lib::{Time, Wall};
+    use temper_engine_step_kit::start::limits;
+
+    fn open(number: u64, words: &[u8]) -> change::Open {
+        change::Open {
+            asker: 3,
+            number,
+            line: Box::new([]),
+            words: words.into(),
+            stands: change::Stands::Asked,
+            person: None,
+        }
+    }
+
+    #[test]
+    fn a_question_asked_of_a_person_is_a_card_naming_the_change_and_the_question() {
+        let mut env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits() };
+        let card = question_card(&env, 12, &open(7, b"What should the test cover?"));
+        assert_eq!(
+            (card.asker, card.question, card.words.as_ref()),
+            (3, 7, b"Change 12 asks (question 7): What should the test cover?".as_slice())
+        );
+        // The card is a task of the person's: its words fit the task's bound, cut and marked past it.
+        env.limits.tasks.spec_bytes = 32;
+        let card = question_card(&env, 12, &open(7, b"What should the test cover, and where?"));
+        assert!(card.words.len() <= 32, "{:?}", card.words);
+        assert!(card.words.starts_with(b"Change 12 asks (question 7):"), "{:?}", card.words);
+        assert!(card.words.ends_with("…".as_bytes()), "{:?}", card.words);
+    }
+}

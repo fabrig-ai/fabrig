@@ -126,6 +126,12 @@ impl D {
             .collect()
     }
 
+    /// The tasks a task waits for, as it was made to.
+    #[must_use]
+    pub fn waits_on(&self, task: u64) -> Vec<u64> {
+        live(&self.world, task).dependencies.to_vec()
+    }
+
     /// The tasks a live task has delegated and not ended.
     #[must_use]
     pub fn delegates_of(&self, task: u64) -> Vec<u64> {

@@ -29,6 +29,8 @@ mod authority;
 mod calls;
 mod cancel;
 mod catch_up;
+mod chat_files;
+mod chat_list;
 mod chat_pages;
 mod choices;
 mod ci;
@@ -56,6 +58,7 @@ mod local;
 mod making;
 mod milestones;
 mod models;
+mod need_cards;
 mod notes;
 mod offers;
 mod open_chats;
@@ -73,6 +76,7 @@ mod settings;
 mod settings_acts;
 mod settings_kinds;
 mod silent_ci;
+mod standing_offers;
 mod starts;
 mod status;
 mod steering;
@@ -90,9 +94,12 @@ pub use ask_proposals::{Decision, chat_instructions, project_areas};
 pub use authority::Allow;
 pub use calls::Called;
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
+pub use chat_files::{ChatFile, FILE_PIECE, FileState, Receipt, Sending};
+pub use chat_list::{ChatLine, ChatsWatch};
 pub use chat_pages::Made;
 pub use choices::{Heard as ResultHeard, Wanted, Whom};
 pub use close::deploy_closing;
+pub use delegation::RoleMember;
 pub use directors::{CHECKED, DIRECTED, Heard};
 pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact};
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
@@ -108,6 +115,7 @@ pub use jig_domain_people::{AccountChange, Proposer, Role};
 pub use link::{LinkAccountAnswer, LinkRefusal, Person};
 pub use local::LOCAL;
 pub use making::{MakeAsk, Making};
+pub use need_cards::NeedCard;
 pub use notes::{Note, Told, Whose, recall_note, write_note};
 pub use offers::{ChatPage, Offer};
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
@@ -118,19 +126,20 @@ pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use settings::SettingShown;
 pub use settings_kinds::{charter_item, landing_rule_item};
 pub use skein_forge::api::Error as ForgeError;
+pub use standing_offers::{OffersWatch, StandingLine};
 pub use starts::deploy_staged;
 pub use status::Status;
 pub use steering::{Started, Steer, Steered};
-pub use temper_engine_domain::{CallAnswer, Tool};
+pub use temper_engine_domain::{CallAnswer, FindingCall, RedCall, Tool};
 pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeRefusal, MakingState,
     SetUpAnswer,
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_tiered};
-pub use ways::{WayLine, Ways};
+pub use ways::{Viewed, WayLine, Ways, WaysPreview, WaysWatch, Writing, deploy_unread};
 pub use welcome::welcome_item;
 pub use workers::{DeploymentShown, HostLine, WorkerLine};
-pub use written::deploy_writing;
+pub use written::{deploy_writing, deploy_writing_with};
 
 /// The home repository of the seed project.
 const HOME_REPOSITORY: &str = "org/repo";
@@ -186,12 +195,16 @@ pub struct D {
     escalated: Vec<u64>,
     /// The plan documents goals save before they start their changes, as (name, text).
     plans: BTreeMap<u64, (String, String)>,
+    /// The plan each goal last saved: the fake forge's commit of it and its text.
+    saved_plans: BTreeMap<u64, (u64, String)>,
     /// The calls the chats' runs made as they steered.
     steered: Vec<Steered>,
     /// What the standing roles' tool calls were answered.
     granted: Vec<Granted>,
     /// The host calls the runs made by `Act::Call`.
     called: Vec<Called>,
+    /// What each chat's runs found of the files they received, as (chat, receipt).
+    received: Vec<(u64, chat_files::Receipt)>,
 }
 
 /// A task as its page shows it.
@@ -365,9 +378,11 @@ impl D {
             named: Vec::new(),
             escalated: Vec::new(),
             plans: BTreeMap::new(),
+            saved_plans: BTreeMap::new(),
             steered: Vec::new(),
             granted: Vec::new(),
             called: Vec::new(),
+            received: Vec::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d

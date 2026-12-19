@@ -58,9 +58,28 @@ impl D {
                 task: work.task,
                 title: work.title.clone(),
                 goals: work.milestone.map(|milestone| (milestone.goals, milestone.landed)),
+                state: work.state.clone(),
+                answered: work.answered,
+                waiting: work.questions.iter().map(|question| (question.number, question.card)).collect(),
+                reds: work.reds.iter().map(|red| String::from_utf8_lossy(&red.key).into_owned()).collect(),
             })
             .collect();
         ChatPage { offers, started }
+    }
+
+    /// The exits the chat's page lists for its chat to deliver by, in the order the project offers them.
+    pub fn exits(&mut self, chat: u64) -> Vec<Box<[u8]>> {
+        let project = self.projects.get(&chat).copied().unwrap_or(HOME);
+        let Some(view) = self.world.party_copy(project, chat) else { return Vec::new() };
+        view.exits.iter().map(|exit| exit.name.clone()).collect()
+    }
+
+    /// What the chat's page says offer `number` does when accepted: its prompt, as the person reads it.
+    pub fn offer_prompt(&mut self, chat: u64, number: u32) -> Option<String> {
+        let project = self.projects.get(&chat).copied().unwrap_or(HOME);
+        let view = self.world.party_copy(project, chat)?;
+        let shown = view.offer.iter().chain(view.offers.iter()).find(|offer| offer.number == number)?;
+        shown.prompt.as_ref().map(|prompt| String::from_utf8_lossy(prompt).into_owned())
     }
 
     /// The person accepts the chat's offer, as the page's Accept does, and the work starts. Returns the work's
@@ -89,13 +108,21 @@ impl D {
     }
 
     /// The chat's run commits the files it was asked (or one of its own) onto its copy, delivers the copy by the
-    /// exit `way` under `title`, and parks: the offer stands on the chat's page.
-    pub(crate) fn offer(&mut self, run: &engine::Assignment, way: &str, title: &str) {
+    /// exit `way` under `title`, and parks: the offer stands on the chat's page. `edited` says whether the run
+    /// commits an edit of its own (else the offer stands at the copy's base); `wake` asks to be woken when the
+    /// work ends.
+    pub(crate) fn offer(&mut self, run: &engine::Assignment, way: &str, title: &str, edited: bool, wake: bool) {
         // The documents the chat was told to save go first, so the offer hands them on.
         self.write_plan(run);
         let files = self.files.get(&run.task).cloned().unwrap_or_default();
         let (files, goals) = Self::gathering(way, files);
-        let files = if files.is_empty() { vec![(WORK.0.into(), WORK.1.into())] } else { files };
+        let files = if !edited {
+            Vec::new()
+        } else if files.is_empty() {
+            vec![(WORK.0.into(), WORK.1.into())]
+        } else {
+            files
+        };
         let world = &mut self.world;
         let item = &run.workspace.repositories[0];
         let branch = item.push.clone().expect("the chat's copy branch");
@@ -106,11 +133,13 @@ impl D {
             *limit = (*limit).max(u32::try_from(bytes.len()).expect("a bounded file"));
             head = world.worker_commit(head, path, bytes);
         }
-        world.run_push(run, &branch, head, OWNER);
+        if world.fake.branch(&repository, &branch) != Some(head) {
+            world.run_push(run, &branch, head, OWNER);
+        }
         let copy_branch = item.copy.as_ref().expect("a copy checkout").offer.clone();
         let expected = world.fake.branch(&repository, &copy_branch).expect("the offer's ref");
         let facts = wire::OfferFacts {
-            wake: way != "milestone",
+            wake,
             goals,
             way: Some(way.as_bytes().into()),
             hook: None,

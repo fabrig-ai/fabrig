@@ -59,6 +59,11 @@ pub enum Act {
     /// (`Ask::file`, or `Act::Deliver` before it), offers them, and parks, asking to be woken when the work ends
     /// (a milestone's goals landing is news the chat hears when next woken, no wake).
     Offer { way: &'static str, title: &'static str },
+    /// Like `Offer`, but the chat asks no wake: when the work ends, the chat hears of it at its next wake.
+    OfferQuiet { way: &'static str, title: &'static str },
+    /// A chat's run delivers its copy by the exit `way`, titled `title`, with no edit of its own: the offer stands
+    /// at the copy's base.
+    OfferUnchanged { way: &'static str, title: &'static str },
     /// The run ends failed as a run that crashed does, not as a task that failed: the task backs off and is tried
     /// again, and held once its tries are spent.
     Crash,
@@ -77,12 +82,15 @@ pub enum Act {
     /// The standing triager names a repair of these findings on the person's answer to its last question.
     RepairAnswered(&'static [&'static str]),
     /// A standing role's run starts work by its `start` tool, in this way or its first granted way, and parks
-    /// (`D::granted`).
+    /// (`D::granted`): a way that gathers is proposed to the role's person instead.
     Start { way: Option<&'static str>, words: &'static str },
     /// A standing role's run proposes a goal in this way by its `goal` tool, and parks (`D::granted`).
     Propose { way: &'static str, words: &'static str },
-    /// A standing role's run answers the questions it heard, in these words, and parks.
+    /// A run answers the questions it heard, or whose deferral has just met, in these words, and parks.
     Answer(&'static str),
+    /// A chat's run reads each file its person sent that its workspace lists, tells it received them
+    /// (`D::files_received`), and reports as it does by default.
+    Receive,
 }
 
 /// A question a scripted run asked.
@@ -174,9 +182,10 @@ impl D {
     /// Do what the test told this run, if it did: true when the run is dealt with.
     pub(crate) fn scripted(&mut self, run: &engine::Assignment, name: &[u8]) -> bool {
         let heard = run.messages.iter().any(|word| word.kind == tasks::MessageKind::Question);
+        let met = run.messages.iter().any(|word| matches!(word.kind, tasks::MessageKind::DeferralMet { .. }));
         let at = self.script.iter().position(|(who, act)| {
             // A decision is for the run that heard a question; the runs before it have nothing to decide.
-            (heard || !matches!(act, Act::Decide { .. } | Act::Answer(_)))
+            (heard || (met && matches!(act, Act::Answer(_))) || !matches!(act, Act::Decide { .. } | Act::Answer(_)))
                 && !matches!(act, Act::Leave)
                 && match who {
                     Who::Task(task) => self.within(run.task, *task),
@@ -194,7 +203,9 @@ impl D {
                 self.commit_files(run.task, &files);
                 self.finish(run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() });
             }
-            Act::Offer { way, title } => self.offer(run, way, title),
+            Act::Offer { way, title } => self.offer(run, way, title, true, way != "milestone"),
+            Act::OfferQuiet { way, title } => self.offer(run, way, title, true, false),
+            Act::OfferUnchanged { way, title } => self.offer(run, way, title, false, way != "milestone"),
             Act::Deliver(files) => {
                 let tasks::Party::Task(change) = run.requester else {
                     unreachable!("a producer's requester is its change")
@@ -248,6 +259,7 @@ impl D {
             Act::Answer(words) => self.answer_heard(run, words),
             Act::Start { way, words } => self.call_start(run, way, words),
             Act::Propose { way, words } => self.call_propose(run, way, words),
+            Act::Receive => self.receive_files(run),
             Act::Leave => unreachable!("a merge job's act is never taken by a run"),
         }
         true

@@ -60,3 +60,6 @@ pub(in crate::route) fn ways(domain: &Domain, project: u32) -> WorkWays {
 }
 
 pub(super) use offers::fault_words;
+
+#[cfg(test)]
+mod tests;
