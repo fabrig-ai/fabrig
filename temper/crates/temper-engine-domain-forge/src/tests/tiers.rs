@@ -655,6 +655,32 @@ fn failed_run_without_a_report_is_a_fault() {
     assert!(d.landing.receipts.is_empty());
 }
 #[test]
+fn a_failed_run_whose_report_never_arrives_holds_as_a_runner_fault_after_its_retries() {
+    let mut d = dispatched();
+    for fault in 1..=RETRIES + 1 {
+        completed(&mut d, api::Conclusion::Failure, Some(1));
+        d.tier_ops
+            .reads
+            .insert(READ, crate::tiers::Read { tier: (REPO, TIER.into()), baseline: false, job_state: false })
+            .unwrap();
+        let mut out = Queue::uncapped();
+        crate::tiers::answered(&mut d, &env(), READ, Err(api::Error::Missing), &mut out);
+        let run = row(&d).record.run.as_ref().unwrap();
+        assert_eq!((run.faults, &run.part), (fault, &p::Part::Whole));
+        assert!(row(&d).result.is_none());
+        if fault <= RETRIES {
+            let entry = DISPATCH + u64::from(fault);
+            settled_step(&mut d, entry, false);
+            made(&mut d, entry, skein_forge_client::Made::Set);
+        }
+    }
+    let out = settled_step(&mut d, RELEASE + 3, false);
+    let Some(TierDecision::Held { words }) = choice(&out) else { panic!("held after its runner faults: {out:?}") };
+    assert!(words.starts_with(b"Tier browser run 1 held after 3 runner faults"), "{}", String::from_utf8_lossy(words));
+    assert!(row(&d).result.is_none());
+    assert!(d.landing.receipts.is_empty());
+}
+#[test]
 fn exhausted_faults_hold_until_released_then_run_green() {
     for held in [false, true] {
         let mut d = dispatched();
@@ -973,6 +999,20 @@ fn branch_no_tier_follows_starts_no_run() {
             what: What::Branch(Box::new([b"release".as_slice().into(), b"next".as_slice().into()]))
         }]
     );
+}
+#[test]
+fn a_move_of_another_branch_starts_no_run() {
+    let mut d = dispatched();
+    completed(&mut d, api::Conclusion::Success, None);
+    finish(&mut d);
+    assert!(row(&d).record.run.is_none());
+    let mut out = Queue::uncapped();
+    crate::tiers::observed(&mut d, &env(), REPO, b"temper/other", Some(BASE), NEXT_TIP, &mut out);
+    crate::tiers::start_due(&mut d, &env(), REPO, &mut out);
+    assert_eq!(requests(&collect(out)).len(), 0);
+    assert!(row(&d).record.run.is_none());
+    assert_eq!(row(&d).record.sequence, 1);
+    assert!(row(&d).pending.is_empty());
 }
 #[test]
 fn cold_restart_follows_a_run_without_dispatching_it_again() {

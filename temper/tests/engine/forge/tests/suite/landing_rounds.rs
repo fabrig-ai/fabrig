@@ -209,31 +209,6 @@ fn an_already_contained_member_lands_at_the_base_without_preparing() {
     assert!(!world.take_calls().iter().any(|op| matches!(op, api::Op::Write(_))));
 }
 #[test]
-fn an_exhausted_prepare_job_holds_its_landing_not_its_member() {
-    let mut world = start(false);
-    world.event(top::Event::StepLanding {
-        task: LANDING,
-        entry: 102,
-        heard: top::LandingHeard {
-            push: temper_engine_domain_forge::PushHearing::Absent,
-            job: None,
-            outcomes: Box::new([]),
-            dependencies: Box::new([]),
-            held: Box::new([]),
-            ended: Box::new([]),
-            preparation: Some(landing::Preparation::Failed),
-            failure: b"push refused".as_slice().into(),
-            released: false,
-            cancelled: false,
-            kept: Box::new([]),
-        },
-    });
-    world.run_for(1);
-    assert!(matches!(world.landing(LANDING).landing.phase, landing::Phase::Held { why: landing::Hold::Prepare, .. }));
-    assert_eq!(world.landing_hold_words(LANDING).expect("hold").as_ref(), b"prepare job: push refused");
-    assert!(matches!(world.change(CHANGE).change.state, change::State::Ready { .. }));
-}
-#[test]
 fn a_restart_finds_uncertain_opening_and_record_by_reading_the_forge() {
     for record in [false, true] {
         let mut world = start(true);

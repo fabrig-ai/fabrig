@@ -1,5 +1,7 @@
 use super::*;
 use temper_engine_domain_forge_landing as policy;
+#[path = "landing/claim_gates.rs"]
+mod claim_gates;
 #[path = "landing/claimed.rs"]
 mod claimed;
 #[path = "landing/conversion.rs"]
@@ -8,14 +10,26 @@ mod conversion;
 mod direct_push;
 #[path = "landing/flake_rerun.rs"]
 mod flake_rerun;
+#[path = "landing/gate_timeout.rs"]
+mod gate_timeout;
 #[path = "landing/head_trailers.rs"]
 mod head_trailers;
+#[path = "landing/history_records.rs"]
+mod history_records;
+#[path = "landing/judgement.rs"]
+mod judgement;
 #[path = "landing/kept_answers.rs"]
 mod kept_answers;
+#[path = "landing/leaving.rs"]
+mod leaving;
 #[path = "landing/members.rs"]
 mod members;
+#[path = "landing/merge_readback.rs"]
+mod merge_readback;
 #[path = "landing/news.rs"]
 mod news;
+#[path = "landing/proof_records.rs"]
+mod proof_records;
 #[path = "landing/room.rs"]
 mod room;
 #[path = "landing/round_ends.rs"]
@@ -24,12 +38,16 @@ mod round_ends;
 mod taskless_turn;
 #[path = "landing/temper_dir.rs"]
 mod temper_dir;
+#[path = "landing/trains.rs"]
+mod trains;
 #[path = "landing/turn_merge_holds.rs"]
 mod turn_merge_holds;
 #[path = "landing/unreported.rs"]
 mod unreported;
 #[path = "landing/wait_reports.rs"]
 mod wait_reports;
+#[path = "landing/watch.rs"]
+mod watch;
 
 #[test]
 fn a_stuck_landing_names_the_member_train_or_missing_wake() {
@@ -2287,7 +2305,7 @@ fn every_leave_drops_the_link_and_the_change_takes_its_next_step() {
         let row = d.change(fixtures::CHANGE).unwrap();
         assert_eq!(row.change.state, departed_state(why, since));
         assert!(row.asks.is_empty(), "taken once");
-        if why == policy::Leave::EarlierConflict {
+        if matches!(why, policy::Leave::EarlierConflict | policy::Leave::Held) {
             let mut later = row.clone();
             later.task = OTHER_CHANGE;
             later.change.task = OTHER_CHANGE;
@@ -3484,6 +3502,27 @@ fn a_prepare_asked_twice_before_a_restart_holds_at_its_next_absence() {
 }
 
 #[test]
+fn an_exhausted_prepare_job_holds_its_landing_not_its_member() {
+    let mut d = preparing_landing();
+    let mut heard = preparing_heard(Some(policy::Preparation::Failed));
+    heard.failure = b"push refused".as_slice().into();
+    outputs(&mut d, Event::StepLanding { task: 61, entry: 91, heard });
+    read_preparing_member(&mut d);
+    let mut decision = None;
+    for request in read_absent_prefix(&mut d) {
+        if let Request::LandingDecision { task: 61, decision: found, .. } = request {
+            decision = Some(found);
+        }
+    }
+    assert_eq!(decision, Some(policy::Decision::Hold(policy::Hold::Prepare)));
+    let row = d.landing.rows.get(&61).expect("held round");
+    assert!(matches!(row.landing.phase, policy::Phase::Held { why: policy::Hold::Prepare, .. }));
+    assert_eq!(d.landing_hold_words(61).as_deref(), Some(b"prepare job: push refused".as_slice()));
+    let change = d.changes.get(&fixtures::CHANGE).expect("member change");
+    assert!(matches!(change.change.state, temper_engine_domain_forge_change::State::Ready { .. }));
+}
+
+#[test]
 fn a_start_at_a_stale_round_reads_no_members_prefix() {
     let mut d = preparing_landing();
     d.landing.rows.get_mut(&61).expect("round").landing.round.ending = Some(policy::RoundEnd::Stale);
@@ -3862,6 +3901,7 @@ fn refusing_gate_reports_supply_the_receipt_and_probe_ids() {
         assert!(!receipt.passed);
         assert_eq!(receipt.report, expected);
         assert_eq!(receipt.failures, failures, "the same artifact also supplies safe probe ids");
+        assert!(skein_lib::bytes::find(&receipt.logs, b"Failed job: test").is_some(), "the refusal keeps its job logs");
         assert_eq!((receipt.run.id, receipt.base, receipt.jobs[0].job), (run.id, Some(fixtures::BASE), 9));
         assert!(!d.landing.flights.contains_key(&key), "no retry for a refusing report");
     }
@@ -3873,7 +3913,11 @@ fn a_failed_gate_receipt_keeps_the_labels_and_prefix_match() {
     use temper_engine_domain_forge_tiers::Format;
     let slow = Some(Box::<[u8]>::from(b"slow".as_slice()));
     let quick = Some(Box::<[u8]>::from(b"quick".as_slice()));
-    for (matched, rest) in [(slow.clone(), quick), (None, None), (slow, None)] {
+    for (matched, rest, lines) in [
+        (slow.clone(), quick, ["Failed test: test binary b (quick)", "Failed test: test binary slow::a (slow)"]),
+        (None, None, ["Failed test: test binary b", "Failed test: test binary slow::a"]),
+        (slow, None, ["Failed test: test binary b", "Failed test: test binary slow::a (slow)"]),
+    ] {
         let report = GateReport {
             fuzzy: Some(b"slow::".as_slice().into()),
             matched: matched.clone(),
@@ -3904,6 +3948,20 @@ fn a_failed_gate_receipt_keeps_the_labels_and_prefix_match() {
                 matched,
                 rest,
             })
+        );
+        let why = temper_engine_domain_forge_change::Repair::LandingAt {
+            gate: 0,
+            candidate: fixtures::HEAD,
+            settled: None,
+            below: None,
+        };
+        let failure = d.landing_failure(fixtures::CHANGE, &why).expect("the refused candidate's failure");
+        let words = change_words::repair_words(d.change(fixtures::CHANGE).unwrap(), &why, Some(&failure), &[], 4096)
+            .expect("repair words");
+        let listed = skein_lib::bytes::concat(&[b"\n", lines[0].as_bytes(), b"\n", lines[1].as_bytes(), b"\n"]);
+        assert!(
+            skein_lib::bytes::find(&words, &listed).is_some(),
+            "the repair names each failed test with its receipt's label"
         );
     }
 }

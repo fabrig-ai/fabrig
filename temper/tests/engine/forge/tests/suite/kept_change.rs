@@ -37,30 +37,6 @@ fn row(world: &World, task: u64) -> &forge::ChangeHot {
     row
 }
 
-#[test]
-fn kept_first_yields_to_second_without_losing_its_work() {
-    let mut world = World::new(805);
-    world.adopt();
-    queued(&mut world, FIRST, b"temper/51", b"first", FIRST_READY);
-    queued(&mut world, SECOND, b"temper/52", b"second", SECOND_READY);
-    let head = row(&world, FIRST).change.last_head;
-    assert!(
-        matches!(step(&mut world, FIRST, 1, true), change::Decision::Wait { .. }),
-        "a kept change must not request a merge"
-    );
-    assert!(!row(&world, FIRST).change.owns_turn, "kept first must release the turn");
-    assert_eq!(row(&world, FIRST).change.last_head, head, "keep preserves the pushed head");
-    assert_eq!(row(&world, FIRST).change.ready_since, Some(FIRST_READY), "keep preserves first ready time");
-    assert!(
-        matches!(step(&mut world, SECOND, 2, false), change::Decision::Effect(change::Effect::Merge { .. })),
-        "the second change must progress while the first is kept"
-    );
-    assert!(
-        world.stored().iter().any(|(_, record)| matches!(record, forge::Stored::Landed { task: SECOND, .. })),
-        "the fake forge must actually merge the second change"
-    );
-}
-
 fn returns_at_original_place(restart: bool) {
     let mut world = World::new(806);
     world.adopt();
@@ -86,11 +62,6 @@ fn returns_at_original_place(restart: bool) {
         matches!(step(&mut world, FIRST, 6, false), change::Decision::Effect(change::Effect::Merge { .. })),
         "returning first must own the next merge"
     );
-}
-
-#[test]
-fn met_restores_original_queue_order() {
-    returns_at_original_place(false);
 }
 
 #[test]
@@ -146,20 +117,6 @@ fn same_head_keeps_its_blocking_verdict_across_keep_and_restart() {
     assert!(
         matches!(reviewed_step(&mut world, 4, head, false), change::Decision::Effect(change::Effect::Merge { .. })),
         "the retained approval permits landing after Met"
-    );
-}
-
-#[test]
-fn met_cannot_make_a_gate_verdict_for_another_head_ready() {
-    let (mut world, head) = changes::reviewed_change(false, change::Freshness::Exact);
-    assert!(matches!(reviewed_step(&mut world, 1, head, false), change::Decision::Ready));
-    assert!(matches!(reviewed_step(&mut world, 2, head, true), change::Decision::Wait { .. }));
-    let other_head = temper_engine_forge_world::translate::commit(world.branch(b"main"));
-    assert_ne!(other_head, head);
-    let decision = reviewed_step(&mut world, 3, other_head, false);
-    assert!(
-        !matches!(decision, change::Decision::Ready | change::Decision::Effect(change::Effect::Merge { .. })),
-        "an approval for a different head cannot restore readiness: {decision:?}"
     );
 }
 

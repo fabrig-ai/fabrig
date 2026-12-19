@@ -620,6 +620,10 @@ fn each_kind_projects_from_the_source_table() {
             expected_landing()
         );
     }
+    assert!(
+        d.public(&ask(w::PUBLIC_LANDING, Some(QUEUED), &public), &LIMITS).is_none(),
+        "a change outside the landing has no landing to read"
+    );
 }
 #[test]
 fn the_meaning_check_catches_a_field_from_the_wrong_source() {
@@ -633,6 +637,72 @@ fn the_meaning_check_catches_a_field_from_the_wrong_source() {
     expected.task = 1;
     assert_ne!(got, expected);
 }
+#[test]
+fn a_released_never_made_or_another_projects_task_is_unknown_alike() {
+    let mut d = setup();
+    let public = handed();
+    for kind in [w::PUBLIC_CHANGE, w::PUBLIC_LANDING] {
+        assert!(d.public(&ask(kind, Some(CHANGE), &public), &LIMITS).is_some(), "control");
+        for project in [6, 99] {
+            let mut other = ask(kind, Some(CHANGE), &public);
+            other.project = project;
+            assert!(d.public(&other, &LIMITS).is_none(), "project {project}");
+        }
+    }
+    tests::outputs(
+        &mut d,
+        Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::ReleaseProject {
+            project: 5,
+        })),
+    );
+    for kind in [w::PUBLIC_CHANGE, w::PUBLIC_LANDING] {
+        assert!(d.public(&ask(kind, Some(CHANGE), &public), &LIMITS).is_none(), "released");
+    }
+}
+
+#[test]
+fn a_change_outside_every_goal_is_counted_nowhere_and_holds_no_turn() {
+    // The core hands the change without a goal: it is the project's only public task.
+    let outside = [PublicTask { task: CHANGE, goal: None }];
+    let mut queued = outside;
+    queued[0].task = QUEUED;
+    let d = setup();
+    let visible = made(&d, w::PUBLIC_LANDINGS, None, &handed());
+    let record = w::PublicLandings::decode(&w::CEILINGS, &mut Reader::new(&visible.record)).expect("visible");
+    assert!(record.queues.get(0).is_some() && record.turn.is_some() && !record.landings.is_empty(), "control");
+    for public in [&outside, &queued] {
+        let made = made(&d, w::PUBLIC_LANDINGS, None, public);
+        assert!(made.tasks.is_empty(), "no excluded task in the envelope");
+        // The whole record: version, no turn holder, no landing, no queue.
+        let mut fields = Reader::new(&made.record);
+        assert_eq!(fields.u16(), Some(w::PUBLIC_VERSION));
+        assert_eq!(fields.u8(), Some(0), "no excluded turn holder");
+        assert_eq!(fields.u32(), Some(0), "no excluded landing counted");
+        assert_eq!(fields.u32(), Some(0), "no excluded queue counted or ordered");
+        assert!(fields.is_empty(), "whole landings record");
+    }
+}
+
+#[test]
+fn a_landed_queue_change_reads_its_step_way_and_merge_only_to_the_public() {
+    let mut d = queue_history();
+    install_log(&mut d, Box::new([logged(MERGE, 100, &[CHANGE])]));
+    d.changes.get_mut(&CHANGE).expect("change").change.state = c::State::Landed { merge: MERGE, since: env().wall };
+    let public = [PublicTask { task: CHANGE, goal: None }];
+    let got = change(&d, &public);
+    assert_eq!(
+        (got.step, got.way, got.in_landing, got.merge),
+        (w::PublicStep::Landed, w::PublicWay::Queue, false, Some(MERGE))
+    );
+    let line = landings(&d, &public).landings;
+    assert_eq!(&line, &list([expected_merge_line(list([0]), MERGE)]));
+    // A private project reads none of it.
+    let made = made(&d, w::PUBLIC_LANDINGS, None, &[]);
+    assert!(made.tasks.is_empty());
+    assert!(landings(&d, &[]).landings.is_empty());
+    assert!(d.public(&ask(w::PUBLIC_LANDING, Some(CHANGE), &[]), &LIMITS).is_none());
+}
+
 #[test]
 fn forbidden_sources_never_reach_the_bytes() {
     let mut d = setup();
@@ -705,9 +775,18 @@ fn a_task_not_handed_is_never_named() {
     let d = setup();
     let public = &handed()[1..];
     assert!(landings(&d, public).queues.is_empty());
-    for kind in [w::PUBLIC_CHANGE, w::PUBLIC_LANDING] {
-        assert!(d.public(&ask(kind, Some(CHANGE), &[]), &LIMITS).is_none());
+    // The change is unknown to a private project, to the goal alone, and to a conversation's task.
+    for public in [&[][..], &handed()[..1], &handed()[2..3]] {
+        for kind in [w::PUBLIC_CHANGE, w::PUBLIC_LANDING] {
+            assert!(d.public(&ask(kind, Some(CHANGE), public), &LIMITS).is_none(), "{kind} {public:?}");
+        }
     }
+    // A handed change whose goal is not handed names nothing, and no other task is read through it.
+    let alone = [PublicTask { task: CHANGE, goal: Some(GOAL) }];
+    let made = made(&d, w::PUBLIC_LANDINGS, None, &alone);
+    assert!(made.tasks.is_empty());
+    assert!(!made.tasks.contains(&LANDING));
+    assert!(d.public(&ask(w::PUBLIC_CHANGE, Some(SECOND), &alone), &LIMITS).is_none());
 }
 #[test]
 fn filtered_before_ordered_or_counted() {

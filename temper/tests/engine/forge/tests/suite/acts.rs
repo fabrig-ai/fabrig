@@ -1,5 +1,5 @@
 //! The train's party draw is independent of its workload.
-use skein_world::streams::{Stream, Streams};
+use skein_world::streams::Streams;
 use temper_workload::{
     draw::{Change, Goal, Party, Workload},
     parties::{self, Act, Action},
@@ -25,17 +25,4 @@ pub(super) fn draw(streams: Streams, count: u64) -> Vec<Action> {
         tier: false,
     };
     parties::draw(&streams, &workload, &[Act::CancelLanding, Act::HoldMember, Act::ReleaseMember, Act::CancelChange])
-}
-
-#[test]
-fn drawing_the_train_does_not_change_its_parties() {
-    let streams = Streams::new(1);
-    let before = draw(streams, 4);
-    let _workload = super::fuzzy::landing_batches::Workload::new(streams.seed_of(Stream::Workload, "landing_batches"));
-    assert_eq!(draw(streams, 4), before);
-    assert_eq!(
-        before.iter().map(|action| (action.act, action.after)).collect::<Vec<_>>(),
-        [(Act::CancelChange, 7), (Act::HoldMember, 46), (Act::ReleaseMember, 49)],
-        "the first party uses its own stream, not the workload's"
-    );
 }

@@ -89,3 +89,29 @@ fn a_branch_at_the_steps_head_is_never_moved() {
         assert_ne!(decide(&c, &f, &heard()).decision, Decision::Hold(Cause::BranchMoved), "{:?}", c.state);
     }
 }
+
+#[test]
+fn a_member_ready_in_its_landing_holds_as_drift_when_another_hand_moves_its_branch() {
+    let target = crate::Judgement {
+        rule_paths: None,
+        landing: 50,
+        round: 1,
+        pull: 2,
+        branch: b"candidate".as_slice().into(),
+        base: b"main".as_slice().into(),
+        prefix: MERGE,
+    };
+    for state in [
+        State::Ready { head: HEAD, ready_since: at(0) },
+        State::Judging { head: HEAD, ready_since: at(0), target, asked: Box::new([9]) },
+    ] {
+        let mut c = change(state);
+        c.way = crate::Way::Turn;
+        c.ready_since = Some(at(0));
+        let f = Facts { branch: Some(NEW), pull: Pull::Open { head: NEW }, drift: Some(Cause::BranchMoved), ..facts() };
+        let moved = decide(&c, &f, &heard());
+        assert_eq!(moved.decision, Decision::Hold(Cause::BranchMoved), "{:?}", c.state);
+        assert_eq!(moved.change.ready_since, Some(at(0)), "its place in the queue is kept");
+        assert_eq!(moved.change.last_head, Some(HEAD));
+    }
+}

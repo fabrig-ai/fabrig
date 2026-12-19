@@ -1386,7 +1386,7 @@ fn searching_landings_show_the_probe_in_the_landing_and_train() {
     assert_eq!(view(&d, 61).step, LandingStep::Probing);
     let got = changes(&d);
     let flight = got.queues[0].in_flight.as_ref().unwrap();
-    assert_eq!((flight.step, flight.probe), (LandingStep::Probing, Some(fixtures::HEAD)));
+    assert_eq!((flight.task, flight.step, flight.probe), (61, LandingStep::Probing, Some(fixtures::HEAD)));
     d.landing.rows.get_mut(&61).unwrap().landing.round.search =
         Some(policy::Search { tests: policy::SearchTests::Whole, green: 1, red: 2 });
     assert_eq!(view(&d, 61).step, LandingStep::Proving, "no internal boundary to probe");

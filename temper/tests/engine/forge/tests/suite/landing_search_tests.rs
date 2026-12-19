@@ -527,44 +527,6 @@ fn a_stale_selected_round_stacks_every_survivor_again() {
     assert!(row.landing.members[3].landed.is_some());
 }
 
-#[test]
-fn dispatch_room_counts_the_selection_slot_and_each_ids_line_feed() {
-    for room in [1, 2] {
-        let mut world = batch(4, 3, true);
-        until_dispatch(&mut world, 3, 1000);
-        let top = world.landing(LANDING).landing.members[3].clone();
-        let calls = world.take_calls();
-        let (_, mut inputs) = dispatches(&calls).pop().expect("fixture value");
-        let mut values = inputs.to_vec();
-        values.push(api::Input { name: b"temper_probe".as_slice().into(), value: b"yes".as_slice().into() });
-        values.push(api::Input { name: b"temper_tests".as_slice().into(), value: Box::new([]) });
-        inputs = values.into();
-        let dispatch = api::Op::Write(api::Write::Dispatch {
-            workflow: b"gate.yml".as_slice().into(),
-            branch: top.branch,
-            inputs,
-        });
-        let bytes = u32::try_from(skein_forge::measure::op(&dispatch).expect("fixture value")).expect("fixture value");
-        world.dispatch_room(bytes + room);
-        // Observe the search before its dispatch can reach the smaller entrance.
-        for entry in 2000..2060 {
-            landings::step_landing(&mut world, LANDING, entry);
-            if world.landing(LANDING).landing.round.search.is_some() {
-                break;
-            }
-        }
-        let search = world.landing(LANDING).landing.round.search.as_ref().expect("fixture value");
-        assert_eq!(
-            matches!(search.tests, landing::SearchTests::ByTest { .. }),
-            room == 2,
-            "a plus LF needs exactly two bytes of room"
-        );
-        if room == 1 {
-            assert_eq!(search.tests, landing::SearchTests::Whole);
-        }
-    }
-}
-
 fn key_at(world: &World, candidate: api::Commit) -> top::ReceiptKey {
     let limits = skein_forge_client::Limits { rows: 64, ..temper_engine_forge_world::LIMITS.client };
     let mut tree = Vec::new();

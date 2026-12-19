@@ -3,6 +3,11 @@ use super::*;
 use crate::tests::{adopted, domain, env, fixtures, outputs, standing};
 use skein_lib::Wall;
 
+#[path = "queue_turn/green.rs"]
+mod green;
+#[path = "queue_turn/kept.rs"]
+mod kept;
+
 const OWNER: u64 = fixtures::CHANGE;
 const SECOND: u64 = OWNER + 1;
 const HEAD: [u8; 32] = fixtures::HEAD;

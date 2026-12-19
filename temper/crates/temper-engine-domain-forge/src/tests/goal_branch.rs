@@ -779,6 +779,86 @@ fn goal_branch_room_waiters_ask_in_wait_order_and_keep_their_place() {
     }
 }
 
+/// The operations a batch of requests sends.
+fn sent_ops(requests: &[Request]) -> Box<[Op]> {
+    let mut ops = skein_lib::List::uncapped();
+    for request in requests {
+        if let Request::Call { op, .. } = request {
+            ops.push(op.clone()).expect("uncapped");
+        }
+    }
+    ops.into_boxed()
+}
+
+#[test]
+fn a_goal_branch_making_keeps_its_entry_ahead_of_a_later_projection() {
+    const PROJECTION: u64 = TAKING + 1;
+    let mut d = fresh_with_home_read();
+    // The goal's branch is taken while its default-branch tip is still being read: the taking
+    // holds its outbox number, so a projection committed after it sends nothing yet.
+    take(&mut d);
+    let projected =
+        outputs(&mut d, Event::Project { entry: PROJECTION, repository: REPO, view: projection::goal_view() });
+    let mut staged = None;
+    for request in projected {
+        if let Request::ProjectionEffect { row, entry, .. } = request {
+            staged = Some((row, entry));
+        }
+    }
+    let (row, entry) = staged.expect("projection stages its entry");
+    outputs(&mut d, Event::KeepProjection { row, entry });
+    outputs(&mut d, Event::Committed { entry: PROJECTION });
+    let first = ready(&mut d);
+    assert_eq!(
+        sent_ops(&first).as_ref(),
+        [Op::Read(Read::Branch { branch: GOAL_BRANCH.into() })],
+        "only the taking's own read goes out"
+    );
+    let mut taking = None;
+    for request in &first {
+        if let Request::Call { call, .. } = request {
+            taking = Some(*call);
+        }
+    }
+    let call = taking.expect("the taking's read");
+    fixtures::answer(&mut d, call, Err(Error::Missing));
+    let (call, _) = fixtures::next_call(&mut d);
+    answer_landing(&mut d, &env(), call, TIP);
+    outputs(&mut d, Event::Committed { entry: TAKING });
+    fixtures::answer_next(&mut d, Ok(Answer::Items { cut: false, items: Box::new([]), more: false, now: env().now }));
+    let (call, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Write(Write::CreateBranch { branch: GOAL_BRANCH.into(), commit: TIP }), "the making goes first");
+    let sent = fixtures::answer(&mut d, call, Ok(Answer::Branch(BranchCreation::Created)));
+    assert!(sent.contains(&made()), "the branch completes first: {sent:?}");
+    let later = ready(&mut d);
+    assert!(
+        !sent_ops(&sent).is_empty() || !sent_ops(&later).is_empty(),
+        "then the projection goes on: {sent:?} {later:?}"
+    );
+}
+
+#[test]
+fn an_offered_start_makes_the_branch_without_marking_its_base_caught_up() {
+    let mut d = fresh_with_home_read();
+    outputs(
+        &mut d,
+        Event::HoldGoal { entry: TAKING, task: GOAL, resource: name(GOAL_BRANCH), base: GoalBase::Offered(TIP) },
+    );
+    let (call, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Read(Read::Branch { branch: GOAL_BRANCH.into() }));
+    // The offer names the commit: the default branch is not read, and the making is kept at it.
+    let saved = fixtures::answer(&mut d, call, Err(Error::Missing));
+    assert_kept_making(&saved);
+    outputs(&mut d, Event::Committed { entry: TAKING });
+    fixtures::answer_next(&mut d, Ok(Answer::Items { cut: false, items: Box::new([]), more: false, now: env().now }));
+    let (call, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Write(Write::CreateBranch { branch: GOAL_BRANCH.into(), commit: TIP }));
+    let made = fixtures::answer(&mut d, call, Ok(Answer::Branch(BranchCreation::Created)));
+    assert!(made.contains(&self::made()), "{made:?}");
+    assert_eq!(d.close_base(REPO, GOAL_BRANCH, &LIMITS).as_deref(), Some(b"main".as_slice()));
+    assert_eq!(d.hold(&name(GOAL_BRANCH)).expect("the offered branch's hold").caught_up, None);
+}
+
 #[test]
 fn taking_an_existing_goal_branch_makes_nothing() {
     let mut d = fresh_with_home_read();

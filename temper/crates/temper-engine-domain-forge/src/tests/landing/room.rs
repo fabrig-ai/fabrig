@@ -837,7 +837,7 @@ fn old_retained_dispatches_settle_for_live_and_cancelled_landings() {
 
 #[test]
 fn ending_a_landing_withdraws_its_unsent_write() {
-    for ending in [ReleaseEnding::Done, ReleaseEnding::Cancelled] {
+    for ending in [ReleaseEnding::Done, ReleaseEnding::Cancelled, ReleaseEnding::Failed] {
         let (mut d, row) = configured("open");
         start_empty(&mut d);
         outputs(&mut d, Event::Landing { row });
@@ -993,4 +993,76 @@ fn a_room_wait_holds_the_landing_at_the_ended_writers_bound() {
     step(&mut d, &due, Event::StepLanding { task: TASK, entry: 93, heard }, &mut released);
     assert_eq!(d.landing(TASK).unwrap().room, Some(1), "release retains the landing's place");
     assert!(asks(&collected(released)).contains(&TASK), "its place may be asked again");
+}
+
+/// Fill the rest of the outbox with another task's entries, so the next writer waits for room.
+fn fill_outbox(d: &mut Domain) {
+    let mut number = 1;
+    while room::free(d, &LIMITS) > 0 {
+        outputs(d, Event::Enqueue { entry: refusals::entry(number) });
+        number = number.checked_add(1).unwrap();
+    }
+}
+
+#[test]
+fn an_ended_landing_keeps_its_row_and_sent_write_until_the_write_settles_then_frees_its_room() {
+    const WAITING: u64 = FRESH + 20;
+    for ending in [ReleaseEnding::Cancelled, ReleaseEnding::Failed] {
+        let (mut d, writing) = dispatching();
+        fill_outbox(&mut d);
+        change_waiter(&mut d, Some(1));
+        open_change(&mut d, WAITING);
+        assert_eq!(d.change(OTHER).unwrap().room, Some(1), "{ending:?}: the change waits for room");
+        assert!(d.room_asked(OTHER) || room::reserved(&d) == 0);
+
+        let ended = outputs(&mut d, Event::SettleEffects { task: TASK, root: TASK, ending });
+        assert!(matches!(d.landing(TASK).unwrap().landing.phase, policy::Phase::Cancelled), "{ending:?}");
+        assert!(!ended.contains(&Request::Erase { key: Key::Entry(FRESH) }), "a sent write is not erased at its end");
+        assert!(d.entries.contains_key(&FRESH));
+        assert!(
+            !ended.contains(&Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: TASK }))),
+            "{ending:?}: not closed while its write is out"
+        );
+        assert!(d.landing(TASK).is_some(), "its row still holds its place");
+        assert!(!asks(&ended).contains(&OTHER), "no room is free yet: {ended:?}");
+
+        let settled = fixtures::answer(&mut d, writing, Ok(Answer::Done));
+        assert!(matches!(write_outcome(&settled), Some(skein_forge_client::Outcome::Made { .. })), "{settled:?}");
+        assert!(settled.contains(&Request::Erase { key: Key::Entry(FRESH) }));
+        assert!(!d.entries.contains_key(&FRESH));
+        assert!(!d.flights.contains_key(&(TASK, FRESH)));
+        assert!(settled.contains(&Request::ContinueRelease { task: TASK }), "{ending:?}: {settled:?}");
+        assert!(asks(&settled).contains(&OTHER), "the room goes to the waiting change: {settled:?}");
+        for request in &settled {
+            assert!(
+                !matches!(request, Request::Call { op: Op::Write(_), .. }),
+                "ending a landing asks the forge for no write of its own: {request:?}"
+            );
+        }
+
+        let closed = outputs(&mut d, Event::ContinueRelease { task: TASK, entry: FRESH + 1 });
+        assert!(
+            closed.contains(&Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: TASK }))),
+            "{ending:?}: {closed:?}"
+        );
+        assert_eq!(d.landing(TASK).unwrap().entries.as_ref(), []);
+        assert_eq!(d.landing(TASK).unwrap().follows(), []);
+    }
+}
+
+#[test]
+fn a_landing_that_landed_frees_its_made_dispatchs_room_before_it_ends_and_closes_at_once() {
+    const WAITING: u64 = FRESH + 20;
+    let (mut d, writing) = dispatching();
+    fill_outbox(&mut d);
+    change_waiter(&mut d, Some(1));
+    open_change(&mut d, WAITING);
+    let made = fixtures::answer(&mut d, writing, Ok(Answer::Done));
+    assert!(made.contains(&Request::Erase { key: Key::Entry(FRESH) }), "the made dispatch frees its entry");
+    assert!(!d.flights.contains_key(&(TASK, FRESH)));
+    assert!(asks(&made).contains(&OTHER), "its room goes to the waiting change: {made:?}");
+    set_landing_phase(&mut d, TASK, policy::Phase::Landed);
+    let ended = outputs(&mut d, Event::SettleEffects { task: TASK, root: TASK, ending: ReleaseEnding::Done });
+    assert!(ended.contains(&Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: TASK }))));
+    assert_eq!(d.landing(TASK).unwrap().entries.as_ref(), []);
 }

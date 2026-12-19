@@ -2880,6 +2880,24 @@ fn only_an_update_is_let_go() {
 }
 
 #[test]
+fn a_merge_refused_by_protection_fails_with_the_protection_words() {
+    use skein_forge::api::{Error, Write};
+    let (mut d, mut entry) = updating_entry(false);
+    entry.effect.write = Write::Merge { number: 1, head: fixtures::HEAD, how: skein_forge::api::MergeHow::Style };
+    // Keep the pending identity while choosing another operation.
+    d.entries.get_mut(&entry.number).expect("pending entry").entry = entry.clone();
+    let outcome = skein_forge_client::Outcome::Failed(Error::Protected);
+    settled_change(&mut d, outcome);
+    assert_eq!(
+        d.change(fixtures::CHANGE).expect("refused merge").effect,
+        temper_engine_domain_forge_change::EffectResult::Failed
+    );
+    assert_settled_account(&d, &entry, outcome);
+    let words = &d.change(fixtures::CHANGE).expect("refused merge").effect_account.as_ref().expect("account").words;
+    assert!(skein_lib::bytes::find(words, b"forge protection refused the write").is_some(), "{words:?}");
+}
+
+#[test]
 fn a_release_of_a_failed_update_drops_its_result() {
     use temper_engine_domain_forge_change as change;
     for preparing in [false, true] {

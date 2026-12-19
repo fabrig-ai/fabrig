@@ -1295,6 +1295,13 @@ fn first_context_only_and_erased_adoptions_still_refuse_an_unowned_prefix() {
         let out =
             fixtures::answer(&mut d, call, Ok(api::Answer::Branches(Box::new([b"temper/old".as_slice().into()]))));
         assert!(out.contains(&Request::Adopted { reply_to: request, result: Err(api::Error::Refused) }));
+        for saved in &out {
+            assert!(
+                !matches!(saved, Request::Save { record: Stored::Repository(_), .. }),
+                "a refused prefix keeps no repository"
+            );
+        }
+        assert_eq!(d.repository(REPO).is_some(), existing.is_some() && !erased, "{existing:?}");
         outputs(
             &mut d,
             Event::ApplicationAnswered { request, outcome: people::Outcome::refused(people::Refusal::Unknown) },

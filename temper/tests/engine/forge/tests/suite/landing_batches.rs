@@ -272,22 +272,6 @@ fn a_prepare_conflict_names_its_member_and_tells_branch_from_member() {
 }
 
 #[test]
-fn a_conflict_left_by_the_hooks_keeps_its_leave_and_words() {
-    let mut world = batch(2);
-    start_prepare(&mut world);
-    world.prepare_subset(LANDING, false, &[0]);
-    let report = br#"{"combined":[{"member":1,"by":"merge"}],"conflicts":[{"member":2,"with":"branch","files":["OTHER"],"cut":false,"left":"left"}]}"#;
-    assert_eq!(
-        landings::step_landing_report(&mut world, LANDING, 200, report),
-        landing::Decision::Leave { member: 1, why: landing::Leave::Conflict }
-    );
-    assert_eq!(world.landing_of(52), None);
-    assert!(matches!(world.change(52).asks[0].ask, change::Ask::Resolve { .. }));
-    let words = world.landing_member_leave_words(LANDING, 1).expect("leave words");
-    assert_eq!(words.as_ref(), b"conflict with the branch: OTHER");
-}
-
-#[test]
 fn drill_9_an_earlier_conflict_keeps_first_place_then_resolves_only_against_the_branch() {
     let mut world = landings::turn_in(World::batch_turn(9, None));
     world.batch(3);
@@ -512,27 +496,6 @@ fn red_batch_workflow(breaking: u64, workflow: raw::Workflow) -> World {
     }
     Trains::default().judge(&mut world);
     world
-}
-
-#[test]
-fn the_changes_document_shows_a_running_probe_and_its_prefix() {
-    let mut world = red_batch(52);
-    for entry in 1000..1100 {
-        if !matches!(landings::step_landing(&mut world, LANDING, entry), landing::Decision::Dispatch { member: 0, .. })
-        {
-            continue;
-        }
-        let prefix = world.landing(LANDING).landing.members[0].candidate.unwrap();
-        let Some(top::Document::Changes(view)) =
-            world.document(landings::PROJECT, top::changes_subject(landings::PROJECT))
-        else {
-            panic!("changes document");
-        };
-        let flight = view.queues[0].in_flight.as_ref().expect("train's landing");
-        assert_eq!((flight.task, flight.step, flight.probe), (LANDING, top::LandingStep::Probing, Some(prefix)));
-        return;
-    }
-    panic!("middle red member never led to a probe");
 }
 
 #[test]
@@ -898,27 +861,6 @@ gates=[{number=9,blocking=true,freshness='clean'}]\n",
         }
     }
     panic!("merge evidence not offered");
-}
-
-#[test]
-fn a_prefix_with_a_long_member_history_is_validated_past_the_first_page() {
-    let mut world = landings::turn_in(World::batch_turn(11, Some(workflow(false))));
-    world.produce_file(b"temper/c51", b"history", b"first");
-    for byte in 0..10 {
-        world.push_file(b"temper/c51", b"history", &[byte]);
-    }
-    landings::ready_change(&mut world, 51, b"temper/c51");
-    Trains::default().judge(&mut world);
-    start_prepare(&mut world);
-    let prefix = translate::commit(world.prepare_landing(LANDING, false));
-    assert_eq!(landings::step_landing_raw(&mut world, LANDING, 200), landing::Decision::Open);
-    assert_eq!(world.landing(LANDING).landing.members[0].candidate, Some(prefix));
-    assert!(
-        world
-            .take_calls()
-            .iter()
-            .any(|op| matches!(op, api::Op::Read(api::Read::Commits { after, page: 2, .. }) if *after == prefix))
-    );
 }
 
 #[test]

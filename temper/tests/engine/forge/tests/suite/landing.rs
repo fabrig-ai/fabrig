@@ -12,8 +12,6 @@ use temper_engine_forge_world::{
 
 const DOC_CHANGE: u64 = 52;
 const DOC_LANDING: u64 = 62;
-const NEXT_CHANGE: u64 = 53;
-const NEXT_LANDING: u64 = 63;
 
 fn runs(world: &World) -> Box<[raw::Run]> {
     let raw::Answer::Runs(runs) = world.inspect(&raw::Read::Runs {
@@ -267,15 +265,6 @@ fn a_restart_finds_the_dispatched_run_without_dispatching_again() {
 }
 
 #[test]
-fn a_finished_landing_surrenders_its_live_slot_to_the_next() {
-    let mut world = landings::first_landing();
-    landings::documentation_landing(&mut world, DOC_CHANGE, DOC_LANDING, b"temper/52");
-    landings::documentation_landing(&mut world, NEXT_CHANGE, NEXT_LANDING, b"temper/53");
-    assert_eq!(world.landing(NEXT_LANDING).landing.phase, landing::Phase::Landed);
-    assert!(!world.stored().contains_key(&top::Key::Landing(LANDING)));
-}
-
-#[test]
 fn a_failed_dispatch_still_expires_after_restart() {
     let mut world = landings::turn_world();
     assert!(world.project_landing(
@@ -327,109 +316,6 @@ fn a_failed_dispatch_still_expires_after_restart() {
         }
     }
     assert!(held, "failed dispatch must reach its bounded retry limit after restart");
-}
-
-#[test]
-fn a_landing_is_read_through_its_watch_while_it_proves_and_after_it_lands() {
-    // The scripted root asks the same document function as the engine's watch route.
-    let mut world = landings::turn_world();
-    world.produce(b"temper/51");
-    world.push_file(b"main", b"base", b"main moved");
-    landings::ready_change(&mut world, CHANGE, b"temper/51");
-    let row = landings::landing_row(world.change(CHANGE));
-    world.event(top::Event::Landing { row });
-    let mut proving = false;
-    for position in 0..20 {
-        let entry = 100 + position * 2;
-        let decision = landings::step_landing(&mut world, LANDING, entry);
-        temper_engine_forge_world::changes::change_step_task(
-            &mut world,
-            CHANGE,
-            entry + 1,
-            change::Status::Passed,
-            Box::new([]),
-            false,
-            false,
-        );
-        if matches!(decision, landing::Decision::Dispatch { .. }) {
-            let top::Document::Landing(view) = world.document(landings::PROJECT, LANDING).expect("landing watch")
-            else {
-                panic!("landing document")
-            };
-            let train = view.train.as_ref().expect("train identity");
-            assert_eq!((train.repository, train.branch.as_ref()), (REPO, b"main".as_slice()));
-            assert_eq!(view.round.branch, world.landing(LANDING).landing.round.branch);
-            assert_eq!(view.round.pull, world.landing(LANDING).landing.round.pull);
-            assert!(view.round.pull.is_some());
-            assert_eq!(view.round.combined, Some(landing::Combine::Merge));
-            assert_eq!(view.step, top::LandingStep::Proving);
-            assert_eq!((view.task, view.phase, view.turn), (LANDING, landing::Phase::Proving, None));
-            let member = &view.members[0];
-            assert_eq!(member.change, CHANGE);
-            assert_eq!(member.candidate, Some(world.landing(LANDING).landing.members[0].candidate.expect("candidate")));
-            assert!(member.base.is_some());
-            assert_eq!(member.head, world.landing(LANDING).landing.members[0].head);
-            assert!(matches!(member.gates[0].proof, top::GateProof::Dispatched { attempt: 1, .. }));
-            assert!(member.gates[0].key.is_some());
-            proving = true;
-            break;
-        }
-    }
-    assert!(proving, "the watch saw its dispatched gate before completion");
-    let mut saw_turn = false;
-    let mut finished = false;
-    for position in 0..80 {
-        let entry = 1000 + position * 2;
-        let decision = landings::step_landing(&mut world, LANDING, entry);
-        let top::Document::Landing(view) = world.document(landings::PROJECT, LANDING).expect("step watch") else {
-            panic!("landing document")
-        };
-        if view.step == top::LandingStep::Turn {
-            saw_turn = true;
-        }
-        let judgement = view.members[0].judgement.as_ref().expect("prefix judgement");
-        assert_eq!(Some(judgement.prefix), view.members[0].candidate);
-        assert_eq!(judgement.verdict, change::Status::Passed);
-        temper_engine_forge_world::changes::change_step_task(
-            &mut world,
-            CHANGE,
-            entry + 1,
-            change::Status::Passed,
-            Box::new([]),
-            false,
-            false,
-        );
-        if decision == landing::Decision::Finish {
-            finished = true;
-            break;
-        }
-    }
-    assert!(saw_turn && finished, "the watch saw the turn before the landing ended");
-    let top::Document::Landing(view) = world.document(landings::PROJECT, LANDING).expect("ended landing watch") else {
-        panic!("landing document")
-    };
-    assert_eq!(view.phase, landing::Phase::Landed);
-    assert_eq!(view.step, top::LandingStep::Landed);
-    assert_eq!(view.round.combined, Some(landing::Combine::Merge));
-    let member = &view.members[0];
-    assert_eq!(member.landed, member.candidate);
-    assert_eq!(member.landed, Some(translate::commit(world.branch(b"main"))));
-    let top::GateProof::Passed(run) = &member.gates[0].proof else { panic!("receipt run") };
-    assert_eq!(run, &receipt(&world).1.run);
-    for ended in [false, true] {
-        let top::Document::Landings(view) = world
-            .document(landings::PROJECT, top::landings_subject(landings::PROJECT, ended))
-            .expect("project list watch")
-        else {
-            panic!("list document")
-        };
-        assert_eq!(view.turn, None);
-        assert_eq!(view.landings.len(), usize::from(ended));
-        if ended {
-            assert_eq!(view.landings[0].task, LANDING);
-            assert_eq!(view.landings[0].train.as_ref().expect("train").branch.as_ref(), b"main");
-        }
-    }
 }
 
 #[test]

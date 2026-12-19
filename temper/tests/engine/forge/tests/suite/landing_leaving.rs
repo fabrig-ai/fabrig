@@ -7,39 +7,21 @@ use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_landing as landing;
 use temper_engine_forge_world::{
     REPO, World, changes,
-    landings::{self, CHANGE, LANDING, PROJECT, Trains},
+    landings::{self, CHANGE, LANDING, PROJECT},
     translate,
 };
 const MEMBER: &[u8] = b"temper/51";
 
 fn configured(latency: u64, failure: bool, advisory: bool) -> World {
-    configured_with_policy(latency, failure, advisory, false, landing::Project::DEFAULT)
+    configured_with_policy(latency, failure, advisory, landing::Project::DEFAULT)
 }
-fn configured_with_policy(
-    latency: u64,
-    failure: bool,
-    advisory: bool,
-    waiting: bool,
-    policy: landing::Project,
-) -> World {
+fn configured_with_policy(latency: u64, failure: bool, advisory: bool, policy: landing::Project) -> World {
     let mut world = World::public_turn(
         31,
         raw::Workflow {
-            requirements: if waiting {
-                Box::new([raw::JobRequirements {
-                    job: b"test".as_slice().into(),
-                    labels: Box::new([b"docker".as_slice().into()]),
-                    needs: Box::new([]),
-                }])
-            } else {
-                Box::new([])
-            },
+            requirements: Box::new([]),
             file: b"gate.yml".as_slice().into(),
-            jobs: if waiting {
-                Box::new([b"test".as_slice().into()])
-            } else {
-                Box::new([b"test".as_slice().into(), b"lint".as_slice().into()])
-            },
+            jobs: Box::new([b"test".as_slice().into(), b"lint".as_slice().into()]),
             fails: Box::new([]),
             flaky: Box::new([]),
             report: None,
@@ -51,9 +33,6 @@ fn configured_with_policy(
             cue: failure.then(|| raw::Cue::File { path: b"file".as_slice().into(), green: b"fixed".as_slice().into() }),
         },
     );
-    if waiting {
-        world.runner_labels(Some(Box::new([])));
-    }
     world.adopt();
     let mut gates = Vec::new();
     if advisory {
@@ -123,59 +102,6 @@ fn left(world: &mut World, why: landing::Leave) {
 }
 fn step_change(world: &mut World, entry: u64) -> change::Decision {
     changes::change_step_task(world, CHANGE, entry, change::Status::Passed, Box::new([]), false, false)
-}
-#[test]
-fn a_held_member_leaves_and_keeps_its_place_ahead_of_a_later_waiter() {
-    let mut world = configured(100, false, false);
-    proving(&mut world);
-    let ready = world.change(CHANGE).change.ready_since;
-    world.produce(b"temper/52");
-    landings::ready_change(&mut world, 52, b"temper/52");
-    world.event(top::Event::StepLanding {
-        task: LANDING,
-        entry: 200,
-        heard: top::LandingHeard {
-            push: temper_engine_domain_forge::PushHearing::Absent,
-            job: None,
-            outcomes: Box::new([]),
-            dependencies: Box::new([]),
-            held: Box::new([top::HeldMember { change: CHANGE, party: None }]),
-            ended: Box::new([]),
-            failure: Box::new([]),
-            preparation: Some(landing::Preparation::Idle),
-            kept: Box::new([]),
-            released: false,
-            cancelled: false,
-        },
-    });
-    world.run_for(1);
-    assert_eq!(world.landing_leave_words(LANDING).as_deref(), Some(b"held".as_slice()));
-    left(&mut world, landing::Leave::Held);
-    assert_eq!(world.change(CHANGE).change.ready_since, ready);
-    assert_eq!(world.first_waiting_change(), Some(CHANGE), "released earlier member overtakes the later waiter");
-}
-#[test]
-fn a_cancelled_member_leaves_and_closes_its_round() {
-    let mut world = configured(100, false, false);
-    proving(&mut world);
-    let ready = world.change(CHANGE).change.ready_since;
-    world.event(top::Event::SettleEffects { task: CHANGE, root: CHANGE, ending: top::ReleaseEnding::Cancelled });
-    left(&mut world, landing::Leave::Cancelled);
-    assert_eq!(world.change(CHANGE).change.ready_since, ready);
-    assert_eq!(world.landing_leave_words(LANDING).as_deref(), Some(b"cancelled".as_slice()));
-}
-#[test]
-fn a_head_pushed_by_another_hand_leaves_and_holds_its_change_as_drift() {
-    let mut world = configured(100, false, false);
-    proving(&mut world);
-    let ready = world.change(CHANGE).change.ready_since;
-    world.push_as(MEMBER, b"new", b"another hand", 2);
-    let head = translate::commit(world.branch(MEMBER));
-    assert_eq!(step_change(&mut world, 200), change::Decision::Hold(change::Cause::BranchMoved));
-    left(&mut world, landing::Leave::HeadMoved { head });
-    assert_eq!(world.change(CHANGE).change.ready_since, ready);
-    let hex: String = String::from_utf8(top::commit_text(&head).into_vec()).expect("hex head");
-    assert_eq!(world.landing_leave_words(LANDING).as_deref(), Some(format!("head moved to {hex}").as_bytes()));
 }
 #[test]
 fn a_real_failure_snapshots_each_failed_job_and_only_changed_keys_run_after_repair() {
@@ -272,7 +198,7 @@ fn a_real_failure_snapshots_each_failed_job_and_only_changed_keys_run_after_repa
 #[test]
 fn runner_faults_past_the_projects_retries_hold_without_repair() {
     let policy = landing::Project { gate_retries: 1, ..landing::Project::DEFAULT };
-    let mut world = configured_with_policy(2, false, false, false, policy);
+    let mut world = configured_with_policy(2, false, false, policy);
     world.runner_setup_faults(1000);
     proving(&mut world);
     for entry in 200..260 {
@@ -292,54 +218,6 @@ fn runner_faults_past_the_projects_retries_hold_without_repair() {
         2,
         "one retry of each of two jobs"
     );
-}
-#[test]
-fn a_run_past_the_projects_timeout_holds_naming_its_run() {
-    for waiting in [false, true] {
-        let policy = landing::Project { gate_timeout: Duration::from_secs(5), ..landing::Project::DEFAULT };
-        let mut world = configured_with_policy(100, false, false, waiting, policy);
-        proving(&mut world);
-        assert!(
-            !world.take_calls().iter().any(|op| matches!(op, api::Op::Read(api::Read::JobState { .. }))),
-            "no job-state read before the bound"
-        );
-        for entry in 200..240 {
-            if matches!(landings::step_landing(&mut world, LANDING, entry), landing::Decision::Hold(_)) {
-                break;
-            }
-        }
-        if waiting {
-            assert_eq!(world.landing(LANDING).landing.phase, landing::Phase::Proving);
-            let [report] = world.wait_report(LANDING) else { panic!("one runner wait") };
-            let jig_domain_core::ReportedBound::At { at, then: jig_domain_core::AtBound::Hold } = report.bound else {
-                panic!("runner wait must have a hold bound: {report:?}");
-            };
-            world.run_until_wall(at);
-            assert_eq!(world.landing(LANDING).landing.phase, landing::Phase::Proving);
-            assert!(matches!(landings::step_landing(&mut world, LANDING, 240), landing::Decision::Hold(_)));
-        }
-        let landing::Phase::Held { why: landing::Hold::Timeout { run, .. }, .. } = world.landing(LANDING).landing.phase
-        else {
-            panic!("timeout hold: {:?}", world.landing(LANDING))
-        };
-        assert_ne!(run, 0);
-        assert_eq!(
-            world.landing_hold_words(LANDING).as_deref(),
-            Some(
-                format!(
-                    "gate gate of org/repo: run {run} {} past its bound; {}",
-                    if waiting { "waiting for a runner" } else { "running" },
-                    if waiting {
-                        "test: waiting for a runner labelled docker"
-                    } else {
-                        "test: running at step 1, test; lint: running at step 1, lint"
-                    }
-                )
-                .as_bytes()
-            )
-        );
-        assert_eq!(world.change(CHANGE).change.repairs, 0);
-    }
 }
 #[test]
 fn a_nonstale_round_pull_or_merge_refusal_holds_then_release_prepares_with_receipts() {
@@ -434,96 +312,4 @@ fn a_nonstale_round_pull_or_merge_refusal_holds_then_release_prepares_with_recei
             "release keeps a passed receipt"
         );
     }
-}
-#[test]
-fn cancelling_the_landing_returns_its_member_ready_and_frees_the_train() {
-    let mut world = configured(100, false, false);
-    proving(&mut world);
-    let ready = world.change(CHANGE).change.ready_since;
-    world.event(top::Event::SettleEffects { task: LANDING, root: LANDING, ending: top::ReleaseEnding::Cancelled });
-    assert_eq!(world.landing_of(CHANGE), None);
-    assert!(matches!(world.change(CHANGE).change.state, change::State::Ready { .. }));
-    assert_eq!(world.change(CHANGE).change.ready_since, ready);
-    assert_eq!(world.first_waiting_change(), Some(CHANGE));
-    let mut row = landings::landing_row(world.change(CHANGE));
-    row.landing.task = 62;
-    row.landing.round = landing::Round::new(b"temper/1/l62".as_slice().into());
-    row.landing.members[0].branch.clone_from(&row.landing.round.branch);
-    world.event(top::Event::Landing { row });
-    assert_eq!(world.landing_of(CHANGE), Some(62));
-}
-
-const NEXT_MEMBER: u64 = CHANGE + 1;
-const NEXT_LANDING: u64 = LANDING + 1;
-
-fn partially_recorded_landing() -> (World, Trains, api::Commit, change::State) {
-    const MEMBERS: u64 = 2;
-    let (mut world, trains) = super::landing_batches::batch_root(MEMBERS);
-    proving(&mut world);
-    let mut row = world.landing(LANDING).clone();
-    let [landed, waiting] = row.landing.members.as_mut() else { panic!("two members") };
-    let prefix = landed.candidate.expect("prepared prefix");
-    landed.landed = Some(prefix);
-    landed.recorded = true;
-    let round = row.landing.preparation;
-    let mut second = world.change(NEXT_MEMBER).clone();
-    let ready = second.change.state.clone();
-    let change::State::Ready { head, ready_since } = ready else { panic!("member was ready") };
-    let target = change::Judgement {
-        rule_paths: None,
-        landing: LANDING,
-        round,
-        pull: waiting.pull.expect("member pull"),
-        branch: waiting.branch.clone(),
-        base: row.landing.branch.clone(),
-        prefix: waiting.candidate.expect("prepared prefix"),
-    };
-    second.change.state = change::State::Judging { head, ready_since, target: target.clone(), asked: Box::new([]) };
-    let prepare = change::Ask::Prepare { head, main: waiting.base.expect("round base") };
-    second.asks = [prepare, change::Ask::Judge(target)]
-        .into_iter()
-        .enumerate()
-        .map(|(at, ask)| change::Handed {
-            number: u32::try_from(at + 1).expect("ask number"),
-            landing: LANDING,
-            round,
-            ask,
-        })
-        .collect();
-    second.handed = u32::try_from(second.asks.len()).expect("two asks");
-    for record in [top::Stored::Landing(row), top::Stored::Change(Box::new(second))] {
-        world.event(top::Event::Restore { record });
-    }
-    world.take_seen();
-    (world, trains, prefix, ready)
-}
-
-#[test]
-fn failed_landing_tells_landed_members_and_frees_its_train() {
-    // A repeat of the closing request owes no more news.
-    const ATTEMPTS: u32 = 2;
-    let (mut world, mut trains, prefix, ready) = partially_recorded_landing();
-    for _ in 0..ATTEMPTS {
-        world.event(top::Event::SettleEffects { task: LANDING, root: LANDING, ending: top::ReleaseEnding::Failed });
-    }
-    assert_eq!(world.landing(LANDING).landing.phase, landing::Phase::Cancelled);
-    assert!(matches!(world.change(CHANGE).change.state, change::State::Landed { merge, .. } if merge == prefix));
-    assert_eq!(
-        world
-            .take_seen()
-            .iter()
-            .filter(|request| matches!(
-                request,
-                top::Request::LandingNews { task: LANDING, member: 0, step: top::LandingNews::Landed }
-            ))
-            .count(),
-        1,
-    );
-    assert_eq!(world.change(NEXT_MEMBER).change.state, ready);
-    for member in [CHANGE, NEXT_MEMBER] {
-        assert_eq!(world.landing_of(member), None);
-        assert!(world.change(member).asks.is_empty());
-    }
-    trains.judge(&mut world);
-    assert_eq!(world.landing_of(NEXT_MEMBER), Some(NEXT_LANDING));
 }

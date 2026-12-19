@@ -1121,6 +1121,20 @@ fn seed_receipt(w: &mut World, gate: &policy::Gate, prefix: api::Commit, passed:
 }
 
 #[test]
+fn a_conflict_the_hooks_left_keeps_its_leave_its_files_and_the_resolve_ask() {
+    use policy::Decision as D;
+    let mut w = World::with_members(1, false, false, 2);
+    w.decide(D::Prepare { member: 0, head: fixtures::HEAD, main: fixtures::BASE });
+    w.prefixes = [Some(GREEN), None, None, None];
+    let report = br#"{"combined":[{"member":1,"by":"merge"}],"conflicts":[{"member":2,"with":"branch","files":["OTHER"],"cut":false,"left":"left"}]}"#;
+    w.d.landing.rows.get_mut(&TASK).unwrap().landing.round.failure = report.as_slice().into();
+    w.decide(D::Leave { member: 1, why: policy::Leave::Conflict });
+    assert_eq!(w.d.landing_of(52), None, "the conflicted change leaves its landing");
+    assert!(matches!(w.d.change(52).unwrap().asks[0].ask, temper_engine_domain_forge_change::Ask::Resolve { .. }));
+    assert_eq!(w.d.landing_leave_words(TASK, 1).as_deref(), Some(b"conflict with the branch: OTHER".as_slice()));
+}
+
+#[test]
 fn an_earlier_conflict_and_a_by_test_cut_open_and_land_two_kept_members() {
     use policy::{Decision as D, Leave, Posting};
     let fail = test_gate();
@@ -1163,6 +1177,46 @@ fn an_earlier_conflict_and_a_by_test_cut_open_and_land_two_kept_members() {
     w.decide(D::Landed { member: 0, prefix: [10; 32] });
     w.decide(D::Landed { member: 1, prefix: GREEN });
     w.decide(D::Finish);
+}
+
+/// The selection slot rides on the probe's dispatch: its room is the op bound less that dispatch with no ids.
+#[test]
+fn dispatch_room_counts_the_selection_slot_and_each_ids_line_feed() {
+    skein_rows::check(
+        [("one byte short of the id and its line feed", false), ("the id and its line feed fit", true)],
+        |fits| {
+            use policy::Decision as D;
+            let mut w = World::new(1, false, true);
+            let top = RED;
+            let mut inputs = List::with_capacity(u32::try_from(api::INPUTS).unwrap());
+            for input in landing::inputs(top, [0; 32], None, true) {
+                inputs.push(input).unwrap();
+            }
+            inputs.push(api::Input { name: b"temper_tests".as_slice().into(), value: Box::new([]) }).unwrap();
+            let dispatch = Op::Write(Write::Dispatch {
+                workflow: b"gate.yml".as_slice().into(),
+                branch: b"temper/1/l61-0".as_slice().into(),
+                inputs: inputs.into_boxed(),
+            });
+            let line = u32::try_from(TEST.len().checked_add(1).unwrap()).unwrap();
+            let room = if fits { line } else { line.checked_sub(1).unwrap() };
+            w.prepared(false);
+            w.seed_receipts();
+            w.decide(D::Leave { member: 2, why: policy::Leave::Conflict });
+            w.decide(D::Leave { member: 3, why: policy::Leave::Conflict });
+            w.decide(D::Open);
+            w.decide(D::None);
+            w.decide(D::Key { member: 1, gate: 0, candidate: RED });
+            w.env.limits.client.op_bytes = u32::try_from(skein_forge::measure::op(&dispatch).unwrap()).unwrap() + room;
+            w.decide(D::None);
+            let search =
+                w.d.landing(TASK).unwrap().landing.round.search.clone().expect("the failed top starts a search");
+            assert_eq!(matches!(search.tests, policy::SearchTests::ByTest { .. }), fits);
+            if !fits {
+                assert_eq!(search.tests, policy::SearchTests::Whole);
+            }
+        },
+    );
 }
 
 #[test]

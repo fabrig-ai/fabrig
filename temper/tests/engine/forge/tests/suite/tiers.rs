@@ -9,7 +9,6 @@ use temper_engine_forge_world::{REPO, World, translate};
 
 pub(super) const BASELINE: u64 = 101;
 const RANGE: u64 = 102;
-const INHERITED: u64 = 103;
 const STEPS: u64 = 400; // Four workflows of sixty simulated seconds plus reads and releases.
 const FAILING: &[u8] = b"suite.first\nsuite.second\n";
 const SETTINGS: p::Settings = p::Settings { retries: 2, suspects: p::Suspects::Bisect };
@@ -313,39 +312,6 @@ fn receipts(world: &World) -> Vec<&top::Receipt> {
         })
         .collect()
 }
-#[test]
-fn red_over_three_landings_skips_the_unchanged_one() {
-    let mut world = world(11, Box::new([]), true);
-    start_baseline(&mut world);
-    let first = push(&mut world, b"docs/guide", b"guide");
-    let second = push(&mut world, b"failures", FAILING);
-    let third = push(&mut world, b"file", b"source");
-    finish(&mut world, BASELINE);
-    attach(&mut world, 2, RANGE);
-    world.take_calls();
-    let verdict = finish(&mut world, RANGE);
-    assert_eq!(verdict.landings.as_ref(), &[p::Blame::Cleared, p::Blame::Owns(failures()), p::Blame::Cleared]);
-    assert_eq!(verdict.tip, third);
-    let calls = world.take_calls();
-    let probes: Vec<_> = calls
-        .iter()
-        .filter_map(|op| match op {
-            api::Op::Write(api::Write::CreateBranch { branch, commit })
-                if branch.starts_with(b"temper/tier/browser.2.") =>
-            {
-                Some((branch.clone(), *commit))
-            }
-            api::Op::Read(_) | api::Op::Write(_) => None,
-        })
-        .collect();
-    assert_eq!(probes, [(Box::from(b"temper/tier/browser.2.1".as_slice()), second)]);
-    assert_ne!(first, second);
-    assert_eq!(selections(&calls), [None, Some(FAILING.into()), Some(FAILING.into())]);
-    assert!(!world.has_branch(b"temper/tier/browser.2.1"));
-    assert!(!world.has_branch(b"temper/tier/browser.2"));
-    assert_eq!(receipts(&world).len(), 2);
-    assert_eq!(row(&world).record.failing, failures());
-}
 fn bisected_range(seed: u64, owners: &[usize], expected_probes: &[usize], restart: bool) {
     let mut configured = workflow(Box::new([]), true);
     configured.latency_min = Duration::from_secs(3);
@@ -425,60 +391,6 @@ fn bisected_range(seed: u64, owners: &[usize], expected_probes: &[usize], restar
 }
 
 #[test]
-fn eight_landings_bisect_one_or_two_failures_to_their_owners() {
-    for (seed, owners, probes) in [(31, &[5][..], &[3, 5, 4][..]), (32, &[1, 6][..], &[3, 1, 0, 5, 6][..])] {
-        bisected_range(seed, owners, probes, false);
-    }
-}
-
-#[test]
-fn inherited_failures_clear_the_landing_after() {
-    let mut world = world(12, Box::new([]), true);
-    start_baseline(&mut world);
-    push(&mut world, b"failures", FAILING);
-    finish(&mut world, BASELINE);
-    attach(&mut world, 2, RANGE);
-    let red = finish(&mut world, RANGE);
-    assert_eq!(red.landings.as_ref(), &[p::Blame::Owns(failures())]);
-    push(&mut world, b"file", b"next source");
-    attach(&mut world, 3, INHERITED);
-    let inherited = finish(&mut world, INHERITED);
-    assert_eq!(inherited.landings.as_ref(), &[p::Blame::Cleared]);
-    assert_eq!(inherited.failing, failures());
-}
-#[test]
-fn a_selected_flake_clears_the_range_and_is_counted() {
-    let flaky = b"suite.flaky".as_slice();
-    let mut world = world(13, Box::new([flaky.into()]), true);
-    start_baseline(&mut world);
-    push(&mut world, b"file", b"source");
-    finish(&mut world, BASELINE);
-    attach(&mut world, 2, RANGE);
-    world.take_calls();
-    let verdict = finish(&mut world, RANGE);
-    assert_eq!(verdict.landings.as_ref(), &[p::Blame::Cleared]);
-    assert_eq!(row(&world).record.flakes.as_ref(), &[p::Flake { test: flaky.into(), count: 2 }]);
-    assert_eq!(selections(&world.take_calls()), [None, Some(b"suite.flaky\n".as_slice().into())]);
-    assert_eq!(receipts(&world).len(), 2);
-    assert!(receipts(&world).iter().all(|receipt| !receipt.passed));
-}
-#[test]
-fn many_failures_probe_without_a_selection() {
-    let mut world = world(14, Box::new([]), true);
-    world.tier_failures(1);
-    start_baseline(&mut world);
-    push(&mut world, b"file", b"first source");
-    push(&mut world, b"failures", FAILING);
-    push(&mut world, b"file", b"last source");
-    finish(&mut world, BASELINE);
-    attach(&mut world, 2, RANGE);
-    world.take_calls();
-    let verdict = finish(&mut world, RANGE);
-    assert_eq!(verdict.landings.as_ref(), &[p::Blame::Cleared, p::Blame::Owns(p::Failures::Many), p::Blame::Cleared]);
-    assert_eq!(selections(&world.take_calls()), [None, None, None]);
-    assert_eq!(row(&world).record.failing, p::Failures::Many);
-}
-#[test]
 fn a_lost_runner_is_retried_then_green() {
     let mut world = world(15, Box::new([]), true);
     world.runner_lost(1000);
@@ -495,42 +407,6 @@ fn a_lost_runner_is_retried_then_green() {
     assert_eq!(verdict.failing, p::Failures::Tests(Box::new([])));
     assert!(world.take_calls().iter().any(|op| matches!(op, api::Op::Write(api::Write::Rerun { .. }))));
     assert!(receipts(&world).iter().all(|receipt| receipt.passed));
-}
-#[test]
-fn an_absent_failed_report_holds_as_a_runner_fault() {
-    let mut world = world(16, Box::new([]), false);
-    start_baseline(&mut world);
-    push(&mut world, b"failures", FAILING);
-    finish(&mut world, BASELINE);
-    attach(&mut world, 2, RANGE);
-    let mut held = false;
-    for at in 0..STEPS {
-        if matches!(step(&mut world, RANGE, 2000 + at), top::TierDecision::Held { .. }) {
-            held = true;
-            break;
-        }
-    }
-    assert!(held);
-    assert_eq!(row(&world).record.run.as_ref().expect("held run").faults, 3);
-    assert!(row(&world).result.is_none());
-    assert_eq!(receipts(&world).len(), 1);
-    assert!(
-        world
-            .take_calls()
-            .iter()
-            .any(|op| matches!(op, api::Op::Read(api::Read::Artifact { name, .. }) if name.as_ref() == b"report"))
-    );
-}
-#[test]
-fn a_push_to_another_branch_starts_no_run() {
-    let mut world = world(17, Box::new([]), true);
-    finish(&mut world, BASELINE);
-    world.take_calls();
-    world.produce_on(b"temper/other", b"main");
-    world.run_for(20);
-    assert!(row(&world).record.run.is_none());
-    assert_eq!(row(&world).record.sequence, 1);
-    assert_eq!(selections(&world.take_calls()).len(), 0);
 }
 fn restarted_part(seed: u64, wanted: u8) {
     let mut world = world(seed, Box::new([]), true);
@@ -577,28 +453,7 @@ fn a_selected_probe_survives_a_cold_restart() {
     bisected_range(19, &[1, 6], &[3, 1, 0, 5, 6], true);
 }
 
-#[test]
-fn baseline_failures_are_inherited_by_the_first_range() {
-    let mut configured = workflow(Box::new([]), true);
-    configured.fails = tests();
-    configured.cue = None;
-    let mut world = configured_world(20, configured);
-    let baseline = finish(&mut world, BASELINE);
-    assert!(baseline.landings.is_empty());
-    assert_eq!(baseline.failing, failures());
-    push(&mut world, b"file", b"source");
-    attach(&mut world, 2, RANGE);
-    let inherited = finish(&mut world, RANGE);
-    assert_eq!(inherited.landings.as_ref(), &[p::Blame::Cleared]);
-    assert_eq!(inherited.failing, failures());
-}
-
 const GOAL: u64 = 201;
-const CHANGE: u64 = 202;
-const SUBSCRIPTION: u64 = 203;
-// The fake's failed workflow step writes four numbered lines.
-const LOG: &[u8] =
-    b"failing check browser 0\nfailing check browser 1\nfailing check browser 2\nfailing check browser 3\n";
 
 fn goal_name() -> top::Name {
     top::Name {
@@ -629,125 +484,4 @@ fn goal_push(world: &mut World, path: &[u8], content: &[u8]) -> api::Commit {
     world.restore_tier(saved);
     world.run_for(10);
     commit
-}
-fn subscribe_red(world: &mut World, branch: Box<[u8]>) {
-    world.event(top::Event::Subscribe {
-        subscription: top::Subscriber {
-            named: false,
-            task: GOAL,
-            number: SUBSCRIPTION,
-            topic: top::Topic::Landings { repository: REPO, branch },
-            own_change: None,
-            goal_tasks: Some(Box::new([CHANGE])),
-            paths: Box::new([]),
-        },
-    });
-}
-fn red_range(follows: &top::Follows) -> (World, api::Commit, Box<[u8]>) {
-    let mut world = following_world(21, workflow(Box::new([]), true), follows.clone());
-    let branch: Box<[u8]> = if *follows == top::Follows::Goals {
-        world.run_for(10);
-        world.restart();
-        world.run_for(10);
-        goal_push(&mut world, b"file", b"baseline");
-        b"temper/1/g201".as_slice().into()
-    } else {
-        b"main".as_slice().into()
-    };
-    attach(&mut world, 1, BASELINE);
-    subscribe_red(&mut world, branch.clone());
-    start_baseline(&mut world);
-    let commit = if *follows == top::Follows::Goals {
-        assert_eq!(finish(&mut world, BASELINE).failing, p::Failures::Tests(Box::new([])));
-        goal_push(&mut world, b"failures", b"suite.first\n")
-    } else {
-        push_on(&mut world, &branch, b"failures", b"suite.first\n")
-    };
-    world.event(top::Event::Restore {
-        record: top::Stored::Verification(top::Verification {
-            repository: REPO,
-            commit,
-            changes: Box::new([CHANGE]),
-            tiers: Box::new([top::TierVerification {
-                tier: b"browser".as_slice().into(),
-                verdict: None,
-                repaired: None,
-            }]),
-        }),
-    });
-    if *follows != top::Follows::Goals {
-        assert_eq!(finish(&mut world, BASELINE).failing, p::Failures::Tests(Box::new([])));
-    }
-    attach(&mut world, 2, RANGE);
-    world.take_calls();
-    (world, commit, branch)
-}
-fn red_news(world: &mut World) -> (Vec<top::Request>, Vec<api::Op>) {
-    let mut news = Vec::new();
-    let verdict = finish_news(world, RANGE, &mut news);
-    keep_news(world, &mut news);
-    assert_eq!(verdict.failing, p::Failures::Tests(Box::new([b"suite.first".as_slice().into()])));
-    let calls = world.take_calls();
-    assert_eq!(selections(&calls), [None, Some(b"suite.first\n".as_slice().into())]);
-    (news, calls)
-}
-fn assert_red_news(
-    news: &[top::Request],
-    commit: api::Commit,
-    branch: Box<[u8]>,
-    follows: &top::Follows,
-    end: Option<Box<[u8]>>,
-) {
-    let failing = p::Failures::Tests(Box::new([b"suite.first".as_slice().into()]));
-    let on = if *follows == top::Follows::Goals {
-        top::RedOn::Goal { branch: branch.clone(), tip: commit, new: failing, still: p::Failures::Tests(Box::new([])) }
-    } else {
-        top::RedOn::Landing { commit, branch: branch.clone(), failing }
-    };
-    let [top::Request::News { news: top::News::Red(red), .. }] = news else { panic!("one confirmed red: {news:?}") };
-    assert!(red.url.as_ref().expect("run URL").starts_with(b"http://forge/org/repo/actions/runs/"));
-    assert_eq!(
-        news,
-        [top::Request::News {
-            task: GOAL,
-            subscription: SUBSCRIPTION,
-            topic: top::Topic::Landings { repository: REPO, branch },
-            news: top::News::Red(top::RedNews {
-                many: None,
-                tier: b"browser".as_slice().into(),
-                run: 2,
-                url: red.url.clone(),
-                on,
-                logs: Box::new([top::JobLog { name: b"browser".as_slice().into(), end }]),
-            }),
-            class: top::Class::Wakes,
-        }]
-    );
-}
-fn confirmed_red(follows: &top::Follows, brief_bytes: u32, answer_bytes: u32) {
-    let (mut world, commit, branch) = red_range(follows);
-    world.tier_log_room(brief_bytes, answer_bytes);
-    let (news, calls) = red_news(&mut world);
-    let cap = usize::try_from(brief_bytes.min(answer_bytes)).expect("log room fits usize");
-    let end = &LOG[LOG.len().saturating_sub(cap)..];
-    assert_red_news(&news, commit, branch, follows, Some(end.into()));
-    let reads: Vec<_> = calls
-        .iter()
-        .filter_map(|op| if let api::Op::Read(api::Read::Job { max_bytes, .. }) = op { Some(*max_bytes) } else { None })
-        .collect();
-    assert_eq!(reads, [brief_bytes.min(answer_bytes)]);
-}
-#[test]
-fn a_confirmed_red_tells_its_goal_the_failed_jobs_end() {
-    confirmed_red(&top::Follows::Landing, 4096, 4096);
-}
-#[test]
-fn red_news_keeps_job_logs_when_brief_exceeds_client_answer_room() {
-    const STANDARD_BRIEF: u32 = 131_584;
-    const STANDARD_ANSWER: u32 = 65_536;
-    const TAIL: u32 = 32;
-    for follows in [top::Follows::Landing, top::Follows::Goals] {
-        confirmed_red(&follows, STANDARD_BRIEF, STANDARD_ANSWER);
-        confirmed_red(&follows, TAIL, 4096);
-    }
 }

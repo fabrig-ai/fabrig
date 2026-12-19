@@ -87,49 +87,6 @@ fn runs(world: &World) -> Box<[raw::Run]> {
     runs
 }
 #[test]
-fn green_one_records_the_run_proof_and_turn_in_order() {
-    let mut world = start(60);
-    landings::drive_landing(&mut world, LANDING);
-    let events = events(&world, CHANGE);
-    assert_eq!(events.len(), 5, "{events:?}");
-    let run = &runs(&world)[0];
-    let member = &world.landing(LANDING).landing.members[0];
-    let What::Gate { gate, key } = events[0].what else { panic!("gate start") };
-    assert_eq!(gate, 0);
-    assert_eq!(events[1].what, What::GateEnded { gate, key, verdict: GateVerdict::Passed });
-    assert_eq!(events[2].what, What::Proved { proofs: Box::new([history::Proof { gate, run: Some(run.id) }]) });
-    assert_eq!(events[3].what, What::Turn { members: 1 });
-    assert_eq!(events[4].what, What::Recorded { state: history::RecordedState::Merged });
-    assert_eq!((events[4].operation, events[4].attempt), (member.pull.expect("member pull"), 0));
-    assert_eq!(events[0].source_at.map(skein_lib::Wall::as_nanos), Some(run.created.as_nanos()));
-    for event in &events[..2] {
-        assert_eq!((event.operation, event.attempt), (run.id, 1));
-        assert_eq!(event.base, None);
-    }
-    for event in &events {
-        assert_eq!(event.head, member.candidate);
-        assert_eq!(event.landing, Some(history::InLanding { task: LANDING, round: 1, unit: member.unit }));
-        assert!(event.source_at.is_none() || matches!(event.what, What::Gate { .. }));
-    }
-    assert_eq!(events[2].base, member.base);
-    assert_eq!(events[3].base, member.base);
-}
-#[test]
-fn receipts_prove_each_gate_without_a_run() {
-    let mut world = landings::first_landing();
-    landings::documentation_landing(&mut world, 52, 62, b"temper/52");
-    let events: Vec<_> = world.history(52).into_iter().filter(ours).collect();
-    assert_eq!(events, world.landing_history(62).into_iter().filter(ours).collect::<Vec<_>>());
-    assert_eq!(
-        events.iter().map(|e| &e.what).collect::<Vec<_>>(),
-        vec![
-            &What::Proved { proofs: Box::new([history::Proof { gate: 0, run: None }]) },
-            &What::Turn { members: 1 },
-            &What::Recorded { state: history::RecordedState::Merged },
-        ]
-    );
-}
-#[test]
 fn a_runner_fault_and_its_same_id_rerun_have_distinct_attempts() {
     let mut world = start_with_policy(30, landing::Project { gate_retries: 1, ..landing::Project::DEFAULT });
     world.runner_setup_faults(1000);
@@ -271,26 +228,6 @@ fn batch(count: u64, red: bool) -> World {
     world
 }
 #[test]
-fn a_batch_gets_one_proof_interval_and_turn_per_member() {
-    let mut world = batch(3, false);
-    landings::drive_landing(&mut world, LANDING);
-    let candidate = world.landing(LANDING).landing.members[2].candidate;
-    for task in 51..=53 {
-        let events = events(&world, task);
-        assert_eq!(events.len(), 5, "{events:?}");
-        assert!(matches!(events[0].what, What::Gate { .. }));
-        assert!(matches!(events[1].what, What::GateEnded { verdict: GateVerdict::Passed, .. }));
-        assert!(matches!(events[2].what, What::Proved { .. }));
-        assert_eq!(events[3].what, What::Turn { members: 3 });
-        assert_eq!(events[4].what, What::Recorded { state: history::RecordedState::Merged });
-        let member = world.landing(LANDING).landing.members.iter().find(|m| m.change == task).expect("member");
-        assert_eq!((events[4].operation, events[4].attempt), (member.pull.expect("member pull"), 0));
-        assert!(events[..4].iter().all(|e| e.head == candidate));
-        assert!(events.iter().all(|e| e.landing.expect("fixture").unit == u16::try_from(task - 51).expect("fixture")));
-    }
-    assert_eq!(runs(&world).len(), 1);
-}
-#[test]
 fn a_failing_member_turns_the_dispatched_two_member_top_red() {
     const RED: u64 = CHANGE;
     const OTHER: u64 = CHANGE + 1;
@@ -396,63 +333,6 @@ fn a_squashed_member_is_recorded_at_its_prefix_once() {
     assert_eq!(events_for(&world, CHANGE), events);
 }
 #[test]
-fn a_red_round_records_search_probes_boundary_and_the_green_turn() {
-    let mut world = batch(3, true);
-    let mut prefixes = Vec::new();
-    for entry in 1000..2000 {
-        landings::step_landing(&mut world, LANDING, entry);
-        if prefixes.is_empty() && world.landing(LANDING).landing.phase == landing::Phase::Proving {
-            prefixes = world.landing(LANDING).landing.members.iter().map(|m| m.candidate.expect("fixture")).collect();
-        }
-        if matches!(world.landing(LANDING).landing.round.ending, Some(landing::RoundEnd::Cut)) {
-            break;
-        }
-    }
-    assert_eq!(prefixes.len(), 3);
-    for task in 51..=53 {
-        let events = events(&world, task);
-        let search: Vec<_> = events
-            .iter()
-            .filter(|e| matches!(e.what, What::Search | What::Probe | What::ProbeEnded { .. } | What::Searched { .. }))
-            .collect();
-        assert_eq!(
-            search.iter().map(|e| e.what.clone()).collect::<Vec<_>>(),
-            vec![
-                What::Search,
-                What::Probe,
-                What::ProbeEnded { green: true },
-                What::Probe,
-                What::ProbeEnded { green: false },
-                What::Searched { green: Some(prefixes[0]), red: prefixes[1], blamed: 1 },
-            ]
-        );
-        assert_eq!(search[0].head, Some(prefixes[2]));
-        assert_eq!(search[1].head, Some(prefixes[0]));
-        assert_eq!(search[2].head, search[1].head);
-        assert_eq!(search[3].head, Some(prefixes[1]));
-        assert_eq!(search[4].head, search[3].head);
-        for prefix in &prefixes[..2] {
-            assert!(events.iter().any(|e| e.head == Some(*prefix) && matches!(e.what, What::Gate { .. })));
-            assert!(events.iter().any(|e| e.head == Some(*prefix) && matches!(e.what, What::GateEnded { .. })));
-        }
-    }
-    landings::drive_landing(&mut world, LANDING);
-    let events = events(&world, 51);
-    assert!(events.iter().any(|e| e.head == Some(prefixes[0]) && matches!(e.what, What::Proved { .. })));
-    assert!(events.iter().any(|e| e.head == Some(prefixes[0]) && e.what == What::Turn { members: 1 }));
-    assert!(
-        events.iter().all(|e| e.landing.expect("landing").round == 1),
-        "the green member is not in round two: {events:?}"
-    );
-    let suffix = events_for(&world, 53);
-    for event in suffix
-        .iter()
-        .filter(|e| e.landing.expect("landing").round == 2 && matches!(e.what, What::Proved { .. } | What::Turn { .. }))
-    {
-        assert_eq!(event.base, Some(prefixes[0]));
-    }
-}
-#[test]
 fn restarts_in_proving_probing_and_turn_keep_every_identity_once() {
     let mut world = batch(3, true);
     let mut proving = false;
@@ -544,25 +424,4 @@ fn a_departed_landings_run_proves_a_successor_with_the_same_key() {
         assert!(world.landing(62).landing.members[0].landed.is_some());
         assert_eq!(runs(&world).len(), 1, "a single dispatch proves both equal filtered trees");
     }
-}
-
-#[test]
-fn a_second_edit_to_the_same_visible_file_changes_the_gate_key() {
-    let mut keys = Vec::new();
-    for content in [
-        b"line 1\nline 2\nline 3\nline 4: first delivery\nline 5\nline 6\n".as_slice(),
-        b"line 1\nline 2\nline 3\nline 4: first delivery\nline 5\nline 6: second delivery\n".as_slice(),
-    ] {
-        let mut world = landings::turn_world();
-        world.produce_file(b"temper/51", b"walk/lines.txt", content);
-        landings::ready_change(&mut world, CHANGE, b"temper/51");
-        let row = landings::landing_row(world.change(CHANGE));
-        landings::register(&mut world, row);
-        until_dispatch(&mut world);
-        let landing::Proof::Dispatched { key, .. } = world.landing(LANDING).landing.members[0].gates[0].proof else {
-            panic!("dispatched gate")
-        };
-        keys.push(key);
-    }
-    assert_ne!(keys[0], keys[1], "walk is included while docs is ignored");
 }
