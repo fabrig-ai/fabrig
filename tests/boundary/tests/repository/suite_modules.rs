@@ -1,7 +1,7 @@
 //! The repository step's `suite_modules` checks.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use fabrig_boundary::packages;
 use fabrig_boundary::suite_modules::{Exception, covers, findings, measure};
@@ -30,7 +30,13 @@ fn workspace_suite_files_are_declared_or_excepted() {
     let files: usize = directories
         .iter()
         .filter_map(|directory| directory.to_str())
-        .map(|directory| snapshot.under(directory).iter().filter(|path| path.ends_with(".rs")).count())
+        .map(|directory| {
+            snapshot
+                .under(directory)
+                .iter()
+                .filter(|path| Path::new(path).extension().is_some_and(|ext| ext == "rs"))
+                .count()
+        })
         .sum();
     let suites = {
         let mut trees = super::support::trees();

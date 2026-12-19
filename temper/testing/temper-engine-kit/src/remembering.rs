@@ -78,7 +78,7 @@ impl D {
         }
     }
 
-    /// What the newest run of the task read of its brief's "KeptLine about this person", none where its brief
+    /// What the newest run of the task read of its brief's "`KeptLine` about this person", none where its brief
     /// holds no such section.
     #[must_use]
     pub fn preferences(&self, task: u64) -> Option<String> {
