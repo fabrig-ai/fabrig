@@ -5298,6 +5298,10 @@ fn wait_train_task(domain: &mut super::Domain, env: &skein_lib::Env<super::Limit
 }
 
 fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
+    train_root_with_landings(joined, crate::tests::resume_fixture::limits().forge.landings)
+}
+
+fn train_root_with_landings(joined: bool, landings: u32) -> (super::Domain, skein_lib::Env<super::Limits>) {
     use super::{forge, forge_change as c};
     use skein_lib::Queue;
     let mut limits = crate::tests::resume_fixture::limits();
@@ -5305,6 +5309,7 @@ fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
     limits.tasks.tasks = 16;
     limits.tasks.project_tasks = 16;
     limits.people.inbox_tasks = 32;
+    limits.forge.landings = landings;
     let (mut domain, mut env) = procedure_root_with_limits(limits);
     fresh_procedure_forge(&mut domain, &env);
     env.limits.tasks.batch = 2;
@@ -5651,46 +5656,61 @@ fn a_denied_landing_prepare_holds_on_the_refused_steps_fence() {
     use super::{LANDING_CODE, StepEnd, Work, authority};
     use jig_domain_contract::ops::{Refused, Why};
     const STEP: u64 = 7;
-    let (mut domain, env, task) =
-        crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: LANDING_CODE });
-    let mut context = test_access::core(&domain.engine).tasks.run_context(task).expect("landing context");
-    // Admission refused the operation without taking the step.
-    context.procedure_pending = true;
-    domain.forge.offer_procedure_step(0, LANDING_CODE, STEP, context.clone());
-    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
-    super::super::asks::ask(
-        &mut domain,
-        &env,
-        &mut decision,
-        0,
-        jig_domain_contract::Ask::Procedures(procedures::Ask::StepRefused {
-            task,
-            step: STEP,
-            context: Some(context),
-            why: Refused {
-                at: None,
-                why: Why::Denied {
-                    answer: authority::Answer::Refuse,
-                    findings: Box::new([authority::Finding::Executor {
-                        source: authority::Source::Task,
-                        executor: None,
-                    }]),
-                },
+    for (finding, reason) in [
+        (authority::Finding::Executor { source: authority::Source::Task, executor: None }, "executor"),
+        (
+            authority::Finding::Executor {
+                source: authority::Source::Deployment,
+                executor: Some(authority::Executor::Job(1).contract()),
             },
-        }),
-    );
-    let Some(Work::Connector(
-        Connector(0),
-        Up::Procedures(procedures::Up::Step { task: held, step: STEP, code: LANDING_CODE, decision }),
-    )) = domain.work.pop()
-    else {
-        panic!("a refused prepare offers a hold on the same step")
-    };
-    assert_eq!(held, task);
-    let StepEnd::HoldFrom { source, .. } = decision.end else { panic!("landing held by the forge") };
-    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("authority account") };
-    assert!(words.starts_with(b"Landing prepare delegate refused"));
-    assert!(skein_lib::bytes::find(words, b"executor").is_some());
+            "job 1 is outside the deployment's rules; an owner of the deployment adds it to the rules",
+        ),
+    ] {
+        let (mut domain, env, task) =
+            crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: LANDING_CODE });
+        let mut context = test_access::core(&domain.engine).tasks.run_context(task).expect("landing context");
+        // Admission refused the operation without taking the step.
+        context.procedure_pending = true;
+        domain.forge.offer_procedure_step(0, LANDING_CODE, STEP, context.clone());
+        let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+        super::super::asks::ask(
+            &mut domain,
+            &env,
+            &mut decision,
+            0,
+            jig_domain_contract::Ask::Procedures(procedures::Ask::StepRefused {
+                task,
+                step: STEP,
+                context: Some(context),
+                why: Refused {
+                    at: None,
+                    why: Why::Denied { answer: authority::Answer::Refuse, findings: Box::new([finding]) },
+                },
+            }),
+        );
+        let Some(Work::Connector(
+            Connector(0),
+            Up::Procedures(procedures::Up::Step { task: held, step: STEP, code: LANDING_CODE, decision }),
+        )) = domain.work.pop()
+        else {
+            panic!("a refused prepare offers a hold on the same step")
+        };
+        assert_eq!(held, task);
+        let StepEnd::HoldFrom { source, .. } = decision.end else { panic!("landing held by the forge") };
+        let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("authority account") };
+        assert!(words.starts_with(b"Landing prepare delegate refused"));
+        assert!(skein_lib::bytes::find(words, reason.as_bytes()).is_some(), "{reason}: {words:?}");
+        assert!(words.len() <= skein_lib::usize_of(tasks::HOLD_ACCOUNT_BYTES));
+        let number = skein_lib::Decimal::of(task);
+        let recovery = skein_lib::bytes::concat(&[
+            b"; resolve this reason, then task release ",
+            number.as_bytes(),
+            b" --hold 1; or task cancel ",
+            number.as_bytes(),
+            b" REASON",
+        ]);
+        assert!(words.ends_with(&recovery), "{words:?}");
+    }
 }
 
 #[test]

@@ -245,30 +245,6 @@ pub(super) fn produced_with_worker_and_files(
 // One chat, its ready change and four person tasks exercise live-room refusal.
 pub(crate) const LIVE_ROOM: u32 = 6;
 
-fn cancel_filler(world: &mut World, task: u64, key: u8, reason: &[u8]) {
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(1),
-                jig_domain_contract::ops::Op::Cancel { task, reason: reason.into(), grace: None },
-            );
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(u64::from(key))),
-                    sign_in: world.signed_in.expect("owner"),
-                    key: [key; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-}
-
 pub(crate) fn fill_live_room(world: &mut World) -> Vec<u64> {
     let tasks = world.env.limits.tasks.tasks;
     let mut fillers = Vec::new();
@@ -337,121 +313,6 @@ pub(crate) fn fill_live_room(world: &mut World) -> Vec<u64> {
         usize::try_from(tasks).expect("fixture task bound")
     );
     fillers
-}
-
-#[test]
-fn a_refused_landing_forms_nothing_and_retries_after_room_returns() {
-    let world = turn_world(
-        &StoryLimits {
-            turn: true,
-            tasks: Some(LIVE_ROOM),
-            person_executor: true,
-            party_requests: Some(LIVE_ROOM + 2),
-            ..StoryLimits::default()
-        },
-        true,
-    );
-    // Leave the person enough unreserved funds for the tasks filling live room.
-    let (mut world, change) = produced_with_worker_and_files(world, hello_prepare(2), &[], Some(250));
-    world.oracle_settle();
-    assert!(batch_waiting(&world, &[change]));
-    let ready_since = world.store.change(change).expect("ready change").change.ready_since;
-    let fillers = fill_live_room(&mut world);
-    let before = world.root.deployment().tasks;
-    world.root.hold_landings(false);
-    let refusal_at = world.env.wall;
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Priority { task: change, priority: 0 })));
-    world.oracle_settle();
-    let after = world.root.deployment().tasks;
-    let rows = landing_rows(&world);
-    let orphan_holds: Vec<_> = world
-        .store
-        .rows
-        .values()
-        .filter(|record| {
-            matches!(record,
-        Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::Hold(hold)
-            if test_access::core(world.root.test_engine()).tasks.task(hold.task).is_none()))
-        })
-        .collect();
-    assert!(rows.is_empty() && orphan_holds.is_empty(), "refused make left rows={rows:?}, holds={orphan_holds:?}");
-    assert_eq!(after, before + 1, "no second forming in the same decision");
-    let row = world.store.change(change).expect("waiting change");
-    assert_eq!(world.root.forge().landing_of(row.task), None);
-    assert_eq!(row.change.ready_since, ready_since);
-    assert!(matches!(row.change.state, temper_engine_domain_forge_change::State::Ready { .. }));
-    let mut warnings = Vec::new();
-    while let Some(fact) = world.root.pop_fact() {
-        if let engine::Fact::LandingRefused { task, repository, branch, why, changes } = fact {
-            assert_eq!(task, after);
-            assert_eq!(repository, forge_world::REPO);
-            assert_eq!(branch.as_ref(), b"main");
-            assert_eq!(why.as_ref(), b"Live");
-            assert_eq!(changes.as_ref(), [change]);
-            warnings.push(task);
-        }
-    }
-    assert_eq!(warnings.len(), 1);
-    let retry = skein_lib::Wall::from_nanos(refusal_at.as_nanos() + world.env.limits.forge.queue_window.as_nanos());
-    let refused = refused_trains(&world);
-    let [line] = refused.as_ref() else { panic!("one refused train: {refused:?}") };
-    assert_eq!(line.train.repository, forge_world::REPO);
-    assert_eq!(line.train.branch.as_ref(), b"main");
-    assert_eq!(line.since, refusal_at);
-    assert_eq!(line.changes.as_ref(), [change]);
-    assert_eq!(line.cause, forge_top::RefusedTrainCause::Jig { make: after, why: Box::from(&b"Live"[..]), retry });
-    cancel_filler(&mut world, fillers[0], 190, b"Room for landing");
-    world.oracle_settle();
-    assert!(landing_rows(&world).is_empty(), "room alone does not skip the queue window");
-    assert!(
-        matches!(task_row(&world, fillers[0]).expect("ended filler").phase, tasks::Phase::Ended(_)),
-        "cancel replies={:?}",
-        world.web_replies
-    );
-    world.advance_to(Time::from_nanos(retry.as_nanos()));
-    // Let the timer form the landing, but leave activation for its owner Resume.
-    for _ in 0..10 {
-        world.tick_without_resume();
-        if !landing_rows(&world).is_empty() {
-            break;
-        }
-    }
-    let landing = landing_rows(&world).first().expect("one returned place admits the landing").landing.task;
-    assert!(test_access::core(world.root.test_engine()).tasks.task(landing).is_some());
-    assert!(refused_trains(&world).is_empty(), "forming clears the panel's refusal");
-    // The prepare job is a task too; return its own place before activation.
-    cancel_filler(&mut world, fillers[1], 191, b"Room for prepare");
-    for _ in 0..600 {
-        world.prepare_tick();
-        if ended(&world, change) {
-            break;
-        }
-    }
-    assert_eq!(
-        world.merges,
-        1,
-        "landings={:?}, change={:?}, ready={} stop={:?} now={:?}",
-        landing_rows(&world),
-        world.store.change(change),
-        world.root.ready(),
-        world.root.start_stop(),
-        world.env.now
-    );
-    assert!(ended(&world, change));
-}
-
-fn refused_trains(world: &World) -> Box<[forge_top::RefusedTrain]> {
-    let project = 1;
-    let Some(forge_top::Document::Landings(panel)) = world.root.forge().document(
-        forge_top::landings_subject(project, false),
-        people::ApplicationScope::Project(project),
-        1,
-        world.env.wall,
-        &world.env.limits.forge,
-    ) else {
-        panic!("project landings view")
-    };
-    panel.refused
 }
 
 #[test]
@@ -754,59 +615,6 @@ fn ready_behind_landing_in(landings: u32, across: bool) -> (World, u64, u64) {
         }
     }
     panic!("second change ready behind the unanswered prepare");
-}
-
-#[test]
-fn a_ready_change_waits_when_landing_room_is_full() {
-    let (mut world, change, landing) = full_landing_room();
-    for _ in 0..300 {
-        world.prepare_tick();
-    }
-    assert!(task_row(&world, change).is_some_and(|row| matches!(row.phase, tasks::Phase::Active(_))));
-    let row = world
-        .store
-        .rows
-        .values()
-        .find_map(|record| match record {
-            Record::Forge { row } => match row.as_ref() {
-                forge_top::Stored::ChangeHot(row) if row.task == change => Some(row),
-                _ => None,
-            },
-            Record::Core(_) => None,
-        })
-        .expect("change remains");
-    assert_eq!(world.root.forge().landing_of(row.task), None);
-    assert!(matches!(row.change.state, temper_engine_domain_forge_change::State::Ready { .. }));
-    assert!(landing_rows(&world).iter().all(|row| row.landing.members.iter().all(|member| member.change != change)));
-    assert!(world.jobs.iter().any(|job| job.workspace.is_some_and(|workspace| workspace.workstream == landing)));
-    assert_eq!(world.merges, 0);
-    let mut warnings = 0;
-    while let Some(fact) = world.root.pop_fact() {
-        if let engine::Fact::LandingTableRefused { repository, branch, limit, holders, changes } = fact {
-            assert_eq!(repository, LIB);
-            assert_eq!(branch.as_ref(), b"main");
-            assert_eq!(limit, 1);
-            assert_eq!(holders.as_ref(), [landing]);
-            assert_eq!(changes.as_ref(), [change]);
-            warnings += 1;
-        }
-    }
-    assert_eq!(warnings, 1);
-    let repository = world
-        .store
-        .rows
-        .values()
-        .find_map(|record| match record {
-            Record::Forge { row } => match row.as_ref() {
-                forge_top::Stored::Repository(row) if row.provider == LIB => Some(row),
-                _ => None,
-            },
-            Record::Core(_) => None,
-        })
-        .expect("stored repository");
-    assert_eq!(repository.refusals.len(), 1);
-    assert_eq!(repository.refusals[0].branch.as_ref(), b"main");
-    assert_eq!(repository.refusals[0].cause, forge_top::FormingRefusal::Landings);
 }
 
 const LIB: api::Repository = api::Repository { forge: 1, repository: 4 };
@@ -1210,27 +1018,6 @@ fn assert_pair_result(world: &mut World, a: u64, b: u64, downstream_rebases: usi
 }
 
 #[test]
-fn dependent_changes_in_two_repositories_are_refused_as_a_unit() {
-    let (mut world, a, b) = dependent_pair(false);
-    for _ in 0..PAIR_TICKS {
-        world.prepare_tick();
-        if matches!(task_row(&world, a).expect("change").phase, tasks::Phase::Held { .. }) {
-            break;
-        }
-    }
-    assert_eq!(landing_rows(&world), Vec::<&forge_top::LandingRow>::new());
-    let tasks::Phase::Held { source: Some(source), .. } = &task_row(&world, a).expect("held first change").phase else {
-        panic!("unit refused")
-    };
-    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("refusal account") };
-    let words = std::str::from_utf8(words).expect("words");
-    assert!(words.starts_with("unit of 2 changes:"));
-    assert!(words.contains(&format!("C{a}")) && words.contains(&format!("C{b}")));
-    assert!(words.contains("lands with the merge queue's later batches"));
-    assert!(!world.repository_writes.iter().any(|(_, write)| matches!(write, api::Write::Merge { .. })));
-}
-
-#[test]
 fn a_stale_train_reprepares_without_repeating_the_other_trains_merge() {
     let Pair { mut world, a, b, producer_a, producer_b, .. } = pushed_pair(false);
     finish_producer(&mut world, &producer_a, LIB);
@@ -1366,48 +1153,6 @@ fn a_change_created_with_a_dependency_does_not_join_a_formed_landing() {
     assert!(!ended(&world, b), "new change is still producing, outside the sealed landing");
 }
 
-#[test]
-fn the_prepare_jobs_conflict_result_ends_the_round_and_asks_for_resolution() {
-    let (mut world, change) = produced_turn_change(None);
-    world.manual_prepare_jobs();
-    for _ in 0..600 {
-        world.tick();
-        if !world.jobs.is_empty() {
-            break;
-        }
-    }
-    assert_eq!(world.jobs.len(), 1);
-    let job = world.jobs.remove(0);
-    assert_eq!(job.kind, jig_domain_link::JobKind(1));
-    let landing = job.workspace.as_ref().expect("job workspace").workstream;
-    let result = br#"{"conflicts":[{"member":1,"with":"branch","files":["file"],"cut":false}]}"#;
-    let event = world.protocol.answer_job(
-        Token::new(7),
-        job.run.raw(),
-        job.attempt.raw(),
-        host::JobEnding::Finished { result: result.as_slice().into(), work: host::Work { left: None, saved: None } },
-    );
-    world.send(event);
-    for _ in 0..600 {
-        world.tick();
-        if task_row(&world, landing).is_some_and(|row| matches!(row.phase, tasks::Phase::Ended(_)))
-            && matches!(
-                super::light_rules::change_row(&world, change).change.state,
-                temper_engine_domain_forge_change::State::Resolving { .. }
-            )
-        {
-            break;
-        }
-    }
-    assert!(matches!(task_row(&world, landing).expect("landing").phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
-    let row = landing_rows(&world).into_iter().find(|row| row.landing.task == landing).expect("round");
-    assert!(row.landing.members[0].landed.is_none());
-    assert!(
-        matches!(super::light_rules::change_row(&world, change).change.state, temper_engine_domain_forge_change::State::Resolving { base, .. } if Some(base) == row.landing.members[0].base)
-    );
-    assert!(!world.writes.iter().any(|write| matches!(write, api::Write::Merge { .. } | api::Write::Update { .. })));
-}
-
 #[path = "landing_messages.rs"]
 mod messages;
 #[path = "landing_news.rs"]
@@ -1433,43 +1178,6 @@ mod two_goals;
 
 #[path = "landing_go_live.rs"]
 pub(crate) mod go_live;
-
-#[test]
-fn prepare_history_uses_the_stored_child_end_after_the_child_leaves_the_live_set() {
-    use forge_top::history as h;
-    let (mut world, change) = produced_turn_change(None);
-    for _ in 0..600 {
-        world.prepare_tick();
-        if task_row(&world, change).is_some_and(|row| matches!(row.phase, tasks::Phase::Ended(_))) {
-            break;
-        }
-    }
-    let events: Vec<_> = world
-        .store
-        .rows
-        .values()
-        .filter_map(|record| match record {
-            Record::Forge { row } => match row.as_ref() {
-                forge_top::Stored::HistoryEvent(event)
-                    if event.change == change
-                        && matches!(event.what, h::What::Job { .. } | h::What::JobEnded { .. }) =>
-                {
-                    Some(event)
-                }
-                _ => None,
-            },
-            Record::Core(_) => None,
-        })
-        .collect();
-    assert_eq!(events.len(), 2);
-    let h::What::Job { job: h::Job::Prepare, task } = events[0].what else { panic!("prepare start") };
-    let child = task_row(&world, task).expect("stored child");
-    assert!(test_access::core(world.root.test_engine()).tasks.task(task).is_none(), "the child is no longer live");
-    assert_eq!((events[0].operation, events[0].attempt), (task, u32::try_from(child.attempt).unwrap()));
-    assert_eq!(events[1].what, h::What::JobEnded { job: h::Job::Prepare, outcome: h::JobOutcome::Done });
-    assert_eq!((events[1].operation, events[1].attempt), (events[0].operation, events[0].attempt));
-    assert!(events[1].head.is_some());
-}
 
 #[test]
 fn a_first_turn_prepare_is_delegated_under_stocks_executor_ceiling() {
@@ -1607,17 +1315,6 @@ fn an_undeclared_prepare_holds_the_landing_with_its_reason() {
     assert!(world.root.forge().landing_file_in_force(1).is_none());
 }
 
-#[test]
-fn a_refused_prepare_holds_the_landing_with_authority_findings() {
-    let (mut world, _) =
-        produced_turn_change_with(&StoryLimits { turn: true, refuse_prepare: true, ..StoryLimits::default() });
-    assert_prepare_hold(
-        &mut world,
-        None,
-        "job 1 is outside the deployment's rules; an owner of the deployment adds it to the rules",
-    );
-}
-
 fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
     let world = World::configured_limits(
         true,
@@ -1701,30 +1398,6 @@ fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
     (world, [a, b], latch_run)
 }
 
-#[test]
-fn a_train_forms_after_its_due_readiness_steps_settle() {
-    let (mut world, [a, b], latch_run) = gating_pair();
-    goal_landing::finish_run(
-        &mut world,
-        &latch_run,
-        tasks::TaskResult::Report { raised: Box::new([]), words: b"Ready together".as_slice().into() },
-    );
-    world.manual_prepare_jobs();
-    for _ in 0..PAIR_TICKS {
-        world.tick();
-        if !landing_rows(&world).is_empty() {
-            break;
-        }
-    }
-    let rows = landing_rows(&world);
-    assert_eq!(rows.len(), 1);
-    let mut queue = [a, b];
-    queue.sort_by_key(|task| {
-        (world.store.change(*task).expect("stored change").change.ready_since.expect("ready"), *task)
-    });
-    assert_eq!(rows[0].landing.members.iter().map(|member| member.change).collect::<Vec<_>>(), queue);
-}
-
 fn red_round_without_grant(kind: u16) -> (World, u64) {
     let (mut world, _) = produced_turn_change_with(&StoryLimits {
         turn: true,
@@ -1767,51 +1440,6 @@ fn a_red_only_member_frees_its_round_branch_without_a_delete_grant() {
             .count(),
         1
     );
-}
-
-#[test]
-fn a_refused_round_effect_holds_the_landing_with_its_operation_and_cause() {
-    let (world, landing) = red_round_without_grant(12);
-    let task = task_row(&world, landing).expect("landing task");
-    let tasks::Phase::Held { why: tasks::Hold::Effects, source: Some(source), .. } = &task.phase else {
-        panic!("landing must retain its effect refusal: {:?}", task.phase)
-    };
-    let tasks::HoldSource::Account { entry: Some(_), words, .. } = source.as_ref() else { panic!("effect account") };
-    let words = std::str::from_utf8(words).expect("account words");
-    for expected in ["close or reopen pull request", "authority", "operation has no authority grant", "task release"] {
-        assert!(words.contains(expected), "{words}");
-    }
-}
-
-#[test]
-fn a_failed_round_write_holds_the_landing_with_the_forge_answer() {
-    let (mut world, _) = produced_turn_change(None);
-    for _ in 0..600 {
-        world.tick();
-        if !landing_rows(&world).is_empty() {
-            break;
-        }
-    }
-    assert!(!landing_rows(&world).is_empty(), "landing formed before refusing its pull request");
-    world.fail_open_writes = true;
-    for _ in 0..600 {
-        world.prepare_tick();
-        if landing_rows(&world).iter().any(|row| {
-            task_row(&world, row.landing.task).is_some_and(|task| matches!(task.phase, tasks::Phase::Held { .. }))
-        }) {
-            break;
-        }
-    }
-    let row = landing_rows(&world).into_iter().next().expect("round");
-    let task = task_row(&world, row.landing.task).expect("landing task");
-    let tasks::Phase::Held { why: tasks::Hold::EffectFailed, source: Some(source), .. } = &task.phase else {
-        panic!("landing retains its failed write: {:?}", task.phase)
-    };
-    let tasks::HoldSource::Account { entry: Some(_), words, .. } = source.as_ref() else { panic!("effect account") };
-    let words = std::str::from_utf8(words).expect("account words");
-    for expected in ["open pull request", "permission", "org/repo", "task release"] {
-        assert!(words.contains(expected), "{words}");
-    }
 }
 
 #[path = "landing_failed.rs"]

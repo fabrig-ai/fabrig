@@ -7,6 +7,7 @@ use temper_engine_step_kit::{
     start::limits,
 };
 
+mod job_history;
 mod pending;
 mod preparation;
 mod results;

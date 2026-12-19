@@ -101,6 +101,9 @@ fn jigs_failed_landing_releases_its_branch_and_the_next_lands() {
         }
         if matches!(task_row(&world, failed).expect("failed landing").phase, tasks::Phase::Ended(_))
             && ended(&world, change)
+            && landing_rows(&world)
+                .iter()
+                .any(|row| row.landing.task != failed && row.landing.phase == forge_top::LandingPhase::Landed)
         {
             break;
         }

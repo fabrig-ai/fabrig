@@ -130,6 +130,23 @@ fn a_full_batch_forms_in_queue_order_while_every_step_stays_due() {
 }
 
 #[test]
+fn a_train_takes_its_members_in_the_order_they_became_ready() {
+    let (mut domain, env) = ready_changes(&[7, 8], 4);
+    let later = skein_lib::Wall::from_nanos(env.wall.as_nanos() + 1);
+    let mut row = domain.forge.change(7).unwrap().clone();
+    row.change.ready_since = Some(later);
+    row.change.state = change::State::Ready { head: super::SHA1, ready_since: later };
+    restore_change(&mut domain, &env, row);
+    for task in [7, 8] {
+        wake(&mut domain, &env, task);
+    }
+    judge_main(&mut domain, &env);
+    let landing = domain.forge.landing_of(8).expect("both are due and one train forms");
+    assert_eq!(domain.forge.landing_of(7), Some(landing));
+    assert_eq!(members(&domain, landing).as_ref(), [8, 7], "the earlier ready change comes first");
+}
+
+#[test]
 fn two_landings_form_within_one_minute_without_turning_main() {
     let (mut domain, env) = ready_changes(&[7, 8, 9, 10], 3);
     let repository = super::adopted(1).provider;

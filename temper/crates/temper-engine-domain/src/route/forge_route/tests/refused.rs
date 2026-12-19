@@ -1,6 +1,6 @@
 //! A refused forming waits on its train alone.
 
-use super::super::{Domain, Env, Limits, forge, landing_route};
+use super::super::{Domain, Env, Limits, forge, forge_change, landing_route};
 use alloc::boxed::Box;
 use jig_domain_core::test_access;
 use skein_lib::{List, Queue, Wall};
@@ -119,6 +119,76 @@ fn a_refused_train_waits_exactly_one_window_while_another_forms() {
     assert!(test_access::core(&domain.engine).tasks.task(formed).is_some());
     assert_eq!(landing_route::refusal_deadline(&domain), None);
     assert_eq!(stored_refusal(&domain), None);
+}
+
+#[test]
+fn a_refused_landing_names_its_make_its_train_and_its_changes_and_leaves_them_ready() {
+    let (mut domain, mut env) = super::train_root(false);
+    let waiting = [7_u64, 8].map(|task| domain.forge.change(task).expect("ready change").change.ready_since);
+    let before = test_access::core(&domain.engine).counters.deployment.tasks;
+    env.limits.tasks.tasks = 2; // The two ready changes fill the live room.
+    super::judge_trains(&mut domain, &env);
+    let after = test_access::core(&domain.engine).counters.deployment.tasks;
+    assert_eq!(after, before + 1, "the refused make takes one number and no second forming follows");
+    let mut facts = List::with_capacity(crate::FACTS);
+    while let Some(fact) = domain.pop_fact() {
+        if let crate::Fact::LandingRefused { task, repository, branch, why, changes } = fact {
+            facts.push((task, repository, branch, why, changes)).expect("bounded diagnostic facts");
+        }
+    }
+    let refused = facts.into_boxed();
+    let [(task, repository, branch, why, changes)] = refused.as_ref() else { panic!("one warning: {refused:?}") };
+    assert_eq!(*task, after);
+    assert_eq!(*repository, super::adopted(1).provider);
+    assert_eq!((branch.as_ref(), why.as_ref()), (b"main".as_slice(), b"Live".as_slice()));
+    assert_eq!(changes.as_ref(), [7].as_slice());
+    for (task, ready_since) in [7_u64, 8].into_iter().zip(waiting) {
+        let row = domain.forge.change(task).expect("waiting change");
+        assert_eq!(domain.forge.landing_of(task), None);
+        assert_eq!(row.change.ready_since, ready_since);
+        let forge_change::State::Ready { .. } = row.change.state else { panic!("{:?}", row.change.state) };
+    }
+    let mut landings = 0_u32;
+    for task in test_access::core(&domain.engine).tasks.view_tasks() {
+        if domain.forge.landing(task.number).is_some() {
+            landings = landings.saturating_add(1);
+        }
+    }
+    assert_eq!(landings, 0, "a refused make leaves no landing row");
+}
+
+#[test]
+fn a_full_landing_table_refuses_the_other_train_once_naming_its_holders_and_changes() {
+    let (mut domain, env) = super::train_root_with_landings(false, 1);
+    super::judge_trains(&mut domain, &env);
+    let holder = domain.forge.landing_of(7).expect("the first train forms");
+    let mut other = domain.forge.change(8).unwrap().clone();
+    other.base = b"goal".as_slice().into();
+    let (repository, branch) = (other.repository, other.base.clone());
+    domain
+        .work
+        .push(super::super::Work::Forge(forge::Event::Restore { record: forge::Stored::Change(Box::new(other)) }));
+    for _ in 0_u8..2 {
+        super::judge_trains(&mut domain, &env);
+    }
+    assert_eq!(domain.forge.landing_of(8), None, "no room for a second landing");
+    let forge_change::State::Ready { .. } = domain.forge.change(8).unwrap().change.state else {
+        panic!("the change waits ready")
+    };
+    let mut facts = List::with_capacity(crate::FACTS);
+    while let Some(fact) = domain.pop_fact() {
+        if let crate::Fact::LandingTableRefused { repository, branch, limit, holders, changes } = fact {
+            facts.push((repository, branch, limit, holders, changes)).expect("bounded diagnostic facts");
+        }
+    }
+    let warnings = facts.into_boxed();
+    let [(fact_repository, fact_branch, limit, holders, changes)] = warnings.as_ref() else {
+        panic!("one warning for the refused table: {warnings:?}")
+    };
+    assert_eq!((*fact_repository, fact_branch.as_ref(), *limit), (repository, branch.as_ref(), 1));
+    assert_eq!((holders.as_ref(), changes.as_ref()), ([holder].as_slice(), [8_u64].as_slice()));
+    let (refusal, _) = domain.forge.forming_refusal(repository, &branch).expect("the refused train is stored");
+    assert_eq!(refusal.cause, forge::FormingRefusal::Landings);
 }
 
 #[test]

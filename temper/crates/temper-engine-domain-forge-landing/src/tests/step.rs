@@ -725,6 +725,17 @@ fn prefixes_found_are_taken_and_a_failed_job_without_progress_holds() {
 }
 
 #[test]
+fn a_prepare_that_answered_with_a_conflict_leaves_the_member_it_asked_for() {
+    let mut f = stack_facts(2);
+    let asked = decide(&stack(2), &f);
+    assert_eq!(asked.decision, Decision::Prepare { member: 0, head: head(0), main: MAIN });
+    f.preparation = crate::Preparation::Conflict;
+    let left = decide(&asked.landing, &f);
+    assert_eq!(left.decision, Decision::Leave { member: 0, why: crate::Leave::Conflict });
+    assert_eq!(left.landing.round.ending, None, "the other member goes on");
+}
+
+#[test]
 fn conflicts_at_the_job_leave_without_ending_the_stack() {
     for (outcome, why) in [
         (crate::Outcome::Conflict, crate::Leave::Conflict),
