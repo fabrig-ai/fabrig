@@ -1,6 +1,6 @@
 //! A connected Forgejo at domain level: the fake forge's users and tokens, and the pasted tokens a person connects
 //! or replaces them by (`temper_engine_domain_world::forge_setup`), without HTTP.
-use crate::{ApplicationOutcome, D, ForgeRefusal};
+use crate::{ApplicationOutcome, D};
 use skein_fake_forge_domain::api as raw;
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
@@ -123,14 +123,6 @@ impl D {
         assert!(matches!(answer, forge_top::ConnectAnswer::Connecting), "the token was taken: {answer:?}");
         let [forge] = made.as_slice() else { panic!("one forge was made by the token: {made:?}") };
         *forge
-    }
-
-    /// The same, for a connect the root refuses at once: why. No forge is made.
-    pub fn connect_managed_refused(&mut self, admin_token: &str, first: Option<(&str, &str, &str)>) -> ForgeRefusal {
-        let (answer, made) = self.ask_managed(admin_token, first);
-        let forge_top::ConnectAnswer::Refused(why) = answer else { panic!("the token was refused: {answer:?}") };
-        assert!(made.is_empty(), "a refused connect makes no forge: {made:?}");
-        why
     }
 
     fn ask_managed(

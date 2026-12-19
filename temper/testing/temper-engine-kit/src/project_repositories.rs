@@ -146,20 +146,6 @@ impl D {
         }
     }
 
-    /// The person dismisses the failed row of `org`/`name` of the project `project`: what the root answers, once the
-    /// deployment is quiet.
-    pub fn dismiss_making(&mut self, forge: u16, project: u32, org: &str, name: &str) -> forge_top::MakeAnswer {
-        let ask = forge_top::Ask::DismissMaking {
-            forge,
-            org: org.as_bytes().into(),
-            name: name.as_bytes().into(),
-            into: Some(project),
-        };
-        let ask = self.send_making(ask);
-        self.run_until_quiet();
-        self.answered_into(ask)
-    }
-
     fn send_making(&mut self, ask: forge_top::Ask) -> IntoAsk {
         let key = self.next_key();
         let reply = Token::new(u64::from(key));

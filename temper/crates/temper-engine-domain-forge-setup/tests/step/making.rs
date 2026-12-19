@@ -235,6 +235,19 @@ fn a_stop_without_words_gives_the_general_ones() {
 }
 
 #[test]
+fn a_copy_the_forge_refuses_ends_in_the_status_it_gave_and_adopts_nothing() {
+    let mut setup = setup();
+    let facts = facts_with(Some(copy_row("copied")));
+    let (run, _) = started(&tick(&mut setup, &facts), &key("copied"));
+    let out = step(&mut setup, &facts, Event::Stop { run, failure: failure(Stage::Repository, Why::Refused(422)) });
+    let (row, failed) = stopped_with(&out);
+    assert_eq!(row, key("copied"));
+    assert_eq!((failed.step, failed.reason), (MakeStep::Repository, MakeFailure::Refused { status: 422 }));
+    assert_eq!(failed.words.as_ref(), b"setup Repository work/copied: Refused(422)");
+    assert!(setup.runs().is_empty(), "the stopped run is gone and nothing asks for an adoption");
+}
+
+#[test]
 fn taken_empty_and_timed_out_stops_are_typed() {
     for (why, reason) in
         [(Why::Taken, MakeFailure::Taken), (Why::Empty, MakeFailure::Empty), (Why::TimedOut, MakeFailure::TimedOut)]
