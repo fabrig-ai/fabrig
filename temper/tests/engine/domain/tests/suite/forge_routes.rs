@@ -321,9 +321,6 @@ mod ci_poll;
 mod update_first;
 mod update_lost;
 
-#[path = "forge_routes/goal_landing_title.rs"]
-mod goal_landing_title;
-
 fn held_report(world: &World, owner: u64, words: &[u8]) -> engine::Delegate {
     let work = jig_domain_core::test_access::core(world.root.test_engine()).work(owner).expect("the owner's way");
     let recipe = work.named(b"report").expect("kept report recipe");

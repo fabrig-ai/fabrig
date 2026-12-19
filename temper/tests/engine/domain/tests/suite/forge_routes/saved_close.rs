@@ -1,4 +1,5 @@
-//! Saved work is deleted through the task's durable close.
+//! Saved work is deleted through the task's durable close. The forge's release of a saved name and an unpushed branch
+//! are its unit tests (`saved_close`, `removal`); the engine's naming of the saved branches is `saved_branches`.
 use super::saved_retry::{finish_change, saved_repair_retry};
 use super::*;
 
@@ -43,74 +44,5 @@ fn a_retried_repairs_saved_branch_is_deleted_as_it_closes() {
     assert_eq!(world.merges, LANDINGS, "repaired change landed");
     assert_eq!(world.fake.branch(b"org/repo", &saved), None, "closed task left its saved branch on the forge");
     assert!(world.writes.contains(&skein_forge::api::Write::DeleteBranch { branch: saved }));
-    world.close();
-}
-
-#[test]
-fn a_change_cancelled_before_its_first_push_deletes_no_branch() {
-    let (mut world, _, producer, branch) = change_world(false, 1000, None);
-    let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change") };
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(1),
-                jig_domain_contract::ops::Op::Cancel { task: change, reason: b"stop".as_slice().into(), grace: None },
-            );
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(96)),
-                    sign_in: world.signed_in.expect("owner"),
-                    key: [96; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    let event = world.protocol.answer(
-        Token::new(7),
-        producer.task,
-        producer.attempt,
-        5,
-        tasks::End::Refused,
-        engine::Parts::none(),
-    );
-    world.send(event);
-    for _ in 0..TICKS {
-        world.tick();
-        if ended(&world, change) {
-            break;
-        }
-    }
-    assert!(ended(&world, change), "cancelled change closes");
-    assert!(!world.writes.contains(&skein_forge::api::Write::DeleteBranch { branch: branch.clone() }));
-    assert!(super::goal_branch::forge_hold(&world, &branch).is_none());
-    world.close();
-}
-
-#[test]
-fn a_task_with_no_saved_work_deletes_no_saved_branch() {
-    let (mut world, _, producer, branch) = change_world(false, 1000, None);
-    let saved = producer.workspace.repositories[0].save.clone().expect("producer can save work");
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
-    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1).expect("producer head");
-    finish_change(&mut world, &producer, b"pushed", engine::Parts::none());
-    for _ in 0..TICKS {
-        world.tick();
-        if ended(&world, producer.task) && world.merges != 0 {
-            break;
-        }
-    }
-    assert!(ended(&world, producer.task));
-    assert!(!world.writes.contains(&skein_forge::api::Write::DeleteBranch { branch: saved.clone() }));
-    assert!(!world.store.rows.values().any(|record| matches!(record,
-        Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::Hold(hold)
-            if matches!(&hold.name.what, forge_top::What::Branch(parts)
-                if parts.iter().map(AsRef::as_ref).eq(saved.split(|byte| *byte == b'/'))))
-    )));
     world.close();
 }
