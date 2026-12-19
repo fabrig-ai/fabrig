@@ -1,4 +1,4 @@
-//! The checkpoint act's framing and both terminal forms (temper/docs/design/protocol/checkpoints.md, 3).
+//! The checkpoint act's framing and both terminal forms.
 use crate::v1 as w;
 use crate::v1::Record;
 use skein_lib::Reader;

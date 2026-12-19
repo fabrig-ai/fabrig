@@ -1,4 +1,4 @@
-//! A person's Forgejo account from ctl (temper/docs/design/client/ctl/areas-forges.md, 1).
+//! A person's Forgejo account from ctl.
 use super::{Forges, LINK, LINK_CLIENT, finish};
 use crate::Context;
 use crate::{

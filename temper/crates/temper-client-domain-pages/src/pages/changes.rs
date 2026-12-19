@@ -1,4 +1,4 @@
-//! The changes watch and each row’s provenance (temper/docs/design/client/pages/README.md, temper/docs/design/client/forge/records.md).
+//! The changes watch and each row’s provenance.
 use super::{Request, Root, project_ways, work::roots::Roots};
 use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
@@ -144,8 +144,7 @@ impl Changes {
         (None, None)
     }
 }
-/// The complete live work-root and way reads used by the Changes rows
-/// (temper/docs/design/client/forge/pages.md, Changes).
+/// The complete live work-root and way reads used by the Changes rows.
 #[derive(Debug)]
 pub struct Ways<'a> {
     roots: &'a Roots,

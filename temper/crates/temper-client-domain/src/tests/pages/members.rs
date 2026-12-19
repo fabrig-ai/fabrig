@@ -1,4 +1,4 @@
-//! Members' ordered one-shot reads (temper/docs/design/client/pages/README.md).
+//! Members' ordered one-shot reads.
 #![expect(clippy::disallowed_methods, reason = "ordinary tests select reads and inspect outcomes")]
 use super::{
     accounts::{deliver, event},

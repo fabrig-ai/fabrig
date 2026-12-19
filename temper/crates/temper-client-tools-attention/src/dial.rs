@@ -1,4 +1,4 @@
-//! A party's project dials (temper/docs/design/client/ctl/tools-acts.md, 1; tools-reads.md, 1).
+//! A party's project dials.
 mod print;
 
 use crate::{family, finish, forge_answer, jig, watch};

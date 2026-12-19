@@ -1,4 +1,4 @@
-//! The project's watched ways (client/forge/records.md and client/pages/settings.md, 2).
+//! The project's watched ways.
 use super::fixtures as f;
 use crate::{
     Address, Domain, Event, Place, Request, pages,
@@ -11,7 +11,7 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 mod edit;
 
 const OTHER: u32 = 17;
-// client/forge/records.md bounds a path at 24 stops.
+// A path is bounded at 24 stops.
 const STOPS: u32 = 24;
 struct Fixture {
     root: Domain,

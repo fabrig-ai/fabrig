@@ -1,8 +1,8 @@
-//! A milestone's task facts (temper/docs/design/domain/milestones.md, 3 and 7).
+//! A milestone's task facts.
 use alloc::boxed::Box;
 use jig_client::{contract, shapes};
 
-/// The stock milestone template (client/pages/milestone.md, 1).
+/// The stock milestone template.
 pub const TEMPLATE: u32 = 8;
 
 #[must_use]

@@ -1,13 +1,13 @@
-//! The tools' preset and host bounds (client/ctl/bounds.md, 1).
+//! The tools' preset and host bounds.
 pub use crate::jig::call::{KEY_BYTES, MOVED_BYTES};
 use skein_lib::{Duration, RequestLimits};
 use temper_client_domain_forge as client;
 pub const ROWS: u32 = 32;
 pub const TEXT: u32 = 81_920;
 /// The client's text and turn text; jig's wire caps these at 65,536 (`task_text_words`).
-/// `task text` joins the engine's chunks (client/ctl/bounds.md, 1).
+/// `task text` joins the engine's chunks.
 pub const CLIENT_TEXT: u32 = 32_768;
-/// Whole document bodies and goal words (client/view.md, 4).
+/// Whole document bodies and goal words.
 pub const LONG_TEXT: u32 = 131_072;
 /// jig's portable login-directory name and configured adapter-name bounds.
 pub use crate::jig::call::{PROGRAM_ADAPTER, PROGRAM_NAME};
@@ -21,7 +21,7 @@ const REQUEST_BYTES: u64 = 16_777_216;
 // A jig ask reserves this much, so the table holds KEPT_REQUESTS asks.
 const ASK_BYTES: u64 = REQUEST_BYTES / KEPT_REQUESTS;
 
-// MCP startup and admission (temper/docs/design/client/ctl/mcp.md, 2 and 9).
+// MCP startup and admission.
 pub const MCP_WAIT_DEFAULT: Duration = Duration::from_secs(240);
 pub const MCP_WAIT_MOST: Duration = Duration::from_secs(1500);
 pub const MCP_TTL_MS: u32 = 3_600_000;
@@ -50,7 +50,7 @@ pub const LOCK: Duration = Duration::from_secs(60);
 pub const LOCK_TRY: Duration = Duration::from_millis(100);
 pub const WAIT: Duration = Duration::from_secs(300);
 pub const WAIT_MOST: Duration = Duration::from_secs(3600);
-/// The tools' client preset, with their windows and retry spans (client/ctl/bounds.md, 1).
+/// The tools' client preset, with their windows and retry spans.
 #[must_use]
 pub fn client() -> client::Limits {
     let requests = RequestLimits {
@@ -134,8 +134,7 @@ pub fn form() -> settings_form::Limits {
     crate::jig::form_limits(&tools())
 }
 
-/// Cut a checked call's wait after decoding, without changing its usage bounds
-/// (temper/docs/design/client/ctl/mcp.md, 7).
+/// Cut a checked call's wait after decoding, without changing its usage bounds.
 pub fn cut_wait(call: &mut crate::jig::call::Call, most: Duration) {
     use crate::jig::call::{Value, Values, waiting};
     let row = crate::table::TOOLS.get(usize::from(call.tool)).expect("checked tool");
@@ -157,7 +156,7 @@ pub fn cut_wait(call: &mut crate::jig::call::Call, most: Duration) {
     unreachable!("wait takes a timeout");
 }
 
-/// This act's wait replaces an ordinary call deadline (protocol/checkpoints.md, 3).
+/// This act's wait replaces an ordinary call deadline.
 #[must_use]
 pub fn call_deadline(call: &crate::jig::call::Call) -> Duration {
     let row = crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool");

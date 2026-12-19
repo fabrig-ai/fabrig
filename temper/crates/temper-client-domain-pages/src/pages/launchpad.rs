@@ -1,4 +1,4 @@
-//! The TUI's launchpad reads (temper/docs/design/client/tui/pages/launchpad.md, 2 and 7).
+//! The TUI's launchpad reads.
 use super::{
     Pages, Request, Root, Routing, all_home::ACROSS, changes, chats, home, inbox, kept, needs, needs::Need,
     project_ways, team, work,
@@ -253,7 +253,7 @@ impl Pages {
     }
 }
 
-/// A tab's part of the launchpad's start reads (temper/docs/design/client/tui/pages/loading.md, 2).
+/// A tab's part of the launchpad's start reads.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Part {
     Chats,

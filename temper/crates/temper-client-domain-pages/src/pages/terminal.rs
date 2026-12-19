@@ -1,5 +1,4 @@
-//! A chat's terminal: the look a person chose, the same on every chat the browser opens
-//! (temper/docs/design/client/pages/README.md, A chat's terminal).
+//! A chat's terminal: the look a person chose, the same on every chat the browser opens.
 
 use alloc::boxed::Box;
 
@@ -50,7 +49,7 @@ pub enum Act {
     Night,
     /// A command pressed or sent whole.
     Run { command: Command },
-    /// Take a TUI model row and offer its efforts (temper/docs/design/client/tui/pages/README.md, 2).
+    /// Take a TUI model row and offer its efforts.
     ChooseModel { index: u32, account: Option<u32> },
     /// Close a list and clear a command prefix.
     Dismiss,
@@ -141,7 +140,7 @@ impl Default for Font {
     }
 }
 
-/// Commands in the design's table's order (client/pages/README.md, Commands).
+/// Commands in the design's table's order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     Model,
@@ -203,7 +202,7 @@ impl Command {
         None
     }
 }
-/// A command's open list under the box (client/pages/README.md).
+/// A command's open list under the box.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Listing {
     Model,
@@ -216,7 +215,7 @@ pub(super) enum OpenList {
     Standalone(Listing),
     ModelEffort,
 }
-/// The page's notes after the conversation, never sent (client/pages/README.md).
+/// The page's notes after the conversation, never sent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Note {
     Help,

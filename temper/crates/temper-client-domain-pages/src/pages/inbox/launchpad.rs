@@ -1,4 +1,4 @@
-//! The terminal's needs cards share its project's watch (temper/docs/design/client/tui/pages/launchpad.md, 2).
+//! The terminal's needs cards share its project's watch.
 use super::{
     Card, Filter, Inbox, Limits, ReadValue, Readable, Request, client, contract, object_read, position, release_card,
 };

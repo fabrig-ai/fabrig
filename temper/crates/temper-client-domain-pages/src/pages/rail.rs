@@ -1,5 +1,4 @@
-//! The rail's parts and the phone's tabs (temper/docs/design/client/view-navigation.md,
-//! 1, The rail's parts and On a phone).
+//! The rail's parts and the phone's tabs.
 use crate::Address;
 use crate::pages::Root;
 use skein_lib::Wall;
@@ -65,8 +64,8 @@ pub fn parts(facts: &Facts) -> Parts {
     }
 }
 
-/// The phone's tab bar, one pure function over the rail's parts
-/// (temper/docs/design/client/view-navigation.md, 1, On a phone). "Home" always
+/// The phone's tab bar, one pure function over the rail's parts.
+/// "Home" always
 /// shows, first; the others in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[expect(clippy::struct_excessive_bools, reason = "tab visibility and the needs count cut are independent facts")]
@@ -124,7 +123,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
     }
 }
 
-/// One project's needs for both views (temper/docs/design/client/pages/needs-you-state.md, 1).
+/// One project's needs for both views.
 #[must_use]
 pub fn count(root: &dyn Root, project: u32) -> super::needs::Count {
     let client = root.client();
@@ -168,7 +167,7 @@ pub fn across(root: &dyn Root) -> bool {
         || if let Some(filter) = root.pages().address().inbox_filter() { filter.project.is_none() } else { false }
 }
 
-/// Home reached from the browser's root and marks (client/web/addresses.md, 1).
+/// Home reached from the browser's root and marks.
 #[must_use]
 pub fn root_home(me: Option<&jig_client::contract::Me>) -> Address {
     if let Some(me) = me

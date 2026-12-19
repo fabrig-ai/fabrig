@@ -1,4 +1,4 @@
-//! Worker rows and their connected host's runs (client/ctl/workers.md, 1–2).
+//! Worker rows and their connected host's runs.
 use super::Text;
 use jig_client::contract as c;
 use skein_json::writer::Encoder;

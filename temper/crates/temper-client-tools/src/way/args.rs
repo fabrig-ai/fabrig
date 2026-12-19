@@ -1,4 +1,4 @@
-//! Way starts and their values (temper/docs/design/client/ctl/ways.md, 1).
+//! Way starts and their values.
 use crate::jig::{
     argv::{self, Usage},
     call::{Call, Value, Values},

@@ -1,4 +1,4 @@
-//! Finding rows and details (temper/docs/design/client/ctl/findings.md, 2 to 4).
+//! Finding rows and details.
 use crate::finding_delivery as delivery;
 use alloc::boxed::Box;
 mod areas;

@@ -1,4 +1,4 @@
-//! Admission for a finding escalation (temper/docs/design/domain/escalations.md, 2).
+//! Admission for a finding escalation.
 use crate::v1::{self, Record, paths};
 use skein_codec::Reason;
 

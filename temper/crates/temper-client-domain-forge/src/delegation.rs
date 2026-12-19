@@ -1,4 +1,4 @@
-//! A chat's delegates (temper/docs/design/client/view.md, 5; temper/docs/design/client/tui/pages/waiting.md, 3).
+//! A chat's delegates.
 use crate::Limits;
 use alloc::boxed::Box;
 use jig_client::{Handle, contract as c};
@@ -20,7 +20,7 @@ pub enum Kind {
     Approval,
     Job,
 }
-/// What a delegate is, as a person reads it (waiting.md, 3, *Its tag*).
+/// What a delegate is, as a person reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tag<'a> {
     /// A work root's way name.

@@ -1,4 +1,4 @@
-//! Private page test builders (client/domain-crates.md, 4.2).
+//! Private page test builders.
 use crate::{Limits, forge};
 use jig_client::contract::{self, Delivery, DocumentText, HeldRole, Me, MeParty, Needs, PartyKind, WatchEvent};
 use skein_lib::{Duration, Env, List, Queue, RequestLimits, Time, Token, Wall};

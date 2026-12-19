@@ -1,4 +1,4 @@
-//! The task page's ended-child reads (temper/docs/design/client/domain-crates.md, 4.1).
+//! The task page's ended-child reads.
 use super::super::fixtures::{self, chat as f};
 use crate::pages::{
     Request,

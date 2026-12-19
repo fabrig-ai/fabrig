@@ -1,4 +1,4 @@
-//! The three tools and their input schemas (temper/docs/design/client/ctl/mcp.md, sections 3 and 4).
+//! The three tools and their input schemas.
 use super::route::{Asking, serves};
 use crate::table::TOOLS;
 use alloc::boxed::Box;

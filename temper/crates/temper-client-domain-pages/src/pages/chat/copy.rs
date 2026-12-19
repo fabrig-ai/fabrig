@@ -1,4 +1,4 @@
-//! A chat's copy, accepts and attendance (temper/docs/design/client/tui/pages/copy.md, 2, 5 and 8).
+//! A chat's copy, accepts and attendance.
 mod changes;
 use super::{Chat, Request, document::Mode, handle, unwatch};
 use crate::{Limits, forge, owner::Owner};

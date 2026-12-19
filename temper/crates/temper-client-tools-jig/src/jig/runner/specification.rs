@@ -1,4 +1,4 @@
-//! Bounded source reads for asked words (client/ctl/results.md, 4).
+//! Bounded source reads for asked words.
 use super::reads::Reading;
 use crate::jig::{Limits, render};
 use alloc::boxed::Box;

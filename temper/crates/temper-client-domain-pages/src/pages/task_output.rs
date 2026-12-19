@@ -1,4 +1,4 @@
-//! A job's process list and the selected output window (temper/docs/design/client/pages/task-output.md, 2–4).
+//! A job's process list and the selected output window.
 
 mod window;
 
@@ -15,7 +15,7 @@ use window::Window;
 const PROCESSES: u32 = 256;
 type Process = (u64, u32);
 
-/// The answer to a list or output read (temper/docs/design/client/pages/task-output.md, 2–3).
+/// The answer to a list or output read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReadState {
     Unanswered,
@@ -24,7 +24,7 @@ pub enum ReadState {
     Failed,
 }
 
-/// What is held for a job's task page (temper/docs/design/client/pages/task-output.md, 2–4).
+/// What is held for a job's task page.
 #[derive(Debug)]
 pub struct Output {
     task: u64,
@@ -41,7 +41,7 @@ enum Phase {
     Ended,
 }
 
-/// The selected process (temper/docs/design/client/pages/task-output.md, 3).
+/// The selected process.
 #[derive(Debug)]
 pub struct Shown {
     place: c::OutputProcess,
@@ -95,39 +95,37 @@ impl Navigate {
 }
 
 impl Shown {
-    /// The process's latest read place, including its attempt and process numbers
-    /// (temper/docs/design/client/pages/task-output.md, 2–3).
+    /// The process's latest read place, including its attempt and process numbers.
     #[must_use]
     pub const fn place(&self) -> &c::OutputProcess {
         &self.place
     }
 
-    /// Whether a row press chose this process (temper/docs/design/client/pages/task-output.md, 3).
+    /// Whether a row press chose this process.
     #[must_use]
     pub const fn chosen(&self) -> bool {
         self.chosen
     }
 
-    /// The result of reading this process (temper/docs/design/client/pages/task-output.md, 3).
+    /// The result of reading this process.
     #[must_use]
     pub const fn state(&self) -> ReadState {
         self.state
     }
 
-    /// Copies the held window's records in stream order (temper/docs/design/client/pages/task-output.md, 3).
+    /// Copies the held window's records in stream order.
     #[must_use]
     pub fn records(&self) -> Box<[c::OutputRecord]> {
         self.window.records()
     }
 
-    /// Whether the window holds its head (temper/docs/design/client/pages/task-output.md, 3).
+    /// Whether the window holds its head.
     #[must_use]
     pub fn holds_head(&self) -> bool {
         self.window.holds_head()
     }
 
-    /// Whether the window is at the following end, rather than in earlier pages
-    /// (temper/docs/design/client/pages/task-output.md, 3–4).
+    /// Whether the window is at the following end, rather than in earlier pages.
     #[must_use]
     pub const fn holds_end(&self) -> bool {
         self.window.holds_end()
@@ -142,38 +140,37 @@ impl Shown {
 }
 
 impl Output {
-    /// Processes ordered by attempt and process, each with its freshest read place
-    /// (temper/docs/design/client/pages/task-output.md, 2).
+    /// Processes ordered by attempt and process, each with its freshest read place.
     #[must_use]
     pub fn processes(&self) -> &[c::OutputProcess] {
         self.list.held.as_slice()
     }
 
-    /// Whether there were more than the list could hold (temper/docs/design/client/pages/task-output.md, 2).
+    /// Whether there were more than the list could hold.
     #[must_use]
     pub const fn processes_cut(&self) -> bool {
         self.list.cut
     }
 
-    /// The list's read state (temper/docs/design/client/pages/task-output.md, 2).
+    /// The list's read state.
     #[must_use]
     pub const fn processes_state(&self) -> ReadState {
         self.list.state
     }
 
-    /// The process on display (temper/docs/design/client/pages/task-output.md, 3).
+    /// The process on display.
     #[must_use]
     pub const fn shown(&self) -> Option<&Shown> {
         self.log.shown.as_ref()
     }
 
-    /// Whether a read of the shown process is out (temper/docs/design/client/pages/task-output.md, 3–4).
+    /// Whether a read of the shown process is out.
     #[must_use]
     pub const fn reading(&self) -> bool {
         self.log.asking.reading()
     }
 
-    /// The live frontier; an ended document or watch has none (temper/docs/design/client/pages/task-output.md, 4).
+    /// The live frontier; an ended document or watch has none.
     #[must_use]
     pub const fn frontier(&self) -> Option<c::OutputFrontier> {
         self.frontier

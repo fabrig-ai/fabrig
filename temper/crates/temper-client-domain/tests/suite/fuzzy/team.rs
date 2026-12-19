@@ -1,5 +1,4 @@
-//! Team's parts and moves (temper/docs/design/client/pages/README.md, Team;
-//! temper/docs/design/draft/surfaces.md, 12 and 14).
+//! Team's parts and moves.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

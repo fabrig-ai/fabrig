@@ -1,4 +1,4 @@
-//! A project's changes own one subject whose rows name their origins (client/pages/README.md).
+//! A project's changes own one subject whose rows name their origins.
 use super::welcome::{deliver, event};
 use crate::{
     Address, Domain, Event, Place, Request, forge,

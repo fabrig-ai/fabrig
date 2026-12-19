@@ -1,4 +1,4 @@
-//! Session grouping and Team's bounded activity reads (client/pages/team.md, 1).
+//! Session grouping and Team's bounded activity reads.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

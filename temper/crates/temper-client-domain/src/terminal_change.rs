@@ -1,4 +1,4 @@
-//! The terminal's change page keeps the screen underneath it live (temper/docs/design/client/tui/pages/change.md, 1 and 3).
+//! The terminal's change page keeps the screen underneath it live.
 use crate::{
     Domain, Limits, Request,
     forge::{change, panel},

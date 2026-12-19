@@ -1,4 +1,4 @@
-//! The Config tab's confinement switch (temper/docs/design/client/tui/pages/config.md, 5).
+//! The Config tab's confinement switch.
 #[cfg(test)]
 mod tests;
 

@@ -1,4 +1,4 @@
-//! A native client's ask for an approval (client/sign-in.md, 1.1).
+//! A native client's ask for an approval.
 use crate::{Domain, Limits, Request};
 use jig_client::ApprovalCode;
 use skein_lib::{Env, Queue, Secret, Wall};

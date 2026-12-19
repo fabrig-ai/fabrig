@@ -1,4 +1,4 @@
-//! Forge connections (temper/docs/design/client/ctl/areas.md).
+//! Forge connections.
 use super::{ACCEPT, CONNECT, Forges, INSTALL, REPLACE, domain, finish};
 use crate::jig::render::suggestion::Suggestion;
 use crate::jig::render::{Parts, ShellCall};

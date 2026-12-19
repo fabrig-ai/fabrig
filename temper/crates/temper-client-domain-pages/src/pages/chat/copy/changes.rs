@@ -1,4 +1,4 @@
-//! The copy pane's two reads and the conversation's kept turn answers (temper/docs/design/client/tui/pages/copy.md, 10).
+//! The copy pane's two reads and the conversation's kept turn answers.
 use super::{Request, handle, unwatch};
 use crate::{
     forge,

@@ -1,6 +1,5 @@
 //! Step-local document rendering; no borrowed document survives a step.
 //! Creating bounds follow jig/docs/design/client/domain/contract/documents.md, 3.
-//! A task's way fields follow temper/docs/design/client/ctl/ways.md, 4.
 use super::amount;
 mod account_lines;
 mod account_programs;

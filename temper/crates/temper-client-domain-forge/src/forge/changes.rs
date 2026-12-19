@@ -1,4 +1,4 @@
-//! A project's changes subject (temper/docs/design/client/forge/records.md).
+//! A project's changes subject.
 use super::{Limits, wire_limits};
 use jig_client::{Family, Watchable, contract as c};
 use temper_client_protocol_wire::v1::Record;

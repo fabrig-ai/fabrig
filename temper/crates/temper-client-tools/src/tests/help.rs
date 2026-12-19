@@ -332,7 +332,7 @@ const USAGES: &[(u8, &[u8])] = &[
     (jig::rows::SETTING_AT, b"settings show charter|template|policy NUMBER [--revision REVISION]\nsettings show rules\nsettings show landing-rule NUMBER [--revision REVISION]\nsettings show forge-charter NUMBER [--revision REVISION]\nsettings show project-areas|project-triager|project-status-agent PROJECT [--revision REVISION]\nsettings show charter-words NUMBER [--revision REVISION]\nsettings show template-goal NUMBER [--revision REVISION]\nsettings show follow NUMBER --project PROJECT [--revision REVISION]\nsettings show dependency NUMBER --project PROJECT [--revision REVISION]\nsettings show agents [--revision REVISION]\nsettings show welcome [--revision REVISION]\nsettings show limits\nsettings show temper-limits [--revision REVISION]\nsettings show model|worker|provider NUMBER [--revision REVISION]\nsettings show charter NUMBER [--reason REASON] --project PROJECT\nsettings show run-confinement\n"),
 ];
 #[test]
-fn a_tools_usage_reads_as_the_design_writes_it() {
+fn a_tools_usage_reads_as_written() {
     for (at, expected) in USAGES {
         let tool = table::TOOLS[usize::from(*at)];
         assert_eq!(&*fixtures::usage(tool), *expected, "{tool:?}");

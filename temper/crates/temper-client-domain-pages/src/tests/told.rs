@@ -1,4 +1,4 @@
-//! Page facts and acts (temper/docs/design/client/pages/told.md).
+//! Page facts and acts.
 #![expect(clippy::disallowed_methods, reason = "ordinary page tests inspect requests and table values")]
 use super::*;
 use crate::tests::fixtures as f;

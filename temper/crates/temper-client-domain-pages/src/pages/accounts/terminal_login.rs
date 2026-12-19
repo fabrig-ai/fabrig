@@ -1,12 +1,11 @@
-//! The terminal offered for a program's login (temper/docs/design/client/tui/box.md,
-//! Lending its terminal; jig/docs/design/domain/terminal-login.md, 4–6).
+//! The terminal offered for a program's login (jig/docs/design/domain/terminal-login.md, 4–6).
 use crate::pages::Routing;
 use crate::{Limits, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Handle, Latest, State, contract as c};
 use skein_lib::Env;
 
-/// The offered terminal's login watch (temper/docs/design/client/domain-crates.md, 3.2).
+/// The offered terminal's login watch.
 #[derive(Debug)]
 pub struct Terminal {
     handle: Option<Handle>,

@@ -1,4 +1,4 @@
-//! The fresh documents reads (temper/docs/design/domain/documents/README.md, 8).
+//! The fresh documents reads.
 mod render;
 
 use crate::{

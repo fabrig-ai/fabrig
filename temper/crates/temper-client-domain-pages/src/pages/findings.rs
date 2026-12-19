@@ -1,4 +1,4 @@
-//! Findings that give questions context or supply routing metadata (client/pages/needs-you.md, 1).
+//! Findings that give questions context or supply routing metadata.
 use super::{
     Request,
     inbox::{Inbox, QuestionWords},
@@ -33,7 +33,7 @@ pub fn role_file_path(name: &[u8]) -> Box<[u8]> {
     skein_lib::bytes::concat(&[b".temper/roles/", name, b".toml"])
 }
 
-/// A question's rows, in the order its line names them (client/pages/needs-you.md, 1).
+/// A question's rows, in the order its line names them.
 #[derive(Debug)]
 pub struct Group<'a> {
     pub project: u32,

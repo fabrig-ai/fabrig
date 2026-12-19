@@ -1,4 +1,4 @@
-//! Tell's three routing steps (client/pages/needs-you.md, 1, Where it goes).
+//! Tell's three routing steps.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! The tools available to this host (client/ctl/tools.md).
+//! The tools available to this host.
 pub use crate::charter::CHARTER_COPY_AT;
 use crate::jig::{
     argv::{self, Usage},
@@ -239,7 +239,7 @@ pub const TOOLS: &[&Tool] = &[
     &MCP,
 ];
 
-/// Start the stdio server from the command line (temper/docs/design/client/ctl/mcp.md, 2).
+/// Start the stdio server from the command line.
 pub const MCP: Tool = Tool {
     name: b"mcp",
     line: b"Serve ctl tools over MCP on standard input and output",
@@ -269,7 +269,7 @@ pub(crate) const DIAL_SET_AT: u8 = 139;
 /// The work start row in the tools table.
 pub const WORK_START_AT: u8 = 62;
 
-/// Local copy command (temper/docs/design/client/ctl/ways.md, 3).
+/// Local copy command.
 pub const WAY_COPY_AT: u8 = 121;
 const WAY_COPY: Tool = Tool {
     name: b"way copy",

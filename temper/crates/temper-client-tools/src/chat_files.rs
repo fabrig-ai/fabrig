@@ -1,4 +1,4 @@
-//! Chat file transfers (temper/docs/design/domain/copies/files.md, 5.1 to 5.3).
+//! Chat file transfers.
 mod download;
 mod upload;
 

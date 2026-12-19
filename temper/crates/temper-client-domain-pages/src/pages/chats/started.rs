@@ -1,4 +1,4 @@
-//! The independent Start a chat fact (temper/docs/design/client/pages/home-to-begin.md, 1).
+//! The independent Start a chat fact.
 use super::{Chats, Request, asking, handle};
 use jig_client::{Client, Handle, Latest, Readable, Readout, Told, contract as c};
 use skein_lib::Queue;

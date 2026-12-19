@@ -354,7 +354,7 @@ fn a_welcome_query_it_cannot_read_opens_its_first_step() {
         parse(b"/welcome?x=1&at=model&at=forge"),
         Place::Address(Address::Welcome { step: Step::Model { way: None } })
     );
-    // A first that doesn't read is dropped, and the next that reads is the step (client/web/addresses.md, 1).
+    // A first that doesn't read is dropped, and the next that reads is the step.
     assert_eq!(
         parse(b"/welcome?at=done&at=forge"),
         Place::Address(Address::Welcome { step: Step::Forge { forge: None } })
@@ -760,7 +760,7 @@ fn the_root_waits_for_home_unless_its_query_sets_an_inbox_field() {
 }
 
 const WAITS_PROJECT: u32 = 3;
-const MAX_DUE_SECONDS: u32 = 2_592_000; // waits.md, 1: thirty days.
+const MAX_DUE_SECONDS: u32 = 2_592_000; // Thirty days.
 
 #[test]
 fn waits_filters_round_trip_alone_and_together() {

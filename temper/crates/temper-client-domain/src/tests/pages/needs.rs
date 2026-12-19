@@ -1,4 +1,4 @@
-//! What the client keeps (temper/docs/design/client/pages/README.md).
+//! What the client keeps.
 use crate::{
     Address, ChatsFilter,
     address::{Filter as InboxFilter, InboxDetail, Kind as InboxKind, NeedKey, TaskNeed},
@@ -20,7 +20,7 @@ const REPORT: ObjectKey = ObjectKey::PersonTask(f::TASK);
 const SECOND: ObjectKey = ObjectKey::Question { task: f::TASK, message: 4 };
 const THIRD: ObjectKey = ObjectKey::Question { task: f::TASK, message: 5 };
 const OTHER_PROJECT: u32 = 2;
-// Session's bound, README 3.5; one past it exercises eviction/refusal.
+// Session's bound; one past it exercises eviction/refusal.
 const CAPACITY: u32 = 64;
 const OVER_CAPACITY: u32 = 65;
 const BEFORE_TOAST: u64 = 4499;
@@ -296,7 +296,7 @@ fn reply_trims_words_and_sends_the_full_answer() {
 
 #[test]
 fn reply_labels_cut_only_past_sixty_whole_characters() {
-    // README 3.5: 60 whole characters, or the first 57 and an ellipsis.
+    // 60 whole characters, or the first 57 and an ellipsis.
     const WHOLE: u32 = 60;
     const OVER: u32 = 61;
     const PREFIX: u32 = 57;

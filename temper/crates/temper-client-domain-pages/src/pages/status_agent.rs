@@ -1,4 +1,4 @@
-//! The Config tab's project setting (temper/docs/design/client/tui/pages/config.md, 4).
+//! The Config tab's project setting.
 use super::{Pages, Request, Root, launchpad::Kept};
 use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;

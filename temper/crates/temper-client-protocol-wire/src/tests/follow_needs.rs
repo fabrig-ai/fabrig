@@ -1,4 +1,4 @@
-//! The approvals document's owner asks (temper/docs/design/client/forge/records.md, 12).
+//! The approvals document's owner asks.
 use super::*;
 
 fn document() -> v1::Approvals {

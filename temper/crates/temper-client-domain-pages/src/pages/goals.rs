@@ -1,4 +1,4 @@
-//! Goals and their reports (temper/docs/design/client/pages/README.md, Goals).
+//! Goals and their reports.
 mod rows;
 pub use rows::{GroupRow, goal, groups};
 
@@ -13,7 +13,7 @@ use jig_client::{Client, Handle, Latest, Readable, Readout, Told, Watchable, con
 use skein_lib::{List, Map, Queue, Set, Wall};
 use temper_client_domain_forge::parts;
 
-/// The open project's goal fact, taking held lists (temper/docs/design/client/pages/milestone.md, 1).
+/// The open project's goal fact, taking held lists.
 #[derive(Debug)]
 pub(super) struct HasGoals {
     goals: Fact,
@@ -479,7 +479,7 @@ impl Goals {
         }
         self.rows = rows;
     }
-    /// Both goal lists have answered, including refused or failed answers (client/pages/work.md, 1).
+    /// Both goal lists have answered, including refused or failed answers.
     #[must_use]
     pub fn known(&self, client: &Client) -> bool {
         self.live_list.query.is_none()
@@ -572,7 +572,7 @@ impl Goals {
     pub fn membership(&self, task: u64) -> Option<Option<u64>> {
         Some(self.rows.get(&task)?.milestone)
     }
-    /// The first selection goal is the need's own task; the rest are its ancestors (client/pages/work.md, 1).
+    /// The first selection goal is the need's own task; the rest are its ancestors.
     #[must_use]
     pub fn needs_own(&self, task: u64) -> bool {
         if let Some(selection) = &self.selection {
@@ -606,7 +606,7 @@ pub(super) fn query_parts() -> List<c::PartAsk> {
     parts
 }
 
-/// The project's goal template supplies the label (temper/docs/design/client/pages/README.md).
+/// The project's goal template supplies the label.
 #[must_use]
 pub fn query(me: &c::Me, project: u32) -> Option<c::TaskQuery> {
     Some(c::TaskQuery {
@@ -623,7 +623,7 @@ pub fn query(me: &c::Me, project: u32) -> Option<c::TaskQuery> {
         executor: None,
     })
 }
-/// A chip's listed wait (temper/docs/design/client/pages/work.md, 1, Goals).
+/// A chip's listed wait.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Wait {
     pub first: u64,
@@ -645,7 +645,7 @@ pub enum State {
     Closed,
     Failed,
 }
-/// First match wins (temper/docs/design/client/pages/work.md, 1, Goals).
+/// First match wins.
 #[must_use]
 pub fn state(chip: &c::Chip, needs: bool, _report: bool, _delegates_total: u32) -> State {
     match &chip.details.phase {
@@ -695,7 +695,7 @@ pub fn state(chip: &c::Chip, needs: bool, _report: bool, _delegates_total: u32) 
     }
     State::Running
 }
-/// The address's filter selects a goal's state (temper/docs/design/client/pages/README.md).
+/// The address's filter selects a goal's state.
 #[must_use]
 pub fn shown(filter: GoalsFilter, state: State) -> bool {
     match filter {

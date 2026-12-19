@@ -1,4 +1,4 @@
-//! A change panel's drawing facts (client/pages/task.md, 3).
+//! A change panel's drawing facts.
 use super::{
     panel,
     words::{self, ChangeWord as W},
@@ -461,7 +461,7 @@ impl<'a> Change<'a> {
         if address.is_empty() { None } else { Some(address) }
     }
     /// Distinguish CI the rules do not ask for from its observed verdict
-    /// and from terminal evidence absent after restart (domain/forge/change/panel.md, 1).
+    /// and from terminal evidence absent after restart.
     #[must_use]
     pub fn ci(self) -> W {
         if !self.panel.ci_required {

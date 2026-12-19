@@ -1,4 +1,4 @@
-//! Ctl overlays, using sets owned by these tests (client/ctl/overlays.md).
+//! Ctl overlays, using sets owned by these tests.
 use super::*;
 use crate::jig::call::SettingsFile;
 use settings_form::overlay::{Directory, Markdown};

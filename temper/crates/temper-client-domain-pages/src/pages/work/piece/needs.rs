@@ -1,4 +1,4 @@
-//! The open inbox group scoped to a piece's subtree (temper/docs/design/client/pages/piece.md, 3).
+//! The open inbox group scoped to a piece's subtree.
 use super::{Flight, read};
 use crate::pages::{self, Request, findings, inbox, needs};
 use crate::{Address, address::Filter};

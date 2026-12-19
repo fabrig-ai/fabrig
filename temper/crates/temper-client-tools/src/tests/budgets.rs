@@ -1,5 +1,4 @@
-//! The deployment switch's live read and keyed act (temper/docs/design/client/ctl/tools-reads.md, 1;
-//! temper/docs/design/client/ctl/tools-acts.md, 1).
+//! The deployment switch's live read and keyed act.
 use super::fixtures as f;
 use crate::jig;
 use jig_client::contract as c;

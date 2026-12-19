@@ -1,4 +1,4 @@
-//! Decided for you (temper/docs/design/client/ctl/tools-reads.md, 1; tools-acts.md, 1).
+//! Decided for you.
 mod print;
 
 use crate::{family, finish, forge_answer, jig};

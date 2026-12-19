@@ -1,4 +1,4 @@
-//! Device watch lifecycle through the root (client/domain-crates.md, 4.1).
+//! Device watch lifecycle through the root.
 #![expect(clippy::disallowed_methods, reason = "ordinary page tests inspect requests and table values")]
 use super::fixtures as f;
 use crate::forge::devices;

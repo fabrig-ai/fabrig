@@ -1,7 +1,7 @@
 //! Temper's pages and forge share one durable jig client.
 use crate::{Event, Limits, Request, forge, route};
 use skein_lib::{Env, Map, Queue, Rng, Time};
-/// Pages held back from every build (temper/docs/design/client/root.md, 1.1).
+/// Pages held back from every build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unreleased {
     pub remembered: bool,
@@ -133,7 +133,7 @@ impl Domain {
         self.unreleased = unreleased;
     }
 
-    /// The offered terminal's current login (client/tui/box.md, Lending its terminal).
+    /// The offered terminal's current login.
     #[must_use]
     pub fn terminal_login(&self) -> Option<&jig_client::contract::TerminalLogin> {
         self.terminal.login(&self.client)
@@ -143,12 +143,12 @@ impl Domain {
     pub fn terminal_login_too_large(&self) -> Option<jig_client::TooLarge> {
         self.terminal.too_large(&self.client)
     }
-    /// The approval page (client/pages/README.md, The approval page).
+    /// The approval page.
     #[must_use]
     pub const fn approval(&self) -> Option<&crate::approve::Page> {
         self.approval.as_ref()
     }
-    /// A native client's ask (client/sign-in.md, 1.1).
+    /// A native client's ask.
     #[must_use]
     pub const fn asked(&self) -> Option<crate::asked::State> {
         self.asked
@@ -162,17 +162,17 @@ impl Domain {
         self.pages.enable_chat_thinking();
     }
 
-    /// Minutes east of universal time: the shell's input (temper/docs/design/client/view.md, 6).
+    /// Minutes east of universal time: the shell's input.
     #[must_use]
     pub const fn zone_minutes(&self) -> i32 {
         self.zone_minutes
     }
-    /// Set the shell's zone before its first event (temper/docs/design/client/web/shell.md, 1).
+    /// Set the shell's zone before its first event.
     pub fn set_zone_minutes(&mut self, zone_minutes: i32) {
         self.zone_minutes = zone_minutes;
     }
 
-    /// The open project's live or ended goals or milestones (temper/docs/design/client/pages/milestone.md, 1).
+    /// The open project's live or ended goals or milestones.
     #[must_use]
     pub fn has_goals(&self, project: u32) -> bool {
         self.pages.has_goals(&self.client, project)

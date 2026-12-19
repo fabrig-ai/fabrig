@@ -1,4 +1,4 @@
-//! Deployment census reads and rendering (client/ctl/results.md, 1–3).
+//! Deployment census reads and rendering.
 use crate::tests::fixtures as f;
 use jig_client::contract as c;
 use skein_lib::List;

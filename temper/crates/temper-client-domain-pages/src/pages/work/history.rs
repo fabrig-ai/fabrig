@@ -1,4 +1,4 @@
-//! The ended work-roots index (temper/docs/design/client/pages/work.md, 1).
+//! The ended work-roots index.
 use super::roots::{Roots, query};
 use crate::{
     Address,

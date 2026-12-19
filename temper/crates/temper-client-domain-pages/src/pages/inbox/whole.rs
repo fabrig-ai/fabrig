@@ -1,4 +1,4 @@
-//! Bounded assembly of a person task's words read whole (temper/docs/design/client/pages/README.md, Whole).
+//! Bounded assembly of a person task's words read whole.
 use super::{Request, client};
 use jig_client::{Handle, Readable, Readout, contract as c};
 use skein_lib::{List, Queue};

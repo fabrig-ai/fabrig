@@ -1,4 +1,4 @@
-//! The Work page's history read (temper/docs/design/domain/landing-history.md, 5.4).
+//! The Work page's history read.
 use alloc::boxed::Box;
 use jig_client::{Family, Watchable, contract as c};
 use temper_client_protocol_wire::{

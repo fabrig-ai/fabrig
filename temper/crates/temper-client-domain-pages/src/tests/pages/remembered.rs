@@ -1,4 +1,4 @@
-//! Requests and the page after each answer (temper/docs/design/client/pages/remembered.md).
+//! Requests and the page after each answer.
 use crate::{
     Address,
     pages::{

@@ -1,4 +1,4 @@
-//! The selected role's charter, using the Role page's reader (client/pages/team.md, 1).
+//! The selected role's charter, using the Role page's reader.
 use crate::{
     Address, forge,
     pages::{Request, roles},

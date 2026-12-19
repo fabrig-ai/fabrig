@@ -1,4 +1,4 @@
-//! Own-scope dial and project-scoped writes (temper/docs/design/client/forge/records.md, 6).
+//! Own-scope dial and project-scoped writes.
 use super::{Limits, family, wire_limits};
 use jig_client::{Ask, Family, Watchable, contract as c};
 use temper_client_protocol_wire::v1::Record;

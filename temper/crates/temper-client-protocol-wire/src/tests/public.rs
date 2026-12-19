@@ -1,4 +1,4 @@
-//! The visitor's reachable shape and bounds (temper/docs/design/client/forge/README.md, 9.4).
+//! The visitor's reachable shape and bounds.
 #[path = "public/bounds.rs"]
 mod bounds;
 #[path = "public/shape.rs"]

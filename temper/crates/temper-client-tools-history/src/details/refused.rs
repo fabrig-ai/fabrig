@@ -1,4 +1,4 @@
-//! A project's refused trains (temper/docs/design/domain/landing-forming.md, 3).
+//! A project's refused trains.
 use super::{Encoder, Text, train_json, train_name, w};
 use crate::optional_number;
 use skein_lib::Wall;

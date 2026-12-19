@@ -18,7 +18,7 @@ use skein_lib::{List, Queue, Token, Wall};
 const CHAT: u64 = 7;
 // An undecoded turn weighs only jig's LINE_ROOM.
 const ROW_WEIGHT: u64 = 64;
-// temper/docs/design/client/tui/pages/kept-chats.md, 1–3, the terminal's figures.
+// The terminal's figures.
 const TERMINAL: KeptChats = KeptChats {
     bytes: 10_485_760,
     windows: 64,

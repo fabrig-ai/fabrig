@@ -113,7 +113,7 @@ fn listed_home_and_settings_share_the_teams_read_and_membership_refresh() {
         assert!(project_reads(&mut f.out, OTHER).is_empty());
         let mut me = two_projects();
         if let Address::Home { .. } = address {
-            // temper/docs/design/client/pages/home.md, 1, Its budget, applies work.md, 1, While open.
+            // Home's budget applies Work's while it is open.
             deliver(&mut f, me.clone());
             assert!(project_reads(&mut f.out, OTHER).is_empty(), "equal me keeps Home's rail read");
             let project = me.projects.get_mut(1).expect("second project");

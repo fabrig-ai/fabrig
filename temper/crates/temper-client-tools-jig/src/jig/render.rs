@@ -775,7 +775,7 @@ pub(crate) fn waiting(
     printed
 }
 
-/// The engine's unsaved admission refusal (client/ctl/results.md, 3).
+/// The engine's unsaved admission refusal.
 #[must_use]
 pub fn answers_full(prefix: &[u8], held: u32, room_at: skein_lib::Wall) -> Printed {
     fn line(prefix: &[u8], held: u32, room_at: skein_lib::Wall, out: &mut Text) {

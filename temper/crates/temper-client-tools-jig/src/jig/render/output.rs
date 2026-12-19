@@ -1,4 +1,4 @@
-//! Bounded job output pages (client/ctl/tools-reads.md, 1).
+//! Bounded job output pages.
 use super::{Limits, Parts, Printed, ShellCall, Text, document};
 use crate::jig::{
     FileEnd,

@@ -41,5 +41,5 @@ pub fn named(salt: &[u8], name: &Name) -> RequestKey {
     key
 }
 
-/// Salt shared with named ctl requests (client/ctl/requests.md, 1).
+/// Salt shared with named ctl requests.
 pub const TOOLS: &[u8] = b"temper-tools";

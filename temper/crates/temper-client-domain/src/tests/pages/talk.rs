@@ -1,4 +1,4 @@
-//! The role's chat in a talk (client/pages/talk.md, 1–2).
+//! The role's chat in a talk.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

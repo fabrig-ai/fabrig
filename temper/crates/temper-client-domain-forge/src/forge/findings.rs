@@ -1,4 +1,4 @@
-//! Findings on the forge family (temper/docs/design/client/forge/records.md).
+//! Findings on the forge family.
 use super::{Limits, wire_limits};
 use alloc::boxed::Box;
 use jig_client::{Ask, Family, Watchable, contract as c};
@@ -46,7 +46,7 @@ pub fn filtered_watching(project: u32, filter: w::FindingsFilter, bounds: &w::Li
     })
 }
 
-/// Where a finding stands (temper/docs/design/domain/red-findings.md, 10).
+/// Where a finding stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stands {
     Cleared { tier: Box<[u8]>, run: u64 },

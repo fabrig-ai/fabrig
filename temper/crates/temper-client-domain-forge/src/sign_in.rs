@@ -1,4 +1,4 @@
-//! Service links (client/ctl/README.md, 7) and shared shell words for a full deployment (client/line.md, 7).
+//! Service links and shared shell words for a full deployment.
 use alloc::boxed::Box;
 use skein_lib::base64::Alphabet;
 use skein_lib::{Decimal, Secret, Wall, Writer, base64, bytes};

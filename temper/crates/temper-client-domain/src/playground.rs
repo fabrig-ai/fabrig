@@ -1,5 +1,4 @@
-//! Playground controls (temper/docs/design/client/forge/family.md, 7 and 7.1;
-//! temper/docs/design/client/tui/box.md, 6).
+//! Playground controls.
 use crate::{Address, Domain, Limits, PlaygroundAct, Request, Step, forge, owner::Owner, pages, route};
 mod panel;
 use alloc::boxed::Box;

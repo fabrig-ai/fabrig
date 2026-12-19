@@ -1,4 +1,4 @@
-//! Read one handed file whole before asking the host to save it (chat/files.md, 3 and 5).
+//! Read one handed file whole before asking the host to save it.
 use super::{FILE_BYTES, Saved};
 use crate::{
     Limits,

@@ -1,4 +1,4 @@
-//! The picker's one fresh page (client/ctl/areas.md).
+//! The picker's one fresh page.
 use super::{Forges, REPOSITORIES, domain, finish};
 use crate::jig::render::suggestion::Suggestion;
 use crate::jig::render::{Parts, ShellCall};

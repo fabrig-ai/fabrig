@@ -1,4 +1,4 @@
-//! Task's message, pause, release and close requests, without its transcript (temper/docs/design/client/pages/piece.md, 2).
+//! Task's message, pause, release and close requests, without its transcript.
 use crate::Limits;
 use crate::owner::Owner;
 use crate::pages::{

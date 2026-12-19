@@ -1,4 +1,4 @@
-//! The browser's tour selection and signed step acts (temper/docs/design/client/pages/welcome.md, 2).
+//! The browser's tour selection and signed step acts.
 use super::{Scope, featured, scope};
 use crate::{Address, Domain, Limits, Request, address, forge, owner::Owner, pages, route};
 use alloc::boxed::Box;

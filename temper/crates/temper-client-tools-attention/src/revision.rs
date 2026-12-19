@@ -1,4 +1,4 @@
-//! File revisions in settings and finding views (temper/docs/design/domain/areas.md, 7).
+//! File revisions in settings and finding views.
 use temper_client_protocol_wire::v1 as w;
 
 #[must_use]

@@ -1,5 +1,5 @@
-//! Goal names shared by forge filings and pages (temper/docs/design/client/pages/work.md, 1).
-/// The leading goal id (temper/docs/design/client/pages/work.md, 1, A goal's id).
+//! Goal names shared by forge filings and pages.
+/// The leading goal id.
 #[must_use]
 pub fn id(title: &[u8]) -> Option<&[u8]> {
     let mut letters = 0_usize;

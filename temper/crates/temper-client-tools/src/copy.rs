@@ -1,4 +1,4 @@
-//! The joined copy and documents sections of `task show` (temper/docs/design/domain/copies/README.md, 6).
+//! The joined copy and documents sections of `task show`.
 use crate::jig::render::{TaskDetails, Text};
 use jig_client::{Family, Readable, Readout, Watchable, contract as c};
 use skein_json::writer::Encoder;
@@ -51,7 +51,6 @@ pub(super) fn present(page: &Readout) -> Option<bool> {
 }
 
 // The copy chat's recipe and conversation flags remain after its work record goes.
-// See temper/docs/design/domain/copies/README.md, 6.
 pub(super) fn recorded_chat(task: &c::Task) -> bool {
     task.flags.conversation && task.flags.ended_by == c::EndedBy::Result && task.recipe.as_deref() == Some(b"chat")
 }

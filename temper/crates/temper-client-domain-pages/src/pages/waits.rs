@@ -1,4 +1,4 @@
-//! A project's waits are read on entry or by a person's act, never watched (temper/docs/design/client/pages/waits.md, 1).
+//! A project's waits are read on entry or by a person's act, never watched.
 use super::Request;
 use crate::{WaitsFilter, owner::Owner};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! A role's talk beside its chat thread (temper/docs/design/client/pages/talk.md, 1–2).
+//! A role's talk beside its chat thread.
 use super::{Chat, handle, unwatch};
 use crate::pages::{Request, team};
 use alloc::boxed::Box;

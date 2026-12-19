@@ -1,4 +1,4 @@
-//! Home's follows reads and boxes (client/pages/home.md, 1, *What follows what*).
+//! Home's follows reads and boxes.
 use super::*;
 use all_home::Relation;
 

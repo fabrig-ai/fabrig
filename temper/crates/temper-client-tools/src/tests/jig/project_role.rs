@@ -1,4 +1,4 @@
-//! Set or remove one holding from the project roster (temper/docs/design/client/ctl/tools-acts.md, 1).
+//! Set or remove one holding from the project roster.
 use crate::{
     jig::{argv::Usage, rows},
     tests::fixtures as f,

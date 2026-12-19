@@ -1,4 +1,4 @@
-//! Supplemental inbox reads (client/ctl/tools-reads.md, section 1).
+//! Supplemental inbox reads.
 use super::{
     Out, Printed, Runner,
     reads::{self, Reading},

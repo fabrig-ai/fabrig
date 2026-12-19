@@ -1,4 +1,4 @@
-//! A page's parts (temper/docs/design/client/pages/home.md, 1, A page's parts).
+//! A page's parts.
 use crate::pages::Root;
 use skein_lib::Wall;
 

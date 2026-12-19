@@ -1,4 +1,4 @@
-//! Hold tags and plans to and from the layout without the new causes (temper/docs/design/protocol/wires.md, 9).
+//! Hold tags and plans to and from the layout without the new causes.
 use crate::{CLIENT_SCHEMA, PUBLIC_SCHEMA, public_v1 as public, v1 as w};
 use skein_codec::{
     Record,

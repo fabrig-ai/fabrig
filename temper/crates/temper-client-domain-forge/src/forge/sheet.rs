@@ -1,5 +1,4 @@
-//! Add repositories: reads, selections and sends (temper/docs/design/client/forge/family.md, 4 and 5 and temper/docs/design/client/forge/records.md
-//! ; temper/docs/design/client/forge/repositories.md, 1).
+//! Add repositories: reads, selections and sends.
 use super::{
     Field, Limits, Request, Side, Typed,
     forges::{Connection, Kind, Mode, Row, State},
@@ -416,7 +415,7 @@ pub fn lines(sheet: &Sheet, rows: &State) -> List<super::making::Line> {
                     }
                 }
             }
-            // temper/docs/design/client/forge/family.md, 4: copying again replaces
+            // Copying again replaces
             // the same source's empty repository.
             if replaceable {
                 return false;

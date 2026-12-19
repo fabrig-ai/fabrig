@@ -4,7 +4,7 @@ use crate::jig::Printed;
 use jig_client::contract::{self as c, AtBound, EscalationHolder as Holder, WaitKind, WaitObject, waits::Bound};
 use skein_lib::{List, Wall, Writer};
 
-// The three rows in ctl/results.md, 1's waits example.
+// The three rows of the waits example.
 const ROWS: u32 = 3;
 const PROJECT_NUMBER: u32 = 2;
 const PROPOSER: u64 = 812;

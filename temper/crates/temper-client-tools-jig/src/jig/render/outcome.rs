@@ -1,4 +1,4 @@
-//! Durable answers use the same operation words before and after a restart (client/ctl/results.md, 1).
+//! Durable answers use the same operation words before and after a restart.
 use super::{Parts, ShellCall, Text, acts, document, holds, next_step};
 use crate::jig::{
     Limits,
@@ -58,7 +58,7 @@ pub enum ActRead {
         role: Option<c::HeldRole>,
     },
 }
-/// A person task's contract (client/ctl/areas.md).
+/// A person task's contract.
 #[derive(Debug)]
 pub enum Asked {
     /// The choice the reason is for; absent for a report's words.
@@ -1323,7 +1323,7 @@ fn reissue_refusal(operation: &Operation, refusal: &c::Refusal, prefix: &[u8], o
     true
 }
 
-/// Worker refusals retain the settings answer's status and do not retry (client/ctl/workers.md, 2).
+/// Worker refusals retain the settings answer's status and do not retry.
 fn worker_refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Text) -> bool {
     let Some(worker) = &operation.worker else { return false };
     match refusal {
@@ -1384,7 +1384,7 @@ fn worker_refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Text) -
     true
 }
 
-/// Account refusals with one actionable meaning (client/ctl/areas.md).
+/// Account refusals with one actionable meaning.
 fn account_refusal(operation: &Operation, refusal: &c::Refusal, parts: &dyn Parts, out: &mut Text) -> bool {
     if let Some((provider, name)) = &operation.declaration {
         if *refusal == c::Refusal::NameTaken {

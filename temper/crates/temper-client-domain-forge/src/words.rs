@@ -1,4 +1,4 @@
-//! Temper's shared overrides of jig's client vocabulary (client/README.md).
+//! Temper's shared overrides of jig's client vocabulary.
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,

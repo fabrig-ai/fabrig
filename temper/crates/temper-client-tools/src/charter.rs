@@ -1,4 +1,4 @@
-//! Charter copy's words, before a host touches the filesystem (temper/docs/design/client/ctl/tools-reads.md, 1).
+//! Charter copy's words, before a host touches the filesystem.
 use crate::jig::{
     FileEnd, Printed,
     call::{Call, Value, number, value},

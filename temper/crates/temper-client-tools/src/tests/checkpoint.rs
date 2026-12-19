@@ -1,4 +1,4 @@
-//! The owner's act's parsing, output, refusals and wait (temper/docs/design/protocol/checkpoints.md, 3).
+//! The owner's act's parsing, output, refusals and wait.
 use super::fixtures as f;
 use crate::jig;
 use skein_lib::{Duration, Time};

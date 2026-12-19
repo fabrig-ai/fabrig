@@ -1,4 +1,4 @@
-//! The command’s Copy (temper/docs/design/client/pages/README.md).
+//! The command’s Copy.
 use alloc::boxed::Box;
 use skein_lib::{Duration, Queue, Time};
 

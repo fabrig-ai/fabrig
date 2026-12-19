@@ -1,4 +1,4 @@
-//! Forge's parts of the inbox read (temper/docs/design/domain/copies/following.md, 7).
+//! Forge's parts of the inbox read.
 use crate::{
     attention,
     jig::{render::Text, runner::inbox::Inbox},

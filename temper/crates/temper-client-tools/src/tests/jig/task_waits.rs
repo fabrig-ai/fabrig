@@ -11,7 +11,7 @@ use temper_client_protocol_wire::waits::{
 pub(super) const DESCENDANT_JSON: &[u8] = br#""wait":{"task":44,"kind":"party","object":{"entry":{"kind":"question","number":3,"at":{"person":73}}},"since":1792854120000000000,"bound":{"at":1792882920000000000,"then":"pass_up"},"hears":{"person":73}}"#;
 const SOONER: Wall = Wall::from_nanos(1_792_868_520_000_000_000);
 
-// The answerer and dependency in the sample in client/ctl/results.md, 1.
+// The answerer and dependency in the sample.
 const ANSWERER: u64 = f::QUESTION_ANSWERER;
 const DEPENDENCY: u64 = 17;
 const RESOURCE_HOLDER: u64 = 7;
@@ -73,7 +73,7 @@ fn a_task_waits_block_prints_waits_in_document_order() {
     assert!(f::has(&json, expected), "{json:?}");
 }
 
-// The holder, asker and walls from the received example in client/ctl/results.md, 1.
+// The holder, asker and walls from the received example.
 const RECEIVER: u64 = 21_405;
 const ASKER: u64 = 24_170;
 const RECEIVED_QUESTION: u64 = 248_985;

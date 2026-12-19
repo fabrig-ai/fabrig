@@ -1,4 +1,4 @@
-//! How work runs' shared parts (temper/docs/design/client/pages/settings.md, 2).
+//! How work runs' shared parts.
 use super::fixtures as f;
 use crate::{
     Action, Address, Domain, Event, Place, Request,

@@ -1,4 +1,4 @@
-//! Chat leases and standing offers (temper/docs/design/client/ctl/tools-acts.md, 1; tools-reads.md, 1).
+//! Chat leases and standing offers.
 use crate::{family, finish, jig, watch};
 use alloc::boxed::Box;
 use jig::{

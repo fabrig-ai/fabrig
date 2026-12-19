@@ -1,4 +1,4 @@
-//! Standing roles' file names and revision come from findings (temper/docs/design/client/forge/records.md, 7).
+//! Standing roles' file names and revision come from findings.
 use crate::jig::{
     render::{self, RoleFiles},
     rows,

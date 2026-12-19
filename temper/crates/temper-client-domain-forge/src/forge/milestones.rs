@@ -1,4 +1,4 @@
-//! The milestone totals read (temper/docs/design/client/forge/records.md).
+//! The milestone totals read.
 use super::{Limits, wire_limits};
 use jig_client::{Family, Readable, Readout, contract as c};
 use temper_client_protocol_wire::v1::Record;

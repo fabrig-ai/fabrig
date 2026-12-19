@@ -1,4 +1,4 @@
-//! A change's way to landing, using the browser's panel (client/ctl/tools-waiting.md, 1).
+//! A change's way to landing, using the browser's panel.
 pub(crate) mod accept;
 mod history;
 use crate::{

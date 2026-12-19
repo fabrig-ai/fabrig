@@ -1,4 +1,4 @@
-//! Tests staged for the pages piece (client/domain-crates.md, 4.3).
+//! Tests staged for the pages piece.
 mod accounts;
 mod acts;
 mod calls;

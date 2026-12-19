@@ -1,4 +1,4 @@
-//! The goal page's reads and decisions (temper/docs/design/client/pages/goal.md, 2).
+//! The goal page's reads and decisions.
 use super::fixtures::{self, chats::chat_line};
 use crate::{
     Address,

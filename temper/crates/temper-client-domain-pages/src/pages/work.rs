@@ -1,4 +1,4 @@
-//! Work places each item by its own facts (temper/docs/design/client/pages/work.md, 1).
+//! Work places each item by its own facts.
 
 pub(super) mod expand;
 mod history;
@@ -18,7 +18,7 @@ pub use state::WorkState;
 
 use crate::pages::{Budget, Root, attention};
 
-/// Stream, then one batch, whatever the project's size (client/pages/work.md, 1, Its budget).
+/// Stream, then one batch, whatever the project's size.
 pub const BUDGET: Budget = Budget { waves: 2, requests: 2 };
 use alloc::boxed::Box;
 use core::cmp::Reverse;
@@ -67,7 +67,7 @@ pub struct Facts {
     pub needs: List<attention::Need>,
 }
 
-/// Which lists have answered, including refused and failed answers (client/pages/work.md, 1).
+/// Which lists have answered, including refused and failed answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[expect(clippy::struct_excessive_bools, reason = "each list answers independently")]
 pub struct Known {
@@ -559,7 +559,7 @@ fn has_queued(changes: &List<Change>, owner: Belongs) -> bool {
     false
 }
 
-/// Kind 7's read Hidden switches override Work's filters (client/pages/README.md).
+/// Kind 7's read Hidden switches override Work's filters.
 /// The nonempty filters; the view also keeps the current one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shown {
@@ -617,7 +617,7 @@ pub fn signed(reader: u64, signers: &[w::ChangesSigned]) -> Option<Box<[u8]>> {
     Some(words)
 }
 
-/// Gather the four lists only once each has answered (client/pages/README.md, Work).
+/// Gather the four lists only once each has answered.
 #[must_use]
 #[expect(
     clippy::too_many_lines,

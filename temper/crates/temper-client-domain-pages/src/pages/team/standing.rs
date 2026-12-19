@@ -1,4 +1,4 @@
-//! Standing roles and the selected card (client/pages/team.md, 1).
+//! Standing roles and the selected card.
 use super::{Facts, ROLES, new_handle};
 use crate::{
     Address,

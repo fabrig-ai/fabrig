@@ -1,4 +1,4 @@
-//! The root's committed chat windows (temper/docs/design/client/tui/pages/kept-chats.md, 1 and 2).
+//! The root's committed chat windows.
 use super::{Pages, chats::Chats};
 use crate::limits::KeptChats;
 use jig_client::{Client, Link, contract as c, facts, thread::Kept};

@@ -1,4 +1,4 @@
-//! On-demand names and words for the census and detail (temper/docs/design/client/pages/tasks.md, 2–3).
+//! On-demand names and words for the census and detail.
 use super::{Census, Request, read, unwatch};
 use crate::pages::work::{is_change, is_piece};
 use alloc::boxed::Box;

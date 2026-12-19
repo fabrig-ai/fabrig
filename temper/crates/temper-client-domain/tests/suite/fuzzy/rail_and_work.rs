@@ -1,5 +1,4 @@
-//! Density and settings moves (temper/docs/design/draft/surfaces.md, 12 and 14;
-//! temper/docs/design/client/pages/README.md and temper/docs/design/client/view-navigation.md, 1).
+//! Density and settings moves.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

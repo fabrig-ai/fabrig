@@ -177,7 +177,7 @@ mod tests {
             Event::Start { address: domain::Address::Task { task: TASK }, kept: List::with_capacity(0), with: None },
         );
         // Successful sign-in ends the pre-sign-in read; its owner asks anew
-        // before the first me (client/root.md, 1.4). Keep that output too.
+        // before the first me. Keep that output too.
         let before_sign_in = requests.len();
         for event in [
             jig_client::Event::StartUnlinked { kept: List::with_capacity(0) },
@@ -308,7 +308,7 @@ mod tests {
         root_event(root, Event::Went { place: domain::Place::Address(address) })
     }
 
-    // client/pages/goal.md 2: "reads an ended goal's document once more when its watch ends";
+    // "Reads an ended goal's document once more when its watch ends";
     // jig's client/domain/contract/watches.md 1.2: an ended subject is read for its end.
     #[test]
     fn goal_watch_end_reads_and_keeps_the_final_document() {
@@ -337,7 +337,7 @@ mod tests {
         );
     }
 
-    // client/pages/task.md 2: latest thread page "read again on each change of the document";
+    // The latest thread page is "read again on each change of the document";
     // the chat's bounded thread holds one page read at a time.
     #[test]
     fn agent_document_changes_coalesce_the_latest_activity_read() {
@@ -356,8 +356,8 @@ mod tests {
         assert!(activity_reads(&settled).is_empty(), "no uncaused third read");
     }
 
-    // client/pages/task.md 2: an agent's task is "no priority" and has a thread,
-    // while ended delegate queries belong to goals and procedures (5.8, 5.10).
+    // An agent's task is "no priority" and has a thread,
+    // while ended delegate queries belong to goals and procedures.
     #[test]
     fn untracked_agent_reads_activity_without_an_ended_children_query() {
         let (root, _, _, requests) = opened(agent());
@@ -373,8 +373,8 @@ mod tests {
         assert!(root.pages().task().expect("agent").ended.is_none());
     }
 
-    // client/pages/task.md 2: a live run has a run watch, no run out ends it as a chat's;
-    // 3.5: "Leaving releases the page" including its run and conversation.
+    // A live run has a run watch, no run out ends it as a chat's;
+    // "Leaving releases the page" including its run and conversation.
     #[test]
     fn leaving_agent_releases_its_run_and_drops_late_thread_answers() {
         let mut task = agent();
@@ -398,8 +398,8 @@ mod tests {
         assert!(root.pages().task().is_none(), "late activity cannot resurrect page");
     }
 
-    // client/pages/task.md 2: an agent's task has "no priority" and its thread:
-    // 5.11's untracking changes the document to an agent's page, which reads it.
+    // An agent's task has "no priority" and its thread:
+    // untracking changes the document to an agent's page, which reads it.
     #[test]
     fn untracking_opens_the_agents_thread() {
         let (mut root, watch, _, requests) = opened(goal());
@@ -413,10 +413,10 @@ mod tests {
         assert_eq!(activity_reads(&requests).len(), 1, "agent opens its own thread");
     }
 
-    // client/pages/goal.md 2's ended-delegate page belongs to a goal's shape; the
-    // README does not say whether 5.11's untracking releases it.
+    // A goal's ended-delegate page belongs to a goal's shape; whether
+    // untracking releases it is not settled.
     #[test]
-    #[ignore = "backlog: an untracked goal's page keeps its goal-only ended page (Task.ended stays Some under Shape::Agent); nothing draws it, and README 5.8/5.11 do not say it is released"]
+    #[ignore = "backlog: an untracked goal's page keeps its goal-only ended page (Task.ended stays Some under Shape::Agent); nothing draws it, and whether untracking releases it is not settled"]
     fn untracking_releases_the_goals_ended_page() {
         let (mut root, watch, _, _) = opened(goal());
         drop(deliver(&mut root, watch, c::Delivery::Task(Box::new(agent()))));

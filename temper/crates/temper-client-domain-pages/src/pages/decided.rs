@@ -1,4 +1,4 @@
-//! Decided for you: the open page's projects' decisions (temper/docs/design/client/pages/home-decisions.md, 1).
+//! Decided for you: the open page's projects' decisions.
 use super::Pages;
 use super::needs::Toasted;
 use crate::address::{Filter, InboxDetail};
@@ -624,7 +624,7 @@ pub enum Act {
     Overturn { project: u32, number: u32 },
     Limits { project: u32 },
 }
-/// Session ownership keeps the message alive across page navigation (client/pages/README.md, Overturn).
+/// Session ownership keeps the message alive across page navigation.
 #[derive(Debug)]
 pub(super) struct Overturns {
     pending: Option<Overturn>,

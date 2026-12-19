@@ -1,4 +1,4 @@
-//! Tier acts round trip under the current client wire (client/forge/records.md).
+//! Tier acts round trip under the current client wire.
 use crate::v1::Record;
 use crate::{self as wire, v1 as w};
 use skein_lib::Reader;

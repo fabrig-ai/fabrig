@@ -320,8 +320,7 @@ fn echo(name: &[u8]) -> Box<[u8]> {
     }
     out.finish()
 }
-/// The first named effort or speed its model, as `me` shows it, does not offer
-/// (client/ctl/tools-acts.md, 1).
+/// The first named effort or speed its model, as `me` shows it, does not offer.
 pub(crate) fn settings_choice(items: &[c::SettingItem], me: &c::Me) -> Option<Box<[u8]>> {
     for (index, item) in items.iter().enumerate() {
         let set = match &item.edit {

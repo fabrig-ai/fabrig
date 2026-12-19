@@ -1,4 +1,4 @@
-//! Version, bounds and total outcome round trips (client/forge/records.md).
+//! Version, bounds and total outcome round trips.
 use crate::v1::Record;
 mod card_shapes;
 mod checkpoints;
@@ -173,7 +173,7 @@ fn each_outcome_round_trips_unchanged() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one expected literal pins every wire bound to its source")]
 fn limits_take_each_bound_from_its_source_field() {
-    // A table full at every bound (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+    // A table full at every bound.
     const ITEMS: u32 = 20;
     const SETS: u8 = 6;
     const WORDS_BYTES: usize = 120;
@@ -1002,7 +1002,7 @@ fn full_forge_and_setup_refusals_round_trip_without_moving_old_tags() {
     }
 }
 
-// client/forge/records.md: at most 64 installations and a 256-byte end.
+// At most 64 installations and a 256-byte end.
 const INSTALLATIONS: u32 = 64;
 const CONNECT_WHY: usize = 256;
 fn installation_row(count: u32, why_bytes: usize) -> v1::ForgeRow {
@@ -1763,7 +1763,7 @@ fn a_ways_panel_round_trips_classes_and_defaults_an_earlier_layout() {
     assert_eq!(crate::decode_ways_panel(&decoded, &limits), Some(panel));
 }
 
-// The stock fields' bounds (temper/docs/design/client/forge/records-stock.md, 1).
+// The stock fields' bounds.
 const STOCK_COMMIT_BYTES: usize = 64;
 const STOCK_WORDS_BYTES: usize = 1024;
 
@@ -2068,7 +2068,7 @@ fn charter_view_with_line(line: Option<Box<[u8]>>) -> v1::ViewAnswer {
 
 #[test]
 fn a_card_line_round_trips_at_its_bound() {
-    const LINE_BYTES: usize = 184; // Card.line in client/forge/records.md, 13.
+    const LINE_BYTES: usize = 184; // Card.line's bound.
     let line = Box::from([b'x'; LINE_BYTES]);
     let view = charter_view_with_line(Some(line));
     assert_eq!(crate::decode_view_answer(&crate::view_answer(&view), &v1::CEILINGS), Some(view));
@@ -2722,7 +2722,7 @@ const COPY_ADDRESS_BYTES: usize = 512;
 #[test]
 fn dismiss_and_dismissals_round_trip() {
     let limits = fixtures::limits();
-    assert_eq!(crate::DISMISSED, 8192, "client/forge/records.md: a party's fact bound");
+    assert_eq!(crate::DISMISSED, 8192, "a party's fact bound");
     for what in [
         v1::PersonFact::KeepAsking(v1::KeepAsking {
             project: u32::MAX,
@@ -2963,7 +2963,7 @@ fn a_reach_round_trips_words_and_defaults_at_the_previous_layout() {
 
 #[test]
 fn decision_task_facts_round_trip_at_their_bounds() {
-    // temper/docs/design/client/forge/records.md, 6: each chip title fits in 256 bytes.
+    // Each chip title fits in 256 bytes.
     const CHIP_TITLE: usize = 256;
     let limits = fixtures::limits();
     let goal_title: Box<[u8]> = Box::new([b'g'; CHIP_TITLE]);
@@ -3031,7 +3031,6 @@ fn decisions_rows_are_bounded_at_construction_and_decode() {
     }
 }
 
-// temper/docs/design/domain/trial.md, 6.
 #[test]
 fn trial_requests_watches_and_outcomes_round_trip() {
     let limits = fixtures::limits();

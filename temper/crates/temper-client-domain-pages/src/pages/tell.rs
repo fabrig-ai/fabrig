@@ -1,4 +1,4 @@
-//! Tell temper's single filing (temper/docs/design/client/pages/needs-you.md, 1).
+//! Tell temper's single filing.
 mod context;
 use super::{Pages, Request, team};
 use crate::pages::Root;
@@ -10,7 +10,7 @@ use skein_lib::{Env, Queue};
 use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;
 
-/// The page and destination of a word (client/pages/needs-you.md, 1, Tell temper).
+/// The page and destination of a word.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct About {
     pub address: Address,

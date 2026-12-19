@@ -1,4 +1,4 @@
-//! Follows on their owner's row and the selected role's card (client/pages/team.md, 1).
+//! Follows on their owner's row and the selected role's card.
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::concat};
 use temper_client_protocol_wire::v1 as w;

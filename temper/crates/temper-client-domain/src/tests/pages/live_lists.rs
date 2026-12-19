@@ -1,4 +1,4 @@
-//! The focused page worlds' peer for live `TaskPage` replies (temper/docs/design/client/pages/tasks.md, 1.1).
+//! The focused page worlds' peer for live `TaskPage` replies.
 use crate::Request;
 use jig_client::{Down, Readable, UnlinkedRequest, contract as c};
 use skein_lib::{List, Queue, Token};

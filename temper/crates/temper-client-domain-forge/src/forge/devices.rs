@@ -1,4 +1,4 @@
-//! Own-scope devices reader (temper/docs/design/client/forge/records.md, devices).
+//! Own-scope devices reader.
 use super::{Limits, wire_limits};
 use crate::generated::client_wire as maps;
 use alloc::boxed::Box;

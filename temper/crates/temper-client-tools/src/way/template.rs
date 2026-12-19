@@ -1,4 +1,4 @@
-//! The copyless chat door (temper/docs/design/client/ctl/ways.md, 1 and 2).
+//! The copyless chat door.
 use super::args;
 use crate::jig::{
     call::{Call, Value},

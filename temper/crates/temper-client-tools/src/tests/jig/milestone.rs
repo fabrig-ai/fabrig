@@ -1,4 +1,4 @@
-//! Milestone tools through the root's fake documents and requests (client/ctl/milestones.md).
+//! Milestone tools through the root's fake documents and requests.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_macros,

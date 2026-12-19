@@ -1,5 +1,4 @@
-//! A conversation starts with its task's specification, not the cue in its first run
-//! (temper/docs/design/client/ctl/tools-reads.md, 1).
+//! A conversation starts with its task's specification, not the cue in its first run.
 use crate::{jig, root::CallStyle, tests::fixtures as f};
 use jig_client::contract as c;
 use jig_domain_core::test_access;

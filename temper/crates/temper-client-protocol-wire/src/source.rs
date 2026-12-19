@@ -1,4 +1,4 @@
-//! Public copy addresses (temper/docs/design/draft/repository-copies.md, 5.4).
+//! Public copy addresses.
 use alloc::boxed::Box;
 use skein_lib::bytes;
 

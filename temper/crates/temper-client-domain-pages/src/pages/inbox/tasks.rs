@@ -1,4 +1,4 @@
-//! A task document read once for a shown card, filter or requester (client/pages/needs-you.md, 1).
+//! A task document read once for a shown card, filter or requester.
 use super::{Request, activity, handle};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Readable, Told, contract as c};

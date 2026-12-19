@@ -1,4 +1,4 @@
-//! Needs you detail identities (temper/docs/design/client/web/addresses.md, 1).
+//! Needs you detail identities.
 use super::{Address, Filter, Place, ProjectPage, decimal, parse_filter, print_filter, project_decimal, segment};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, bytes};

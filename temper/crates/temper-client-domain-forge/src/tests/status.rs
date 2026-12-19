@@ -1,4 +1,4 @@
-//! Status's project-scoped watch, request and delivered record (client/forge/records.md).
+//! Status's project-scoped watch, request and delivered record.
 use super::fixtures as f;
 use crate::forge::status::{self, Answer};
 use jig_client::{Ask, Family, Outcome, Watchable, contract as c};

@@ -1,4 +1,4 @@
-//! The pane's live words and one-second call hold (client/pages/chat/document.md, 1).
+//! The pane's live words and one-second call hold.
 use super::{Chat, document};
 use alloc::boxed::Box;
 use jig_client::{contract as c, thread::Line};
@@ -57,7 +57,7 @@ impl Held {
     }
 }
 impl Chat {
-    /// The path's right, with or without a document (client/pages/chat/document.md, 1).
+    /// The path's right, with or without a document.
     #[must_use]
     pub fn doing(&self) -> Option<Doing<'_>> {
         let running = match &self.current_run {

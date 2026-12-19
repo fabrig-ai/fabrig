@@ -1,4 +1,4 @@
-//! The project's ways watch and the open stop card (temper/docs/design/client/forge/records.md, 13).
+//! The project's ways watch and the open stop card.
 use crate::forge::{Limits, wire_limits};
 use crate::pages::{Request, accounts, contains, handle, unwatch};
 use crate::{Address, Limits as PageLimits, forge::dismissed, owner::Owner};
@@ -12,7 +12,7 @@ use temper_protocol_reaches::{Classes, classes_from};
 mod edit;
 pub use edit::{Draft, Edit, Pick, Preview, Removal};
 
-/// Whether the line client has ways to keep or change (client/pages/settings-workflow.md, 1).
+/// Whether the line client has ways to keep or change.
 #[must_use]
 pub fn configured(root: &dyn super::Root, project: u32) -> Option<bool> {
     let forge = root.forge();
@@ -260,8 +260,8 @@ impl ProjectWays {
             },
         }
     }
-    /// A role talk uses ways only for delegate tag colours
-    /// (temper/docs/design/client/tui/pages/waiting.md, 3). A terminal refusal
+    /// A role talk uses ways only for delegate tag colours.
+    /// A terminal refusal
     /// leaves the tags without way colours until the page is opened again.
     pub(super) fn for_talk(project: u32, next: &mut u64, env: &Env<PageLimits>, out: &mut Queue<Request>) -> Self {
         let mut ways = Self::new(project, next, env, out);

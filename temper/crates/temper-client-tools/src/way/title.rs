@@ -1,4 +1,4 @@
-//! A long work title warns beside a successful answer (temper/docs/design/client/ctl/ways.md, 1).
+//! A long work title warns beside a successful answer.
 use crate::{jig::render::Text, root::call_style::help_for};
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits};

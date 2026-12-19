@@ -1,4 +1,4 @@
-//! Client version constants follow their headers (temper/docs/design/protocol/wires.md, 8).
+//! Client version constants follow their headers.
 
 #[test]
 fn version_constants_equal_the_family_headers() {

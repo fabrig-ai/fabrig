@@ -1,9 +1,9 @@
-//! The pages' access to the client root (temper/docs/design/client/domain-crates.md, 3.2).
+//! The pages' access to the client root.
 use super::{Event, Pages, Request, accounts};
 use crate::{Limits, forge};
 use skein_lib::{Env, Queue};
 
-/// What a page reads of the client root (temper/docs/design/client/domain-crates.md, 3.2).
+/// What a page reads of the client root.
 pub trait Root {
     /// The pages' state.
     #[must_use]
@@ -21,8 +21,7 @@ pub trait Root {
     #[must_use]
     fn zone_minutes(&self) -> i32;
 }
-/// What a page's act asks of the root's routes, at the point it asks
-/// (temper/docs/design/client/domain-crates.md, 3.2).
+/// What a page's act asks of the root's routes, at the point it asks.
 pub trait Routing: Root {
     /// Borrow the pages for a change.
     fn pages_mut(&mut self) -> &mut Pages;

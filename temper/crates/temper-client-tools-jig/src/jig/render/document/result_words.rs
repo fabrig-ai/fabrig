@@ -1,4 +1,4 @@
-//! Terminal result words and raised lines (temper/docs/design/client/ctl/results.md, 1).
+//! Terminal result words and raised lines.
 use super::Text;
 use crate::jig::render::Parts;
 use jig_client::contract as c;

@@ -1,4 +1,4 @@
-//! Decisions retain their bounded wire facts (client/forge/records.md).
+//! Decisions retain their bounded wire facts.
 use super::fixtures as f;
 use crate::forge::decided;
 use jig_client::{Family, Watchable, contract as c};

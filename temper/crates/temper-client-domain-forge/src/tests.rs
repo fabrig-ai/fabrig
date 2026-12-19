@@ -1,4 +1,4 @@
-//! Tests staged for the forge piece (client/domain-crates.md, 4.3).
+//! Tests staged for the forge piece.
 mod address;
 mod amend;
 mod change;

@@ -1,4 +1,4 @@
-//! Presentation of the forge's copy and documents records (temper/docs/design/domain/copies/README.md, 6).
+//! Presentation of the forge's copy and documents records.
 use alloc::boxed::Box;
 use settings_form::Text;
 use skein_json::writer::Encoder;

@@ -1,4 +1,4 @@
-//! The selected person task's whole words and ending (temper/docs/design/client/pages/tasks.md, 3.1).
+//! The selected person task's whole words and ending.
 use super::{Request, handle, unwatch};
 use crate::pages::{inbox::whole::Whole, tasks::RowClock};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Visitor records bounded by the panels (temper/docs/design/client/forge/README.md, 9.4).
+//! Visitor records bounded by the panels.
 use crate::v1::Record;
 use crate::{Bounds, TASKS_AHEAD, public_v1};
 

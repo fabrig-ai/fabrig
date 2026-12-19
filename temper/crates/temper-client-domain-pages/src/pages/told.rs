@@ -1,4 +1,4 @@
-//! Telling you (temper/docs/design/client/pages/told.md; client/web/push.md, 1).
+//! Telling you.
 use super::Request;
 use crate::{
     forge::{Limits, devices, wire_limits},
@@ -29,7 +29,7 @@ pub struct Subscription {
     pub p256dh: [u8; 65],
     pub auth: [u8; 16],
 }
-// Endpoints and subscription keys never appear in a diagnostic (domain/forge/being-told.md, 1).
+// Endpoints and subscription keys never appear in a diagnostic.
 impl core::fmt::Debug for Browser {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Browser")
@@ -488,7 +488,7 @@ fn contains(ua: &[u8], part: &[u8]) -> bool {
 pub fn home_screen(ua: &[u8]) -> bool {
     contains(ua, b"iPhone") || contains(ua, b"iPad")
 }
-/// BROWSER on SYSTEM, or This browser where either is unknown (client/pages/told.md).
+/// BROWSER on SYSTEM, or This browser where either is unknown.
 #[must_use]
 pub fn label(ua: &[u8]) -> Box<[u8]> {
     let browser: &[u8] = if contains(ua, b"Edg/") || contains(ua, b"EdgiOS/") || contains(ua, b"EdgA/") {

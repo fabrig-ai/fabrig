@@ -1,6 +1,4 @@
-//! Home's facts, watches and looks (temper/docs/design/client/pages/home.md, 1.1;
-//! temper/docs/design/client/pages/home-decisions.md, 1, On Home;
-//! temper/docs/design/client/pages/home-status-agent.md, 1).
+//! Home's facts, watches and looks.
 pub mod dashboard;
 mod progress;
 pub use progress::{
@@ -17,7 +15,7 @@ use skein_lib::{Duration, Env, List, Queue, Time, Wall, bytes, earliest};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{source, v1 as w};
 
-/// The mode of a project's Home for this entry (temper/docs/design/client/pages/home.md, 1.1).
+/// The mode of a project's Home for this entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Brief,
@@ -520,7 +518,7 @@ fn launchpad_configured(client: &Client, project: u32) -> bool {
     false
 }
 
-/// The repository sheet belongs to this Home (client/pages/README.md).
+/// The repository sheet belongs to this Home.
 #[derive(Debug, PartialEq, Eq)]
 pub struct AddSheet {
     pub start: forge::forges::Start,
@@ -625,7 +623,7 @@ fn add_answer(outcome: &jig_client::Outcome, limits: forge::Limits) -> Result<()
     Err(AddRefused::Unknown)
 }
 
-/// What needs the person in this project (temper/docs/design/client/pages/README.md, Home).
+/// What needs the person in this project.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Needs {
     Unknown,
@@ -636,7 +634,7 @@ pub enum Needs {
     },
 }
 
-/// What the person's skip says (temper/docs/design/client/pages/README.md, To begin).
+/// What the person's skip says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Skip {
     /// The dismissals aren't delivered, or their watch was refused or ended.
@@ -646,7 +644,7 @@ pub enum Skip {
     NotSkipped,
 }
 
-/// The facts Home draws (temper/docs/design/client/pages/README.md, Home).
+/// The facts Home draws.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Facts {
     pub chat: Option<bool>,
@@ -670,7 +668,7 @@ pub enum Status {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Repository {
     Unknown,
-    /// Copies being made into this project, a line each (client/pages/README.md, Home).
+    /// Copies being made into this project, a line each.
     Copying {
         lines: Box<[CopyLine]>,
     },
@@ -810,7 +808,7 @@ impl Facts {
         }
     }
 
-    /// Whether the person's last run found no account to pay (temper/docs/design/client/pages/home.md, 1).
+    /// Whether the person's last run found no account to pay.
     #[must_use]
     pub fn unpaid(&self) -> bool {
         match &self.status {
@@ -864,7 +862,7 @@ pub(super) fn entry_project(pages: &super::Pages) -> Option<u32> {
 }
 
 /// The new chat sheet's "Done" and "Chat in the browser instead" end To begin as
-/// Skip does (temper/docs/design/client/pages/home-to-begin.md, 1): through Home's
+/// Skip does: through Home's
 /// skip while Home is open, so the card goes at once, else by the request alone.
 pub(super) fn end_from_sheet(pages: &mut super::Pages, project: u32, limits: forge::Limits, out: &mut Queue<Request>) {
     if pages.address == (crate::Address::Home { project })
@@ -879,8 +877,7 @@ pub(super) fn end_from_sheet(pages: &mut super::Pages, project: u32, limits: for
     out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
 }
 
-/// Whether To begin shows for the rail: on Home and on Ask temper's page alone
-/// (temper/docs/design/client/view-navigation.md, 1, *While To begin shows*).
+/// Whether To begin shows for the rail: on Home and on Ask temper's page alone.
 #[must_use]
 pub fn beginning(root: &dyn Root, project: u32, _wall: Wall) -> bool {
     entry_project(root.pages()) == Some(project) && entry_facts(root, project).to_begin()
@@ -959,8 +956,7 @@ fn entry_facts(root: &dyn Root, project: u32) -> Facts {
     }
 }
 
-/// Owner and name of the home named by the new chat's repository line
-/// (temper/docs/design/client/pages/chat/README.md, 2).
+/// Owner and name of the home named by the new chat's repository line.
 pub type ChatRepository = (Box<[u8]>, Box<[u8]>);
 
 #[must_use]
@@ -1093,7 +1089,7 @@ pub(super) fn add_forge(state: &forge::forges::State, playground: Option<u16>) -
     found
 }
 
-/// The making rows take precedence over held repositories (client/pages/README.md, Home).
+/// The making rows take precedence over held repositories.
 fn copy_repository(state: &forge::forges::State, playground: Option<u16>, project: u32) -> Option<Repository> {
     use forge::making;
     let copies = making::copies(state, playground);

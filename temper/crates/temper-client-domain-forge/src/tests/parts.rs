@@ -1,4 +1,4 @@
-//! Task and inbox row parts (temper/docs/design/client/forge/parts.md, 3 and 5).
+//! Task and inbox row parts.
 use super::fixtures::{chat, limits, row_part};
 use crate::parts;
 use jig_client::{Family, contract as c};

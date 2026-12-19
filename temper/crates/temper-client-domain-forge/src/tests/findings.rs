@@ -1,4 +1,4 @@
-//! A goal's reds (temper/docs/design/domain/red-findings.md, 10).
+//! A goal's reds.
 use super::{Stands, stands, uncleared_first, w};
 use alloc::boxed::Box;
 

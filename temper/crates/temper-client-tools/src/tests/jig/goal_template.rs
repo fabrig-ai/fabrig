@@ -1,4 +1,4 @@
-//! Offered goal templates in membership fixtures (temper/docs/design/client/ctl/areas.md).
+//! Offered goal templates in membership fixtures.
 use crate::tests::fixtures as f;
 use jig_client::contract as c;
 use skein_lib::List;

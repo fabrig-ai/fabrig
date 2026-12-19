@@ -1,4 +1,4 @@
-//! The pages and their acts (temper/docs/design/client/domain-crates.md, 2).
+//! The pages and their acts.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]

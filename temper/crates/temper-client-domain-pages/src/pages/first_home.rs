@@ -1,4 +1,4 @@
-//! The frozen Welcome submission and Home's first-repository recovery (client/pages/welcome.md, 1.3; home-to-begin.md, 1).
+//! The frozen Welcome submission and Home's first-repository recovery.
 use super::{Pages, Request, choose_project, contains, copy_all, copy_rows, me_handle, project_name_bytes, welcome};
 use crate::forge::{self, forges, listed};
 use crate::{Address, Limits, Step, owner::Owner};

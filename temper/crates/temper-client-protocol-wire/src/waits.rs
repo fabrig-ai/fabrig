@@ -1,4 +1,4 @@
-//! Stable procedure wait codes (temper/docs/design/domain/forge/waits.md, 3).
+//! Stable procedure wait codes.
 
 pub const CHANGE_TAKING: u32 = 101;
 pub const CHANGE_PRODUCING: u32 = 102;
@@ -70,9 +70,9 @@ pub const THING_RULE: u32 = 7;
 pub const THING_FORGE: u32 = 8;
 pub const THING_LANDINGS: u32 = 9;
 pub const THING_LANDING_MAKE: u32 = 10;
-/// The refused train's retry, a wall in nanoseconds (domain/forge/waits.md, 3).
+/// The refused train's retry, a wall in nanoseconds.
 pub const THING_TRAIN_RETRY: u32 = 15;
-/// A branch's write record, named by its entry capacity (domain/forge/writes.md, 6).
+/// A branch's write record, named by its entry capacity.
 pub const THING_WRITE_RECORD: u32 = 11;
 /// One admission order within that record.
 pub const THING_WRITE_ENTRY: u32 = 12;
@@ -94,7 +94,7 @@ pub fn head_prefix(head: &[u8; 32]) -> u64 {
     prefix
 }
 
-/// Commit words in a procedure wait (temper/docs/design/domain/finding-acceptance.md, 6).
+/// Commit words in a procedure wait.
 #[must_use]
 pub fn thing_head(code: u32, mut number: u64) -> Option<[u8; 12]> {
     if code != THING_GOAL_ACCEPTANCE {

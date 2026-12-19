@@ -1,4 +1,4 @@
-//! Whole provider settings, read at one inventory revision (configuration/providers.md, 6).
+//! Whole provider settings, read at one inventory revision.
 use super::reads::Reading;
 use crate::jig::{call::Call, rows};
 use jig_client::{Readout, contract as c};

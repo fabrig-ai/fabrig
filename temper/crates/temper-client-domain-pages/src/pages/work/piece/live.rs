@@ -1,4 +1,4 @@
-//! Live rows of one Work page, from the project's paced live tasks reader (temper/docs/design/client/pages/piece.md, 3).
+//! Live rows of one Work page, from the project's paced live tasks reader.
 use super::{Piece, Related, pages};
 use crate::Limits;
 use jig_client::{Client, contract as c};

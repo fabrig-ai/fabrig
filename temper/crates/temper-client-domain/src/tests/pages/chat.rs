@@ -3061,7 +3061,7 @@ fn an_ended_read_leaves_latest_free() {
     assert!(out.is_empty());
 }
 
-// client/pages/README.md: the person's placed stop and its independently named revision.
+// The person's placed stop and its independently named revision.
 const PAUSE_REVISION: u64 = 19;
 const PAUSE_WORDS: &[u8] = b"And then?";
 fn paused_task() -> c::Task {
@@ -4244,7 +4244,7 @@ fn copy_answer() -> temper_client_protocol_wire::v1::CopyAnswer {
     }
 }
 
-// The browser uses the same Chat::copy as the terminal (temper/docs/design/client/tui/pages/copy.md, 2).
+// The browser uses the same Chat::copy as the terminal.
 mod copy_reconnect {
     use super::{copy_answer, f, fixtures};
     use crate::{Address, Domain, Event, Request, tests::hello};

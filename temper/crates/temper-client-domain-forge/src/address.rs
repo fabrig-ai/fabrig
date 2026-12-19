@@ -1,4 +1,4 @@
-//! temper's addresses and the pages' filters (client/pages/README.md), and their paths (client/web/addresses.md, 1).
+//! temper's addresses and the pages' filters, and their paths.
 use alloc::boxed::Box;
 use jig_client::contract::{Me, WaitKind};
 use jig_domain_contract::ops::party::{NAME_BYTES, name_rule};
@@ -182,10 +182,10 @@ impl ProjectPage {
     }
 }
 
-/// The welcome's query names its step (client/web/addresses.md, 1).
+/// The welcome's query names its step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
-    /// `/welcome`: decides by the store's state (client/pages/README.md).
+    /// `/welcome`: decides by the store's state.
     Welcome,
     /// `/welcome?at=welcome`: the same step, asked for by its link.
     WelcomeAsked,
@@ -224,7 +224,7 @@ pub enum ChatsFilter {
     Live,
     Closed,
 }
-/// The project goals' filter is its query (temper/docs/design/client/web/addresses.md, 1).
+/// The project goals' filter is its query.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GoalsFilter {
     All,
@@ -232,7 +232,7 @@ pub enum GoalsFilter {
     Live,
     Ended,
 }
-/// A project's live waits (temper/docs/design/client/pages/waits.md, 1).
+/// A project's live waits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WaitsFilter {
     pub kind: Option<WaitKind>,
@@ -262,14 +262,14 @@ pub enum Kind {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Place {
-    /// The root whose query sets no inbox filter field; Home by the person's projects (client/web/addresses.md, 1).
+    /// The root whose query sets no inbox filter field; Home by the person's projects.
     Root,
     Address(Address),
     Named {
         name: Box<[u8]>,
         page: ProjectPage,
     },
-    /// The approval page (client/pages/README.md, The approval page): a code, or none to type one.
+    /// The approval page: a code, or none to type one.
     Approve {
         code: Option<jig_client::ApprovalCode>,
     },
@@ -283,7 +283,7 @@ pub enum Place {
     Public(Public),
 }
 
-/// The page's path (client/web/addresses.md, 1). Needs you can keep a numeric scope until `me` names it.
+/// The page's path. Needs you can keep a numeric scope until `me` names it.
 #[must_use]
 pub fn print(address: &Address, me: Option<&Me>) -> Option<Box<[u8]>> {
     let name = match address.project() {
@@ -376,7 +376,7 @@ fn name_in_shape(name: &[u8]) -> bool {
 
 const DASHBOARD_FIELD: &[u8] = b"view=dashboard";
 
-/// The link that opens Home on Dashboard (client/web/addresses.md, 1).
+/// The link that opens Home on Dashboard.
 #[must_use]
 pub fn print_dashboard(project: u32, me: Option<&Me>) -> Option<Box<[u8]>> {
     let name = project_name(me?, project)?;
@@ -845,7 +845,7 @@ fn forge_choice(query: &[u8]) -> Option<Choice> {
             if choice.is_some() {
                 continue;
             }
-            // A value that doesn't read is dropped, so a repeat after it is the first that reads (client/web/addresses.md, 1).
+            // A value that doesn't read is dropped, so a repeat after it is the first that reads.
             choice = if value == b"github" {
                 Some(Choice::GitHub)
             } else if value == b"owned" {
@@ -940,7 +940,7 @@ pub enum Public {
     Landing { project: u64, task: u64 },
 }
 
-/// A public page's canonical path (temper/docs/design/client/web/public.md, 1).
+/// A public page's canonical path.
 #[must_use]
 pub fn print_public(page: &Public) -> Box<[u8]> {
     let (project, tail, task) = match *page {
@@ -1012,7 +1012,7 @@ fn public_digits(id: u64) -> [u8; 16] {
     digits
 }
 
-/// The approval page's code as shown (client/web/addresses.md, 1).
+/// The approval page's code as shown.
 #[must_use]
 pub fn print_approve(code: Option<jig_client::ApprovalCode>) -> Box<[u8]> {
     let Some(code) = code else { return b"/terminal".as_slice().into() };

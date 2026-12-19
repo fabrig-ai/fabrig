@@ -1,4 +1,4 @@
-//! Admission at the server's entrance (temper/docs/design/client/ctl/mcp.md, section 9).
+//! Admission at the server's entrance.
 use crate::limits::{MCP_ACTS, MCP_CALLS, MCP_STARTS, MCP_WAITS};
 use skein_lib::{Duration, Id, Queue, Slab, Time};
 

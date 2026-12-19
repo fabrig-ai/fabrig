@@ -1,4 +1,4 @@
-//! A milestone's own reads (temper/docs/design/client/pages/milestone.md, 3).
+//! A milestone's own reads.
 use super::{Request, goal, milestones::MilestoneRead};
 use crate::{Limits, owner::Owner};
 use alloc::boxed::Box;

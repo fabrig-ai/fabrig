@@ -1,4 +1,4 @@
-//! Task show's copy and documents holding lines (temper/docs/design/domain/copies/holdings.md, 7).
+//! Task show's copy and documents holding lines.
 use crate::readout::{copy_text, documents_text};
 use settings_form::Text;
 use skein_lib::List;

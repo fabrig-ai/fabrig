@@ -810,8 +810,7 @@ pub(crate) fn playground_progress(root: &mut Domain, env: &Env<Limits>, out: &mu
     crate::playground::progress(root, env, out);
 }
 
-/// The model line's readers, including the no-project screen's setup destination
-/// (temper/docs/design/client/forge/family.md, 7).
+/// The model line's readers, including the no-project screen's setup destination.
 fn page_needs_model(root: &Domain) -> bool {
     if crate::pages::welcome::no_project(root) {
         return root.forge.deployment().expect("the no-project screen has the deployment").welcome
@@ -852,7 +851,7 @@ fn page_needs_model(root: &Domain) -> bool {
     }
 }
 
-/// Advance Settings to its row and a named welcome forge to Model (temper/docs/design/client/pages/README.md).
+/// Advance Settings to its row and a named welcome forge to Model.
 pub(crate) fn welcome_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if let Some(pending) = root.forge.app()
         && pending.way.is_some()
@@ -877,10 +876,7 @@ pub(crate) fn welcome_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Q
 }
 
 /// Reconcile the session's proposal reads with the open cards.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "map lends each card read value without a list (client/domain-crates.md, 3.1)"
-)]
+#[expect(clippy::disallowed_methods, reason = "map lends each card read value without a list")]
 pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut child = Queue::uncapped();
     if let Some(cards) = root.pages.cards() {
@@ -906,7 +902,7 @@ fn forge_ways(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Told, out
     consumed
 }
 
-/// Settle the host check and advance a held sign-in or added key once usable (client/pages/README.md).
+/// Settle the host check and advance a held sign-in or added key once usable.
 pub(crate) fn welcome_model_progress(root: &mut Domain, out: &mut Queue<Request>) {
     use crate::pages::{
         accounts::{self, ProgramSignIn, SignInState},
@@ -978,7 +974,7 @@ fn approval(root: &mut Domain, env: &Env<Limits>, answer: jig_client::Approval, 
     }
 }
 
-/// Routes a page's act immediately (temper/docs/design/client/domain-crates.md, 3.2).
+/// Routes a page's act immediately.
 pub(crate) struct Routed<'a> {
     pub(crate) root: &'a mut Domain,
     pub(crate) out: &'a mut Queue<Request>,
@@ -1024,7 +1020,7 @@ impl crate::pages::Routing for Routed<'_> {
     }
 }
 
-/// Told after the pages (temper/docs/design/domain/trial.md, 6).
+/// Told after the pages.
 /// Reads the accounts document; the page holds no state of it.
 fn trials(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let Some(document) = crate::pages::accounts::document(&root.client) else { return };

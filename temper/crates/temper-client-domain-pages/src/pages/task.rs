@@ -1,5 +1,4 @@
 //! One task's borrowed documents, first activity page and live run handle.
-//! See temper/docs/design/client/pages/goal.md, 2, and temper/docs/design/client/pages/task.md, 4.
 use super::{
     Act, Request,
     activity::{Asking, READ_FIRST, READ_MOST, signed_out},
@@ -10,7 +9,7 @@ use crate::{Address, Limits, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Key, Latest, Readable, Readout, Told, Watchable, contract as c};
 use skein_lib::{Duration, Env, List, Queue, Time, Wall};
-/// A task's state as a goal's page says it (client/pages/goal.md, 2).
+/// A task's state as a goal's page says it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
     /// jig's word for its phase.
@@ -132,7 +131,7 @@ pub fn header_state(task: &c::Task, me: Option<&c::Me>) -> State {
         c::WaitsOn::Nothing => row_state(&task.chip),
     }
 }
-/// A task's run heading (client/pages/task.md, 2).
+/// A task's run heading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Run {
     /// A run is out: claimed, running, or its run closing.
@@ -167,7 +166,7 @@ pub fn run(task: &c::Task) -> Option<Run> {
         }),
     }
 }
-/// Jig's person and project-role reader identity rule (client/pages/goal.md, 2).
+/// Jig's person and project-role reader identity rule.
 #[must_use]
 pub fn reader(whom: c::Whom, project: u32, me: &c::Me) -> bool {
     match whom {
@@ -205,14 +204,14 @@ pub fn link_state(link: &c::TaskLink) -> Option<State> {
 pub enum Shape {
     Unknown,
     Tracked,
-    /// A gathering of goals (client/pages/milestone.md, 3).
+    /// A gathering of goals.
     Milestone,
-    /// An agent's task with no priority, not the chat label (client/pages/task.md, 2).
+    /// An agent's task with no priority, not the chat label.
     Agent,
     HeaderAndPlan,
 }
-/// A standing role's composer uses Talk whenever its document supplies that act
-/// (client/pages/task.md, 4), including its refusal rather than falling back to steering.
+/// A standing role's composer uses Talk whenever its document supplies that act,
+/// including its refusal rather than falling back to steering.
 #[must_use]
 pub fn talks(task: &c::Task) -> bool {
     task.flags.ended_by == c::EndedBy::Standing
@@ -227,7 +226,7 @@ pub fn can_leave(task: &c::Task, me: Option<&c::Me>) -> bool {
             (Some(_), None) | (None, Some(_) | None) => false,
         }
 }
-/// A task page's request kinds, one in flight per kind (client/pages/task.md, 4).
+/// A task page's request kinds, one in flight per kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sending {
     Message,
@@ -237,7 +236,7 @@ pub enum Sending {
     Cancel,
     Amend,
 }
-/// The page's open amendment; its draft is 3.7's (client/pages/task.md, 4).
+/// The page's open amendment and its draft.
 #[derive(Debug)]
 pub struct Amending {
     pub draft: crate::amend::Draft,
@@ -271,7 +270,7 @@ impl Amending {
         }
     }
 }
-/// A goal's or procedure's ended delegates, one read out at a time (client/pages/goal.md, 2, client/pages/task.md, 3).
+/// A goal's or procedure's ended delegates, one read out at a time.
 #[derive(Debug)]
 pub struct Ended {
     pub handle: Handle,
@@ -330,7 +329,7 @@ pub struct Task {
     read_wait: Duration,
     limits: Box<Limits>,
     asking: Asking,
-    /// The document that already permitted an ending-triggered panel reopen (client/forge/served.md, 2).
+    /// The document that already permitted an ending-triggered panel reopen.
     pub panel_reopened_at: Option<u64>,
     pub tree: Handle,
     pub activity: Handle,
@@ -342,7 +341,7 @@ pub struct Task {
     pub goal: Option<super::goal::Goal>,
     pub milestone: Option<Box<super::milestone::Page>>,
     pub shape: Shape,
-    /// A job's output, on any page shape (temper/docs/design/client/pages/task-output.md, 2–4).
+    /// A job's output, on any page shape.
     pub output: Option<Box<Output>>,
     pub latest: Option<Box<c::ActivityPage>>,
     pub thread: jig_client::thread::Thread,
@@ -358,7 +357,7 @@ pub struct Task {
     pub amending: Option<Amending>,
 }
 impl Task {
-    /// The supplied call under way (temper/docs/design/client/pages/task.md, 2).
+    /// The supplied call under way.
     #[must_use]
     pub fn current_call(&self) -> Option<&c::CurrentCall> {
         self.current_call.as_deref()
@@ -571,7 +570,7 @@ impl Task {
             | Act::Go { .. } => unreachable!("only composer and older acts routed here"),
         }
     }
-    /// The task page's amendment acts (client/pages/task.md, 4).
+    /// The task page's amendment acts.
     #[expect(
         clippy::too_many_lines,
         reason = "amendment dispatch lists every page act, including start goal and Home’s repository sheet"
@@ -825,7 +824,7 @@ impl Task {
         }));
         Some(key)
     }
-    /// Goal outcomes and leaving a role talk belong to the frame toast (client/pages/task.md, 4).
+    /// Goal outcomes and leaving a role talk belong to the frame toast.
     pub(crate) fn toasted(&self, told: &Told) -> Option<super::needs::Toasted> {
         if self.shape != Shape::Tracked && self.shape != Shape::Agent && self.shape != Shape::Milestone {
             return None;
@@ -895,7 +894,7 @@ impl Task {
     }
     fn answered(&mut self, key: Key, outcome: jig_client::Outcome) {
         if self.pending_kind(key) == Some(Sending::Message) {
-            // Goals restore durable words from their latest activity page (5.8).
+            // Goals restore durable words from their latest activity page.
             if self.shape == Shape::Tracked {
                 self.thread.words.refused(key);
             } else if let jig_client::Outcome::Answered(jig_client::Answered::Jig(answer)) = &outcome {
@@ -905,8 +904,8 @@ impl Task {
             }
         }
         let kind = self.pending_kind(key);
-        // A message delivered is said by its words, "Sent", as a chat's
-        // (client/pages/task.md, 4); a refused or unknown one by the outcome.
+        // A message delivered is said by its words, "Sent", as a chat's;
+        // a refused or unknown one by the outcome.
         let mut said = false;
         if kind == Some(Sending::Message)
             && let jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(_))) = &outcome
@@ -1198,7 +1197,7 @@ impl Task {
             self.thread.failed();
         }
     }
-    /// Tracked pages read needs through their inbox, without task cards (client/pages/task.md, 4).
+    /// Tracked pages read needs through their inbox, without task cards.
     pub fn held(&mut self, chip: &c::Chip, out: &mut Queue<Request>) {
         if self.shape == Shape::Tracked || self.shape == Shape::Milestone || chip.phase != c::Phase::Held {
             return;
@@ -1210,7 +1209,7 @@ impl Task {
                 continue;
             }
             // A card read for an earlier hold is read again for this one, so a
-            // task held anew offers Release anew (client/pages/task.md, 4).
+            // task held anew offers Release anew.
             if card.key.is_none()
                 && let (Some(was), Some(now)) = (hold_revision(card.page.as_ref()), chip_hold(chip))
                 && was < now

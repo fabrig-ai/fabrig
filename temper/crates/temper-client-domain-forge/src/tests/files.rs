@@ -1,4 +1,4 @@
-//! The chat files protocol (temper/docs/design/client/forge/files.md, 5).
+//! The chat files protocol.
 use super::fixtures as f;
 use crate::forge::files::{self, Download, Reply, Step, Taken};
 use jig_client::{Answered, Family, Outcome, Readable, contract as c};
@@ -10,7 +10,7 @@ const TASK: u64 = 3;
 const SENT: u64 = 7;
 const HANDED: u64 = 2;
 const NAME: &[u8] = b"a.txt";
-const PIECE_END: u32 = 65_536; // One piece of either file (design §1).
+const PIECE_END: u32 = 65_536; // One piece of either file.
 const SEND_SIZE: u32 = 100_000;
 const HANDED_SIZE: u32 = 70_000;
 const ROOT_BOUND: u32 = 1_048_576;

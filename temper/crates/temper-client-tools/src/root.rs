@@ -1,4 +1,4 @@
-//! The tools' shared client and exhaustive owner routing (client/ctl/README.md, 4).
+//! The tools' shared client and exhaustive owner routing.
 pub(crate) mod call_style;
 use crate::jig::{self, runner};
 use alloc::{boxed::Box, collections::BTreeMap};
@@ -158,8 +158,8 @@ impl Root {
     pub fn client(&self) -> &Client {
         &self.client
     }
-    /// The latest call's act, or the kept act it joined, last answered for retry
-    /// (client/ctl/results.md, 3). An in-flight retry keeps that last answer.
+    /// The latest call's act, or the kept act it joined, last answered for retry.
+    /// An in-flight retry keeps that last answer.
     #[must_use]
     pub fn last_retry(&self) -> Option<jig_client::Retry> {
         let (prefix, _) = self.patience.last_key_value()?;

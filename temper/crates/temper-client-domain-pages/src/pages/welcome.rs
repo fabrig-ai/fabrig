@@ -1,4 +1,4 @@
-//! First-run facts (temper/docs/design/client/pages/README.md).
+//! First-run facts.
 use super::{
     accounts::{self, PasteState, SignInState, Way},
     connect_model,
@@ -22,7 +22,7 @@ impl Welcome {
         Self { decided: false }
     }
 }
-/// What the welcome's Model step draws (client/pages/README.md, Model).
+/// What the welcome's Model step draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModelStep {
     /// A model usable, at any way or none.
@@ -84,13 +84,13 @@ pub fn model_step(root: &dyn Root) -> Option<ModelStep> {
         }
     })
 }
-/// A step's facts: the address is current, and only another done step is ticked (3.5).
+/// A step's facts: the address is current, and only another done step is ticked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StepMark {
     pub current: bool,
     pub ticked: bool,
 }
-/// Welcome, Forge, Model, Ready, in order (client/pages/README.md, Its steps).
+/// Welcome, Forge, Model, Ready, in order.
 #[must_use]
 pub fn step_marks(at: crate::Step, forge_kept: bool, model_usable: bool) -> [StepMark; 4] {
     let current: u8 = match at {
@@ -125,7 +125,7 @@ pub fn forge_kept(root: &dyn Root) -> bool {
 pub fn go_on(root: &dyn Root) -> crate::Step {
     if model_counts(root) == Some(true) { crate::Step::Ready } else { crate::Step::Model { way: None } }
 }
-/// The store's first-run state (temper/docs/design/client/pages/README.md).
+/// The store's first-run state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FirstRun {
     Empty,
@@ -174,7 +174,7 @@ pub fn decision(root: &dyn Root) -> Option<FirstRun> {
 }
 /// The person signed in by the printed link: the forges document says so,
 /// or the welcome's decision is past its first step, or `me` names a
-/// project (temper/docs/design/client/tui/box.md).
+/// project.
 #[must_use]
 pub fn signed_in(root: &dyn Root) -> bool {
     if root.forge().linked() == Some(true) {
@@ -189,7 +189,7 @@ pub fn signed_in(root: &dyn Root) -> bool {
         None => false,
     }
 }
-/// A real connected forge, including GitHub's accepted installation (3.5).
+/// A real connected forge, including GitHub's accepted installation.
 #[must_use]
 pub fn forge_connected(row: &forges::Row) -> bool {
     let connected = match row.connection {
@@ -204,7 +204,7 @@ pub fn forge_connected(row: &forges::Row) -> bool {
     row.mode != forges::Mode::Fake && connected && (row.kind != forges::Kind::GitHub || forges::accepted(row))
 }
 /// Ready's Create needs a connected real forge and a usable model, not the
-/// first-run routing decision (temper/docs/design/client/pages/welcome.md, 1).
+/// first-run routing decision.
 #[must_use]
 pub fn ready(root: &dyn Root) -> bool {
     if model_counts(root) != Some(true) {
@@ -219,7 +219,7 @@ pub fn ready(root: &dyn Root) -> bool {
     }
     false
 }
-/// The first-home target shown by Ready and carried into Home (client/pages/welcome.md, 1.3).
+/// The first-home target shown by Ready and carried into Home.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct First {
     pub forge: u16,
@@ -469,7 +469,7 @@ fn unadopted(row: &forges::Row, owner: &[u8], name: &[u8]) -> bool {
     }
     true
 }
-/// The offered name (temper/docs/design/client/pages/welcome.md, 1).
+/// The offered name.
 #[expect(clippy::disallowed_methods, reason = "the byte cut must be checked as text before jig judges its shape")]
 #[must_use]
 pub fn offered(first: Option<&First>, copies: Option<&forge::making::Copies>) -> Box<[u8]> {
@@ -511,7 +511,7 @@ fn trim_name_ends(mut name: &[u8]) -> &[u8] {
     name
 }
 /// Ready's first project: its written name, request and last ending,
-/// which survive navigation (3.5).
+/// which survive navigation.
 #[expect(
     clippy::partial_pub_fields,
     reason = "the page draws the form while the state machine keeps the submission private"
@@ -573,7 +573,7 @@ impl DefaultProject {
         self.shown(offered).trim_ascii()
     }
 }
-/// Ready's adoption, or Home's again (temper/docs/design/client/pages/README.md).
+/// Ready's adoption, or Home's again.
 #[expect(clippy::partial_pub_fields, reason = "request correlation and reconciliation stay inside the page domain")]
 #[derive(Debug, PartialEq, Eq)]
 pub struct Adopting {
@@ -591,14 +591,14 @@ pub enum AdoptionEnded {
     Refused(forge::Answer),
     Unknown,
 }
-/// The first project's name until the person writes another (3.5).
+/// The first project's name until the person writes another.
 pub const OFFERED_NAME: &[u8] = b"my-project";
 #[derive(Debug, PartialEq, Eq)]
 pub enum Ended {
     Refused(jig_client::contract::Refusal),
     Unknown,
 }
-/// A real account alone keeps the playground offered (3.5).
+/// A real account alone keeps the playground offered.
 #[must_use]
 pub fn playground_offered(root: &dyn Root) -> Option<bool> {
     if !root.forge().deployment()?.welcome {
@@ -621,8 +621,7 @@ pub fn playground_offered(root: &dyn Root) -> Option<bool> {
     }
 }
 
-/// The outside screen replaces a project's page only once these facts are known
-/// (temper/docs/design/client/pages/welcome.md, 1, With no project yet).
+/// The outside screen replaces a project's page only once these facts are known.
 #[must_use]
 pub fn no_project(root: &dyn Root) -> bool {
     if let crate::Address::Welcome { .. } = root.pages().address() {
@@ -661,7 +660,7 @@ pub fn model_usable(root: &dyn Root) -> Option<bool> {
     ))
 }
 
-/// `model_usable`, or a declaration whose host’s check is out (client/pages/README.md, *The try*).
+/// `model_usable`, or a declaration whose host’s check is out.
 #[must_use]
 pub fn model_counts(root: &dyn Root) -> Option<bool> {
     if let Some(page) = root.pages().connect_model() {

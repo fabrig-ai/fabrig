@@ -1,4 +1,4 @@
-//! Forge removal and playground reset (temper/docs/design/client/ctl/areas.md).
+//! Forge removal and playground reset.
 use super::{Forges, PLAYGROUND_END, REMOVE, finish};
 use crate::Context;
 use crate::{

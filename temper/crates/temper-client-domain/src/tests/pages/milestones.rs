@@ -275,7 +275,7 @@ fn filtered_milestones_keep_the_first_shown_goals_position() {
 
 #[test]
 fn an_unchanged_milestone_ages_out_of_the_drawing() {
-    // The drawing's seven-day window includes its oldest instant (milestone.md, 1).
+    // The drawing's seven-day window includes its oldest instant.
     const WEEK: u64 = 7 * DAY;
     let limits = limits();
     let root = crate::unlinked(&limits, f::SEED);

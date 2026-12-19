@@ -1,4 +1,4 @@
-//! Finding lines, whole records and refusals (temper/docs/design/domain/areas.md, 7).
+//! Finding lines, whole records and refusals.
 use super::{Act, Limits, Pending, jig, w};
 use alloc::boxed::Box;
 use jig::render::Text;

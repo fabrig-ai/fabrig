@@ -1,4 +1,4 @@
-//! Deleting a project from How work runs (client/pages/settings.md, 1).
+//! Deleting a project from How work runs.
 use super::{Pages, Request};
 use alloc::boxed::Box;
 use jig_client::{Client, Key, Outcome, Told, contract as c};
@@ -10,7 +10,7 @@ pub struct Open {
     pub sent: Option<Key>,
     pub failed: Option<Outcome>,
 }
-/// The same ownership that offers Rename offers deletion (client/pages/settings.md, 1).
+/// The same ownership that offers Rename offers deletion.
 #[must_use]
 pub fn offered(me: Option<&c::Me>, project: u32) -> bool {
     super::switcher::owned(me, Some(project)).is_some()

@@ -1,5 +1,4 @@
-//! The ctl tools served over MCP, without the message or stdio layer
-//! (temper/docs/design/client/ctl/mcp.md, sections 3, 4, 6 and 9).
+//! The ctl tools served over MCP, without the message or stdio layer.
 use alloc::boxed::Box;
 use skein_lib::bytes::concat;
 

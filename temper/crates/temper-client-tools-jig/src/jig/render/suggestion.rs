@@ -1,4 +1,4 @@
-//! Bind displayed calls to a host's tool table (client/ctl/tools.md, 1).
+//! Bind displayed calls to a host's tool table.
 use super::{Parts, ShellCall};
 use crate::jig::{
     call::{Call, Project, Value, Values},

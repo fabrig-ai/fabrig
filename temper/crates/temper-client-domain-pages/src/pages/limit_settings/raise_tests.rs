@@ -1,4 +1,4 @@
-//! A raise from a held card sends one whole list, once, to the owner (configuration/limit-settings.md, 7).
+//! A raise from a held card sends one whole list, once, to the owner.
 use super::*;
 use crate::tests::fixtures::{acts, chats};
 use jig_client::{Event, UnlinkedRequest, Watchable};

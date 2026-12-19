@@ -1,13 +1,12 @@
-//! The forge family's client records (client/forge/records.md and client/engine.md).
-//! Forge creation and playground reads: temper/docs/design/client/forge/records.md.
+//! The forge family's client records, forge creation and playground reads among them.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
 
-/// The printed link's page (temper/docs/design/client/sign-in.md, section 1).
+/// The printed link's page.
 pub const LINK_PAGE: &[u8] = b"/sign-in";
 
-/// First segments reserved for temper's own addresses (temper/docs/design/client/web/addresses.md, 1).
+/// First segments reserved for temper's own addresses.
 pub const RESERVED_NAMES: &[&str] = &[
     "needs",
     "home",
@@ -44,8 +43,7 @@ pub const PUBLIC_SCHEMA: &str = include_str!("../schema/public-v1.schema");
 #[path = "generated/client_wire.rs"]
 pub mod v1;
 
-/// Kinds with typed settings values at temper's entrances
-/// (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+/// Kinds with typed settings values at temper's entrances.
 #[must_use]
 pub const fn settings_kind(kind: u32) -> bool {
     kind == 1
@@ -70,7 +68,7 @@ pub const fn settings_kind(kind: u32) -> bool {
         || kind == 24
 }
 
-/// The forge's visitor records (temper/docs/design/client/forge/README.md, 9.4).
+/// The forge's visitor records.
 #[rustfmt::skip]
 pub mod public_v1 {
     pub use crate::{PUBLIC_CHANGE, PUBLIC_LANDING, PUBLIC_LANDINGS, PUBLIC_VERSION};
@@ -87,48 +85,48 @@ mod public;
 pub use escalation::check_escalation;
 pub use public::{public_bounds, public_limits};
 
-/// The visitor records' version (temper/docs/design/client/forge/README.md, 9.4).
+/// The visitor records' version.
 pub const PUBLIC_VERSION: u16 = public_v1::VERSION;
 /// The public wire's family fingerprint.
 pub use public_v1::LAYOUT as PUBLIC_LAYOUT;
-/// A public change (temper/docs/design/client/forge/README.md, 9.1).
+/// A public change.
 pub const PUBLIC_CHANGE: u16 = 1;
-/// A project's public landings (temper/docs/design/client/forge/README.md, 9.1).
+/// A project's public landings.
 pub const PUBLIC_LANDINGS: u16 = 2;
-/// A public landing through a member (temper/docs/design/client/forge/README.md, 9.1).
+/// A public landing through a member.
 pub const PUBLIC_LANDING: u16 = 3;
 
 use alloc::boxed::Box;
 use skein_lib::Reader;
 use v1::Record;
 
-/// The forge connector's number on jig's client wire (client/forge/records.md).
+/// The forge connector's number on jig's client wire.
 pub const FORGE: u16 = 1;
-/// A goal's report and milestone (temper/docs/design/client/forge/parts.md, 2).
+/// A goal's report and milestone.
 pub const GOAL_PART: u32 = 1;
-/// A chat's document description (temper/docs/design/client/forge/parts.md, 2).
+/// A chat's document description.
 pub const CHAT_PART: u32 = 2;
-/// A milestone's totals and goals (temper/docs/design/client/forge/parts.md, 2).
+/// A milestone's totals and goals.
 pub const MILESTONE_PART: u32 = 3;
-/// A change's attention (temper/docs/design/client/forge/parts.md, 2).
+/// A change's attention.
 pub const CHANGE_PART: u32 = 4;
-/// An inbox need's task provenance (temper/docs/design/client/forge/parts.md, 2).
+/// An inbox need's task provenance.
 pub const NEED_PART: u32 = 5;
-/// Live way root row part (temper/docs/design/client/forge/parts.md, 2).
+/// Live way root row part.
 pub const WORK_PART: u32 = 6;
-/// A goal part's byte limit (temper/docs/design/client/forge/parts.md, 2).
+/// A goal part's byte limit.
 pub const GOAL_PART_BYTES: u32 = 1024;
-/// A chat part's byte limit (temper/docs/design/client/forge/parts.md, 2).
+/// A chat part's byte limit.
 pub const CHAT_PART_BYTES: u32 = 1024;
-/// A milestone part's byte limit (temper/docs/design/client/forge/parts.md, 2).
+/// A milestone part's byte limit.
 pub const MILESTONE_PART_BYTES: u32 = 32768;
-/// A change part's byte limit (temper/docs/design/client/forge/parts.md, 2).
+/// A change part's byte limit.
 pub const CHANGE_PART_BYTES: u32 = 1024;
-/// A need part's byte limit (temper/docs/design/client/forge/parts.md, 2).
+/// A need part's byte limit.
 pub const NEED_PART_BYTES: u32 = 2048;
 /// Maximum bytes in a live way root row part.
 pub const WORK_PART_BYTES: u32 = 2048;
-/// The application's stable owners on jig's client wire (client/forge/records.md).
+/// The application's stable owners on jig's client wire.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {
     /// The forge's requests and records.
@@ -157,7 +155,7 @@ pub const fn owner(number: u16) -> Option<Owner> {
         _ => None,
     }
 }
-/// Every record's version, served by both ends (client/forge/records.md).
+/// Every record's version, served by both ends.
 pub const CLIENT_VERSION: u32 = {
     let [high, low] = v1::VERSION.to_be_bytes();
     u32::from_be_bytes([0, 0, high, low])
@@ -165,7 +163,7 @@ pub const CLIENT_VERSION: u32 = {
 /// The client wire's family fingerprint.
 pub use v1::LAYOUT as CLIENT_LAYOUT;
 
-/// One page of limit rows (configuration/limit-settings.md, 7).
+/// One page of limit rows.
 #[must_use]
 pub fn limits_answer(record: &v1::LimitsAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
@@ -176,7 +174,7 @@ pub fn decode_limits_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Lim
     let record = v1::LimitsAnswer::decode(limits, &mut reader).ok()?;
     if reader.is_empty() { Some(record) } else { None }
 }
-/// One page of kept limit holds (configuration/limit-settings.md, 7).
+/// One page of kept limit holds.
 #[must_use]
 pub fn limit_holds_answer(record: &v1::LimitHoldsAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
@@ -188,34 +186,34 @@ pub fn decode_limit_holds_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// The deployment's maximum number of forges (client/forge/records.md).
+/// The deployment's maximum number of forges.
 pub const FORGES: u32 = 16;
-/// A party's dismissals on the wire (client/forge/records.md).
+/// A party's dismissals on the wire.
 pub const DISMISSED: u32 = 8192;
-/// The maximum installations per GitHub forge (client/forge/records.md).
+/// The maximum installations per GitHub forge.
 pub const INSTALLATIONS: u32 = 64;
-/// The maximum repository makings per forge (temper/docs/design/client/forge/records.md).
+/// The maximum repository makings per forge.
 pub const MAKINGS: u32 = 64;
-/// The set up's maximum number of deferred copies (protocol/setup/owned-repositories.md, 1).
+/// The set up's maximum number of deferred copies.
 pub const FIRST_COPIES: u32 = 16;
-/// The last connect's maximum stop reason length (client/forge/records.md).
+/// The last connect's maximum stop reason length.
 pub const CONNECT_WHY_BYTES: u32 = 256;
-/// The box's maximum setup failure line length (client/forge/records.md).
+/// The box's maximum setup failure line length.
 pub const SET_UP_WHY_BYTES: u32 = 256;
 
-/// The playground's maximum number of suggested requests (client/forge/records.md).
+/// The playground's maximum number of suggested requests.
 pub const CUES: u32 = 8;
-/// Each suggested request's maximum UTF-8 byte length (client/forge/records.md).
+/// Each suggested request's maximum UTF-8 byte length.
 pub const CUE_BYTES: u32 = 256;
 
-/// The pull request address's maximum byte length (client/forge/records.md).
+/// The pull request address's maximum byte length.
 pub const ADDRESS_BYTES: u32 = 2048;
-/// The change panel's maximum number of gates (client/forge/records.md).
+/// The change panel's maximum number of gates.
 pub const GATES: u32 = 64;
-/// The queued change's maximum number of tasks ahead (client/forge/records.md).
+/// The queued change's maximum number of tasks ahead.
 pub const TASKS_AHEAD: u32 = 64;
 
-/// A side's bounds on the forge family's fields (client/forge/family.md, 4 and client/forge/records.md).
+/// A side's bounds on the forge family's fields.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Bounds {
     pub segments: u32,
@@ -229,7 +227,7 @@ pub struct Bounds {
 
 /// Set the schema limits from their source fields, refusing past a ceiling.
 /// Adopted protection, made branches, first repository names and installation
-/// logins keep the wire's ceilings (temper/docs/design/client/README.md, 2).
+/// logins keep the wire's ceilings.
 #[must_use]
 pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
     let limits = v1::Limits {
@@ -317,7 +315,7 @@ mod fuzzy;
 #[cfg(test)]
 mod tests;
 
-/// Encode a project's follows (temper/docs/design/domain/forge/follows.md, 7).
+/// Encode a project's follows.
 #[must_use]
 pub fn follows_panel(record: &v1::FollowsPanel) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
@@ -356,14 +354,14 @@ pub fn decode_reading(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reading> 
     let record = v1::Reading::decode(limits, &mut reader).ok()?;
     if reader.is_empty() { Some(record) } else { None }
 }
-/// Decode one complete chats document (temper/docs/design/client/forge/records.md, 6).
+/// Decode one complete chats document.
 #[must_use]
 pub fn decode_chats(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Chats> {
     let mut reader = Reader::new(bytes);
     let document = v1::Chats::decode(limits, &mut reader).ok()?;
     if reader.is_empty() { Some(document) } else { None }
 }
-/// Decode one complete copy record (temper/docs/design/domain/copies/README.md, 6).
+/// Decode one complete copy record.
 #[must_use]
 pub fn decode_copy_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::CopyAnswer> {
     let mut reader = Reader::new(bytes);
@@ -375,7 +373,7 @@ pub fn decode_copy_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::CopyA
 pub fn playground_answer(record: &v1::PlaygroundAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode a complete playground answer, refusing empty cues (temper/docs/design/client/forge/records.md).
+/// Decode a complete playground answer, refusing empty cues.
 #[must_use]
 pub fn decode_playground_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::PlaygroundAnswer> {
     let mut reader = Reader::new(bytes);
@@ -391,12 +389,12 @@ pub fn decode_playground_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1:
     Some(record)
 }
 
-/// Encode the deployment's answer (temper/docs/design/client/forge/records.md).
+/// Encode the deployment's answer.
 #[must_use]
 pub fn deployment_answer(record: &v1::DeploymentAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode one complete deployment answer (temper/docs/design/client/forge/records.md).
+/// Decode one complete deployment answer.
 #[must_use]
 pub fn decode_deployment_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::DeploymentAnswer> {
     let mut reader = Reader::new(bytes);
@@ -404,12 +402,12 @@ pub fn decode_deployment_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1:
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode the program's environment (temper/docs/design/client/forge/records.md).
+/// Encode the program's environment.
 #[must_use]
 pub fn program_environment_answer(record: &v1::ProgramEnvironmentAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode one complete program environment answer (temper/docs/design/client/forge/records.md).
+/// Decode one complete program environment answer.
 #[must_use]
 pub fn decode_program_environment_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ProgramEnvironmentAnswer> {
     let mut reader = Reader::new(bytes);
@@ -417,24 +415,24 @@ pub fn decode_program_environment_answer(bytes: &[u8], limits: &v1::Limits) -> O
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode which of the family's subjects is watched (client/forge/records.md).
+/// Encode which of the family's subjects is watched.
 #[must_use]
 pub fn watching(record: &v1::Watching) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode one complete family watch (client/forge/records.md).
+/// Decode one complete family watch.
 #[must_use]
 pub fn decode_watching(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Watching> {
     let mut reader = Reader::new(bytes);
     let record = v1::Watching::decode(limits, &mut reader).ok()?;
     if reader.is_empty() { Some(record) } else { None }
 }
-/// Encode the change's whole panel (client/forge/records.md; client/forge/served.md, 2).
+/// Encode the change's whole panel.
 #[must_use]
 pub fn change_panel(record: &v1::ChangePanel) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode a complete panel, refusing a queued place before 1 (client/forge/records.md).
+/// Decode a complete panel, refusing a queued place before 1.
 #[must_use]
 pub fn decode_change_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ChangePanel> {
     let mut reader = Reader::new(bytes);
@@ -450,7 +448,7 @@ pub fn decode_change_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Chan
     Some(record)
 }
 
-/// Decode one complete requesting (client/forge/records.md).
+/// Decode one complete requesting.
 #[expect(clippy::too_many_lines, reason = "the request entrance checks each wire variant explicitly")]
 #[must_use]
 pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Requesting> {
@@ -559,7 +557,7 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
     Some(record)
 }
 
-// temper/docs/design/client/ctl/ways.md, 1 and 4: a wire source uses lowercase hex.
+// A wire source uses lowercase hex.
 fn valid_work_from(from: &v1::WorkFrom) -> bool {
     if from.branch.is_empty() {
         return false;
@@ -577,7 +575,7 @@ fn valid_work_from(from: &v1::WorkFrom) -> bool {
     true
 }
 
-// temper/docs/design/client/forge/records.md: managed addresses enter whole.
+// Managed addresses enter whole.
 fn valid_making(making: &v1::Making) -> bool {
     match making {
         v1::Making::Kept(_) => true,
@@ -597,13 +595,13 @@ fn valid_making(making: &v1::Making) -> bool {
     }
 }
 
-/// Encode the family's forges (client/forge/records.md).
+/// Encode the family's forges.
 #[must_use]
 pub fn forges(record: &v1::Forges) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
 
-/// Decode one complete forges (client/forge/records.md).
+/// Decode one complete forges.
 #[must_use]
 pub fn decode_forges(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Forges> {
     let mut reader = Reader::new(bytes);
@@ -623,13 +621,13 @@ pub fn decode_forges(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Forges> {
     Some(record)
 }
 
-/// Encode the deployment's worker bases (temper/docs/design/domain/forge/warm-jobs.md, 7).
+/// Encode the deployment's worker bases.
 #[must_use]
 pub fn bases(record: &v1::Bases) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
 
-/// Decode one complete worker bases document (temper/docs/design/domain/forge/warm-jobs.md, 7).
+/// Decode one complete worker bases document.
 #[must_use]
 pub fn decode_bases(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Bases> {
     let mut reader = Reader::new(bytes);
@@ -637,13 +635,13 @@ pub fn decode_bases(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Bases> {
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode a party's dismissals (client/forge/records.md).
+/// Encode a party's dismissals.
 #[must_use]
 pub fn dismissals(record: &v1::Dismissals) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
 
-/// Decode one complete dismissals document (client/forge/records.md).
+/// Decode one complete dismissals document.
 #[must_use]
 pub fn decode_dismissals(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Dismissals> {
     let mut reader = Reader::new(bytes);
@@ -651,7 +649,7 @@ pub fn decode_dismissals(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Dismis
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Whether a runner label can be used as one workflow scalar (client/engine.md).
+/// Whether a runner label can be used as one workflow scalar.
 #[must_use]
 pub fn runner_label(label: &[u8]) -> bool {
     if label.is_empty() || label.len() > 64 {
@@ -665,12 +663,12 @@ pub fn runner_label(label: &[u8]) -> bool {
     true
 }
 
-/// Encode the watched landing view (domain/landing.md, 14).
+/// Encode the watched landing view.
 #[must_use]
 pub fn landing_panel(record: &v1::LandingPanel) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode one complete landing view (domain/landing.md, 14).
+/// Decode one complete landing view.
 #[must_use]
 pub fn decode_landing_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::LandingPanel> {
     let mut reader = Reader::new(bytes);
@@ -678,12 +676,12 @@ pub fn decode_landing_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Lan
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode the watched landing view (domain/landing.md, 14).
+/// Encode the watched landing view.
 #[must_use]
 pub fn landings_panel(record: &v1::LandingsPanel) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode one complete landing view (domain/landing.md, 14).
+/// Decode one complete landing view.
 #[must_use]
 pub fn decode_landings_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::LandingsPanel> {
     let mut reader = Reader::new(bytes);
@@ -691,12 +689,12 @@ pub fn decode_landings_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::La
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode a project's watched changes (temper/docs/design/client/forge/records.md).
+/// Encode a project's watched changes.
 #[must_use]
 pub fn changes_panel(record: &v1::ChangesPanel) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode one complete changes view (temper/docs/design/client/forge/records.md).
+/// Decode one complete changes view.
 #[must_use]
 pub fn decode_changes_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ChangesPanel> {
     let mut reader = Reader::new(bytes);
@@ -704,12 +702,12 @@ pub fn decode_changes_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Cha
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode a project's watched ways (temper/docs/design/client/forge/records.md).
+/// Encode a project's watched ways.
 #[must_use]
 pub fn ways_panel(record: &v1::WaysPanel) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode a project's watched ways, whole (temper/docs/design/client/forge/records.md).
+/// Decode a project's watched ways, whole.
 #[must_use]
 pub fn decode_ways_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::WaysPanel> {
     let mut reader = Reader::new(bytes);
@@ -717,12 +715,12 @@ pub fn decode_ways_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::WaysPa
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode a requested view (temper/docs/design/client/forge/records.md).
+/// Encode a requested view.
 #[must_use]
 pub fn view_answer(record: &v1::ViewAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode a requested view, whole (temper/docs/design/client/forge/records.md).
+/// Decode a requested view, whole.
 #[must_use]
 pub fn decode_view_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ViewAnswer> {
     let mut reader = Reader::new(bytes);
@@ -738,12 +736,12 @@ pub fn decode_ways_batch_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1:
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// The approvals document's bytes (temper/docs/design/client/forge/records.md).
+/// The approvals document's bytes.
 #[must_use]
 pub fn approvals(record: &v1::Approvals) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// The approvals document, whole, with no trailing byte (temper/docs/design/client/forge/records.md).
+/// The approvals document, whole, with no trailing byte.
 #[must_use]
 pub fn decode_approvals(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Approvals> {
     let mut reader = Reader::new(bytes);
@@ -751,12 +749,12 @@ pub fn decode_approvals(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Approva
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode a party's project status (temper/docs/design/client/forge/records.md).
+/// Encode a party's project status.
 #[must_use]
 pub fn project_status(record: &v1::ProjectStatus) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode one complete project status (temper/docs/design/client/forge/records.md).
+/// Decode one complete project status.
 #[must_use]
 pub fn decode_project_status(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ProjectStatus> {
     let mut reader = Reader::new(bytes);
@@ -764,23 +762,23 @@ pub fn decode_project_status(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Pr
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode a party's dial rows (temper/docs/design/client/forge/records.md).
+/// Encode a party's dial rows.
 #[must_use]
 pub fn dials(record: &v1::Dials) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode one complete dials document (temper/docs/design/client/forge/records.md).
+/// Decode one complete dials document.
 #[must_use]
 pub fn decode_dials(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Dials> {
     v1::Dials::decode(limits, &mut Reader::new(bytes)).ok()
 }
 
-/// Encode a project's decisions (temper/docs/design/client/forge/records.md).
+/// Encode a project's decisions.
 #[must_use]
 pub fn decisions(record: &v1::Decisions) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
-/// Decode one complete decisions document (temper/docs/design/client/forge/records.md).
+/// Decode one complete decisions document.
 #[must_use]
 pub fn decode_decisions(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Decisions> {
     let mut reader = Reader::new(bytes);
@@ -788,7 +786,7 @@ pub fn decode_decisions(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Decisio
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode the current value of a forge setting (client/forge/served.md).
+/// Encode the current value of a forge setting.
 #[must_use]
 pub fn setting_answer(record: &v1::SettingAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
@@ -800,7 +798,7 @@ pub fn decode_setting_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Se
     let record = v1::SettingAnswer::decode(limits, &mut reader).ok()?;
     if reader.is_empty() { Some(record) } else { None }
 }
-/// Encode the items of one pending proposal (client/forge/served.md).
+/// Encode the items of one pending proposal.
 #[must_use]
 pub fn proposal_items_answer(record: &v1::ProposalItemsAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
@@ -813,21 +811,21 @@ pub fn decode_proposal_items_answer(bytes: &[u8], limits: &v1::Limits) -> Option
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// A goal reads its work as a goal (temper/docs/design/domain/agent/tools-goal.md, 1).
+/// A goal reads its work as a goal.
 pub const GOAL_SCOPE: &[u8] =
     b"You are a goal: the work your person asked for, yours to plan and to change; you start no goal but an advisor.";
-/// A goal asks for agreement before changes (temper/docs/design/domain/agent/agents.md, 2).
+/// A goal asks for agreement before changes.
 pub const GOAL_AGREED: &[u8] =
     b"The work is to be agreed: before anything is changed, ask your requester your plan with message, as a question, and wait for the answer.";
 
-/// The first draft line's path, if nonempty (temper/docs/design/domain/goal-provenance.md, 2).
+/// The first draft line's path, if nonempty.
 #[must_use]
 pub fn goal_draft(words: &[u8]) -> Option<&[u8]> {
     let path = goal_line(words, b"Draft: ")?;
     if path.is_empty() { None } else { Some(path) }
 }
 
-/// The first chat line's task number, if valid (temper/docs/design/domain/goal-provenance.md, 2).
+/// The first chat line's task number, if valid.
 #[must_use]
 pub fn goal_chat(words: &[u8]) -> Option<u64> {
     let number = goal_line(words, b"Chat: T")?;
@@ -859,7 +857,7 @@ fn goal_line<'a>(words: &'a [u8], prefix: &[u8]) -> Option<&'a [u8]> {
     None
 }
 
-/// Encode a person's devices (temper/docs/design/client/forge/records.md).
+/// Encode a person's devices.
 #[must_use]
 pub fn devices(record: &v1::Devices) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
@@ -875,13 +873,13 @@ pub fn decode_devices(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Devices> 
     Some(record)
 }
 
-/// Encode a findings document (temper/docs/design/client/forge/records.md).
+/// Encode a findings document.
 #[must_use]
 pub fn findings(record: &v1::Findings) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
 
-/// Decode a complete findings document (temper/docs/design/client/forge/records.md).
+/// Decode a complete findings document.
 #[must_use]
 pub fn decode_findings(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Findings> {
     let mut reader = Reader::new(bytes);
@@ -889,13 +887,13 @@ pub fn decode_findings(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Findings
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode a finding read answer (temper/docs/design/client/forge/records.md).
+/// Encode a finding read answer.
 #[must_use]
 pub fn finding_answer(record: &v1::FindingAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
 }
 
-/// Decode a complete finding read answer (temper/docs/design/client/forge/records.md).
+/// Decode a complete finding read answer.
 #[must_use]
 pub fn decode_finding_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::FindingAnswer> {
     let mut reader = Reader::new(bytes);
@@ -903,7 +901,7 @@ pub fn decode_finding_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Fi
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Decode a complete goal row part (temper/docs/design/client/forge/parts.md, 3).
+/// Decode a complete goal row part.
 #[must_use]
 pub fn decode_goal_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::GoalPart> {
     let mut reader = Reader::new(bytes);
@@ -941,7 +939,7 @@ impl v1::GoalPart {
     }
 }
 
-/// Decode a complete milestone row part (temper/docs/design/client/forge/parts.md, 3).
+/// Decode a complete milestone row part.
 #[must_use]
 pub fn decode_milestone_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::MilestonePart> {
     let mut reader = Reader::new(bytes);
@@ -961,7 +959,7 @@ pub fn decode_milestone_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Mi
     v1::MilestonePart::decode(limits, &mut Reader::new(&bytes)).ok()
 }
 
-/// Decode a complete change row part (temper/docs/design/client/forge/parts.md, 3).
+/// Decode a complete change row part.
 #[must_use]
 pub fn decode_change_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ChangePart> {
     let mut reader = Reader::new(bytes);
@@ -1002,7 +1000,7 @@ pub fn decode_change_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Chang
     }
 }
 
-/// Decode a complete need row part (temper/docs/design/client/forge/parts.md, 3).
+/// Decode a complete need row part.
 #[must_use]
 pub fn decode_need_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::NeedPart> {
     let mut reader = Reader::new(bytes);
@@ -1033,7 +1031,7 @@ fn with_part_defaults(bytes: &[u8], tail: &[u8]) -> Option<Box<[u8]>> {
     Some(out.finish())
 }
 
-/// Encode a milestone's totals (temper/docs/design/domain/milestones.md, 7).
+/// Encode a milestone's totals.
 #[must_use]
 pub fn milestone_answer(record: &v1::MilestoneAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")
@@ -1046,7 +1044,7 @@ pub fn decode_milestone_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::
     if reader.is_empty() { Some(record) } else { None }
 }
 
-/// Encode a history page or refusal (temper/docs/design/domain/landing-history.md, 5.1).
+/// Encode a history page or refusal.
 #[must_use]
 pub fn history_answer(record: &v1::HistoryAnswer) -> Box<[u8]> {
     record.encode(&v1::CEILINGS).expect("application value within ceilings")

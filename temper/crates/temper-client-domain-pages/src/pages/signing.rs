@@ -1,4 +1,4 @@
-//! Words shared by Work's signers and Team's counts (client/pages/work.md and team.md, 1).
+//! Words shared by Work's signers and Team's counts.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Writer};
 

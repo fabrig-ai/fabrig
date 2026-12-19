@@ -1,4 +1,4 @@
-//! Shared address grammar (temper/docs/design/draft/repository-copies.md, 5.4).
+//! Shared address grammar.
 use crate::source::{Source, SourceRefusal, address, org, parse, repository};
 
 #[test]

@@ -1,4 +1,4 @@
-//! Limits and one-act raises from Needs you (configuration/limit-settings.md, 7).
+//! Limits and one-act raises from Needs you.
 #[cfg(test)]
 mod raise_tests;
 #[cfg(test)]

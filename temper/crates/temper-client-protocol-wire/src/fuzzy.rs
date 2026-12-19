@@ -1,4 +1,4 @@
-//! Change row parts and their defaulted tails (temper/docs/design/client/forge/parts.md, 3).
+//! Change row parts and their defaulted tails.
 
 use crate::{
     decode_change_part,

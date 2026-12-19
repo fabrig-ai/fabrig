@@ -579,7 +579,7 @@ fn every_key_name_refusal_fits_one_line_with_its_help_call() {
 
 #[test]
 fn mcp_argument_refusal_ends_with_the_tools_help_call() {
-    const USAGE_BYTES: usize = 240; // The argument diagnostic bound in client/ctl/results.md, 3.
+    const USAGE_BYTES: usize = 240; // The argument diagnostic bound.
     for (json, words, expected) in [
         (
             br#"{"tool":"task activity","arguments":{"task":2,"limit":40}}"#.as_slice(),

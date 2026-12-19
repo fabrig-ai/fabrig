@@ -1,4 +1,4 @@
-//! Bounded model panels (client/ctl/areas.md area 5).
+//! Bounded model panels.
 //! Text and JSON retain the same model selection, omissions and digest.
 use super::Text;
 use skein_json::{Document, document::Kind};

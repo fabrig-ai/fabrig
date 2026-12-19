@@ -1,4 +1,4 @@
-//! Read a project's follows (temper/docs/design/domain/forge/follows.md, 7).
+//! Read a project's follows.
 use crate::{
     jig::{
         self,

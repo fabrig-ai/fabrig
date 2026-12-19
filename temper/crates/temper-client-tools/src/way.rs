@@ -1,4 +1,4 @@
-//! Discover, start and move work (temper/docs/design/client/ctl/ways.md, 1, 2 and 4).
+//! Discover, start and move work.
 pub(crate) mod args;
 mod printed;
 mod template;

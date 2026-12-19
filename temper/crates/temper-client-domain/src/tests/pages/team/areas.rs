@@ -1,4 +1,4 @@
-//! Team's ownership read and parts (client/pages/team.md, 1).
+//! Team's ownership read and parts.
 use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 

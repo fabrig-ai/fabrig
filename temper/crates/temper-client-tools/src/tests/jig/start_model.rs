@@ -1,4 +1,4 @@
-//! Start model refusals name the flag, choice part and bound (client/ctl/areas.md area 5).
+//! Start model refusals name the flag, choice part and bound.
 #![expect(clippy::disallowed_macros, reason = "ordinary Rust expected refusal strings")]
 use crate::tests::fixtures as f;
 use jig_client::contract as c;

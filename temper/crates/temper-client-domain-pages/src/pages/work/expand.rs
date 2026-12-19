@@ -1,4 +1,4 @@
-//! Work's opened rows (temper/docs/design/client/pages/work.md, 1, Opening a line).
+//! Work's opened rows.
 use super::row::{self, RowState};
 use crate::Address;
 use crate::pages::{Pages, Request, Root, attention, ended::EndedRead, goal, handle, task, unwatch};
