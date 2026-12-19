@@ -40,6 +40,7 @@ mod flight;
 mod follow_acts;
 pub(crate) mod follow_check;
 mod follows_waits;
+mod forming;
 mod goal_branch;
 mod goal_plan;
 mod goal_start;

@@ -6,11 +6,18 @@ use alloc::boxed::Box;
 use jig_domain_contract::ops::Op;
 use temper_engine_domain_procedures::delegates::{cancel_change_repair, cancel_moved_change_delegate};
 
+/// The head `[1; 32]`, as the words of a cancellation show it.
+const CI_PASSED: &[u8] = b"CI passed at head 0101010101010101010101010101010101010101010101010101010101010101";
+const MOVED: &[u8] = b"the change's head moved to 0101010101010101010101010101010101010101010101010101010101010101";
+
 #[test]
 fn a_stale_idle_delegate_needs_no_context_of_its_own_to_be_cancelled() {
-    for (kind, green) in [
-        (forge_change::Delegate::Repair(forge_change::Repair::Ci), true),
-        (forge_change::Delegate::Resolve { base: [0; 32] }, false),
+    // The words each ends the stale delegate in: a green head and a moved head differ.
+    let landing_at = forge_change::Repair::LandingAt { gate: 0, candidate: [2; 32], settled: None, below: None };
+    for (kind, green, reason) in [
+        (forge_change::Delegate::Repair(forge_change::Repair::Ci), true, CI_PASSED),
+        (forge_change::Delegate::Repair(landing_at), false, MOVED),
+        (forge_change::Delegate::Resolve { base: [0; 32] }, false, MOVED),
     ] {
         let (mut domain, env, mut context) = change_start_fixture();
         let task = context.task;
@@ -32,10 +39,11 @@ fn a_stale_idle_delegate_needs_no_context_of_its_own_to_be_cancelled() {
         domain.forge.keep_procedure_context(context.clone());
         let cancel = if green { cancel_change_repair } else { cancel_moved_change_delegate };
         let step = cancel(&domain.forge, task, [1; 32]);
-        let [Op::Cancel { task: target, .. }] = step.ops.as_ref() else {
+        let [Op::Cancel { task: target, reason: words, .. }] = step.ops.as_ref() else {
             panic!("the stale delegate in the parent's facts must be cancelled");
         };
         assert_eq!(*target, child);
+        assert_eq!(words.as_ref(), reason);
         context.delegates = Box::new([]);
         domain.forge.keep_procedure_context(context);
         assert!(cancel(&domain.forge, task, [1; 32]).ops.is_empty());
