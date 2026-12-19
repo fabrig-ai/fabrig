@@ -1,6 +1,5 @@
 //! Home's looks through the joined roots.
 use super::{HostAnswer, Joint, LandingMode, client, engine, fixtures};
-use jig_client_kit::harness::ClientId;
 use skein_lib::Duration;
 use temper_engine_domain::{Parts, Record};
 
@@ -252,22 +251,6 @@ impl Joint {
                 })));
             }
             self.engine.settle();
-        }
-    }
-
-    /// Wire sends of project 1's entry look, including duplicate attempts.
-    #[must_use]
-    pub fn status_looks(&self, who: ClientId) -> usize {
-        self.status_looks.get(&who).copied().unwrap_or(0)
-    }
-
-    pub(super) fn count_status_look(&mut self, who: ClientId, request: &client::Request) {
-        if let client::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { request, .. } },
-        } = request
-            && Some(request) == client::forge::status::ask(1, &self.limits.forge).as_ref()
-        {
-            *self.status_looks.entry(who).or_default() += 1;
         }
     }
 }

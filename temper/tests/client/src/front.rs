@@ -50,8 +50,6 @@ struct EngineSetup {
 pub struct Joint {
     pub engine: Driver,
     pub sign_ins: u32,
-    dismissal_sends: usize,
-    status_looks: BTreeMap<ClientId, usize>,
     /// The ctl caller in this world; existing stories use person 1.
     pub caller: u64,
     sign_in_identity: Option<jig_domain_people::Identity>,
@@ -147,7 +145,6 @@ enum LandingMode {
     StockChange,
     Work { second_subject: u64 },
     CopyChat,
-    DelegatedChange,
     StandingRule,
     Goal,
     GoalWithClose,
@@ -625,44 +622,9 @@ impl Joint {
         self.component.exchange_from(client, via, source);
     }
 
-    pub fn ask_approval(
-        &mut self,
-        client: ClientId,
-        port: Option<u16>,
-        via: jig_protocol_engine_clients::Via,
-        source: Option<std::net::IpAddr>,
-    ) -> (jig_client::ApprovalCode, Wall) {
-        self.component.ask_approval(client, port, via, source);
-        self.pump_component();
-        self.component.asked(client).expect("the component answered asked")
-    }
-
-    pub fn take_approval(&mut self, client: ClientId, grant: Option<skein_lib::Secret>) {
-        self.taking.remove(&client);
-        self.component.take_approval(client, grant);
-        self.pump_component();
-    }
-
     #[must_use]
     pub fn taking(&self, client: ClientId) -> Option<jig_client::Taking> {
         self.taking.get(&client).copied()
-    }
-
-    #[must_use]
-    pub fn with_printed_link(seed: u64, limits: client::Limits) -> Joint {
-        let mut engine_limits = engine_limits();
-        // Sign-outs in TUI stories must precede the host's minute of expiry slack.
-        engine_limits.people.sign_in_lifetime = Duration::from_secs(120);
-        let mut joint = Self::with_engine(
-            seed,
-            &limits,
-            Store::with_limits(&engine_limits),
-            [walking::config(seed), walking::config(seed)],
-            &engine_limits,
-            1,
-        );
-        joint.offer_printed_link(&limits);
-        joint
     }
 
     /// The owner and the service's member role both have configured authority.
@@ -1330,11 +1292,6 @@ impl Joint {
     pub fn with_copy_chat_landing(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::CopyChat, false, None, None)
     }
-    /// The chat accepts a delegate exit; the change runs its producer and the review gate.
-    #[must_use]
-    pub fn with_delegated_change_landing(seed: u64, limits: &client::Limits) -> Self {
-        Self::change_landing(seed, limits, None, LandingMode::DelegatedChange, false, None, None)
-    }
     /// The approval case with Work's parts and two authorized readers.
     #[must_use]
     pub fn with_work_approval(seed: u64, limits: &client::Limits, second_subject: u64) -> Self {
@@ -1375,9 +1332,8 @@ impl Joint {
         let settings = role_rules;
         let close = matches!(mode, LandingMode::GoalWithClose);
         let goal = matches!(mode, LandingMode::Goal | LandingMode::GoalWithClose);
-        let delegated = matches!(mode, LandingMode::DelegatedChange);
         let slots = if goal { 2 } else { 1 };
-        let tree_tasks = CHANGE_DESCENDANTS + if goal || delegated { 2 } else { 1 };
+        let tree_tasks = CHANGE_DESCENDANTS + if goal { 2 } else { 1 };
         let [(bootstrap, engine_limits), (config, _)] = std::array::from_fn(|_| {
             let (mut config, mut limits) = Self::procedure_config(seed);
             if let LandingMode::Work { second_subject } = mode {
@@ -1485,10 +1441,7 @@ impl Joint {
             limits.tasks.tree_tasks = tree_tasks;
             limits.tasks.depth = rules.ceiling.delegation.depth;
             limits.tasks.parameters = 5;
-            if goal
-                || delegated
-                || matches!(mode, LandingMode::Change | LandingMode::StockChange | LandingMode::Work { .. })
-            {
+            if goal || matches!(mode, LandingMode::Change | LandingMode::StockChange | LandingMode::Work { .. }) {
                 fixtures::configure_work_ways(&mut config, &mut limits);
                 limits.tasks.holdings = limits.tasks.holdings.max(3);
                 limits.authority.writes = limits.authority.writes.max(2);
@@ -1517,16 +1470,7 @@ impl Joint {
             if matches!(mode, LandingMode::CopyChat) {
                 fixtures::configure_copy_chat(&mut config, &mut limits);
             }
-            if delegated {
-                config.core.parts = temper_engine_domain_forge::parts::kinds(connector);
-            }
-            limits.tasks.authority_grants = if goal {
-                11
-            } else if delegated {
-                9
-            } else {
-                7
-            };
+            limits.tasks.authority_grants = if goal { 11 } else { 7 };
             limits.tasks.authority_segments = 9;
             limits.tasks.authority_bytes = if goal { 1024 } else { 512 };
             limits.tasks.inbox_bytes = 1024;
@@ -1793,8 +1737,6 @@ impl Joint {
         Joint {
             engine,
             sign_ins: 0,
-            dismissal_sends: 0,
-            status_looks: BTreeMap::new(),
             caller: fixtures::PARTY,
             sign_in_identity: None,
             leaves: Vec::new(),
@@ -2915,8 +2857,6 @@ impl Front<Temper> for Joint {
             self.saved_files.push((who, request));
             return;
         }
-        self.count_dismissal(&request);
-        self.count_status_look(who, &request);
         self.request(who, request);
     }
     fn poll(&mut self, now: Time, _wall: Wall) -> Vec<(ClientId, Event)> {

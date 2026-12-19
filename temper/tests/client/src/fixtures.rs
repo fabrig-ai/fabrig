@@ -313,21 +313,7 @@ pub fn roomy_reading_world(seed: u64, requests: u32) -> World<Temper, Joint> {
     let limits = roomy_reading_limits();
     world_with(seed, Joint::with_reading_requests(seed, &limits, requests))
 }
-/// A browser view and its root at the default client-world limits.
-#[must_use]
-pub fn browser_root(seed: u64) -> (crate::app::Root, crate::app::View) {
-    browser_root_with_limits(seed, &domain_limits())
-}
 
-fn browser_root_with_limits(seed: u64, limits: &Limits) -> (crate::app::Root, crate::app::View) {
-    let mut words = phrasebooks(limits);
-    words.shell = view::words::Shell::Browser;
-    let bounds = view_bounds(limits, &words);
-    (
-        crate::app::Root::Person(Box::new(temper_client_domain::unlinked(limits, seed))),
-        crate::app::View::Person(Box::new(view::View::new(&bounds, limits, words, FORGE))),
-    )
-}
 /// Commit another whole assistant turn on the running chat's worker link.
 pub fn reading_turn(front: &mut Joint, task: u64, words: &[u8]) {
     delegate_turn(front, task, None, words);
@@ -1716,29 +1702,6 @@ pub fn landing_way_files() -> [(u32, &'static [u8], &'static [u8]); 3] {
         (GOAL_REPOSITORY_ID, b".temper/ways/change.toml", work_ways::LANDING_WAY),
         (GOAL_REPOSITORY_ID, b".temper/charters/scripted.md", work_ways::SCRIPTED),
     ]
-}
-
-/// The Change offer starts a delegate with its own producer, rather than a handed landing.
-pub fn adopt_produced_change_exit(front: &mut Joint) {
-    adopt_client_ways(
-        front,
-        &[b"build"],
-        &[
-            (GOAL_REPOSITORY_ID, b".temper/ways.toml", work_ways::LANDING_CATALOG),
-            (GOAL_REPOSITORY_ID, b".temper/ways/change.toml", work_ways::PRODUCED_WAY),
-        ],
-    );
-}
-
-/// The scripted producer pushes checked work for its change.
-pub fn finish_change_producer(front: &mut Joint, change: u64) {
-    let run = front
-        .assignments
-        .iter()
-        .rev()
-        .find(|run| work_ways::is_producer(&front.engine, change, run))
-        .expect("the joined world took the producer's assignment");
-    work_ways::finish_producer_run(&mut front.engine, run, false);
 }
 
 /// Deliver a specific file edit through an assigned change's producer.
