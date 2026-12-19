@@ -560,7 +560,6 @@ default-filter = """
       | test(=forge_routes::work::pushed_work_refuses_source_and_way_mismatches_before_admission)
       | test(=forge_routes::work::use_tools::a_change_tool_uses_way_agent_models_and_can_replace_the_producer)
       | test(=forge_routes::work::use_tools::a_recipe_closer_lands_the_held_branch_at_its_recipe_destination)
-      | test(=forge_routes::work::use_tools::briefs::chats_advisors_and_change_producers_have_no_start_section)
       | test(=forge_routes::work_documents::a_restored_goals_hold_selects_its_plan_location)
       | test(=forge_routes::written::a_first_write_job_survives_restart_and_lands_with_its_owners_sign_off)
       | test(=forge_routes::written::a_saved_catalogue_uses_the_retained_first_diff_way_and_writer)

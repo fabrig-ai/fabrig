@@ -77,7 +77,7 @@ pub enum Act {
     /// The standing triager names a repair of these findings on the person's answer to its last question.
     RepairAnswered(&'static [&'static str]),
     /// A standing role's run starts work by its `start` tool, in this way or its first granted way, and parks
-    /// (`D::granted`).
+    /// (`D::granted`): a way that gathers is proposed to the role's person instead.
     Start { way: Option<&'static str>, words: &'static str },
     /// A standing role's run proposes a goal in this way by its `goal` tool, and parks (`D::granted`).
     Propose { way: &'static str, words: &'static str },

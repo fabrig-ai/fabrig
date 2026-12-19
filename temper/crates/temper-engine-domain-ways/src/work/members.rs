@@ -357,7 +357,9 @@ pub fn fill(recipe: &Recipe, values: MemberValues<'_>) -> Member {
 
 #[cfg(test)]
 mod tests {
-    use super::{core, dependencies};
+    use super::{TemplateDeadline, WorkDeadline, core, deadline, dependencies, tasks};
+    use skein_lib::{Duration, Wall};
+    use temper_engine_step_kit::goal_hold;
 
     #[test]
     fn a_start_keeps_its_after_order_and_names_each_task_once() {
@@ -367,5 +369,62 @@ mod tests {
             [core::Dependency::Existing(7), core::Dependency::Existing(3), core::Dependency::Existing(9)]
         );
         assert!(dependencies(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_starts_deadline_follows_its_recipe_then_the_span_or_wall_it_asked() {
+        let fixed = Wall::from_nanos(900);
+        let span = |seconds| Duration::from_secs(seconds);
+        let given = TemplateDeadline::Given;
+        let held = Some(Wall::from_nanos(500));
+        for (what, template, asked, first, expected, wall) in [
+            (
+                "a given template takes the asked span",
+                given,
+                Some(WorkDeadline::Span(span(300))),
+                true,
+                tasks::Deadline::Span(span(300)),
+                held,
+            ),
+            ("and no span where none is asked", given, None, true, tasks::Deadline::Named, held),
+            (
+                "a named wall is the first task's alone",
+                given,
+                Some(WorkDeadline::At(fixed)),
+                true,
+                tasks::Deadline::Named,
+                Some(fixed),
+            ),
+            (
+                "the later tasks keep the span of their recipe",
+                TemplateDeadline::Span(span(60)),
+                Some(WorkDeadline::At(fixed)),
+                false,
+                tasks::Deadline::Span(span(60)),
+                held,
+            ),
+            (
+                "no wall clears the first task's deadline",
+                given,
+                Some(WorkDeadline::None),
+                true,
+                tasks::Deadline::Named,
+                None,
+            ),
+            (
+                "a recipe span wins over an asked span",
+                TemplateDeadline::Span(span(60)),
+                Some(WorkDeadline::Span(span(300))),
+                true,
+                tasks::Deadline::Span(span(60)),
+                held,
+            ),
+            ("a recipe with none clears the wall", TemplateDeadline::None, None, true, tasks::Deadline::Named, None),
+        ] {
+            let mut authority = goal_hold::holder(Box::new([])).authority;
+            authority.budget.deadline = held;
+            assert_eq!(deadline(&mut authority, template, asked, first), expected, "{what}");
+            assert_eq!(authority.budget.deadline, wall, "{what}: the wall");
+        }
     }
 }

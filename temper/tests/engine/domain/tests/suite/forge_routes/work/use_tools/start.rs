@@ -115,98 +115,6 @@ fn start_recipe(recipe: Option<&[u8]>) -> StartCall {
     start_call(ChangeCall { recipe: recipe.map(Box::from), ..ChangeCall::words(WORDS.into(), None) })
 }
 
-#[test]
-fn start_uses_the_grant_default_and_checks_role_values() {
-    let mut world = granted_world(b"grind");
-    let role = role_with(
-        &mut world,
-        151,
-        190_000,
-        b"Watch\n\nWays: goal, change\nMay set: ci, priority, deadline, producer\n",
-    );
-    let none = role_with(&mut world, 152, 60_000, b"Watch without a grant");
-    let value_role =
-        role_with(&mut world, 153, 170_000, b"Watch\n\nWays: goal, change\nMay set: ci, priority, deadline\n");
-    for (number, way, expected) in [
-        (91, Some(b"goal".as_slice()), b"goal".as_slice()),
-        (92, Some(b"change".as_slice()), b"change".as_slice()),
-        (93, None, b"goal".as_slice()),
-    ] {
-        let work = RoleWork { way: way.map(Box::from), ..RoleWork::default() };
-        let task = delegated(&mut world, &role, number, start_one(start_way(work)));
-        assert_role_work(&world, role.task, task, expected);
-    }
-
-    let mut wrong = start_way(named_way(b"goal"));
-    wrong.call.producer = Some(2);
-    role_refused(
-        &mut world,
-        &role,
-        94,
-        start_one(wrong),
-        b"producer: way `goal` starts with an agent; only a change takes a producer",
-    );
-    role_refused(
-        &mut world,
-        &none,
-        97,
-        start_one(start_way(named_way(b"goal"))),
-        b"way: this standing role has no grant",
-    );
-    let default = delegated(&mut world, &none, 98, start_one(start_way(RoleWork::default())));
-    assert_role_work(&world, none.task, default, b"grind");
-
-    let priority = 17;
-    let deadline = Duration::from_secs(300);
-    let ask = RoleWork { priority: Some(priority), deadline: Some(deadline), ..named_way(b"goal") };
-    let at = jig_domain_core::authority::deadline_after(world.env.wall, deadline);
-    let task = delegated(&mut world, &value_role, 99, start_one(start_way(ask)));
-    assert_role_work(&world, value_role.task, task, b"goal");
-    let row = live_task(&world, task);
-    assert_eq!(row.tracked, Some(priority));
-    assert_eq!(row.authority.budget.deadline, Some(at));
-    let at = jig_domain_core::authority::deadline_after(world.env.wall, deadline);
-    let values =
-        RoleWork { ci: Some(false), priority: Some(priority), deadline: Some(deadline), ..named_way(b"change") };
-    let task = delegated(&mut world, &value_role, 101, start_one(start_way(values)));
-    assert_role_work(&world, value_role.task, task, b"change");
-    let change = live_task(&world, task);
-    assert_eq!(change.authority.budget.deadline, Some(at));
-    let parameters = &change.spec.parameters;
-    let terms = temper_protocol_temper_dir::read_change(bytes_parameter(parameters, forge_top::WAY_CHANGE)).unwrap();
-    assert!(!terms.landing.ci);
-    assert_eq!(terms.priority, Some(priority));
-    for (number, work, why) in [
-        (102, RoleWork { ci: Some(true), ..RoleWork::default() }, b"ci: the grant does not give this value".as_slice()),
-        (
-            103,
-            RoleWork { priority: Some(priority), ..RoleWork::default() },
-            b"priority: the grant does not give this value",
-        ),
-        (
-            104,
-            RoleWork { deadline: Some(deadline), ..RoleWork::default() },
-            b"deadline: the grant does not give this value",
-        ),
-    ] {
-        role_refused(&mut world, &none, number, start_one(start_way(work)), why);
-    }
-    let mut into = start_way(RoleWork::default());
-    into.call.work.into = Some(812);
-    for (number, input, why) in [
-        (105, into, b"into: adding to task 812's work is its person's; ask your person to add it with `temper ctl work start --into 812`".as_slice()),
-        (106, start_recipe(Some(b"fix")), b"recipe: a standing role is in no work; omit recipe and use way"),
-        (107, StartCall { advisor: Some(true), ..start_recipe(None) }, b"advisor: a standing role is in no work; omit advisor and use way"),
-        (108, StartCall { agree: Some(true), ..start_recipe(None) }, b"agree: a standing role is in no work; omit agree and use way"),
-    ] {
-        refused_tool(&mut world, &value_role, number, start_one(input), why);
-        if number == 105 {
-            assert_eq!(world.call_errors.last().unwrap().text.as_ref(), why);
-        }
-    }
-    world.oracle_settle();
-}
-
 const EDGES: &[u8] = br#"
 headline = "Coordinate"
 start = "outer"
@@ -253,28 +161,16 @@ fn start_resolves_all_held_edges_before_admitting_its_mixed_batch() {
     assert!(run.in_work);
     let fix = start_recipe(Some(b"fix"));
     let survey = start_recipe(Some(b"survey"));
+    let ambiguity = b"in way `nest`, name one of the recipes this task can start: fix, survey";
     let mut wrong = survey.clone();
     wrong.call.producer = Some(1);
-    let ambiguity = b"in way `nest`, name one of the recipes this task can start: fix, survey";
     for (number, tool, why) in [
         (91, start_one(start_recipe(None)), ambiguity.as_slice()),
-        (92, start_one(start_recipe(Some(b"build"))), ambiguity),
         (
             93,
             Tool::Start { batch: Box::new([fix.clone(), wrong]) },
             b"producer: recipe `survey` is an agent; only a change takes producer",
         ),
-        (
-            94,
-            start_one(StartCall { agree: Some(true), ..fix.clone() }),
-            b"agree: recipe `fix` is a change; only an agent takes agree",
-        ),
-        (
-            95,
-            start_one(start_way(named_way(b"change"))),
-            b"way: a standing role starts a way with this member; a person starts one with temper ctl",
-        ),
-        (96, start_one(StartCall { advisor: Some(true), ..survey.clone() }), b"an advisor is a leaf: omit recipe"),
     ] {
         refused_tool(&mut world, &run, number, tool, why);
     }

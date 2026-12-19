@@ -25,7 +25,7 @@ use skein_lib::Duration;
 use temper_engine_domain_forge_vocabulary::GOAL_BRANCH_SYMBOL;
 use temper_engine_domain_ways::{
     RECIPE_CHANGE, RECIPE_DOING, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline,
-    WorkValues, resolve,
+    WorkValues, loosens, resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject};
 use temper_protocol_temper_dir::{
@@ -34,7 +34,7 @@ use temper_protocol_temper_dir::{
     write_classes, write_llm,
 };
 
-use temper_protocol_ways::{Combine, Share};
+use temper_protocol_ways::{Combine, Share, read_grant};
 
 const FORGE: u16 = 27;
 const REQUESTER: PersonAddress = PersonAddress::Person(830);
@@ -1185,4 +1185,39 @@ fn missing_charters_and_oversize_change_text_are_refused() {
     assert_eq!(resolve(&input, &way), Ok(with_rules));
     input.text_bytes = input.text_bytes.saturating_sub(1);
     assert_eq!(resolve(&input, &way), Err(Unresolved::TooLarge));
+}
+
+#[test]
+fn a_roles_grant_may_tighten_a_landing_value_but_never_loosen_it() {
+    let room = Room::new();
+    let milestone = stock(b"milestone");
+    let tighten = |words: &[u8]| read_grant(words).expect("a valid grant").expect("a grant");
+    let may_tighten = tighten(b"Watch\n\nWays: milestone\nMay tighten: ci, up_to_date\n");
+    let may_set = tighten(b"Watch\n\nWays: milestone\nMay set: ci\n");
+    for (what, values, grant, expected) in [
+        ("no value names nothing", WorkValues::EMPTY, &may_tighten, None),
+        (
+            "ci off under a granted tightening",
+            WorkValues { ci: Some(false), ..WorkValues::EMPTY },
+            &may_tighten,
+            Some(b"ci: false would loosen true for base landing of recipe `goal`".as_slice()),
+        ),
+        (
+            "up_to_date off under a granted tightening",
+            WorkValues { up_to_date: Some(false), ..WorkValues::EMPTY },
+            &may_tighten,
+            Some(b"up_to_date: false would loosen true for base landing of recipe `goal`".as_slice()),
+        ),
+        ("ci on is a tightening", WorkValues { ci: Some(true), ..WorkValues::EMPTY }, &may_tighten, None),
+        (
+            "a grant that sets the value may loosen it",
+            WorkValues { ci: Some(false), ..WorkValues::EMPTY },
+            &may_set,
+            None,
+        ),
+    ] {
+        let input = room.input(&milestone.name, &values);
+        let words = loosens(&input, &milestone, grant);
+        assert_eq!(words.as_deref(), expected, "{what}");
+    }
 }

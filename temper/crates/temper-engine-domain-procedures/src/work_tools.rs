@@ -208,10 +208,11 @@ pub fn refused(why: Refusal) -> ChangeRefused {
     reason = "tests build fixtures and compare texts with iterators, strings and vectors"
 )]
 mod tests {
-    use super::{allowed, check_grant, disallowed};
+    use super::{allowed, apply, check_grant, creation, disallowed};
     use crate::change::ChangeRefused;
     use alloc::string::String;
     use temper_engine_domain_boundary::{ChangeCall, RoleWork};
+    use temper_engine_domain_ways::WorkDeadline;
     use temper_protocol_ways::{Grant, read_grant};
 
     const ASK: &str = "; the standing role asks its person to decide or start the work";
@@ -308,5 +309,28 @@ mod tests {
             words,
             alloc::format!("way `change` is not in the grant; granted ways: fast, deliver, missing, gather{ASK}")
         );
+    }
+
+    #[test]
+    fn a_roles_values_become_the_starts_values_and_a_span_stays_a_span() {
+        let mut call = creation(1, b"Improve the first example".as_slice().into());
+        let work = RoleWork {
+            way: Some(b"change".as_slice().into()),
+            ci: Some(false),
+            up_to_date: Some(true),
+            priority: Some(17),
+            deadline: Some(skein_lib::Duration::from_secs(300)),
+            ..RoleWork::default()
+        };
+        apply(&mut call, &work);
+        assert_eq!(call.way.as_deref(), Some(b"change".as_slice()));
+        let values = &call.values;
+        assert_eq!((values.ci, values.up_to_date, values.priority), (Some(false), Some(true), Some(17)));
+        assert_eq!(values.deadline, Some(WorkDeadline::Span(skein_lib::Duration::from_secs(300))));
+        assert_eq!(values.approvals, None);
+        apply(&mut call, &RoleWork::default());
+        assert_eq!(call.way, None);
+        let values = &call.values;
+        assert_eq!((values.ci, values.up_to_date, values.priority, values.deadline), (None, None, None, None));
     }
 }

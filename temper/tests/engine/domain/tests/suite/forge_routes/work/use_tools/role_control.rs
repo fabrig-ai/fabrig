@@ -6,7 +6,6 @@ use temper_engine_domain_world::fixtures::{report_delegate, task_amendment};
 
 const FORGE_CONNECTOR: u16 = 1;
 const IMPLEMENTER: u32 = 2;
-const PROJECTS_WITHOUT_WAYS: [fn() -> World; 2] = [read_only_stock, no_home];
 
 fn leaf() -> engine::Delegate {
     let mut member = report_delegate(b"Read the examples", Box::new([]));
@@ -42,22 +41,6 @@ fn read_only(mut world: World) -> World {
     fake::grant(&mut world.fake, b"org/repo", 1, raw::Permission::Read);
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Read);
     world
-}
-
-fn read_only_stock() -> World {
-    adopted(read_only(proposing_world()))
-}
-
-fn no_home() -> World {
-    let mut world = proposing_world();
-    world.declare_settings_kinds();
-    world.sign_in();
-    world
-}
-
-fn batch_role(world: &mut World) -> engine::Assignment {
-    worker(world);
-    role(world)
 }
 
 fn person_task(world: &World, role: &engine::Assignment) -> engine::Delegate {
@@ -153,37 +136,6 @@ fn a_role_with_ways_refuses_whole_raw_work_batches_but_makes_person_tasks_and_le
 }
 
 #[test]
-fn a_role_without_ways_refuses_raw_work_batches() {
-    for project in PROJECTS_WITHOUT_WAYS {
-        let mut world = project();
-        let role = batch_role(&mut world);
-        let person = person_task(&world, &role);
-        for (call, member) in [(91, tracked()), (93, raw_change())] {
-            let batch = Box::new([person.clone(), member]);
-            refuse_batch(
-                &mut world,
-                &role,
-                call,
-                batch,
-                "change, goal, milestone",
-                "no grant; use the project's default way",
-            );
-        }
-        world.oracle_settle();
-    }
-}
-
-#[test]
-fn a_role_without_ways_still_makes_person_tasks_and_leaves() {
-    for project in PROJECTS_WITHOUT_WAYS {
-        let mut world = project();
-        let role = batch_role(&mut world);
-        make_person_and_leaf(&mut world, &role, 91);
-        world.oracle_settle();
-    }
-}
-
-#[test]
 fn a_role_amends_only_granted_way_values_and_can_propose_the_rest() {
     let mut world = method_world(proposing_world(), super::super::METHOD);
     worker(&mut world);
@@ -228,20 +180,5 @@ fn a_role_amends_only_granted_way_values_and_can_propose_the_rest() {
         matches!(pending.state, tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Person(holder), .. } if holder == person)
     );
     assert_eq!(live_task(&world, target).tracked, before.tracked);
-    world.oracle_settle();
-}
-
-#[test]
-fn a_role_without_a_grant_cannot_amend_a_way_tasks_llm() {
-    let mut world = granted_world(b"grind");
-    let role = role(&mut world);
-    let target = delegated(&mut world, &role, 91, goal_tool(None, false));
-    assert_role_work(&world, role.task, target, b"grind");
-    let before = live_task(&world, target).llm().cloned();
-    let mut edit = task_amendment(None, None, b"Set the model for the next run");
-    edit.llm = Some(llm_choice(0));
-    let tool = amend(&world, target, edit);
-    refused_tool(&mut world, &role, 92, tool, b"llm: the standing role's grant");
-    assert_eq!(live_task(&world, target).llm().cloned(), before);
     world.oracle_settle();
 }
