@@ -3,7 +3,7 @@
 //! no comment, no closing and no reopening.
 //! Carries the world's `closing_a_chat_with_a_red_landing_leaves_the_merged_pull_untouched`.
 use jig_domain_core::documents::PhaseLine;
-use temper_engine_kit::{Act, Ask, CHAT, FAILING, Who, deploy_tiered};
+use temper_engine_kit::{Act, Ask, CHAT, Duration, FAILING, Who, deploy_tiered};
 
 #[test]
 fn closing_a_chat_with_a_red_landing_leaves_its_merged_pull_untouched() {
@@ -23,7 +23,7 @@ fn closing_a_chat_with_a_red_landing_leaves_its_merged_pull_untouched() {
     let branch = d.branch_of(change).expect("the change's branch");
     assert!(d.file(&branch, b"failures").is_some(), "its branch is still there");
 
-    d.close_chat(chat);
+    d.close_chat(chat, Duration::ZERO);
     d.run_until_quiet();
     d.cancel(change);
     d.run_until_quiet();
