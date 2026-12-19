@@ -1,6 +1,6 @@
 //! A connected Forgejo at domain level: the fake forge's users and tokens, and the pasted tokens a person connects
 //! or replaces them by (`temper_engine_domain_world::forge_setup`), without HTTP.
-use crate::{ApplicationOutcome, D};
+use crate::D;
 use skein_fake_forge_domain::api as raw;
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge_top;
@@ -38,19 +38,6 @@ impl D {
     #[must_use]
     pub fn forgejo_has(&self, full: &str) -> bool {
         self.world.forgejo_has(full.as_bytes())
-    }
-
-    /// The paths of the files on main of the fake Forgejo's repository `full`, in order.
-    #[must_use]
-    pub fn forgejo_files(&self, full: &str) -> Vec<String> {
-        let mut paths: Vec<String> = self
-            .world
-            .forgejo_files(full.as_bytes())
-            .iter()
-            .map(|path| String::from_utf8_lossy(path).into_owned())
-            .collect();
-        paths.sort();
-        paths
     }
 
     /// The paths of the files on main of the fake Forgejo's repository `full`, in the order its commits added them
@@ -151,12 +138,6 @@ impl D {
         let engine::ApplicationAnswer::Connect(answer) = answer else { panic!("a connect's answer: {answer:?}") };
         let made = self.forge_numbers().into_iter().filter(|forge| !before.contains(forge)).collect();
         (answer, made)
-    }
-
-    /// A person adopts the repository `owner`/`name` of the managed Forgejo as the home of a new project of its own:
-    /// the answer they see, once the deployment is quiet.
-    pub fn adopt_forgejo(&mut self, forge: u16, owner: &str, name: &str) -> ApplicationOutcome {
-        self.adoption(forge, b"forgejo.test", owner, name).1
     }
 
     /// A person replaces the forge's tokens by the ones pasted, either of them or both: the forge reconnects as the

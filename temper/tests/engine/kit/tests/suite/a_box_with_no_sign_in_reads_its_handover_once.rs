@@ -6,7 +6,7 @@ fn a_box_with_no_sign_in_reads_its_handover_once() {
     let mut d = deploy();
     let root = d.forgejo_user("root", true);
     let token = d.forgejo_token(root, "handover");
-    let forge = d.owned_box_forge(Some(&token));
+    let forge = d.owned_box_forge(Some(&token), false);
     let Connection::Connected { id, login } = d.forge(forge).connection else { panic!("connected before the restart") };
     let reads = d.handover_reads(forge);
     d.restart();

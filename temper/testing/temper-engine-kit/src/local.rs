@@ -11,18 +11,15 @@ pub const LOCAL: u16 = 2;
 impl D {
     /// An owned forge of a box is kept, with `handover` the admin's token its preparation left in the handover
     /// file, or no file; the forge starts: the number it has. A forge kept so asks a person's set up, which the
-    /// box offers while it is not set up.
-    pub fn owned_box_forge(&mut self, handover: Option<&str>) -> u16 {
+    /// box offers while it is not set up. With `sign_in`, its setup file names a sign-in: once its reconcile is
+    /// behind it, the handover is read a second time, and a handover found then is taken over.
+    pub fn owned_box_forge(&mut self, handover: Option<&str>, sign_in: bool) -> u16 {
         self.world.under_the_box();
+        if sign_in {
+            self.world.sign_in_named(LOCAL);
+        }
         self.world.handover_file(LOCAL, handover.map(str::as_bytes));
         self.keep_local(forge_top::Mode::Owned, true, forge_top::ForgeState::Kept)
-    }
-
-    /// An owned forge of a box is kept as `owned_box_forge` keeps it, and its setup file names a sign-in: once its
-    /// reconcile is behind it, the handover is read a second time, and a handover found then is taken over.
-    pub fn owned_box_forge_with_sign_in(&mut self, handover: Option<&str>) -> u16 {
-        self.world.sign_in_named(LOCAL);
-        self.owned_box_forge(handover)
     }
 
     /// A fake forge is kept, with its seeded repositories, one for each name, numbered from 1 and owned by the admin
@@ -41,7 +38,8 @@ impl D {
 
     /// A person asks the owned forge's set up, with a first repository `org`/`repository`, which the playground's
     /// main or the sample's hello and test fill beside the starter: the answer they see. The box's preparation leaves
-    /// a fresh admin's token in the handover file first.
+    /// a fresh token of the box's admin in the handover file first, and may do so again for a set up asked again after
+    /// one failed.
     pub fn set_up_first(
         &mut self,
         forge: u16,
@@ -50,8 +48,12 @@ impl D {
         playground: bool,
         sample: bool,
     ) -> SetUpAnswer {
-        let admin = self.forgejo_user("box-admin", true);
-        let token = self.forgejo_token(admin, "handover");
+        let admin = match self.world.fake.user_named(b"box-admin") {
+            Some(admin) => admin.id,
+            None => self.forgejo_user("box-admin", true),
+        };
+        let name = format!("handover-{}", self.world.fake.tokens_of(admin).len());
+        let token = self.forgejo_token(admin, &name);
         self.world.handover_file(forge, Some(token.as_bytes()));
         let first = forge_top::SetUpFirst::Empty {
             org: org.as_bytes().into(),
@@ -77,15 +79,14 @@ impl D {
         }
     }
 
-    /// The box's preparation leaves `handover` in the forge's handover file.
-    pub fn handover_left(&mut self, forge: u16, handover: &str) {
-        self.world.handover_file(forge, Some(handover.as_bytes()));
-    }
-
-    /// The box's preparation leaves `handover` in the forge's handover file once the next read of it has found it as it
-    /// was: a file prepared after serving started.
-    pub fn handover_prepared_later(&mut self, forge: u16, handover: &str) {
-        self.world.handover_prepared_later(forge, handover.as_bytes());
+    /// The box's preparation leaves `handover` in the forge's handover file: at once, or, with `later`, once the next
+    /// read of it has found it as it was (a file prepared after serving started).
+    pub fn handover_left(&mut self, forge: u16, handover: &str, later: bool) {
+        if later {
+            self.world.handover_prepared_later(forge, handover.as_bytes());
+        } else {
+            self.world.handover_file(forge, Some(handover.as_bytes()));
+        }
     }
 
     /// How many times the forge's handover file has been read.

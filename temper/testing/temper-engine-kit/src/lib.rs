@@ -46,7 +46,6 @@ mod follows;
 mod forgejo;
 mod gallery;
 mod github;
-mod github_setup;
 mod goals;
 mod granted;
 mod identity;
@@ -74,7 +73,6 @@ mod script;
 mod settings;
 mod settings_acts;
 mod settings_kinds;
-mod setup_rows;
 mod silent_ci;
 mod sittings;
 mod starts;
@@ -103,7 +101,7 @@ pub use directors::{DIRECTED, Heard};
 pub use dismissals::{DismissAnswer, DismissalWatch, Dismissed, PersonFact};
 pub use findings::{Finding, FindingState, Holder, deploy_triaged};
 pub use follows::{FOLLOWING, FollowPage, FollowStart, FollowState, Followed, OwnerAct, TARGET, deploy_following};
-pub use github::{App, Browser, ForgeView};
+pub use github::{App, Browser, CreateStep, FirstRow, FirstState, ForgeView, InstallationChange};
 pub use granted::Granted;
 pub use identity::Awaiting;
 pub use jig_domain_contract::ops::{Cadence, Op};
@@ -116,14 +114,12 @@ pub use notes::{Note, Told, recall_note, write_note};
 pub use offers::Offer;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use persons::Decided;
-pub use project_repositories::{IntoAsk, MakingFor};
 pub use proofs::{FindingKind, FindingProof, file_call, finding_refusal, show_call, shown_proof};
 pub use raw::{Permission, Pull};
 pub use remembering::{KeptLine, remember};
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use settings::SettingShown;
 pub use settings_kinds::{charter_item, landing_rule_item};
-pub use setup_rows::{CreateStep, FirstRow, FirstState};
 pub use sittings::Sitting;
 pub use skein_forge::api::Error as ForgeError;
 pub use starts::deploy_staged;
@@ -131,8 +127,8 @@ pub use status::Status;
 pub use steering::{Started, Steer, Steered};
 pub use temper_engine_domain::{CallAnswer, Tool};
 pub use temper_engine_domain_forge::{
-    AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
-    MakingState, ReachableAnswer, SetUpAnswer,
+    AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeRefusal, MakingState,
+    SetUpAnswer,
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
 pub use ways::{WayLine, Ways};
