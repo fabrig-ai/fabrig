@@ -1383,6 +1383,8 @@ fn documented_bytes(documented: &Documented) -> Option<u64> {
 mod tests {
     use super::*;
 
+    mod loads;
+
     #[test]
     fn a_settings_revision_copy_names_the_history_row_it_writes() {
         assert_eq!(

@@ -57,6 +57,7 @@ mod setup;
 mod start_stop;
 mod start_wait;
 mod validity;
+mod watch_room;
 
 pub(crate) fn accept_step(domain: &mut Domain, env: &Env<crate::Limits>, decision: Decision) {
     accept_test_decision(domain, &env.limits.journal, decision, false);

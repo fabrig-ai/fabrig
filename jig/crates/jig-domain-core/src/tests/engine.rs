@@ -1039,6 +1039,39 @@ fn an_application_task_page_carries_each_holds_words() {
     assert_eq!((account.task, account.hold_words.as_deref()), (ACCOUNT_TASK, Some(ACCOUNT_WORDS)));
 }
 
+#[test]
+fn a_task_page_holds_no_more_live_rows_than_the_configured_document_rows() {
+    use crate::documents::{QueryOrder, TaskQuery};
+    const SECOND_TASK: u64 = 2;
+    for (rows, expected) in [(1, 1), (2, 2)] {
+        let (mut engine, mut env) = retained_fixture();
+        env.limits.documents.rows = rows;
+        let funder = test_access::core(&engine).tasks.task(HOLD_TASK).expect("fixture task").funder;
+        let second = super::new_row(test_access::core(&engine), SECOND_TASK, funder, None);
+        fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Person(HOLD_PERSON), Box::new([second]));
+        let read = Read::Tasks {
+            query: TaskQuery {
+                project: None,
+                requester: None,
+                root: None,
+                parent: None,
+                label: None,
+                phase: None,
+                executor: None,
+                tracked: None,
+                work_roots: false,
+                order: QueryOrder::Number,
+                parts: List::uncapped(),
+            },
+            live: None,
+            ended: None,
+        };
+        let (answer, _) = read_for_party_and_application(&mut engine, &env, HOLD_PERSON, HOLD_SIGN_IN, read);
+        let Answer::Tasks(page) = answer else { panic!("task page: {answer:?}") };
+        assert_eq!(page.live.len(), expected, "rows {rows}: the page holds the configured number of document rows");
+    }
+}
+
 const WAITING: u64 = 4;
 const PREREQUISITE_FIRST: u64 = 1;
 const PREREQUISITE_SECOND: u64 = 2;

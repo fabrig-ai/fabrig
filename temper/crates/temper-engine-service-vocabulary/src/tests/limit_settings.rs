@@ -194,3 +194,15 @@ fn jig_and_temper_names_are_disjoint() {
         assert!(jig_protocol_config::names::find(name.name.as_bytes()).is_none(), "{}", name.name);
     }
 }
+
+#[test]
+fn configured_document_rows_reach_the_engines_limits() {
+    for rows in [1, 2] {
+        let (mut jig, own) =
+            limits::base(40, temper_service_core::derived::STOCK.payload, temper_service_core::derived::STOCK).unwrap();
+        jig.core.documents.rows = rows;
+        let engine = limits::engine(&jig, &own).expect("configured root bounds");
+        assert_eq!(engine.documents, jig.core.documents, "rows {rows}");
+        assert_eq!(temper_engine_domain::core_limits(&engine).documents.rows, rows, "rows {rows}");
+    }
+}

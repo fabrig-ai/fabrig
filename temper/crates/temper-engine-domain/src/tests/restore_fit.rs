@@ -167,6 +167,76 @@ fn an_unloaded_startup_page_keeps_its_load_cause_and_never_stops_the_journal() {
     assert_eq!(domain.start_stop(), expected);
 }
 
+/// A turn row with `bytes` of transcript, which no startup range accepts: only its size is in question.
+fn sized_row(bytes: usize) -> crate::Record {
+    crate::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(crate::TurnRecord {
+        task: 1,
+        attempt: 1,
+        turn: 1,
+        spent: 1,
+        read: None,
+        at: Wall::EPOCH,
+        opens_window: false,
+        transcript: vec![b'x'; bytes].into_boxed_slice(),
+    })))
+}
+
+#[test]
+fn a_startup_page_past_its_bounds_stops_with_its_range_and_failure_before_the_switch() {
+    use crate::loads::{Failure, Kind, RestoreFailure};
+    let figures = super::resume_fixture::limits().loads;
+    let rows = usize::try_from(figures.rows).unwrap();
+    let reply = usize::try_from(figures.reply_bytes).unwrap();
+    let transcript = usize::try_from(figures.transcript_bytes).unwrap();
+    // (the range, its phase, the page, what the stop names)
+    for (range, phase, page, kind, failure) in [
+        // A page of more rows than were asked, a page past the decoded-page bound, and a row past the deep-row bound.
+        (
+            Range::Core(CoreRange::Deployment),
+            Phase::LoadCore,
+            vec![sized_row(0); rows + 1],
+            Kind::Deployment,
+            Failure::Rows,
+        ),
+        (
+            Range::Core(CoreRange::Deployment),
+            Phase::LoadCore,
+            vec![sized_row(reply + 1)],
+            Kind::Deployment,
+            Failure::Bytes,
+        ),
+        (
+            Range::Core(CoreRange::Deployment),
+            Phase::LoadCore,
+            vec![sized_row(transcript + 1)],
+            Kind::Deployment,
+            Failure::Bytes,
+        ),
+        // A later range names its own connector step.
+        (
+            Range::Forge,
+            Phase::RestoreConnector { connector: 0 },
+            vec![sized_row(reply + 1)],
+            Kind::Forge,
+            Failure::Bytes,
+        ),
+    ] {
+        let (mut domain, env) =
+            if let Range::Forge = range { super::resume::at_phase(false, phase) } else { starting() };
+        let owner = load(&mut domain, &env, range);
+        crate::step(&mut domain, &env, Event::Store(StoreInput::Loaded { owner, rows: page.into(), next: None }));
+        let expected = Some(crate::StartStop::Load(RestoreFailure { range: kind, failure }));
+        assert_eq!(domain.start_stop(), expected, "{kind:?}");
+        assert_eq!(domain.start_phase(), Some(phase));
+        let mut out = Queue::uncapped();
+        crate::release(&mut domain, &env, &mut out);
+        assert_eq!(out.pop(), Some(Request::Stop), "the start stops before any switch or wire write");
+        assert!(out.is_empty());
+        crate::step(&mut domain, &env, Event::Store(StoreInput::Unloaded { owner }));
+        assert_eq!(domain.start_stop(), expected, "the first failure remains");
+    }
+}
+
 #[test]
 fn a_cut_startup_page_stops_as_load_bytes_before_restoring_its_prefix() {
     use jig_domain_people as people;
