@@ -8,7 +8,7 @@ const MILESTONE: u64 = 41;
 const PERSON: u64 = 7;
 const DRAFT: &[u8] = b"temper/docs/design/draft/after-landing-repairs.md";
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Goal {
     /// A goal its person asks of a milestone.
     OfMilestone,
@@ -31,15 +31,15 @@ fn registered(goal: Goal, words: &[u8]) -> forge::ChangeRow {
     let gathering =
         tasks::Executor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
     let milestone = ancestor(MILESTONE, tasks::Party::Person(PERSON), gathering);
-    if !matches!(goal, Goal::Untracked) {
-        let (requester, above) = match goal {
-            Goal::OfMilestone => (tasks::Party::Task(MILESTONE), vec![milestone.clone()]),
-            Goal::Direct | Goal::Untracked => (tasks::Party::Person(PERSON), Vec::new()),
+    if goal != Goal::Untracked {
+        let (requester, above): (tasks::Party, Box<[AncestorContext]>) = match goal {
+            Goal::OfMilestone => (tasks::Party::Task(MILESTONE), Box::new([milestone.clone()])),
+            Goal::Direct | Goal::Untracked => (tasks::Party::Person(PERSON), Box::new([])),
         };
         let mut row = (*context).clone();
         row.task = GOAL;
         row.requester = requester;
-        row.lineage = above.into();
+        row.lineage = above;
         row.spec.words = words.into();
         row.goal = None;
         let agent = ancestor(GOAL, requester, tasks::Executor::Agent { charter: 1 });
@@ -67,14 +67,22 @@ fn registered(goal: Goal, words: &[u8]) -> forge::ChangeRow {
 
 #[test]
 fn a_changes_row_keeps_its_goals_person_title_and_draft() {
-    let long_title = "é".repeat(130);
-    let long_draft = "€".repeat(87);
-    let fitted_title = format!("{}…", "é".repeat(126));
-    let fitted_draft = format!("{}…", "€".repeat(84));
-    let tidy = [b"R2 Reds blamed\n\nDraft: ".as_slice(), DRAFT, b" \t\r\nDraft: ignored\nmore"].concat();
-    let long = format!("{long_title}\nnot Draft: ignored\nDraft: {long_draft} \t\r\nDraft: ignored");
+    use skein_lib::bytes::concat;
     type Ids = (Option<u64>, Option<u64>, Option<u64>);
     type Row<'a> = (Goal, &'a [u8], Ids, Option<&'a [u8]>, Option<&'a [u8]>);
+    // Leave room for a three-byte ellipsis within the 256-byte title and draft bounds.
+    const FITTED_TITLE_CHARS: usize = 126; // Two bytes each.
+    const FITTED_DRAFT_CHARS: usize = 84; // Three bytes each.
+    const LONG_TITLE_CHARS: usize = 130;
+    const LONG_DRAFT_CHARS: usize = 87;
+    let title_prefix = concat(&["é".as_bytes(); FITTED_TITLE_CHARS]);
+    let draft_prefix = concat(&["€".as_bytes(); FITTED_DRAFT_CHARS]);
+    let fitted_title = concat(&[&title_prefix, "…".as_bytes()]);
+    let fitted_draft = concat(&[&draft_prefix, "…".as_bytes()]);
+    let long_title = concat(&["é".as_bytes(); LONG_TITLE_CHARS]);
+    let long_draft = concat(&["€".as_bytes(); LONG_DRAFT_CHARS]);
+    let tidy = concat(&[b"R2 Reds blamed\n\nDraft: ", DRAFT, b" \t\r\nDraft: ignored\nmore"]);
+    let long = concat(&[&long_title, b"\nnot Draft: ignored\nDraft: ", &long_draft, b" \t\r\nDraft: ignored"]);
     let of_milestone: Ids = (Some(GOAL), Some(MILESTONE), Some(PERSON));
     let rows: [Row<'_>; 4] = [
         // The first line titles the goal and the first draft line names its draft, trimmed.
@@ -90,13 +98,7 @@ fn a_changes_row_keeps_its_goals_person_title_and_draft() {
         // A recipe that tracks no goal leaves its change none of the facts.
         (Goal::Untracked, b"unused", (None, None, None), None, None),
         // Title and draft fit at a character boundary, ending in an ellipsis.
-        (
-            Goal::OfMilestone,
-            long.as_bytes(),
-            of_milestone,
-            Some(fitted_title.as_bytes()),
-            Some(fitted_draft.as_bytes()),
-        ),
+        (Goal::OfMilestone, &long, of_milestone, Some(&fitted_title), Some(&fitted_draft)),
     ];
     for (goal, words, ids, title, draft) in rows {
         let row = registered(goal, words);

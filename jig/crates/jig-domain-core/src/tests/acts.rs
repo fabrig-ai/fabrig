@@ -1692,12 +1692,12 @@ fn a_runs_spec_amendment_keeps_its_targets_parameters_unless_it_names_them() {
     let named = tasks::Parameter::Number { name: 14, value: 3 };
     // The host decodes an amendment that omits its parameters as keeping them (`keep`); one that names them,
     // even none, replaces what the target holds.
-    let none: [tasks::Parameter; 0] = [];
-    for (keep, supplied, expected) in [
-        (true, none.clone().into(), vec![kept.clone()]),
-        (false, none.into(), vec![]),
-        (false, [named.clone()].into(), vec![named.clone()]),
-    ] {
+    let cases: [(bool, &[tasks::Parameter], &[tasks::Parameter]); 3] = [
+        (true, &[], core::slice::from_ref(&kept)),
+        (false, &[], &[]),
+        (false, core::slice::from_ref(&named), core::slice::from_ref(&named)),
+    ];
+    for (keep, supplied, expected) in cases {
         let (mut core, limits) = tree_core();
         core.calls.reset_decisions_for_test(3);
         let mut run = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
@@ -1722,7 +1722,7 @@ fn a_runs_spec_amendment_keeps_its_targets_parameters_unless_it_names_them() {
         let before = core.tasks.task(TARGET).expect("the run's delegate").clone();
         let words: Box<[u8]> = b"Widen the close-out scope.".as_slice().into();
         let amendment = tasks::Amendment {
-            spec: Some(tasks::Spec { words: words.clone(), parameters: supplied, ..before.spec.clone() }),
+            spec: Some(tasks::Spec { words: words.clone(), parameters: supplied.into(), ..before.spec.clone() }),
             ..fixtures::unchanged(b"Clarify scope.")
         };
         let key = CallKey { task: 1, attempt: 1, completion: 1, position: 0 };
@@ -1731,8 +1731,12 @@ fn a_runs_spec_amendment_keeps_its_targets_parameters_unless_it_names_them() {
         watch_outputs(&mut core, &limits, CoreEvent::run_act(key, ReplyTo::new(Token::new(91)), 1, op, None));
         let after = core.tasks.task(TARGET).expect("the amended delegate");
         assert_eq!(after.spec.words, words, "keep {keep}");
-        assert_eq!(after.revisions.spec, before.revisions.spec + 1, "keep {keep}");
-        assert_eq!(after.spec.parameters.as_ref(), expected.as_slice(), "keep {keep}");
+        assert_eq!(
+            after.revisions.spec,
+            before.revisions.spec.checked_add(1).expect("fixture revision"),
+            "keep {keep}"
+        );
+        assert_eq!(after.spec.parameters.as_ref(), expected, "keep {keep}");
     }
 }
 

@@ -53,6 +53,7 @@ pub(super) fn installed() -> World {
     method_world(unadopted(), METHOD)
 }
 
+#[expect(dead_code, reason = "Keep the domain-world sharing fixture separate from the step tests")]
 pub(super) fn sharing_method(mut world: World) -> World {
     const METHOD_FILE_BYTES: u32 = 2048; // The adopted method files exceed the tiny forge fixture's content bound.
     world.fake_env.limits.limits.content_bytes = METHOD_FILE_BYTES;
@@ -107,6 +108,7 @@ fn prerequisite(world: &mut World, key: u8) -> u64 {
     first
 }
 
+#[expect(dead_code, reason = "Keep the domain-world sharing fixture separate from the step tests")]
 pub(super) fn start_sharing_change(world: &mut World, key: u8, words: &[u8], priority: Option<u32>) -> u64 {
     const BUDGET: u64 = 95_000; // Funds the producer and the change's work through landing.
     let mut request = call(Some(SHARE_WAY));

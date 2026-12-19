@@ -4,14 +4,18 @@ use super::*;
 use jig_domain_contract::ops::DelegateState;
 
 /// The change's step, with its task's authority and delegates as given.
-fn step_of(
-    kinds: Box<[tasks::AuthorityExecutor]>,
-    delegates: impl FnOnce(&tasks::RunContext, u16) -> Box<[DelegateState]>,
-) -> (bool, bool) {
+fn step_of(kinds: &[tasks::AuthorityExecutor], delegates: &[(Child, tasks::Phase)]) -> (bool, bool) {
     let (mut domain, env, mut context) = change_start_fixture();
     let task = context.task;
-    context.authority.delegation.kinds = kinds;
-    context.delegates = delegates(&context, domain.config.forge_connector);
+    context.authority.delegation.kinds = kinds.into();
+    let mut states = skein_lib::List::uncapped();
+    let mut child_task = 100_u64;
+    for (child, phase) in delegates {
+        let state = child.state(&context, domain.config.forge_connector, child_task, phase.clone());
+        states.push(state).expect("room for test delegates");
+        child_task = child_task.checked_add(1).expect("fixture task number");
+    }
+    context.delegates = states.into_boxed();
     domain.forge.keep_procedure_context(context);
     let mut row = task_change_row(task, None);
     row.repository = adopted(1).provider;
@@ -28,11 +32,12 @@ fn step_of(
 #[test]
 fn a_change_uses_the_merge_job_only_where_its_authority_delegates_to_it() {
     let merge = tasks::AuthorityExecutor::Job(forge::MERGE_KIND);
-    let others = [tasks::AuthorityExecutor::Job(forge::PREPARE_KIND), tasks::AuthorityExecutor::Charter(2)];
-    for (kinds, expected) in
-        [(vec![merge], true), (vec![others[0], others[1], merge], true), (others.to_vec(), false), (vec![], false)]
-    {
-        assert_eq!(step_of(kinds.clone().into(), |_, _| Box::new([])).0, expected, "{kinds:?}");
+    let prepare = tasks::AuthorityExecutor::Job(forge::PREPARE_KIND);
+    let charter = tasks::AuthorityExecutor::Charter(2);
+    let kinds: &[(&[tasks::AuthorityExecutor], bool)] =
+        &[(&[merge], true), (&[prepare, charter, merge], true), (&[prepare, charter], false), (&[], false)];
+    for &(kinds, expected) in kinds {
+        assert_eq!(step_of(kinds, &[]).0, expected, "{kinds:?}");
     }
 }
 
@@ -53,7 +58,12 @@ impl Child {
             ),
             Self::Foreign => (
                 tasks::Executor::Agent { charter: 2 },
-                tasks::Contract::Change { connector: connector + 1, kind: 2, words: 128, choices: Box::new([]) },
+                tasks::Contract::Change {
+                    connector: connector.checked_add(1).expect("another fixture connector"),
+                    kind: 2,
+                    words: 128,
+                    choices: Box::new([]),
+                },
             ),
             Self::Gate => (tasks::Executor::Agent { charter: 3 }, tasks::Contract::Verdict { choices: Box::new([]) }),
             Self::MergeJob => (tasks::Executor::Job { kind: forge::MERGE_KIND }, tasks::Contract::Job { bytes: 512 }),
@@ -74,29 +84,20 @@ impl Child {
 #[test]
 fn a_live_producer_or_job_of_the_change_keeps_its_conflict_waiting() {
     use tasks::{Active, Ending, Phase};
-    let ended = || Phase::Ended(Ending::Failed { reason: Box::from(b"stopped".as_slice()) });
-    let idle = || Phase::Active(Active::Idle);
+    let ended = Phase::Ended(Ending::Failed { reason: Box::from(b"stopped".as_slice()) });
+    let idle = Phase::Active(Active::Idle);
+    let none: &[(Child, Phase)] = &[];
     for (name, delegates, expected) in [
-        ("no delegate", vec![], false),
-        ("a producer waiting", vec![(Child::Change, Phase::Waiting)], true),
-        ("a producer idle", vec![(Child::Change, idle())], true),
-        ("a producer ended", vec![(Child::Change, ended())], false),
-        ("a gate running", vec![(Child::Gate, idle())], false),
-        ("a producer displaced by a gate", vec![(Child::Change, idle()), (Child::Gate, idle())], true),
-        ("a producer ended beside a gate", vec![(Child::Change, ended()), (Child::Gate, idle())], false),
-        ("a merge job waiting", vec![(Child::MergeJob, Phase::Waiting)], true),
-        ("a change of another connector", vec![(Child::Foreign, idle())], false),
+        ("no delegate", none, false),
+        ("a producer waiting", &[(Child::Change, Phase::Waiting)], true),
+        ("a producer idle", &[(Child::Change, idle.clone())], true),
+        ("a producer ended", &[(Child::Change, ended.clone())], false),
+        ("a gate running", &[(Child::Gate, idle.clone())], false),
+        ("a producer displaced by a gate", &[(Child::Change, idle.clone()), (Child::Gate, idle.clone())], true),
+        ("a producer ended beside a gate", &[(Child::Change, ended), (Child::Gate, idle.clone())], false),
+        ("a merge job waiting", &[(Child::MergeJob, Phase::Waiting)], true),
+        ("a change of another connector", &[(Child::Foreign, idle)], false),
     ] {
-        let live = step_of(Box::new([]), |context, connector| {
-            delegates
-                .iter()
-                .enumerate()
-                .map(|(index, (child, phase))| {
-                    child.state(context, connector, 100 + u64::try_from(index).unwrap(), phase.clone())
-                })
-                .collect()
-        })
-        .1;
-        assert_eq!(live, expected, "{name}");
+        assert_eq!(step_of(&[], delegates).1, expected, "{name}");
     }
 }

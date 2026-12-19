@@ -132,6 +132,7 @@ fn a_milestone_makes_a_row_and_no_issue_and_keeps_its_landing_and_end_when_proje
     let mut renamed = milestone(7, None);
     renamed.name = b"Store".as_slice().into();
     outputs(&mut d, Event::Milestone { row: renamed });
-    assert_eq!(d.milestone(7).map(|row| &*row.name), Some(b"Store".as_slice()));
-    assert_eq!(d.milestone(7).and_then(|row| row.ended.clone()), kept.ended);
+    let stored = d.milestone(7).expect("the renamed milestone");
+    assert_eq!(stored.name.as_ref(), b"Store");
+    assert_eq!(stored.ended, kept.ended);
 }

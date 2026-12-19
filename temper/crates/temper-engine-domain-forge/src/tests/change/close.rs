@@ -116,10 +116,10 @@ fn ended(d: &mut Domain, child: u64, lost: bool, words: &[u8]) {
     );
 }
 
-fn failure(d: &Domain) -> String {
+fn failure(d: &Domain) -> &[u8] {
     let row = d.change(CHANGE).expect("the close change");
     assert_eq!(row.delegate_status, c::Status::Failed);
-    String::from_utf8(row.producer_failure.clone().expect("the close job's failure words").into_vec()).expect("text")
+    row.producer_failure.as_deref().expect("the close job's failure words")
 }
 
 #[test]
@@ -128,17 +128,17 @@ fn a_close_job_that_fails_or_is_lost_leaves_the_words_that_hold_its_change() {
         (
             false,
             b"exit 1: close: command failed".as_slice(),
-            "the close check broke and didn't judge the goal: exit 1: close: command failed; its release runs it again.",
+            b"the close check broke and didn't judge the goal: exit 1: close: command failed; its release runs it again.".as_slice(),
         ),
         (
             false,
             b"command timed out".as_slice(),
-            "the close check broke and didn't judge the goal: command timed out; its release runs it again.",
+            b"the close check broke and didn't judge the goal: command timed out; its release runs it again.",
         ),
         (
             true,
             b"worker contact lost".as_slice(),
-            "the close check's runner was lost and didn't judge the goal: worker contact lost; its release runs it again.",
+            b"the close check's runner was lost and didn't judge the goal: worker contact lost; its release runs it again.",
         ),
     ] {
         let mut d = closing(70);
@@ -151,11 +151,11 @@ fn a_close_job_that_fails_or_is_lost_leaves_the_words_that_hold_its_change() {
 fn a_fresh_close_job_that_fails_again_replaces_the_hold_words_with_its_own() {
     let mut d = closing(70);
     ended(&mut d, 70, false, b"exit 1: close: unknown tag");
-    assert!(failure(&d).contains("exit 1: close: unknown tag"));
+    assert!(skein_lib::bytes::find(failure(&d), b"exit 1: close: unknown tag").is_some());
     delegated(&mut d, 71, [0x12; 32]);
     ended(&mut d, 71, false, b"exit 1: close: another unknown tag");
     let words = failure(&d);
-    assert!(words.contains("exit 1: close: another unknown tag"), "{words}");
-    assert!(!words.contains("exit 1: close: unknown tag"), "{words}");
+    assert!(skein_lib::bytes::find(words, b"exit 1: close: another unknown tag").is_some(), "{words:?}");
+    assert!(skein_lib::bytes::find(words, b"exit 1: close: unknown tag").is_none(), "{words:?}");
     assert_eq!(d.change(CHANGE).expect("the close change").delegate, Some((71, c::Delegate::Close)));
 }

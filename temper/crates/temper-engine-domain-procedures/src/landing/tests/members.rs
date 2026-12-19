@@ -27,11 +27,14 @@ fn held(why: tasks::Hold) -> tasks::Phase {
 fn a_held_member_is_heard_with_the_party_that_stopped_it_and_an_ended_one_is_heard_ended() {
     let closing = |ending| tasks::Phase::Closing(tasks::Closing { stage: tasks::Stage::Delegates, ending });
     let ended = tasks::Ending::Failed { reason: b"gave up".as_slice().into() };
-    let at = |held: Option<u64>| [forge::HeldMember { change: HELD_MEMBER, party: held }];
+    let stopped = [forge::HeldMember { change: HELD_MEMBER, party: Some(PARTY) }];
+    let procedure = [forge::HeldMember { change: HELD_MEMBER, party: None }];
+    let ended_members: &[u64] = &[HELD_MEMBER];
+    let no_end: &[u64] = &[];
     // (the member's phase, the person who placed its hold, the members heard held, the members heard ended)
     let cases = [
-        (held(tasks::Hold::Stopped), Some(PARTY), at(Some(PARTY)).to_vec(), vec![]),
-        (held(tasks::Hold::Procedure), None, at(None).to_vec(), vec![]),
+        (held(tasks::Hold::Stopped), Some(PARTY), stopped.as_slice(), no_end),
+        (held(tasks::Hold::Procedure), None, procedure.as_slice(), &[]),
         (
             closing(tasks::Ending::Cancelled {
                 by: tasks::Party::Deployment { project: 1 },
@@ -40,17 +43,17 @@ fn a_held_member_is_heard_with_the_party_that_stopped_it_and_an_ended_one_is_hea
                 result: None,
             }),
             None,
-            vec![],
-            vec![HELD_MEMBER],
+            &[],
+            ended_members,
         ),
-        (closing(ended.clone()), Some(PARTY), vec![], vec![HELD_MEMBER]),
-        (tasks::Phase::Ended(ended), None, vec![], vec![HELD_MEMBER]),
-        (tasks::Phase::Waiting, None, vec![], vec![]),
-        (tasks::Phase::Active(tasks::Active::Idle), Some(PARTY), vec![], vec![]),
+        (closing(ended.clone()), Some(PARTY), &[], ended_members),
+        (tasks::Phase::Ended(ended), None, &[], ended_members),
+        (tasks::Phase::Waiting, None, &[], &[]),
+        (tasks::Phase::Active(tasks::Active::Idle), Some(PARTY), &[], &[]),
     ];
     for (phase, person, held_members, ended_members) in cases {
         let heard = heard_with(phase.clone(), person);
-        assert_eq!(heard.held.as_ref(), held_members.as_slice(), "{phase:?} placed by {person:?}");
-        assert_eq!(heard.ended.as_ref(), ended_members.as_slice(), "{phase:?} placed by {person:?}");
+        assert_eq!(heard.held.as_ref(), held_members, "{phase:?} placed by {person:?}");
+        assert_eq!(heard.ended.as_ref(), ended_members, "{phase:?} placed by {person:?}");
     }
 }

@@ -1473,7 +1473,7 @@ fn a_direct_rules_approvals_are_met_by_enough_sign_offs_at_its_own_head() {
     let signed = |person, head| RuleSignOff { key, signed: SignOff { person, head, at: env().wall } };
     let criterion = |people| Criterion::Approval { key, people, freshness: JudgeFreshness::Clean };
     let other = [7; 32];
-    let row = |signed: Vec<RuleSignOff>, decline: Option<ApprovalDecline>| {
+    let row = |signed: &[RuleSignOff], decline: Option<ApprovalDecline>| {
         let mut row = opening_row();
         row.direct = true;
         row.change.last_head = Some(HEAD);
@@ -1487,17 +1487,17 @@ fn a_direct_rules_approvals_are_met_by_enough_sign_offs_at_its_own_head() {
     };
     let verdict =
         |row: &ChangeRow, people, head| crate::standing::direct_approval_verdict(row, criterion(people), head, None);
-    let one = row(vec![signed(1, HEAD)], None);
+    let one = row(&[signed(1, HEAD)], None);
     assert_eq!(verdict(&one, 2, Some(HEAD)), Some(JudgeVerdict::Wait), "one of two");
     assert_eq!(verdict(&one, 1, Some(HEAD)), Some(JudgeVerdict::Met), "one of one");
-    let two = row(vec![signed(1, HEAD), signed(2, HEAD)], None);
+    let two = row(&[signed(1, HEAD), signed(2, HEAD)], None);
     assert_eq!(verdict(&two, 2, Some(HEAD)), Some(JudgeVerdict::Met), "two of two");
-    let stale = row(vec![signed(1, HEAD), signed(2, other)], None);
+    let stale = row(&[signed(1, HEAD), signed(2, other)], None);
     assert_eq!(verdict(&stale, 2, Some(HEAD)), Some(JudgeVerdict::Wait), "a sign-off at another head");
     assert_eq!(verdict(&two, 2, Some(other)), Some(JudgeVerdict::Wait), "a head the change has left");
     assert_eq!(verdict(&two, 2, None), Some(JudgeVerdict::Wait), "no head");
     let declined =
-        row(vec![signed(1, HEAD), signed(2, HEAD)], Some(ApprovalDecline { key, words: Box::from(b"No".as_slice()) }));
+        row(&[signed(1, HEAD), signed(2, HEAD)], Some(ApprovalDecline { key, words: Box::from(b"No".as_slice()) }));
     assert_eq!(verdict(&declined, 2, Some(HEAD)), Some(JudgeVerdict::Refuse), "a decline at the head");
     let mut pull = two;
     pull.direct = false;

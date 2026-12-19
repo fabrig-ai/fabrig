@@ -40,15 +40,16 @@ fn a_landing_of_three_names_a_branch_and_holds_a_write_for_each_member() {
     };
     let seeded = forming::seeded(&forge, CONNECTOR, &env, form, seed, None, jig_domain_contract::settings::Budgets::On)
         .expect("a seeded landing row");
-    let branches: Vec<_> = seeded.row.landing.members.iter().map(|member| member.branch.clone()).collect();
-    let expected: [&[u8]; 3] = [b"temper/2/l2", b"temper/2/l2-2", b"temper/2/l2-3"];
-    assert_eq!(branches.iter().map(AsRef::as_ref).collect::<Vec<_>>(), expected, "each member has its own prefix");
-    assert_eq!(seeded.row.landing.members.iter().map(|member| member.change).collect::<Vec<_>>(), [7, 8, 9]);
-    assert_eq!(seeded.names.len(), 3, "one branch name for each member");
+    let expected: [(u64, &[u8]); 3] = [(7, b"temper/2/l2"), (8, b"temper/2/l2-2"), (9, b"temper/2/l2-3")];
+    assert_eq!(seeded.row.landing.members.len(), expected.len());
+    for (member, (change, branch)) in seeded.row.landing.members.iter().zip(expected) {
+        assert_eq!((member.change, member.branch.as_ref()), (change, branch), "each member has its own prefix");
+    }
+    assert_eq!(seeded.names.len(), expected.len(), "one branch name for each member");
     let Ok(procedures::Up::Repair(made)) = &seeded.make else { panic!("a made landing: {:?}", seeded.make) };
-    assert_eq!(made.holdings.len(), 3, "each sealed branch is held from making");
-    for (holding, branch) in made.holdings.iter().zip(&expected) {
+    assert_eq!(made.holdings.len(), expected.len(), "each sealed branch is held from making");
+    for (holding, (_, branch)) in made.holdings.iter().zip(expected) {
         let tasks::Holding::Write { resource, .. } = holding else { panic!("a write holding: {holding:?}") };
-        assert_eq!(resource.path.last().map(AsRef::as_ref), Some(*branch));
+        assert_eq!(resource.path.last().expect("the held branch").as_ref(), branch);
     }
 }

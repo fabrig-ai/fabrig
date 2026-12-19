@@ -754,7 +754,12 @@ mod tests {
 
     #[test]
     fn an_unrecognized_finished_close_breaks_naming_the_start_of_its_result() {
-        let other_head: Vec<u8> = REFUSAL.iter().map(|byte| if *byte == b'1' { b'2' } else { *byte }).collect();
+        let mut other_head = Box::<[u8]>::from(REFUSAL);
+        for byte in &mut *other_head {
+            if *byte == b'1' {
+                *byte = b'2';
+            }
+        }
         for (result, reason) in [
             (br#"{"other":1}"#.as_slice(), r#"{"other":1}"#),
             (b"not JSON".as_slice(), "not JSON"),

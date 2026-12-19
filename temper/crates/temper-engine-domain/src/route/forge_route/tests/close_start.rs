@@ -54,8 +54,8 @@ fn started(declared: bool, delegate: bool, request: &[u8], other: Option<tasks::
     Start::Refused(words.clone())
 }
 
-fn bytes(name: u32, value: &[u8]) -> Option<tasks::Parameter> {
-    Some(tasks::Parameter::Bytes { name, value: value.into() })
+fn bytes(name: u32, value: &[u8]) -> tasks::Parameter {
+    tasks::Parameter::Bytes { name, value: value.into() }
 }
 
 #[test]
@@ -73,8 +73,8 @@ fn a_close_requests_start_is_admitted_or_refused_in_words() {
         ),
         (false, true, REQUEST, None, b"change's close: job kind 4 is not declared.", "no close job declared"),
         (true, true, b"not a close request", None, MALFORMED, "not a close request"),
-        (true, true, REQUEST, bytes(16, &commit), MALFORMED, "a catch-up commit beside the request"),
-        (true, true, REQUEST, bytes(3, b"temper/handed"), MALFORMED, "a branch beside the request"),
+        (true, true, REQUEST, Some(bytes(16, &commit)), MALFORMED, "a catch-up commit beside the request"),
+        (true, true, REQUEST, Some(bytes(3, b"temper/handed")), MALFORMED, "a branch beside the request"),
         (
             true,
             true,
@@ -93,7 +93,7 @@ fn a_close_requests_start_is_admitted_or_refused_in_words() {
 
 #[test]
 fn a_close_change_ignores_legacy_hook_parameter_twenty() {
-    for legacy in [None, bytes(20, forge::jobs::CLOSE_HOOK), bytes(20, b"/ignored")] {
+    for legacy in [None, Some(bytes(20, forge::jobs::CLOSE_HOOK)), Some(bytes(20, b"/ignored"))] {
         assert_eq!(started(true, true, REQUEST, legacy), Start::Kept(REQUEST.into()));
     }
 }

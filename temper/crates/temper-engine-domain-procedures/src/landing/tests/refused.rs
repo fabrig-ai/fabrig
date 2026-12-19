@@ -31,18 +31,19 @@ fn a_direct_landing_refused_for_what_the_goals_widening_frees_holds_its_members_
         // The same refusal again is not logged twice.
         let (_, _, again) = forming::refused(&forge, &env, repository, row, why);
         assert!(again.is_none(), "the refusal is logged once");
-        hold.map(|hold| {
-            let forge::Event::HoldRefusedMembers { changes, words } = &hold else { panic!("a hold: {hold:?}") };
-            assert_eq!(changes.as_ref(), [7]);
-            words.clone()
-        })
+        let hold = hold?;
+        let forge::Event::HoldRefusedMembers { changes, words } = hold else { panic!("a hold: {hold:?}") };
+        assert_eq!(changes.as_ref(), [7]);
+        Some(words)
     };
-    for (why, name) in
-        [(tasks::Refusal::Tree, "Tree"), (tasks::Refusal::Funding, "Funding"), (tasks::Refusal::Depth, "Depth")]
-    {
+    let cases: &[(tasks::Refusal, &[u8])] = &[
+        (tasks::Refusal::Tree, b"landing 2 into temper/1/g1 not formed: its goal refused its make: Tree"),
+        (tasks::Refusal::Funding, b"landing 2 into temper/1/g1 not formed: its goal refused its make: Funding"),
+        (tasks::Refusal::Depth, b"landing 2 into temper/1/g1 not formed: its goal refused its make: Depth"),
+    ];
+    for &(why, expected) in cases {
         let words = held(GOAL_BRANCH, true, Some(why)).expect("held at once");
-        let expected = format!("landing 2 into temper/1/g1 not formed: its goal refused its make: {name}");
-        assert_eq!(String::from_utf8_lossy(&words), expected, "{name}");
+        assert_eq!(words.as_ref(), expected, "{why:?}");
     }
     for (branch, direct, why, case) in [
         (GOAL_BRANCH, true, Some(tasks::Refusal::Delegates), "what its widening does not free"),

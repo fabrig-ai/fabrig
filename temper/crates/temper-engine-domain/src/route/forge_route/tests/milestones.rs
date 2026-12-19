@@ -2,7 +2,7 @@
 use super::super::{Work, forge, milestones, tasks};
 use jig_domain_contract::projections::{ProjectionFeed, ProjectionGoal, ProjectionGoalContext, Up as ProjectionUp};
 use jig_domain_contract::{Connector, Up};
-use skein_lib::Wall;
+use skein_lib::{List, Wall, bytes};
 
 const MILESTONE: u64 = 23;
 const PROJECT: u32 = 1;
@@ -25,7 +25,7 @@ fn endings(done: u32, failed: u32, cancelled: u32) -> tasks::Endings {
 }
 
 /// What projecting the milestone's feed gives the forge, and whether the feed's close settles it.
-fn projected(words: &[u8], context: &ProjectionGoalContext, closing: bool) -> (Vec<forge::Event>, bool) {
+fn projected(words: &[u8], context: &ProjectionGoalContext, closing: bool) -> (Box<[forge::Event]>, bool) {
     let executor = tasks::Executor::Procedure { connector: 0, code: super::super::CHANGE_CODE };
     let (mut domain, _, _) = crate::tests::live_task(None, executor);
     domain.work.clear();
@@ -42,18 +42,16 @@ fn projected(words: &[u8], context: &ProjectionGoalContext, closing: bool) -> (V
         closing,
     };
     assert!(milestones::project(&mut domain, &feed, Some(context)), "a gathering's feed makes a milestone");
-    let (mut events, mut settled) = (Vec::new(), false);
-    while let Some(work) = domain.work.pop() {
-        match work {
-            Work::Forge(event) => events.push(event),
-            Work::Connector(Connector(_), Up::Projections(ProjectionUp::Settled { goal })) => {
-                assert_eq!(goal, MILESTONE);
-                settled = true;
-            }
-            _ => {}
+    let (mut events, mut settled) = (List::uncapped(), false);
+    for work in domain.work.into_boxed() {
+        if let Work::Forge(event) = work {
+            events.push(event).expect("room for test projections");
+        } else if let Work::Connector(Connector(_), Up::Projections(ProjectionUp::Settled { goal })) = work {
+            assert_eq!(goal, MILESTONE);
+            settled = true;
         }
     }
-    (events, settled)
+    (events.into_boxed(), settled)
 }
 
 fn row(name: &[u8], ended: Option<forge::MilestoneEnd>) -> forge::Event {
@@ -64,20 +62,25 @@ fn row(name: &[u8], ended: Option<forge::MilestoneEnd>) -> forge::Event {
 
 #[test]
 fn a_milestones_first_projection_keeps_its_project_and_utf8_name() {
+    const NAME_CHARS: usize = 127; // 254 bytes; the next three-byte character does not fit.
     let waiting = context(tasks::Phase::Waiting, endings(0, 0, 0));
-    for (words, name) in [
-        (b"Store shape\n\nIts words".to_vec(), b"Store shape".to_vec()),
-        (b"Store shape\r\nIts words".to_vec(), b"Store shape".to_vec()),
-        (format!("{}€\nWords", "é".repeat(127)).into_bytes(), "é".repeat(127).into_bytes()),
-    ] {
-        let (events, settled) = projected(&words, &waiting, false);
-        assert_eq!(events, [row(&name, None)], "{:?}", String::from_utf8_lossy(&words));
+    let long_name = bytes::concat(&["é".as_bytes(); NAME_CHARS]);
+    let long_words = bytes::concat(&[&long_name, "€\nWords".as_bytes()]);
+    let cases: &[(&[u8], &[u8])] = &[
+        (b"Store shape\n\nIts words", b"Store shape"),
+        (b"Store shape\r\nIts words", b"Store shape"),
+        (&long_words, &long_name),
+    ];
+    for &(words, name) in cases {
+        let (events, settled) = projected(words, &waiting, false);
+        assert_eq!(events.as_ref(), [row(name, None)], "{words:?}");
         assert!(!settled, "a milestone settles with its feed's close alone");
     }
 }
 
 #[test]
 fn a_milestones_end_keeps_its_counts_outcome_spend_and_wall() {
+    use forge::MilestoneOutcome::{Closed, Complete, Ended};
     let report = tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() };
     let ended = |ending| tasks::Phase::Ended(ending);
     let cancelled = tasks::Ending::Cancelled {
@@ -90,7 +93,6 @@ fn a_milestones_end_keeps_its_counts_outcome_spend_and_wall() {
     let end = |outcome, done, failed, closed| {
         Some(forge::MilestoneEnd { at: Wall::from_nanos(900), outcome, done, failed, closed, spent: 42 })
     };
-    use forge::MilestoneOutcome::{Closed, Complete, Ended};
     for (phase, counts, expected) in [
         // Done with every goal done is complete.
         (ended(tasks::Ending::Done(report.clone())), endings(1, 0, 0), end(Complete, 1, 0, 0)),
@@ -102,7 +104,7 @@ fn a_milestones_end_keeps_its_counts_outcome_spend_and_wall() {
         (tasks::Phase::Waiting, endings(1, 0, 0), None),
     ] {
         let (events, settled) = projected(b"Store shape", &context(phase.clone(), counts), true);
-        assert_eq!(events, [row(b"Store shape", expected)], "{phase:?}");
+        assert_eq!(events.as_ref(), [row(b"Store shape", expected)], "{phase:?}");
         assert!(settled, "the closing feed settles its milestone: {phase:?}");
     }
 }

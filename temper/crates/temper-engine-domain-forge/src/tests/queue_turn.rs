@@ -654,17 +654,21 @@ fn a_merge_job_needs_its_declared_kind_authority_and_spec_room() {
     ] {
         let mut d = changes_setup(updating(), SINCE);
         d.changes.get_mut(&OWNER).unwrap().effect = change::EffectResult::Conflict;
-        d.merge_kind = kind.map(|bound| (bound, 4096));
+        if let Some(bound) = kind {
+            d.merge_kind = Some((bound, 4096));
+        } else {
+            d.merge_kind = None;
+        }
         let mut p = pending(OWNER);
         p.merge_job = authority;
         let mut out = Queue::uncapped();
         decide_step(&mut d, &env(), p, Budgets::On, &mut out);
-        let mut decided = Vec::new();
+        let mut decided = List::uncapped();
         for request in &out {
             if let Request::ChangeDecision { decision: change::Decision::Delegate(delegate), .. } = request {
-                decided.push(delegate.clone());
+                decided.push(delegate.clone()).expect("room for test decisions");
             }
         }
-        assert_eq!(decided, [expected.clone()], "kind {kind:?}, authority {authority}");
+        assert_eq!(decided.as_slice(), core::slice::from_ref(expected), "kind {kind:?}, authority {authority}");
     }
 }

@@ -464,19 +464,19 @@ mod words_tests {
         let row = direct_row();
         let words = owner_words(&row, HEAD, b".temper/ci.toml").expect("a direct ask");
         assert_eq!(
-            String::from_utf8_lossy(&words),
-            "Approve this change's landing as an owner?\n\n\"Add a file\" touches .temper/ci.toml. Its head is abababababab, on temper/1/c2."
+            words.as_ref(),
+            b"Approve this change's landing as an owner?\n\n\"Add a file\" touches .temper/ci.toml. Its head is abababababab, on temper/1/c2."
         );
         let asked = rule_words(&row, (HEAD, KEY, 2)).expect("a rule's ask");
         assert_eq!(
-            String::from_utf8_lossy(&asked),
-            "Approve this change's landing as maintainer?\n\n\"Add a file\" asks for 2 approvals by people holding maintainer. Its head is abababababab, on temper/1/c2."
+            asked.as_ref(),
+            b"Approve this change's landing as maintainer?\n\n\"Add a file\" asks for 2 approvals by people holding maintainer. Its head is abababababab, on temper/1/c2."
         );
         let mut pulled = direct_row();
         pulled.direct = false;
         pulled.pull = Some(42);
         let words = owner_words(&pulled, HEAD, b"x").expect("a pull's ask");
-        assert!(String::from_utf8_lossy(&words).ends_with("Its head is abababababab, pull request #42."));
+        assert!(words.ends_with(b"Its head is abababababab, pull request #42."));
         let mut moved = direct_row();
         moved.change.last_head = Some([1; 32]);
         assert_eq!(rule_words(&moved, (HEAD, KEY, 2)), None, "an ask for a head the change has left");

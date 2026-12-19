@@ -37,8 +37,8 @@ fn member(number: u64, kind: PartyKind, subject: &[u8]) -> Member {
 /// refuses it where the forge is the playground's, which has no accounts to approve from.
 #[test]
 fn an_approval_rule_is_judged_against_the_roster_at_the_call() {
-    const ONE_SHORT: &str = "project 5 role 0 requires 2 distinct people in temper; currently 1 eligible. Add people with that role, then propose afresh, or remove the approval requirement.";
-    const FAKE: &str = "project 5: the playground's forge has no accounts, so no one can approve there. Name a branch pattern or a project that leaves its repository out, or remove the approval requirement.";
+    const ONE_SHORT: &[u8] = b"project 5 role 0 requires 2 distinct people in temper; currently 1 eligible. Add people with that role, then propose afresh, or remove the approval requirement.";
+    const FAKE: &[u8] = b"project 5: the playground's forge has no accounts, so no one can approve there. Name a branch pattern or a project that leaves its repository out, or remove the approval requirement.";
     let (mut domain, env) = two_forges();
     let roster = Roster {
         scope: PROJECT,
@@ -52,7 +52,6 @@ fn an_approval_rule_is_judged_against_the_roster_at_the_call() {
             value: settings::SizedValue { value: settings::Value::Rule(rule), size: 128 },
         };
         call_approval_refusal(&domain.forge, &roster, &[value])
-            .map(|words| String::from_utf8_lossy(&words).into_owned())
     };
     // The service does not count: one person where two are asked.
     assert_eq!(refusal(&domain, rule(2, false)).as_deref(), Some(ONE_SHORT));

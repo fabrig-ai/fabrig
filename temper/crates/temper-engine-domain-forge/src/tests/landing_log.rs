@@ -536,7 +536,10 @@ fn a_milestones_landing_follows_goal_changes_and_its_own_held_branch_into_the_la
             step(&mut d, &env(), event, &mut Queue::uncapped());
         }
         merged(&mut d, CHANGE, FIRST);
-        let expected = expected.map(|goal| MilestoneLanding { at: env().wall, goal, change: CHANGE });
+        let expected = match expected {
+            Some(goal) => Some(MilestoneLanding { at: env().wall, goal, change: CHANGE }),
+            None => None,
+        };
         assert_eq!(d.milestone(MILESTONE).unwrap().last_landing, expected, "{base:?} {goal:?} {holder:?}");
     }
     // A change of no milestone leaves every milestone as it was.

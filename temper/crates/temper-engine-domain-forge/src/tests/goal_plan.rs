@@ -285,7 +285,10 @@ fn a_change_landed_from_the_goals_own_plan_branch_keeps_the_plan_at_its_source_h
         w.event(Event::Restore { record: Stored::Hold(held(ownership)) });
         let mut row = fixtures::opening_row();
         row.goal = goal;
-        row.source = source.map(Box::from);
+        row.source = match source {
+            Some(branch) => Some(Box::from(branch)),
+            None => None,
+        };
         row.source_head = head;
         crate::goal_plan::landed(&mut w.d, &row);
         let expected = KeptDocuments { work: GOAL, repository: REPO, commit: tip, state: KeptState::Reading };

@@ -40,8 +40,15 @@ fn a_land_jobs_end_says_what_became_of_the_landing() {
         let mut row = fixtures::opening_row();
         direct_land::ended(&mut row, TIP, status, lost, &words);
         assert_eq!(row.land, Some(land), "{status:?} lost {lost}");
-        let failure = failure.map(|words| Box::from(words.as_bytes()));
-        assert_eq!(row.producer_failure, failure, "{land:?}");
+        let actual = row.producer_failure.as_deref();
+        assert_eq!(
+            actual,
+            match failure {
+                Some(words) => Some(words.as_bytes()),
+                None => None,
+            },
+            "{land:?}"
+        );
         let expected = if failure.is_some() { change::Status::Failed } else { row.delegate_status };
         assert_eq!(row.delegate_status, expected);
     }

@@ -80,7 +80,10 @@ impl D {
                 records: Box::new([]),
             },
         );
-        assert!(matches!(answer, engine::CallAnswer::NoteWritten { .. }), "the goal's report was not written: {answer:?}");
+        assert!(
+            matches!(answer, engine::CallAnswer::NoteWritten { .. }),
+            "the goal's report was not written: {answer:?}"
+        );
     }
 
     /// The owner moves main to the tip of this branch of the home repository: main holds the work the branch has.
