@@ -836,7 +836,6 @@ class Delivery(unittest.TestCase):
         for entry, command in [
             ('hooks/deliver', 'tools/pre-pr/pre_pr.py'),
             ('hooks/merge', '"$(dirname "$0")/../../tools/merge/merge.py" "$@"'),
-            ('hooks/close', 'tools/pre-pr/pre_pr.py --close'),
         ]:
             with self.subTest(entry=entry):
                 script = temper / entry
@@ -930,62 +929,82 @@ fi
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.root / 'base tree/target/.warm-fresh').is_file())
 
-    def close_hook(self, code, *, refusal=False, job_exists=True):
+    def close_hook(self, failing=(), *, refusal=False, job_exists=True):
         checkout = self.root / 'goal tree'
         if not checkout.exists():
             script = checkout / '.temper/hooks/close'
             script.parent.mkdir(parents=True)
             shutil.copy2(HERE.parents[1] / '.temper/hooks/close', script)
-            check = checkout / 'tools/pre-pr/pre_pr.py'
-            check.parent.mkdir(parents=True)
-            check.write_text('''import json, os, sys
-from pathlib import Path
-Path(os.environ['TRACE']).write_text(json.dumps([os.getcwd(), sys.argv[1:]]))
-code = int(os.environ['CHECK_EXIT'])
-if code == 3:
-    (Path(os.environ['TEMPER_JOB']) / 'result.json').write_text('{"refused":"by the check"}\\n')
-sys.exit(code)
-''')
-            status = checkout / 'tools/example/plan.status.md'
-            status.parent.mkdir(parents=True)
-            status.write_bytes(b'- **Not yet:** 3: built [in flight: change 9].\n')
+            packages = checkout / '.config/gate/wasm32.txt'
+            packages.parent.mkdir(parents=True)
+            packages.write_text('# wasm packages\n\n  first # inline comment\n\tsecond extra words\n')
             with mock.patch.object(subprocess, 'Popen', POPEN):
                 for args in (['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@t',
                                                              'commit', '-qm', 'goal']):
                     subprocess.run(['git', *args], cwd=checkout, check=True, capture_output=True)
-        job = self.root / f'job-{code}-{refusal}'
+        bin_dir = self.root / 'bin'
+        bin_dir.mkdir(exist_ok=True)
+        cargo = bin_dir / 'cargo'
+        cargo.write_text("""#!/bin/sh
+set -eu
+printf '%s\\t' "$PWD" "$CARGO_BUILD_WARNINGS" "$CARGO_INCREMENTAL" "$@" >> "$TRACE"
+printf '\\n' >> "$TRACE"
+case " $FAILING " in *" $(wc -l < "$TRACE" | tr -d ' ') "*) exit 23 ;; esac
+""")
+        cargo.chmod(0o755)
+        label = f"{'-'.join(map(str, failing)) or 'none'}-{refusal}-{job_exists}"
+        job = self.root / f'job-{label}'
         if job_exists:
             job.mkdir()
             (job / 'request.json').write_text('{"version":1,"goal":7,"changes":[{"task":9,"landed":true}]}')
-        trace = self.root / f'trace-{code}-{refusal}'
-        env = {'PATH': os.environ.get('PATH', os.defpath), 'TEMPER_JOB': str(job), 'TRACE': str(trace),
-               'CHECK_EXIT': str(code), **({'TEMPER_CLOSE_REFUSAL': '3'} if refusal else {})}
+        trace = self.root / f'trace-{label}'
+        env = {'PATH': str(bin_dir) + os.pathsep + os.environ.get('PATH', os.defpath), 'TEMPER_JOB': str(job),
+               'TRACE': str(trace), 'FAILING': ' '.join(map(str, failing)),
+               **({'TEMPER_CLOSE_REFUSAL': '3'} if refusal else {})}
         with mock.patch.object(subprocess, 'Popen', POPEN):
             result = subprocess.run([checkout / '.temper/hooks/close', 'close', job / 'request.json'],
                                     cwd=job if job_exists else self.root, env=env, capture_output=True, timeout=10)
-            changed = subprocess.run(['git', 'status', '--porcelain'], cwd=checkout, check=True,
-                                     capture_output=True).stdout
-        status = (checkout / 'tools/example/plan.status.md').read_bytes()
-        self.assertEqual((status, changed), (b'- **Not yet:** 3: built [in flight: change 9].\n', b''))
-        ran = json.loads(trace.read_text()) if trace.exists() else None
+            git = [subprocess.run(['git', *args], cwd=checkout, check=True, capture_output=True).stdout
+                   for args in (['status', '--porcelain'], ['rev-parse', 'HEAD', 'HEAD^{tree}'])]
+        self.assertEqual(git[0], b'')
+        calls = [row.removesuffix('\t').split('\t') for row in trace.read_text().splitlines()] if trace.exists() else []
         written = (job / 'result.json').read_bytes() if (job / 'result.json').exists() else None
-        return result, ran, written, str(checkout.resolve())
+        head, tree = git[1].decode().split()
+        directory = str(checkout.resolve())
+        expected = [[directory, 'deny', '0', *args] for args in [
+            ['clippy', '--workspace', '--all-targets'],
+            ['clippy', '--target', 'wasm32-unknown-unknown', '-p', 'first', '-p', 'second'],
+        ]]
+        return result, calls, expected, written, (head, tree)
 
-    def test_close_hook_runs_the_check_and_settles_no_status(self):
-        settled = b'{"settled":[]}\n'
-        for code, refusal, written in [(0, False, settled), (1, False, None), (0, True, settled), (1, True, None),
-                                       (2, True, None), (3, True, b'{"refused":"by the check"}\n')]:
-            with self.subTest(code=code, refusal=refusal):
-                result, ran, result_bytes, checkout = self.close_hook(code, refusal=refusal)
-                self.assertEqual(result.returncode, code, result.stderr)
-                self.assertEqual(ran, [checkout, ['--close']])
-                if written is not None:
-                    self.assertEqual(result_bytes, written)
+    def test_close_hook_runs_the_gates_two_clippy_passes_and_settles_nothing(self):
+        for refusal in (False, True):
+            with self.subTest(refusal=refusal):
+                result, calls, expected, written, _ = self.close_hook(refusal=refusal)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(calls, expected)
+                self.assertEqual(written, b'{"settled":[]}\n')
+
+    def test_close_hook_refuses_each_failed_pass_by_the_gates_name(self):
+        for failing, names in [((1,), '"gate.clippy"'), ((2,), '"gate.clippy-wasm32"'),
+                               ((1, 2), '"gate.clippy","gate.clippy-wasm32"')]:
+            with self.subTest(failing=failing):
+                result, calls, expected, written, (head, tree) = self.close_hook(failing, refusal=True)
+                self.assertEqual(result.returncode, 3, result.stderr)
+                self.assertEqual(calls, expected)
+                self.assertEqual(json.loads(written), json.loads(
+                    f'{{"refused":{{"head":"{head}","tree":"{tree}","base":null,"counts":null,"failures":[{names}]}}}}'))
+
+    def test_close_hook_fails_a_lint_where_no_refusal_is_asked(self):
+        result, calls, expected, written, _ = self.close_hook((1,))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(calls, expected)
+        self.assertEqual(written, b'{"settled":[]}\n')
 
     def test_close_hook_that_cannot_write_its_result_fails_without_checking(self):
-        result, ran, _, _ = self.close_hook(0, job_exists=False)
+        result, calls, _, _, _ = self.close_hook(job_exists=False)
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIsNone(ran)
+        self.assertEqual(calls, [])
 
     def test_changed_python_module_runs_its_sibling_suite_once(self):
         directory = self.root / 'tools/example'

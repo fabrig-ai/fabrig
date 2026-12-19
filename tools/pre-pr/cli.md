@@ -1,4 +1,4 @@
-Contract: `pre_pr.py`'s command line, environment, exits and outputs, and the `deliver`, `finish` and `close` hooks that run it; temper's worker and hooks (the exit, a close's `result.json`, the git directory's `temper/` files), smith's check handling, agents running the pre-push check (`CODING.md`) and readers of the failures files depend on it.
+Contract: `pre_pr.py`'s command line, environment, exits and outputs, and the `deliver` and `finish` hooks that run it; temper's worker and hooks (the exit, a close's `result.json`, the git directory's `temper/` files), smith's check handling, agents running the pre-push check (`CODING.md`) and readers of the failures files depend on it.
 
 # The delivery check's command line
 
@@ -180,11 +180,7 @@ A close that passes, or that breaks without a finding, leaves the hook's result 
 - **`.temper/hooks/deliver`,** and `finish`, a link to it: takes no arguments and runs
   `python3 -I -B tools/pre-pr/pre_pr.py` from the repository root. Exit 0 passes; any other
   refuses the delivery.
-- **`.temper/hooks/close`:** called from the job's directory as `close REQUEST`, it changes to
-  the repository root and, where `TEMPER_JOB` is set, writes `{"settled":[]}` and a newline to
-  `$TEMPER_JOB/result.json`: a close settles no status. A result it cannot write exits 1 without
-  checking. It then runs `python3 -I -B tools/pre-pr/pre_pr.py --close`, whose exit, as *Exit
-  codes* gives it, is the hook's: 0 passed; 1 refused or broke; and where the environment asks
-  for a typed result, 3 for a typed refusal or an outdated finding and 2 if not judged.
+- **`.temper/hooks/close`** no longer runs this check: it runs the gate's two Clippy commands
+  (`.config/gate/README.md`). `--close` runs only by hand.
 - A delivery that changes a hook, `.temper/hooks/warm` or `.temper/hooks/config.toml` runs the
   checker's own tests.

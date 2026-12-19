@@ -1,8 +1,8 @@
 # Code and tests
 
 What whoever writes, reviews or plans code or tests must know, beside
-`AGENTS.md`: how fabrig's code is written, what its tests are for and
-how they run, and what a change passes before it lands. `AGENTS.md`, 1,
+`AGENTS.md`: how fabrig's code is written, how its tests run and are
+budgeted, and what a change passes before it lands. `AGENTS.md`, 1,
 names the code's rules, skein's foundation documents; this file is
 how they apply here.
 
@@ -25,12 +25,7 @@ how they apply here.
 
 ## 2. Tests
 
-- **A test checks intent and outcome,** what a person or a caller sees, not how the code gets there, so a small change in the code needs no repair in its tests.
-- **A test alone runs in under about a second,** and the whole suite stays fast as it grows.
-- **Where a test goes:** behaviour a person sees is a story in the domain kit (`temper/tests/engine/kit`) wherever the kit can tell it; a step crate's edge cases and exhaustive branches are its step tests; a world or HTTP test only for what only it shows (a wire, routing).
-- **An old test goes once another carries its intent:** the change that carries it deletes it and says, in a line, where its intent went.
-- **A test must be able to fail:** now and then break the rule it checks by hand, see it go red, and restore it.
-- **Run only what the change needs:** after each change, run the narrowest test that checks it in the package that holds it with `tools/tiers/test -p PKG --test BIN -E 'test(=NAME)'`, or use `--lib` for a library test. Run a new or failing test on its own. Add `--profile fuzzy` only for a fuzzy test. The tool takes nextest's arguments, counts each test where available and prints the layer's allowance in its `budgets:` lines once main's counts are fetched. A filter alone still builds every test binary of the package.
+- After each change, run the narrowest test that checks it in the package that holds it with `tools/tiers/test -p PKG --test BIN -E 'test(=NAME)'`, or use `--lib` for a library test. Run a new or failing test on its own. Add `--profile fuzzy` only for a fuzzy test. The tool takes nextest's arguments, counts each test where available and prints the layer's allowance in its `budgets:` lines once main's counts are fetched. A filter alone still builds every test binary of the package.
 - When you add or rename a test environment variable, declare it in the tree's test table and its crate's `reference/test-env.md` as described in `skein/docs/foundation/cli.md`, 8. Add any new files to Git first because the check reads tracked paths. Run `tools/tiers/test -p fabrig-boundary --test repository -E 'test(=cli_names::every_name_is_declared)'` before delivery and before running a wider suite.
 - Run `cargo clippy -p PKG --all-targets -- -D warnings` on the Rust code you changed while errors or lints last. If you changed a repository tool, run its own Python tests with `python3 -I -B`.
 - Development builds and tests set `TEMPER_INTERNAL_BUNDLE=none`: without it, a build of `temper` builds the browser's bundle for wasm32 in a nested cargo (`temper/docs/design/client/web/README.md`).
