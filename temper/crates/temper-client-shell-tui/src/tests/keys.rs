@@ -1,4 +1,4 @@
-//! Single keys in the launchpad list (temper/docs/design/client/tui/pages/keys.md, 1–3 and 5).
+//! Single keys in the launchpad list.
 use super::*;
 use temper_client_tui::Notice;
 use temper_client_view::shared::NeedTarget;

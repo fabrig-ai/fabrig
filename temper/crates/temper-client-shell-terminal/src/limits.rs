@@ -1,4 +1,4 @@
-//! Native-client limits for HTTP and TLS (temper/docs/design/client/tui/README.md, 4).
+//! Native-client limits for HTTP and TLS.
 #![deny(
     clippy::indexing_slicing,
     clippy::arithmetic_side_effects,
@@ -18,9 +18,9 @@ use temper_client_view::{
 pub const EXCHANGES: u32 = 8;
 /// Each exchange's deadline, including a quiet engine.
 pub const DEADLINE: Duration = Duration::from_secs(30);
-/// Field text and a person's conversation words (client/view.md, 4).
+/// Field text and a person's conversation words.
 pub const CONVERSATION_TEXT: u32 = 512;
-/// Whole document bodies, goal words and committed or live turns (client/view.md, 4).
+/// Whole document bodies, goal words and committed or live turns.
 pub const LONG_TEXT: u32 = 131_072;
 /// Root, native transport and io bounds.
 #[derive(Clone, Copy, Debug)]

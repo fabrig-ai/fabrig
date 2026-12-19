@@ -1,5 +1,4 @@
-//! Rulings reach later work (temper/docs/design/domain/forge/change/questions.md, 1,
-//! What every delegate is told; gates.md, 1; repairs.md, A repair).
+//! Rulings reach later work.
 use super::questions::{call, make_change, next_producer, plan_world_with_gate, row};
 use super::reviews::{finish_review, next_assignment, produce};
 use super::*;

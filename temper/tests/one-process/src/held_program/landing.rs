@@ -1,4 +1,4 @@
-//! Reviewed landing from an Open program chat (temper/docs/design/testing/tiers.md, 1.5).
+//! Reviewed landing from an Open program chat.
 use super::{
     Caller, Exit, Host, Local, Proc, Story, Time, command, declare, documents, observations, run, sign_in, stories,
     task_number, verify, world,

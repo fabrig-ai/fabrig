@@ -1,4 +1,4 @@
-//! Bounded set reads before DIRECTORY opens (client/ctl/overlays.md, 2).
+//! Bounded set reads before DIRECTORY opens.
 use super::{Directory, OWNER, Stage, file};
 use settings_form::overlay::{self, DirectoryName, Markdown};
 use skein_lib::{List, Token};

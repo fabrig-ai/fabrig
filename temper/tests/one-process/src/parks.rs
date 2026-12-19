@@ -1,4 +1,4 @@
-//! Parks against wakes through real smith and committed jig rows (temper/docs/design/testing/tiers.md, 1.5).
+//! Parks against wakes through real smith and committed jig rows.
 use crate::{
     ctl::{self, Caller, Command},
     fixtures,

@@ -1,4 +1,4 @@
-//! Finding files and kept evidence (qa/findings.md, 2; qa/ledger.md, 4.11 and 5).
+//! Finding files and kept evidence.
 use crate::faces::{ClockFace, DirectoryMode, FilesFace, PathFacts, PathKind, RemoveMode, WriteOptions};
 use crate::{FindingInput, Home, Refusal, document, refused};
 use serde_json::Value;
@@ -14,7 +14,7 @@ const EVIDENCE_FILES: usize = 16;
 const EVIDENCE_BYTES: u64 = 16 * 1024 * 1024;
 
 impl FindingInput {
-    /// Syntax errors name the input; field refusals use ledger.md, 5's words.
+    /// Syntax errors name the input; field refusals use the ledger's refusal words.
     pub fn decode(bytes: &[u8], file: &str) -> Result<Self, Refusal> {
         let value: Value =
             serde_json::from_slice(bytes).map_err(|why| refused(format!("finding refused: {file}: {why}")))?;

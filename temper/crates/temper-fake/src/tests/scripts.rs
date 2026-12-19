@@ -1,4 +1,4 @@
-//! Given scripts and strict coverage (protocol/setup/playground.md, document form).
+//! Given scripts and strict coverage.
 use super::*;
 
 fn decode(value: &Value, scripts: &Value) -> llm::Document {

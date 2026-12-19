@@ -1,4 +1,4 @@
-//! Shared application settings (protocol/services.md, 4.2).
+//! Shared application settings.
 mod public;
 mod shared;
 pub mod sign_in;

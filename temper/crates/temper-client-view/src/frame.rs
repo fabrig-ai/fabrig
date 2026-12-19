@@ -1,4 +1,4 @@
-//! temper's frames and project switcher (temper/docs/design/client/view.md, 1, and temper/docs/design/client/view-navigation.md, 1).
+//! temper's frames and project switcher.
 pub(crate) use crate::bindings::Bindings;
 use crate::bindings::{account_mark, ask_address, forge_mark};
 use crate::column::unavailable;
@@ -296,7 +296,7 @@ fn project_repository(
     }
     b.close();
 }
-// The switcher's forms (temper/docs/design/client/view-navigation.md, 1).
+// The switcher's forms.
 fn rename_form(b: &mut Builder, root: &Domain, words: &crate::words::Words, project: &[u8], bindings: &mut Bindings) {
     use crate::words::Word;
     let switcher = root.pages().switcher();
@@ -370,7 +370,7 @@ fn switcher_refusal(b: &mut Builder, words: &crate::words::Words, switcher: &swi
         crate::pages::chats::outcome_text(b, words, outcome, words.name_bytes);
     }
 }
-/// The project a page's frame is the rail of (temper/docs/design/client/view.md, 1).
+/// The project a page's frame is the rail of.
 pub(crate) fn rail_project(root: &Domain, words: &crate::words::Words, sign_in: &crate::sign_in::Ways) -> Option<u32> {
     if let Address::Welcome { .. } = root.pages().address() {
         return None;
@@ -386,7 +386,7 @@ pub(crate) fn rail_project(root: &Domain, words: &crate::words::Words, sign_in: 
     root.pages().project()
 }
 
-/// The rail (temper/docs/design/client/view-navigation.md, 1).
+/// The rail.
 #[expect(clippy::too_many_arguments, reason = "the rail carries page-owned forge facts beside its frame bindings")]
 pub(crate) fn rail(
     b: &mut Builder,
@@ -462,7 +462,7 @@ pub(crate) fn rail(
     b.close();
 }
 
-/// The browser's shared rail and top-bar switch (temper/docs/design/client/view-navigation.md, 1).
+/// The browser's shared rail and top-bar switch.
 pub(crate) fn night_switch(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mut Bindings) {
     use crate::words::{Shell, Word};
     if w.shell == Shell::Browser {
@@ -477,8 +477,7 @@ pub(crate) fn night_switch(b: &mut Builder, root: &Domain, w: &crate::words::Wor
     }
 }
 
-/// The rail's person: a line in the terminal, a menu in a browser
-/// (temper/docs/design/client/view-navigation.md, 1).
+/// The rail's person: a line in the terminal, a menu in a browser.
 fn person(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mut Bindings) {
     use crate::words::{Shell, Word};
     let Some(me) = root.pages().me(root.client()) else { return };
@@ -508,7 +507,7 @@ fn person(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mu
     }
 }
 
-/// A phone's tab bar, the browser's alone (temper/docs/design/client/view-navigation.md, 1).
+/// A phone's tab bar, the browser's alone.
 pub(crate) fn tabbar(
     b: &mut Builder,
     root: &Domain,
@@ -545,7 +544,7 @@ pub(crate) fn tabbar(
     b.close();
 }
 
-/// Home and Needs you stay across projects together (temper/docs/design/client/view-navigation.md, 1).
+/// Home and Needs you stay across projects together.
 fn targets(root: &Domain, project: u32) -> (Address, Option<u32>) {
     if rail::across(root) { (Address::AllHome, None) } else { (Address::Home { project }, Some(project)) }
 }
@@ -810,7 +809,7 @@ fn dial_saved(
     w.say(word, &[skein_ui::phrases::Hole::Name(name)])
 }
 
-/// The session's transient status and held answer's Undo (client/pages/README.md).
+/// The session's transient status and held answer's Undo.
 pub(crate) fn toast(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mut Bindings) {
     use crate::words::Word;
     use skein_ui::phrases::Hole;

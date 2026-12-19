@@ -1,4 +1,4 @@
-//! The fake's file-level model of a kept merge (temper/docs/design/protocol/git-operations.md, 1.7).
+//! The fake's file-level model of a kept merge.
 use skein_fake_checkout::git::{Remote, Tree};
 use std::collections::BTreeSet;
 

@@ -1,5 +1,5 @@
-//! Tiers follow their configured branches (temper/docs/design/domain/after-landing-runs.md, 1, 2 and 3, and temper/docs/design/domain/after-landing-storage.md, 1).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! Tiers follow their configured branches.
+//! Landing targets use the adoption.
 use crate::purpose::EffectPurpose;
 use crate::{
     Domain, Follows, Limits, Name, Request, Stored, Tier, TierBranch, TierExecution, TierHeld, TierLanding, TierRow,
@@ -2112,7 +2112,7 @@ pub(crate) fn restart(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request
     watch(d, env, out);
 }
 impl Domain {
-    /// Drop restored runs whose task is absent (temper/docs/design/domain/after-landing-runs.md, 2).
+    /// Drop restored runs whose task is absent.
     pub fn link_tiers(&mut self, tasks: &Set<u64>, limits: &Limits) {
         if self.restore_fit_failure().is_some() {
             return;
@@ -2132,7 +2132,7 @@ impl Domain {
         }
     }
 
-    /// The top owns each tier task's deadline (temper/docs/design/domain/after-landing-storage.md, 1).
+    /// The top owns each tier task's deadline.
     pub fn wait_tier(&mut self, env: &Env<Limits>, task: u64, until: Option<Wall>) {
         let until = match until {
             Some(until) => until,

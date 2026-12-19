@@ -1,4 +1,4 @@
-//! Handed branches start the same goal holders, without changing their landing base (way-file.md, 4.4).
+//! Handed branches start the same goal holders, without changing their landing base.
 use super::super::super::catch_ups::await_catch_up;
 use super::super::super::goal_branch::forge_hold;
 use super::super::super::goal_closer::wait_ended;

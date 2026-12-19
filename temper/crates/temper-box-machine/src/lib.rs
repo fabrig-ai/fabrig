@@ -1,4 +1,4 @@
-//! The box's steps, restarts and ordered shutdown (protocol/setup/box.md).
+//! The box's steps, restarts and ordered shutdown.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]

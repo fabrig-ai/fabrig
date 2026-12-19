@@ -1,5 +1,4 @@
-//! Restored forge trees for ways and settings readout tests
-//! (temper/docs/design/domain/forge/temper-dir-stock.md, 8).
+//! Restored forge trees for ways and settings readout tests.
 use skein_lib::{Env, List, Queue};
 use temper_engine_domain_forge as forge;
 

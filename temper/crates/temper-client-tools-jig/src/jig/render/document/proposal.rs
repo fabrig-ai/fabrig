@@ -1,4 +1,4 @@
-//! Proposal reads and the settings review supplied by wire 21 (client/ctl/tools-reads.md, 1).
+//! Proposal reads and the settings review supplied by wire 21.
 use super::{Cut, Limits, Text, settings};
 use crate::jig::runner::{
     proposal::{INVENTORY, slot},
@@ -889,7 +889,6 @@ fn inventory(reading: &Reading) -> Option<&c::SettingsDocument> {
         _ => None,
     }
 }
-// client/pages/settings.md, 2, and client/README.md, 5.
 const EFFECT: &[u8] = b"New work follows this from the moment it is accepted. Nothing restarts.\n\
 --running stays (default): let running tasks finish on their revision.\n\
 --running moves: move compatible tasks at their next run; a live run continues until it ends.\n\

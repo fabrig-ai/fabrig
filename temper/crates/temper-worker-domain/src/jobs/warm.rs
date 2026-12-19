@@ -1,4 +1,4 @@
-//! A warm job drives one checkout base update (temper/docs/design/domain/worker/jobs.md, 2, kind 11).
+//! A warm job drives one checkout base update.
 //! The hub's preparation phase covers the update, not a cache workspace. Its job phase
 //! reports the result when the update ends, with the hook's output in the same attempt.
 
@@ -54,7 +54,7 @@ pub struct Cut {
     pub ceiling: u32,
 }
 
-/// The update's one operator line, in step order (temper/docs/design/domain/worker/bases.md, 6).
+/// The update's one operator line, in step order.
 #[derive(PartialEq, Eq, Debug)]
 pub struct Note {
     pub base: Token,
@@ -202,7 +202,7 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, owner: Token) -> b
     true
 }
 
-// A refusal does not carry the base token (temper/docs/design/protocol/git-operations.md, 1.11).
+// A refusal does not carry the base token.
 fn store_token(remote: &[u8]) -> Token {
     let digest = skein_lib::sha256::digest(remote);
     let first = digest.first_chunk::<8>().expect("SHA-256 has eight bytes");

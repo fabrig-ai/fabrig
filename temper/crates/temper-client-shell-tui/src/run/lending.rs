@@ -1,4 +1,4 @@
-//! The terminal's loan (temper/docs/design/client/tui/box.md, Lending its terminal).
+//! The terminal's loan.
 use super::{Run, host};
 use jig_client::contract::LoginExit;
 use skein_io::{

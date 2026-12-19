@@ -1,4 +1,4 @@
-//! The store's terminal on the client family (temper/docs/design/protocol/checkpoints.md, 3).
+//! The store's terminal on the client family.
 use super::maps;
 use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;

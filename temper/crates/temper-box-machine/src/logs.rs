@@ -1,5 +1,4 @@
-//! Private bounded diagnostic logs (protocol/setup/box-supervision.md, 1). One owned kernel
-//! Bound step names follow temper/docs/design/protocol/setup/box.md, 1.
+//! Private bounded diagnostic logs. One owned kernel
 //! operation at a time; a retained piece gates further diagnostic reads.
 use crate::{layout::Placed, lines::joined};
 use alloc::boxed::Box;

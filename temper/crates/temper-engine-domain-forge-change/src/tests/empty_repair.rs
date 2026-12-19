@@ -1,4 +1,4 @@
-//! Empty CI repairs check their head again (domain/forge/change/repairs.md).
+//! Empty CI repairs check their head again.
 use super::*;
 
 fn repairing(why: Repair) -> Change {

@@ -1,4 +1,4 @@
-//! The worker component and its service (temper/docs/design/protocol/services.md, 5).
+//! The worker component and its service.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

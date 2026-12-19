@@ -1,4 +1,4 @@
-//! A piece at Work, without the Details reads (temper/docs/design/client/pages/piece.md, 1–3).
+//! A piece at Work, without the Details reads.
 mod actions;
 mod live;
 mod needs;

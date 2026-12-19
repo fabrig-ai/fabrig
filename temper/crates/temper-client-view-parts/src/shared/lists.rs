@@ -1,4 +1,4 @@
-//! Command lists (temper/docs/design/client/pages/README.md, A command's list; 6.14, The commands).
+//! Command lists.
 use crate::words::Words;
 use alloc::boxed::Box;
 use jig_client::contract as c;
@@ -7,7 +7,7 @@ use temper_client_domain::{
     Address, Domain,
     pages::{Act, chats as chat_pages, terminal::Listing},
 };
-/// An option in the terminal's list (temper/docs/design/client/tui/pages/README.md, 2).
+/// An option in the terminal's list.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Choice {
     pub name: Box<[u8]>,
@@ -15,7 +15,7 @@ pub struct Choice {
     pub selected: bool,
     pub act: Act,
 }
-/// A command's head (temper/docs/design/client/pages/README.md, A command's list).
+/// A command's head.
 #[must_use]
 pub fn list_head(listing: Listing) -> &'static [u8] {
     match listing {
@@ -25,23 +25,22 @@ pub fn list_head(listing: Listing) -> &'static [u8] {
         Listing::Chats => b"Chats",
     }
 }
-/// The picker's models, without provider links (temper/docs/design/client/pages/README.md, A command's list).
+/// The picker's models, without provider links.
 #[must_use]
 pub fn models(root: &Domain, _task: Option<&c::Task>, w: &Words) -> Box<[Choice]> {
     crate::choice::picker::model_choices(root, w)
 }
-/// The chosen model's efforts (temper/docs/design/client/pages/README.md, A command's list).
+/// The chosen model's efforts.
 #[must_use]
 pub fn efforts(root: &Domain, _task: Option<&c::Task>, _w: &Words) -> Box<[Choice]> {
     crate::choice::picker::effort_choices(root)
 }
-/// "standard", then the chosen model's speeds by name
-/// (temper/docs/design/client/pages/chat/composer.md, 1).
+/// "standard", then the chosen model's speeds by name.
 #[must_use]
 pub fn speeds(root: &Domain, _task: Option<&c::Task>, _w: &Words) -> Box<[Choice]> {
     crate::choice::picker::speed_choices(root)
 }
-/// Live chats, newest first, without the open one (temper/docs/design/client/tui/pages/README.md, 2).
+/// Live chats, newest first, without the open one.
 #[must_use]
 pub fn chats(root: &Domain, w: &Words) -> Box<[Choice]> {
     let Some(chats) = root.pages().chats() else { return Box::default() };
@@ -84,14 +83,14 @@ pub fn chats(root: &Domain, w: &Words) -> Box<[Choice]> {
     }
     choices.into_boxed()
 }
-/// A confirmation's question and acts (temper/docs/design/client/pages/README.md, A command's list).
+/// A confirmation's question and acts.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Confirmation {
     pub head: &'static [u8],
     pub take: &'static [u8],
     pub keep: &'static [u8],
 }
-/// An unsent close or restart (temper/docs/design/client/tui/pages/README.md, 2).
+/// An unsent close or restart.
 #[must_use]
 pub fn confirmation(root: &Domain) -> Option<Confirmation> {
     if !crate::common::terminal::commands::confirms(root) || root.pages().confirmation()?.sent.is_some() {

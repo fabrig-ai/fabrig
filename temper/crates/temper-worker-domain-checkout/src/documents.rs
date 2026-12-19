@@ -1,4 +1,4 @@
-//! A plain workspace directory and its independently saved contents (temper/docs/design/domain/documents/README.md, 3–4).
+//! A plain workspace directory and its independently saved contents.
 use alloc::boxed::Box;
 use skein_lib::{Buffer, List, Writer, diff};
 

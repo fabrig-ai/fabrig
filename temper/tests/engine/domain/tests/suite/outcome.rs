@@ -1,4 +1,4 @@
-//! The durable comparison oracle (`temper/docs/design/testing/workloads.md`, 9).
+//! The durable comparison oracle.
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use skein_lib::{Time, Wall};

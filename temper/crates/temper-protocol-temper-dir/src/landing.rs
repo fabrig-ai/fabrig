@@ -1,5 +1,4 @@
-//! Format 1 of a project's `.temper/landing.toml`
-//! (temper/docs/design/protocol/landing-file.md, 2–7).
+//! Format 1 of a project's `.temper/landing.toml`.
 use crate::{FILE_BYTES, Fault};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Map, bytes};

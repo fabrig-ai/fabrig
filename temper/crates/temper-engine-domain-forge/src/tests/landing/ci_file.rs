@@ -131,7 +131,7 @@ fn a_gate_dispatch_keeps_its_checks_revision_across_restart() {
 
 #[test]
 fn a_gate_receipt_key_ignores_provenance_and_tries() {
-    // SHA-256 for gate.yml, blocking, no ignores, and the fixture's src at HEAD (landing-proof.md, 1.1).
+    // SHA-256 for gate.yml, blocking, no ignores, and the fixture's src at HEAD.
     const RECEIPT: policy::Key = [
         0xd6, 0xa3, 0x93, 0x10, 0x97, 0xb8, 0xc4, 0x42, 0x83, 0x96, 0x96, 0x3e, 0x08, 0x13, 0x1e, 0xcc, 0xc7, 0x0f,
         0x37, 0x9d, 0x7e, 0x72, 0xe1, 0x9c, 0xed, 0xe8, 0x5a, 0xb7, 0x52, 0x66, 0x29, 0x35,
@@ -181,7 +181,7 @@ struct ExpectedDispatch {
     checks: ChecksRevision,
 }
 
-// SHA-256 of each definition and the fixture's src at HEAD (landing-proof.md, 1.1).
+// SHA-256 of each definition and the fixture's src at HEAD.
 const ALPHA: ExpectedDispatch = ExpectedDispatch {
     gate: 0,
     workflow: b"alpha.yml",

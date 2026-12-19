@@ -1,4 +1,4 @@
-//! Playground acts and restart reset (temper/docs/design/protocol/setup/playground.md).
+//! Playground acts and restart reset.
 mod arrival;
 pub(crate) mod history;
 mod laid;
@@ -146,7 +146,7 @@ fn finish_forge_removal(d: &mut Driver) {
     d.send(engine::Event::Forge(Box::new(forge::Event::BoxRemoved { forge: 1 })));
     d.settle();
 }
-// A running playground resets on restart (temper/docs/design/protocol/setup/playground.md); settle its removal
+// A running playground resets on restart; settle its removal
 // before the retained-row oracle takes the story's final snapshot.
 pub(super) fn end(d: &mut Driver, sign_in: u64) {
     application(d, sign_in, 82, forge::Ask::EndPlayground, false);

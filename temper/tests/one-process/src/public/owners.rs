@@ -1,4 +1,4 @@
-//! A public goal read at both owners (temper/docs/design/client/web/public.md, 4).
+//! A public goal read at both owners.
 use super::{
     checks::PROXY, deployment, forge_target, http::Answer, jig_target, proxy::Proxy, service, service_checks, target,
     visitor::Visitor,
@@ -905,7 +905,7 @@ fn declared(row: usize, answer: &Answer, project: u64, task: u64) -> Result<(), 
     Ok(())
 }
 
-// The public wire's leading fields bind task references to envelope places (temper/docs/design/client/forge/README.md, 9.4).
+// The public wire's leading fields bind task references to envelope places.
 #[expect(clippy::too_many_lines, reason = "the ordered referee checks return their findings at each step")]
 fn forge_references(row: usize, record: &[u8]) -> Result<(), String> {
     let mut fields = Reader::new(record);

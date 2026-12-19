@@ -1,4 +1,4 @@
-//! The worker's portable world construction (temper/docs/design/playground.md, 3–4).
+//! The worker's portable world construction.
 use crate::{documents, programs, story};
 use skein_lib::{Time, Wall};
 use skein_ui_web::bridge::{self, ToPage};

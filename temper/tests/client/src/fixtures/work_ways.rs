@@ -1,4 +1,4 @@
-//! Client stories start tracked work through the project's ways (temper/docs/design/domain/ways/README.md, 2).
+//! Client stories start tracked work through the project's ways.
 use super::{Driver, Joint, REPOSITORIES, Token, add_gathering_shape, engine, work_recipe_limits};
 use jig_domain_people as people;
 use skein_lib::ReplyTo;
@@ -298,7 +298,7 @@ pub(super) fn start_copy(driver: &mut Driver, project: u32, key: u8, words: &[u8
 }
 
 /// The stand's worker publishes the chosen commit with the same admission and
-/// readback as a delivery from a copy (temper/docs/design/domain/copies/offers.md, 2).
+/// readback as a delivery from a copy.
 pub(super) fn publish_offer(
     driver: &mut Driver,
     run: &engine::Assignment,

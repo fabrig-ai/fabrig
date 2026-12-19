@@ -1,4 +1,4 @@
-//! Runtime bot identities and GitHub git tokens (temper/docs/design/protocol/forge/engine.md, 1).
+//! Runtime bot identities and GitHub git tokens.
 use crate::{engine::Engine, settings};
 use skein_forge_connection::Account;
 use skein_lib::{Duration, Secret, Wall};

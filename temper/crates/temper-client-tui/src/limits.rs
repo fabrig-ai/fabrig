@@ -1,6 +1,5 @@
-//! The screens' bound (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
-//! Delegate lines and the waiting band: temper/docs/design/client/tui/pages/chat.md, 1,
-//! and temper/docs/design/client/tui/pages/waiting.md, 1–3.
+//! The screens' bound.
+//! Delegate lines and the waiting band.
 use crate::words::Word;
 use temper_client_domain::{Limits as Domain, pages::chat::ACCEPTS};
 
@@ -300,7 +299,7 @@ fn copy_room(
 }
 
 // Only one span supplies diff text. Count each possible row including its paint runs, and size the
-// path notes separately: each can hold a list of paths joined into one run (copy.md, 10).
+// path notes separately: each can hold a list of paths joined into one run.
 fn copy_pane_room(forge: &temper_client_protocol_wire::v1::Limits, columns: u32) -> Option<skein_ui::Limits> {
     let wire = temper_client_protocol_wire::v1::CEILINGS;
     let diff = forge.copy_changes_diff;

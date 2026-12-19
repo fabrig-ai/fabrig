@@ -1,4 +1,4 @@
-//! Stories compiled as data (temper/docs/design/playground.md, 5.1–5.4).
+//! Stories compiled as data.
 use crate::{Fakes, Links, Start, documents};
 use core::net::SocketAddr;
 use skein_lib::Wall;
@@ -53,7 +53,7 @@ pub const A_CATALOGUE: &[u8] = include_bytes!("../stories/a/catalogue.json");
 /// The kept Whiteboard arrival. Separate from `Story` so the worker does not link it.
 pub const WHITEBOARD_RECORDING: &[u8] = include_bytes!("../stories/whiteboard/arrival.log");
 
-/// The engine domain world's laid Whiteboard (temper/docs/design/protocol/setup/playground-laying.md, 6).
+/// The engine domain world's laid Whiteboard.
 /// Separate from `Story` so the worker does not link it.
 pub const WHITEBOARD_LAID: &[u8] = include_bytes!("../stories/whiteboard/laid.bin");
 
@@ -92,7 +92,7 @@ impl Story {
         self.start_at(seed, wall, documents::FORGE)
     }
 
-    /// Start the composition at the caller's forge address (temper/docs/design/playground.md, 4).
+    /// Start the composition at the caller's forge address.
     #[must_use]
     pub fn start_at(&self, seed: u64, wall: Wall, address: SocketAddr) -> Start {
         if let Kind::Whiteboard = self.kind {

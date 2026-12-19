@@ -1,5 +1,4 @@
-//! Bounded history reads and change-history paging
-//! (temper/docs/design/domain/landing-history.md, 5.1 and 5.2).
+//! Bounded history reads and change-history paging.
 use crate::{
     jig::{
         self,

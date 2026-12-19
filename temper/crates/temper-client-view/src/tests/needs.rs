@@ -1,4 +1,4 @@
-//! Browser needs words, roles and acts (temper/docs/design/client/pages/README.md).
+//! Browser needs words, roles and acts.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,

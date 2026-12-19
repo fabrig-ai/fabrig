@@ -1,4 +1,4 @@
-//! Conversation values and their places (temper/docs/design/testing/fakes.md, 1).
+//! Conversation values and their places.
 use crate::Refusal;
 use serde::{Deserialize, Deserializer};
 use serde_json::value::RawValue;

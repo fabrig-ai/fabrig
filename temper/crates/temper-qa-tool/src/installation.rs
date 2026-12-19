@@ -1,4 +1,4 @@
-//! Linked installs and checked cross-device copies (qa/places.md, 3).
+//! Linked installs and checked cross-device copies.
 use crate::{
     Refusal,
     faces::{FilesFace, Mode, PathKind, RemoveMode, WriteMode, WriteOptions, remove_missing},

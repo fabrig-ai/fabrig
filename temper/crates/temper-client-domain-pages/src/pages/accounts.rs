@@ -1,4 +1,4 @@
-//! Borrowed account facts and row-bound operations (temper/docs/design/client/pages/README.md and temper/docs/design/client/root.md, 1.6).
+//! Borrowed account facts and row-bound operations.
 use super::Request;
 use crate::owner::Owner;
 use jig_client::{Client, Handle, Latest, State, contract as c};
@@ -11,7 +11,7 @@ pub use paste::{Paste, PasteState};
 mod ways;
 pub use acts::{Act, Broken, Operation, Pending};
 pub use ways::{Way, ways};
-/// The carried-value bound (client/root.md, 1.6); the engine catalogue is staged.
+/// The carried-value bound; the engine catalogue is staged.
 pub const KEY_BYTES: usize = 4096;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Row {
@@ -48,7 +48,7 @@ pub fn document(client: &Client) -> Option<&c::Accounts> {
     if let Latest::Jig(c::Delivery::Accounts(accounts)) = doc.latest? { Some(accounts) } else { None }
 }
 
-/// A page-local confirmation, never kept across a reload (client/pages/README.md, Ready's place).
+/// A page-local confirmation, never kept across a reload.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Added {
     pub provider: u32,
@@ -139,7 +139,7 @@ impl Accounts {
         }
     }
 
-    /// Members' name, then login; an unread person has no known name (client/pages/accounts-words.md, 1).
+    /// Members' name, then login; an unread person has no known name.
     #[must_use]
     pub fn party_name(&self, party: u64) -> Option<&[u8]> {
         self.members.as_ref()?.party_name(party)
@@ -231,7 +231,7 @@ pub(crate) fn signed_in(request: &request::Request, client: &Client, chosen: Opt
     None
 }
 
-/// The named program's host check (temper/docs/design/domain/trial.md, 6.1).
+/// The named program's host check.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProgramSignIn {
     Waiting,

@@ -1,4 +1,4 @@
-//! Durable waits for named limits (temper/docs/design/protocol/configuration/limit-settings.md, 6).
+//! Durable waits for named limits.
 use super::{Domain, Env, Limits, forge, holds, tasks};
 use crate::{Decision, Key, Record, Write};
 use alloc::boxed::Box;

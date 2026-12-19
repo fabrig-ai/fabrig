@@ -1,4 +1,4 @@
-//! Agents setting validation (temper/docs/design/protocol/configuration/figures.md, 5).
+//! Agents setting validation.
 use super::{AgentFigures, AgentLimits, Refusal};
 
 /// Smith's document's integer overrides and their inclusive maxima. Rust exposes

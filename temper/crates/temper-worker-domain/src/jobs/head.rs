@@ -1,4 +1,4 @@
-//! The head job's request and checkout (temper/docs/design/domain/worker/jobs.md, 2).
+//! The head job's request and checkout.
 use alloc::boxed::Box;
 use skein_json::{Document, Kind};
 use skein_lib::{Decimal, bytes::concat};

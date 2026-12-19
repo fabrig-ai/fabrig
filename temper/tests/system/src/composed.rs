@@ -141,8 +141,7 @@ pub struct Observed {
     pub killed: usize,
 }
 
-/// The party's acknowledged provisional reply, played without a client
-/// (testing/tiers.md, 1.1). The turn is its attempt, number and retry.
+/// The party's acknowledged provisional reply, played without a client. The turn is its attempt, number and retry.
 #[derive(Default, Debug)]
 pub struct RunWatch {
     pub turn: Option<(u64, u32, u32)>,
@@ -444,7 +443,7 @@ impl World {
     }
 
     /// Watch an open chat, holding its reply before each later live piece
-    /// and before its turn crosses the process channel (testing/tiers.md, 1.1).
+    /// and before its turn crosses the process channel.
     #[must_use]
     pub fn open_chat_in_pieces(seed: u64, script: Script, pieces: usize) -> Self {
         let mut world = Self::open_chat(seed, script);
@@ -1583,7 +1582,7 @@ impl World {
     fn home_hook_revision_read(&self, head: skein_forge::api::Commit, path: &[u8]) -> bool {
         use temper_fake_checkout::git::Remote;
         let tip = self.forge.branch(b"org/repo", b"main").expect("home landing tip");
-        // temper/docs/design/protocol/temper-dir.md, 2: the home revision reads
+        // The home revision reads
         // the pinned hooks listing and its listed config, never a hook executable.
         head == temper_engine_forge_world::translate::commit(tip)
             && (path == b".temper/hooks"
@@ -2408,7 +2407,7 @@ impl World {
 }
 
 /// Connection state is rebuilt from routing events at every start, never from
-/// the store (temper/docs/design/domain/forge/adoption-connection.md, 1).
+/// the store.
 fn opening_events(binding: &temper_engine_service_vocabulary::settings::Forge) -> VecDeque<engine::Event> {
     VecDeque::from([
         engine::Event::Restart { pending: false },

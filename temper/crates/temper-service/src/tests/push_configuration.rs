@@ -1,4 +1,4 @@
-//! Optional push startup and deployment read (domain/forge/being-told.md, 3).
+//! Optional push startup and deployment read.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

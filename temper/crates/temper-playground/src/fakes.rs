@@ -1,4 +1,4 @@
-//! Fake peer settings (temper/docs/design/playground.md, 4).
+//! Fake peer settings.
 use crate::documents;
 use skein_lib::Duration;
 mod llm;

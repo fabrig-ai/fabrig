@@ -1,5 +1,4 @@
-//! A no-change landing repair regates rather than repairing again (engine-checks.md, 5.1;
-//! landing-regate.md, 3).
+//! A no-change landing repair regates rather than repairing again.
 use skein_forge::api;
 use temper_engine_domain_forge as top;
 use temper_engine_domain_forge_change as change;

@@ -1,4 +1,4 @@
-//! Unlinked siblings land in seeded queue order (temper/docs/design/domain/forge/change/drift.md, 1).
+//! Unlinked siblings land in seeded queue order.
 use crate::goal_siblings::{BASE, land, pull_base, siblings};
 use core::convert::Infallible;
 use skein_world::{

@@ -1,8 +1,7 @@
-//! The forge family in domain words, independent of its wire (client/forge/records.md).
+//! The forge family in domain words, independent of its wire.
 use alloc::boxed::Box;
 use jig_client::contract::{EntranceRefusal, Refusal};
-/// The forge's one address: the adoption page for a project (client/forge/family.md,
-/// 5); reached from the navigation's link.
+/// The forge's one address: the adoption page for a project; reached from the navigation's link.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Address {
     Adopt { project: u32 },
@@ -18,7 +17,7 @@ pub enum Role {
     Context,
 }
 
-/// A person's keyed adoption (03.2's `Adopt`, field for field): sent by
+/// A person's keyed adoption (the wire's `Adopt`, field for field): sent by
 /// the form through the request table; ended by one `Answer`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Adoption {
@@ -34,7 +33,7 @@ pub struct Adoption {
     pub checks: Box<[u32]>,
 }
 
-/// What temper may do in an adopted repository (03.2's `Kinds`).
+/// What temper may do in an adopted repository (the wire's `Kinds`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "each flag is one kind of the forge's, as the wire's record has it")]
 pub struct Kinds {
@@ -49,7 +48,7 @@ pub struct Kinds {
     pub branch: bool,
 }
 
-/// A branch protection rule as the forge connector read it (03.2's `Rule`).
+/// A branch protection rule as the forge connector read it (the wire's `Rule`).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Rule {
     pub branch: Box<[u8]>,
@@ -58,7 +57,7 @@ pub struct Rule {
     pub dismiss_stale: bool,
 }
 
-/// Whether branch protection was read (03.2's `Protection`).
+/// Whether branch protection was read (the wire's `Protection`).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Protection {
     Unknown,
@@ -66,7 +65,7 @@ pub enum Protection {
     Rule(Rule),
 }
 
-/// The repository as the forge connector recorded it (03.2's `Adopted`).
+/// The repository as the forge connector recorded it (the wire's `Adopted`).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Adopted {
     pub forge: u16,
@@ -80,7 +79,7 @@ pub struct Adopted {
     pub protection: Protection,
 }
 
-/// The forge connector's reasons (03.2's `ForgeReason`; client/forge/family.md, 6).
+/// The forge connector's reasons.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Reason {
     NoSuchForge,
@@ -108,7 +107,7 @@ pub enum Answer {
     /// jig refused the request at admission; it never reached the connector.
     EntranceRefused(EntranceRefusal),
     /// The outcome's retention ended: whether it was adopted is unknown
-    /// (03.2's `unknown`, sent for 02.2's `Delivery::Application` with none).
+    /// (the wire's `unknown`, sent for `Delivery::Application` with none).
     Unknown,
 }
 
@@ -127,7 +126,7 @@ pub const PLAYGROUND_WHY_BYTES: u32 =
 pub const OWNED_PASSWORD_BYTES: u32 =
     temper_client_protocol_wire::v1::CEILINGS.owned_forge_password.checked_mul(3).expect("password path text fits");
 
-/// The playground as the client reads it (temper/docs/design/client/forge/family.md, 7).
+/// The playground as the client reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Playground {
     pub state: PlaygroundState,
@@ -160,7 +159,7 @@ pub enum PlaygroundState {
     Resetting,
 }
 
-/// Guided requests, in screenplay order (temper/docs/design/client/forge/family.md, 7.1).
+/// Guided requests, in screenplay order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlaygroundTour {
     pub name: Box<[u8]>,

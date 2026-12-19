@@ -1,4 +1,4 @@
-//! Restored outbox and ordinary-round checks (temper/docs/design/testing/engine-checks.md, 2 and 6).
+//! Restored outbox and ordinary-round checks.
 use skein_forge_client::{Condition, Effect, Entry};
 use skein_lib::{Env, Queue, Time, Token, Wall};
 use skein_world::inspect::{Inspection, Moment, Release, Table, Wake, check_tables, check_waits};

@@ -1,5 +1,4 @@
-//! Shared home items (temper/docs/design/client/view-crates.md, 3.3;
-//! temper/docs/design/client/pages/home.md, 1, where nothing pays).
+//! Shared home items.
 use crate::words::{TimeForm, Times, Word, Words};
 use alloc::boxed::Box;
 use skein_ui::phrases::Hole;
@@ -173,7 +172,7 @@ pub fn number_word(count: u32) -> Option<Word> {
     }
 }
 
-/// Home's need words (temper/docs/design/client/pages/README.md, Home, Needs you).
+/// Home's need words.
 #[must_use]
 pub fn need_words(
     root: &Domain,

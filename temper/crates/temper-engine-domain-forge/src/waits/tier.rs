@@ -1,4 +1,4 @@
-//! The waits of a tier's run (temper/docs/design/domain/forge/waits.md, 11).
+//! The waits of a tier's run.
 use super::{post, red};
 use crate::{Domain, Limits, Request, TierBranch, TierRow, domain, room, waits};
 use alloc::boxed::Box;

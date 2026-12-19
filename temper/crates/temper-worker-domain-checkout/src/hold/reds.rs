@@ -1,4 +1,4 @@
-//! Serialized, replaceable check files (domain/forge/reds.md, 5.3).
+//! Serialized, replaceable check files.
 use super::{Asked, Hold, Holding, Message, State, To, after, begin, count, end_push, nth, place, released};
 use crate::{Limits, Request, git};
 use skein_lib::{Env, Id, Queue};

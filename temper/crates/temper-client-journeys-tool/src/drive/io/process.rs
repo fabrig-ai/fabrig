@@ -1,4 +1,4 @@
-//! Child pipes; session policy lives in `drive::Machine` (client/drive.md, 5).
+//! Child pipes; session policy lives in `drive::Machine`.
 use super::super::{Event, Input, Output, Process, Program};
 use skein_fake_person_browser::harness::session::Pump;
 use skein_io::{

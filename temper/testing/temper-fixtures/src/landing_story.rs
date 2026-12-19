@@ -1,4 +1,4 @@
-//! Shared scripted landing exchange (temper/docs/design/testing/tiers.md, 1.5).
+//! Shared scripted landing exchange.
 use serde_json::{Value, json};
 use std::net::SocketAddr;
 

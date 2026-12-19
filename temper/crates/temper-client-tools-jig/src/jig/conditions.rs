@@ -1,4 +1,4 @@
-//! Checked wait conditions over live subject facts (client/ctl/tools-waiting.md, 1).
+//! Checked wait conditions over live subject facts.
 use crate::jig::subject::Condition;
 use jig_client::{
     Latest, contract as c,

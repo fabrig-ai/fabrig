@@ -1,4 +1,4 @@
-//! Findings in a question's card (temper/docs/design/client/pages/needs-you.md, 1).
+//! Findings in a question's card.
 use super::ask;
 use crate::{
     look,
@@ -10,7 +10,7 @@ use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{Domain, pages::findings::Group};
 use temper_client_protocol_wire::v1 as w;
 
-/// Three bars say the severity in the browser (temper/docs/design/client/pages/home.md, 1, Findings, drawn).
+/// Three bars say the severity in the browser.
 pub fn severity(b: &mut Builder, words: &Words, severity: w::Severity) {
     if words.shell == Shell::Terminal {
         return;
@@ -33,7 +33,7 @@ pub fn severity(b: &mut Builder, words: &Words, severity: w::Severity) {
     b.close();
 }
 
-/// A chip takes its highest severity's ground (temper/docs/design/client/pages/home.md, 1, Findings, drawn).
+/// A chip takes its highest severity's ground.
 pub fn chip(b: &mut Builder, words: &Words, severity: w::Severity, label: &[u8]) {
     if words.shell == Shell::Terminal {
         b.text(Run::Plain, label);

@@ -1,5 +1,4 @@
-//! Stop isolates a subtree; reports and queued endings survive its release
-//! (temper/docs/design/testing/scenarios.md, 1.2).
+//! Stop isolates a subtree; reports and queued endings survive its release.
 use super::*;
 
 fn person(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {

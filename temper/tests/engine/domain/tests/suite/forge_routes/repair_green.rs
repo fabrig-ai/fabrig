@@ -1,4 +1,4 @@
-//! Green CI ends an idle repair through jig (temper/docs/design/domain/forge/change/repairs.md).
+//! Green CI ends an idle repair through jig.
 use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::State;

@@ -1,11 +1,10 @@
-//! Follow lines shared by ctl and pages (temper/docs/design/domain/forge/follows.md, 7).
+//! Follow lines shared by ctl and pages.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, bytes::concat};
 use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;
 
-/// A dependency's binding line, naming only projects the reader belongs to
-/// (temper/docs/design/domain/forge/dependencies.md, 4).
+/// A dependency's binding line, naming only projects the reader belongs to.
 #[must_use]
 pub fn dependency_line(
     row: &w::DependencyView,
@@ -16,7 +15,7 @@ pub fn dependency_line(
     concat(&[b"dependency ", Decimal::of(u64::from(row.number)).as_bytes(), b": ", project, b" depends on ", &name])
 }
 
-/// Name only a project the reader belongs to (domain/forge/dependencies.md, 4).
+/// Name only a project the reader belongs to.
 #[must_use]
 pub fn dependency_name(number: u32, projects: &[jig_client::contract::MeProject]) -> Box<[u8]> {
     for project in projects {
@@ -62,7 +61,7 @@ pub fn parity(value: Option<&w::FollowParity>) -> Box<[u8]> {
     };
     concat(&[&verdict, b" at ", &after12(&value.source)])
 }
-/// Shared binding lag words (domain/forge/follows.md, 7).
+/// Shared binding lag words.
 #[must_use]
 pub fn lag(count: u32) -> Box<[u8]> {
     if count == 0 {

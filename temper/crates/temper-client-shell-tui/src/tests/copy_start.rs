@@ -1,4 +1,4 @@
-//! Starting a launchpad chat (client/tui/pages/copy.md, 1).
+//! Starting a launchpad chat.
 use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 

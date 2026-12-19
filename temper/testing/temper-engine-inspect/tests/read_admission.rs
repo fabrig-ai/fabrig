@@ -1,4 +1,4 @@
-//! A landing's retained read admission is a live wake (engine-checks.md, 2.2).
+//! A landing's retained read admission is a live wake.
 use skein_lib::{Duration, Wall};
 use skein_world::inspect::{Moment, Wake, check_waits};
 use temper_engine_domain_forge as forge;

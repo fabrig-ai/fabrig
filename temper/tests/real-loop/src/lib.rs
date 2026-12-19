@@ -1,4 +1,4 @@
-//! The standalone stack on one checked real loop (testing/real-loop.md).
+//! The standalone stack on one checked real loop.
 #![forbid(unsafe_code)]
 
 pub mod case;
@@ -212,7 +212,7 @@ pub fn run_sign_in(steps: impl FnOnce() -> Vec<calls::Step>) -> Ran {
     checked(Ran { outcome: Outcome::Checked(outcome), scratch })
 }
 
-/// Teardown's checks return their first finding (testing/real-loop.md).
+/// Teardown's checks return their first finding.
 pub fn check(ran: &Ran) -> Result<(), String> {
     if !matches!(
         ran.served(),

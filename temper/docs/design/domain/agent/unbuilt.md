@@ -1,0 +1,107 @@
+# The agent: unbuilt
+
+What the agent area's old documents and drafts asked for that the code does not build, one item a line, with the document it came from; then the decisions that awaited the user.
+
+## Not built
+
+- A deployment setting its own run names, an `[agent_run_names]` table in `temper.toml` and jig's engine configuration beside `agent_kind_marks`; today only the stock's map names runs (run-names.md).
+- A composed charter's run names, named by its recipe's `agent` table (run-names.md).
+- A project's charter set's reads, in `temper ctl` and on its pages, showing each charter's run names (run-names.md).
+- An ended agent's kind name kept with its record, so its page names its last run (run-names.md).
+- fabrig's own `.temper/charters/goal.md` opening with the front matter `runs = { first = "designer", later = "coordinator" }` once the deployment's build reads it (run-names.md).
+- A cap on a model record's own size, so one long-named model with many speeds can't shrink every charter's room (model-offer.md).
+- Documents chosen per charter part (per-wake.md).
+- An LLM choice per kind of wake, should one `later` choice prove too coarse (per-wake.md).
+- Parts for a charter whose runs resume: a part given as a message when a resumed run first meets its kind (per-wake.md).
+- Offering a run a message together with its part, rather than keeping the message for the next run that has the part (per-wake.md).
+- A goal finding its own notes across its runs: `recall`'s search takes a literal, case-sensitive match of a note's description, and a walk found a goal that couldn't find them (goal-as-designer.md).
+- Ask temper proposing an overlay, where a person's rule adds to the stock, in place of a whole charter (stock-charters.md).
+- The other stock charters as sets of charter files: Ask temper, the status agent, the trial, the reviewer and a standing role still hold single texts (stock-charters.md).
+- Unsaying a stock line: an overlay only adds, so a deployment that must drop a stock line sets the charter whole (stock-charters.md).
+- Routing by path beside the triager's judgement: an area names repository paths, the longest prefix wins, and a finding or a red on those paths goes to the area's owner with no agent's run (standing-roles.md).
+- The stock's charter 13 with no words of its own, and its charters 14 to 16 (triager, prover, porter) removed once the deployment's build takes its triager over from role files (standing.md).
+- The root moving a standing role, with its open questions, to an owner when its person leaves the project, and the stories of a role's Decided rows and their Overturn (standing.md).
+- A fuzzy property that a resolution's assignments, first and resumed, over random conflict sets with arbitrary bytes always encode (room.md).
+- A change refused for its model names which model its charter refused: the answer says `model outside the charter` though the typed refusal keeps the model (tools-change.md).
+- A verdict's follow-up tasks: temper's verdict contracts declare none (charter.md).
+- The copy chat's instructions on drawing: the stock's `chat.md` says nothing of drawing a flow for one path or setting options in a table, as Ask temper's do (agents.md).
+- Ask temper told that a proposal of a goal template whose charter designs first or makes a close-out carries its `template-goal`; `ask.txt` has no words for it and no story proposes one (agents.md).
+- A coordinator hearing its changes' results while its first run still lives, as its wake policy wakes it for (agents.md).
+- The stock goal's charter naming a kind for sign-ins, machines and a plan's go-ahead (`money` or `irreversible`), where it says they always wait but names none, so a call naming them `other` waits all the same (tools.md).
+- Ask temper's `see` reading an inbox row's words for proposals, escalations and person tasks, which keep their kind and task alone; and `inbox` and `me` saying when a question's words read busy or unknown rather than dropping them (ask-temper.md).
+- `remember`'s list kept from a fresh start's transcript tail: the tail renders `remember`'s calls and answers whole outside "Kept about this person", so the project's other roles can read it in that turn (ask-temper.md).
+- `remember`'s `add` answering the list as written, not as the call read it, and its own refusals when a line was kept or the list filled meanwhile; and a call replayed after a restart answering in `remember`'s words, not `note`'s (ask-temper.md).
+- The settings form's `tools` line, and the generated `settings-fields` page, naming `remember` among an asking charter's declared tools (ask-temper.md).
+- `see` answers in the words its design gives: a charter by name as well as number, a policy's role by name, a later read's busy and unknown told apart, and a cut line's 160-byte bound stated (ask-temper.md).
+- `see project` naming its repositories `OWNER/NAME`, as the inventory, `file` and `settings gates` take them, not `HOST/OWNER/NAME` (ask-temper.md).
+- `see task N` and `task N tree` saying a placed hold's reason, a requester task's title outside the lineage, the model where the task inherits it and in the tree, every delegate counted, and what was asked and an ended task's words beyond their first line (ask-temper.md).
+- `see task N turn A.T` giving the turn whole, where a brief's part is its heading and first line and a call's input is cut at 512 bytes (ask-temper.md).
+- `see change N` and `changes` naming a gate, the approving reviewers by role name, a question's asker, a landing by turn's place and its changes, and a queue row's step and wait (ask-temper.md).
+- An engine-world story with a queued change, so `changes` reads rows there, and the other project's work checked absent by its tasks' numbers and its name, not its words alone (ask-temper.md).
+- `see goals` finding a recent goal's report headline in a project with many goals; it reads only the first page of the project's goal notes, the oldest (ask-temper.md).
+- `ask.txt` carrying the draft ask-temper.md's instructions whole, *Your voice* among them, now that its bound is 10,240 bytes, where its parts say the draft's text shorter (ask-temper.md).
+- What Ask temper can read to size temper's own way (ask-temper.md).
+- Ask temper's other views and marks: `queue`, `task N tree` and `task N timeline` drawn, a part of a view opening its own view, and actors' marks in a flow's nodes (ask-temper.md).
+- A project's charter set, as `temper ctl` previews it, shown on a page (project-charters.md).
+- Ask temper reviewing a project's charters after an upgrade (project-charters.md).
+- A real-model landing showing a delivery receipt's words, a refused compare's recovery and a producer following the report instructions, cuts listed under Left (charter.md).
+- A real model building a document in parts: counting lines, appending, joining a line past one call, finding its note in a fresh brief, recovering from a refusal; and a goal's later run doing so (agents.md).
+- A real-model owned-forge result showing the shipped chat's own `change` on a plain change request (tools-goal.md).
+
+## Questions
+
+- Question: `delegate`'s budget member optional while budgets are off? Default: not now; revisit with budgets' design when the tools contract next moves (budgets-off.md).
+- Question: what charters and Ask temper say of budgets while they are off (`ask.txt` says spend draws on a weekly budget)? Default: leave them until budgets' story is written (budgets-off.md).
+- Question: the cost of one brief run a person a sitting, at most hourly, against one a project? Default: accepted (brief-per-person.md).
+- Question: who pays for a person with no account where a key names them or the project? Default: that key (brief-per-person.md).
+- Question: is the goal's later choice right at high, or would medium do? (per-wake.md).
+- Question: should the cut take entries, releasing or amending, at the cost of the holds part's rules in every first run? (per-wake.md).
+- Question: a spec past one call: split it, or have `change` name a note? Default: not built until one needs it (goal-as-designer.md).
+- Question: what a designer reads of goals beside it, to keep off their files once several overlap (goal-as-designer.md).
+- Question: an overlay's parts: parts of their own after the stock's, or merged into the stock's part with the same reasons? Default: their own (stock-charters.md).
+- Question: a standing role's context bound and quiet span: half the window, and nine tenths of the cache's life? Default: those, until the first roles' numbers say otherwise (standing-roles.md).
+- Question: a standing role's default model and budget, per stock way (standing-roles.md).
+- Question: a standing role that reads another project, as Porter reads one repository and writes another (standing-roles.md).
+- Question: who may talk with a standing role, and whether a member's instruction may become a rule? Default: whoever may send it words; a rule is the charter's owners' to accept (standing-roles.md).
+- Question: a standing role handing work to another, by a message, a finding or a change of areas (standing-roles.md).
+- Question: a rule for one role on a charter others share changes them all; must a role with rules of its own name its own charter? (standing.md).
+- Question: past weekly reports: one `report` note rewritten each week keeps the newest alone (standing.md).
+- Question: Ask temper's model and effort: the former configuring chat's, or a lighter one for "where are we at"? (ask-temper.md).
+- Question: a view in Ask temper's document drawn as stored when shown or when written? Default: when shown, a settings view pinned by `@revision` (ask-temper.md).
+- Question: a file from the person's machine attached in the client rather than pasted? Default: later (ask-temper.md).
+- Question: acting through proposals, a hold's release or a goal's start as a card the person accepts? Default: later (ask-temper.md).
+- Question: a person's preferences read by their other chats? Default: later (ask-temper.md).
+- Question: a `see` answer by its remote worker's reply bound? Default: the local agent's bound (ask-temper.md).
+- Question: a document moved within one call: retry within the call? Default: refused naming its section, applied to the newest by the next call (ask-temper.md).
+- Question: a settings proposal's parts across a restart, held in memory today? Default: as it is (ask-temper.md).
+- Question: the settings' addresses read as ctl's renderers write them, not by `see`'s rules? Default: as they are, until a walk shows a run misled (ask-temper.md).
+- Question: `see revision N` with the values of temper's kinds at that revision, as ctl's `revision show`? Default: as the run's read, until a person asks (ask-temper.md).
+- Question: a project's own policy through `see`? Default: none (ask-temper.md).
+- Question: a goal's report headline in `see goals` by each goal's own scope, at a read a row? (see-pages.md).
+- Question: a first `see` read answered busy for a lasting cause told apart from a passing one, which needs jig to answer them apart (see-pages.md).
+- Question: work from an accepted offer naming the chat's person in its brief? Default: no name (agents.md).
+- Question: a permission for a goal's own requester alone, a new jig executor kind? Default: the role and the charter's words (agents.md).
+- Question: constraining models to the offer in whole-charter settings reads and proposals? Default: the inventory is filtered; whole reads stay (agents.md).
+- Question: the person's forge identity in a chat's brief rather than the settings inventory? Default: the inventory (agents.md).
+- Question: a person known by a forge login alone, with no link vouching for them? Default: adoption's seeds and the refusal naming who to add (agents.md).
+- Question: what sizes temper's own way: worker slots, a `see` address, or the person? Default: the person (agents.md).
+- Question: QA in temper's own way? Default: the agent says it isn't built and leaves it out (agents.md).
+- Question: Ask temper woken by a landing of a document a charter names? Default: a person starts it (agents.md).
+- Question: who else writes a question's line form: producers, repairs, resolutions? Default: as it is (agents.md).
+- Question: pictures past one path, with branches, merges and labelled edges? Default: one path a flow and options in a table (agents.md).
+- Question: a direct Change-contract result's rendering room? Default: keep it whole, read through `read_task` (charter.md).
+- Question: proposal-form diagnostics beyond the shared parser's words? Default: those words (tools.md).
+- Question: how a brief teaches a run to delegate a task rather than start a sub-agent? Default: the charters' words (tools.md).
+- Question: a cancel's grace, which jig's `cancel` takes and temper's gives none (tools.md).
+- Question: a design delivery's check before its merge with the goal branch's moved tip? Default: the landing's CI judges the merged tree (tools.md).
+- Question: who may name a plan's members of `change`: the control family, or a family of its own? (tools-change.md).
+- Question: a change produced by a job of any kind? Default: none but a charter and the merge job (tools-change.md).
+- Question: a collaborator's login in `read_forge what=collaborators`? Default: ids, with `permission` naming each (tools-forge.md).
+- Question: `permission`'s login held to the settings family? Default: every run with the forge reads (tools-forge.md).
+- Question: a branch read naming its branch? Default: the commit alone (tools-forge.md).
+- Question: a change's branch judged by `read_ways` as a copy is, once a goal's work asks for it (tools-ways.md).
+- Question: a tighter page for `read_ways`' `take`, if a model loses a file split across pages (tools-ways.md).
+- Question: a tighter per-tool declaration bound than 1,024 bytes? Default: 1,024 (declarations.md).
+- Question: a help page per host tool? Default: the search (declarations.md).
+- Question: a charter's allowance where the process has no local agent? Default: the smaller of the hub's and smith's 65,536 (room.md).
+- Question: wakes narrower than jig's sets of reasons in the room's check? Default: the two largest sets (room.md).

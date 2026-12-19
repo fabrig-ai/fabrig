@@ -1,4 +1,4 @@
-//! The copy pane's diff (temper/docs/design/client/tui/pages/copy.md, 10, A diff).
+//! The copy pane's diff.
 use super::{
     Room, joined,
     row::{self, Span, plain, span},

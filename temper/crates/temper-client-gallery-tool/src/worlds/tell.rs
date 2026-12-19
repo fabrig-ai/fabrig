@@ -1,4 +1,4 @@
-//! Tell temper's wide region and phone page (client/web/gallery.md, 2).
+//! Tell temper's wide region and phone page.
 use super::{Address, Domain, c, doc, task_line};
 use crate::driver::{answer, deliver, down, step};
 use jig_client::{Down, Readable, Up, Watchable};

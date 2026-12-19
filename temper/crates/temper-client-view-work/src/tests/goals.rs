@@ -21,7 +21,7 @@ use temper_client_domain::{
     },
 };
 
-// The mock's row has six landed tasks out of nine (client/pages/README.md).
+// The mock's row has six landed tasks out of nine.
 
 use super::fixtures::goals::named_template;
 pub(super) use super::fixtures::goals::{TEXT_BYTES, TOTAL, line, template};
@@ -508,7 +508,7 @@ impl Page {
             {
                 assert_eq!(page.watch.replace(*watch), None);
             }
-            // temper/docs/design/client/pages/needs-you-state.md, 1, The project's needs.
+            // The project's needs.
             if let temper_client_domain::Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {

@@ -30,7 +30,7 @@ fn begin_reply_wait(world: &mut World<Temper, Joint>, agent: ClientId, task: u64
     fixtures::give(world, agent, &[b"task", b"show", task.to_string().as_bytes(), b"--until", b"replied"])
 }
 
-/// temper/docs/design/client/ctl/tools-waiting.md, 1: a parked status does not answer untaken words.
+/// A parked status does not answer untaken words.
 #[test]
 fn a_reply_wait_ignores_the_previous_reply_after_resuming() {
     use jig_domain_host::{AgentActivity, LinkUp};
@@ -71,7 +71,7 @@ fn a_reply_wait_ignores_the_previous_reply_after_resuming() {
     assert!(reply.stdout.ends_with(b"met\n"), "{reply:?}");
 }
 
-/// temper/docs/design/client/ctl/testing.md, 2: activity's cursor bounds a chat read.
+/// Activity's cursor bounds a chat read.
 #[test]
 fn an_activity_cursor_reads_the_first_reply_without_the_second() {
     const FIRST: &[u8] = b"The first QA reply is complete.";
@@ -158,7 +158,6 @@ fn chat_with_a_turn_in_flight() -> (World<Temper, Joint>, u64) {
     (world, task)
 }
 
-// temper/docs/design/client/ctl/README.md, 4; client/pages/README.md and client/root.md, 1.6.
 #[test]
 fn closing_during_a_turn_keeps_the_cancelled_conversation_readable() {
     use jig_domain_tasks as tasks;

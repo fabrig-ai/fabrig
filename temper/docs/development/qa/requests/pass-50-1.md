@@ -28,7 +28,7 @@ web press button "Start goal"
 web see "Tidy notes"
 ```
 
-Expected: a goal started from the person's words without a draft (any-project.md, 6.1) describes its planning without naming a draft it doesn't have
+Expected: a goal started from the person's words without a draft (../../../design/domain/agent/README.md) describes its planning without naming a draft it doesn't have
 
 Seen: The goal's page, planning, reads under TASKS "Proposing tasks from the draft…" while the goal's words are only 'Tidy notes' and the request (ctl task show 1: no Draft: or Build line). goal.md, 2 still words the no-tasks line for a draft alone (line 134), so the page follows its design; the design was not brought along with the request-only start.
 
@@ -66,7 +66,7 @@ web press link "T2"
 web see "Started goal"
 ```
 
-Expected: T2 shows the .turn-tool 'Started goal', away-mode, its state and 'Open' among its turns (chat/document.md, 1, After), with no condition on the goal being live
+Expected: T2 shows the .turn-tool 'Started goal', away-mode, its state and 'Open' among its turns (../../../design/client/pages/README.md, After), with no condition on the goal being live
 
 Seen: The goal started (task 3, words 'away-mode', 'Draft: <draft>' (the box project's away-mode draft), 'Chat: T2', 'Implement this draft. ...') and its page opened planning; the fake model then ended it at once ('Completed · The local goal wrote its report.', Goals lists 'away-mode · landed 04:26'). Back on T2, in Chat, Split and Draft, no 'Started goal' line is drawn: web see 'Started goal' times out after 60 s; the 'Start goal…' button is gone. The view draws the line only with the goal's chip (temper-client-view tests/chat_sheet.rs a_linked_goal_shows_its_link), so a chat whose goal has ended loses its record of starting it. Work's All also still says 'One draft.' with the Drafts card 'a goal starts from each' and draws no Goals chip, while /projects/1/goals shows 'Goals · 1'.
 

@@ -1,4 +1,4 @@
-//! A scripted git DAG and its worktrees (temper/docs/design/testing/qa/README.md, 6).
+//! A scripted git DAG and its worktrees.
 use super::{Tree, id, path_io};
 use crate::{
     Refusal,

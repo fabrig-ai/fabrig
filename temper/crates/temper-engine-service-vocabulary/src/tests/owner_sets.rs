@@ -1,4 +1,4 @@
-//! The production job spec declaration and its first store open (temper/docs/design/protocol/floor.md, 3).
+//! The production job spec declaration and its first store open.
 use super::fixtures;
 use crate::store::OWNER_SETS;
 use jig_domain_core::{Key, Record, tasks};

@@ -1,6 +1,5 @@
 //! One real root and its children, driven by one person, one worker and
-//! the existing ordered fake store. Requests become later input events
-//! (domain/root.md, section 11).
+//! the existing ordered fake store. Requests become later input events.
 
 use crate::journal_limits as journal;
 use crate::protocol::{self, Protocol};
@@ -333,7 +332,7 @@ pub fn config(seed: u64) -> engine::Config {
             parts: Box::new([]),
             deployment: [31; 16],
             seed,
-            // The worlds' workers run apart from the engine (domain/root.md, 2).
+            // The worlds' workers run apart from the engine.
             build: "test-build".into(),
             workers_in_process: false,
             own_worker: None,
@@ -578,7 +577,7 @@ pub(crate) enum Story {
 }
 
 /// Complete frozen world state between iterations; only the store and scripts
-/// outlive replacement of the root process (domain/root.md, section 11).
+/// outlive replacement of the root process.
 #[derive(Hash, Debug)]
 pub struct World {
     ends: crate::ends::Ends,

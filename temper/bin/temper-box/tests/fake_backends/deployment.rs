@@ -1,5 +1,4 @@
-//! A deployment at its place restarted with a newer build (testing/process-tier.md).
-//! Copies and file identities follow testing/qa/places.md, 4 and qa/deployment.md, 8.
+//! A deployment at its place restarted with a newer build.
 mod session;
 use super::newer_build::{Identity, same_bytes};
 use crate::support::{self, boxed, parent::Guard};

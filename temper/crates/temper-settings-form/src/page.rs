@@ -1,4 +1,4 @@
-//! Settings pages use the host answer allowance (domain/agent/tools.md).
+//! Settings pages use the host answer allowance.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Writer};
 

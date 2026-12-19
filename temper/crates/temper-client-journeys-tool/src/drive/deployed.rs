@@ -1,4 +1,4 @@
-//! Deployment-only preparation, processes and patch (testing/qa/deployment.md, 4–7).
+//! Deployment-only preparation, processes and patch.
 use super::place::{Activity, DeploymentState, First, Progress, SignIn, Stage, classify};
 use super::{Action, Event, Exit, Output, Phase, Plan, Process, STEP};
 use skein_lib::{Duration, Time};

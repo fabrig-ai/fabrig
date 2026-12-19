@@ -1,4 +1,4 @@
-//! Source hearing and durable lag (temper/docs/design/domain/forge/follows.md, 3 and 9).
+//! Source hearing and durable lag.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api::{self, Commit};
 use temper_engine_domain_forge::{self as top, settings as s};

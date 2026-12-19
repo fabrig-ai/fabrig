@@ -1,5 +1,4 @@
 //! The stock agreed-goal walk through real tool admission and durable answers.
-//! Contract: temper/docs/design/domain/agent/charter.md, section 5, and temper/docs/design/domain/agent/agents.md, section 2.
 use super::{
     Duration, Finish, Key, Line, Process, Script, Turn, VecDeque, World, engine, fake, people, run, tasks, worker,
 };

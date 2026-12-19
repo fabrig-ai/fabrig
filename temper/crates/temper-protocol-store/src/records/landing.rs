@@ -1,4 +1,4 @@
-//! Landing and receipt records (protocol/store.md, families 23 and 24).
+//! Landing and receipt records.
 use super::{FITS, Undecodable, names, w};
 use crate::generated::store as maps;
 use alloc::boxed::Box;

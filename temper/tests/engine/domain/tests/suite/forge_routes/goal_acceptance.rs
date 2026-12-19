@@ -1,4 +1,4 @@
-//! The closer's acceptance of routed findings (temper/docs/design/domain/finding-acceptance.md, 5 and 7).
+//! The closer's acceptance of routed findings.
 use super::{
     Until, World, change_claims, close_change, engine, finding_claim_landings, forge_top, forge_world, goal_branch,
     goal_closer, goal_closes, goal_delivery, goal_landing, live_task, raw, red_findings, tiers, translate,

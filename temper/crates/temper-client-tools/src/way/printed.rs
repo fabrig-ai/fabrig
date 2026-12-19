@@ -1,4 +1,4 @@
-//! Way results (temper/docs/design/client/ctl/ways.md, 1, 2 and 4).
+//! Way results.
 use super::args::Start;
 use crate::jig::{
     FileEnd, Limits, Printed,

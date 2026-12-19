@@ -1,4 +1,4 @@
-//! Engine alone and two workers alone on one simulated kernel (temper/docs/design/testing/tiers.md, 1.5).
+//! Engine alone and two workers alone on one simulated kernel.
 mod confinement;
 pub use confinement::{in_process_confinement, socket_confinement};
 

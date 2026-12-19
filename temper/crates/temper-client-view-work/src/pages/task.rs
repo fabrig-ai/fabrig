@@ -1,4 +1,4 @@
-//! Other task pages and shared task parts (temper/docs/design/client/pages/goal.md, 2, and temper/docs/design/client/pages/task.md, 2–4).
+//! Other task pages and shared task parts.
 use crate::cards::CardWords as _;
 use crate::{
     bindings::Bindings,
@@ -189,7 +189,7 @@ pub(super) fn not_read(words: &Words, number: u64, why: task::ReadEnd) -> Box<[u
     };
     words.say(word, &[])
 }
-/// An offered act by its admission (client/pages/task.md, 4).
+/// An offered act by its admission.
 pub(crate) fn act(
     b: &mut Builder,
     task: &c::Task,
@@ -274,7 +274,7 @@ fn button(b: &mut Builder, word: Word, act: Act, words: &Words, bindings: &mut B
     b.bind(bindings.insert(act));
     b.close();
 }
-/// The page's two amendment controls (client/pages/task.md, 4).
+/// The page's two amendment controls.
 pub(crate) fn amendment(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings) {
     let Some(page) = root.pages().task() else { return };
     let Some(open) = &page.amending else { return };
@@ -491,7 +491,7 @@ pub(crate) fn state(b: &mut Builder, state: State, words: &Words) {
     b.text(Run::Plain, &name);
     b.close();
 }
-// jig's word for a live phase in lower case (5.8); an ended one keeps 5.7's.
+// jig's word for a live phase in lower case; an ended one keeps jig's own.
 fn phase_word(phase: c::Phase, words: &Words) -> Box<[u8]> {
     let word = match phase {
         c::Phase::Waiting => Word::PhaseWaiting,
@@ -578,7 +578,7 @@ pub(crate) fn task_link(b: &mut Builder, task: u64, words: &Words, bindings: &mu
     b.text(Run::Plain, &name);
     b.close();
 }
-/// The last link on a held job's card (temper/docs/design/client/pages/task-output.md, 6).
+/// The last link on a held job's card.
 pub(super) fn held_output_link(b: &mut Builder, chip: &c::Chip, words: &Words, bindings: &mut Bindings) {
     if chip.phase == c::Phase::Held
         && let c::ChipExecutor::Job { .. } = chip.executor
@@ -599,7 +599,7 @@ fn parent(b: &mut Builder, stack: &mut List<u64>, parent: Option<u64>) {
     }
     stack.truncate(u32::try_from(keep).expect("tree stack fits"));
 }
-/// client/pages/goal.md, 2: keep each live root's delegates under it, in supplied
+/// Keep each live root's delegates under it, in supplied
 /// sibling order. Task lookup is O(log n); linking and the explicit walk are O(n).
 fn tree_order(root: u64, rows: &[(u64, Option<u64>)]) -> List<u32> {
     let bound = u32::try_from(rows.len()).expect("tree rows fit");

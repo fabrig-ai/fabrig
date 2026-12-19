@@ -1,4 +1,4 @@
-//! Build identity decisions on git answers (temper/docs/design/release.md, 3).
+//! Build identity decisions on git answers.
 #[path = "../build/commit.rs"]
 mod commit;
 

@@ -1,4 +1,4 @@
-//! Shared fault vocabularies (`temper/docs/design/testing/restarts.md`).
+//! Shared fault vocabularies.
 
 pub mod bounds;
 pub mod forge;

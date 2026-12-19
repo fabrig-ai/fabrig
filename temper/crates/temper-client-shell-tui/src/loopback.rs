@@ -1,4 +1,4 @@
-//! The browser's one return (temper/docs/design/client/tui/pages/sign-in.md, 4).
+//! The browser's one return.
 use skein_http::{Header, server};
 use skein_lib::{
     Secret,

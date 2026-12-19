@@ -1,4 +1,4 @@
-//! Ordinary ctl admission (temper/docs/design/protocol/setup/box-connect.md, 3).
+//! Ordinary ctl admission.
 use super::{Error, probe::Probe};
 use crate::{arguments::Class, bound::BoundDirectory, limits};
 use jig_client::Record;

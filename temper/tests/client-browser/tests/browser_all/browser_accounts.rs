@@ -1,4 +1,4 @@
-//! Accounts history, field re-entry, and both sign-in stories (temper/docs/design/client/web/testing.md, 6).
+//! Accounts history, field re-entry, and both sign-in stories.
 use skein_fake_person::{Find, Step as PersonStep};
 use skein_fake_person_browser::{Script, Step};
 use skein_ui::Role;

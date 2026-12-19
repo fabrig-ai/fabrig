@@ -1,4 +1,4 @@
-//! A red tier run told to a goal (temper/docs/design/domain/after-landing.md, 7).
+//! A red tier run told to a goal.
 
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
@@ -36,7 +36,7 @@ pub struct JobLog {
 use crate::commit_text;
 use skein_lib::List;
 
-/// A red's whole lines precede log tails (temper/docs/design/domain/after-landing.md, 7).
+/// A red's whole lines precede log tails.
 #[must_use]
 pub fn red_news_words(red: &RedNews, limit: u32) -> Box<[u8]> {
     let mut out = List::with_capacity(limit);
@@ -147,7 +147,7 @@ fn red_test_lines(out: &mut List<u8>, prefix: &[u8], failing: &Failures, red: &R
     }
 }
 
-/// The report's unshown cases and ids, without a full stop (domain/after-landing-runs.md, 3).
+/// The report's unshown cases and ids, without a full stop.
 #[must_use]
 pub fn many_remainder(many: &ManyTests, left_out: u32) -> Option<Box<[u8]>> {
     let count = many.more.saturating_add(left_out);
@@ -223,7 +223,7 @@ fn red_line(out: &mut List<u8>, parts: &[&[u8]]) -> bool {
     true
 }
 
-/// Append failed jobs' log ends, sharing the remaining room (domain/after-landing.md, 7).
+/// Append failed jobs' log ends, sharing the remaining room.
 pub fn job_log_words(out: &mut List<u8>, logs: &[JobLog]) {
     let room = usize::try_from(out.room()).expect("message room fits usize");
     let share = room.checked_div(logs.len()).unwrap_or(0);

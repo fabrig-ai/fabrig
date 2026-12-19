@@ -1,4 +1,4 @@
-//! Changes follow their landing branch's rules (temper/docs/design/domain/forge/change/README.md, 2, and temper/docs/design/domain/forge/change/gates.md, 2).
+//! Changes follow their landing branch's rules.
 use super::*;
 use temper_engine_domain_forge_change as change_step;
 

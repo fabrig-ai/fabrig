@@ -1,4 +1,4 @@
-//! Joined startup problems (protocol/services.md, 6).
+//! Joined startup problems.
 pub use temper_engine_service::startup::{Problem, Problems, What, lines};
 pub(super) fn from_worker(found: temper_service_core::startup::problems::SharedProblems) -> Problems {
     let mut result = Problems::empty();

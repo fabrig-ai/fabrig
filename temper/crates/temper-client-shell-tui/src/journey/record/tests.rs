@@ -1,4 +1,4 @@
-//! Ordered start facts without constructing a host (client/tui/journeys.md, 3.2).
+//! Ordered start facts without constructing a host.
 use super::*;
 use crate::journey::tests::fixture;
 use crate::journey::{Replay, lines, replay::facts};

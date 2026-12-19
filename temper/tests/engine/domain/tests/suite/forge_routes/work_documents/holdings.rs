@@ -1,4 +1,4 @@
-//! Unsaved-document holdings (temper/docs/design/domain/copies/holdings.md, 4–6).
+//! Unsaved-document holdings.
 use super::super::copy_holding_checks::{self as checks, Held};
 use super::*;
 use forge_top::settings::{AreaOwner, ProjectTriager, Value};

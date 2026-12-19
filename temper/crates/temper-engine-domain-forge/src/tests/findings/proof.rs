@@ -1,5 +1,4 @@
-//! Which proofs a finding's kind takes, at filing and at a change of proof
-//! (temper/docs/design/domain/finding-proofs.md, 2 and 7).
+//! Which proofs a finding's kind takes, at filing and at a change of proof.
 use super::*;
 use crate::{FindingProof, ProofAct, ProofChoice};
 

@@ -1,4 +1,4 @@
-//! The deployment's run-confinement setting (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+//! The deployment's run-confinement setting.
 use super::{apply, ask, decide_restore, kept, project_member, proposal_key, propose_items, rule};
 use jig_domain_contract::ops::Op;
 use jig_domain_core::settings as s;

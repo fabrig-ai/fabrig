@@ -1,4 +1,4 @@
-//! The service passes on the approval setting (temper/docs/design/protocol/configuration/engine.md).
+//! The service passes on the approval setting.
 use super::fixtures;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;

@@ -1,4 +1,4 @@
-//! Recorded fixtures shared by temper's tests (temper/docs/design/testing/README.md, 5).
+//! Recorded fixtures shared by temper's tests.
 
 /// The B0 rung's recordings.
 pub mod b0 {

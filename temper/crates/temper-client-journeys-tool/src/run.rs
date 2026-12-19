@@ -1,4 +1,4 @@
-//! The journeys binary's capture and dispatch (temper/docs/design/testing/tools.md, 3–4).
+//! The journeys binary's capture and dispatch.
 use crate::{Build, Refusal, output};
 use crate::{
     EnvironmentEntry, TABLE,
@@ -18,7 +18,7 @@ use std::{
 };
 use temper_client_shell_web::journey;
 
-/// Run the journeys binary (temper/docs/design/testing/tools.md, 4.2–4.3).
+/// Run the journeys binary.
 #[expect(
     clippy::disallowed_methods,
     reason = "the binary's capture: temper-client-journeys' arguments and environment, once (skein/docs/foundation/cli.md, 6)"
@@ -232,7 +232,7 @@ pub(crate) fn refusal(why: Refusal) -> String {
                 format!("{name} is unreadable at line {}: {}", why.line, why.why)
             }
             temper_client_shell_tui::journey::Refusal::Stale(why) => format!(
-                "{name} is stale at turn {}, line {}: recorded {}, asked {}; record it again (client/tui/journeys.md, 8)",
+                "{name} is stale at turn {}, line {}: recorded {}, asked {}; record it again",
                 why.turn,
                 why.line,
                 String::from_utf8_lossy(&why.recorded),
@@ -295,12 +295,12 @@ fn unreadable_message(name: &str, unreadable: &journey::Unreadable) -> String {
 }
 
 // A failed proof may hold bytes the redaction missed: only record kinds leave
-// the recording (client/web/journeys-recordings.md, 2.3).
+// the recording.
 fn stale_refusal_message(name: &str, stale: &journey::Stale) -> String {
     let recorded = stale.recorded.split_whitespace().next().unwrap_or("");
     let asked = stale.asked.split_whitespace().next().unwrap_or("");
     format!(
-        "{name} is stale at turn {}, line {}: recorded {recorded}, asked {asked}; record it again (client/web/journeys.md, 8)",
+        "{name} is stale at turn {}, line {}: recorded {recorded}, asked {asked}; record it again",
         stale.turn, stale.line
     )
 }

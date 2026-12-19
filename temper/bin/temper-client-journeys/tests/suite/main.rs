@@ -1,4 +1,4 @@
-//! The internal journeys binary's table (temper/docs/design/testing/tools.md, 6).
+//! The internal journeys binary's table.
 mod arguments;
 mod journey_pages;
 mod look_refresh;

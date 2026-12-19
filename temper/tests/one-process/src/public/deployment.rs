@@ -1,4 +1,4 @@
-//! The public goal's scripted producer (temper/docs/design/protocol/sign-in.md, 2.5).
+//! The public goal's scripted producer.
 use crate::fixtures;
 use std::cell::Cell;
 

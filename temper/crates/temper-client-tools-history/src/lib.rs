@@ -1,5 +1,4 @@
-//! Landing history and evidence in text and JSON (temper/docs/design/domain/landing-history.md, 5.1 and 5.2;
-//! temper/docs/design/domain/landing.md, 14).
+//! Landing history and evidence in text and JSON.
 #![no_std]
 #![forbid(unsafe_code)]
 extern crate alloc;

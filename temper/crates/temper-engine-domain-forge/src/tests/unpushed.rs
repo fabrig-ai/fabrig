@@ -1,4 +1,4 @@
-//! Unpushed changes read only on what can push them (keeping-up.md, 2).
+//! Unpushed changes read only on what can push them.
 use super::*;
 use skein_forge::api::{Change, Error, Hint, Op, Read};
 use temper_engine_domain_forge_change as change;

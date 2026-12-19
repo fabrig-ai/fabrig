@@ -1,4 +1,4 @@
-//! Select a work's documents beside its repositories (temper/docs/design/domain/documents/README.md, 2–5).
+//! Select a work's documents beside its repositories.
 use super::{Env, Limits, forge, forge_change, tasks};
 use forge::routing::{documents_reference as reference, documents_sibling};
 use skein_forge::api::Repository;

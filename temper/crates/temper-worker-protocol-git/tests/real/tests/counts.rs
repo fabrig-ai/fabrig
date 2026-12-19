@@ -1,4 +1,4 @@
-//! The run's counts blob through both sets of alternates (protocol/git-operations.md, 1.3 and 1.13).
+//! The run's counts blob through both sets of alternates.
 use std::{
     ffi::OsStr,
     fs,

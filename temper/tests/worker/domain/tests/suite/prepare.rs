@@ -1,4 +1,4 @@
-//! Prepare stories (temper/docs/design/domain/worker/jobs.md).
+//! Prepare stories.
 use temper_worker_domain::checkout::HookKind::{Merge, PreMerge};
 use temper_worker_domain_world::whole::prepare::{
     Case, Effect, HookCase, HookCombine, MergeHook, PreHook, run, run_hooks,

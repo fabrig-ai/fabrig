@@ -1,4 +1,4 @@
-//! `PersonFact` admission and durability (temper/docs/design/domain/forge/attention.md, 1).
+//! `PersonFact` admission and durability.
 use super::attention_fixture::{PARTY, REPLY, act, assert_role_refused, settle, signed_in};
 use crate::{
     Application, ApplicationAnswer, Delivery, Domain, Event, Limits, PartyRequest, Request, StoreInput, StoreRequest,

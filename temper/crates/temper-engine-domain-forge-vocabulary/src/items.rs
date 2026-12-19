@@ -7,7 +7,7 @@ use skein_forge::api;
 /// An immutable checkout start, or a branch the worker resolves.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Start {
-    /// The frozen base of a prepare round (temper/docs/design/domain/worker/jobs.md).
+    /// The frozen base of a prepare round.
     Commit(api::Commit),
     /// The project's landing branch.
     Base(Box<[u8]>),
@@ -25,8 +25,7 @@ pub enum Start {
         from: api::Commit,
         onto: api::Commit,
     },
-    /// The landing branch with each head merged into it in order
-    /// (temper/docs/design/domain/worker/hosted-runs.md, 1.1).
+    /// The landing branch with each head merged into it in order.
     Merged {
         branch: Box<[u8]>,
         heads: Box<[api::Commit]>,
@@ -36,7 +35,7 @@ pub enum Start {
 #[derive(Clone, Debug)]
 pub struct Seed {
     pub project: u32,
-    /// The run may write its goal's design (temper/docs/design/domain/forge/branches.md, 3).
+    /// The run may write its goal's design.
     pub modify: bool,
     pub task: u64,
     pub parent: Option<u64>,
@@ -57,10 +56,9 @@ pub struct Item {
     pub start: Start,
     pub push: Option<Box<[u8]>>,
     pub landing: Option<Box<[u8]>>,
-    /// The commit a writable checkout pins as `refs/temper/landing`
-    /// (temper/docs/design/domain/worker/checkouts.md, A named pin).
+    /// The commit a writable checkout pins as `refs/temper/landing`.
     pub pin: Option<api::Commit>,
-    /// This task's last checked push (temper/docs/design/protocol/channel.md, 4).
+    /// This task's last checked push.
     pub delivered: Option<api::Commit>,
     pub holder: Option<u64>,
     /// The repository's git identity, which the run's grants carry.

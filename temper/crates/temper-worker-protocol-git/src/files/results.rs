@@ -1,4 +1,4 @@
-//! Bounded read, then removal, ahead of delivery (domain/forge/reds.md, 5.6).
+//! Bounded read, then removal, ahead of delivery.
 use super::{Action, count, fd, read_buffer};
 use crate::{Settings, sequence::Next};
 use alloc::boxed::Box;

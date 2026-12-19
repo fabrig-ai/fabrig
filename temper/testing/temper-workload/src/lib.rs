@@ -1,4 +1,4 @@
-//! Seeded workloads shared by temper's worlds (`temper/docs/design/testing/workloads-kit.md`, 1).
+//! Seeded workloads shared by temper's worlds.
 
 pub mod draw;
 pub mod names;

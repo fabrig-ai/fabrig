@@ -1,4 +1,4 @@
-//! One call, hosted with process streams or with a byte result (temper/docs/design/client/ctl/mcp.md, 5 and 8).
+//! One call, hosted with process streams or with a byte result.
 use crate::{
     arguments::{self, Class},
     calls::Pin,
@@ -818,7 +818,7 @@ impl OneShot {
     }
     fn link_progress(&mut self, now: Time, wall: Wall) {
         // The call's deadline names its wait before a simultaneous transport
-        // timeout can turn a sent-once act into a lost answer (client/ctl/results.md, 3).
+        // timeout can turn a sent-once act into a lost answer.
         let deadline = self.status.is_none() && self.class == Class::Act && self.until.is_some_and(|at| now >= at);
         if !deadline && let Some(shell) = self.signing.as_mut().and_then(|s| s.shell.as_mut()) {
             shell.iterate(now, wall);
@@ -970,7 +970,7 @@ impl OneShot {
             return;
         }
         if complete.op.raw() & (TAG | FILES) == 0 {
-            // The native shell owns the act and sign-in sockets (client/ctl/results.md, 3).
+            // The native shell owns the act and sign-in sockets.
             if matches!(complete.kind, Op::Connect { .. }) && complete.result.is_ok() {
                 self.connected = Some(());
             }

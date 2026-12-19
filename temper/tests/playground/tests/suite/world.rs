@@ -1,4 +1,4 @@
-//! The browser's calm starting world (temper/docs/design/playground.md, 4).
+//! The browser's calm starting world.
 
 use skein_io::kernel::Exit;
 use skein_lib::Wall;

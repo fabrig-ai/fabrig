@@ -1,4 +1,4 @@
-//! Client and run batches outside a way (temper/docs/design/domain/ways/roots.md, 2–3).
+//! Client and run batches outside a way.
 use super::{Decision, Delegate, Domain, Env, Limits, work};
 use alloc::boxed::Box;
 use jig_domain_contract::{

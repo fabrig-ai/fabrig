@@ -1,6 +1,6 @@
 # Journeys: a survey, 2026-11-18
 
-The figures behind `temper/docs/design/draft/journey-walks.md`. Read on main at `7307b6172b`. Section 1 is what the committed journeys have cost, from the repository's history; section 2 is how close the in-process worlds are to walking a journey, from a read of the code. No test, walk or build was run for either.
+The figures behind `temper/docs/design/client/README.md`. Read on main at `7307b6172b`. Section 1 is what the committed journeys have cost, from the repository's history; section 2 is how close the in-process worlds are to walking a journey, from a read of the code. No test, walk or build was run for either.
 
 ## 1. What the committed journeys cost
 
@@ -31,14 +31,14 @@ Counted on main's first-parent line since 2026-11-02, 1,704 commits:
 
 - **Landings that draw nothing new.** Among the 101: "Count every open needs row across inbox pages" (`34216f8e77`), "Name tasks waiting after a program starts without its tools" (`20c12e6166`), "A signed-in client asks for a fresh sign-in link" (`5a5f31cb5f`), the store's S1, the merge queue's M2 and M3, the landing history's H1.
 - **Their diffs.** In `20c12e6166`, 6,015 of 6,630 changed lines are journey files; in `34216f8e77`, 1,648 of 2,401. In both, the printed pages change by 2 to 4 lines each, a time a page draws, while each recording is rewritten nearly whole.
-- **The wire's version.** jig's client wire went from version 19 on 11-10 (`temper/docs/design/draft/layouts-both-ways.md`, 1) to 34 on 11-18. A recording's asks name the version, so each move stales every journey (`temper/docs/design/client/web/journeys.md`, 4.2).
-- **What a page asks, and when.** Each milestone of `temper/docs/design/draft/page-round-trips.md` changed the exchanges of the pages it touched, and staled the journeys that open them.
+- **The wire's version.** jig's client wire went from version 19 on 11-10 (`temper/docs/design/client/README.md`) to 34 on 11-18. A recording's asks name the version, so each move stales every journey (`temper/docs/design/client/web/README.md`).
+- **What a page asks, and when.** Each milestone of `temper/docs/design/client/README.md` changed the exchanges of the pages it touched, and staled the journeys that open them.
 - **Commit subjects on goal branches** say the same: "Refresh journeys for the account fact wire", "Refresh journeys for the dismissal watch exchange", "Resolve journey conflicts with normalized streamed-me recordings", "Refresh journey goldens after resolving the stale-update merge".
 
 ### 1.4 What walking again takes
 
-- **A box, a browser and the network.** `again` builds `temper-box`, `fake-claude` and the bundle, starts a fake box and headless Chromium, and for the journeys that set a forge up fetches Forgejo from codeberg.org (`temper/docs/design/client/web/journeys.md`, 8.1).
-- **11-18:** codeberg.org's name did not resolve from the builders for some hours. One goal's walk failed there; R4 of `page-round-trips.md` removed six stale journeys in place of walking them (`40728f6131`); and a bug fix left out a client-wire change so as not to stale two.
+- **A box, a browser and the network.** `again` builds `temper-box`, `fake-claude` and the bundle, starts a fake box and headless Chromium, and for the journeys that set a forge up fetches Forgejo from codeberg.org (`temper/docs/design/client/web/README.md`).
+- **11-18:** codeberg.org's name did not resolve from the builders for some hours. One goal's walk failed there; R4 of `../design/client/README.md` removed six stale journeys in place of walking them (`40728f6131`); and a bug fix left out a client-wire change so as not to stale two.
 - **Not measured:** how long a walk takes.
 
 ### 1.5 What the tooling is
@@ -53,13 +53,13 @@ Counted on main's first-parent line since 2026-11-02, 1,704 commits:
 | **The journeys' own** | **17,310** |
 | The tool's drive session and recipes (`src/drive*`, `src/recipe*`), QA's | 9,915 |
 
-About half of the journeys' own lines are tests. Their design is five documents, 147 KB: `client/web/journeys.md`, `client/tui/journeys.md`, `client/journey-clock.md`, `client/journey-placeholders.md` and `client/web/journey-redaction.md`.
+About half of the journeys' own lines are tests. Their design is five documents, 147 KB: `../design/client/web/README.md`, `../design/client/tui/README.md`, `../design/client/README.md` and `client/web/journey-redaction.md`.
 
 ### 1.6 Three languages for one walk
 
-- **The browser's `setup`** (`temper/docs/design/client/web/journeys.md`, 8.2): `press link "Set up temper"`, `see "..."`, `reload "/projects/1"`. What follows the reload is no file: `again` reads the acts back from the recording.
-- **The TUI's `walk`** (`temper/docs/design/client/tui/journeys.md`, 8.1): `key enter`, `see "..."`, `mark`, `approve`.
-- **QA's recipes** (`temper/docs/design/client/recipe.md`; `temper/docs/design/client/drive.md`, 3): `web press link "..."`, `tui key enter`, `ctl project make Hello`, which wrap both of the others' records behind a client's name.
+- **The browser's `setup`** (`temper/docs/design/client/web/README.md`): `press link "Set up temper"`, `see "..."`, `reload "/projects/1"`. What follows the reload is no file: `again` reads the acts back from the recording.
+- **The TUI's `walk`** (`temper/docs/design/client/tui/README.md`): `key enter`, `see "..."`, `mark`, `approve`.
+- **QA's recipes** (`temper/docs/design/client/README.md`): `web press link "..."`, `tui key enter`, `ctl project make Hello`, which wrap both of the others' records behind a client's name.
 
 `welcome`, `project-landing` and `chat-draft` exist as a recipe under `temper/crates/temper-qa-tool/setups/` and as a journey.
 
@@ -87,7 +87,7 @@ A read of the code, with no test run. A journey walked in one process needs four
 | `welcome-playground` | walks: the one-process story A's opening reaches the playground's new chat (`temper/tests/one-process/src/stories/playground.rs:33`) | marks and the print |
 | `welcome-set-up` | small additions | the welcome's clicks joined to an owned set-up whose progress the world plays (`temper/tests/client/tests/suite/welcome_m3_owned.rs:102`) |
 | `project-landing` | real work | the set-up joined to the plan's sign-in in a tab, Ready and a reload at an address |
-| `chat-draft` | real work | its renewed walk (`temper/docs/design/client/web/journeys.md`, 10), the fake model's scripts for a draft and its change, the three modes, the goal and the way back |
+| `chat-draft` | real work | its renewed walk (`temper/docs/design/client/web/README.md`), the fake model's scripts for a draft and its change, the three modes, the goal and the way back |
 | `sign-in-approved` | small additions | a deployment with no project, and the frames' marks (`temper/tests/client/tests/suite/tui.rs:68`) |
 | `launchpad-chat` | small additions | Hello, its model and the scripted reply as the walk has them (`temper/tests/client/tests/suite/tui.rs:132`) |
 | `launchpad-drawn` | small additions | `/change`, the delegated question and `/new` joined (`temper/tests/client/tests/suite/tui.rs:198`) |
@@ -96,7 +96,7 @@ A read of the code, with no test run. A journey walked in one process needs four
 ### 2.3 Time, seed and what varies
 
 - **Each world owns its clock and seed.** The one-process world starts at a wall and a seed its settings give (`temper/tests/one-process/src/world.rs:1232`), and below the real loop the same inputs replay step for step (`skein/docs/foundation/testing-strategy.md`, 2).
-- **What a box varies is a world's choice:** the ports are the addresses it configures, the build is the start's `version` fact, and an approval's code comes from the seed. The journeys' pages draw each of them today (`temper/docs/design/client/journey-placeholders.md`, 2).
+- **What a box varies is a world's choice:** the ports are the addresses it configures, the build is the start's `version` fact, and an approval's code comes from the seed. The journeys' pages draw each of them today (`temper/docs/design/client/README.md`).
 - **What a world does not show:** an owned Forgejo fetched and run, Chromium's own tab, download and layout, and a pseudo-terminal's bytes. A printed page depends on none of them but the set-up's progress, which a world plays.
 
 ### 2.4 Cost

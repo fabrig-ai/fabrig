@@ -1,4 +1,4 @@
-//! Ownership and the delayed store terminal (temper/docs/design/protocol/checkpoints.md, 3).
+//! Ownership and the delayed store terminal.
 use crate::{
     Application, ApplicationAnswer, CheckpointWhy, Checkpointed, Delivery, Domain, Event, Limits, PartyInput,
     PartyRequest, Request, StoreInput, StoreRequest,

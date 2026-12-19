@@ -1,4 +1,4 @@
-//! Kept forge records and their setup (temper/docs/design/client/forge/deployment.md; temper/docs/design/client/pages/README.md).
+//! Kept forge records and their setup.
 use super::making::Making;
 use super::{family, wire_limits};
 use alloc::boxed::Box;
@@ -20,7 +20,7 @@ pub use w::{FullKind, FullTable};
 pub type Document = (Box<[Row]>, bool, Box<[FullTable]>, u32);
 pub const ROWS: u32 = wire::FORGES;
 pub const INSTALLATIONS: u32 = wire::INSTALLATIONS;
-/// The client twin of the forge's restart state (domain/forge/catching-up.md, 5).
+/// The client twin of the forge's restart state.
 pub use w::CatchingUp;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -134,7 +134,7 @@ pub struct Adoption {
     pub project: u32,
     pub landing: Option<Box<[u8]>>,
 }
-/// Public owned-forge versions and first-password file path (client/forge/deployment.md).
+/// Public owned-forge versions and first-password file path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Owned {
     pub forgejo: Box<[u8]>,
@@ -167,14 +167,14 @@ pub struct Row {
     pub admin: bool,
     pub ended_stop: Option<AdminStop>,
 }
-/// What the forge starts with (temper/docs/design/protocol/setup/owned-repositories.md, 1).
+/// What the forge starts with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StartsWith {
     Repository,
     Copies { addresses: Box<[Box<[u8]>]> },
     Nothing,
 }
-/// The setup request's first-repository choice (temper/docs/design/client/forge/records.md).
+/// The setup request's first-repository choice.
 pub use wire::v1::SetUpFirst;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetUpOutcome {
@@ -261,14 +261,14 @@ pub fn decoded(record: &Family, limits: super::Limits) -> Option<Document> {
     family::forges_document(&record.bytes, &wire_limits(&limits)?)
 }
 
-/// The session keeps an ended watch until the next sign-in (client/forge/records.md).
+/// The session keeps an ended watch until the next sign-in.
 #[derive(Debug)]
 pub enum State {
     Unknown,
     Rows(Box<[Row]>),
     Ended,
 }
-/// What a repository sheet starts with (client/pages/welcome.md, 1; client/pages/home.md, 1).
+/// What a repository sheet starts with.
 /// The welcome offers the sample, copies or nothing; Home offers empty or copies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Start {
@@ -277,7 +277,7 @@ pub enum Start {
     Copies,
     Nothing,
 }
-/// The set up's editable fields (client/forge/deployment.md).
+/// The set up's editable fields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupField {
     Organization,
@@ -372,7 +372,7 @@ pub enum RemovalEffect {
     GitHubAppStays,
     Playground,
 }
-/// Where a removed unfinished forge returns (client/pages/README.md, The flows' paths).
+/// Where a removed unfinished forge returns.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum StartOverEnd {
     Welcome,
@@ -842,8 +842,7 @@ pub(crate) fn set_up(
     };
     send_setup(side, limits, forge, values, out);
 }
-/// The welcome's set up under the box sends these, none of them asked
-/// (client/pages/README.md).
+/// The welcome's set up under the box sends these, none of them asked.
 pub const AT_ONCE_ORG: &[u8] = b"work";
 pub const AT_ONCE_REPOSITORY: &[u8] = b"hello";
 
@@ -1065,7 +1064,7 @@ fn delivered(
         end(side, out);
     }
 }
-/// A first fake row also reveals a playground started since the live link's read (temper/docs/design/client/forge/family.md, 7).
+/// A first fake row also reveals a playground started since the live link's read.
 fn fake_row(state: &State) -> Option<bool> {
     match state {
         State::Unknown | State::Ended => None,
@@ -1090,7 +1089,7 @@ fn end(side: &mut super::Side, out: &mut skein_lib::Queue<super::Request>) {
     }
 }
 
-/// Bundle a pasted App's PEM for jig's carried value (protocol/credentials.md, 2.2).
+/// Bundle a pasted App's PEM for jig's carried value.
 #[must_use]
 pub fn pasted_app_key(pem: &[u8]) -> Option<skein_lib::Secret> {
     temper_protocol_records::encode_pasted(&[(11, pem)]).ok()
@@ -1143,7 +1142,7 @@ pub(crate) fn trimmed_app_key(mut pem: &[u8]) -> &[u8] {
     pem
 }
 
-/// Stable names and words for forge connection refusals (client/forge/records.md).
+/// Stable names and words for forge connection refusals.
 #[must_use]
 pub fn connect_refusal(why: &w::ForgeRefusal) -> (&'static [u8], Box<[u8]>) {
     use w::ForgeRefusal as F;
@@ -1197,8 +1196,8 @@ pub fn pasted_admin_token(token: &[u8]) -> Option<skein_lib::Secret> {
     temper_protocol_records::encode_pasted(&[(1, token)]).ok()
 }
 
-/// A connected Forgejo's pasted tokens and hooks' secret, one bundle
-/// (protocol/credentials.md, 2.2): `ApiToken`, `GitToken`, `WebhookSecret`, each when given.
+/// A connected Forgejo's pasted tokens and hooks' secret, one bundle:
+/// `ApiToken`, `GitToken`, `WebhookSecret`, each when given.
 #[must_use]
 pub fn pasted_tokens(api: Option<&[u8]>, git: Option<&[u8]>, secret: Option<&[u8]>) -> Option<skein_lib::Secret> {
     let mut items = skein_lib::List::with_capacity(3);
@@ -1212,7 +1211,7 @@ pub fn pasted_tokens(api: Option<&[u8]>, git: Option<&[u8]>, secret: Option<&[u8
     temper_protocol_records::encode_pasted(items.as_slice()).ok()
 }
 
-/// The census and log use the same age words (protocol/service-process.md, 1.3).
+/// The census and log use the same age words.
 #[must_use]
 pub fn full_line(full: &FullTable, now: skein_lib::Wall, view: bool) -> Box<[u8]> {
     let seconds = now.as_nanos().saturating_sub(full.since).div_euclid(1_000_000_000);

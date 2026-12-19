@@ -1,4 +1,4 @@
-//! The playground's frame and words (temper/docs/design/playground.md, 2 and 6).
+//! The playground's frame and words.
 use skein_lib::{Duration, Time};
 use skein_ui_web::bridge::{self, Speed};
 use temper_client_shell_web::Control;

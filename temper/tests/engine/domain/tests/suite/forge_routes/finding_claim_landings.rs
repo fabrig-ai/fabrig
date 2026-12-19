@@ -1,4 +1,4 @@
-//! Claims follow enclosing landings (temper/docs/design/domain/finding-proofs.md, 5–8).
+//! Claims follow enclosing landings.
 use super::{
     Until, World, cancel_task, change_claims, engine, forge_top, forge_world, goal_closes, goal_landing, goal_tier,
     translate,

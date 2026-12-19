@@ -1,4 +1,4 @@
-//! A person reads a bounded conversation through the engine and store (client/pages/chat/conversation.md, 2).
+//! A person reads a bounded conversation through the engine and store.
 use std::ops::Range;
 
 use jig_client_kit::harness::{ClientId, Until, World};

@@ -1,4 +1,4 @@
-//! Producing terminals feed the change result (domain/forge/change/README.md, 2, step 7).
+//! Producing terminals feed the change result.
 
 use super::super::{Domain, Limits, Work, change_decision, change_results, delegate_record, forge, forge_change};
 use super::{change_start_fixture, restore_forge, task_change_row};

@@ -11,7 +11,7 @@ pub enum Action {
     Copy {
         words: Box<[u8]>,
     },
-    /// The end of a login in the TUI's terminal (client/tui/box.md, Lending its terminal).
+    /// The end of a login in the TUI's terminal.
     LoginEnded {
         number: u32,
         exit: jig_client::contract::LoginExit,
@@ -20,7 +20,7 @@ pub enum Action {
     Pages(crate::pages::Act),
     Playground(PlaygroundAct),
 }
-/// Local controls for the playground guide (temper/docs/design/client/pages/welcome.md, 2).
+/// Local controls for the playground guide.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlaygroundAct {
     OpenGuide,
@@ -42,44 +42,44 @@ pub enum PlaygroundAct {
 #[derive(Debug)]
 pub enum Event {
     Push(crate::pages::told::Report),
-    /// The native client's ask for an approval (client/sign-in.md, 1.1).
+    /// The native client's ask for an approval.
     AskApproval {
         port: Option<u16>,
     },
-    /// The grant returned by the native client's loopback listener (client/sign-in.md, 1.1).
+    /// The grant returned by the native client's loopback listener.
     Granted {
         grant: skein_lib::Secret,
     },
-    /// The TUI's launchpad reads (client/tui/pages/launchpad.md, 2).
+    /// The TUI's launchpad reads.
     Launchpad,
-    /// A change opened above the terminal’s current screen (client/tui/pages/change.md, 1).
+    /// A change opened above the terminal’s current screen.
     OpenTerminalChange {
         task: u64,
         known: bool,
     },
     CloseTerminalChange,
     TerminalChangeRefusalSeen,
-    /// Whether the TUI's project list stands (client/tui/pages/launchpad.md, 7).
+    /// Whether the TUI's project list stands.
     Projects {
         open: bool,
     },
-    /// Whether the launchpad's Status tab stands (client/tui/pages/status.md, 1).
+    /// Whether the launchpad's Status tab stands.
     StatusTab {
         shown: bool,
     },
-    /// The launchpad's Config tab is shown (temper/docs/design/client/tui/pages/config.md, 3 and 4).
+    /// The launchpad's Config tab is shown.
     Config,
     /// Offer the terminal once, keeping its watch for the client's lifetime.
     Lends {
         terminal: u64,
     },
-    /// The browser left full screen, whoever left it (client/pages/README.md).
+    /// The browser left full screen, whoever left it.
     ScreenLeft,
-    /// Whether the host's page is shown (client/pages/home.md, 1.1, The look).
+    /// Whether the host's page is shown.
     Visibility {
         shown: bool,
     },
-    /// The shell's resolved look, from a kept setting or its default (temper/docs/design/client/pages/chat/terminal.md, 1).
+    /// The shell's resolved look, from a kept setting or its default.
     LookKept {
         look: crate::pages::terminal::Look,
     },
@@ -105,7 +105,7 @@ pub enum Event {
     Went {
         place: Place,
     },
-    /// A document resumed from the browser’s back-forward cache (client/web/addresses.md, 1).
+    /// A document resumed from the browser’s back-forward cache.
     Returned {
         place: Place,
     },
@@ -125,20 +125,20 @@ pub enum Event {
     },
     SignedOut,
     TabRefused,
-    /// The browser's kept sign-in address (client/sign-in.md, 1).
+    /// The browser's kept sign-in address.
     SignInKept {
         source: u32,
         address: Box<[u8]>,
         refused: bool,
     },
 }
-/// The words in a tab opened by a press (client/forge/deployment.md, GitHub's way, in a new tab).
+/// The words in a tab opened by a press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opening {
     SignIn { provider: u32 },
     GitHub,
 }
-/// What the shell does with the press's tab (client/pages/accounts.md, The sign-in's tab).
+/// What the shell does with the press's tab.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Tab {
     /// In the press's own turn, before the request is sent.
@@ -146,7 +146,7 @@ pub enum Tab {
     /// The answer's address, its opener cut: once, from that answer.
     Point { to: Box<[u8]> },
     /// The whole manifest link: the browser points at its checked path on its own origin;
-    /// the terminal prints it whole (client/forge/deployment.md, GitHub's way, in a new tab).
+    /// the terminal prints it whole.
     PointOnOrigin { to: Box<[u8]> },
     /// An answer with no address, or one the page has left.
     Close,
@@ -165,15 +165,15 @@ pub enum Request {
         name: Box<[u8]>,
         bytes: Box<[u8]>,
     },
-    /// Full screen in the turn of a person’s terminal act (client/pages/README.md).
+    /// Full screen in the turn of a person’s terminal act.
     Screen {
         on: bool,
     },
-    /// Keep the look in the step that changed it (client/pages/README.md).
+    /// Keep the look in the step that changed it.
     KeepLook {
         look: crate::pages::terminal::Look,
     },
-    /// Keep an answered sign-in beside the client's records (client/sign-in.md, 1).
+    /// Keep an answered sign-in beside the client's records.
     KeepSignIn {
         source: u32,
         address: Box<[u8]>,
@@ -197,7 +197,7 @@ pub enum Request {
         address: Address,
         replace: bool,
     },
-    /// Send the page away to this address, once (client/pages/README.md).
+    /// Send the page away to this address, once.
     Leave {
         to: Box<[u8]>,
         replace: bool,

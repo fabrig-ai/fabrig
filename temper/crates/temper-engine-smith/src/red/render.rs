@@ -1,4 +1,4 @@
-//! Answers in the red tool's words (domain/forge/reds.md, 3).
+//! Answers in the red tool's words.
 use crate::{Problem, answers::Text};
 use alloc::boxed::Box;
 use skein_lib::{List, Wall, Writer, bytes};

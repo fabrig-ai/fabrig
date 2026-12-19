@@ -1,6 +1,8 @@
+Contract: who may sign in to a deployment and how, with Google on its public address: its members, routes, endings, binding and public reading; every deployment's people and its security depend on it.
+
 # Signing people in
 
-Provisional, 2026-10-23, revised 2026-11-02. How people sign in to a deployment that people
+How people sign in to a deployment that people
 reach at a name of its own, over HTTPS behind a TLS proxy: its public
 address, its members, and Google's sign-in on the clients' listener,
 which ends in jig's `Mint` (jig's `protocol/client/sign-in.md`). The
@@ -56,7 +58,7 @@ deployment: every name here is an example, temper at
   with `sub` the identity, `<provider>:<address>`, which outlives the
   store (`openid-provider.md`, 4).
 - **The source is added on Forgejo's host by a printed command** (`openid-provider.md`, 5;
-  `setup/owned-sign-in.md`, 1), for a managed Forgejo and `temper-box serve`'s owned one
+  `setup/README.md`), for a managed Forgejo and `temper-box serve`'s owned one
   alike. A box's owned Forgejo sets all of this up by itself (`openid-provider.md`, 9).
 - **No single sign-out** (`openid-provider.md`, 6): the signed-out page says that Forgejo
   keeps its own sign-in.
@@ -81,7 +83,7 @@ its heartbeat (jig's `protocol/client/default-http.md`, 2).
 ### 2.2 The public address
 
 `application.clients.public`: `null`, or the HTTPS origin the people's
-browsers use (`configuration/engine.md`). With one:
+browsers use (`configuration/file.md`). With one:
 
 - **The Host allow-list** (jig's `protocol/browser/serving.md`, 1.2) holds its
   host, with its port where it is not 443, beside the listener's own
@@ -106,14 +108,14 @@ browsers use (`configuration/engine.md`). With one:
   the deployment's own page, by one press where its loopback return
   hands the sign-in back to the browser's own machine, or by its code
   typed (jig's `protocol/client/sign-in.md`, *A sign-in approved by a
-  browser*; `../client/pages/shared-behaviour.md`, 1, *The approval page*).
+  browser*; `../client/pages/README.md`).
 - **On the host alone:** jig enables it only on a loopback listener; the
   proxy denies its route and its page from outside (2.1); the owner reaches it through an
   SSH tunnel to the listener.
 - **A fresh one, asked:** once the printed links are spent, a client
   signed in as a person asks the engine for a fresh one-time link for
   its own party, `temper ctl DIRECTORY link --out FILE`
-  (`../client/ctl/command-line.md`, 1.1), so that the person's browser on the
+  (`../client/ctl/surface.md`), so that the person's browser on the
   host signs in with no restart of the engine (jig's
   `protocol/client/sign-in.md`, the asked link). It signs in the asker's
   party alone, never the first owner unless the asker is, and no longer
@@ -133,8 +135,8 @@ browsers use (`configuration/engine.md`). With one:
 ### 2.4 Public reading
 
 A deployment that opens its public projects to anyone
-(`../draft/first-release.md`, 5.3; jig's `domain/people/public-reading.md`
-; `../client/web/public.md`):
+(`../client/forge/public.md`; jig's `domain/people/public-reading.md`
+; `../client/forge/public.md`):
 
 - **Off until figured:** jig's public limits are zero in every profile,
   so a deployment opens by setting `clients.public.*`,
@@ -142,8 +144,8 @@ A deployment that opens its public projects to anyone
   public index's in its `limits` (jig's `protocol/limits.md`
   ), which the start checks against one another, and its
   owners make a project public (`project amend --visibility public`,
-  `../client/ctl/tools-acts.md`, 1). Each figure is the deployment's;
-  dev.fabrig.ai's are the user's (`../draft/first-release.status.md`).
+  `../client/ctl/README.md`). Each figure is the deployment's;
+  dev.fabrig.ai's are the user's (`../unbuilt.md`).
 - **The proxy caches the public reads alone:** `GET /jig/v1/public/…`,
   a `200` and a `404` as their `Cache-Control` says, never a `503`, and
   nothing else temper serves, whose answers say `no-store` or
@@ -192,9 +194,9 @@ A deployment that opens its public projects to anyone
 What a visitor can try against a deployment that has opened, each
 answer checked against what 2.4, jig's `protocol/client/default-http.md`, 5 and `protocol/client/public-reads.md`
 , and jig's `domain/people/public-reading.md` allow. Each case is
-tested in the lowest world that owns it (`../testing/tiers.md`, 1.5;
+tested in the lowest world that owns it (`../testing/README.md`;
 `skein/docs/foundation/testing-strategy.md`, 9). The one-process world
-(`../testing/tiers.md`, 1.5) plays the walk's path through temper's
+(`../testing/README.md`) plays the walk's path through temper's
 real service, started from configuration's bytes, and a caching proxy
 of the world that follows 2.4, with the cases only that whole service
 shows; jig's worlds play what its mapping, its clients' component and
@@ -232,7 +234,7 @@ headers.
 - **No widening:** a project's member's `SetVisibility` refused, in
   jig's core world (jig's `domain/people/public-reading.md`, 6), and
   its `project amend --visibility` exiting 2 in `tests/client`
-  (`../client/ctl/testing.md`, 2); the limits' relations broken one at a
+  (`../client/ctl/README.md`); the limits' relations broken one at a
   time, each refusing the start, in `temper-service`'s own tests (8).
 - **A store written before public reading** opened with every project
   private, in the one-process world: a start with public reading off
@@ -308,7 +310,7 @@ headers.
 }
 ```
 
-`configuration/engine.md` holds each member's rule. In short:
+`configuration/file.md` holds each member's rule. In short:
 
 - `clients.public`: `null`, or `https://HOST[:PORT]`: a lower-case DNS
   name, no user, path, query, fragment or final `/`, the port not 443;
@@ -332,7 +334,7 @@ headers.
   `https://www.googleapis.com/oauth2/v3/certs`, TLS with the machine's
   roots. Each host is resolved at start; one that does not resolve
   refuses the start, naming it.
-- `members`: 1 to `sign_in.members` entries (`configuration/limits.md`
+- `members`: 1 to `sign_in.members` entries (`configuration/limit-settings.md`
   ). `address`: 3 to 254 bytes of visible ASCII, one `@` with bytes on
   both sides; unique, folded. `login`: Forgejo's shape, 1 to 40 bytes of
   ASCII letters, digits, `-`, `_` and `.`, its first and last a letter
@@ -424,8 +426,7 @@ is `/sign-in/google?then=THEN&account=choose`, "Continue with Google"
 the client's typographic apostrophe, ’ (U+2019), as the client's own
 words do: "didn’t", never "didn't".
 
-- **In the client's look outside a project** (`../client/view.md`,
-  1; the look request `outside-pages`): `<html lang="en">` with the
+- **In the client's look outside a project** (`../client/README.md`; the look request `outside-pages`): `<html lang="en">` with the
   viewport's meta; a `header` holding temper's mark, a link "temper" to
   `/`; then a `main` column: the heading, the paragraph, the first link
   filled (`class="primary"`: "Continue with Google" or "Use another
@@ -435,7 +436,7 @@ words do: "didn’t", never "didn't".
   `/bundle/DIGEST/files/pages.css`, DIGEST the served bundle's, as the
   client's page links the bundle's `loading.css`: a file of the page's
   own origin, so `style-src 'self'` admits it. It draws the column of
-  `../client/web/look.md` (*Outside a project*) in the day's
+  `../client/web/README.md` (*Outside a project*) in the day's
   colours alone, with the bundle's IBM Plex Sans. With no bundle served,
   no stylesheet is linked and the page reads plain.
 
@@ -534,12 +535,11 @@ its sockets tagged as the server's are.
   signed-out page come as further `temper-` metas: the forges that sign
   in through temper, for "to continue to" and the signed-out note (`openid-provider.md`, 3),
   made once the forge's records load (`openid-provider.md`, 7). One
-  more is the page's alone, not the view's: with `--record`
-  (`binaries.md`), `<meta name="temper-record" content="on">`, made
+  more is the page's alone, not the view's: with `--record`, `<meta name="temper-record" content="on">`, made
   at start after `temper-sign-in`, before the forges' metas, the `ETag`
   the page's so made, so that the page records
-  (`../client/web/shell.md`, 1, and `../client/web/serving.md`, 1).
-- **The signed-out main** (`../client/view.md`, 1), in the browser
+  (`../client/web/README.md`, and `../client/web/serving.md`, 1).
+- **The signed-out main** (`../client/README.md`), in the browser
   with a way: temper's mark, the level-1 heading "Sign in", and a link
   for each way, "Continue with Google" to
   `ORIGIN/sign-in/google?then=PATH`, absolute as skein-ui's links are,
@@ -548,106 +548,3 @@ its sockets tagged as the server's are.
   unchanged.
 - **A navigation, not an exchange:** the link is the page's own `href`,
   so the policy's `form-action 'none'` holds.
-
-## 8. Testing
-
-- **The sign-in world,** `temper-service`'s own tests
-  (`crates/temper-service/src/tests/sign_in.rs`), as its GitHub routes'
-  are (`../testing/tiers.md`, 1.1): the clients' composition with its
-  Google sign-ins, jig's clients' component and the engine's root on its
-  store, people's requests as calls through `fixtures::http::Peer`, and
-  `skein-fake-oauth`'s `Issuer` as Google, answering the sign-ins' HTTP
-  requests as records where the fetcher stands, its accounts by
-  `sign_in_as`. Stories: a member minted, `then` kept, its binding kept
-  and the same `sub` minted again; a second `sub` with that address
-  refused; each other ending of 4.3; a restart between start and return
-  answered expired. Each story within the world's budget
-  (`../testing/checks.md`, 1).
-- **The start's public figures,** `temper-service`'s own tests, on a
-  deployment's document as `temper-box serve` reads it, with no
-  service run: the document opening public reading (2.4) accepted, and
-  each of the limits' relations (jig's `protocol/limits.md`) broken
-  one at a time refusing the start, naming the limit it breaks; a rate
-  with no public room, an index past its lines, the index's memory
-  alone (one diagnostic), and a kind past its schema's ceiling among
-  them (the negative walk, 2.5).
-- **Step tests:** the configuration's members and their checks; the
-  `Binding` family's records drift, built-value round trips
-  and fuzz seed; the forge connector's
-  bind in its world (`tests/engine/forge`); the claims' reader; the
-  fetcher against scripted io; the endings' pages' bytes.
-- **The view's tests:** the signed-out main with and without a way, and
-  its link's `then`.
-- **The browser tier,** one story (`../client/web/testing.md`):
-  from the page's "Continue with Google", the sign-in cookie set on
-  temper's origin comes back from the issuer's cross-site redirect, a
-  fake issuer on another site (`localhost` against `127.0.0.1`), and the
-  return answers a member's check, not the expired page.
-- **No real-loop story.**
-
-## 9. Open questions
-
-- **Startup readiness beyond local admission** (`openid-provider.md`, 3): waiting for people
-  during authorization, Google's return mint and approval sign-in is
-  separate from waiting for transport credit. Its policy and bound are
-  jig's (`jig/docs/design/protocol/client/README.md`, section 12); no startup
-  retry is chosen here.
-- **Generating the provider's key in process** (`openid-provider.md`, 9): it needs a key
-  generator in skein; its signing library does not generate RSA keys.
-  Default: `openssl` at init, with the provider off and password links
-  when the key cannot be made. No new cryptography dependency for this alone.
-- **Upgrading an existing box to repository sign-in** (`openid-provider.md`, 9): an older
-  document has no provider or `owned.sign_in` and keeps its password links
-  and printed-link login `owner`. Default: no migration; init's new
-  document sets up the provider on a fresh box.
-- **The terminal's sign-in fallback status** (`openid-provider.md`, 9): the page's off fact
-  reaches the browser's Forges row alone. Default: `box.log` for the
-  terminal, as the `ui-repo-link` cut decided; a wire fact waits for a
-  terminal status design.
-- **A handover after Forgejo restarts with serve still running** (`openid-provider.md`, 9):
-  discovery can be answered, but taking preparation's new handover
-  needs a notification and a takeover while the forge is connected
-  (`setup/README.md`, section 9). Default: it waits for serve's next start;
-  `openid-provider.md`, 9's second read is once per serve start, not per Forgejo restart.
-
-- **Links after a failed source-address update** (`openid-provider.md`, 9): whether a box
-  records the failure between preparation and the source step, so the
-  entry and its links stay off until the current discovery address is
-  stored. Default: the preparation logs the failure and succeeds, the
-  entry still serves, and Forgejo may send the press to the old address.
-
-- **`temper-box serve`'s owned Forgejo signing in with no command** (`openid-provider.md`, 9). Default: its
-  printed command, until `auto`'s reasoning has been checked for several members.
-- **A box's owned Forgejo behind `machine.owned.public`** (`openid-provider.md`, 9). Default: the pair is
-  refused, until a walk proves its redirect, its source and its off fact.
-- **A deployment's own sign-in page.** Default: stock. Later, perhaps a
-  name and a line in the configuration, or a template of the owner's.
-- **Members at runtime:** an owner's invitation and roles from the
-  client wait for a design of their own. Default: the configuration's
-  members, roles by jig's seed.
-- **Google's Workspace domain** as a member rule (`hd`). Default:
-  addresses alone.
-- **A terminal sign-in for a member who is not the owner:** a device
-  code's flow. Default: the browser alone.
-- **The signed-in line's address.** Default: dropped, since jig's
-  party carries no subject (`openid-provider.md`, 3); otherwise jig's party carries it.
-- **The authorization's refusals without words:** *malformed*, *no
-  provider* and *not a person* (`openid-provider.md`, 3). Default, until words are chosen:
-  the heading "This sign-in can’t continue" with no paragraph.
-- **Owners as Forgejo's admins.** Forgejo's source can make admins of a
-  group claim (`--admin-group`) and map groups onto teams
-  (`--group-team-map`). Default: none; Forgejo's admins are made on
-  Forgejo.
-- **Several members' forge identities.** A box's sole-owner link names
-  its person on an owned Forgejo or a manifest-made personal GitHub App
-  (`../domain/forge/adoption-person.md`, 1). Extending that to members needs the sign-in
-  reasoning checked for several people and a manifest's connecting owner,
-  with a family of links (`../draft/forge-identity.md`, section 12).
-  Default: adoption's seeds outside a box's one-person scope. Posting an
-  approval as the person in the client remains separate (`../README.md`,
-  section 8).
-- **The provider's key's rotation.** Default: a key replaced is a file
-  replaced and a restart; Forgejo verifies no signature, so nothing of
-  Forgejo's changes.
-- **Single sign-out** waits for Forgejo to take a logout from its
-  provider (`openid-provider.md`, 6).

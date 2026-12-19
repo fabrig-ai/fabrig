@@ -1,4 +1,4 @@
-//! A start's flags hold for every run (temper/docs/design/client/ctl/areas.md).
+//! A start's flags hold for every run.
 use jig_domain_tasks as tasks;
 use temper_client_world::{
     app::{Event, Root},

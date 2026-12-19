@@ -1,5 +1,4 @@
-//! CI cuts preserve whole check heads and spend the remaining room on log tails
-//! (domain/forge/change/repairs.md). Retained structure also governs a parent's later cut.
+//! CI cuts preserve whole check heads and spend the remaining room on log tails. Retained structure also governs a parent's later cut.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer};
 

@@ -1,4 +1,4 @@
-//! The reads of one immutable tree (temper/docs/design/domain/forge/temper-dir.md, 2).
+//! The reads of one immutable tree.
 use crate::ci::tree::CiTree;
 use crate::{
     CHARTERS, CI_TOML, CiFile, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROLES, ROOT, TOTAL_BYTES, WAYS, Workflows,

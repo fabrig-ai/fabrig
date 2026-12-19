@@ -1,5 +1,4 @@
-//! Compose a judged batch into the words and files of the keyed Save
-//! (temper/docs/design/domain/forge/change/written.md, 4–4.1).
+//! Compose a judged batch into the words and files of the keyed Save.
 use super::{Composed, forge, refusal};
 use alloc::boxed::Box;
 use skein_lib::List;

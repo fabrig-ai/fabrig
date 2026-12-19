@@ -1,4 +1,4 @@
-//! The originals of a recording (temper/docs/design/client/web/journeys-recordings.md, 1.3 and temper/docs/design/client/web/journey-redaction.md).
+//! The originals of a recording.
 use skein_lib::sha256::digest;
 use std::{cmp::Reverse, fmt};
 
@@ -81,7 +81,7 @@ pub struct Originals {
     counted: Vec<(Kind, Box<[u8]>)>,
 }
 impl Originals {
-    /// The originals of the candidates given, then each given text (client/web/journey-redaction.md).
+    /// The originals of the candidates given, then each given text.
     #[must_use]
     pub fn new(mut candidates: Vec<(Kind, Box<[u8]>)>, given: &[Box<[u8]>]) -> Self {
         candidates.extend(given.iter().map(|value| (Kind::Given, value.clone())));
@@ -175,7 +175,7 @@ pub(crate) fn debug(bytes: &[u8]) -> Option<Box<[u8]>> {
     Some(debug.as_bytes()[1..debug.len() - 1].into())
 }
 
-// The four dom::print escapes (temper/docs/design/client/web/journeys.md, 5.3).
+// The four dom::print escapes.
 pub(crate) fn html(bytes: &[u8]) -> Box<[u8]> {
     let mut out = Vec::new();
     for &byte in bytes {

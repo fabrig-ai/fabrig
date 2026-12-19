@@ -1,5 +1,5 @@
-//! Cross-domain checks of kind 12 (temper/docs/design/domain/forge/follows.md, 2).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! Cross-domain checks of kind 12.
+//! Landing targets use the adoption.
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Facts;
 use skein_lib::{Decimal, List};

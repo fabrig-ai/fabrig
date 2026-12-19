@@ -1,4 +1,4 @@
-//! The stage-one table's answers (temper/docs/design/testing/tools.md, 6).
+//! The stage-one table's answers.
 use crate::TABLE;
 use skein_shell::{Front, Table};
 

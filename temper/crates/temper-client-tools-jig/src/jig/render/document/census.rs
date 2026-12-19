@@ -1,4 +1,4 @@
-//! Store census text and JSON from one walk (client/ctl/results.md, 1 and 2).
+//! Store census text and JSON from one walk.
 use super::Text;
 use jig_client::contract as c;
 use skein_json::writer::Encoder;

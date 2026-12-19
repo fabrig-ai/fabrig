@@ -71,8 +71,7 @@ fn is_party(by: &Actor) -> bool {
     }
 }
 
-/// Decode complete values at the schema ceilings before the root routes them
-/// (temper/docs/design/domain/routing.md, 6).
+/// Decode complete values at the schema ceilings before the root routes them.
 fn kind_values(items: &[core::settings::Item]) -> Result<Box<[root::KindValue]>, people::Refusal> {
     use core::settings as s;
     let ceilings = temper_client_protocol_wire::v1::CEILINGS;

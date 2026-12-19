@@ -1,5 +1,5 @@
-//! A goal's mechanical close, landing and report (temper/docs/design/domain/forge/branches-closer.md, 1).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! A goal's mechanical close, landing and report.
+//! Landing targets use the adoption.
 use super::{Box, Decision, Domain, Env, Limits, ProcedureStep, StepEnd, Work, forge, tasks};
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::{Connector, Up, procedures, resources};

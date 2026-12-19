@@ -1,4 +1,4 @@
-//! Stock tool coverage for chat runs (temper/docs/design/client/pages/chat/conversation.md, 1).
+//! Stock tool coverage for chat runs.
 
 use jig_client::contract as c;
 use skein_lib::{Duration, Wall};

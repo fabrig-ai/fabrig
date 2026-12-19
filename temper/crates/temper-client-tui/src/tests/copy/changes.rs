@@ -1,4 +1,4 @@
-//! The copy pane's states and spans (temper/docs/design/client/tui/pages/copy.md, 10).
+//! The copy pane's states and spans.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,
@@ -15,7 +15,7 @@ use skein_lib::{Duration, Token, Wall};
 use temper_client_domain::{self as d, pages::chat::document::Mode};
 
 const HOME: Option<(&[u8], Option<&[u8]>)> = Some((b"vsr", Some(b"main")));
-// Both review sizes in copy.md, 10.
+// Both review sizes.
 const HALF: Size = Size { columns: crate::HALVES, rows: 24 };
 const WIDE: Size = Size { columns: 110, rows: 32 };
 const NARROW: Size = Size { columns: crate::HALVES - 1, ..HALF };
@@ -725,7 +725,7 @@ fn a_copy_pane_alone_does_not_offer_reply_choices() {
 const END_POSITION: u64 = 3; // The fixture holds RunBegan, an assistant turn and RunEnded.
 const AFTER_POSITION: u64 = END_POSITION + 1;
 const PERSON: u64 = 73;
-const EXAMPLE: Size = Size { columns: 100, ..HALF }; // The illustrative row in copy.md, 10.
+const EXAMPLE: Size = Size { columns: 100, ..HALF }; // The illustrative row.
 const ANSWER: &str = "Retried the write.";
 const ONE_SUMMARY: &str = "± Changed 1 file: uring.c +41 −9 · Ctrl-o shows it";
 const THREE_SUMMARY: &str =

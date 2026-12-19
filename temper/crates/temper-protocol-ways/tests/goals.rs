@@ -1,4 +1,4 @@
-//! A chat's `goals.md` (temper/docs/design/domain/copies/goals-file.md, 3).
+//! A chat's `goals.md`.
 #![cfg(test)]
 #![expect(clippy::disallowed_macros, reason = "the fixtures compose goals files and label their cases")]
 use temper_protocol_ways::goals::{Goal, Goals, GoalsFault, read};

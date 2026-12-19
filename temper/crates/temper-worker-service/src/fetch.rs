@@ -1,4 +1,4 @@
-//! A figures-only opening before the worker is built (protocol/configuration/figures.md, 3).
+//! A figures-only opening before the worker is built.
 use crate::{settings, worker_alone::Note, worker_settings};
 use jig_protocol_config::{self as config, Problems, What};
 use jig_protocol_worker_link as link;

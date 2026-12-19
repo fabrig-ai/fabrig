@@ -1,5 +1,4 @@
-//! The ladder's real-model walks and their process proof (temper/docs/design/testing/live-tier.md, 4;
-//! temper/docs/design/testing/process-tier.md, 9).
+//! The ladder's real-model walks and their process proof.
 //!
 //! Like `forge_land`'s oracle, this driver uses bounded child commands. Its box
 //! outlives the live test in its own session so proof-live can return the held
@@ -133,8 +132,7 @@ pub fn plan_question(rows: &[Value], planner: u64, question: u64) -> Result<&str
         .ok_or_else(|| "the inbox question was not asked by the accepted planner".into())
 }
 
-/// The person sees the card alone; the numbered question stays with the chat
-/// (temper/docs/design/domain/copies/following.md, 4 and 5).
+/// The person sees the card alone; the numbered question stays with the chat.
 pub fn waiting_card(inbox: &Value) -> Result<u64, String> {
     let inbox = &inbox["inbox"];
     require(inbox["more"] == false, "whole waiting inbox")?;
@@ -204,7 +202,7 @@ pub fn task_digest(value: &Value) -> Result<&str, String> {
 }
 
 /// The guide's init and the existing owned-forge fixture, with QA's model/room
-/// recipe (temper/docs/development/qa.md, 3; protocol/configuration/settings-output.md, 1),
+/// recipe (temper/docs/development/qa.md, 3),
 /// before the first start.
 #[expect(
     clippy::must_use_candidate,
@@ -1292,7 +1290,7 @@ fn fund_project(driver: &mut Driver, project: &str) -> Result<(), String> {
     let current = driver.ctl(&["project", "show", project], None)?;
     let period = current["policy"]["period_spend"].as_u64().ok_or("project period spend")?.max(1_005_888);
     let owner = owner_role(&current)?["period_spend"].as_u64().ok_or("owner period spend")?.max(928_512);
-    // Funding raises run project first, then pool (client/ctl/tools-acts.md, 1).
+    // Funding raises run project first, then pool.
     // Keep the current policy when it already funds the rung's work.
     driver.ctl(
         &["project", "fund", project, &format!("{}.{:02}", period / 100, period % 100), "--key", "rung-project-funds"],
@@ -1445,7 +1443,7 @@ fn install_method(driver: &mut Driver, paths: &[PathBuf; 3]) -> Result<String, S
     let project = driver.project.clone();
     let forge = driver.forge.to_string();
     // `forge setup --playground` adopts in the same call. Adopt the home again to read
-    // its first .temper/; a home that had none does not yet watch it (temper-dir.md, 2).
+    // its first .temper/; a home that had none does not yet watch it.
     driver.ctl(
         &[
             "repository",

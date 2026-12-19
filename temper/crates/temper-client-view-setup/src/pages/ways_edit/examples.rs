@@ -1,4 +1,4 @@
-//! The read-only examples (temper/docs/design/client/pages/settings-workflow.md, 1).
+//! The read-only examples.
 use super::text;
 use crate::{
     bindings::Bindings,

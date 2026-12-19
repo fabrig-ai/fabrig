@@ -1,4 +1,4 @@
-//! A landing reached through a public member (temper/docs/design/client/forge/README.md, 9.1).
+//! A landing reached through a public member.
 use super::{Names, phase, policy, w};
 use crate::{
     Check, Domain, LandingRow, PrefixJudgement, ReceiptKey,

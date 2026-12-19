@@ -16,7 +16,7 @@ const STAGING: [&str; 3] = [".zst.part", ".part", ".sha256.part"];
 
 #[test]
 fn candidate_rows() {
-    // box-binary.md, 2: a candidate's stdout is bounded to 256 bytes.
+    // A candidate's stdout is bounded to 256 bytes.
     const STDOUT_BOUND: usize = 256;
     let at_bound = [b'x'; STDOUT_BOUND];
     let past_bound = [at_bound.as_slice(), b"!"].concat();

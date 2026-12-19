@@ -1,4 +1,4 @@
-//! The foot's states and hand-written frames (client/tui/pages/README.md and client/tui/theme.md).
+//! The foot's states and hand-written frames.
 use super::{fixtures as f, goldens};
 use crate::{
     Event as TuiEvent, Scheme, Told, Tui, look,
@@ -2050,7 +2050,7 @@ fn the_calls_hint_follows_other_quiet_line_parts() {
     }
 }
 
-const CALLS_COLUMNS: u16 = 150; // The wide quiet line in chat.md, 1, Every call shown.
+const CALLS_COLUMNS: u16 = 150; // The wide quiet line, every call shown.
 const FOLDED_CALLS: &str = "Ctrl-t shows every call";
 const CALLS_AND_NEED: &str = "Ctrl-t shows every call · 1 needs you";
 const ONE_NEED: &str = "1 needs you";
@@ -2488,7 +2488,7 @@ fn the_launchpad_effort_list_changes_homes_choice() {
 #[expect(clippy::disallowed_methods, reason = "note rows inspect their semantic log and paragraphs")]
 #[expect(clippy::disallowed_types, reason = "note assertions collect the log paragraphs")]
 fn front_notes() {
-    // Section 6.17's log-line boundary and an overlong incoming line.
+    // The log-line boundary and an overlong incoming line.
     const LOG_BYTES: usize = 512;
     const LONG_LINE: usize = 600;
     type Lines = Box<[Box<[u8]>]>;

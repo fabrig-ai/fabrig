@@ -1,4 +1,4 @@
-//! Train, round and prefix evidence (temper/docs/design/domain/landing.md, 14).
+//! Train, round and prefix evidence.
 use skein_json::writer::Encoder;
 use temper_client_domain_forge::readout::hex;
 use temper_client_protocol_wire::v1 as w;

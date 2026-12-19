@@ -1,4 +1,4 @@
-//! Temper's declarations are held against its encoders (protocol/wires.md, 6).
+//! Temper's declarations are held against its encoders.
 use super::fixtures;
 use crate::v1::Record;
 use crate::{v1, wire};
@@ -248,7 +248,7 @@ fn a_layout_without_confinement_keeps_false_but_refuses_true() {
     }
 }
 
-/// temper/docs/design/protocol/wires.md, 8: the kind, not the spec, asks for discovery.
+/// The kind, not the spec, asks for discovery.
 #[test]
 fn job_spec_has_only_its_five_fields_in_order() {
     use skein_codec::schema::{FieldIx, Shape, parse};
@@ -265,7 +265,7 @@ fn job_spec_has_only_its_five_fields_in_order() {
     }
 }
 
-/// temper/docs/design/protocol/wires.md, 8: a worker that lacks refusal cannot keep a job asking for it.
+/// A worker that lacks refusal cannot keep a job asking for it.
 #[test]
 fn a_worker_without_refusal_cannot_keep_a_jobs_refusal_ask() {
     use jig_protocol_worker_wire::layouts::{Cause, Nested};
@@ -301,7 +301,7 @@ fn a_worker_without_refusal_cannot_keep_a_jobs_refusal_ask() {
     assert!(reader.is_empty());
 }
 
-/// temper/docs/design/protocol/wires.md, 8: an older worker may drop the outdated ask, not refusal.
+/// An older worker may drop the outdated ask, not refusal.
 #[test]
 fn an_older_worker_keeps_a_close_by_dropping_its_outdated_ask() {
     use jig_protocol_worker_wire::layouts::Nested;
@@ -693,7 +693,7 @@ fn an_older_worker_admits_without_exact_head_evidence() {
     assert_eq!(out.as_slice(), current.as_ref());
 }
 
-/// temper/docs/design/protocol/wires.md, 8: a worker must keep the project's hook ceiling.
+/// A worker must keep the project's hook ceiling.
 #[test]
 fn a_worker_without_the_hook_ceiling_cannot_keep_a_nondefault_one() {
     use jig_protocol_worker_wire::layouts::{Cause, Nested};

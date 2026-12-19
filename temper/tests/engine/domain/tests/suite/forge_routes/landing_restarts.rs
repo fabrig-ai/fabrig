@@ -1,6 +1,4 @@
-//! Root restarts retain worker preparation, proof and the turn, and reload batch size
-//! (temper/docs/design/domain/landing.md, 4.1, and temper/docs/design/domain/landing-prepare.md, 1, and temper/docs/design/domain/landing-turn.md, 1–2, and temper/docs/design/domain/landing.md, 15–16;
-//! temper/docs/design/domain/landing-preparing.md, 4–7).
+//! Root restarts retain worker preparation, proof and the turn, and reload batch size.
 use super::super::{goal_branch, goal_landing};
 use super::*;
 use temper_engine_domain_forge_change as change;
@@ -926,7 +924,7 @@ fn a_landing_released_while_its_prepare_lives_waits_then_asks_once() {
     use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 
     const DELEGATE_ROOM: u32 = 1; // Only the old prepare or its replacement fits under the landing.
-    const RELEASED_ROUND: u16 = 2; // The release ends round one (landing-preparing.md, 6).
+    const RELEASED_ROUND: u16 = 2; // The release ends round one.
     const PREPARES: usize = 2; // One child before the release and one replacement.
     const FAILURE: &str = "prepare failed";
     const RELEASE: u8 = 96;

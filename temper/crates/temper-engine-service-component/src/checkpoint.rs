@@ -1,4 +1,4 @@
-//! Stopped checkpoint operations and the held child's lifecycle (protocol/checkpoints.md, 2).
+//! Stopped checkpoint operations and the held child's lifecycle.
 use crate::{End, engine::Engine};
 use alloc::boxed::Box;
 use jig_protocol_store::{CheckpointName, CheckpointRefusal, Checkpointed, Event, OpenRefusal, Request};

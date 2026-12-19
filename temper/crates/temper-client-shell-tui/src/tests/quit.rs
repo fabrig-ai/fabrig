@@ -1,4 +1,4 @@
-//! Order of the key against a chat's work (temper/docs/design/client/tui/box.md, 7 and 11).
+//! Order of the key against a chat's work.
 use super::{
     BoxStage, Host, Key, Report, Told, admit, delivery, give, maybe_watch, pieces, records, signed_host, text, w, watch,
 };

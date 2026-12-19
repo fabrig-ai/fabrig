@@ -1,4 +1,4 @@
-//! The deployment's build places (temper/docs/design/testing/worker.md, 2.2–2.3).
+//! The deployment's build places.
 use std::collections::{BTreeSet, VecDeque};
 
 use skein_lib::{Time, Token};

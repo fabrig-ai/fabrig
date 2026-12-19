@@ -1,4 +1,4 @@
-//! Cards on All projects (temper/docs/design/client/pages/home-across-projects.md, 1).
+//! Cards on All projects.
 
 use super::{ask, follow_need};
 use crate::{
@@ -317,7 +317,7 @@ fn from(
     b.close();
 }
 
-/// Both wide Homes close with the same question field (client/pages/README.md).
+/// Both wide Homes close with the same question field.
 pub(crate) fn ask_line(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
     if w.shell == Shell::Terminal {
         return;

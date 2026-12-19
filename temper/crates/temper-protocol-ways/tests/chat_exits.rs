@@ -1,4 +1,4 @@
-//! Chat recipes and offer inputs (temper/docs/design/protocol/way-file.md, 4.4, and temper/docs/design/protocol/ways-toml.md, 1.1, and temper/docs/design/protocol/way-file.md, 10).
+//! Chat recipes and offer inputs.
 #![cfg(test)]
 #![expect(clippy::disallowed_macros, reason = "the fixtures compose TOML and label the faulty cases")]
 use temper_protocol_ways::judgement::{File, Report, way, way_path};

@@ -1,4 +1,4 @@
-//! What a chat waits on (temper/docs/design/client/tui/pages/waiting.md, 1 to 3).
+//! What a chat waits on.
 pub(crate) mod list;
 use super::{foot::width, launchpad, text, working};
 use crate::{

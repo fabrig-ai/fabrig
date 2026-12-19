@@ -1,4 +1,4 @@
-//! Listed stdout from the look-render step tests (temper/docs/design/client/journey-writer.md, 7).
+//! Listed stdout from the look-render step tests.
 
 use std::{cell::RefCell, collections::BTreeMap, fmt::Write as _};
 

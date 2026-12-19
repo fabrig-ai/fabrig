@@ -1,4 +1,4 @@
-//! Forge faults on the composed world's forge calls (temper/docs/design/testing/composed-catalogue.md, 2).
+//! Forge faults on the composed world's forge calls.
 use super::{Faults, World, forge_faults as kinds, stale};
 use crate::composed::{Key, engine, tasks};
 use jig_domain_core::test_access;
@@ -721,7 +721,7 @@ impl World {
             Some((task.number, task.revisions.hold, party))
         });
         if let Some((task, revision, party)) = held {
-            // A release follows the old run until it ends (landing-proof.md, 2.1).
+            // A release follows the old run until it ends.
             // Only now that the real timeout held the landing, end its silent run.
             self.forge.at(self.env.now);
             assert_ne!(OUTSIDE_USER, self.forge_binding.user);

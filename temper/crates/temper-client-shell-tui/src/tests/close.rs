@@ -1,4 +1,4 @@
-//! Closing a chat through the shipped host (temper/docs/design/client/tui/pages/chat.md, 1; launchpad.md, 7).
+//! Closing a chat through the shipped host.
 use super::*;
 use temper_client_tui::Notice;
 use temper_client_view::shared::NeedTarget;

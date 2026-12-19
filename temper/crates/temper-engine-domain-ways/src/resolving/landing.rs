@@ -1,4 +1,4 @@
-//! Landing members are layered; path rules only add to the result (temper/docs/design/domain/ways/values.md, 1, and temper/docs/design/domain/ways/README.md, 7).
+//! Landing members are layered; path rules only add to the result.
 use super::{Resolving, Unresolved, WorkValues, template};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};

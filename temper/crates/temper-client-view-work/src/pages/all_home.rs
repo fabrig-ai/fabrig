@@ -1,4 +1,4 @@
-//! Home on All projects (temper/docs/design/client/pages/home.md, 1, Home on All projects).
+//! Home on All projects.
 use super::{ask, home};
 pub(crate) use crate::common::all_home::{headline_words, landed};
 use crate::{
@@ -102,7 +102,7 @@ fn page(
     }
     b.close();
 }
-/// The boxes and their names are fixed by client/pages/home.md, 1, *What follows what*.
+/// What follows what: the boxes and their fixed names.
 fn follows(b: &mut Builder, relations: &[all_home::Relation], refused: &[jig_client::TooLarge], w: &Words) {
     section(b, w, Word::AllHomeFollows);
     if w.shell == Shell::Browser {

@@ -1,4 +1,4 @@
-//! Dropped asks reach the change's own goal (temper/docs/design/domain/landing-members.md, 3.4).
+//! Dropped asks reach the change's own goal.
 use super::super::{Domain, Work, forge, tasks};
 use super::{adopted, change_row, forge_request, procedure_root};
 

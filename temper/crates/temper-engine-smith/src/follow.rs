@@ -1,4 +1,4 @@
-//! The role's follow tool (temper/docs/design/domain/forge/follows.md, 5).
+//! The role's follow tool.
 use crate::{Problem, calls::Spec, json::Value};
 use skein_lib::List;
 use temper_engine_domain::FollowCall;

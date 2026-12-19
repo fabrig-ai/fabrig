@@ -1,4 +1,4 @@
-//! NUL records from the committed-tree comparisons (temper/docs/design/domain/forge/goal-plan.md, 3).
+//! NUL records from the committed-tree comparisons.
 use crate::{
     capped::Capped,
     invocation::{self, Command},

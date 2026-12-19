@@ -1,5 +1,4 @@
-//! Landing history's bounded rows and the writer's input
-//! (temper/docs/design/domain/landing-history.md, 2, 3 and 4).
+//! Landing history's bounded rows and the writer's input.
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_lib::Wall;
@@ -29,7 +28,7 @@ pub enum Operation {
     Own,
     Of(u64),
 }
-/// Pending read-back of a job's end, committed beside its owner (landing-history.md, 3.2).
+/// Pending read-back of a job's end, committed beside its owner.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct JobRecord {
     pub step: JobStep,

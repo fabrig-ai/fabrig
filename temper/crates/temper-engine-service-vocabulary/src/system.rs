@@ -1,3 +1,3 @@
-//! Shared system configuration (protocol/services.md, 4.2).
+//! Shared system configuration.
 mod configuration;
 pub use configuration::*;

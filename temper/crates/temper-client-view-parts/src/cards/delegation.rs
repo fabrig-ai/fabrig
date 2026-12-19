@@ -1,4 +1,4 @@
-//! A delegation's card in a chat (client/view.md, 5).
+//! A delegation's card in a chat.
 use super::{name, text};
 use crate::{
     bindings::Bindings,
@@ -138,7 +138,7 @@ pub fn said(b: &mut Builder, said: Said<'_>, words: &Words) {
     }
 }
 
-/// The browser's terminal needs one line; the task's page holds its details (client/pages/README.md).
+/// The browser's terminal needs one line; the task's page holds its details.
 pub fn terminal_card(b: &mut Builder, task: &c::Task, words: &Words, bindings: &mut Bindings) {
     let facts = delegation::facts(task);
     b.open(Role::Region);
@@ -159,7 +159,7 @@ pub fn terminal_card(b: &mut Builder, task: &c::Task, words: &Words, bindings: &
     b.close();
 }
 
-/// A terminal delegation's data (temper/docs/design/client/pages/README.md).
+/// A terminal delegation's data.
 pub(crate) fn line(task: &c::Task, words: &Words) -> crate::shared::DelegationLine {
     let facts = delegation::facts(task);
     let kind = match facts.kind {

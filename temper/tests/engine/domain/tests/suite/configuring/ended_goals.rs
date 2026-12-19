@@ -1,4 +1,4 @@
-//! Ended goals across the store, Ask temper and ctl (temper/docs/design/domain/agent/see-pages.md, 5).
+//! Ended goals across the store, Ask temper and ctl.
 use super::{ASK_CHARTER, ASK_TEMPLATE, CHANNEL, CHAT_TEMPLATE, GOAL_TEMPLATE, PROJECT};
 use jig_domain_contract::{
     ops::{Act, Actor, Batch, Op},

@@ -1,4 +1,4 @@
-//! The deployment owner's act and its terminal (temper/docs/design/protocol/checkpoints.md, 3).
+//! The deployment owner's act and its terminal.
 use crate::jig::{
     self, render,
     table::{Keyed, Kind, Occurs, Reach, Tool, flag},
@@ -7,7 +7,7 @@ use alloc::boxed::Box;
 use skein_lib::Duration;
 use temper_client_protocol_wire::v1 as w;
 
-/// The checkpoint act replaces the ordinary deadline (protocol/checkpoints.md, 3).
+/// The checkpoint act replaces the ordinary deadline.
 pub const WAIT: Duration = Duration::from_secs(600);
 pub const ROW: Tool = Tool {
     name: b"deployment checkpoint",

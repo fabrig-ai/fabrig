@@ -1,5 +1,4 @@
-//! Team: a project's people and what waits on each
-//! (temper/docs/design/client/pages/team.md, 1).
+//! Team: a project's people and what waits on each.
 use super::Request;
 use crate::pages::Root;
 use crate::{Address, Limits, owner::Owner};
@@ -20,7 +19,7 @@ pub(crate) use standing::now;
 pub use standing::{Card, Now, Role, RoleFile, StartedBy};
 pub mod sessions;
 pub use sessions::Session;
-/// A project's areas from its findings document (client/pages/talk.md, 3).
+/// A project's areas from its findings document.
 #[derive(Debug, PartialEq, Eq)]
 pub struct HeldAreas {
     pub rows: Box<[HeldArea]>,
@@ -65,7 +64,7 @@ pub fn area_holder(value: &w::Holder) -> Holder {
 /// The standing roles watch’s window.
 pub const ROLES: u32 = 16;
 
-/// The project's open period lasts seven days (client/pages/talk.md, 2).
+/// The project's open period lasts seven days.
 #[must_use]
 pub fn weekly(root: &dyn Root, project: u32) -> bool {
     let Some(document) = root.pages().team.document(project) else { return false };
@@ -179,7 +178,7 @@ impl Refusals {
     }
 }
 
-/// What Team draws (temper/docs/design/client/pages/team.md, 1, Its parts).
+/// What Team draws.
 /// The head names a shared built-in role only for two or more people in a whole
 /// document. A person's line is drawn while their `waits` is `Some`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -484,7 +483,7 @@ fn in_signoff_week(nanos: u64, start: Wall, wall: Wall, oldest: &mut Option<Wall
     at >= start && at <= wall
 }
 
-/// Team's open project and its bounded reads (client/pages/README.md, Team, Its reads).
+/// Team's open project and its bounded reads.
 #[derive(Debug)]
 pub struct Team {
     project: Option<u32>,

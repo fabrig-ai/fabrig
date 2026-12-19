@@ -1,4 +1,4 @@
-//! The recorder's command line (temper/docs/design/testing/tools.md, 4).
+//! The recorder's command line.
 use skein_shell::{Command, Fallback, Front, Reach, Set, Setting, Settings, Table, Variable, Way};
 use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path, process::ExitCode};
 
@@ -55,7 +55,7 @@ const RECORD: Command = Command {
     variables: &[],
     notes: "",
 };
-/// The recorder's table (temper/docs/design/testing/tools.md, 4.1).
+/// The recorder's table.
 pub const TABLE: Table = Table {
     binary: "temper-git-transcripts",
     line: "git's transcripts, recorded from real git against a throwaway Forgejo.",
@@ -64,7 +64,7 @@ pub const TABLE: Table = Table {
     commands: &[RECORD],
     settings: &[],
     variables: &[&TEMPER_TEST_FORGEJO],
-    more: "Read temper/docs/design/protocol/git.md, section 9.",
+    more: "Read temper/docs/design/protocol/git/README.md.",
 };
 
 /// Capture once and answer the table before recording anything.

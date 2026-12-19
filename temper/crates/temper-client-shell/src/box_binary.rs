@@ -1,4 +1,4 @@
-//! The client's box lookup and exec (temper/docs/design/client/box-binary.md, 2, 3, 4, 5 and 6).
+//! The client's box lookup and exec.
 use crate::{CLIENT, Capture, SITE};
 use skein_shell::{Argument, Command, Reach, Set, Settings};
 use std::{

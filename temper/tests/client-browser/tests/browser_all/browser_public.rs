@@ -1,4 +1,4 @@
-//! Geometry of a public board and its goal in Chromium (temper/docs/design/client/web/public.md, 4).
+//! Geometry of a public board and its goal in Chromium.
 use skein_fake_person::{Find, Found, Next, Step as PersonStep, Target};
 use skein_fake_person_browser::{BrowserFace, Outcome, Play, Script, Step};
 use skein_lib::Time;

@@ -1,4 +1,4 @@
-//! The gallery's table and entry (temper/docs/design/testing/tools.md, 3 and 4).
+//! The gallery's table and entry.
 use skein_shell::{Argument, Command, Front, Reach, Set, Table};
 use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path, process::ExitCode};
 
@@ -17,7 +17,7 @@ const PRINT: Command = Command {
     notes: "",
 };
 
-/// The gallery's internal command (temper/docs/design/testing/tools.md, 4).
+/// The gallery's internal command.
 pub const TABLE: Table = Table {
     binary: "temper-client-gallery",
     line: "the browser's pages in named states, printed for screenshots.",
@@ -26,10 +26,10 @@ pub const TABLE: Table = Table {
     commands: &[PRINT],
     settings: &[],
     variables: &[],
-    more: "Read temper/docs/design/client/web/gallery.md, section 1.",
+    more: "Read temper/docs/design/client/web/README.md.",
 };
 
-/// Answer the table, then print the gallery (temper/docs/design/testing/tools.md, 4.2).
+/// Answer the table, then print the gallery.
 pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
     #[expect(
         clippy::disallowed_methods,

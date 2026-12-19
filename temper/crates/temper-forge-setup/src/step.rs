@@ -1,9 +1,8 @@
-//! The box's ordered commands and lifetimes (temper/docs/design/protocol/setup/box-supervision.md, 1).
-//! Source retries follow temper/docs/design/protocol/openid-provider.md, 9.
+//! The box's ordered commands and lifetimes.
 use crate::machine::{BoxKind, OwnedMachine};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
-/// The word carried by a group's step lines (protocol/setup/box.md, 3).
+/// The word carried by a group's step lines.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Stage {
     Fetch,
@@ -28,7 +27,7 @@ pub struct Group {
     pub kind: Option<BoxKind>,
     pub remover: Option<Step>,
     pub forge: u16,
-    /// Owned opaque bytes the box uses to name the group on the terminal (protocol/setup/box.md, 3).
+    /// Owned opaque bytes the box uses to name the group on the terminal.
     pub label: Box<[u8]>,
     /// `recorded` whether its `started` writes the box's record: an owned forge's does, the demo's does not.
     pub recorded: bool,
@@ -41,7 +40,7 @@ pub struct Steps {
     pub always: Box<[Step]>,
     pub asked: Box<[Group]>,
 }
-/// How the box runs a step (protocol/setup/box-supervision.md, 1).
+/// How the box runs a step.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Once,
@@ -83,7 +82,7 @@ impl Step {
         self.arguments = arguments;
         self
     }
-    /// Its group goes on however it ends (protocol/setup/box-supervision.md, 1).
+    /// Its group goes on however it ends.
     #[must_use]
     pub fn ending_ignored(mut self) -> Self {
         self.ignore_ending = true;
@@ -103,7 +102,7 @@ impl Step {
     }
     /// The listening sockets given to this step, in descriptor order from fd 3.
     /// Port zero stays the step's own bind: its kernel-chosen address cannot
-    /// be claimed by a `Listen` naming port zero (protocol/setup/box.md, 1).
+    /// be claimed by a `Listen` naming port zero.
     #[must_use]
     pub fn listening(mut self, addrs: Box<[core::net::SocketAddr]>) -> Self {
         let mut listeners = List::with_capacity(u32::try_from(addrs.len()).expect("bounded listeners"));
@@ -181,10 +180,10 @@ fn serve(flags: &[Box<[u8]>], listeners: Box<[core::net::SocketAddr]>, record: b
     Step::new(bytes::copy_of(b"serve"), arguments.into_boxed(), Kind::Long).listening(listeners)
 }
 
-/// The argument a slot names its forge by; the box puts the bound number in its place (temper/docs/design/protocol/setup/box.md, 1).
+/// The argument a slot names its forge by; the box puts the bound number in its place.
 pub const FORGE_ARGUMENT: &[u8] = b"$forge";
 
-/// The owned kind's slot and serve (temper/docs/design/protocol/setup/box.md, 1).
+/// The owned kind's slot and serve.
 #[must_use]
 pub fn kinds(
     owned: Option<&OwnedMachine>,

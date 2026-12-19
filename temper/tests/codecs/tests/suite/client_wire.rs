@@ -1,4 +1,4 @@
-//! jig's core refusal remains opaque in the forge family (client/forge/records.md).
+//! jig's core refusal remains opaque in the forge family.
 use super::values;
 use jig_client_protocol_wire as jig;
 use skein_lib::{List, Reader, Writer};

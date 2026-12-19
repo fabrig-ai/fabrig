@@ -1,4 +1,4 @@
-//! Activation alone waits on the root's transcript and turn budget (domain/root.md, 4.1).
+//! Activation alone waits on the root's transcript and turn budget.
 //! A goal's spend can be raised by its person's amendment.
 use super::forge_routes::live_task;
 use jig_domain_core::{self as core, reads};

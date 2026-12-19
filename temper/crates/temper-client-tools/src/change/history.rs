@@ -1,4 +1,4 @@
-//! A gone change's last events (temper/docs/design/domain/landing-history.md, 5.2).
+//! A gone change's last events.
 use super::{Watching, handle};
 use crate::jig::render::{Parts, ShellCall};
 use crate::root::call_style::{SHELL_PREFIX, Suggestion};

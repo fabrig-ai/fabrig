@@ -1,4 +1,4 @@
-//! Keyed repository requests and adoption waits (temper/docs/design/client/ctl/tools-acts.md, 1, and temper/docs/design/client/ctl/tools-waiting.md, 1).
+//! Keyed repository requests and adoption waits.
 use crate::jig::render::suggestion::Suggestion;
 use crate::{
     Context, DIRECTORY_PREFIX, Limits,

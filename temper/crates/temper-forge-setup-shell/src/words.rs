@@ -1,4 +1,4 @@
-//! Diagnostics for the owned forge commands (temper/docs/design/testing/box/README.md, 2.6).
+//! Diagnostics for the owned forge commands.
 use crate::{command, prepare, run as host};
 use std::fmt::Write;
 use temper_forge_setup::{

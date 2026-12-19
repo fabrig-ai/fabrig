@@ -1,4 +1,4 @@
-//! Close job read-back (temper/docs/design/domain/forge/change/repairs-releases.md, 1).
+//! Close job read-back.
 use super::*;
 use fixtures::{CHANGE, answer_next, opening_row, step_change};
 use skein_forge::api::Error;

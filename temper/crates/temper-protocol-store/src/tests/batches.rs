@@ -1,4 +1,4 @@
-//! Batch storage (domain/landing.md, 12).
+//! Batch storage.
 use super::fixtures;
 use crate::{records, v25};
 use skein_codec::Record;

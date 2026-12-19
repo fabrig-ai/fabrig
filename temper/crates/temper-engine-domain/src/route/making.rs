@@ -1,4 +1,4 @@
-//! The made repository's connector act (temper/docs/design/domain/forge/adoption.md, 9).
+//! The made repository's connector act.
 use super::{Domain, Work, forge, forge_route, people};
 use alloc::boxed::Box;
 use jig_domain_contract::{

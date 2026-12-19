@@ -1,4 +1,4 @@
-//! Exhaustive child askers (client/root.md, 1.3).
+//! Exhaustive child askers.
 /// Bounded routing and child facts for the shell to observe.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fact {

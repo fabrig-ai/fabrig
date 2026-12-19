@@ -1,4 +1,4 @@
-//! Startup refusals over named-file facts (temper/docs/design/testing/box/README.md, 3.9–3.10).
+//! Startup refusals over named-file facts.
 use super::super::{Created, Inputs, Source, forge_document, start_with};
 use crate::{Command, Directories, binary};
 use skein_io::{

@@ -1,4 +1,4 @@
-//! Stage one's internal table and front (temper/docs/design/testing/tools.md, 4).
+//! Stage one's internal table and front.
 use skein_shell::{Argument, Command, Fallback, Front, Reach, Set, Setting, Settings, Switch, Table};
 use std::process::ExitCode;
 
@@ -128,7 +128,7 @@ pub(crate) const VERDICT: Command = Command {
     ..CHECK
 };
 
-/// The stage-one binary's table (temper/docs/design/testing/tools.md, 4).
+/// The stage-one binary's table.
 pub const TABLE: Table = Table {
     binary: "temper-stage-one",
     line: "configuring's stage 1: its golden, check, judge and evidence.",
@@ -137,10 +137,10 @@ pub const TABLE: Table = Table {
     commands: &[OBLIGATIONS, COLLECT, CHECK, JUDGE, VERDICT],
     settings: &[],
     variables: &[],
-    more: "temper-stage-one COMMAND --help prints a command; read temper/docs/design/testing/checks-stage-one.md, section 1.",
+    more: "temper-stage-one COMMAND --help prints a command; read temper/docs/design/testing/README.md.",
 };
 
-/// Capture once, answer the front, then run a command (temper/docs/design/testing/tools.md, 4.2).
+/// Capture once, answer the front, then run a command.
 #[expect(
     clippy::disallowed_methods,
     reason = "the binary's capture: temper-stage-one's arguments, once (skein/docs/foundation/cli.md, 6)"

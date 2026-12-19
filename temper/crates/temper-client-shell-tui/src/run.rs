@@ -1,4 +1,4 @@
-//! The TUI on one kernel and clock (temper/docs/design/client/tui/README.md, 4).
+//! The TUI on one kernel and clock.
 use crate::{
     host, journey, limits,
     opener::{self, Opener},
@@ -94,7 +94,7 @@ impl Settings {
     }
 }
 
-/// The captured box start (temper/docs/design/client/tui/box.md).
+/// The captured box start.
 pub struct Front {
     pub executable: Box<[u8]>,
     pub directories: temper_shell::directories::Directories,
@@ -1177,7 +1177,7 @@ struct SavedFile {
 }
 
 /// A private replace, serialized with later saves and drained before LEAVE.
-/// temper/docs/design/client/tui/journeys.md, 3.1; skein/docs/design/runtime/io/files.md, 11.
+/// skein/docs/design/runtime/io/files.md, 11.
 struct FileSave {
     io: io::file_layer::FileIo,
     env: Env<io::file_layer::Limits>,
@@ -1414,7 +1414,7 @@ enum LocalStage {
 }
 
 /// A bounded private read on the loop, with the checks of skein-shell's
-/// `read_private_file` (temper/docs/design/client/tui/directory.md, 1).
+/// `read_private_file`.
 struct LocalFile {
     io: io::file_layer::FileIo,
     env: Env<io::file_layer::Limits>,

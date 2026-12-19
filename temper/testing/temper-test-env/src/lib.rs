@@ -1,5 +1,4 @@
-//! Temper's test table and environment capture
-//! (`temper/docs/design/cli/README.md`, 11).
+//! Temper's test table and environment capture.
 
 use skein_shell::{Set, TestTable, Variable, Way};
 use std::{ffi::OsString, fs, os::unix::ffi::OsStringExt, path::Path};
@@ -385,10 +384,7 @@ pub const SKEIN_TEST_CHROMIUM: Variable = Variable {
 
 type EnvironmentEntry = (Box<[u8]>, Box<[u8]>);
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test harness: temper's test table captures the process environment (temper/docs/design/cli/README.md, 11.2)"
-)]
+#[expect(clippy::disallowed_methods, reason = "a test harness: temper's test table captures the process environment")]
 fn capture() -> Box<[EnvironmentEntry]> {
     skein_shell::environment()
 }
@@ -407,7 +403,7 @@ pub fn value(variable: &Variable) -> Option<OsString> {
 /// The process's environment, as `skein_shell::environment` returns it,
 /// for a test that hands a child the environment it was given.
 #[must_use]
-#[expect(clippy::type_complexity, reason = "the capture's byte pairs are the interface of cli/README.md, 11.2")]
+#[expect(clippy::type_complexity, reason = "the capture's byte pairs are the test table's interface")]
 pub fn environment() -> Box<[(Box<[u8]>, Box<[u8]>)]> {
     capture()
 }

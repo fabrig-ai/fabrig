@@ -1,4 +1,4 @@
-//! Unheard finding deliveries are checked on their own clock (domain/finding-holdings.md, 8 and 11).
+//! Unheard finding deliveries are checked on their own clock.
 use super::*;
 mod clock;
 use crate::forge_routes::{park_after_turn, red_findings};

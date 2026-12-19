@@ -1,4 +1,4 @@
-//! The journeys: the client's pages recorded, replayed and printed (client/web/journeys.md).
+//! The journeys: the client's pages recorded, replayed and printed.
 
 use std::{
     ffi::OsStr,
@@ -49,7 +49,7 @@ pub enum Refusal {
     Io { path: PathBuf },
 }
 
-/// Counts of the originals and replacements (client/web/journey-redaction.md).
+/// Counts of the originals and replacements.
 #[derive(Debug)]
 pub struct Printed {
     pub name: String,
@@ -63,7 +63,7 @@ pub struct Printed {
     pub bearer: u32,
 }
 
-/// The layouts this build can prove (draft/archive/journey-walks.md, 4.3).
+/// The layouts this build can prove.
 pub struct Build {
     pub wire: u32,
     pub temper: String,

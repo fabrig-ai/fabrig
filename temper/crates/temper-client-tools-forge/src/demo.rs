@@ -1,4 +1,4 @@
-//! The playground's start and recovery read (temper/docs/design/client/ctl/areas-forges.md, 1).
+//! The playground's start and recovery read.
 use crate::{
     Limits,
     jig::{

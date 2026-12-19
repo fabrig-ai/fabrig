@@ -1,4 +1,4 @@
-//! Root-owned stop deadlines (domain/worker/README.md, section 2).
+//! Root-owned stop deadlines.
 use crate::{Domain, Limits, Request, domain, host, route, workspace};
 use skein_lib::{Env, List, Queue, Time, Token};
 use smith_host_domain as agent;

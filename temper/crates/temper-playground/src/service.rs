@@ -1,4 +1,4 @@
-//! The service's host and observation hooks (temper/docs/design/playground.md, 3–4).
+//! The service's host and observation hooks.
 use crate::{
     programs::{Harness, Parameters},
     story::Links,

@@ -1,4 +1,4 @@
-//! Real place modes and the system archive (temper/docs/design/testing/qa/README.md, 6).
+//! Real place modes and the system archive.
 use skein_scratch::Scratch;
 use std::{
     fmt::Write,

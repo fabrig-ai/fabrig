@@ -1,5 +1,4 @@
-//! Words and data shared by the browser and TUI (temper/docs/design/client/tui/pages/README.md, Its words).
-//! Budget visibility follows temper/docs/design/client/pages/shared-behaviour.md, 1.
+//! Words and data shared by the browser and TUI.
 use alloc::boxed::Box;
 use jig_client::contract::Budgets;
 pub mod attention;
@@ -31,8 +30,7 @@ pub use words::{
     row_title, running, say, too_large_details, work_state_with_class,
 };
 
-/// Whether `me`'s or the foreground inbox's watch is reopening
-/// (temper/docs/design/client/view-navigation.md, 1).
+/// Whether `me`'s or the foreground inbox's watch is reopening.
 #[must_use]
 pub fn behind(root: &temper_client_domain::Domain) -> bool {
     let pages = root.pages();
@@ -59,8 +57,7 @@ pub fn budgets(root: &temper_client_domain::Domain) -> Budgets {
     }
 }
 
-/// Ready's first usable ACCOUNT and whether its source is a program
-/// (temper/docs/design/client/tui/box.md, Model's detail).
+/// Ready's first usable ACCOUNT and whether its source is a program.
 #[must_use]
 pub fn model_account(root: &temper_client_domain::Domain, w: &crate::words::Words) -> Option<(Box<[u8]>, bool)> {
     let (row, source) = crate::common::accounts::usable_account(root)?;
@@ -70,13 +67,13 @@ pub fn model_account(root: &temper_client_domain::Domain, w: &crate::words::Word
     ))
 }
 
-/// Whether the open chat is active, including while words stream (client/pages/README.md).
+/// Whether the open chat is active, including while words stream.
 #[must_use]
 pub fn active(root: &temper_client_domain::Domain, w: &crate::words::Words) -> bool {
     crate::common::chats::active(root, w)
 }
 
-/// Whether the open chat's run line is under way (temper/docs/design/client/pages/README.md).
+/// Whether the open chat's run line is under way.
 #[must_use]
 pub fn working(root: &temper_client_domain::Domain, w: &crate::words::Words) -> bool {
     let Some(chat) = root.pages().chat() else { return false };

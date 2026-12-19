@@ -1,4 +1,4 @@
-//! Judgement shared by tiers and gates (temper/docs/design/domain/finding-proofs.md, 8).
+//! Judgement shared by tiers and gates.
 use super::claims::{CLAIM_SOURCES, send_back};
 use crate::{
     Domain, Finding, FindingClaim, FindingProof, FindingProved, FindingState, FindingWrite, Limits, MissedSource,

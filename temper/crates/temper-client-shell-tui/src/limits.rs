@@ -1,4 +1,4 @@
-//! The TUI's checked bounds (temper/docs/design/client/tui/README.md, 4).
+//! The TUI's checked bounds.
 use skein_lib::Duration;
 use skein_ui_screen::Size;
 use temper_client_shell_terminal::limits as native;
@@ -94,7 +94,7 @@ pub(crate) fn checked(limits: &Limits) -> Option<Words> {
 
 fn view_room(native: &native::Limits, tree: &skein_ui::Limits, most: Size) -> Option<skein_ui::Limits> {
     let mut view = temper_client_tui::limits::for_columns(&native.client, tree, LINK, most.columns)?;
-    // The short conversation can pad up to the whole frame (pages/chat.md, 1).
+    // The short conversation can pad up to the whole frame.
     let blanks = u32::from(most.rows).checked_mul(2)?;
     view.nodes = view.nodes.checked_add(blanks)?;
     view.patches = view.patches.checked_add(blanks.checked_mul(4)?)?;

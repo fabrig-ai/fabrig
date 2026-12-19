@@ -1,4 +1,4 @@
-//! Checksum defaults over file readers (temper/docs/design/testing/qa/builds.md, 3–4).
+//! Checksum defaults over file readers.
 use std::{
     io::{self, Read},
     path::{Path, PathBuf},

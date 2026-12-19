@@ -1,4 +1,4 @@
-//! The shipped writer command on real git (temper/docs/design/client/journey-writer.md, 7).
+//! The shipped writer command on real git.
 //! The fake cargo supplies the page printer's answer.
 use skein_scratch::Scratch;
 use std::{

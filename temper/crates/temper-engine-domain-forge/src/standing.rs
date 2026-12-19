@@ -1,6 +1,4 @@
-//! Standing landing requirements over held rules
-//! (temper/docs/design/protocol/configuration/settings.md, 3;
-//! temper/docs/design/domain/forge/change/gates.md, 2).
+//! Standing landing requirements over held rules.
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Set, Token};
 use temper_engine_domain_forge_change as change;
@@ -304,7 +302,7 @@ impl Domain {
     }
 
     /// Name the counted request only when requirement 5 first refuses on an approval
-    /// of a change, never a goal landing (temper/docs/design/domain/forge/change/gates.md, 1).
+    /// of a change, never a goal landing.
     #[must_use]
     pub fn review_request(
         &self,
@@ -508,7 +506,7 @@ impl Domain {
         };
         // An effect's evidence can predate an amendment, including a member of
         // a landing whose own task did not change. No stale blocking review
-        // authorizes that merge (gates.md, 1, Valid at a spec revision).
+        // authorizes that merge.
         if !up_to_date {
             for gate in &row.change.gates {
                 if gate.kind != change::GateKind::Agent || !gate.blocking || row.change.review_capped(gate.number) {

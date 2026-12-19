@@ -1,4 +1,4 @@
-//! jig's part of the agent tools (temper/docs/design/client/ctl/tools-crates.md, 2).
+//! jig's part of the agent tools.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]

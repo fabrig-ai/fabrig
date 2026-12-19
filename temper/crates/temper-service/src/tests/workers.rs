@@ -205,7 +205,7 @@ fn review_fitting_uses_the_configured_assignment_envelope() {
     }
 }
 
-/// temper/docs/design/domain/agent/README.md, 6: startup faults keep their cause and pending words.
+/// Startup faults keep their cause and pending words.
 #[test]
 fn an_asking_chat_answers_after_acceptance_and_failed_resume() {
     use fixtures::worker_peers::{ASKING_HISTORY_BYTES, AskingChat, ResumeAttempt, asking_attempt};

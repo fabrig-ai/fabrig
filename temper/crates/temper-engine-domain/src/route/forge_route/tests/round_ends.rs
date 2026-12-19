@@ -1,4 +1,4 @@
-//! A round's follow-up is retried when its procedure step was taken (landing-waits.md, 3).
+//! A round's follow-up is retried when its procedure step was taken.
 
 use super::{
     form_turn_landing, procedure_root_with_grants, reserve_period, reserved_turn_landing,
@@ -568,7 +568,7 @@ impl Round {
         }
     }
     // One pass; a prepare it routes is claimed as job `job` and ends done
-    // with no answer the round keeps (landing-preparing.md, 2, case 4).
+    // with no answer the round keeps.
     #[expect(clippy::wildcard_enum_match_arm, reason = "a decision without effects hands over only its step")]
     fn unanswered(&mut self, job: u64) -> policy::Decision {
         use forge::history::{Job, JobOutcome, JobStep};

@@ -1,4 +1,4 @@
-//! The keys screen (temper/docs/design/client/tui/pages/keys.md, 6).
+//! The keys screen.
 use super::{columns, padded, span, text};
 use crate::{
     look,

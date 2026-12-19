@@ -1,5 +1,4 @@
-//! The opener's policy and ordering, below its three-worker real-loop seam
-//! (temper/docs/design/testing/checks.md, 1).
+//! The opener's policy and ordering, below its three-worker real-loop seam.
 use super::*;
 
 const CHANNEL: Token = Token::new(7);

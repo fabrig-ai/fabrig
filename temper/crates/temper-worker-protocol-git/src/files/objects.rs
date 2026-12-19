@@ -1,4 +1,4 @@
-//! Shared objects and private workspace references (protocol/git-operations.md, 1.1–1.3 and 1.11).
+//! Shared objects and private workspace references.
 #[cfg(test)]
 mod tests;
 use super::{Action, Directories, close, fd, mkdir, open};

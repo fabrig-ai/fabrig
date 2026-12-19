@@ -1,10 +1,10 @@
-//! The forges this service serves, kept while it runs (temper/docs/design/protocol/forge/engine.md, 2).
+//! The forges this service serves, kept while it runs.
 use crate::settings::Forge;
 use alloc::boxed::Box;
 use skein_lib::List;
 pub use temper_engine_service_vocabulary::forges::*;
 
-/// Record-driven runtime membership (temper/docs/design/protocol/forge/engine.md, 2).
+/// Record-driven runtime membership.
 pub(crate) fn record(engine: &mut crate::engine::Engine, record: temper_engine_domain_forge::ForgeRecord) {
     if crate::stop::before_mark(engine) {
         return;
@@ -118,7 +118,7 @@ fn record_address(host: Box<[u8]>, port: u16) -> jig_protocol_config::Address {
     }
 }
 
-/// A kept record admits its endpoint (temper/docs/design/protocol/forge/engine.md, 2).
+/// A kept record admits its endpoint.
 pub(crate) fn keep(engine: &mut crate::engine::Engine, forge: Forge) -> bool {
     let number = forge.number;
     let host = match &forge.api {

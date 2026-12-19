@@ -1,4 +1,4 @@
-//! Nonblocking byte streams for the world's sockets and children (temper/docs/design/testing/qa/README.md, 6).
+//! Nonblocking byte streams for the world's sockets and children.
 use std::{
     cell::RefCell,
     collections::VecDeque,

@@ -1,5 +1,4 @@
-//! Stock paths and bounds checked before the worker takes its reach
-//! (temper/docs/design/domain/worker/reach.md, 3–4).
+//! Stock paths and bounds checked before the worker takes its reach.
 use super::{bytes, path};
 use skein_io::kernel::{Reach, Rights};
 use std::{

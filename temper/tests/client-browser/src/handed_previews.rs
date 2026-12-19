@@ -1,4 +1,4 @@
-//! Real to-hand turns for the reader walk (temper/docs/design/client/web/handed-preview.md, 3).
+//! Real to-hand turns for the reader walk.
 use crate::{Tier, configuration, scripted};
 use serde_json::{Value, json};
 use std::net::SocketAddr;

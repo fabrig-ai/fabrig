@@ -1,4 +1,4 @@
-//! The terminal-first sheet on Home and the short rail (temper/docs/design/client/pages/home-to-begin.md, 1).
+//! The terminal-first sheet on Home and the short rail.
 use crate::{
     accounts,
     bindings::Bindings,

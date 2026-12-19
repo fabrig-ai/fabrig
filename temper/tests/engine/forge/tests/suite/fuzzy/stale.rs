@@ -1,4 +1,4 @@
-//! Stale views and legitimate outside writes (draft/failure-worlds.md, 4.5).
+//! Stale views and legitimate outside writes.
 use super::opened::Moment;
 use skein_fake_forge_domain::{self as forge, api as raw};
 use skein_world::{

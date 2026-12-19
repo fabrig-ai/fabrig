@@ -1,4 +1,4 @@
-//! Convert previous branch rows during Link (temper/docs/design/domain/forge/writes.md, 7).
+//! Convert previous branch rows during Link.
 use crate::writes::{Operation, Sender, WRITES, WriteState, Writes, Written};
 use crate::{Domain, Limits, Request, StartLink, Stored, What, Writer};
 use skein_forge::api::Commit;

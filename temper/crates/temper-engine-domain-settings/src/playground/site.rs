@@ -1,4 +1,4 @@
-//! Assemble a playground's laying site from the deployment facts (temper/docs/design/protocol/setup/playground-laying.md, 5.2).
+//! Assemble a playground's laying site from the deployment facts.
 use crate::work::{
     WorkSettings,
     resolution::{Selection, StartRecipe, resolution_current},
@@ -86,7 +86,7 @@ pub fn build(facts: Facts, forges: &forge::Domain, settings: &WorkSettings, mode
         owner: story.owner.clone(),
         name: story.name.clone(),
         adoption_facts: None,
-        // The fake numbers a setup's repositories from one (protocol/setup/playground.md, 7).
+        // The fake numbers a setup's repositories from one.
         repository: Repository { forge, repository: 1 },
         landing: story.landing.clone(),
         connector,

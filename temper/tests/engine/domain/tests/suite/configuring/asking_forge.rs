@@ -1,4 +1,4 @@
-//! Ask temper's forge reads (temper/docs/design/domain/agent/ask-temper.md, 1).
+//! Ask temper's forge reads.
 use super::*;
 use serde_json::json;
 

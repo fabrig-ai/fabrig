@@ -1,4 +1,4 @@
-//! Working-set walks shared by readiness and a landing (temper/docs/design/domain/forge/tree-walk.md, 2 and 5).
+//! Working-set walks shared by readiness and a landing.
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::{Deadlines, Duration, Env, List, Map, Queue, Reader as Bytes, Set, Time, Token, Writer};

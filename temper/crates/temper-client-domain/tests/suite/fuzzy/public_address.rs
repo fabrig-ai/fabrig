@@ -1,4 +1,4 @@
-//! Seeded public paths (temper/docs/design/client/web/public.md, 1 and 4).
+//! Seeded public paths.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,
@@ -13,7 +13,7 @@ use temper_client_domain::address::{Place, Public, parse, print_public};
 
 // Match the codec world's 2,000 draws, each independently replayable.
 const SEEDS: u64 = 2_000;
-// client/web/public.md, 1: each public identifier is 16 lowercase hexadecimal digits.
+// Each public identifier is 16 lowercase hexadecimal digits.
 const ID_DIGITS: usize = 16;
 const PROJECT_AT: usize = b"/public/projects/".len();
 

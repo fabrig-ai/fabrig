@@ -1,4 +1,4 @@
-//! Dials and decisions (temper/docs/design/domain/forge/attention.md, 4, 5).
+//! Dials and decisions.
 use alloc::boxed::Box;
 use skein_lib::Wall;
 pub use temper_protocol_reaches::Dial as DialPosition;
@@ -39,7 +39,7 @@ pub struct Decided {
     pub goal: Option<u64>,
 }
 
-/// A question of the chat's work, at its judged head (temper/docs/design/domain/copies/following.md, 4–5).
+/// A question of the chat's work, at its judged head.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DecisionAnswer {
     pub asker: u64,
@@ -47,7 +47,7 @@ pub struct DecisionAnswer {
     pub head: Option<Box<[u8]>>,
 }
 
-/// The forge's judgement attached to a chat's card (temper/docs/design/domain/copies/following.md, 5).
+/// The forge's judgement attached to a chat's card.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ChatCard {
     pub chat: u64,

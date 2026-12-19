@@ -1,4 +1,4 @@
-//! The watcher and tick loop over the QA world in memory (temper/docs/design/testing/qa/README.md, 6).
+//! The watcher and tick loop over the QA world in memory.
 use std::{
     io,
     os::unix::ffi::OsStrExt,
@@ -186,6 +186,7 @@ fn triage_is_serial_and_its_brief_and_environment_are_the_merges_inputs() {
     for (path, bytes) in [
         ("temper/docs/design/draft/x.md", b"# Promise\n".as_slice()),
         ("temper/docs/design/draft/other.md", b"# Other\n".as_slice()),
+        ("temper/docs/design/client/pages/unbuilt.md", b"# Unbuilt\n".as_slice()),
         (
             "temper/crates/temper-qa-tool/setups/project/README.md",
             b"# Project\n\nA project ready for work.\nTwo lines.\n\nLater paragraph.".as_slice(),
@@ -247,8 +248,8 @@ fn triage_is_serial_and_its_brief_and_environment_are_the_merges_inputs() {
         "## Diff\n\na/src/lib.rs | +3 -1\nx/golden/ | 3 files, +30 -0\n4 files changed, +33 -1\n\nWhole diff:",
         "sessions/1/diff.patch",
         "QA: Work lists drafts",
-        "web: chat",
-        "tui: chat",
+        "- web: chat\n- web: work\n- web pages: temper/docs/design/client/pages/README.md\n- web journeys: temper/docs/design/client/web/journeys/\n",
+        "- tui: chat\n- tui pages: temper/docs/design/client/tui/pages/README.md\n- tui journeys: temper/docs/design/client/tui/journeys/\n",
         "fresh",
         "A project ready for work. Two lines.",
         "temper-qa triage none WHY",
@@ -1244,8 +1245,7 @@ fn triage_lists_ctl_groups_from_the_merge_tree_before_web_and_tui() {
     assert!(surfaces.find("- web:").expect("web") < surfaces.find("- tui:").expect("tui"));
     for words in [
         "- ctl: task: temper/crates/temper-docs/help/reference/ctl-task.md",
-        "temper/docs/design/client/ctl/README.md",
-        "temper/docs/design/client/ctl/tools.md",
+        "- ctl design: temper/docs/design/client/ctl/README.md\n",
         "through ctl, the web client or the TUI, ctl first",
     ] {
         assert!(brief.contains(words), "{words}\n{brief}");
@@ -1318,7 +1318,7 @@ fn ctl_only_triage_lists_its_surfaces_and_walkable_chains() {
         brief.split("## Surfaces\n\n").nth(1).expect("surfaces").split("\n## Setups").next().expect("section");
     assert_eq!(
         surfaces,
-        "- ctl: task: temper/crates/temper-docs/help/reference/ctl-task.md\n- ctl design: temper/docs/design/client/ctl/README.md; temper/docs/design/client/ctl/tools.md\n"
+        "- ctl: task: temper/crates/temper-docs/help/reference/ctl-task.md\n- ctl design: temper/docs/design/client/ctl/README.md\n"
     );
     let setups =
         brief.split("## Setups\n\n").nth(1).expect("setups").split("\n## Queued cases").next().expect("section");
@@ -1402,7 +1402,7 @@ fn triage_names_only_each_configured_surface_set() {
 
 #[test]
 fn ctl_triage_takes_eight_parents_and_leaves_out_nine() {
-    // The recipe and its eight parents qualify; a ninth parent exceeds recipe.md, 3.2.
+    // The recipe and its eight parents qualify; a ninth parent exceeds the recipe's bound.
     const QUALIFYING_CHAIN: usize = 9;
     let mut world = World::new();
     world.home.configuration.surfaces = vec!["ctl".into()];

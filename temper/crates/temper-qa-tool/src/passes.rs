@@ -1,4 +1,4 @@
-//! Pass records and starts/resumes (qa/ledger.md, 2.3, 2.5, 2.7 and 4.8–4.16).
+//! Pass records and starts/resumes.
 use crate::ledger::next_number;
 use crate::{Build, Case, CaseInput, Kind, Ledger, Pages, Refusal, Session, refused};
 
@@ -102,7 +102,7 @@ pub struct Request {
     pub goal: Option<u64>,
     pub ended: Option<u64>,
 }
-/// Restart-safe undo data, including a start's cases but no prior pass (ledger.md, 2.5).
+/// Restart-safe undo data, including a start's cases but no prior pass.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Before {
     pub state: Option<PassState>,
@@ -136,7 +136,7 @@ impl Ledger {
             .max_by_key(|build| build.order)
     }
 
-    /// Called after the loop's resumes and starts (qa/ledger.md, 4.17).
+    /// Called after the loop's resumes and starts.
     pub fn update_place_wait(&mut self, surfaces: &[String], free: bool, now: u64) {
         let pending = self.takeable_build(surfaces, Kind::Box).is_some()
             || self.takeable_build(surfaces, Kind::Deployment).is_some();

@@ -1,11 +1,10 @@
-//! Worker workspace carriers (temper/docs/design/domain/worker/hosted-runs.md, 1.1;
-//! temper/docs/design/protocol/channel.md, 4).
+//! Worker workspace carriers.
 use alloc::boxed::Box;
 
 /// A checkout's authoritative forge start, prepared afresh by the worker.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeStart {
-    /// The frozen base of a prepare round (temper/docs/design/domain/worker/jobs.md).
+    /// The frozen base of a prepare round.
     Commit(skein_forge::api::Commit),
     /// Standalone publication: fetch only the pinned base, then create this single ref.
     PublishWays {
@@ -24,8 +23,7 @@ pub enum ForgeStart {
         from: skein_forge::api::Commit,
         onto: skein_forge::api::Commit,
     },
-    /// The landing branch with each head merged into it in order
-    /// (temper/docs/design/domain/worker/hosted-runs.md, 1.1).
+    /// The landing branch with each head merged into it in order.
     Merged {
         branch: Box<[u8]>,
         heads: Box<[skein_forge::api::Commit]>,
@@ -61,15 +59,14 @@ pub struct ForgeRepository {
     /// Lease for a job pushing a pinned commit rather than a branch checkout.
     pub expected: Option<skein_forge::api::Commit>,
     pub landing: Option<Box<[u8]>>,
-    /// This task's own checked delivery (temper/docs/design/protocol/channel.md, 4).
+    /// This task's own checked delivery.
     pub delivered: Option<skein_forge::api::Commit>,
-    /// Named check base for this hold (temper/docs/design/protocol/channel.md, 4).
+    /// Named check base for this hold.
     pub pin: Option<skein_forge::api::Commit>,
     pub identity: u32,
 }
 
-/// A work's separate documents directory, hosted in the project's home
-/// (temper/docs/design/domain/documents/README.md, 2 and 3).
+/// A work's separate documents directory, hosted in the project's home.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DocumentsItem {
     pub tag: u64,
@@ -85,7 +82,7 @@ pub struct DocumentsItem {
     pub destination: Option<Box<[u8]>>,
 }
 
-/// A chat's file directories and waiting file metadata (temper/docs/design/domain/copies/files.md, 3.4).
+/// A chat's file directories and waiting file metadata.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FilesItem {
     pub received: Box<[u8]>,
@@ -128,8 +125,7 @@ impl Default for ForgeWorkspace {
     }
 }
 
-/// The edits and bounded unified diff of a documents push
-/// (temper/docs/design/domain/documents/README.md, 4, *Admitted*).
+/// The edits and bounded unified diff of a documents push.
 #[derive(Clone, Default, PartialEq, Eq, Hash, Debug)]
 pub struct DocumentsChange {
     pub files: Box<[EditedDocument]>,

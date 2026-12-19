@@ -1,4 +1,4 @@
-"""Settle known conflicts (temper/docs/design/protocol/tooling.md, 4.1)."""
+"""Settle known conflicts."""
 import json
 import os
 from pathlib import Path
@@ -296,8 +296,7 @@ def left_record(repository, path, stages, head, base):
 
 
 def merge_timeout(repository):
-    # The worker validates the file first (temper/docs/design/protocol/hooks.md,
-    # 2.3). The standalone hook uses the old ten minutes on unreadable input.
+    # The worker validates the file first. The standalone hook uses the old ten minutes on unreadable input.
     try:
         fd = os.open(repository / HOOK_CONFIG, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, 'rb') as config:

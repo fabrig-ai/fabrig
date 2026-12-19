@@ -1,4 +1,4 @@
-//! Pass recording over the runner's tree and ledger (temper/docs/design/testing/qa/ledger.md, 4.9–4.11 and 5).
+//! Pass recording over the runner's tree and ledger.
 use super::{Reply, commands::home, put, run, success};
 use serde_json::{Value, json};
 use std::io;

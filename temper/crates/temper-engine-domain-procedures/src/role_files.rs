@@ -1,4 +1,4 @@
-//! A standing role file's in-flight act and refusal (temper/docs/design/domain/forge/role-files.md, 4–9).
+//! A standing role file's in-flight act and refusal.
 use alloc::boxed::Box;
 use jig_domain_core::engine::application::StandingTask;
 use skein_forge::api::Commit;

@@ -1,4 +1,4 @@
-//! The composition's registry and harness seam (temper/docs/design/playground.md, 3–4).
+//! The composition's registry and harness seam.
 use crate::{
     documents,
     machine::{self, SignalHost},

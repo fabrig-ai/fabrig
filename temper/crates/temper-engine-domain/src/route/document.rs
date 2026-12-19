@@ -1,4 +1,4 @@
-//! The asking family's document call (temper/docs/design/domain/agent/ask-temper.md, 3).
+//! The asking family's document call.
 use super::{CallKey, Decision, Delivery, Domain, Env, Limits, Request, emit};
 use crate::boundary::Read;
 use crate::{

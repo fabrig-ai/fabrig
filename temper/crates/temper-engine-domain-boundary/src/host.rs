@@ -40,8 +40,7 @@ pub enum HostRequest {
     SettingsNote { to: ReplyTo, call: Box<Call>, body: Box<[u8]> },
 }
 
-/// The caller's current asking route, beside its stored judgement
-/// (temper/docs/design/domain/agent/tools.md, HOW names the one way its caller can ask).
+/// The caller's current asking route, beside its stored judgement.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AskHow {
     Message,
@@ -49,7 +48,7 @@ pub enum AskHow {
     None,
 }
 
-/// The owned answer to a `read_ways` call (temper/docs/design/domain/agent/tools-ways.md, 2–5).
+/// The owned answer to a `read_ways` call.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum WaysAnswer {
     /// The project's ways document for the reader.
@@ -112,7 +111,7 @@ pub enum HostDelivery {
         from: u32,
         requested: Option<u64>,
     },
-    /// A `see` read's answer (domain/agent/ask-temper.md, 1).
+    /// A `see` read's answer.
     See {
         to: ReplyTo,
         line: Box<[u8]>,

@@ -1,4 +1,4 @@
-//! The Work tile counts Work's live way roots (temper/docs/design/client/pages/home.md, 1.1, Work).
+//! The Work tile counts Work's live way roots.
 use super::{LINGER, name_slots};
 use crate::pages::{
     Root,

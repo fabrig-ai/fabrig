@@ -1,4 +1,4 @@
-//! Commands and their lists under the box (temper/docs/design/client/pages/README.md).
+//! Commands and their lists under the box.
 use super::{Act, Bindings, Builder, Domain, Role, Run, Shortcut, State, Words, look};
 pub(crate) use crate::common::terminal::commands::confirms;
 use jig_client::contract as c;

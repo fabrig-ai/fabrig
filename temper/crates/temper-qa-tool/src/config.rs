@@ -1,4 +1,4 @@
-//! Home-relative configuration (qa/README.md, 3.2).
+//! Home-relative configuration.
 use crate::{Kind, Refusal, document as d, refused};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};

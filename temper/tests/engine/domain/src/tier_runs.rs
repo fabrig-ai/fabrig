@@ -1,4 +1,4 @@
-//! Engine story fixtures for temper/docs/design/domain/after-landing-runs.md, 2–3, and temper/docs/design/domain/after-landing.md, 5–6 and 12.
+//! Engine story fixtures for after-landing runs.
 use crate::forge_routes::{Gate, StoryLimits, World};
 use crate::tier_runs;
 use jig_domain_tasks as tasks;
@@ -37,7 +37,7 @@ const GOAL_INBOX_RECIPIENTS: u32 = GOAL_INBOX_MESSAGES * 2 + 1 + 4;
 const GOAL_CALL_RECORDS: u32 = 5;
 pub(crate) const LONG_JOB_COUNT: u32 = 16;
 pub(crate) const LONG_JOB_NAME_BYTES: u32 = 256;
-const GOAL_SPAN_MS: u64 = 1_200_000; // domain/after-landing-runs.md, 1: g's 20-minute span.
+const GOAL_SPAN_MS: u64 = 1_200_000; // g's 20-minute span.
 
 #[derive(Clone, Copy)]
 pub struct Tier {

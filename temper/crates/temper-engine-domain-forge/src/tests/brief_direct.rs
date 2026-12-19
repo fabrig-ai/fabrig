@@ -1,4 +1,4 @@
-//! Direct change sections use immutable commit reads (domain/forge/change/direct.md, 5).
+//! Direct change sections use immutable commit reads.
 use super::*;
 use skein_forge::api::{Answer, Commit, Error, Read};
 use temper_engine_domain_forge_change as change;

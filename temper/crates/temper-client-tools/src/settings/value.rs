@@ -1,4 +1,4 @@
-//! Temper's inline values (temper/docs/design/client/ctl/tools-reads.md, 1, and temper/docs/design/client/ctl/tools-acts.md, 1).
+//! Temper's inline values.
 use skein_json::writer::Encoder;
 use skein_lib::Reader;
 use temper_client_protocol_wire::v1 as w;

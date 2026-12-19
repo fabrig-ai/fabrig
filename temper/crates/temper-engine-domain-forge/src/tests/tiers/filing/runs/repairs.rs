@@ -1,4 +1,4 @@
-//! Seeded filing, triage and judging in one tier (domain/red-repairs.md, 10).
+//! Seeded filing, triage and judging in one tier.
 use super::*;
 use crate::findings::{BlameAct, Escalation, FindingRepair, RepairAct, RepairJudging};
 use crate::settings::Repairs;

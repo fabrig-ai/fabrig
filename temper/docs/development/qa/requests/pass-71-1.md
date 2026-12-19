@@ -30,7 +30,7 @@ tui key alt "M"
 tui see "was read after its hold"
 ```
 
-Expected: While the seven-second read of held.txt is under way, the chat's run line reads the present form with '…' and no time ('▸ Reading held.txt…'), with the call under way beneath on a '└' line naming its argument, '└  file work/hello held.txt qa-held', its time following from 2 s (tui/pages/chat.md, 1, a run of calls: While it runs, The call under way).
+Expected: While the seven-second read of held.txt is under way, the chat's run line reads the present form with '…' and no time ('▸ Reading held.txt…'), with the call under way beneath on a '└' line naming its argument, '└  file work/hello held.txt qa-held', its time following from 2 s (../../../design/client/tui/pages/README.md, a run of calls: While it runs, The call under way).
 
 Seen: Every frame drawn during the hold, marked with Alt+M about every 0.85 s and printed from the TUI's recording, shows only '❯ What does held.txt on qa-held say?' and '✦ Working · 0 s … 6 s · Esc stops it': no '▸' line and no '└' line. The run appears only once the call has ended, as '▸ Read held.txt  7 s' with the reply. The activity shows that turn 1, which holds the see call, committed 7.2 s after the run began and 17 ms before turn 2, so only the run state's call could name it while it ran, and the TUI drew nothing from it. The drive's own 'tui see "Reading held.txt"' and 'tui see "└  file work/hello held.txt qa-held"' passed their deadlines too.
 

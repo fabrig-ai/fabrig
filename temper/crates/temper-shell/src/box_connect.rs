@@ -1,4 +1,4 @@
-//! The live Box handoff (temper/docs/design/protocol/setup/box-connect.md, 2).
+//! The live Box handoff.
 //!
 //! The lock pins a publication, not a TCP peer. Neither serve nor a caller
 //! should treat an unlocked file as a remembered address.

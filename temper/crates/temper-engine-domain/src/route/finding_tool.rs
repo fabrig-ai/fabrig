@@ -1,4 +1,4 @@
-//! A named finding write joins the forge's mutation and its answer (domain/agent/tools.md).
+//! A named finding write joins the forge's mutation and its answer.
 use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, decide_call, findings, forge, host_route};
 use crate::{FindingCall, FindingToolAnswer};
 use alloc::boxed::Box;

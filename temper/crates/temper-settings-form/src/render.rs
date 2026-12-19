@@ -1,4 +1,4 @@
-//! Deployment settings and retained revision documents (client/ctl/tools-reads.md, 1).
+//! Deployment settings and retained revision documents.
 use crate::Limits;
 use crate::view as c;
 use crate::{Text, values};
@@ -296,7 +296,7 @@ pub fn value_inline(value: &c::SettingValue, limits: &Limits, out: &mut Text) {
     encode_value(value, &mut write);
     out.put(&write.finish());
 }
-/// Text details after a setting's JSON (temper/docs/design/client/ctl/tools-acts.md, 1).
+/// Text details after a setting's JSON.
 fn value_details_text(value: &c::SettingValue, overlay: Option<&c::Overlay>, out: &mut Text) {
     match value {
         c::SettingValue::Charter(charter) => {
@@ -1191,8 +1191,7 @@ fn limit_line(value: &c::Override, out: &mut Text) {
     crate::kinds::limits::line(value, out);
 }
 
-/// The two disjoint kinds read as one list by name, with their origin retained
-/// (protocol/configuration/limit-settings.md, 2.4).
+/// The two disjoint kinds read as one list by name, with their origin retained.
 #[must_use]
 pub fn limit_values(setting: c::Setting, value: &c::SettingValue) -> Option<alloc::boxed::Box<[c::Override]>> {
     match setting {

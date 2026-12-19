@@ -1,4 +1,4 @@
-//! Forge records and the bounded attempts owned by their routing (client/forge/records.md).
+//! Forge records and the bounded attempts owned by their routing.
 #![deny(
     clippy::indexing_slicing,
     clippy::arithmetic_side_effects,
@@ -46,7 +46,7 @@ pub fn make_repository(request: &w::MakeRepository, limits: &w::Limits) -> Optio
     let record = w::Requesting { request: w::Request::MakeRepository(request.clone()) };
     Some(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: record.encode(limits).ok()? })
 }
-/// Read one picker page (temper/docs/design/client/forge/repositories.md, 1).
+/// Read one picker page.
 #[must_use]
 pub fn reachable(forge: u16, installation: Option<u64>, page: u32, limits: &w::Limits) -> Option<jig_client::Family> {
     let request = w::Reachable { forge, installation, page };
@@ -54,7 +54,7 @@ pub fn reachable(forge: u16, installation: Option<u64>, page: u32, limits: &w::L
     Some(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: record.encode(limits).ok()? })
 }
 
-/// Dismiss a failed making by name (temper/docs/design/client/forge/records.md).
+/// Dismiss a failed making by name.
 #[must_use]
 pub fn dismiss_making(
     forge: u16,
@@ -271,7 +271,7 @@ pub fn forges(bytes: &[u8], limits: &w::Limits) -> Option<Box<[forge::forges::Ro
     let (rows, _, _, _) = forges_document(bytes, limits)?;
     Some(rows)
 }
-/// The forge rows and whether the printed link signed in (client/forge/records.md).
+/// The forge rows and whether the printed link signed in.
 #[must_use]
 pub fn forges_document(bytes: &[u8], limits: &w::Limits) -> Option<forge::forges::Document> {
     use forge::forges::Row;
@@ -402,7 +402,7 @@ fn connection_from(connection: w::Connection) -> forge::forges::Connection {
     }
 }
 
-/// One fresh picker page; it carries no credentials (client/forge/records.md).
+/// One fresh picker page; it carries no credentials.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page {
     pub rows: Box<[Reached]>,
@@ -420,14 +420,14 @@ pub fn page(value: w::Page) -> Page {
     maps::page_to_domain(value)
 }
 
-/// Decode the playground's complete record (temper/docs/design/client/forge/family.md, 7).
+/// Decode the playground's complete record.
 #[must_use]
 pub fn playground(record: &[u8], limits: &w::Limits) -> Option<forge::Playground> {
     let answer = wire::decode_playground_answer(record, limits)?;
     Some(maps::playground_answer_to_domain(answer))
 }
 
-/// The forge's keyed follow act (temper/docs/design/domain/forge/follows.md, 5).
+/// The forge's keyed follow act.
 #[must_use]
 pub fn follow_act(value: w::FollowActRequest, limits: &w::Limits) -> Option<jig_client::Ask> {
     let project = value.project;
@@ -442,7 +442,7 @@ pub fn follow_act(value: w::FollowActRequest, limits: &w::Limits) -> Option<jig_
     })
 }
 
-/// A keyed tier hold or release (temper/docs/design/domain/after-landing-runs.md, 2).
+/// A keyed tier hold or release.
 #[must_use]
 pub fn tier_act(value: w::TierActRequest, limits: &w::Limits) -> Option<jig_client::Ask> {
     let project = value.project;

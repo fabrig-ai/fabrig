@@ -1,4 +1,4 @@
-//! The binary's three directories (protocol/configuration/directories.md).
+//! The binary's three directories.
 pub use temper_engine_shell::serve::program_environment;
 pub use temper_service_shell::jig_directories;
 pub use temper_shell::directories::*;

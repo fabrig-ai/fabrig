@@ -1,4 +1,4 @@
-//! A goal's reads and pure page facts (temper/docs/design/client/pages/goal.md, 2).
+//! A goal's reads and pure page facts.
 mod specification;
 use super::{Request, delegation, goals, report, task};
 use crate::{Limits, forge, owner::Owner};
@@ -356,7 +356,7 @@ pub fn draft_of(words: &[u8]) -> (Option<Box<[u8]>>, Option<u64>) {
     };
     (draft, temper_client_protocol_wire::goal_chat(words))
 }
-/// Whether the goal's words hold the exact asking line (client/pages/goal.md, 2).
+/// Whether the goal's words hold the exact asking line.
 #[must_use]
 pub fn always_asks(words: &[u8]) -> bool {
     let mut start = 0;

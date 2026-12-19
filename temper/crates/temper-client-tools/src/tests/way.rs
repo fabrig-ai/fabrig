@@ -1,4 +1,4 @@
-//! The terminal's way calls over the fake engine (temper/docs/design/client/ctl/ways.md, 5).
+//! The terminal's way calls over the fake engine.
 use super::fixtures as f;
 use jig_client::{self as client, contract as c};
 use skein_lib::{Duration, List, Reader};

@@ -1,4 +1,4 @@
-//! Native heap regression bounds (temper/docs/design/playground.md, 9).
+//! Native heap regression bounds.
 use skein_heap::{Grown, Span};
 use skein_lib::Wall;
 use skein_sim_world::Meter;

@@ -1,4 +1,4 @@
-//! Pushed-head cancellation and held overlap news (testing/reference-case.md).
+//! Pushed-head cancellation and held overlap news.
 use temper_real_loop_world::{
     Exit,
     case::{

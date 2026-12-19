@@ -1,17 +1,17 @@
-//! Streaming pinned binary fetch (protocol/setup/owned.md, 6).
+//! Streaming pinned binary fetch.
 use crate::{Origin, joined};
 use alloc::boxed::Box;
 use skein_forge::forgejo::pin::Binary;
 use skein_lib::{Decimal, Queue, Writer, bytes::copy_of, sha256::Sha256};
 
-/// A pinned binary's progress name (protocol/setup/owned.md, 6).
+/// A pinned binary's progress name.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Named {
     Forge(Binary),
     ClaudeCode,
     Ripgrep,
 }
-/// The fetch's progress on stdout (protocol/setup/owned.md, 6).
+/// The fetch's progress on stdout.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Fetched {
     pub binary: Named,
@@ -169,7 +169,7 @@ pub enum Event {
     Ended,
     Unpacked(Unpacked),
 }
-/// The result of unpacking a bounded zstd frame (temper/docs/design/protocol/setup/owned.md, 6).
+/// The result of unpacking a bounded zstd frame.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Unpacked {
     File { digest: [u8; 32], bytes: u64 },

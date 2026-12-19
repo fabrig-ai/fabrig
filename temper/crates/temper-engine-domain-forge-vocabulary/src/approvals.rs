@@ -1,9 +1,8 @@
-//! Changes waiting on a person's approval (domain/forge/change/questions.md, 2).
+//! Changes waiting on a person's approval.
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
-/// A live change whose merge waits on a person's approval, before the people are joined
-/// (domain/forge/change/questions.md, 2).
+/// A live change whose merge waits on a person's approval, before the people are joined.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ApprovalWait {
     pub task: u64,
@@ -22,8 +21,7 @@ pub struct ApprovalWait {
     pub short: Box<[ShortApproval]>,
 }
 
-/// A short approval and the sets of its rule touched at this head
-/// (domain/forge/change/questions.md, 2).
+/// A short approval and the sets of its rule touched at this head.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ShortApproval {
     pub scope: u32,
@@ -34,7 +32,7 @@ pub struct ShortApproval {
     pub sets: u8,
 }
 
-/// The project membership roles' names (temper/docs/design/domain/forge/change/direct.md, 5).
+/// The project membership roles' names.
 #[must_use]
 pub fn role_name(number: u32) -> Box<[u8]> {
     match number {

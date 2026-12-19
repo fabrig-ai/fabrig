@@ -1,4 +1,4 @@
-//! The person answers a kept finding claim through ctl (temper/docs/design/domain/finding-proofs.md, 9).
+//! The person answers a kept finding claim through ctl.
 use jig_client_kit::harness::{Settings, World};
 use skein_lib::Wall;
 use temper_client_world::{

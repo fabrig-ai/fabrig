@@ -1,5 +1,4 @@
-//! Removal cancels procedure tasks through their existing control path
-//! (temper/docs/design/domain/forge/adoption-connection.md, 1).
+//! Removal cancels procedure tasks through their existing control path.
 
 use jig_domain_contract::{Connector, Up, procedures};
 use jig_domain_core as core;

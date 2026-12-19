@@ -1,4 +1,4 @@
-//! Tell temper in the Needs you column and on the Ask tab (temper/docs/design/client/pages/needs-you-tell.md, 1).
+//! Tell temper in the Needs you column and on the Ask tab.
 use crate::{
     bindings::Bindings,
     look,

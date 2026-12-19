@@ -1,5 +1,4 @@
-//! Bounded overdue context (temper/docs/design/testing/real-loop.md;
-//! skein/docs/foundation/testing-strategy.md, 2.10).
+//! Bounded overdue context (skein/docs/foundation/testing-strategy.md, 2.10).
 mod terminals;
 use super::{Failure, Kind, Proc, lifecycle::Lifecycle};
 use crate::patience::{Patience, check_overdue};

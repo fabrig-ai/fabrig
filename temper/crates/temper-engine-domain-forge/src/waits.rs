@@ -1,4 +1,4 @@
-//! The forge's replacement wait reports (temper/docs/design/domain/forge/waits.md, 2).
+//! The forge's replacement wait reports.
 use crate::domain::outage;
 use crate::tiers::wait as tier;
 use crate::{Domain, Limits, Request, room};

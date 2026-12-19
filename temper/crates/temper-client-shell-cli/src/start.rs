@@ -1,5 +1,4 @@
-//! `ctl`'s start, which `temper ctl` and `temper-box ctl` run
-//! (temper/docs/design/client/ctl/command-line.md, 1.1; temper/docs/design/client/README.md, section 2).
+//! `ctl`'s start, which `temper ctl` and `temper-box ctl` run.
 use crate::{
     arguments::{self, Class},
     bound::BoundDirectory,

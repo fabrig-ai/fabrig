@@ -1,4 +1,4 @@
-//! Stopped deployment commands on the real kernel (protocol/checkpoints.md, 2).
+//! Stopped deployment commands on the real kernel.
 #![cfg(test)]
 use std::{os::unix::ffi::OsStrExt, path::Path};
 use temper_engine_shell as shell;

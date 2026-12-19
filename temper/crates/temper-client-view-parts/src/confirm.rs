@@ -96,7 +96,7 @@ pub fn inbox_controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words
     controls_at(b, root, card, words, bindings, Controls::Inbox);
 }
 
-/// Browser card acts share the terminal's admissions, reasons and outcomes (client/pages/README.md).
+/// Browser card acts share the terminal's admissions, reasons and outcomes.
 pub fn needs_controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
     controls_at(b, root, card, words, bindings, Controls::Needs);
 }
@@ -245,7 +245,7 @@ pub fn showing(root: &Domain, object: jig_client::contract::ObjectKey) -> bool {
         None => false,
     }
 }
-/// Each confirmation's sheet (client/root.md, 1.6, The sheet).
+/// Each confirmation's sheet.
 struct Sheet {
     title: Word,
     keep: Word,
@@ -616,12 +616,12 @@ fn proposal_object(object: jig_client::contract::ObjectKey) -> bool {
     }
 }
 
-/// A held answer refused on its card (temper/docs/design/client/pages/needs-you-state.md, 1).
+/// A held answer refused on its card.
 pub fn answer_refusal(b: &mut Builder, words: &Words, outcome: &Outcome) {
     feedback(b, &crate::shared::answer_feedback(outcome, words));
 }
 
-/// An answer returned to a card (temper/docs/design/client/pages/README.md).
+/// An answer returned to a card.
 pub fn outcome_words(b: &mut Builder, words: &Words, outcome: &Outcome) {
     if let Outcome::Answered(Answered::Jig(Answer::Done(value))) = outcome {
         words.outcome(b, value);
@@ -676,7 +676,7 @@ pub fn terminal_list(b: &mut Builder, root: &Domain, words: &Words, bindings: &m
     true
 }
 
-/// Feedback keeps its status and explanatory paragraph (temper/docs/design/client/pages/README.md).
+/// Feedback keeps its status and explanatory paragraph.
 pub fn feedback(b: &mut Builder, line: &crate::shared::Feedback) {
     b.open(Role::Status);
     if line.refused {

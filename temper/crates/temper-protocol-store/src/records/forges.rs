@@ -1,4 +1,4 @@
-//! Durable forge and playground rows (temper/docs/design/protocol/store.md, 2).
+//! Durable forge and playground rows.
 use super::{FITS, Undecodable, w};
 use temper_engine_domain_forge_vocabulary as d;
 

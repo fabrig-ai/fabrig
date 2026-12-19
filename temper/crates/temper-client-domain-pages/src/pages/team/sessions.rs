@@ -1,4 +1,4 @@
-//! Sessions read back from committed activity (client/pages/team.md, 1, Its sessions).
+//! Sessions read back from committed activity.
 use super::super::{Request, activity::Asking};
 use super::new_handle;
 use alloc::boxed::Box;

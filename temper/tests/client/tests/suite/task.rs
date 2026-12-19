@@ -228,7 +228,7 @@ fn a_chat_reply_is_identified_by_its_task_in_the_native_inbox() {
     let mut world = fixtures::world(fixtures::SEED);
     let task = fixtures::replied_chat(world.front(), b"Hello");
     let person = world.client(fixtures::PARTY, fixtures::inbox());
-    // An inbox entry is named by its kind and its source task (client/pages/README.md).
+    // An inbox entry is named by its kind and its source task.
     let entry = |kind: &str| format!("{kind} from T{task}").into_bytes().into_boxed_slice();
     let reply = Find::named(Role::Heading { level: 3 }, b"replied")
         .within(Box::new([skein_fake_person::Target::Role { role: Role::Item, name: entry("Reply") }]));

@@ -1,4 +1,4 @@
-//! The stock notice from the approvals watch (temper/docs/design/client/pages/needs-you.md, 1).
+//! The stock notice from the approvals watch.
 use super::{Address, Filter, NeedKey, Role, Wall, f, has, look, main, need_address, press, styled, went};
 use f::needs::{STOCK_LINE, STOCK_SHORT, approval_needs, approval_row, stock_need};
 use jig_client::{Family, Up, contract as c};

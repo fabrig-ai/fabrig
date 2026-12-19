@@ -1,4 +1,4 @@
-//! The run's listener, driven only by io events (client/tui/README.md, 4).
+//! The run's listener, driven only by io events.
 use crate::{
     host, limits,
     loopback::{Answer, Returned},

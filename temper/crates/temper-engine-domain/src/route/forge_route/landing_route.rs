@@ -1,6 +1,6 @@
-//! Deployment-funded landing tasks and their authorized steps (domain/landing.md, 4.2, 11).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
-//! Task-first admission and refused trains follow domain/landing-forming.md, 2 and 3.
+//! Deployment-funded landing tasks and their authorized steps.
+//! Landing targets use the adoption.
+//! Task-first admission and refused trains.
 use super::{Box, Domain, Env, Limits, List, Queue, Work, forge, landing, tasks};
 use forge::LandingHeadTrailers as HeadTrailers;
 use jig_domain_contract::procedures;
@@ -66,7 +66,7 @@ pub(super) fn release(
 
 /// Judge every derived train at quiescence, after readiness, ending, priority and
 /// restart work has settled. One queued decision is committed before judging again
-/// so neither a train nor the live-row bound can be reserved twice (domain/landing-turn.md, 2).
+/// so neither a train nor the live-row bound can be reserved twice.
 pub(crate) fn form_landings(domain: &mut Domain, env: &Env<Limits>) -> bool {
     let trains = domain.forge.waiting_trains();
     if let Some((repository, branch)) = domain.forge.empty_refused_train(&trains) {
@@ -164,7 +164,7 @@ pub(super) fn seeded(
     true
 }
 
-/// Admission precedes activation, so the first step finds its row (landing-forming.md, 2).
+/// Admission precedes activation, so the first step finds its row.
 pub(crate) fn admission(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -246,8 +246,7 @@ pub(super) fn landing_decision(
     );
 }
 
-/// Judge the same member evidence as a turn merge before creating the land job
-/// (temper/docs/design/domain/forge/change/direct.md, 4).
+/// Judge the same member evidence as a turn merge before creating the land job.
 pub(super) fn push(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -321,11 +320,10 @@ fn judge_push(
     verdict
 }
 
-// A landing ends for its train alone (domain/landing.md, 4.2, and domain/landing-turn.md, 2).
+// A landing ends for its train alone.
 // Read the inbox, live children, and the round's kept answer, in that order;
-// otherwise the prepare is absent (temper/docs/design/domain/landing-preparing.md, 2).
-// An ended child's record counts only with an answer the current round keeps for its suffix
-// (temper/docs/design/domain/landing-preparing.md, 2).
+// otherwise the prepare is absent.
+// An ended child's record counts only with an answer the current round keeps for its suffix.
 pub(super) fn tell(domain: &mut Domain, env: &Env<Limits>, task: u64, member: u16, step: forge::LandingNews) {
     landing_steps::tell(&domain.forge, domain.config.forge_connector, &mut domain.work, env, task, member, step);
 }

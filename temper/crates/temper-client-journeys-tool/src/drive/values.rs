@@ -1,4 +1,4 @@
-//! The newest opening line supplies each value (client/drive.md, 3.4).
+//! The newest opening line supplies each value.
 use crate::line::BoxValue;
 
 pub(super) fn read(log: &[u8], name: BoxValue) -> Result<Box<[u8]>, String> {

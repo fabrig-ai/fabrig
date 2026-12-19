@@ -1,4 +1,4 @@
-//! The closed picker's words for an immutable decision (client/pages/chat/conversation.md, 1).
+//! The closed picker's words for an immutable decision.
 use super::{account_row, choice, picker, shown};
 use crate::{
     accounts::words::{join, who},

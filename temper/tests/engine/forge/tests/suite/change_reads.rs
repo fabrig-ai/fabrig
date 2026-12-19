@@ -1,4 +1,4 @@
-//! Change reads through the write record (domain/forge/change/drift.md, 1).
+//! Change reads through the write record.
 use skein_fake_forge_domain::{self as forge, Lag, api as raw};
 use skein_forge::api::{self, Commit};
 use skein_lib::{Duration, Wall};

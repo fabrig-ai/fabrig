@@ -1,4 +1,4 @@
-//! Need marks and prompts (temper/docs/design/client/tui/pages/launchpad.md, 2, 5 and 6).
+//! Need marks and prompts.
 use super::{NeedLine, Question, need_line, question::for_card};
 use crate::{
     common::{approval, ask, inbox},

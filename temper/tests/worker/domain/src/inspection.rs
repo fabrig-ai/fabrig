@@ -1,4 +1,4 @@
-//! Quiet-point checks, outside the runtime world's heap meter (testing/worker.md, 4).
+//! Quiet-point checks, outside the runtime world's heap meter.
 use skein_lib::Env;
 use skein_world::inspect::{Moment, check_tables, check_waits};
 use temper_fake_checkout::Checkout;

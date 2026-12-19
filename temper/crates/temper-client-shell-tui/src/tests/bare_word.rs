@@ -1,4 +1,4 @@
-//! temper/docs/design/client/tui/pages/launchpad.md, 7, *Commands from a bare word*.
+//! Commands from a bare word.
 use super::*;
 use skein_ui_screen::options;
 

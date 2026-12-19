@@ -1,4 +1,4 @@
-//! The terminal's conversation walk (temper/docs/design/client/tui/pages/chat.md, 1).
+//! The terminal's conversation walk.
 use super::{Entry, Piece, TranscriptEntry, Words, files, printed, run_end, shared};
 use crate::{
     Tui,

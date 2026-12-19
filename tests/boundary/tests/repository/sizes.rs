@@ -13,12 +13,9 @@ const EXCEPTIONS: &[Exception] = &[
     },
     Exception {
         what: "temper-engine-domain",
-        until: "the warm jobs' route and the workers' links move to a crate of their own (temper/docs/design/domain/forge/warm-jobs.md)",
+        until: "the warm jobs' route and the workers' links move to a crate of their own",
     },
-    Exception {
-        what: "temper-client-domain",
-        until: "the workers page's bases move to a crate of their own (temper/docs/design/client/pages/workers.md)",
-    },
+    Exception { what: "temper-client-domain", until: "the workers page's bases move to a crate of their own" },
     Exception { what: "jig-client-protocol-wire client", until: "a crate of its own for public" },
     Exception { what: "temper-client-protocol-wire client_wire", until: "a crate of its own for public" },
 ];

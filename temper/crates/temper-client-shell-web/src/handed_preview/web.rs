@@ -1,4 +1,4 @@
-//! The standalone reader owns only its document, exchange and retry timeout (handed-preview.md, 1–2).
+//! The standalone reader owns only its document, exchange and retry timeout.
 use super::{Mount, Next, Preview, clear};
 use skein_ui_web::{fetch, inbox::Inbox, platform, timer};
 use std::rc::Rc;

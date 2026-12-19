@@ -1,4 +1,4 @@
-//! The session's place and its ports by use (testing/qa/kinds.md, 3–5).
+//! The session's place and its ports by use.
 use super::{Action, Event, Exit, Output, Phase, Plan, Process, STEP, deployment, values};
 use crate::line::{BoxValue, Deployment, Record};
 use skein_lib::{Duration, Time};
@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// The fixed nine-position list, named by what binds each position (kinds.md, 4).
+/// The fixed nine-position list, named by what binds each position.
 #[derive(Clone, Debug)]
 pub(super) struct Ports {
     pub clients: u16,
@@ -509,7 +509,7 @@ pub(super) fn names_scratch(line: &[u8], scratch: &[u8]) -> bool {
         })
 }
 /// A box's exit before its ready line, with the last of what it said that no
-/// log line took: a start that failed says why there (client/drive.md, 2.5).
+/// log line took: a start that failed says why there.
 pub(super) fn before_ready(code: i32, stderr: &[u8]) -> String {
     let words = String::from_utf8_lossy(stderr);
     let words = words.trim();

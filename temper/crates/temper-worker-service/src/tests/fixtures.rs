@@ -9,7 +9,7 @@ pub fn agent() -> settings::Agent {
 }
 pub use worker::*;
 pub use worker_git::*;
-/// The worker's wire texts, prepared once a process (temper/docs/design/protocol/floor.md, 3): each worker a test
+/// The worker's wire texts, prepared once a process: each worker a test
 /// builds takes them, where it would parse and fingerprint the same five texts again.
 pub fn schemas() -> &'static [skein_codec::schema::Schema] {
     static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();

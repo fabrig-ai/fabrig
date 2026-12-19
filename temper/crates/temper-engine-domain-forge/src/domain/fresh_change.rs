@@ -1,4 +1,4 @@
-//! A change parked on its repository's restart reads (forge/catching-up.md, 4).
+//! A change parked on its repository's restart reads.
 use super::{Domain, Env, Limits, Request, hold_change_wait, outage, read_session, repository_reads, step_owner};
 use crate::{ChangeRow, waits};
 use skein_lib::{List, Queue, Wall, bytes};

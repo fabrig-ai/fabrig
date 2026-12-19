@@ -1,4 +1,4 @@
-//! Top-level view and chat blocks in committed text (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Top-level view and chat blocks in committed text.
 use crate::Limits;
 use skein_lib::List;
 

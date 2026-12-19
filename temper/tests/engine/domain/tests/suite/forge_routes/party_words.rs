@@ -1,4 +1,4 @@
-//! A party's words reach the producer, or are refused (temper/docs/design/domain/forge/change/questions.md, 1).
+//! A party's words reach the producer, or are refused.
 use super::*;
 use temper_engine_domain_forge_change::{Delegate, Repair};
 

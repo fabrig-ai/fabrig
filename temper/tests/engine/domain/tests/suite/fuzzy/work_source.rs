@@ -1,4 +1,4 @@
-//! Direct starts choose from the offered order (temper/docs/design/domain/forge/change/opened.md, 2).
+//! Direct starts choose from the offered order.
 use crate::forge_routes::work::{handed_ways, push_source, source_request, start_source};
 use jig_domain_core::test_access;
 use skein_lib::Rng;

@@ -149,7 +149,7 @@ pub fn start(
                 let Some(value) = change_follows(value, env.limits.forge.follow_merge) else { return None };
                 follows = Some(value);
             }
-            // The close request is parameter 17 (temper/docs/design/domain/forge/change/README.md, 1).
+            // The close request is parameter 17.
             tasks::Parameter::Bytes { name: 17, value } => close = Some(value.clone()),
             tasks::Parameter::Bytes { name: 16, value } => {
                 let Some(commit) = catch_up_commit(value) else { return None };
@@ -515,7 +515,7 @@ pub struct HandedPin {
     pub finish: Option<skein_forge::api::Commit>,
 }
 
-/// Admission of a written producer (temper/docs/design/domain/forge/change/written.md, 4.1).
+/// Admission of a written producer.
 #[must_use]
 pub fn written_refusal(write_kind: Option<JobBound>, context: &tasks::RunContext) -> Option<&'static [u8]> {
     use forge::routing::{PREPARED_SOURCE, WRITTEN_FILES};
@@ -686,7 +686,7 @@ pub fn change_results(
     let task = context.task;
     for word in &context.inbox {
         let tasks::Party::Task(child) = word.from else { continue };
-        // A retired delegate's inbox terminal is not fresh evidence (change/repairs.md, A release).
+        // A retired delegate's inbox terminal is not fresh evidence.
         let Some((current, ref kind)) = forge.change(task).expect("registered change").delegate else { continue };
         if child != current {
             continue;

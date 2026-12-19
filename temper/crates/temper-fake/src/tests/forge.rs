@@ -1,4 +1,4 @@
-//! Source catalogue admission and seeding (protocol/setup/box-backends.md, 1).
+//! Source catalogue admission and seeding.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

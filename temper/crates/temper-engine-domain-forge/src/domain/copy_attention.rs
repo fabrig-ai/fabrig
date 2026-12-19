@@ -1,4 +1,4 @@
-//! A chat's volatile attendance and a person's standing offers (temper/docs/design/domain/copies/following.md, 6–7).
+//! A chat's volatile attendance and a person's standing offers.
 use crate::{
     ATTEND_LEASE, Attend, CopyOfferState, Domain, OFFERS_SUBJECT, Offers, Request, STANDING_OFFERS, StandingOffer,
     copy_subject,

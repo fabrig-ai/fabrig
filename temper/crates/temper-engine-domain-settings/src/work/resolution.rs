@@ -1,4 +1,4 @@
-//! Resolve starts with a project's admitted settings (temper/docs/design/domain/ways/README.md, 4).
+//! Resolve starts with a project's admitted settings.
 use super::WorkSettings;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;

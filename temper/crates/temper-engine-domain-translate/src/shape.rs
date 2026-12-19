@@ -1,4 +1,4 @@
-//! Tool shape admission (temper/docs/design/domain/routing.md, 2).
+//! Tool shape admission.
 use crate::{Call, EscalationDecision, MessageForm, ProposalDecision, ProposedAction, Tool};
 use jig_domain_core_vocabulary::notes;
 use jig_domain_core_vocabulary::tasks;

@@ -1,4 +1,4 @@
-//! Whole changes, oldest last event first (landing-history.md, 4.2, 4.4 and 4.5).
+//! Whole changes, oldest last event first.
 use super::{HOUR_NS, HistoryRange, Last, MARKS, Project, read};
 use crate::{Domain, Key, Limits, Request, Stored};
 use alloc::boxed::Box;

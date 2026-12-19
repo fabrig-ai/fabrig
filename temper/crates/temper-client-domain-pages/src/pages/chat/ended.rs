@@ -1,4 +1,4 @@
-//! The chat's ended direct delegates (temper/docs/design/client/tui/pages/waiting.md, 3).
+//! The chat's ended direct delegates.
 use super::{Chat, Request, handle, unwatch};
 use crate::pages::ended::EndedRead;
 use jig_client::{Client, Handle, Readable, Readout, Told, Watchable, contract as c};

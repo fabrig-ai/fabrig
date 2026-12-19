@@ -1,4 +1,4 @@
-//! Session state for what needs the person (temper/docs/design/client/pages/README.md, temper/docs/design/client/root.md, 1.6).
+//! Session state for what needs the person.
 use super::{
     Pages, Request, findings,
     inbox::{Card, Inbox},
@@ -28,8 +28,7 @@ pub const ANSWERED_ON_HOME: Duration = Duration::from_secs(120);
 const CAPACITY: u32 = 64;
 const LAUNCHPAD_ROWS: usize = 5;
 
-/// One open card of Needs you, including the asks from approvals
-/// (temper/docs/design/client/pages/needs-you.md, 1.2).
+/// One open card of Needs you, including the asks from approvals.
 #[derive(Clone, Copy, Debug)]
 pub enum Need<'a> {
     Card(&'a Card),
@@ -140,7 +139,7 @@ fn forge_count(approvals: &Approvals, project: Option<u32>) -> u32 {
     count
 }
 
-/// Why a need reached the person (temper/docs/design/client/pages/README.md, Needs you, Why it reached you).
+/// Why a need reached the person.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
     Reach { project: u32, reach: Reach },
@@ -149,7 +148,7 @@ pub enum Why {
     Held,
     Funds,
 }
-/// A question's route and the judgement at its chat (temper/docs/design/client/pages/needs-you.md, 1, Its path).
+/// A question's route and the judgement at its chat.
 #[derive(Debug)]
 pub struct Path {
     pub nodes: List<NeedNode>,
@@ -494,7 +493,7 @@ impl Default for Count {
 pub fn handle() -> Handle {
     Handle { asker: Owner::Pages.asker(), number: u64::MAX.checked_sub(3).expect("reserved needs handle") }
 }
-/// The needs watch shared by Home and Work (temper/docs/design/client/pages/needs-you-state.md, 1).
+/// The needs watch shared by Home and Work.
 #[derive(Debug)]
 pub(super) struct Project {
     pub(super) number: u32,

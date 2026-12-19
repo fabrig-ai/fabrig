@@ -1,4 +1,4 @@
-//! The one measurement after an unchanged repair (temper/docs/design/domain/forge/change/repairs.md, 1).
+//! The one measurement after an unchanged repair.
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::{Decimal, List, bytes};

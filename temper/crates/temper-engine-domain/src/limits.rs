@@ -1,4 +1,4 @@
-//! Root backlog and document bounds (temper/docs/design/domain/root.md, 9).
+//! Root backlog and document bounds.
 use crate::domain::Domain;
 pub use temper_engine_domain_limits::*;
 
@@ -16,7 +16,7 @@ pub(crate) fn backlog(domain: &Domain) -> u64 {
         .expect("five u32 queue counts fit in u64")
 }
 
-/// The whole trials document fits the family's row bound (domain/trial.md, 3.1 and 6).
+/// The whole trials document fits the family's row bound.
 pub(crate) fn trial_limits(limits: &Limits) -> temper_engine_domain_trials::Limits {
     temper_engine_domain_trials::Limits { rows: crate::room::trial_rows(limits) }
 }

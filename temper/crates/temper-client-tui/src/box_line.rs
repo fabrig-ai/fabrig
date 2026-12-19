@@ -1,4 +1,4 @@
-//! The box's lines (temper/docs/design/client/tui/box.md).
+//! The box's lines.
 use alloc::boxed::Box;
 use skein_lib::{
     Secret,

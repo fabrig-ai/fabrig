@@ -1,4 +1,4 @@
-//! Kept forge rows and confirmed removal (temper/docs/design/client/forge/deployment.md; temper/docs/design/client/forge/family.md, 7).
+//! Kept forge rows and confirmed removal.
 use super::{bindings::Bindings as ForgeBindings, connect};
 use crate::cards::CardWords as _;
 use crate::{

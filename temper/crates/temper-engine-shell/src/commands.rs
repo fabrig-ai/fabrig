@@ -1,11 +1,11 @@
-//! The engine's table and the box's shared forge commands (temper/docs/design/cli/README.md, 7).
+//! The engine's table and the box's shared forge commands.
 use skein_shell::{Argument, Command, Reach, Set, Switch, Table};
 use temper_shell::{commands::Row, directories, environment, table::HELP};
 
 pub const ENGINE: Table = Table {
     binary: "temper-engine",
     line: "the deployment's engine, with the owned forge's commands.",
-    // The identity is main's (temper/docs/design/cli/README.md, 3).
+    // The identity is main's.
     version: "",
     commit: "",
     commands: &[

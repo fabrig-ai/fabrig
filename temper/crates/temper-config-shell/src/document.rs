@@ -1,4 +1,4 @@
-//! The start's document, in the existing decoders' forms (file.md, 4).
+//! The start's document, in the existing decoders' forms.
 use crate::{Facts, File, Refusal, Shape, Transport};
 use skein_json::writer::{Encoder, Limits};
 use std::{net::SocketAddr, path::Path};

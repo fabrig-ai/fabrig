@@ -1,5 +1,4 @@
-//! A closer's catch-up belongs to the close request that found the goal outdated
-//! (temper/docs/design/domain/forge/branches-closer.md, 1).
+//! A closer's catch-up belongs to the close request that found the goal outdated.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;

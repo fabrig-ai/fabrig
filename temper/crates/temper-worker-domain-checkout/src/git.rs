@@ -1,4 +1,4 @@
-//! What the checkout asks of io (domain/worker/README.md, 8): git and file
+//! What the checkout asks of io: git and file
 //! operations on the worker's disk. The protocol layer runs each as one
 //! fixed sequence of contained git invocations and file operations, and parses what it says
 //! into one terminal ([`Done`]); the domain never parses.
@@ -55,7 +55,7 @@ pub struct Place {
     pub git: Option<Box<[u8]>>,
 }
 
-/// Object ids of the trees supplied for a merge (protocol/git-operations.md, 1.6).
+/// Object ids of the trees supplied for a merge.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Trees {
     pub head: Commit,
@@ -84,7 +84,7 @@ pub enum Op {
         at: bases::Place,
         operation: Box<bases::Operation>,
     },
-    /// Write or consume the mark for a cut run (domain/worker/checkouts.md).
+    /// Write or consume the mark for a cut run.
     Keep {
         workspace: Token,
         mark: Option<Kept>,
@@ -94,7 +94,7 @@ pub enum Op {
         at: Place,
         commit: Commit,
     },
-    /// Best-effort check files (domain/forge/reds.md, 5.2).
+    /// Best-effort check files.
     Reds {
         at: Place,
         action: Reds,
@@ -104,7 +104,7 @@ pub enum Op {
         workspace: Token,
         stores: Box<[Token]>,
     },
-    /// Make a bare object store whole before moving it into place (protocol/git-operations.md, 1.11).
+    /// Make a bare object store whole before moving it into place.
     Store {
         store: Token,
         aside: Option<Token>,
@@ -119,7 +119,7 @@ pub enum Op {
         remote: Box<[u8]>,
         store: Token,
     },
-    /// Copy a repository from its base without reaching the forge (protocol/git-bases.md, 2.9).
+    /// Copy a repository from its base without reaching the forge.
     CopyBase {
         at: Place,
         remote: Box<[u8]>,
@@ -140,7 +140,7 @@ pub enum Op {
         account: Option<u64>,
     },
     /// Fetch the forge's `refs/temper/counts` with its blob into the store and point the repository's
-    /// `refs/temper/counts` at it (protocol/git-operations.md, 1.3). Ends in `Fetched`, or in
+    /// `refs/temper/counts` at it. Ends in `Fetched`, or in
     /// `Succeeded` where the forge has none, the repository's reference removed.
     Counts {
         at: Place,
@@ -155,7 +155,7 @@ pub enum Op {
         into: Into,
         commit: Commit,
     },
-    /// Count and repack the store, then the repository (protocol/git-operations.md, 1.14).
+    /// Count and repack the store, then the repository.
     Pack {
         at: Place,
         store: Option<Token>,
@@ -216,7 +216,7 @@ pub enum Op {
         pin: Commit,
         commit: Commit,
     },
-    /// Whether head and upstream share a commit absent from base (protocol/git-operations.md, 1.9).
+    /// Whether head and upstream share a commit absent from base.
     Brings {
         at: Place,
         head: Commit,
@@ -251,7 +251,7 @@ pub enum Op {
         account: Option<u64>,
     },
     /// Fetch the missing contents of their tree and the merge bases' trees,
-    /// without changing the checkout (protocol/git-operations.md, 1.15).
+    /// without changing the checkout.
     Contents {
         at: Place,
         theirs: Commit,
@@ -263,8 +263,7 @@ pub enum Op {
     /// `merging` is None and `always` is false. With a second parent it always records both parents; before doing so io
     /// refuses markers remaining in originally conflicted paths, ending `Conflicted` with those
     /// paths. A delivery snapshot reads the checkout's parents, keeps an unchanged local
-    /// commit, validates its second parent on the remote and advances HEAD after committing
-    /// (temper/docs/design/protocol/git-operations.md, 1.7).
+    /// commit, validates its second parent on the remote and advances HEAD after committing.
     Commit {
         at: Place,
         parent: Commit,
@@ -355,7 +354,7 @@ pub struct KeptRepository {
     pub unchecked: bool,
 }
 
-/// Check files resolved by git rev-parse --git-path (domain/forge/reds.md, 5.2).
+/// Check files resolved by git rev-parse --git-path.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Reds {
     Prepare { wait_ms: u32, rerun_processes: u32 },
@@ -370,7 +369,7 @@ pub struct Red {
     pub head: Box<[u8]>,
 }
 
-/// The local reference a fetch writes (temper/docs/design/protocol/git-operations.md, 1.3).
+/// The local reference a fetch writes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Into {
     /// The scratch reference, moved freely by fetches.
@@ -382,7 +381,7 @@ pub enum Into {
 /// Delivery reads HEAD and `MERGE_HEAD` before committing, preserving a local
 /// commit whose tree is unchanged. A second parent must be reachable from
 /// this remote's branches or tags, except for a committed merge at `pushed`
-/// with no merge in progress (temper/docs/design/protocol/git-operations.md, 1.7).
+/// with no merge in progress.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Snapshot {
     pub remote: Box<[u8]>,
@@ -542,7 +541,7 @@ pub enum Fault {
 }
 
 impl Fault {
-    /// Closed fault words for operator diagnostics (temper/docs/design/domain/worker/jobs.md).
+    /// Closed fault words for operator diagnostics.
     #[must_use]
     pub const fn name(self) -> &'static [u8] {
         match self {
@@ -684,7 +683,7 @@ impl Op {
 /// Bounded diagnostic output from a failed git invocation: stderr's tail,
 /// preceded by the remote's rejection reason when given. The fixed protocol
 /// cap bounds every terminal, landing and reply without allocation.
-/// The command names the invocation it ended in (`temper/docs/design/protocol/git.md`, section 6).
+/// The command names the invocation it ended in.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PushDiagnostic {
     output: [u8; 512],
@@ -720,13 +719,13 @@ impl PushDiagnostic {
         Self { output: [0; 512], length: 0, cut: 0, command: None }
     }
 
-    /// Name the invocation it ended in (`temper/docs/design/protocol/git.md`, section 6).
+    /// Name the invocation it ended in.
     #[must_use]
     pub const fn named(self, command: &'static [u8]) -> PushDiagnostic {
         Self { command: Some(command), ..self }
     }
 
-    /// The invocation it ended in, or none (`temper/docs/design/protocol/git.md`, section 6).
+    /// The invocation it ended in, or none.
     #[must_use]
     pub const fn command(&self) -> Option<&'static [u8]> {
         self.command

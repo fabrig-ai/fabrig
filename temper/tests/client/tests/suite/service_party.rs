@@ -1,4 +1,4 @@
-//! Service parties through ctl (temper/docs/design/client/ctl/testing.md, 2).
+//! Service parties through ctl.
 mod machine;
 use machine::{Answer, Machine};
 use skein_io::kernel::Exit;

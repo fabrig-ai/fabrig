@@ -1,4 +1,4 @@
-//! Kill a test process without running its cleanup (temper/docs/design/testing/fixture-lifetime.md, 4).
+//! Kill a test process without running its cleanup.
 use crate::{fake_backends, support};
 use skein_io::kernel::Signal;
 use skein_world::end_to_end::{Binary, Command, Containment, Expectation, Mode};

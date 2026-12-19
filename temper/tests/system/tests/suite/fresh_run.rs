@@ -1,4 +1,4 @@
-//! Fresh conversations after a person's release (testing/checks.md, 1).
+//! Fresh conversations after a person's release.
 use jig_domain_core::{CoreRecord, Record as CoreRow};
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;

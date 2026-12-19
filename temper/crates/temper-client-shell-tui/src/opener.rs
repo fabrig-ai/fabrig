@@ -1,4 +1,4 @@
-//! The browser opener's command (temper/docs/design/client/sign-in.md, 1.1).
+//! The browser opener's command.
 use skein_io::kernel::{Fd, Pipe, Spawn, Way};
 
 pub struct Opener {

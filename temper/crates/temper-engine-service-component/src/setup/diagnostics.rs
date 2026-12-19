@@ -1,4 +1,4 @@
-//! Wanted names and how to grant missing permissions (temper/docs/design/client/forge/repositories.md, 4).
+//! Wanted names and how to grant missing permissions.
 use alloc::boxed::Box;
 use skein_forge::github::document::Access;
 use skein_forge_setup::github::Lacking;

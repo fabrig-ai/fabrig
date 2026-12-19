@@ -1,4 +1,4 @@
-//! A branch's path (temper/docs/design/domain/forge/change/branch-path.md).
+//! A branch's path.
 #![expect(clippy::disallowed_methods, reason = "ordinary tests build and inspect bounded fixture paths")]
 use super::invariants::bounds;
 use super::*;
@@ -119,8 +119,7 @@ fn fixed_lines_are_shared_by_the_same_actor_words() {
 #[expect(clippy::type_complexity, reason = "rows pair inputs with ordered actor and word pairs")]
 fn paths_follow_the_selected_branch_rules_in_order() {
     // The look request's three pages, with "verify" added to its first two
-    // paths, since main's tier follows main whatever the way
-    // (temper/docs/design/domain/forge/change/branch-path.md).
+    // paths, since main's tier follows main whatever the way.
     let mut maintainer = inputs(0, false, false, Way::Queue, false);
     maintainer.rules.first_mut().unwrap().rule.approvals =
         Box::new([RuleApproval { role: 1, people: 2, freshness: JudgeFreshness::Clean }]);

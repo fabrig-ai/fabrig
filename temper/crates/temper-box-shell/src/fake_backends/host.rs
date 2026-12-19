@@ -1,4 +1,4 @@
-//! Native facts for the sandbox's preparation (temper/docs/design/testing/shells.md, 3.7).
+//! Native facts for the sandbox's preparation.
 use super::{Directories, Listeners, Source, locks};
 use crate::fake::disk::Metadata;
 use std::{

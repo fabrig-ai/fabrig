@@ -336,7 +336,7 @@ fn marker(lost: u64, leading: bool) -> usize {
 }
 
 /// A section may stand on its partner once; at the cutoff a reason needs a pull
-/// past its identity (domain/forge/change/repairs.md, A forge section is sized by its cutoff).
+/// past its identity.
 pub(crate) fn stand_on_partner(domain: &mut Domain, section: Token, at_cutoff: bool) -> bool {
     let Some(pending) = domain.brief_pending.get(&section) else { return false };
     let Some(partner) = pending.partner else { return false };

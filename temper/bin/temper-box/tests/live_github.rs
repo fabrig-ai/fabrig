@@ -1,5 +1,5 @@
 //! Owner-run only: real GitHub, fake model, real engine and git, through the guarded relay.
-// Cluster members need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster members need Linux's delegated cgroups.
 #![cfg(target_os = "linux")]
 use temper_box_kit as support;
 #[test]

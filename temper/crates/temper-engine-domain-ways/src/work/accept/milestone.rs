@@ -1,4 +1,4 @@
-//! The accepted gathering's kept inputs and progress (temper/docs/design/domain/copies/offers.md, 3.3).
+//! The accepted gathering's kept inputs and progress.
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use skein_lib::{Decimal, List, bytes};

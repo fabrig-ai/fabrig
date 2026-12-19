@@ -22,15 +22,14 @@ pub const FACTS: u32 = 32;
 /// protocol-rendered turn shares this bound.
 pub const TRANSCRIPT_TAIL_BYTES: u32 = 2048;
 
-/// Root bounds, taken at startup or as settings take effect
-/// (temper/docs/design/protocol/configuration/limit-settings.md, 5).
+/// Root bounds, taken at startup or as settings take effect.
 /// `valid` checks child limits, edges and payload capacities.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Limits {
     /// The most hand-offs one jig core decision routes, sibling continuations included:
     /// the bound of every drain within a step (skein/docs/foundation/programming-model.md, 3; 4.5).
     pub routes: u32,
-    /// The admitted `clients.streams`; both watch rooms follow them (protocol/configuration/limits.md).
+    /// The admitted `clients.streams`; both watch rooms follow them.
     pub streams: u32,
     /// Admission watermark, in backlog entries (skein/docs/foundation/programming-model.md, 7.1).
     pub watermark: u32,
@@ -41,7 +40,7 @@ pub struct Limits {
     /// Retention horizons forwarded from the engine's jig limits.
     pub retention: jig_domain_core::RetentionLimits,
     pub waits: jig_domain_core::Figures,
-    /// The byte budget for transcripts and turns (domain/root.md, 4.1).
+    /// The byte budget for transcripts and turns.
     /// Past it, a due task’s activation waits: pacing, as the watermark is in entries.
     pub transcript_memory: u64,
     /// Per-commit store edges, payload byte bounds and journal admission counts.
@@ -85,7 +84,7 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// Replace just the root's live figures (limit-settings.md, 5.2).
+    /// Replace just the root's live figures.
     #[must_use]
     pub const fn with_live_from(mut self, next: &Self) -> Self {
         self.forge = self.forge.with_live_from(&next.forge);
@@ -123,7 +122,7 @@ pub struct BriefBudgets {
     pub holdings: u32,
 }
 
-/// A task read's room (temper/docs/design/domain/routing.md, 2): its worker's
+/// A task read's room: its worker's
 /// reply bound, else the local agent's, within the core and journal bounds;
 /// the documents' window where neither names one.
 #[must_use]
@@ -147,10 +146,10 @@ pub fn environment_core(env: &Env<Limits>) -> Env<jig_domain_core::Limits> {
 /// The store map's bytes at or above which new party work is refused, as
 /// jig's `crates/jig-protocol-config/src/profile/standard.rs` sets it, within
 /// the map budget of the profile temper's boxes take, until temper's
-/// configuration names its own (domain/root.md, 9).
+/// configuration names its own.
 pub const FILL_MARK: u64 = 1_073_741_824;
 /// The largest shipped client's watch room, the terminal's, above jig's
-/// small profile's 4 (temper/docs/design/protocol/configuration/limits-client.md, 1).
+/// small profile's 4.
 pub const WATCHES_PER_STREAM: u32 = 48;
 /// Views for one admitted stream; `views_for` scales both watch rooms.
 /// Live runs and provisional text retain jig's small profile's limits.
@@ -446,7 +445,7 @@ pub fn row_bound(limits: &Limits) -> Option<u64> {
 }
 
 /// Whether the root's entrance limits are representable, agree with its children
-/// and satisfy their validity predicates (temper/docs/design/domain/root.md, 9).
+/// and satisfy their validity predicates.
 /// Startup refuses limits it rejects.
 #[must_use]
 pub fn valid(limits: &Limits) -> bool {
@@ -492,7 +491,7 @@ fn inbox_slots(limits: &Limits) -> Option<u32> {
 }
 
 /// Store edges and admission bounds supplied by the root, immutable across
-/// journal calls (domain/root.md, 4 and 9). Its journal is uncapped.
+/// journal calls. Its journal is uncapped.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct JournalLimits {
     /// The store's commits in flight: sent and unanswered, an edge enforced
@@ -515,8 +514,7 @@ pub struct JournalLimits {
     pub run_bytes: u32,
 }
 
-/// Whether the journal's store and admission limits are usable
-/// (temper/docs/design/domain/root.md, sections 4 and 9).
+/// Whether the journal's store and admission limits are usable.
 /// Commits, writes, deliveries and run bytes must be nonzero; one write slot
 /// is reserved for the deployment header. Heap sums do not constrain admission.
 #[must_use]

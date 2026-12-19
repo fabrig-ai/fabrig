@@ -1,4 +1,4 @@
-//! A place and a setup chain share one kind (qa/places.md, 2; qa/triage.md, 3).
+//! A place and a setup chain share one kind.
 use crate::{
     Refusal,
     faces::{FilesFace, PathKind},
@@ -17,7 +17,7 @@ pub enum Kind {
     Deployment,
 }
 impl Kind {
-    /// Also the name of this kind's scratch directory (qa/kinds.md, 3).
+    /// Also the name of this kind's scratch directory.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -109,7 +109,7 @@ pub(crate) fn parent(recipe: &str) -> Option<&str> {
         .map(|after| after.strip_prefix('"').and_then(|name| name.strip_suffix('"')).unwrap_or(after))
 }
 
-/// The pass's local chain, root first, shared by setup and the holder (qa/kinds.md, 6).
+/// The pass's local chain, root first, shared by setup and the holder.
 pub(crate) struct Chain {
     pub members: Vec<ChainMember>,
     pub root: PathBuf,

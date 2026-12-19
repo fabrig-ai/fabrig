@@ -1,4 +1,4 @@
-//! Upgrade commands share serve's configuration checks (protocol/binaries.md).
+//! Upgrade commands share serve's configuration checks.
 use crate::{path, prefixed, stopped};
 use std::os::{fd::IntoRawFd, unix::ffi::OsStrExt};
 use temper_engine_service as service;
@@ -69,8 +69,8 @@ pub fn run_prepared(
     run_inner(binary, directories, request, service, deployment)
         .map_err(|why| prefixed(&format!("{binary} upgrade"), &why))
 }
-/// The check restores its copy under the limits a start would take from it
-/// (configuration/limit-settings.md, 3): its engine is sized after the copy opens.
+/// The check restores its copy under the limits a start would take from it:
+/// its engine is sized after the copy opens.
 fn checked(
     binary: &str,
     directories: &Directories,

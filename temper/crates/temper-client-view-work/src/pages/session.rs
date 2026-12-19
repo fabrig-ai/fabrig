@@ -1,4 +1,4 @@
-//! A session's path, bar and composer (temper/docs/design/client/pages/README.md).
+//! A session's path, bar and composer.
 use crate::{
     bindings::Bindings,
     look,
@@ -158,7 +158,7 @@ pub(crate) fn composer(b: &mut Builder) {
     b.open(Role::Slot);
     b.style(look::SESSION_COMPOSER);
 }
-/// Closes the entry and draws its row: hint and picker (client/pages/README.md).
+/// Closes the entry and draws its row: hint and picker.
 pub(crate) fn foot_row(
     b: &mut Builder,
     root: &Domain,
@@ -203,7 +203,7 @@ fn link(b: &mut Builder, bindings: &mut Bindings, words: &[u8], address: Address
 
 pub(crate) use crate::common::chat::composer_over as over;
 
-/// The browser bar keeps the chat's number (client/pages/README.md).
+/// The browser bar keeps the chat's number.
 pub(crate) fn number(b: &mut Builder, w: &Words, task: u64) {
     match w.shell {
         crate::words::Shell::Browser => {
@@ -213,7 +213,7 @@ pub(crate) fn number(b: &mut Builder, w: &Words, task: u64) {
     }
 }
 
-/// A closed chat's number and what it ran on, in both shells (client/pages/README.md).
+/// A closed chat's number and what it ran on, in both shells.
 pub(crate) fn closed_number(b: &mut Builder, w: &Words, task: u64, line: Option<&[u8]>) {
     match line {
         Some(line) => text(
@@ -226,7 +226,7 @@ pub(crate) fn closed_number(b: &mut Builder, w: &Words, task: u64, line: Option<
     }
 }
 
-/// Send feedback beneath the composer (temper/docs/design/client/pages/README.md).
+/// Send feedback beneath the composer.
 pub(crate) fn refusals(b: &mut Builder, root: &Domain, w: &Words) {
     for line in &crate::shared::composer_refusals(root, w) {
         crate::confirm::feedback(b, line);

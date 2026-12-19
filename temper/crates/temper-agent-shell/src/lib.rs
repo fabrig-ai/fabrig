@@ -1,4 +1,4 @@
-//! The deployment's agent (temper/docs/design/protocol/binaries.md, 3).
+//! The deployment's agent.
 #![forbid(unsafe_code)]
 
 use skein_shell::{Argument, Command as Row, Reach, Reached, Set, Table};
@@ -12,11 +12,11 @@ use temper_shell::{directories::EnvironmentEntry, table};
 mod entry;
 pub use entry::main;
 
-/// The agent's table (temper/docs/design/cli/README.md, 7.3).
+/// The agent's table.
 pub const AGENT: Table = Table {
     binary: "temper-agent",
     line: "the deployment's agent, which its worker runs for each run.",
-    // The identity is main's (temper/docs/design/cli/README.md, 3).
+    // The identity is main's.
     version: "",
     commit: "",
     commands: &[temper_shell::table::HELP, RUN, LIST, RELAY, PROGRAM_CHILD, CLAUDE],
@@ -53,7 +53,7 @@ const LIST: Row = Row {
     arguments: RUN.arguments,
     ..INTERNAL
 };
-/// A delegated mode shared with the box (temper/docs/design/cli/README.md, 7.3).
+/// A delegated mode shared with the box.
 pub const RELAY: Row = Row {
     reach: Reach::Words(&["--mcp-relay"]),
     forms: &["127.0.0.1:PORT"],
@@ -64,7 +64,7 @@ pub const RELAY: Row = Row {
     }],
     ..INTERNAL
 };
-/// A delegated mode shared with the box (temper/docs/design/cli/README.md, 7.3).
+/// A delegated mode shared with the box.
 pub const PROGRAM_CHILD: Row = Row {
     reach: Reach::Words(&["--program-child"]),
     forms: &["PARENT PROGRAM ARGUMENTS..."],
@@ -75,7 +75,7 @@ pub const PROGRAM_CHILD: Row = Row {
     ],
     ..INTERNAL
 };
-/// A delegated mode shared with the box (temper/docs/design/cli/README.md, 7.3).
+/// A delegated mode shared with the box.
 pub const CLAUDE: Row = Row {
     reach: Reach::RunAs("claude"),
     forms: &["ARGS..."],
@@ -127,7 +127,7 @@ fn configure(reached: Reached<'_>, version: &'static str, commit: &'static str) 
 
 const LIST_WORDS: &str = "temper-agent --list";
 
-/// Run one agent and report failures, prefixed with `words` (protocol/binaries.md, 3).
+/// Run one agent and report failures, prefixed with `words`.
 #[must_use]
 pub fn run(
     words: &str,

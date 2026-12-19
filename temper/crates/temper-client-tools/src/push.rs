@@ -1,4 +1,4 @@
-//! Push subscriptions (temper/docs/design/client/ctl/tools-reads.md, 1, temper/docs/design/client/ctl/tools-acts.md, 1).
+//! Push subscriptions.
 use crate::{
     jig::{
         self,
@@ -528,7 +528,7 @@ fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
     out.push(Out::Printed { number: called.number, printed });
 }
 
-/// Label validation at the ctl boundary (domain/forge/being-told.md, 1).
+/// Label validation at the ctl boundary.
 #[must_use]
 #[expect(clippy::disallowed_methods, reason = "ctl validates the device label before sending it")]
 pub fn valid_label(label: &[u8]) -> bool {

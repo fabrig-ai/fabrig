@@ -1,4 +1,4 @@
-//! Shared startup vocabulary, bounded problems and lines (protocol/services.md, 3).
+//! Shared startup vocabulary, bounded problems and lines.
 use crate::limits;
 use alloc::boxed::Box;
 use jig_protocol_config as config;
@@ -408,7 +408,7 @@ pub fn lines(problems: &SharedProblems) -> Box<[u8]> {
     assert_eq!(render(problems, &mut writer, false), length, "diagnostic passes measure identically");
     writer.finish()
 }
-/// A half with no additional startup problems (protocol/services.md, 3).
+/// A half with no additional startup problems.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SharedOnly {}
 pub type SharedWhat = What<SharedOnly>;

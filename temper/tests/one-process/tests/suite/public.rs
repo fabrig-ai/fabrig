@@ -1,4 +1,4 @@
-//! The negative walk (temper/docs/design/protocol/sign-in.md, 2.5).
+//! The negative walk.
 use temper_one_process_world::public;
 const SEED: u64 = 7;
 #[test]

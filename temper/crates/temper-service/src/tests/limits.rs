@@ -277,7 +277,6 @@ fn an_unknown_name_or_a_value_past_its_type_is_refused() {
     }
 }
 
-// temper/docs/design/domain/worker/output.md, 7.
 const HEAD_MAX: u64 = 1_073_741_824;
 const TAIL_MAX: u64 = 67_108_864;
 const FLUSH_MIN: u64 = 100;
@@ -322,7 +321,6 @@ fn engine_output_overrides_refuse_values_just_outside_the_range() {
 
 #[test]
 fn output_profiles_reach_the_joined_worker_as_specified() {
-    // temper/docs/design/domain/worker/output.md, 7.
     const STOCK: limits::Output = limits::Output { head_bytes: 8_388_608, tail_bytes: 1_048_576, flush_ms: 1_000 };
     const SMALL: limits::Output = limits::Output { head_bytes: 16_384, tail_bytes: 4_096, flush_ms: 1_000 };
     for (own, expected) in [(limits::stock(), STOCK), (temper_limits_fixtures::small(), SMALL)] {
@@ -425,7 +423,7 @@ fn the_stock_store_envelope_still_accepts_the_old_stock() {
 
 #[test]
 fn the_standard_brief_and_its_carriers_share_their_bounds() {
-    // The stock host room less titles, framing and margin (stock.md, 3).
+    // The stock host room less titles, framing and margin.
     const STANDARD_BRIEF_BYTES: u32 = 236_029;
     let own = limits::stock();
     let jig = jig_protocol_config_fixtures::small();
@@ -782,7 +780,7 @@ fn github_component_starts_with_the_profile_deadline_and_renewal() {
 
 #[test]
 fn installation_capacity_fits_the_client_row_at_64_and_refuses_65() {
-    // client/forge/records.md: the row carries at most 64 installations.
+    // The row carries at most 64 installations.
     const ROW_INSTALLATIONS: u32 = 64;
     let jig = fixtures::engine().jig;
     for (installations, accepted) in [(ROW_INSTALLATIONS, true), (ROW_INSTALLATIONS + 1, false)] {
@@ -925,7 +923,7 @@ fn small_holds_two_document_sections_with_their_own_budget_and_override() {
     assert_eq!(limits.root.brief.budgets.document, 2048);
 }
 
-// Deployment cap bounds (configuration/limit-settings.md, 2.3).
+// Deployment cap bounds.
 const HOOK_CEILING: &[u8] = b"forge.hook_timeout_max_ms";
 const COPY_CAP: &[u8] = b"forge.live_copies_per_person";
 const HOOK_CEILING_MIN: u64 = 1_000;
@@ -1009,7 +1007,7 @@ fn configured_public_index_bounds_reach_the_core() {
     assert_eq!(temper_engine_domain::core_limits(&configured).public, config.jig.limits.core.public);
 }
 
-/// The deployment's public figures (temper/docs/design/protocol/sign-in.md, 8).
+/// The deployment's public figures.
 #[test]
 #[expect(
     clippy::type_complexity,
@@ -1230,10 +1228,9 @@ fn follow_limits_have_their_profile_values_and_dotted_overrides() {
     assert_eq!(standard.forge.follows, 8);
 }
 
-/// temper/docs/design/protocol/configuration/limits.md, 2.
 #[test]
 fn tree_walk_limits_have_their_profile_values_and_dotted_overrides() {
-    // Both profiles size a walk alike (configuration/limits.md, 2).
+    // Both profiles size a walk alike.
     const STOCK_READS: u64 = 2_048;
     const STOCK_BYTES: u64 = 8_388_608;
     const OVERRIDE_READS: u32 = 100;
@@ -1266,7 +1263,6 @@ fn a_tree_walk_budget_requires_both_pages_and_bytes() {
     }
 }
 
-/// temper/docs/design/domain/worker/jobs.md.
 #[test]
 fn the_engine_declares_the_close_kind_where_its_tasks_child_holds_it() {
     let mut jig = jig_protocol_config_fixtures::small();
@@ -1278,7 +1274,7 @@ fn the_engine_declares_the_close_kind_where_its_tasks_child_holds_it() {
     let finish = limits::finish_bound();
     let head = limits::head_bound();
     let land = limits::land_bound();
-    // The warm kind's bound (4,096 and 512) fits each of these (temper/docs/design/domain/forge/warm-jobs.md, 3).
+    // The warm kind's bound (4,096 and 512) fits each of these.
     let warm = limits::warm_bound();
     jig.core.tasks.spec_bytes = bound.spec;
     jig.core.tasks.result_bytes = result;
@@ -1294,7 +1290,6 @@ fn the_engine_declares_the_close_kind_where_its_tasks_child_holds_it() {
     assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head, land, warm]);
 }
 
-/// temper/docs/design/domain/worker/jobs.md.
 #[test]
 fn the_engine_declares_prepares_bounds() {
     let bound = limits::prepare_bound();
@@ -1303,7 +1298,6 @@ fn the_engine_declares_prepares_bounds() {
     assert_eq!(bound.deadline, Duration::from_secs(86_400));
 }
 
-/// temper/docs/design/domain/worker/jobs.md.
 #[test]
 fn the_engine_declares_prepare_only_with_its_tasks_child_room() {
     let bound = limits::prepare_bound();

@@ -1,11 +1,11 @@
-//! Goals in the run's words (domain/agent/tools-goal.md, 1, and domain/agent/agents.md, 2).
+//! Goals in the run's words.
 use super::{Delegate, Domain, Env, Limits, forge_route::ChangeRefused, work};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, Up, requests, settings::Budgets};
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::Decimal;
 
-/// The root names an advisor after the caller's words (domain/agent/tools-goal.md, 1).
+/// The root names an advisor after the caller's words.
 const ADVISOR_SCOPE: &[u8] =
     b"You are an advisor: you read what your brief asks and report what you found; you change nothing and ask no one.";
 
@@ -13,7 +13,7 @@ use temper_client_protocol_wire::GOAL_AGREED;
 use temper_engine_domain_translate::goal_brief;
 
 /// Work goals carry a tracked priority; advisors and chats are untracked.
-/// The caller owns its plan regardless of who requested it (domain/agent/tools-goal.md, 1).
+/// The caller owns its plan regardless of who requested it.
 pub(crate) fn refusal(row: &tasks::RunContext, advisor: bool, agree: bool) -> Option<&'static [u8]> {
     if row.tracked.is_some()
         && row.spec.asks

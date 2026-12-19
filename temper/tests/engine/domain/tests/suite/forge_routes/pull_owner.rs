@@ -1,6 +1,4 @@
-//! A remade landing owns its own pull while its predecessor stays frozen
-//! (temper/docs/design/domain/forge/change/README.md, 2; forge/keeping-up.md, 3;
-//! temper/docs/design/domain/landing-history.md, 2.2).
+//! A remade landing owns its own pull while its predecessor stays frozen.
 use super::goal_branch::{branch_tip, forge_hold, running_goal};
 use super::goal_closer::{next_landing, start_landing, wake_goal};
 use super::goal_landing::{ended, finish_goal_change, land_into_goal, producing_into_goal, row, status};

@@ -1,4 +1,4 @@
-//! Code-made production briefs (temper/docs/design/domain/forge/follows.md, 4).
+//! Code-made production briefs.
 use crate::{FollowEntry, commit_text};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List};

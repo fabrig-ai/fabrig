@@ -1,4 +1,4 @@
-//! The one key table (temper/docs/design/protocol/configuration/file.md, 3–5).
+//! The one key table.
 use crate::Shape;
 use Shape::{EngineAlone as E, Standalone as S, WorkerAlone as W};
 use jig_domain_core_vocabulary::documents::summary::AGENT_KIND_MARKS;

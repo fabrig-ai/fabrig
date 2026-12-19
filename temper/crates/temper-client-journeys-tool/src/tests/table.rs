@@ -1,4 +1,4 @@
-//! The journeys table without a process (temper/docs/design/testing/tools.md, 6).
+//! The journeys table without a process.
 use super::{Memory, words};
 use crate::{TABLE, run};
 use skein_shell::{Front, Table};

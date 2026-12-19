@@ -18,7 +18,7 @@ use temper_engine_domain_forge::{self as top, history as history_rows};
 pub const REPO: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 2 };
 const LANDING_FILE: &[u8] = b".temper/landing.toml";
 // An unmatched rule leaves the procedure's CI and update defaults alone,
-// without the stock project's blocking gate (domain/forge/change/gates.md, 3).
+// without the stock project's blocking gate.
 const NEUTRAL_LANDING: &[u8] = b"\
 [[rules]]\n\
 pattern={segments=['branch'],last='exact',value='fixture-unused'}\n\
@@ -206,8 +206,7 @@ struct ArtifactScript {
 }
 
 /// Scripted root and forge protocol surrounding the connector top.
-/// Its landing checks account for the first fresh step and the root's closing
-/// (temper/docs/design/domain/landing-liveness.md, 6.1 and 3.2).
+/// Its landing checks account for the first fresh step and the root's closing.
 #[expect(clippy::struct_excessive_bools, reason = "independent world faults include held history loads")]
 pub struct World {
     pub(crate) top: top::Domain,
@@ -1074,8 +1073,7 @@ impl World {
         world
     }
 
-    /// The fake routing reports access again after each start
-    /// (temper/docs/design/domain/forge/adoption-connection.md, 1).
+    /// The fake routing reports access again after each start.
     fn connected(&mut self) {
         if let Some(writer) = self.writer {
             self.event(top::Event::Connection {
@@ -1524,8 +1522,7 @@ impl World {
     pub fn stored(&self) -> &Map<top::Key, top::Stored> {
         &self.stored
     }
-    /// A change's indexed events across projects, in event-number order
-    /// (temper/docs/design/domain/landing-history.md, 4.1).
+    /// A change's indexed events across projects, in event-number order.
     #[must_use]
     pub fn history(&self, change: u64) -> Vec<history_rows::Event> {
         let mut events = Vec::new();
@@ -2987,14 +2984,14 @@ impl World {
     }
 
     /// Every connector call is unavailable in this interval; external changes
-    /// still reach the fake, without inventing a delivery (domain/forge/keeping-up.md, 5).
+    /// still reach the fake, without inventing a delivery.
     pub fn unavailable(&mut self, from: Wall, until: Wall) {
         assert!(until > from);
         self.unavailable = Some((from, until));
     }
 
     /// Answer writes as timed out, then apply their copies after this delay.
-    /// Updates may arrive beyond their lifetime (domain/forge/updates.md, 1).
+    /// Updates may arrive beyond their lifetime.
     pub fn land_writes_late(&mut self, after: Duration) {
         self.forge_env.limits.landing = 1000;
         self.forge_env.limits.land_min = after;

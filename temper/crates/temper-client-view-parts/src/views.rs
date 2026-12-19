@@ -1,4 +1,4 @@
-//! Views in committed replies and the chat document (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Views in committed replies and the chat document.
 use crate::{
     bindings::{Bindings, link},
     common::ways,

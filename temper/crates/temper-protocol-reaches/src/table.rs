@@ -1,4 +1,4 @@
-//! The project's checked table (temper/docs/design/domain/forge/attention.md, 6).
+//! The project's checked table.
 use crate::{
     Act, Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERN_BYTES, PATTERNS, PathSet, Refusal, SETS, Subject,
     WORDS_BYTES, well_formed,
@@ -165,8 +165,7 @@ impl Classes {
                     class: Class::Decide,
                     act: Some(Act::Repair),
                 },
-                // What a person sees, reads or can do always reaches them
-                // (temper/docs/design/domain/forge/attention.md, 6).
+                // What a person sees, reads or can do always reaches them.
                 Item {
                     subject: Subject::Kind(Kind::Implementation),
                     words: b"a product choice: what a person sees, reads or can do".as_slice().into(),

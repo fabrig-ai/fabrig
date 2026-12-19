@@ -1,4 +1,4 @@
-//! Deployment facts (temper/docs/design/client/pages/README.md and temper/docs/design/client/forge/records.md).
+//! Deployment facts.
 use super::{Limits, Request, Side, wire_limits};
 use crate::generated::client_wire as maps;
 use alloc::boxed::Box;

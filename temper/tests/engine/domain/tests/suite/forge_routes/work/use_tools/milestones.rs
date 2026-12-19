@@ -1,4 +1,4 @@
-//! A standing role's gathering belongs to the person who accepts it (domain/ways/roles.md, 1).
+//! A standing role's gathering belongs to the person who accepts it.
 use super::*;
 use jig_domain_core::test_access;
 use jig_domain_core::{documents, reads};
@@ -27,7 +27,7 @@ fn own_milestone() -> (World, engine::Assignment, String) {
     let row = world.root.project_temper_revision(PROJECT).expect("adopted method");
     let commit = row.commit.expect("home commit");
     let mut short = String::new();
-    // Six bytes give the source's twelve hex digits (ways/README.md, 4).
+    // Six bytes give the source's twelve hex digits.
     for digit in &commit[..6] {
         write!(short, "{digit:02x}").expect("format the home commit prefix");
     }

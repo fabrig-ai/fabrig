@@ -1,6 +1,4 @@
 //! Owned process cleanup and observations at the startup/process world's patience.
-//!
-//! temper/docs/design/testing/README.md, 5.
 #[cfg(target_os = "linux")]
 use skein_io::kernel::{Fd, Signal, Target};
 #[cfg(target_os = "linux")]
@@ -89,8 +87,7 @@ impl Drop for Kept {
 }
 
 /// An executable and argv read while its retained process was alive.
-/// The file keeps the observed executable's identity if it is later unlinked
-/// (temper/docs/design/testing/process-tier.md, the newer-build story).
+/// The file keeps the observed executable's identity if it is later unlinked.
 #[cfg(target_os = "linux")]
 #[derive(Debug)]
 pub struct Executable {

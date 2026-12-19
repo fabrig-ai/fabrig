@@ -1,4 +1,4 @@
-//! The domain-face machine's disk faults and packs (temper/docs/design/testing/fakes.md, 3).
+//! The domain-face machine's disk faults and packs.
 //! Timing and the choice of a fault belong to the calling world.
 
 use super::{assert_cloned, commit, failed, fake, path, perform_unchecked, store_path};

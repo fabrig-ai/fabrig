@@ -1,4 +1,4 @@
-//! CI's family sweep and its cause referee (testing/blame.md, 3–6).
+//! CI's family sweep and its cause referee.
 use super::super::{
     blame::judged,
     blame_open::spent_runner,

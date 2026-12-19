@@ -1,4 +1,4 @@
-//! Installs share inodes or check cross-device copies (qa/places.md, 3).
+//! Installs share inodes or check cross-device copies.
 use std::{
     io::{self, Write},
     path::{Path, PathBuf},

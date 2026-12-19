@@ -1,5 +1,5 @@
-//! Walk lines and page printers (temper/docs/design/client/journey-walks.md, 3.1).
-//! A frame's text and linked page (temper/docs/design/client/tui/journeys.md, 6.2 to 6.4).
+//! Walk lines and page printers.
+//! A frame's text and linked page.
 use crate::print::Printed;
 use skein_ui_screen::{Frame, Paint, Position, Rgb};
 use skein_ui_screen_terminal::Key;

@@ -8,8 +8,7 @@ use crate::snapshot::Snapshot;
 #[must_use]
 pub fn forbidden(source: &str) -> bool {
     let compact: String = source.chars().filter(|c| !c.is_whitespace()).collect();
-    // Calls through the setup's process boundary are not std process operations
-    // (temper/docs/design/protocol/setup/crate-layout.md, 1).
+    // Calls through the setup's process boundary are not std process operations.
     let compact = compact.replace("temper_forge_setup_shell::process::", "ForgeProcess::");
     compact.contains("std::process")
         || compact.contains("process::") && compact.contains("usestd::{")
@@ -28,30 +27,28 @@ pub fn forbidden_at(path: &Path, source: &str) -> bool {
     {
         source.replace("std::process::ExitCode", "ExitCode").replace("process::ExitCode", "ExitCode")
     } else if path.ends_with("temper-client-walk-tool/src/cli.rs") {
-        // The walk tool finds the checkout it reads with git rev-parse --show-toplevel
-        // (temper/docs/design/client/journey-walks.md, 5). Locks and other process operations stay guarded.
+        // The walk tool finds the checkout it reads with git rev-parse --show-toplevel. Locks and other process operations stay guarded.
         source
             .replacen("\n    process::{Command as Child, ExitCode, Stdio},\n", "\n    CheckoutProcess,\n", 1)
             .replace("std::process::ExitCode", "ExitCode")
             .replace("process::ExitCode", "ExitCode")
     } else if path.ends_with("temper-client-shell-tui/src/start.rs") {
-        // The front prints the box's final diagnostic after leaving the terminal (client/tui/box.md).
+        // The front prints the box's final diagnostic after leaving the terminal.
         // A stderr guard is not a file lock; all process operations stay guarded.
         source.replace("std::io::stderr().lock()", "FrontDiagnostic")
     } else if path.ends_with("temper-client-shell/src/box_binary.rs") {
-        // Without a terminal, the client execs this build's box after the lookup
-        // (client/box-binary.md, 5). Stream guards are not file locks.
+        // Without a terminal, the client execs this build's box after the lookup. Stream guards are not file locks.
         source
             .replace("std::process::Command", "BoxExecCommand")
             .replace("process::CommandExt", "BoxExec")
             .replace("io::stdout().lock()", "FetchProgress")
             .replace("io::stderr().lock()", "FetchDiagnostic")
     } else if path.ends_with("temper-box-shell/src/serve.rs") {
-        // Boxed serve reads the first link's secret from stdin (protocol/setup/box.md, 1).
+        // Boxed serve reads the first link's secret from stdin.
         // Its stdin guard is not a file lock; file locks and process operations stay guarded.
         source.replace("std::io::stdin().lock()", "BoxLinkInput")
     } else if path.ends_with("temper-worker-shell/src/program_login.rs") {
-        // Terminal sign-in execs smith's command (protocol/credentials-llm-accounts.md, 1).
+        // Terminal sign-in execs smith's command.
         // Other process types and every lock operation retain the same guard.
         source.replace("std::process::Command", "TerminalCommand").replace("process::CommandExt", "TerminalExec")
     } else if path.ends_with("temper-box-shell/src/program_login.rs") {
@@ -68,7 +65,7 @@ pub fn forbidden_at(path: &Path, source: &str) -> bool {
             .replace("{process::Command}", "{}")
             .replace(",process::Command}", "}")
     } else if path == Path::new("temper/crates/temper-client-shell-cli/src/bound/disk.rs") {
-        // Bound writers and setup contend on ctl's directory inode (protocol/setup/box-connect.md, 3).
+        // Bound writers and setup contend on ctl's directory inode.
         // Only this nonblocking acquisition is declared; other file locks and processes stay guarded.
         source.replacen(
             "pub(super) fn try_acquire(file: &File) -> Result<bool, String> {\n    match file.try_lock() {",
@@ -76,28 +73,25 @@ pub fn forbidden_at(path: &Path, source: &str) -> bool {
             1,
         )
     } else if path.ends_with("temper-engine-shell/src/upgrade/scratch.rs") {
-        // Rehearsal scratch uses io's nonblocking exclusive flock (protocol/binaries.md, 2).
+        // Rehearsal scratch uses io's nonblocking exclusive flock.
         // Blocking locks, shared locks and process operations stay guarded.
         source.replace(".try_lock()", ".scratch_lock()")
     } else if path.ends_with("temper-fetch-shell/src/fetch.rs") {
-        // Claude Code's missing build is fetched under an exclusive file lock
-        // (protocol/setup/owned.md, 6); process operations stay in process.rs.
+        // Claude Code's missing build is fetched under an exclusive file lock; process operations stay in process.rs.
         source.replace(".lock()", ".fetch_lock()")
     } else if path.ends_with("temper-fetch-shell/src/box_binary.rs") {
-        // Finding this build runs bounded --version candidates and holds the cache lock
-        // (client/box-binary.md, 2); other process operations stay guarded.
+        // Finding this build runs bounded --version candidates and holds the cache lock; other process operations stay guarded.
         source.replace("std::process::{Command, Stdio}", "CandidateProcess").replace(".lock()", ".box_lock()")
     } else if path.ends_with("temper-launcher/src/lib.rs") {
         // The launcher execs the pinned build and links the running executable;
-        // its process id names concurrent link replacements (protocol/setup/owned.md, 6).
+        // its process id names concurrent link replacements.
         source
             .replace("std::process::Command", "LauncherCommand")
             .replace("process::CommandExt", "LauncherExec")
             .replace("std::process::current_exe", "LauncherExecutable")
             .replace("std::process::id", "LauncherId")
     } else if path.ends_with("temper-client-journeys-tool/src/run.rs") {
-        // The internal recording tool builds and starts its children and maps its exits
-        // (temper/docs/design/testing/tools.md, 3–4). Locks and other process operations stay guarded.
+        // The internal recording tool builds and starts its children and maps its exits. Locks and other process operations stay guarded.
         source
             .replace("std::process::Command", "JourneyCommand")
             .replace("std::process::ExitCode", "JourneyExitCode")
@@ -120,8 +114,7 @@ pub fn forbidden_at(path: &Path, source: &str) -> bool {
     };
     forbidden(&source)
 }
-// The internal tools spawn builds, browsers and git outside setup's process boundary
-// (temper/docs/design/testing/tools.md, 5); every other crate stays scanned.
+// The internal tools spawn builds, browsers and git outside setup's process boundary; every other crate stays scanned.
 const TOOL_CRATES: &[&str] = &[
     "temper-client-gallery-tool",
     "temper-client-journeys-tool",

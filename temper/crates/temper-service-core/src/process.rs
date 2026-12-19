@@ -1,4 +1,4 @@
-//! One process's mechanical turn (temper/docs/design/protocol/services.md, 3).
+//! One process's mechanical turn.
 use skein_io::{
     self as io, Io,
     kernel::{Complete, Fd, Submit},

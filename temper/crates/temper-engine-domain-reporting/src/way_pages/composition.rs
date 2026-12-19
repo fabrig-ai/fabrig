@@ -1,4 +1,4 @@
-//! Stock additions for a batch or a copy (temper/docs/design/domain/forge/temper-dir.md, 4.1).
+//! Stock additions for a batch or a copy.
 use super::forge;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::application::CharterBase;

@@ -1,4 +1,4 @@
-//! The check after a landing's decision (temper/docs/design/domain/landing-liveness.md, 2–3).
+//! The check after a landing's decision.
 use crate::{Awaited, Decision, Facts, Landing, Phase, Preparation, RoundPull, Status, Stepped, Stuck};
 
 pub(crate) fn members_and_train(before: &Landing, landing: &Landing, facts: &Facts) -> Option<Stuck> {

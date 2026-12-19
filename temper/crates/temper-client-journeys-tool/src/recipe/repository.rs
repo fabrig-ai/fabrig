@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-/// The landed QA catalogue reads the kept recipes (temper/docs/design/client/recipe.md, 2–3, 5.1).
+/// The landed QA catalogue reads the kept recipes.
 pub fn committed_qa_recipes_read_chain_and_end_on_their_own_checks(root: &Path) {
     let setups = root.join(SETUPS);
     let mut names = vec![];
@@ -70,7 +70,7 @@ pub fn committed_qa_recipes_read_chain_and_end_on_their_own_checks(root: &Path) 
     );
 }
 
-/// The same setup reaches the same state at both kinds of place (temper/docs/design/testing/qa/setups.md, 5.2, 7).
+/// The same setup reaches the same state at both kinds of place.
 pub fn stock_landing_keeps_ctl_hellos_recipe_and_scripts_byte_for_byte(root: &Path) {
     let setups = root.join(SETUPS);
     for file in ["recipe", "scripts.json"] {
@@ -82,7 +82,7 @@ pub fn stock_landing_keeps_ctl_hellos_recipe_and_scripts_byte_for_byte(root: &Pa
     }
 }
 
-/// Stock landing starts the same deployment processes (temper/docs/design/testing/qa/setups.md, 5.2, 6).
+/// Stock landing starts the same deployment processes.
 pub fn stock_landing_keeps_turn_landings_configuration_file_for_file(root: &Path) {
     let setups = root.join(SETUPS);
     let stock = Chain::read(&setups, "stock-landing").expect("stock-landing chain");
@@ -95,7 +95,7 @@ pub fn stock_landing_keeps_turn_landings_configuration_file_for_file(root: &Path
     }
 }
 
-/// Ctl alone reaches Hello at a fresh deployment's place (temper/docs/design/testing/qa/setups.md, 5.2, 6).
+/// Ctl alone reaches Hello at a fresh deployment's place.
 pub fn stock_landing_plans_its_steps_then_check_in_a_deployment_ctl_session(root: &Path) {
     let setups = root.join(SETUPS);
     let chain = Chain::read(&setups, "stock-landing").expect("stock-landing chain");
@@ -133,7 +133,7 @@ pub fn stock_landing_plans_its_steps_then_check_in_a_deployment_ctl_session(root
     );
 }
 
-/// Both clients see Hello on the deployment's engine (temper/docs/design/testing/qa/setups.md, 5.1, 6).
+/// Both clients see Hello on the deployment's engine.
 pub fn turn_landing_clients_plans_a_full_deployment_walk_from_the_turn_landing_copy(root: &Path) {
     let setups = root.join(SETUPS);
     let chain = Chain::read(&setups, "turn-landing-clients").expect("deployment clients chain");
@@ -183,7 +183,7 @@ pub fn turn_landing_clients_plans_a_full_deployment_walk_from_the_turn_landing_c
     );
 }
 
-/// Ctl alone reaches Hello and the person's model account (temper/docs/design/testing/qa/setups.md, 2, 6).
+/// Ctl alone reaches Hello and the person's model account.
 pub fn ctl_hello_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(root: &Path) {
     let setups = root.join(SETUPS);
     let chain = Chain::read(&setups, "ctl-hello").expect("ctl-hello chain");
@@ -218,7 +218,7 @@ pub fn ctl_hello_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(ro
     run_box_ctl(options, lines);
 }
 
-/// The box's copy chat offers its work before the person accepts it (temper/docs/design/testing/qa/setups.md, 2, 6).
+/// The box's copy chat offers its work before the person accepts it.
 pub fn chat_landed_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(root: &Path) {
     let setups = root.join(SETUPS);
     let chain = Chain::read(&setups, "chat-landed").expect("chat-landed chain");
@@ -321,7 +321,7 @@ fn run_box_ctl(options: drive::Options, lines: Vec<WalkLine>) {
     }
 }
 
-/// QA uses the fake Forgejo elsewhere, never the owned one (temper/docs/design/testing/qa/setups.md, 2, 5).
+/// QA uses the fake Forgejo elsewhere, never the owned one.
 pub fn committed_qa_recipes_never_set_up_the_owned_forge(root: &Path) {
     let setups = root.join(SETUPS);
     for entry in std::fs::read_dir(&setups).expect("committed QA setups") {
@@ -353,7 +353,7 @@ pub fn committed_qa_recipes_never_set_up_the_owned_forge(root: &Path) {
     }
 }
 
-/// Widget starts with the twin's B0 tree on the fake Forgejo (temper/docs/design/testing/qa/setups.md, 4.3, 5).
+/// Widget starts with the twin's B0 tree on the fake Forgejo.
 pub fn widget_commits_the_b0_tree_before_waiting_on_checks(root: &Path, forge_fixture: &[u8]) {
     use crate::line::Forge;
     use serde_json::Value;
@@ -393,7 +393,7 @@ pub fn widget_commits_the_b0_tree_before_waiting_on_checks(root: &Path, forge_fi
     );
 }
 
-/// B1's gate is the one its twin met, not today's acceptance text (temper/docs/design/testing/qa/setups.md, 4.4–5).
+/// B1's gate is the one its twin met, not today's acceptance text.
 pub fn b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks(root: &Path, forge_fixture: &[u8]) {
     use crate::line::Forge;
     use serde_json::Value;

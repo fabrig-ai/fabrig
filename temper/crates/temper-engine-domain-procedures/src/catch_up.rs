@@ -78,8 +78,7 @@ pub fn destination(
     }
 }
 
-/// The holder's branch recipe, not the closer's
-/// (temper/docs/design/domain/forge/branches-closer.md, 1).
+/// The holder's branch recipe, not the closer's.
 #[must_use]
 pub fn held_recipe(row: &tasks::RunContext) -> Option<&[u8]> {
     row.work_root?;

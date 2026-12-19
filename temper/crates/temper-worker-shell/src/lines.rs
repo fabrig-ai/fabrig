@@ -1,4 +1,4 @@
-//! The worker's own lines (temper/docs/design/protocol/services.md, 7).
+//! The worker's own lines.
 use temper_shell::directories::Directories;
 use temper_worker_service::worker_alone as service;
 
@@ -204,7 +204,7 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
         }
     }
 }
-/// One escaped update line, with the timings in update order (temper/docs/design/domain/worker/bases.md, 6).
+/// One escaped update line, with the timings in update order.
 fn warm_line(binary: &str, note: &temper_worker_domain::warm::Note) -> String {
     use std::fmt::Write as _;
     use temper_worker_domain::warm::{self, Outcome};
@@ -328,7 +328,7 @@ fn worker_job_ending(ending: &temper_worker_service::WorkerJobEnding) -> (String
     }
 }
 
-// One bounded line per part (temper/docs/design/protocol/configuration/figures.md, 3.2).
+// One bounded line per part.
 fn figure_line(part: &str, figures: &[jig_protocol_worker_wire::Limit]) -> String {
     use std::fmt::Write as _;
     const SHOWN: usize = 8;
@@ -363,7 +363,7 @@ fn escape_detail(line: &mut String, detail: &[u8]) {
     }
 }
 
-/// Full ids use git's SHA-1 padding rule (protocol/git.md, section 3).
+/// Full ids use git's SHA-1 padding rule.
 fn commit_id(commit: temper_worker_domain::checkout::git::Commit) -> String {
     use std::fmt::Write as _;
     let raw = commit.raw();

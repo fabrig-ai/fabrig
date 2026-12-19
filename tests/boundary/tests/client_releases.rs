@@ -1,4 +1,4 @@
-//! The release switch check on a fixture repository (temper/docs/design/client/root.md, 1.1).
+//! The release switch check on a fixture repository.
 
 use std::fs;
 

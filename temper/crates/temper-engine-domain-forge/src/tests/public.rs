@@ -1,4 +1,4 @@
-//! Public source-table tests (temper/docs/design/client/forge/README.md, 9.4).
+//! Public source-table tests.
 use crate::tests::{fixtures::opening_row, landing_routes::erase_landing};
 use crate::*;
 use skein_lib::{Duration, Env, Time, Wall};

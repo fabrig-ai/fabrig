@@ -138,7 +138,7 @@ impl Harness {
     }
 }
 
-/// temper/docs/design/domain/worker/jobs.md: its command, directory and result.
+/// Its command, directory and result.
 #[test]
 fn a_job_runs_its_command_in_its_directory_and_finishes_with_its_result_file() {
     for (number, deliver) in [(1, false), (2, true)] {
@@ -172,7 +172,7 @@ fn a_job_runs_its_command_in_its_directory_and_finishes_with_its_result_file() {
     }
 }
 
-/// temper/docs/design/protocol/tooling.md, 4.1: a merge command is under its repository's own name.
+/// A merge command is under its repository's own name.
 #[test]
 fn a_merge_command_runs_under_its_repository_in_the_jobs_directory() {
     let mut h = Harness::with_kinds(limits(), Box::new([kind(3, true)]));
@@ -201,7 +201,7 @@ fn a_merge_command_runs_under_its_repository_in_the_jobs_directory() {
     h.gone(OWNER, b"");
 }
 
-/// temper/docs/design/domain/worker/jobs.md: exit 3 finishes without delivery.
+/// Exit 3 finishes without delivery.
 #[test]
 fn exit_three_finishes_and_never_delivers() {
     let mut h = Harness::new();
@@ -214,7 +214,7 @@ fn exit_three_finishes_and_never_delivers() {
     h.gone(OWNER, b"stderr");
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: only a spec that asks adds the refusal variables.
+/// Only a spec that asks adds the refusal variables.
 #[test]
 fn a_close_adds_the_refusal_variable_only_when_asked() {
     for (refusal, result, declared, bound) in [
@@ -247,7 +247,7 @@ fn a_close_adds_the_refusal_variable_only_when_asked() {
     }
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: each close variable is set only when asked for.
+/// Each close variable is set only when asked for.
 #[test]
 fn a_close_adds_each_variable_only_when_asked() {
     let both = [
@@ -278,7 +278,7 @@ fn a_close_adds_each_variable_only_when_asked() {
     }
 }
 
-/// temper/docs/design/protocol/tooling.md, 4.2: a close refusal finishes without delivery.
+/// A close refusal finishes without delivery.
 #[test]
 fn exit_three_of_an_asking_close_finishes_without_delivery() {
     let mut h = Harness::close();
@@ -292,7 +292,7 @@ fn exit_three_of_an_asking_close_finishes_without_delivery() {
     h.gone(OWNER, b"stderr");
 }
 
-/// temper/docs/design/protocol/tooling.md, 4.2: the larger close result crosses intact without delivery.
+/// The larger close result crosses intact without delivery.
 #[test]
 fn exit_three_keeps_the_whole_large_refusal() {
     let mut h = Harness::close_with_bound(8192);
@@ -306,7 +306,7 @@ fn exit_three_keeps_the_whole_large_refusal() {
     h.gone(OWNER, b"stderr");
 }
 
-/// temper/docs/design/domain/worker/jobs.md: failures retain bounded error output.
+/// Failures retain bounded error output.
 #[test]
 fn any_other_exit_fails_with_the_end_of_its_error_output() {
     for (exit, detail) in [
@@ -329,7 +329,7 @@ fn any_other_exit_fails_with_the_end_of_its_error_output() {
     }
 }
 
-/// temper/docs/design/domain/worker/jobs.md: missing and oversized results fail.
+/// Missing and oversized results fail.
 #[test]
 fn a_missing_or_oversized_result_file_fails_the_job() {
     for bytes in [None, Some(copy_of(b"seventeen bytes!!"))] {
@@ -357,7 +357,7 @@ fn a_missing_or_oversized_result_file_fails_the_job() {
     h.gone(OWNER, b"stderr");
 }
 
-/// temper/docs/design/domain/worker/jobs.md: protocol kills the group at its deadline.
+/// Protocol kills the group at its deadline.
 #[test]
 fn its_deadline_kills_it_and_ends_it_deadline() {
     let mut h = Harness::new();
@@ -375,7 +375,7 @@ fn its_deadline_kills_it_and_ends_it_deadline() {
     h.gone(OWNER, b"stderr");
 }
 
-/// temper/docs/design/domain/worker/jobs.md: stop waits for every process, once.
+/// Stop waits for every process, once.
 #[test]
 fn a_stop_kills_it_and_says_gone_once_every_process_is_gone() {
     let mut h = Harness::new();
@@ -387,7 +387,7 @@ fn a_stop_kills_it_and_says_gone_once_every_process_is_gone() {
     h.none(Event::Stop { owner: OWNER });
 }
 
-/// temper/docs/design/domain/worker/jobs.md: no command starts after an early stop.
+/// No command starts after an early stop.
 #[test]
 fn a_stop_before_the_spawn_says_gone_at_once() {
     let mut h = Harness::new();
@@ -398,7 +398,7 @@ fn a_stop_before_the_spawn_says_gone_at_once() {
     h.none(Event::Gone { owner: OWNER });
 }
 
-/// temper/docs/design/domain/worker/jobs.md: a stop also covers a spawn not yet acknowledged.
+/// A stop also covers a spawn not yet acknowledged.
 #[test]
 fn a_stop_while_spawning_suppresses_started_and_ended() {
     let mut h = Harness::new();
@@ -410,7 +410,7 @@ fn a_stop_while_spawning_suppresses_started_and_ended() {
     h.gone(OWNER, b"stopped");
 }
 
-/// temper/docs/design/domain/worker/jobs.md: a stopped result read ends nothing.
+/// A stopped result read ends nothing.
 #[test]
 fn a_stop_while_reading_suppresses_the_result() {
     let mut h = Harness::new();
@@ -421,7 +421,7 @@ fn a_stop_while_reading_suppresses_the_result() {
     h.gone(OWNER, b"stderr");
 }
 
-/// temper/docs/design/domain/worker/jobs.md: `Gone` follows the result even if io races.
+/// `Gone` follows the result even if io races.
 #[test]
 fn gone_waits_for_the_result_read_and_is_last() {
     let mut h = Harness::new();
@@ -440,7 +440,7 @@ fn gone_waits_for_the_result_read_and_is_last() {
     h.none(Event::Read { owner: OWNER, bytes: None });
 }
 
-/// temper/docs/design/domain/worker/jobs.md: writing failure leaves no process behind.
+/// Writing failure leaves no process behind.
 #[test]
 fn a_failed_request_write_fails_and_says_gone() {
     let mut h = Harness::new();
@@ -455,7 +455,7 @@ fn a_failed_request_write_fails_and_says_gone() {
     h.none(Event::Written { owner: OWNER, written: true });
 }
 
-/// temper/docs/design/domain/worker/jobs.md: admission checks kinds and bounds.
+/// Admission checks kinds and bounds.
 #[test]
 fn a_run_of_a_kind_not_entered_or_past_its_bounds_is_refused() {
     for (number, request, deadline, why) in [
@@ -501,7 +501,7 @@ fn a_run_of_a_kind_not_entered_or_past_its_bounds_is_refused() {
     );
 }
 
-/// temper/docs/design/domain/worker/jobs.md: paths cannot escape the job's directory.
+/// Paths cannot escape the job's directory.
 #[test]
 fn unsafe_or_oversized_command_paths_are_refused() {
     for command in [b"..".as_slice(), b"../tool", b"bin/../tool", b"bin/..", b"/tool", b"to\0ol", b""] {
@@ -535,7 +535,7 @@ fn unsafe_or_oversized_command_paths_are_refused() {
     }
 }
 
-/// temper/docs/design/domain/worker/jobs.md: every command and directory is bounded.
+/// Every command and directory is bounded.
 #[test]
 fn directories_and_generated_paths_are_checked_before_writing() {
     for directory in [copy_of(b""), copy_of(b"job\0"), skein_lib::bytes::zeroed(97)] {
@@ -558,7 +558,7 @@ fn directories_and_generated_paths_are_checked_before_writing() {
     );
 }
 
-/// temper/docs/design/domain/worker/jobs.md: jobs are independent and bounded in flight.
+/// Jobs are independent and bounded in flight.
 #[test]
 fn a_busy_owner_and_a_full_capability_refuse_without_changing_live_jobs() {
     let mut h = Harness::with(Limits { jobs: 1, ..limits() });
@@ -576,7 +576,7 @@ fn a_busy_owner_and_a_full_capability_refuse_without_changing_live_jobs() {
     assert_eq!(h.one(Event::Stop { owner: other }), Request::Gone { owner: other, detail: copy_of(b"") });
 }
 
-/// temper/docs/design/domain/worker/jobs.md: kinds are declared once, in order.
+/// Kinds are declared once, in order.
 #[test]
 fn bounds_list_the_kinds_ascending() {
     let h = Harness::new();
@@ -585,7 +585,7 @@ fn bounds_list_the_kinds_ascending() {
     assert!(domain.bounds().is_empty());
 }
 
-/// temper/docs/design/domain/worker/jobs.md: unordered and repeated kinds are invalid.
+/// Unordered and repeated kinds are invalid.
 #[test]
 fn new_refuses_kinds_out_of_order() {
     for entries in [Box::new([kind(2, false), kind(1, false)]), Box::new([kind(1, false), kind(1, true)])] {
@@ -593,7 +593,7 @@ fn new_refuses_kinds_out_of_order() {
     }
 }
 
-/// temper/docs/design/domain/worker/jobs.md: invalid entries cannot be advertised.
+/// Invalid entries cannot be advertised.
 #[test]
 fn new_checks_verbs_file_bounds_and_kind_count() {
     for verb in [b"".as_slice(), b"a/b", b"a\0b"] {
@@ -612,7 +612,7 @@ fn new_checks_verbs_file_bounds_and_kind_count() {
     assert_eq!(Domain::new(&limits(), kinds.into_boxed()).unwrap_err(), Invalid::Kinds);
 }
 
-/// temper/docs/design/domain/worker/jobs.md: every configurable bound is nonzero.
+/// Every configurable bound is nonzero.
 #[test]
 fn limits_refuse_zeros() {
     for invalid in [
@@ -627,7 +627,7 @@ fn limits_refuse_zeros() {
     }
 }
 
-/// temper/docs/design/domain/worker/jobs.md: a failed setup names its step.
+/// A failed setup names its step.
 #[test]
 fn failed_setup_names_the_request_write_or_process_release() {
     let mut h = Harness::new();
@@ -652,7 +652,7 @@ fn failed_setup_names_the_request_write_or_process_release() {
     );
 }
 
-/// temper/docs/design/domain/worker/jobs.md: exit 3 still requires its result file.
+/// Exit 3 still requires its result file.
 #[test]
 fn exit_three_with_no_result_keeps_its_status_and_stderr() {
     let mut h = Harness::new();

@@ -1,4 +1,4 @@
-//! Owned setup cuts (temper/docs/design/protocol/setup/testing.md, 1).
+//! Owned setup cuts.
 use crate::tests::fixtures::{Harness, Opening, call, with_setup};
 use crate::{host::Echo, limits};
 use alloc::boxed::Box;

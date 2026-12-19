@@ -1,4 +1,4 @@
-//! `temper help` (protocol/documentation.md, section 4).
+//! `temper help`.
 pub use temper_shell::help::{Request, request};
 
 /// What it prints on stdout, or its error line for stderr.

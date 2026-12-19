@@ -1,4 +1,4 @@
-//! The copy pane's fixed rows (temper/docs/design/client/tui/pages/copy.md, 10).
+//! The copy pane's fixed rows.
 use crate::{look, view::foot::width};
 use alloc::boxed::Box;
 use skein_lib::{

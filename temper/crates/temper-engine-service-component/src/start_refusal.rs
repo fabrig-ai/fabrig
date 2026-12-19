@@ -1,4 +1,4 @@
-//! Refused-start stderr, including writes named before store decoding (protocol/binaries.md).
+//! Refused-start stderr, including writes named before store decoding.
 use alloc::boxed::Box;
 use jig_protocol_store::{OpenRefusal, Unplanned};
 use skein_codec::layout::Refused;
@@ -14,7 +14,7 @@ pub fn refused_start(why: &OpenRefusal, deployment: &[u8]) -> (Box<[u8]>, u8) {
     (lines.writer.finish(), 1)
 }
 
-/// Render the named unreadable-row refusal (temper/docs/design/protocol/store-restart.md, 1).
+/// Render the named unreadable-row refusal.
 #[must_use]
 pub fn refused_row_start(row: &crate::UnreadableRow, deployment: &[u8]) -> (Box<[u8]>, u8) {
     let mut measuring = Lines { writer: Writer::new(0), length: 0, measuring: true };

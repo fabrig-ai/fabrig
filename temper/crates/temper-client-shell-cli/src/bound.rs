@@ -1,4 +1,4 @@
-//! Box-bound ctl directories (temper/docs/design/protocol/setup/box-connect.md, 3).
+//! Box-bound ctl directories.
 //! All record I/O is relative to the checked directory descriptor. The directory's flock,
 //! not a record's inode, serializes authorization and kept-request updates.
 mod disk;

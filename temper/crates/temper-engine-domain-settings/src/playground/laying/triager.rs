@@ -1,4 +1,4 @@
-//! The standing Triager's home revision, setting and Now (temper/docs/design/protocol/setup/playground-laying.md, 3.3).
+//! The standing Triager's home revision, setting and Now.
 use super::{Forged, Laying, Numbered, PersonPool, Site, Standing, forge, jig, tasks};
 use crate::playground::person;
 use alloc::boxed::Box;

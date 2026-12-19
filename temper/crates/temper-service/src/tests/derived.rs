@@ -1,4 +1,4 @@
-//! Each derived carrier meets the existing start check (configuration/derived.md, 6).
+//! Each derived carrier meets the existing start check.
 use super::fixtures;
 use crate::{
     limits,

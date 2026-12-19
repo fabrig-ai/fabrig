@@ -59,8 +59,7 @@ pub fn serves_attempt(run: &tasks::RunContext, asking: u64) -> bool {
     }
 }
 
-/// Read whether this run started from a dependency that has landed
-/// (temper/docs/design/domain/forge/change/questions.md, 1, A running producer catches up).
+/// Read whether this run started from a dependency that has landed.
 #[must_use]
 pub fn landed_for_run(forge: &forge::Domain, run: &tasks::RunContext, head: &[u8; 32]) -> bool {
     use temper_engine_domain_forge_change::{Early, State};

@@ -1,4 +1,4 @@
-//! Independent one-slot lanes for the placement story (temper/docs/design/testing/tiers.md, 1.1).
+//! Independent one-slot lanes for the placement story.
 use super::{Lane, STEPS, Script, Token, World, engine, open_config, signed_in_party, worker_limits};
 
 const SECOND_CHANNEL: Token = Token::new(8);

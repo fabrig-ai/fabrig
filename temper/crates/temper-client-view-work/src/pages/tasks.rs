@@ -1,4 +1,4 @@
-//! The census and task detail, shared by the browser and terminal (temper/docs/design/client/pages/tasks.md, 2–3).
+//! The census and task detail, shared by the browser and terminal.
 mod detail;
 mod facts;
 mod list;

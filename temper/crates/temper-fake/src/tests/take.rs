@@ -1,4 +1,4 @@
-//! Take spelling and playback across script sources (protocol/setup/playground.md, 4 and 9).
+//! Take spelling and playback across script sources.
 use super::*;
 
 fn taking() -> Value {

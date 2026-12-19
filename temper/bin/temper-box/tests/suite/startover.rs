@@ -1,5 +1,4 @@
 //! An owned setup cut at its run, then a removal cut recovered at startup.
-//! temper/docs/design/domain/forge/adoption-connection.md, 1; temper/docs/design/protocol/setup/owned-repositories.md, 1, and temper/docs/design/protocol/setup/testing.md, 4.
 // The readiness barrier reads the box's supervised processes through /proc.
 #![cfg(target_os = "linux")]
 use super::support::{

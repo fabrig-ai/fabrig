@@ -1,4 +1,4 @@
-//! Work-in-flight formulas, including their format caps (configuration/derived.md, 5.4).
+//! Work-in-flight formulas, including their format caps.
 use crate::limits;
 use jig_protocol_config as config;
 use temper_service_core::derived;

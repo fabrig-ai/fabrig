@@ -1,4 +1,4 @@
-//! The writer's atomic decision and restart state (landing-history.md, 3.1 and 4.4).
+//! The writer's atomic decision and restart state.
 use super::*;
 use crate::history::{
     ChangeHistory, ChangeIndex, Event as HistoryEvent, HOUR_NS, InLanding, LandingIndex, Last, MARKS, Mark,

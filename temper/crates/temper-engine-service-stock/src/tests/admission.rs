@@ -1,4 +1,4 @@
-//! Stock amendment admission (temper/docs/design/testing/settings-tests.md, 5–7).
+//! Stock amendment admission.
 //! Reads jig's `acts::policy_recipient` and `acts::policy_proposal_allowed`, and
 //! the `authority::check_request` acceptance used by `Core::goal_accept_allowed`.
 use jig_domain_authority as authority;

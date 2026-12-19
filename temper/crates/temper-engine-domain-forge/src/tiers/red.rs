@@ -1,4 +1,4 @@
-//! A red reaches its goals with bounded log ends (temper/docs/design/domain/after-landing.md, 7, and temper/docs/design/domain/after-landing-storage.md, 1).
+//! A red reaches its goals with bounded log ends.
 use super::filing;
 use crate::findings::{BlameStrength, Finding, FindingBlame, FindingKind, FindingSignature, VerdictFiling};
 use crate::{
@@ -286,7 +286,7 @@ fn file(
     })
 }
 
-/// The lowest-numbered kept member naming a follow wins (domain/forge/follows.md, 6).
+/// The lowest-numbered kept member naming a follow wins.
 pub(super) fn follow(d: &Domain, repository: Repository, commit: &Commit) -> Option<u32> {
     let mut first = None;
     if let Some(verification) = d.verifications.get(&(repository, *commit)) {

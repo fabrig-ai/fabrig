@@ -4875,8 +4875,8 @@ fn ask_question_card(nodes: &[skein_ui::Node]) -> bool {
 }
 
 // A named button, tab or option shows its name unless it has an intentional text child:
-// a tag, a count, Ask's question and caption (temper/docs/design/client/pages/ask-temper.md, 1),
-// or the playground's title and backend line (temper/docs/design/client/pages/welcome.md, 2).
+// a tag, a count, Ask's question and caption,
+// or the playground's title and backend line.
 fn named_controls_draw_only_intentional_text_children(sample: &Sample, view: &temper_client_view::View) {
     let nodes = view.tree().nodes();
     for (index, node) in nodes.iter().enumerate() {

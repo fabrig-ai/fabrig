@@ -1,4 +1,4 @@
-//! Lifecycle wakes in the same root decision as their cause (temper/docs/design/domain/landing-liveness.md, 4).
+//! Lifecycle wakes in the same root decision as their cause.
 use super::super::{goal_landing, reviews};
 use super::restarts::{answer_prepare, await_prepare, marked_prepare, person, pushed_change, start_prepare};
 use super::*;
@@ -179,7 +179,7 @@ fn holding_one_member_wakes_the_landing_for_the_other() {
 }
 
 // A single landing does not remove a held member in its ordinary step, so
-// that member reaches the liveness check (temper/docs/design/domain/landing.md, 12).
+// that member reaches the liveness check.
 fn single_landing_with_member(hold: Option<tasks::Hold>) -> (World, u64, u64, u64) {
     let (mut world, goal, change) = news::produced_goal();
     await_observation(&mut world, "landing formed before preparation", |world| {

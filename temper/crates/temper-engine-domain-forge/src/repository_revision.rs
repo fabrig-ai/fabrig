@@ -1,5 +1,4 @@
-//! Whole reads of each writable repository's landing branch
-//! (temper/docs/design/domain/forge/temper-dir.md, 3.1).
+//! Whole reads of each writable repository's landing branch.
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Change, Commit, Error, Hint, Read, Repository};
 use skein_lib::{Env, List, Map, Queue, Time, Token, bytes, earliest, len_u64};

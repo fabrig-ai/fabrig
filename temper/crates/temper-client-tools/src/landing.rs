@@ -1,4 +1,4 @@
-//! Landing views (domain/landing.md, 14; client/ctl/tools.md, 1).
+//! Landing views.
 pub mod history;
 pub(crate) mod waits;
 use crate::{

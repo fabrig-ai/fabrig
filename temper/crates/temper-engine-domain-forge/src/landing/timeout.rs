@@ -1,4 +1,4 @@
-//! The fresh reads before a gate's timeout hold (temper/docs/design/domain/landing-proof.md, 2.1).
+//! The fresh reads before a gate's timeout hold.
 use super::{
     Domain, Env, Limits, Pending, ReadStep, Request, Stage, api, ask, collect, pending_for, read_ready, read_wait,
 };

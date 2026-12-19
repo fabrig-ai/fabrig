@@ -1,4 +1,4 @@
-//! A real CLI export interrupted at its Written boundary (temper/docs/design/client/ctl/testing.md, 4).
+//! A real CLI export interrupted at its Written boundary.
 #![expect(
     clippy::disallowed_methods,
     reason = "The process fixture joins the socket relay's workers; its gate and process waits use the story's patience."

@@ -1,4 +1,4 @@
-//! Blame at a prepared turn, on skein's fake forge (domain/forge/temper-dir.md, 7).
+//! Blame at a prepared turn, on skein's fake forge.
 use core::convert::Infallible;
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api::{Commit, Op, Read};

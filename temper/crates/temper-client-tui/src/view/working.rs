@@ -1,4 +1,4 @@
-//! The working row (temper/docs/design/client/tui/pages/working-row.md, 1).
+//! The working row.
 use super::{foot::width, one_line, text, thinking};
 use crate::{
     limits::TWINKLE,

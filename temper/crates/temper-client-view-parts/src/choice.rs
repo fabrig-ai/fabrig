@@ -1,4 +1,4 @@
-//! Supplied next-run choices and account waits (client/pages/README.md and client/pages/accounts-words.md, 1).
+//! Supplied next-run choices and account waits.
 use crate::cards::CardWords as _;
 pub mod decision;
 pub mod picker;
@@ -120,7 +120,7 @@ pub fn banner(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings
     }
     b.close();
 }
-/// Composers use the playground or the supplied real-account readiness (temper/docs/design/client/forge/family.md, 7).
+/// Composers use the playground or the supplied real-account readiness.
 #[must_use]
 pub fn can_send(root: &Domain) -> bool {
     root.forge().playground().is_some() || temper_client_domain::pages::welcome::model_usable(root) != Some(false)
@@ -149,7 +149,7 @@ pub fn composer(
     b.style(crate::look::CHOICE);
     if !can_send(root) {
         bindings.block_submissions();
-        // Paragraphs flatten their controls in the terminal (client/line.md, 5).
+        // Paragraphs flatten their controls in the terminal.
         b.open(Role::Slot);
         b.style(crate::look::ACCOUNT_LINE);
         w.text(b, W::ComposerNoModel, &[]);
@@ -186,7 +186,7 @@ pub(crate) fn changeable(root: &Domain, task: Option<&c::Task>) -> bool {
             (Some(_), None) | (None, _) => false,
         }
 }
-/// Feedback and the no-model offer stay above the composer (client/pages/accounts-words.md, 1).
+/// Feedback and the no-model offer stay above the composer.
 pub fn above_composer(
     b: &mut Builder,
     root: &Domain,
@@ -699,7 +699,7 @@ fn editable(task: &c::Task) -> bool {
         Some(c::Admission::Refused(_)) | None => false,
     }
 }
-/// A wait for a host, in a box's words on a box (temper/docs/design/client/pages/accounts-words.md, 1).
+/// A wait for a host, in a box's words on a box.
 fn host_wait(root: &Domain) -> W {
     if crate::forge::connect::owned(root) { W::WaitCapacityBox } else { W::WaitCapacity }
 }
@@ -953,7 +953,7 @@ fn source_wait(b: &mut Builder, w: &Words, word: crate::accounts::words::Word, u
     b.close();
 }
 
-/// The first explanatory line of a run wait, with no command (temper/docs/design/domain/trial.md, 6.4).
+/// The first explanatory line of a run wait, with no command.
 pub(crate) fn wait_why(root: &Domain, w: &Words, wait: &c::TaskRunWait) -> Box<[u8]> {
     use c::TaskWaitWhy as R;
     match *wait {
@@ -993,7 +993,7 @@ pub(crate) fn wait_why(root: &Domain, w: &Words, wait: &c::TaskRunWait) -> Box<[
         },
     }
 }
-/// Only waits that a moment can settle leave the try running (temper/docs/design/domain/trial.md, 6).
+/// Only waits that a moment can settle leave the try running.
 pub(crate) const fn wait_settles(wait: &c::TaskRunWait) -> bool {
     use c::{TaskSourceState as S, TaskWaitWhy as R};
     match wait {

@@ -1,4 +1,4 @@
-//! Session trial facts and their run's wait (temper/docs/design/domain/trial.md, 6).
+//! Session trial facts and their run's wait.
 use super::{Limits, Request, Side, wire_limits};
 use crate::generated::client_wire as maps;
 use alloc::boxed::Box;
@@ -153,7 +153,7 @@ pub(crate) fn send(side: &mut Side, account: u32, again: bool, limits: Limits, o
     side.changed();
 }
 
-/// Decoded tells cross the forge's event boundary (client/forge/records.md).
+/// Decoded tells cross the forge's event boundary.
 #[derive(Debug)]
 pub enum Event {
     Rows { rows: Box<[Row]> },

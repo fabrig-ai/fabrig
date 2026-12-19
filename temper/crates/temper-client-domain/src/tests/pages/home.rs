@@ -1,4 +1,4 @@
-//! Home's pure reading and owned watches (temper/docs/design/client/pages/README.md).
+//! Home's pure reading and owned watches.
 use super::welcome::{default_answer, deliver, event, press_default, ready_default_with_forges};
 use crate::tests::fixtures as f;
 use crate::{
@@ -24,7 +24,7 @@ const ONE: u32 = 1;
 // The chats' two handles and the project watch.
 // The ordered repository fixture holds three adoptions on its lower forge.
 const REPOSITORIES: u32 = 3;
-// To begin has three independently completed steps (client/pages/home-to-begin.md, 1).
+// To begin has three independently completed steps.
 const TWO_STEPS: u8 = 2;
 const ONE_STEP: u8 = 1;
 const NO_STEPS: u8 = 0;
@@ -4353,7 +4353,7 @@ fn tile_facts(f: &Fixture, now: Wall) -> home::dashboard::Tiles {
 fn dashboard_reads_the_whole_home_train_not_listed_rows() {
     use home::dashboard::{LandingActivity, LandingQueue};
 
-    const ROW_LIMIT: u32 = 32; // ChangesPanel's row limit in small (forge/records.md, 9).
+    const ROW_LIMIT: u32 = 32; // ChangesPanel's row limit in small.
     const WAITING: u32 = 40;
     const MEMBERS: u16 = 3;
     const SINCE: u64 = TILE_NOW - 12 * TILE_MINUTE;

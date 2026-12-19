@@ -7,23 +7,22 @@ use fabrig_boundary::codecs::dependency_prefix_findings;
 
 #[test]
 fn client_crates_carry_the_client_prefix() {
-    // The playground composes the engine, worker and visitor (temper/docs/design/playground.md, 3).
+    // The playground composes the engine, worker and visitor.
     let breaches = jig_boundary::client_names::breaches(
         &super::jig::files_under("temper"),
         Path::new("temper"),
         "temper",
         &[
-            // The client's thin binary calls its prefixed shell (temper/docs/design/cli/README.md, 2).
+            // The client's thin binary calls its prefixed shell.
             "temper",
             "temper-box-shell",
-            // Both binaries share their start helpers (temper/docs/design/client/README.md, 2).
+            // Both binaries share their start helpers.
             "temper-shell",
-            // The engine's host composes the service and bundle (temper/docs/design/protocol/components.md).
+            // The engine's host composes the service and bundle.
             "temper-engine-shell",
-            // The setup host is shared by the engine's commands (temper/docs/design/protocol/setup/crate-layout.md, 1).
+            // The setup host is shared by the engine's commands.
             "temper-forge-setup-shell",
-            // The engine world and shared fixtures keep their test-kit names
-            // (temper/docs/design/testing/README.md, 5).
+            // The engine world and shared fixtures keep their test-kit names.
             "temper-engine-domain-world",
             "temper-box-kit",
             "temper-fixtures",
@@ -33,11 +32,10 @@ fn client_crates_carry_the_client_prefix() {
             "temper-one-process-world",
             "temper-real-loop-world",
             "temper-playground",
-            // The playground's page is the playground's entry crate (temper/docs/design/playground.md, 3).
+            // The playground's page is the playground's entry crate.
             "temper-playground-page",
             "temper-playground-world",
-            // The native journey world composes the service and box peer
-            // (temper/docs/design/client/journey-walks.md, 3.2, and temper/docs/design/client/journey-walks-world.md, 1.4).
+            // The native journey world composes the service and box peer.
             "temper-client-walk-world",
         ],
     );

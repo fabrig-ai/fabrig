@@ -1,5 +1,4 @@
-//! A change keeps its named producer and role LLM choices through delegation and assignment
-//! (temper/docs/design/domain/agent/tools-change.md, 1; temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/change/gates.md, 3).
+//! A change keeps its named producer and role LLM choices through delegation and assignment.
 use super::goal_branch;
 use super::*;
 use jig_domain_link::EndpointBound;

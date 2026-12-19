@@ -1,4 +1,4 @@
-//! Claims at landings and their integration (temper/docs/design/domain/finding-proofs.md, 5–8).
+//! Claims at landings and their integration.
 use crate::{
     ChangeRow, ClaimIntegration, Domain, Finding, FindingClaim, FindingKind, FindingProof, FindingState, FindingWrite,
     FlakeTrials, Limits, Request,

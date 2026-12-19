@@ -1,4 +1,4 @@
-//! The checkout's capacity, whole (protocol/configuration/limits.md).
+//! The checkout's capacity, whole.
 //! Git's earlier check defers stdout here, where both links' rooms are known.
 use crate::{settings, worker_settings::Limits};
 use jig_protocol_config::{self as config, Path};

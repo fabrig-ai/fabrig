@@ -1,5 +1,4 @@
-//! Paths, watched ways and read views (temper/docs/design/client/forge/records.md;
-//! temper/docs/design/client/forge/served.md).
+//! Paths, watched ways and read views.
 use super::{Context, maps};
 use alloc::boxed::Box;
 use skein_codec::Reason;

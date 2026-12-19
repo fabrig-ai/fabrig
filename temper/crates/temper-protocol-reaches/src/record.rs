@@ -1,4 +1,4 @@
-//! The table and reach records (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+//! The table and reach records.
 use crate::{
     Act, Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERN_BYTES, PATTERNS, PathSet, Reach, SETS, Subject,
     WORDS_BYTES, generated::client_wire as maps,

@@ -1,4 +1,4 @@
-//! Facts gathered for a copy's work (temper/docs/design/domain/copies/following.md, 7).
+//! Facts gathered for a copy's work.
 use super::{Copies, Task, forge, need_task, roots, started, unlanded_change};
 use crate::task_lineage::task_document;
 use alloc::boxed::Box;

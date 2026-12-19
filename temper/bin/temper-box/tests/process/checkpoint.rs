@@ -1,4 +1,4 @@
-//! A stopped checkpoint held, restored and removed (protocol/checkpoints.md, 5).
+//! A stopped checkpoint held, restored and removed.
 use crate::support;
 use skein_io::kernel::Exit;
 use std::{

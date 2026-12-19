@@ -1,4 +1,4 @@
-//! Batch preparation, proof, turn and recovery (domain/landing.md, 16).
+//! Batch preparation, proof, turn and recovery.
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_forge::api;
 use temper_engine_domain_forge as top;

@@ -1,6 +1,6 @@
 # Codecs, translation, goldens and versions: a survey
 
-2026-11-17, read-only, on main at `a525e539f7`. The facts behind the drafts `temper/docs/design/draft/codec-shape.md` and `temper/docs/design/draft/layouts-both-ways.md`: what the codecs generate, the translation written around them, the golden files and who reads them, the versions and conversions of the store and each wire, and where concurrent changes collide. No build, test or regeneration was run.
+2026-11-17, read-only, on main at `a525e539f7`. The facts behind the drafts `temper/docs/design/protocol/README.md` and `temper/docs/design/client/README.md`: what the codecs generate, the translation written around them, the golden files and who reads them, the versions and conversions of the store and each wire, and where concurrent changes collide. No build, test or regeneration was run.
 
 Aliases (crate roots, append /path): JR = J/protocol-store-records; JE = J/protocol-engine-clients; JL = J/client-protocol-link; JW = J/protocol-worker-wire; EW = J/protocol-engine-workers; WL = J/protocol-worker-link; TS = T/protocol-store; TC = T/client-protocol-wire; TW = T/protocol-worker-wire; MX = M/protocol-translate.
 
@@ -286,7 +286,7 @@ Worker: skein opening.rs:47 selects highest common channel version/checks terms.
 
 Clients: JE/src/served.rs and public/component.rs:197 refuse owner/public-kind versions outside ranges; JL/src/component.rs:337,418,797,853 checks owner/version/hello. T/client-domain-forge/src/parts.rs:20 checks family version. NotServed/unreadable current jig records mean reload/upgrade; no text/fingerprint negotiation here.
 
-Redeploys: temper/docs/design/draft/redeploys.md **and status file**: engine first, workers stay if new build check permits; drain/restart in turn when requested. All-parts moves let workers drain against old engine. Worker pins agent build; channel per-build. Clients may outlive builds, then reload.
+Redeploys: temper/docs/design/domain/worker/README.md **and status file**: engine first, workers stay if new build check permits; drain/restart in turn when requested. All-parts moves let workers drain against old engine. Worker pins agent build; channel per-build. Clients may outlive builds, then reload.
 
 Bridges: JW/src/translation.rs:66,86: newer sends current→agreed down, receives agreed→current up, including charter/turns/temper payloads; TW/src/application.rs:14 names Items/Left/Saved/Preparation/JobSpec/Identity/Ask/Answer. Already-spoken stored bytes can cross unchanged. Reverse totality (:106) and value checks refuse unheld assignments without a task try; fleet avoids task/channel. **Jig floor=current 16 blocks older jig versions today**. Temper 5–10/charter 4–5 remain bridgeable; pieces/turns speak only 1/7; no client/public bridge.
 

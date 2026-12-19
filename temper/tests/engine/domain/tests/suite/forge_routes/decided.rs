@@ -1,4 +1,4 @@
-//! A task's named decision is live and durable (temper/docs/design/domain/forge/attention.md, 5).
+//! A task's named decision is live and durable.
 use super::*;
 use temper_protocol_reaches::{Class, Kind, Reach, Reason};
 

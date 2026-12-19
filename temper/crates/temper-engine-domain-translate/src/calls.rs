@@ -1,4 +1,4 @@
-//! Durable forge calls at the connector port (temper/docs/design/domain/root-translation.md, 1).
+//! Durable forge calls at the connector port.
 use alloc::boxed::Box;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_store::{CallAnswer, CallKey, FindingToolAnswer, FollowToolAnswer, RedToolAnswer};

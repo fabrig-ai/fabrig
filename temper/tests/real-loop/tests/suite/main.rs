@@ -1,4 +1,4 @@
-//! Real-loop integration scenarios (temper/docs/design/testing/real-loop.md).
+//! Real-loop integration scenarios.
 use skein_world::domain::heap::Counting;
 
 #[global_allocator]

@@ -1,4 +1,4 @@
-//! Shared reads for temper's adapter (temper/docs/design/testing/engine-checks.md, 2).
+//! Shared reads for temper's adapter.
 use super::Domain;
 use crate::{ChangeRow, Hold, LandingRow, Name, ReleaseRow};
 use alloc::boxed::Box;
@@ -62,8 +62,7 @@ impl Domain {
         Some(&self.entries.get(&key)?.entry)
     }
 
-    /// Handoff precedes settlement: absence from the client before handoff is not an outcome
-    /// (temper/docs/design/testing/engine-checks.md, 2.3).
+    /// Handoff precedes settlement: absence from the client before handoff is not an outcome.
     #[must_use]
     pub fn inspection_entry_handed(&self, key: u64) -> bool {
         match self.entries.get(&key) {
@@ -85,8 +84,7 @@ impl Domain {
         Some(self.landing_wake_at(task, poll))
     }
 
-    /// Whether the landing has a step gathering facts or waiting to resume after catch-up
-    /// (temper/docs/design/testing/engine-checks.md, 2.2).
+    /// Whether the landing has a step gathering facts or waiting to resume after catch-up.
     #[must_use]
     pub fn inspection_landing_stepping(&self, task: u64) -> bool {
         if self.fresh_waits.contains_key(&task) {
@@ -100,14 +98,13 @@ impl Domain {
         false
     }
 
-    /// Whether startup still owes this taskless landing its outbox settlement or merge readback
-    /// (temper/docs/design/domain/landing-liveness.md, 6.2).
+    /// Whether startup still owes this taskless landing its outbox settlement or merge readback.
     #[must_use]
     pub fn inspection_landing_readback(&self, task: u64) -> bool {
         self.landing.unmade.contains_key(&task)
     }
 
-    /// Entries still keeping a taskless landing's train at start (temper/docs/design/domain/landing-liveness.md, 6.2).
+    /// Entries still keeping a taskless landing's train at start.
     #[must_use]
     pub fn inspection_landing_settling_entries(&self, task: u64) -> Box<[u64]> {
         let Some(recovery) = self.landing.unmade.get(&task) else { return Box::new([]) };
@@ -120,7 +117,7 @@ impl Domain {
         entries.into_boxed()
     }
 
-    /// The start's next read for a taskless turn (temper/docs/design/domain/landing-liveness.md, 6.2).
+    /// The start's next read for a taskless turn.
     #[must_use]
     pub fn inspection_landing_readback_due(&self, task: u64) -> Option<Time> {
         self.landing.unmade.get(&task)?.due()
@@ -134,15 +131,14 @@ impl Domain {
         crate::settling::gates_settled(self, row, None, self.landing.limits.change_policy.gates)
     }
 
-    /// The last step's merge was withheld by the operator's landing hold. No policy reads it
-    /// (temper/docs/design/testing/engine-checks.md, 2.2).
+    /// The last step's merge was withheld by the operator's landing hold. No policy reads it.
     #[must_use]
     pub fn inspection_merge_withheld(&self, task: u64) -> bool {
         self.merge_withheld.contains(&task)
     }
 
     /// The started gather's bound, absent while its agent or another exemption stands.
-    /// For its worlds' inspection adapter (testing/engine-checks.md, 2.2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_change_read_bound(&self, task: u64) -> Option<Wall> {
         super::read_session::inspection_bound(self, task)
@@ -162,8 +158,7 @@ impl Domain {
         self.inspection_change_read_bound(task)
     }
 
-    /// Client resources still owed by the repositories this task awaits after restart
-    /// (temper/docs/design/domain/forge/catching-up.md, 2 and 4).
+    /// Client resources still owed by the repositories this task awaits after restart.
     #[must_use]
     pub fn inspection_restart_reads(&self, task: u64) -> Box<[skein_forge_client::Resource]> {
         let repositories = self.fresh_waits.get(&task);

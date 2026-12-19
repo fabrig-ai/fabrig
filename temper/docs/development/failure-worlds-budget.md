@@ -1,6 +1,6 @@
 # Failure worlds: the budget before the checks and sweeps
 
-2026-11-20. **Report-only fallback: current suite figures are unmeasured.** The requester authorized this incomplete measurement account after the build/disk failure; it is not an affordability or gate-pass claim. This is the CPU plan for `temper/docs/design/draft/failure-worlds.md`, sections 3, 5, 7 and 8, and F0, F7 and F9 of `temper/docs/design/draft/failure-worlds.execution.md`, section 1. It proposes no change to a budget, reference, reason, seed or patience. A proposal below is for the user to decide, not permission for an implementer to spend another layer's room.
+2026-11-20. **Report-only fallback: current suite figures are unmeasured.** The requester authorized this incomplete measurement account after the build/disk failure; it is not an affordability or gate-pass claim. This is the CPU plan for `temper/docs/design/testing/README.md`, and F0, F7 and F9 of `temper/docs/design/testing/README.md`. It proposes no change to a budget, reference, reason, seed or patience. A proposal below is for the user to decide, not permission for an implementer to spend another layer's room.
 
 ## Method and limits
 
@@ -14,7 +14,7 @@ No standalone-binary completion ran, since there was no suite result identifying
 
 The intended method measures CPU as **user plus system seconds of suite processes, including waited-for descendants**, from `results.json`, placed by its own `tree` and `layer` fields, checked against the collector's summary. No such current figure was available here. Sum only `tests`, `fresh` and `alone` processes; exclude `reference` and `empty`. A long binary may have several processes. See `tools/tiers/design.md`, sections 11.4 and 11.8, and `tools/tiers/budgets.md`, section 4. A test's shared-process wall time is **not its CPU**, and is never summed or apportioned into a measured test CPU.
 
-Main's ledgers were not supplied. Neither the failed attempts nor the historical observations below establish main's held budgets, medians, noise allowances or a gate verdict. The ceiling is `tools/tiers/budgets.toml` with **all existing moves applied once**, not the bare `cpu_s` entry; the held budget may be lower (`tools/tiers/budgets.md`, sections 2 and 7 to 10). A negative room is reported, not repaired by changing its figure. No CPU-to-instructions conversion is attempted: `temper/docs/design/draft/test-budgets.md`, section 3, describes the instructions gate that is not yet built here.
+Main's ledgers were not supplied. Neither the failed attempts nor the historical observations below establish main's held budgets, medians, noise allowances or a gate verdict. The ceiling is `tools/tiers/budgets.toml` with **all existing moves applied once**, not the bare `cpu_s` entry; the held budget may be lower (`tools/tiers/budgets.md`, sections 2 and 7 to 10). A negative room is reported, not repaired by changing its figure. No CPU-to-instructions conversion is attempted: `temper/docs/design/testing/README.md`, describes the instructions gate that is not yet built here.
 
 Earlier evidence is deliberately separate:
 
@@ -22,7 +22,7 @@ Earlier evidence is deliberately separate:
 - **HW7:** `temper/docs/development/limits-worlds.md`, *What stays, for the user's placement decision*, supplies the eighteen survivors' **historical alone CPU** and unique coverage. Its 2026-11-07 runs are not today's binary CPU or guaranteed savings.
 - **HF7:** `temper/docs/development/limits-fuzzy.md`, dated **2026-11-07**, combined trunk `182ef80c19a1`, figure `close`, identifies existing sweeps and their retained draws, restart/readback work and historical instruction profiles. Its serial native ranges include the driver; instruction counts are not native CPU in this plan. HW7 and HF7 used serial commands, not H17's one-process selection; their ranges are not same-code confidence intervals.
 - `temper/docs/development/failures-1113-1120.md` supplies the incident-to-lowest-world mapping. Few attributed catches means **none attributed**, not none caught.
-- `temper/docs/design/testing/checks.status.md` records the placement departure: eighteen named real-loop scenarios remain in fuzzy because the earlier request kept them there, not because their CPU chooses their suite. The departed contract is `temper/docs/design/testing/checks.md`, section 1.
+- `temper/docs/design/testing/README.md` records the placement departure: eighteen named real-loop scenarios remain in fuzzy because the earlier request kept them there, not because their CPU chooses their suite. The departed contract is `temper/docs/design/testing/README.md`.
 
 A failed, starved, cancelled or unobserved test makes its binary's figure **partial**. A complete standalone-binary follow-up replaces that binary's first figure; it is not added to it. A follow-up still incomplete establishes only a lower bound, not a passing layer. Zero selected tests means zero contribution to this suite, not proof of the excluded tests. Unplaced binaries retain the runner's warning rather than acquiring a guessed layer.
 

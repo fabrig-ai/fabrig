@@ -1,4 +1,4 @@
-//! A repair's no-test verdict regates without release at unchanged content (landing-regate.md, 3–5).
+//! A repair's no-test verdict regates without release at unchanged content.
 use super::super::landing_routes;
 use super::flake::{change_step_at, next_landing, release_legacy, restart};
 use super::*;

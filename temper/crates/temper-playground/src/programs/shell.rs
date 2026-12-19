@@ -1,4 +1,4 @@
-//! The scripted shell (temper/docs/design/playground.md, 3).
+//! The scripted shell.
 /// Echo redirection acts on inherited files; a literal printf writes to stdout.
 pub struct Shell {
     jobs: std::collections::VecDeque<skein_io::kernel::Op>,

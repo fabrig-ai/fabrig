@@ -1,4 +1,4 @@
-//! Startup admission edges (temper/docs/design/protocol/configuration/worker.md, 2, temper/docs/design/protocol/configuration/limits.md, temper/docs/design/protocol/configuration/README.md, 9).
+//! Startup admission edges.
 use crate::support;
 
 use std::{mem::size_of, path::Path};

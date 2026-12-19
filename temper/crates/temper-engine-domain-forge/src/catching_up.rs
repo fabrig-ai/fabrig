@@ -1,4 +1,4 @@
-//! The restart's two halves, reported per forge (domain/forge/catching-up.md, 2 and 5).
+//! The restart's two halves, reported per forge.
 use super::{Domain, Handoff, RestorePhase, fresh_reads_in, goal_branch};
 use crate::{CatchingUp, Limits, Request, RestartStage, age_words};
 use alloc::boxed::Box;

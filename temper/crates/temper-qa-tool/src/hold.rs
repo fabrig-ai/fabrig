@@ -1,4 +1,4 @@
-//! A pass's drive session and its one-shot clients (qa/places.md, 5).
+//! A pass's drive session and its one-shot clients.
 mod server;
 
 use crate::{

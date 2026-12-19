@@ -1,4 +1,4 @@
-//! Jobs kept across a build switch (temper/docs/design/protocol/wires.md, 11).
+//! Jobs kept across a build switch.
 use super::{goal_closer, landing, *};
 use jig_domain_core::{self as jig, engine::store as engine_store};
 use jig_domain_link::JobBound;

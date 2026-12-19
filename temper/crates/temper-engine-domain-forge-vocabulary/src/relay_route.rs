@@ -1,5 +1,4 @@
-//! Pure relay messages and judgements
-//! (temper/docs/design/domain/forge/change/questions.md, 1).
+//! Pure relay messages and judgements.
 use crate as forge;
 use crate::routing::{append, takes_no_messages};
 use alloc::boxed::Box;

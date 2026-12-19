@@ -1,4 +1,4 @@
-//! Dials and decisions (temper/docs/design/domain/forge/attention.md, 4, 5).
+//! Dials and decisions.
 use crate::{Answered, Domain, Key, Limits, NamedCall, Request, Stored};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo, Token, Writer, bytes};
@@ -182,7 +182,7 @@ fn decided_slot(
 }
 
 impl Domain {
-    /// Resolve the table for both the judgment and the brief (temper/docs/design/domain/forge/attention.md, 5).
+    /// Resolve the table for both the judgment and the brief.
     #[must_use]
     pub fn decision_classes(&self, project: u32, work: Option<Classes>) -> Classes {
         let project = self.project_classes(project);

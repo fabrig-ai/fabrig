@@ -1,4 +1,4 @@
-//! A checking change's pace (domain/forge/keeping-up.md, 2), through HTTP and signed deliveries.
+//! A checking change's pace, through HTTP and signed deliveries.
 use super::*;
 use skein_lib::Duration;
 use std::fmt::Write;
@@ -255,7 +255,7 @@ fn pace(hearing: bool) {
     assert!(world.wall() <= deadline);
     assert_eq!(world.delivery_hints() > 0, hearing);
     assert!(!hearing || gathers > 0, "observed complete hearing gathers");
-    // Recorded HTTP envelopes include periodic fresh checks and their run reads (stalls.md, 2.1).
+    // Recorded HTTP envelopes include periodic fresh checks and their run reads.
     // While hearing, the pending pull also gets up to two keep passes a minute:
     // an item, its comments, the pull and its head status per pass.
     let ceilings = if hearing { [59, 12, 4] } else { [52, 6, 4] };
@@ -273,7 +273,7 @@ fn status_route(head: u64) -> String {
 }
 
 // The job ends after the push's settlement window; the test ends before a
-// keep poll, slow pass or stall read can see the result (setup/webhooks.md, 1).
+// keep poll, slow pass or stall read can see the result.
 const SETTLE_SECONDS: u64 = 3;
 const JOB_END_SECONDS: u64 = 10;
 const DEADLINE_SECONDS: u64 = 30;

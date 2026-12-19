@@ -1,4 +1,4 @@
-//! People act throughout seeded goal work (`temper/docs/design/testing/workloads-sweeps.md`, 1.1).
+//! People act throughout seeded goal work.
 use jig_domain_core::test_access;
 use skein_world::{
     streams::Streams,
@@ -186,7 +186,7 @@ fn the_engines_tables_reach_their_bounds() {
         sweep.configure(kind);
     }
     // A milestone starts its later goal only after its predecessor ends, so
-    // A_CHANGE_WAITS_ON_ANOTHER_GOAL cannot fall (testing/workloads-sweeps.md, 1.1).
+    // A_CHANGE_WAITS_ON_ANOTHER_GOAL cannot fall.
     temper_engine_forge_world::open::exclude(&mut sweep, &kinds).expect("engine exclusions");
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     // The branch goal and three-member train reach these capacities.

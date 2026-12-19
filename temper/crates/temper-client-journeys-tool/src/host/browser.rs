@@ -1,4 +1,4 @@
-//! The render check's browser effects (temper/docs/design/client/journey-writer-requests.md, 1.2).
+//! The render check's browser effects.
 
 use std::path::PathBuf;
 

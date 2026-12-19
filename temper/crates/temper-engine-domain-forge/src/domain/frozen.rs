@@ -1,4 +1,4 @@
-//! Frozen facts leave live owners judging their own resources (keeping-up.md, 3).
+//! Frozen facts leave live owners judging their own resources.
 use super::*;
 use crate::tests::{adopted, env, fixtures, outputs};
 

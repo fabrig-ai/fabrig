@@ -1,4 +1,4 @@
-//! A named ctl answer cut after its commit (temper/docs/design/testing/tiers.md, 1.5).
+//! A named ctl answer cut after its commit.
 use crate::{
     ctl::{self, Caller, Command},
     fixtures,

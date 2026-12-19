@@ -1,4 +1,4 @@
-//! The browser walk from Home into a piece (temper/docs/design/client/web/testing.md, 2).
+//! The browser walk from Home into a piece.
 use super::{
     Find, HOME, PersonStep, Role, Script, Step, Stories, Target, Tier, address, go_in_playground, see, signed_in_steps,
 };
@@ -57,8 +57,7 @@ fn home_opens_work_and_its_part() {
     steps.extend([Step::Back, address(PART_WORK), see(root_in_trail.clone())]);
 
     steps.extend(follow(Find::exactly_named(Role::Link, b"Details"), PART_TASK));
-    // A tracked goal's title is in its header's meta line, not the h1
-    // (temper/docs/design/client/pages/goal.md, 2). Report identifies the goal layout.
+    // A tracked goal's title is in its header's meta line, not the h1. Report identifies the goal layout.
     let main = Target::Role { role: Role::Main, name: Box::default() };
     steps.extend([
         see(Find::exactly_named(Role::Region, b"Report").within(Box::new([main.clone()]))),

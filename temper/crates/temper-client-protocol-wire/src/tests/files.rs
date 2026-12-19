@@ -1,4 +1,4 @@
-//! The file transfer records (temper/docs/design/domain/copies/files.md, 3.1 and 5.1).
+//! The file transfer records.
 use crate::{CLIENT_SCHEMA, v1 as w};
 use skein_codec::{
     layout::{Mode, Plan, Workspace},
@@ -13,7 +13,7 @@ const PIECE_BYTES: usize = 65_536;
 const REFUSAL_BYTES: usize = 1_024;
 const SENT_LINES: u64 = 80;
 const HANDED_LINES: u64 = 64;
-const SENT_HISTORY: u64 = 64; // Sent record ceiling (domain/copies/files.md, 3.5).
+const SENT_HISTORY: u64 = 64; // Sent record ceiling.
 const FIRST_WAITING: u64 = SENT_HISTORY + 1;
 const TASK: u64 = u64::MAX;
 const NUMBER: u64 = u64::MAX - 1;

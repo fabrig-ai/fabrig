@@ -1,4 +1,4 @@
-//! A goal's red families (protocol/store.md, 2).
+//! A goal's red families.
 use super::fixtures;
 use crate::{Undecodable, keys, records, v25};
 use skein_codec::Record;

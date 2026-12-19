@@ -1,4 +1,4 @@
-//! A change's relay of its agents' questions (temper/docs/design/domain/forge/change/questions.md, 1).
+//! A change's relay of its agents' questions.
 use alloc::boxed::Box;
 use skein_lib::{List, Wall, Writer, bytes};
 
@@ -168,7 +168,7 @@ pub fn relay(questions: &Questions, heard: &RelayHeard<'_>, limits: &Limits, mut
     }
 }
 
-// questions.md, 1, Its amendments, kept for later work: these commit with the step.
+// Amendments kept for later work commit with the step.
 fn with_history(
     questions: &Questions,
     taken: u32,
@@ -208,7 +208,7 @@ fn keep_amendments(amended: &[Amended], heard: &RelayHeard<'_>) -> Box<[Amended]
     kept.into_boxed()
 }
 
-// questions.md, 1, Its answers, kept for later work: taking an Asked answer is the only write.
+// Answers kept for later work: taking an Asked answer is the only write.
 fn keep_answer(answered: &[Answered], question: &Open, answer: &[u8], revision: u64) -> Box<[Answered]> {
     let mut kept = List::with_capacity(u32::try_from(ANSWERS_KEPT).expect("answer bound fits u32"));
     let skip = answered.len().saturating_add(1).saturating_sub(ANSWERS_KEPT);

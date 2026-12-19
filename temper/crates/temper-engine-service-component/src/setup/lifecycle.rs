@@ -1,4 +1,4 @@
-//! Connection sequencing and serialized installation rewrites (temper/docs/design/protocol/forge/engine.md, 1–6).
+//! Connection sequencing and serialized installation rewrites.
 use super::{Write, answer, ended, failure_text};
 use alloc::boxed::Box;
 use jig_protocol_store::{SecretOwner, Secrets};
@@ -133,7 +133,7 @@ pub(super) fn has_app(engine: &crate::engine::Engine, forge: u16) -> bool {
         None => false,
     }
 }
-/// Publish a checked start's initial connection state (protocol/services.md, 4.2).
+/// Publish a checked start's initial connection state.
 pub fn state(engine: &mut crate::engine::Engine, forge: u16, state: domain::Connection) {
     if configured(engine, forge).is_none() || engine.domain.forge_ended(forge) {
         return;
@@ -171,7 +171,7 @@ pub(super) enum Purpose {
     /// A keep the coordinator asked for: it hears `Kept`.
     Setup(u64),
 }
-/// Whether the App's kept id and made mark are both valid and equal (temper/docs/design/protocol/setup/github.md, 2).
+/// Whether the App's kept id and made mark are both valid and equal.
 pub(super) fn app_mark(engine: &crate::engine::Engine, forge: u16) -> github::Mark {
     let Some(rows) = engine.forge_records.rows.forge(forge) else { return github::Mark { kept: false } };
     let (Ok(id), Ok(made)) = (rows.get(Item::AppId), rows.get(Item::AppMade)) else {
@@ -436,8 +436,7 @@ pub(crate) fn restored(engine: &mut crate::engine::Engine) {
     engine.setup.lifecycle.restored = true;
     super::coordinator::step(engine, Event::Restored);
 }
-/// A kept secret reaches a connected forge before its plan makes the hook
-/// (temper/docs/design/protocol/setup/reconcile.md, 4).
+/// A kept secret reaches a connected forge before its plan makes the hook.
 fn hand_secret(engine: &mut crate::engine::Engine, forge: u16) {
     let Some(config) = configured(engine, forge) else { return };
     let expected = forge_records::origin(connection::settings::Kind::Forgejo, &config.api);

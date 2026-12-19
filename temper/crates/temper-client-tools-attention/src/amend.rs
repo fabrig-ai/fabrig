@@ -1,4 +1,4 @@
-//! Draft task controls through the amendment editor (temper/docs/design/client/ctl/areas-goals.md, 1).
+//! Draft task controls through the amendment editor.
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::List;

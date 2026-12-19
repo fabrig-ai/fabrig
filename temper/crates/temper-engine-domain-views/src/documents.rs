@@ -1,4 +1,4 @@
-//! Read a work's documents at immutable commits (temper/docs/design/domain/documents/README.md, 8).
+//! Read a work's documents at immutable commits.
 use alloc::boxed::Box;
 use jig_domain_core::reads::{Answer as TaskAnswer, Why};
 use jig_domain_core_vocabulary::people::ApplicationScope;
@@ -11,7 +11,7 @@ const SUBJECT_BYTES: usize = 16_384;
 
 type Refusal = Box<[u8]>;
 
-/// Reads of a work's documents (temper/docs/design/domain/documents/README.md, 8).
+/// Reads of a work's documents.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum DocumentsRead {
     TaskDetails,

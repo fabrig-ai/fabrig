@@ -1,4 +1,4 @@
-//! An App's editable id and one-shot key (client/forge/deployment.md).
+//! An App's editable id and one-shot key.
 use super::{Limits, Request, Served, Side, forges};
 use alloc::boxed::Box;
 use jig_client::{Answered, Ask, Event, Family, Key, Outcome, Told, contract as c};
@@ -70,7 +70,7 @@ pub enum WayKind {
     Connect,
     Install,
 }
-/// A GitHub departure lives only in this client (client/forge/deployment.md, GitHub's way, in a new tab).
+/// A GitHub departure lives only in this client.
 #[derive(Debug)]
 pub struct Way {
     pub address: Option<Box<[u8]>>,
@@ -318,7 +318,7 @@ pub fn told(
     true
 }
 /// The manifest's path and query on the page's own origin. Its path follows the web
-/// platform's origin-path policy, shared by the note and shell (client/forge/deployment.md, The press).
+/// platform's origin-path policy, shared by the note and shell.
 #[must_use]
 pub fn origin_path(address: &[u8]) -> Option<&[u8]> {
     let tail = match address.strip_prefix(b"https://") {

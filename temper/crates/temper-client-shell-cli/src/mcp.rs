@@ -1,5 +1,4 @@
-//! The ctl MCP stdio host (temper/docs/design/client/ctl/mcp.md, sections 2–9;
-//! skein/docs/design/net/mcp.md, sections 2 and 3).
+//! The ctl MCP stdio host (skein/docs/design/net/mcp.md, sections 2 and 3).
 use crate::{
     arguments,
     calls::{Calls, Check, End, Number, Pin, Start, Value},

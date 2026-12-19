@@ -1,5 +1,4 @@
-//! Stopped workers retain committed work without overlapping attempts
-//! (testing/reference-case.md's 4.6 row).
+//! Stopped workers retain committed work without overlapping attempts.
 use super::*;
 
 const FIRST: Token = Token::new(7);

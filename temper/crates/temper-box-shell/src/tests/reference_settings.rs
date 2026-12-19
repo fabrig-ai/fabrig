@@ -1,4 +1,4 @@
-//! The reference's settings file (temper/docs/design/protocol/configuration/reference.md).
+//! The reference's settings file.
 use jig_client_protocol_wire::Record as _;
 use settings_form::view::{
     CharterDocument, Setting, SettingEdit, SettingItem, SettingNumber, SettingValue, Symbol, TaskContractDocument,
@@ -448,7 +448,7 @@ fn init_limits_hold_reference_delegation() {
     check_reference_delegation(reference_engine(false));
 }
 
-// temper/docs/design/client/README.md, 2: each client receives the stock delegation whole.
+// Each client receives the stock delegation whole.
 #[test]
 fn the_stock_settings_document_decodes_in_every_client() {
     use jig_domain_core::{reads, settings};

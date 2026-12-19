@@ -1,4 +1,4 @@
-//! Grouped rows (temper/docs/design/client/pages/work.md, 1, Its milestones).
+//! Grouped rows.
 use crate::pages::milestones::Milestones;
 use jig_client::contract as c;
 use skein_lib::{List, Set};

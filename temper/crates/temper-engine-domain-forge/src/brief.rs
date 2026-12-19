@@ -1,7 +1,5 @@
 //! Forge-owned brief sections, gathered from current provider facts.
-//! Sections stop at their cutoff
-//! (temper/docs/design/domain/forge/change/repairs.md, A forge section is sized by its cutoff).
-//! Design writers' Home sections follow temper/docs/design/domain/forge/goal-plan.md, 2.
+//! Sections stop at their cutoff.
 use crate::brief_words::{self, bounds, busy, moved, moved_transient, room, unnamed};
 use crate::domain::read_line::{self, Waiter};
 use crate::{BriefCommit, BriefItem, BriefRead, BriefSource, DocumentsBrief, Domain, DotGoal, Request};
@@ -99,8 +97,7 @@ impl Domain {
     }
 }
 
-/// A request quotes the reviewed head while the section stays pinned to the change's head
-/// (domain/forge/change/repairs.md).
+/// A request quotes the reviewed head while the section stays pinned to the change's head.
 #[derive(Hash, Debug)]
 struct RequestReviews {
     reviewed: BriefCommit,
@@ -134,7 +131,7 @@ enum PullMode {
     Other,
 }
 
-/// Reviews and repairs share the pull identity (temper/docs/design/domain/forge/change/gates.md, 1 and temper/docs/design/domain/forge/change/repairs.md).
+/// Reviews and repairs share the pull identity.
 fn pull_identity(domain: &Domain, row: &crate::ChangeRow, head: BriefCommit, bytes: u32) -> Option<BriefWords> {
     let (number, branch, base, _) = row.review_target()?;
     let mut words = BriefWords::with_capacity(bytes, false);
@@ -303,8 +300,7 @@ pub(crate) fn brief_answer(
             Some(skein_forge::api::Read::Pull { number: fetch.subject.number(), ci: false })
         }
         Ok(skein_forge::api::Answer::Pull(pull)) if fetch.stage == BriefStage::Pull => {
-            // temper/docs/design/domain/forge/change/repairs.md,
-            // "A pull section is pinned at the change's head": any attempt of
+            // A pull section is pinned at the change's head: any attempt of
             // this brief's task may have pushed beyond the recorded pin.
             if pull.commit != fetch.head.0 {
                 if !own_writer(domain, &fetch, None) {
@@ -599,7 +595,7 @@ fn gate_remarks(domain: &Domain, row: &crate::ChangeRow, head: BriefCommit, word
     }
 }
 
-/// A brief section's read that fails (temper/docs/design/domain/forge/change/repairs.md).
+/// A brief section's read that fails.
 fn unread_section(
     domain: &mut Domain,
     owner: Token,
@@ -786,7 +782,7 @@ fn finish_at_cutoff(domain: &mut Domain, owner: Token, mut fetch: BriefFetch, ou
 }
 
 /// The writer slot, not the change's current delegate, identifies this brief's
-/// own push (temper/docs/design/domain/forge/change/repairs.md, pinned pull sections).
+/// own push.
 fn own_writer(domain: &Domain, fetch: &BriefFetch, direct_branch: Option<&[u8]>) -> bool {
     let Some(task) = fetch.task else { return false };
     let Some(row) = fetch.subject.row(domain) else { return false };
@@ -806,8 +802,7 @@ fn own_writer(domain: &Domain, fetch: &BriefFetch, direct_branch: Option<&[u8]>)
     false
 }
 
-/// Insert the own-head notice after the identity, within the same section room
-/// (temper/docs/design/domain/forge/change/repairs.md, pinned pull sections).
+/// Insert the own-head notice after the identity, within the same section room.
 fn own_head(fetch: &mut BriefFetch, head: skein_forge::api::Commit) {
     let mut words = BriefWords::with_capacity(fetch.bytes, false);
     let at = skein_lib::usize_of(fetch.identity);
@@ -835,7 +830,7 @@ fn wake_change(domain: &mut Domain, subject: Subject) {
 }
 
 /// A stale plan pauses without spending a try and wakes its change to judge the
-/// move (temper/docs/design/domain/forge/change/repairs.md, pinned pull sections).
+/// move.
 fn moved_change(
     domain: &mut Domain,
     section: Token,
@@ -874,8 +869,7 @@ fn file_words(words: &mut BriefWords, file: &skein_forge::api::File) {
     }
 }
 
-/// Non-text files are named whole in every pull section, before checking room
-/// (temper/docs/design/domain/forge/change/repairs.md, A resolution).
+/// Non-text files are named whole in every pull section, before checking room.
 fn name_if_not_text(words: &mut BriefWords, head: [u8; 32], file: &skein_forge::api::File) -> bool {
     let mut not_text = false;
     for bytes in [file.before.as_deref(), file.after.as_deref()].into_iter().flatten() {
@@ -935,8 +929,7 @@ fn blob_id(head: [u8; 32], bytes: &[u8]) -> Box<[u8]> {
     printed.into_boxed()
 }
 
-/// Name a conflicting file whose whole contents exceed the section's room
-/// (temper/docs/design/domain/forge/change/repairs.md, A resolution).
+/// Name a conflicting file whose whole contents exceed the section's room.
 fn name_conflict_if_past_room(words: &mut BriefWords, file: &skein_forge::api::File) -> bool {
     let before = match file.before.as_deref() {
         Some(bytes) => bytes,
@@ -975,8 +968,7 @@ fn name_conflict_if_past_room(words: &mut BriefWords, file: &skein_forge::api::F
     true
 }
 
-/// Every pull section goes from its last gathered or omitted files page to its comparison
-/// (temper/docs/design/domain/forge/change/repairs.md).
+/// Every pull section goes from its last gathered or omitted files page to its comparison.
 fn comparison(fetch: &mut BriefFetch) -> Option<skein_forge::api::Read> {
     let comparison = match fetch.mode {
         PullMode::Review | PullMode::Other => match fetch.base {
@@ -1026,7 +1018,7 @@ fn own_comparison(
     Some(pair.comparison())
 }
 
-/// Comparison names follow the pinned pull identity and gathered diff (domain/forge/change/repairs.md).
+/// Comparison names follow the pinned pull identity and gathered diff.
 fn comparison_words(fetch: &mut BriefFetch, files: Box<[Box<[u8]>]>, ahead: u64, changed: u64, rows: u32) {
     let base = match fetch.mode {
         PullMode::Conflict(_) | PullMode::Semantic(_) => true,
@@ -1302,8 +1294,7 @@ pub(crate) fn gather(
     }
 }
 
-/// A section the forge answers later has a read of its own
-/// (temper/docs/design/domain/forge/change/repairs.md).
+/// A section the forge answers later has a read of its own.
 pub(super) fn require_read(domain: &mut Domain, section: Token, source: &BriefSource, out: &mut Queue<Request>) {
     if section_owner(domain, section).is_some()
         || domain.document_fetches.contains_key(&crate::brief_document::call(section))
@@ -1711,8 +1702,7 @@ fn expired_owner(domain: &Domain, now: skein_lib::Time) -> Option<Token> {
     None
 }
 
-/// Size sections at their cutoff; an identity without a standing partner waits on
-/// (domain/forge/change/repairs.md, A forge section is sized by its cutoff).
+/// Size sections at their cutoff; an identity without a standing partner waits on.
 pub(crate) fn expire(domain: &mut Domain, now: skein_lib::Time, out: &mut Queue<Request>) {
     crate::brief_document::expire(domain, now, out);
     for _ in 0..domain.brief_fetches.capacity() {

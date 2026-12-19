@@ -1,4 +1,4 @@
-//! The settings file's form, a row per shape and member (client/ctl/tools-acts.md, 1).
+//! The settings file's form, a row per shape and member.
 pub(crate) mod formats;
 mod jig;
 use temper_client_protocol_wire::v1 as kinds;
@@ -378,7 +378,7 @@ pub fn members(shape: Shape) -> &'static [Field] {
     }
     FIELDS.get(start..end).expect("grouped fields")
 }
-// client/ctl/overlays.md, 1: replaced members share the charter's rows.
+// Replaced members share the charter's rows.
 pub(crate) fn overlay_replaces(field: &Field) -> bool {
     field.shape == Shape::Charter
         && ![b"number".as_slice(), b"name", b"instructions", b"parts", b"wake"].contains(&field.name)

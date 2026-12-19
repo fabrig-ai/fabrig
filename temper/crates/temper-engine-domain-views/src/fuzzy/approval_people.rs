@@ -1,4 +1,4 @@
-//! Seeded approval people and the same rows' client context (client/forge/README.md, 4.1).
+//! Seeded approval people and the same rows' client context.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,

@@ -1,4 +1,4 @@
-//! Directing words awaiting a run's record (client/ctl/results.md, 1 and 2).
+//! Directing words awaiting a run's record.
 use super::{Cut, Text};
 use crate::jig::render::{Parts, next_step};
 use jig_client::contract as c;

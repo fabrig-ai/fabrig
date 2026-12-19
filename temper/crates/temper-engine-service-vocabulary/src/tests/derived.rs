@@ -1,4 +1,4 @@
-//! Store and forge carriers, checked by their owners (configuration/derived.md, 5–6).
+//! Store and forge carriers, checked by their owners.
 use crate::{forge, limits, store};
 use jig_protocol_config as config;
 use temper_service_core::derived::{self, STOCK};

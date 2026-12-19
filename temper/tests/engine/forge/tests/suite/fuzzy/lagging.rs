@@ -1,4 +1,4 @@
-//! Finite lagging views keep the batch workload's checks (testing/fakes.md, 2).
+//! Finite lagging views keep the batch workload's checks.
 use super::landing_batches::{self, Skipped};
 use core::convert::Infallible;
 use skein_fake_forge_domain::{self as forge, Lag};

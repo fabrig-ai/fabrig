@@ -1,4 +1,4 @@
-//! A stop's words and card (temper/docs/design/domain/forge/change/branch-path.md).
+//! A stop's words and card.
 use super::{ASKED, Actor, Card, Fact, Inputs, LABEL, NAME, Opens, Step, Stop, VALUE, WHO, WORDS};
 use crate::cut_on_word;
 use alloc::boxed::Box;

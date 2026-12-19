@@ -1,4 +1,4 @@
-//! Owner acts retained until the follow's next decision (follows.md, 5).
+//! Owner acts retained until the follow's next decision.
 use super::FollowRefusal;
 use alloc::boxed::Box;
 use skein_forge::api::Commit;

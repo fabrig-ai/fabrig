@@ -1,4 +1,4 @@
-//! Live forge contracts for documents' full refs (temper/docs/design/domain/documents/README.md, 9).
+//! Live forge contracts for documents' full refs.
 use serde_json::Value;
 use std::{
     fs::{self, OpenOptions},

@@ -1,4 +1,4 @@
-//! The shared read of a chat's copy (temper/docs/design/domain/copies/ways.md, 2–5).
+//! The shared read of a chat's copy.
 use super::{Decision, Domain, Env, Limits, forge, inputs, page_reads};
 use crate::WaysAnswer;
 use crate::route::documents_read::{self, Admission, Query};

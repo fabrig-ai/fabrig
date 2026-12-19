@@ -1,4 +1,4 @@
-//! The person's sentence and decision account (temper/docs/design/client/pages/needs-you.md, 1, Why it's held).
+//! The person's sentence and decision account.
 use crate::{
     cards::{CardWords as _, P},
     words::Words,

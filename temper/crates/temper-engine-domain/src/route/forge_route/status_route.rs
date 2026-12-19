@@ -1,4 +1,4 @@
-//! Home's status procedure and its agent (temper/docs/design/domain/forge/status-agent.md, 1).
+//! Home's status procedure and its agent.
 use super::{Box, Domain, Env, Limits, STATUS_CODE, Work, forge, tasks};
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::procedures;

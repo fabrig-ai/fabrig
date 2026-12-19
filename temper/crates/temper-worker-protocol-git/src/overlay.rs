@@ -1,5 +1,4 @@
-//! Overlay a write job's files with Git objects, without a work tree or index
-//! (temper/docs/design/domain/worker/jobs.md, 2).
+//! Overlay a write job's files with Git objects, without a work tree or index.
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Writer, bytes};
 use temper_worker_domain_checkout::{git, write};

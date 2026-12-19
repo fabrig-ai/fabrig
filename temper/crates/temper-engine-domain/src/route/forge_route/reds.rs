@@ -1,4 +1,4 @@
-//! A check's goal-local snapshot and report (temper/docs/design/domain/forge/reds.md, 5.1, 5.7 and 5.8).
+//! A check's goal-local snapshot and report.
 use super::super::findings;
 use super::{Domain, forge, tasks};
 use alloc::boxed::Box;
@@ -21,7 +21,6 @@ fn change_for_run<'a>(domain: &'a Domain, run: &tasks::RunContext) -> Option<&'a
     reds::change_for_run(&domain.forge, run)
 }
 
-/// Report decisions belong to domain/forge/reds.md, 5.7 and 5.8.
 pub(crate) fn check_results(
     domain: &mut Domain,
     env: &Env<crate::Limits>,

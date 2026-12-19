@@ -16,7 +16,7 @@ pub(crate) struct StartRefusal {
     pub(crate) why: Box<[u8]>,
 }
 
-/// A start's refusal policy (`temper/docs/design/domain/worker/hosted-runs.md`, 1.3).
+/// A start's refusal policy.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum StartClass {
     Busy,
@@ -64,7 +64,7 @@ impl Pending {
     }
 }
 
-/// A charter LLM's bounded names, retained until its run ends (domain/worker/hosted-runs.md, 1.3).
+/// A charter LLM's bounded names, retained until its run ends.
 #[derive(Debug)]
 pub(crate) struct ModelName {
     endpoint: Box<[u8]>,

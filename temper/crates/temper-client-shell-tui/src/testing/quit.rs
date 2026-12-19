@@ -1,4 +1,4 @@
-//! Wire facts for the quit key's order against a chat's work (temper/docs/design/client/tui/box.md, 11).
+//! Wire facts for the quit key's order against a chat's work.
 use crate::host::{Host, Report, Settings, Start};
 use jig_client_protocol_wire as w;
 use skein_lib::{Time, Wall};

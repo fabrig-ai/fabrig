@@ -1,4 +1,4 @@
-//! The web card of a follow's owner ask (temper/docs/design/client/forge/README.md, 4.2).
+//! The web card of a follow's owner ask.
 use super::ask;
 use crate::{
     bindings::Bindings,

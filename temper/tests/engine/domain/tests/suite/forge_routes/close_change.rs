@@ -1,4 +1,4 @@
-//! Close changes use a job producer (temper/docs/design/domain/forge/change/README.md, 1 and temper/docs/design/domain/forge/change/repairs.md and temper/docs/design/domain/forge/branches-closer.md, 1).
+//! Close changes use a job producer.
 use super::goal_branch::branch_tip;
 use super::light_rules::change_row;
 use super::*;

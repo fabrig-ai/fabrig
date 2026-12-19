@@ -1,4 +1,4 @@
-//! Areas, their holders and which parts they fill (client/pages/team.md, 1).
+//! Areas, their holders and which parts they fill.
 use super::{Facts, Parts};
 use alloc::boxed::Box;
 use skein_lib::{List, Set};

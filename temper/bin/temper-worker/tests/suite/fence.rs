@@ -1,4 +1,4 @@
-//! Real worker on a scripted engine link (domain/worker/reach.md, 12).
+//! Real worker on a scripted engine link.
 use jig_protocol_worker_wire::{self as wire, Record};
 use skein_channel::{Control, Direction, Limits, Term, control_frame, decode_control, frame_writer, parse_header};
 use skein_io::kernel::{Fd, Signal};

@@ -1,4 +1,4 @@
-//! Fixed git sequences and the run's disposable view (protocol/git-operations.md, section 1).
+//! Fixed git sequences and the run's disposable view.
 use crate::{
     contents,
     invocation::{self, Command, Source},
@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use skein_lib::bytes;
 use temper_worker_domain_checkout::{self as checkout, bases, git};
 
-/// Pack bound (temper/docs/design/protocol/git-operations.md, 1.14).
+/// Pack bound.
 const PACKS: u32 = 50;
 
 /// The next step after an invocation has settled and closed.
@@ -818,7 +818,7 @@ fn format(stdout: &[u8]) -> Option<invocation::Format> {
         }
     }
 }
-/// The operations that move the worker's metadata (protocol/git-operations.md, 1.13).
+/// The operations that move the worker's metadata.
 pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
     match op {
         git::Op::Clone { at, .. }
@@ -854,7 +854,7 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::Reds { .. } => None,
     }
 }
-/// Whether the terminal still has a view to write (protocol/git-operations.md, 1.13).
+/// Whether the terminal still has a view to write.
 pub(crate) fn views(op: &git::Op, done: &git::Done) -> bool {
     match done {
         git::Done::Failed { .. } | git::Done::FailedWithOutput { .. } => false,
@@ -887,13 +887,13 @@ pub(crate) fn views(op: &git::Op, done: &git::Done) -> bool {
         }
     }
 }
-/// Append the view once, only to a nonfailed terminal (protocol/git-operations.md, 1.13).
+/// Append the view once, only to a nonfailed terminal.
 #[must_use]
 pub(crate) fn ending(op: &git::Op, done: git::Done) -> Next {
     if views(op, &done) { Next::View { done: Box::new(done), retry: false } } else { Next::End(done) }
 }
 
-/// The tree named by the view's non-bare init invocation (protocol/git-bases.md, 1).
+/// The tree named by the view's non-bare init invocation.
 pub(crate) fn view_tree(op: &git::Op) -> Box<[u8]> {
     if let git::Op::Base { at, .. } = op {
         crate::files::bases::tree(at.base)

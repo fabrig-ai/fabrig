@@ -1,4 +1,4 @@
-//! Table saturation kinds (`temper/docs/design/testing/workloads.md`, 2.4).
+//! Table saturation kinds.
 
 use skein_world::faults::Kind;
 

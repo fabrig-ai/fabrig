@@ -1,4 +1,4 @@
-//! A landing's red wakes its subscribed goals (temper/docs/design/domain/after-landing.md, 7).
+//! A landing's red wakes its subscribed goals.
 use super::*;
 use crate::findings::{
     BlameStrength, BlamedLanding, BlamedMember, FindingBlame, FindingCleared, FindingSignature, VerdictFiling,

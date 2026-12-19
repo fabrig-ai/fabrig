@@ -1,4 +1,4 @@
-//! Private forge test builders (client/domain-crates.md, 4.2).
+//! Private forge test builders.
 use crate::{Limits, forge};
 use skein_lib::{Duration, Env, RequestLimits, Time, Wall};
 pub const NOW: Wall = Wall::EPOCH;

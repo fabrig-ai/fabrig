@@ -1,4 +1,4 @@
-//! Reference settings as a run reads them (temper/docs/design/protocol/configuration/reference.md).
+//! Reference settings as a run reads them.
 
 #[must_use]
 pub fn items() -> Box<[jig_domain_core::settings::Item]> {

@@ -1,4 +1,4 @@
-//! The check's offline readers (protocol/setup/playground.md).
+//! The check's offline readers.
 use super::Check;
 use crate::directories::Directories;
 use crate::directories::jig_directories;
@@ -23,7 +23,7 @@ use temper_fake::check::{self, Reason};
 
 const COMMAND: &str = "temper-box fake forge check";
 
-/// The check's exit status and its two streams (protocol/setup/playground.md).
+/// The check's exit status and its two streams.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Outcome {
     pub(crate) status: u8,

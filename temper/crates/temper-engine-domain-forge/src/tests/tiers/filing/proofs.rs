@@ -1,5 +1,4 @@
-//! A tier verdict judges a finding's integrated claim by the whole report, and counts a flake's opportunities
-//! (temper/docs/design/domain/finding-proofs.md, 8 and 10).
+//! A tier verdict judges a finding's integrated claim by the whole report, and counts a flake's opportunities.
 use super::*;
 use crate::findings::{ClaimIntegration, ClaimTest, FileFinding, FindingClaim, FindingProved, MissedSource};
 use crate::{ChangeClaim, FindingProof, FlakeRate, FlakeTrials, ProofEvidence, ProvedRun};

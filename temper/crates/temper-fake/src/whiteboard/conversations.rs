@@ -1,4 +1,4 @@
-//! Play the admitted screenplay against the laid arrival (temper/docs/design/protocol/setup/playground-laying.md, 2).
+//! Play the admitted screenplay against the laid arrival.
 use super::{Screenplay, model};
 use crate::{
     Refusal, read,

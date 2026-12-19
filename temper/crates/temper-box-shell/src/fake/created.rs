@@ -1,4 +1,4 @@
-//! Seed outputs owned by one fake-peer start (temper/docs/design/protocol/setup/box-backends.md, 1).
+//! Seed outputs owned by one fake-peer start.
 use super::disk::{Disk, Native, UNSAFE_OUTPUT, opened};
 use std::{
     fs::File,

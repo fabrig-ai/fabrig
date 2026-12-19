@@ -1,4 +1,4 @@
-//! Task and inbox row parts (temper/docs/design/client/forge/parts.md, 3 and 5).
+//! Task and inbox row parts.
 use alloc::boxed::Box;
 use jig_client::contract::{self as c, RowPart};
 use jig_client_protocol_link as link;
@@ -106,8 +106,7 @@ pub fn need_answer(page: &jig_client::Readout) -> Option<NeedPart> {
     wire::decode_need_part(record, &w::CEILINGS)
 }
 
-/// A copy chat's person delegate is its card, not work to move on close
-/// (temper/docs/design/domain/copies/README.md, 5).
+/// A copy chat's person delegate is its card, not work to move on close.
 #[must_use]
 pub const fn copy_person_delegate(delegate: &c::LiveDelegate) -> bool {
     match delegate.chip.details.details.executor {

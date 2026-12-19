@@ -1,4 +1,4 @@
-//! Areas' words, who-acts chips and links (client/pages/team.md, 1).
+//! Areas' words, who-acts chips and links.
 pub(super) use super::f::team::{MADE, facts, holder_task, owner_task};
 use super::*;
 use crate::{bindings::Bindings, words::Times};

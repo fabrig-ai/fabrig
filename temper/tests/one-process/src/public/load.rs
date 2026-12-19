@@ -1,4 +1,4 @@
-//! Concurrent public admission beside signed-in work (temper/docs/design/protocol/sign-in.md, 2.5).
+//! Concurrent public admission beside signed-in work.
 use super::{
     checks::PROXY, forge_target, http::Answer, jig_target, observation::Observer, proxy::Proxy, requests, service,
     service_checks, visitor::Visitor,

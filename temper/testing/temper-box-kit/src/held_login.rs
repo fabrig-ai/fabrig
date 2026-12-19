@@ -1,5 +1,4 @@
 //! The held login returns to its path on every ending of a live story that imports it.
-//! temper/docs/design/testing/macos.md, 3; temper/docs/design/testing/live-tier.md.
 use std::{
     fs,
     os::unix::fs::{OpenOptionsExt, PermissionsExt},

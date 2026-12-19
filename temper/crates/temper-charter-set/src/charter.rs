@@ -1,4 +1,4 @@
-//! Project charter files (temper/docs/design/protocol/temper-dir.md, 3.3, 4 and 7).
+//! Project charter files.
 use crate::format::{TOML_LIMITS, opening, source_line, split_front};
 use crate::{BLANK_LINE, CHARTER_BYTES, PART_HEADING, ReasonFault, checked_reason, heading, section_text, trim_text};
 use alloc::boxed::Box;

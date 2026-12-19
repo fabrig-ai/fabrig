@@ -1,4 +1,4 @@
-//! The documents argv story shared by the box and typed transports (temper/docs/design/testing/fakes.md, 3).
+//! The documents argv story shared by the box and typed transports.
 use skein_lib::Token;
 use temper_fake_git::{Answer, id::id};
 use temper_worker_domain_checkout::{

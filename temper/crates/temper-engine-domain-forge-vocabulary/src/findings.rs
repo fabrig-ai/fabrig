@@ -1,6 +1,4 @@
-//! Findings (temper/docs/design/domain/findings.md, 2, 6, 9; domain/areas.md, 3 to 7;
-//! domain/red-findings.md, 3, 6, 7, 9; domain/red-repairs.md, 3, 8;
-//! domain/finding-proofs.md, 7, 14).
+//! Findings.
 use crate::{Request, settings::AreaOwner};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};
@@ -109,7 +107,7 @@ pub struct Finding {
     pub holding: Option<FindingHolding>,
 }
 
-/// A finding's holding (temper/docs/design/domain/finding-holdings.md, 2 to 4 and 10).
+/// A finding's holding.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingHolding {
     /// From 1, one more at each start; 0 only with `holder: None`.
@@ -287,14 +285,14 @@ impl Finding {
         self.closed() || self.state == FindingState::Claimed
     }
 }
-/// Blame kept by a landing tier's red finding (temper/docs/design/domain/red-findings.md, 2–3).
+/// Blame kept by a landing tier's red finding.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingBlame {
     pub strength: BlameStrength,
     pub landings: Box<[BlamedLanding]>,
     pub moved: Option<BlameMove>,
 }
-/// Repair state kept on a finding (domain/red-repairs.md, 8).
+/// Repair state kept on a finding.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingRepair {
     pub goal: u64,
@@ -312,7 +310,7 @@ pub enum RepairJudging {
     After(u64),
     Release,
 }
-/// The author and words of a blame move (domain/red-repairs.md, 3).
+/// The author and words of a blame move.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BlameMove {
     pub by: Filer,
@@ -342,13 +340,13 @@ pub struct BlamedGoal {
     pub milestone: Option<u64>,
     pub person: Option<u64>,
 }
-/// The run that observed a finding cleared (domain/red-findings.md, 6).
+/// The run that observed a finding cleared.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct FindingCleared {
     pub run: u64,
     pub at: Wall,
 }
-/// Matching identity kept on a finding (domain/findings.md, 4).
+/// Matching identity kept on a finding.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingSignature {
     pub repository: skein_forge::api::Repository,
@@ -358,9 +356,9 @@ pub struct FindingSignature {
     pub many: bool,
 }
 impl FindingSignature {
-    /// The most ids kept on a finding (temper/docs/design/domain/findings.md, 4).
+    /// The most ids kept on a finding.
     pub const IDS: u32 = 64;
-    /// The most bytes of each id kept on a finding (temper/docs/design/domain/findings.md, 4).
+    /// The most bytes of each id kept on a finding.
     pub const ID_BYTES: u32 = 512;
 
     #[must_use]
@@ -404,7 +402,7 @@ pub struct FileFinding {
     pub proof: Option<FindingProof>,
     pub proof_why: Option<Box<[u8]>>,
 }
-/// A judged landing tier's filing (temper/docs/design/domain/red-findings.md, 2 and 9).
+/// A judged landing tier's filing.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct VerdictFiling {
     pub project: u32,
@@ -458,7 +456,7 @@ pub struct ProofAct {
     pub proof: FindingProof,
     pub why: Box<[u8]>,
 }
-/// Repair's findings past the first, and the triager's words (domain/red-repairs.md, 8).
+/// Repair's findings past the first, and the triager's words.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RepairAct {
     pub more: Box<[u32]>,
@@ -466,7 +464,7 @@ pub struct RepairAct {
     pub way: Option<Box<[u8]>>,
     pub answered: Option<u64>,
 }
-/// A finding holder's question to a person (domain/escalations.md, 2).
+/// A finding holder's question to a person.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct EscalateAct {
     pub more: Box<[u32]>,
@@ -483,7 +481,7 @@ pub enum Because {
     Class,
     Decision,
 }
-/// The finding links owned by a person task (domain/escalations.md, 6).
+/// The finding links owned by a person task.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Escalation {
     pub task: u64,
@@ -493,7 +491,7 @@ pub struct Escalation {
     pub repair: Option<Box<[u8]>>,
     pub answered: bool,
 }
-/// The landing and words of a blame move (domain/red-repairs.md, 3, 8).
+/// The landing and words of a blame move.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BlameAct {
     pub landing: Option<skein_forge::api::Commit>,
@@ -531,7 +529,7 @@ pub enum TriageFindingAnswer {
     Refused(FindingRefusal),
     Escalated(u64),
 }
-/// The deciding snapshot kept for an agent's named finding write (domain/agent/tools.md).
+/// The deciding snapshot kept for an agent's named finding write.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingReply {
     pub project: u32,
@@ -621,7 +619,7 @@ pub fn standing(owner: &AreaOwner, stands: &[(&AreaOwner, Holder)]) -> Option<Ho
     }
     None
 }
-/// Filters of the findings document (domain/red-findings.md, 9 and 10).
+/// Filters of the findings document.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum FindingsFilter {
     Triage { state: Option<FindingState>, mine: bool },
@@ -755,7 +753,7 @@ pub struct HoldingView {
     pub raised: bool,
 }
 
-/// A finding's delivery (temper/docs/design/domain/finding-holdings.md, 4 and 9).
+/// A finding's delivery.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Delivery {
     /// An earlier build's finding, open and held by a task.
@@ -771,7 +769,7 @@ pub const fn holding_next_due(now: Wall) -> Wall {
     Wall::from_nanos(now.as_nanos().saturating_add(HOLDING_PACE))
 }
 
-/// Clearing shown beside a finding (domain/red-findings.md, 6 and 10).
+/// Clearing shown beside a finding.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingClearing {
     pub tier: Box<[u8]>,

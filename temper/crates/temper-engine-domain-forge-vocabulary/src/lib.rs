@@ -1,5 +1,4 @@
-//! The forge connector top's vocabulary: what crosses its edge
-//! (temper/docs/design/domain/forge/README.md, section 3).
+//! The forge connector top's vocabulary: what crosses its edge.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::must_use_candidate, reason = "the vocabulary exposes the forge top's existing value operations")]
@@ -16,11 +15,11 @@ mod generated {
 }
 use alloc::boxed::Box;
 
-/// A landing repair found only flakes (domain/forge/change/repairs.md).
+/// A landing repair found only flakes.
 pub const REPAIR_FLAKE: u32 = 1;
 pub const REPAIR_NO_TEST: u32 = 2;
 
-/// Task-held forge resource symbols (temper/docs/design/domain/copies/README.md, 2).
+/// Task-held forge resource symbols.
 pub const GOAL_BRANCH_SYMBOL: u16 = 1;
 pub const COPY_SYMBOL: u16 = 2;
 
@@ -174,38 +173,38 @@ pub use views::{
     landings_subject,
 };
 
-/// The prepare job (temper/docs/design/domain/worker/jobs.md).
+/// The prepare job.
 pub const PREPARE_KIND: u32 = 1;
-/// The key job (temper/docs/design/domain/worker/jobs.md).
+/// The key job.
 pub const KEY_KIND: u32 = 2;
-/// The merge job (temper/docs/design/domain/worker/jobs.md).
+/// The merge job.
 pub const MERGE_KIND: u32 = 3;
-/// The close job (temper/docs/design/domain/worker/jobs.md).
+/// The close job.
 pub const CLOSE_KIND: u32 = 4;
-/// The finish job (temper/docs/design/domain/copies/offers.md, 4).
+/// The finish job.
 pub const FINISH_KIND: u32 = 5;
-/// The leased direct landing job (temper/docs/design/domain/worker/jobs.md, kind 10).
+/// The leased direct landing job.
 pub const LAND_KIND: u32 = 10;
 
-/// The job that prepares a goal landing (temper/docs/design/domain/worker/jobs.md, 2).
+/// The job that prepares a goal landing.
 pub const HEAD_KIND: u32 = 6;
-/// Produce a change that writes method files (temper/docs/design/domain/worker/jobs.md, 2).
+/// Produce a change that writes method files.
 pub const WRITE_KIND: u32 = 7;
 /// Create-only publication of a batch of ways.
 pub const PUBLISH_WAYS_KIND: u32 = 8;
 /// The forge-owned procedure that allocates and settles a standalone Save.
 pub const PUBLISH_WAYS_CODE: u32 = 8;
-/// One proving procedure for a flake's current claim (domain/finding-proofs.md, 11).
+/// One proving procedure for a flake's current claim.
 pub const FLAKE_TRIALS_CODE: u32 = 9;
-/// The read-only trial worker job (domain/worker/jobs.md, 2).
+/// The read-only trial worker job.
 pub const TRIAL_KIND: u32 = 9;
-/// The forge's warm procedure (domain/forge/warm-jobs.md, 3).
+/// The forge's warm procedure.
 pub const WARM_CODE: u32 = 10;
-/// The read-only job that updates one worker's base (domain/worker/jobs.md, kind 11).
+/// The read-only job that updates one worker's base.
 pub const WARM_KIND: u32 = 11;
-/// Time added to the hook ceiling for a base update (domain/forge/warm-jobs.md, 3).
+/// Time added to the hook ceiling for a base update.
 pub const WARM_UPDATE_SECONDS: u64 = 3600;
-/// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
+/// Connector configuration.
 #[derive(Clone, Debug)]
 pub struct Config {
     pub namespace: Box<[u8]>,
@@ -248,7 +247,7 @@ pub struct EffectKind {
     pub waits_for_dependencies: bool,
 }
 
-/// Forge writes, in kind order (temper/docs/design/domain/forge/effects.md, 1).
+/// Forge writes, in kind order.
 /// Kind 1 is a read, not a write. Each intended write needs its own grant.
 pub const EFFECT_KINDS: &[EffectKind] = {
     use EffectForm::{Creation, Set, Transition};
@@ -1419,7 +1418,7 @@ pub fn describe_projection_effect(
     Some(ProjectionEffect { access: effect_access(repository, &resource, kind), resource, kind, form, recovery })
 }
 
-/// A canonical member address, bounded as protocol/sign-in.md, 3.1 requires.
+/// A canonical member address, bounded as sign-in requires.
 #[must_use]
 pub fn binding_address(address: &[u8]) -> bool {
     if !(3..=254).contains(&address.len()) || address.first() == Some(&b'@') || address.last() == Some(&b'@') {

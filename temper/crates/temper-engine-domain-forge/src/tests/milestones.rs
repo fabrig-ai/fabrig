@@ -1,4 +1,4 @@
-//! Milestone retention and reads (temper/docs/design/domain/milestones.md, 8).
+//! Milestone retention and reads.
 use super::*;
 
 fn milestone(task: u64, at: Option<u64>) -> MilestoneRow {

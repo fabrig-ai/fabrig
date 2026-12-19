@@ -1,5 +1,4 @@
-//! Translate settings handoff facts and the forge's own records into project-settings judgements
-//! (temper/docs/design/domain/routing.md, 6).
+//! Translate settings handoff facts and the forge's own records into project-settings judgements.
 use alloc::boxed::Box;
 use jig_domain_contract::{
     ops::Phase,

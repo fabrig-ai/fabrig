@@ -1,4 +1,4 @@
-//! The TUI's screens from the client and the TUI's state (temper/docs/design/client/tui/pages/README.md, temper/docs/design/client/tui/pages/launchpad.md and temper/docs/design/client/sign-in.md, 1.1).
+//! The TUI's screens from the client and the TUI's state.
 use crate::{
     Browser, Event, Local, Own, Refusal, Row, Signing, Tab, Tui, approval_address, look,
     words::{Word, Words, one_line},
@@ -623,7 +623,7 @@ fn sign_in(b: &mut Builder, tui: &Tui, root: &Domain, words: &Words, wall: Wall,
     }
     tick
 }
-/// A build refused replaces every screen out of front (temper/docs/design/client/tui/pages/refused.md, 1).
+/// A build refused replaces every screen out of front.
 #[must_use]
 pub fn refused(root: &Domain, tui: &Tui) -> bool {
     let link = root.client().link();
@@ -671,7 +671,7 @@ pub fn attended_chat(root: &Domain, tui: &Tui) -> Option<u64> {
     Some(task)
 }
 
-/// The drawn chat composer can take a local attachment (client/tui/host.md, 1).
+/// The drawn chat composer can take a local attachment.
 #[must_use]
 pub fn can_send_file(root: &Domain, tui: &Tui) -> bool {
     if landing(root)
@@ -1065,7 +1065,7 @@ fn chat_escape(view: &View, foot: &foot::Foot) -> Option<working::Escape> {
     }
 }
 
-/// The signed-in tree from data alone (client/tui/pages/README.md).
+/// The signed-in tree from data alone.
 pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut Queue<Patch>) {
     view.shown = view.shown.wrapping_add(1);
     view.projects_open = signed.foot.projects_open();
@@ -1270,7 +1270,7 @@ pub fn event(view: &View, node: NodeId, act: Act) -> Option<Event> {
     }
 }
 
-/// The shared commands narrowed to the TUI's screen (client/tui/pages/README.md, 2, Offered).
+/// The shared commands narrowed to the TUI's screen.
 #[must_use]
 pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::pages::terminal::Command]> {
     use temper_client_domain::pages::terminal::Command;
@@ -1317,7 +1317,7 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
     commands.into_boxed()
 }
 
-/// The launchpad's selection keys (temper/docs/design/client/tui/pages/launchpad.md).
+/// The launchpad's selection keys.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Arrow {
     Up,
@@ -1496,12 +1496,12 @@ fn page_address(root: &Domain, origin: &crate::Origin, page: &Address) -> Box<[u
         None => crate::origin::page(origin, b"/"),
     }
 }
-/// The whole web address of the displayed focus (client/tui/pages/README.md).
+/// The whole web address of the displayed focus.
 #[must_use]
 pub fn focus(view: &View) -> Option<&[u8]> {
     view.focus.as_deref()
 }
-// In front alone, beside the screen under a place not yet started (client/tui/box-web.md, 1).
+// In front alone, beside the screen under a place not yet started.
 fn box_web_ready(root: &Domain, tui: &Tui) -> bool {
     tui.front()
         && !landing(root)
@@ -1547,7 +1547,7 @@ pub fn rename_target<'a>(root: &'a Domain, tui: &Tui) -> Option<(u32, &'a jig_cl
     Some((row.project, &row.chip))
 }
 
-/// The TUI's own commands in their offered order (client/tui/pages/README.md).
+/// The TUI's own commands in their offered order.
 #[must_use]
 pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
     if landing(root) {

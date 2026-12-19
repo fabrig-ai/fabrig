@@ -1,4 +1,4 @@
-//! Temper's channel parts (temper/docs/design/protocol/wires.md, 6).
+//! Temper's channel parts.
 use crate::{v1, wire};
 use alloc::boxed::Box;
 use jig_protocol_worker_wire::{Application, Carried, Root, Spoken};

@@ -1,4 +1,4 @@
-//! A core-admitted keyed adoption and its retained terminal (domain/forge/adoption.md).
+//! A core-admitted keyed adoption and its retained terminal.
 use crate::domain::{child, emit};
 use crate::{
     Adopted, AdoptedRepository, Adoption, AdoptionRefusal, ApplicationOutcome, Domain, Key, Kinds, Limits, Protection,
@@ -19,7 +19,7 @@ pub struct WorkDescription {
     pub lands_first: bool,
 }
 
-/// A delegate accept's pinned inputs (temper/docs/design/domain/copies/offers.md, 3.2).
+/// A delegate accept's pinned inputs.
 #[derive(Clone, Copy, Hash, Debug)]
 pub struct DelegateOpening {
     pub holder: u64,
@@ -134,8 +134,7 @@ impl State {
 }
 
 impl Domain {
-    /// Retain an opening's refusal, or correlate its synchronous creation part
-    /// (temper/docs/design/domain/forge/change/opened.md, 3).
+    /// Retain an opening's refusal, or correlate its synchronous creation part.
     pub fn opening(
         &mut self,
         env: &Env<Limits>,
@@ -232,7 +231,7 @@ impl Domain {
         Some(row)
     }
 
-    /// Keep a refusal without a store row (temper/docs/design/domain/forge/change/written.md, 2).
+    /// Keep a refusal without a store row.
     pub fn refuse_ways(
         &mut self,
         env: &Env<Limits>,
@@ -733,7 +732,7 @@ pub(crate) fn start(
     }
 }
 
-/// Access precedes the bot's first read (temper/docs/design/domain/forge/adoption.md, 6).
+/// Access precedes the bot's first read.
 pub(crate) fn accessed(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -780,7 +779,7 @@ pub(crate) fn adopted(d: &mut Domain, out: &mut Queue<Request>, reply_to: Token,
         });
     }
     // An act has no pending party application. Its caller hears this result
-    // under jig's request token and later tells MakingActed (domain/forge/adoption.md, 9).
+    // under jig's request token and later tells MakingActed.
     out.push(Request::Adopted { reply_to, result });
 }
 
@@ -1421,7 +1420,7 @@ fn finish_adoption(
     if row.role != Role::Context || d.repositories.get(&row.provider).expect("adopted row").project == row.project {
         crate::workflows::read(d, env, row.provider, None, out);
     }
-    // The forges row lists its adoptions (client/forge/deployment.md).
+    // The forges row lists its adoptions.
     emit(out, Request::MarkedForges);
     let collaborators = human_collaborators(d, row.provider.forge, pending.collaborators);
     adopted(d, out, owner, Ok(Adopted { repository: row, collaborators }));
@@ -1504,8 +1503,7 @@ fn locate_refused(d: &mut Domain, env: &Env<Limits>, request: Token, why: Adopti
     finish(d, env, request, pending, ApplicationOutcome::ForgeRefused(why), out);
 }
 
-/// Release adoptions after the core has erased the project's tasks
-/// (temper/docs/design/domain/forge/adoption-connection.md, 1).
+/// Release adoptions after the core has erased the project's tasks.
 pub(crate) fn release(d: &mut Domain, env: &Env<Limits>, project: u32, out: &mut Queue<Request>) {
     let mut repositories = List::with_capacity(d.repositories.capacity());
     for (provider, row) in &d.repositories {
@@ -1570,7 +1568,7 @@ pub(crate) fn release(d: &mut Domain, env: &Env<Limits>, project: u32, out: &mut
     crate::domain::release::project(d, project, writes, out);
 }
 
-/// An act already names the made repository (domain/forge/adoption.md, 9).
+/// An act already names the made repository.
 pub(crate) fn making_asked(
     d: &mut Domain,
     env: &Env<Limits>,

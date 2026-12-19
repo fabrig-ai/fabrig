@@ -1,4 +1,4 @@
-//! Accept an offer, as the requester of a copy (temper/docs/design/domain/copies/offers.md, 3).
+//! Accept an offer, as the requester of a copy.
 mod delegate;
 pub(crate) mod milestone;
 
@@ -327,7 +327,7 @@ fn landing_refusal(call: forge::AcceptOffer, why: work::Refusal) -> forge::Appli
 }
 
 /// Ordinary changes may begin from a dependency's pushed head. A handed
-/// work waits for the landing terminal instead (copies/offers.md, 3.2).
+/// work waits for the landing terminal instead.
 pub(super) fn awaiting_landing(domain: &Domain, row: &tasks::RunContext) -> bool {
     if row.work_root != Some(row.task) || row.pending.is_empty() {
         return false;

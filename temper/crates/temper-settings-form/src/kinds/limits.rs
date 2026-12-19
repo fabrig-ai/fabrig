@@ -1,4 +1,4 @@
-//! The two limit settings' shared file form (protocol/configuration/limit-settings.md, 2).
+//! The two limit settings' shared file form.
 use crate::file::{Decoder, Error, error, field};
 use crate::generated::client_wire as maps;
 use crate::{Text, view as c};

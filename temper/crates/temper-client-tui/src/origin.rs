@@ -1,4 +1,4 @@
-//! The TUI's engine origin (temper/docs/design/client/tui/README.md, 1).
+//! The TUI's engine origin.
 use alloc::boxed::Box;
 use core::net::{IpAddr, SocketAddr};
 use skein_lib::{

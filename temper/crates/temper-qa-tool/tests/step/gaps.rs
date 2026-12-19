@@ -1,4 +1,4 @@
-//! Gap rules over ledger values (qa/gaps.md, 8).
+//! Gap rules over ledger values.
 use super::passes::{build, queue, start};
 use super::{case, landing, session};
 use temper_qa_tool::{Answer, CaseState, Exit, Ledger, PassState};
@@ -132,7 +132,7 @@ fn configured_gap_owners_follow_the_kind_and_default_to_owner() {
 
 #[test]
 fn gap_listing_cuts_at_two_hundred_bytes_on_character_boundaries() {
-    const LIMIT: usize = 200; // gaps.md, 5's per-line byte bound.
+    const LIMIT: usize = 200; // The per-line byte bound.
     const PREFIX: &str = "1 qa qa open landing 1: ";
     let mut ledger = Ledger::default();
     landing(&mut ledger, 1);

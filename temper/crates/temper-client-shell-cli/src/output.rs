@@ -1,4 +1,4 @@
-//! A call's two output streams (temper/docs/design/client/ctl/mcp.md, 5).
+//! A call's two output streams.
 use skein_io::{self as io, kernel::Fd};
 use skein_lib::{
     Token,

@@ -62,7 +62,7 @@ pub(crate) fn plan(d: &Domain, l: &Limits, entry: &Entry, path: Option<&[u8]>, p
             let Condition::Merge { base: destination } = &entry.effect.condition else { return None };
             base = match how {
                 // This records a pull's state at an already-contained prefix;
-                // it does not write the base ref (landing-turn.md, section 1).
+                // it does not write the base ref.
                 MergeHow::Recorded { .. } => None,
                 MergeHow::FastForwardOnly | MergeHow::Style => {
                     let name = branch(l, repository, destination)?;

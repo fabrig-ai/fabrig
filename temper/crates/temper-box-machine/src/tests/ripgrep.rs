@@ -1,4 +1,4 @@
-//! The background try on the simulated clock (temper/docs/design/protocol/setup/box.md, 1).
+//! The background try on the simulated clock.
 use super::fixtures::{Harness, Opening, RIPGREP, grouped_steps};
 use crate::{
     host::{Echo, Ripgrep},
@@ -332,7 +332,7 @@ fn try_signals(h: &Harness, try_: Fd) -> Box<[(u32, Target, Time)]> {
 
 #[test]
 fn a_running_try_gets_two_stop_signals_then_closes() {
-    // box.grace_ms is 10,000 by default (temper/docs/design/protocol/setup/box-supervision.md, 1, Stops).
+    // box.grace_ms is 10,000 by default.
     const FIRST_GRACE: Time = Time::from_nanos(10_000_000_000);
     const SECOND_GRACE: Time = Time::from_nanos(20_000_000_000);
     let mut h = running();

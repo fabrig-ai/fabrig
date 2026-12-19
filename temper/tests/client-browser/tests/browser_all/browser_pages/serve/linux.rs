@@ -1,4 +1,4 @@
-//! Retain a scratch serve's identity for the reading fault (temper/docs/design/client/web/testing.md, 6).
+//! Retain a scratch serve's identity for the reading fault.
 use skein_fake_person::{Find, Next, Why};
 use skein_fake_person_browser::{BrowserFace, Play, Script};
 use skein_io::kernel::{Error, Fd, Signal, Target};

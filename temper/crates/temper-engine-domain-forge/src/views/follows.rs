@@ -1,5 +1,5 @@
-//! A project's follows, from settings and retained facts (domain/forge/follows.md, 7).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! A project's follows, from settings and retained facts.
+//! Landing targets use the adoption.
 use crate::{Domain, Limits};
 use alloc::boxed::Box;
 use skein_lib::{List, Writer};
@@ -18,7 +18,7 @@ impl Domain {
         for (number, value) in self.dependencies(project) {
             dependencies.push(DependencyView { number, project: value.project }).ok()?;
         }
-        // Dependencies need no repository facts (temper/docs/design/domain/forge/dependencies.md, 4).
+        // Dependencies need no repository facts.
         let follows = self.follow_views(project, limits, !dependencies.is_empty())?;
         Some(FollowsView { project, follows, dependencies: dependencies.into_boxed() })
     }

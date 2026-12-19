@@ -1,4 +1,4 @@
-//! The joined application's engine and worker rows (protocol/services.md, 6).
+//! The joined application's engine and worker rows.
 use super::Problems;
 use crate::{limits, settings};
 use alloc::boxed::Box;

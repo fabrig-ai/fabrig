@@ -1,4 +1,4 @@
-//! Deployment values (temper/docs/design/playground.md, 3).
+//! Deployment values.
 use temper_service::stock;
 
 pub mod configuration;

@@ -1,4 +1,4 @@
-//! Evidence files: `temper/docs/design/testing/checks-stage-one.md`, 1.3.
+//! Evidence files.
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;

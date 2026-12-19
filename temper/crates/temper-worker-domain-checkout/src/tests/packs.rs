@@ -1,4 +1,4 @@
-//! Best-effort maintenance at the end of a prepare (checkouts.md, *Kept packed*).
+//! Best-effort maintenance at the end of a prepare.
 
 use super::*;
 use crate::{Candidate, CandidateMember, CandidateSpec, Combination};

@@ -1,4 +1,4 @@
-//! Worker admission through the deployment's signed-in ctl (deployment.md, 5 and 9).
+//! Worker admission through the deployment's signed-in ctl.
 use super::*;
 
 fn worker() -> crate::drive::deployment::Worker {

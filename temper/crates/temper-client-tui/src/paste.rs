@@ -1,4 +1,4 @@
-//! The box's literal placeholders and their text (temper/docs/design/client/tui/pages/paste.md, 1).
+//! The box's literal placeholders and their text.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer, bytes, usize_of};
 use temper_client_domain::pages::composer;

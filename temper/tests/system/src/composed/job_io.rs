@@ -1,5 +1,4 @@
-//! The composed world's job IO (temper/docs/design/testing/README.md, 3.2;
-//! temper/docs/design/protocol/hooks.md, 4.3).
+//! The composed world's job IO.
 use super::{Checkout, Token, World, worker};
 use temper_worker_domain::tooling::{self, Conflict, Event, Exit, Hooks, Request};
 

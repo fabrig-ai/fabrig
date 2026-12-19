@@ -3,18 +3,18 @@ family temper-client-wire 47
 # The role, as temper-engine-domain-forge's Role, in its order.
 enum Role { owned, adopted, fork, context }
 
-# The keyed request (client/forge/records.md): forge::Adoption's fields in its order,
+# The keyed request: forge::Adoption's fields in its order,
 # the provider's repository id and the host left out. Byte fields take
 # Bounds.field_bytes; checks Bounds.checks.
 record Adopt { project: u32 home: bool forge: u16 owner: bytes 1024 name: bytes 1024 prefix: bytes 1024 role: Role landing: bytes 1024 ci: bool checks: list 64 u32 }
 
-# Welcome's guarded project-scoped first-home request (domain/forge/adoption.md, 1).
+# Welcome's guarded project-scoped first-home request.
 record SelectedFirst { installation: u64 repository: u64 }
 enum FirstSource { made, selected: SelectedFirst }
 record AdoptFirst { project: u32 forge: u16 owner: bytes 1024 name: bytes 1024 source: FirstSource }
 
-# The family's keyed requests and setup outcome (client/forge/records.md).
-# temper/docs/design/client/forge/records.md: kept and new forges.
+# The family's keyed requests and setup outcome.
+# Kept and new forges.
 record Kept { forge: u16 }
 record ManagedForge { host: bytes 255 port: u16 tls: option bytes 255 git: bytes 2048 web: option bytes 2048 git_program: option bytes 4096 }
 enum ForgeAsk { github, owned, managed: ManagedForge, connected: ManagedForge }
@@ -39,7 +39,7 @@ record Reachable { forge: u16 installation: option u64 page: u32 }
 record WelcomeRepository { forge: u16 installation: u64 }
 record Accept { forge: u16 installation: u64 }
 
-# A model's trial (temper/docs/design/domain/trial.md, 6).
+# A model's trial.
 record TryAccount { account: u32 again: bool }
 enum TrialStep { starts, answers }
 enum TrialClass { transient, permanent, run, agent, lost, invalid, refused, infrastructure }
@@ -54,7 +54,7 @@ versioned record Trials { rows: list 64 TrialRow }
 
 enum Kind { forgejo, github }
 
-# A change waiting on a person's review (client/forge/records.md; domain/forge/change/questions.md, 2).
+# A change waiting on a person's review.
 enum ApprovalYours { counts, no_account, too_few, other_role }
 record ApprovalSet { number: u8 name: bytes 40 }
 record ApprovalPerson { person: u64 name: bytes 64 }
@@ -69,14 +69,14 @@ versioned record Approvals { rows: list 32 ApprovalRow more: u32 follows: list 8
 enum LookAct { look, read, refresh }
 record Looked { project: u32 act: LookAct = look }
 
-# Away and decisions (temper/docs/design/client/forge/records.md).
+# Away and decisions.
 enum ReachKind { wording, retry, implementation, tests, dependency, departure, money, irreversible, rules, other, findings }
 enum ReachClass { decide, ask, must_ask was ask_away, wait }
 enum ReachDial { hands_on, as_set, hands_off }
 record ReachSet { number: u8 name: bytes 32 = 0x }
 record ReachKindOf { kind: ReachKind }
 enum ClassSubject { kind: ReachKindOf, set: ReachSet }
-# A person's dismissals (client/forge/records.md).
+# A person's dismissals.
 record ToBegin { project: u32 }
 record GoalFrom { project: u32 chat: u64 goal: u64 at: u64 }
 record KeepAsking { project: u32 subject: ClassSubject at: u64 }
@@ -101,7 +101,7 @@ versioned record Decisions { project: u32 rows: list 128 Decision asked: list 12
 enum OverturnRefusal { already, unknown }
 record OverturnRefused { reason: OverturnRefusal }
 
-# temper/docs/design/client/forge/records.md: removal and reset.
+# Removal and reset.
 record RemoveForge { forge: u16 }
 record MakeCopy { address: bytes 512 }
 enum MakeFrom { empty, copy: MakeCopy }
@@ -114,7 +114,7 @@ record FollowAt { after: fixed 32 }
 record FollowReasonAct { after: fixed 32 reason: bytes 8192 }
 record FollowMergeAct { afters: list 32 fixed 32 }
 record FollowOutcome { refusal: option bytes 8192 }
-# Findings (temper/docs/design/client/forge/records.md; domain/areas.md, 5 and 7).
+# Findings.
 record HolderTask { number: u64 }
 record HolderParty { number: u64 }
 record HolderRole { number: u32 }
@@ -129,7 +129,7 @@ record FindingRead { project: u32 number: u32 }
 
 enum FollowAct { start: FollowAt, hold: FollowReasonAct, skip: FollowReasonAct, merge: FollowMergeAct }
 record FollowActRequest { project: u32 follow: u32 act: FollowAct }
-# A person's devices (client/forge/records.md; domain/forge/being-told.md, 1).
+# A person's devices.
 record AddDevice { endpoint: bytes 1024 p256dh: fixed 65 auth: fixed 16 label: bytes 60 }
 record RemoveDevice { number: u32 }
 record DeviceAdded { number: u32 }
@@ -207,7 +207,7 @@ record CopyRef { branch: bytes 1024 }
 record NamePast { bound: u32 }
 enum OpenRefusal { several: SeveralRepositories, no_repository, not_a_repository, under_prefix: UnderPrefix, name_past: NamePast, copy_ref: CopyRef }
 record OpenRefused { reason: OpenRefusal }
-# Starts and moves of work (temper/docs/design/domain/ways/README.md, 11).
+# Starts and moves of work.
 record WorkBudgetAmount { amount: u64 = 0 }
 record WorkBudgetAllowed { cap: option u64 = none }
 enum WorkBudget { amount: WorkBudgetAmount, as_allowed: WorkBudgetAllowed }
@@ -258,7 +258,7 @@ enum StartFailure { group: GroupFailed, account, adoption, not_connected }
 record StartFailed { why: StartFailure }
 
 
-# The deployment's forges, in number order (client/forge/records.md).
+# The deployment's forges, in number order.
 enum Mode { connected, managed, owned, fake }
 enum SetUpStep { fetch, prepare, run, source }
 enum SetUpBinary { forgejo, runner }
@@ -269,7 +269,7 @@ record SetUpFailed { why: bytes 256 at: option FailedStep }
 record Connected { id: u64 login: bytes 1024 }
 record Stopped { reason: bytes 1024 }
 enum Connection { not_connected, not_set_up, setting_up: SettingUp, set_up_failed: SetUpFailed, connecting, connected: Connected, stopped: Stopped }
-# Whether the deployment offers to set the forge up here (client/forge/records.md):
+# Whether the deployment offers to set the forge up here:
 # the forge domain's, from its configuration, the box and its state.
 enum Offer { not_offered, not_under_the_box, offered }
 enum CreateStep { admin, org, repository, file }
@@ -300,12 +300,12 @@ enum FullKind { outbox, read_admission }
 record FullTable { table: FullKind since: u64 words: bytes 1024 }
 versioned record Forges { forges: list 16 ForgeRow linked: bool full: list 2 FullTable playground_revision: u32 = 0 }
 
-# The deployment's worker bases (domain/forge/warm-jobs.md, 7).
+# The deployment's worker bases.
 record WarmFailed { head: fixed 32 at: u64 words: bytes 512 }
 record WarmBase { worker: u32 repository: bytes 1024 head: option fixed 32 failure: option WarmFailed }
 versioned record Bases { bases: list 1024 WarmBase cut: bool }
 
-# The forge's reads (temper/docs/design/client/forge/served.md).
+# The forge's reads.
 record SettingRead { kind: u32 scope: u32 number: u32 }
 record ProposalItemsRead { key: u64 }
 record RevisionSettingRead { kind: u32 scope: u32 number: u32 revision: u32 }
@@ -322,7 +322,7 @@ record SettingValue { value: bytes 1048576 }
 enum SettingEdit { set: SettingValue, removed, reset }
 record ProposalItem { kind: u32 scope: u32 number: u32 edit: SettingEdit }
 versioned record ProposalItemsAnswer { items: list 1024 ProposalItem owned_approval: bool }
-# A branch's path (temper/docs/design/domain/forge/change/branch-path.md; client/forge/records.md).
+# A branch's path.
 enum Actor { person, agent, code, bar }
 enum PathStep { ask, draft, plan, produce, produce_many, check, review, repair, approve, conflict, resolve, merge, catch_up, prepare, prove, turn, verify, branch, design, close_out }
 record OpensCharter { charter: u32 }
@@ -335,13 +335,13 @@ record Card { who: text 128 name: text 64 facts: list 4 Fact line: option text 1
 record Stop { actor: Actor step: PathStep words: text 64 needed: bool over: text 16 opens: Opens card: Card }
 record Gathered { first: u32 end: u32 recipe: text 32 }
 record BranchPath { repository: option bytes 2048 branch: bytes 1024 stops: list 32 Stop gathered: option Gathered = none }
-# A project's ways, watched (client/forge/records.md, 13; protocol/configuration/settings.md, 8).
+# A project's ways, watched.
 record CharterWords { line: text 120 }
 record ProjectWords { dropped headline: text 120 = "" dropped lede: text 480 = "" }
 record WayRole { charter: u32 words: text 480 budget: u64 running: bool }
 record StockWay { name: text 64 headline: text 120 line: text 256 path: BranchPath items: list 10 ProposalItem delegation: bool roles: list 4 WayRole }
 record WaysSubject { project: u32 }
-# Rules by path (client/forge/records.md, A project's ways).
+# Rules by path.
 record PathRule { paths: text 256 review: text 64 sign_off: text 64 lands: text 64 }
 record PathRules { rows: list 9 PathRule note: text 160 }
 enum ExitKind { landing, delegate }
@@ -351,14 +351,14 @@ enum GalleryKind { way, defaults, floor, grant }
 record GalleryRow { name: text 32 kind: GalleryKind line: text 256 needs: option text 256 files: list 8 text 256 path: option BranchPath }
 record WaysWriting { task: u64 title: bytes 256 }
 record WrittenDefault { key: option text 32 = none }
-# What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
+# What reaches a person.
 enum ClassAct { repair }
 record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act: option ClassAct = none }
 record PathSet { number: u8 name: bytes 40 patterns: list 6 bytes 80 }
 record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
 
 versioned record WaysPanel { project: u32 dropped ways: list 4 StockWay = [] dropped current: option u32 = none own: BranchPath dropped words: option ProjectWords = none rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false written_default: option WrittenDefault = none classes: option ProjectClasses = none stock: option FileRefusal = none }
-# A view, read when shown (client/forge/records.md and client/pages/chat/conversation.md, 3).
+# A view, read when shown.
 record ViewRead { project: u32 address: text 512 }
 record WayView { name: text 64 line: text 256 path: BranchPath current: bool }
 record ProposalView { before: BranchPath after: BranchPath }
@@ -369,7 +369,7 @@ record NotDrawn { words: text 512 }
 enum View { way: WayView, path: BranchPath, proposal: ProposalView, charter: CharterView, rule: RuleView, roles: RolesView, not_drawn: NotDrawn }
 versioned record ViewAnswer { view: View }
 
-# Landing history (temper/docs/design/domain/landing-history.md, 2 and 5.1).
+# Landing history.
 record HistoryRepository { forge: u16 repository: u32 }
 record HistoryNumber { number: u64 }
 record HistoryCommit { commit: fixed 32 }
@@ -441,14 +441,14 @@ record HistoryGone { from: u64 first: option u64 }
 enum HistoryReply { page: HistoryPage, gone: HistoryGone, busy }
 versioned record HistoryAnswer { result: HistoryReply }
 
-# A milestone's totals (temper/docs/design/domain/milestones.md, 7).
+# A milestone's totals.
 record MilestoneRead { project: u32 task: u64 }
 record MilestoneLanding { at: u64 goal: u64 change: u64 }
 record MilestoneTotals { task: u64 done: u32 failed: u32 closed: u32 live: u32 ended: option u64 last_landing: option MilestoneLanding spent: u64 reds: u32 }
 enum MilestoneResult { totals: MilestoneTotals, not_milestone }
 versioned record MilestoneAnswer { result: MilestoneResult }
 
-# Limits as settings (configuration/limit-settings.md, 7). Pages are ascending by name or task.
+# Limits as settings. Pages are ascending by name or task.
 record LimitsRead { after: option bytes 64 }
 enum LimitKind { jig, temper }
 enum LimitUnit { count, bytes, milliseconds }
@@ -470,7 +470,7 @@ record CopyRead { task: u64 }
 record TaskDetailsRead { task: u64 }
 record DocumentsShowRead { task: u64 at: option bytes 64 = none }
 record DocumentsVersionsRead { task: u64 page: u32 = 1 }
-# A chat's copy, between two pinned commits (domain/copies/changes.md, 7).
+# A chat's copy, between two pinned commits.
 enum CopySince { base, turn }
 record CopyChangesRead { task: u64 since: CopySince path: option bytes 4096 = none diff: bool = false }
 record ChatsRead { project: option u32 }
@@ -479,7 +479,7 @@ record NeedRead { project: u32 task: u64 }
  enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead, handed_file: HandedFileRead, need: NeedRead }
 versioned record Reading { read: Read }
 
-# temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
+# No readable copy is no record.
 enum CopyState { pairing, paused, asks_you, landing, landed, closed }
 enum CopySaveOutcome { conflicted, explained, landed, moved, failed, refused, unchanged }
 record CopySaved { at: u64 outcome: CopySaveOutcome }
@@ -505,7 +505,6 @@ record SentFileLine { number: u64 name: bytes 128 size: u32 sha256: fixed 32 at:
 record HandedFileLine { number: u64 name: bytes 128 size: u32 sha256: fixed 32 run: u64 at: u64 }
 versioned record CopyAnswer { branch: bytes 1024 head: fixed 32 base: fixed 32 saved: option CopySaved conflicts: list 64 bytes 4096 offer: option StandingOffer change: option CopyChange asks: list 2 CopyAsk state: CopyState exits: list 64 ChatExit = [] offers: list 16 StandingOffer = [] started: list 272 CopyStarted = [] attended: bool = false repair_holding: option FindingHeld = none sent_files: list 80 SentFileLine = [] handed_files: list 64 HandedFileLine = [] }
 
-# temper/docs/design/domain/documents/README.md, 8.
 record HandedFilePiece { name: bytes 128 size: u32 sha256: fixed 32 from: u32 bytes: bytes 65536 }
 enum HandedFileResult { piece: HandedFilePiece, dropped, unknown }
 versioned record HandedFileAnswer { result: HandedFileResult }
@@ -532,7 +531,7 @@ record CopyChangesRefusal { words: bytes 1024 }
 enum CopyChangesShown { changes: CopyChanges, refused: CopyChangesRefusal }
 versioned record CopyChangesAnswer { result: CopyChangesShown }
 
-# temper/docs/design/client/forge/records.md: no playground is no record.
+# No playground is no record.
 enum PlaygroundState { starting, running, resetting }
 enum TourPoint { offer, chat_work, work, need, failed_check }
 enum TourWhen { request, offer, accepted, concurrent_goals, ci_failed, ci_passed_again, question, landed, milestone_ended, question_answered }
@@ -551,14 +550,14 @@ record TourQuestion { task: u64 message: u64 card: option u64 }
 record PlaygroundTour { name: bytes 64 title: text 96 length: text 48 request: text 256 steps: list 9 TourStep started: bool reached: option TourReached chat: option u64 = none work: option u64 = none answered_question: option TourQuestion = none }
 versioned record PlaygroundAnswer { forge: u16 project: option u32 provider: u32 owner: bytes 1024 name: bytes 1024 state: PlaygroundState cues: list 8 text 256 tours: list 2 PlaygroundTour = [] }
 
-# The deployment's read (temper/docs/design/client/forge/records.md).
+# The deployment's read.
 versioned record DeploymentAnswer { welcome: bool owned: bool program_login: option bytes 8192 push: option fixed 65 }
 versioned record ProgramEnvironmentAnswer { environment: bytes 49216 }
 
-# A change's watched panel (client/forge/records.md; client/forge/served.md, 2).
+# A change's watched panel.
 record ChangeSubject { task: u64 }
 record Pull { number: u64 address: bytes 2048 }
-# A landing's watched panel (domain/landing.md, section 14).
+# A landing's watched panel.
 record LandingSubject { task: u64 }
 record LandingsSubject { project: u32 ended: bool }
 record ChangesSubject { project: u32 }
@@ -584,7 +583,7 @@ enum Combined { merge, squash }
 record Train { forge: u16 repository: u32 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 }
 enum LandingStep { waiting, preparing, proving, proved, turn, landed, held, cancelled, judging, leaving, recording, telling, probing, probing_by_test }
 record SearchBound { member: u16 prefix: fixed 32 }
-# Search summaries (domain/landing-search-by-test.md, 8): three ids per selected gate.
+# Search summaries: three ids per selected gate.
 record SearchSelection { gate: u16 name: bytes 32 count: u32 ids: list 3 bytes 4096 }
 record SearchPass { member: u16 prefix: fixed 32 gate: u16 name: bytes 32 run: u64 }
 record SearchByTest { gates: list 8 SearchSelection passes: list 64 SearchPass }
@@ -611,19 +610,19 @@ enum LandingWaitBound { at: LandingWaitAt, none: LandingWaitNone }
 record LandingWait { on: LandingWaitFor change: option u64 gate: option bytes 256 run: option u64 landing: option u64 since: option u64 = none bound: option LandingWaitBound = none }
 versioned record LandingPanel { waits: option LandingWait task: u64 project: u32 phase: LandingPhase hold: option LandingHold members: list 8 Member preparation: u16 stale_proofs: u32 turn: option u64 train: option Train round: option LandingRound }
 record LandingLine { step: option LandingStep last_event: option u64 task: u64 phase: LandingPhase changes: list 8 u64 repositories: list 8 bytes 2048 landed: list 8 fixed 32 train: option Train waits: option LandingWait = none }
-# Forming refusals (temper/docs/design/domain/landing-forming.md, 3).
+# Forming refusals.
 record RefusedTrainLandings { landings: u32 holders: list 3 u64 }
 record RefusedTrainJig { make: u64 why: bytes 256 retry: u64 }
 enum RefusedTrainCause { landings: RefusedTrainLandings, jig: RefusedTrainJig }
 record RefusedTrain { train: Train since: u64 cause: RefusedTrainCause changes: list 8 u64 }
 versioned record LandingsPanel { now: u64 turn_since: option u64 project: u32 turn: option u64 landings: list 64 LandingLine refused: list 16 RefusedTrain = [] refused_more: u32 = 0 }
-# A project's changes (temper/docs/design/client/forge/records.md).
+# A project's changes.
 record ChangesQueued { task: u64 title: bytes 256 ready_since: u64 checks_since: option u64 goal: option ChangeFrom chat: option ChangeFrom milestone: option ChangeFrom }
 record ChangesQueue { repository: bytes 2048 branch: bytes 1024 red: bool changes: list 32 ChangesQueued way: Way in_flight: option TrainLanding waiting: u32 = 0 home: bool = false batch: list 32 ChangesQueued = [] }
 record ChangesSigned { party: u64 head: fixed 32 at: u64 name: option bytes 256 }
 record WorkLanding { piece: ChangeFrom inside: option ChangeFrom }
 record ChangesLanded { signed: list 8 ChangesSigned task: u64 title: bytes 256 at: u64 commit: fixed 32 default_branch: bool goal: option ChangeFrom chat: option ChangeFrom milestone: option ChangeFrom work: option WorkLanding = none }
-# A party's project status (temper/docs/design/client/forge/records.md).
+# A party's project status.
 record StatusPurpose { name: bytes 80 pieces: list 16 u64 }
 enum PointTone { none, landed, moving, trouble, needs_you }
 record StatusBrief { dropped sentence: bytes 200 = 0x dropped lede: bytes 600 = 0x points: list 4 bytes 200 = [] purposes: list 4 StatusPurpose = [] at: u64 landed: u64 main: u64 = 0 tones: list 4 PointTone = [] }
@@ -643,14 +642,14 @@ record AuthorityHold { reason: bytes 512 }
 enum ChangeWait { outbox_room }
 enum Hold { stalled, repairs, resolutions, updates, moved, missing, closed, retargeted, failed, rejected, authority: AuthorityHold, questions, flake, no_test, runner, red_stands, close_refused, copy, goal_base }
 
-# Task row parts (client/forge/parts.md, 3).
+# Task row parts.
 record GoalReport { headline: bytes 512 at: u64 }
 # hold: jig-client-protocol-wire's HoldCategory, encoded at jig's VERSION.
 record AttentionHeld { task: u64 since: u64 hold: bytes 256 }
-# hold: the change panel's Hold (client/forge/records.md, 4).
+# hold: the change panel's Hold.
 record AttentionForgeHeld { since: u64 hold: Hold }
 record AttentionFailed { at: option u64 }
-# why: the change panel's Reason (client/forge/records.md, 4).
+# why: the change panel's Reason.
 record AttentionRepairing { why: Reason }
 record AttentionReds { owed: u32 }
 record CloseFailures { names: list 80 text 256 more: u64 }
@@ -687,7 +686,7 @@ record QuestionBlocker { dependency: option u64 since: u64 }
 enum Stands { taken, asked, held }
 record Question { asker: u64 number: u64 line: bytes 256 stands: Stands blocked: option QuestionBlocker = none }
 record Questions { route: Route taken: Used open: list 8 Question }
-# Landing-rule approvals (domain/forge/change/gates.md, 2; client/forge/README.md, 4).
+# Landing-rule approvals.
 enum RuleFreshness { exact, clean }
 enum ReviewRead { unread, incomplete, complete }
 record CountedReview { person: u64 head: fixed 32 }
@@ -700,7 +699,7 @@ enum FinishCheck { passed, no_hook, not_run }
 record HeadChecks { head: fixed 32 finish: FinishCheck base: option fixed 32 }
 versioned record ChangePanel { task: u64 forge: u16 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 landing: bytes 1024 head: option fixed 32 pull: option Pull step: Step hold: option Hold wait: option ChangeWait runs: option u64 ci: Ci gates: list 64 Gate approvals: list 8192 Approval unmapped_reviews: list 256 UnmappedReview repairs: Used resolutions: Used updates: Used way: Way in_landing: option u64 questions: Questions ci_required: bool source: option PanelSource signed: list 8 ChangesSigned = [] direct: bool = false checks: option HeadChecks = none compare: option Compare = none }
 
-# Its outcome (client/forge/records.md and client/forge/family.md, 6).
+# Its outcome.
 record Kinds { read: bool push: bool open: bool land: bool review: bool status: bool comment: bool issue: bool branch: bool }
 record Rule { branch: bytes 1024 contexts: list 64 bytes 1024 approvals: u32 dismiss_stale: bool }
 enum Protection { unknown, absent, rule: Rule }
@@ -719,17 +718,16 @@ record LinkRefused { why: LinkRefusal }
 record Reached { id: u64 owner: Account name: bytes 1024 private: bool }
 record Page { rows: list 100 Reached more: bool }
 record WelcomeReached { forge: u16 installation: u64 row: option Reached }
-# unknown: the outcome's retention ended (02.2's Delivery::Application
-# outcome None; client/forge/family.md, 6, "unknown past the retention").
+# unknown: the outcome's retention ended (Delivery::Application's
+# outcome None, "unknown past the retention").
 record AcceptedInstallation { installation: u64 }
 
-# temper/docs/design/client/forge/records.md.
 enum EndRefusal { not_offered }
 record EndRefused { why: EndRefusal }
 record RemoveRefused { why: ForgeRefusal }
 enum MakeRefusal { no_such_forge, not_offered, not_owner, invalid, home_held, full, not_failed }
 record MakeRefused { why: MakeRefusal }
-# temper/docs/design/protocol/checkpoints.md, 3: the store's terminal figures.
+# The store's terminal figures.
 record Checkpointed { name: text 37 store: u64 secrets: u64 linked: u32 copied: u32 bytes: u64 paused: u64 took: u64 held: u64 removed: u32 skipped: u32 }
 record CheckpointPath { path: text 128 }
 record CheckpointFailed { path: text 128 error: text 128 }
@@ -743,8 +741,7 @@ record FileRefused { words: bytes 1024 }
 enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, dial was away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused, ways_pushed: WaysPushed, tour_started, tour_refused, file_sent: FileSent, file_refused: FileRefused, welcome_repository: WelcomeReached }
 versioned record Answer { outcome: Outcome }
 
-# Values of temper's settings kinds (temper/docs/design/domain/routing.md, 6;
-# temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+# Values of temper's settings kinds.
 record LandingExact { value: bytes 4096 }
 record LandingOpen { value: bytes 4096 }
 enum LandingLast { exact: LandingExact, open: LandingOpen }
@@ -756,7 +753,7 @@ record ForgeCharter { charter: u32 }
 record TemplateGoal { design: bool close_out: bool }
 enum QuestionsRoute { none, up }
 record ProjectQuestions { dropped route: QuestionsRoute = none }
-# Landing settings (domain/landing-settings.md, 1.1).
+# Landing settings.
 enum SettingsLandingWay { queue, turn }
 enum SettingsLandingWait { cleared, landed }
 record SettingsFlakeRerun { processes: u32 }
@@ -796,7 +793,7 @@ record RepositoryGates { forge: u16 repository: u32 gates: bytes 1114240 pieces 
 record ProjectGates { dropped repositories: bytes 1114240 pieces RepositoryGates = 0x }
 
 record ProjectWays { dropped drafts: bool = false dropped goals: bool = false dropped changes: bool = false dropped way: u32 = 0 }
-# A project's follows (temper/docs/design/domain/forge/follows.md, 2).
+# A project's follows.
 record Dependency { project: u32 }
 record DependencyView { number: u32 project: u32 }
 
@@ -805,12 +802,12 @@ record FollowSource { repository: FollowRepository branch: bytes 4096 paths: lis
 record FollowTarget { repository: FollowRepository branch: bytes 4096 }
 record FollowPerson { person: u64 }
 
-# A project's follows (domain/forge/follows.md, 7).
+# A project's follows.
 record FollowWords { words: bytes 8192 }
 record FollowWait { change: u64 }
 record FollowSkip { after: fixed 32 reason: bytes 8192 }
 record FollowFailing { count: u32 }
-# Project ownership (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+# Project ownership.
 record AreaTask { number: u64 }
 record AreaParty { number: u64 }
 record AreaRole { number: u32 }
@@ -841,13 +838,13 @@ record RoleFrom { name: bytes 32 task: u64 charter: bytes 32 address: option byt
 record HeldRoles { revision: FileRevision roles: list 64 RoleFrom }
 versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none reds_owed: u32 = 0 roles_from: option HeldRoles = none }
 
-# The agents setting (protocol/configuration/figures.md, 5).
+# The agents setting.
 record AgentFigure { name: text 64 value: u64 }
 enum Oversized { fail, drop }
 record AgentLimits { window: u32 output: u32 reasoning_item: u32 head_ms: u64 idle_ms: u64 oversized: Oversized }
 record AgentEndpointLimits { endpoint: text 64 limits: AgentLimits }
 record AgentFigures { profile: list 128 AgentFigure endpoints: list 64 AgentEndpointLimits fallback: AgentLimits }
 
-# Limit overrides (protocol/configuration/limit-settings.md, 2.3).
+# Limit overrides.
 record LimitOverride { name: bytes 64 value: u64 reason: text 120 }
 record LimitOverrides { overrides: list 256 LimitOverride }

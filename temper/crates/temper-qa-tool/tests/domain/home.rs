@@ -1,4 +1,4 @@
-//! Whole-document transactions and refused writes (temper/docs/design/testing/qa/ledger.md, 3).
+//! Whole-document transactions and refused writes.
 use std::path::Path;
 use temper_qa_tool::{
     Home, Ledger, Refusal,

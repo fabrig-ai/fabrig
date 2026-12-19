@@ -1,4 +1,4 @@
-//! Fit a Save's files and authority to the write job (temper/docs/design/domain/forge/change/written.md, 4–5).
+//! Fit a Save's files and authority to the write job.
 use crate::work_members::Member;
 use alloc::boxed::Box;
 use jig_domain_core::{people, tasks};

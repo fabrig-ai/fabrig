@@ -1,5 +1,4 @@
-//! Kind 14 supplies owners, not names and words, while a home file holds the areas
-//! (temper/docs/design/domain/areas.md, 2).
+//! Kind 14 supplies owners, not names and words, while a home file holds the areas.
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Facts;
 use skein_lib::bytes;

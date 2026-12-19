@@ -1,4 +1,4 @@
-//! A qualifying tier verdict judges the current integrated claim (temper/docs/design/domain/finding-proofs.md, 8).
+//! A qualifying tier verdict judges the current integrated claim.
 use super::{Box, Commit, Domain, Env, Limits, List, Map, Queue, Read, Repository, Request, TierRow, Token, api, p};
 use crate::findings::claims::send_back;
 use crate::findings::run_proofs::{self, TestOutcome, compare_needed, current, integrated, waiting};

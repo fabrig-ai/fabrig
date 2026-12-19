@@ -1,4 +1,4 @@
-//! Connect one more model account; shared with the welcome (temper/docs/design/client/pages/README.md).
+//! Connect one more model account; shared with the welcome.
 use super::{
     Pages, Request as Output,
     accounts::{self, Broken, Way, request::Request},
@@ -12,7 +12,7 @@ use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 mod login;
 pub use login::LoginState;
-/// A program’s "I’ve signed in" (temper/docs/design/client/pages/README.md, A way’s page).
+/// A program’s "I’ve signed in".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProgramCheck {
     Idle,
@@ -108,8 +108,7 @@ pub const fn model_way(way: Way) -> ModelWay {
         },
     }
 }
-/// Whether this person holds a source of this provider and kind
-/// (temper/docs/design/client/pages/README.md, `ConnectModel`, Choose).
+/// Whether this person holds a source of this provider and kind.
 #[must_use]
 pub fn connected(root: &dyn Root, way: Way) -> bool {
     let Some(me) = accounts::current_me(root.client()) else { return false };
@@ -130,7 +129,7 @@ pub fn connected(root: &dyn Root, way: Way) -> bool {
     }
     false
 }
-/// The first unconnected offered way; none when every way is connected (client/pages/README.md).
+/// The first unconnected offered way; none when every way is connected.
 #[must_use]
 pub fn default_way(ways: &skein_lib::List<Way>, root: &dyn Root) -> Option<Way> {
     for way in ways {
@@ -227,7 +226,7 @@ pub fn way(pages: &Pages, client: &Client) -> Option<Way> {
     None
 }
 impl ConnectModel {
-    /// The owner's `program_environment`, empty until answered (temper/docs/design/client/forge/records.md).
+    /// The owner's `program_environment`, empty until answered.
     #[must_use]
     pub fn program_environment(&self) -> &[u8] {
         match &self.program_environment {
@@ -236,7 +235,7 @@ impl ConnectModel {
         }
     }
 
-    /// Whether the owner’s environment was decoded, including an empty default (client/forge/records.md).
+    /// Whether the owner’s environment was decoded, including an empty default.
     #[must_use]
     pub const fn program_environment_answered(&self) -> bool {
         self.program_environment.is_some()
@@ -295,7 +294,7 @@ impl ConnectModel {
         }
     }
 
-    /// Whether the shell refused this sign-in's tab (temper/docs/design/client/pages/README.md).
+    /// Whether the shell refused this sign-in's tab.
     #[must_use]
     pub const fn tab_refused(&self) -> bool {
         self.tab_refused || self.request.kept_refused()
@@ -667,7 +666,7 @@ impl Default for ConnectModel {
     }
 }
 
-/// A standalone way lands only after its own successful ending (client/pages/README.md).
+/// A standalone way lands only after its own successful ending.
 pub(crate) fn added(pages: &Pages, client: &Client) -> Option<accounts::Added> {
     let page = pages.connect_model()?;
     match page.login_state(client) {

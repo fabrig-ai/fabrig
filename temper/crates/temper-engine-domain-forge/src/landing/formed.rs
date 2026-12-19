@@ -1,4 +1,4 @@
-//! A train keeps the checks in force when it formed (temper/docs/design/domain/landing-turn.md, 2).
+//! A train keeps the checks in force when it formed.
 use super::{Check, Domain, LandingRow, ReceiptKey, api, policy, repository};
 use crate::{ChecksRevision, FormedGate, LandingFormed};
 use alloc::boxed::Box;

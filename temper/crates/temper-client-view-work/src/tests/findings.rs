@@ -1,4 +1,4 @@
-//! Severity and chips (temper/docs/design/client/pages/home.md, 1, Findings, drawn).
+//! Severity and chips.
 use super::fixtures as f;
 use crate::{look, pages::findings};
 use skein_ui::{Builder, Role, Run};

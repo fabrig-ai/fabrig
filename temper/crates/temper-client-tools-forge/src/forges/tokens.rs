@@ -1,4 +1,4 @@
-//! A tokens file's items (temper/docs/design/client/ctl/areas.md).
+//! A tokens file's items.
 use crate::jig::render::Text;
 use alloc::boxed::Box;
 use skein_lib::Secret;

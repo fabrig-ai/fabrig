@@ -1,4 +1,4 @@
-//! The retired family 41 row and its key validation (temper/docs/design/protocol/store.md, 2).
+//! The retired family 41 row and its key validation.
 use alloc::boxed::Box;
 use skein_forge::api::{self, Commit};
 use skein_lib::Wall;

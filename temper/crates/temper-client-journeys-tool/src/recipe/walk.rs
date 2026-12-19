@@ -1,4 +1,4 @@
-//! The walk's early stop and output policy, without io (client/recipe.md, 5.1).
+//! The walk's early stop and output policy, without io.
 use super::{Chain, Refusal, Source, WalkLine, hex};
 use crate::drive::{Answer, Exit};
 use std::{
@@ -88,7 +88,7 @@ impl Chain {
 }
 /// Check both directories before the drive session can start or prepare anything. A restored copy holds
 /// data/, and config/ only where its box made one: a box with fake backends keeps its configuration under
-/// data/ (recipe.md, 5.1).
+/// data/.
 pub(super) fn check_scratch(from: Option<&str>, config: bool, data: bool) -> Result<(), String> {
     if from.is_some() {
         if !data {
@@ -101,7 +101,7 @@ pub(super) fn check_scratch(from: Option<&str>, config: bool, data: bool) -> Res
 }
 
 impl WalkLine {
-    /// Only the recipe owning the line supplies its files (client/recipe.md, 5.1).
+    /// Only the recipe owning the line supplies its files.
     #[must_use]
     pub fn files(&self, setups: &Path) -> Option<PathBuf> {
         match &self.source {

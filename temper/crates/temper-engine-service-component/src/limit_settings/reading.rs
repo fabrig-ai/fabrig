@@ -1,4 +1,4 @@
-//! The service's paged, unified limits read (configuration/limit-settings.md, 2.4 and 7).
+//! The service's paged, unified limits read.
 use super::LimitSettings;
 use crate::generated::client_wire::{limit_applies_to_record, limit_unit_to_record};
 use alloc::boxed::Box;

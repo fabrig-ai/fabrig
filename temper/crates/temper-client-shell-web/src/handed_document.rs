@@ -1,4 +1,4 @@
-//! The handed reader's static projection (temper/docs/design/client/web/handed-preview.md, 2).
+//! The handed reader's static projection.
 //! This accepts a balanced subset of HTML, not a browser's error-recovering tree builder.
 //! Nothing but the grammar below creates output tags. CSS and images have their own grammars.
 

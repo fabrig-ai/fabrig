@@ -1,4 +1,4 @@
-//! Shared settings (protocol/services.md, 3).
+//! Shared settings.
 use alloc::boxed::Box;
 
 pub use jig_protocol_config::Files;

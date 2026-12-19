@@ -1,4 +1,4 @@
-//! The same supplied row facts in the census and the task detail (temper/docs/design/client/pages/tasks.md, 2–3).
+//! The same supplied row facts in the census and the task detail.
 use super::Census;
 use crate::{
     accounts::words::join,

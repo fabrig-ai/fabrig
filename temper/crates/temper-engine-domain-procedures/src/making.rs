@@ -1,4 +1,4 @@
-//! Made-repository adoption and its outcome (temper/docs/design/domain/forge/adoption.md, 9).
+//! Made-repository adoption and its outcome.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people;
 use skein_lib::List;

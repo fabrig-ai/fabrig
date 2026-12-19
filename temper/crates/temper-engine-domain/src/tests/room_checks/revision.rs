@@ -1,4 +1,4 @@
-//! Settings entrances preserve the project's retained `.temper/` (temper/docs/design/protocol/temper-dir.md, 8.1).
+//! Settings entrances preserve the project's retained `.temper/`.
 use super::*;
 use jig_domain_core_vocabulary::{engine::application::SettingsEntrance, settings::preview::PreviewValues};
 use temper_engine_domain_forge as forge;

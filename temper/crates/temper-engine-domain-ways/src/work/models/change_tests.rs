@@ -1,4 +1,4 @@
-//! Change-role choices (temper/docs/design/domain/ways/values.md, 1).
+//! Change-role choices.
 use super::{Offers, core, filter_change_choice, tasks};
 use skein_lib::{List, Name};
 use tasks::{LlmChoice, LlmLater, ModelEffort, Models};

@@ -1,5 +1,4 @@
-//! A long start step's observations, independent of admission (protocol/service-process.md, 1.3;
-//! domain/root-restart.md, 1.1). The forge supplies its own restart terms.
+//! A long start step's observations, independent of admission. The forge supplies its own restart terms.
 use crate::{Domain, Fact, Limits};
 use alloc::boxed::Box;
 use jig_domain_core::start::Phase;

@@ -1,5 +1,4 @@
-//! A charter's brief room, by its host part's costs
-//! (temper/docs/design/domain/agent/room.md, 4).
+//! A charter's brief room, by its host part's costs.
 
 #[cfg(test)]
 use jig_domain_core::settings::charter_room as engine;
@@ -44,7 +43,7 @@ fn engine_charter_room_refusals_keep_tempers_diagnostics() {
     );
 }
 
-/// Trials fit their accounts, the family wire and one whole delivery (domain/trial.md, 3.1 and 6).
+/// Trials fit their accounts, the family wire and one whole delivery.
 pub(crate) fn trial_rows(limits: &crate::Limits) -> u32 {
     let row = u32::try_from(size_of::<crate::TrialRow>()).expect("trial row size fits u32");
     let room = limits

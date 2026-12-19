@@ -1,6 +1,5 @@
 //! Stock starts either reach the worker root or fail with their numbers;
-//! the socket stays live (temper/docs/design/domain/worker/hosted-runs.md, 1.1 and 1.3;
-//! temper/docs/design/protocol/channel.md, 7 and 8).
+//! the socket stays live.
 use super::{fixtures, fixtures::worker_peers::LinkPeer};
 use crate::{limits, settings, values::Values, workers::Workers};
 use jig_domain_core as core;

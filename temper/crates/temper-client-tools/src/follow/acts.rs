@@ -1,4 +1,4 @@
-//! Keyed follow acts (temper/docs/design/client/ctl/tools-acts.md, 1).
+//! Keyed follow acts.
 use super::{
     BTreeMap, Box, Called, Client, Env, Event, Keyed, Kind, Limits, Out, Owner, Queue, Reach, Required, Told, Tool,
     Value, flag, forge, jig, number, render, value, w, wire,

@@ -1,4 +1,4 @@
-//! The box's row at its widths and times (temper/docs/design/client/tui/box-startup.md, 1–2).
+//! The box's row at its widths and times.
 use super::{FULL, ONCE, OPEN, PENDING, STARTING, at, f, frame, front, starting_tui};
 use crate::{BoxEnd, BoxLine, BoxStage, Local, Told, Tui, View, look};
 use skein_lib::{Secret, Wall};

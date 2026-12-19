@@ -1,5 +1,4 @@
-//! Outside branch moves and completed shell writes, independent of either root
-//! (temper/docs/design/domain/forge/change/gates.md, 2).
+//! Outside branch moves and completed shell writes, independent of either root.
 use crate::{
     fixtures,
     world::{Proc, Pushed, Story},
@@ -146,7 +145,7 @@ impl Forge {
             }
             if self.is_playground() {
                 // Keep the landing branch's move too: a queue may land the
-                // pushed head as a merge commit (temper/docs/design/domain/forge/change/gates.md, 2).
+                // pushed head as a merge commit.
                 let landed_push = self
                     .merged
                     .iter()

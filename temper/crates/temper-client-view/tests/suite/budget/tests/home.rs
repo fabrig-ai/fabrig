@@ -1,4 +1,4 @@
-//! Home's cold-open budget (temper/docs/design/client/pages/home.md, 1.1).
+//! Home's cold-open budget.
 use super::*;
 use jig_client::{Event as ClientEvent, Message, Request as WireRequest, Streamed};
 use skein_ui::{Role, Tree};

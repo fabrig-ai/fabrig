@@ -1,4 +1,4 @@
-//! Whole follow output (temper/docs/design/domain/forge/follows.md, 7).
+//! Whole follow output.
 use crate::forge::follows;
 use settings_form::Text;
 use skein_json::writer::Encoder;

@@ -1,4 +1,4 @@
-//! An enumerated run clears findings before giving the oldest many finding its ids (red-findings.md, 5–6).
+//! An enumerated run clears findings before giving the oldest many finding its ids.
 use super::{BlameStrength, Domain, Env, FindingWrite, Limits, List, Request, TierRow, held, p, red, words};
 use crate::findings::FindingCleared;
 use skein_lib::Queue;

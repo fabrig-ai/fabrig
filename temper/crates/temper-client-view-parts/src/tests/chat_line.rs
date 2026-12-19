@@ -172,7 +172,7 @@ fn failed_deliver(answer: &[u8]) -> c::Call {
 
 #[test]
 fn a_failed_delivers_row_shows_the_bounded_host_line() {
-    // Conversation design, section 1: the whole row has 160 bytes, including the ellipsis.
+    // The whole row has 160 bytes, including the ellipsis.
     const ROW_BYTES: usize = 160;
     let row = "deliver Update CI: failed: GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permiss…";
     let call = failed_deliver(WORKFLOW_REFUSAL);
@@ -272,7 +272,7 @@ fn the_terminal_prints_the_name_description_and_rows() {
 
 #[test]
 fn rows_and_names_end_on_character_and_phrase_boundaries() {
-    // The contract bounds a row at 160 bytes and a name at 256 (client/pages/README.md).
+    // The contract bounds a row at 160 bytes and a name at 256.
     let tool = [b'x'; 256];
     let tree = line(&[call(1, &tool, b"{}", Some(b"outcome"))], &[], None, false, 0);
     assert_eq!(disclosure(&tree).name.as_ref().unwrap().len(), 256);
@@ -590,7 +590,7 @@ fn stock_tools_have_single_counted_and_present_forms() {
     const INPUT: &[u8] = br#"{"target":3,"task":3,"words":"kept on the opened row"}"#;
     const NEXT_INPUT: &[u8] = br#"{"target":3,"task":4,"words":"kept on the opened row"}"#;
     let doc = call(1, b"read_docs", br#"{"topic":"hold"}"#, None);
-    // The second table in temper/docs/design/client/pages/chat/conversation.md, 1.
+    // The stock tools' call forms.
     for (tool, alone, one, two, present, present_two) in [
         ("finish", "Finished", "finished", "finished 2×", "Finishing", "finishing 2×"),
         ("wait", "Waited", "waited", "waited 2×", "Waiting", "waiting 2×"),

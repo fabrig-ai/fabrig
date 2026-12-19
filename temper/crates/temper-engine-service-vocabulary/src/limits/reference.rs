@@ -1,4 +1,4 @@
-//! Named limits as checked-in reference pages (temper/docs/design/protocol/documentation.md, 8).
+//! Named limits as checked-in reference pages.
 use super::{Applies, NAMES, Unit, stock};
 use skein_lib::{Decimal, Overflow, Writer};
 use temper_forge_setup::limits as setup;

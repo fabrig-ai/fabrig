@@ -165,7 +165,7 @@ delivery, median 35.0 ms, about 2.2 frames at 16 ms. The median is 16.169 ms
 above the smaller sample. These loaded, dev-build observations indicate a
 frame risk, not a release latency guarantee. No fix landed: retaining parsed
 Markdown or a conversation subtree would introduce the mechanism already
-declined in `temper/docs/design/draft/chat-reading.status.md`, 3, *Drawn once*.
+declined in `temper/docs/design/client/pages/chat/README.md`.
 Avoiding the repeated roughly 1.03 MB read is part of the measured opportunity,
 not a measured Markdown-only saving. Reducing bookkeeping or anchor scans
 needs invalidation rules and supporting proofs; no justified small fix was
@@ -174,11 +174,11 @@ these costs in place.
 
 ## Belonging
 
-`temper/docs/design/client/web/testing.md`, is the test: a story is in this tier only when no world can show it. No story moves, and budget played no part in that call. This is a cut's reading of the design and of the lower worlds' tests by name, not a run.
+`temper/docs/design/client/web/README.md`, is the test: a story is in this tier only when no world can show it. No story moves, and budget played no part in that call. This is a cut's reading of the design and of the lower worlds' tests by name, not a run.
 
 - **`a_long_chat_opens_at_its_end_and_reads_back_from_the_composer` stays.** The client world holds the window's logic on a tree (`suite::reading::reading_back_then_forward_recovers_whole_lines_and_follows_new_turns`), and the domain the end coming back (`the_end_comes_back_after_enough_older`). Neither has a layout. Only a browser shows the end in view with the head a screen and a half above it, PgUp scrolling from a focused text area, and real measurements driving the reads.
 - **`latest_returns_a_chat_to_its_end_after_new_words_while_reading_back` stays.** `suite::reading::latest_replaces_the_past_with_the_ends_window`, `sending_from_the_past_returns_to_the_end_and_shows_the_persons_words` and `live_text_and_its_commit_wait_while_the_person_reads_back` hold what the tree does, and skein's `a_log_scrolled_away_returns_to_its_end_and_keeps_following` holds the page part on its example. Only here is the view seen holding and returning, in temper's page.
-- **`earlier_words_stay_put_without_browser_scroll_anchoring` stays, and is the nearest overlap.** skein's `reading_without_browser_anchoring_follows_requests_and_page_keys` holds the page part without anchoring, on skein's example. This story holds it on temper's keyed lines and sheet, which `temper/docs/design/draft/chat-reading.status.md`, 5, *In every browser*, names as the nearest a run comes to Safari. Moving it would go to another tree's browser tier, not a lower world, and leave temper's lines and sheet unproved.
+- **`earlier_words_stay_put_without_browser_scroll_anchoring` stays, and is the nearest overlap.** skein's `reading_without_browser_anchoring_follows_requests_and_page_keys` holds the page part without anchoring, on skein's example. This story holds it on temper's keyed lines and sheet, which `temper/docs/design/client/pages/chat/README.md`, names as the nearest a run comes to Safari. Moving it would go to another tree's browser tier, not a lower world, and leave temper's lines and sheet unproved.
 - **`a_short_chat_opens_whole_without_a_reading_status` stays, and is the closest call.** That no status or pill shows is the tree's, and a lower world could show it. That a short chat's start and end both stand inside the log, with nothing more read, takes a layout.
 
 

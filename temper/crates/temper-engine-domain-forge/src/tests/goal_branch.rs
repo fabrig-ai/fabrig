@@ -728,7 +728,7 @@ fn goal_branch_room_waiters_ask_in_wait_order_and_keep_their_place() {
             }
             continue;
         }
-        // An asked making owns its room while it reads its fresh tip (forge/room.md, 2).
+        // An asked making owns its room while it reads its fresh tip.
         let refused = at_step(&mut d, &environment, Event::Enqueue { entry: status(31, 9) });
         assert!(refused.contains(&Request::Outcome {
             entry: 31,

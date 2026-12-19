@@ -1,4 +1,4 @@
-//! The native visitor's walk (temper/docs/design/playground.md, 2, 5.2 and 9).
+//! The native visitor's walk.
 use super::{press, see};
 use skein_fake_forge_domain::api;
 use skein_fake_person::{Find, Step, Target};

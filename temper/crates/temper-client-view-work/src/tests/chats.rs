@@ -72,7 +72,7 @@ fn a_chats_row_says_its_spend_and_delegates() {
 
 #[test]
 fn a_chats_row_offers_its_number_as_a_terminal_command() {
-    // client/pages/README.md: "TN", a link to its page; 6.5: numbered commands.
+    // "TN", a link to its page; numbered commands.
     for ended in [false, true] {
         let mut line = line();
         if ended {

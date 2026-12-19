@@ -324,7 +324,7 @@ impl Store {
     }
 
     /// Borrow the hot part for predicates that do not read the cold report,
-    /// title, body or branch (temper/docs/design/protocol/store.md, 2).
+    /// title, body or branch.
     #[must_use]
     pub fn change_hot(&self, task: u64) -> Option<&temper_engine_domain_forge::ChangeHot> {
         use temper_engine_domain_forge::{Key, Stored};
@@ -967,7 +967,7 @@ impl Store {
         self.catalogue = Some(names.clone());
         self.component.as_mut().expect("live component").catalogue(names);
     }
-    /// Take the act over this world's memory store (temper/docs/design/protocol/checkpoints.md, 5).
+    /// Take the act over this world's memory store.
     pub fn checkpoint(&mut self, token: Token) -> engine::StoreInput {
         self.request(engine::StoreRequest::Checkpoint { token });
         self.replies.pop().expect("checkpoint terminal")
@@ -1339,8 +1339,7 @@ pub fn with_start_mark(mut rows: BTreeMap<Key, Record>) -> BTreeMap<Key, Record>
 }
 
 /// Writer/store oracle for selected families, exclusive walk order and page
-/// continuation. Census owners can repeat; its cursor names an index instead
-/// (temper/docs/design/domain/root-restart.md, 1.1).
+/// continuation. Census owners can repeat; its cursor names an index instead.
 ///
 /// # Errors
 /// Returns the violated family, ordering or continuation obligation.

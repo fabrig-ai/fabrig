@@ -1,4 +1,4 @@
-//! Finding reads use the tiers taken at start (temper/docs/design/domain/after-landing-runs.md, 1).
+//! Finding reads use the tiers taken at start.
 use super::step_start_fixture::{self, StartStore};
 use skein_forge::api::Repository;
 use skein_lib::{Env, Time, Wall};

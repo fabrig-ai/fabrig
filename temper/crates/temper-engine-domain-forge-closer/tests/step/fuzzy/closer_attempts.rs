@@ -1,4 +1,4 @@
-//! A closer's attempt bound over seeded endings (temper/docs/design/domain/forge/branches-closer.md, 1).
+//! A closer's attempt bound over seeded endings.
 use alloc::collections::BTreeSet;
 use skein_lib::Rng;
 use temper_engine_domain_forge_closer::{

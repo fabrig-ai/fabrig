@@ -1,4 +1,4 @@
-//! The forge's milestone row (temper/docs/design/domain/milestones.md, 8).
+//! The forge's milestone row.
 use super::{d, w};
 
 pub(super) fn encode(row: &d::MilestoneRow) -> w::MilestoneRow {

@@ -1,4 +1,4 @@
-//! The terminal's arguments and startup (client/line.md, 1).
+//! The terminal's arguments and startup.
 use skein_io::kernel::{Exit, Fd};
 use skein_lib::Secret;
 use skein_shell::{Clock, Config, Host, Kernel, Unread};

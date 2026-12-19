@@ -1,5 +1,4 @@
-//! Decode and render address reads (temper/docs/design/domain/agent/ask-temper.md, 1;
-//! temper/docs/design/domain/agent/tools-ways.md, 2).
+//! Decode and render address reads.
 
 pub(crate) mod addresses;
 mod person;
@@ -40,7 +39,7 @@ pub(crate) fn decode(value: &Value) -> Result<Result<Tool, HostAnswer>, Problem>
 const ADDRESS_BYTES: usize = 512;
 const NO_SETTING: &[u8] = b"not read: no such setting. This says nothing about the settings: see settings lists them.";
 
-/// The most an answer's body holds (domain/agent/ask-temper.md, 1).
+/// The most an answer's body holds.
 pub const SEE_PART: u32 = 6_144;
 pub use addresses::ADDRESSES;
 

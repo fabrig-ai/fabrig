@@ -1,4 +1,4 @@
-//! Format 1 of `.temper/ci.toml` (temper/docs/design/protocol/ci-file.md, 2–4, 6–7).
+//! Format 1 of `.temper/ci.toml`.
 #![cfg(test)]
 #![expect(
     clippy::disallowed_macros,

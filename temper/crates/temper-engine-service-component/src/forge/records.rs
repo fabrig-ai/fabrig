@@ -1,4 +1,4 @@
-//! Application secrets and forge connections after the durable start mark (domain/root-restart.md, 1.1).
+//! Application secrets and forge connections after the durable start mark.
 use alloc::boxed::Box;
 use jig_protocol_store::{Event, SecretOwner, Secrets};
 #[cfg(test)]
@@ -7,7 +7,7 @@ use skein_lib::{Queue, Secret, Token};
 use temper_protocol_records as records;
 use temper_protocol_records_forge as forge_records;
 pub(crate) const LOAD: Token = Token::new(crate::tokens::FORGE | 1);
-/// Every forge-family row survives until its record chooses the runtime (temper/docs/design/protocol/forge/engine.md, 1).
+/// Every forge-family row survives until its record chooses the runtime.
 #[derive(Debug)]
 pub(crate) struct Rows {
     values: forge_records::Rows,

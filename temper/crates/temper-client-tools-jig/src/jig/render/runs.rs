@@ -1,4 +1,4 @@
-//! Attempts and sources from a page of task history (client/ctl/tools-reads.md, 1).
+//! Attempts and sources from a page of task history.
 use super::{Limits, Parts, Printed, Text, document, lists};
 use crate::jig::call::{Call, Value};
 use alloc::boxed::Box;

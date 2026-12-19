@@ -1,4 +1,4 @@
-//! Public host at the fetch boundary (temper/docs/design/client/web/public.md, 4).
+//! Public host at the fetch boundary.
 use super::*;
 use temper_client_view_kit::public_records as records;
 

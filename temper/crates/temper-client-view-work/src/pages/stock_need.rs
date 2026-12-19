@@ -1,4 +1,4 @@
-//! The stock's owner notice (temper/docs/design/client/pages/needs-you.md, 1).
+//! The stock's owner notice.
 use super::ask;
 use crate::{
     bindings::Bindings,

@@ -1,4 +1,4 @@
-//! Owner joins, bounded lag entries and the follows watch (client/pages/team.md, 1).
+//! Owner joins, bounded lag entries and the follows watch.
 use super::*;
 use team::follows::Owner;
 

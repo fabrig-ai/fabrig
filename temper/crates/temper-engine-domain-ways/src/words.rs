@@ -1,4 +1,4 @@
-//! Agent card words (temper/docs/design/domain/forge/change/branch-path.md).
+//! Agent card words.
 use alloc::boxed::Box;
 use skein_lib::bytes;
 

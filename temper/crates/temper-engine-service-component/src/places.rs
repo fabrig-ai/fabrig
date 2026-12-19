@@ -1,4 +1,4 @@
-//! Routing's chosen and kept forge setups (temper/docs/design/protocol/setup/place.md, 2, 3 and 6).
+//! Routing's chosen and kept forge setups.
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Queue, Token, bytes};
 use temper_engine_domain_forge::{self as domain, BoxKind, ForgeRecord};

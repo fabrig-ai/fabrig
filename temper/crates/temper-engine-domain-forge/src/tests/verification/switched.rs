@@ -1,4 +1,4 @@
-//! A switched project's verification files at its last release (red-findings.md, 8).
+//! A switched project's verification files at its last release.
 #![expect(clippy::disallowed_methods, reason = "ordinary assertions inspect captured filing words")]
 use super::*;
 

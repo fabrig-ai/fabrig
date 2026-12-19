@@ -254,7 +254,7 @@ fn settings_people(
     people.into_boxed()
 }
 
-/// A person's account on each forge of the project's repositories (domain/agent/agents.md, 1).
+/// A person's account on each forge of the project's repositories.
 #[must_use]
 pub fn person_forges(
     connector: &forge::Domain,

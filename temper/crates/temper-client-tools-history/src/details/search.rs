@@ -1,4 +1,4 @@
-//! Search selection and pass words (temper/docs/design/domain/landing-search-by-test.md, 8).
+//! Search selection and pass words.
 use super::{Encoder, Text, hex, w};
 
 pub(super) fn text(value: &w::SearchTests, out: &mut Text) {

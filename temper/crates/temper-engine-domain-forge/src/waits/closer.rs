@@ -1,4 +1,4 @@
-//! The waits of a closer (temper/docs/design/domain/forge/waits.md, 6).
+//! The waits of a closer.
 use crate::{Domain, Limits, closer, closer::Wait, domain::outage};
 use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
 use skein_lib::{Env, List};

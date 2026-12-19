@@ -1175,7 +1175,7 @@ fn context_opening(task: u64, revision: u64) -> String {
     )
 }
 
-/// questions.md, 1, What every delegate is told: exact lines, revision order and latest taken first.
+/// What every delegate is told: exact lines, revision order and latest taken first.
 #[test]
 #[expect(
     clippy::disallowed_macros,
@@ -1231,7 +1231,7 @@ fn change_context_carries_the_design_lines_and_newest_rulings_first() {
     );
 }
 
-/// questions.md, 1: fixed lines and markers reserve room before the specified split.
+/// Fixed lines and markers reserve room before the specified split.
 #[test]
 #[expect(
     clippy::disallowed_macros,
@@ -1577,7 +1577,7 @@ fn word_parameters(
     parameters.into_boxed()
 }
 
-/// repairs.md, A repair and A resolution: preservation yields to the ruling.
+/// A repair and a resolution: preservation yields to the ruling.
 #[test]
 #[expect(clippy::too_many_lines, reason = "the fixed fixture covers the wording forms and spec bounds together")]
 fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound() {
@@ -1692,7 +1692,7 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
     }
 }
 
-/// questions.md, 1, What every delegate is told: the deployment's line is fixed, not a ruling.
+/// What every delegate is told: the deployment's line is fixed, not a ruling.
 #[test]
 fn only_the_deployments_change_keeps_the_decision_line_as_fixed_context() {
     use super::{forge_change as change, tasks::Party};
@@ -1744,7 +1744,7 @@ fn only_the_deployments_change_keeps_the_decision_line_as_fixed_context() {
     assert_eq!(words.as_ref(), skein_lib::bytes::concat(&[&required, &cut]).as_ref());
 }
 
-/// questions.md, 1, What every delegate is told: context takes room before optional evidence.
+/// What every delegate is told: context takes room before optional evidence.
 #[test]
 #[expect(clippy::disallowed_methods, reason = "fixtures make long UTF-8 rulings and evidence")]
 fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_bounds() {
@@ -1852,7 +1852,7 @@ fn a_delegate_amendment_reason_is_exact_and_cuts_at_a_utf8_boundary() {
     );
 }
 
-/// temper/docs/design/domain/forge/change/repairs.md: required words stay whole before an optional result.
+/// Required words stay whole before an optional result.
 #[test]
 fn resolution_words_keep_deletions_with_or_without_a_merge_result() {
     const PREFIX: &[u8] = b"\n\nThe merge job settled what the project's merge command knows and left the rest:\n";
@@ -1897,7 +1897,7 @@ fn resolution_words_keep_deletions_with_or_without_a_merge_result() {
     }
 }
 
-/// temper/docs/design/domain/forge/change/repairs.md: a resolution carries the job's result within its words' room.
+/// A resolution carries the job's result within its words' room.
 #[test]
 #[expect(clippy::disallowed_methods, reason = "unit fixtures compare bounded resolution text")]
 fn a_resolution_after_a_merge_job_carries_its_result() {

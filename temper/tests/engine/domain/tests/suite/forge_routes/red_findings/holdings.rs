@@ -1,4 +1,4 @@
-//! A red's holding follows the verdict and the goal's ending (temper/docs/design/domain/finding-holdings.md, 11).
+//! A red's holding follows the verdict and the goal's ending.
 use super::*;
 use forge_top::HoldingState;
 use jig_domain_core::{CoreKey, CoreRecord, Key as Core, Record as Row};

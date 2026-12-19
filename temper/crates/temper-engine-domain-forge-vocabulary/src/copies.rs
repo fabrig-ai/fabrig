@@ -1,12 +1,12 @@
-//! A holder's durable copy, its offers and the facts of a turn (temper/docs/design/domain/copies/README.md, 2).
+//! A holder's durable copy, its offers and the facts of a turn.
 use crate::{FindingHolding, HoldingView};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::{Decimal, Duration, Wall, bytes};
 
-/// A person's standing offers (temper/docs/design/domain/copies/following.md, 7).
+/// A person's standing offers.
 pub const OFFERS_SUBJECT: u64 = 1 << 57;
-/// A person's live chats, across projects or in one project (domain/copies/following.md, 7).
+/// A person's live chats, across projects or in one project.
 pub const CHATS_SUBJECT: u64 = 1 << 56;
 pub const CHAT_ROWS: u32 = 32;
 pub const CHAT_ROOTS: u32 = 16;
@@ -102,7 +102,7 @@ pub const fn copy_task(subject: u64) -> Option<u64> {
     if subject > COPY_SUBJECT_BIT { Some(subject & !COPY_SUBJECT_BIT) } else { None }
 }
 
-/// Start sending a file to a chat (temper/docs/design/domain/copies/files.md, 3.1).
+/// Start sending a file to a chat.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct SendFile {
     pub task: u64,
@@ -111,7 +111,7 @@ pub struct SendFile {
     pub sha256: [u8; 32],
 }
 
-/// The next piece of a file being sent (temper/docs/design/domain/copies/files.md, 3.1).
+/// The next piece of a file being sent.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FilePiece {
     pub task: u64,
@@ -146,14 +146,14 @@ pub struct FileChat {
     pub received: Box<[u8]>,
 }
 
-/// The terminal answer to a start or a piece (temper/docs/design/domain/copies/files.md, 3.1).
+/// The terminal answer to a start or a piece.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum FileAnswer {
     Sent { task: u64, number: u64, received: u32, admitted: bool },
     Refused(Box<[u8]>),
 }
 
-/// A sent file as listed in task show (temper/docs/design/domain/copies/files.md, 5.4).
+/// A sent file as listed in task show.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct SentFileLine {
     pub number: u64,
@@ -171,7 +171,7 @@ pub enum SentFileState {
     Sent { run: u64 },
 }
 
-/// A handed file as listed in task show (temper/docs/design/domain/copies/files.md, 5.4).
+/// A handed file as listed in task show.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HandedFileLine {
     pub number: u64,
@@ -330,7 +330,7 @@ pub struct CopyChangeView {
     pub applying_repair: Option<u32>,
 }
 
-/// The copy's accepted repair, before or after its finish job applies it (domain/copies/offers.md, 5).
+/// The copy's accepted repair, before or after its finish job applies it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CopyRepairProgress {
     pub change: u64,
@@ -430,11 +430,11 @@ pub struct CopyRecord {
     pub sent_files: u64,
     /// Last number given to a kept handed file.
     pub handed_files: u64,
-    /// Files recorded as sent, newest last (temper/docs/design/domain/copies/files.md, 3.5).
+    /// Files recorded as sent, newest last.
     pub sent: Box<[SentFile]>,
 }
 
-/// Waiting or incoming file metadata (temper/docs/design/domain/copies/files.md, 3.2).
+/// Waiting or incoming file metadata.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WaitingFileRecord {
     pub task: u64,
@@ -448,7 +448,7 @@ pub struct WaitingFileRecord {
     pub holding: Option<CopyHolding>,
 }
 
-/// Handed file metadata (temper/docs/design/domain/copies/files.md, 4.2).
+/// Handed file metadata.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HandedFileRecord {
     pub task: u64,
@@ -478,8 +478,7 @@ pub struct SentFile {
     pub attempt: u64,
 }
 
-/// A copy holding reuses the finding's state, and keeps the original line for retries
-/// (temper/docs/design/domain/copies/holdings.md, 2 and 6).
+/// A copy holding reuses the finding's state, and keeps the original line for retries.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyHolding {
     pub holding: FindingHolding,
@@ -558,13 +557,13 @@ impl CopyRecord {
         if self.turn?.attempt == attempt { self.turn_files.as_deref() } else { None }
     }
 
-    /// The pinned start of the latest turn, when known (domain/copies/changes.md, 2).
+    /// The pinned start of the latest turn, when known.
     #[must_use]
     pub const fn last_turn_start(&self) -> Option<Commit> {
         self.turn_from
     }
 
-    /// An offer's started task is a root of this chat's work (temper/docs/design/domain/copies/following.md, 2).
+    /// An offer's started task is a root of this chat's work.
     #[must_use]
     pub fn started(&self, task: u64) -> bool {
         if let Some(offer) = &self.offer
@@ -673,7 +672,7 @@ impl CopyRecord {
     }
 }
 
-/// A multi-act accept's checkpoint (temper/docs/design/domain/copies/offers.md, 3.3–3.4).
+/// A multi-act accept's checkpoint.
 /// The accepting party's key and the saved progress name the next act.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct MilestoneStart {
@@ -928,8 +927,7 @@ pub struct CopyUpdate {
     pub readback: bool,
 }
 
-/// The landing's attributed failure and the distinct head the copy must repair
-/// (temper/docs/design/domain/copies/offers.md, 5).
+/// The landing's attributed failure and the distinct head the copy must repair.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyLandingRepair {
     pub head: Commit,
@@ -1012,7 +1010,7 @@ pub struct CopyWork {
     pub unhanded_more: u32,
 }
 
-/// An entry still in the chat's hand directory (temper/docs/design/domain/copies/files.md, 4.1).
+/// An entry still in the chat's hand directory.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Unhanded {
     pub name: Box<[u8]>,

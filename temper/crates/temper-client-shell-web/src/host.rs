@@ -1,4 +1,4 @@
-//! One client host shared by the browser and the journeys' replay (client/web/journeys.md, 2).
+//! One client host shared by the browser and the journeys' replay.
 use crate::{PlaygroundEntry, limits, records};
 use jig_client_protocol_http::Heard as Above;
 use jig_client_shell_web::adapter::{Asked, Heard};
@@ -15,7 +15,7 @@ use temper_client_view as view;
 mod files;
 pub use files::{FileAct, FileReport};
 
-/// One report of a turn, as the shell gives it to the host (client/web/journeys.md, 2).
+/// One report of a turn, as the shell gives it to the host.
 pub enum Report {
     Push(root::pages::told::Report),
     Screen(skein_ui_web::screen::Report),
@@ -39,7 +39,7 @@ impl Report {
     }
 }
 
-/// A sign-in's tab, carried before the transport (client/web/shell.md, 1).
+/// A sign-in's tab, carried before the transport.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TabAct {
     Open { words: Box<[u8]> },
@@ -47,7 +47,7 @@ pub enum TabAct {
     Close,
 }
 
-/// What a history move does to the viewport (client/web/addresses.md, 1).
+/// What a history move does to the viewport.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Viewport {
     Top,
@@ -75,7 +75,7 @@ pub struct Duties {
 }
 
 impl Duties {
-    /// Whether carrying these duties leaves this page (client/web/journeys-recordings.md, 1.1).
+    /// Whether carrying these duties leaves this page.
     #[must_use]
     pub fn departs(&self) -> bool {
         self.navigate.is_some() || self.replace.is_some() || self.reload
@@ -125,7 +125,7 @@ fn tasks_detail_mode(address: &Address) -> Option<(u32, u64, bool)> {
     Some((*project, *task, *raw))
 }
 
-/// Pick the palette once at load from the shell's wall time and zone (temper/docs/design/client/web/look.md, 16).
+/// Pick the palette once at load from the shell's wall time and zone.
 fn night_at(wall: Wall, zone_minutes: i32) -> bool {
     const DAY: i64 = 24 * 60;
     let utc_minutes = i64::try_from(wall.as_secs().div_euclid(60)).expect("wall minutes fit i64");
@@ -205,7 +205,7 @@ impl Host {
         }
     }
 
-    /// The effective night palette on every page (temper/docs/design/client/web/look.md, 16).
+    /// The effective night palette on every page.
     #[must_use]
     pub fn night(&self) -> bool {
         self.root.pages().look().night.on()
@@ -431,7 +431,7 @@ impl Host {
         });
         duties
     }
-    /// A refused page reloads once; only a live, served link clears its marker (protocol/wires.md, 8).
+    /// A refused page reloads once; only a live, served link clears its marker.
     #[cfg(any(target_arch = "wasm32", test))]
     pub(crate) fn reload(&self, marked: Option<bool>) -> crate::reload::Action {
         use crate::reload::Action;
@@ -509,7 +509,7 @@ impl Host {
     fn due(&mut self) {
         root::fire(&mut self.root, &self.env, &mut self.out);
     }
-    /// The event the view makes of `act` on `node`, if any, without giving it (client/web/journeys-recordings.md, 1.3).
+    /// The event the view makes of `act` on `node`, if any, without giving it.
     #[must_use]
     pub fn event_of(&self, node: NodeId, act: Act) -> Option<temper_client_domain::Event> {
         view::event(&self.view, node, act)
@@ -761,7 +761,7 @@ impl Host {
             _ => {}
         }
     }
-    /// Whether this browser turn draws (temper/docs/design/client/web/shell.md, 1).
+    /// Whether this browser turn draws.
     #[must_use]
     pub fn draws_turn(&self) -> bool {
         !self.hidden

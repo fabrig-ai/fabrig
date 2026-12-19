@@ -1,4 +1,4 @@
-//! Gate blame and tries (`temper/docs/design/testing/blame.md`, 2–5).
+//! Gate blame and tries.
 //! Worlds supply observed reactions, not engine state; this judge attributes
 //! them to a run's retained faults and returns findings in observation order.
 
@@ -26,7 +26,7 @@ pub const WRONG_TREE: Kind = Kind { family: "ci", name: "wrong_tree" };
 /// A base's own CI is red.
 pub const BASE_RED: Kind = Kind { family: "ci", name: "base_red" };
 
-/// The cause of a gate failure, as the table of blame.md, 2 classifies it.
+/// The cause of a gate failure, as blame's table classifies it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Class {
     Runner,
@@ -55,7 +55,7 @@ pub enum Names {
     Base,
 }
 
-/// An engine reaction observed by a world (blame.md, 4).
+/// An engine reaction observed by a world.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reaction {
     /// A gate run again after `run` ended, bounded per gate key.

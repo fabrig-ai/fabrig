@@ -1,4 +1,4 @@
-//! Staged scripts through the shipped command (qa/builds.md, 3 and 4).
+//! Staged scripts through the shipped command.
 use skein_scratch::Scratch;
 use std::{
     fs,

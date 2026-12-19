@@ -1,4 +1,4 @@
-//! A `JUnit` gate's run judges an integrated claim (temper/docs/design/domain/landing-proof.md, 2.2).
+//! A `JUnit` gate's run judges an integrated claim.
 use super::{CHANGE, LANDING, PROJECT, REPO, World, api, change, clean_steps, landing, landings, raw, top};
 use temper_engine_forge_world::translate;
 

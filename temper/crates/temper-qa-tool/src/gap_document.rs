@@ -1,4 +1,4 @@
-//! Optional gap records (qa/ledger.md, 2.11).
+//! Optional gap records.
 use crate::document::{self as d, integer, optional_number, text};
 use crate::{Gap, GapClosed, GapState, Refusal, refused};
 use serde_json::{Value, json};

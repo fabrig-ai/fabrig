@@ -1,4 +1,4 @@
-//! Open acceptance scenarios (design/testing/engine-checks.md, 5.1).
+//! Open acceptance scenarios.
 mod p124;
 mod p37;
 pub(super) use p37::check_starved_gate;

@@ -1,5 +1,4 @@
-//! The deployment and document forms' files and peer loop (protocol/setup/playground.md).
-//! The fake box's steps follow temper/docs/design/protocol/setup/box-backends.md, 1.
+//! The deployment and document forms' files and peer loop.
 use crate::directories::jig_directories;
 pub(crate) mod check;
 mod control;
@@ -79,7 +78,7 @@ pub const LLM_SETTINGS: Settings = Settings {
         },
     ],
 };
-// The box's fake group passes no --seed (protocol/setup/box.md, 3).
+// The box's fake group passes no --seed.
 pub(super) const FORGE_SEED: &str = "0";
 
 pub const FORGE_SETTINGS: Settings = Settings {
@@ -363,7 +362,7 @@ impl Inputs for Native {
 fn read_document(inputs: &mut impl Inputs, path: &Path, bound: u32) -> Result<Box<[u8]>, String> {
     inputs.document(path, bound).map_err(|why| format!("{}: {}", path.display(), super::unread(why)))
 }
-/// The box's group selects its machine kind (temper/docs/design/protocol/setup/box.md, 1).
+/// The box's group selects its machine kind.
 fn forge_entry(
     directories: &super::Directories,
     forge: u16,

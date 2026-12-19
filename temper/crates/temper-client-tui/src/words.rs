@@ -1,4 +1,4 @@
-//! The TUI's phrases beside the view's (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md and temper/docs/design/client/sign-in.md, 1.1).
+//! The TUI's phrases beside the view's.
 use crate::look;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};
@@ -2278,7 +2278,7 @@ impl Words {
     }
 }
 
-/// The title and placeholder of a place not yet started (client/tui/pages/README.md, 2).
+/// The title and placeholder of a place not yet started.
 pub(crate) const fn place(place: crate::ComposerPlace) -> (Word, Word) {
     match place {
         crate::ComposerPlace::Ask => (Word::AskTemper, Word::AskPlaceholder),

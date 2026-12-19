@@ -1,9 +1,9 @@
-//! Fixed reasons and counts for section reads (temper/docs/design/domain/forge/change/repairs.md).
-//! A forge away pauses preparation without spending a try (section 5.11).
+//! Fixed reasons and counts for section reads.
+//! A forge away pauses preparation without spending a try.
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Error};
 
-/// How a section's unread reason counts (temper/docs/design/domain/forge/change/repairs.md).
+/// How a section's unread reason counts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum BriefFate {
     Capacity,
@@ -11,7 +11,7 @@ pub enum BriefFate {
     Permanent,
 }
 
-/// Words for a section that could not be read (temper/docs/design/domain/forge/change/repairs.md).
+/// Words for a section that could not be read.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BriefUnread {
     pub fate: BriefFate,

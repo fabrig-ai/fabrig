@@ -1,4 +1,4 @@
-//! The worker's binary (temper/docs/design/protocol/binaries.md, 5).
+//! The worker's binary.
 fn main() -> std::process::ExitCode {
     skein_shell::helper::dispatch();
     skein_fail_stop::install();

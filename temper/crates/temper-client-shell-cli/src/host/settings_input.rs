@@ -1,4 +1,4 @@
-//! External settings files and their directory sets (client/ctl/overlays.md, 2).
+//! External settings files and their directory sets.
 use super::{OneShot, Parsed, root};
 use settings_form::overlay;
 use temper_client_tools::jig::{

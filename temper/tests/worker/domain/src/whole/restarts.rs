@@ -1,4 +1,4 @@
-//! Workers stopped mid-turn (`temper/docs/design/testing/restarts.md`, 3, 6, 9).
+//! Workers stopped mid-turn.
 //! The agent is played at its process boundary: an LLM call has not said its
 //! next turn; a delivery call runs its check program before asking the worker
 //! to push. That program is held here, not a git operation in the worker.

@@ -1,5 +1,4 @@
-//! Requester words, durable as the answer relay
-//! (temper/docs/design/domain/forge/change/questions.md, 1, Its requester's words and amendments).
+//! Requester words, durable as the answer relay.
 use alloc::boxed::Box;
 use skein_lib::List;
 

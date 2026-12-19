@@ -1,4 +1,4 @@
-//! Whole, ordered pages bounded by chunk and gap bytes (temper/docs/design/client/pages/task-output.md, 3).
+//! Whole, ordered pages bounded by chunk and gap bytes.
 
 use alloc::boxed::Box;
 use jig_client::contract as c;

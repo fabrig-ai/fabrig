@@ -1,4 +1,4 @@
-//! A running engine gives restored and changed figures (temper/docs/design/protocol/configuration/figures.md, 9).
+//! A running engine gives restored and changed figures.
 use super::{
     fixtures,
     limit_settings::{admission as limits, item},
@@ -524,7 +524,7 @@ fn changing_only_forge_caps_sends_no_worker_figures() {
     settle(engine);
     notes(engine);
     let before = linked.figures.len();
-    // Values below stock, limit-settings.md, 2.3.
+    // Values below stock.
     let caps = Box::new([item(b"forge.hook_timeout_max_ms", 1_500), item(b"forge.live_copies_per_person", 8)]);
     engine.step(limits::party(Box::new([limits::temper(caps)]), false, 2));
     settings_changed(engine, 3);

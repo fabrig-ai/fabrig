@@ -1,4 +1,4 @@
-//! How work runs' parts in both shells (temper/docs/design/client/pages/settings.md, 2).
+//! How work runs' parts in both shells.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

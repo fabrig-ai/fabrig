@@ -1,4 +1,4 @@
-//! An agent's task's lineage, brief, run and conversation (client/pages/task.md, 2).
+//! An agent's task's lineage, brief, run and conversation.
 use crate::cards::CardWords as _;
 use crate::{
     bindings::Bindings,
@@ -50,7 +50,7 @@ pub(crate) fn main(
         if refused.is_none() {
             super::task::amendment(b, root, words, bindings);
         }
-        // A browser's log is the one scroller, holding the column (client/pages/task.md, 2);
+        // A browser's log is the one scroller, holding the column;
         // a terminal prints the column around its log.
         let scroller = words.shell == Shell::Browser;
         if scroller {
@@ -325,7 +325,7 @@ fn composer(
                 b.close();
             }
         }
-        // Why Message isn't offered is a note, as the steer note is, not an outcome (5.11).
+        // Why Message isn't offered is a note, as the steer note is, not an outcome.
         c::Admission::Refused(refusal) => {
             text(b, Role::Paragraph, &words.say(label, &[]));
             b.open(Role::Paragraph);

@@ -1,4 +1,4 @@
-//! Browser sign-in ways supplied by the page (protocol/sign-in.md, 7).
+//! Browser sign-in ways supplied by the page.
 use crate::forge_sign_in::Forges;
 use crate::words::{Shell, Word, Words};
 use alloc::boxed::Box;

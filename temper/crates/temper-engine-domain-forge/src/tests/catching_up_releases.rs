@@ -1,4 +1,4 @@
-//! Releases and run preparation read before judging restored facts (forge/catching-up.md, 4).
+//! Releases and run preparation read before judging restored facts.
 use super::*;
 use jig_domain_contract as contract;
 

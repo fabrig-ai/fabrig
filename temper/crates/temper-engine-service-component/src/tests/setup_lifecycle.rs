@@ -932,7 +932,7 @@ fn manifest_connect_answers_its_listener_page_with_policy_and_personal_form() {
     }
 }
 
-// client/forge/served.md 1: QA observes the browser's status, shell and destination.
+// QA observes the browser's status, shell and destination.
 fn ended(peer: &fixtures::http::Peer) {
     status(peer, b"410");
     assert!(contains(peer.received(), b"<h1>This link has ended</h1>"));
@@ -1015,7 +1015,7 @@ fn restart_before_acceptance_restores_connecting_then_install_accept_and_reachab
     assert_eq!(rows.len(), 1);
     assert!(rows[0].installations.is_empty(), "no Ready installation survives an abandoned tab");
     // App connectivity with no accepted installation is the client's Connecting
-    // step (client/forge/deployment.md), exercised by the joint client's abandoned-tab QA.
+    // step, exercised by the joint client's abandoned-tab QA.
     assert_eq!(
         rows[0].connection,
         domain::Connection::Connected { id: 9, login: Box::from(b"app-fixture[bot]".as_slice()) }

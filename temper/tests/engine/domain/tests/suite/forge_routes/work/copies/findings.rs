@@ -1,4 +1,4 @@
-//! Findings in a goal's assigned brief (temper/docs/design/domain/finding-acceptance.md, 3).
+//! Findings in a goal's assigned brief.
 use super::super::super::{change_claims, goal_branch, live_task};
 use super::*;
 use forge_top::{Finding, FindingCleared, FindingKind, FindingProof, FindingState, ProofChoice, Severity};

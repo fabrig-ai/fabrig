@@ -1,4 +1,4 @@
-//! Capture a chat exit and its prompt (temper/docs/design/domain/copies/offers.md, 2).
+//! Capture a chat exit and its prompt.
 use super::{ChangeResolving, RECIPE_CHANGE, Resolved, Unresolved, landing};
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Budgets;

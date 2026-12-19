@@ -279,8 +279,8 @@ fn workstreams(checkout: &checkout::Domain) -> Box<[u64]> {
 /// Routes what the child domains emitted, and what that leads to, until all
 /// four have emitted all they will in this entry point: what smith emitted
 /// first, then the checkout's and tooling's, then the hub's, so that each capability's
-/// requests are routed before the hub asks it anything more (W1;
-/// `domain/worker/README.md`, 3.1). It follows its own pushes, looking at the
+/// requests are routed before the hub asks it anything more (W1). It follows
+/// its own pushes, looking at the
 /// capability queues again after each hub request. Within one step,
 /// hand-offs drain to their end (skein's `programming-model.md`, 2): an entry
 /// point's chain is finite, from a capability to the hub, the hub to a
@@ -468,8 +468,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
     }
 }
 
-/// The first answer logs a failed preparation; replay only sends the answer
-/// (temper/docs/design/domain/worker/checkouts-prepare.md, 12.3).
+/// The first answer logs a failed preparation; replay only sends the answer.
 fn note_unprepared(run: Token, attempt: Token, ending: &host::Ending, out: &mut Queue<Request>) {
     match ending {
         host::Ending::Failed { failure: host::Failure::Unprepared(failure), detail, .. } => {
@@ -500,8 +499,8 @@ fn answered(domain: &mut Domain, run: Token, attempt: Token, mut answer: host::R
     out.push(Request::Answer { run, attempt, answer, work, preparation });
 }
 
-/// Each fetch and check out gets an operator note before its io request
-/// (domain/worker/hosted-runs.md, 1.3). Unowned operations still reach io.
+/// Each fetch and check out gets an operator note before its io request.
+/// Unowned operations still reach io.
 fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queue<Request>) {
     use crate::Git;
     use checkout::git::Op;

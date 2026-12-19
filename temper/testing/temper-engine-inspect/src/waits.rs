@@ -202,7 +202,7 @@ fn change_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) ->
         }
         _ => {
             if let State::WaitingCopy { holder, .. } = row.change.state {
-                // The person accepts the copy's next repair offer or closes the chat (domain/copies/offers.md, 5).
+                // The person accepts the copy's next repair offer or closes the chat.
                 wakes.push(Wake::Party(format!("person of copy holder {holder}")));
             }
             if let Some((delegate, _)) = row.delegate {
@@ -246,7 +246,7 @@ fn ready_unit_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow
         return;
     }
     // Use the same unit membership as formation, restricted to the direct
-    // prerequisites still kept by this task (temper/docs/design/testing/engine-checks.md, 2).
+    // prerequisites still kept by this task.
     let graph = [temper_engine_domain_forge::ChangeDependencies { change: row.task, pending: task.waiting_on.clone() }];
     for member in view.forge.joined_changes(task.project, row.task, &graph) {
         if member != row.task
@@ -465,8 +465,7 @@ fn bound(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> Option
         return None;
     }
     // Only a decided merge withheld by the operator waits for restart, not
-    // a first still waiting for forge facts (domain/landing-settings.md, 1.3;
-    // testing/engine-checks.md, 2.2).
+    // a first still waiting for forge facts.
     if matches!(row.change.state, State::First { .. }) && view.forge.inspection_merge_withheld(row.task) {
         return None;
     }
@@ -545,8 +544,7 @@ fn room(view: &View<'_>, task: u64, held: bool) -> (Vec<Wake>, Option<Time>) {
         }
     }
     // The place remains while an asked waiter reads afresh, before its next
-    // decision keeps an entry or leaves the line (domain/forge/room.md, 3;
-    // testing/engine-checks.md, 2.2). Those reads still wake their owner.
+    // decision keeps an entry or leaves the line. Those reads still wake their owner.
     wakes.extend(view.read_wakes(task));
     if held && view.root.is_none() {
         wakes.push(Wake::Party("person".into()));

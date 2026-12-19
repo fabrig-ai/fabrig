@@ -1,11 +1,11 @@
-//! Configured restoration fit before linking (temper/docs/design/domain/forge/effects.md, 2).
+//! Configured restoration fit before linking.
 use super::Domain;
 use crate::{CallPayload, Key, Limits, MissingLink, RecordKind, Request, Stored, What};
 use alloc::boxed::Box;
 use skein_lib::{Env, Map, Queue, Wall};
 pub use temper_engine_domain_forge_vocabulary::restore::*;
 
-/// The forge's link while it restores (temper/docs/design/testing/store-check.md, 2).
+/// The forge's link while it restores.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum StartLink {
     Row(Key),
@@ -187,7 +187,7 @@ impl Domain {
     pub fn restore_fit_failure(&self) -> Option<&RestoreFit> {
         self.restore_fit.as_deref()
     }
-    /// A change with only one part is an unreadable row (protocol/store-restart.md, 1).
+    /// A change with only one part is an unreadable row.
     #[must_use]
     pub fn unjoined_change(&self) -> Option<Key> {
         for (task, _) in &self.change_cold {

@@ -1,4 +1,4 @@
-//! The base's process and disk boundary (temper/docs/design/protocol/git-bases.md, sections 1–6).
+//! The base's process and disk boundary.
 use skein_io::kernel::Error;
 use skein_lib::Token;
 use std::collections::BTreeMap;

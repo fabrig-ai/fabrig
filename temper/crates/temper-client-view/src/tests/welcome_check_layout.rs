@@ -1,5 +1,4 @@
-//! The welcome keeps its layout while the check runs: only the model's own line comes and goes
-//! (temper/docs/design/client/pages/README.md).
+//! The welcome keeps its layout while the check runs: only the model's own line comes and goes.
 #![expect(
     clippy::disallowed_methods,
     clippy::arithmetic_side_effects,

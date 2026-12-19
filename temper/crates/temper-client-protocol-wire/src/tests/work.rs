@@ -1,4 +1,4 @@
-//! New way records and the layouts that don't send them (temper/docs/design/domain/ways/README.md, 11).
+//! New way records and the layouts that don't send them.
 use crate::{CLIENT_SCHEMA, v1 as w};
 use skein_codec::{
     layout::{Mode, Plan, Workspace},
@@ -525,7 +525,7 @@ fn documents_reads_and_answers_round_trip_at_the_frozen_version() {
     assert!(reader.is_empty());
 }
 
-// The batch's bounds (temper/docs/design/client/forge/records.md, 13).
+// The batch's bounds.
 const BATCH_FILES: u32 = 62;
 const BATCH_PATH_BYTES: usize = 256;
 const BATCH_TEXT_BYTES: usize = 16_609;

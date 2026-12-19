@@ -1,4 +1,4 @@
-//! The gallery's reviews and careful decision routing (temper/docs/design/protocol/way-gallery.md, 5).
+//! The gallery's reviews and careful decision routing.
 use super::{assert_taken, gallery_world};
 use crate::forge_routes::{
     Record, Token, Until, decided, engine, forge_top, goal_closes,

@@ -1,4 +1,4 @@
-//! Copies on the running service and a catalogue source (temper/docs/design/domain/forge/adoption.md, 9).
+//! Copies on the running service and a catalogue source.
 use crate::{
     ctl::{Caller, Command},
     fixtures,

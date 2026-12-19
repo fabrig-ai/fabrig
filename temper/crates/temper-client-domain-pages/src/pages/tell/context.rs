@@ -1,4 +1,4 @@
-//! The page left and the web composer's outcome (client/pages/needs-you.md, 1, Tell temper).
+//! The page left and the web composer's outcome.
 use super::{About, Context, State};
 use crate::{
     Address,

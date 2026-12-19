@@ -2752,7 +2752,7 @@ fn releases_without_a_cancelled_pull_post_no_reason() {
     }
 }
 
-/// A change watches its branch and its pull (domain/forge/keeping-up.md 1): the Closed
+/// A change watches its branch and its pull: the Closed
 /// its own cancellation wrote is no drift (8.6), before or after its outcome.
 fn watched_change(world: &mut World) -> (u64, top::Name) {
     world.adopt();
@@ -3668,7 +3668,7 @@ fn a_failed_producer_keeps_its_words_through_restart_and_holds_at_producing() {
     assert_eq!(world.writes(), 0, "no pull request or other write for an inapplicable change");
 }
 
-// Removal retires every live watch (temper/docs/design/domain/forge/adoption-connection.md, 1).
+// Removal retires every live watch.
 #[test]
 fn a_removed_forge_reads_nothing_after() {
     let mut world = World::writerless(204);

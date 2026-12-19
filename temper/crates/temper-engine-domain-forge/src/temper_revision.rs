@@ -1,4 +1,4 @@
-//! Whole reads of the project's home (temper/docs/design/domain/forge/temper-dir.md, 2–3).
+//! Whole reads of the project's home.
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::{Decimal, Env, List, Map, Queue, Set, Time, Token, Wall, bytes, len_u64};

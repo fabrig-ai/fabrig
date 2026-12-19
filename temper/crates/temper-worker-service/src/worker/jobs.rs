@@ -1,7 +1,5 @@
-//! Job file and process operations (temper/docs/design/protocol/tooling.md, 2, 3 and 6).
-//! Process output labels follow temper/docs/design/domain/worker/output.md, 2.
-//! Each kill keeps the job's cause, including across a pending spawn
-//! (temper/docs/design/domain/worker/jobs.md, "A command is a process").
+//! Job file and process operations.
+//! Each kill keeps the job's cause, including across a pending spawn.
 mod files;
 mod hooks;
 mod pre_merge;

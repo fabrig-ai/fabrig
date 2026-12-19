@@ -1,4 +1,4 @@
-//! A refused worker hello in words (protocol/cluster.md, 3).
+//! A refused worker hello in words.
 use crate::hello_words::text;
 use jig_domain_core::fleet::{AgentShortfall as A, Figures, HelloRefusal as H, HelloRefused};
 

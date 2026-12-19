@@ -1,4 +1,4 @@
-//! Generated codecs name widths, not schema counts (temper's draft/archive/codec-shape.md, 6.1).
+//! Generated codecs name widths, not schema counts.
 
 use std::path::Path;
 

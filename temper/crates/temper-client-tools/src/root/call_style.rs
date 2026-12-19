@@ -1,4 +1,4 @@
-//! Next steps in the host's call syntax (temper/docs/design/client/ctl/mcp.md, 6).
+//! Next steps in the host's call syntax.
 use crate::jig::{
     argv,
     call::{Call, Project, Value, argument, value},

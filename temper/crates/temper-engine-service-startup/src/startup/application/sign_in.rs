@@ -1,4 +1,4 @@
-//! Members and issuer configuration (protocol/sign-in.md, 3.1).
+//! Members and issuer configuration.
 mod forges;
 use super::{Transport, read, resolved_transport};
 use crate::{

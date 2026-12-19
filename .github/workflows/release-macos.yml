@@ -1,4 +1,4 @@
-# Apple Silicon's downloads (temper/docs/design/release.md, 5.1).
+# Apple Silicon's downloads.
 name: release-macos
 run-name: Apple Silicon release ${{ inputs.commit }}
 

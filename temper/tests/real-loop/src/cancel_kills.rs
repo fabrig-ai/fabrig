@@ -1,4 +1,4 @@
-//! A cancel's kill is asked for (temper/docs/design/testing/real-loop.md).
+//! A cancel's kill is asked for.
 use std::{collections::BTreeMap, fmt::Write};
 
 use jig_domain_tasks::Party;

@@ -7,12 +7,12 @@ pub use crate::push::{PushDiagnostic, PushFailure, PushReason};
 use alloc::boxed::Box;
 pub use temper_worker_domain_checkout::{DocumentsSavePhase, goals};
 
-/// Workspace items whose channel bytes did not decode (protocol/channel.md, 7).
+/// Workspace items whose channel bytes did not decode.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Undecodable;
 
-/// A run's application read or report (temper/docs/design/domain/forge/reds.md, 5.4 and 5.6).
-/// A check's report (temper/docs/design/domain/forge/reds.md, 5.6).
+/// A run's application read or report.
+/// A check's report.
 #[derive(Hash, PartialEq, Eq, Debug)]
 pub struct CheckResults {
     pub tag: u64,
@@ -66,7 +66,7 @@ pub enum Ask {
         merge_base: Option<[u8; 32]>,
         finish_hook: bool,
     },
-    /// A started dependency's landing (temper/docs/design/domain/worker/checkouts.md, Its ask).
+    /// A started dependency's landing.
     Landed {
         head: [u8; 32],
     },
@@ -136,15 +136,14 @@ pub struct Red {
     pub head: Box<[u8]>,
 }
 
-/// An assignment's items do not decode (temper/docs/design/protocol/wires.md, 5).
+/// An assignment's items do not decode.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ItemsRefusal {
     Invalid,
     Version(jig_domain_host::Mismatch),
 }
 
-/// A job's command, request bytes and close asks, decoded by the service
-/// (temper/docs/design/domain/worker/jobs.md).
+/// A job's command, request bytes and close asks, decoded by the service.
 #[derive(PartialEq, Eq, Debug)]
 pub struct JobSpec {
     pub command: Box<[u8]>,
@@ -165,7 +164,7 @@ pub struct JobSpec {
     pub warm: Option<Box<WarmRequest>>,
 }
 
-/// The immutable warm request (temper/docs/design/domain/worker/jobs.md, 2, kind 11).
+/// The immutable warm request.
 #[derive(PartialEq, Eq, Debug)]
 pub struct WarmRequest {
     pub repository: Box<[u8]>,
@@ -180,7 +179,7 @@ pub enum WarmEnd {
     NoHook,
 }
 
-/// The finish job asks for a check, a push, or both (temper/docs/design/domain/worker/jobs.md, 1).
+/// The finish job asks for a check, a push, or both.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FinishRequest {
     pub hook: bool,
@@ -221,7 +220,7 @@ pub enum Publication {
     Exists,
 }
 
-/// The immutable land job request (temper/docs/design/domain/worker/jobs.md, kind 10).
+/// The immutable land job request.
 #[derive(PartialEq, Eq, Debug)]
 pub struct LandRequest {
     pub branch: Box<[u8]>,
@@ -252,8 +251,7 @@ pub enum FinishAnswer {
     Stale,
 }
 
-/// The edits and bounded unified diff of a documents push
-/// (temper/docs/design/domain/documents/README.md, 4, *Admitted*).
+/// The edits and bounded unified diff of a documents push.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct DocumentsChange {
     pub files: Box<[EditedDocument]>,
@@ -274,8 +272,7 @@ pub enum DocumentEdit {
     Removed,
 }
 
-/// A work's separate documents directory and the ref that holds its files
-/// (temper/docs/design/domain/documents/README.md, 2 and 3).
+/// A work's separate documents directory and the ref that holds its files.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DocumentsItem {
     pub tag: u64,
@@ -290,13 +287,13 @@ pub struct DocumentsItem {
     pub destination: Option<Box<[u8]>>,
 }
 
-/// A chat's file directories and waiting file metadata (temper/docs/design/domain/copies/files.md, 3.4).
+/// A chat's file directories and waiting file metadata.
 pub use temper_worker_domain_checkout::files::{FilesItem, HandBounds, WaitingFile};
 
-/// Entries still in the chat's hand directory and why (temper/docs/design/domain/copies/files.md, 4.1).
+/// Entries still in the chat's hand directory and why.
 pub use temper_worker_domain_checkout::files::{Unhand, Unhanded};
 
-/// The items a run works with (`domain/worker/hosted-runs.md`, 1.1). The checkout
+/// The items a run works with. The checkout
 /// that holds them is keyed by jig's workstream, the holding task's number.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Workspace {
@@ -318,8 +315,8 @@ pub struct Repository {
     pub copy: bool,
     /// Deployment repository name, echoed in landed work.
     pub tag: u64,
-    /// The directory it sits in, side by side with the workspace's others
-    /// (`domain/worker/checkouts.md`), and what the agent calls it: one path
+    /// The directory it sits in, side by side with the workspace's others,
+    /// and what the agent calls it: one path
     /// component, unique within the workspace.
     pub name: Box<[u8]>,
     /// The forge's owner/name for guide reports, when the locator identifies it.
@@ -337,7 +334,7 @@ pub struct Repository {
     /// maps to credentials and an author.
     pub identity: u32,
     /// The forge account whose entry of the identity's value authenticates git
-    /// on this repository (protocol/channel.md, section 4); copied, never read.
+    /// on this repository; copied, never read.
     pub account: Option<u64>,
 }
 

@@ -1,4 +1,4 @@
-//! Count owned transcript bodies and completed brief text (domain/root.md, 4.1).
+//! Count owned transcript bodies and completed brief text.
 use crate::{Assignment, BriefBody, BriefSection, Record, Write};
 use alloc::boxed::Box;
 

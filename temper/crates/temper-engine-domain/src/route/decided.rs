@@ -1,4 +1,4 @@
-//! A task's live decision for its person (temper/docs/design/domain/forge/attention.md, 5–6).
+//! A task's live decision for its person.
 use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, ReplyTo, Work, decide_call, forge};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Parameter;
@@ -8,7 +8,7 @@ use temper_engine_domain_room::COPY_CHAT_CHARTER;
 use temper_engine_domain_translate::copy_decisions;
 use temper_protocol_reaches::Classes;
 
-/// Text parameter of the work's recipes (temper/docs/design/domain/ways/README.md, 6).
+/// Text parameter of the work's recipes.
 const WORK_CLASSES: u32 = 1;
 
 #[expect(clippy::too_many_arguments, reason = "the staged question's facts accompany the named call")]

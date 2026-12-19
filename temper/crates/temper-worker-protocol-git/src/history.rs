@@ -1,4 +1,4 @@
-//! Bounded local reads of a delivery's commits (temper/docs/design/protocol/git-commit-messages.md, 1).
+//! Bounded local reads of a delivery's commits.
 use crate::{invocation, sequence::Next};
 use alloc::boxed::Box;
 use skein_lib::{List, Writer, bytes};

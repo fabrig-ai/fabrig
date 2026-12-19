@@ -1,4 +1,4 @@
-//! Admit the authored screenplay (temper/docs/design/protocol/setup/playground-laying.md, 2).
+//! Admit the authored screenplay.
 use crate::{Refusal, read as input};
 use alloc::boxed::Box;
 use jig_protocol_config::{Path, read::Object};

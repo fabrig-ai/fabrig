@@ -1,4 +1,4 @@
-//! Make a creation from a work's held recipe (temper/docs/design/domain/ways/values.md, 1, and temper/docs/design/domain/ways/README.md, 6).
+//! Make a creation from a work's held recipe.
 use crate::change::{ChangeRefused, OpenedInput};
 use alloc::boxed::Box;
 use jig_domain_core as core;

@@ -1,5 +1,4 @@
-//! Retained isolated startup for `temper-box --fake-backends` (protocol/configuration/directories.md, 1).
-//! The fake box's steps follow temper/docs/design/protocol/setup/box-backends.md, 1.
+//! Retained isolated startup for `temper-box --fake-backends`.
 use crate::directories::jig_directories;
 mod host;
 mod import;
@@ -28,7 +27,7 @@ use temper_config_shell::{FILE, Shape};
 pub const ADAPTER: &str = "fake-claude.path";
 const REQUIRED: &[&str] = &[FILE, "github.json", "oauth.json", "llm.json", "forgejo.json", ADAPTER];
 
-/// A new sandbox's nine ports, the process tier's (temper/docs/design/protocol/setup/box-backends.md, 1).
+/// A new sandbox's nine ports, the process tier's.
 pub(crate) const FAKE_BOX_PORTS: skein_shell::Variable = skein_shell::Variable {
     name: "TEMPER_INTERNAL_FAKE_BOX_PORTS",
     set: skein_shell::Set::Internal,
@@ -149,7 +148,7 @@ pub(crate) fn run(
     drop(lock);
     result
 }
-/// Per-start scripts and arguments; retained peer documents are never rewritten (protocol/setup/box-backends.md, 1).
+/// Per-start scripts and arguments; retained peer documents are never rewritten.
 fn scripts_for_start(
     disk: &impl Files,
     dirs: &Directories,
@@ -445,8 +444,7 @@ fn peer_document_with(disk: &impl Files, dirs: &Directories, name: &str, bound: 
     private_document(disk, &path)?;
     disk.read(&path, bound, true).map_err(|why| format!("{}: {}", path.display(), crate::unread(why)))
 }
-/// The ports no peer may take: the callback's and the ordinary box's listeners and readiness
-/// (temper/docs/design/protocol/setup/box-backends.md, 1).
+/// The ports no peer may take: the callback's and the ordinary box's listeners and readiness.
 fn ordinary_ports(dirs: &Directories, bytes: &[u8]) -> Result<Vec<u16>, String> {
     let deployment = crate::setup::check(bytes, &jig_directories(dirs))?;
     ordinary_ports_checked(dirs, &deployment)

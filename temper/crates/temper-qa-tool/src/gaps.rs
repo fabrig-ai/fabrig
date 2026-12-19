@@ -1,4 +1,4 @@
-//! Gaps are filed for people and closed by kept landings (qa/gaps.md, 2–7; qa/ledger.md, 4.18).
+//! Gaps are filed for people and closed by kept landings.
 use crate::ledger::next_number;
 use crate::{Answer, Build, BuildState, Case, CaseState, Ledger, Outcome, OutcomeResult, Refusal, refused};
 

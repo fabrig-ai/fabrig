@@ -1,5 +1,4 @@
-//! The stock funds a chat's advisor and a coordinator's change at init's default model prices
-//! (protocol/configuration/stock.md).
+//! The stock funds a chat's advisor and a coordinator's change at init's default model prices.
 use super::*;
 use jig_domain_tasks as tasks;
 use smith_domain_run::charter::Tools;

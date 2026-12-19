@@ -1,4 +1,4 @@
-//! Release fences watched answers before gathering again (keeping-up.md, 3).
+//! Release fences watched answers before gathering again.
 use super::*;
 use skein_forge::api::{self, Answer, Op, Read};
 use temper_engine_domain_forge_change as change;

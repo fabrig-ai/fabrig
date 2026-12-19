@@ -1,4 +1,4 @@
-//! Changes waiting on a person's approval (domain/forge/change/questions.md, 2).
+//! Changes waiting on a person's approval.
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Wall};
 use temper_engine_domain_forge_change::State;
@@ -7,8 +7,7 @@ pub use temper_engine_domain_forge_vocabulary::approvals::*;
 use crate::{Domain, Limits, PanelApproval};
 
 impl Domain {
-    /// Kept facts at this head show an enforcing approval short and none refused
-    /// (domain/forge/queues.md, Out of the queue while a sign-off waits).
+    /// Kept facts at this head show an enforcing approval short and none refused.
     pub(crate) fn short_approvals(&self, row: &crate::ChangeRow) -> Box<[PanelApproval]> {
         let mut short = List::uncapped();
         for approval in self.panel_approvals(row) {

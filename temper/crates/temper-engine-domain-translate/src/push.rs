@@ -1,4 +1,4 @@
-//! The locked-screen words of a need's push (domain/forge/being-told.md, 2).
+//! The locked-screen words of a need's push.
 //! The root supplies the core's project name.
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits};

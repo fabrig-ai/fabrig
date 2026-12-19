@@ -1,4 +1,4 @@
-//! Standalone auto-grant issuer (protocol/setup/box-backends.md, 1).
+//! Standalone auto-grant issuer.
 //! Decoding and plan construction do no io; the binary drives the existing peer.
 use crate::{Refusal, credential, read};
 use alloc::boxed::Box;

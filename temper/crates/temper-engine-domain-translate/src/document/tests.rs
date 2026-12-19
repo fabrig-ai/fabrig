@@ -1,4 +1,3 @@
-//! Section writes follow temper/docs/design/domain/agent/ask-temper.md, 3.
 use super::{DocumentFlight, heading, made};
 use crate::tests::note_limits;
 use jig_domain_core_vocabulary::{authority, notes};

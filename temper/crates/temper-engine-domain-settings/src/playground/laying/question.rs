@@ -1,4 +1,4 @@
-//! The asker's credit, the chat's holding and its card (temper/docs/design/domain/copies/following.md, 5).
+//! The asker's credit, the chat's holding and its card.
 use super::{Laying, Numbers, piece as named_piece, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::AskedAbove;

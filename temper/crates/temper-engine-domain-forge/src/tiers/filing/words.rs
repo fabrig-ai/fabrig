@@ -1,4 +1,4 @@
-//! Titles, signatures and bounded words of verdict filings (domain/red-findings.md, 4).
+//! Titles, signatures and bounded words of verdict filings.
 use super::{BlameStrength, Domain, FindingBlame, FindingKind, List, TierRow, VerdictFiling, p};
 use crate::{
     JobLog, LoggedChange, Severity,

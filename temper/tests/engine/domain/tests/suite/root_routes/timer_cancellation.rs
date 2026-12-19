@@ -1,4 +1,4 @@
-//! Task timers survive fresh runs (temper/docs/design/testing/tiers.md, 1.2).
+//! Task timers survive fresh runs.
 use super::*;
 
 #[test]

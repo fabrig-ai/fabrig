@@ -1,4 +1,4 @@
-//! Talk commands and leaving through the shipped host (client/tui/pages/talk.md, 1).
+//! Talk commands and leaving through the shipped host.
 use super::*;
 use smith_transcript::Record;
 use temper_client_view::shared;

@@ -1,4 +1,4 @@
-//! Recorded TUI journeys (temper/docs/design/client/tui/journeys.md, 3.2).
+//! Recorded TUI journeys.
 mod line;
 mod record;
 mod redact;

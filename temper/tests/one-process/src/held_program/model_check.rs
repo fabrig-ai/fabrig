@@ -1,4 +1,4 @@
-//! The native welcome's trial through the program-enabled worker (temper/docs/design/domain/trial.md, 2 and 6).
+//! The native welcome's trial through the program-enabled worker.
 use super::{Local, Proc, ProgramMachine, host_programs, lay_source, observations, service};
 use crate::{
     ctl::{self, Caller, Command},

@@ -1,4 +1,4 @@
-//! Root admission and connector public reads (temper/docs/design/client/forge/README.md, 9).
+//! Root admission and connector public reads.
 
 use super::{projection_settled, resume_fixture};
 use crate::route::public;

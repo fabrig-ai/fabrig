@@ -1,4 +1,4 @@
-//! Rules by path (temper/docs/design/domain/forge/change/branch-path.md, Rules by path).
+//! Rules by path.
 use super::{
     Inputs, approvals,
     cards::text,

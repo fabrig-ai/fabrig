@@ -1,4 +1,4 @@
-//! The box's steps and kind slots (temper/docs/design/protocol/setup/box.md, 1).
+//! The box's steps and kind slots.
 mod group_host;
 use crate::directories::jig_directories;
 use group_host::GroupHost;
@@ -10,7 +10,7 @@ use std::{
 };
 use temper_box_machine::host::{Echo, FirstLink, Front, Service, Settings};
 
-/// How the box's stdout takes a sign-in link (temper/docs/design/protocol/setup/box-supervision.md, 1).
+/// How the box's stdout takes a sign-in link.
 pub(crate) fn link_form(
     stdout: &impl std::io::IsTerminal,
     environment: &[super::EnvironmentEntry],
@@ -86,7 +86,7 @@ fn run_with(
     read.prepare(|bytes| start(bytes, held, opening))
 }
 
-/// Lines opening the box log and following its sign-in block (protocol/setup/box-supervision.md, 1).
+/// Lines opening the box log and following its sign-in block.
 pub(crate) struct Opening {
     pub log_lines: Box<[Box<[u8]>]>,
     pub after_block: Box<[u8]>,
@@ -207,7 +207,7 @@ pub(crate) fn configured_front(
     front(named, first).map(Some)
 }
 
-/// The front signs in locally, at its own address (temper/docs/design/protocol/setup/box-front.md, 1).
+/// The front signs in locally, at its own address.
 pub(crate) fn front(named: &temper_service::startup::Named, first: &mut FirstLink) -> Result<Front, String> {
     let secret = skein_shell::crypto_seed().map_err(|errno| format!("first link: system randomness: errno {errno}"))?;
     let listener = super::address(&named.clients)?;
@@ -227,7 +227,7 @@ pub(super) fn held_listeners(held: Vec<(Fd, std::num::NonZeroU16)>) -> Result<Ve
         .map_err(super::held_refusal)
 }
 
-/// The first link, where the box prints one (temper/docs/design/protocol/setup/box-supervision.md, 1).
+/// The first link, where the box prints one.
 pub(super) fn first_link(
     named: &temper_service::startup::Named,
     steps: &temper_forge_setup::Steps,
@@ -310,7 +310,7 @@ fn open_listeners(
             listeners.push((fd, *addr));
         }
     }
-    // Forgejo's port must be free for Forgejo to bind (M3a, protocol/setup/box.md 1).
+    // Forgejo's port must be free for Forgejo to bind.
     for (fd, _) in held {
         if !listeners.iter().any(|(listener, _)| *listener == fd) {
             super::close(vec![fd]);

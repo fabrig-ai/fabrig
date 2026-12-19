@@ -17,7 +17,7 @@ pub fn role(task: &tasks::RunContext) -> bool {
     task.ended_by == tasks::EndedBy::Standing
 }
 
-/// A chat keeps a copy recipe, but is no work (temper/docs/design/domain/ways/roots.md, 2).
+/// A chat keeps a copy recipe, but is no work.
 #[must_use]
 pub fn work_recipes(task: &tasks::RunContext) -> Option<&tasks::Recipes> {
     let recipes = task.recipes.as_deref()?;
@@ -46,7 +46,7 @@ pub fn grant_fault(faults: &[Fault]) -> Box<[u8]> {
     bytes::concat(&[b"line ", line.as_bytes(), b": ", &fault.why])
 }
 
-/// A run outside work cannot make a batch member that would be work (domain/ways/roots.md, 3).
+/// A run outside work cannot make a batch member that would be work.
 #[must_use]
 pub fn outside_work(inputs: crate::work_members::Inputs<'_>, project: u32, tool: &[u8]) -> Box<[u8]> {
     let digits = Decimal::of(u64::from(project));

@@ -1,31 +1,30 @@
-//! Root startup and connector declaration (temper/docs/design/domain/root-translation.md, 1).
+//! Root startup and connector declaration.
 use alloc::boxed::Box;
 use temper_engine_domain_forge as forge;
 
-/// Startup configuration, supplied once by the shell (domain/root-translation.md, 1):
+/// Startup configuration, supplied once by the shell:
 /// the core's whole, as jig's applications hold it, and temper's own.
 #[derive(Debug)]
 pub struct Config {
-    /// Measured charter costs, including without an agent (temper/docs/design/domain/agent/room.md, 4.4).
+    /// Measured charter costs, including without an agent.
     pub host_part: temper_engine_domain_room::HostPart,
-    /// Deployment funding span (domain/routing.md, 7).
+    /// Deployment funding span.
     pub period_span: skein_lib::Duration,
     /// The core's rules, charters, owners and projects; its one connector is
     /// the forge's; whether the workers run in the engine's process is
     /// configuration too, set by an in-process hosts' listener: standalone,
-    /// they do (domain/root.md, 2).
+    /// they do.
     pub core: jig_domain_core::Config,
-    /// Operator hold taken once at start (domain/landing-settings.md, 1.3).
+    /// Operator hold taken once at start.
     pub landing_held: bool,
-    /// The forge's kind defaults at this start (temper/docs/design/domain/routing.md, 6).
+    /// The forge's kind defaults at this start.
     pub kinds_stock: Box<[forge::settings::Stock]>,
-    /// The stock ways, in their order (temper/docs/design/protocol/configuration/settings.md, 8).
+    /// The stock ways, in their order.
     /// Forge writer identities and this deployment's branch namespace.
     pub forge: temper_engine_domain_forge::Config,
-    /// Each forge's git identity, an application credential (D10;
-    /// protocol/credentials.md, "each repository to a git identity").
+    /// Each forge's git identity, an application credential.
     pub identities: Box<[forge::GitIdentity]>,
-    /// Machine places for new forge records (temper/docs/design/protocol/configuration/engine.md).
+    /// Machine places for new forge records.
     pub machine: Option<forge::Machine>,
     pub forges: Box<[forge::Configured]>,
     pub under_box: bool,

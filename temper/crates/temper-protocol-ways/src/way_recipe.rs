@@ -1,4 +1,4 @@
-//! The recipe schema (temper/docs/design/protocol/way-file.md, 3–4).
+//! The recipe schema.
 use crate::way_doing::doing;
 use crate::way_landing::{catch_up, freshness, into, landing, lens};
 use crate::way_llm::{self, Later, Outer};

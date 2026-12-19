@@ -1,4 +1,4 @@
-//! Landing writes join the shared line without keeping their decision (forge/room.md, 3–4).
+//! Landing writes join the shared line without keeping their decision.
 use super::*;
 use crate::room;
 use jig_domain_contract as contract;

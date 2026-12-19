@@ -1,4 +1,4 @@
-//! Scripted launchpad read ahead (temper/docs/design/client/tui/pages/kept-chats.md, 2).
+//! Scripted launchpad read ahead.
 use super::*;
 use crate::{address::Filter, forge, pages::launchpad::answered, tests::documents};
 use temper_client_protocol_wire::{self as wire, v1 as w};

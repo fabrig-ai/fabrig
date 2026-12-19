@@ -1,5 +1,4 @@
-//! A change section reads immutable commits instead of a pull request
-//! (temper/docs/design/domain/forge/change/direct.md, 5).
+//! A change section reads immutable commits instead of a pull request.
 use super::{
     AFTER, BEFORE, BriefFetch, BriefStage, BriefWords, FILE, PullMode, Subject, advance, append, bounds, brief_part,
     decimal, file_words, gate_remarks, moved, moved_transient, own_writer, refused, room, unnamed, unread_section,

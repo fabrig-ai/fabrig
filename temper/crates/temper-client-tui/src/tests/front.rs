@@ -1,11 +1,11 @@
-//! The front's views (temper/docs/design/client/tui/box.md).
+//! The front's views.
 use super::{fixtures as f, goldens, launchpad};
 use crate::{BoxLine, Scheme, Told, Tui, look, view};
 use jig_client::contract as c;
 use skein_lib::{List, Queue};
 use skein_ui::Role;
 
-// The request's review size and section 6.17's retained front limits.
+// The request's review size and the retained front limits.
 const FULL: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 24 };
 const BOX_LINES: u32 = 50;
 const LOG_BYTES: usize = 512;

@@ -1,5 +1,4 @@
-//! Explicit connector terminals belong to core bookkeeping even for live tasks
-//! (`temper/docs/design/domain/forge/issues.md`).
+//! Explicit connector terminals belong to core bookkeeping even for live tasks.
 
 use jig_domain_contract as contract;
 use jig_domain_core as core;

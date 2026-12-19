@@ -1,4 +1,4 @@
-//! Durable goal closer progress and fresh containment (temper/docs/design/domain/forge/branches-closer.md, 1).
+//! Durable goal closer progress and fresh containment.
 use crate::domain::{outage, read_line};
 use crate::writes::{Operation, Sender, WriteState};
 use crate::{Domain, DotGoal, Key, Limits, Name, Request, Stored, dot_goal};
@@ -256,7 +256,7 @@ impl Domain {
         None
     }
 
-    /// The goal row's closing figure (temper/docs/design/client/forge/parts.md, 3).
+    /// The goal row's closing figure.
     #[must_use]
     pub fn goal_closing(&self, goal: u64) -> GoalClosing {
         for (_, row) in &self.closing.rows {
@@ -876,7 +876,7 @@ fn finish_wait(d: &mut Domain, env: &Env<Limits>, task: u64, retry: bool) {
     }
 }
 
-// A squash's merge proves coverage of the head it landed (temper/docs/design/domain/forge/branches-closer.md, 1).
+// A squash's merge proves coverage of the head it landed.
 fn covered(d: &Domain, reading: &mut Reading, head: Commit) -> Commit {
     let Some(closer) = d.closing.rows.get(&reading.task) else { return head };
     if let Some(landing) = closer.closer.landing

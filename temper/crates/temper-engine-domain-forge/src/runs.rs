@@ -1,5 +1,5 @@
-//! Shared workflow following, independent of its owning procedure (domain/landing-proof.md, 2).
-//! An outage spends no unseen lifetime (temper/docs/design/domain/forge/keeping-up.md, 5).
+//! Shared workflow following, independent of its owning procedure.
+//! An outage spends no unseen lifetime.
 use crate::domain::outage;
 use alloc::boxed::Box;
 use skein_forge::api;
@@ -7,8 +7,7 @@ use skein_lib::{Duration, List, Time, Wall};
 use temper_engine_domain_forge_change::{Clock, Execution, Reading};
 use temper_engine_domain_forge_landing as policy;
 
-/// Dispatches with different inputs cannot share the run-matching window
-/// (temper/docs/design/domain/landing-search-by-test.md, 5).
+/// Dispatches with different inputs cannot share the run-matching window.
 /// Restored caller-owned flights count before their first step, too.
 pub(crate) fn busy(
     d: &crate::Domain,
@@ -56,7 +55,7 @@ pub(crate) fn blocking(
     None
 }
 
-/// The shared LF-terminated selection encoding (domain/landing-search-by-test.md, 3).
+/// The shared LF-terminated selection encoding.
 pub(crate) fn tests_input(tests: &[Box<[u8]>]) -> api::Input {
     let mut length = 0_usize;
     for test in tests {
@@ -199,8 +198,7 @@ pub(crate) fn retry_run(follow: &mut Follow, attempt: u16, jobs: bool) {
     follow.page = 1;
 }
 
-/// A known-flake failure reruns its failed jobs without spending a runner-fault attempt
-/// (domain/landing-regate.md, 2). The caller bounds and persists the pending jobs.
+/// A known-flake failure reruns its failed jobs without spending a runner-fault attempt. The caller bounds and persists the pending jobs.
 pub(crate) fn rerun_flake(follow: &mut Follow) {
     let run = follow.run.as_ref().expect("a failed flake has a run");
     let mut writes = List::with_capacity(16);

@@ -1,5 +1,4 @@
-//! What follows the end of each GitHub run, decided from the run's kind and outcome
-//! (temper/docs/design/protocol/setup/github.md, 2, and temper/docs/design/protocol/forge/engine.md, 6).
+//! What follows the end of each GitHub run, decided from the run's kind and outcome.
 //!
 //! The routing reads the facts off the engine, asks here what comes next and does the effects in the order given.
 use crate::runs::Kind;
@@ -85,7 +84,7 @@ pub const fn is_github(kind: Kind) -> bool {
     }
 }
 
-/// The App's kept mark and account identify the person (temper/docs/design/protocol/setup/github.md, 2).
+/// The App's kept mark and account identify the person.
 fn person(mark: Mark, owner: Option<&skein_forge::github::document::AppOwner>) -> PersonAnswer {
     match owner {
         Some(owner) if mark.kept && owner.kind == Account::User => PersonAnswer::Is(owner.id),

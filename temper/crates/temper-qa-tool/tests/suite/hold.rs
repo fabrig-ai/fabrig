@@ -1,4 +1,4 @@
-//! The holder watches the same locked ledger as the loop (qa/places.md, 5 and 8).
+//! The holder watches the same locked ledger as the loop.
 use super::{
     passes,
     place::{assert_mode, under_umasks},

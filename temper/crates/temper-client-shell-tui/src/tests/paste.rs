@@ -1,4 +1,4 @@
-//! The paste's path from a key to the displayed box and the root's request (client/tui/pages/paste.md, 1).
+//! The paste's path from a key to the displayed box and the root's request.
 use super::*;
 
 const BOUND: usize = 8192; // The chat fixture's Me.words_bytes.

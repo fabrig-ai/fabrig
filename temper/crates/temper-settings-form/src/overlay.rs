@@ -1,4 +1,4 @@
-//! Directory inputs and literal overlays (client/ctl/overlays.md, 2 and 3).
+//! Directory inputs and literal overlays.
 use crate::{Limits, view as c};
 use alloc::{boxed::Box, format};
 use skein_lib::{List, Writer};

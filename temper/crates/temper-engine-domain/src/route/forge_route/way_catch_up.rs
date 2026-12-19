@@ -1,4 +1,4 @@
-//! A catch-up by way (temper/docs/design/domain/forge/updates.md, 1).
+//! A catch-up by way.
 use super::{Box, Domain, Env, Limits, Work, forge, tasks};
 use jig_domain_contract::procedures;
 use skein_forge::api::{Answer, Commit, Error, Repository};

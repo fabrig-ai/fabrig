@@ -1,6 +1,4 @@
 //! Smith payloads are translated in the worker layer.
-//! The receiving charter's outputs
-//! follow temper/docs/design/domain/agent/charter.md, 5.
 use alloc::boxed::Box;
 use jig_domain_host as hub;
 use jig_protocol_worker_agents::route;
@@ -47,7 +45,7 @@ pub fn encode(value: Encodable, agent: &crate::settings::Agent) -> Encoded {
     }
 }
 
-/// Decode the hub start, including its live ask (domain/worker/hosted-runs.md, 1.1, and domain/worker/README.md, 6).
+/// Decode the hub start, including its live ask.
 /// Set the receiving agent's effective outputs before fitting the brief.
 pub fn decode(
     run: Token,
@@ -154,7 +152,7 @@ pub fn items(
     let confined = items.confined;
     Ok(translate::items_to_domain(items, confined))
 }
-/// The hello names the most recent bases within the wire's list bound (protocol/channel.md, 2).
+/// The hello names the most recent bases within the wire's list bound.
 pub(crate) fn hello_bases(kept: Box<[temper_worker_domain::checkout::bases::Kept]>) -> Box<[u8]> {
     use temper_protocol_worker_wire::v1::{Base, Bases, CEILINGS};
     let mut bases = List::with_capacity(CEILINGS.bases_bases);
@@ -164,7 +162,7 @@ pub(crate) fn hello_bases(kept: Box<[temper_worker_domain::checkout::bases::Kept
     Bases { bases }.encode(&CEILINGS).expect("kept bases fit the worker wire")
 }
 
-/// A job's workspace uses the run's items family (temper/docs/design/domain/worker/jobs.md).
+/// A job's workspace uses the run's items family.
 pub fn job_items(
     job: &hub::JobAssignment,
     parts: &[jig_protocol_worker_wire::Part],
@@ -190,7 +188,7 @@ pub fn publication(publication: temper_worker_domain::wire::Publication) -> Box<
     encode_publish_ways_result(&v1::PublishWaysResult { outcome })
 }
 
-/// Decode the job's spec at the protocol boundary (temper/docs/design/protocol/tooling.md, 2).
+/// Decode the job's spec at the protocol boundary.
 pub fn job_spec(
     kind: jig_domain_link::JobKind,
     bytes: &[u8],

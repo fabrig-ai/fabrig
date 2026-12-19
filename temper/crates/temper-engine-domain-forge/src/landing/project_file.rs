@@ -1,4 +1,4 @@
-//! The home's landing file at a start and at a revision (temper/docs/design/domain/landing-settings.md, 1.5).
+//! The home's landing file at a start and at a revision.
 use alloc::boxed::Box;
 use skein_forge::api;
 use skein_lib::{List, Queue, bytes};

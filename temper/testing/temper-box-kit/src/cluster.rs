@@ -1,4 +1,4 @@
-//! The process tier's reader of testing/temper-box-kit/fixtures/cluster (protocol/cluster.md, 5).
+//! The process tier's reader of testing/temper-box-kit/fixtures/cluster.
 use super::{StdoutReader, WITHIN, patience::Patience};
 use serde_json::Value;
 use skein_io::kernel::{Complete, Exit, Signal, Submit};
@@ -16,17 +16,18 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-// protocol/cluster.md, 5: the retained cluster's readiness and stop bounds.
+// The retained cluster's readiness and stop bounds.
 const READY_SECONDS: u64 = 120;
 const STOP_SECONDS: u64 = 20;
 const STDERR_TAIL_LINES: usize = 20;
 const DEPLOYMENT_BINARIES: [&str; 3] = ["temper-engine", "temper-worker", "temper-agent"];
-// The stock worker stop bound and the engine's derived fleet grace (configuration/moved.md, 2).
+// The stock worker stop bound and the engine's derived fleet grace.
 #[must_use]
 pub fn fleet_grace_ms() -> u64 {
     temper_service::startup::worker_fleet_grace(&jig_protocol_config::stock()).as_millis()
 }
-const CGROUPS: &str = "the cluster's tests need cgroups delegated by the user's service manager (temper docs/design/protocol/cluster.md, 5): run them where it delegates them";
+const CGROUPS: &str =
+    "the cluster's tests need cgroups delegated by the user's service manager: run them where it delegates them";
 
 /// The retained cluster's settings overrides before they are laid in scratch.
 pub const SETTINGS: &[u8] = include_bytes!("../fixtures/cluster/settings.json");
@@ -184,7 +185,7 @@ pub fn worker_settings_from(bytes: &[u8]) -> Vec<Value> {
         .cloned()
         .collect()
 }
-/// The owner admits the fixture's workers through ctl (draft/config.md, 6.7).
+/// The owner admits the fixture's workers through ctl.
 #[must_use]
 pub fn worker_adds(file: &Path) -> Vec<super::ctl::Call> {
     worker_settings(file)
@@ -336,7 +337,7 @@ impl Cluster {
     }
 
     /// The deployment's binaries in place of the box's for the engine and the workers,
-    /// and temper-agent as each worker's agent (protocol/cluster.md, 5 and 6).
+    /// and temper-agent as each worker's agent.
     pub fn deployment_binaries(&mut self) {
         let temper = skein_scratch::paths::built("temper-box", "temper-box");
         let directory = temper.parent().expect("box binary directory");
@@ -1323,7 +1324,7 @@ impl Members {
     pub fn failure(&self) -> Option<&str> {
         self.failure.as_deref()
     }
-    /// Return the members' finding only once they have all stopped (testing/process-tier.md, the cluster).
+    /// Return the members' finding only once they have all stopped.
     pub fn verdict(&self) -> Result<bool, String> {
         if self.stopped().is_none() {
             return Ok(false);

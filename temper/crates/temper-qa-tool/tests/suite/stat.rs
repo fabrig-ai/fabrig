@@ -1,4 +1,4 @@
-//! The brief's path counts and generated-directory folding (qa/triage.md, 3).
+//! The brief's path counts and generated-directory folding.
 use temper_qa_tool::{
     faces::{Changed, parse_numstat},
     stat_text,

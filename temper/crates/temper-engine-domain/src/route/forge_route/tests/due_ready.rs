@@ -1,4 +1,4 @@
-//! Due ready changes join in queue order and never hold forming (domain/landing-turn.md, 2).
+//! Due ready changes join in queue order and never hold forming.
 
 use super::super::{Domain, Limits, Work, forge, forge_change as change};
 use alloc::boxed::Box;

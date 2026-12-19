@@ -1,4 +1,4 @@
-//! Plan a run's checkout parts and chat files for the host (domain/root-translation.md, 2.1).
+//! Plan a run's checkout parts and chat files for the host.
 use super::WorkspacePlan;
 use alloc::boxed::Box;
 use jig_domain_contract::{ops::Party, parts};

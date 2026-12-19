@@ -1,6 +1,6 @@
 # tools-by-role T3: the count
 
-2026-11-17. Milestone T3 of `temper/docs/design/draft/tools-by-role.execution.md`: the figures `temper/docs/design/draft/tools-by-role.md`, 8 asks for, read on dev.fabrig.ai after T2's redeploy. T2 is goal 5617, on main at `298f6c145b`, and has run on dev since 11-17 19:48Z. The user read the figures from dev's turn records (`task turn TASK A.T --json`, its `decoded.used`) at 11-17 23:2xZ, in task 7172.
+2026-11-17. Milestone T3 of `temper/docs/design/domain/agent/README.md`: the figures `temper/docs/design/domain/agent/README.md` asks for, read on dev.fabrig.ai after T2's redeploy. T2 is goal 5617, on main at `298f6c145b`, and has run on dev since 11-17 19:48Z. The user read the figures from dev's turn records (`task turn TASK A.T --json`, its `decoded.used`) at 11-17 23:2xZ, in task 7172.
 
 "Input" below means input, cache-read and cache-written tokens added together, the sum the draft's figures use. The turn records name no model, so each turn's model is its task's LLM. Each run's model is its baseline's, so the two sides count the same tokenizer's tokens.
 
@@ -39,18 +39,18 @@ Goals started since 19:48Z, with their request's bytes as their designer's first
 
 Goal 7104 started at 19:06Z, before the redeploy, so it isn't counted.
 
-The bound behind it: the standard profile's budget for the brief's task section is 4,096 bytes (`jig/crates/jig-protocol-config/src/profile/standard.rs`, `BUDGETS`). That budget is part of the 13,312-byte brief floor the settings check holds since T2 (`temper/docs/design/domain/agent/room.md`, 4.3). A charter that passes apply leaves room for a 4,096-byte request whole. The largest request seen here was 3,540 bytes. No request between 3,540 and 4,096 bytes was observed.
+The bound behind it: the standard profile's budget for the brief's task section is 4,096 bytes (`jig/crates/jig-protocol-config/src/profile/standard.rs`, `BUDGETS`). That budget is part of the 13,312-byte brief floor the settings check holds since T2 (`temper/docs/design/domain/agent/README.md`). A charter that passes apply leaves room for a 4,096-byte request whole. The largest request seen here was 3,540 bytes. No request between 3,540 and 4,096 bytes was observed.
 
 ## 4. The offers
 
-From the design (`temper/docs/design/domain/agent/declarations.md`, 1 and 3) and the draft's figures before T2 (`tools-by-role.md`, 1):
+From the design (`temper/docs/design/domain/agent/README.md`) and the draft's figures before T2 (`../../../design/domain/agent/README.md`):
 
 | Role | Before T2 | After T2 |
 |---|---|---|
 | Stock goal, charter 5 at policy 1's authority | 42 tools, 36,512 bytes | 22 tools, 14,336 bytes at most |
 | Stock coder, charter 2, questions up | 36 tools, 25,570 bytes | 7 tools, 4,096 bytes at most |
 
-- **22, not the draft's 21.** The draft counted 21 with the forge's reads as two tools. T2 made them three: `read_forge`, `read_issues` and `read_ci` (`temper/docs/design/domain/agent/tools.md`, *The forge's reads are three tools*).
+- **22, not the draft's 21.** The draft counted 21 with the forge's reads as two tools. T2 made them three: `read_forge`, `read_issues` and `read_ci` (`temper/docs/design/domain/agent/README.md`).
 - **Dev's goals are offered 27.** Dev's charter 17 names all ten families (tools 1,023), and dev's policy authority holds decide, propose and effect, which policy 1's leaves out. So this goal's run was offered the stock goal's 22 tools plus `decide`, `decide_escalation`, `withdraw`, `propose` and `effect_forge`. This is a property of dev's settings, not of the stock offer. The user confirmed it in task 7172.
 
 ## 5. Reading the figures

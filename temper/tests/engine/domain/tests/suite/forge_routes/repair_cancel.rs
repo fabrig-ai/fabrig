@@ -1,4 +1,4 @@
-//! A cancelled delegate's account and release (temper/docs/design/domain/forge/change/repairs.md).
+//! A cancelled delegate's account and release.
 use super::*;
 
 const STEPS: u32 = 200;

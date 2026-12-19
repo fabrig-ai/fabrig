@@ -1,4 +1,4 @@
-//! A listening App is not required for prompt landings (temper/docs/design/domain/forge/keeping-up.md, 2).
+//! A listening App is not required for prompt landings.
 use crate::protocol::step_change_for;
 use skein_fake_forge_domain::{Observation, api::Check};
 use skein_fake_forge_github::delivery::Config;

@@ -1,4 +1,4 @@
-//! The Dashboard's landing window (temper/docs/design/client/pages/work.md, 1).
+//! The Dashboard's landing window.
 use super::super::{Root, changes};
 use core::cmp::Reverse;
 use skein_lib::{List, Map, Set, Wall};

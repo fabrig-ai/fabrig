@@ -1,4 +1,4 @@
-//! A copy chat's card and its original question (client/web/gallery-journey-states.md, 1).
+//! A copy chat's card and its original question.
 use super::{List, Solo, base_task, c, doc, documents, finish_document, now, offers};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};

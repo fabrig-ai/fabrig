@@ -1,4 +1,4 @@
-//! Replay and prove through the shipped host (temper/docs/design/client/tui/journeys.md, 4).
+//! Replay and prove through the shipped host.
 use super::{
     Facts, FileRead, Line, Streamed, Unreadable, lines,
     record::{asked, duty_order, is_ask},

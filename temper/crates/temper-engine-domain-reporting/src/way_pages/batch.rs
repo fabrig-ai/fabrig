@@ -1,4 +1,4 @@
-//! Draw a pending batch over the last good tree (temper/docs/design/domain/forge/temper-dir.md, 4.1).
+//! Draw a pending batch over the last good tree.
 pub mod written;
 
 use super::composition::{Composition, Files, last_good, way_name};

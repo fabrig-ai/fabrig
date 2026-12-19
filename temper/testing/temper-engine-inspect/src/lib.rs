@@ -1,4 +1,4 @@
-//! The engine's frozen waits and bounded tables (temper/docs/design/testing/engine-checks.md, 2).
+//! The engine's frozen waits and bounded tables.
 mod landings;
 mod tables;
 mod waits;
@@ -189,7 +189,7 @@ impl<'a> View<'a> {
             wakes.push(Wake::Timer(at));
         }
         // Restart freshness is owned by the client's resource reader, not a
-        // change's read token (domain/forge/catching-up.md, 2 and 4).
+        // change's read token.
         for resource in self.forge.inspection_restart_reads(task) {
             wakes.push(Wake::Party(format!(
                 "forge: restart read {}/{}/{:?}",

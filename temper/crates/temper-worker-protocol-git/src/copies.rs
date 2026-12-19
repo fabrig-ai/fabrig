@@ -1,4 +1,4 @@
-//! The copy's local operations (temper/docs/design/domain/copies/offers.md, 2 and 6).
+//! The copy's local operations.
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_worker_domain_checkout::{FinishHook, git};

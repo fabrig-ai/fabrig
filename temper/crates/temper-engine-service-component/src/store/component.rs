@@ -1,4 +1,4 @@
-//! The component's deployment store (protocol/services.md, 4.2).
+//! The component's deployment store.
 use super::{KERNEL_HANDOFF_ENTRIES, OWNER_SETS, WIRES, route};
 use alloc::boxed::Box;
 use jig_protocol_store as protocol;

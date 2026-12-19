@@ -1,4 +1,4 @@
-//! Opened changes follow the queue and drift rules (forge/change/opened.md, 5).
+//! Opened changes follow the queue and drift rules.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api::{Op, Read};
 use skein_lib::Duration;

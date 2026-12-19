@@ -1,4 +1,4 @@
-//! Each mode through main (temper/docs/design/protocol/binaries.md, 3).
+//! Each mode through main.
 use smith_protocol_program::{Status, status};
 use std::{
     ffi::OsString,

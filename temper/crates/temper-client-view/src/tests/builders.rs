@@ -1,4 +1,4 @@
-//! Workers as settings (temper/docs/design/client/pages/workers.md, 1–2).
+//! Workers as settings.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

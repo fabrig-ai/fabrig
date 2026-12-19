@@ -1,4 +1,4 @@
-//! Handed files in the terminal (temper/docs/design/client/tui/pages/copy.md, 10.1).
+//! Handed files in the terminal.
 use super::{TranscriptEntry, Word, Words, look, text};
 use crate::{Arrow, Event, words::file_display};
 use alloc::boxed::Box;

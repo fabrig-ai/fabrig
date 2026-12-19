@@ -1,4 +1,4 @@
-//! An engine's address or sign-in link (temper/docs/design/client/line.md, 1, and temper/docs/design/client/tui/README.md, 1).
+//! An engine's address or sign-in link.
 use skein_lib::Secret;
 use std::net::SocketAddr;
 

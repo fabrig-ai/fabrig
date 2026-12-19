@@ -1,5 +1,4 @@
-//! A plan question and its answer reach the model once, in order
-//! (temper/docs/design/testing/checks.md, 1).
+//! A plan question and its answer reach the model once, in order.
 use jig_domain_core::Record as CoreRow;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;

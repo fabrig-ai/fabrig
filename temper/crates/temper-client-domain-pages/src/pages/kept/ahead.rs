@@ -1,4 +1,4 @@
-//! Read ahead from the launchpad (temper/docs/design/client/tui/pages/kept-chats.md, 2).
+//! Read ahead from the launchpad.
 use super::{Row, RowState, Store, line};
 use crate::{
     Address, Limits,

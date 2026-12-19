@@ -1,4 +1,4 @@
-//! Public sentence facts, without wording or diagnostic payloads (client/pages/piece.md, 4).
+//! Public sentence facts, without wording or diagnostic payloads.
 
 use super::stream::Fact;
 use super::{Context, Ending, Kind, Landing, Outcome, Title};

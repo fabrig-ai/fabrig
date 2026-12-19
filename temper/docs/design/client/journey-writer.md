@@ -1,3 +1,5 @@
+Contract: how the journeys' writer prints main's journey pages, renders look requests beside the print and offers what differs, and which files it alone writes; the journeys' writer follows it, and so does every change `AGENTS.md` sends to it when it touches a journey.
+
 # The journeys' writer
 
 Provisional, 2026-11-21, revised 2026-11-25. Who writes main's journey
@@ -6,8 +8,8 @@ every journey in a world with `temper-client-walk pages`, renders each
 newly landed look request beside the print, lists the journeys requests
 left that may be retired, and offers what differs, pages and verdicts,
 as a change of its own; nothing else writes those files. The journeys
-are the browser's (`web/journeys.md`) and the
-TUI's (`tui/journeys.md`); the look requests drawn on their pages are
+are the browser's (`web/README.md`) and the
+TUI's (`tui/README.md`); the look requests drawn on their pages are
 `web/look-requests.md`'s.
 
 ## 1. In one page
@@ -17,7 +19,7 @@ TUI's (`tui/journeys.md`); the look requests drawn on their pages are
   `scripts.json` stay sources, which any change edits.
 - **One engine prints main's tip** (section 3): `temper-client-walk
   pages` walks every journey in a world, in one process, with no box,
-  browser, terminal, recording or network (`journey-walks.md`, 5.2).
+  browser, terminal, recording or network (`temper-client-walk-tool`).
 - **One run at a time** (section 4): every ten minutes, a timer on the
   after-landing worker (4.1) invokes `cargo run --locked --quiet -p
   temper-client-journeys -- writer`, which decides whether to print:
@@ -61,12 +63,12 @@ Under `web/journeys/` and `tui/journeys/`:
 
 - **A source changes with what a person does:** a change that renames a
   control a `walk` names edits that line in the same change, as it edits
-  a test (`journey-walks.md`, 2.2). The writer's next run walks it.
+  a test (`temper-client-walk-lines`). The writer's next run walks it.
 - **A new journey** lands as its sources. Its pages follow from the
-  writer, printed in the world (`journey-walks.md`, 6).
+  writer, printed in the world (`temper-client-walk-world`).
 - **Pages are replaced whole:** a successful print removes surplus
   numbered pages and its journey's leftover `recording`. A directory
-  with no `walk` loses its pages (`journey-walks.md`, 5.2).
+  with no `walk` loses its pages (`temper-client-walk-tool`).
 - **A journey retired goes whole:** one change of its own deletes its
   directory, sources and pages together, taken as written files
   (section 5); its `walk` never goes alone, since no run removes the
@@ -77,11 +79,11 @@ Under `web/journeys/` and `tui/journeys/`:
 
 `cargo run -p temper-client-walk -- pages`, the writer's command of
 `crates/temper-client-walk-tool`, on the checkout it runs in
-(`journey-walks.md`, 5, 5.2 and 5.3):
+(`temper-client-walk-tool`):
 
 1. **Which:** every journey of both clients, the browser's then the
    TUI's, each in name order. A journey is a directory whose `walk`
-   starts with exactly `walk 2` (`journey-walks.md`, 2.1 and 3.1).
+   starts with exactly `walk 2` (`temper-client-walk-lines`).
 2. **Walked in a world:** each chain's lines, with its joined scripts,
    and its own marks printed as pages. No box is walked and no
    recording is replayed.
@@ -91,7 +93,7 @@ Under `web/journeys/` and `tui/journeys/`:
    journey as it was, and the others still print.
 4. **Its lines,** on stdout, one a journey in that order: `printed
    NAME`, files changed; `fresh NAME`, no byte differed; `stopped NAME:
-   WHY`, the journey and line that stopped it (`journey-walks-world.md`, 1.3).
+   WHY`, the journey and line that stopped it (`temper-client-walk-world`).
    Every other word goes to stderr.
 5. **Its exit:** 0, every walk printed; 1, a walk stopped, once the
    others are printed; 2, usage; 3, the print could not finish, a root
@@ -100,7 +102,7 @@ Under `web/journeys/` and `tui/journeys/`:
 On a current tree it starts no child and changes no byte. A plan uses
 `cargo run -p temper-client-walk -- print --out DIR` instead, which
 prints into scratch and writes no journey file in the checkout
-(`journey-walks.md`, 5.1).
+(`temper-client-walk-tool`).
 
 ## 4. The run
 
@@ -118,7 +120,7 @@ opens nothing, and needs no ctl directory and no way to push. Its
 render check (step 5) needs Chromium, `SKEIN_TEST_CHROMIUM` naming it,
 as the browser tiers' does.
 
-- **The command** (`../testing/tools.md`, 2) owns the run's words,
+- **The command** (`../testing/README.md`) owns the run's words,
   lines and exits, with diagnostics `journey-pages: WHY`. It asks for
   each effect as a value: a child (`git`, `cargo`, `temper`) with its
   arguments, a file or a directory, or whether a
@@ -137,14 +139,14 @@ as the browser tiers' does.
   effect: temper-client-walk pages walks no box`. `--within` still
   requires digits then `s`, `m` or `h` (`90m`); neither option bounds or
   changes the print. `--help` prints the command's page
-  (`../testing/tools.md`, 4.2), which says this, and exits 0.
+  (`../testing/README.md`), which says this, and exits 0.
 - **Its branch:** NAME, `journey-pages` where none is given, the local
   branch its commit is made on.
 - **Its push:** with `--project`, to REMOTE, `origin` where none is
   given; without it, only with `--push REMOTE`. With `--project` and no
   `--branch` the push is forced: `journey-pages` is the writer's alone,
   and no change of its own still reads it, a change reading its branch
-  once (`../domain/forge/change/opened.md`). Otherwise it is never
+  once (`../domain/forge/change/README.md`). Otherwise it is never
   forced, and a branch REMOTE holds at another commit is refused,
   naming the branch and that commit.
 - **Its stdout,** which a script reads: the print's lines, one a
@@ -199,7 +201,7 @@ as the browser tiers' does.
      unreadable `journey-pages.finished` is warned of and read as none.
    - It checks out NAME at TIP.
 4. **Prints:** `TEMPER_INTERNAL_BUNDLE=none cargo run --locked -p
-   temper-client-walk -- pages` (`journey-walks.md`, 5.2), once,
+   temper-client-walk -- pages` (`temper-client-walk-tool`), once,
    regardless of which directories the roots hold. It passes stdout on
    as it comes. Exit 2 or 3 ends the run with nothing committed or
    offered; exit 1 still offers the other journeys' changes.
@@ -242,7 +244,7 @@ as the browser tiers' does.
        git failing otherwise is a check that can't finish.
      - **A candidate:** such a J that TIP holds as a journey (section
        3, item 1), where no journey's `walk` at TIP, under either root,
-       has `after J` for its second line (`journey-walks.md`, 2.3),
+       has `after J` for its second line (`temper-client-walk-lines`),
        since its going would stop the other.
      - A request whose newest `Look-landed` has no entry yet lists
        none: a repair's landing waits for its own verdict. Where no
@@ -265,7 +267,7 @@ as the browser tiers' does.
    still gives a commit, its verdict.
 9. **Pushed** as above, where it pushes.
 10. **Opened,** with `--project`: `temper ctl work start --project
-    PROJECT --from NAME@COMMIT TEXT` (`ctl/ways.md`, 1), TEXT one argument:
+    PROJECT --from NAME@COMMIT TEXT` (`ctl/README.md`), TEXT one argument:
     SUBJECT, a blank line and BODY. Give
     the budget and `--key journey-pages-COMMIT`, COMMIT's whole
     hash: a retry of the same offer after a lost answer, the same
@@ -341,7 +343,7 @@ lines go to the user journal (`journalctl --user -u journey-pages`).
 
 ## 5. Goals kept off
 
-- **The delivery check** (`tools/pre-pr/design.md`, 4, check 8): a
+- **The delivery check** (`tools/pre-pr/README.md`): a
   delivery whose own changes hold a written file and any other path is
   refused, naming `cargo run -p temper-client-walk -- print --out DIR`
   for every journey, and how to restore the files; so is a tree whose
@@ -352,13 +354,13 @@ lines go to the user journal (`journalctl --user -u journey-pages`).
   `walk` deleted while its directory still holds a written file is
   refused, naming the walk: no run removes those pages, and a merge
   that brings main's print back into a retiring branch shows there.
-- **The merge job** (`../protocol/tooling.md`, 4.1;
+- **The merge job** (`../protocol/README.md`;
   `tools/merge/README.md`): a conflict at a written file's path is
   settled with the landing branch's copy, the commit merged in, with no
   model: its file where that commit holds the path, none where it does
   not. A deletion or a rename there asks no judgement, since only the
   writer writes the path, so it is settled too, unlike any other file's
-  (`../domain/forge/change/repairs.md`). The writer's next run replaces
+  (`../domain/forge/change/README.md`). The writer's next run replaces
   it with the tip's print.
 - **No test** replays or compares a recording or a page of main's, or
   walks main's journeys to their end (section 7).
@@ -374,15 +376,14 @@ Focused and native: no box, browser or terminal starts.
 - **The sources and recorded-file tools:** each journey's README and
   each overlay's emptiness stay held as sources. Redaction, the last
   scan and the proof keep their cases on recordings the tests make in
-  the host's world (`web/journeys.md`, 6; `tui/journeys.md`, 7), not on
+  the host's world (`web/README.md`; `tui/README.md`), not on
   main's files.
 - **The command,** in `crates/temper-client-walk-tool`'s suite, on
   journeys of the tests' own in scratch roots: current pages change no
   byte; one page changed by hand is the only page written; a completed
   print removes a leftover `recording` and surplus numbered pages,
   including the TUI's `NN.txt`; a stopped walk keeps all its journey's
-  files and lets the others print. Its lines and exits are held there
-  (`journey-walks.md`, 7).
+  files and lets the others print. Its lines and exits are held there.
 - **The run's decisions,** step tests in
   `crates/temper-client-journeys-tool`'s library: the `writer` command
   on canned answers, each request it makes, in order, with its answer
@@ -496,11 +497,11 @@ Focused and native: no box, browser or terminal starts.
     form one side adds and the other doesn't read fails it. It asks no
     effect.
 - **The kit's reads** of Chromium, in skein's browser suite
-  (`skein/docs/design/testing/browser.md`, 9), in the session its
+  (`skein/docs/design/testing/README.md`), in the session its
   viewport story starts: written and compiled in the plan, run after
   landing. None is in temper's browser tier. The command's file access
   and hidden scrollbars (`journey-writer-requests.md`, 1.2, step 4) are held by the kit's step tests
-  of its arguments (browser.md, 9); the tool's host asks for both at
+  of its arguments (skein's `testing/README.md`); the tool's host asks for both at
   every start.
 - **The comparison's decisions,** step tests in the same library, the
   `look-compare` command on canned answers (git's output and exit, the
@@ -550,14 +551,14 @@ Focused and native: no box, browser or terminal starts.
   requests following main, rebased and pushed with the lease; and a
   conflict stopping for the person, exit 1, with the rebase in
   progress, the next refresh pushing once it is settled.
-- **The delivery check** (`tools/pre-pr/design.md`, 9.2) and **the
+- **The delivery check** (`tools/pre-pr/README.md`) and **the
   merge job** (`tools/merge/README.md`), in their own tests.
 
 ## 8. Later
 
 - **temper runs the writer:** a command the project names, run on a
   landing branch's new tip as `close` is run on a goal's
-  (`../protocol/tooling.md`, 4.2), its staged files landing as a change
+  (`../protocol/README.md`), its staged files landing as a change
   of their own, one at a time. That replaces the writer's timer (4.1).
 - **The playground's `story-a.log`**
   (`temper/crates/temper-playground/stories/a/story-a.log`), another recording on main

@@ -1,4 +1,4 @@
-//! Places before their first words and empty sends (client/tui/pages/README.md, 2).
+//! Places before their first words and empty sends.
 use super::*;
 use temper_client_view::shared::NeedTarget;
 

@@ -1,4 +1,4 @@
-//! What needs attention, joined (temper/docs/design/client/forge/parts.md, 5).
+//! What needs attention, joined.
 
 use super::{
     Root,

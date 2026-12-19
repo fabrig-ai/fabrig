@@ -1,4 +1,4 @@
-//! A GitHub App without a listener (temper/docs/design/protocol/forge/README.md, 4.1).
+//! A GitHub App without a listener.
 use skein_fake_forge_domain::{Observation, api as raw};
 use skein_fake_forge_forgejo::Route;
 use skein_fake_forge_github::delivery::{Config, LogEntry};

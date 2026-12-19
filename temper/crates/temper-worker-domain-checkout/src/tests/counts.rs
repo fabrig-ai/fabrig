@@ -1,4 +1,4 @@
-//! Main's counts (domain/worker/checkouts.md): a prepare fetches them after its pin.
+//! Main's counts: a prepare fetches them after its pin.
 
 use super::*;
 

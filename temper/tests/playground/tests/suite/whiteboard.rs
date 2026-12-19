@@ -1,4 +1,4 @@
-//! The first arrival snapshot and the person's ordinary project reads (temper/docs/design/playground.md, 9).
+//! The first arrival snapshot and the person's ordinary project reads.
 use super::{BOUND, SEED};
 use jig_domain_core::{
     people::ApplicationScope,

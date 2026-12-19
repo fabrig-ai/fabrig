@@ -1,4 +1,4 @@
-//! Marked and unmarked result words in model queries (temper/docs/design/testing/checks.md, 1).
+//! Marked and unmarked result words in model queries.
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Message, Part, Role, Script};
 use temper_engine_domain as engine;

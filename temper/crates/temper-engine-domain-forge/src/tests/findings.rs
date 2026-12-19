@@ -1,4 +1,4 @@
-//! The owner chain and bounded retained findings (domain/areas.md, 4; findings.md, 9).
+//! The owner chain and bounded retained findings.
 use super::*;
 use crate::findings::findings_filter;
 use crate::settings::AreaOwner;
@@ -665,7 +665,7 @@ fn check_flakes_file_with_a_signature_and_count_only_equal_open_flakes_in_the_pr
     assert_eq!(write.row.at, Wall::EPOCH);
     assert_eq!(write.row.signature, Some(signature()));
     assert_eq!(write.row.seen, Some(1));
-    // A flake's rate counts failed opportunities apart from `seen` (temper/docs/design/domain/finding-proofs.md, 10).
+    // A flake's rate counts failed opportunities apart from `seen`.
     assert_eq!(write.row.rate, Some(FlakeRate { failed: 1, opportunities: 1, frozen: false }));
     let original = write.row.clone();
     assert!(d.finding(1, 1).is_none(), "preparation writes nothing");

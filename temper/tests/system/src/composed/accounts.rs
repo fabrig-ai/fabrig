@@ -1,5 +1,4 @@
 //! Account holds and two parties' account isolation across both roots and Smith's provider.
-//! Contract: temper/docs/design/testing/checks.md, 6.3.
 use super::{
     Finish, Key, Line, Process, ReplyTo, Script, Time, Token, Turn, VecDeque, World, call, engine, parties, people,
     tasks, worker,

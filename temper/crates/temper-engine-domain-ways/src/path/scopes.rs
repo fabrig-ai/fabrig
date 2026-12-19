@@ -1,4 +1,4 @@
-//! Rules' path sets (temper/docs/design/domain/forge/change/branch-path.md, A rule by path).
+//! Rules' path sets.
 use super::{Inputs, OVER};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};

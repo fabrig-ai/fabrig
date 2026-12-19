@@ -1,5 +1,4 @@
-//! Reconcile a standing role's named topics at run handoff
-//! (temper/docs/design/domain/forge/topics.md, 1.4).
+//! Reconcile a standing role's named topics at run handoff.
 
 use super::{numbered_topic, subscription_problem, topic_exchange, watch_names};
 use crate::route::{application, forge_event, route_engine_requests};

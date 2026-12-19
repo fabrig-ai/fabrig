@@ -1,4 +1,4 @@
-//! Tier lifecycle stories (temper/docs/design/domain/after-landing-runs.md, 1–3, and temper/docs/design/domain/after-landing-storage.md, 1).
+//! Tier lifecycle stories.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

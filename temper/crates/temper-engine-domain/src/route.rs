@@ -1,5 +1,5 @@
 //! Exhaustive child routing and synchronous handoffs.
-//! Party words to a change route before admission (temper/docs/design/domain/forge/change/questions.md, 1).
+//! Party words to a change route before admission.
 use temper_engine_domain_boundary::routing::procedure_step;
 mod application;
 #[cfg(test)]
@@ -1003,7 +1003,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     let mut out = Queue::uncapped();
     // Task saves keep the projection current during a gather and at merge
     // judgement. Refresh restored projections before reads start, and the
-    // subject at each change step (gates.md, 1, Valid at a spec revision).
+    // subject at each change step.
     if let forge::Event::CatchUp
     | forge::Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::CatchUp)) = &event
     {
@@ -1151,7 +1151,7 @@ pub(crate) fn party_act(
         .push(Work::JudgedAct { input: Box::new(core::Event::Party(party::In::Act { act, carrying, models })), kinds });
 }
 
-/// New and changed holdings must be people (temper/docs/design/domain/forge/adoption.md, 3).
+/// New and changed holdings must be people.
 fn roster_refusal(domain: &Domain, roles: &application_port::RoleChange) -> Option<u64> {
     for member in &roles.proposed {
         if kept_role(&roles.roster, member.number) == Some(member.role) {

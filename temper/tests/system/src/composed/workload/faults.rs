@@ -1,4 +1,4 @@
-//! Mixed finite faults over the composed draw (temper/docs/design/testing/workloads-sweeps.md, 1.2).
+//! Mixed finite faults over the composed draw.
 use super::World;
 use jig_domain_core::test_access;
 use skein_lib::Time;

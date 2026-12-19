@@ -1,4 +1,4 @@
-//! Home's looks through the joined roots (temper/docs/design/testing/tiers.md, 1.1).
+//! Home's looks through the joined roots.
 use super::{HostAnswer, Joint, LandingMode, client, engine, fixtures};
 use jig_client_kit::harness::ClientId;
 use skein_lib::Duration;
@@ -44,7 +44,7 @@ impl Joint {
         fixtures::goal_with_pushed_change(self, BRANCH)
     }
 
-    /// Start a tracked goal holding its own branch (temper/docs/design/domain/forge/branches.md, 1).
+    /// Start a tracked goal holding its own branch.
     pub fn begin_status_goal(&mut self) -> u64 {
         let goal = fixtures::start_report_work(self, 1, 92, b"Land one piece of work", None);
         assert!(

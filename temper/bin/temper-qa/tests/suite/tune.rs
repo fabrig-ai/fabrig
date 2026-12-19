@@ -1,4 +1,4 @@
-//! Tuning is a locked read through the binary, over ledgers the test writes (qa/ledger.md, 6).
+//! Tuning is a locked read through the binary, over ledgers the test writes.
 use super::commands::{home, run, success};
 use temper_qa_tool::{CaseInput, Exit, SessionKind, faces::RealFiles};
 

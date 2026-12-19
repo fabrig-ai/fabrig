@@ -1,4 +1,4 @@
-//! The box's download row on the welcome and starting screens (temper/docs/design/client/tui/box-startup.md, 1–2).
+//! The box's download row on the welcome and starting screens.
 use super::foot::width;
 use crate::{
     BoxStage, Tui, look,

@@ -1,4 +1,4 @@
-//! A milestone's totals (temper/docs/design/client/forge/records.md).
+//! A milestone's totals.
 use super::{forge, w};
 use alloc::boxed::Box;
 use temper_client_protocol_wire::v1::Record;

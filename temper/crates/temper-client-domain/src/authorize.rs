@@ -1,11 +1,11 @@
-//! The browser's authorization place (protocol/openid-provider.md, 3).
+//! The browser's authorization place.
 pub use crate::address::QUERY_BYTES;
 use crate::{Domain, Limits, Place, Request};
 use alloc::boxed::Box;
 use jig_client::{AuthorizeWhy, Authorized, Link};
 use skein_lib::{Env, Queue};
 
-/// Only signed-out authorization addresses must fit Google's return path (protocol/openid-provider.md, 3).
+/// Only signed-out authorization addresses must fit Google's return path.
 const SIGNED_OUT_ADDRESS_BYTES: usize = 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Flight {

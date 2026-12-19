@@ -1,4 +1,4 @@
-//! One reload for a refused page (temper/docs/design/protocol/wires.md, 8).
+//! One reload for a refused page.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Action {

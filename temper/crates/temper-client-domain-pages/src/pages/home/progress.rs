@@ -1,4 +1,4 @@
-//! Progress by the work in flight (temper/docs/design/client/pages/home.md, 1.1, Progress).
+//! Progress by the work in flight.
 use super::{Facts, Status};
 use crate::pages::{Root, chats, goals, milestones, project_ways, work};
 use alloc::boxed::Box;

@@ -175,7 +175,7 @@ fn the_bundle_bound_includes_restored_separators() {
 }
 #[test]
 #[expect(clippy::disallowed_macros, reason = "the test captures Debug to verify secret redaction")]
-fn each_forge_refusal_is_said_in_forge_md_words() {
+fn each_forge_refusal_is_said_in_its_own_words() {
     for (why, words) in [
         (w::ForgeRefusal::Role, "Only the deployment's owner connects a forge."),
         (w::ForgeRefusal::NoSuchForge, "No forge 2 is configured."),

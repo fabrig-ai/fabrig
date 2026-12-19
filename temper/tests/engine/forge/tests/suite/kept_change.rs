@@ -1,4 +1,4 @@
-//! Adversarial kept-change stories against domain/forge/change/README.md, 2 and domain/forge/queues.md.
+//! Adversarial kept-change stories.
 use skein_lib::Wall;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as change;

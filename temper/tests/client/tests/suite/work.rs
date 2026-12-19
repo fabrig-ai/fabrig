@@ -1,6 +1,4 @@
-//! Dashboard holds its own roots and shares the project's facts with Goals
-//! (temper/docs/design/client/pages/README.md and temper/docs/design/client/view-navigation.md, 1;
-//! temper/docs/design/testing/checks.md, 3).
+//! Dashboard holds its own roots and shares the project's facts with Goals.
 use jig_client::{Handle, Latest, contract as c};
 use jig_client_kit::harness::{ClientId, Settings, Until, World};
 use jig_domain_authority as authority;

@@ -1,4 +1,4 @@
-//! A turn landing's prepare job through both domains (temper/docs/design/domain/landing-prepare.md, 1.4).
+//! A turn landing's prepare job through both domains.
 use super::{Duration, Key, VecDeque, World, engine, host, link, merge_job, tasks, worker};
 use temper_engine_domain_forge::{LandingRow, Stored, commit_text, history::What};
 use temper_engine_domain_forge_change::State;
@@ -251,7 +251,7 @@ impl World {
                     disk.content(&[gitdir.as_slice(), b"/MERGE_HEAD"].concat()),
                     Some(fake(base).to_le_bytes().as_slice())
                 );
-                // The service spells the domain's hook invocation as request.json (protocol/tooling.md, 4.1).
+                // The service spells the domain's hook invocation as request.json.
                 let head = commit_text(&head.raw());
                 let base = commit_text(&base.raw());
                 let request = serde_json::json!({"version":1,"head":core::str::from_utf8(&head).expect("head hex"),"base":core::str::from_utf8(&base).expect("base hex")});

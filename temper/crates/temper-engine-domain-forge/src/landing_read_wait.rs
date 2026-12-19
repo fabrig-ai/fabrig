@@ -1,4 +1,4 @@
-//! A landing's volatile progress clock and fresh-read log (temper/docs/design/domain/landing-waits.md, 3–4).
+//! A landing's volatile progress clock and fresh-read log.
 use super::{
     Domain, Env, Limits, Pending, Request, RoundRead, Stage, Waiter, append_words, commit_hex, emit, policy, repository,
 };

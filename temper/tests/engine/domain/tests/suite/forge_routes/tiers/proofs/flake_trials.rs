@@ -1,4 +1,4 @@
-//! Fake workers answer the flake proof's kind-9 assignments (finding-proofs.md, 11).
+//! Fake workers answer the flake proof's kind-9 assignments.
 use super::*;
 use forge_top::{FindingSignature, FlakeRate, ProvedTrials};
 use jig_domain_link::{JobAssignment, JobKind};

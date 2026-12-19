@@ -12,8 +12,7 @@ mod prepared;
 mod released_resolution;
 pub(super) mod waits;
 
-/// A change keeps the landing mode it registered with, including before readiness
-/// (temper/docs/design/domain/landing-settings.md, 1.1).
+/// A change keeps the landing mode it registered with, including before readiness.
 #[test]
 fn an_in_flight_change_keeps_its_registered_way_before_becoming_ready() {
     use skein_forge::api::Answer;
@@ -238,7 +237,7 @@ fn a_refused_relay_keeps_the_existing_hold() {
     assert_eq!(d.change(fixtures::CHANGE).expect("held change").change.state, state);
 }
 
-/// Reverse ancestry is read once per pair, including uncertain answers (keeping-up.md, 3).
+/// Reverse ancestry is read once per pair, including uncertain answers.
 #[test]
 fn a_head_contained_in_its_base_ends_without_rereading_the_pair() {
     use skein_forge::api::{Answer, CommitMessage, Op, Read};
@@ -1699,7 +1698,7 @@ fn change_words_past_operation_bound_register_whole_and_open_with_marked_cuts() 
 #[test]
 fn pull_bodies_fit_the_forge_bound_without_cutting_retained_words() {
     const OP_BYTES: u32 = 131_070; // call-room's reference payload less its separator.
-    const BODY_BYTES: usize = 65_536; // temper/docs/design/domain/forge/change/README.md, 1.
+    const BODY_BYTES: usize = 65_536;
     const MARKER: &[u8] = "…\nThe change's full words are on its task in temper.".as_bytes();
     // All three rows, including the reference-sized body, measured 5.9 ms of CPU together.
     for (bytes, cut) in [(BODY_BYTES, false), (BODY_BYTES + 1, true), (131_070, true)] {
@@ -2515,7 +2514,7 @@ fn opens_pull(requests: &[Request]) -> bool {
     false
 }
 
-// A settled update is interpreted by the top (temper/docs/design/domain/forge/updates.md, 1).
+// A settled update is interpreted by the top.
 fn updating_entry(preparing: bool) -> (Domain, skein_forge_client::Entry) {
     let clock = env();
     updating_entry_with_attempt(
@@ -3233,7 +3232,7 @@ fn failed_head_jobs_are_read_once_and_only_runner_faults_run_again() {
     }
 }
 
-/// A landing branch's move wakes the change's own merge states (change/README.md, 2).
+/// A landing branch's move wakes the change's own merge states.
 #[test]
 fn a_moved_base_wakes_a_change_from_its_turn() {
     use skein_forge::api::Answer;
@@ -3368,7 +3367,7 @@ fn releasing_an_uncertain_merge_keeps_its_readback() {
     assert_eq!(d.write_entry(&name, order).expect("retained merge").state, WriteState::Uncertain);
 }
 
-/// Withdrawal retires the client's pending write before its answer can hold the landed change (change/README.md, 2).
+/// Withdrawal retires the client's pending write before its answer can hold the landed change.
 #[test]
 fn a_containment_landing_withdraws_its_pending_merge() {
     use skein_forge::api::{Answer, CommitMessage, Write};
@@ -3417,7 +3416,7 @@ fn a_containment_landing_withdraws_its_pending_merge() {
     assert_eq!(d.change(fixtures::CHANGE), Some(&landed));
 }
 
-/// Even a retained pending identity cannot apply a late outcome to a landed change (change/README.md, 2).
+/// Even a retained pending identity cannot apply a late outcome to a landed change.
 #[test]
 fn a_late_merge_outcome_changes_nothing_after_landing() {
     use skein_forge_client::{Made, Outcome};

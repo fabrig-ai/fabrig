@@ -1,4 +1,4 @@
-//! Revisioned ctl answers wake the real requesting goal (temper/docs/design/client/ctl/areas.md).
+//! Revisioned ctl answers wake the real requesting goal.
 use jig_domain_tasks as tasks;
 use skein_lib::{Time, Wall};
 use temper_client_tools::jig::{
@@ -362,7 +362,7 @@ fn file_role_ctl() -> (Ctl, u64) {
     (Ctl::new(front, root), task)
 }
 
-// domain/agent/standing.md, 7: the person, tools and scripted role share the real engine.
+// The person, tools and scripted role share the real engine.
 #[test]
 fn a_person_talks_with_a_role_lands_its_rule_and_leaves() {
     use jig_domain_core::reads::{Answer, PageRow, Read};
@@ -475,7 +475,7 @@ fn land_rule_change(ctl: &mut Ctl, change: u64, charter: &[u8]) {
         matches!(state, Some(temper_engine_domain_forge_change::State::Landed { .. })),
         "the rule change: {state:?}"
     );
-    // The forge records the merge before the task closes (domain/after-landing.md, 6).
+    // The forge records the merge before the task closes.
     while ctl.front.engine.task(change).is_some() {
         let driver = &ctl.front.engine;
         let at = driver.root.next_deadline(&driver.env).expect("engine deadline until the rule change closes");
@@ -737,7 +737,7 @@ fn a_started_standing_role_has_its_budget_on_how_work_runs() {
     }));
 }
 
-// client/pages/task.md, 4: the page and ctl share R3's scripted standing worker.
+// The page and ctl share R3's scripted standing worker.
 #[test]
 fn a_person_talks_on_the_roles_page_reads_its_run_reply_and_leaves() {
     use jig_client_kit::harness::{Settings, Until, World};

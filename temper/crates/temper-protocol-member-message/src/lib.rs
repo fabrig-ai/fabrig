@@ -1,4 +1,4 @@
-//! Member commit messages and squash recognition (temper/docs/design/protocol/tooling.md, 4).
+//! Member commit messages and squash recognition.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -297,7 +297,7 @@ fn reserved_trailer(token: &str) -> bool {
         || token.eq_ignore_ascii_case("Goal")
 }
 
-/// A claim line or a revert in a member's message (temper/docs/design/domain/finding-proofs.md, 3 and 6).
+/// A claim line or a revert in a member's message.
 #[derive(PartialEq, Eq, Debug)]
 pub enum ClaimLineRead {
     Fixes(u32),
@@ -412,7 +412,7 @@ fn fit(text: &[u8], bound: usize) -> Box<[u8]> {
     out.finish()
 }
 
-#[expect(clippy::disallowed_methods, reason = "tooling.md, 4 requires the producer's valid UTF-8 prefix")]
+#[expect(clippy::disallowed_methods, reason = "the tooling protocol requires the producer's valid UTF-8 prefix")]
 fn utf8_prefix(bytes: &[u8]) -> &str {
     match core::str::from_utf8(bytes) {
         Ok(text) => text,

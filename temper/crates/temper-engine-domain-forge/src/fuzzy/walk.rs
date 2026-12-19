@@ -1,4 +1,4 @@
-//! A flat-path oracle for the paged tree walk (temper/docs/design/domain/forge/tree-walk.md, 7).
+//! A flat-path oracle for the paged tree walk.
 #![expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "ordinary Rust flat comparison oracle")]
 
 use crate::{

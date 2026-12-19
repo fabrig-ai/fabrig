@@ -1,5 +1,4 @@
-//! Read and replace the plain documents directory without following its entries
-//! (temper/docs/design/domain/documents/README.md, 3).
+//! Read and replace the plain documents directory without following its entries.
 use alloc::boxed::Box;
 use skein_io::kernel::{self, Complete, Error, Fd, Kind, LONGEST_NAME, Op, OpenHow};
 use skein_lib::{Buffer, Decimal, List, Map, bytes, usize_of};

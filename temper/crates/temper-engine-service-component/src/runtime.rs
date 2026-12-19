@@ -1,4 +1,4 @@
-//! The engine component seam (temper/docs/design/protocol/services.md, 4).
+//! The engine component seam.
 use crate::system::{accounts_driver, core_config, machine_config, playground_config, start_problem};
 use crate::{AccountsRuntime, accounts, clients, engine, limits, settings, store, values, workers};
 use crate::{End, ForgeRuntime, Stop, forge, forges, route::box_link};
@@ -181,7 +181,7 @@ impl engine::Engine {
         }
         Some((self.providers_path.clone(), providers))
     }
-    /// Keep kind 21 in the box's data directory (protocol/configuration/figures.md, 4).
+    /// Keep kind 21 in the box's data directory.
     pub fn keep_agents(&mut self, path: Box<[u8]>, initial: Option<temper_client_protocol_wire::v1::AgentFigures>) {
         self.workers.keep_agents(path, initial);
     }
@@ -189,7 +189,7 @@ impl engine::Engine {
     pub fn take_agents_write(&mut self) -> Option<(Box<[u8]>, Box<[u8]>)> {
         self.workers.take_agents_write()
     }
-    /// Keep worker setting 1 in the box's data directory (configuration/figures.md, 4).
+    /// Keep worker setting 1 in the box's data directory.
     pub fn keep_local(&mut self, path: Box<[u8]>, initial: Option<jig_client_protocol_wire::WorkerSetting>) {
         self.workers.keep_local(path, initial);
     }
@@ -240,8 +240,8 @@ impl engine::Engine {
     pub fn build_name(&mut self, name: &'static str) {
         self.store.build_name(name);
     }
-    /// Test seam: replace this service's owner sets before `adopt_store`
-    /// (protocol/floor.md, 3). Production keeps the binary's sets.
+    /// Test seam: replace this service's owner sets before `adopt_store`.
+    /// Production keeps the binary's sets.
     pub fn owner_sets(&mut self, sets: jig_protocol_store::OwnerSets) {
         self.store.owner_sets(sets);
     }
@@ -268,7 +268,7 @@ impl engine::Engine {
         )
     }
     /// Rehearse over a copy its shell opened at the stock's figures. `settings` are the limits a
-    /// start takes from the copy, which sized this engine (configuration/limit-settings.md, 3);
+    /// start takes from the copy, which sized this engine;
     /// none when the copy didn't open and its store keeps the terminal for the report. The
     /// rehearsal counts from `began`.
     pub fn rehearse_opened(
@@ -296,7 +296,7 @@ impl engine::Engine {
             jig_protocol_store::host::Adoption::Back,
         )
     }
-    /// Restore a checkpoint over the stopped deployment (protocol/checkpoints.md, 2.5).
+    /// Restore a checkpoint over the stopped deployment.
     /// Retain its terminal through teardown as for going back.
     pub fn restore_store(
         &mut self,
@@ -337,7 +337,7 @@ impl engine::Engine {
     }
 }
 impl engine::Engine {
-    /// Machine inputs loaded once by the shell (temper/docs/design/protocol/configuration/engine.md).
+    /// Machine inputs loaded once by the shell.
     pub fn configure_forge_runtime(&mut self, github: ForgeRuntime, roots: skein_tls::Config) {
         {
             let engine = &mut *self;
@@ -353,7 +353,7 @@ impl engine::Engine {
         }
     }
 
-    /// At most one GitHub name per names stage, only once serving (protocol/forge/README.md, 2.6).
+    /// At most one GitHub name per names stage, only once serving.
     #[must_use]
     pub fn unresolved_github(&self) -> Option<(Box<[u8]>, u16)> {
         forge::github::unresolved(self)
@@ -363,7 +363,7 @@ impl engine::Engine {
         forge::github::resolved(self, name, address);
     }
 
-    /// Push hosts awaiting this send's resolution (domain/forge/being-told.md, 3).
+    /// Push hosts awaiting this send's resolution.
     #[must_use]
     #[expect(clippy::type_complexity, reason = "resolution pairs an exchange token with its host and port")]
     pub fn unresolved_pushes(&self) -> Box<[(Token, Box<[u8]>, u16)]> {
@@ -372,7 +372,7 @@ impl engine::Engine {
     pub fn resolved_push(&mut self, token: Token, address: Option<core::net::SocketAddr>) {
         self.clients.pushes.resolved(token, address, self.env.now, &mut self.clients.io);
     }
-    /// Kept names awaiting the shell's startup resolution (temper/docs/design/protocol/forge/engine.md, 2).
+    /// Kept names awaiting the shell's startup resolution.
     #[must_use]
     #[expect(clippy::type_complexity, reason = "the startup resolution contract returns numbered host and port tuples")]
     pub fn unresolved(&self) -> Box<[(u16, Box<[u8]>, u16)]> {
@@ -391,7 +391,7 @@ impl engine::Engine {
         names.into_boxed()
     }
 
-    /// Re-add a kept forge with the shell's answer before serving (temper/docs/design/protocol/forge/engine.md, 2).
+    /// Re-add a kept forge with the shell's answer before serving.
     pub fn resolved(&mut self, forge: u16, address: Option<core::net::SocketAddr>) {
         let engine = self;
         if engine.forge.serving.is_some() || engine.forge.unreachable(forge).is_none() {

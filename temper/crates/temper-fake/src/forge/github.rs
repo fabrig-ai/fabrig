@@ -1,4 +1,4 @@
-//! The process-tier GitHub document (testing/fakes.md, 2).
+//! The process-tier GitHub document.
 use super::{Document, Repository};
 use crate::{Refusal, read};
 use alloc::boxed::Box;

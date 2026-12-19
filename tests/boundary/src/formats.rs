@@ -1,5 +1,4 @@
-//! Released format fixtures keep their paths and bytes
-//! (temper/docs/design/protocol/configuration/file-formats.md, 7).
+//! Released format fixtures keep their paths and bytes.
 
 use std::{collections::BTreeMap, io, path::Path, process::Command};
 
@@ -28,7 +27,7 @@ pub struct FixtureEdit {
 }
 
 /// The pre-release fold of settings format 2 into 1. Once landed, the base
-/// no longer matches these before-digests (file-formats.status.md, Departs 7).
+/// no longer matches these before-digests.
 pub const SETTINGS_FOLD: &[FixtureEdit] = &[
     FixtureEdit {
         path: "1/sets.json",
@@ -48,7 +47,7 @@ pub const SETTINGS_FOLD: &[FixtureEdit] = &[
 ];
 
 /// The pre-release rewrite of the follow fixture (`producer` to `way`),
-/// decided by the owner on 2026-12-03 (file-formats.status.md, Departs 7).
+/// decided by the owner on 2026-12-03.
 pub const FOLLOW_WAY_REWRITE: &[FixtureEdit] = &[FixtureEdit {
     path: "1/sets.json",
     before: "bca779c2a7261227640218b0fad9e77213f6235c8d5c83d4cef80ade43056569",

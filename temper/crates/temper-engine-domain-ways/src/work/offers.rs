@@ -1,4 +1,4 @@
-//! Select from the project's home `.temper/` in force (temper/docs/design/domain/ways/README.md, 2 and 4).
+//! Select from the project's home `.temper/` in force.
 use super::{OfferedWorkWay, Refusal, WorkWays, WorkWaysState, bounded_text};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharters;

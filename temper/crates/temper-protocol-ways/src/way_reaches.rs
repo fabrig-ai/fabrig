@@ -1,4 +1,4 @@
-//! Ways' classes and the canonical work text (temper/docs/design/protocol/way-file.md, 5, and temper/docs/design/protocol/way-reader.md, 1.1).
+//! Ways' classes and the canonical work text.
 use crate::way_names::{CLASS_FORM, Name, Place};
 use crate::way_toml::{File, line};
 use crate::{Fault, way_record};

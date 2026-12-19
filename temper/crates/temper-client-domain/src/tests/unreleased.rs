@@ -1,4 +1,4 @@
-//! Unreleased addresses at the root's four navigation entrances (temper/docs/design/client/root.md, 1.3).
+//! Unreleased addresses at the root's four navigation entrances.
 use super::fixtures as f;
 use crate::{Action, Address, Domain, Event, Place, Request, Unreleased, address, pages};
 use jig_client::{Down, Readable, UnlinkedRequest, contract as c};

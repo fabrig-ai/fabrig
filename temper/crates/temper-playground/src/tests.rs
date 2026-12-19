@@ -1,4 +1,4 @@
-//! Composition startup checks (temper/docs/design/playground.md, 3).
+//! Composition startup checks.
 mod visitor;
 
 use crate::{documents, fakes};
@@ -114,7 +114,7 @@ fn the_owned_values_equal_the_test_kits_values() {
     let mut owned = documents::engine_document().document;
     let mut source: serde_json::Value =
         serde_json::from_slice(&channel::engine_document()).expect("channel engine JSON");
-    // Temper sizes both watch rooms from clients.streams (temper/docs/design/protocol/configuration/limits.md).
+    // Temper sizes both watch rooms from clients.streams.
     for name in ["views.watchers", "views.watchers_per_party"] {
         source["engine"]["limits"]["overrides"].as_object_mut().expect("engine overrides").remove(name);
     }

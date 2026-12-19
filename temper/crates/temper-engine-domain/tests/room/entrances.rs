@@ -1,5 +1,4 @@
-//! Settings and restart admission through the engine's public ports
-//! (temper/docs/design/domain/agent/room.md, 4).
+//! Settings and restart admission through the engine's public ports.
 use crate::step_room_fixture::{rest_configuration, settled};
 use crate::step_start_fixture::{self as resume_fixture, StartStore, Until};
 use engine::room::{Cost, HostPart, Measure, Refusal, Short, Unfit, Wake};

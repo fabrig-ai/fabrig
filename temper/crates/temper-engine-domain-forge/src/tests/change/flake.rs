@@ -1,4 +1,4 @@
-//! A repair's flake regates without release at unchanged content (landing-regate.md, 3–5).
+//! A repair's flake regates without release at unchanged content.
 use super::super::landing_routes;
 use super::*;
 use skein_forge::api::{self, Answer, Check, Op, Read};

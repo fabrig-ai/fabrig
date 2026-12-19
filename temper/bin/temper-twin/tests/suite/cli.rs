@@ -1,4 +1,4 @@
-//! The binary writes only validated twins (temper/docs/design/testing/fakes.md, 1).
+//! The binary writes only validated twins.
 use serde_json::json;
 use skein_scratch::Scratch;
 use std::process::Command;

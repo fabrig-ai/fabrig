@@ -1,4 +1,4 @@
-//! Reactions observed at the world's boundaries (testing/blame.md, 3–4).
+//! Reactions observed at the world's boundaries.
 use super::{World, raw, top, translate};
 use skein_forge::api;
 use skein_world::faults::{Kind, Struck};

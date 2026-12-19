@@ -1,4 +1,4 @@
-//! Bounds faults and repair evidence (testing/fakes.md, 2; failure-worlds.md, 4.1).
+//! Bounds faults and repair evidence.
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_forge::api;
 use skein_lib::{Duration, Token};

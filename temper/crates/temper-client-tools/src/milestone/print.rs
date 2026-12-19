@@ -1,4 +1,4 @@
-//! Milestone text and records (client/ctl/milestones.md, 4).
+//! Milestone text and records.
 use crate::jig::{
     Limits, Printed,
     render::{self, Text},

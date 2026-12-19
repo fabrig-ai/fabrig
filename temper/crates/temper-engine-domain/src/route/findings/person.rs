@@ -1,4 +1,4 @@
-//! Parties' acceptance of claimed findings (temper/docs/design/domain/finding-proofs.md, 9).
+//! Parties' acceptance of claimed findings.
 use super::{Decision, Domain, Env, Filer, Limits, Notice, Roster, commit, forge, forge_route, reporting, roster};
 use jig_domain_core_vocabulary::people::Role;
 use skein_lib::Queue;

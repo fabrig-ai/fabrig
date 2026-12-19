@@ -1,4 +1,4 @@
-//! Enter on the chat's box (temper/docs/design/client/tui/pages/chat.md, 1–2).
+//! Enter on the chat's box.
 use super::*;
 use temper_client_protocol_wire::v1 as f;
 

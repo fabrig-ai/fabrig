@@ -1,4 +1,4 @@
-//! A project's decisions (temper/docs/design/client/forge/records.md).
+//! A project's decisions.
 use super::{Limits, wire_limits};
 use alloc::boxed::Box;
 use jig_client::{Ask, Family, Watchable, contract as c};
@@ -51,7 +51,7 @@ fn chat_live(row: &w::Decision) -> bool {
 
 #[must_use]
 pub fn overturn_words(row: &w::Decision) -> Box<[u8]> {
-    // The smallest deployed composer admits 512 bytes (client/view.md, 4).
+    // The smallest deployed composer admits 512 bytes.
     // Keep the choice and instruction whole, cutting the question at a character boundary.
     let lead = b"I overturn your decision. ";
     let between = b" You took ";

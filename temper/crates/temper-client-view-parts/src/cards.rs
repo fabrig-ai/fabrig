@@ -230,7 +230,7 @@ pub fn specification(b: &mut Builder, value: &c::SpecificationDocument, words: &
     document(b, &value.specification.words);
     specification_facts(b, value, words);
 }
-/// A card keeps its spec unless it only repeats the title (client/pages/shared-behaviour.md, 1).
+/// A card keeps its spec unless it only repeats the title.
 pub fn specification_after_title(b: &mut Builder, value: &c::SpecificationDocument, chip: &c::Chip, words: &Words) {
     let text = &value.specification.words;
     if !crate::shared::only_title(text, chip.title.bytes()) {
@@ -239,7 +239,6 @@ pub fn specification_after_title(b: &mut Builder, value: &c::SpecificationDocume
     specification_facts(b, value, words);
 }
 /// Draw a task's selected body and its cut notice.
-/// temper/docs/design/client/pages/needs-you.md, 1, Its title once.
 pub fn specification_words(b: &mut Builder, text: &c::DocumentText, body: &[u8], words: &Words) {
     skein_ui::markdown::read(body, 3, b);
     if text.cut {
@@ -346,7 +345,7 @@ pub fn value_nodes(b: &mut Builder, result: &c::ResultValue, words: &Words) {
 pub fn name(value: &[u8]) -> Hole {
     Hole::Name(skein_lib::bytes::copy_of(value))
 }
-/// Card phrases and drawing (temper/docs/design/client/view-crates.md, 2.4).
+/// Card phrases and drawing.
 pub trait CardWords {
     #[must_use]
     fn say_card(&self, word: P, holes: &[Hole]) -> Box<[u8]>;

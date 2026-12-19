@@ -1,4 +1,4 @@
-//! Dial and decision families (temper/docs/design/protocol/store.md, 2).
+//! Dial and decision families.
 use super::w;
 use crate::Undecodable;
 use alloc::boxed::Box;
@@ -145,7 +145,7 @@ pub(super) fn encode_device(row: &d::Device) -> w::Device {
         at: row.at.as_nanos(),
     }
 }
-#[expect(clippy::disallowed_methods, reason = "the stored device label must be UTF-8 (store.md, 2)")]
+#[expect(clippy::disallowed_methods, reason = "the stored device label must be UTF-8")]
 pub(super) fn decode_device(row: w::Device) -> Result<d::Device, Undecodable> {
     let w::Device { party, number, endpoint, p256dh, auth, label, at } = row;
     if endpoint.is_empty() || label.is_empty() || core::str::from_utf8(&label).is_err() {

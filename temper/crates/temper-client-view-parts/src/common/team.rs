@@ -1,4 +1,4 @@
-//! Shared setup items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared setup items.
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use skein_ui::phrases::Hole;

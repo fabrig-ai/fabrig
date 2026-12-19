@@ -2,7 +2,7 @@
 //! of smith, jig, temper or hearth, smith names neither jig nor temper, jig
 //! never names temper, and hearth names skein alone. Nothing names hearth.
 //! Only packages under temper/bin/ may name temper-version in any dependency
-//! table (temper/docs/design/release.md, 3).
+//! table.
 //! The check reads the workspace's manifests: the members the root
 //! `Cargo.toml` lists, and each member's package name and
 //! every dependency table (normal, target, dev and build), an inherited

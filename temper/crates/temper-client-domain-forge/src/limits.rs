@@ -6,30 +6,29 @@ use temper_client_protocol_wire::v1::Record;
 /// The wire holds 32 delegation kinds; the stock engine admits 64.
 pub const AUTHORITY_ENTRIES: u32 = jig_client_protocol_wire::CEILINGS.delegation_kinds;
 
-/// What a view draws of one document (temper/docs/design/client/view.md, 4).
+/// What a view draws of one document.
 pub const DRAW_DOCUMENT_BYTES: u64 = 1_048_576;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     pub forge: forge::Limits,
     pub client: jig_client::Limits,
-    /// Watches the TUI's launchpad keeps open beside the page that stands
-    /// (`temper/docs/design/client/tui/pages/launchpad.md`, 2, *Their room*).
+    /// Watches the TUI's launchpad keeps open beside the page that stands.
     /// Zero in a shell that keeps none.
     pub launchpad: u32,
     /// The uses one account row names before it says how many more. jig's
     /// `AccountCounts` bounds what the client receives; what a row draws is temper's.
     pub row_uses: u32,
-    /// A conversation's window narrower than the draw bound (client/pages/chat/conversation.md, 2).
+    /// A conversation's window narrower than the draw bound.
     /// `None` everywhere but the browser tier's bundle.
     pub window_bytes: Option<u64>,
     /// How far a chat's opening reads earlier. `Weight` everywhere but the TUI's host.
     pub opening: Opening,
-    /// Chats kept and read ahead (client/tui/pages/kept-chats.md). `KeptChats::NONE` keeps none.
+    /// Chats kept and read ahead. `KeptChats::NONE` keeps none.
     pub kept: KeptChats,
 }
 
-/// The kept chats' figures (temper/docs/design/protocol/configuration/limits-client.md, 1).
+/// The kept chats' figures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeptChats {
     /// The kept windows' total weight. The terminal's: `10_485_760`.
@@ -54,13 +53,12 @@ impl KeptChats {
         Self { bytes: 0, windows: 0, leaving: 0, ahead: 0, ahead_bytes: 0, ahead_pages: 0, catch_up: 0 };
 }
 
-/// Where a chat's opening reads stop (client/pages/chat/conversation.md, 2, *Opening history*).
+/// Where a chat's opening reads stop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opening {
     /// At a screen and a half held, or a bound below: a shell that reads earlier as the head nears.
     Weight,
-    /// One page at the tail; the shell asks for earlier pages as it measures the body
-    /// (client/tui/pages/chat.md, 1, *Reading back*).
+    /// One page at the tail; the shell asks for earlier pages as it measures the body.
     Tail,
 }
 impl Limits {
@@ -70,12 +68,12 @@ impl Limits {
         DRAW_DOCUMENT_BYTES.min(self.client.domain.document_bytes)
     }
 
-    /// Parts in one text, including its unsplit remainder (client/pages/chat/conversation.md, 3).
+    /// Parts in one text, including its unsplit remainder.
     #[must_use]
     pub const fn view_parts() -> u32 {
         16
     }
-    /// Unique views retained by a chat (client/pages/chat/conversation.md, 3).
+    /// Unique views retained by a chat.
     #[must_use]
     pub const fn chat_views() -> u32 {
         32

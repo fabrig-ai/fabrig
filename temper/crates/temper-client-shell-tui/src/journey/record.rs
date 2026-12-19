@@ -1,4 +1,4 @@
-//! Keep the host's seam (temper/docs/design/client/tui/journeys.md, 3.1–3.4).
+//! Keep the host's seam.
 use super::{FileRead, Line, Sent, Streamed};
 use crate::host::{Duties, Host, Report, Settings, Start};
 use jig_client::{Event, Request};

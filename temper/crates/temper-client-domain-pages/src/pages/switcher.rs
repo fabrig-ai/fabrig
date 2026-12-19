@@ -1,4 +1,4 @@
-//! The banner's project forms and keyed acts (temper/docs/design/client/view-navigation.md, 1).
+//! The banner's project forms and keyed acts.
 use super::{Request, project_name_bytes};
 use crate::{Address, owner::Owner};
 use alloc::boxed::Box;

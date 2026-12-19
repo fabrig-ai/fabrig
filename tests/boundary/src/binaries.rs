@@ -1,4 +1,4 @@
-//! Rules for normal dependency closures (temper/docs/design/protocol/binaries.md, 4).
+//! Rules for normal dependency closures.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

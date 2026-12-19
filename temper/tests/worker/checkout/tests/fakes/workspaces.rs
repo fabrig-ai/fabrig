@@ -1,5 +1,4 @@
-//! Workspace reset, eviction and recovery (temper/docs/design/domain/worker/checkouts.md, 1 and 26;
-//! temper/docs/design/protocol/git-operations.md, 1.5).
+//! Workspace reset, eviction and recovery.
 
 use skein_lib::{Duration, Time};
 use temper_fake_checkout::{

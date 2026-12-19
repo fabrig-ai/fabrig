@@ -1,4 +1,4 @@
-//! The Settings batch and its keyed write (temper/docs/design/client/pages/settings-workflow.md, 1).
+//! The Settings batch and its keyed write.
 use super::{Act, Handle, Limits, Owner, Request, Told, c, w, wire, wire_limits};
 use alloc::boxed::Box;
 use jig_client::{Client, Key, Readable, Readout};

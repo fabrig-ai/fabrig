@@ -1,5 +1,4 @@
-//! The initiating browser holds its rendered frame until the replacement's Home
-//! (temper/docs/design/client/forge/family.md, 7; temper/docs/design/playground.md, 6).
+//! The initiating browser holds its rendered frame until the replacement's Home.
 use crate::{Domain, Limits, Request, forge, pages, route};
 use jig_client::Link;
 use skein_lib::{Env, Queue};

@@ -1,4 +1,4 @@
-//! The mixed workload's drawn rounds and their transcript referee (temper/docs/design/testing/workloads.md, 5).
+//! The mixed workload's drawn rounds and their transcript referee.
 use super::{Script, Store, tasks};
 use serde_json::{Value, json};
 use skein_fake_llm_domain::api::{Bounds, Finish, Line, Menu, Slot, Turn};

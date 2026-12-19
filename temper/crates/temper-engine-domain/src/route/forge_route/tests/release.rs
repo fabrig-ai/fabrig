@@ -1,4 +1,4 @@
-//! The root holds a closing task with the forge's release account (domain/forge/releases.md, 2).
+//! The root holds a closing task with the forge's release account.
 
 use super::super::{
     CHANGE_CODE,

@@ -1,5 +1,4 @@
-//! The fake's laid start on the simulated kernel and a scratch setup tree
-//! (temper/docs/design/protocol/setup/playground.md, 6).
+//! The fake's laid start on the simulated kernel and a scratch setup tree.
 use crate::{
     SEED, arguments,
     disk::{Tree, directories},

@@ -1,5 +1,4 @@
-//! Origin and frame policies share a signed-in browser
-//! (temper/docs/design/client/web/testing.md, 6, item 6).
+//! Origin and frame policies share a signed-in browser.
 use jig_client_fake_person_browser::pages;
 use skein_browser::boundary::Key;
 use skein_fake_person::{Find, Step as PersonStep};

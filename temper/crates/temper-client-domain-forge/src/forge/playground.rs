@@ -1,4 +1,4 @@
-//! Playground lifecycle (temper/docs/design/client/pages/README.md and temper/docs/design/client/forge/family.md, 7).
+//! Playground lifecycle.
 use super::{Limits, Request, Side, family, wire_limits};
 pub use super::{Playground, PlaygroundState};
 use crate::generated::client_wire as maps;
@@ -290,7 +290,7 @@ fn send_read(side: &mut Side, retried: bool, out: &mut Queue<Request>) {
     side.playground.pending = Some(PendingRead { handle, retried });
     out.push(Request::Client { asked: jig_client::Event::Read { handle, read: readable() } });
 }
-/// The deployment's playground row (temper/docs/design/client/engine.md, 6).
+/// The deployment's playground row.
 #[must_use]
 pub fn readable() -> Readable {
     let record = w::Reading { read: w::Read::Playground };

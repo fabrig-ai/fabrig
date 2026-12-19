@@ -1,4 +1,4 @@
-//! Independent proxy assertions (temper/docs/design/protocol/sign-in.md, 2.4–2.5).
+//! Independent proxy assertions.
 use super::{
     http::{Answer, header},
     jig_target,

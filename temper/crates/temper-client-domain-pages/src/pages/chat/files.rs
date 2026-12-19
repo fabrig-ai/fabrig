@@ -1,4 +1,4 @@
-//! The chat's composer and file transfers (temper/docs/design/client/pages/chat/files.md, 2, 3 and 5).
+//! The chat's composer and file transfers.
 mod download;
 mod upload;
 pub(super) use upload::AfterUpload;

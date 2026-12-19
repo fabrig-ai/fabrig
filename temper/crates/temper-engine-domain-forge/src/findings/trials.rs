@@ -1,4 +1,4 @@
-//! Cleared revisions and current flake claims (finding-proofs.md, 11).
+//! Cleared revisions and current flake claims.
 use crate::{Domain, Finding, FindingClaim, FindingKind, FindingProof, FindingState, FlakeTrials, LoggedVerdict};
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{Set, Wall};

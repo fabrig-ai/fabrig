@@ -1,4 +1,4 @@
-//! Output paths and shared assets (temper/docs/design/client/journey-walks.md, 5.1).
+//! Output paths and shared assets.
 
 pub mod committed;
 

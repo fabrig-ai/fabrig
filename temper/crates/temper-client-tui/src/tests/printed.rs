@@ -1,4 +1,4 @@
-//! Printed view lines and their paint (temper/docs/design/client/tui/pages/README.md).
+//! Printed view lines and their paint.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

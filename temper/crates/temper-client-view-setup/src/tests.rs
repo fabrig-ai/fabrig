@@ -1,4 +1,4 @@
-//! Tests staged for the setup (temper/docs/design/client/view-crates.md, 4.3).
+//! Tests staged for the setup.
 mod accounts;
 mod choice;
 pub(crate) mod fixtures;

@@ -236,7 +236,7 @@ fn the_claude_launcher_refuses_a_parent_with_group_access_before_building() {
 
 #[test]
 fn the_launcher_returns_the_login_after_build_failure() {
-    // SourceName's inclusive lower and upper lengths (protocol/credentials-llm-accounts.md, 1).
+    // SourceName's inclusive lower and upper lengths.
     for source in ["a", "abcdefghijklmnopqrstuvwxyz123456"] {
         let (scratch, output) = stubbed_launcher("live-claude-build-failure", "exit 17", source);
         assert_eq!(output.status.code(), Some(17));
@@ -378,7 +378,7 @@ fn the_launcher_runs_its_builds_through_the_wrapper_it_is_given() {
     scratch.remove();
 }
 
-/// testing/process-tier.md: the offline driver proofs run in the process tier.
+/// The offline driver proofs run in the process tier.
 #[test]
 fn the_offline_rung_runs_its_proofs_in_the_process_profile() {
     use std::{fs, os::unix::fs::PermissionsExt};
@@ -772,7 +772,7 @@ fn a_held_chatgpt_record_is_admitted_only_as_a_private_regular_file_never_named(
     scratch.remove();
 }
 
-/// testing/live-tier.md: one `TEMPER_TEST_LIVE_STORE` holds a store per landing story.
+/// One `TEMPER_TEST_LIVE_STORE` holds a store per landing story.
 #[test]
 fn each_landing_story_takes_its_own_store_under_one_live_store() {
     use std::{fs, os::unix::fs::PermissionsExt};
@@ -790,7 +790,7 @@ fn each_landing_story_takes_its_own_store_under_one_live_store() {
     scratch.remove();
 }
 
-/// testing/live-tier.md: the held record's import and give-back name the sitting's
+/// The held record's import and give-back name the sitting's
 /// client directory, never the run's root.
 #[test]
 fn the_held_records_import_and_give_back_name_the_sittings_client_directory() {

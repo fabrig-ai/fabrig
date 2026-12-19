@@ -1,4 +1,4 @@
-//! Dispatch without a process (temper/docs/design/cli/README.md, 7.3 and 10).
+//! Dispatch without a process.
 use super::{AGENT, Command, LIST, LIST_WORDS, PROGRAM_CHILD, RELAY, RUN, configure, prefixed, run_read};
 
 #[test]

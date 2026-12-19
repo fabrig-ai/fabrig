@@ -1,4 +1,4 @@
-//! The twin binary's paths through main (temper/docs/design/testing/tools.md, 6).
+//! The twin binary's paths through main.
 mod cli;
 
 use std::process::{Command, Stdio};

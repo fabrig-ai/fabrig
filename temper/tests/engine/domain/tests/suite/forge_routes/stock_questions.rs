@@ -1,4 +1,4 @@
-//! A task's new change always relays (temper/docs/design/domain/forge/change/questions.md, 1).
+//! A task's new change always relays.
 use super::{engine, goal_branch};
 
 #[test]

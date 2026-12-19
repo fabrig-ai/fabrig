@@ -1,4 +1,4 @@
-//! Chats and their document provenance (temper/docs/design/client/pages/README.md).
+//! Chats and their document provenance.
 //! The live list is completed independently of the bounded closed page.
 pub(super) mod copy_start;
 mod started;
@@ -22,7 +22,7 @@ use skein_lib::{List, Map, Queue};
 use temper_client_domain_forge::parts;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
-/// Ask temper's stock template (temper/docs/design/protocol/configuration/stock.md).
+/// Ask temper's stock template.
 pub const ASKING_TEMPLATE: u32 = 5;
 
 fn project_name(me: &Me, project: u32) -> Option<&[u8]> {
@@ -34,7 +34,7 @@ fn project_name(me: &Me, project: u32) -> Option<&[u8]> {
     None
 }
 
-/// The starters on Ask temper (temper/docs/design/client/pages/ask-temper.md, 1).
+/// The starters on Ask temper.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Question {
     Explain,
@@ -459,7 +459,7 @@ impl Chats {
             | Told::Page { .. } => false,
         }
     }
-    /// Both chat lists have answered, including refused or failed answers (client/pages/work.md, 1).
+    /// Both chat lists have answered, including refused or failed answers.
     #[must_use]
     pub fn known(&self, client: &Client) -> bool {
         self.live_list.query.is_none() || (self.page_answered && self.live_answered(client))
@@ -514,8 +514,7 @@ impl Chats {
         }
         asking
     }
-    /// The person's newest Ask temper chat in the project, not closed
-    /// (temper/docs/design/client/pages/README.md, Settings).
+    /// The person's newest Ask temper chat in the project, not closed.
     #[must_use]
     pub fn open_asking(&self, client: &Client, me: Option<&Me>, project: u32) -> Option<u64> {
         let query = self.live_list.query.as_ref()?;
@@ -593,7 +592,7 @@ fn handle(number: u64) -> Handle {
     Handle { asker: Owner::Pages.asker(), number }
 }
 
-/// A chat of template 5's charter (temper/docs/design/client/pages/README.md, To begin).
+/// A chat of template 5's charter.
 #[must_use]
 pub fn asking(me: &Me, project: u32, executor: &c::ChipExecutor) -> bool {
     let Some(template) = jig_client::shapes::template(me, project, ASKING_TEMPLATE) else { return false };
@@ -639,7 +638,7 @@ fn newest_asking(rows: &[c::TaskLine], me: &Me, project: u32, newest: &mut Optio
     }
 }
 
-/// A chat whose phase or phase facts have ended (temper/docs/design/client/pages/README.md).
+/// A chat whose phase or phase facts have ended.
 #[must_use]
 pub fn ended(chip: &c::Chip) -> bool {
     use c::{ChipPhase, ChipPhaseFacts, Phase};

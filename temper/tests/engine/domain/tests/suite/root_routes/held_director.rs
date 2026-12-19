@@ -1,4 +1,4 @@
-//! A director's live wait and its delegate's report (testing/checks.md, 1).
+//! A director's live wait and its delegate's report.
 use super::*;
 use jig_domain_core::{documents, reads};
 

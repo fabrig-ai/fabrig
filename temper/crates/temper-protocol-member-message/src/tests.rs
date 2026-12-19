@@ -1,4 +1,4 @@
-//! Squash trailer sources and bounds (temper/docs/design/protocol/tooling.md, 4).
+//! Squash trailer sources and bounds.
 #![expect(clippy::disallowed_macros, reason = "ordinary test fixtures and assertions format expected messages")]
 use crate::{Kind, Member, TRAILER_BYTES, commit_message, names_head, trailers, with_head_trailers};
 

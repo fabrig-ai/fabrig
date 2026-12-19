@@ -1,4 +1,4 @@
-//! A playground start whose answer was lost (temper/docs/design/client/ctl/areas-forges.md, 1).
+//! A playground start whose answer was lost.
 use super::fixtures::Engine;
 use skein_io::kernel::Exit;
 use skein_lib::Duration;

@@ -1,4 +1,4 @@
-//! The sweep's retention rule (temper/docs/design/testing/worker.md, 2.3).
+//! The sweep's retention rule.
 use skein_world::inspect::{Entry, Inspection, Release, Table};
 use temper_worker_protocol_git::Component;
 

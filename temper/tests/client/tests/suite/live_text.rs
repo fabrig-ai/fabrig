@@ -1,4 +1,4 @@
-//! Live text over the real wire (testing/checks.md, 3): a held prefix read again on returning to the chat, and an
+//! Live text over the real wire: a held prefix read again on returning to the chat, and an
 //! answer longer than the engine retains followed from its start.
 use jig_client_kit::harness::Until;
 use skein_fake_person::{Find, Step};
@@ -10,7 +10,7 @@ const WHOLE: &[u8] = b"QA joint prefix and its full suffix.";
 
 #[test]
 fn returning_to_the_chat_reads_the_held_prefix_and_its_commit() {
-    // client/pages/README.md: leaving closes handles; the page watches what it shows.
+    // Leaving closes handles; the page watches what it shows.
     // The real-loop typist cannot follow a numbered task link inside a list row.
     let mut world = fixtures::open_world(fixtures::SEED);
     world.front().reply_in_pieces(PARTS);

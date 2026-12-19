@@ -29,7 +29,7 @@ pub fn dependencies(forge: &forge::Domain, env: &Env<Limits>, project: u32) -> B
 }
 
 /// Joined dependencies permit the forming decision to refuse the whole unit.
-/// Jig still orders successful task results (domain/landing.md, 4.1).
+/// Jig still orders successful task results.
 #[must_use]
 pub fn kept(forge: &forge::Domain, env: &Env<Limits>, task: u64) -> bool {
     let Some(row) = forge.procedure_context(task) else { return false };
@@ -60,7 +60,7 @@ pub fn live(phase: &tasks::Phase, placed: Option<u64>) -> bool {
     }
 }
 
-/// Pending dependencies in the task's dependency order (domain/forge/change/questions.md, 1).
+/// Pending dependencies in the task's dependency order.
 #[must_use]
 pub fn pending(
     forge: &forge::Domain,
@@ -100,7 +100,7 @@ pub fn pending(
     pending.into_boxed()
 }
 
-/// Bounded refusal names for the sans-I/O domain (temper/docs/design/domain/landing-forming.md, 3).
+/// Bounded refusal names for the sans-I/O domain.
 #[must_use]
 pub fn refusal_words(why: Option<tasks::Refusal>) -> &'static [u8] {
     match why {
@@ -516,7 +516,7 @@ use jig_domain_contract::procedures::{ProcedureStep, StepEnd};
 use jig_domain_contract::{Connector, Up, procedures, topics};
 use skein_lib::{Map, Queue, ReplyTo, Token, Wall};
 use temper_engine_domain_boundary::routing::{Work, procedure_step, route_procedure};
-/// The live phases that withdraw a landing's wake (domain/landing-liveness.md, 4).
+/// The live phases that withdraw a landing's wake.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Unavailable {
     Held,

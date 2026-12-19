@@ -1,4 +1,4 @@
-//! Inbox questions and the conversation around them, client/pages/README.md and client/root.md, 1.6.
+//! Inbox questions and the conversation around them.
 use jig_client_kit::harness::{ClientId, Fault, FrontFault, Until, World};
 use skein_fake_person::{Face, Find, Found, Step, Target, TreeFace};
 use skein_lib::Duration;

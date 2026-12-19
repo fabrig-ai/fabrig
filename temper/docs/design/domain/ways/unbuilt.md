@@ -1,0 +1,44 @@
+# A piece of work's way: unbuilt
+
+What the ways area's old documents and the drafts about ways of working asked for that the code does not build, one item a line, with the document it came from.
+
+- Who hears and when, per way: who holds a piece of work's escalations, its progress cadence and its push; today what reaches the requester is the work's classes alone (the ways README, its README.status.md, and ways.md).
+- The pages showing a way's gate by its name and lens: the clients' wire carries a gate's number, kind, blocking and verdict alone (the ways README).
+- An advisory way's gate whose review fails twice still holds the change, as any review's second failure does, since a failure is no verdict and `advisory` doesn't reach it; changing that was left for later (the ways README).
+- Amending a piece of work's values after its start, beyond moving it to its way's newest revision, with an amendment reaching a parent's children not yet started and one re-stepping a change queued or being proved (the ways README and ways.status.md).
+- A standing role's further acts: adding a goal to its person's milestone, moving its work to the newest revision, a grant given or changed by a command of its own rather than a landing of its role file, and its proposal refused at acceptance where the project's charters moved since it was made (the ways README and roles.md).
+- A standing role pairing on its person's behalf, holding a copy with the exits its grant allows (the ways README, roles.md and ways.md).
+- A pattern naming a repository's landing branch whatever it is called, for the stock's landing rule, which names `main`; it waits since it changes how a project without its own rules lands (the ways README and ways.md).
+- A goal's agent's `doing` word on the Goals page, a goal's page, a milestone's rows of its goals and a piece's facts line, which keep "running"; carrying it adds the word to `GoalPart` and `MilestoneGoal` (doing.md).
+- `doing` words for the gallery's ways beyond the stock's own entries (doing.md).
+- Ask temper's review after an upgrade: the store keeping, per project, the release its `.temper/` was last reviewed against; after an upgrade past it, Ask temper reading the project's files beside what the stock ways, the gallery and the stock charters changed since, and opening a change of its proposed edits, each with its reason, whose landing records the release as reviewed (ways.md and ways.execution.md, W11).
+- The gallery and the stock ways offered at a project's creation and adoption, with `change` preselected, and the same pick of ways from `temper ctl` (ways.execution.md, W10, and ways-recipes.md).
+- New offering the project's ways as the ways to start work in the web and the TUI (ways.md and ways.execution.md, W14).
+- A page's preview of a charter's assembled words, each source headed by where it came from and its size; the terminal's alone exists (ways-charters.md and ways.execution.md, W14).
+- Sharing ways across projects, at first by copying the files over (ways.md).
+- A milestone across repositories: its way from the home repository, and each goal's hooks and guide its own repository's (ways.md).
+- A deployment's own ways, offered beside the stock ones without a repository's `.temper/` (ways.md).
+- A hotfix cancelling a landing turn in progress, at the cost of the turn's CI (ways.md).
+- Comparing and reconciling a project's `.temper/` with the gallery's files, beyond Ask temper's review after an upgrade (ways.md).
+- Moving between ways mid-work: a chat's work handed over to a change, and an implementer proposing a milestone for a change too big (ways.md).
+- Question: the forge's own protection for a rule by path, and for `.temper/`'s sign-off where it is on (ways.md, from what-reaches-you.md).
+- "Set up temper here" as a new project's first change: Ask temper reads the repository's build files, CI, guides and how it keeps documents, and proposes, part by part, `AGENTS.md` lines, a `deliver` hook running the project's fast checks, the picked ways with their charters, and a guide line naming the design convention it found; the person drops what they don't want, and one ordinary change lands it by the project's rules (any-project.md).
+- Issues as goals: a goal started from an issue, its plan and progress written back to it (any-project.md).
+- A Plan and schedule gallery entry: a milestone task whose agent reads the design and starts its goals with their dependencies, as its `delegates` allow (any-project.md).
+- A goal's own delivery taking the project's documentation formats other than Markdown where the project keeps records in another (any-project.md).
+- Design rungs in the gallery: an entry per rung, its `design` charter file shown beside its way (any-project.md).
+- The chain of judgement: a question from a chat's work held at the chat for up to 10 minutes, or until the chat is closed, out of funds or failed, as a held state of jig's inbox entry; the chat deciding it with `decided` and `answers`, listed in Decided for you, or passing it to its person with its suggestion; the chat's own question to its person refused while one is held, ``question N of your work waits for your judgement: call `decided` with `answers` N``; and the card showing the path of nodes and their judgements (autonomy-dial.md).
+- Dropping `"ask-away"` from the way-file reader, read today as `"must-ask"`, after one redeploy of dev.fabrig.ai (autonomy-dial.md).
+- Kinds of decision revised from use, once Decided rows show how agents label their choices, or a project given kinds of its own (autonomy-dial.md).
+- Stop asking, again, as an offer of a change to `.temper/ways.toml` that the need's reason composes (autonomy-dial.md).
+- A dial per piece of work, set at its start and moved live, stored on the work's record as a way's values are, with a goal's `Asks: always` becoming its `hands-on` (autonomy-dial.md).
+- A dial with an end time, "hands-off until 08:00" (autonomy-dial.md).
+- What reaches a person beyond questions: results, landings and reds, each to Needs you, a digest or nothing (autonomy-dial.md).
+- Offers as settings, of the deployment and of a project: where each way to start work is offered (New beside the rail's new chat, or Settings), its order there and a line beside its name, with stock offers keeping today's places, the clients drawing them from the offers rather than by a template's number, and Ask temper's instructions naming them (template-places.md).
+- Question: whether and when offers are taken up; the draft keeps the idea, and no plan takes it up until the user does (template-places.md).
+- Question: who owns the offers' settings kinds, the forge's connector or a child of temper's root of its own for the clients' settings (template-places.md).
+- Question: a context's places, which need a template's input, a jig change (template-places.md).
+- Question: a person's own order of the ways offered, recent ways first or an order kept by the engine for the person (template-places.md).
+- Question: "chat" or "session" as the word for a chat (template-places.md).
+- Question: how How work runs' 720 px ways rail is drawn in a chat's narrower column; recommended scaled to the column keeping its proportions, with its stop list on a phone, settled by a look request (describe-a-way.md).
+- Question: where the reference "How temper builds temper" is reached from now that Ask temper's opening no longer offers it; the default the code keeps is a page of temper's alone, which Ask temper reads and `temper help` prints (own-way.md).

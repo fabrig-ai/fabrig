@@ -1,4 +1,4 @@
-//! Findings' bounds and records (temper/docs/design/client/forge/records.md).
+//! Findings' bounds and records.
 use super::{filled, v1};
 use crate::v1::Record;
 use alloc::boxed::Box;
@@ -204,7 +204,7 @@ fn repair_from_the_previous_layout_defaults_to_no_answered_escalation_or_way() {
     );
 }
 
-// The maxima in temper/docs/design/domain/escalations.md, 2.
+// The maxima.
 const MORE: u32 = 15;
 const QUESTION: usize = 400;
 const CONTEXT: usize = 4096;
@@ -458,7 +458,7 @@ fn owner() -> v1::AreaOwner {
 }
 #[test]
 fn findings_documents_and_details_round_trip_at_their_caps() {
-    const TIER_NAME_BYTES: usize = 64; // FindingRow's bound in client/forge/records.md.
+    const TIER_NAME_BYTES: usize = 64; // FindingRow's bound.
     let limits = &v1::CEILINGS;
     let area = v1::AreaRow { name: filled(32), words: filled(480), owner: Some(owner()), holder: Some(holder()) };
     let mut rows = List::with_capacity(128);

@@ -1,4 +1,4 @@
-//! Seeded visitor record decoding (temper/docs/design/client/forge/README.md, 9.4).
+//! Seeded visitor record decoding.
 use skein_lib::{List, Reader, Rng, Writer};
 use temper_client_protocol_wire::public_v1 as w;
 use temper_client_protocol_wire::v1::Record;

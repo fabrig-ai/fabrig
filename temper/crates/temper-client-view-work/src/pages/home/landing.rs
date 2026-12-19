@@ -1,4 +1,4 @@
-//! Home's landing foot (temper/docs/design/client/pages/home.md, 1.1, The foot).
+//! Home's landing foot.
 use super::{Bindings, Facts, Shell, Status, TimeForm, Times, Word, Words, go, look};
 use alloc::boxed::Box;
 use skein_lib::Wall;

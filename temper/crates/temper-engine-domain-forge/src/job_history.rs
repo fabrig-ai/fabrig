@@ -1,4 +1,4 @@
-//! Durable job attempts and their read-back (domain/landing-history.md, 3.2–3.3).
+//! Durable job attempts and their read-back.
 use crate::{Domain, LandingRow, Limits, Request, history as h};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, Wall};

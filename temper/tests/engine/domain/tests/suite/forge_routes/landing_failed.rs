@@ -1,4 +1,4 @@
-//! Jig keeps the task's failure while the forge ends its landing as cancelled (temper/docs/design/domain/landing-liveness.md, 5).
+//! Jig keeps the task's failure while the forge ends its landing as cancelled.
 use super::*;
 use jig_domain_core::test_access;
 use skein_lib::Queue;

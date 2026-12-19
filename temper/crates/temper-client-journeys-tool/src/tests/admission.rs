@@ -1,4 +1,4 @@
-//! Saved recordings are proved and printed without placeholders (temper/docs/design/client/web/journeys.md, 6).
+//! Saved recordings are proved and printed without placeholders.
 use super::{Memory, OUT, build, print_at, print_fixture, snapshot};
 use crate as tool;
 use skein_scratch::Scratch;

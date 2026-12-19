@@ -1,5 +1,4 @@
-//! Admit a copy chat's question decision and interpret its retained reply
-//! (temper/docs/design/domain/copies/following.md, 4–5).
+//! Admit a copy chat's question decision and interpret its retained reply.
 use jig_domain_contract::requests::Answering;
 use jig_domain_core::{CallKey, CallPart, CardRefusal, CoreRecord, Record, Request, engine::store::Write};
 use jig_domain_core_vocabulary::tasks;

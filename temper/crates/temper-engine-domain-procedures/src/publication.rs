@@ -1,4 +1,4 @@
-//! Judgements and flights for the keyed standalone Save (temper/docs/design/domain/forge/change/written.md, 4).
+//! Judgements and flights for the keyed standalone Save.
 use crate::{change, work_members::CreatingOffer, work_opening::creating_offer};
 use alloc::boxed::Box;
 use jig_domain_core::{self as core, ProcedureStep, StepEnd, people, tasks};

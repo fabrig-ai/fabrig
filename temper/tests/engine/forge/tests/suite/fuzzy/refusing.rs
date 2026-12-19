@@ -1,4 +1,4 @@
-//! Other users and a finite policy refusal keep the batch checks (testing/fakes.md, 2).
+//! Other users and a finite policy refusal keep the batch checks.
 use jig_domain_contract as contract;
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;

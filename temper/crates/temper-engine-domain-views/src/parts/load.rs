@@ -1,4 +1,4 @@
-//! Note load continuations (temper/docs/design/client/forge/parts.md, 4).
+//! Note load continuations.
 use super::{
     Box, CoreRange, Flight, Full, MadePart, Memory, Next, NoteLoad, PartFailure, Phase, Range, core, drive, forge,
     notes, push,

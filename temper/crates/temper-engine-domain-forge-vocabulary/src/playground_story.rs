@@ -1,4 +1,4 @@
-//! A composition's typed playground story (temper/docs/design/playground.md, 5.1).
+//! A composition's typed playground story.
 use alloc::boxed::Box;
 use skein_lib::{Duration, Wall};
 
@@ -32,7 +32,7 @@ impl Story {
     }
 }
 
-/// Facts at arrival (temper/docs/design/protocol/setup/playground-laying.md, 2).
+/// Facts at arrival.
 /// Allocation visits the chats, then the pieces, then the standing Triager.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Seed {
@@ -214,7 +214,7 @@ pub enum TourWhen {
     QuestionAnswered,
 }
 
-/// The keyed answer (temper/docs/design/client/forge/family.md, 7.1).
+/// The keyed answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TourStart {
     Started,

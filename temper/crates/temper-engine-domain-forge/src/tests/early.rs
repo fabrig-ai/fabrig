@@ -1,4 +1,4 @@
-//! The top's early producer facts and checkout starts (domain/forge/change/questions.md, 1).
+//! The top's early producer facts and checkout starts.
 use super::*;
 use crate::settings;
 use skein_forge::api;

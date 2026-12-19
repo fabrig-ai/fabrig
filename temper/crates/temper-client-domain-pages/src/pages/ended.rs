@@ -1,4 +1,4 @@
-//! Ended groups reread only as their mark grows (client/forge/parts.md, 6).
+//! Ended groups reread only as their mark grows.
 use jig_client::{Client, Handle, Latest, contract as c};
 
 #[derive(Debug)]

@@ -1,4 +1,4 @@
-//! Catch-ups by way (temper/docs/design/domain/forge/updates.md, 1).
+//! Catch-ups by way.
 use super::catch_up::{check_job, finish_job};
 use super::goal_branch::{branch_tip, forge_hold};
 use super::goal_closer::wait_ended;

@@ -1,4 +1,4 @@
-//! Worker snapshots (temper/docs/design/protocol/services.md, 5).
+//! Worker snapshots.
 use jig_domain_link::Hosting;
 use skein_lib::{List, Time};
 #[derive(Debug)]

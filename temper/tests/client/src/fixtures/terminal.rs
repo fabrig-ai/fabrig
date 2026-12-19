@@ -1,4 +1,4 @@
-//! Terminal roots beside the browser reading root (client/testing.md, joint-world stories).
+//! Terminal roots beside the browser reading root.
 use super::{PARTY, chat_page, phrasebooks, view_bounds, world_with};
 use crate::{
     app::{Root, Temper, View},
@@ -52,7 +52,7 @@ pub struct Screen {
     frame: skein_ui_screen::Frame,
 }
 
-// The wide chat frame in temper/docs/design/client/tui/pages/chat.md, 1.
+// The wide chat frame.
 const SCREEN: skein_ui_screen::Size = skein_ui_screen::Size { columns: 150, rows: 39 };
 
 impl Screen {

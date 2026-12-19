@@ -1,4 +1,4 @@
-//! Tiers follow their configured branches (temper/docs/design/domain/after-landing-runs.md, 1, 2 and 3, and temper/docs/design/domain/after-landing-storage.md, 1).
+//! Tiers follow their configured branches.
 use crate::{TierLanding, TierRow};
 use alloc::boxed::Box;
 use core::mem::size_of;
@@ -163,7 +163,7 @@ pub fn row_bytes(row: &TierRow) -> Option<u64> {
     Some(held)
 }
 
-/// A person's tier control (temper/docs/design/domain/after-landing-runs.md, 2).
+/// A person's tier control.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierActRequest {
     pub project: u32,

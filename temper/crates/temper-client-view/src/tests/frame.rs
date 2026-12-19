@@ -1860,8 +1860,6 @@ fn goals_opens_in_its_projects_frame() {
     use temper_client_domain::{Address, Event, GoalsFilter, Place, Request};
     // Work's changes and project needs and the rail's people and standing roles
     // open without a goal template. The reach's reason needs no classes read.
-    // temper/docs/design/client/pages/work.md, 1, Its budget;
-    // temper/docs/design/domain/forge/attention.md, 6, The judgement.
     const PROJECT_READS: u32 = 4;
     for filter in [GoalsFilter::All, GoalsFilter::Needs, GoalsFilter::Live, GoalsFilter::Ended] {
         for words in [fixtures::words(), fixtures::browser_words()] {

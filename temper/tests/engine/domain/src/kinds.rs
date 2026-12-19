@@ -1,6 +1,4 @@
-//! Kinds through the party entrance and the root's real store
-//! (temper/docs/design/domain/routing.md, 6, and temper/docs/design/domain/root-restart.md, 1.1;
-//! temper/docs/design/protocol/configuration/settings-kinds.md, 1, and temper/docs/design/protocol/configuration/settings.md, 3 and temper/docs/design/protocol/configuration/stock.md).
+//! Kinds through the party entrance and the root's real store.
 use jig_domain_core::settings as s;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain::{self as engine, Key, Record};

@@ -1,5 +1,4 @@
-//! Released format fixtures keep their paths and bytes
-//! (temper/docs/design/protocol/configuration/file-formats.md, 7).
+//! Released format fixtures keep their paths and bytes.
 
 use fabrig_boundary::formats::{FORMATS, Files, FixtureEdit, check, current};
 use fabrig_boundary::snapshot::Snapshot;

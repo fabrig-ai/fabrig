@@ -1,4 +1,4 @@
-//! The worker's received credentials (protocol/services.md, 5).
+//! The worker's received credentials.
 use skein_lib::{Map, Secret, Time};
 
 /// A grant's credential, put in its taker's form only when handed over.

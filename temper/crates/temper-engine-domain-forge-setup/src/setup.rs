@@ -1,4 +1,4 @@
-//! The coordinator's one step entry, for GitHub forges and a connected Forgejo's Check (temper/docs/design/protocol/forge/engine.md, 6).
+//! The coordinator's one step entry, for GitHub forges and a connected Forgejo's Check.
 //!
 //! Events in, requests out: the routing builds `Facts` off the engine before each step, does each request and
 //! turns the root's GitHub requests, the host's terminals, the store's answers and the connection's news into
@@ -1056,7 +1056,7 @@ impl Setup {
         back: Option<Box<[u8]>>,
         out: &mut Queue<Request>,
     ) {
-        // The engine's own run on the forge holds an Install rather than refusing it (protocol/setup/reconcile.md, 1).
+        // The engine's own run on the forge holds an Install rather than refusing it.
         let held = self.runs.busy_internally(forge, self.installations.deleting(forge))
             && self.callers.len() < self.callers.capacity();
         if !held && let Some(why) = self.refusal(facts, forge) {
@@ -1330,7 +1330,7 @@ impl Setup {
         self.finish(facts, token, SetupEnd::Stopped { forge: failure.forge, reason }, out);
     }
 
-    // client/forge/records.md: classify the structured stop, never its diagnostic text.
+    // Classify the structured stop, never its diagnostic text.
     fn accept_failure(&self, facts: &Facts, forge: u16, installation: u64, failure: &Failure) -> AdoptionRefusal {
         match failure.why {
             Why::Missing => AdoptionRefusal::NotFound,

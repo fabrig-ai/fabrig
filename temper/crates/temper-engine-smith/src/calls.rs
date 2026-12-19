@@ -1,5 +1,5 @@
 //! Engine host-tool declarations and whole-object decoding. A malformed call
-//! is feedback to Smith's LLM, never a root decision (domain/agent/tools.md).
+//! is feedback to Smith's LLM, never a root decision.
 
 use alloc::boxed::Box;
 use jig_domain_core::tasks;
@@ -9,7 +9,7 @@ use temper_engine_domain as engine;
 
 use crate::{Decoded, Problem, docs, forge, json::Value, nested, notes};
 
-/// A host tool's description, at most (protocol/documentation.md, 8).
+/// A host tool's description, at most.
 #[cfg(test)]
 pub(crate) const DESCRIPTION_BYTES: usize = 160;
 /// A member's description in a tool's schema, at most, at any depth.
@@ -36,7 +36,7 @@ impl Spec {
 
 const FAMILIES: jig_domain_core::ToolFamilies = jig_domain_core::ToolFamilies::JIG;
 
-/// One offering rule for declarations and their reference (protocol/documentation.md, 8).
+/// One offering rule for declarations and their reference.
 #[derive(Clone, Copy)]
 pub(crate) enum Offer {
     Every,
@@ -270,7 +270,7 @@ pub fn tools(timeout: Duration) -> Box<[run::HostTool]> {
 }
 
 /// Each family requires both the charter and authority; asking charters keep their own tools.
-/// Every non-asking run receives `read_docs` (domain/agent/declarations.md, 1).
+/// Every non-asking run receives `read_docs`.
 /// Root authority still decides each accepted call by its durable name.
 pub(crate) fn tools_for(
     timeout: Duration,
@@ -706,7 +706,7 @@ pub fn call_in(
     Ok(Decoded::Call(engine::Call { completion: name.completion, position: name.position, tool }))
 }
 
-/// Decode the forge's bounded decision words (temper/docs/design/domain/forge/attention.md, 5).
+/// Decode the forge's bounded decision words.
 fn decided(value: &Value) -> Result<temper_engine_domain_forge::DecidedCall, Problem> {
     use temper_engine_domain_forge as forge;
     let question = value.required(b"question")?.text(b"question")?;

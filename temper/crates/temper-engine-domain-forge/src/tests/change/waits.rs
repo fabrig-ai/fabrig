@@ -1,4 +1,4 @@
-//! Change wait reports (temper/docs/design/domain/forge/waits.md, 4).
+//! Change wait reports.
 use super::*;
 use fixtures::{BASE, CHANGE, HEAD, OPEN};
 use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound, Thing, Unbounded};
@@ -868,7 +868,7 @@ fn a_ready_change_reports_the_first_four_settling_changes_of_its_free_train() {
 
 #[test]
 fn landed_verification_gives_up_but_a_red_verdict_has_a_hold_bound() {
-    const VERIFICATION: Duration = Duration::from_secs(7200); // Stock default (temper/docs/design/domain/after-landing.md, 6).
+    const VERIFICATION: Duration = Duration::from_secs(7200); // Stock default.
     let since = earlier();
     let pull = [wait_thing(code::THING_PULL, PULL)];
     for (red, bound, things) in [

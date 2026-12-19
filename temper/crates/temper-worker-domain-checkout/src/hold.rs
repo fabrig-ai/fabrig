@@ -1,7 +1,6 @@
 //! Holds: a client's hold on a workspace, from its prepare to its release,
-//! and the operations it runs there, one at a time (domain/worker/hosted-runs.md, 1.2
-//! steps 2, 7 and 8, and 5). Preparations take permits in arrival order
-//! (domain/worker/checkouts.md, Preparations a few at a time).
+//! and the operations it runs there, one at a time. Preparations take permits
+//! in arrival order.
 //!
 //! A prepare that passes the entrance holds a workspace ([`crate::cache`]) and
 //! readies it, one operation at a time. A new or evicted workspace is made
@@ -447,7 +446,7 @@ enum Waits {
     /// Another hold's store.
     Store,
     /// An update's move of the base to copy: the copy's operation deadline,
-    /// fixed when the wait began (domain/worker/bases.md, 4.1).
+    /// fixed when the wait began.
     Move { deadline: Time },
 }
 
@@ -463,7 +462,7 @@ enum PrepareStep {
     CompareKept {
         repository: u32,
     },
-    /// Best-effort maintenance before ready (domain/worker/checkouts.md, *Kept packed*).
+    /// Best-effort maintenance before ready.
     Pack {
         repository: u32,
     },
@@ -579,7 +578,7 @@ enum PrepareStep {
         repository: u32,
         phase: pre_merge::Phase,
     },
-    /// A producer's merge start asks whether its branch holds the base (domain/worker/checkouts.md).
+    /// A producer's merge start asks whether its branch holds the base.
     CompareBase {
         repository: u32,
         ours: Commit,
@@ -1688,7 +1687,7 @@ fn resume_waiter(
 }
 
 /// An update's moves of a base have ended: the copies that waited for them go on, in the
-/// order they waited (domain/worker/bases.md, 4.1).
+/// order they waited.
 pub(crate) fn resume_copies(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -2236,7 +2235,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                 Next::Made { from: after(repository) }
             }
             // The copy has set its directories aside: the repository is made from nothing
-            // in this hold (domain/worker/checkouts-prepare.md, 1.1).
+            // in this hold.
             Done::Failed { .. } | Done::FailedWithOutput { .. } => Next::Step(PrepareStep::Clone { repository }),
             Done::Fetched { .. }
             | Done::Committed { .. }
@@ -3193,7 +3192,7 @@ fn after_replaced_pin(holding: &Holding, repository: u32, ours: Commit, pushed: 
     }
 }
 
-/// A supplied landing never grants write authority (temper/docs/design/domain/worker/checkouts.md).
+/// A supplied landing never grants write authority.
 fn pin_branch(repository: &Repository) -> Option<&[u8]> {
     if repository.push.is_some() { repository.landing.as_deref() } else { None }
 }
@@ -3269,7 +3268,7 @@ fn next_head(holding: &mut Holding, repository: u32, head: u32, last: u32) -> Ne
     }
 }
 
-/// Full object spelling for the merge message (protocol/channel.md, 4).
+/// Full object spelling for the merge message.
 fn merge_title(head: Commit) -> Box<[u8]> {
     let length = hex_length(head).checked_add(6).expect("fixed prefix");
     let mut title = Writer::new(length);
@@ -3656,13 +3655,13 @@ fn prepare_step(
 }
 
 /// Whether this hold copied the repository from its base: its first check out, the start's,
-/// refreshes the copied index (protocol/git-bases.md, 2.10), and no other does.
+/// refreshes the copied index, and no other does.
 fn is_copied(holding: &Holding, repository: u32) -> bool {
     holding.copied.contains_key(&repository)
 }
 
 /// Whether the repository's check outs keep ignored files: a chat's copy, or
-/// one copied from its base (domain/worker/checkouts-prepare.md, 1.1).
+/// one copied from its base.
 fn keeps_ignored(holding: &Holding, repository: u32) -> bool {
     nth(holding, repository).copy || is_copied(holding, repository)
 }
@@ -4878,7 +4877,7 @@ fn stores_step(
 /// Make each repository from `from` on: copied from its base where the spec
 /// lets it and the cache holds one, cloned otherwise, and a cached
 /// workspace's repository without a base left as it is. `forgo` makes the
-/// first repository without a copy (domain/worker/checkouts-prepare.md, 1.1).
+/// first repository without a copy.
 fn made_step(
     holding: &mut Holding,
     cache: &mut Cache,

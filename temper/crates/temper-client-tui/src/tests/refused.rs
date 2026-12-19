@@ -1,4 +1,4 @@
-//! A build refused replaces every page (client/tui/pages/refused.md, 1).
+//! A build refused replaces every page.
 use super::{chat, fixtures as f};
 use crate::{Told, Tui, look};
 use jig_client::{Event, Link, Up};

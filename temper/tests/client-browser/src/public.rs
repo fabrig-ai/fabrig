@@ -1,4 +1,4 @@
-//! Public reading on the box's demo (temper/docs/design/client/web/testing.md, 3).
+//! Public reading on the box's demo.
 use crate::{Tier, bundle, configuration, forgery, scripted, temper};
 use serde_json::{Value, json};
 use skein_fake_person_browser::{Script, Step};
@@ -11,8 +11,7 @@ const CSV_COPY: &str = "## Task\n\nAdd CSV export to widget\n[Report: at most ";
 const CSV_TITLE: &str = "Export widget's table as CSV";
 const BOARD_TITLE: &str =
     "Export widget's table as CSV with visible columns, localized headings and a readable filename for monthly reports";
-// The empty task window's {"rows":[],"more":false}, SHA-256's first 8 bytes
-// (temper/docs/design/client/ctl/tools-waiting.md, 1).
+// The empty task window's {"rows":[],"more":false}, SHA-256's first 8 bytes.
 const NO_LIVE_DELEGATES: &str = "832c124041f0d04e";
 
 impl Tier {

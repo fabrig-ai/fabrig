@@ -1,4 +1,4 @@
-//! A change uses its goal branch's head, not the pull's base (temper/docs/design/domain/forge/change/drift.md, 1).
+//! A change uses its goal branch's head, not the pull's base.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api::{Commit, Op, Read, UpdateStyle, Write};
 use skein_lib::Wall;

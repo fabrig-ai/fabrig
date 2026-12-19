@@ -1,4 +1,4 @@
-//! What a call waited for when the link's deadline passed (client/ctl/results.md, 3).
+//! What a call waited for when the link's deadline passed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Waited {
     Link,
@@ -87,7 +87,7 @@ pub(crate) fn line(address: &str, waited: Waited, act: Act) -> String {
 
 fn table_full_line(address: &str, full: jig_client::TableFull, suffix: &str) -> String {
     // Leave room for the reason and the retry advice even at the address bound.
-    const LINE_BYTES: usize = 240; // client/ctl/results.md, section 3.
+    const LINE_BYTES: usize = 240;
     const PREFIX: &str = "the engine at ";
     const SHELL_BYTES: usize = "temper ctl: \n".len();
     const CUT: &str = "…";

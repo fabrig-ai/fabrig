@@ -1,4 +1,4 @@
-//! The root's person reads, including handoffs and delivery (domain/agent/ask-temper.md, 1).
+//! The root's person reads, including handoffs and delivery.
 
 use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::test_access;

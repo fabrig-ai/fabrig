@@ -1,4 +1,4 @@
-//! Kept forges join the setup host and lifecycle (temper/docs/design/protocol/forge/engine.md, 6; temper/docs/design/protocol/setup/owned-repositories.md, 1).
+//! Kept forges join the setup host and lifecycle.
 use super::{lifecycle, settings};
 use alloc::boxed::Box;
 use skein_forge_setup::host;
@@ -150,8 +150,7 @@ impl Runtime {
         entry.asked = record.asked;
         Some(entry)
     }
-    /// The listener a forge's plans are given: a managed forge's only with its API on loopback
-    /// (temper/docs/design/protocol/setup/reconcile.md, 5).
+    /// The listener a forge's plans are given: a managed forge's only with its API on loopback.
     fn listener(&self, mode: domain::Mode, address: skein_io::Addr) -> Option<core::net::SocketAddr> {
         match mode {
             domain::Mode::Managed => match address {

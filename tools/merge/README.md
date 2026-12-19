@@ -7,8 +7,7 @@ base into a change and the merge conflicts. It settles the conflicts this reposi
 know, with no model: a counted baseline recounted, a generated file made again, a file only
 the journeys' writer writes taken from the base, the one-process world's settled image rebuilt.
 Every other conflict it leaves to the resolution, with a record of what each side did to the
-file. temper's side of the job is `temper/docs/design/protocol/tooling.md`; the hook's command
-line, request and result are [`cli.md`](cli.md).
+file. The hook's command line, request and result are [`cli.md`](cli.md).
 
 ## Ideas
 
@@ -70,7 +69,7 @@ line, request and result are [`cli.md`](cli.md).
   `merge_codecs::the_merge_list_reproduces_every_generated_codec`
   (`tests/boundary/tests/repository/merge_codecs.rs`) checks it against the tracked generated
   headers and reproduces each module from its listed texts.
-- The journeys' writer (`temper/docs/design/client/journey-writer.md`) owns the paths the
+- The journeys' writer owns the paths the
   journeys' rule settles; main's copy is the writer's, which its next run writes again.
 
 ## Decisions

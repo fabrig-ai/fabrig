@@ -1,4 +1,4 @@
-//! The owners' watch sees a raised holding without changing the holder's list (temper/docs/design/domain/finding-holdings.md, 9).
+//! The owners' watch sees a raised holding without changing the holder's list.
 use super::*;
 
 #[test]

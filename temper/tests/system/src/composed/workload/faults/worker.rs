@@ -1,4 +1,4 @@
-//! The checkout's faults (temper/docs/design/testing/worker.md, 3) and the delivered producer's park.
+//! The checkout's faults and the delivered producer's park.
 use super::{DISK_FULL, FETCH_CUT, Faults, Injection, Struck, World, parks};
 use crate::composed::{engine, run, worker};
 use jig_domain_core::test_access;

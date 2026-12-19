@@ -1,4 +1,4 @@
-//! A sign-in's browser address, pasted and sent once (client/pages/README.md, The paste).
+//! A sign-in's browser address, pasted and sent once.
 use super::{Pending, SignInState, document, request::Request};
 use crate::{owner::Owner, pages::Request as Output};
 use alloc::boxed::Box;

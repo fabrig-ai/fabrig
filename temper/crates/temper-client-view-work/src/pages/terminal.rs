@@ -1,5 +1,4 @@
-//! A chat's pages as a terminal (temper/docs/design/client/pages/README.md, A chat's terminal;
-//! temper/docs/design/client/web/look.md, A chat's terminal).
+//! A chat's pages as a terminal.
 pub mod commands;
 mod question;
 pub use crate::common::terminal::shown;

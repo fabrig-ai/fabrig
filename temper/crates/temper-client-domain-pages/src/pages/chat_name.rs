@@ -1,4 +1,4 @@
-//! The root's one chat rename (temper/docs/design/client/pages/chat/README.md, 1).
+//! The root's one chat rename.
 use super::{Pages, Request, composer};
 use crate::owner::Owner;
 use alloc::boxed::Box;

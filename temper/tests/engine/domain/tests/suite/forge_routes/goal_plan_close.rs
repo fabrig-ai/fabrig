@@ -1,4 +1,4 @@
-//! Close a goal leaving its own plan (temper/docs/design/domain/forge/goal-plan.md, 6).
+//! Close a goal leaving its own plan.
 use super::goal_branch::{self, branch_tip, forge_hold};
 use super::goal_closer::{
     add_change, closer_row, finish_close, make_closer, result_words, wait_ended, wait_held, wait_landing,

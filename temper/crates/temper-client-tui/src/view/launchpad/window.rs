@@ -1,4 +1,4 @@
-//! The open tab's row window (temper/docs/design/client/tui/pages/launchpad.md, 1).
+//! The open tab's row window.
 use super::{Entry, Launchpad, Line, add_tick};
 use crate::{
     Tab,

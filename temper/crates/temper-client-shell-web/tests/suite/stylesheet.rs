@@ -373,7 +373,7 @@ fn wait_rows_touch_without_moving_filters_or_more_waits() {
 
 #[test]
 fn control_focus_uses_the_same_ring_on_controls_and_their_proxies() {
-    let (_, focus) = CSS.split_once("/* Browser focus (").expect("shared browser focus rules");
+    let (_, focus) = CSS.split_once("/* Browser focus.").expect("shared browser focus rules");
     for selector in [
         "#app :where(:focus-visible:not(.temper-terminal, .temper-terminal *, [tabindex=\"-1\"]:not([role=menuitem], [role=treeitem])))",
         "#app .temper-connect-sources input:focus-visible + label",
@@ -1079,7 +1079,7 @@ fn account_usage_keeps_the_requested_rules() {
     }
 }
 
-/// The browser chat's card hides progress steps (temper/docs/design/client/web/testing.md, 6).
+/// The browser chat's card hides progress steps.
 #[test]
 fn a_browser_chat_card_hides_its_steps() {
     let rule = CSS
@@ -1340,7 +1340,7 @@ fn dashboard_work_styles_its_states_without_borrowing_kind_marks_or_geometry() {
 
 #[test]
 fn dashboard_fits_both_full_cuts_in_the_stock_tiles() {
-    // Home §1.1 at 1366 × 745 and 485 px; the grid, padding, border and type are held above.
+    // Home at 1366 × 745 and 485 px; the grid, padding, border and type are held above.
     const LABEL_BLOCK: f64 = 12.5 * 1.5;
     const WIDE_INSETS: f64 = 13.0 + 12.0 + 2.0;
     const NARROW_INSETS: f64 = 14.0 + 12.0 + 2.0;
@@ -1771,7 +1771,7 @@ fn work_flight_paints_each_share_and_keeps_state_and_night_tag_colours() {
         property_values("button.temper-flight-tag[aria-expanded=true]", "box-shadow"),
         ["inset 0 0 0 1px currentColor"]
     );
-    // A line in flight (temper/docs/design/client/pages/work.md, 1).
+    // A line in flight.
     for (tag, bg, ink, night_bg, night_ink) in [
         ("1", "#dbe9fc", "#26538b", "rgba(88, 148, 224, .2)", "#b8d7ff"),
         ("2", "#efe3f7", "#663f7c", "rgba(173, 121, 203, .2)", "#e3c9f4"),

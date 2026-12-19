@@ -1,4 +1,4 @@
-//! Copy the deployment's base charter words (temper/docs/design/domain/forge/temper-dir.md, 4.1).
+//! Copy the deployment's base charter words.
 use alloc::boxed::Box;
 use jig_domain_contract::ops::REASON_NAMES;
 use jig_domain_contract::settings::CharterPart;

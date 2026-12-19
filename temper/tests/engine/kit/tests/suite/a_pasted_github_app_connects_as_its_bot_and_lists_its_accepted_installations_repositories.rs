@@ -1,5 +1,5 @@
 //! A person pastes an App's key; the forge connects as the App's bot, and once they accept the installation it
-//! is theirs and its repositories are listed (protocol/forge/engine.md, 6).
+//! is theirs and its repositories are listed.
 use temper_engine_kit::{Connection, deploy};
 
 #[test]

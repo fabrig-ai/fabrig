@@ -1,2 +1,2 @@
-//! The holding state in a finding's readout (temper/docs/design/domain/finding-holdings.md, 9).
+//! The holding state in a finding's readout.
 pub use temper_client_domain_forge::readout::holding::{holding, json, short};

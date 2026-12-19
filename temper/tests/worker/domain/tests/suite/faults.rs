@@ -1,4 +1,4 @@
-//! Whole-worker fault stories (temper/docs/design/testing/worker.md, 3).
+//! Whole-worker fault stories.
 use skein_lib::{Duration, Time, Token};
 use skein_world::inspect::{Moment, Release, Wake, check_tables, check_waits};
 use temper_worker_domain_world::{builder::Builder, whole::faults};

@@ -1,5 +1,5 @@
 //! Engine and worker channel stacks joined through bytes
-//! (skein/docs/foundation/testing-strategy.md, 2.5; temper/docs/design/protocol/channel.md, 7 and 8).
+//! (skein/docs/foundation/testing-strategy.md, 2.5).
 #![forbid(unsafe_code)]
 extern crate alloc;
 

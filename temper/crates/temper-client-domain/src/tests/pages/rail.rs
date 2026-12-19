@@ -1,4 +1,4 @@
-//! The rail's rules and domain facts (temper/docs/design/client/view-navigation.md, 1).
+//! The rail's rules and domain facts.
 use super::{
     fixtures as f,
     welcome::{deliver, event, up},

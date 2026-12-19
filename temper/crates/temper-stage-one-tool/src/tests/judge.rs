@@ -1,4 +1,4 @@
-//! Judge evidence and verdicts: `temper/docs/design/testing/checks-stage-one.md`, 1.4.
+//! Judge evidence and verdicts.
 use std::fs;
 use std::path::Path;
 use std::process::ExitCode;

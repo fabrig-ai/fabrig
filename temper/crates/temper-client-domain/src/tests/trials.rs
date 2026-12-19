@@ -1,4 +1,4 @@
-//! Session trial facts (temper/docs/design/domain/trial.md, 6).
+//! Session trial facts.
 use super::fixtures as f;
 use crate::{
     Domain, Event, Request,

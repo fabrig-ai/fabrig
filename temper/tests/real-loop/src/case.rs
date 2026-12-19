@@ -1,4 +1,4 @@
-//! The reference case's cast, accounts and first kit tree (testing/reference-case.md).
+//! The reference case's cast, accounts and first kit tree.
 use crate::{fixtures, forge, landing};
 use serde_json::{Value, json};
 use skein_fake_forge_domain::api;
@@ -349,7 +349,7 @@ pub fn fixture_4_6() -> forge::Fixture {
     }
 }
 
-// Act 2, step 5.1 (testing/reference-case.md)
+// Act 2, step 5.1
 pub const RULES: u64 = 1;
 pub const SCOPE: u64 = 2;
 pub const RULES_HOLD_REVISION: u64 = 1;
@@ -390,7 +390,7 @@ pub fn fixture_5_1() -> forge::Fixture {
     }
 }
 
-// Act 2, step 5.3 (testing/reference-case.md)
+// Act 2, step 5.3
 pub const SHAPE: u64 = 1;
 pub const MOVER: u64 = 2;
 pub const MOVER_QUESTION_NUMBER: u64 = 2;
@@ -431,7 +431,7 @@ pub fn fixture_5_3() -> forge::Fixture {
     }
 }
 
-// Act 2, step 5.2 (testing/reference-case.md)
+// Act 2, step 5.2
 // The director starts B, which owns h1 and its coder and reviewer.
 pub const PAUSE_WORKERS: &[&str] = &["ws", "s1", "s2"];
 pub const PAUSE: u64 = 1;
@@ -488,7 +488,7 @@ pub fn fixture_5_2() -> forge::Fixture {
     }
 }
 
-// Act 2, step 5.4 (testing/reference-case.md)
+// Act 2, step 5.4
 pub const DIRECTION: u64 = 1;
 pub const STORY_OWNER: u64 = 2;
 pub const OVERLAP_OWNER: u64 = 3;
@@ -579,7 +579,7 @@ pub fn fixture_5_4() -> forge::Fixture {
 pub const A_DEADLINE: u64 = 4_102_444_800_000_000_000;
 pub const A1_DEADLINE: u64 = A_DEADLINE - 14_400_000_000_000;
 
-// Act 3, step 6.4 (testing/reference-case.md)
+// Act 3, step 6.4
 pub const RED_CHANGE: u64 = 1;
 pub const RED_REVIEW: u64 = 2;
 pub const RED_REPAIR: u64 = 3;
@@ -683,7 +683,7 @@ pub fn fixture_6_4() -> forge::Fixture {
     }
 }
 
-// Act 3, step 6.6 (testing/reference-case.md). These identities belong only
+// Act 3, step 6.6. These identities belong only
 // to this two-repository case; earlier steps retain KIT = acme/app.
 pub mod waiting {
     pub const STARTER: u64 = 1;
@@ -783,7 +783,7 @@ pub fn fixture_6_6() -> forge::Fixture {
     }
 }
 
-// Act 3, step 6.8 (testing/reference-case.md).
+// Act 3, step 6.8.
 pub mod qa {
     pub const DIRECTOR: u64 = 1;
     pub const A: u64 = 2;

@@ -1,4 +1,4 @@
-//! Model’s line, its states and controls (temper/docs/design/client/pages/README.md).
+//! Model’s line, its states and controls.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,

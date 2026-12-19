@@ -1,4 +1,4 @@
-//! The task named by a refused load's range (temper/docs/design/protocol/service-routing.md, 1).
+//! The task named by a refused load's range.
 use jig_domain_core::people::{Key as PeopleKey, Proposer};
 use jig_domain_core::tasks::{Key as TaskKey, RetentionStage};
 use jig_domain_core::{CoreKey, Key, ProjectionKey, reads::Scope};

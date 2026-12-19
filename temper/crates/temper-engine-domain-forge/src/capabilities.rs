@@ -1,6 +1,6 @@
 //! Capability refusals invalidate the adopted facts before another decision
 //! can use them. Its reads wait
-//! for room in the read line (temper/docs/design/domain/forge/keeping-up.md, 3).
+//! for room in the read line.
 use crate::domain::{
     self,
     read_line::{self, Waiter},

@@ -1,4 +1,4 @@
-//! An overlay of method files (temper/docs/design/domain/worker/jobs.md, 2).
+//! An overlay of method files.
 use alloc::boxed::Box;
 use skein_lib::Set;
 

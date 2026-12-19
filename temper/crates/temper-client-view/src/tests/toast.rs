@@ -1,4 +1,4 @@
-//! The session toast at the end of every page (client/pages/README.md).
+//! The session toast at the end of every page.
 use super::fixtures as f;
 use crate::look;
 use jig_client::contract as c;

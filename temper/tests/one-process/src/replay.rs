@@ -1,5 +1,4 @@
-//! The kept visit under the forge referee (temper/docs/design/playground.md, 9;
-//! skein/docs/design/playground.md, 6.2).
+//! The kept visit under the forge referee (skein/docs/design/playground.md, 6.2).
 
 use crate::referee::forge::Forge;
 use skein_lib::Time;

@@ -1,4 +1,4 @@
-//! The box's stages and recording words (temper/docs/design/client/tui/box.md, The box's stages).
+//! The box's stages and recording words.
 use alloc::boxed::Box;
 use skein_lib::{
     Decimal,

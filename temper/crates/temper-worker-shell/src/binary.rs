@@ -1,4 +1,4 @@
-//! The worker's capture and dispatch (temper/docs/design/cli/README.md, 3, 4 and 7.2).
+//! The worker's capture and dispatch.
 use crate::PROGRAM_LOGIN;
 use skein_io::kernel::Exit;
 use skein_shell::{Argument, Command, Reach, Reached, Set, Table};
@@ -12,7 +12,7 @@ use temper_shell::{
 pub const WORKER: Table = Table {
     binary: "temper-worker",
     line: "the deployment's worker: a worker alone, and its programs' sign-in.",
-    // The identity is main's (temper/docs/design/cli/README.md, 3).
+    // The identity is main's.
     version: "",
     commit: "",
     commands: &[SERVE, temper_service_shell::config_upgrade::COMMAND, PROGRAM_LOGIN, table::HELP],

@@ -1,4 +1,4 @@
-//! Read-only figures for tuning a deployment (qa/ledger.md, 6).
+//! Read-only figures for tuning a deployment.
 use crate::{Configuration, Exit, Ledger, Session, SessionKind};
 use std::fmt::Write;
 

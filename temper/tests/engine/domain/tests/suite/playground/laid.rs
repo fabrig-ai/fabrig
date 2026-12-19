@@ -1,5 +1,5 @@
-//! A seed committed before the restart (temper/docs/design/protocol/setup/playground-laying.md, 6)
-//! and continued after it (temper/docs/design/draft/playground-seed.md, 5.3).
+//! A seed committed before the restart
+//! and continued after it.
 use super::{Driver, ForgeStand, Store, application, fixtures, people, row};
 use jig_domain_core::{self as core, reads, tasks as t};
 use skein_fake_llm_domain::api as llm;

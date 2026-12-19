@@ -1,4 +1,4 @@
-//! Each binary's normal dependency closure (temper/docs/design/protocol/binaries.md, 4).
+//! Each binary's normal dependency closure.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -234,9 +234,5 @@ fn deployment_binaries_hold_their_closures() {
             failures.push(format!("{}: {detail}", row.package));
         }
     }
-    assert!(
-        failures.is_empty(),
-        "Deployment binaries' dependency boundaries (temper/docs/design/protocol/binaries.md, 4):\n{}",
-        failures.join("\n"),
-    );
+    assert!(failures.is_empty(), "Deployment binaries' dependency boundaries:\n{}", failures.join("\n"));
 }

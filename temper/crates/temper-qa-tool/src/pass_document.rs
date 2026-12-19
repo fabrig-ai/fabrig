@@ -1,4 +1,4 @@
-//! Q3's JSON records (qa/ledger.md, 2). Unknown fields are refused at every level.
+//! Q3's JSON records. Unknown fields are refused at every level.
 use crate::document::{self as d, integer, optional_number, required, text};
 use crate::{
     Before, CaseBefore, CaseState, Check, Finding, FindingState, Note, Outcome, OutcomeResult, Pass, PassState,

@@ -1,10 +1,10 @@
-//! Shared goals items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared goals items.
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::List;
 
-/// A project's named way of carrying out a goal (client/pages/README.md).
+/// A project's named way of carrying out a goal.
 #[derive(Debug)]
 pub struct Way {
     pub number: u32,
@@ -12,7 +12,7 @@ pub struct Way {
     pub line: Option<Box<[u8]>>,
 }
 
-/// Tracked templates not ended by their requester, in number order (client/pages/work.md, 1, Ways).
+/// Tracked templates not ended by their requester, in number order.
 #[must_use]
 pub fn ways(me: &c::Me, project: u32, words: &Words) -> List<Way> {
     let mut result = List::uncapped();
@@ -43,7 +43,7 @@ pub fn ways(me: &c::Me, project: u32, words: &Words) -> List<Way> {
     result
 }
 
-/// A template's name in the person's words (client/pages/README.md, client/pages/settings.md, 2).
+/// A template's name in the person's words.
 #[must_use]
 pub fn way_name(template: &c::Template, words: &Words) -> Box<[u8]> {
     match way_words(template) {

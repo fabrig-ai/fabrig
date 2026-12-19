@@ -1,4 +1,4 @@
-//! Next-run drafts take their models and account preferences from the offer (client/pages/README.md).
+//! Next-run drafts take their models and account preferences from the offer.
 use super::{Pages, Request, accounts, terminal::OpenList};
 use crate::Address;
 use crate::owner::Owner;
@@ -109,7 +109,7 @@ pub fn offer(me: &c::Me, project: u32) -> Option<&List<c::MeModel>> {
     }
     None
 }
-/// A chat that has run (temper/docs/design/client/pages/chat/composer.md, 1).
+/// A chat that has run.
 #[derive(Clone, Copy, Debug)]
 enum ModelScope {
     Any,
@@ -173,8 +173,7 @@ fn takes_speed(model: &c::MeModel, speed: Option<&c::Text>) -> bool {
     }
     false
 }
-/// The speed a pressed model keeps: one it declares, and `standard` where it declares any
-/// (temper/docs/design/client/pages/chat/composer.md, 1, *The menu*).
+/// The speed a pressed model keeps: one it declares, and `standard` where it declares any.
 fn kept_speed(model: &c::MeModel, speed: Option<&c::Text>) -> Option<c::Text> {
     let speed = speed?;
     if model.speeds.is_empty() || !takes_speed(model, Some(speed)) {

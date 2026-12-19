@@ -1,4 +1,4 @@
-//! A close refused while the pull is open (forge/change/README.md, 4).
+//! A close refused while the pull is open.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use temper_engine_domain_forge as top;

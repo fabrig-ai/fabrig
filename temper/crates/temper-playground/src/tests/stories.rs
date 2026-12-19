@@ -1,4 +1,4 @@
-//! Story data checked before its native walk (temper/docs/design/playground.md, 5.1).
+//! Story data checked before its native walk.
 use crate::{
     documents,
     stories::{A, WHITEBOARD, all, named},

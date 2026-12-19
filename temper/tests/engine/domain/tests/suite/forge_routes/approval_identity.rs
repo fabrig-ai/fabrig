@@ -1,4 +1,4 @@
-//! Approval settings and waits require known forge people (temper/docs/design/domain/forge/change/gates.md, 2 and 3, and temper/docs/design/domain/forge/change/questions.md, 2).
+//! Approval settings and waits require known forge people.
 use super::*;
 use jig_domain_core::settings as s;
 use jig_domain_core::test_access;

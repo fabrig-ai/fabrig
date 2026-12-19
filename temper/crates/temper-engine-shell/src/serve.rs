@@ -1,4 +1,4 @@
-//! The engine's start for serve (temper/docs/design/protocol/binaries.md, 1 and 2 and temper/docs/design/protocol/components.md).
+//! The engine's start for serve.
 use crate::{path, prefixed, setup};
 use jig_protocol_config::{self as config, read};
 use skein_io::kernel::{Exit, Fd};
@@ -14,14 +14,14 @@ pub mod bundle;
 mod google_runtime;
 pub mod printed;
 const CONFIG_BYTES: u32 = 1_048_576;
-/// Share the binary's parsed store texts across shell openings (protocol/floor.md, 3).
+/// Share the binary's parsed store texts across shell openings.
 #[must_use]
 pub fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
     static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
     SCHEMAS.get_or_init(service::store::prepare_schemas)
 }
 
-/// Words needed by program-login on this deployment (temper/docs/design/client/forge/records.md).
+/// Words needed by program-login on this deployment.
 #[must_use]
 pub fn program_environment(
     directories: &Directories,
@@ -29,7 +29,7 @@ pub fn program_environment(
     working: &[u8],
     word: &[u8],
 ) -> Box<[u8]> {
-    // temper/docs/design/client/forge/records.md: the answer's byte bound.
+    // The answer's byte bound.
     const BOUND: usize = 49_216;
     let defaults: Vec<_> = environment
         .iter()
@@ -89,7 +89,7 @@ pub fn accounts(engine: &config::Engine) -> Result<service::AccountsRuntime, Str
     accounts_runtime::resolve(engine, |host, port| (host, port).to_socket_addrs().ok()?.next())
 }
 
-/// Hand GitHub's API and job-log family to the serving engine (temper/docs/design/protocol/forge/README.md, 2.6).
+/// Hand GitHub's API and job-log family to the serving engine.
 pub fn github_runtime(
     machine: Option<&temper_forge_setup::machine::GitHubMachine>,
     roots: &skein_tls::Config,
@@ -552,8 +552,7 @@ mod program_environment;
 #[cfg(test)]
 mod tests;
 
-/// Check presence alone, never content; the result belongs to the whole run
-/// (temper/docs/design/domain/landing-settings.md, 1.3).
+/// Check presence alone, never content; the result belongs to the whole run.
 pub fn landing_hold(data: &std::path::Path) -> Result<Option<String>, String> {
     let path = data.join("landing-held");
     match std::fs::symlink_metadata(&path) {

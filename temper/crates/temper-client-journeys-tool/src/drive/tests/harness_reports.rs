@@ -1,4 +1,4 @@
-//! Harness reports passed to the drive logic (client/drive.md, 5).
+//! Harness reports passed to the drive logic.
 use super::*;
 use crate::drive::io::{page_event, transport_trouble};
 use skein_fake_person_browser::harness::session::Report;

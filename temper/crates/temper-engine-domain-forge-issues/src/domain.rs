@@ -1,4 +1,4 @@
-//! One level-triggered issue projection step (domain/forge/issues.md).
+//! One level-triggered issue projection step.
 //!
 //! The top commits the returned `Projected` and `Effect` together. A body
 //! digest and write time throttle only changed bodies; milestone keys are

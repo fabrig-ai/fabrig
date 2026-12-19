@@ -1,4 +1,4 @@
-//! Findings (temper/docs/design/protocol/store.md, 2).
+//! Findings.
 use super::{FITS, w};
 use crate::{Undecodable, generated::store as maps};
 use alloc::boxed::Box;
@@ -263,12 +263,12 @@ fn validate(row: &w::Finding) -> Result<(), Undecodable> {
         return Err(Undecodable::Malformed);
     }
     // A failed proof, rejection or revert returns a claim with a why but no hander.
-    // The claim count remains even after the claim leaves (temper/docs/design/domain/finding-proofs.md, 7).
+    // The claim count remains even after the claim leaves.
     if row.claims.unwrap_or(0) != 0 {
         return Ok(());
     }
-    // A goal's end returns a finding with a why and no hander
-    // (temper/docs/design/domain/finding-acceptance.md, 7). Red judging keeps a repair.
+    // A goal's end returns a finding with a why and no hander.
+    // Red judging keeps a repair.
     let returned = match row.kind {
         w::FindingKind::Red => row.blame.is_some() && row.repair.is_some(),
         w::FindingKind::Qa | w::FindingKind::Flake | w::FindingKind::Review | w::FindingKind::Feedback => true,

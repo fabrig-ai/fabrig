@@ -1,4 +1,4 @@
-//! The store waits named by a long start step (temper/docs/design/domain/root-restart.md, 1.1).
+//! The store waits named by a long start step.
 use alloc::boxed::Box;
 use jig_domain_core::start::Phase;
 use skein_lib::{Decimal, List, bytes};

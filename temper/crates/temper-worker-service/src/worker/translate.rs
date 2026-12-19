@@ -1,4 +1,4 @@
-//! Worker payloads and values (protocol/channel.md, 7).
+//! Worker payloads and values.
 use crate::generated::worker_wire;
 use alloc::boxed::Box;
 use skein_codec::Reason;
@@ -35,7 +35,7 @@ pub(crate) fn head_to_domain(head: Box<[u8]>) -> Result<Box<[u8]>, Reason> {
     Ok(head)
 }
 
-/// The worker's decoded workspace with per-repository saved-work branches (protocol/channel.md, 7).
+/// The worker's decoded workspace with per-repository saved-work branches.
 pub type Assigned = worker::Workspace;
 
 #[must_use]

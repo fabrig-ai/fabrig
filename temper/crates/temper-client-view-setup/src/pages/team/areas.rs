@@ -1,4 +1,4 @@
-//! Areas and Who routes (client/pages/team.md, 1).
+//! Areas and Who routes.
 use super::super::how::{Who, chip};
 use super::paragraph;
 pub(crate) use crate::common::team::{named_holder, role, role_name};

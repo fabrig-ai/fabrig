@@ -1,4 +1,4 @@
-//! The writer's decisions (temper/docs/design/client/journey-writer.md, 7), on exact host requests.
+//! The writer's decisions, on exact host requests.
 use crate::{
     host::{Answer, Ask, Gathered, Host, Program, Ran, Step, Stream},
     table::TABLE,

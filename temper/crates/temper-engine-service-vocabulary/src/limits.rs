@@ -1,5 +1,4 @@
-//! The stock and checked field overrides (protocol/configuration/limits.md).
-//! Journal row admission follows `temper/docs/design/domain/root.md`, section 9.
+//! The stock and checked field overrides.
 #[cfg(test)]
 mod development;
 mod names;
@@ -21,7 +20,7 @@ pub struct Root {
     pub loads: engine::loads::Limits,
     pub brief: engine::BriefLimits,
 }
-/// The clients' listener's own limits: the browser's bundle (protocol/configuration/limits.md).
+/// The clients' listener's own limits: the browser's bundle.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Clients {
     /// The bundle's files, its page and each compressed form among them.
@@ -29,7 +28,7 @@ pub struct Clients {
     /// Both forms' bytes in all, held in memory while `temper serve` runs.
     pub bundle_bytes: u32,
 }
-/// People's sign-ins (protocol/sign-in.md, 6).
+/// People's sign-ins.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SignIn {
     pub members: u32,
@@ -40,7 +39,7 @@ pub struct SignIn {
     pub url_bytes: u32,
     pub secret_bytes: u32,
 }
-/// Repositories read in one picker page (protocol/configuration/limits.md).
+/// Repositories read in one picker page.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Picker {
     pub page: u32,
@@ -64,19 +63,19 @@ pub struct Limits {
     pub sign_in: SignIn,
     pub picker: Picker,
 }
-/// Forge routes' query bound (protocol/configuration/limits.md).
+/// Forge routes' query bound.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Routes {
     pub query_bytes: u32,
 }
-/// Routing bounds (protocol/configuration/limits.md).
+/// Routing bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Records {
     pub value_bytes: u32,
 }
 
 /// Admit a moved file on jig's wire; setup still checks temper's values against
-/// `records.value_bytes` (protocol/configuration/limits.md).
+/// `records.value_bytes`.
 #[must_use]
 pub fn client_value_bytes(jig: &jig_protocol_config::Limits, own: &Limits) -> u32 {
     let value = u64::from(own.records.value_bytes).max(crate::clients::translation::moved_bytes(jig));
@@ -101,7 +100,7 @@ const CLIENT: skein_forge_client::Limits = skein_forge_client::Limits {
     reserve: 0,
     // A ten-second rate window smooths the stock’s two concurrent requests.
     window: Duration::from_secs(10),
-    // Jig’s stock tasks.result_bytes before payload derivation (derived.md, 5.1).
+    // Jig’s stock tasks.result_bytes before payload derivation.
     op_bytes: 262_144,
     // Decoded answer bytes: fabrig’s development of 2026-11-16 uses 1,048,576.
     answer_bytes: 1_048_576,
@@ -119,8 +118,7 @@ const CLIENT: skein_forge_client::Limits = skein_forge_client::Limits {
     entries: 64,
     // One write and two retries before its resource is held.
     write_attempts: 3,
-    // Room for a real forge's merge, under Forgejo's 360 s git timeout
-    // (temper/docs/design/protocol/configuration/limits.md, "The forge client's lifetime and the forge call's deadline").
+    // Room for a real forge's merge, under Forgejo's 360 s git timeout.
     lifetime: Duration::from_secs(300),
     // One second of clock movement around a forge write’s lifetime.
     clock_margin: Duration::from_secs(1),
@@ -144,11 +142,11 @@ const CLIENT: skein_forge_client::Limits = skein_forge_client::Limits {
     facts: 16,
 };
 const FORGE: forge::Limits = forge::Limits {
-    // Forges kept at most (temper/docs/design/protocol/forge/README.md, 6).
+    // Forges kept at most.
     forges: temper_service_core::limits::stock().peer.forges,
     // Fabrig's development of 2026-12-15: dev's 16; its store refused to open at 6.
     repositories: 16,
-    // Fabrig's development of 2026-12-15: dev's 256, twice the project’s 128 participating tasks (configuration/stock.md).
+    // Fabrig's development of 2026-12-15: dev's 256, twice the project’s 128 participating tasks.
     tasks: 256,
     // Fabrig's development of 2026-12-15: dev's 192, room above 32 live landings times 5 members for waiting work.
     holds: 192,
@@ -185,11 +183,11 @@ const FORGE: forge::Limits = forge::Limits {
     makings: 32,
     // Bounds kept answers to keyed requests; the oldest answered makes room for a new one.
     applications: 32,
-    // protocol/sign-in.md, 5: room for 64 durable member bindings.
+    // Room for 64 durable member bindings.
     bindings: 64,
     // Eight collaborators per repository read, one page of the forge client.
     collaborators: 8,
-    // Live landing tasks (domain/landing.md, 12).
+    // Live landing tasks.
     landings: 32,
     // Fabrig’s development of 2026-11-16: dev’s 4, capped by the worker wire’s five prefixes.
     landing_members: 5,
@@ -202,13 +200,13 @@ const FORGE: forge::Limits = forge::Limits {
     gates: 2,
     receipts_per_gate: 4,
     ignored_paths: 4,
-    // Entries of a repository root read to make one landing key (domain/landing-proof.md, 1.1).
+    // Entries of a repository root read to make one landing key.
     key_entries: 256,
     key_path_bytes: 1024,
     trees_in_flight: 2,
     tiers: temper_engine_domain_forge::TierLimits {
         tiers: 2,
-        // The most ids a finding’s signature holds (protocol/configuration/limits.md, “A tier’s failing tests”).
+        // The most ids a finding’s signature holds.
         failing_tests: 64,
         // Twice the longest failing test’s id today, about 221 bytes, rounded up.
         test_id_bytes: 512,
@@ -274,13 +272,13 @@ const FORGE: forge::Limits = forge::Limits {
         resolutions: 80,
         // One update per task in the change's eighty-task lifetime.
         updates: 80,
-        // One question per task in the change's eighty-task lifetime (configuration/limits.md).
+        // One question per task in the change's eighty-task lifetime.
         questions: 80,
         // A change’s task lifetime at the stock’s policy count.
         tasks: 80,
-        // Outlast ordinary CI; report a silent forge within the same sitting (domain/forge/change/repairs.md).
+        // Outlast ordinary CI; report a silent forge within the same sitting.
         stall: Duration::from_secs(30 * 60),
-        // Execution unknown to CI has a grace before it counts (domain/forge/change/stalls.md, 2).
+        // Execution unknown to CI has a grace before it counts.
         unknown_grace: Duration::from_secs(30 * 60),
         // Waiting or blocked for a runner at checking has its own bound.
         runner_wait: Duration::from_secs(4 * 60 * 60),
@@ -347,10 +345,10 @@ const BRIEF: engine::BriefLimits = engine::BriefLimits {
         dependencies: 128,
         // CI section: a failed job's last lines, with five failed checks sharing.
         ci: 4096,
-        // Gate remarks share the task and pull sections' working room (domain/forge/change/repairs.md).
+        // Gate remarks share the task and pull sections' working room.
         reviews: 131_584,
         // A review receives a pull's title, body, files and diff, within the
-        // same read bound as the task section (domain/forge/change/gates.md, 1).
+        // same read bound as the task section.
         pull: 131_584,
         // A 128-byte attempt preview; complete history stays in the forge.
         attempts: 128,
@@ -369,9 +367,9 @@ const BRIEF: engine::BriefLimits = engine::BriefLimits {
     gather: Duration::from_secs(300),
 };
 const CLIENTS: Clients = Clients {
-    // Files of a bundle, the page and both forms among them (client/web/serving.md, 1).
+    // Files of a bundle, the page and both forms among them.
     bundle_files: 128,
-    // Bytes of both forms in all, read into memory at start (protocol/configuration/limits.md).
+    // Bytes of both forms in all, read into memory at start.
     bundle_bytes: 32 << 20,
 };
 /// The standalone process's socket admission holds standard's owned example with both listeners and a sign-in.
@@ -411,7 +409,7 @@ pub fn stock() -> Limits {
     limits.root.journal.transcript_bytes = u32::try_from(bytes).expect("the stock row fits the journal carrier");
     limits
 }
-/// The one deployment store base (configuration/limit-settings.md, 3).
+/// The one deployment store base.
 /// Typed bases retain their profile's ceilings; the stock's value and page
 /// ceilings give way to the layout, which fills them with its computed needs.
 pub fn store_base(
@@ -430,7 +428,7 @@ pub fn store_base(
     Ok((jig, own))
 }
 
-/// Steps 1–3 of configuration/derived.md, 4, shared by both document readers.
+/// The derivation's first three steps, shared by both document readers.
 pub fn base(
     live_goals: u32,
     tool_payload: u32,
@@ -477,7 +475,7 @@ pub fn base(
         })
     }
 }
-/// Apply temper's carriers before the document's overrides (configuration/derived.md, 5.1).
+/// Apply temper's carriers before the document's overrides.
 pub fn derive(limits: &mut Limits, sources: temper_service_core::derived::Sources) -> Option<()> {
     use temper_service_core::derived;
     limits.checkout.message_bytes = sources.payload;
@@ -515,7 +513,7 @@ pub fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), Refused
     }
     Ok(())
 }
-/// Every applied limit by dotted name (temper/docs/design/protocol/configuration/figures.md, 2).
+/// Every applied limit by dotted name.
 #[must_use]
 pub fn list(limits: &Limits) -> List<(&'static str, u64)> {
     let shared = temper_service_core::limits::Shared {
@@ -639,8 +637,7 @@ pub use temper_service_core::limits::{
     TOOLING_PATH, merge_bound, merge_jobs, prepare_bound,
 };
 
-/// Declare prepare only where the tasks child holds its bounds
-/// (temper/docs/design/domain/worker/jobs.md).
+/// Declare prepare only where the tasks child holds its bounds.
 #[must_use]
 pub fn prepare_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     let bound = prepare_bound();
@@ -651,7 +648,7 @@ pub fn prepare_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     }
 }
 
-/// The close job's kind and bounds (temper/docs/design/domain/worker/jobs.md).
+/// The close job's kind and bounds.
 #[must_use]
 pub fn close_bound() -> JobBound {
     JobBound {
@@ -662,8 +659,7 @@ pub fn close_bound() -> JobBound {
     }
 }
 
-/// Declare close only where the tasks child holds its bounds
-/// (temper/docs/design/domain/worker/jobs.md).
+/// Declare close only where the tasks child holds its bounds.
 #[must_use]
 pub fn close_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     let bound = close_bound();
@@ -674,7 +670,7 @@ pub fn close_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     }
 }
 
-/// The finish job's kind and bounds (temper/docs/design/domain/copies/offers.md, 4).
+/// The finish job's kind and bounds.
 #[must_use]
 pub fn finish_bound() -> JobBound {
     JobBound {
@@ -685,7 +681,7 @@ pub fn finish_bound() -> JobBound {
     }
 }
 
-/// The prepared landing job's declaration (temper/docs/design/domain/worker/jobs.md, 2).
+/// The prepared landing job's declaration.
 #[must_use]
 pub fn head_bound() -> JobBound {
     JobBound {
@@ -707,7 +703,7 @@ pub fn head_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     }
 }
 
-/// The write job's declaration (temper/docs/design/domain/worker/jobs.md, 2).
+/// The write job's declaration.
 #[must_use]
 pub fn write_bound() -> JobBound {
     JobBound {
@@ -734,7 +730,7 @@ pub fn write_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     }
 }
 
-/// The trial job's declaration (temper/docs/design/domain/worker/jobs.md, 2).
+/// The trial job's declaration.
 #[must_use]
 pub fn trial_bound() -> JobBound {
     JobBound {
@@ -745,7 +741,7 @@ pub fn trial_bound() -> JobBound {
     }
 }
 
-/// The leased landing job's declaration (temper/docs/design/domain/worker/jobs.md, kind 10).
+/// The leased landing job's declaration.
 #[must_use]
 pub fn land_bound() -> JobBound {
     use temper_protocol_worker_wire::{LAND_DEADLINE_SECONDS, LAND_RESULT_BYTES, LAND_SPEC_BYTES};
@@ -757,7 +753,7 @@ pub fn land_bound() -> JobBound {
     }
 }
 
-/// The warm job's declaration (temper/docs/design/domain/worker/jobs.md, kind 11).
+/// The warm job's declaration.
 #[must_use]
 pub fn warm_bound() -> JobBound {
     use temper_engine_domain_forge::{WARM_KIND, WARM_UPDATE_SECONDS};
@@ -771,7 +767,7 @@ pub fn warm_bound() -> JobBound {
     }
 }
 
-/// The engine's declared kinds, ascending (temper/docs/design/domain/worker/jobs.md).
+/// The engine's declared kinds, ascending.
 #[must_use]
 pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     let mut jobs = List::with_capacity(10);
@@ -825,7 +821,7 @@ mod making_tests {
             result: 512,
             deadline: Duration::from_secs(600),
         };
-        // The warm kind (11) comes last where its bound fits (temper/docs/design/domain/forge/warm-jobs.md, 3).
+        // The warm kind (11) comes last where its bound fits.
         assert_eq!(jobs(&settings).last(), Some(&warm_bound()));
         assert_eq!(jobs(&settings).iter().rev().nth(1), Some(&expected));
         settings.core.tasks.spec_bytes = 4_095;

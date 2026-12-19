@@ -1,4 +1,4 @@
-//! Inbox acts retain the document revision that the person acted on (client/root.md, 1.6).
+//! Inbox acts retain the document revision that the person acted on.
 use crate::{
     Limits,
     owner::Owner,
@@ -17,7 +17,7 @@ pub struct Confirm {
     pub revision: Option<contract::Revision>,
     pub act: ActKind,
     pub again: Option<bool>,
-    /// The ask this sheet sent, until it is answered (client/root.md, 1.6).
+    /// The ask this sheet sent, until it is answered.
     pub sent: Option<Key>,
     /// Its last answer other than done, said above its acts.
     pub failed: Option<jig_client::Outcome>,
@@ -281,7 +281,7 @@ fn send(pages: &mut Pages, open: Confirm, out: &mut Queue<Request>) -> Option<Ke
     }
     let page = card.page.as_ref()?;
     // A proposal is decided under its own project, which a chat's card doesn't
-    // hold (temper/docs/design/client/pages/settings.md, 2).
+    // hold.
     let project = if let ReadValue::Proposal(proposal) = page { proposal.project } else { card.project? };
     let words = card.words.clone();
     let ask = match (open.object, open.act) {

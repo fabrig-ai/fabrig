@@ -1,5 +1,5 @@
-//! The host drives the binary's service table (temper/docs/design/protocol/services.md, 7).
-//! Start refusals name their cause (temper/docs/design/protocol/binaries.md).
+//! The host drives the binary's service table.
+//! Start refusals name their cause.
 //! Pass lengths use a separate host clock, apart from the service's clock.
 use crate::Served;
 use skein_io::kernel::{Complete, Exit, Submit};
@@ -18,7 +18,7 @@ use temper_shell::link_file;
 
 pub type UpgradeReport<S> = fn(&S, &str, &Directories, &[u8]) -> Option<(String, u8)>;
 
-/// A supervised serve's live handoff (temper/docs/design/protocol/setup/box-connect.md, 2).
+/// A supervised serve's live handoff.
 /// `None` from the adapter means it never adopted the supervisor's pipes.
 #[derive(Clone, Copy)]
 pub enum BoxConnect {

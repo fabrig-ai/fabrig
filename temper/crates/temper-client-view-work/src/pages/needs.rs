@@ -1,4 +1,4 @@
-//! The browser list and addressed need pages (temper/docs/design/client/pages/needs-you.md, 1).
+//! The browser list and addressed need pages.
 #[cfg(test)]
 mod limit_tests;
 mod lines;

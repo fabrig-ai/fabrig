@@ -1,4 +1,4 @@
-//! Fault models through the checkout, not just the fake (testing/worker.md, 3.1 and 3.2).
+//! Fault models through the checkout, not just the fake.
 
 use skein_lib::{Duration, Time};
 use skein_world::faults::{Counter, FaultLedger, Kind as FaultKind, Struck};

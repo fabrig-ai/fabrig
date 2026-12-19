@@ -1,5 +1,4 @@
-//! Temper's map rows and kept job specs (temper/docs/design/protocol/floor.md, 3;
-//! temper/docs/design/protocol/store.md, 3).
+//! Temper's map rows and kept job specs.
 use jig_protocol_store::{
     Converts, Job, JobSpecRoot, KeptFamily, KeptMap, KeyRange, Keys, Layouts, Owner, OwnerSet, ValueType,
 };

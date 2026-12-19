@@ -1,4 +1,4 @@
-//! The pass report, built only from records (qa/passes.md, 8).
+//! The pass report, built only from records.
 use crate::faces::{DirectoryMode, FilesFace, WriteOptions};
 use crate::{Home, Ledger, Refusal, refused};
 use serde_json::{Value, json};

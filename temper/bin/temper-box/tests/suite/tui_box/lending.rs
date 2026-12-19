@@ -1,4 +1,4 @@
-//! Process wiring for a terminal lent to the found box (client/tui/box.md, Lending's tests).
+//! Process wiring for a terminal lent to the found box.
 use super::{Binary, Command, Delegate, Expectation, Host, Mode, Referee, Streams, Terminal, real, support};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;

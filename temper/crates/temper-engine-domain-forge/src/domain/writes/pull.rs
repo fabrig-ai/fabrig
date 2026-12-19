@@ -1,4 +1,4 @@
-//! A pull's state and base are judged on its head branch's record (writes.md, 4).
+//! A pull's state and base are judged on its head branch's record.
 use super::{Operation, WriteState, Writes, judge::drift, matches_pull, pull_number};
 use skein_forge::api::{Pull, State};
 use temper_engine_domain_forge_vocabulary::writes::Seen;

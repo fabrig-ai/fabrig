@@ -1,4 +1,4 @@
-//! Copy reads join an admitted holder with its forge view (domain/copies/README.md, 6).
+//! Copy reads join an admitted holder with its forge view.
 use alloc::boxed::Box;
 use jig_domain_contract::parts::{PhaseLine, PriorPhase};
 use jig_domain_core::{documents, reads::ApplicationFacts};

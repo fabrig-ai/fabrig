@@ -1,4 +1,4 @@
-//! Kept proof, claims and evidence (temper/docs/design/domain/finding-proofs.md, 14).
+//! Kept proof, claims and evidence.
 use super::{Finding, FindingKind};
 use alloc::boxed::Box;
 use core::mem::size_of;

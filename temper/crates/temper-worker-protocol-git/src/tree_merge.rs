@@ -1,5 +1,4 @@
-//! A merge of supplied trees, with the checkout's real parents
-//! (temper/docs/design/protocol/git-operations.md, 1.6).
+//! A merge of supplied trees, with the checkout's real parents.
 use crate::{
     invocation::{self, Command, Format},
     output,

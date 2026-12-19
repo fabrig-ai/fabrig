@@ -189,7 +189,7 @@ fn parse_engine_for(bytes: &[u8], limits: &jig_protocol_config::Limits) -> jig_p
     jig
 }
 
-/// The API token held by fixture records (temper/docs/design/protocol/credentials.md, 5).
+/// The API token held by fixture records.
 pub(crate) const FORGE_TOKEN: &[u8] = b"api-token";
 const FORGE_GIT_TOKEN: &[u8] = b"forge-token-1234";
 const FIRST_FORGE_TOKEN: &[u8] = b"first-forge-token";
@@ -1867,7 +1867,7 @@ pub(crate) fn configured_forge(
     record
 }
 
-/// Store inputs for fixture secrets (temper/docs/design/protocol/credentials.md, 2.1).
+/// Store inputs for fixture secrets.
 #[derive(Debug)]
 struct ForgeSeed {
     checked: jig_protocol_store::Checked,

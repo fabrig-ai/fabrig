@@ -1,4 +1,4 @@
-//! A copy chat hears its own linked change's end (temper/docs/design/domain/copies/wake.md, 4).
+//! A copy chat hears its own linked change's end.
 use super::*;
 use crate::forge_routes::{goal_landing, park_after_turn};
 

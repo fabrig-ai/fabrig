@@ -1,5 +1,5 @@
-//! The clients child and secret-free root handoffs (client/README.md, 2 and client/engine.md).
-//! Local links stay apart from printed links (client/tui/directory.md, 1).
+//! The clients child and secret-free root handoffs.
+//! Local links stay apart from printed links.
 use crate::settings::Seeds;
 use alloc::boxed::Box;
 use jig_domain_core as core;
@@ -12,7 +12,7 @@ use skein_io as io;
 use skein_lib::{Env, List, Map, Queue, Time, Token, Wall};
 use temper_engine_domain as root;
 
-/// The URL a printed link's secret opens, as serve prints it, with no line feed (protocol/setup/box-supervision.md, 1).
+/// The URL a printed link's secret opens, as serve prints it, with no line feed.
 #[must_use]
 pub fn first_link_url(
     address: ::core::net::SocketAddr,
@@ -111,7 +111,7 @@ pub struct Clients {
     bridge: kit::host::Bridge,
     #[cfg(test)]
     pub(crate) secret_terminals: Option<Queue<kit::SecretOwner>>,
-    // The read view for this clients pass (temper/docs/design/protocol/setup/playground.md).
+    // The read view for this clients pass.
     pub(crate) deployment: crate::family::Deployment,
     pub(crate) program_environment: Box<[u8]>,
     pub(crate) playground: Option<temper_engine_domain_forge::Playground>,
@@ -123,7 +123,7 @@ pub struct Clients {
     playground_carries: Queue<kit::SecretsRequest>,
 }
 impl Clients {
-    /// The printed link signed a person in since start (client/forge/records.md).
+    /// The printed link signed a person in since start.
     pub(crate) const fn linked(&self) -> bool {
         self.linked
     }
@@ -145,7 +145,7 @@ impl Clients {
     }
 
     /// The service reads the file at each start and carries its bytes as a
-    /// pasted LLM key's (protocol/setup/playground.md). The shell's private read removes
+    /// pasted LLM key's. The shell's private read removes
     /// one final LF, as it does for a handover.
     pub(crate) fn playground_read_answer(
         &mut self,
@@ -1046,8 +1046,7 @@ fn application(
     config::clients::Application { link, served, public, moved_bytes: moved_bytes(&config.limits) }
 }
 
-/// The public kinds use the same ceilings as `family::panel`'s generated codec
-/// (temper/docs/design/client/forge/README.md, 9.4).
+/// The public kinds use the same ceilings as `family::panel`'s generated codec.
 fn forge_public_kinds() -> [kit::public::PublicKind; 3] {
     use temper_client_protocol_wire::{self as wire, v1};
     let bounds = wire::Bounds {

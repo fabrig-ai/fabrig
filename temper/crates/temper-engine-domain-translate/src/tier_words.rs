@@ -1,4 +1,4 @@
-//! Tier run task specification and result words (temper/docs/design/domain/after-landing-storage.md, 1).
+//! Tier run task specification and result words.
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;

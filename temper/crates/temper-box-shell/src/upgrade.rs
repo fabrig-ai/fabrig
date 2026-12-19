@@ -1,4 +1,4 @@
-//! The box's standalone preflight for an upgrade, without constructing its worker (protocol/binaries.md).
+//! The box's standalone preflight for an upgrade, without constructing its worker.
 use std::{net::SocketAddr, path::Path};
 use temper_engine_shell::{serve as engine, upgrade::Request};
 use temper_service as service;
@@ -24,7 +24,7 @@ pub fn prepare(directories: &Directories) -> Result<Prepared, String> {
     prepare_with(directories, &Native)
 }
 
-/// The standalone preflight's supplied facts (temper/docs/design/testing/shells.md, 3.10).
+/// The standalone preflight's supplied facts.
 trait Host {
     fn read(&self, directories: &Directories) -> Result<configuration::Read, String>;
     fn executable(&self, path: &Path) -> bool;

@@ -1,4 +1,4 @@
-//! One forward read at a time for a ctl output page (client/ctl/tools-reads.md, 1).
+//! One forward read at a time for a ctl output page.
 use crate::jig::{
     Limits,
     call::{self, Call, Value},

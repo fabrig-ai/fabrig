@@ -1,4 +1,4 @@
-//! Executables on a process's absolute PATH entries (protocol/configuration/moved.md, 2).
+//! Executables on a process's absolute PATH entries.
 use crate::directories::EnvironmentEntry;
 use skein_io::kernel::Kind;
 use std::{

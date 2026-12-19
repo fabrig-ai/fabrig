@@ -1,4 +1,4 @@
-//! The maximal sets of reasons and the room left on each (temper/docs/design/domain/agent/room.md, 4.3 and 4.6).
+//! The maximal sets of reasons and the room left on each.
 
 use crate::{BRIEF_ROOM, HostPart};
 use jig_domain_core_vocabulary::{Charter, CharterPart, tasks::Reasons};

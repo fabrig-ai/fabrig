@@ -1,4 +1,4 @@
-//! The composed park on nothing with a running job (temper/docs/design/testing/workloads.md, 5).
+//! The composed park on nothing with a running job.
 use super::{FaultLedger, Faults, Kind, Struck, World};
 use crate::composed::{Agent, Key, Script, call, engine, run, tasks};
 use jig_core_kit::{

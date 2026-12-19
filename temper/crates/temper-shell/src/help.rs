@@ -1,4 +1,4 @@
-//! Help answers (temper/docs/design/protocol/documentation.md, section 4).
+//! Help answers.
 use std::fmt::Write;
 use temper_docs::PAGES;
 

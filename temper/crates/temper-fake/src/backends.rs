@@ -1,5 +1,4 @@
-//! Bounded public-document rewrites for protocol/configuration/directories.md, 1. No files or sockets are opened here.
-//! The fake box's steps follow temper/docs/design/protocol/setup/box-backends.md, 1.
+//! Bounded public-document rewrites. No files or sockets are opened here.
 use crate::{Refusal, read};
 use alloc::boxed::Box;
 use core::net::{IpAddr, SocketAddr};
@@ -28,7 +27,7 @@ pub struct Peers {
     pub llm: SocketAddr,
     pub forgejo: SocketAddr,
 }
-/// Shared by the supervised welcome peers (protocol/setup/box-backends.md, 1).
+/// Shared by the supervised welcome peers.
 pub const SEED: u64 = 7;
 
 /// The fake program's model, alongside the credential-backed `OpenAI` model.
@@ -52,7 +51,7 @@ pub fn steps(config: &[u8], data: &[u8], peers: &Peers, scripts: Option<&[u8]>, 
         arguments.push(path(config, document)).expect("peer document counted");
         arguments.push(bytes::copy_of(b"--seed")).expect("seed flag counted");
         arguments.push(bytes::copy_of(seed.as_bytes())).expect("seed counted");
-        // protocol/setup/box-backends.md, 1: scripts and strict belong to this start's model alone.
+        // Scripts and strict belong to this start's model alone.
         if command == b"llm" {
             if let Some(scripts) = scripts {
                 arguments.push(bytes::copy_of(b"--scripts")).expect("scripts flag counted");
@@ -280,8 +279,7 @@ fn forge_document(socket: &[u8], data: &[u8], d: &Document, clients: u32) -> Res
     let listener = member(d, clients, b"listener", &p)?;
     let at = member(d, listener, b"socket", &p)?;
     let clients = read::text(d, at, 128, &p.member(b"socket"))?;
-    // The sandbox starts without forge records; Connect makes the first one
-    // (temper/docs/design/protocol/forge/engine.md, 2).
+    // The sandbox starts without forge records; Connect makes the first one.
     let setup = text(&read::joined(&[b"http://", &clients, b"/forges/1/github/setup"]))?;
     Ok(read::joined(&[b"{\"listen\":", &address(socket)?, b",\"admin_token\":", &text(&path(data, b"github-admin.token"))?,
         br#", "owner":"fake-person","held_reads":".fake-forge/reads","made_ci":{"declared":".fake-forge/ci"},"repositories":[{"name":"widget","landing":"main","ci":{"declared":".fake-forge/ci"}}],"github":{"app":{"id":1,"slug":"temper-fake","bot":2,"key":0,"setup_url":"#,&setup,br#"},"accounts":[{"login":"fake-person","id":3,"kind":"user","installation":{"id":1,"repositories":"all"}}]}}"#]))

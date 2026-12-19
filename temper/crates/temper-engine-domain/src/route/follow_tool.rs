@@ -1,4 +1,4 @@
-//! The owner's tool reaches the ctl act and keeps its answer in that decision (follows.md, 5).
+//! The owner's tool reaches the ctl act and keeps its answer in that decision.
 use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, decide_call, forge, forge_route, host_route};
 use crate::{FollowCall, FollowToolAnswer};
 use alloc::boxed::Box;

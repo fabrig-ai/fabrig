@@ -1,5 +1,4 @@
-//! A goal and its survey read the designs landed on its branch, and a rest goal reads its unnamed model offers
-//! (temper/docs/design/domain/agent/tools-change.md, 1; temper/docs/design/domain/forge/branches.md, 1).
+//! A goal and its survey read the designs landed on its branch, and a rest goal reads its unnamed model offers.
 //! The goal's two changes made one after the other are told by the kit's
 //! `a_goal_makes_two_changes_the_second_after_the_first`.
 use super::goal_branch::{self, branch_tip, forge_hold};

@@ -1,9 +1,9 @@
-//! Shared tooling and job bounds (protocol/services.md, 3).
+//! Shared tooling and job bounds.
 use alloc::boxed::Box;
 use jig_domain_link::{JobBound, JobKind};
 use skein_lib::Duration;
 
-/// The checkout's configured bounds (protocol/configuration/limits.md).
+/// The checkout's configured bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Checkout {
     /// Workspaces on the worker's disk: the cache's bound, and the most that
@@ -30,20 +30,20 @@ pub struct Checkout {
     pub local_timeout: Duration,
     /// Milliseconds to wait for a goal’s reds.
     pub reds_read_ms: u32,
-    /// Failing test processes a check may run again (domain/forge/reds.md, 5.2).
+    /// Failing test processes a check may run again.
     pub rerun_processes: u32,
     /// Facts kept until the parent drains them. Beyond them, facts are dropped
     /// and counted.
     pub facts: u32,
 }
-/// A job's output bounds (temper/docs/design/domain/worker/output.md, 7).
+/// A job's output bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Output {
     pub head_bytes: u32,
     pub tail_bytes: u32,
     pub flush_ms: u32,
 }
-/// The git component's configured bounds (protocol/configuration/limits.md).
+/// The git component's configured bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct GitComponent {
     pub operations: u32,
@@ -54,19 +54,18 @@ pub struct GitComponent {
     pub sweep_bytes: u32,
 }
 
-/// Job files and error output (temper/docs/design/protocol/tooling.md, 6).
+/// Job files and error output.
 pub const TOOLING_FILE_BYTES: u32 = 1_048_576;
 pub const TOOLING_LOG_BYTES: u32 = 65_536;
 pub const TOOLING_PATH_BYTES: u32 = 4096;
 pub const TOOLING_PATH: &[u8] = b"/usr/local/bin:/usr/bin:/bin";
 
-/// The merge job's kind and bounds (temper/docs/design/domain/worker/jobs.md).
+/// The merge job's kind and bounds.
 pub const MERGE_KIND: u32 = 3;
 pub const MERGE_SPEC_BYTES: u32 = 4_096;
 pub const MERGE_RESULT_BYTES: u32 = 512;
 
 /// Time for a merge or close hook when the repository is silent, or for a fallback command.
-/// See temper/docs/design/protocol/hooks.md, 2.3.
 pub const HOOK_TIME: Duration = Duration::from_secs(600);
 /// The default project hook ceiling, in seconds.
 pub const HOOK_TIMEOUT_MAX_DEFAULT: u32 = 3_600;
@@ -79,7 +78,7 @@ pub fn hook_job_deadline_limit() -> Duration {
     Duration::from_secs(u64::from(HOOK_TIMEOUT_MAX_LIMIT))
 }
 
-/// The merge job's kind and bounds (temper/docs/design/domain/worker/jobs.md).
+/// The merge job's kind and bounds.
 #[must_use]
 pub fn merge_bound() -> JobBound {
     JobBound {
@@ -90,8 +89,7 @@ pub fn merge_bound() -> JobBound {
     }
 }
 
-/// Declare merge only where the tasks child holds its bounds
-/// (temper/docs/design/domain/worker/jobs.md).
+/// Declare merge only where the tasks child holds its bounds.
 #[must_use]
 pub fn merge_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     let bound = merge_bound();
@@ -102,15 +100,15 @@ pub fn merge_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     }
 }
 
-/// The close job's bounds (temper/docs/design/domain/worker/jobs.md).
+/// The close job's bounds.
 pub const CLOSE_SPEC_BYTES: u32 = 16_384;
 pub use temper_protocol_worker_wire::CLOSE_RESULT_BYTES;
 pub const CLOSE_PLACED_RESULT_BYTES: u32 = temper_protocol_worker_wire::DEFAULT_JOB_RESULT_BYTES;
 
 const CHECKOUT: Checkout = Checkout {
-    // Cached workspaces before the worker’s slots derive its places (configuration/derived.md, 5.2).
+    // Cached workspaces before the worker’s slots derive its places.
     workspaces: 3,
-    // One preparation at a time per worker: draft/archive/redeploys.md, 6.4.
+    // One preparation at a time per worker.
     preparations: 1,
     // Held to the agent's two repository directories.
     repositories: 2,
@@ -442,7 +440,7 @@ pub fn engine_only_live(name: &[u8]) -> bool {
     name == b"forge.hook_timeout_max_ms" || name == b"forge.live_copies_per_person" || name == b"forge.role_budget"
 }
 
-/// Shared limits by dotted name (temper/docs/design/protocol/configuration/figures.md, 2).
+/// Shared limits by dotted name.
 #[must_use]
 pub fn list(limits: &Shared) -> skein_lib::List<(&'static str, u64)> {
     let mut values = skein_lib::List::uncapped();
@@ -572,7 +570,7 @@ pub fn shared_name(name: &[u8]) -> bool {
     false
 }
 
-/// The prepare job’s bounds (temper/docs/design/domain/worker/jobs.md).
+/// The prepare job’s bounds.
 #[must_use]
 pub fn prepare_bound() -> JobBound {
     JobBound { kind: JobKind(1), spec: 16_384, result: 4_096, deadline: hook_job_deadline_limit() }

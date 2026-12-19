@@ -1,4 +1,4 @@
-//! A chat keeps its activity and model window across engine restarts (temper/docs/design/domain/root-restart.md, 1.3).
+//! A chat keeps its activity and model window across engine restarts.
 mod opening;
 
 use super::{Chat, FIRST, add_account, chat_number, command, json_answer};

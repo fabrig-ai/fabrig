@@ -1,5 +1,5 @@
 //! The client host on every target and the browser's shell on wasm32.
-//! The gallery uses this shell's bundle assets (temper/docs/design/client/web/gallery.md, 1).
+//! The gallery uses this shell's bundle assets.
 #![forbid(unsafe_code)]
 #[cfg(target_arch = "wasm32")]
 use jig_client_shell_web::{adapter, sign_in};
@@ -49,7 +49,7 @@ pub const FILES: &str = "temper/crates/temper-client-shell-web/files";
 /// The browser bundle's first stylesheet, as text.
 pub const MAIN_CSS_TEXT: &str = include_str!("../temper.css");
 
-/// The frame's reports (temper/docs/design/playground.md, 6).
+/// The frame's reports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {
     Pause,
@@ -60,7 +60,7 @@ pub enum Control {
     Log,
 }
 
-/// How the embedded page enters a replacement world (temper/docs/design/playground.md, 6).
+/// How the embedded page enters a replacement world.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaygroundEntry {
     Welcome,
@@ -88,7 +88,7 @@ pub enum Report {
     World(platform::worker::Heard),
 }
 #[cfg(target_arch = "wasm32")]
-/// The shared host loop (temper/docs/design/playground.md, 6).
+/// The shared host loop.
 pub struct Shell<P: ShellPlatform> {
     host: host::Host,
     push_inbox: Rc<Inbox<Report>>,
@@ -291,7 +291,7 @@ pub fn playground_history(inbox: Rc<Inbox<Report>>, mount: &'static str) -> hist
     history::web::History::with_scrollport_at_mount(inbox, Report::Place, Report::Returned, viewport::web::PORT, mount)
 }
 
-/// The page follows the domain's look even when keeping it is refused (client/pages/README.md).
+/// The page follows the domain's look even when keeping it is refused.
 #[cfg(target_arch = "wasm32")]
 fn night(document: &web_sys::Document, on: bool) {
     let html = document.document_element().expect("document html");
@@ -306,8 +306,7 @@ fn night(document: &web_sys::Document, on: bool) {
 }
 #[cfg(target_arch = "wasm32")]
 impl<P: ShellPlatform> Shell<P> {
-    /// Builds the shared loop from the page's started host and browser parts
-    /// (temper/docs/design/client/web/shell.md, 1).
+    /// Builds the shared loop from the page's started host and browser parts.
     #[expect(
         clippy::too_many_arguments,
         reason = "the page supplies the host, DOM and platform parts of the shared loop"
@@ -401,7 +400,7 @@ impl<P: ShellPlatform> Shell<P> {
         self.ways_rail.clear();
         self.platform.end(&mut self.timer);
     }
-    /// One inbox turn: carry every report's duties, then draw if shown (client/web/shell.md, 1).
+    /// One inbox turn: carry every report's duties, then draw if shown.
     fn turn(&mut self, inbox: &Inbox<Report>) {
         let now = self.begin();
         while let Some(report) = inbox.next() {

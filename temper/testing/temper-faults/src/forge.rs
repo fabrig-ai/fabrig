@@ -1,4 +1,4 @@
-//! Forge fault kinds (`temper/docs/design/testing/workloads.md`, section 2.2).
+//! Forge fault kinds.
 
 use skein_world::faults::Kind;
 

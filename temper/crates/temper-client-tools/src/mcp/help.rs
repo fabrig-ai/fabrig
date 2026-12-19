@@ -1,4 +1,4 @@
-//! Help answers and table-derived call templates (temper/docs/design/client/ctl/mcp.md, sections 4 and 6).
+//! Help answers and table-derived call templates.
 use super::{Answer, Help};
 use crate::help::{self, Selection};
 use crate::jig::{

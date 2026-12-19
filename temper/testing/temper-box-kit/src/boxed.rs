@@ -16,11 +16,11 @@ use std::{
     rc::Rc,
 };
 
-/// The patience that ends a hung box story, never its guide: a story's time is measured idle
-/// (testing/checks.md 1). Keep a duration under test separate from this horizon.
+/// The patience that ends a hung box story, never its guide: a story's time is measured idle.
+/// Keep a duration under test separate from this horizon.
 pub const BOX_DEADLINE: Duration = Duration::from_secs(240);
 
-/// The box's own log of this run, empty before its first line (protocol/setup/box-supervision.md, 1).
+/// The box's own log of this run, empty before its first line.
 #[must_use]
 pub fn box_log(data: &Path) -> String {
     match std::fs::read_to_string(data.join("box/logs/box.log")) {
@@ -30,7 +30,7 @@ pub fn box_log(data: &Path) -> String {
     }
 }
 
-/// Serve has listened on the clients' listener this run: the moment the first link used to print (protocol/setup/box-supervision.md, 1).
+/// Serve has listened on the clients' listener this run: the moment the first link used to print.
 #[must_use]
 pub fn serve_listening(data: &Path) -> bool {
     check_serve_listening(data).unwrap_or_else(|why| panic!("{why}"))
@@ -810,8 +810,7 @@ impl<F: FnOnce(&Binary) -> T, T> Referee<Process> for CtlJudge<'_, F, T> {
             restart_engine(calls, binary, now, &mut self.restart_at, &mut self.expected_exits, &self.program)?;
             release_llm(calls, peers, &mut self.release_answers)?;
             // A release before the response reaches its hold changes nothing.
-            // Keep driving it even when the held peer has no io or timer ready
-            // (testing/process-tier.md, the scripts' process cadence).
+            // Keep driving it even when the held peer has no io or timer ready.
             self.next_release = calls.llm_release().map(|_| now.saturating_add(Duration::from_millis(20)));
             if self.on_link.is_some()
                 && printed_link(calls.stdout()).is_some()

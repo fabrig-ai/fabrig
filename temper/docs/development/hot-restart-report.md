@@ -4,7 +4,7 @@ Report, 2026-10-20. An investigation, read-only, of how feasible it is
 for `temper serve` to rebuild its domain from a new configuration
 document in the same process, its listeners and connections kept. Run
 on Codex for the first-run design session
-(`../design/draft/archive/first-run.md`, section 7), against the
+(`../design/client/pages/README.md`), against the
 primary checkouts' `main` named below; its citations are
 `repository/path:line` at those commits. A record, not contract.
 

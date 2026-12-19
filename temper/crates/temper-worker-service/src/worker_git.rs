@@ -114,7 +114,7 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
         | git::Op::IsAncestor { .. } => None,
     }
 }
-/// Select only this operation's credential below the root (protocol/channel.md, 6).
+/// Select only this operation's credential below the root.
 #[expect(clippy::result_large_err, reason = "bounded git diagnostics stay inline")]
 pub(crate) fn pick(
     value: Option<&crate::identities::Value>,
@@ -233,7 +233,7 @@ impl crate::Worker {
             self.submitted.push(self.git.out.kernel.pop().expect("git kernel"));
         }
     }
-    /// Report the settled startup probe once (temper/docs/design/protocol/git-bases.md, 4).
+    /// Report the settled startup probe once.
     fn note_copies(&mut self) {
         use crate::worker_alone::Note;
         use temper_worker_domain_checkout::bases::Copies;

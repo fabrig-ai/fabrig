@@ -1,11 +1,11 @@
-//! Shared chat items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared chat items.
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_ui::phrases::Hole;
 use temper_client_domain::Domain;
 
-/// The line under a composer past what one message holds (temper/docs/design/client/view.md, 4).
+/// The line under a composer past what one message holds.
 pub fn composer_over(b: &mut skein_ui::Builder, words: &Words, characters: u64) {
     use skein_ui::Role;
     if characters == 0 {
@@ -22,7 +22,7 @@ pub fn composer_over(b: &mut skein_ui::Builder, words: &Words, characters: u64) 
 /// A chat's heading is at most this many characters, its ellipsis included.
 pub(crate) const SHORT_TITLE: usize = 72;
 
-/// A chat's heading shows its title's short form (client/pages/README.md, A chat's heading is short).
+/// A chat's heading shows its title's short form.
 pub(crate) fn short_title(title: &[u8]) -> Box<[u8]> {
     let mut start = title.len();
     for (index, byte) in title.iter().enumerate() {
@@ -60,17 +60,16 @@ pub(crate) fn short_title(title: &[u8]) -> Box<[u8]> {
     cut_title(words, SHORT_TITLE, true)
 }
 
-/// A task's row title includes its ellipsis within this bound (client/pages/shared-behaviour.md, 1).
+/// A task's row title includes its ellipsis within this bound.
 pub const ROW_TITLE: usize = 80;
 
-/// A task's title on a line keeps punctuation at the cut (client/pages/shared-behaviour.md, 1).
+/// A task's title on a line keeps punctuation at the cut.
 #[must_use]
 pub fn row_title(title: &[u8]) -> Box<[u8]> {
     cut_title(title, ROW_TITLE, false)
 }
 
 /// A task's title on a line, including jobs whose spec has no words.
-/// temper/docs/design/client/pages/shared-behaviour.md, 1.
 #[must_use]
 pub fn task_row_title(chip: &c::Chip, words: &Words) -> Box<[u8]> {
     match chip.executor {
@@ -82,7 +81,7 @@ pub fn task_row_title(chip: &c::Chip, words: &Words) -> Box<[u8]> {
     }
 }
 
-// The connector's job kinds (temper/docs/design/domain/worker/jobs.md, opening table).
+// The connector's job kinds.
 #[must_use]
 pub fn job_title(kind: u32, words: &Words) -> Box<[u8]> {
     let word = match kind {
@@ -127,13 +126,13 @@ pub const fn job_kind(kind: u32) -> Option<Word> {
     }
 }
 
-/// Whether complete words contain only their title and trailing blanks (client/pages/shared-behaviour.md, 1).
+/// Whether complete words contain only their title and trailing blanks.
 #[must_use]
 pub fn only_title(words: &c::DocumentText, title: &[u8]) -> bool {
     !words.cut && words_past_title(words.bytes(), title) == Some(b"".as_slice())
 }
 
-/// Card words with their first line omitted only if the card already names that title (client/pages/needs-you.md, 1).
+/// Card words with their first line omitted only if the card already names that title.
 #[must_use]
 pub fn after_title<'a>(words: &'a c::DocumentText, title: &[u8]) -> &'a [u8] {
     words_past_title(words.bytes(), title).unwrap_or(words.bytes())
@@ -157,8 +156,8 @@ pub fn words_past_title<'a>(words: &'a [u8], title: &[u8]) -> Option<&'a [u8]> {
     Some(b"")
 }
 
-/// Cut at a word to a character bound, including the ellipsis (client/pages/work.md, 1).
-/// Chat headings also trim punctuation at the cut (client/pages/README.md).
+/// Cut at a word to a character bound, including the ellipsis.
+/// Chat headings also trim punctuation at the cut.
 #[must_use]
 pub fn cut_title(words: &[u8], bound: usize, trim_punctuation: bool) -> Box<[u8]> {
     if bound == 0 {
@@ -210,7 +209,7 @@ fn title_space(byte: u8) -> bool {
     b" \t\r\n".contains(&byte)
 }
 
-/// The delivered chat's chip decides its path and current navigation entry (client/pages/README.md).
+/// The delivered chat's chip decides its path and current navigation entry.
 #[must_use]
 pub fn asking(root: &Domain) -> bool {
     let Some(chat) = root.pages().chat() else { return false };

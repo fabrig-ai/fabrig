@@ -1,4 +1,4 @@
-//! A change's drift and stall name the heads and the wait (domain/forge/change/stalls.md, 3).
+//! A change's drift and stall name the heads and the wait.
 use crate as forge;
 use crate::routing::{append, topic_name};
 use crate::{Domain, Limits, commit_text};
@@ -33,8 +33,7 @@ pub fn task_hold_kind(why: change::Cause) -> tasks::Hold {
     }
 }
 
-// A judgement's fresh line is never part of the account it replays
-// (temper/docs/design/domain/forge/change/repairs-releases.md, 4).
+// A judgement's fresh line is never part of the account it replays.
 #[must_use]
 pub fn replay(judgement: change::Replay, account: &[u8], prior_rejection: &[u8]) -> Box<[u8]> {
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);

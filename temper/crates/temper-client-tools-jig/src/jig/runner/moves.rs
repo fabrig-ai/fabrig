@@ -1,4 +1,4 @@
-//! The move's file is the shell's; only a durable write permits written (client/ctl/areas.md).
+//! The move's file is the shell's; only a durable write permits written.
 use super::{Called, FileEnd, Out, Runner, acts, finish};
 use crate::jig::{Limits, render};
 use alloc::boxed::Box;

@@ -17,18 +17,18 @@ pub struct Limits {
     pub host: host::Limits,
     pub checkout: checkout::Limits,
     pub agent: agent::Limits,
-    /// The job capability's file, process and path bounds (temper/docs/design/domain/worker/jobs.md).
+    /// The job capability's file, process and path bounds.
     pub tooling: tooling::Limits,
     /// The longest host answer the agent takes: smith's `host_reply_bytes`,
     /// its channel's `bodies.host_reply_text`. A hub's answer past it
-    /// reaches the agent as smith's `TooLarge` (`domain/agent/tools.md`).
+    /// reaches the agent as smith's `TooLarge`.
     pub reply_bytes: u32,
     /// The bounds of what a run on this worker may be given: its agent's
     /// models and its runs' turns, spend, time and inbox, for the engine to
     /// place only what fits.
     pub bounds: Bounds,
-    /// The longest the worker may take to stop a run it lost contact for
-    /// (`domain/worker/README.md`, section 2), which
+    /// The longest the worker may take to stop a run it lost contact for,
+    /// which
     /// its configuration derives and the hello states. The engine's grace is
     /// strictly longer.
     pub stop_bound: Duration,
@@ -39,8 +39,8 @@ pub struct Limits {
     /// Stop bound left after the link's ping, silence and contact grace.
     pub after_grace: Duration,
     /// The backlog, in entries, at which the worker's service stops taking
-    /// new work from the engine (skein's `programming-model.md`, 7.1;
-    /// `domain/worker/README.md`, 3.1): a limit on pacing, not on memory.
+    /// new work from the engine (skein's `programming-model.md`, 7.1): a limit
+    /// on pacing, not on memory.
     pub watermark: u32,
 }
 

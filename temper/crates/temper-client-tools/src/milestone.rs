@@ -1,4 +1,4 @@
-//! Milestone joins through the shared client (client/ctl/milestones.md, 4).
+//! Milestone joins through the shared client.
 mod print;
 use crate::jig::{call::number, render, rows, runner::reads::Reading};
 use jig_client::{Readable, Readout, contract as c};

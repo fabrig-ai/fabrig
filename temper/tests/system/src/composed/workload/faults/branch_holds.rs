@@ -1,4 +1,4 @@
-//! Admit the composed changes and train as batches at the holds bound (temper/docs/design/testing/engine-checks.md, 5.2).
+//! Admit the composed changes and train as batches at the holds bound.
 use super::{super::scripts::ROOM_CUE, World};
 use crate::composed::{people, tasks};
 use std::collections::BTreeMap;

@@ -1,4 +1,4 @@
-//! The addressed card's independent part read (temper/docs/design/client/forge/parts.md, 5).
+//! The addressed card's independent part read.
 use super::{Request, activity, client};
 use alloc::boxed::Box;
 use jig_client::{Client, Event, Handle, Told};

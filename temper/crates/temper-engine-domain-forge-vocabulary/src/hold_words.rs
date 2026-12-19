@@ -1,7 +1,4 @@
-//! Retained procedure and resource hold accounts
-//! (temper/docs/design/domain/forge/change/repairs.md;
-//! temper/docs/design/domain/forge/change/drift.md, 1;
-//! temper/docs/design/domain/forge/branches.md).
+//! Retained procedure and resource hold accounts.
 use crate as forge;
 use crate::routing::{append, decimal};
 use jig_domain_core_vocabulary::authority;
@@ -9,7 +6,7 @@ use jig_domain_core_vocabulary::effects::connector::EffectDescription;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 
-/// The executor's authority identity in words (temper/docs/design/domain/forge/change/repairs-releases.md, 1).
+/// The executor's authority identity in words.
 pub fn executor(words: &mut List<u8>, executor: authority::Executor) {
     append_executor(words, executor.contract());
 }

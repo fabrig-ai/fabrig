@@ -1,4 +1,4 @@
-//! The TUI's last scan (temper/docs/design/client/tui/journeys.md, 5).
+//! The TUI's last scan.
 use super::redact::encoded_forms;
 use super::{Line, Originals, Refusal, Replay, What, fields_mut, lines};
 use jig_client::ApprovalCode;

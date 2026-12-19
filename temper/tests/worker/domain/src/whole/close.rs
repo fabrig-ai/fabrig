@@ -1,4 +1,4 @@
-//! Close jobs in the whole worker world (temper/docs/design/domain/worker/jobs.md).
+//! Close jobs in the whole worker world.
 
 use jig_domain_link::{JobBound, JobKind, OutputEnding, OutputPipe};
 use skein_lib::{Duration, Time, Token};
@@ -36,8 +36,7 @@ fn kind() -> tooling::Kind {
     }
 }
 
-/// The goal's tip on the close branch, the command, delivery, answer and teardown
-/// (temper/docs/design/domain/worker/jobs.md; temper/docs/design/protocol/tooling.md, 4.2).
+/// The goal's tip on the close branch, the command, delivery, answer and teardown.
 pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     let mut limits = crate::limits();
     limits.tooling.file_bytes = 16_384;

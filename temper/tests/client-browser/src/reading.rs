@@ -1,4 +1,4 @@
-//! Reading's histories and anchoring steps (temper/docs/design/client/web/testing.md, 3 and 6, item 14).
+//! Reading's histories and anchoring steps.
 use skein_fake_person_browser::Step;
 
 /// Eight replies span three windows; the long story reads them by their place.
@@ -38,7 +38,7 @@ pub fn tasks_reply_paragraph(turn: u32) -> String {
 }
 
 // The page's small-window setting holds its long_text: a thirty-second of a person's
-// document_bytes, using the same window mechanism (temper/docs/design/client/web/testing.md, 3).
+// document_bytes, using the same window mechanism.
 #[cfg(test)]
 const READING_WINDOW_BYTES: usize = 32_768;
 // One code line carries each reply's bytes: eight span just past three windows,

@@ -1,4 +1,4 @@
-//! The client's TUI and its real box on a pseudo-terminal (client/tui/box.md, Its tests).
+//! The client's TUI and its real box on a pseudo-terminal.
 #[path = "tui_box/lending.rs"]
 mod lending;
 use crate::{box_link, support};

@@ -1,4 +1,4 @@
-//! The recorder binary's table (temper/docs/design/testing/tools.md, 6).
+//! The recorder binary's table.
 use std::process::{Command, Stdio};
 
 fn empty(text: &str) -> bool {
@@ -20,7 +20,7 @@ fn help(text: &str) -> bool {
         && !text.contains("--git")
         && text.contains("-h, --help")
         && text.contains("--version")
-        && text.ends_with("Read temper/docs/design/protocol/git.md, section 9.\n")
+        && text.ends_with("Read temper/docs/design/protocol/git/README.md.\n")
 }
 
 type Check = fn(&str) -> bool;

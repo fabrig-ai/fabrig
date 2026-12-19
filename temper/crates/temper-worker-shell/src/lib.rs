@@ -1,4 +1,4 @@
-//! The worker's half of a start and program-login, for every binary that runs a worker (temper/docs/design/protocol/binaries.md, 1 and 5).
+//! The worker's half of a start and program-login, for every binary that runs a worker.
 use std::{
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
@@ -16,7 +16,7 @@ pub mod program_login;
 pub mod worker;
 pub use program_login::PROGRAM_LOGIN;
 
-/// Where a worker's agents keep each model request (temper/docs/design/draft/dogfood-hacks.md, 2.13).
+/// Where a worker's agents keep each model request (temper/docs/development/dogfood-hacks.md, 2.13).
 #[must_use]
 pub fn dump_llm(environment: &[EnvironmentEntry]) -> Option<PathBuf> {
     let value = temper_shell::environment::INTERNAL_DUMP_LLM.value(environment)?;

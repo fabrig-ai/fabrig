@@ -1,4 +1,4 @@
-//! Box restarts and cuts, on the simulated host (temper/docs/design/protocol/setup/testing.md, 1).
+//! Box restarts and cuts, on the simulated host.
 mod owned;
 use super::fixtures::{Harness, call, long, socket};
 use crate::host::pressure::restart_gate;

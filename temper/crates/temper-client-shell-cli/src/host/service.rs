@@ -1,4 +1,4 @@
-//! One-time service credentials reach only their selected output (client/ctl/README.md, 7).
+//! One-time service credentials reach only their selected output.
 use super::OneShot;
 use skein_lib::Secret;
 use temper_client_domain_forge::sign_in::{CREDENTIAL_BYTES, service_link};

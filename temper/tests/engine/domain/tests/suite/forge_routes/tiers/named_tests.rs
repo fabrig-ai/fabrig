@@ -1,4 +1,4 @@
-//! Live named outcomes from a landed commit's whole runs (temper/docs/design/domain/after-landing.md, 9).
+//! Live named outcomes from a landed commit's whole runs.
 use super::*;
 use skein_forge::api::{Answer, Commit, Error, Read};
 use temper_engine_domain_world::host_tool::forge_host_tool;

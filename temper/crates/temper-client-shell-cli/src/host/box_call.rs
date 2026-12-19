@@ -1,5 +1,4 @@
 //! Bound calls keep the owner probe on the ctl loop, but give it no root or kept records.
-//! See temper/docs/design/protocol/setup/box-connect.md, 3.
 use super::{Invocation, OneShot, Parsed, Startup, root};
 use crate::{
     bound::BoundDirectory,

@@ -1,4 +1,4 @@
-//! History through a registry and job upgrade (temper/docs/design/testing/tiers.md, 1.5).
+//! History through a registry and job upgrade.
 mod cuts;
 mod history;
 mod image;

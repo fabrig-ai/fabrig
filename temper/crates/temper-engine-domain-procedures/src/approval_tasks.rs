@@ -1,4 +1,4 @@
-//! Person tasks for approval at a change's head (temper/docs/design/domain/forge/temper-dir.md, 5.1–5.3, and temper/docs/design/domain/forge/change/direct.md, 5).
+//! Person tasks for approval at a change's head.
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Ask, Connector, Up, effects,

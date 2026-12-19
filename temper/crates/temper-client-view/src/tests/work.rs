@@ -1,4 +1,4 @@
-//! Dashboard's work lists in both shells (client/pages/README.md).
+//! Dashboard's work lists in both shells.
 use super::{chats, fixtures as f};
 
 use crate::{

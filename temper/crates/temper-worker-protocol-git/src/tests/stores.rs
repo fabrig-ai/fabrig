@@ -1,4 +1,4 @@
-//! Object stores and borrowing repositories (protocol/git-operations.md, 1.1–1.3 and 1.11).
+//! Object stores and borrowing repositories.
 use super::fixtures::{self, Started};
 use crate::{
     Request,
@@ -435,7 +435,7 @@ fn a_failed_store_clone_discards_making_and_keeps_its_classified_fault() {
     assert_eq!(diagnostic.command(), Some(b"clone".as_slice()), "discard keeps the invocation that failed");
 }
 
-/// temper/docs/design/protocol/git.md, section 6: install is a file task, not Version.
+/// Install is a file task, not Version.
 #[test]
 fn a_deadline_during_store_install_names_install() {
     let mut s = Started::new();

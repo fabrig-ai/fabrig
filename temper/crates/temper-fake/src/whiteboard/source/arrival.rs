@@ -1,4 +1,4 @@
-//! Check the facts and expand the way chains (temper/docs/design/protocol/setup/playground-laying.md, 2 and 6).
+//! Check the facts and expand the way chains.
 use super::{At, AtState, Build, File, Goal, Offer, Piece, Route, Shape, Text, find_piece};
 use crate::{Refusal, forge, read};
 use alloc::boxed::Box;

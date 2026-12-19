@@ -223,7 +223,7 @@ fn a_floor_review_uses_deployment_words_while_its_producer_binds() {
     assert_eq!(reviewer.run.policy.instructions, deployment);
 }
 
-/// domain/forge/change/gates.md, 1: the review names its subject before the pull section.
+/// The review names its subject before the pull section.
 #[test]
 fn a_gate_reviews_a_named_pull_with_its_whole_section_at_a_sha1_head() {
     let (world, reviewer, head) = review_world();
@@ -651,7 +651,7 @@ fn reviewer_reads_back_off_when_forge_admission_is_busy() {
 
 #[test]
 fn a_runs_busy_reads_and_a_change_steps_read_each_get_their_own_answer() {
-    // temper/docs/design/domain/forge/keeping-up.md, 3: each answer reaches the read that asked.
+    // Each answer reaches the read that asked.
     // The base crosses at attempt 10 (zero based); 64 sweeps past twice that attempt.
     const SWEEP: u32 = 64;
     let (mut world, reviewer, head) = review_read_budget(2, 0);
@@ -1130,7 +1130,7 @@ pub(super) fn assert_review_head(world: &World, reviewer: &engine::Assignment, h
     );
 }
 
-// temper/docs/design/domain/forge/change/questions.md, 1: answering a repair cannot consume its terminal result.
+// Answering a repair cannot consume its terminal result.
 #[test]
 fn a_delivered_review_repair_after_a_relayed_question_is_taken() {
     delivered_review_repair(false, false);
@@ -1316,7 +1316,7 @@ fn delivered_review_repair(moved: bool, idle: bool) {
     assert!(!matches!(live_task(&world, change).phase, tasks::Phase::Held { .. }));
 }
 
-// domain/forge/change/drift.md, 1: the procedure retains the precise hold while its review waits.
+// The procedure retains the precise hold while its review waits.
 #[test]
 fn an_external_close_holds_the_change_during_review() {
     use temper_engine_domain_forge_change::{Cause, State};
@@ -1367,7 +1367,7 @@ fn held_review() -> (World, u64, [u8; 32]) {
 fn held_review_in(world: World) -> (World, u64, [u8; 32]) {
     use temper_engine_domain_forge_change::{Cause, GateFailure, State};
     const LAST_FAILURE: &[u8] = b"still cannot read";
-    // temper/docs/design/domain/forge/change/gates.md, 1: the third failure holds, with no verdict.
+    // The third failure holds, with no verdict.
     let (mut world, first, head) = review_in(world);
     let change = requester(&world, first.task);
     for (index, reason) in

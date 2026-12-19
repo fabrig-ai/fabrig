@@ -1,4 +1,4 @@
-//! The box binary's table and dispatch (temper/docs/design/protocol/binaries.md, 2).
+//! The box binary's table and dispatch.
 use std::process::{Command, Stdio};
 use temper_box_shell::TABLE;
 #[path = "../support/upgrade.rs"]
@@ -19,7 +19,7 @@ fn version(text: &str) -> bool {
         return false;
     };
     let hash = commit.strip_suffix("-dirty").unwrap_or(commit);
-    // release.md, 3: twelve hexadecimal digits, or unknown outside git.
+    // Twelve hexadecimal digits, or unknown outside git.
     commit == "unknown" || (hash.len() == 12 && hash.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 

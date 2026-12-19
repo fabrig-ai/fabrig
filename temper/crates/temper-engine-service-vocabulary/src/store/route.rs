@@ -1,6 +1,5 @@
 //! Root store requests and terminals, with temper's decoded families.
-//! Checkpoints: temper/docs/design/protocol/checkpoints.md, 3.
-//! Window pages carry whole or cut turns (temper/docs/design/domain/root.md, 7).
+//! Window pages carry whole or cut turns.
 use super::{
     UnreadableRow, ranges,
     window::{self, Window},
@@ -61,7 +60,7 @@ impl Routes {
     pub fn raise_limits(&mut self, forge: &temper_engine_domain_forge::Limits) {
         self.families.raise(forge);
     }
-    /// Size translations from the root's limits (temper/docs/design/domain/root.md, 7).
+    /// Size translations from the root's limits.
     #[must_use]
     pub fn new(limits: &engine::Limits, families: families::Bounds, random: skein_lib::CryptoRng) -> Routes {
         let load_slots = limits.loads.loads;
@@ -167,15 +166,15 @@ fn opening_to_store(opening: engine::WorkerOpening) -> store::WorkerOpening {
     }
 }
 
-/// Why a commit failed: the store's cause or its routing stopping on its own
-/// (temper/docs/design/protocol/store-versions.md, 1). In-process only.
+/// Why a commit failed: the store's cause or its routing stopping on its own.
+/// In-process only.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CommitStop {
     Store(store::CommitFailure),
     Route(RouteStop),
 }
 
-/// Why the engine's store routing stopped (temper/docs/design/protocol/store-versions.md, 1).
+/// Why the engine's store routing stopped.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RouteStop {
     /// The store answered a refused open while the engine ran.
@@ -210,7 +209,7 @@ pub enum Up {
     },
 }
 
-/// A store request refused before it reaches the store (temper/docs/design/protocol/service-routing.md, 1).
+/// A store request refused before it reaches the store.
 #[derive(Debug)]
 pub enum Refusal {
     Load(LoadRefusal),

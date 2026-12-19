@@ -1,4 +1,4 @@
-//! The root’s playground laying site (temper/docs/design/protocol/setup/playground-laying.md, 5.2).
+//! The root’s playground laying site.
 use alloc::boxed::Box;
 use jig_domain_core as jig;
 use temper_engine_domain_forge as forge;

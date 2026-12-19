@@ -1,4 +1,4 @@
-//! The stock files a run's copy lacks (temper/docs/design/domain/agent/tools-ways.md, 4).
+//! The stock files a run's copy lacks.
 use super::composition::charter_path;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::application::CharterBase;

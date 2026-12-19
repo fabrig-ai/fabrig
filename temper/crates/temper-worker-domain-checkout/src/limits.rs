@@ -1,7 +1,6 @@
 use skein_lib::Duration;
 
-/// The longest program a repository names, its absolute path
-/// (protocol/channel.md, section 4).
+/// The longest program a repository names, its absolute path.
 pub const PROGRAM_BYTES: u32 = 4096;
 
 /// The checkout child domain's limits (section 7), handed by its parent to
@@ -12,7 +11,7 @@ pub struct Limits {
     /// may be held at once. A prepare that finds every one held is refused.
     pub workspaces: u32,
     /// Preparations active at once, including those waiting for a store.
-    /// The rest wait in arrival order (domain/worker/checkouts.md).
+    /// The rest wait in arrival order.
     pub preparations: u32,
     /// Repositories a spec names: at least one.
     pub repositories: u32,
@@ -35,9 +34,9 @@ pub struct Limits {
     /// Facts kept until the parent drains them. Beyond them, facts are dropped
     /// and counted.
     pub facts: u32,
-    /// Wait for the engine at each check (domain/forge/reds.md, 5.3).
+    /// Wait for the engine at each check.
     pub reds_read_ms: u32,
-    /// Failing test processes a check may run again (domain/forge/reds.md, 5.2).
+    /// Failing test processes a check may run again.
     pub rerun_processes: u32,
 }
 
@@ -63,7 +62,7 @@ pub(crate) fn holds(limits: &Limits) -> Option<u32> {
     limits.workspaces.checked_mul(2)
 }
 
-/// Most stores the workspaces and updates can borrow (domain/worker/bases.md, section 2).
+/// Most stores the workspaces and updates can borrow.
 pub(crate) fn stores(limits: &Limits) -> Option<u32> {
     limits.workspaces.checked_mul(limits.repositories.checked_add(2)?)
 }

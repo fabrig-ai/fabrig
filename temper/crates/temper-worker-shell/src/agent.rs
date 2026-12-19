@@ -1,4 +1,4 @@
-//! The worker's agent: its document read and preflighted (protocol/binaries.md, 5; protocol/configuration/worker.md, 2).
+//! The worker's agent: its document read and preflighted.
 pub mod figures;
 use jig_domain_link::{Bounds, EndpointBound};
 use std::{
@@ -153,7 +153,7 @@ pub fn program_directory_refusal(why: &smith_agent_document::program::Refusal) -
     format!("workers[0].agent.configuration: programs.claude_code.directory: {why}")
 }
 
-/// Claude Code's launcher, beside its programs directory (protocol/setup/owned.md, 6).
+/// Claude Code's launcher, beside its programs directory.
 #[must_use]
 pub fn launcher(directory: &Path) -> Option<PathBuf> {
     temper_launcher::beside(directory)

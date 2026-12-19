@@ -1,5 +1,5 @@
 //! The engine boundary, wrapping its typed peers.
-//! Window pages carry whole or cut turns (temper/docs/design/domain/root.md, 7).
+//! Window pages carry whole or cut turns.
 use crate::HostRequest;
 use crate::{Delivery, Key, Range, Record, Write};
 use alloc::boxed::Box;
@@ -20,7 +20,7 @@ pub use temper_engine_domain_views::approvals::{
 };
 
 /// A complete claim's assignment, root to worker after durability; its
-/// brief sections are bounded by brief limits (domain/root-translation.md, 2.1 and 2.2).
+/// brief sections are bounded by brief limits.
 /// The protocol layer encodes it as the hub's assignment, with the forge
 /// workspace beside it as temper's application part.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -113,7 +113,7 @@ pub use temper_engine_domain_translate::{
     StartCall, Tool, WaysRead, asking, no_workspace,
 };
 
-/// A setup result contains no credential (protocol/credentials.md, 1).
+/// A setup result contains no credential.
 #[derive(Hash, Debug)]
 pub enum SetupOutcome {
     Done,
@@ -125,7 +125,7 @@ pub enum SetupEnd {
     Done { forge: u16, outcome: SetupOutcome },
     Stopped { forge: u16, reason: Box<[u8]> },
 }
-/// External inputs to the walking root (domain/root.md, 3). Admission is
+/// External inputs to the walking root. Admission is
 /// `try_step`'s: an input the journal cannot take returns to its owner, and
 /// store answers are always taken.
 /// The input union, with one variant for each typed peer.
@@ -150,7 +150,7 @@ pub enum Event {
     Party(PartyInput),
     Account(accounts::Event),
     /// A generation named by temper's own credential source for one numbered
-    /// application credential, a repository's git identity (domain/root-translation.md, 2.1).
+    /// application credential, a repository's git identity.
     Credential {
         number: u32,
         generation: u64,
@@ -287,7 +287,7 @@ impl Parts {
     }
 }
 
-/// Why a repository could not be prepared, permanently (protocol/channel.md, 5).
+/// Why a repository could not be prepared, permanently.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Preparation {
     /// The head that did not merge into this repository's base.
@@ -298,7 +298,7 @@ pub enum Preparation {
     Refused { tag: u64 },
 }
 
-/// What the forge lacks for a preparation (protocol/channel.md, 5).
+/// What the forge lacks for a preparation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Missing {
     Repository,
@@ -328,7 +328,7 @@ pub struct WorkClassesDiagnostic {
     pub why: &'static str,
 }
 
-/// An observation of the root, which decides nothing (domain/root.md, 3, and domain/root-translation.md, 2.4).
+/// An observation of the root, which decides nothing.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Fact {
     ProjectCharters(ProjectChartersDiagnostic),
@@ -337,11 +337,11 @@ pub enum Fact {
         project: u32,
         commit: skein_forge::api::Commit,
     },
-    /// A forge table full past its bound or free again (protocol/service-process.md, 1.3).
+    /// A forge table full past its bound or free again.
     ForgeTable {
         words: Box<[u8]>,
     },
-    /// A start step past the report bound (protocol/service-process.md, 1.3).
+    /// A start step past the report bound.
     StartWaiting {
         step: jig_domain_core::start::Phase,
         age: skein_lib::Duration,
@@ -351,18 +351,18 @@ pub enum Fact {
     DrafterNotes {
         line: Box<[u8]>,
     },
-    /// A forge's link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 1).
+    /// A forge's link changed or was refused.
     ForgeLink {
         forge: u16,
         note: forge::LinkNote,
     },
-    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    /// A person's own link changed or was refused.
     PersonLink {
         forge: u16,
         person: u64,
         note: forge::PersonLinkNote,
     },
-    /// A train's task make was refused (domain/landing-forming.md, 3).
+    /// A train's task make was refused.
     LandingRefused {
         task: u64,
         repository: skein_forge::api::Repository,
@@ -388,7 +388,7 @@ pub enum Fact {
         landing: u64,
         kind: &'static str,
     },
-    /// Start's Link repairs (domain/landing-forming.md, 4).
+    /// Start's Link repairs.
     LandingUnmade {
         task: u64,
         repository: skein_forge::api::Repository,
@@ -414,7 +414,7 @@ pub enum Fact {
         error: Option<skein_forge::api::Error>,
         job: Option<skein_forge::api::JobAttempt>,
     },
-    /// A brief section's forge read failed (temper/docs/design/domain/forge/change/repairs.md).
+    /// A brief section's forge read failed.
     BriefReadRefused {
         task: u64,
         section: &'static [u8],
@@ -423,7 +423,7 @@ pub enum Fact {
         heads: Option<(skein_forge::api::Commit, skein_forge::api::Commit)>,
         error: Option<skein_forge::api::Error>,
     },
-    /// A branch head did not fit (temper/docs/design/domain/forge/keeping-up.md, 1).
+    /// A branch head did not fit.
     HeadRefused {
         task: Option<u64>,
         words: Box<[u8]>,
@@ -448,7 +448,7 @@ pub enum Fact {
         attempt: u64,
         preparation: Preparation,
     },
-    /// The core refused a procedure's step; the root decides nothing (domain/root.md, 3, and domain/root-translation.md, 2.4).
+    /// The core refused a procedure's step; the root decides nothing.
     StepRefused {
         task: u64,
         step: u64,
@@ -466,7 +466,7 @@ pub enum WorkerInput {
     Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
     /// The protocol encoded the root's application answer, sent through the fleet's fence.
     Asked { asking: crate::wire::Asking, answer: jig_domain_link::AskAnswer, refused_at_fence: bool },
-    /// An authenticated opening, kept independently of the worker's hello (protocol/wires.md, 10.1).
+    /// An authenticated opening, kept independently of the worker's hello.
     Opened { worker: Box<str>, statement: crate::WorkerStatement },
     /// A worker channel's hello, record or loss.
     Link { channel: Token, link: Link },
@@ -477,9 +477,8 @@ pub enum WorkerInput {
     /// The protocol rendered a decided call's answer for its host.
     RenderedHostCall { to: ReplyTo, answer: jig_domain_core::SettledAnswer },
 }
-/// A keyed request owned by the root, or forwarded to the forge (client/engine.md).
-/// A row made by the root, joining the child's trial to jig's next-run wait
-/// (temper/docs/design/domain/trial.md, 4 and 6).
+/// A keyed request owned by the root, or forwarded to the forge.
+/// A row made by the root, joining the child's trial to jig's next-run wait.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct TrialRow {
     pub account: u32,
@@ -490,7 +489,7 @@ pub struct TrialRow {
     pub run_wait: Option<jig_domain_core::documents::TaskRunWait>,
 }
 
-/// Trials: temper/docs/design/domain/trial.md, 6.
+/// Trials.
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub enum Application {
     Checkpoint,
@@ -521,7 +520,7 @@ pub use temper_engine_domain_ways::work::{
     OfferedWorkWay, StartChat, StartWork, WorkApproval, WorkFreshness, WorkLlm, WorkWays, WorkWaysState,
 };
 
-/// The family's terminal answer (client/forge/records.md).
+/// The family's terminal answer.
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub enum ApplicationAnswer {
     Checkpoint(Result<Checkpointed, CheckpointWhy>),
@@ -554,7 +553,7 @@ pub enum ApplicationAnswer {
     AnswerFinding(forge::AnswerFindingAnswer),
     TriageFinding(forge::TriageFindingAnswer),
 }
-/// The trial's terminal answer (temper/docs/design/domain/trial.md, 6).
+/// The trial's terminal answer.
 #[derive(Clone, Copy, Hash, Debug, PartialEq, Eq)]
 pub enum TryAnswer {
     Tried,
@@ -562,10 +561,10 @@ pub enum TryAnswer {
 }
 pub use temper_engine_domain_forge::APPROVALS_SUBJECT;
 
-/// A person's trials document (temper/docs/design/domain/trial.md, 6).
+/// A person's trials document.
 pub const TRIALS_SUBJECT: u64 = temper_engine_domain_trials::TRIALS_SUBJECT;
 
-/// Forge reads through party authorization (temper/docs/design/client/forge/records.md).
+/// Forge reads through party authorization.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeRead {
     Playground,
@@ -612,12 +611,12 @@ pub enum ForgeRead {
         project: u32,
         number: u32,
     },
-    /// A view block, read in the project's scope (temper/docs/design/client/forge/records.md).
+    /// A view block, read in the project's scope.
     View {
         project: u32,
         address: Box<[u8]>,
     },
-    /// The owner's program-login environment (temper/docs/design/client/forge/records.md).
+    /// The owner's program-login environment.
     ProgramEnvironment,
     /// The owner's read of what waits for the next start.
     /// The explicit value set in a retained revision.
@@ -636,7 +635,7 @@ pub enum ForgeRead {
         key: u64,
     },
 }
-/// A client's uncommitted method (client/forge/records.md, 13).
+/// A client's uncommitted method.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WaysBatchRead {
     pub project: u32,
@@ -663,7 +662,7 @@ pub use temper_engine_domain_views::documents::{
     TaskDetails,
 };
 
-/// The home revision holding the areas in force (client/forge/records.md, A project's ways).
+/// The home revision holding the areas in force.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HeldAreas {
     pub home: Box<[u8]>,
@@ -671,7 +670,7 @@ pub struct HeldAreas {
     pub names: Box<[Box<[u8]>]>,
 }
 
-/// A handed file's read from the store (temper/docs/design/domain/copies/files.md, 5.1).
+/// A handed file's read from the store.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum HandedFileResult {
     Piece(HandedFilePiece),
@@ -729,7 +728,7 @@ pub enum ForgeReadAnswer {
         stock: Option<Box<forge::DotTemperRefusal>>,
         inactive: Box<[u32]>,
     },
-    /// The proposal's items and whether an enforcing approval covers an owned Forgejo (domain/forge/change/questions.md, 2).
+    /// The proposal's items and whether an enforcing approval covers an owned Forgejo.
     ProposalItems {
         items: Box<[(forge::settings::SettingKey, forge::settings::Edit)]>,
         owned_approval: bool,
@@ -811,7 +810,7 @@ pub enum PartyInput {
         sign_in: u64,
         read: Box<core::reads::Read>,
     },
-    /// The forge's typed read, answered after preceding commits (client/forge/served.md).
+    /// The forge's typed read, answered after preceding commits.
     ForgeRead {
         reply: ReplyTo,
         sign_in: u64,
@@ -820,8 +819,8 @@ pub enum PartyInput {
     },
     /// Watch one subject's whole document on a live sign-in.
     /// A forge panel uses `Watched::Application` in its project's scope, the
-    /// configured forge connector, and the change task's number as its token
-    /// (domain/routing.md, 1; client/forge/served.md, 2). The core admits its project role.
+    /// configured forge connector, and the change task's number as its token.
+    /// The core admits its project role.
     Watch {
         watcher: Token,
         sign_in: u64,
@@ -850,11 +849,11 @@ pub enum PartyInput {
 }
 
 /// Root to shell/worker/web. Commit and load requests each have one store
-/// terminal; deliveries are notices or consume a `ReplyTo` (domain/root.md, 3
-/// and 4). Every output crosses the journal door in its peer's vocabulary.
+/// terminal; deliveries are notices or consume a `ReplyTo`. Every output
+/// crosses the journal door in its peer's vocabulary.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
-    /// Both limit-setting lists at this durable revision (configuration/limit-settings.md, 4).
+    /// Both limit-setting lists at this durable revision.
     LimitSettingsCommitted {
         revision: u32,
         jig: Box<[jig_domain_core::settings::Override]>,
@@ -865,11 +864,11 @@ pub enum Request {
         kind: forge::BoxKind,
         login: Box<[u8]>,
     },
-    /// A making's copy mark has crossed the root (temper/docs/design/domain/forge/adoption.md, 9).
+    /// A making's copy mark has crossed the root.
     MakingCopied {
         key: forge::MakingKey,
     },
-    /// Playground routing (temper/docs/design/protocol/setup/playground.md).
+    /// Playground routing.
     PlaygroundActs {
         request: Token,
         forge: u16,
@@ -878,7 +877,7 @@ pub enum Request {
         key: [u8; 16],
         act: forge::ResetAct,
     },
-    /// Forge runtime routing (temper/docs/design/protocol/forge/engine.md, 2 and 3).
+    /// Forge runtime routing.
     /// An owned forge row, boxed so small requests do not reserve row space.
     ForgeKept(Box<forge::ForgeRecord>),
     ForgeGone {
@@ -892,13 +891,13 @@ pub enum Request {
     BoxRemove {
         forge: u16,
     },
-    /// A sent forge entry left without its outcome at the stop bound (domain/root-restart.md, 1.2).
+    /// A sent forge entry left without its outcome at the stop bound.
     Unsettled(Unsettled),
     Bound {
         request: Token,
         answer: forge::BindAnswer,
     },
-    /// Routed to the protocol layer's box link; nothing committed (domain/routing.md, 1).
+    /// Routed to the protocol layer's box link; nothing committed.
     SetUp {
         forge: u16,
         request: Token,
@@ -910,8 +909,7 @@ pub enum Request {
         how: forge::How,
         carried: jig_domain_core::Carried,
     },
-    /// Run a Replace: Check on a connected Forgejo, Paste with the kept App id on GitHub
-    /// (protocol/forge/engine.md, 2).
+    /// Run a Replace: Check on a connected Forgejo, Paste with the kept App id on GitHub.
     Replace {
         forge: u16,
         request: Token,
@@ -997,7 +995,7 @@ pub enum Request {
     ToChild(Released),
     /// A forge input the drain does not decide, returned to its owner.
     Busy(Box<forge::Event>),
-    /// Tell workers after the word is durable and before closing their links (domain/root-restart.md, 1.2).
+    /// Tell workers after the word is durable and before closing their links.
     Restarting {
         wait: skein_lib::Duration,
     },
@@ -1160,14 +1158,14 @@ pub fn delivery_output(delivery: Delivery) -> Request {
     }
 }
 
-/// A forge write a settling stop left without its outcome (domain/root-restart.md, 1.2).
+/// A forge write a settling stop left without its outcome.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Unsettled {
     pub entry: u64,
     pub task: u64,
 }
 
-/// A failed run's volatile operator evidence (temper/docs/design/domain/worker/hosted-runs.md, 1.3).
+/// A failed run's volatile operator evidence.
 /// It is neither a task result nor a fact, and is never journaled or shown to an LLM.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct RunDiagnostic {
@@ -1183,7 +1181,7 @@ pub struct RunDiagnostic {
     pub detail: Box<[u8]>,
 }
 
-/// A refused assignment's volatile operator evidence (temper/docs/design/domain/worker/hosted-runs.md, 1.3).
+/// A refused assignment's volatile operator evidence.
 /// It is neither a task result nor a fact, and is never journaled or shown to an LLM.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct RunRefusalDiagnostic {
@@ -1197,7 +1195,7 @@ pub struct RunRefusalDiagnostic {
     pub reason: jig_domain_host::Refusal,
 }
 
-/// An accepted job's volatile operator evidence (temper/docs/design/domain/worker/jobs.md).
+/// An accepted job's volatile operator evidence.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct JobDiagnostic {
     pub task: u64,
@@ -1214,7 +1212,7 @@ pub enum JobDiagnosticEnding {
     Refused(jig_domain_host::JobRefusal),
 }
 
-/// The store's cut and figures (temper/docs/design/protocol/checkpoints.md, 3).
+/// The store's cut and figures.
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub struct Checkpointed {
     pub name: Box<[u8]>,
@@ -1229,7 +1227,7 @@ pub struct Checkpointed {
     pub removed: u32,
     pub skipped: u32,
 }
-/// Refusals a serving engine meets, plus deployment ownership (protocol/checkpoints.md, 3).
+/// Refusals a serving engine meets, plus deployment ownership.
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub enum CheckpointWhy {
     NotOwner,

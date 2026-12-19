@@ -1,5 +1,4 @@
-//! The reference goal reads its cut and then its questions part without an amendment
-//! (temper/docs/design/protocol/configuration/reference.md).
+//! The reference goal reads its cut and then its questions part without an amendment.
 use super::*;
 use jig_domain_core::settings;
 use jig_domain_link::EndpointBound;

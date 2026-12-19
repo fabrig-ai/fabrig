@@ -1,4 +1,4 @@
-//! A red's outlook is live and only the holder's (temper/docs/design/domain/red-findings.md, 4).
+//! A red's outlook is live and only the holder's.
 use super::{
     judging::{FIRST, PROJECT, SECOND, TRIAGE_WORDS},
     *,

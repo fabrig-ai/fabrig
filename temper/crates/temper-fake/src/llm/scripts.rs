@@ -1,4 +1,4 @@
-//! Ordered script joining shared by the box and drive (testing/qa/deployment.md, 5).
+//! Ordered script joining shared by the box and drive.
 use super::Document;
 use crate::{Refusal, read};
 use alloc::boxed::Box;

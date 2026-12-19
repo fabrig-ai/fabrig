@@ -1,4 +1,4 @@
-//! The addressed view of the census (temper/docs/design/client/pages/tasks.md, 2).
+//! The addressed view of the census.
 use super::{Census, button, facts, key, text};
 use crate::{
     bindings::{self, Bindings},

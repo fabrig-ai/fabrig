@@ -1,4 +1,4 @@
-//! The worker module's entry (temper/docs/design/playground.md, 3; skein/docs/design/playground.md, 7).
+//! The worker module's entry (skein/docs/design/playground.md, 7).
 use crate::{
     machine::Machine,
     programs::{self, Process},

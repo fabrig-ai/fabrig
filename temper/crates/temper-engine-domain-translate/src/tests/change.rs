@@ -153,7 +153,7 @@ fn a_merge_jobs_spec_is_its_command_and_its_two_commits() {
     }
 }
 
-/// temper/docs/design/domain/worker/jobs.md: preserve the close request whole.
+/// Preserve the close request whole.
 #[test]
 fn a_close_jobs_spec_is_its_command_and_its_request() {
     use temper_protocol_worker_wire::v1::{self, Record};
@@ -168,7 +168,7 @@ fn a_close_jobs_spec_is_its_command_and_its_request() {
     assert_eq!(forge::jobs::close(b"fabrig", request, bound.checked_sub(1).expect("nonempty spec")), None);
 }
 
-/// temper/docs/design/domain/forge/change/README.md, 1: parameter 16 carries canonical commit text.
+/// Parameter 16 carries canonical commit text.
 #[test]
 fn catch_up_parameter_requires_a_lowercase_commit_and_pads_sha_one() {
     let mut sha_one = [0_u8; 32];
@@ -180,7 +180,7 @@ fn catch_up_parameter_requires_a_lowercase_commit_and_pads_sha_one() {
     }
 }
 
-/// temper/docs/design/domain/forge/change/questions.md, 1: the amendment reason fits the message bound.
+/// The amendment reason fits the message bound.
 #[test]
 fn a_producer_amendment_cuts_a_long_reason_at_its_end() {
     let prefix = b"Task 41, your change, was amended to spec revision 3. Your spec now holds its amended words; work to them from here on. Its reason: ";

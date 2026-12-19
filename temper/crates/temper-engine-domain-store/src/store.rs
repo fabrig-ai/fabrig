@@ -1,4 +1,4 @@
-//! The root's typed durable store vocabulary (domain/root.md, 7).
+//! The root's typed durable store vocabulary.
 //! It wraps core and forge records and keys. The root gathers owner-produced
 //! writes into atomic decisions; the store
 //! protocol encodes versions and supplies ordered, bounded pages.
@@ -15,7 +15,7 @@ pub use jig_domain_core::{
 };
 use jig_domain_core::{accounts, authority, notes, people, tasks};
 
-/// Fields named by a decoded amendment (domain/agent/tools.md).
+/// Fields named by a decoded amendment.
 /// Joined at the host flight; the core retains only its revision reply.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Changed {
@@ -51,10 +51,10 @@ impl Changed {
 }
 
 /// Typed call feedback; amendment details are joined from the decoded tool.
-/// The outbox room refusal is render-only (temper/docs/design/domain/forge/room.md, 5).
+/// The outbox room refusal is render-only.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CallAnswer {
-    /// The named decision keeps the taken option, or asks the person (domain/forge/attention.md, 5).
+    /// The named decision keeps the taken option, or asks the person.
     Decided {
         took: Option<Box<[u8]>>,
         reach: Option<temper_protocol_reaches::Reach>,
@@ -118,7 +118,7 @@ pub enum CallAnswer {
         answer: authority::Answer,
         findings: Box<[authority::Finding]>,
     },
-    /// Finding snapshots for the agent tool (domain/agent/tools.md).
+    /// Finding snapshots for the agent tool.
     Finding(Box<crate::FindingToolAnswer>),
     Red(Box<crate::RedToolAnswer>),
     Follow(Box<crate::FollowToolAnswer>),
@@ -239,11 +239,11 @@ pub enum CallAnswer {
     },
     /// A note request changed nothing.
     NoteRefused(notes::Refusal),
-    /// The document call joined with its note write (domain/agent/ask-temper.md, 3).
+    /// The document call joined with its note write.
     Document(Box<Documented>),
-    /// The root's joined memory answer (domain/agent/ask-temper.md, 4).
+    /// The root's joined memory answer.
     Remember(Box<Remembered>),
-    /// A settings part or refusal, answered without a record (domain/agent/ask-temper.md, 2).
+    /// A settings part or refusal, answered without a record.
     Parts(Box<PartsAnswer>),
     /// The forge's outbox offers no room for this call.
     OutboxFull {
@@ -253,8 +253,8 @@ pub enum CallAnswer {
     Unavailable,
 }
 
-/// A proposal's held parts or refusal before jig decides it
-/// (temper/docs/design/domain/agent/ask-temper.md, 2). Nothing is recorded.
+/// A proposal's held parts or refusal before jig decides it.
+/// Nothing is recorded.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum PartsAnswer {
     Holding { count: u32, total: u32, against: u32, dropped: Option<(u32, u32)> },
@@ -267,7 +267,7 @@ pub enum PartsAnswer {
     Retired { why: Box<[u8]> },
 }
 
-/// A document call's answer joined at its host flight (temper/docs/design/domain/agent/ask-temper.md, 3).
+/// A document call's answer joined at its host flight.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Documented {
     pub action: crate::DocumentAction,
@@ -275,7 +275,7 @@ pub struct Documented {
     pub outcome: DocumentOutcome,
 }
 
-/// The root's answer to a `remember` call (domain/agent/ask-temper.md, 4).
+/// The root's answer to a `remember` call.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Remembered {
     Done { did: RememberDid, line: u32, lines: skein_lib::List<Box<[u8]>>, bound: u32 },
@@ -533,10 +533,10 @@ pub enum Key {
     Forge(temper_engine_domain_forge::Key),
 }
 
-/// Root-owned page ranges (domain/root.md, section 7).
+/// Root-owned page ranges.
 /// The root asks the store for strictly ordered rows from one range; child
 /// records already have concrete task/people wrappers. These values issue no
-/// request on their own and promise no cross-page snapshot (domain/root.md, 7).
+/// request on their own and promise no cross-page snapshot.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CoreRange {
     /// One chat activity record while locating its person's newest whole words.
@@ -713,8 +713,7 @@ impl CoreRange {
 }
 
 /// Owned typed row sent root to store in a commit or returned store to root in
-/// a bounded page. The transaction/page, not each row, has the store terminal
-/// (domain/root.md, 7).
+/// a bounded page. The transaction/page, not each row, has the store terminal.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::large_enum_variant, reason = "jig's core records move whole through the store's pages")]
 pub enum Record {
@@ -734,7 +733,7 @@ impl Record {
     }
 }
 
-/// The accepted worker statement, without a channel or protocol encoding (protocol/wires.md, 10.1).
+/// The accepted worker statement, without a channel or protocol encoding.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WorkerStatement {
     pub wires: Box<[OpenedWire]>,
@@ -762,19 +761,18 @@ pub struct WorkerOpening {
 }
 
 /// Root to store: one unique-key operation within an atomic commit. Child
-/// saves/erases acquire no separate terminal; the ordered commit answers once
-/// (domain/root.md, 7).
+/// saves/erases acquire no separate terminal; the ordered commit answers once.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Write {
     /// Append an output log record, without coalescing.
     Output { task: u64, record: jig_domain_core::OutputRecord },
-    /// Whole-task transcript erasure (temper/docs/design/domain/forge/adoption-connection.md, 1).
+    /// Whole-task transcript erasure.
     DropTranscript { task: u64 },
     /// Drop a task history log whole.
     DropHistory { task: u64 },
     /// Persist the shell-supplied wire versions in the start’s mark.
     Wires,
-    /// A worker's accepted statement since the start's wires (protocol/wires.md, 10.1).
+    /// A worker's accepted statement since the start's wires.
     Opening(WorkerOpening),
     /// Copy a held revision to its history destination before its held row is erased.
     CopySettingsRevision(u32),

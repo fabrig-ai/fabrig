@@ -1,6 +1,6 @@
 // Fixture parsing without a deployment keeps written paths.
 //! What the root's construction asserts and the worker's rules against the
-//! agent, each refused at start naming its path (protocol/configuration/limits.md).
+//! agent, each refused at start naming its path.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

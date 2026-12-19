@@ -1,4 +1,4 @@
-//! Forge line policy; credentials never cross this boundary (client/drive.md, 3.5).
+//! Forge line policy; credentials never cross this boundary.
 use super::{Action, Event, Line, Machine, Phase, Record, STEP};
 use crate::line::Forge;
 use skein_forge::forgejo::{

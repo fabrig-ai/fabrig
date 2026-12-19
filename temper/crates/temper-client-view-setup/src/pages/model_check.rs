@@ -1,4 +1,4 @@
-//! Model’s line in the welcome’s pane (temper/docs/design/client/pages/README.md, *The try*; temper/docs/design/domain/trial.md, 6.1–6.4).
+//! Model’s line in the welcome’s pane.
 pub use crate::common::model_check::{Answer, First, State, Trial, identity_detail, named, row_trial};
 use crate::{
     accounts::{Bindings, Meaning},
@@ -50,7 +50,7 @@ pub(super) fn program_trial(root: &Domain, w: &Words) -> Option<Trial> {
     None
 }
 
-/// The host’s check, then the newest trial (temper/docs/design/domain/trial.md, 6.1).
+/// The host’s check, then the newest trial.
 #[must_use]
 pub fn trial(root: &Domain, w: &Words, times: &mut Times) -> Option<Trial> {
     if let Some(trial) = program_trial(root, w) {
@@ -91,7 +91,7 @@ pub fn trial(root: &Domain, w: &Words, times: &mut Times) -> Option<Trial> {
         state: State::Usable,
     })
 }
-/// An account's own line follows the account the trial took (domain/trial.md, 6.2).
+/// An account's own line follows the account the trial took.
 pub(crate) fn of_account(root: &Domain, w: &Words, account: u32, times: &mut Times) -> Option<Trial> {
     if root.forge().trial_asked() == Some(account) {
         return Some(row_trial(
@@ -115,7 +115,7 @@ pub(crate) fn of_account(root: &Domain, w: &Words, account: u32, times: &mut Tim
     }
     None
 }
-/// The page determines where the quiet sign-in link goes (domain/trial.md, 6.2).
+/// The page determines where the quiet sign-in link goes.
 #[derive(Debug)]
 pub enum Place {
     Welcome,

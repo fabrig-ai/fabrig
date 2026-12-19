@@ -1,6 +1,5 @@
 //! A recipe keeps the files named by forge commit, forge push, deployment patch,
-//! ctl settings apply and ctl settings propose (temper/docs/design/testing/qa/places.md, 6;
-//! temper/docs/design/client/drive.md, 3.4 and 3.5).
+//! ctl settings apply and ctl settings propose.
 //! Read fields to find the files to copy, using the journeys' quoting rules;
 //! the place's drive tool validates the whole recipe.
 use crate::faces::{DirectoryMode, FilesFace, PathKind};

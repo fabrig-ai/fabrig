@@ -23,8 +23,7 @@ fn writes(view: &View<'_>) -> Table {
         writes.entries.push(Entry {
             key: format!("entry {number} (task {})", entry.task),
             rule: ENTRY_RULE,
-            // Before handoff there is no client write to have settled
-            // (testing/engine-checks.md, 2.3; domain/forge/room.md, 2).
+            // Before handoff there is no client write to have settled.
             release: if view.ended(entry.task)
                 && forge.inspection_entry_handed(number)
                 && forge.inspection_client().inspection_entry(number).is_none()
@@ -242,7 +241,7 @@ fn landings(view: &View<'_>) -> Table {
     for (task, row) in forge.inspection_landings() {
         let release = if landing_ended(&row.landing.phase) || view.ended(*task) {
             // An ended landing retains its sent writes until their outcomes
-            // settle (domain/forge/room.md, 2; testing/engine-checks.md, 2.3).
+            // settle.
             // A reference whose outbox entry is gone has outlived that rule.
             let retired = row.entries.iter().any(|entry| forge.inspection_entry(entry.entry).is_none());
             if retired {

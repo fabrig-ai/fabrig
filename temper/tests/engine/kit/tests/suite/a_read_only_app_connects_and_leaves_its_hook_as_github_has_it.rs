@@ -1,5 +1,5 @@
 //! An App connected read-only is the person's own, shared with others: its webhook is left as GitHub has it, where
-//! an App connected as usual has its hook repaired (protocol/setup/github.md, 7).
+//! an App connected as usual has its hook repaired.
 use temper_engine_kit::{Connection, deploy};
 
 #[test]

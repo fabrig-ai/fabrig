@@ -1,4 +1,4 @@
-//! Open engine problems' exclusions (`temper/docs/design/testing/engine-checks.md`, 5.2).
+//! Open engine problems' exclusions.
 
 use skein_world::faults::Kind;
 use skein_world::sweep::{Exclusion, Sweep};

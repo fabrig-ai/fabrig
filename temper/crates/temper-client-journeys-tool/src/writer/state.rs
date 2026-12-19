@@ -1,4 +1,4 @@
-//! The writer's offer, last finished run and cadence (temper/docs/design/client/journey-writer.md, 4).
+//! The writer's offer, last finished run and cadence.
 
 use std::{os::unix::ffi::OsStrExt as _, path::Path};
 

@@ -1,4 +1,4 @@
-//! A set of charter files (temper/docs/design/domain/agent/charter.md, 1).
+//! A set of charter files.
 //! The borrowed set and caller's reason map are an assembly boundary, not stored state.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

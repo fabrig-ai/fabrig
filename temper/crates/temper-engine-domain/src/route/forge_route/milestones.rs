@@ -1,4 +1,4 @@
-//! Milestones project to rows, not issues (temper/docs/design/domain/milestones.md, 8).
+//! Milestones project to rows, not issues.
 use super::{Domain, Work, forge, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, projections};

@@ -1,4 +1,4 @@
-//! Temper's stock run names (temper/docs/design/protocol/configuration/engine.md, 9).
+//! Temper's stock run names.
 use alloc::boxed::Box;
 use jig_domain_core::RunNames;
 use jig_domain_core_vocabulary::documents::summary::AgentRunNames;

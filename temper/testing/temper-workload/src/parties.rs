@@ -1,4 +1,4 @@
-//! People's actions, drawn independently by party (`temper/docs/design/testing/workloads-kit.md`, 1.3).
+//! People's actions, drawn independently by party.
 
 use std::collections::BTreeSet;
 

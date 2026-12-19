@@ -1,4 +1,4 @@
-//! The deployment's document lists the configured workers and the hosts apart (temper/docs/design/client/pages/workers.md, 2).
+//! The deployment's document lists the configured workers and the hosts apart.
 use temper_engine_kit::deploy;
 
 #[test]

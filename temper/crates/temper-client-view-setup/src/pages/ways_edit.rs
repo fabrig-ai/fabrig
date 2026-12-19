@@ -1,4 +1,4 @@
-//! The offered catalogue and gallery (temper/docs/design/client/pages/settings-workflow.md, 1).
+//! The offered catalogue and gallery.
 use crate::{
     bindings::Bindings,
     look,

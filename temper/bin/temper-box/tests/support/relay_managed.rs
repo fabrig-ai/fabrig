@@ -1,4 +1,4 @@
-//! Sitting-only policy and redaction (testing/live-tier.md; protocol/setup/github.md, 2).
+//! Sitting-only policy and redaction.
 use super::relay::{
     Guard,
     managed_transport::{Answer, Request, Transport},
@@ -76,8 +76,7 @@ struct Shared {
     fake: bool,
     transport: Transport,
     guard: Guard,
-    /// The login that makes the App: Connect makes it under the person's own account
-    /// (protocol/setup/github.md, 2), so a conversion's owner is a User, never the guard's owner.
+    /// The login that makes the App: Connect makes it under the person's own account, so a conversion's owner is a User, never the guard's owner.
     person: String,
     state: Mutex<State>,
     journal: Mutex<File>,

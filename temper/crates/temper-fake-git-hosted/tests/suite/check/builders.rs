@@ -1,4 +1,4 @@
-//! Every builder shape is admitted or has its refusal named (temper/docs/design/testing/fakes.md, 3).
+//! Every builder shape is admitted or has its refusal named.
 use super::{Refusal, check, fixtures};
 use skein_io::kernel::Spawn;
 use skein_lib::Token;

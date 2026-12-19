@@ -1,4 +1,4 @@
-//! Landing results in the task's words (temper/docs/design/domain/root-translation.md, 1).
+//! Landing results in the task's words.
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_engine_domain_forge::{self as forge, change_words::landing_words, commit_text, routing::append};

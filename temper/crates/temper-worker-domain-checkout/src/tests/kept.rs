@@ -1,5 +1,4 @@
-//! A held mark follows the head, and a drain replaces it with a saved mark
-//! (temper/docs/design/domain/worker/checkouts.md, A workspace kept for its run).
+//! A held mark follows the head, and a drain replaces it with a saved mark.
 use super::*;
 use crate::git::{Kept, KeptState};
 

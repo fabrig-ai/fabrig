@@ -1,4 +1,4 @@
-//! Held listeners opened only when their group asks (protocol/setup/place.md, 5).
+//! Held listeners opened only when their group asks.
 use skein_io::kernel::{Complete, Exit, Submit};
 use skein_lib::{Queue, Time, Wall};
 use skein_shell::Host;

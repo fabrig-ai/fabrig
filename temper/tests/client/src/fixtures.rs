@@ -53,8 +53,7 @@ pub const SEED: u64 = 1101;
 pub const WITHIN: Duration = Duration::from_secs(1);
 pub const ANSWER_WITHIN: Duration = temper_client_domain::pages::needs::HOLD.saturating_add(WITHIN);
 
-/// Two owned projects, using To begin's second seeded project's shape
-/// (temper/docs/design/testing/checks.md, 3; temper/docs/design/client/pages/README.md).
+/// Two owned projects, using To begin's second seeded project's shape.
 #[must_use]
 pub fn across_configuration() -> (engine::Config, engine::Limits) {
     let mut config = temper_engine_domain_world::walking::config(SEED);
@@ -495,7 +494,7 @@ pub fn read(
 pub fn project() -> temper_client_domain::Address {
     temper_client_domain::Address::Home { project: 1 }
 }
-/// Start a change from the rail's new box (temper/docs/design/client/view-navigation.md, 1).
+/// Start a change from the rail's new box.
 #[must_use]
 pub fn start_change() -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
     use skein_fake_person::{Find, Step};
@@ -1382,7 +1381,7 @@ pub fn done_task(printed: &temper_client_tools::jig::Printed) -> u64 {
         .expect("task number")
 }
 
-/// client/ctl/bounds.md, 1: two 16 KiB parts within the tools' 32 KiB text bound.
+/// Two 16 KiB parts within the tools' 32 KiB text bound.
 pub const LARGE_TURN_TEXT: usize = 24_576;
 #[must_use]
 pub fn codec_for(limits: &jig_client::DomainLimits) -> jig_protocol_transcript::Limits {
@@ -1613,7 +1612,7 @@ const PERSON_TEMPLATES: u32 = 3;
 const PERSON_ANSWERS: u32 = 16;
 // One whole report reservation plus the joined question fixtures' 512 bytes.
 const PERSON_INBOX_BYTES: u32 = PERSON_RESULT_WORDS + 512;
-// The person question's report contract (temper/docs/design/domain/agent/agents.md, 2).
+// The person question's report contract.
 const PERSON_RESULT_WORDS: u32 = 4096;
 // Three report payloads and the retained task fields fit within 32 KiB.
 const PERSON_TRANSCRIPT_BYTES: u32 = 32_768;

@@ -247,7 +247,7 @@ pub(super) fn csv_review_steps() -> Vec<Step> {
         Step::Then(Box::new(|calls| {
             let panel = super::ctl::json(calls.last().expect("pending panel"));
             assert_eq!(panel["ci"], "passed", "review follows head CI: {panel}");
-            // Only the change way's named gate reviews (temper/docs/design/domain/forge/change/review-rounds.md, 2).
+            // Only the change way's named gate reviews.
             assert_eq!(
                 panel["gates"],
                 json!([{"number":way_gate_number(0),"kind":"review","blocks":true,"verdict":"pending"}])
@@ -636,8 +636,7 @@ pub fn assert_task(run: &str, calls: &[super::Ended], stderr: &str, evidence: &E
 }
 
 /// CI on temper's change page: passed at the landed change's head, at the
-/// landing and after a restart, which keeps it with the change's record
-/// (domain/forge/change/panel.md, 1).
+/// landing and after a restart, which keeps it with the change's record.
 pub fn assert_landed_ci(run: &str, page: &str) {
     check_landed_ci(run, page).unwrap_or_else(|why| panic!("{why}"));
 }

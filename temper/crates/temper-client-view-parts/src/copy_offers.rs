@@ -1,4 +1,4 @@
-//! Offer order, exit names and answers shared by the web and TUI (temper/docs/design/client/tui/pages/copy.md, 4–6).
+//! Offer order, exit names and answers shared by the web and TUI.
 use crate::{
     common, shared,
     words::{Word, Words},

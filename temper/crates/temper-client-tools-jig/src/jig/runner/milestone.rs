@@ -1,4 +1,4 @@
-//! Milestone task queries by the offered template label (client/ctl/milestones.md, 4).
+//! Milestone task queries by the offered template label.
 use crate::jig::call::value;
 use jig_client::contract as c;
 pub(super) fn list(call: &crate::jig::call::Call, me: &c::Me) -> Option<c::Read> {

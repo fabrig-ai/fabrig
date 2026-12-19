@@ -1,5 +1,4 @@
-//! The decoded engine tools, translated into core or connector vocabulary
-//! (domain/routing.md, 2).
+//! The decoded engine tools, translated into core or connector vocabulary.
 use super::{
     Decision, Delegate, Domain, Env, Limits, MessageForm, ProposedAction, ReplyTo, Tool, Work, delegate_call,
     forge_route, relay_call,

@@ -1,4 +1,4 @@
-//! Reads waiting for room take turns (temper/docs/design/domain/forge/keeping-up.md, 3).
+//! Reads waiting for room take turns.
 use super::{Domain, Env, Limits, Request, goal_branch, outage};
 use skein_lib::{Decimal, Duration, List, Map, Queue, Time, Token, bytes};
 

@@ -1,4 +1,4 @@
-//! Format 1 of `.temper/areas.toml` (temper/docs/design/protocol/areas-file.md, 2–6).
+//! Format 1 of `.temper/areas.toml`.
 use crate::toml_write::field;
 use crate::{FILE_BYTES, Fault};
 use alloc::boxed::Box;

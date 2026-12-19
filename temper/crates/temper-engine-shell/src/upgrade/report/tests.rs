@@ -1,4 +1,4 @@
-//! The binaries' shared --check report words (protocol/binaries.md).
+//! The binaries' shared --check report words.
 use super::*;
 use skein_lib::{Duration, Queue, Token};
 

@@ -1,4 +1,4 @@
-//! Standalone forge issue and CI admission (temper/docs/design/protocol/setup/playground.md, 9).
+//! Standalone forge issue and CI admission.
 use super::{forge, forge_document};
 use serde_json::{Value, json};
 use skein_fake_forge_domain::{self as domain, api as a};

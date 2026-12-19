@@ -43,7 +43,7 @@ pub struct Component {
     pub(crate) settings: Settings,
     slots: Slab<Operation>,
     index: Map<Token, Id<Operation>>,
-    /// Arrival-ordered store waiters; each is one admitted operation (protocol/git-operations.md, 1.14).
+    /// Arrival-ordered store waiters; each is one admitted operation.
     store_waiters: Map<Token, Id<Operation>>,
     serial: u64,
     start: Start,
@@ -68,7 +68,7 @@ fn event(out: &mut Outputs, event: Event) {
     out.events.push(event);
 }
 impl Component {
-    /// Refuse the limit that breaks protocol/git.md section 8 before
+    /// Refuse a limit that breaks the git protocol's bounds before
     /// allocating state.
     pub fn new(limits: &Limits, checkout: &checkout::Limits, settings: Settings) -> Result<Component, Unfit> {
         limits::check(limits, checkout)?;
@@ -142,8 +142,7 @@ impl Component {
             self.sweep_ended_serial,
         )
     }
-    /// Take the next operation's bounds, keeping slots and work already in flight
-    /// (temper/docs/design/protocol/configuration/figures.md, 3.2).
+    /// Take the next operation's bounds, keeping slots and work already in flight.
     #[must_use]
     pub fn take_limits(&mut self, limits: &Limits) -> bool {
         if limits.operations != self.limits.operations || limits::check(limits, &self.checkout).is_err() {
@@ -204,7 +203,7 @@ impl Component {
         }
         self.wake_stores(now, out);
     }
-    /// Lock holders and waiters are operations, bounded by `Limits::operations` (protocol/git-operations.md, 1.14).
+    /// Lock holders and waiters are operations, bounded by `Limits::operations`.
     fn store_step(&mut self, id: Id<Operation>, command: &Command) -> bool {
         let operation = self.slots.get(id).expect("live operation");
         let access = match &operation.op {
@@ -836,8 +835,7 @@ impl Component {
         };
         self.file_start(id, task, out);
     }
-    /// Every terminal with output names where it ended
-    /// (temper/docs/design/protocol/git.md, section 6).
+    /// Every terminal with output names where it ended.
     fn finish(&mut self, id: Id<Operation>, done: git::Done, out: &mut Outputs) {
         let operation = self.slots.get_mut(id).expect("live index");
         if let Some(directory) = operation.scan_index.take() {
@@ -1118,12 +1116,12 @@ impl Component {
     pub fn take_kept(&mut self) -> Box<[git::Kept]> {
         core::mem::replace(&mut self.directories.marks, List::uncapped()).into_boxed()
     }
-    /// The bases kept by startup (temper/docs/design/protocol/git-bases.md, 5).
+    /// The bases kept by startup.
     #[must_use]
     pub fn take_bases(&mut self) -> Box<[bases::Kept]> {
         core::mem::replace(&mut self.kept_bases, Box::new([]))
     }
-    /// How copies go after startup's probe (temper/docs/design/protocol/git-bases.md, 4).
+    /// How copies go after startup's probe.
     #[must_use]
     pub const fn copies(&self) -> bases::Copies {
         self.copies

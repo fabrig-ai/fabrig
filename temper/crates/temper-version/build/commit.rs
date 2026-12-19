@@ -1,4 +1,4 @@
-//! Pure decisions over git's answers (temper/docs/design/release.md, 3).
+//! Pure decisions over git's answers.
 use std::path::{Path, PathBuf};
 
 /// Whether the build reads git: a release build alone, by Cargo's `PROFILE`.

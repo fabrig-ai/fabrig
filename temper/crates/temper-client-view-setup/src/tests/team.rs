@@ -1,4 +1,4 @@
-//! Team's drawn facts (temper/docs/design/client/pages/team.md, 1).
+//! Team's drawn facts.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

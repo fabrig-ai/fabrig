@@ -1,4 +1,4 @@
-//! Write assignments in the whole worker world (temper/docs/design/domain/worker/jobs.md, 2).
+//! Write assignments in the whole worker world.
 use super::jobs::World;
 use jig_domain_link::{JobBound, JobKind};
 use skein_lib::{Duration, Token};

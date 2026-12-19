@@ -1,4 +1,4 @@
-//! The caller facts for a Ways or Recipes section (temper/docs/design/domain/agent/tools-start.md, 5).
+//! The caller facts for a Ways or Recipes section.
 use super::{grant_fault, role, role_grant, work_recipes};
 use jig_domain_core::ToolFamilies;
 use jig_domain_core_vocabulary::tasks;

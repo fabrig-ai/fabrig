@@ -1,4 +1,4 @@
-//! Reports in and duties out (temper/docs/design/client/tui/host.md, 1).
+//! Reports in and duties out.
 mod chat_send;
 mod files;
 mod paste;
@@ -47,7 +47,7 @@ struct BehindChange {
     words: Box<[u8]>,
 }
 
-/// The conversation or its opening hint (temper/docs/design/client/tui/pages/chat.md, 1).
+/// The conversation or its opening hint.
 #[derive(Clone, Copy)]
 struct HistoryBody {
     window: HistoryWindow,
@@ -178,7 +178,7 @@ pub enum Stop {
     Second,
 }
 
-/// A login taking the terminal (client/tui/box.md, Lending its terminal).
+/// A login taking the terminal.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Lend {
     pub number: u32,
@@ -322,7 +322,7 @@ impl Host {
         wall: Wall,
     ) -> Host {
         let limits = &settings.limits;
-        // The terminal measures its own opening and lead (tui/pages/chat.md, 1, Reading back).
+        // The terminal measures its own opening and lead.
         let client = root::Limits { opening: root::limits::Opening::Tail, ..limits.native.client };
         let mut root = root::Domain::for_terminal(&client, seed);
         root.enable_chat_thinking();
@@ -2593,7 +2593,7 @@ impl Host {
     }
 
     // Fill a short body ahead of other reads. Once full, the lead yields to
-    // the reads requested by the lines on screen (chat.md, 1, The lead).
+    // the reads requested by the lines on screen.
     fn read_history(&mut self, duties: &mut Duties) {
         if self.closed || self.stopping || self.view.pane_mode() == Some(Mode::Draft) {
             return;
@@ -3037,8 +3037,7 @@ fn picker_active(view: &tui::View, focus: &Focus) -> bool {
     )
 }
 
-// A bare word is a prefix only after the slash (temper/docs/design/client/tui/pages/launchpad.md, 7,
-// *Commands from a bare word*). Enter and Tab both edit the box here, not run the command.
+// A bare word is a prefix only after the slash. Enter and Tab both edit the box here, not run the command.
 fn complete_bare_word(view: &tui::View, focus: &mut Focus, bounds: &skein_ui::Limits) -> Option<Command> {
     use skein_ui_screen::options;
     let tree = view.tree();

@@ -1,4 +1,4 @@
-//! The branch-only route through a change (temper/docs/design/domain/forge/change/direct.md, 2–4 and 6).
+//! The branch-only route through a change.
 use super::goal_landing::{ended, mine, row};
 use super::*;
 use skein_forge::api::{Read, Write as ForgeWrite};

@@ -1,4 +1,4 @@
-//! Seeded goals over the forge-route world (`temper/docs/design/testing/workloads.md`, 4.1).
+//! Seeded goals over the forge-route world.
 
 use jig_domain_core::test_access;
 use std::collections::{BTreeMap, BTreeSet};
@@ -171,7 +171,7 @@ fn adopt_bound_repository(world: &mut World, index: u32) {
     world.until(crate::forge_routes::Until::ForgeReplies);
 }
 
-/// The engine adapter's transient tables (workloads.md, 2.4).
+/// The engine adapter's transient tables.
 const TABLE_BOUNDS: [Kind; 4] = [
     temper_faults::bounds::FORGE_WRITE_ENTRIES,
     temper_faults::bounds::FORGE_READ_ADMISSIONS,
@@ -182,7 +182,7 @@ const TABLE_BOUNDS: [Kind; 4] = [
 /// The durable table's bound, sampled once the workload has adopted its repositories.
 pub const REPOSITORY_REVISIONS: Kind = temper_faults::bounds::table("repository revisions");
 
-/// Run the engine shape without faults (`temper/docs/design/testing/workloads.md`, 9).
+/// Run the engine shape without faults.
 pub fn without_acts(streams: &Streams) -> Result<Run, String> {
     let workload = Workload::draw(streams, &ENGINE);
     run_actions(streams, workload, Vec::new(), &Sweep::new("no acts"), |_, _, _, _| {})
@@ -1293,8 +1293,7 @@ impl Driver {
         let main = self.world.fake.branch(b"org/repo", b"main").expect("main");
         let main = temper_engine_forge_world::translate::commit(main);
         // A run at an earlier tip may still be in flight. Allow both it and the final
-        // tip's run their workflow window and the repository's polling fallback
-        // (temper/docs/design/domain/after-landing-runs.md, 2).
+        // tip's run their workflow window and the repository's polling fallback.
         let client = &self.world.env.limits.forge.client;
         let polling = client.poll.max(client.fallback);
         let run_ticks =

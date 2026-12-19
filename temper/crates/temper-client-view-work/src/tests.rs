@@ -1,4 +1,4 @@
-//! Tests staged for the work (temper/docs/design/client/view-crates.md, 4.3).
+//! Tests staged for the work.
 mod all_home;
 mod change;
 mod change_edges;

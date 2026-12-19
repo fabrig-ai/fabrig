@@ -1,4 +1,4 @@
-//! A fake's bounded ready line and early-exit diagnostic (temper/docs/design/testing/box/README.md, 3.8).
+//! A fake's bounded ready line and early-exit diagnostic.
 use std::{
     fmt::Debug,
     io::{self, Read},

@@ -1,5 +1,4 @@
-//! Ready's Create and reload on the fake box (temper/docs/design/testing/tiers.md, 1;
-//! temper/docs/design/client/README.md, 2).
+//! Ready's Create and reload on the fake box.
 use crate::support::WITHIN;
 use skein_lib::Time;
 use skein_shell::{Clock, Host};
@@ -11,7 +10,7 @@ use temper_client_shell_terminal::client::{NativeClient, Settings, Start};
 
 const HOME_HEADLINE: &[u8] = b"my-project is ready.";
 
-/// The browser's client bounds over the native transport (client/README.md, 2).
+/// The browser's client bounds over the native transport.
 pub(super) fn browser_bounds() -> temper_client_shell_terminal::limits::Limits {
     temper_client_shell_terminal::limits::Limits {
         client: temper_client_shell_web::limits::client(),

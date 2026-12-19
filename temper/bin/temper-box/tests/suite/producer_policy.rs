@@ -1,5 +1,4 @@
-//! Process producers edit and deliver; Open chats inspect
-//! (temper/docs/design/domain/agent/tools.md).
+//! Process producers edit and deliver; Open chats inspect.
 use jig_domain_tasks as tasks;
 use temper_engine_domain as engine;
 
@@ -52,7 +51,7 @@ fn assignment(charter: &engine::Charter, ended_by: tasks::EndedBy) -> engine::As
 
 #[test]
 fn process_producers_can_write_and_deliver_while_open_chats_cannot() {
-    const NUMBER: u64 = 2; // protocol/configuration/stock.md: stock producer charter.
+    const NUMBER: u64 = 2; // The stock producer charter.
     let (_, bytes) = crate::support::configuration::documents(std::path::Path::new("/fixture"), "/fixture/temper");
     let deployment = temper_playground::documents::Configuration::from_jig(
         serde_json::from_slice(&bytes).expect("process configuration"),

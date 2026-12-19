@@ -1,5 +1,4 @@
-//! Embed the deployed schema texts for the floor guard
-//! (temper/docs/design/protocol/floor.md, 6).
+//! Embed the deployed schema texts for the floor guard.
 
 use std::{
     fmt::Write as _,

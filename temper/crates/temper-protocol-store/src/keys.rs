@@ -1,10 +1,10 @@
-//! Handwritten keys preserve the forge's derived order (protocol/store.md, section 3).
+//! Handwritten keys preserve the forge's derived order.
 use alloc::boxed::Box;
 use skein_kv::{KeyReader, KeyWriter};
 use skein_lib::List;
 use temper_engine_domain_forge_vocabulary as forge;
 
-/// Application names for jig's census (protocol/store.md, 3).
+/// Application names for jig's census.
 pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspaces {
     owner: "temper",
     families: &[
@@ -78,64 +78,64 @@ pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspac
     ],
 };
 
-/// The `Binding` family's byte, taken at landing as a version is (protocol/store.md, 2).
+/// The `Binding` family's byte, taken at landing as a version is.
 pub const BINDING: u8 = 18;
-/// The forge's settings of kinds 1 to 3 (temper/docs/design/protocol/store.md, 2).
+/// The forge's settings of kinds 1 to 3.
 pub const SETTING: u8 = 20;
 // Family bytes 17 and 19 are reserved and are not reused.
-/// A write with a committed attempt (protocol/store.md, 2).
+/// A write with a committed attempt.
 pub const FLIGHT: u8 = 21;
-/// Forge records (temper/docs/design/protocol/store.md, 2).
+/// Forge records.
 pub const FORGE: u8 = 25;
-/// Last forge number given (temper/docs/design/protocol/store.md, 2).
+/// Last forge number given.
 pub const FORGE_NUMBER: u8 = 26;
-/// Playground state (temper/docs/design/protocol/store.md, 2).
+/// Playground state.
 pub const PLAYGROUND: u8 = 27;
-/// One repository tier (temper/docs/design/protocol/store.md, 2).
+/// One repository tier.
 pub const TIER: u8 = 28;
-/// One landing's verification (temper/docs/design/protocol/store.md, 2).
+/// One landing's verification.
 pub const VERIFICATION: u8 = 29;
-/// Retained landings per repository (protocol/store.md, 2).
+/// Retained landings per repository.
 pub const LANDING_LOG: u8 = 30;
-/// Findings (protocol/store.md, 2).
+/// Findings.
 pub const FINDING: u8 = 31;
-/// Repositories being made (temper/docs/design/protocol/store.md, 2).
+/// Repositories being made.
 pub const MAKING: u8 = 35;
-/// A person's dismissals (temper/docs/design/protocol/store.md, 2).
+/// A person's dismissals.
 pub const DISMISSED: u8 = 34;
-/// Project landings and brief (temper/docs/design/protocol/store.md, 2).
+/// Project landings and brief.
 pub const PROJECT_FACTS: u8 = 36;
-/// A party's sittings (temper/docs/design/protocol/store.md, 2).
+/// A party's sittings.
 pub const LOOKED: u8 = 37;
-/// Dials (temper/docs/design/protocol/store.md, 2).
+/// Dials.
 pub const DIAL: u8 = 38;
-/// Decisions for a person (temper/docs/design/protocol/store.md, 2).
+/// Decisions for a person.
 pub const DECIDED: u8 = 39;
-/// A goal closer (temper/docs/design/domain/forge/branches-closer.md, 1).
+/// A goal closer.
 pub const CLOSER: u8 = 40;
-/// Landed drafts (temper/docs/design/protocol/store.md, 2).
+/// Landed drafts.
 pub const LANDED_DRAFT: u8 = 41;
-/// A follow record (temper/docs/design/protocol/store.md, 2).
+/// A follow record.
 pub const FOLLOW: u8 = 42;
-/// A person's devices (temper/docs/design/protocol/store.md, 2).
+/// A person's devices.
 pub const DEVICE: u8 = 43;
-/// A goal's reds (temper/docs/design/domain/forge/reds.md, 6).
+/// A goal's reds.
 pub const RED: u8 = 44;
 pub const RED_NUMBER: u8 = 45;
 pub const RED_PASS: u8 = 46;
-/// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
+/// Landing history.
 pub const HISTORY_PROJECT: u8 = 127;
-/// A change's two parts (temper/docs/design/protocol/store.md, 2).
+/// A change's two parts.
 pub const CHANGE_COLD: u8 = 47;
 pub const CHANGE_HOT: u8 = 48;
-/// The forge's milestone row (domain/milestones.md, 8).
+/// The forge's milestone row.
 pub const PERSON_BRIEF: u8 = 50;
 pub const MILESTONE: u8 = 49;
-/// A task held on a named limit (protocol/configuration/limit-settings.md, 6).
+/// A task held on a named limit.
 pub const LIMIT_HOLD: u8 = 51;
-/// Temper's own writes on a branch (domain/forge/writes.md, 7).
+/// Temper's own writes on a branch.
 pub const WRITES: u8 = 52;
-/// The project’s repository revision (temper/docs/design/protocol/store.md, 2).
+/// The project’s repository revision.
 pub const DOT_TEMPER_REVISION: u8 = 53;
 pub const COPY: u8 = 54;
 pub const KEPT_DOCUMENTS: u8 = 55;
@@ -143,24 +143,24 @@ pub const DOCUMENTS: u8 = 56;
 pub const PENDING_DOCUMENTS_CHANGE: u8 = 57;
 pub const PENDING_OFFER_DOCUMENTS: u8 = 58;
 pub const ESCALATION: u8 = 59;
-/// A writable repository's own revision (temper/docs/design/protocol/store.md, 2).
+/// A writable repository's own revision.
 pub const REPOSITORY_REVISION: u8 = 60;
 pub const PERSON_LINK: u8 = 61;
-/// Waiting and handed chat files (temper/docs/design/domain/copies/files.md, 3.2 and 4.2).
+/// Waiting and handed chat files.
 pub const WAITING_FILE: u8 = 62;
 pub const WAITING_PIECE: u8 = 63;
 pub const HANDED_FILE: u8 = 64;
-/// The forge's judgement attached to a chat's card (temper/docs/design/domain/copies/following.md, 5).
+/// The forge's judgement attached to a chat's card.
 pub const CHAT_CARD: u8 = 65;
 /// Kept handed pieces are loaded on demand, outside the startup walk.
 pub const HANDED_PIECE: u8 = 132;
-/// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
+/// Landing history.
 pub const HISTORY_EVENT: u8 = 128;
-/// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
+/// Landing history.
 pub const HISTORY_CHANGE: u8 = 129;
-/// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
+/// Landing history.
 pub const HISTORY_LANDING: u8 = 130;
-/// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
+/// Landing history.
 pub const HISTORY_LAST: u8 = 131;
 
 fn write_name(writer: &mut KeyWriter, name: &forge::Name) {

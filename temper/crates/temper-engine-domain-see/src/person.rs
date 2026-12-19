@@ -1,4 +1,4 @@
-//! Sequential reads as the chat's requester (domain/agent/ask-temper.md, 1; domain/routing.md, 1).
+//! Sequential reads as the chat's requester.
 use crate::{Address, SeeNotRead, SeePerson, SeeRead, SeeWords};
 use alloc::boxed::Box;
 use jig_domain_core::{
@@ -77,7 +77,7 @@ impl Gathered {
     }
 }
 
-/// Milestones use jig's tracked slots, but are not temper's goals (domain/milestones.md, 10).
+/// Milestones use jig's tracked slots, but are not temper's goals.
 fn goal_rows(mut part: Part) -> Part {
     match &mut part {
         Part::Jig(Answer::Tasks(page)) => {

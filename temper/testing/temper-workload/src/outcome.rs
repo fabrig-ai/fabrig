@@ -1,4 +1,4 @@
-//! Outcomes in logical names (`temper/docs/design/testing/workloads-kit.md`, 1.4).
+//! Outcomes in logical names.
 
 use std::collections::{BTreeMap, BTreeSet};
 

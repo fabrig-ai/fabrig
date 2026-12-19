@@ -1,4 +1,4 @@
-//! The browser's Work page (temper/docs/design/client/pages/piece.md, 1–3).
+//! The browser's Work page.
 mod timeline;
 
 use super::super::needs;

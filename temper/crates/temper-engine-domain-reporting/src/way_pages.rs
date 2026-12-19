@@ -1,4 +1,4 @@
-//! Ways pages from the selected project facts and forge settings (temper/docs/design/domain/copies/ways.md, 4).
+//! Ways pages from the selected project facts and forge settings.
 use alloc::boxed::Box;
 use jig_domain_contract::{ops::Party, requests};
 use jig_domain_core::{documents, reads::ProjectFacts};
@@ -57,7 +57,7 @@ pub enum ViewRead {
     CopyWay { task: u64, name: Box<[u8]> },
 }
 
-/// Resolve the person a run serves (temper/docs/design/domain/agent/tools-ways.md, 5).
+/// Resolve the person a run serves.
 #[must_use]
 pub fn run_reader(caller: &requests::Caller) -> Option<u64> {
     if let Some(person) = person(caller.delegation.requester) {

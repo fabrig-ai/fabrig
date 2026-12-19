@@ -1,4 +1,4 @@
-//! Shared chats items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared chats items.
 use crate::cards::CardWords as _;
 use crate::words::{Times, Word, Words};
 use alloc::boxed::Box;
@@ -285,7 +285,7 @@ pub(super) fn status_words_for(
     (token, name)
 }
 
-/// Active work follows the bar, including while words stream (client/pages/README.md).
+/// Active work follows the bar, including while words stream.
 #[must_use]
 pub fn active(root: &Domain, words: &Words) -> bool {
     let Some(chat) = root.pages().chat() else { return false };
@@ -305,13 +305,13 @@ pub fn active(root: &Domain, words: &Words) -> bool {
     token == crate::look::STATUS_ACTIVE
 }
 
-/// The conversation draws dots until the reply's words begin (client/pages/README.md).
+/// The conversation draws dots until the reply's words begin.
 #[must_use]
 pub fn working(root: &Domain, words: &Words, thread: &jig_client::thread::Thread) -> bool {
     active(root, words) && words_not_begun(thread)
 }
 
-/// A nonempty provisional line settles the work before it (client/pages/README.md and client/pages/task.md, 2).
+/// A nonempty provisional line settles the work before it.
 #[must_use]
 pub fn words_not_begun(thread: &jig_client::thread::Thread) -> bool {
     match thread.lines().into_boxed().last() {

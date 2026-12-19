@@ -1,4 +1,4 @@
-//! Hand-made ways documents (temper/docs/design/client/web/gallery.md, 2).
+//! Hand-made ways documents.
 use super::{Address, Domain, Event, FirstRun, List, Queue, Request, Then, c, doc, step, world_in_layout};
 use skein_lib::{Token, bytes};
 use temper_client_domain::{Action, pages::Act};

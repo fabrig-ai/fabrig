@@ -1,6 +1,4 @@
 //! Bounded chat documents and a fresh brief across engine, worker and smith.
-//! Contract: temper/docs/design/domain/agent/agents.md, 3;
-//! temper/docs/design/testing/process-tier.md, “A long document built in parts”.
 use jig_domain_core::{TurnRecord, documents, reads};
 use jig_domain_people as people;
 use serde_json::{Value, json};

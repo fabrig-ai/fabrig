@@ -18,7 +18,7 @@ pub struct ChangeSettings {
     pub items: List<SettingItem>,
     pub running: Running,
 }
-/// A charter and its parts (temper/docs/design/client/ctl/tools-acts.md, 1).
+/// A charter and its parts.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Charter {
     pub name: Option<Box<[u8]>>,
@@ -44,14 +44,14 @@ pub struct Charter {
     pub documents: List<CharterDocument>,
     pub parts: List<CharterPart>,
 }
-/// The charter's subsequent phase (temper/docs/design/draft/archive/charter-models.md, 2).
+/// The charter's subsequent phase.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CharterLater {
     pub model: SettingModel,
     pub alternatives: List<SettingModel>,
     pub subagents: Option<List<SettingModel>>,
 }
-/// Literal text and optional replacements (client/ctl/overlays.md, 1).
+/// Literal text and optional replacements.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Overlay {
     pub rest: Option<bool>,
@@ -79,7 +79,7 @@ pub struct Overlay {
     /// Unresolved directory names; empty after assembly.
     pub charters: List<Box<[u8]>>,
 }
-/// The store names in bit order (temper/docs/design/client/ctl/tools-acts.md, 1).
+/// The store names in bit order.
 pub const REASON_NAMES: [&[u8]; 15] = [
     b"first",
     b"question",
@@ -97,7 +97,7 @@ pub const REASON_NAMES: [&[u8]; 15] = [
     b"words",
     b"cadence",
 ];
-/// The kinds every run is offered, which choose no part (temper/docs/design/client/ctl/tools-acts.md, 1).
+/// The kinds every run is offered, which choose no part.
 pub const ALWAYS_OFFERED_NAMES: [&[u8]; 7] = [
     b"answer",
     b"proposal_decision",
@@ -107,14 +107,14 @@ pub const ALWAYS_OFFERED_NAMES: [&[u8]; 7] = [
     b"amendment",
     b"finish_requested",
 ];
-/// A charter's part (temper/docs/design/client/ctl/tools-acts.md, 1).
+/// A charter's part.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CharterPart {
     /// Bits of `REASON_NAMES`, as jig's client `CharterPart.on`.
     pub on: u32,
     pub instructions: Text,
 }
-/// A charter document (temper/docs/design/protocol/configuration/settings.md, 6).
+/// A charter document.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CharterDocument {
     pub connector: u16,
@@ -154,7 +154,7 @@ pub struct HeldRevision {
     pub head: RevisionHead,
     pub holders: u32,
 }
-/// A template's model choice (temper/docs/design/client/ctl/tools-acts.md, 1).
+/// A template's model choice.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LlmChoice {
     /// Creator preference, separate from the task's last successfully claimed account.
@@ -163,7 +163,7 @@ pub struct LlmChoice {
     pub subagents: List<ModelEffort>,
     pub later: Option<LlmLater>,
 }
-/// The choice after a task's first activation (temper/docs/design/client/ctl/tools-acts.md, 1).
+/// The choice after a task's first activation.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LlmLater {
     pub main: ModelEffort,

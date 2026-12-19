@@ -1,4 +1,4 @@
-//! B1's recorded approval, failed CI, repair and landing (temper/docs/design/testing/tiers.md, 1.1).
+//! B1's recorded approval, failed CI, repair and landing.
 use jig_domain_core::documents::{Ending, PhaseLine, ResultValue};
 use jig_domain_tasks::{self as tasks, TaskResult};
 use serde_json::Value;

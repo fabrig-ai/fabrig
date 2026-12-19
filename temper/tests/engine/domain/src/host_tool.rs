@@ -1,5 +1,4 @@
-//! Scripted host calls through the root and smith's decoder and renderer
-//! (temper/docs/design/testing/checks.md, 4).
+//! Scripted host calls through the root and smith's decoder and renderer.
 use crate::direct::Driver;
 use jig_domain_core as core;
 use skein_lib::{Duration, ReplyTo, Token};

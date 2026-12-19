@@ -1,4 +1,4 @@
-//! Forge documents from retained facts (domain/landing.md, 14; domain/forge/attention.md, 1).
+//! Forge documents from retained facts.
 use crate::{Panel, PersonFact, ReceiptRun};
 use alloc::boxed::Box;
 use core::mem::size_of_val;
@@ -14,7 +14,7 @@ pub use changes::{
 pub mod follows;
 pub use follows::{DependencyView, FollowLagEntry, FollowView, FollowsView, follows_subject};
 
-/// The changes waiting on a person's approval, the party's own scope (domain/forge/change/questions.md, 2).
+/// The changes waiting on a person's approval, the party's own scope.
 pub const APPROVALS_SUBJECT: u64 = (1 << 62) | (1 << 37);
 
 /// A project changes subject lies outside task and landing list subjects.
@@ -62,7 +62,7 @@ pub struct LandingView {
     pub step: LandingStep,
     pub probe: Option<[u8; 32]>,
 }
-/// Resolved names for a wait (domain/landing-waits.md, 2, 4).
+/// Resolved names for a wait.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingWait {
     pub on: LandingWaitFor,
@@ -94,7 +94,7 @@ pub enum LandingWaitFor {
     Read,
     Room,
 }
-/// A train is one repository and landing branch (domain/landing-turn.md, 2).
+/// A train is one repository and landing branch.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingTrain {
     pub repository: skein_forge::api::Repository,
@@ -102,7 +102,7 @@ pub struct LandingTrain {
     pub name: Box<[u8]>,
     pub branch: Box<[u8]>,
 }
-/// The phase refined by the round's durable work (domain/landing.md, 14).
+/// The phase refined by the round's durable work.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LandingStep {
     Waiting,
@@ -172,7 +172,7 @@ pub struct LandingsView {
     pub refused: Box<[RefusedTrain]>,
     pub refused_more: u32,
 }
-/// A train's current forming refusal (temper/docs/design/domain/landing-forming.md, 3).
+/// A train's current forming refusal.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RefusedTrain {
     pub train: LandingTrain,
@@ -198,7 +198,7 @@ pub struct LandingLine {
     pub train: Option<LandingTrain>,
 }
 impl Document {
-    /// Owned storage retained by the root's asking decision (domain/routing.md, 1).
+    /// Owned storage retained by the root's asking decision.
     #[must_use]
     #[expect(clippy::too_many_lines, reason = "each document charges its owned view evidence beside its record")]
     pub fn owned_bytes(&self) -> usize {

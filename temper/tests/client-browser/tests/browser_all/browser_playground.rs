@@ -1,5 +1,4 @@
-//! Whiteboard's pair tour in Chromium, its figures and its downloaded log replayed natively
-//! (temper/docs/design/client/web/testing.md, 6, item 12; temper/docs/design/playground.md, 9).
+//! Whiteboard's pair tour in Chromium, its figures and its downloaded log replayed natively.
 use skein_browser::boundary::Key;
 use skein_fake_person::{Face, Find, Found, Next, Step as PersonStep, Target};
 use skein_fake_person_browser::{BrowserFace, Outcome, Play, Script, Step};
@@ -370,7 +369,7 @@ fn download_files(directory: &Path, files: &mut Vec<PathBuf>) -> u64 {
     raw
 }
 
-// The macOS smoke (temper/docs/design/testing/macos.md, 1).
+// The macOS smoke.
 #[cfg(target_os = "macos")]
 #[test]
 fn whiteboard_lands_one_change_in_chromium() {

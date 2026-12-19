@@ -1,4 +1,4 @@
-//! Current engine and a worker at its layouts (temper/docs/design/protocol/wires.md, 11).
+//! Current engine and a worker at its layouts.
 use temper_one_process_world::worker_openings;
 
 #[test]

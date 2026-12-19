@@ -1,4 +1,4 @@
-//! Supplied wait records, on tasks and in project pages (client/ctl/results.md, 1 and 2).
+//! Supplied wait records, on tasks and in project pages.
 use super::{Cut, Me, Text, acts, clock, llm};
 use crate::jig::{
     call::{Call, value},

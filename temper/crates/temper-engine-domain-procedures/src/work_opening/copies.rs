@@ -1,4 +1,4 @@
-//! Admit a copy-holding start before creating its task (temper/docs/design/domain/copies/README.md, 5).
+//! Admit a copy-holding start before creating its task.
 use super::{Limits, Refusal, forge, tasks};
 use skein_lib::List;
 use temper_engine_domain_ways::work::cap_words;

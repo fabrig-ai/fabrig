@@ -1,4 +1,4 @@
-//! Find, check and time the job's own hook (temper/docs/design/protocol/hooks.md, 2.2, 2.3 and 4.3).
+//! Find, check and time the job's own hook.
 use crate::worker::HOOK_CONFIG_READER;
 use alloc::boxed::Box;
 use skein_io::kernel::{self, Complete, Done, Fd, Kind, Op, OpenHow, Spawn};

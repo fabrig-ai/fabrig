@@ -3361,7 +3361,7 @@ fn malformed_repairs_refuses_a_change_start() {
     }
 }
 
-/// temper/docs/design/domain/worker/jobs.md: the root writes R1's repository-relative command.
+/// The root writes R1's repository-relative command.
 fn word_parts(parts: &[&[u8]]) -> Box<[u8]> {
     let mut words = super::List::uncapped();
     for part in parts {
@@ -4914,7 +4914,7 @@ fn a_hold_decided_while_its_procedure_is_not_due_keeps_its_account() {
     );
 }
 
-/// temper/docs/design/protocol/wires.md, 6: the channel root names the job encoder's declaration.
+/// The channel root names the job encoder's declaration.
 #[test]
 fn the_job_root_names_the_declaration_the_engine_encodes() {
     use jig_protocol_worker_wire::Carried;
@@ -5591,7 +5591,7 @@ fn a_unit_holds_its_first_dependency_and_a_release_refuses_it_again() {
     assert_eq!(*why, tasks::Hold::Procedure);
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("hold account") };
     assert!(words.starts_with(b"unit of 2 changes: C8, C7: a unit across repositories"));
-    assert!(skein_lib::bytes::find(words, b"merge-queue.md, 13)").is_some());
+    assert!(skein_lib::bytes::find(words, b"lands with the merge queue's later batches").is_some());
     let revision = test_access::core(&domain.engine).tasks.task(8).unwrap().revisions.hold;
     crate::tests::queue_task(
         &mut domain,
@@ -5736,7 +5736,7 @@ fn report_tests() -> super::forge::ReceiptReport {
     })
 }
 
-/// questions.md, 1, What every delegate is told: the step's retained amendment is visible before admission.
+/// The step's retained amendment is visible before admission.
 #[test]
 fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
     use super::{forge, forge_change as change};

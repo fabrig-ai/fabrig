@@ -1,4 +1,4 @@
-//! Engine and client bounds at the shipped presets (temper/docs/design/client/testing.md, 5).
+//! Engine and client bounds at the shipped presets.
 
 mod authorities;
 mod calls;

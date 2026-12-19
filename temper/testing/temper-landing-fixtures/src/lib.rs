@@ -1,13 +1,11 @@
 //! Typed test builders that write settings kinds 4 and 5, not a document.
-//!
-//! temper/docs/design/testing/README.md, 5.
 use temper_engine_domain_forge_vocabulary as forge;
 
 mod ci;
 mod landing;
 pub use ci::ci_text;
 pub use landing::rule_text;
-/// A project's landing way and repository checks (protocol/configuration/engine.md).
+/// A project's landing way and repository checks.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProjectLanding {
     pub gate_retries: u8,
@@ -30,7 +28,7 @@ pub struct RepositoryChecks {
     pub tiers: Box<[TierCheck]>,
 }
 pub use temper_engine_domain_forge_landing::Gate as GateCheck;
-/// A repository's tier and the branch it follows (domain/after-landing-runs.md, 1).
+/// A repository's tier and the branch it follows.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TierCheck {
     pub name: Box<[u8]>,
@@ -42,7 +40,7 @@ pub struct TierCheck {
     pub span_ms: u64,
     pub description: Box<[u8]>,
 }
-/// Settings values for a test world's typed landing builder (domain/landing-settings.md, 1.1).
+/// Settings values for a test world's typed landing builder.
 impl ProjectLanding {
     #[must_use]
     pub fn values(self) -> (forge::settings::ProjectLanding, Box<[forge::RepositoryGates]>) {

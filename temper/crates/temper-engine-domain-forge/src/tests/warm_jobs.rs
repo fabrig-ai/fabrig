@@ -1,4 +1,4 @@
-//! The forge's warm scheduling and projection (temper/docs/design/domain/forge/warm-jobs.md, section 8).
+//! The forge's warm scheduling and projection.
 use super::*;
 use fixtures::{BASE, HEAD};
 use skein_forge::api::{self, Answer, Commit, Op, Read};
@@ -26,7 +26,7 @@ fn with_repositories(rows: &[Repository]) -> Domain {
     d
 }
 
-/// A change into the landing branch names it, so the forge watches it (warm-jobs.md, section 2).
+/// A change into the landing branch names it, so the forge watches it.
 fn named_landing(d: &mut Domain) {
     let resources = Box::new([crate::tiers::name(REPO, LANDING)]);
     outputs(d, Event::Restore { record: Stored::Names { task: NAMING, resources } });

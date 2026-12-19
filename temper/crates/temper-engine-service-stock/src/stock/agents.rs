@@ -1,4 +1,4 @@
-//! Stock agents figures (temper/docs/design/protocol/configuration/figures.md, 5).
+//! Stock agents figures.
 use skein_lib::List;
 use temper_client_protocol_wire::v1 as w;
 

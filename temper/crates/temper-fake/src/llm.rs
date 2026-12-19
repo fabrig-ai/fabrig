@@ -1,4 +1,4 @@
-//! The QA model's document and played scripts (protocol/setup/playground.md).
+//! The QA model's document and played scripts.
 mod menu;
 pub mod observations;
 mod scripts;
@@ -172,7 +172,7 @@ impl Document {
         self.strict = strict;
         self
     }
-    /// Live-domain limits with the document's default reply range (protocol/setup/playground.md).
+    /// Live-domain limits with the document's default reply range.
     #[must_use]
     pub fn limits(&self) -> domain::Config {
         domain::Config {
@@ -627,7 +627,7 @@ pub const LIMITS: domain::Config = domain::Config {
     cut: 0,
 };
 
-/// Constructs the checked configuration's peer without io (protocol/setup/playground.md).
+/// Constructs the checked configuration's peer without io.
 pub fn peer(configuration: Configuration) -> Result<skein_fake_peers::llm::Peer, skein_fake_peers::Error> {
     crate::wire::llm(configuration, false)
 }
@@ -650,7 +650,7 @@ pub fn recording_peer(configuration: Configuration) -> Result<skein_fake_peers::
 }
 
 /// One bounded, bodyless HTTP/1.1 control exchange on skein's server machine.
-/// The host queues the requested release before acknowledging it (protocol/setup/playground.md).
+/// The host queues the requested release before acknowledging it.
 pub mod control {
     use alloc::boxed::Box;
     use skein_http::{Method, Version, server as http};

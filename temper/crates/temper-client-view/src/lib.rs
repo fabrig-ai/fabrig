@@ -1,4 +1,4 @@
-//! The view’s root, frame and its pieces’ items (temper/docs/design/client/view-crates.md, 2.4).
+//! The view’s root, frame and its pieces’ items.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![cfg_attr(test, expect(clippy::manual_map, reason = "step code matches optional fields without closures"))]

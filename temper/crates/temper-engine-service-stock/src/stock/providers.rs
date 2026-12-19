@@ -1,4 +1,4 @@
-//! Binary defaults and the box's constant (protocol/configuration/providers.md, 2 and 4).
+//! Binary defaults and the box's constant.
 use alloc::boxed::Box;
 use jig_protocol_config::{self as config, ProviderSetting};
 use skein_lib::{Duration, bytes};

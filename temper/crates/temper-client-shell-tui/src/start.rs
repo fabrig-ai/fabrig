@@ -1,4 +1,4 @@
-//! The TUI's arguments and start (temper/docs/design/client/tui/README.md, 1, and temper/docs/design/client/tui/directory.md, 1).
+//! The TUI's arguments and start.
 use crate::{
     limits,
     run::{AttachmentRoot, Front, PreparedOrigin, Run, Settings},
@@ -59,7 +59,7 @@ impl Refused {
 }
 
 pub fn address(argument: &[u8]) -> Result<Origin, Refused> {
-    // A link is never an argument, even when its secret is malformed (client/tui/README.md, 1).
+    // A link is never an argument, even when its secret is malformed.
     if let Some(rest) = std::str::from_utf8(argument).ok().and_then(|text| text.strip_prefix("http://"))
         && let Some((host, path)) = rest.split_once('/')
         && host.parse::<SocketAddr>().is_ok()
@@ -83,7 +83,7 @@ pub fn directory(environment: &[EnvironmentEntry]) -> Result<PathBuf, Refused> {
         .ok_or_else(|| Refused::Directory("TUI directory: XDG_STATE_HOME or HOME must be an absolute path".into()))
 }
 
-/// Whether the captured environment requests recording (temper/docs/design/cli/README.md, 8).
+/// Whether the captured environment requests recording.
 #[must_use]
 pub fn recording(environment: &[EnvironmentEntry]) -> bool {
     temper_shell::environment::INTERNAL_RECORD.value(environment).is_some()

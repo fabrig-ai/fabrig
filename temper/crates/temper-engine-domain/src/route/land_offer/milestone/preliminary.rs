@@ -1,4 +1,4 @@
-//! Commit the preliminary landing, then resolve and start the delegate exit (temper/docs/design/domain/copies/offers.md, 3.4).
+//! Commit the preliminary landing, then resolve and start the delegate exit.
 use super::{
     Admission, Caller, Decision, DelegateExit, Domain, Env, Limits, admit, advance, again, finish, forge, forge_route,
     part, people, plan, refused, tasks, work,

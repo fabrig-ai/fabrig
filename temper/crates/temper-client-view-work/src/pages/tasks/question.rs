@@ -1,4 +1,4 @@
-//! A person task on Tasks (temper/docs/design/client/pages/tasks.md, 3.1).
+//! A person task on Tasks.
 use super::{Census, facts, text};
 use crate::{
     accounts::words::join,

@@ -1,4 +1,4 @@
-//! A copy chat's first line, quiet line and offers (temper/docs/design/client/tui/pages/copy.md, 3–7).
+//! A copy chat's first line, quiet line and offers.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

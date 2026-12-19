@@ -1,4 +1,4 @@
-//! A new chat on the session layout (temper/docs/design/client/pages/README.md and temper/docs/design/client/forge/family.md, 7 and temper/docs/design/client/pages/welcome.md, 2).
+//! A new chat on the session layout.
 use crate::cards::CardWords as _;
 use crate::{
     bindings::Bindings,
@@ -217,7 +217,7 @@ fn context(b: &mut Builder, root: &Domain, words: &Words) {
     b.close();
 }
 
-/// The playground whose requests `NewChat` suggests (temper/docs/design/client/forge/family.md, 7).
+/// The playground whose requests `NewChat` suggests.
 fn playground_suggestions(root: &Domain) -> Option<&temper_client_domain::forge::Playground> {
     let Address::NewChat = root.pages().address() else { return None };
     let playground = root.forge().playground()?;

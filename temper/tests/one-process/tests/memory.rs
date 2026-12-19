@@ -1,4 +1,4 @@
-//! Story A's native high water (temper/docs/design/playground.md, 8 and 11).
+//! Story A's native high water.
 use temper_one_process_world::{fixtures, world};
 
 #[global_allocator]

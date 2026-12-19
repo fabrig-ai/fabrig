@@ -1,4 +1,4 @@
-//! The Work page's inputs and their continuations (temper/docs/design/client/pages/piece.md, 4).
+//! The Work page's inputs and their continuations.
 
 use super::{Context, End, Kind};
 use crate::pages::{self, Request};

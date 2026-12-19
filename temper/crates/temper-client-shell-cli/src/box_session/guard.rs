@@ -1,5 +1,5 @@
 //! Check the pinned publication at the shared kernel boundary of both ctl transports
-//! (temper/docs/design/protocol/setup/box-connect.md, 2). This driver adapter
+//!. This driver adapter
 //! checks the filesystem; the wrapped step machines only see kernel records.
 use super::probe::Probe;
 use crate::host::OneShot;

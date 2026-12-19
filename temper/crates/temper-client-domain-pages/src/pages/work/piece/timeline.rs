@@ -1,4 +1,4 @@
-//! The Work page's ordered window (temper/docs/design/client/pages/piece.md, 4).
+//! The Work page's ordered window.
 mod projection;
 mod stream;
 

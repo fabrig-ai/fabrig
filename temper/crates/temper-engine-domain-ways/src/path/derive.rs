@@ -1,4 +1,4 @@
-//! The segments in order (temper/docs/design/domain/forge/change/branch-path.md).
+//! The segments in order.
 use super::{Actor, Card, Gathered, Inputs, NESTED_STOPS, Offer, Opens, STOPS, Start, Step, Stop};
 use super::{
     approvals,

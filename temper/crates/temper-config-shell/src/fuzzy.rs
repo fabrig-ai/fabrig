@@ -1,4 +1,4 @@
-//! Render/parse round trips at the rows' bounds (file.md, 10).
+//! Render/parse round trips at the rows' bounds.
 use crate::*;
 
 struct Seed(u64);

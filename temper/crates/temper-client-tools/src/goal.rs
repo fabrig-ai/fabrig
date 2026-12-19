@@ -1,4 +1,4 @@
-//! A goal's task document and reds after landing (client/ctl/findings.md, 4).
+//! A goal's task document and reds after landing.
 use crate::{
     finding,
     jig::{

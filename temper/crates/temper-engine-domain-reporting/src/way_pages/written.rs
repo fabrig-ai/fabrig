@@ -1,4 +1,4 @@
-//! The written change shown on the ways page (temper/docs/design/domain/forge/change/written.md, 7).
+//! The written change shown on the ways page.
 use super::{forge, ways};
 use jig_domain_contract::ops::RunContext;
 use jig_domain_core_vocabulary::tasks;

@@ -1,4 +1,4 @@
-//! A branch's path (temper/docs/design/domain/forge/change/branch-path.md).
+//! A branch's path.
 use alloc::boxed::Box;
 mod approvals;
 pub(crate) mod cards;
@@ -11,7 +11,7 @@ pub use approvals::approval_words;
 pub use rows::{PathRule, PathRules, rules_by_path};
 pub use scopes::{by_path, set_names};
 pub use way::{WayStart, candidate_start, way_start};
-/// Who acts at a stop (domain/forge/change/branch-path.md).
+/// Who acts at a stop.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Actor {
     Person,
@@ -20,7 +20,7 @@ pub enum Actor {
     Bar,
 }
 
-/// What a stop is, one per kind of step (temper/docs/design/domain/forge/change/branch-path.md).
+/// What a stop is, one per kind of step.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Step {
     Ask,
@@ -149,7 +149,6 @@ impl Path {
 }
 
 /// How work starts: the project's template or the work's own recipes.
-/// See temper/docs/design/domain/forge/change/branch-path.md.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Start {
     Chat,
@@ -224,7 +223,7 @@ pub struct Inputs {
     pub models: Box<[NamedModel]>,
 }
 
-/// How a way is offered through chat (temper/docs/design/domain/forge/change/branch-path.md, 2.1).
+/// How a way is offered through chat.
 #[derive(Clone, Copy, Debug)]
 pub struct Offer<'a> {
     pub delegate: bool,
@@ -233,7 +232,7 @@ pub struct Offer<'a> {
     pub project_chat: Option<&'a temper_protocol_temper_dir::Recipe>,
 }
 
-/// Derive the branch's path (temper/docs/design/domain/forge/change/branch-path.md).
+/// Derive the branch's path.
 #[must_use]
 pub fn derive(inputs: &Inputs) -> Path {
     draw(inputs, None)

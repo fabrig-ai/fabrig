@@ -1,4 +1,4 @@
-//! Kind 12's settings-file form (temper/docs/design/domain/forge/follows.md, 2).
+//! Kind 12's settings-file form.
 use crate::file::{Decoder, Error, Fields, error, field, optional};
 use alloc::boxed::Box;
 use skein_json::writer::Encoder;

@@ -1,4 +1,4 @@
-//! Agent executable dispatch (temper/docs/design/playground.md, 3).
+//! Agent executable dispatch.
 use super::{Process, agent, agent_roots, programs, with};
 use crate::{stories, story};
 use skein_io::kernel::{Fd, Spawn};

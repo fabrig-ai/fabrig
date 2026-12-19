@@ -1,4 +1,4 @@
-//! What needs attention, in words (temper/docs/design/client/forge/parts.md, 5).
+//! What needs attention, in words.
 use crate::words::{TimeForm, Times, Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract::Budgets;
@@ -11,7 +11,7 @@ use temper_client_domain::{
 };
 use temper_client_protocol_wire::v1 as w;
 
-/// The compact attention figure on a Home Progress piece (client/pages/home.md, 1.1).
+/// The compact attention figure on a Home Progress piece.
 #[must_use]
 pub const fn word(attention: &Attention) -> Word {
     match attention {

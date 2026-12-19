@@ -1,4 +1,4 @@
-//! One live artifact read at a time for a landing's named outcomes (temper/docs/design/domain/after-landing.md, 9).
+//! One live artifact read at a time for a landing's named outcomes.
 use super::{CallAnswer, CallKey, Domain, Limits, ReplyTo, Token, reads};
 use crate::route::host_route::{self, FlightRender};
 use alloc::boxed::Box;

@@ -1,5 +1,5 @@
-//! Local charter and way copies (temper/docs/design/client/ctl/ways.md, 3) and
-//! skill installation (temper/docs/design/client/ctl/command-line.md, 1.1).
+//! Local charter and way copies and
+//! skill installation.
 use super::{Directory, OWNER, Stage};
 use skein_io::{file, kernel::Error};
 use skein_json::writer::{Encoder, Limits as JsonLimits};

@@ -1,4 +1,4 @@
-//! Source settings precede derivation; same-set overrides follow it (configuration/derived.md, 4).
+//! Source settings precede derivation; same-set overrides follow it.
 use super::{fixtures, stock};
 use crate::startup;
 use jig_protocol_config as config;

@@ -363,11 +363,11 @@ fn stale_replays_use_the_proofs_safe_refusal() {
         if why.recorded.as_ref() == b"send" && why.asked.as_ref() == b"stream"));
     assert_eq!(
         crate::run::refusal(web),
-        "browser is stale at turn 3, line 17: recorded exchange, asked open; record it again (client/web/journeys.md, 8)"
+        "browser is stale at turn 3, line 17: recorded exchange, asked open; record it again"
     );
     assert_eq!(
         crate::run::refusal(tui),
-        "terminal is stale at turn 5, line 23: recorded send, asked stream; record it again (client/tui/journeys.md, 8)"
+        "terminal is stale at turn 5, line 23: recorded send, asked stream; record it again"
     );
 }
 

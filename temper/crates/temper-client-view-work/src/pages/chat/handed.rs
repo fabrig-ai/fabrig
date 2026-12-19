@@ -1,4 +1,4 @@
-//! Browser handed files (temper/docs/design/client/pages/chat/files.md, 4.2).
+//! Browser handed files.
 use super::{Bindings, Word, Words, look, text};
 use alloc::boxed::Box;
 use jig_client::{Handle, contract as c, thread::Line};

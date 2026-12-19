@@ -1,4 +1,4 @@
-//! Job answers in the landing history's vocabulary (temper/docs/design/domain/landing-history.md, 2.2).
+//! Job answers in the landing history's vocabulary.
 use jig_domain_core::engine::host as port;
 use jig_domain_host as host;
 use temper_engine_domain_forge::history::{JobFailure, JobOutcome};

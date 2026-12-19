@@ -1,4 +1,4 @@
-//! A work's handed branch inputs (temper/docs/design/protocol/way-file.md, 4.4).
+//! A work's handed branch inputs.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Writer, bytes};

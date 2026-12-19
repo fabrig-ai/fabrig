@@ -1,4 +1,4 @@
-//! Seeded snapshots of stacks and their changing rounds (domain/landing.md, 4, and domain/landing-prepare.md, 1, and domain/landing-proof.md, 1–2, and domain/landing-turn.md, 1).
+//! Seeded snapshots of stacks and their changing rounds.
 use crate::tests::step::{stack, stack_facts};
 use crate::{Awaited, Combine, Decision, Hold, Landing, Outcome, Phase, Preparation, Proof, RoundPull, Status, Stuck};
 use skein_lib::{Duration, List, Rng, Wall};
@@ -155,7 +155,7 @@ fn seeded_stack(seed: u64) -> (Landing, Top, u32) {
 }
 
 // The same prepare, its suffix included, is asked again only after a wait with a
-// deadline, and never a third time in a row without a release (landing-preparing.md, 5).
+// deadline, and never a third time in a row without a release.
 struct Asked {
     prepare: Option<(Decision, Box<[u16]>)>,
     asks: u32,
@@ -551,7 +551,7 @@ impl Top {
             let index = usize::from(p.member);
             match p.effect {
                 Effect::Prepare if self.unkept > 0 => {
-                    // It ended with no answer the round keeps (landing-preparing.md, 2).
+                    // It ended with no answer the round keeps.
                     self.unkept = self.unkept.checked_sub(1).unwrap();
                     self.facts.preparation = Preparation::Absent;
                     self.coverage.absent = true;

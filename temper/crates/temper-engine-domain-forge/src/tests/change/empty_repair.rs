@@ -1,4 +1,4 @@
-//! Fresh reads and forge capability for empty repairs (change/repairs.md).
+//! Fresh reads and forge capability for empty repairs.
 use super::*;
 use skein_forge::api::{
     Answer, Check, Ci, CommitMessage, Conclusion, Error, JobAttempt, Op, Read, Run, RunState, Status, Write,

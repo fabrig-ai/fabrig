@@ -1,3 +1,3 @@
-//! Shared forges table (protocol/services.md, 4.2).
+//! Shared forges table.
 mod table;
 pub use table::*;

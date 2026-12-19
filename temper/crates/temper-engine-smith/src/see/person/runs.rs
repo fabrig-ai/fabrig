@@ -1,4 +1,4 @@
-//! Activity summaries and whole turns (temper/docs/design/domain/agent/ask-temper.md, 1 and 4).
+//! Activity summaries and whole turns.
 use super::{finish_list, join, list_part, words};
 use alloc::boxed::Box;
 use jig_domain_core::reads::{Answer, EndedValue, PageRow, PageTurn, Why};

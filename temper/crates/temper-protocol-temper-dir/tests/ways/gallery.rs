@@ -1,4 +1,4 @@
-//! Repository judgement over the shipped gallery files (temper/docs/design/protocol/way-gallery.md, 5).
+//! Repository judgement over the shipped gallery files.
 use super::*;
 use alloc::collections::BTreeSet;
 use temper_protocol_ways::{GalleryEntry, GalleryKind, STOCK_LAND, gallery, lands_first, read_way};

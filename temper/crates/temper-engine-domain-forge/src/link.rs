@@ -1,4 +1,4 @@
-//! A box's person and people's own links (temper/docs/design/domain/forge/adoption-person.md, 1–3).
+//! A box's person and people's own links.
 //! Only a connector built under a box keeps the box's link. A closed pipe stops new box links but clears none.
 use crate::{
     Domain, ForgeState, Key, Kind, Link, LinkNote, Linking, Mode, PersonAnswer, PersonLink, PersonLinkNote, RecordKind,
@@ -169,7 +169,7 @@ fn kept(d: &Domain, forge: u16) -> bool {
 }
 
 impl Domain {
-    /// The party a forge link answers for this user, the box's link first (adoption-person.md, 3).
+    /// The party a forge link answers for this user, the box's link first.
     #[must_use]
     pub fn linked_person(&self, forge: u16, user: u64) -> Option<u64> {
         if !kept(self, forge) {
@@ -190,7 +190,7 @@ impl Domain {
         Some(person)
     }
 
-    /// The forge user a link answers for this party, the box's link first (adoption-person.md, 3).
+    /// The forge user a link answers for this party, the box's link first.
     #[must_use]
     pub fn linked_user(&self, forge: u16, person: u64) -> Option<u64> {
         if !kept(self, forge) {

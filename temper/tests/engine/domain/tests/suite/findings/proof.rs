@@ -1,4 +1,4 @@
-//! Filing and changing proof through the finding tool (temper/docs/design/domain/finding-proofs.md, 2 and 7).
+//! Filing and changing proof through the finding tool.
 use super::{Driver, application, area, driver, file, restart, row, settings};
 use temper_engine_domain::{self as engine, Application, ApplicationAnswer, Record};
 use temper_engine_domain_forge::{self as forge, FindingKind, FindingProof, FindingState, ProofChoice, settings as s};

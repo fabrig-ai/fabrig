@@ -1,4 +1,4 @@
-//! Request files and deployment commands (qa/findings.md, 4–6).
+//! Request files and deployment commands.
 use crate::faces::{
     DirectoryMode, Environment, FilesFace, PathKind, ProcessCommand, Processes, RemoveMode, WriteOptions,
     remove_missing,
@@ -274,7 +274,7 @@ fn io(why: std::io::Error) -> Refusal {
     refused(format!("request files: {why}"))
 }
 
-// A gap request has only documents and a message; it never has a goal (qa/gaps.md, 6).
+// A gap request has only documents and a message; it never has a goal.
 fn file_gaps(
     home: &Home,
     ledger: &mut Ledger,

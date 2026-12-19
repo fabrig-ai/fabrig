@@ -1,4 +1,4 @@
-//! The worker agent's declaration to the engine (temper/docs/design/protocol/services.md, 3).
+//! The worker agent's declaration to the engine.
 use alloc::boxed::Box;
 
 /// The allowances and names an engine checks, without the worker's host profile.

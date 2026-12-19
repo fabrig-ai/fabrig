@@ -1,6 +1,4 @@
-//! A goal's changes ask, settle their questions and land into its held branch
-//! (temper/docs/design/domain/forge/change/questions.md, 1, and temper/docs/design/domain/forge/branches.md, 1;
-//! temper/docs/design/draft/reference-code-production.md, 8).
+//! A goal's changes ask, settle their questions and land into its held branch.
 use super::goal_branch::{branch_tip, forge_hold};
 use super::questions::{replies, row};
 use super::*;

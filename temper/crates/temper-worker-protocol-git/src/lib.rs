@@ -1,4 +1,4 @@
-//! The checkout's fixed git invocations (protocol/git.md).
+//! The checkout's fixed git invocations.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![cfg_attr(test, expect(clippy::manual_map, reason = "step code matches optional fields without closures"))]

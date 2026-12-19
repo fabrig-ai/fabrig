@@ -1,4 +1,4 @@
-//! Connected GitHub fixture for the startup teardown story (testing/real-loop.md).
+//! Connected GitHub fixture for the startup teardown story.
 use crate::{fixtures, forge, landing};
 use serde_json::{Value, json};
 use skein_fake_forge_domain::{self as domain, api};

@@ -1,5 +1,4 @@
-//! The forge family's records at the clients' boundary (client/engine.md).
-//! Trials: temper/docs/design/domain/trial.md, 6.
+//! The forge family's records at the clients' boundary.
 use crate::generated::client_wire as maps;
 use alloc::boxed::Box;
 use jig_protocol_engine_clients as kit;
@@ -50,7 +49,7 @@ impl Context<'_> {
     }
 }
 
-// client/forge/records.md: connector documents and their wire share every bound.
+// Connector documents and their wire share every bound.
 const _: () = {
     assert!(forge::PULL_ADDRESS_BYTES == wire::ADDRESS_BYTES, "pull address bound");
     assert!(forge::FIRST_NAME_BYTES == w::CEILINGS.first_ask_org, "first repository org bound");
@@ -63,7 +62,7 @@ const _: () = {
     assert!(forge::PANEL_NAME_BYTES == w::CEILINGS.change_panel_landing, "panel landing branch bound");
 };
 
-/// The start's deployment facts (temper/docs/design/client/forge/records.md).
+/// The start's deployment facts.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Deployment {
     pub welcome: bool,
@@ -920,8 +919,8 @@ pub fn to_root(
     }
 }
 
-/// Encode the whole retained panel, deriving its public address from configuration
-/// (client/forge/served.md, 2). No domain record carries a deployment's web address.
+/// Encode the whole retained panel, deriving its public address from configuration.
+/// No domain record carries a deployment's web address.
 #[must_use]
 pub fn panel(mut value: forge::Panel, forges: &crate::forges::Forges, limits: &w::Limits) -> Option<Box<[u8]>> {
     let landing_hold = value.landing_hold();
@@ -1280,7 +1279,7 @@ pub fn answer(
                 reason: match reason {
                     forge::AdoptionRefusal::NoSuchForge => w::ForgeReason::NoSuchForge,
                     forge::AdoptionRefusal::NotFound => w::ForgeReason::NotFound,
-                    // The client wire has no not-installed reason (client/forge/family.md, 6).
+                    // The client wire has no not-installed reason.
                     forge::AdoptionRefusal::NotInstalled | forge::AdoptionRefusal::NoAccess => w::ForgeReason::NoAccess,
                     forge::AdoptionRefusal::Refused => w::ForgeReason::Refused,
                     forge::AdoptionRefusal::InFlight => w::ForgeReason::InFlight,
@@ -1411,8 +1410,7 @@ pub fn forges(value: forge::Forges, linked: bool, playground_revision: u32, limi
     (w::Forges { forges, full, linked, playground_revision }).encode(limits).ok()
 }
 
-/// Encode the deployment's worker bases, the first `bases_bases` rows, and say whether more were cut
-/// (temper/docs/design/domain/forge/warm-jobs.md, 7).
+/// Encode the deployment's worker bases, the first `bases_bases` rows, and say whether more were cut.
 #[must_use]
 pub fn bases(rows: &[root::BaseRow], limits: &w::Limits) -> Option<Box<[u8]>> {
     let room = skein_lib::usize_of(limits.bases_bases.min(w::CEILINGS.bases_bases));
@@ -1568,7 +1566,7 @@ fn first_repository(first: forge::First, limits: &w::Limits) -> Option<w::FirstR
     Some(record)
 }
 
-/// A bounded path on this clients listener, checked before root admission (client/engine.md).
+/// A bounded path on this clients listener, checked before root admission.
 #[must_use]
 pub fn return_path(path: &[u8]) -> bool {
     if path.is_empty() || path.len() > 512 || path.first() != Some(&b'/') || path.get(1) == Some(&b'/') {
@@ -1831,7 +1829,7 @@ pub(crate) fn landing_phase_to_record(phase: &forge::LandingPhase) -> w::Landing
     }
 }
 
-// temper/docs/design/protocol/forge/engine.md, 2: a new forge carries its whole place.
+// A new forge carries its whole place.
 pub(crate) fn forge_ask_to_domain(record: w::ForgeAsk, context: &Context<'_>) -> Result<forge::ForgeAsk, w::Problem> {
     Ok(match record {
         w::ForgeAsk::Github => forge::ForgeAsk::GitHub,
@@ -1871,7 +1869,6 @@ fn deployment_answer(deployment: &Deployment, limits: &w::Limits) -> Box<[u8]> {
 }
 
 /// The kept row supplies progress and ids; settings supply the scripted model's public view.
-/// temper/docs/design/client/forge/family.md, 7.1.
 #[must_use]
 #[expect(clippy::manual_map, reason = "the subset uses an explicit match for optional wire records")]
 pub fn playground_answer(
@@ -1933,7 +1930,7 @@ pub fn playground_answer(
     answer.encode(limits).ok()
 }
 
-/// Encode a typed forge read answer (temper/docs/design/client/forge/records.md).
+/// Encode a typed forge read answer.
 #[must_use]
 #[expect(clippy::manual_map, reason = "use an explicit match in step code")]
 pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], limits: &w::Limits) -> Option<Box<[u8]>> {
@@ -2168,7 +2165,7 @@ fn starts_with(value: &forge::StartsWith, limits: &w::Limits) -> Option<w::Start
     Some(record)
 }
 
-/// The person's whole trials document (temper/docs/design/domain/trial.md, 6).
+/// The person's whole trials document.
 #[must_use]
 pub fn trials(rows: Box<[root::TrialRow]>, limits: &w::Limits) -> Option<Box<[u8]>> {
     let mut encoded = List::with_capacity(64);
@@ -2197,7 +2194,7 @@ fn trial_wait(value: jig_domain_core::documents::TaskRunWait) -> Option<Box<[u8]
 }
 
 /// The watcher's approvals document, each row's kind and files-page address from configuration,
-/// as a panel's pull request's are (client/forge/records.md; client/forge/README.md, 4.1).
+/// as a panel's pull request's are.
 #[must_use]
 pub fn approvals(document: root::Approvals, forges: &crate::forges::Forges, limits: &w::Limits) -> Option<Box<[u8]>> {
     let mut rows = List::with_capacity(32);

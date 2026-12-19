@@ -1,4 +1,4 @@
-//! Reviews judge the asked spec (temper/docs/design/domain/forge/change/gates.md, 1, Valid at a spec revision).
+//! Reviews judge the asked spec.
 use super::*;
 use crate::{Ask, Judgement, Way, prefix_verdict};
 

@@ -1,4 +1,4 @@
-//! Hosts of the forge setup machines (protocol/setup/crate-layout.md, 1).
+//! Hosts of the forge setup machines.
 pub mod command;
 pub mod fetch;
 pub mod files;

@@ -1,4 +1,4 @@
-//! Select a work's documents beside its repositories (temper/docs/design/domain/documents/README.md, 2–5).
+//! Select a work's documents beside its repositories.
 use crate::{branch_what, tree_branch};
 use forge::routing::documents_reference as reference;
 use forge::workspace::DocumentsItem;

@@ -1,14 +1,13 @@
+Contract: a deployment's checkpoints and their restore, the commands and what a checkpoint holds; a deployment's operators, and every later build that restores one, depend on it.
+
 # Checkpoints
 
-2026-11-16, revised 2026-11-17 and 2026-11-22 (going back past a new
-build's first commit, 2.5, once the redeploy tool left the repository).
 temper's part of taking a checkpoint
-and restoring one (`../draft/archive/checkpoints.md`, sections 3.4, 4, 5.1 and
-5.3; milestones C1 and C2 of `../draft/archive/checkpoints.execution.md`): the
+and restoring one: the
 deployment's binaries' commands, the owner's act through `temper ctl`,
 and the setting. What a checkpoint is and how the store takes it are
 jig's `protocol/store/checkpoints.md`, and how it restores one is jig's
-`protocol/store/restoring.md`.
+`protocol/store/checkpoints.md`.
 
 ## 1. In one page
 
@@ -24,17 +23,17 @@ jig's `protocol/store/checkpoints.md`, and how it restores one is jig's
   takes a safety checkpoint first, then makes NAME's state the
   deployment's, crash-safe (2.5).
 - **The setting:** `store.checkpoints.keep`, default 2 (4).
-- **A redeploy,** its operator's (`../draft/archive/redeploys.md`, 7), takes one
+- **A redeploy,** its operator's, takes one
   through the act while the old build serves, for the new build's
-  `upgrade --check` (3; `binaries.md`, 2); one at the engine's settled
+  `upgrade --check` (3); one at the engine's settled
   stop with the installed build, as its backup (2.1); and goes back
   after the new generation's first commit by the new build's `restore`
   of the stop's checkpoint, then starts the previous build (2.5).
 
 ## 2. The commands
 
-On both deployment binaries, `binaries.md`'s rows, run by the same code,
-`temper-engine-shell`'s, as `upgrade` is (`binaries.md`, 2), its lines
+On both deployment binaries, rows of their tables, run by the same code,
+`temper-engine-shell`'s, as `upgrade` is, its lines
 naming the binary that runs it. Each reads the configuration `serve`
 would read (`DIRECTORIES`) for the deployment's directory and the
 store's limits, and drives jig's store host alone, as `upgrade --check`
@@ -74,10 +73,10 @@ does: no worker, no listener, no root.
   which keeps kernel errors below io (skein's `runtime/io/README.md`,
   2): `no process slot` for `Busy`, `io refused the command` for every
   other.
-- **The child** is io's (skein's `runtime/io/processes.md`), spawned
+- **The child** is io's (skein's `runtime/io/README.md`), spawned
   from the step code with descriptors 0, 1 and 2 inherited
   (`Way::Inherit`), as a front end lends its terminal to a child
-  (skein's `runtime/shell-startup.md`, 1.3). Its program is COMMAND as a path
+  (skein's `runtime/README.md`). Its program is COMMAND as a path
   when it holds a `/`, made absolute against the working directory.
   Otherwise it is the first regular executable file found in the
   entries of the invocation's `PATH`. A termination signal while the
@@ -107,7 +106,7 @@ does: no worker, no listener, no root.
 
 - **Restores** the checkpoint NAME over the stopped deployment: the
   store host's `Adoption::Restore { name, draw }` (jig's
-  `protocol/store/restoring.md`, 3 and 4), `draw` 16 bytes drawn as
+  `protocol/store/checkpoints.md`), `draw` 16 bytes drawn as
   2.1 draws them. It holds the deployment's lock throughout, NAME's
   lock, and the lock of the safety checkpoint it takes first.
 - **Prints one line and exits 0:**
@@ -130,12 +129,12 @@ does: no worker, no listener, no root.
   argument but `DIRECTORIES` is taken.
 - **After it:** the next start opens the restored generation, and a
   build at later levels upgrades it as it upgrades any. `upgrade --back`
-  refuses with no previous generation (`binaries.md`, 2), since undoing
+  refuses with no previous generation, since undoing
   a restore is restoring SAFETY.
 - **Going back past a new build's first commit:** the new build's
   `restore` of a checkpoint taken before it started, then the previous
   build started over the restored generation. Before that commit, the
-  new build's `upgrade --back` does it (`binaries.md`, 2). The new
+  new build's `upgrade --back` does it. The new
   build restores, since the safety checkpoint's open reads the store as
   the new build left it: no binary moves a level (jig's
   `protocol/store/records.md`, 3), but the new build registered its
@@ -146,7 +145,7 @@ does: no worker, no listener, no root.
   plan for (jig's `protocol/store/layouts.md`, 5.3). The generation
   restored holds the checkpoint's format row and registry, those the
   previous build left, which it opens in place with nothing to register
-  or run (jig's `protocol/store/restoring.md`, 4.3). Where the new build
+  or run (jig's `protocol/store/checkpoints.md`). Where the new build
   registered nothing the previous build lacks, the previous build also
   opens the store as it stands, with no restore. Where the previous
   build reads the store's order of layouts (jig's
@@ -158,9 +157,9 @@ does: no worker, no listener, no root.
 ## 3. The act
 
 `temper ctl DIR deployment checkpoint [--timeout DURATION]`, a row of
-`../client/ctl/tools-acts.md`, 1.
+`../client/ctl/README.md`.
 
-- **Its request** is temper's client family's (`../client/forge/records.md`):
+- **Its request** is temper's client family's (`../client/forge/README.md`):
   `Checkpoint`, with no field, keyed as an act is, the key optional. It
   changes the client wire's layout, `CLIENT_VERSION` frozen
   (`wires.md`, 9).
@@ -198,7 +197,7 @@ enum CheckpointWhy { NotOwner, InProgress, Unavailable, Files, Unrecognized { pa
   keeps the admitted request until the store's terminal returns as
   `StoreInput::Checkpointed` or `StoreInput::CheckpointRefused`, and
   answers it then, finishing the application, as `Reachable`'s answer
-  waits for its forge (`../domain/root.md`). The root keeps one ask or
+  waits for its forge (`../domain/README.md`). The root keeps one ask or
   answer per admitted key in tables sized by `people.requests`; a new
   answer in a full table replaces the lowest-token answer.
 - **`draw`** is drawn where the engine's service routes the request to
@@ -219,7 +218,7 @@ enum CheckpointWhy { NotOwner, InProgress, Unavailable, Files, Unrecognized { pa
 
 - **`store.checkpoints.keep`:** how many of the newest checkpoints the
   store keeps, default 2, an override of jig's limits
-  (`engine.limits.overrides`, `configuration/limits.md`; jig's
+  (`engine.limits.overrides`, `configuration/limit-settings.md`; jig's
   `protocol/limits.md`), from 1 to 64.
 - **It reaches the store** with the rest of its limits: the engine's
   store limits carry it as each other field
@@ -229,31 +228,3 @@ enum CheckpointWhy { NotOwner, InProgress, Unavailable, Files, Unrecognized { pa
   a redeploy that takes one for its check while the engine serves and
   one at the settled stop as its backup keeps the backup until the next
   redeploy's stop.
-
-## 5. Tests
-
-- **Step tests:** the commands' rows and arguments parsed, `--hold`
-  and `--remove` excluding each other, a NAME of another form refused;
-  their lines from given answers, `restore`'s among them; `--hold`'s
-  child spawned as 2.2 says and its exit mapped from given io events; the family's request and outcome with
-  built-value round trips; the root admitting an owner's act, asking the store and
-  answering only at its terminal, refusing a project owner and a task
-  `NotOwner`; the tool's text and JSON, and its timeout; the setting's
-  default, an override of 3, and 0 and 65 refused.
-- **The engine's world:** the act through the root over its store, an
-  owner's answered from the store's terminal, a non-owner's refused.
-- **The process tier,** written and compiled, run after landing, the
-  shipped commands' dispatch and one start on a restored generation: a
-  checkpoint over a stopped deployment, `--hold` with a command that
-  lists it, a start that commits past it, a stop, `restore` of the
-  checkpoint and a start that finds its state, then `--remove`, in
-  `a_stopped_checkpoint_is_held_restored_and_removed`; the act while
-  the engine serves. The safety checkpoint's
-  restore is the store's world's and the engine shell's real-loop
-  tests' (`../../development/slow-tests-moves-2026-11-24-temper-cluster.md`,
-  4).
-
-## 6. Open questions
-
-- **A list of checkpoints:** none of the commands lists them; `ls`
-  of `checkpoints/` and each one's record serve until one does.

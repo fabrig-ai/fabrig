@@ -1,8 +1,8 @@
-//! Init's document text fits its clients (temper/docs/design/protocol/setup/init.md, 4, and temper/docs/design/protocol/setup/README.md, 9).
+//! Init's document text fits its clients.
 
 use temper_client_domain::KeptChats;
 
-// The terminal's kept chats' figures (temper/docs/design/protocol/configuration/limits-client.md, 1).
+// The terminal's kept chats' figures.
 const TERMINAL_KEPT: KeptChats = KeptChats {
     bytes: 10_485_760,
     windows: 64,
@@ -36,7 +36,7 @@ fn every_client_receives_the_text_inits_documents_allow() {
         .expect("init engine");
         let text = u64::from(engine.limits.core.documents.text_bytes);
         let clients = engine.limits.clients;
-        // Watches, handles, launchpad room and kept chats (temper/docs/design/protocol/configuration/limits-client.md, 1).
+        // Watches, handles, launchpad room and kept chats.
         for (name, limits, room, kept) in [
             ("web", temper_client_shell_web::limits::client(), (31, 33, 0), KeptChats::NONE),
             ("web small window", temper_client_shell_web::limits::client_for(true), (31, 33, 0), KeptChats::NONE),

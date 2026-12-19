@@ -1,4 +1,4 @@
-//! A cut run's private mark and the start's selective sweep (worker/checkouts.md).
+//! A cut run's private mark and the start's selective sweep.
 use super::{Action, Directories, count, fd, page, read_buffer};
 mod locks;
 use crate::{Settings, invocation, sequence::Next};

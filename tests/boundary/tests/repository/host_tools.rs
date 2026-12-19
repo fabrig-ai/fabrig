@@ -1,5 +1,4 @@
-//! Kept host-tool contracts, contiguous versions and breaking floors
-//! (temper/docs/design/protocol/wires.md, 7 and 11).
+//! Kept host-tool contracts, contiguous versions and breaking floors.
 
 use std::path::Path;
 

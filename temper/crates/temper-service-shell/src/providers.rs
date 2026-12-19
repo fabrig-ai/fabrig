@@ -1,4 +1,4 @@
-//! The pre-store copy of the current providers (protocol/configuration/providers.md, 3).
+//! The pre-store copy of the current providers.
 use jig_protocol_config::{self as config, ProviderSetting};
 use std::{
     fs,
@@ -67,7 +67,7 @@ pub fn write(path: &Path, values: &[ProviderSetting]) -> io::Result<bool> {
     write_with(path, values, &mut Native)
 }
 
-// The copy's publication effects (temper/docs/design/testing/shells.md, 3.14).
+// The copy's publication effects.
 trait Publication {
     type File;
 

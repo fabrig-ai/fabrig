@@ -1,4 +1,4 @@
-//! Complete decided documents and mark changed row facts (temper/docs/design/client/forge/records.md, 6).
+//! Complete decided documents and mark changed row facts.
 use crate::{Decision, Domain, Limits};
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, requests};

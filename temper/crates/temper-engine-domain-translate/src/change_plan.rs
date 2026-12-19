@@ -1,4 +1,4 @@
-//! Translate change calls to bounded task delegations (temper/docs/design/domain/root-translation.md, 1).
+//! Translate change calls to bounded task delegations.
 use crate::{CHANGE_CODE, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, change_llm};
 use alloc::boxed::Box;
 use forge::routing::{
@@ -257,7 +257,7 @@ impl Inputs<'_> {
         Ok(chosen.ok_or(tasks::Refusal::Unknown)?.clone())
     }
 
-    /// Resolve the nearest held goal branch through the requester chain (domain/forge/branches.md, 1).
+    /// Resolve the nearest held goal branch through the requester chain.
     fn change_goal_branch(
         &self,
         task: u64,
@@ -309,7 +309,7 @@ impl Inputs<'_> {
         Ok(None)
     }
 
-    /// Keep ordinary child destinations on their held goal branch (domain/forge/branches.md, 1).
+    /// Keep ordinary child destinations on their held goal branch.
     pub fn change_destination(
         &self,
         task: u64,
@@ -497,7 +497,7 @@ impl Inputs<'_> {
         self.build_change(origin, change, repository, base, head, None, spend)
     }
 
-    /// A goal's prepared landing delegate (temper/docs/design/domain/forge/goal-plan.md, 4).
+    /// A goal's prepared landing delegate.
     pub fn prepared_change(
         &self,
         origin: Origin<'_>,
@@ -731,7 +731,7 @@ impl Inputs<'_> {
     }
 }
 
-/// Pin the route and result resource at admission (forge/change/direct.md, 2).
+/// Pin the route and result resource at admission.
 #[must_use]
 pub fn change_result_kind(
     forge: &forge::Domain,
@@ -935,7 +935,7 @@ pub fn change_dependencies(
     Ok(dependencies.into_boxed())
 }
 
-/// Resolve the requester's held branch before building any delegate (domain/forge/change/README.md, 1).
+/// Resolve the requester's held branch before building any delegate.
 pub fn refuse_named_branch(repository: &forge::Repository, change: &ChangeCall) -> Result<(), ChangeRefused> {
     let Some(ChangeBranch::Named(branch)) = &change.branch else { return Ok(()) };
     let reason = if forge::routing::copy_ref(&repository.prefix, branch).is_some() {

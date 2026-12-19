@@ -1,4 +1,4 @@
-//! Startup vocabulary shared with the component (protocol/services.md, 4.2).
+//! Startup vocabulary shared with the component.
 use alloc::boxed::Box;
 pub mod application;
 pub mod checks;
@@ -6,14 +6,13 @@ mod shared;
 pub use application::sign_in::url as sign_in_url;
 pub use shared::{AGENT_WORDS, admission, admission_words};
 
-/// Places for `local` when the box has no saved setting (protocol/configuration/figures.md, 4).
+/// Places for `local` when the box has no saved setting.
 #[must_use]
 pub fn default_local_places(fleet_slots: u32) -> u32 {
     12_u32.min(fleet_slots)
 }
 
-/// The box supplies its in-process worker; an engine alone supplies none
-/// (temper/docs/design/protocol/cluster.md, 1).
+/// The box supplies its in-process worker; an engine alone supplies none.
 #[must_use]
 pub fn core(engine: &jig_protocol_config::Engine, deployment: [u8; 16], seed: u64) -> jig_domain_core::Config {
     let mut core = jig_protocol_config::core(engine, deployment, seed);

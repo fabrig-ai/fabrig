@@ -1,4 +1,4 @@
-//! The engine's link at rest (temper/docs/design/client/tui/directory.md, 1).
+//! The engine's link at rest.
 use std::{
     fmt::Write as _,
     fs,
@@ -39,7 +39,7 @@ pub fn keep(path: &Path, url: &[u8], user: u32) -> Result<(), String> {
     keep_with(path, url, user, &mut Native)
 }
 
-/// Link publication's effects, in the startup shell (temper/docs/design/testing/shells.md, 3.12).
+/// Link publication's effects, in the startup shell.
 trait Publication {
     type File;
 

@@ -1447,8 +1447,7 @@ fn workspace_items_are_sized_context_is_read_only_and_saved_work_starts_the_next
     assert!(d.context_repositories(5, 0).is_none());
 }
 
-// Each repository's git identity is the configured credential of its forge
-// (protocol/credentials.md; brief D10).
+// Each repository's git identity is the configured credential of its forge.
 #[test]
 fn a_workspace_item_names_its_forges_git_identity() {
     let mut d = domain();
@@ -1543,7 +1542,7 @@ fn native_effect_rows_keep_the_clients_recovery_promises() {
 }
 
 /// An issue creation whose lifetime ran out unanswered: unrecoverable, it
-/// is held for a person (domain/forge/effects.md, 1).
+/// is held for a person.
 fn held_issue() -> skein_forge_client::Entry {
     skein_forge_client::Entry {
         queued: false,
@@ -3414,7 +3413,7 @@ fn setup_failures_name_the_held_step_until_state_changes() {
     }
 }
 
-/// A merge job keeps its repository's name (temper/docs/design/domain/worker/jobs.md).
+/// A merge job keeps its repository's name.
 #[test]
 fn a_merge_delegate_asks_for_a_merge_in_progress_named_as_its_repository() {
     use temper_engine_domain_forge_change as change;

@@ -1,4 +1,4 @@
-//! The terminal's read-only change page (temper/docs/design/client/tui/pages/change.md, 1–3).
+//! The terminal's read-only change page.
 use super::{launchpad, text};
 use crate::{
     Tui, look,

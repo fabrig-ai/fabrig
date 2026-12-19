@@ -1,4 +1,4 @@
-//! Exact member messages and their recognition (temper/docs/design/protocol/tooling.md, 4).
+//! Exact member messages and their recognition.
 use temper_protocol_member_message::{Kind, Member, commit_message, names_head};
 
 const HEAD: &str = "1111111111111111111111111111111111111111";

@@ -1,4 +1,4 @@
-//! One-shot push exchanges (temper/docs/design/domain/forge/being-told.md, 2–3).
+//! One-shot push exchanges.
 use super::fetch::{self, Transport, Web};
 use alloc::boxed::Box;
 use skein_io::{Event, Request};

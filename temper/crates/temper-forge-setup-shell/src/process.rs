@@ -1,4 +1,4 @@
-//! The lock and exec exceptions (protocol/setup/owned.md, 4).
+//! The lock and exec exceptions.
 use std::{
     fs, io,
     os::unix::{ffi::OsStrExt, fs::OpenOptionsExt, process::CommandExt},
@@ -67,7 +67,7 @@ pub fn command(spec: &Spec, lock: Lock) -> Command {
 /// Replaces this process; only an unsuccessful exec returns.
 /// An inherited listener at fd 3 remains open: `listener_at` leaves its flags
 /// unchanged, the parent's dup2 cleared CLOEXEC, and `CommandExt::exec` does
-/// not close descriptors without CLOEXEC (protocol/setup/owned.md, 4).
+/// not close descriptors without CLOEXEC.
 #[must_use]
 pub fn exec(spec: &Spec, lock: Lock) -> io::Error {
     command(spec, lock).exec()
@@ -114,7 +114,7 @@ pub fn id() -> u32 {
     std::process::id()
 }
 
-/// The effective user's login from the system command (protocol/setup/init.md, 5).
+/// The effective user's login from the system command.
 /// Kept on every platform so Linux tests compare macOS's lookup with passwd's.
 pub fn login_id() -> Result<Box<[u8]>, String> {
     skein_shell::login_id()

@@ -1,4 +1,4 @@
-//! Static browser pages from real client states (client/web/gallery.md).
+//! Static browser pages from real client states.
 use skein_lib::Queue;
 use skein_ui::{DrawingKind, Role, scene::Scene};
 use skein_ui_web::{Look, mapping::Primary, page::Page};
@@ -20,7 +20,7 @@ mod tests;
 mod worlds;
 pub use samples::Sample;
 
-// The box at 420 pixels, with a phone's 16 pixels each side (client/pages/README.md).
+// The box at 420 pixels, with a phone's 16 pixels each side.
 const NARROW: u16 = 388;
 
 #[derive(Debug)]
@@ -46,7 +46,7 @@ impl fmt::Display for Refusal {
     }
 }
 
-/// Finds the nearest checkout at or above `start` (client/web/gallery.md, 1).
+/// Finds the nearest checkout at or above `start`.
 /// # Errors
 /// Refuses when no ancestor, including `start`, holds the first stylesheet.
 pub fn checkout(start: &Path) -> Result<PathBuf, Refusal> {
@@ -110,7 +110,7 @@ pub fn print_with(root: &Path, out: &Path, mut visit: impl FnMut(&Sample, &skein
     }
     write(&out.join("index.html"), &index(&samples))
 }
-// Replace only an owned print, whole (client/web/gallery.md, 1).
+// Replace only an owned print, whole.
 fn replace_gallery(out: &Path) -> Result<(), Refusal> {
     if out.exists() {
         if !out.join("index.html").is_file() {
@@ -141,7 +141,7 @@ pub fn view(sample: &Sample) -> temper_client_view::View {
     let (view, _, _) = built(sample);
     view
 }
-/// Shipped browser words and bounds shared by a gallery catalogue walk (client/web/gallery.md, 2).
+/// Shipped browser words and bounds shared by a gallery catalogue walk.
 pub struct ViewInputs {
     limits: temper_client_domain::Limits,
     words: temper_client_view::words::Words,
@@ -396,9 +396,6 @@ pub fn index(samples: &[Sample]) -> String {
     );
     for sample in samples {
         write!(html, "<li><a href=\"{0}.html\">{0}</a>", sample.name).expect("write string");
-        if let Some(mockup) = samples::mockup(sample) {
-            write!(html, " <span>{}</span>", escape(&mockup)).expect("write string");
-        }
         html.push_str("</li>\n");
     }
     html.push_str("</ul></body></html>\n");

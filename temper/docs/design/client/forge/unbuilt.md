@@ -1,0 +1,50 @@
+# temper's client, the forge: unbuilt
+
+What the forge's client documents asked for that the code does not build, one item a line, with the document it came from.
+
+- A change handed to GitHub's merge queue saying "in GitHub's merge queue, n" in its panel, n its place there as the forge reads it for the pull request (`Pull.queued`), which no read takes yet (the forge's client README and its status file).
+- Amending a change's gates from its panel: adding a review by a lens or a person's approval, or dropping one the change or its plan asked for, through the forge's form, a gate added while queued taking the change out of its queue until its verdict, which the form says (the forge's client README).
+- Approvals in the client: a person task addressed to the project's maintainers whose card asks to approve the change at a head, shows the change at that head, what changed since an earlier approval and a link to its diff, says when the head moves, and is replaced by a new task at a new head; and the change's panel showing each forge review counted, by whom, at which head, and how many more its rule asks, which `temper ctl`'s `change show` already prints (the forge's client README).
+- "Land without CI" at adoption: for GitHub with Actions on and no workflow or required checks, saying "No CI found: Actions is on, but this repository has no workflow and no required checks." and offering Land without CI or Name the checks that stand for CI (repositories.md).
+- A repository's health wherever it is shown: what temper may do there and whether that narrowed since adoption, when its webhooks were last heard, its landing branches' tips and CI, a GitHub installation suspended or a repository no longer granted to temper's App, and what is held on it for drift (repositories.md).
+- The forge's part of a project's settings: each repository's role, whether it is the home, its landing branch, temper's branch prefix, its merge style, CI or the checks that stand for it, what temper may do and its health, and the landing rules in words per pattern of landing branches; the same document's open question records the user's request of 2026-11-05 that the Repositories tab draw only a repository's name and forge (repositories.md).
+- A forge row's summary saying "Forgejo at HOST" for a Forgejo elsewhere (drawn "Forgejo" now), its web address, and each connected repository with its project (drawn now: its set up's first repository alone); and on the row its load, the GitHub App's setup address and a line for what it lacks (deployment.md).
+- Forget on the Forges page, as the FORGE request `Forget`, which the client wire does not carry (deployment.md, records.md).
+- A warning on the Forges page that the machine has no git (deployment.md).
+- The Forges page's navigation dot leaving out the playground's forge, which it counts now (deployment.md).
+- A managed Forgejo whose set up failed reaches its admin panel, but the panel sends no admin connect in that state, so `temper ctl forge connect forgejo-admin` is the only way back (deployment.md).
+- A drift hold's card saying what changed on the forge, by whom and when, with a link to it there, and what a release or a cancel does for each kind of drift (the forge's client README).
+- A goal's issue on the goal's page: a link to it, when it was last written, and that it is a projection whose replies temper does not read (the forge's client README).
+- Landings as news on a goal's page: each landing in its repositories, marked as its own, overlapping its work, not overlapping, or unknown (the forge's client README).
+- Findings filed as issues on a project's page: each with its title, repository and issue, the filing task as a chip, when, and its kind and state by its labels (new, routed, backlog, dropped); taking one up as a goal or a chat naming it, and dropping one with a reason (the forge's client README).
+- The forge's side reading its other parts in jig's slots (a result, an effect, an outbox entry, a project's part), which say "Shown on the forge." until it does (served.md).
+- The adoption form saying "temper's forge user can only read OWNER/NAME on forge F: work there fails until it has write." after adopting a repository temper may not push to, as `temper ctl` already says (family.md).
+- The adoption outcome "temper's App is not installed on OWNER." with "Install on another account": the client wire has no such reason, so the engine answers it as no access and ctl offers repository-access recovery instead (family.md).
+- An unfinished forge's line naming the forge, where it prints "FORGE · not finished" with the word FORGE itself (records.md).
+- "Go on" for a GitHub forge found unfinished after a restart: the App's way is the forge domain's memory alone, so after a restart only "Start over" is offered (records.md).
+- After-landing checks of the approval card on a real Forgejo and GitHub (its rendered look, an owned Forgejo's sign-in, a person's real review) and the rendered comparison of the connect flows' panels, setup rows and repository sheet with their look request (the forge's client README and its status file).
+- Question: whether the deployment's `owned` needs both the document's member and the box, as now; or the document alone, the card then refused "not under the box"; or the engine lists an offered owned forge from the machine at a first run (family.md).
+- Question: the third set-up step's words while sign-in is connected, "Connecting sign-in through temper" in place of "Starting Forgejo", which likely wrap in the welcome's pane and no look request has drawn (deployment-connect.md).
+- Question: a public queue merge past the landing log's ring or once jig no longer hands its change; now no older history is shown (the forge's client README).
+- Question: what else the Changes page could draw: a ready change's goal, priority and when it became ready, a change past the queue's window, the order's rule, changes not ready yet, held changes, a branch's tip and CI, a paused queue, a wait for someone else's merge; now none (the forge's client README).
+- Question: a change's requirements, heads, CI contexts and a step's or stall's times in its panel, which the step words "for how long" and "since when" need; left out until the connector keeps them beside the change (the forge's client README).
+- Question: whether a change's panel or its approval card lists the files it touches; now the card gives the forge's counts alone (the forge's client README).
+- Question: a change's questions on its task page; now the panel carries them and `temper ctl`'s `change show` prints them (the forge's client README).
+- Question: warning two goals whose open changes conflict before either lands, as a panel on both (the forge's client README).
+- Question: a person's approval as a landing rule, posted on the forge as the person, which the approval's card would then say (the forge's client README).
+- Question: one percentage for both of a set up's binaries; now each says its own until their sizes are pinned beside their digests (the forge's client README).
+- Question: a secret text area for a pasted GitHub App key, keeping the PEM's lines, in place of a masked one-line field whose line feeds the client restores; a change to skein's builder and page (deployment-connect.md).
+- Question: offering an App of one's own again from GitHub's card; now its details are reached by their address alone (deployment-connect.md).
+- Question: telling a connect's stop from the one before it with the same connection and words, by a request's id on the forge's row (deployment-connect.md).
+- Question: GitHub's connect from a browser on another machine; now the link names the clients' listener's fixed address and temper makes no tunnel (deployment-connect.md).
+- Question: mending a stopped managed or owned forge; now Replace is offered for what was pasted, a managed forge is mended by connecting as its admin again, an owned one by its preparation and a restart (deployment.md).
+- Question: a repository link in a folded forge row, which needs the row's navigation and disclosure as separate controls; now the link is in the row's body (deployment.md).
+- Question: keeping the picker's pages, so a repository added or removed between two pages doesn't move a row across them; now each page is a fresh read (repositories.md).
+- Question: saying a repository being made on pages other than To begin, Settings' Repositories and `temper ctl forge list`, once To begin is skipped (family.md).
+- Question: the adoption form's place among a project's settings rather than a page of its own (family.md).
+- Question: splitting the forge's `Refused` into its causes (another project writes the repository, the project has a home, another deployment's branches under the prefix) so the form names the one (family.md).
+- Question: the picker for a person who may adopt but not connect forges, by a read the project's role may make; now refused for the role, and the person adopts by owner and name (family.md).
+- Question: the playground card's pull request link, "OWNER/NAME#N on Playground forge", once the forge's side reads that part; now the link is the task's page (family.md).
+- Question: keeping task rows' parts across a restart; now every part is made again from loads (parts.md).
+- Question: dropping `WorkPart`'s `waiting_tasks`, which has no reader, in a change of its own (parts.md).
+- Question: a Forgejo with a `web` address apart from its `git` taking pull links, the public page's repository address and a brief's address from `web`; now they are made from `git` (served.md).

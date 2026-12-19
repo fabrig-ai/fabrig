@@ -1,4 +1,4 @@
-//! The deployment store’s routes over jig’s file-driver host (protocol/store.md, 3, and protocol/store-versions.md, 1, and protocol/store-restart.md, 1).
+//! The deployment store’s routes over jig’s file-driver host.
 mod ranges;
 pub mod route;
 mod task;
@@ -11,8 +11,7 @@ use skein_lib::{List, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as forge;
 pub use unreadable::UnreadableRow;
-/// The worker wire versions and host tools' contract version kept at start
-/// (protocol/wires.md, 10).
+/// The worker wire versions and host tools' contract version kept at start.
 pub const WIRES: [protocol::Wire; 6] = [
     protocol::Wire {
         name: jig_protocol_worker_wire::wire::FAMILY,
@@ -34,7 +33,7 @@ pub const WIRES: [protocol::Wire; 6] = [
     },
 ];
 
-/// One entry in the engine's wires table (protocol/wires.md, 10).
+/// One entry in the engine's wires table.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Wire {
     pub name: &'static str,
@@ -54,12 +53,12 @@ pub fn wires() -> List<Wire> {
     wires
 }
 
-/// Owners kept by every engine shape, upstream first (protocol/floor.md, 3).
+/// Owners kept by every engine shape, upstream first.
 pub const OWNER_SETS: protocol::OwnerSets = protocol::OwnerSets {
     sets: &[protocol::SKEIN_SET, protocol::SMITH_SET, jig_protocol_accounts::JIG_SET, temper_protocol_store::OWNER_SET],
 };
 
-/// Prepare the binary's owner texts, then its worker wires, in first-seen order (protocol/floor.md, 3).
+/// Prepare the binary's owner texts, then its worker wires, in first-seen order.
 #[must_use]
 pub fn prepare_schemas() -> Box<[skein_codec::schema::Schema]> {
     let mut texts = List::uncapped();
@@ -154,7 +153,7 @@ fn admitted_layout(
 }
 
 /// The room named by either read refusal: the drivers' encoded page or the
-/// agent's decoded turn with its read row (protocol/configuration/limits.md).
+/// agent's decoded turn with its read row.
 /// Without agent metadata only the page requirement is known.
 #[must_use]
 pub fn read_room(limits: &protocol::Limits, turn: Option<u32>) -> Option<u64> {
@@ -231,7 +230,7 @@ fn layout_with_application(
 }
 
 // Settings carry a whole revision, including replaced values and model names.
-// Their room follows the effective capacities (protocol/store-versions.md, 1).
+// Their room follows the effective capacities.
 fn settings_room(core: &jig_domain_core::Limits, mut kv: skein_kv::Limits) -> Option<skein_kv::Limits> {
     let value = protocol::sizes::settings_value(core)?;
     if value > kv.value {
@@ -241,7 +240,7 @@ fn settings_room(core: &jig_domain_core::Limits, mut kv: skein_kv::Limits) -> Op
     Some(kv)
 }
 
-// protocol/store-versions.md, 1; jig owns current full-frame sizing.
+// Jig owns current full-frame sizing.
 fn page_bytes(core: &jig_domain_core::Limits, transcript: u32, key: u32, value: u32) -> Option<u32> {
     Some(key.checked_add(value)?.max(protocol::sizes::frame(core, transcript)?))
 }
@@ -289,7 +288,7 @@ mod sizing_tests {
 
     #[test]
     fn deployment_stock_keeps_the_snapshot_ceiling_for_both_maps() {
-        // configuration/limit-settings.md, 3: the stock deployment cap, not a record bound.
+        // The stock deployment cap, not a record bound.
         const CEILING: u64 = 16_777_216;
         let (jig, own) = crate::limits::store_base(None, temper_service_core::derived::STOCK).expect("stock base");
         let root = crate::limits::engine(&jig, &own).expect("stock engine limits");

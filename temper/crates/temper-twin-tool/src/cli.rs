@@ -1,4 +1,4 @@
-//! The twin's table and run (temper/docs/design/testing/tools.md, 4).
+//! The twin's table and run.
 use crate::{Input, Refusal, Replace, Take};
 use skein_shell::{Command, Fallback, Front, Reach, Set, Setting, Settings, Table};
 use std::{
@@ -21,7 +21,7 @@ pub const TABLE: Table = Table {
     commands: &[TWIN],
     settings: &[],
     variables: &[],
-    more: "Read temper/docs/design/testing/fakes.md, section 1.",
+    more: "Read temper/crates/temper-twin-tool/README.md.",
 };
 
 const TWIN: Command = Command {

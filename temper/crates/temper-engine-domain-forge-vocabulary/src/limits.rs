@@ -1,12 +1,11 @@
-//! Bounded connector top state (domain/root.md, section 9;
-//! protocol/configuration/limits.md).
+//! Bounded connector top state.
 
 /// GitHub App slugs become bot logins with this suffix (setup/lifecycle.rs).
 pub const BOT_LOGIN_SUFFIX: &[u8] = b"[bot]";
 /// Bounds `stopped_text`'s Debug: skein `connection::Stopped` is fixed-shape (boundary.rs:109–151).
 pub const STOPPED_TEXT_BYTES: u64 = 128;
 
-/// Last connect diagnostics are at most 256 UTF-8 bytes (client/forge/deployment.md).
+/// Last connect diagnostics are at most 256 UTF-8 bytes.
 pub const CONNECT_WHY_BYTES: usize = 256;
 
 /// Admin connects carry names checked at the wire ceiling, independently of the engine's setup name limit.
@@ -29,7 +28,7 @@ pub const STANDALONE_WAIT_FIGURES: Figures = Figures {
 /// Capacity of each durable top table and its child.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Limits {
-    /// Forges kept at most (temper/docs/design/protocol/forge/README.md, 6).
+    /// Forges kept at most.
     pub forges: u32,
     pub repositories: u32,
     pub tasks: u32,
@@ -40,7 +39,7 @@ pub struct Limits {
     pub live_copies_per_person: u16,
     /// A role file's maximum budget per period, in spend units.
     pub role_budget: u64,
-    /// A goal's reds (temper/docs/design/domain/forge/reds.md, 7).
+    /// A goal's reds.
     pub branch_reds: u32,
     pub red_key_bytes: u32,
     pub subscriptions: u32,
@@ -59,25 +58,25 @@ pub struct Limits {
     pub output: u32,
     pub facts: u32,
     pub adoptions: u32,
-    /// Repositories being made or failed (temper/docs/design/domain/forge/adoption.md, 9).
+    /// Repositories being made or failed.
     pub makings: u32,
     pub applications: u32,
-    /// Durable member address bindings (protocol/sign-in.md, 5).
+    /// Durable member address bindings.
     pub bindings: u32,
     pub collaborators: u32,
-    /// Live landing procedure rows (domain/landing.md, 12).
+    /// Live landing procedure rows.
     pub landings: u32,
     pub landing_members: u32,
     /// The deployment's `checkout.rerun_processes`, for project landing files.
     pub rerun_processes: u32,
-    /// Judged landings retained per repository (domain/after-landing-storage.md, 1).
+    /// Judged landings retained per repository.
     pub landings_kept: u32,
-    /// Landings retained until every following tier judges them (domain/after-landing-storage.md, 1).
+    /// Landings retained until every following tier judges them.
     pub landings_pending: u32,
-    /// Queued rows and recent landed changes in the changes document (client/forge/records.md).
+    /// Queued rows and recent landed changes in the changes document.
     pub changes_rows: u32,
     pub changes_landed: u32,
-    /// Recent landed changes into the adopted landing branch (client/forge/records.md, 9).
+    /// Recent landed changes into the adopted landing branch.
     pub changes_landed_default: u32,
     pub gates: u32,
     pub receipts_per_gate: u32,
@@ -88,14 +87,14 @@ pub struct Limits {
     pub tiers: TierLimits,
     /// Project judge tables retained beside committed policy.
     pub judge_projects: u32,
-    /// Retained decided and asked rows per project (temper/docs/design/domain/forge/attention.md, 5).
+    /// Retained decided and asked rows per project.
     pub decided_per_project: u32,
-    /// Retained findings per project (temper/docs/design/domain/findings.md, 9).
+    /// Retained findings per project.
     pub findings_per_project: u32,
-    /// Whole-change history retention (temper/docs/design/domain/landing-history.md, 6).
+    /// Whole-change history retention.
     pub history_days: u32,
     pub history_events: u64,
-    // Chat file bounds (temper/docs/design/domain/copies/files.md, 6).
+    // Chat file bounds.
     pub chat_file_bytes: u32,
     pub chat_waiting_files: u32,
     pub chat_waiting_bytes: u32,
@@ -106,11 +105,11 @@ pub struct Limits {
     pub chat_kept_bytes: u32,
     /// Criteria in each deployment or project judge table.
     pub judge_criteria: u32,
-    /// Rules per scope, configured by `forge.landing_rules` (protocol/configuration/settings-kinds.md, 1).
+    /// Rules per scope, configured by `forge.landing_rules`.
     pub landing_rules: u32,
-    /// A project's follows and their bounded work (temper/docs/design/domain/forge/follows.md, 10).
+    /// A project's follows and their bounded work.
     pub follows: u32,
-    /// A project dependency (temper/docs/design/domain/forge/dependencies.md, 2).
+    /// A project dependency.
     pub dependencies: u32,
     pub follow_paths: u32,
     pub follow_queue: u32,
@@ -134,11 +133,11 @@ pub struct Limits {
     /// Maximum bytes retained for one gathered brief section.
     pub brief_bytes: u32,
     pub issue_policy: temper_engine_domain_forge_issues::Limits,
-    /// The same wait figures as the core (domain/forge/waits.md, 2).
+    /// The same wait figures as the core.
     pub waits: Figures,
     pub change_policy: temper_engine_domain_forge_change::Limits,
     pub queue_window: skein_lib::Duration,
-    /// Gap between sittings (temper/docs/design/domain/forge/attention.md, 2).
+    /// Gap between sittings.
     pub sitting: skein_lib::Duration,
     pub client: skein_forge_client::Limits,
 }
@@ -166,12 +165,12 @@ impl Limits {
         self
     }
 
-    /// A person's devices (temper/docs/design/domain/forge/being-told.md, 1).
+    /// A person's devices.
     #[must_use]
     pub const fn devices(&self) -> u32 {
         self.bindings.saturating_mul(crate::DEVICES)
     }
-    /// Retained decided and asked rows in the family (temper/docs/design/domain/forge/attention.md, 5).
+    /// Retained decided and asked rows in the family.
     #[must_use]
     pub const fn findings(&self) -> u32 {
         self.judge_projects.saturating_mul(self.findings_per_project)
@@ -180,14 +179,14 @@ impl Limits {
     pub const fn decided(&self) -> u32 {
         self.judge_projects.saturating_mul(self.decided_per_project)
     }
-    /// Eight times members times projects, saturating (temper/docs/design/domain/forge/attention.md, 1).
+    /// Eight times members times projects, saturating.
     #[must_use]
     pub const fn dismissed(&self) -> u32 {
         self.bindings.saturating_mul(self.judge_projects).saturating_mul(8)
     }
 }
 
-/// Per-repository tiers and reported failures (temper/docs/design/domain/after-landing-storage.md, 1).
+/// Per-repository tiers and reported failures.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct TierLimits {
     pub tiers: u32,
@@ -197,8 +196,7 @@ pub struct TierLimits {
 
 /// Whether entrance limits are coherent and retained row counts fit their types.
 /// Names and gates fit the panel; client admissions cover the top's rows.
-/// Reconciliation and landing capacities must be representable
-/// (temper/docs/design/domain/forge/adoption.md and temper/docs/design/domain/forge/change/README.md and temper/docs/design/domain/forge/effects.md, section 2).
+/// Reconciliation and landing capacities must be representable.
 /// Internal output envelopes and retained heap sums do not constrain admission.
 #[must_use]
 pub fn valid(l: &Limits) -> bool {

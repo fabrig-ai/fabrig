@@ -1,4 +1,4 @@
-//! Decode a start, or one atomic batch (temper/docs/design/domain/agent/tools-start.md, 2).
+//! Decode a start, or one atomic batch.
 use crate::calls::{change, named_bool};
 use crate::{Problem, json::Value};
 use alloc::boxed::Box;

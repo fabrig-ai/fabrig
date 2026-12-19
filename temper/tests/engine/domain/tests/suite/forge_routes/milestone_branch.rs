@@ -1,4 +1,4 @@
-//! A way's gathering lands its goals as one branch (temper/docs/design/domain/milestones.md, 12).
+//! A way's gathering lands its goals as one branch.
 use super::goal_branch::{branch_tip, forge_hold};
 use super::goal_closer::{close_job, wait_ended, wait_landing};
 use super::goal_landing::{finish_run, row, status};

@@ -1,4 +1,4 @@
-//! Forgejo's pinned releases (protocol/setup/owned.md, 6).
+//! Forgejo's pinned releases.
 use crate::{
     check::joined,
     setup::{Origin, Owned},

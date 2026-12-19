@@ -1,4 +1,4 @@
-//! Work beneath a chat's accepted offers (temper/docs/design/domain/copies/following.md, 2 and 7).
+//! Work beneath a chat's accepted offers.
 use super::{Copies, Task, forge, tasks};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people;

@@ -1,5 +1,4 @@
-//! Resolve the program before preparing the attempt's directory
-//! (temper/docs/design/domain/worker/reach.md, 3–4).
+//! Resolve the program before preparing the attempt's directory.
 
 use alloc::boxed::Box;
 use skein_io::kernel::{Complete, Done, Error, Fd, Kind, Op, OpenHow, READ_LINK_MIN, Reach, Submit};

@@ -1,4 +1,4 @@
-//! Plan and continue host reads by address (temper/docs/design/domain/agent/ask-temper.md, 1).
+//! Plan and continue host reads by address.
 use crate::calls::{Access, Flight, FlightRender, PersonFlight, SeeFlight, SeeReading};
 use alloc::boxed::Box;
 use jig_domain_core::{

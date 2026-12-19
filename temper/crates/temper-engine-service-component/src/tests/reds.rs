@@ -1,5 +1,4 @@
-//! Application asks use the admitted run (temper/docs/design/domain/forge/reds.md, 5.1 and 5.4;
-//! temper/docs/design/domain/forge/writes.md, 2).
+//! Application asks use the admitted run.
 use super::fixtures;
 use jig_domain_core::test_access;
 use jig_domain_host as host;

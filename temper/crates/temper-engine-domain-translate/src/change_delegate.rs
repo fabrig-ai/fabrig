@@ -1,4 +1,4 @@
-//! Translate a change procedure's child task and job requests (temper/docs/design/domain/root-translation.md, 1).
+//! Translate a change procedure's child task and job requests.
 use crate::{CHANGE_CODE, change_plan::Inputs};
 use alloc::boxed::Box;
 use forge::change_words::{
@@ -114,7 +114,7 @@ impl Inputs<'_> {
         } else {
             child_authority(&context, self.core.counters.deployment().budgets)?
         };
-        // domain/agent/agents.md: only producing, repairs and resolutions may ask.
+        // Only producing, repairs and resolutions may ask.
         authority.tools.0 &= !self.core.settings.configured().tools.settings;
         let asking = match kind {
             forge_change::Delegate::Produce
@@ -344,7 +344,7 @@ impl Inputs<'_> {
 
     /// The producer's brief: the change's words, then its scope, if the spec's
     /// bound has room for both beside its branches; the words alone otherwise.
-    /// domain/agent/agents.md: a review holds only the run's existing reads.
+    /// A review holds only the run's existing reads.
     fn gate_authority(&self, authority: &mut tasks::Authority, kind: forge_change::GateKind) -> Option<()> {
         if kind != forge_change::GateKind::Agent {
             return Some(());
@@ -409,8 +409,7 @@ fn hook_delegate(
     }
 }
 
-// A close job uses no model and reserves none of its change's spend
-// (temper/docs/design/domain/forge/change/repairs.md).
+// A close job uses no model and reserves none of its change's spend.
 #[must_use]
 pub fn close_authority(context: &tasks::DelegationContext) -> tasks::Authority {
     let mut authority = context.authority.clone();
@@ -436,7 +435,7 @@ pub fn before_context(words: &[u8]) -> &[u8] {
     words.get(..end).expect("context starts within words")
 }
 
-/// questions.md, 1: a live repair or resolution keeps its opening and refreshes its context.
+/// A live repair or resolution keeps its opening and refreshes its context.
 #[must_use]
 pub fn amended_context_words(
     task: u64,

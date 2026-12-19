@@ -1,4 +1,4 @@
-//! Finding answers in the tool's words (domain/agent/tools.md; client/ctl/tools.md).
+//! Finding answers in the tool's words.
 use crate::{Problem, answers::Text};
 use alloc::boxed::Box;
 use skein_lib::{List, Writer, bytes};

@@ -333,7 +333,7 @@ fn finding_escalate_replays_its_first_answer_by_key() {
     assert_eq!(line.strip_suffix(b"\n"), Some(ESCALATED));
 }
 
-// Byte and count caps and the reserved prefixes in domain/escalations.md, 2.
+// Byte and count caps and the reserved prefixes.
 #[test]
 fn finding_escalate_refuses_bad_members_without_sending() {
     const QUESTION: usize = 400;

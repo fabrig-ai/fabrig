@@ -1,4 +1,4 @@
-//! The member's goal hears every committed transition (domain/landing.md, 4.2).
+//! The member's goal hears every committed transition.
 use super::*;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 

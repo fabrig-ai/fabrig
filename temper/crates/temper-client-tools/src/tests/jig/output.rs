@@ -1,4 +1,4 @@
-//! Kept process output on the command line (temper/docs/design/client/ctl/tools-reads.md, 1).
+//! Kept process output on the command line.
 use super::super::fixtures::{self as f, Harness};
 use crate::{jig::Printed, root::CallStyle};
 use jig_client::{contract as c, output};

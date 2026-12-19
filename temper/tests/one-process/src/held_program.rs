@@ -1,4 +1,4 @@
-//! Host a signed-in program source for the stop and landing stories (temper/docs/design/testing/tiers.md, 1.5).
+//! Host a signed-in program source for the stop and landing stories.
 use crate::{
     ctl::{Caller, Command},
     fixtures,

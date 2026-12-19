@@ -1,4 +1,4 @@
-//! A need's live provenance (temper/docs/design/client/forge/parts.md, 3–4).
+//! A need's live provenance.
 use alloc::boxed::Box;
 use jig_domain_contract::parts::{RelatedTask, TaskFacts};
 use jig_domain_core::documents::TaskLine;

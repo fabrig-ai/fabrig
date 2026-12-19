@@ -1,6 +1,6 @@
-//! A run's reach on the deployment's processes (temper/docs/design/testing/process-tier.md, 3).
+//! A run's reach on the deployment's processes.
 //! The fake program asks smith's permission; the commands themselves meet the kernel's fence.
-//! A second story moves the program link between confined attempts (temper/docs/design/domain/worker/reach.md, 12).
+//! A second story moves the program link between confined attempts.
 
 use super::support;
 use serde_json::json;

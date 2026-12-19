@@ -1,4 +1,4 @@
-//! A project's decided watch receives joined task facts (temper/docs/design/client/forge/records.md, 6).
+//! A project's decided watch receives joined task facts.
 use super::{change_facts, documents::settle_documents};
 use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Record, Request, StoreInput, StoreRequest};
 use jig_domain_core as core;

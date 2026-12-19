@@ -1,4 +1,4 @@
-//! Resolve a judged way once, before the creation that records it (temper/docs/design/domain/ways/values.md, 1, and temper/docs/design/domain/ways/README.md, 4–6).
+//! Resolve a judged way once, before the creation that records it.
 pub(crate) mod landing;
 pub use landing::{ChangeResolving, CharterNames, loosens};
 mod offer;
@@ -21,7 +21,7 @@ pub const WORK_LANDING: u32 = 2;
 pub const RECIPE_CHANGE: u32 = 1;
 pub const RECIPE_LLM: u32 = 2;
 pub const RECIPE_OFFERS: u32 = 3;
-/// The recipe's word (temper/docs/design/domain/ways/doing.md, 4).
+/// The recipe's word.
 pub const RECIPE_DOING: u32 = 4;
 
 #[derive(Debug)]

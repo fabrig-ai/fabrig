@@ -1,5 +1,4 @@
-//! Owner-run GitHub relay: bounded HTTP, skein TLS, one guard and ledger (testing/live-tier.md).
-//! The connection, upstream and ledger faces are in temper/docs/design/testing/box/README.md, 3.14.
+//! Owner-run GitHub relay: bounded HTTP, skein TLS, one guard and ledger.
 use super::socket::Socket;
 use skein_lib::Duration;
 use std::{

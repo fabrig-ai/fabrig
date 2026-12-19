@@ -129,7 +129,7 @@ fn account_nodes(tree: &skein_ui::Tree) -> &[skein_ui::Node] {
     super::inbox::subtree(tree, super::inbox::styled(tree, crate::look::SETTINGS_ROW))
 }
 
-/// The account's trial is under its head and before its sources (temper/docs/design/domain/trial.md, 6.2).
+/// The account's trial is under its head and before its sources.
 #[test]
 #[expect(clippy::too_many_lines, reason = "each trial outcome keeps its expected line, style and steps together")]
 fn a_row_holds_its_trials_line() {
@@ -242,7 +242,7 @@ fn a_row_holds_its_trials_line() {
     }
 }
 
-/// A trial follows `took`, leaving the account that started it alone (domain/trial.md, 6.2).
+/// A trial follows `took`, leaving the account that started it alone.
 #[test]
 fn a_row_answered_for_another_account_says_nothing() {
     // The fixture has the account that started the trial and the one that answered.
@@ -326,7 +326,7 @@ fn a_limited_trial_offers_other_ways_without_changing_the_sources_acts() {
     }
 }
 
-/// A row's answering act opens `ConnectModel`; no answering act offers no All ways (domain/trial.md, 6.2).
+/// A row's answering act opens `ConnectModel`; no answering act offers no All ways.
 #[test]
 fn sign_in_again_on_a_row_goes_to_the_ways_page() {
     for (kind, way, offered) in [
@@ -358,7 +358,7 @@ fn sign_in_again_on_a_row_goes_to_the_ways_page() {
     }
 }
 
-/// Try again targets the trial's account with `again: true` (domain/trial.md, 6).
+/// Try again targets the trial's account with `again: true`.
 #[test]
 fn try_again_on_a_row_runs_another() {
     let (mut root, trials, _) = trial_root(c::AccountKind::SignIn);
@@ -374,7 +374,7 @@ fn try_again_on_a_row_runs_another() {
     }
 }
 
-/// Without a trial the existing row gains no nodes (domain/trial.md, 6.2).
+/// Without a trial the existing row gains no nodes.
 #[test]
 fn a_row_with_no_trial_reads_as_today() {
     let (mut root, trials, _) = trial_root(c::AccountKind::SignIn);
@@ -466,7 +466,7 @@ fn a_key_only_card_names_the_brand_and_holder_once() {
         );
     }
 }
-/// The key account's row controls are view reads (temper/docs/design/client/web/testing.md, 6).
+/// The key account's row controls are view reads.
 #[test]
 fn a_key_account_offers_replacement_and_removal() {
     let (mut root, watch) = fixtures::account_root();

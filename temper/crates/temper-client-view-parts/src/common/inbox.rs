@@ -1,4 +1,4 @@
-//! Shared inbox items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared inbox items.
 use crate::look;
 use alloc::boxed::Box;
 use jig_client::contract::{ObjectKey, Proposer, ReadValue};
@@ -40,7 +40,7 @@ pub fn source_task(object: ObjectKey) -> Option<u64> {
     }
 }
 
-/// The card's prose without its controls or decision facts (client/pages/README.md).
+/// The card's prose without its controls or decision facts.
 #[must_use]
 pub fn card_words(page: &ReadValue) -> Box<[u8]> {
     let (title, spec) = match page {

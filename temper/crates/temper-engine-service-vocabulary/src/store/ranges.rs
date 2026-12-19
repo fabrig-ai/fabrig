@@ -1,13 +1,12 @@
 //! The root's ranges, expressed in jig's store vocabulary.
-//! Window pages carry whole or cut turns (temper/docs/design/domain/root.md, 7).
+//! Window pages carry whole or cut turns.
 use super::route::{Flight, LoadWhy};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_protocol_store as store;
 use temper_engine_domain::{CoreRange, Key, Range};
 
-/// Startup selects stored families; writer rules are proved by store oracles
-/// (temper/docs/design/domain/root-restart.md, 1.1).
+/// Startup selects stored families; writer rules are proved by store oracles.
 pub(super) fn starting(range: &Range) -> bool {
     match range {
         Range::Core(

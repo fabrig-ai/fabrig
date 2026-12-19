@@ -1,4 +1,4 @@
-//! Complete composed draws and restart comparisons (workloads.md, 5 and 7).
+//! Complete composed draws and restart comparisons.
 use std::collections::BTreeSet;
 
 use skein_world::{

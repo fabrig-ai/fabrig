@@ -57,7 +57,7 @@ pub fn poll(
     }
 }
 
-/// Peer input waits for durable Wires (temper/docs/design/domain/root-restart.md, 1.1).
+/// Peer input waits for durable Wires.
 pub(crate) fn waits_for_start(root: &temper_engine_domain::Domain, event: &temper_engine_domain::Event) -> bool {
     !root.start_runtime()
         && matches!(

@@ -1,6 +1,5 @@
-//! A project's whole queues and retained titles (temper/docs/design/domain/forge/queues.md;
-//! temper/docs/design/client/forge/records.md; temper/docs/design/client/forge/README.md, 3).
-//! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+//! A project's whole queues and retained titles.
+//! Landing targets use the adoption.
 use crate::landing_log::{RECENT_LANDINGS, recent_at};
 use crate::parts::{self, ChangeFact};
 use crate::{ChangeRow, Domain, LandingRed, Limits, SignOff, status::HomeQueue};

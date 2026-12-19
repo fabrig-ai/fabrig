@@ -1,4 +1,4 @@
-//! Set aside a workspace repository, or just its copied view (temper/docs/design/protocol/git-bases.md, 2.9).
+//! Set aside a workspace repository, or just its copied view.
 use super::{Action, Directories, close, fd, open};
 use crate::{Settings, invocation, sequence::Next};
 use alloc::boxed::Box;

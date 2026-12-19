@@ -1,4 +1,4 @@
-//! Shared ask items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared ask items.
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract::{Budgets, HoldCategory, InboxGroup, Numbers, ReadValue, Requester, Task};
@@ -141,7 +141,6 @@ pub fn read_parts<'a>(card: &'a Card, w: &Words, whole: bool, budgets: Budgets) 
 }
 
 /// Whether the from line names this held, funds or person task by its own title.
-/// temper/docs/design/client/pages/needs-you.md, 1, Its title once.
 #[must_use]
 pub fn title_in_from(card: &Card) -> bool {
     match card.group {
@@ -169,7 +168,6 @@ fn person_title_in_from(card: &Card) -> Option<&[u8]> {
 }
 
 /// The question under a card's from line, distinct from its SHORT on need lines.
-/// temper/docs/design/client/pages/home.md, 1, The cards.
 #[must_use]
 pub fn question(asked: &Asked<'_>, w: &Words) -> Option<Box<[u8]>> {
     match asked.kind {
@@ -193,7 +191,6 @@ pub fn question(asked: &Asked<'_>, w: &Words) -> Option<Box<[u8]>> {
 }
 
 /// A held card's question, without the account kept on its task's page.
-/// temper/docs/design/client/pages/needs-you.md, 1, Why it's held.
 #[must_use]
 pub fn hold_sentence(task: Option<&Task>, w: &Words, budgets: Budgets) -> Box<[u8]> {
     super::hold::summary(task, w, budgets)

@@ -1,4 +1,4 @@
-//! Shared documents for the cluster restart and unit-stop stories (testing/process-tier.md).
+//! Shared documents for the cluster restart and unit-stop stories.
 use crate::{
     self as support,
     cluster::Cluster,
@@ -37,7 +37,7 @@ pub fn prepare(
     addresses: &[std::net::SocketAddr; 5],
 ) -> temper_playground::documents::Configuration {
     bind_addresses(cluster, addresses);
-    // Source reads and preparation use the engine's git, found on PATH (config.md, 6.5).
+    // Source reads and preparation use the engine's git, found on PATH.
     cluster.git_on_path("engine", root);
     for name in ["engine", "w1"] {
         cluster.prepare(name);
@@ -134,7 +134,7 @@ pub fn settings_with(
 /// Hold the change producer's checked delivery after its unchecked save to the same branch.
 /// Copy and offer pushes pass through.
 /// Only this worker invokes the wrapper; setup and the fake forge use fake git directly.
-/// Strip shell-added exports so fake git receives git.md section 5's whole environment.
+/// Strip shell-added exports so fake git receives its whole environment.
 #[must_use]
 pub fn wrapper(root: &Path, git: &Path) -> String {
     format!(

@@ -1,5 +1,4 @@
-//! A chat's file directories and the checkout's side of their exchanges
-//! (temper/docs/design/domain/copies/files.md, 2, 3.4 and 4.1).
+//! A chat's file directories and the checkout's side of their exchanges.
 use alloc::boxed::Box;
 use skein_lib::Token;
 

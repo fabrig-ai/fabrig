@@ -1,4 +1,4 @@
-//! A landing's wait and engine-relative ages (domain/landing-waits.md, 2, 4).
+//! A landing's wait and engine-relative ages.
 use super::{Encoder, Text, optional_number, w};
 use crate::jig::render::document::clock;
 use skein_lib::Wall;

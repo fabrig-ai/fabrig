@@ -1,4 +1,4 @@
-//! Empty repairs recheck CI without spending another repair (change/repairs.md).
+//! Empty repairs recheck CI without spending another repair.
 use super::questions::row;
 use super::*;
 use temper_engine_domain_forge_change::{Cause, Delegate, Repair, State};

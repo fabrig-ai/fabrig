@@ -93,7 +93,7 @@ impl View {
     pub const fn next_change(&self) -> Option<Wall> {
         self.next_change
     }
-    /// Whether a new view or new time words are due (temper/docs/design/client/view.md, 6).
+    /// Whether a new view or new time words are due.
     #[must_use]
     pub fn needs_build(&self, root: &Domain, wall: Wall) -> bool {
         self.pending(root, wall).is_some()
@@ -543,7 +543,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
 pub fn act(view: &mut View, node: NodeId, act: Act) -> Option<Action> {
     if let temper_client_domain::Event::Act { action } = act_event(view, node, act)? { Some(action) } else { None }
 }
-/// Decode an act being sent and remember its setting row for a refusal (client/pages/settings.md, 2).
+/// Decode an act being sent and remember its setting row for a refusal.
 #[must_use]
 pub fn act_event(view: &mut View, node: NodeId, act: Act) -> Option<temper_client_domain::Event> {
     let event = event(view, node, act)?;
@@ -558,7 +558,7 @@ pub fn act_event(view: &mut View, node: NodeId, act: Act) -> Option<temper_clien
     }
     Some(event)
 }
-/// The line a sign-in's tab holds until its address comes (client/pages/README.md).
+/// The line a sign-in's tab holds until its address comes.
 #[must_use]
 pub fn opening_tab(view: &View, root: &Domain, opening: temper_client_domain::Opening) -> Box<[u8]> {
     let words = &view.forge_words;
@@ -578,8 +578,7 @@ pub fn opening_tab(view: &View, root: &Domain, opening: temper_client_domain::Op
     words.say(crate::words::Word::WelcomeTabOpening, &[skein_ui::phrases::Hole::Name(crate::words::shown(name, words))])
 }
 
-/// The address a link node opens, which the browser shell gives as its href
-/// (client/web/addresses.md, 1, and client/web/gallery.md, 1): its external address, or the page its press goes to.
+/// The address a link node opens, which the browser shell gives as its href: its external address, or the page its press goes to.
 #[must_use]
 pub fn href(view: &mut View, node: NodeId, me: Option<&jig_client::contract::Me>) -> Option<Box<[u8]>> {
     for shown in view.tree().nodes() {
@@ -620,7 +619,7 @@ pub fn href(view: &mut View, node: NodeId, me: Option<&jig_client::contract::Me>
         | Action::LoginEnded { .. } => None,
     }
 }
-/// Decode a shell act in the current tree; only a press can reload (client/view.md, 1).
+/// Decode a shell act in the current tree; only a press can reload.
 #[must_use]
 pub fn shell_event(view: &View, node: NodeId, act: &Act) -> Option<ShellEvent> {
     match act {
@@ -632,7 +631,7 @@ pub fn shell_event(view: &View, node: NodeId, act: &Act) -> Option<ShellEvent> {
     }
 }
 
-/// Read the event an act gives, without changing the view (client/web/journeys-recordings.md, 1.3).
+/// Read the event an act gives, without changing the view.
 /// Shell inputs can move a secret directly to the domain without a clonable action.
 #[must_use]
 pub fn event(view: &View, node: NodeId, act: Act) -> Option<temper_client_domain::Event> {

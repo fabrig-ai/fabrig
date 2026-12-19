@@ -27,7 +27,7 @@ fn fallback(words: &[u8], question: &[u8], context: &[u8]) {
 }
 
 #[test]
-fn the_design_example_has_question_context_saw_and_choices() {
+fn the_example_has_question_context_saw_and_choices() {
     let parsed = parse(EXAMPLE.as_bytes(), false);
     assert_eq!(
         parsed,

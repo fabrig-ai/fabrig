@@ -1,5 +1,4 @@
-//! Init's offers, template previews and runs for the party's usable accounts
-//! (temper/docs/design/protocol/configuration/stock.md; temper/docs/design/testing/tiers.md, 1).
+//! Init's offers, template previews and runs for the party's usable accounts.
 #![expect(
     clippy::disallowed_methods,
     reason = "ordinary domain stories inspect generated settings and typed documents"
@@ -19,7 +18,7 @@ use temper_engine_domain::{self as engine, Delivery, Event, PartyInput};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::{direct::Driver, forge_stand::ForgeStand, protocol, store::Store};
 
-/// The stock chat's first `OpenAI` choice (temper/docs/design/protocol/configuration/stock.md, 8).
+/// The stock chat's first `OpenAI` choice.
 const SOL: &[u8] = b"gpt-6.2-sol";
 const ASTRA: &[u8] = b"gpt-6.2-astra";
 const CLAUDE: &[u8] = b"claude-opus-5-5";
@@ -63,7 +62,7 @@ impl WrittenStock {
             Self::WithoutModel(number) => {
                 let missing = &models.iter().find(|model| model.number == number).expect("stock model").model.name;
                 // The stock's charters skip a first choice the catalogue lacks, so the next
-                // one leads (temper/docs/design/protocol/configuration/stock.md, 8).
+                // one leads.
                 for charter in &mut config.core.defaults.charters {
                     let kept: Box<[_]> = ::core::iter::once(&charter.policy.model)
                         .chain(charter.policy.alternatives.iter())
@@ -1144,7 +1143,7 @@ fn a_release_withdraws_a_stock_model_from_new_work_without_renaming_a_held_choic
     assert_eq!(world.main(&document), old_name);
 }
 
-// temper/docs/design/protocol/configuration/stock.md, 8: a release raises the stock
+// A release raises the stock
 // models' output and leaves a deployment's own changes as they are.
 #[test]
 fn a_release_raises_the_stock_output_past_the_stored_model_changes() {

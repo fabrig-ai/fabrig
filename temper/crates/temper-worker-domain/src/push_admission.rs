@@ -1,5 +1,4 @@
-//! One bounded engine question for each waiting checkout hold
-//! (temper/docs/design/domain/worker/checkouts-push.md, 1).
+//! One bounded engine question for each waiting checkout hold.
 use crate::{Domain, Limits, Request, checkout, route, wire, workspace};
 use alloc::boxed::Box;
 use jig_domain_host as host;

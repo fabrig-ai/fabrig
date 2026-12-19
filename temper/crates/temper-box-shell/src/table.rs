@@ -1,4 +1,4 @@
-//! The box's table (temper/docs/design/cli/README.md, 6).
+//! The box's table.
 use crate::{box_command, directories, fake};
 use skein_shell::{Argument, Command, Reach, Set, Switch, Table};
 use temper_engine_shell::commands::{FETCH, FORGE_CHILD, PREPARE, REMOVE, RUN, SIGN_IN, SOURCE};
@@ -7,7 +7,7 @@ use temper_shell::{environment, table::HELP};
 pub const TABLE: Table = Table {
     binary: "temper-box",
     line: "temper on this machine, as one box.",
-    // The identity is main's (temper/docs/design/cli/README.md, 3).
+    // The identity is main's.
     version: "",
     commit: "",
     commands: &COMMANDS,

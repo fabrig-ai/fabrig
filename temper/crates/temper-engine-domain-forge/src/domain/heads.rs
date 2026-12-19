@@ -1,4 +1,4 @@
-//! Recording branch heads at their bound (temper/docs/design/domain/forge/keeping-up.md, 1).
+//! Recording branch heads at their bound.
 use super::{BranchHead, Domain, Env, Key, Limits, List, Name, Queue, Request};
 use alloc::boxed::Box;
 use skein_forge::api::{Repository, Write};

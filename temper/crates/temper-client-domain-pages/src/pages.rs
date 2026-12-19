@@ -1,5 +1,5 @@
-//! temper's pages own their handles and navigation (client/root.md, 1.1).
-//! Home keeps its drawing when resumed without changes (temper/docs/design/client/pages/work.md, 1, Shown again).
+//! temper's pages own their handles and navigation.
+//! Home keeps its drawing when resumed without changes.
 use crate::ChatsFilter;
 use crate::{Address, Limits, address::ProjectPage, owner::Owner};
 use alloc::boxed::Box;
@@ -24,7 +24,7 @@ pub mod members;
 pub mod remembered;
 pub mod roles;
 pub mod told;
-/// Whether this is an Ask temper chat (client/pages/chat/document.md, 1).
+/// Whether this is an Ask temper chat.
 #[must_use]
 pub fn chat_offers_draft(root: &dyn Root, task: &jig_client::contract::Task) -> bool {
     if let Some(chat) = root.pages().chat()
@@ -85,7 +85,7 @@ fn project_name_bytes() -> u32 {
     u32::try_from(jig_domain_contract::ops::party::NAME_BYTES).expect("jig's project name bound fits u32")
 }
 
-/// A page's cold-open ceiling (temper/docs/design/client/pages/work.md, 1, Its budget).
+/// A page's cold-open ceiling.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Budget {
     pub waves: u32,
@@ -234,7 +234,7 @@ pub enum Act {
     OpenDashboard {
         project: u32,
     },
-    /// Skip this project's To begin (client/pages/README.md).
+    /// Skip this project's To begin.
     SkipToBegin,
     OpenNewChatSheet {
         project: u32,
@@ -331,36 +331,36 @@ pub enum Act {
     Send,
     /// Upload the attachments without submitting the words the person is editing.
     UploadFiles,
-    /// Open the task page's amendment editor (client/pages/task.md, 4).
+    /// Open the task page's amendment editor.
     Amend,
-    /// Edit the amendment's specification (client/pages/task.md, 4).
+    /// Edit the amendment's specification.
     AmendWords {
         words: Box<[u8]>,
     },
-    /// Toggle the goal's tracking (client/pages/task.md, 4).
+    /// Toggle the goal's tracking.
     AmendTracked,
-    /// Edit the goal's priority (client/pages/task.md, 4).
+    /// Edit the goal's priority.
     AmendPriority {
         priority: u32,
     },
-    /// Drop the open amendment (client/pages/task.md, 4).
+    /// Drop the open amendment.
     DiscardAmendment,
-    /// Send the drafted amendment (client/pages/task.md, 4).
+    /// Send the drafted amendment.
     SendAmendment,
-    /// Reread the task after a moved refusal (client/pages/task.md, 4).
+    /// Reread the task after a moved refusal.
     AmendAgain,
-    /// Leave the reader's open standing-role talk at once (client/pages/task.md, 4).
+    /// Leave the reader's open standing-role talk at once.
     LeaveTalk,
     Pause,
     Resume,
     Stop,
-    /// Close the page's task: a chat's close, or a task page's cancel (client/pages/task.md, 4).
+    /// Close the page's task: a chat's close, or a task page's cancel.
     Close,
     CloseRow {
         project: u32,
         task: u64,
     },
-    /// Close this Ask temper chat and return to a fresh Ask temper page (client/pages/README.md).
+    /// Close this Ask temper chat and return to a fresh Ask temper page.
     StartOver,
     DelegateFate {
         task: u64,
@@ -369,7 +369,7 @@ pub enum Act {
     Older,
     Newer,
     Latest,
-    /// Choose a job's process (temper/docs/design/client/pages/task-output.md, 3).
+    /// Choose a job's process.
     ShowProcess {
         attempt: u64,
         process: u32,
@@ -513,7 +513,7 @@ impl Pages {
     pub fn take_run_confinement_answer(&mut self) -> Option<run_confinement::Answer> {
         self.run_confinement.answers.pop()
     }
-    /// The look a person chose (client/pages/README.md, A chat's terminal).
+    /// The look a person chose.
     #[must_use]
     pub const fn look(&self) -> terminal::Look {
         self.look
@@ -1049,7 +1049,7 @@ pub enum TourOffer {
 pub fn me_handle() -> Handle {
     Handle { asker: Owner::Pages.asker(), number: 0 }
 }
-/// Any act on the accounts page dismisses its transient confirmation (client/pages/README.md).
+/// Any act on the accounts page dismisses its transient confirmation.
 pub fn acted(pages: &mut Pages) {
     if pages.accounts.added.take().is_some() {
         pages.accounts.added_from_connect = false;
@@ -2462,7 +2462,7 @@ fn select_task(pages: &mut Pages, env: &Env<Limits>, project: u32, number: u64, 
 }
 
 /// Close foreground readers and discard local page state for a held playground restart.
-/// The renderer, not this page, holds what was last drawn (client/forge/family.md, 7).
+/// The renderer, not this page, holds what was last drawn.
 pub fn park_playground(pages: &mut Pages, client: &Client, limits: &Limits, out: &mut Queue<Request>) {
     if let Some(chat) = &mut pages.chat {
         chat.discard_on_leave();
@@ -4113,7 +4113,7 @@ fn choose_project(pages: &mut Pages, client: &Client, project: u32) {
     }
 }
 
-/// Select the running playground only once its membership has arrived (temper/docs/design/client/forge/family.md, 7).
+/// Select the running playground only once its membership has arrived.
 #[must_use]
 pub fn select_playground(pages: &mut Pages, client: &Client, project: u32) -> bool {
     let Some(me) = accounts::current_me(client) else { return false };
@@ -4480,7 +4480,7 @@ fn leave_conversations(
     }
 }
 
-/// The shared forges watch supplies Ready and Home (client/pages/README.md).
+/// The shared forges watch supplies Ready and Home.
 /// Copy actions use the held rows; `forges_too_large` reports refusals to the parts that draw them.
 fn copy_rows(env: &Env<Limits>, client: &Client) -> crate::forge::forges::State {
     use crate::forge::forges;
@@ -4495,7 +4495,7 @@ fn copy_rows(env: &Env<Limits>, client: &Client) -> crate::forge::forges::State 
         Some(_) | None => forges::State::Unknown,
     }
 }
-/// Home makes repositories into the project under its own keys (client/pages/README.md).
+/// Home makes repositories into the project under its own keys.
 fn add_submit(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
     use crate::forge;
     let Address::Home { project } = pages.address else { return };
@@ -4526,7 +4526,7 @@ fn add_submit(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Q
     }
 }
 
-/// Ready and Home ask copies under the same keys (client/pages/README.md).
+/// Ready and Home ask copies under the same keys.
 fn copy_all(
     pages: &mut Pages,
     env: &Env<Limits>,
@@ -4575,7 +4575,7 @@ fn copy_all(
     }
 }
 
-/// A failed row keeps the source and adoption the person asked (client/pages/README.md, Home).
+/// A failed row keeps the source and adoption the person asked.
 fn copy_again(
     pages: &mut Pages,
     env: &Env<Limits>,

@@ -1,4 +1,4 @@
-//! Passes end reds only when a change lands (domain/forge/reds.md, 5.7).
+//! Passes end reds only when a change lands.
 use super::*;
 use temper_engine_domain_forge_landing as landing;
 

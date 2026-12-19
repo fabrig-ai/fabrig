@@ -1,5 +1,4 @@
 //! First-repository promises exercised through the person and ctl on the real engine.
-//! The kept owned forge follows temper/docs/design/protocol/forge/engine.md, 1.
 use jig_client_kit::harness::{ClientId, Until, World};
 use skein_fake_person::{Find, Step};
 use skein_lib::Token;
@@ -94,7 +93,7 @@ fn connected(world: &mut ClientWorld) {
 
 #[test]
 fn a_second_tab_that_never_asked_does_not_adopt_the_made_repository() {
-    // client/forge/deployment.md: the observer adopts nothing; ctl completes its own call.
+    // The observer adopts nothing; ctl completes its own call.
     let mut world = configured(true);
     let agent = fixtures::agent(&mut world);
     let person = world.client(fixtures::PARTY, flow());

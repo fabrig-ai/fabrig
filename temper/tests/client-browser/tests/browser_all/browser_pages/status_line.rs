@@ -1,4 +1,4 @@
-//! The chat bar's title is the only flexible part of a named wait (temper/docs/design/client/web/look-chats.md, 1).
+//! The chat bar's title is the only flexible part of a named wait.
 use super::see;
 use skein_fake_person::Find;
 use skein_fake_person_browser::{

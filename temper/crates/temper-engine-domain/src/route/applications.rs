@@ -1,5 +1,4 @@
 //! The core admits each typed application before its forge connector decides it.
-//! Trials: temper/docs/design/domain/trial.md, 6.
 use super::{Domain, Work, forge, forge_route};
 use crate::{Application, ApplicationAnswer, Decision, Delivery, Limits, PartyRequest, Request};
 use alloc::boxed::Box;
@@ -507,7 +506,7 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
     }
 }
 
-// Retained keys outlive these volatile markers (temper/docs/design/domain/trial.md, 4).
+// Retained keys outlive these volatile markers.
 fn sweep_answers(domain: &mut Domain, env: &Env<Limits>) {
     let mut expired = skein_lib::List::with_capacity(domain.try_answers.len());
     for (token, (_, now, wall)) in &domain.try_answers {

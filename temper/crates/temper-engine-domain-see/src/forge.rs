@@ -1,4 +1,4 @@
-//! The forge's answers to `see` addresses (temper/docs/design/domain/agent/ask-temper.md, 1).
+//! The forge's answers to `see` addresses.
 use crate::{RepositoryIdentity, SeeAreaSource, SeeAreas, SeeChecks, SeeGates, SeeLanding, SeeRepository};
 use alloc::boxed::Box;
 use skein_forge::api;

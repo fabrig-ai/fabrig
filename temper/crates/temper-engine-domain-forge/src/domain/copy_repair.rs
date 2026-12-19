@@ -1,4 +1,4 @@
-//! A copy keeps a handed change's repair until it closes (temper/docs/design/domain/copies/offers.md, 5).
+//! A copy keeps a handed change's repair until it closes.
 use super::{ChangeRow, Domain, Env, Limits, PendingStep, Request, change, emit};
 use crate::{
     Class, CopyDue, CopyRecord, CopyRepairProgress, CopyUpdate, FinishHook, HandedOffer, LandRefusal, News, Topic,

@@ -1,5 +1,4 @@
-//! A run uses its work's recipes, or a standing role starts one of its granted ways
-//! (temper/docs/design/domain/ways/README.md, 6, and temper/docs/design/domain/ways/roles.md, 1).
+//! A run uses its work's recipes, or a standing role starts one of its granted ways.
 use super::{Decision, Domain, Env, Limits, Refusal, Requester, Start, forge_route, members, offers, people, tasks};
 use crate::route::core;
 use crate::route::forge_route::ChangeRefused;

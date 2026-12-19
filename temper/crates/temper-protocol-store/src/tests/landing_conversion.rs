@@ -1,4 +1,4 @@
-//! Start's written conversion from the previous store layouts (temper/docs/design/domain/landing-members.md, 4.2).
+//! Start's written conversion from the previous store layouts.
 #![expect(clippy::disallowed_types, reason = "ordinary Rust store fixtures")]
 use super::{dev_layouts::Dev, fixtures};
 use crate::{keys, records};

@@ -1,4 +1,4 @@
-//! The agent's turn allowances (temper/docs/design/playground.md, 3).
+//! The agent's turn allowances.
 use jig_protocol_worker_wire::Record;
 use serde_json::Value;
 

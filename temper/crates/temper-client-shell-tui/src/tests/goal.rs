@@ -1,4 +1,4 @@
-//! A chat with a draft and optional goal history (client/tui/pages/design-session.md, 1).
+//! A chat with a draft and optional goal history.
 use super::*;
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as f};

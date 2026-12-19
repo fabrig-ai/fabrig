@@ -1,4 +1,4 @@
-//! The look request's paths, with the words of contracts section 2.
+//! The look request's paths, with the look-request contract's words.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

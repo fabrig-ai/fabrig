@@ -1,4 +1,4 @@
-//! Workers as settings (temper/docs/design/client/pages/workers.md, 1).
+//! Workers as settings.
 use super::{Request, accounts};
 use crate::{forge, owner::Owner};
 use alloc::boxed::Box;

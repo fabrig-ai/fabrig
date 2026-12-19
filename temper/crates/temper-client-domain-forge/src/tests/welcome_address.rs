@@ -1,4 +1,4 @@
-//! The welcome's printed address: what it reads of a query and what it prints back (client/web/addresses.md, 1).
+//! The welcome's printed address: what it reads of a query and what it prints back.
 use crate::address::{Address, Place, Step, parse, print};
 
 fn welcome(step: Step) -> Address {

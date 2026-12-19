@@ -10,13 +10,13 @@ pub struct Limits {
     pub ask_bytes: u64,
     pub result_bytes: u64,
     pub text: u32,
-    /// Most bytes of an act's words and a model's or effort's name, checked before sending (client/ctl/bounds.md, 1).
+    /// Most bytes of an act's words and a model's or effort's name, checked before sending.
     pub words: u32,
     pub part: u32,
     pub wait: Duration,
     pub wait_most: Duration,
 }
-/// A tool's notes are at most this many bytes (client/ctl/tools.md, 1).
+/// A tool's notes are at most this many bytes.
 pub const NOTES_BYTES: usize = 1_024;
 /// A tool and each of its argument forms, tried in order.
 #[derive(Debug)]
@@ -61,7 +61,7 @@ pub enum Keyed {
     Optional,
     Required,
 }
-/// What a call can do (client/ctl/tools.md, 1).
+/// What a call can do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
     Read,
@@ -112,7 +112,7 @@ pub enum Kind {
     /// A project name or number and a finding number, P/N.
     Finding,
     Digest,
-    /// A worker's stable name (client/ctl/workers.md, 2).
+    /// A worker's stable name.
     Worker,
     Places,
     /// A worker secret's SHA-256, not a watch digest.

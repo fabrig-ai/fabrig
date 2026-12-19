@@ -1,4 +1,4 @@
-//! Choosing a proof and protecting an integrated claim (temper/docs/design/domain/finding-proofs.md, 2 and 7).
+//! Choosing a proof and protecting an integrated claim.
 use super::{
     Finding, FindingKind, FindingProof, FindingRefusal, FindingState, ProofAct, ProofChoice, Triage, escalating,
 };

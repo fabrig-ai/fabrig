@@ -1582,7 +1582,7 @@ fn a_send_the_thread_refuses_keeps_the_words_and_says_so() {
     }
 }
 
-// client/pages/task.md, 4: Talk uses the composer's message lifecycle, not steering.
+// Talk uses the composer's message lifecycle, not steering.
 const ROLE: u64 = 52;
 const READER: u64 = 3;
 const TALK_WORDS: &[u8] = b"From now on, reproduce a flake twice before routing it.";

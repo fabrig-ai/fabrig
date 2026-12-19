@@ -1,4 +1,4 @@
-//! Repair specs keep the act whole and omit only whole findings (domain/red-repairs.md, 4.4).
+//! Repair specs keep the act whole and omit only whole findings.
 use super::{Finding, FindingWrite};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Set, bytes};

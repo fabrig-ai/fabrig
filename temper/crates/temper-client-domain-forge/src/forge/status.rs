@@ -1,4 +1,4 @@
-//! A project's status subject and look request (temper/docs/design/client/forge/records.md).
+//! A project's status subject and look request.
 use super::{Limits, wire_limits};
 use jig_client::{Ask, Family, Watchable, contract as c};
 use temper_client_protocol_wire::v1::Record;

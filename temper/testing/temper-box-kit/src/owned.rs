@@ -1,6 +1,5 @@
 // Bounded admission fixtures have a fake runtime and retain fixture-relative file keys.
 //! Fixtures for the owned forge commands, shared with the process tier.
-//! Process observations follow `temper/docs/design/testing/macos.md`, 3.
 use super::patience::Patience;
 use skein_forge::forgejo::pin::{RUNNER_VERSION, VERSION};
 use skein_lib::Duration;
@@ -914,7 +913,7 @@ pub fn bounded_template(directory: &Path) -> Bounded {
     bounded_template_profile(directory, None)
 }
 
-/// The reference overlays init's document (temper/docs/design/protocol/configuration/reference.md).
+/// The reference overlays init's document.
 #[must_use]
 pub fn bounded_reference(directory: &Path) -> Bounded {
     bounded_template_profile(directory, Some(temper_docs::reference::ROOM.as_bytes()))

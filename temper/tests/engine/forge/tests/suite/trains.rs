@@ -1,4 +1,4 @@
-//! Derived trains against the independent forge (domain/landing.md, 4.1, domain/landing-turn.md, 2, domain/landing.md, 15).
+//! Derived trains against the independent forge.
 use temper_engine_domain_forge::{
     self as top,
     change_way::{ChangeShare, ChangeWay, WayRequirements},
@@ -124,7 +124,7 @@ fn a_joined_unit_is_held_again_on_release_and_the_train_goes_on() {
     assert!(words.starts_with("unit of 2 changes: C"));
     assert!(words.contains(&public::CHANGE.to_string()));
     assert!(words.contains(&public::SECOND.to_string()));
-    assert!(words.ends_with("(temper/docs/design/draft/merge-queue.md, 13)"));
+    assert!(words.ends_with("lands with the merge queue's later batches"));
     root.release(&mut world, public::CHANGE);
     assert!(root.held.iter().any(|(task, _)| *task == public::CHANGE));
     assert_eq!(world.landing_of(public::CHANGE), None);

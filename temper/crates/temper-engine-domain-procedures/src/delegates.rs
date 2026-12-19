@@ -805,7 +805,7 @@ pub fn change_delegate(
     } else {
         child_authority(&context, config.budgets)?
     };
-    // domain/agent/agents.md: only producing, repairs and resolutions may ask.
+    // Only producing, repairs and resolutions may ask.
     authority.tools.0 &= !config.tool_families.settings;
     let asking = match kind {
         forge_change::Delegate::Produce

@@ -1,4 +1,4 @@
-//! Staged builds are checked before publication (qa/builds.md, 3 and 4).
+//! Staged builds are checked before publication.
 use sha2::{Digest, Sha256};
 use skein_scratch::Scratch;
 use std::{

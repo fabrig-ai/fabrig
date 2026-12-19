@@ -1,4 +1,4 @@
-//! Host calls cross the engine's attempt, authority and recall fences (temper/docs/design/domain/routing.md, 2).
+//! Host calls cross the engine's attempt, authority and recall fences.
 use super::guides::{ATTEMPT, CHANNEL, claimed_in, place_claim};
 use super::{projection_settled, resume_fixture as fixture};
 use crate::{

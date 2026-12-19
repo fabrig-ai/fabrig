@@ -1,3 +1,3 @@
-//! Checkout delivery against real git and owned Forgejo (temper/docs/design/domain/worker/README.md, 9).
+//! Checkout delivery against real git and owned Forgejo.
 
 mod real_delivery;

@@ -1,4 +1,4 @@
-//! Retained first-edition story (testing/reference-case.md): Stop holds B and its delegates; one release resumes their work.
+//! Retained first-edition story: Stop holds B and its delegates; one release resumes their work.
 use temper_real_loop_world::{
     Exit,
     case::{

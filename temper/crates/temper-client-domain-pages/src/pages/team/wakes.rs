@@ -1,4 +1,4 @@
-//! Subscription rows in document order (client/pages/team.md, 1, What wakes it).
+//! Subscription rows in document order.
 use jig_client::contract as c;
 use skein_lib::{Duration, List, Wall};
 

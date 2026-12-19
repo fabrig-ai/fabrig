@@ -1,4 +1,4 @@
-//! One workflow/commit window across distinct gate inputs (landing-search-by-test.md, 5).
+//! One workflow/commit window across distinct gate inputs.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use skein_lib::Duration;

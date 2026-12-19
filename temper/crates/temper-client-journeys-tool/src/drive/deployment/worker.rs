@@ -1,4 +1,4 @@
-//! Admission through ctl before starting the worker (testing/qa/deployment.md, 5).
+//! Admission through ctl before starting the worker.
 use super::{DOCUMENT_BYTES, Json, configuration};
 use crate::drive::{Input, Plan, Program};
 use temper_config_shell::{FILE, Shape};

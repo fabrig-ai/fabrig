@@ -1,4 +1,4 @@
-//! Way rules follow their patterns; stored settings rules follow their branch (change/gates.md, 2).
+//! Way rules follow their patterns; stored settings rules follow their branch.
 use skein_lib::Rng;
 use skein_world::sweep::cases;
 use std::convert::Infallible;

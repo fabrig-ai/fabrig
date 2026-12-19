@@ -1,4 +1,4 @@
-//! The TUI's in-memory proof and print (temper/docs/design/client/tui/journeys.md, 5 to 7).
+//! The TUI's in-memory proof and print.
 use crate::{Admitted, Build, Client, Printed, Refusal};
 use std::ffi::OsStr;
 use temper_client_shell_tui::journey::{self, Line, Stale};

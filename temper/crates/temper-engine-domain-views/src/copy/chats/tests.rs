@@ -1,4 +1,4 @@
-//! The two bounded lists in the chats projection (temper/docs/design/domain/copies/following.md, 7).
+//! The two bounded lists in the chats projection.
 use super::*;
 
 #[test]

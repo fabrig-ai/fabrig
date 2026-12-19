@@ -1,4 +1,4 @@
-//! Saved delivery beside proof across link loss and restart (temper/docs/design/domain/landing.md, 15–16).
+//! Saved delivery beside proof across link loss and restart.
 use super::*;
 use temper_engine_domain_forge_change::State;
 
@@ -209,7 +209,7 @@ fn a_saved_delivery_survives_worker_loss_and_engine_restart_beside_proof() {
             })
             .count();
         assert!(live <= 1, "the train has at most one live landing");
-        // Landed frees the train before the change task ends (domain/landing-turn.md, 2).
+        // Landed frees the train before the change task ends.
         for row in &rows {
             if row.landing.task != first_landing {
                 assert_eq!(

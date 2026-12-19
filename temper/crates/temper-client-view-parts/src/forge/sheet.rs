@@ -1,5 +1,4 @@
-//! Add repositories over Settings (temper/docs/design/client/forge/family.md, 4;
-//! temper/docs/design/client/forge/repositories.md, 1).
+//! Add repositories over Settings.
 use super::{
     bindings::{Bindings, Meaning},
     words,

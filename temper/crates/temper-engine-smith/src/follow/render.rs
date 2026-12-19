@@ -1,4 +1,4 @@
-//! Tool line forms mirror ctl without a client dependency (domain/forge/follows.md, 7).
+//! Tool line forms mirror ctl without a client dependency.
 use crate::{Problem, answers::Text};
 use alloc::boxed::Box;
 use skein_lib::{List, Writer, bytes};

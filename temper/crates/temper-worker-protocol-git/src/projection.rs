@@ -1,5 +1,4 @@
-//! Set a prepared landing's root tree without a work tree or index
-//! (temper/docs/design/domain/worker/jobs.md, 2).
+//! Set a prepared landing's root tree without a work tree or index.
 use alloc::boxed::Box;
 use skein_lib::{Writer, bytes};
 use temper_worker_domain_checkout::git;

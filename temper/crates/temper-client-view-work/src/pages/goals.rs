@@ -1,4 +1,4 @@
-//! The project goals' page (temper/docs/design/client/pages/README.md).
+//! The project goals' page.
 pub use crate::common::goals::{Way, ways};
 use crate::{
     bindings::Bindings,
@@ -18,7 +18,7 @@ use temper_client_domain::{
     },
 };
 
-/// Names held by a page, extensible with further task lines (client/pages/work.md, 1).
+/// Names held by a page, extensible with further task lines.
 #[derive(Debug)]
 pub struct Names<'a> {
     chips: Map<u64, &'a c::Chip>,
@@ -371,7 +371,7 @@ pub(crate) fn visible_state(budgets: c::Budgets, chip: &c::Chip, needs: bool, re
     }
 }
 
-/// A goal's state word and token (client/pages/README.md, client/pages/goal.md, 2).
+/// A goal's state word and token.
 pub(crate) fn state_word(
     words: &Words,
     state: State,
@@ -400,7 +400,7 @@ pub(crate) fn wait_sentence(words: &Words, state: State, names: &Names<'_>, chip
     words.say(Word::GoalWaitingSentence, &[Hole::Name(word)])
 }
 
-/// One goal links its title, state and report to its task (client/pages/README.md).
+/// One goal links its title, state and report to its task.
 #[expect(clippy::too_many_arguments, reason = "the shared row takes its held names alongside the report and state")]
 pub(crate) fn row(
     b: &mut Builder,
@@ -502,7 +502,7 @@ pub(crate) fn headline(
     }
 }
 
-/// The row counts tasks done, whatever they did (client/pages/work.md, 1).
+/// The row counts tasks done, whatever they did.
 pub(super) fn progress(b: &mut Builder, words: &Words, line: &c::TaskLine, state: State) {
     if line.delegates_total == 0 {
         return;

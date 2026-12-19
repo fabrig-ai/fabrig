@@ -1,4 +1,4 @@
-//! Pass preparation and changed recipes (qa/places.md, 2–3; qa/passes.md, 2 and 6).
+//! Pass preparation and changed recipes.
 use crate::faces::{DirectoryMode, FilesFace, LockMode, PathKind, RemoveMode, WriteOptions, remove_missing};
 use crate::{Home, Refusal, catalogue, faces::GitFace, place::PlacePaths, private, refused};
 use std::{

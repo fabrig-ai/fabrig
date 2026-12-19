@@ -1,4 +1,4 @@
-//! Shared milestone parts (temper/docs/design/client/pages/milestone.md, 2).
+//! Shared milestone parts.
 use super::goals::{self, Names};
 use crate::{
     bindings::Bindings,
@@ -18,7 +18,7 @@ use temper_client_domain::{
     },
 };
 
-/// One milestone links its top line, strip and headline to its task (client/pages/work.md, 1).
+/// One milestone links its top line, strip and headline to its task.
 pub(crate) fn row(
     b: &mut Builder,
     words: &Words,

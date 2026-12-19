@@ -1,4 +1,4 @@
-//! A change's room and task-owned accounts (domain/forge/change/records.md, 1).
+//! A change's room and task-owned accounts.
 #[cfg(test)]
 mod tests;
 use super::{ChangeRow, Domain, Env, Key, Limits, List, Queue, Request, change, connection_wait, emit};
@@ -92,7 +92,7 @@ pub(super) fn drop_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mu
     drop_erased(d, task, out);
 }
 
-// Task erasure needs no full table (domain/forge/change/records.md, 1).
+// Task erasure needs no full table.
 pub(super) fn drop_erased(d: &mut Domain, task: u64, out: &mut Queue<Request>) {
     if !d.droppable(task) && !d.droppable_last(task) {
         return;
@@ -100,7 +100,7 @@ pub(super) fn drop_erased(d: &mut Domain, task: u64, out: &mut Queue<Request>) {
     drop_released(d, task, true, out);
 }
 
-/// Repository release drops live and ended changes alike (domain/forge/adoption-connection.md, 1).
+/// Repository release drops live and ended changes alike.
 pub(super) fn drop_released(d: &mut Domain, task: u64, parts: bool, out: &mut Queue<Request>) {
     crate::room::leave(d, crate::room::Waiter::Change(task));
     let Some(row) = d.changes.remove(&task) else { return };

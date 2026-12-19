@@ -1,11 +1,11 @@
-//! The standing list's lone-delegate reads (temper/docs/design/client/tui/pages/waiting.md, 3).
+//! The standing list's lone-delegate reads.
 use super::{Pages, Request, Routing, chats, home};
 use crate::{Address, ChatsFilter, Limits};
 use core::cmp::Reverse;
 use jig_client::{Client, Handle, Latest, Link, Told, Watchable, contract as c};
 use skein_lib::{Env, List, Map, Queue, Wall};
 
-// Home takes this many live-then-ended rows (temper/docs/design/client/pages/home.md, 1.1, Chats).
+// Home takes this many live-then-ended rows.
 const HOME_CHAT_ROWS: usize = 5;
 
 pub(super) fn went(pages: &mut Pages, address: &Address, returned: bool, out: &mut Queue<Request>) {
@@ -222,8 +222,7 @@ impl LoneDelegates {
 }
 
 impl Pages {
-    /// A visible chat row's one live direct delegate, once its read answers
-    /// (temper/docs/design/client/tui/pages/waiting.md, 3, *The lone delegates' reads*).
+    /// A visible chat row's one live direct delegate, once its read answers.
     #[must_use]
     pub fn lone_delegate<'a>(&'a self, client: &'a Client, chat: u64) -> Option<&'a c::TaskLine> {
         let reads = self.lone_delegates.as_ref()?;

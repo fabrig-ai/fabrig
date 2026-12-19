@@ -1056,7 +1056,7 @@ mod task;
 
 pub mod golden_cards;
 
-/// A Changes page supplied at the forge family boundary (client/pages/README.md).
+/// A Changes page supplied at the forge family boundary.
 pub fn changes_page() -> skein_ui::Tree {
     page(&client::Address::Changes { project: 1 }, false)
 }

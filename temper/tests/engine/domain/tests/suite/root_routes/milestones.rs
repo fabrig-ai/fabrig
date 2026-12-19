@@ -1,4 +1,4 @@
-//! The root composes milestone totals, without reservations (domain/milestones.md, 7).
+//! The root composes milestone totals, without reservations.
 use super::*;
 use temper_client_protocol_wire::v1::Record as CodecRecord;
 use temper_engine_domain_forge as forge;

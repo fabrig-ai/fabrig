@@ -130,7 +130,7 @@ type TextField = (&'static str, fn(Box<[u8]>) -> Line);
 
 #[expect(
     clippy::too_many_lines,
-    reason = "the table names each field, form and piece boundary of client/web/journey-redaction.md"
+    reason = "the table names each field, form and piece boundary a recording's redaction knows"
 )]
 fn places() -> Vec<Case> {
     let mut cases = vec![

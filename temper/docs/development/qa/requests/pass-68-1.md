@@ -49,7 +49,7 @@ tui key enter
 tui see "Worked for"
 ```
 
-Expected: The chat's body follows the conversation's end as it grows, until the person pages up (tui/pages/chat.md, Reading back): once the reply ends, its last line 'The last line of the answer.' stands above the blank row and 'Worked for 10 s'.
+Expected: The chat's body follows the conversation's end as it grows, until the person pages up (../../../design/client/tui/pages/README.md, Reading back): once the reply ends, its last line 'The last line of the answer.' stands above the blank row and 'Worked for 10 s'.
 
 Seen: At 80x24, the person asked from the launchpad and never paged: once the reply ended the body still showed the conversation's head ('❯ Give Hello a long answer', the run line, then the answer down to 'Paragraph 4 of the long answer.'), with paragraphs 5 to 12 and 'The last line of the answer.' below the view and nothing saying so (no 'Latest', the working row reading 'Worked for 10 s'). Two PgDn reached the end. On setup tui-blocks-ready the same: a reply two rows longer than the body showed down to '2. Watch it land', its last paragraph 'That is all for now.' hidden until PgDn. Once the person had paged down to the end, a later send's lines were followed.
 

@@ -1,4 +1,4 @@
-//! The kept visit judged by the forge referee (temper/docs/design/playground.md, 9).
+//! The kept visit judged by the forge referee.
 
 use temper_one_process_world::replay::{Replayed, whiteboard_arrival};
 use temper_playground::stories::WHITEBOARD_RECORDING;

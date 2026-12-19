@@ -1,4 +1,4 @@
-//! ripgrep's pinned builds (temper/docs/design/protocol/setup/owned.md, 6).
+//! ripgrep's pinned builds.
 use crate::{
     Origin,
     fetch::{Failure, Named, Pin},

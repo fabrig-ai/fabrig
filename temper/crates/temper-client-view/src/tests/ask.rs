@@ -1,4 +1,4 @@
-//! The request's Ask temper page in both shells (temper/docs/design/client/pages/README.md).
+//! The request's Ask temper page in both shells.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! The terminal's simulated startup directory (temper/docs/design/client/journey-walks-world.md, 1.1).
+//! The terminal's simulated startup directory.
 use skein_fake_machine::{How, Is, Item, Machine, Opened, Refusal};
 use skein_lib::bytes::concat;
 use temper_client_domain::{Given, pages::chat::files::FILE_BYTES};

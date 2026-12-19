@@ -1,4 +1,4 @@
-//! Standalone stretches and draw menus (temper/docs/design/protocol/setup/playground.md, 9).
+//! Standalone stretches and draw menus.
 use super::{api, llm, llm_document, query};
 use serde_json::{Value, json, to_vec};
 use skein_fake_llm_domain::{self as domain, Domain, Event, Request};

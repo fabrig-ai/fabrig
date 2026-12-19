@@ -1,4 +1,4 @@
-//! One read-only checkout, one process at a time (temper/docs/design/domain/worker/jobs.md, 2, kind 9).
+//! One read-only checkout, one process at a time.
 //! The checkout stays held while discovery or a process drains, including at cancellation.
 
 use alloc::boxed::Box;

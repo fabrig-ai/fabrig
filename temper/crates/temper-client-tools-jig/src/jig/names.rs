@@ -1,4 +1,4 @@
-//! Named setting references (client/ctl/tools.md, section 1).
+//! Named setting references.
 use crate::jig::{
     call::{Call, Value, Values},
     render::{Parts, Text},

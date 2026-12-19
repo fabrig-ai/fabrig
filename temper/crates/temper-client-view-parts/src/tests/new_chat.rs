@@ -1,4 +1,4 @@
-//! The new chat's session layout and start (temper/docs/design/client/pages/README.md).
+//! The new chat's session layout and start.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

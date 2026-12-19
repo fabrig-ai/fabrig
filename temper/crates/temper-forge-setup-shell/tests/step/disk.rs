@@ -1,4 +1,4 @@
-//! The file and lock faces over skein's fake machine (temper/docs/design/testing/shells.md, 3.1 and 3.2).
+//! The file and lock faces over skein's fake machine.
 use skein_fake_machine::{Facts, How, Is, Item, Machine, Opened, Refusal};
 use std::{
     cell::RefCell,

@@ -1,4 +1,4 @@
-//! Shared setup items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared setup items.
 use crate::{
     bindings::Bindings,
     look,
@@ -19,14 +19,14 @@ pub enum Tab {
     Members,
 }
 
-/// A flow's return tab (temper/docs/design/client/pages/README.md, The flows' paths).
+/// A flow's return tab.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FlowTab {
     Forges,
     Accounts,
 }
 
-/// A flow's path at its head (client/pages/README.md, The flows' paths): nothing with no project, or in the terminal.
+/// A flow's path at its head: nothing with no project, or in the terminal.
 pub fn path(
     b: &mut Builder,
     root: &Domain,
@@ -39,7 +39,7 @@ pub fn path(
     flow_path(b, root, w, bindings, project, tab, &w.say(here, &[]), None);
 }
 
-/// A way under a flow's choices (client/pages/README.md, The flows' paths): the back link
+/// A way under a flow's choices: the back link
 /// and the trail go through the choices, and the way's name is last.
 #[derive(Debug)]
 pub struct FlowWay<'a> {
@@ -111,7 +111,7 @@ fn flow_path(
     b.close();
 }
 
-/// Opens the tab's column; the caller draws its body and closes it (client/pages/README.md, Settings).
+/// Opens the tab's column; the caller draws its body and closes it.
 pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, tab: Tab) {
     b.open(Role::Slot);
     b.style(look::SETTINGS_COL);
@@ -232,7 +232,7 @@ fn intro(b: &mut Builder, root: &Domain, w: &Words, project: u32, tab: Tab) {
     b.close();
 }
 
-/// Opens the column without a project's kicker or tabs (client/pages/README.md, Settings).
+/// Opens the column without a project's kicker or tabs.
 pub fn open_alone(b: &mut Builder, heading: &[u8], lede: &[u8]) {
     b.open(Role::Slot);
     b.style(look::SETTINGS_COL);

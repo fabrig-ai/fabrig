@@ -1,5 +1,4 @@
-//! The browser timeline projects the story's order and the latest visible reach
-//! (temper/docs/design/client/forge/family.md, 7.1).
+//! The browser timeline projects the story's order and the latest visible reach.
 use super::{Frame, card_text, icon, taken};
 use crate::{
     look,

@@ -1,4 +1,4 @@
-//! A change gives up its decision and number, not its place (forge/room.md, 3–4).
+//! A change gives up its decision and number, not its place.
 use super::*;
 use jig_domain_contract as contract;
 use skein_forge::api::{Answer, Check, Error, Op, Read, Write};

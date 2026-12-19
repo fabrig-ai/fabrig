@@ -1,4 +1,4 @@
-//! A requested model, effort or speed outside the recipe's settings is ignored (domain/ways/values.md, 1).
+//! A requested model, effort or speed outside the recipe's settings is ignored.
 use super::WorkLlm;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
@@ -31,7 +31,7 @@ pub fn non_agent_flags(named: Option<&WorkLlm>) -> Ignored {
 }
 
 /// Check a named account after the start's model and effort have been resolved.
-/// The project offer is the same one the person sees in `me` (domain/copies/README.md, 6).
+/// The project offer is the same one the person sees in `me`.
 #[must_use]
 pub fn start_account(
     (choice, ignored): (Option<tasks::LlmChoice>, Ignored),

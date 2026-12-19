@@ -1,5 +1,4 @@
-//! Owner verification and explicit setup under a pinned Box publication
-//! (temper/docs/design/protocol/setup/box-connect.md, 2 and 3).
+//! Owner verification and explicit setup under a pinned Box publication.
 mod call;
 mod guard;
 mod probe;

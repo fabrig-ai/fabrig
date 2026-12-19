@@ -1,5 +1,4 @@
-//! The tools' root joined to the engine root; only the box link is scripted
-//! (client/ctl/testing.md, 2; testing/checks.md, 3).
+//! The tools' root joined to the engine root; only the box link is scripted.
 use jig_client as client;
 use jig_client_kit::{harness::ClientId, joint::transport::Transport};
 use jig_domain_people as people;

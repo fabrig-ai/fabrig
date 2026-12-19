@@ -1,5 +1,4 @@
-//! Engine faults over the world's store and fake forge
-//! (`temper/docs/design/testing/restarts.md`, 3–4). Existing stories opt out.
+//! Engine faults over the world's store and fake forge. Existing stories opt out.
 use super::{World, engine, fake};
 use jig_domain_core::start::Phase;
 use skein_lib::{Duration, Rng};

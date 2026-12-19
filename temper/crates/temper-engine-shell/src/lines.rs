@@ -1,4 +1,4 @@
-//! The engine's lines and handover io (temper/docs/design/protocol/services.md, 7).
+//! The engine's lines and handover io.
 use temper_engine_service::{CommitStop, End, RouteStop, Stop};
 use temper_shell::directories::Directories;
 
@@ -30,8 +30,7 @@ fn read_handover_with(
         Err(skein_shell::Unread::Kernel(error)) => Err(HandoverUnread::Kernel(temper_shell::directories::errno(error))),
     }
 }
-/// The scripted account's key is made before its read and the playground's group start
-/// (temper/docs/design/protocol/configuration/providers.md, 4).
+/// The scripted account's key is made before its read and the playground's group start.
 fn make_playground_key(path: &std::path::Path) -> std::io::Result<()> {
     use std::{
         fs,
@@ -229,7 +228,7 @@ fn codec_restore(
     )
 }
 
-/// Bounded causes without record contents (temper/docs/design/protocol/store-versions.md, 1).
+/// Bounded causes without record contents.
 fn commit_why(number: u64, why: CommitStop) -> String {
     use jig_protocol_store::{CommitCheck, CommitFailure};
     use skein_kv::{Exhausted, Large, Refusal};
@@ -519,7 +518,7 @@ fn history_failure(failure: jig_protocol_store::restore::HistoryFailure) -> &'st
     }
 }
 
-// A landing's waits, temper/docs/design/domain/landing-waits.md, 4.
+// A landing's waits.
 fn landing_read_line(binary: &str, note: temper_engine_domain_forge::LandingReadNote) -> String {
     use temper_engine_domain_forge::LandingReadNoteKind;
     let temper_engine_domain_forge::LandingReadNote { task, round, reading, kind } = note;
@@ -1016,7 +1015,7 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
         }
     }
 }
-// protocol/service-process.md, 1.3: names cannot introduce another operator line.
+// Names cannot introduce another operator line.
 fn start_report_line(binary: &str, words: &[u8]) -> String {
     let text = format!("{binary} serve: {}", String::from_utf8_lossy(words));
     let mut line = String::new();
@@ -1032,7 +1031,7 @@ fn start_report_line(binary: &str, words: &[u8]) -> String {
     line
 }
 
-// temper/docs/design/domain/worker/hosted-runs.md, 1.3: one bounded, escaped operator line.
+// One bounded, escaped operator line.
 fn run_refusal_line(binary: &str, diagnostic: temper_engine_service::RunRefusalDiagnostic) -> String {
     let temper_engine_service::RunRefusalDiagnostic { task, run, attempt, reason } = diagnostic;
     let (class, detail) = match &reason {
@@ -1074,7 +1073,7 @@ fn landing_numbers(numbers: &[u64]) -> String {
     line
 }
 
-// temper/docs/design/domain/worker/checkouts-prepare.md, 12.4: keep the fields at the detail's head.
+// Keep the fields at the detail's head.
 fn run_failure_line(
     binary: &str,
     task: u64,
@@ -1092,7 +1091,7 @@ fn run_failure_line(
     )
 }
 
-// temper/docs/design/domain/worker/jobs.md: the job's kind stays in the run line's detail.
+// The job's kind stays in the run line's detail.
 fn job_line(binary: &str, diagnostic: temper_engine_service::JobDiagnostic) -> String {
     let temper_engine_service::JobDiagnostic { task, run, attempt, kind, ending } = diagnostic;
     let prefix = format!("{binary} serve: task {task} run {run} attempt {attempt} ");

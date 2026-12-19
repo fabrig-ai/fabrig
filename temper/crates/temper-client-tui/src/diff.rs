@@ -1,4 +1,4 @@
-//! Lines of a copy's changes (temper/docs/design/client/tui/pages/copy.md, 10, A diff).
+//! Lines of a copy's changes.
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 

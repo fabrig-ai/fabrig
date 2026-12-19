@@ -1,4 +1,4 @@
-//! Kept forges and their navigation dot (temper/docs/design/client/forge/deployment.md; temper/docs/design/client/pages/README.md and temper/docs/design/client/forge/family.md, 4 and 7).
+//! Kept forges and their navigation dot.
 use super::Side;
 use super::{
     Playground, connect,
@@ -115,7 +115,7 @@ pub fn unadopted_first(forges: &State) -> Option<(u16, &[u8], &[u8])> {
     first
 }
 
-/// A project's repositories (temper/docs/design/client/view-navigation.md, 1).
+/// A project's repositories.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Held<'a> {
     Unknown,

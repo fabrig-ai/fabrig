@@ -1,5 +1,4 @@
-//! Shared projects' status funding, interleaved sittings and late reports
-//! (temper/docs/design/domain/forge/status-agent.md, 1).
+//! Shared projects' status funding, interleaved sittings and late reports.
 use super::*;
 use jig_domain_accounts as accounts;
 use jig_domain_core::test_access;

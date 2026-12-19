@@ -1,8 +1,8 @@
-//! CI execution time (temper/docs/design/domain/forge/change/stalls.md, 2).
+//! CI execution time.
 use crate::boundary::Commit;
 use skein_lib::{Duration, Wall};
 
-/// What a reading saw of pending CI at a head (stalls.md, 2.1).
+/// What a reading saw of pending CI at a head.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Execution {
     Unknown,
@@ -18,7 +18,7 @@ pub struct Reading {
     pub attempt: u32,
 }
 
-/// The execution clock, counted through `at` under `since` and `head` (stalls.md, 2.2).
+/// The execution clock, counted through `at` under `since` and `head`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Clock {
     pub since: Wall,
@@ -34,7 +34,7 @@ pub struct Clock {
 
 impl Clock {
     /// Count the interval since the last reading, less `outage`, to what it saw.
-    /// Start afresh on a new wait, head, run or attempt (stalls.md, 2.2).
+    /// Start afresh on a new wait, head, run or attempt.
     #[must_use]
     pub fn observe(
         clock: Option<Clock>,
@@ -103,7 +103,7 @@ impl Clock {
         self.counted(now, Duration::ZERO).unknown
     }
 
-    /// Time to the execution or runner bound if the last reading continues (stalls.md, 2.3).
+    /// Time to the execution or runner bound if the last reading continues.
     #[must_use]
     pub fn remaining(&self, now: Wall, limits: &crate::Limits) -> Duration {
         let clock = self.counted(now, Duration::ZERO);

@@ -1,4 +1,4 @@
-//! Shared `all_home` items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared `all_home` items.
 use super::home;
 use crate::words::{TimeForm, Times, Word, Words};
 use alloc::boxed::Box;

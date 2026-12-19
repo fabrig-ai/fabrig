@@ -1,4 +1,4 @@
-//! Anonymous view checks (temper/docs/design/client/web/public.md, 4).
+//! Anonymous view checks.
 use super::fixtures::{
     self,
     public_records::{self as records, PROJECT, TASK, answer, board, reader},

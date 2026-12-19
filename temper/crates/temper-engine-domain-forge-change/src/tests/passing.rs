@@ -1,4 +1,4 @@
-//! Words follow the record's order without touching questions (questions.md, 1).
+//! Words follow the record's order without touching questions.
 use crate::{Open, Questions, Route, Stands, WORDS_WAITING, Waiting, WordAct, pass};
 use alloc::boxed::Box;
 

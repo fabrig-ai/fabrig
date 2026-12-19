@@ -1,4 +1,4 @@
-//! A paced walk of a live task query (temper/docs/design/client/pages/tasks.md, 1.1).
+//! A paced walk of a live task query.
 use super::{Limits, Request, read, tasks::RowClock, unwatch};
 use core::cmp::Reverse;
 use jig_client::{Client, Handle, Latest, Link, Readout, Told, contract as c};
@@ -19,8 +19,7 @@ impl Window {
     }
 }
 
-/// A Work list's published live rows. Its watch and ended read belong to the page
-/// (temper/docs/design/client/pages/work.md, 1, Complete live lists).
+/// A Work list's published live rows. Its watch and ended read belong to the page.
 #[derive(Debug)]
 pub(super) struct LiveList {
     pub(super) query: Option<c::TaskQuery>,

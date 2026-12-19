@@ -1,4 +1,4 @@
-//! Staged, keyed and rendering host calls (temper/docs/design/domain/root.md, 2 and 9).
+//! Staged, keyed and rendering host calls.
 use alloc::boxed::Box;
 use jig_domain_contract::{ops, settings::Roster};
 use jig_domain_core::{reads::Read, settings::Setting};
@@ -118,7 +118,7 @@ pub enum FlightRender {
     RunRead,
     ProjectRead,
     ForgeRead(Box<skein_forge::api::Read>),
-    /// The branch phase of a file read (domain/agent/tools.md, The engine's shape).
+    /// The branch phase of a file read.
     BranchFile {
         repository: skein_forge::api::Repository,
         branch: Box<[u8]>,
@@ -177,7 +177,7 @@ impl FlightRender {
     }
 }
 
-/// The call's words join the note family's durable result (domain/agent/ask-temper.md, 3).
+/// The call's words join the note family's durable result.
 #[derive(Hash, Debug)]
 pub struct DocumentFlight {
     pub action: DocumentAction,
@@ -363,7 +363,7 @@ pub enum Access {
     ProjectTasks,
 }
 
-/// A `see` read in flight (domain/agent/ask-temper.md, 1).
+/// A `see` read in flight.
 #[derive(Hash, Debug)]
 pub struct SeeFlight {
     pub line: Box<[u8]>,

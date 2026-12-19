@@ -1,4 +1,4 @@
-//! The strictest subject wins (temper/docs/design/domain/forge/attention.md, 6).
+//! The strictest subject wins.
 use crate::pattern::set_bit;
 use crate::{Ask, Class, Classes, Dial, Reach, Reason, Subject, WORDS_BYTES};
 use skein_lib::Name;

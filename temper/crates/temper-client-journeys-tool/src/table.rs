@@ -1,4 +1,4 @@
-//! The journeys tool's forms and environment (temper/docs/design/testing/tools.md, 4).
+//! The journeys tool's forms and environment.
 use skein_shell::{Argument, Command, Fallback, Reach, Set, Setting, Settings, Switch, Table, Variable, Way};
 
 pub(crate) const PATH: Variable = Variable {
@@ -169,7 +169,7 @@ pub(crate) const DRIVE: Command = Command {
         },
     ],
     variables: &[&CHROMIUM, &PATH],
-    notes: "Answers ready, then each web, tui, ctl, forge or deployment line with shown lines prefixed | and ok or failed. forge commit forgejo REPOSITORY MESSAGE PATH [PATH]... commits files from --files DIR; forge checks forgejo REPOSITORY waits on its checks. deployment patch DOCUMENT PATH merges a JSON object into engine or worker, then restarts the deployment; deployment restart keeps the documents unchanged. A box refuses deployment lines. ctl settings apply/propose resolve input files from --files DIR before ctl starts. ctl fields {forgejo.api}, {forgejo.git}, {forgejo.admin}, {git} and {model.key} read the box’s values when run, or the deployment’s rendered documents. end or stdin's end stops the session. Exit 0: ended; 3: store refused; 4: box or deployment failed; 1: session failure. See temper/docs/design/client/drive.md.",
+    notes: "Answers ready, then each web, tui, ctl, forge or deployment line with shown lines prefixed | and ok or failed. forge commit forgejo REPOSITORY MESSAGE PATH [PATH]... commits files from --files DIR; forge checks forgejo REPOSITORY waits on its checks. deployment patch DOCUMENT PATH merges a JSON object into engine or worker, then restarts the deployment; deployment restart keeps the documents unchanged. A box refuses deployment lines. ctl settings apply/propose resolve input files from --files DIR before ctl starts. ctl fields {forgejo.api}, {forgejo.git}, {forgejo.admin}, {git} and {model.key} read the box’s values when run, or the deployment’s rendered documents. end or stdin's end stops the session. Exit 0: ended; 3: store refused; 4: box or deployment failed; 1: session failure. See temper/docs/design/client/README.md.",
     ..BASE
 };
 
@@ -230,7 +230,7 @@ pub(crate) const RECIPE_WALK: Command = Command {
     settings: &[&RECIPES, &RECIPE_SESSION],
     switches: &[DRIVE.switches[0]],
     variables: DRIVE.variables,
-    notes: "A box needs --bundle. A deployment uses its root’s config/ and needs --ports; with web or tui lines it also needs --bundle and runs a full session with resets. With none it runs --ctl --deployment without resets, passing --bundle where given. Chain scripts go to the session root first. Answers carry recipe and file line, or walk: for resets. Exit 0: walked NAME HASH; 5: stopped at NAME:N: WHY. Session statuses 3, 4 and 1 pass through. No build. See temper/docs/design/client/recipe.md, 5.",
+    notes: "A box needs --bundle. A deployment uses its root’s config/ and needs --ports; with web or tui lines it also needs --bundle and runs a full session with resets. With none it runs --ctl --deployment without resets, passing --bundle where given. Chain scripts go to the session root first. Answers carry recipe and file line, or walk: for resets. Exit 0: walked NAME HASH; 5: stopped at NAME:N: WHY. Session statuses 3, 4 and 1 pass through. No build. See temper/docs/design/client/README.md.",
     ..BASE
 };
 
@@ -370,7 +370,7 @@ pub(crate) const LOOK_COMPARE: Command = Command {
         Argument { shown: "C", line: "The request's commit hash, 7 to 64 lowercase hexadecimal digits." },
     ],
     variables: &[&BUNDLE, &PATH],
-    notes: "Sets TEMPER_INTERNAL_BUNDLE=none for the print. No browser, terminal or box. Exit 0: landed or left for the account; 1: differs, missing, conflict or stopped; 2: refused or unreadable request; 3: comparison couldn't finish. See temper/docs/design/client/journey-writer-requests.md, 1.1.",
+    notes: "Sets TEMPER_INTERNAL_BUNDLE=none for the print. No browser, terminal or box. Exit 0: landed or left for the account; 1: differs, missing, conflict or stopped; 2: refused or unreadable request; 3: comparison couldn't finish. See temper/docs/design/client/journey-writer-requests.md.",
     ..BASE
 };
 
@@ -378,11 +378,11 @@ pub(crate) const LOOK_RENDER: Command = Command {
     reach: Reach::Words(&["look-render"]),
     line: "Render a look request beside this checkout's print and report the differences.",
     variables: &[&CHROMIUM, &PATH],
-    notes: "Uses file pages in scratch copies in the checkout's git directory. No terminal or box. Exit 0: verdict written; 2: refused or unreadable request; 3: render check couldn't finish. See temper/docs/design/client/journey-writer-requests.md, 1.2.",
+    notes: "Uses file pages in scratch copies in the checkout's git directory. No terminal or box. Exit 0: verdict written; 2: refused or unreadable request; 3: render check couldn't finish. See temper/docs/design/client/journey-writer-requests.md.",
     ..LOOK_COMPARE
 };
 
-/// The internal journeys binary's table (temper/docs/design/testing/tools.md, 4.1).
+/// The internal journeys binary's table.
 pub const TABLE: Table = Table {
     binary: "temper-client-journeys",
     line: "recorded walks, replayed through the shipped hosts and printed.",
@@ -402,5 +402,5 @@ pub const TABLE: Table = Table {
     ],
     settings: &[],
     variables: &[&CHROMIUM, &PATH, &BUNDLE],
-    more: "temper-client-journeys COMMAND --help prints a command; read temper/docs/design/client/web/journeys.md, section 5.1.",
+    more: "temper-client-journeys COMMAND --help prints a command; read temper/docs/design/client/web/README.md.",
 };

@@ -1,4 +1,4 @@
-//! Hosted git settings (temper/docs/design/playground.md, 3).
+//! Hosted git settings.
 use skein_lib::{Duration, List, Secret};
 /// The hosted git's synthetic token.
 pub const TOKEN: &[u8] = b"fake-git-identity-token";

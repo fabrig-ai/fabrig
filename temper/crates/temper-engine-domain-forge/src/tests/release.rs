@@ -1,4 +1,4 @@
-//! Project adoption release (temper/docs/design/domain/forge/adoption-connection.md, 1).
+//! Project adoption release.
 use super::*;
 use jig_domain_contract as contract;
 

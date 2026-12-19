@@ -1,4 +1,4 @@
-//! A run of calls and its rows (temper/docs/design/client/pages/README.md).
+//! A run of calls and its rows.
 use crate::{
     look,
     shared::{RunCall, RunCount, RunLine},
@@ -10,7 +10,7 @@ use skein_lib::{Decimal, List, Wall, Writer};
 use skein_ui::{Builder, Key, Role, Run as TextRun, phrases::Hole};
 use temper_client_domain::pages::calls::{self, Touched};
 
-/// The end of a conversation's run, or its live phase (client/pages/chat/conversation.md, 1).
+/// The end of a conversation's run, or its live phase.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunStatus {
     Ended,
@@ -86,7 +86,7 @@ impl<'a> Call<'a> {
         RunCall { tool, argument, result, failed: self.failed, under_way }
     }
 }
-/// A run of calls (temper/docs/design/client/pages/README.md, its calls).
+/// A run of calls.
 #[derive(Debug)]
 pub struct Run<'a> {
     calls: List<Call<'a>>,
@@ -95,7 +95,7 @@ pub struct Run<'a> {
     last: Option<Wall>,
 }
 impl<'a> Run<'a> {
-    /// Starts an empty run within the conversation window (temper/docs/design/client/pages/README.md, its calls).
+    /// Starts an empty run within the conversation window.
     #[must_use]
     pub fn with_capacity(calls: u32) -> Self {
         Self { calls: List::with_capacity(calls), first: None, key: None, last: None }
@@ -103,7 +103,7 @@ impl<'a> Run<'a> {
     pub fn key(&mut self, key: Key) {
         self.key.get_or_insert(key);
     }
-    /// Adds an ended call at its activity time (temper/docs/design/client/pages/README.md, its calls).
+    /// Adds an ended call at its activity time.
     pub fn call(&mut self, call: &'a c::Call, at: Wall, since: Option<Wall>) {
         self.call_with_body(call, at, since, None);
     }
@@ -125,7 +125,7 @@ impl<'a> Run<'a> {
             })
             .expect("window bounds run calls");
     }
-    /// Whether this run holds the numbered call (temper/docs/design/client/pages/README.md, its calls).
+    /// Whether this run holds the numbered call.
     #[must_use]
     pub fn has_call(&self, number: u64) -> bool {
         for call in &self.calls {
@@ -135,7 +135,7 @@ impl<'a> Run<'a> {
         }
         false
     }
-    /// Adds the summary of a call whose result followed it (temper/docs/design/client/pages/README.md, its calls).
+    /// Adds the summary of a call whose result followed it.
     pub fn result(&mut self, call: u64, summary: &'a c::Text) {
         for row in self.calls.iter_mut().rev() {
             if row.number == Some(call) {
@@ -144,12 +144,12 @@ impl<'a> Run<'a> {
             }
         }
     }
-    /// Whether no ended call is held (temper/docs/design/client/pages/README.md, its calls).
+    /// Whether no ended call is held.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.calls.is_empty()
     }
-    /// The TUI's run line, emptied after reading (temper/docs/design/client/tui/pages/chat.md, 1).
+    /// The TUI's run line, emptied after reading.
     pub fn line(
         &mut self,
         current: Option<&c::CurrentCall>,
@@ -594,7 +594,7 @@ fn plain(done: Forms, live: Forms) -> ToolWords {
         live,
     }
 }
-// The second table in temper/docs/design/client/pages/chat/conversation.md, 1.
+// The stock tools' call forms.
 #[expect(clippy::too_many_lines, reason = "the stock tools' forms are one declaration table")]
 fn stock_tool_words(tool: &[u8]) -> Option<ToolWords> {
     use Word as W;
@@ -849,7 +849,7 @@ fn single_phrase(call: &Call<'_>, table: &ToolWords, running: bool, words: &Word
         }
     }
 }
-/// The conversation's lower-case present form (client/pages/chat/conversation.md, 2).
+/// The conversation's lower-case present form.
 #[must_use]
 pub fn present(call: &c::CurrentCall, words: &Words) -> Box<[u8]> {
     under_way(call, false, words, false)
@@ -1065,7 +1065,7 @@ fn joined(parts: &[&[u8]]) -> Box<[u8]> {
 }
 
 // The phrase book's declarations live in words.rs. These literal phrases keep its
-// fixed capacities while sharing the run's words (client/pages/README.md, its calls).
+// fixed capacities while sharing the run's words.
 #[derive(Clone, Copy)]
 enum SeeCount {
     Calls,

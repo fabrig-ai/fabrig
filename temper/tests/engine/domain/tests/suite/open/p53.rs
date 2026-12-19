@@ -1,5 +1,4 @@
 //! P53: delivery must account for restoring a base deletion.
-//! temper/docs/design/domain/forge/change/repairs.md, A resolution.
 use super::*;
 use crate::forge_routes::{light_rules::pushed_change_in, merge_job};
 

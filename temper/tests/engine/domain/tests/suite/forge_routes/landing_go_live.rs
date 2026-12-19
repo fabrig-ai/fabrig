@@ -1,6 +1,4 @@
-//! Going live with running work kept on its revision
-//! (temper/docs/design/domain/landing-settings.md, 1.1; temper/docs/design/domain/landing.md, 15;
-//! temper/docs/design/protocol/configuration/settings.md, 1).
+//! Going live with running work kept on its revision.
 use super::super::{goal_branch, goal_landing, reviews};
 use super::*;
 use jig_domain_core::settings as s;

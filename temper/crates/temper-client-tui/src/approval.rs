@@ -1,4 +1,4 @@
-//! The browser's approval on the TUI (temper/docs/design/client/sign-in.md, 1.1).
+//! The browser's approval on the TUI.
 use crate::Tui;
 use alloc::boxed::Box;
 use jig_client::{ApprovalCode, Link, NotSignedIn, Taking};
@@ -10,7 +10,7 @@ pub fn approval_address(origin: &crate::Origin, code: Option<ApprovalCode>) -> B
     crate::origin::page(origin, &temper_client_domain::address::print_approve(code))
 }
 
-/// Whether the one-click ask offers a typed code instead (client/tui/pages/sign-in.md, 3).
+/// Whether the one-click ask offers a typed code instead.
 #[must_use]
 pub fn may_type_instead(tui: &Tui, root: &Domain) -> bool {
     if tui.listener_opening() || root.client().link().state != Link::SignedOut || may_ask_again(tui, root) {

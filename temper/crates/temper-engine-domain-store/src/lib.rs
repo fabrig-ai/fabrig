@@ -1,5 +1,4 @@
 //! The engine root's store vocabulary: keys, records, ranges and bounded pages.
-//! temper/docs/design/domain/root.md, 7, and temper/docs/design/domain/root-restart.md, 1.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -16,7 +15,7 @@ pub use store::{
     WorkerOpening, WorkerStatement, Write, call_answer_bytes, owned_bytes, program_answer_bytes, record_bytes,
 };
 
-/// What a `document` call does with its body (temper/docs/design/domain/agent/ask-temper.md, 3).
+/// What a `document` call does with its body.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DocumentAction {
     Write,

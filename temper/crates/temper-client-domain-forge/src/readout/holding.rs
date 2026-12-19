@@ -1,4 +1,4 @@
-//! Holding state in reads (temper/docs/design/domain/finding-holdings.md, 9; copies/holdings.md, 7).
+//! Holding state in reads.
 use settings_form::Text;
 use skein_json::writer::Encoder;
 use temper_client_protocol_wire::v1 as w;

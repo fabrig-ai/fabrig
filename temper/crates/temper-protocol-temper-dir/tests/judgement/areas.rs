@@ -1,4 +1,4 @@
-//! The areas file's form and place in the judgement (temper/docs/design/protocol/areas-file.md, 8).
+//! The areas file's form and place in the judgement.
 use super::*;
 use core::fmt::Write as _;
 use temper_protocol_temper_dir::{AREAS_TOML, AreasFile, FileArea, MethodFile, read_areas, write_areas};

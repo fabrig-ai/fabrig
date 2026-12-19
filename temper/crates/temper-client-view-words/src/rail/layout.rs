@@ -1,4 +1,4 @@
-//! The settings rail (temper/docs/design/client/web/look-settings.md, 1).
+//! The settings rail.
 use super::{GATHER, JOIN_BUILDS, JOIN_BUILDS_GATHERED, JOIN_GOALS, MANY, MANY_GATHERED, NEEDED, Stop, labels};
 use crate::{
     look::{

@@ -1,4 +1,4 @@
-//! The native person's stories (temper/docs/design/playground.md, 5.2 and 9).
+//! The native person's stories.
 
 use skein_fake_person::{Find, Step, Target};
 use skein_lib::Duration;

@@ -1,4 +1,4 @@
-//! Accept an offer of a person's chat (temper/docs/design/client/ctl/areas.md, area 6).
+//! Accept an offer of a person's chat.
 use crate::{
     jig::{
         self,

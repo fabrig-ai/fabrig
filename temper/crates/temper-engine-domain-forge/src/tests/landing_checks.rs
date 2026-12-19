@@ -1,5 +1,4 @@
-//! A repo and its landing check use the same file and deployment figures
-//! (temper/docs/design/protocol/landing-file.md, 5).
+//! A repo and its landing check use the same file and deployment figures.
 use super::*;
 use crate::tests::LIMITS;
 use temper_protocol_temper_dir::LANDING_TOML;

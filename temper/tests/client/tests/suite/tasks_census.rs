@@ -1,4 +1,4 @@
-//! The joined project's census (temper/docs/design/client/pages/tasks.md, 4).
+//! The joined project's census.
 use jig_client::contract as c;
 use jig_client_kit::harness::{App, ClientId, Front};
 use jig_domain_authority as authority;

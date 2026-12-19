@@ -1,4 +1,4 @@
-//! Agents and scripted programs (temper/docs/design/testing/qa/README.md, 6).
+//! Agents and scripted programs.
 use super::{Connection, Tree, path_io};
 use crate::{
     CaseState, Exit, FindingState, Home, Refusal,

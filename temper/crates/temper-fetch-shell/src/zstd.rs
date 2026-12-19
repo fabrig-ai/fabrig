@@ -1,5 +1,4 @@
-//! One bounded frame, checked in stream order (temper/docs/design/client/box-binary.md, 3, step 4;
-//! temper/docs/design/protocol/setup/owned.md, 6).
+//! One bounded frame, checked in stream order.
 use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder, errors::FrameDecoderError};
 use skein_lib::sha256::Sha256;
 use std::{

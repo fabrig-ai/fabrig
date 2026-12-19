@@ -1,4 +1,4 @@
-//! Whole-engine proofs of follows.md, 3–7 and 11. All observations use durable rows or public reads.
+//! Whole-engine proofs of follows. All observations use durable rows or public reads.
 use super::*;
 use jig_protocol_engine_clients::translate::owner;
 use skein_forge::api::{self, Commit};

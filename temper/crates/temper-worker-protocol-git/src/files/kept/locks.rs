@@ -1,5 +1,4 @@
-//! Remove a killed git's locks before a marked workspace can be used
-//! (temper/docs/design/domain/worker/checkouts.md, Found at the next start).
+//! Remove a killed git's locks before a marked workspace can be used.
 use super::{Action, Directories, Settings, fd, git, invocation, page};
 use alloc::boxed::Box;
 use skein_io::kernel::{self, Error, Fd, Op, OpenHow};

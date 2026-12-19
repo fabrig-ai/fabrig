@@ -1,4 +1,4 @@
-//! The engine binary's table and dispatch (temper/docs/design/protocol/binaries.md, 2).
+//! The engine binary's table and dispatch.
 use std::process::{Command, Stdio};
 use temper_config_shell::{File, Shape, render};
 use temper_deployment_fixtures as deployment;

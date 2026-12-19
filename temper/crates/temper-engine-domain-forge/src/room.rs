@@ -1,4 +1,4 @@
-//! One first-come-first-served outbox line (domain/forge/room.md, 2–4).
+//! One first-come-first-served outbox line.
 use crate::domain::{outage, writes};
 use crate::{Domain, Limits, Name, Request};
 use alloc::boxed::Box;
@@ -170,7 +170,7 @@ impl Domain {
         mark_restored(self, &ended, started);
     }
 
-    /// A room wait's finite bound and whether it has an armed timer (engine-checks.md, 2.2).
+    /// A room wait's finite bound and whether it has an armed timer.
     #[must_use]
     pub fn inspection_room_wait(&self, task: u64) -> Option<(Wall, bool)> {
         if self.room.places.is_empty() && self.makings.is_empty() {
@@ -442,7 +442,7 @@ pub(crate) fn expired(d: &Domain, env: &Env<Limits>, waiter: Waiter) -> Option<B
     None
 }
 
-/// The room record for a procedure with a place in the line (waits.md, 7).
+/// The room record for a procedure with a place in the line.
 pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64, step: u32) -> Option<Reported> {
     if d.room.places.is_empty() {
         return None;

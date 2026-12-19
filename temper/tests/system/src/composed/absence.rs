@@ -1,4 +1,4 @@
-//! Absences across the composed roots (temper/docs/design/domain/worker/README.md, 2 and 9).
+//! Absences across the composed roots.
 //! The link's grace is scripted at the worker root; jig's worker-link world owns redials.
 use super::{Protocol, RunWatch, Script, Time, VecDeque, World, engine, host, open_config, parties, tasks, worker};
 use skein_fake_llm_domain::api::Query;

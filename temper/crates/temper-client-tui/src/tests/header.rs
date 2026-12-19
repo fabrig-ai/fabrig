@@ -1,4 +1,4 @@
-//! The header's cells, places and terminal fallback (client/tui/pages/header.md).
+//! The header's cells, places and terminal fallback.
 use super::fixtures as f;
 use crate::{Local, Scheme, Told, Tui, look};
 use skein_lib::{List, bytes::concat};

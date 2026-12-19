@@ -1,4 +1,4 @@
-//! Shared startup diagnostics (protocol/services.md, 4.2).
+//! Shared startup diagnostics.
 use alloc::boxed::Box;
 use jig_domain_contract::StartProblem;
 use jig_domain_link::Problem;
@@ -9,7 +9,7 @@ use temper_service_core::startup::problems::put;
 /// The missing agent name diagnostic shared by admission and startup problems.
 pub const AGENT_WORDS: &[u8] = b"not in the agent's configuration under the same name";
 
-/// The admission paragraph shared by startup paths and hello refusals (protocol/cluster.md, 3).
+/// The admission paragraph shared by startup paths and hello refusals.
 #[must_use]
 pub fn admission_words(why: jig_domain_core::fleet::AgentShortfall, offered: u64, required: u64) -> Box<[u8]> {
     let mut length = 0;

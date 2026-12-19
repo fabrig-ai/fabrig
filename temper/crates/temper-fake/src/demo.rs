@@ -1,4 +1,4 @@
-//! The box's scripted provider and embedded scripts (temper/docs/design/protocol/configuration/providers.md, 4).
+//! The box's scripted provider and embedded scripts.
 use crate::{Refusal, llm, read, whiteboard};
 use alloc::boxed::Box;
 use core::net::SocketAddr;
@@ -29,7 +29,7 @@ impl KeyRefused {
         }
     }
 }
-/// A demo key file's key: its bytes less a final newline (protocol/setup/playground.md).
+/// A demo key file's key: its bytes less a final newline.
 pub fn key(file: &[u8]) -> Result<&[u8], KeyRefused> {
     let key = match file.strip_suffix(b"\n") {
         Some(key) => key,
@@ -44,7 +44,7 @@ pub fn key(file: &[u8]) -> Result<&[u8], KeyRefused> {
     Ok(key)
 }
 
-/// The binary's scripts at the checked scripted provider's endpoint (protocol/setup/playground.md).
+/// The binary's scripts at the checked scripted provider's endpoint.
 #[derive(Debug)]
 pub struct Demo {
     llm: llm::Document,
@@ -196,7 +196,7 @@ fn models(number: u32, listen: SocketAddr, llm: &config::Llm, p: &Path) -> Resul
             config::Transport::Tls { .. } => return Err(read::why(p, b"names an endpoint with TLS")),
             config::Transport::Plaintext => {}
         }
-        // Dialect 3 is OpenAI's public Responses route (protocol/configuration/README.md, section 2).
+        // Dialect 3 is OpenAI's public Responses route.
         if endpoint.dialect != 3 {
             return Err(read::why(p, b"names an endpoint not in OpenAI's dialect"));
         }

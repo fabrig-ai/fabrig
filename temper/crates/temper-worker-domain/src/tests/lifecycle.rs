@@ -645,7 +645,7 @@ fn an_agent_smith_has_no_room_for_refuses_the_start_as_busy() {
     assert!(h.domain.agents.is_empty());
 }
 
-// The 121-byte task reason in domain/worker/agent-processes.md, section 1.
+// The 121-byte task reason.
 const NO_ROOM_REASON: &[u8] = b"the agent could not start: the user's locked-memory limit, ulimit -l, is full; raise memlock in /etc/security/limits.conf";
 const SPAWN_DETAIL: &[u8] = b"agent opening stderr";
 

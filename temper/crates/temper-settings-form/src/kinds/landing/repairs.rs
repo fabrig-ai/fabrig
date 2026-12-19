@@ -1,4 +1,4 @@
-//! The repair limits in kind 4 (domain/red-repairs.md, 7).
+//! The repair limits in kind 4.
 use super::{number, uint};
 use crate::file::{Decoder, Error, Fields, error, optional};
 use skein_json::writer::Encoder;

@@ -1,4 +1,4 @@
-//! A waiting chat shares Needs you's question and answer (temper/docs/design/client/pages/README.md).
+//! A waiting chat shares Needs you's question and answer.
 use super::{Act, Bindings, Builder, Domain, Role, Run, State, Words, look};
 use crate::words::Word;
 use jig_client::contract::ObjectKey;

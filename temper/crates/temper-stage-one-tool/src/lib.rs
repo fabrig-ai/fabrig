@@ -1,4 +1,4 @@
-//! Configuring stage one: `temper/docs/design/testing/checks-stage-one.md`, 1.
+//! Configuring stage one.
 
 mod cli;
 pub use cli::{TABLE, main};

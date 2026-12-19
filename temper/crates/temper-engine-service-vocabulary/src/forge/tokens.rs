@@ -1,3 +1,3 @@
-//! Shared token tables (protocol/services.md, 4.2).
+//! Shared token tables.
 mod table;
 pub use table::*;

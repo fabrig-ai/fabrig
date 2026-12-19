@@ -1,4 +1,4 @@
-//! The host's last commit after the root has drained (temper/docs/design/protocol/setup/playground-laying.md, 5.2).
+//! The host's last commit after the root has drained.
 use crate::{CommitStop, Laid, Lay, LayRefusal, Note, engine::Engine, stop};
 use alloc::boxed::Box;
 use jig_domain_core::{CoreKey, CoreRecord, Key, Record as JigRecord};

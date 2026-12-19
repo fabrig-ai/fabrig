@@ -1,6 +1,4 @@
-//! Density over client deliveries and acts (temper/docs/design/client/pages/README.md,
-//! A page's parts; temper/docs/design/draft/surfaces.md, 12 and 14).
-//! To begin's inputs: temper/docs/design/client/pages/home-to-begin.md, 1.
+//! Density over client deliveries and acts.
 #![expect(
     clippy::arithmetic_side_effects,
     clippy::disallowed_macros,

@@ -1,5 +1,4 @@
-//! Findings are routed in the deciding decision (temper/docs/design/domain/areas.md, 3 to 7;
-//! temper/docs/design/domain/finding-acceptance.md, 2).
+//! Findings are routed in the deciding decision.
 #[cfg(test)]
 mod tests;
 use super::{Decision, Domain, Env, Limits, Work, forge, forge_route, tasks};
@@ -69,8 +68,7 @@ pub(super) fn roster(domain: &mut Domain, env: &Env<Limits>, project: u32) -> Op
     facts
 }
 
-/// Resolve the follow owner's first standing area where liveness is known
-/// (temper/docs/design/domain/forge/follows.md, 6).
+/// Resolve the follow owner's first standing area where liveness is known.
 #[must_use]
 pub(super) fn follow_area(domain: &mut Domain, env: &Env<Limits>, project: u32, follow: u32) -> Option<Box<[u8]>> {
     let roster = roster(domain, env, project);
@@ -103,7 +101,7 @@ pub fn file_finding(
         Err(why) => forge::FileFindingAnswer::Refused(why),
     }
 }
-/// Trusted landing-tier filing, with the follow's standing area (domain/red-findings.md, 2 and 9).
+/// Trusted landing-tier filing, with the follow's standing area.
 pub fn file_verdict(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -306,7 +304,7 @@ fn commit_without_news(
     number
 }
 /// Read the old holders while the effective settings still precede the save.
-/// Only the grouped delta crosses the commit barrier (domain/areas.md, 5).
+/// Only the grouped delta crosses the commit barrier.
 pub(super) fn settings_holders(
     domain: &Domain,
     facts: &Facts,

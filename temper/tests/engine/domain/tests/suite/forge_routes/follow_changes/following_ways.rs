@@ -1,4 +1,4 @@
-//! A follow starts independent work at the target project's newest way revision (follows.md, 4 and 11).
+//! A follow starts independent work at the target project's newest way revision.
 use super::*;
 use temper_engine_domain_forge_change::Route;
 use temper_protocol_temper_dir as method;

@@ -1,4 +1,4 @@
-//! Pure recording redaction (temper/docs/design/client/web/journey-redaction.md).
+//! Pure recording redaction.
 use super::{
     Framing, Line, Originals, Streams, Undecoded, Unreadable, fields_mut, lines, originals, placeholder, redact_field,
     typed,
@@ -29,8 +29,7 @@ pub fn redact_lines(mut lines: Vec<Line>, given: &[Box<[u8]>]) -> Result<(Vec<Li
     Ok((lines, originals, places))
 }
 
-/// Replace the browser's link and stored credentials, leaving memory and typed values alone
-/// (client/web/journeys-recordings.md, 1.1).
+/// Replace the browser's link and stored credentials, leaving memory and typed values alone.
 #[must_use]
 pub fn saved(recording: &[u8]) -> Box<[u8]> {
     written(saved_lines(lines(recording).expect("a recorder's file is always readable")))

@@ -1,4 +1,4 @@
-//! The fake issuer's held sockets (testing/process-tier.md, The fake box keeps two walks).
+//! The fake issuer's held sockets.
 use super::{DOCUMENT, Document, SEED, VERIFIER, credential, refill, token_part};
 use crate::oauth::CONNECTIONS;
 use serde_json::Value;

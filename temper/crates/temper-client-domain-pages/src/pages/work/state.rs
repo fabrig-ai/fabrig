@@ -1,4 +1,4 @@
-//! A placed piece's state, separate from its attention (temper/docs/design/client/pages/home.md, 1.1, Work).
+//! A placed piece's state, separate from its attention.
 
 use crate::pages::attention;
 use jig_client::contract as c;
@@ -6,7 +6,7 @@ use skein_lib::Wall;
 use temper_client_domain_forge::parts::decode_hold_category;
 use temper_client_protocol_wire::v1 as w;
 
-/// A piece of work's displayed state (temper/docs/design/client/pages/home.md, 1.1, Work).
+/// A piece of work's displayed state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorkState {
     NeedsYou,

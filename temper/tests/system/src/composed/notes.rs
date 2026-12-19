@@ -1,5 +1,4 @@
 //! Chat documents built in bounded calls and read through the engine's party face.
-//! Contract: temper/docs/design/domain/agent/agents.md, 3.
 use jig_domain_core::reads;
 use smith_agent_world::Settings;
 

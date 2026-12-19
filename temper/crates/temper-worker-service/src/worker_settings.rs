@@ -1,4 +1,4 @@
-//! The worker's checked construction bounds and payload sizes (protocol/service-routing.md, 2).
+//! The worker's checked construction bounds and payload sizes.
 use crate::settings;
 use alloc::boxed::Box;
 use jig_protocol_config::{self as config, Path, Problems, What};
@@ -15,7 +15,7 @@ use temper_worker_domain as root;
 /// Git's operations, job files (one operation and its potential cancel per job), source inspection
 /// and startup hook reads (each with a potential cancel), and the worker root's close.
 /// One operation per hosted slot for resolving the program or managing the run directory;
-/// the walk ends before the directory is made (temper/docs/design/domain/worker/reach.md, 3 and 5).
+/// the walk ends before the directory is made.
 pub(crate) fn operations(git: &temper_worker_protocol_git::Limits, slots: u32) -> Option<u32> {
     let base = temper_worker_protocol_git::limits::operations(git)?
         .checked_add(5)?
@@ -29,7 +29,7 @@ pub fn configured_operations(git: &limits::GitComponent, slots: u32) -> Option<u
     operations(&git_component(*git), slots)
 }
 
-/// The prepared wires and roots for the worker's link (protocol/wires.md, 4).
+/// The prepared wires and roots for the worker's link.
 #[derive(Debug)]
 pub struct Wires {
     pub jig: skein_lib::List<jig_protocol_worker_wire::Spoken>,
@@ -224,7 +224,7 @@ pub(crate) fn wires(limits: &v1::Limits, schemas: &[Schema]) -> Result<Wires, v1
     Ok(Wires { jig: jig_protocol_worker_wire::spoken(schemas), application })
 }
 
-/// The application's wire is part of every worker's statement (protocol/wires.md, 4).
+/// The application's wire is part of every worker's statement.
 #[must_use]
 pub fn credential(
     worker: &settings::Worker,
@@ -255,7 +255,7 @@ fn tooling(slots: u32, output: limits::Output, chunk_bytes: u32) -> temper_worke
     }
 }
 
-/// Translate the shared checkout envelope to the worker's domain (protocol/services.md, 5).
+/// Translate the shared checkout envelope to the worker's domain.
 #[must_use]
 pub fn checkout(limits: limits::Checkout) -> temper_worker_domain_checkout::Limits {
     temper_worker_domain_checkout::Limits {
@@ -274,7 +274,7 @@ pub fn checkout(limits: limits::Checkout) -> temper_worker_domain_checkout::Limi
     }
 }
 
-/// Translate the shared git envelope to the worker's protocol (protocol/services.md, 5).
+/// Translate the shared git envelope to the worker's protocol.
 #[must_use]
 pub fn git_component(limits: limits::GitComponent) -> temper_worker_protocol_git::Limits {
     temper_worker_protocol_git::Limits {
@@ -287,8 +287,7 @@ pub fn git_component(limits: limits::GitComponent) -> temper_worker_protocol_git
     }
 }
 
-/// The worker's host profile and its declaration to the engine
-/// (temper/docs/design/protocol/services.md, 3 and 5).
+/// The worker's host profile and its declaration to the engine.
 #[derive(Debug)]
 pub struct Agent {
     /// Receiving run bounds, including the protocol's measured schema costs.
@@ -322,7 +321,7 @@ impl Agent {
     pub(crate) fn outcome_bytes(&self) -> u64 {
         self.host_limits.outcome_bytes
     }
-    /// The allowances and names checked by the engine (protocol/services.md, 3).
+    /// The allowances and names checked by the engine.
     #[must_use]
     pub fn declaration(&self) -> temper_service_core::agent::Declaration {
         let mut programs =
@@ -349,7 +348,7 @@ impl Agent {
     }
 }
 
-/// The worker's aggregate on the shared envelopes (protocol/services.md, 5).
+/// The worker's aggregate on the shared envelopes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Limits {
     pub checkout: limits::Checkout,
@@ -372,7 +371,7 @@ impl Limits {
         temper_service_core::derived::checkout_bounds(&self.checkout, &self.peer)
     }
 }
-/// The worker's mirror of the close kind (protocol/services.md, 2).
+/// The worker's mirror of the close kind.
 pub const CLOSE_KIND: u32 = 4;
 #[must_use]
 pub fn close_bound() -> jig_domain_link::JobBound {
@@ -388,7 +387,7 @@ pub use temper_protocol_worker_wire::FINISH_RESULT_BYTES;
 /// Maximum encoded kind-5 spec, including the repository-relative hook path.
 pub use temper_protocol_worker_wire::FINISH_SPEC_BYTES;
 
-/// The finish entry (domain/worker/jobs.md, 1).
+/// The finish entry.
 #[must_use]
 pub fn finish_bound() -> jig_domain_link::JobBound {
     jig_domain_link::JobBound {
@@ -399,7 +398,7 @@ pub fn finish_bound() -> jig_domain_link::JobBound {
     }
 }
 
-/// The worker's head kind (temper/docs/design/domain/worker/jobs.md, 2).
+/// The worker's head kind.
 #[must_use]
 pub fn head_bound() -> jig_domain_link::JobBound {
     jig_domain_link::JobBound {
@@ -410,7 +409,7 @@ pub fn head_bound() -> jig_domain_link::JobBound {
     }
 }
 
-/// The worker's write kind (temper/docs/design/domain/worker/jobs.md, 2).
+/// The worker's write kind.
 #[must_use]
 pub fn write_bound() -> jig_domain_link::JobBound {
     jig_domain_link::JobBound {
@@ -421,13 +420,13 @@ pub fn write_bound() -> jig_domain_link::JobBound {
     }
 }
 
-/// The worker's standalone publish ways kind (temper/docs/design/domain/worker/jobs.md, 1).
+/// The worker's standalone publish ways kind.
 #[must_use]
 pub fn publish_ways_bound() -> jig_domain_link::JobBound {
     jig_domain_link::JobBound { kind: temper_worker_domain::tooling::PUBLISH_WAYS_KIND, ..write_bound() }
 }
 
-/// The worker's trial declaration (temper/docs/design/domain/worker/jobs.md, 2).
+/// The worker's trial declaration.
 #[must_use]
 pub fn trial_bound() -> jig_domain_link::JobBound {
     jig_domain_link::JobBound {
@@ -438,7 +437,7 @@ pub fn trial_bound() -> jig_domain_link::JobBound {
     }
 }
 
-/// The leased landing job's declaration (temper/docs/design/domain/worker/jobs.md, kind 10).
+/// The leased landing job's declaration.
 #[must_use]
 pub fn land_bound() -> jig_domain_link::JobBound {
     use temper_protocol_worker_wire::{LAND_DEADLINE_SECONDS, LAND_RESULT_BYTES, LAND_SPEC_BYTES};
@@ -450,7 +449,7 @@ pub fn land_bound() -> jig_domain_link::JobBound {
     }
 }
 
-/// The warm declaration (temper/docs/design/domain/worker/jobs.md, 2, kind 11).
+/// The warm declaration.
 #[must_use]
 pub fn warm_bound() -> jig_domain_link::JobBound {
     use skein_lib::Duration;
@@ -464,7 +463,7 @@ pub fn warm_bound() -> jig_domain_link::JobBound {
     }
 }
 
-/// The worker's declared kinds, ascending (protocol/services.md, 5).
+/// The worker's declared kinds, ascending.
 #[must_use]
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
     Box::new([

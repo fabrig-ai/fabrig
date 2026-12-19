@@ -1,4 +1,4 @@
-//! A refused inbox delivery is local to its watch (temper/docs/design/client/view.md, 4).
+//! A refused inbox delivery is local to its watch.
 
 use super::kit;
 use jig_client::{Link, TooLarge, contract::Phase};

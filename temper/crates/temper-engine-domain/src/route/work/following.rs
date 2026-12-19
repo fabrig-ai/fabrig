@@ -1,4 +1,4 @@
-//! Settings kind 12 resolves an offered change start with no role grant (temper/docs/design/domain/forge/follows.md, 2 and 4).
+//! Settings kind 12 resolves an offered change start with no role grant.
 use super::{
     Decision, Domain, Env, Limits, Refusal, Resolved, Selection, StartRecipe, WorkValues, catalog, resolution,
 };

@@ -1,4 +1,4 @@
-//! Milestone rows, page reads and words (temper/docs/design/client/pages/milestone.md, 1 and 2).
+//! Milestone rows, page reads and words.
 use super::{Request, live_tasks::LiveList};
 use crate::{Limits, forge, owner::Owner};
 use alloc::boxed::Box;
@@ -310,7 +310,7 @@ impl MilestoneRead {
     }
 }
 
-/// A drawn milestone has no reads of its own (client/forge/parts.md, 5).
+/// A drawn milestone has no reads of its own.
 #[derive(Debug)]
 pub struct Milestone {
     pub task: u64,

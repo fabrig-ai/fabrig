@@ -1,9 +1,9 @@
-//! The deployment's client (temper/docs/design/protocol/binaries.md).
+//! The deployment's client.
 use crate::support;
 use skein_io::kernel::Exit;
 use support::ctl::{Call, Step, Story, json};
 
-/// Compiled with the process tier; run after landing (temper/docs/design/protocol/checkpoints.md, 5).
+/// Compiled with the process tier; run after landing.
 #[test]
 fn ctl_from_the_deployments_client_signs_in_reads_me_and_takes_a_checkpoint_while_the_deployment_serves() {
     let scratch = support::Scratch::new("client_checkpoint");

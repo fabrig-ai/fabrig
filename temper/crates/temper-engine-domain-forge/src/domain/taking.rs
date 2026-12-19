@@ -1,4 +1,4 @@
-//! Select once before committing the make (temper/docs/design/domain/forge/change/opened.md, 4).
+//! Select once before committing the make.
 use super::{
     ChangeRow, Domain, Env, Limits, PendingStep, Request, change, change_reads, emit, finish_step, save_change,
     wait_for_forge,

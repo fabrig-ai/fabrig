@@ -1,4 +1,4 @@
-//! Publish only admitted pages, with their assets (temper/docs/design/client/web/journeys.md, 5.1).
+//! Publish only admitted pages, with their assets.
 use crate::{Admitted, Client, Refusal, io_refusal};
 use std::{
     fs, io,

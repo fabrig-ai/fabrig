@@ -1,5 +1,4 @@
-//! Findings (temper/docs/design/domain/findings.md, 2, 6, 9; domain/areas.md, 3 to 7;
-//! temper/docs/design/domain/escalations.md, 4–5).
+//! Findings.
 use crate::{
     Domain, Key, Limits, Request, Stored,
     settings::{AreaOwner, ProjectAreas},
@@ -65,7 +64,7 @@ impl Domain {
         Some(row)
     }
 
-    /// The areas used by every finding decision and read (domain/areas.md, 2).
+    /// The areas used by every finding decision and read.
     #[must_use]
     pub fn project_areas(&self, project: u32) -> AreasInForce {
         let revision = match self.temper_in_force(project) {
@@ -159,7 +158,7 @@ impl Domain {
         None
     }
 
-    /// Project the finding against the tiers in force (after-landing-runs.md, 1).
+    /// Project the finding against the tiers in force.
     #[must_use]
     pub fn finding_row(&self, finding: &Finding, holder: Holder) -> FindingRow {
         let mut row = finding.row(holder);
@@ -172,13 +171,13 @@ impl Domain {
         }
         row
     }
-    /// Count uncleared reds once per finding, whatever its triage state (red-findings.md, 10).
+    /// Count uncleared reds once per finding, whatever its triage state.
     #[must_use]
     pub fn reds_owed(&self, project: u32, milestone: u64) -> u32 {
         self.reds_owed_by(project, FindingsFilter::Milestone(milestone))
     }
 
-    /// The same count for a goal, using all the landing's blames (red-findings.md, 10).
+    /// The same count for a goal, using all the landing's blames.
     #[must_use]
     pub fn goal_reds_owed(&self, project: u32, goal: u64) -> u32 {
         self.reds_owed_by(project, FindingsFilter::Goal(goal))
@@ -193,7 +192,7 @@ impl Domain {
         }
         count
     }
-    /// One open flake per test suffices; count each chosen finding once (landing-regate.md, 2).
+    /// One open flake per test suffices; count each chosen finding once.
     pub(crate) fn gate_flakes(
         &self,
         project: u32,
@@ -338,7 +337,7 @@ impl Domain {
         // Replacement is admitted only once the project's own bound is reached.
         if global < free { global } else { free.saturating_add(erasable) }
     }
-    /// A landing tier supplies its signature and blame (domain/red-findings.md, 9).
+    /// A landing tier supplies its signature and blame.
     pub fn prepare_verdict_filing(
         &self,
         limits: &Limits,
@@ -374,7 +373,7 @@ impl Domain {
         }
         Ok(write)
     }
-    /// A delivery check counts only an equal, non-dropped flake of this project (findings.md, 4).
+    /// A delivery check counts only an equal, non-dropped flake of this project.
     #[expect(clippy::too_many_arguments, reason = "the check report supplies its filing identity and words")]
     pub fn prepare_check_flake(
         &self,
@@ -441,7 +440,7 @@ impl Domain {
         row.state = FindingState::New;
         Ok(FindingWrite { row, erase: None })
     }
-    /// Only the routed task can return a finding (temper/docs/design/domain/finding-acceptance.md, 4).
+    /// Only the routed task can return a finding.
     pub fn prepare_return_finding(&self, task: u64, call: ReturnFinding) -> Result<FindingWrite, FindingRefusal> {
         let row = self.finding(call.project, call.number).ok_or(FindingRefusal::NoFinding)?;
         if row.state != FindingState::Routed {
@@ -537,7 +536,7 @@ impl Domain {
         };
         unchanged.then_some(task)
     }
-    /// A move uses the followed branch and retained log, or the finding's confirmed attribution (domain/red-repairs.md, 3).
+    /// A move uses the followed branch and retained log, or the finding's confirmed attribution.
     fn moved_blame(&self, row: &Finding, by: Filer, act: BlameAct) -> Result<FindingBlame, FindingRefusal> {
         let address = crate::tiers::joined(&[
             b"finding ",
@@ -706,7 +705,7 @@ fn confirmed_landing(blame: &FindingBlame, commit: skein_forge::api::Commit) -> 
     }
 }
 
-/// Filing and moves retain the landing members and each goal once in member order (domain/red-findings.md, 3 and 10).
+/// Filing and moves retain the landing members and each goal once in member order.
 #[expect(clippy::manual_map, reason = "retain only the named work piece, not its enclosure")]
 pub(crate) fn blamed_landing(
     commit: skein_forge::api::Commit,

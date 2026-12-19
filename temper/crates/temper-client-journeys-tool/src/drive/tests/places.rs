@@ -1,4 +1,4 @@
-//! One session path over the two places' injected events (testing/qa/kinds.md, 9).
+//! One session path over the two places' injected events.
 use super::*;
 
 const ORIGIN: &[u8] = b"http://127.0.0.1:4101";

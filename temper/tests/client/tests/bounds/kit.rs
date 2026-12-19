@@ -1,4 +1,4 @@
-//! Shipped presets and engine profiles for the bounds checks (temper/docs/design/client/testing.md, 5).
+//! Shipped presets and engine profiles for the bounds checks.
 use jig_client_protocol_link::Limits as Link;
 use jig_protocol_config as config;
 use temper_client_domain::Limits as Preset;

@@ -1,5 +1,4 @@
-//! The pinned `.goal` probe shared by the making, check and close
-//! (temper/docs/design/domain/forge/goal-plan.md, sections 2, 5 and 6).
+//! The pinned `.goal` probe shared by the making, check and close.
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error, Read};
 use skein_lib::{List, Set, bytes};

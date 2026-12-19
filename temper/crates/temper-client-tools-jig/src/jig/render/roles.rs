@@ -1,4 +1,4 @@
-//! Standing roles and their whole Now (client/ctl/tools-reads.md, 1).
+//! Standing roles and their whole Now.
 use super::{Limits, Parts, Printed, RoleFiles, Text};
 use crate::jig::runner::reads::Reading;
 use alloc::boxed::Box;

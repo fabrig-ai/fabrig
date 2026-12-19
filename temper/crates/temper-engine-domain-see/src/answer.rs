@@ -1,16 +1,16 @@
-//! Answers for the host renderer (temper/docs/design/domain/agent/ask-temper.md, 1).
+//! Answers for the host renderer.
 use alloc::boxed::Box;
 use jig_domain_core::reads::Answer;
 use temper_engine_domain_store::CallAnswer;
 
-/// What a `see` call read, for its renderer (domain/agent/ask-temper.md, 1).
+/// What a `see` call read, for its renderer.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum SeeAnswer {
-    /// The project's ways (temper/docs/design/protocol/configuration/settings.md, 8).
+    /// The project's ways.
     Ways(Box<temper_engine_domain_ways::WaysDocument>),
     /// A `settings` family read's answer, with an inventory's context.
     Settings(Box<SeeSettings>),
-    /// An address read as the chat's person (domain/agent/ask-temper.md, 1).
+    /// An address read as the chat's person.
     Person(Box<SeePerson>),
     /// An address read as the person whose first read was refused.
     NotRead(SeeNotRead),
@@ -97,7 +97,7 @@ pub enum SeeRead {
     Inbox { needs: Answer, words: Box<[SeeWords]> },
 }
 
-/// A needs-page question's words as its person read answered (domain/agent/ask-temper.md, 1).
+/// A needs-page question's words as its person read answered.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct SeeWords {
     pub task: u64,
@@ -122,7 +122,7 @@ pub struct SeeName {
     pub name: Box<[u8]>,
 }
 
-/// What `SeeAnswer::Settings` carries (temper/docs/design/domain/agent/ask-temper.md, 1).
+/// What `SeeAnswer::Settings` carries.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct SeeSettings {
     pub answer: jig_domain_core::SettingsAnswer,
@@ -199,8 +199,7 @@ pub enum SeeProposal {
     Unknown,
 }
 
-/// An adopted repository's canonical resource identity for settings discovery
-/// (temper/docs/design/domain/agent/agents.md, 1).
+/// An adopted repository's canonical resource identity for settings discovery.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RepositoryIdentity {
     /// The host in resource names, including any port.
@@ -213,8 +212,7 @@ pub struct RepositoryIdentity {
     pub landing: Box<[u8]>,
 }
 
-/// One person of the caller's project, for an authorized inventory
-/// (temper/docs/design/domain/agent/agents.md, 1).
+/// One person of the caller's project, for an authorized inventory.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProjectPerson {
     pub person: u64,
@@ -222,12 +220,12 @@ pub struct ProjectPerson {
     /// Empty for someone adoption seeded who has not signed in.
     pub login: Box<[u8]>,
     /// Their account on each forge of the project's repositories, each forge once,
-    /// in the order the repositories first name it (domain/agent/agents.md, 1).
+    /// in the order the repositories first name it.
     pub forges: Box<[PersonForge]>,
     /// The person this chat's task was requested by.
     pub you: bool,
 }
-/// What the lookup answers for one person on one forge (domain/agent/agents.md, 1).
+/// What the lookup answers for one person on one forge.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PersonForge {
     /// The forge's host, as the inventory's repository lines name it.
@@ -237,7 +235,7 @@ pub struct PersonForge {
     /// That user is temper's retained writer on this forge, who never counts as a person.
     pub writer: bool,
 }
-/// One model of the offer, for an authorized inventory (temper/docs/design/domain/agent/agents.md, 1).
+/// One model of the offer, for an authorized inventory.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OfferedModel {
     pub name: Box<[u8]>,

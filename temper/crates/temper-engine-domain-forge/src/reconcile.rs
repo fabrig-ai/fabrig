@@ -1,4 +1,4 @@
-//! Reference reconciliation before Switch (domain/root-restart.md, 1.1; protocol/store.md, 2).
+//! Reference reconciliation before Switch.
 use crate::{Domain, Limits, Name, Stored, Topic};
 use skein_forge::api::Repository;
 use skein_lib::List;
@@ -102,7 +102,7 @@ impl Reconciliation {
             }
             Stored::Follow(row) => {
                 self.repository(RecordKind::Follow, row.source)?;
-                // A stopped follow's task number is history (domain/forge/follows.md, 4).
+                // A stopped follow's task number is history.
                 if row.stopped.is_none()
                     && let Some(task) = row.task
                 {
@@ -176,7 +176,7 @@ impl Reconciliation {
                 }
                 Ok(())
             }
-            // Change panels outlive tasks (temper/docs/design/domain/forge/change/panel.md, 1).
+            // Change panels outlive tasks.
             Stored::Change(row) => self.repository(RecordKind::Change, row.repository),
             Stored::ChangeCold(row) => self.repository(RecordKind::Change, row.repository),
             Stored::Issue(row) => {
@@ -186,7 +186,7 @@ impl Reconciliation {
                     None => false,
                 };
                 // Failed projections settle at goal close, even with an unfinished
-                // or absent desired view (domain/forge/issues.md).
+                // or absent desired view.
                 if !row.failed && !row.state.closed && !ending {
                     self.task(RecordKind::Issue, row.goal, Some(row.repository.forge))?;
                 }
@@ -218,14 +218,14 @@ impl Reconciliation {
                 | crate::ApplicationOutcome::File(_)
                 | crate::ApplicationOutcome::MakeRefused(_) => Ok(()),
             },
-            // The plan outlives the goal's end, erased on unnaming or repository release (goal-plan.md, 7).
+            // The plan outlives the goal's end, erased on unnaming or repository release.
             Stored::RepositoryRevision(row) => self.repository(RecordKind::RepositoryRevision, row.repository),
             Stored::KeptDocuments(row) => self.repository(RecordKind::KeptDocuments, row.repository),
             Stored::Documents(row) => self.repository(RecordKind::Documents, row.repository),
             Stored::Red(row) => self.task(RecordKind::Red, row.goal, None),
             Stored::RedPass(row) => self.task(RecordKind::RedPass, row.change, None),
             Stored::Writer(row) => self.need(RecordKind::Writer, Need::Forge(row.forge)),
-            // Landing history outlives tasks (domain/forge/topics.md, 1.2).
+            // Landing history outlives tasks.
             // Bindings outlive members. End acts retry until the saved answer,
             // including after their target ended or was removed.
             Stored::PendingDocumentsChange(_)
@@ -372,7 +372,7 @@ impl Domain {
     }
 
     fn closing_projection_entry(&self, task: u64, entry: u64) -> bool {
-        // Closing projections outlive their goals (domain/forge/issues.md).
+        // Closing projections outlive their goals.
         // The pending identity reconstructs ownership without a live task.
         match self.issues.get(&task) {
             Some(row) if row.pending == Some(entry) => match &row.desired {

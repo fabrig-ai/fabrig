@@ -1,4 +1,4 @@
-//! The composer's ordered upload (temper/docs/design/client/pages/chat/files.md, 2.2).
+//! The composer's ordered upload.
 use super::{Attachment, AttachmentNotice, AttachmentState, Chat, Sending};
 use crate::{
     Limits,

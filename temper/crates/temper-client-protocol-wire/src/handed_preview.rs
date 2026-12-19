@@ -1,4 +1,4 @@
-//! The standalone handed-file address shared by reader startup and serving (temper/docs/design/client/web/addresses.md, 1).
+//! The standalone handed-file address shared by reader startup and serving.
 
 use alloc::boxed::Box;
 use skein_lib::{Decimal, bytes};

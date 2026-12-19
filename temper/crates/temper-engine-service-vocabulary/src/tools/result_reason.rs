@@ -1,5 +1,5 @@
-//! Finished outcomes that temper cannot read, as words on the invalid end
-//! (`temper/docs/design/protocol/llm.md`, 5). No outcome or state is kept here.
+//! Finished outcomes that temper cannot read, as words on the invalid end.
+//! No outcome or state is kept here.
 use jig_domain_core::tasks;
 use skein_codec::Reason;
 use skein_lib::bytes;

@@ -2,7 +2,7 @@
 
 A version-2 `walk` in one process, on the playground's composition,
 signed in at `/welcome` by its printed link: no `temper box`
-(`../../../journey-walks-world.md`, 1, and `../../../journey-walks.md`, 6). It sees and marks the welcome,
+(`../../../README.md`). It sees and marks the welcome,
 presses "Try the playground", then reads the guide and the adopted
 `playground/widget` repository on Home after the service has laid Widget
 and reopened. Widget has no played arrival history. It closes the guide,

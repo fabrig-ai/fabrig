@@ -1,4 +1,4 @@
-//! The goal's routed findings, snapped at plan time (temper/docs/design/domain/finding-acceptance.md, 3).
+//! The goal's routed findings, snapped at plan time.
 
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer, usize_of};

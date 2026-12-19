@@ -1,4 +1,4 @@
-//! Cold store rehearsals (`temper/docs/design/testing/store-check.md`, 2–4).
+//! Cold store rehearsals.
 
 use jig_domain_core::engine::store as engine_store;
 use std::collections::VecDeque;

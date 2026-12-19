@@ -20,18 +20,17 @@
 //!   a [`Request::Decode`] is answered by one [`Event::Decoded`] and a
 //!   [`Request::Encode`] by one [`Event::Encoded`], each in the order it went
 //!   out; a [`Request::Fact`] by one [`Event::Activity`], best effort, as
-//!   facts are (`domain/worker/README.md`, section 6).
+//!   facts are.
 //! - io's agent processes and their channels, as smith's host domain defines
 //!   them (`smith_host_domain::process`), carried whole: each of its requests
 //!   is ended by the terminal its documentation names. A piece of a run's
 //!   live content on a channel comes on its own, as [`Event::Live`], best
-//!   effort (`domain/worker/README.md`, section 6).
+//!   effort.
 //! - io's git and file operations, as the checkout defines them
 //!   (`temper_worker_domain_checkout::git`): a [`Request::Io`] is ended by one
 //!   [`Event::Done`], with `Cancelled` if a [`Request::CancelIo`] won its
 //!   race.
-//! - The job capability's file and process operations
-//!   (temper/docs/design/domain/worker/jobs.md): [`Request::Job`] carries
+//! - The job capability's file and process operations: [`Request::Job`] carries
 //!   only operations, and [`Event::Job`] carries their terminals. Paths are
 //!   relative to the worker root, as the checkout's `workspaces/<token>`
 //!   paths are; the protocol layer resolves them beneath that root.
@@ -40,8 +39,8 @@
 //! says [`Request::Stop`] once, when it has no agent, hand-out or workspace
 //! left, and either no run and the engine has every turn and answer, or, the
 //! engine out of reach past the grace, no run left to answer, so that it
-//! gives up the turns and answers it keeps, counted (`domain/worker/README.md`,
-//! section 2). The facts still out to be decoded do not hold it: they are
+//! gives up the turns and answers it keeps, counted. The facts still out to be
+//! decoded do not hold it: they are
 //! counted dropped.
 //!
 //! A request's `owner` is the token of whoever asked, echoed on its terminal
@@ -148,8 +147,7 @@ pub enum Event {
         assignment: host::Assignment,
         items: Result<wire::Workspace, wire::ItemsRefusal>,
     },
-    /// A job with the service's decoded workspace items and command spec
-    /// (temper/docs/design/domain/worker/jobs.md).
+    /// A job with the service's decoded workspace items and command spec.
     AssignJob {
         job: host::JobAssignment,
         items: Result<wire::Workspace, wire::Undecodable>,
@@ -246,7 +244,7 @@ pub enum Event {
     },
 }
 
-/// The checkout operations with operator lines (domain/worker/hosted-runs.md, 1.3).
+/// The checkout operations with operator lines.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Git {
     Fetch { want: git::Want, into: git::Into },
@@ -266,7 +264,7 @@ pub enum Request {
     Paused {
         state: jig_domain_link::PauseState,
     },
-    /// Each fetch, counts fetch and check out as the checkout asks it (domain/worker/hosted-runs.md, 1.3).
+    /// Each fetch, counts fetch and check out as the checkout asks it.
     Git {
         run: Token,
         attempt: Token,
@@ -280,7 +278,7 @@ pub enum Request {
         attempt: Token,
         why: Box<[u8]>,
     },
-    /// An agent left its signal to this worker to decide (domain/worker/README.md, 2).
+    /// An agent left its signal to this worker to decide.
     AgentSignalled {
         run: Token,
         attempt: Token,
@@ -292,13 +290,13 @@ pub enum Request {
         run: Token,
         attempt: Token,
     },
-    /// The first agent fault of an attempt, before its answer (domain/worker/hosted-runs.md, 1.3).
+    /// The first agent fault of an attempt, before its answer.
     AgentStopped {
         run: Token,
         attempt: Token,
         failure: host::AgentFailure,
     },
-    /// One failed preparation's operator note, on the first answer only (domain/worker/checkouts-prepare.md, 12.3).
+    /// One failed preparation's operator note, on the first answer only.
     Unprepared {
         run: Token,
         attempt: Token,
@@ -306,7 +304,7 @@ pub enum Request {
         detail: Box<[u8]>,
     },
     /// A repository's copy from its base failed and the repository was cloned instead: the
-    /// operator's note (domain/worker/checkouts-prepare.md, 1.1).
+    /// operator's note.
     CopyFailed {
         run: Token,
         attempt: Token,

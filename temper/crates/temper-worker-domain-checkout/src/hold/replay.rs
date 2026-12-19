@@ -1,5 +1,4 @@
-//! A copy's replay is the only prepare that may rewind a branch
-//! (temper/docs/design/domain/copies/offers.md, 6).
+//! A copy's replay is the only prepare that may rewind a branch.
 use super::{Fetched, Holding, Next, PrepareStep, borrowed, failure, fetched_push, nth, place};
 use crate::git::{Commit, Done, Fault, Into, Op, Want};
 use crate::{Conflicts, Failure, Start};

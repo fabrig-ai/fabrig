@@ -1,4 +1,4 @@
-//! The client's table, capture and dispatch (temper/docs/design/cli/README.md, 3 and 7.4).
+//! The client's table, capture and dispatch.
 #![forbid(unsafe_code)]
 
 use skein_shell::{Argument, Clock, Command as Row, Reach, Reached, Set, Table};
@@ -8,7 +8,7 @@ use temper_shell::{directories, directories::EnvironmentEntry, environment, tabl
 pub mod box_binary;
 pub mod box_connect;
 
-/// The loopback HTTPS origin for a test's fake binary site (temper/docs/design/client/box-binary.md, 3).
+/// The loopback HTTPS origin for a test's fake binary site.
 pub const SITE: skein_shell::Variable = skein_shell::Variable {
     name: "TEMPER_INTERNAL_SITE",
     set: Set::Internal,

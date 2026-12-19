@@ -1,5 +1,4 @@
-//! The reference cases' recipes and explicit review rules live in the fixture's home tree
-//! (temper/docs/design/protocol/landing-file.md, 2).
+//! The reference cases' recipes and explicit review rules live in the fixture's home tree.
 use skein_fake_forge_domain::api;
 use std::fmt::Write;
 

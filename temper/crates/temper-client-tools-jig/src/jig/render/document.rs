@@ -1,5 +1,4 @@
 //! Step-local document rendering; no borrowed document survives a step.
-//! A task's way fields follow temper/docs/design/client/ctl/ways.md, 4.
 use super::amount;
 mod account_lines;
 mod account_programs;

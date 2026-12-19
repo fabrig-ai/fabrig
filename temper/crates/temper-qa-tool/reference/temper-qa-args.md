@@ -162,4 +162,4 @@ Generated from temper-qa's table: a test checks it byte for byte, and the tree's
 - **Set:** internal
 - **Forms:** ``
 - Print figures and suggestions for tuning bounds and places, without recording anything.
-- **Notes:** Session times and tokens, waits for builds, and waits for places in the last 7 days. See testing/qa/ledger.md, 6.
+- **Notes:** Session times and tokens, waits for builds, and waits for places in the last 7 days.

@@ -1,4 +1,4 @@
-//! Switcher repositories (temper/docs/design/client/view-navigation.md, 1).
+//! Switcher repositories.
 use super::{Held, held};
 use crate::forge::{
     Playground, PlaygroundState,

@@ -1,4 +1,4 @@
-//! Worded items of the table that judges a run's call (temper/docs/design/domain/forge/attention.md, 5).
+//! Worded items of the table that judges a run's call.
 
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer, bytes, len_u64, usize_of};

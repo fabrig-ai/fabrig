@@ -1,4 +1,4 @@
-//! The page's bounds, the browser's own client bounds (client/README.md, 2).
+//! The page's bounds, the browser's own client bounds.
 #![deny(
     clippy::indexing_slicing,
     clippy::arithmetic_side_effects,
@@ -12,27 +12,27 @@ use temper_client_domain::{
     self as client,
     pages::chat::files::{COMPOSER_FILES, FILE_BYTES},
 };
-/// Drop and paste bounds for the chat composer (temper/docs/design/client/pages/chat/files.md, 5).
+/// Drop and paste bounds for the chat composer.
 pub const CHAT_FILES: skein_ui_web::files::Bound =
     skein_ui_web::files::Bound { files: COMPOSER_FILES, bytes: FILE_BYTES };
 /// Concurrent HTTP exchanges, beside the event stream.
 pub const EXCHANGES: u32 = 8;
 /// Whole small-store and HTTP response bodies.
 pub const BODY_BYTES: u32 = 33_554_432;
-/// Recording bytes in memory (client/web/shell.md, 1): two of `BODY_BYTES`.
+/// Recording bytes in memory: two of `BODY_BYTES`.
 pub const RECORDING_BYTES: u32 = 67_108_864;
 /// Stream body chunk bytes.
 pub const PIECE: u32 = 4096;
-/// Field text and a person's conversation words (client/view.md, 4).
+/// Field text and a person's conversation words.
 pub const CONVERSATION_TEXT: u32 = 512;
-/// The person's `long_text` for whole bodies, goal words and turns (client/view.md, 4).
+/// The person's `long_text` for whole bodies, goal words and turns.
 pub const LONG_TEXT: u32 = 131_072;
 /// The browser root's bounds, without kept launchpad watches.
 #[must_use]
 pub fn client() -> client::Limits {
     client_for(false)
 }
-/// The page's limits with its internal small-window setting (client/web/shell.md, 1).
+/// The page's limits with its internal small-window setting.
 #[must_use]
 #[expect(clippy::arithmetic_side_effects, reason = "the request count is the nonzero constant declared here")]
 pub fn client_for(small_window: bool) -> client::Limits {

@@ -1,4 +1,4 @@
-//! A chat's file transfer protocol (temper/docs/design/client/forge/files.md, 1 to 3).
+//! A chat's file transfer protocol.
 use super::family;
 use alloc::boxed::Box;
 use jig_client::{Family, Outcome, Readable, contract as c};

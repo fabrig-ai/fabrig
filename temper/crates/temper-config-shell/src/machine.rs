@@ -1,4 +1,4 @@
-//! Configuration discovery and machine facts (file.md, 6, steps 1–3).
+//! Configuration discovery and machine facts.
 use crate::{FILE, FILE_BYTES, FORMER, Facts, Read, Refusal, Shape, binary, parse::parse_with_facts};
 use std::{io::ErrorKind, os::unix::ffi::OsStrExt, path::Path};
 use temper_shell::directories::{Directories, unread};

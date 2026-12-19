@@ -1,5 +1,4 @@
-//! Retained accounts of procedure decisions and resource holds
-//! (temper/docs/design/domain/forge/change/repairs.md and temper/docs/design/domain/forge/change/drift.md, 1 and temper/docs/design/domain/forge/branches.md).
+//! Retained accounts of procedure decisions and resource holds.
 
 use super::{
     Domain, EffectDescription, Env, Limits, List, ProcedureStep, append, append_change_replies, authority,

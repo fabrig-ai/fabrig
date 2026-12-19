@@ -1,4 +1,4 @@
-//! Which committed limit revision takes effect now (configuration/limit-settings.md, 5).
+//! Which committed limit revision takes effect now.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

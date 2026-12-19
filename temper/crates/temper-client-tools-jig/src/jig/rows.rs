@@ -5,7 +5,7 @@ use super::table::{
     Reach, Tool, flag, positional, switch,
 };
 use jig_client::contract::WaitKind;
-/// Worker shorthands (client/ctl/workers.md, 1–3).
+/// Worker shorthands.
 pub const WORKER_LIST_AT: u8 = 101;
 pub const WORKER_ADD_AT: u8 = 102;
 pub const WORKER_PLACES_AT: u8 = 103;
@@ -101,7 +101,7 @@ pub const WORKER_RESUME: Tool = Tool {
     area: DEPLOYMENT_CENSUS.area,
     notes: b"A run already asked to stop still stops at its turn's end.\nAn ask is no settings change: no key, no revision, no retry.\n",
 };
-/// Deployment census (client/ctl/tools-reads.md, 1; client/ctl/results.md, 1 and 2).
+/// Deployment census.
 pub const DEPLOYMENT_CENSUS_AT: u8 = 95;
 pub const DEPLOYMENT_CENSUS: Tool = Tool {
     name: b"deployment census",
@@ -452,7 +452,7 @@ pub const HELP: Tool = Tool {
     area: 1,
     notes: b"It takes no DIR. With --json, it prints the groups, a group's records\nor a tool's, as a JSON array, each record whole with every form.\n",
 };
-// Landing values a start may name (client/ctl/ways.md, 1).
+// Landing values a start may name.
 pub const CI: super::table::Argument = flag(
     b"ci",
     b"yes|no",
@@ -905,7 +905,7 @@ pub const RANK: Tool = Tool {
 };
 /// Account uses append after the existing tools to preserve keyed identities.
 pub const USES_AT: u8 = 106;
-/// The wire's `AccountChangeSetUses` list bound (client/ctl/requests.md, 1).
+/// The wire's `AccountChangeSetUses` list bound.
 pub const ACCOUNT_USES: u32 = 16;
 pub const USES: Tool = Tool {
     name: b"account uses",
@@ -1466,7 +1466,7 @@ pub const TASK_TEXT: Tool = Tool {
     notes: b"Each chunk keeps UTF-8 characters whole. Follow the printed call\nuntil no more. Instructions use the task's override, or its charter\nat the task's recorded settings revision. Result reads the kept terminal\nreport; unavailable reports are unknown.\n",
 };
 
-/// Whole notes of a task's scope (client/ctl/tools-reads.md, 1).
+/// Whole notes of a task's scope.
 pub const TASK_NOTES_AT: u8 = 69;
 pub const TASK_NOTES: Tool = Tool {
     name: b"task notes",
@@ -1541,7 +1541,7 @@ pub const ROLE_TALK: Tool = Tool {
 };
 
 pub const GOAL_SHOW_AT: u8 = 112;
-/// A read-once join, not a watched task read (client/ctl/findings.md, 4).
+/// A read-once join, not a watched task read.
 pub const GOAL_SHOW: Tool = Tool {
     name: b"goal show",
     line: b"Read a goal and its reds after landing",
@@ -1570,7 +1570,7 @@ pub const RESTORE: Tool = Tool {
     notes: b"A forgotten revision exits 2, naming the oldest kept. A revision\ntoo large to restore exits 2; restore a later revision instead.\nRead the proposal with proposal show PROPOSAL, then decide it\nwith proposal decide PROPOSAL accept --key KEY.\n",
 };
 
-/// Visibility's position in the tools table (client/ctl/tools-acts.md, 1).
+/// Visibility's position in the tools table.
 pub const PROJECT_AMEND_AT: u8 = 64;
 pub const PROJECT_AMEND: Tool = Tool {
     name: b"project amend",
@@ -1587,7 +1587,7 @@ pub const PROJECT_AMEND: Tool = Tool {
     notes: b"Anything said in this project's chats may show on its public pages, in the titles of its goals and tasks. On a public repository, a change's pull request shows what its agent wrote too. Nothing asks first; made public, it prints these words on stderr. Only an owner changes visibility. A member and project 0 are refused, exit 2. The public page is a path under the deployment's address, from me's public identifier. A key replay prints the first answer.\n",
 };
 
-/// Appended position for deleting an owned project (client/ctl/tools-acts.md, 1).
+/// Appended position for deleting an owned project.
 pub const PROJECT_DELETE_AT: u8 = 71;
 pub const PROJECT_DELETE: Tool = Tool {
     name: b"project delete",
@@ -1601,7 +1601,7 @@ pub const PROJECT_DELETE: Tool = Tool {
     notes: b"Only an owner deletes a project, a fresh store's default project among them. Live tasks refuse it in jig's words, naming the live roots: end them first, then use a new key. No confirmation. A number is sent as given, in me or not; a name is resolved through me, and one not there sends nothing, exit 2, unknown project. The ask has no grace and uses no chat template. A member who is not its owner, an unknown project, or one already being deleted under another key is refused, exit 2. A key replay prints the same deletion after it ends as while it lasts, within the engine's retention. A restored request prints kept: remove-project, deleted: project N, with no name. project show PROJECT then says project N was deleted, exit 2.\n",
 };
 
-/// Appended position for setting one holding in a project's roster (client/ctl/tools-acts.md, 1).
+/// Appended position for setting one holding in a project's roster.
 pub const PROJECT_ROLE_AT: u8 = 129;
 pub const PROJECT_ROLE: Tool = Tool {
     name: b"project role",
@@ -1695,7 +1695,7 @@ pub const PROJECT_MAKE: Tool = Tool {
     notes: b"Copies policy 1 as it is now. A key replay returns the first project's number. Add a repository with repository make --project PROJECT --forge FORGE ORG/NAME --until adopted --key KEY.\n",
 };
 
-// Findings and needs (client/ctl/tools-reads.md, 1, and client/ctl/tools-acts.md, 1).
+// Findings and needs.
 pub const FINDING_LIST_AT: u8 = 86;
 pub const FINDING_SHOW_AT: u8 = 87;
 pub const FINDING_FILE_AT: u8 = 88;
@@ -1938,7 +1938,7 @@ pub const NEED_ASK: Tool = Tool {
     notes: b"Makes a person task without a template. The spec is the question,\na blank line, then Why: and the why. Choices are numbered from 1;\nthe specification's byte parameters keep their words under those codes.\nRead its answer with task show TASK. Jig's refusal prints in its words, exit 2.\n",
 };
 
-// client/ctl/milestones.md, 1: appended durable table positions.
+// Appended durable table positions.
 pub const MILESTONE_WHOLE_AT: u8 = 98;
 pub const MILESTONE_LIST_AT: u8 = 99;
 pub const MILESTONE_SHOW_AT: u8 = 100;

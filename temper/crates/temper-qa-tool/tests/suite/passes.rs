@@ -1,4 +1,4 @@
-//! Pass rules over records, not commands (qa/ledger.md, 4.8–4.16).
+//! Pass rules over records, not commands.
 use super::{case, landing, session};
 pub use temper_qa_tool::testing::passes::{build, finding, queue, queue_kinds, start, waiting};
 use temper_qa_tool::{CaseState, Exit, FindingState, Ledger, OutcomeResult, PassState};

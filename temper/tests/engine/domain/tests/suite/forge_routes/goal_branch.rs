@@ -1,5 +1,4 @@
-//! A goal holds its own branch through the root, core and independent forge
-//! (temper/docs/design/domain/forge/README.md, 2, and temper/docs/design/domain/forge/branches.md, 1).
+//! A goal holds its own branch through the root, core and independent forge.
 use super::*;
 use jig_domain_link::EndpointBound;
 use temper_engine_domain_world::starting;

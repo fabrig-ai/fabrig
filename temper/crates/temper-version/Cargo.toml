@@ -1,6 +1,6 @@
 [package]
 name = "temper-version"
-description = "A binary's build identity (release.md, 3)"
+description = "A binary's build identity"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

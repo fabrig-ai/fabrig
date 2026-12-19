@@ -1,5 +1,4 @@
-//! The root's typed settings routes (temper/docs/design/domain/routing.md, 6;
-//! temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+//! The root's typed settings routes.
 
 use jig_domain_core::test_access;
 mod copy;

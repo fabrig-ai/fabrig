@@ -1,5 +1,4 @@
-//! Project release answers cross the journal barrier
-//! (temper/docs/design/domain/forge/adoption-connection.md, 1).
+//! Project release answers cross the journal barrier.
 use super::*;
 use jig_domain_contract::{Ask, Connector, Up, lifecycle, requests};
 use temper_engine_domain_forge as forge;

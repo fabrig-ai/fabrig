@@ -1,4 +1,4 @@
-//! The asking family's memory call (temper/docs/design/domain/agent/ask-temper.md, 4).
+//! The asking family's memory call.
 
 use super::{CallKey, Decision, Delivery, Domain, Env, Limits, Request, emit};
 use crate::boundary::Read;

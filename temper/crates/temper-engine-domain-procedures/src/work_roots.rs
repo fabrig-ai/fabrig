@@ -1,4 +1,4 @@
-//! Identify raw batches that would start work outside a way (temper/docs/design/domain/ways/roots.md, 2–3).
+//! Identify raw batches that would start work outside a way.
 use jig_domain_contract::{
     ops::{Act, Batch, Op, Proposed, party},
     procedures::Delegate,

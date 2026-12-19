@@ -160,7 +160,7 @@ fn a_held_login_import_refuses_after_returning_without_starting_ctl() {
     scratch.remove();
 }
 
-/// temper/docs/design/testing/live-tier.md: terminal cleanup permits recovery, keeping imports closed.
+/// Terminal cleanup permits recovery, keeping imports closed.
 #[test]
 fn a_failed_terminal_return_allows_recovery_without_reopening_import() {
     let scratch = support::Scratch::startup("held-terminal-recovery");
@@ -188,7 +188,7 @@ fn a_failed_terminal_return_allows_recovery_without_reopening_import() {
     scratch.remove();
 }
 
-/// temper/docs/design/testing/live-tier.md: the sitting's hook returns once.
+/// The sitting's hook returns once.
 #[test]
 fn a_lent_record_returns_through_the_box_still_up_and_once() {
     let scratch = support::Scratch::startup("lent-record-hook");

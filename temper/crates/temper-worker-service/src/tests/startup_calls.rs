@@ -1,4 +1,4 @@
-//! The worker's composed call limits (temper/docs/design/protocol/services.md, 5).
+//! The worker's composed call limits.
 #![expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "ordinary tests edit configuration fixtures")]
 #![expect(clippy::disallowed_macros, reason = "ordinary tests format explicit scalar overrides")]
 use super::fixtures;

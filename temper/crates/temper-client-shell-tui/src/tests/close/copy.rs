@@ -1,4 +1,4 @@
-//! Attending and closing a chat in its own copy (client/tui/pages/copy.md, 8 and 9).
+//! Attending and closing a chat in its own copy.
 use super::*;
 use temper_client_protocol_wire::{
     self as wire,

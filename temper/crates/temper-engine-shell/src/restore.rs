@@ -1,4 +1,4 @@
-//! Restore over a stopped deployment (temper/docs/design/protocol/checkpoints.md, 2.5).
+//! Restore over a stopped deployment.
 use crate::{path, prefixed, stopped};
 use jig_protocol_store::{CheckpointName, CheckpointRefusal, Event, RestoreRefusal, Restored};
 use temper_engine_service as service;

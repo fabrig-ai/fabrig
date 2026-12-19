@@ -3,7 +3,7 @@
     clippy::wildcard_enum_match_arm,
     reason = "routing tests inspect captured events and diagnostics"
 )]
-//! Replacement access and durable records (temper/docs/design/protocol/forge/engine.md, 2 and 6).
+//! Replacement access and durable records.
 use super::tokens_tests::Tokens;
 use super::*;
 

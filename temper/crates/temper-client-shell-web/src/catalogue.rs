@@ -1,4 +1,4 @@
-//! The catalogue's horizontal tabs (temper/docs/design/client/pages/settings-workflow.md, 1).
+//! The catalogue's horizontal tabs.
 
 #[cfg(any(test, target_arch = "wasm32"))]
 fn destination(key: &str, at: u32, count: u32) -> Option<u32> {

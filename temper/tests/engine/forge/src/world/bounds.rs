@@ -1,4 +1,4 @@
-//! Bounds chosen by a sweep, independently of the world's workload (testing/fakes.md, 2).
+//! Bounds chosen by a sweep, independently of the world's workload.
 use super::{InitialHome, LIMITS, REPO, World, forge, raw};
 use skein_world::faults::Kind;
 use skein_world::streams::Streams;

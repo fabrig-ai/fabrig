@@ -1,4 +1,4 @@
-//! Close producers (temper/docs/design/domain/forge/change/README.md, 1, temper/docs/design/domain/forge/change/repairs.md).
+//! Close producers.
 use super::*;
 
 const TIPS: crate::CloseAt = crate::CloseAt { branch: HEAD, landing: BASE, asked: true, refused: None, outdated: None };

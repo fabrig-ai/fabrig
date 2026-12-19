@@ -1,5 +1,5 @@
-/* Shared task page parts (client/pages/goal.md, 2, and client/pages/task.md, 2–4).
-   Loaded after temper.css, on its palette and type (client/web/look.md). */
+/* Shared task page parts.
+   Loaded after temper.css, on its palette and type. */
 /* .tree-row without model/on: name, kind, state and its own spend, one line
    ("N spent") whose width the name gives up. */
 .temper-plan-row:has(> .temper-plan-spend) { grid-template-columns: minmax(0, 1fr) 175px 291.67px max-content; column-gap: 11.67px; min-height: 36.17px; padding: 5.83px 0; }
@@ -34,7 +34,7 @@
   .temper-plan-row:has(> .temper-plan-spend) > :nth-child(5) { grid-column: 1 / -1; grid-row: 3; }
 }
 
-/* An agent's task's page (client/pages/task.md, 2). */
+/* An agent's task's page. */
 .temper-agent-page:has(> .temper-agent-lineage) > .temper-agent-lineage { flex: none; min-height: 36.17px; display: flex; align-items: center; gap: 10.5px; padding: 5.83px 29.17px; border-bottom: 1px solid var(--temper-line); color: var(--temper-agent-lineage); font-size: 11.67px; white-space: nowrap; overflow: hidden; }
 .temper-agent-lineage > div { display: flex; align-items: baseline; gap: 10.5px; min-width: 0; overflow: hidden; }
 .temper-agent-lineage > div > p { margin: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -77,7 +77,7 @@
   .temper-agent-page:has(> .temper-agent-lineage) .temper-agent-foot > .temper-agent-result { width: 100%; }
 }
 
-/* Task acts (client/pages/task.md, 4): .page-header and .task-toolbar.
+/* Task acts: .page-header and .task-toolbar.
    The header and toolbar are sibling view parts, sharing a desktop row. */
 .temper-main.temper-page:has(> .temper-task-acts) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 29.17px; }
 .temper-page:has(> .temper-task-acts) > * { grid-column: 1 / -1; }
@@ -97,7 +97,7 @@
 /* .agent-steer-note, above the chat's choice line and composer. */
 .temper-agent-page .temper-composer-area > .temper-agent-steer { width: min(1213.33px, 100%); margin: 0 auto 7px; color: var(--temper-agent-steer); font-size: 11.67px; line-height: 1.58; }
 .temper-agent-steer > p { margin: 0; }
-/* A refused Message's reason is a note in the steer note's look, not an outcome (5.11). */
+/* A refused Message's reason is a note in the steer note's look, not an outcome. */
 .temper-composer-area > .temper-agent-steer [role=status].temper-refusal { color: inherit; font-size: inherit; }
 .temper-agent-page:has(> .temper-agent-lineage) .temper-composer-area > :is(p:not(.temper-agent-steer), [role=status]) { width: min(1213.33px, 100%); margin: 0 auto 7px; font-size: 12.83px; overflow-wrap: anywhere; }
 @media (max-width: 850px) {
@@ -111,7 +111,7 @@
 }
 
 /* The playground's side card leaves task headers and plan rows a narrower
-   column (client/pages/welcome.md, 2). Measure their space inside that track. */
+   column. Measure their space inside that track. */
 @media (width > 760px) {
   #app:has(> .temper-playground-panel:not(.temper-playground-folded)) .temper-main.temper-page:has(> .temper-task-acts) > .temper-task-heading { margin-left: 28px; }
   #app:has(> .temper-playground-panel:not(.temper-playground-folded)) .temper-main.temper-page > .temper-task-acts { margin-right: 28px; }
@@ -131,7 +131,7 @@
   #app:has(> .temper-playground-panel:not(.temper-playground-folded)) .temper-plan-row > .temper-plan-spend { grid-column: 3; grid-row: 1; }
 }
 
-/* The amendment editor (client/pages/task.md, 4), with the mockup's fields and button row. */
+/* The amendment editor, with the mockup's fields and button row. */
 .temper-task-amend { margin: 0 28px 23.33px; padding: 18.67px; border: 1px solid var(--temper-line, var(--temper-task-control-line)); border-radius: 7px; background: var(--temper-paper); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 .temper-task-amend > h2 { flex: 1 0 100%; margin: 0; font: 600 14px/1.4 var(--temper-mono); }
 .temper-task-amend > textarea { flex: 1 0 100%; box-sizing: border-box; min-height: 151.67px; padding: 10.5px 12.83px; border: 1px solid var(--temper-task-control-line); border-radius: 4.67px; font: 14px/1.6 var(--temper-mono); }
@@ -175,7 +175,7 @@
 
 .temper-plan-done > .temper-plan-row > :first-child > a { color: var(--temper-muted); }
 
-/* A job's output (client/pages/task-output.md, 2–5, 7). The log scrolls independently of the page. */
+/* A job's output. The log scrolls independently of the page. */
 .temper-output { position: relative; min-width: 0; }
 .temper-output h3 { margin: 12px 0 4px; }
 .temper-output .temper-output-process { display: block; max-width: 100%; margin: 4px 0; text-align: start; overflow-wrap: anywhere; }

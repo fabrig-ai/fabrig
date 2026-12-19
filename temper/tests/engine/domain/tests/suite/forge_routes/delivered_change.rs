@@ -1,5 +1,4 @@
-//! A delivered head moves on despite an answered question and a sibling's landing
-//! (temper/docs/design/domain/forge/change/README.md, 2).
+//! A delivered head moves on despite an answered question and a sibling's landing.
 use super::goal_questions::{ask_up, finish_story, independent, land, next_producer, resumed};
 use super::questions::row;
 use super::stall_hold::{assert_stalled, jump, preparing, waiting};

@@ -1,7 +1,6 @@
 //! A root assignment as one Smith activation. The caller supplies Smith's
 //! already decoded history and mounts; no encoding or file access occurs here.
-//! Copy deliveries include the offer fields (temper/docs/design/domain/copies/offers.md, 2;
-//! temper/docs/design/domain/copies/wake.md, 6).
+//! Copy deliveries include the offer fields.
 
 use crate::calls::WorkTools;
 use alloc::boxed::Box;
@@ -13,7 +12,7 @@ use smith_domain as smith;
 use smith_domain_run as run;
 use temper_engine_domain as engine;
 
-/// The fixed sub-agent offer for models beyond the named (domain/agent/tools.md, 5).
+/// The fixed sub-agent offer for models beyond the named.
 pub const MORE_LINE: &[u8] = b"It may also run on any other model the deployment offers; read_models lists them.";
 
 /// Render one already bounded root brief section with its kind as a title.
@@ -97,7 +96,7 @@ pub fn start(
     }
     let mut grants = List::with_capacity(assignment.grants.len().try_into().expect("bounded grants"));
     for grant in &assignment.grants {
-        // Application grants are the worker's own, for git (domain/worker/hosted-runs.md, 1.1).
+        // Application grants are the worker's own, for git.
         match grant.form.table() {
             GrantTable::Accounts | GrantTable::Name => grants
                 .push(smith::Grant {
@@ -132,7 +131,7 @@ pub fn start(
 }
 
 /// The channel charter takes its mode from the task's ending and resumes
-/// only when policy allows and turns are kept (domain/agent/charter.md, 5).
+/// only when policy allows and turns are kept.
 #[must_use]
 pub fn charter(assignment: &engine::Assignment) -> run::Charter {
     charter_with_history(assignment, !assignment.transcript.is_empty())
@@ -232,7 +231,7 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
     charter
 }
 
-// Only a task requester reads a run's raised lines directly (temper/docs/design/domain/agent/charter.md, 3).
+// Only a task requester reads a run's raised lines directly.
 fn offers_raised(assignment: &engine::Assignment) -> bool {
     match assignment.requester {
         tasks::Party::Task(_) => match assignment.run.ended_by {

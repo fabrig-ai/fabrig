@@ -1,4 +1,4 @@
-//! Composing workers' figures (temper/docs/design/protocol/configuration/figures.md, 9).
+//! Composing workers' figures.
 use super::fixtures;
 use crate::{figures, limits};
 use jig_protocol_config as config;

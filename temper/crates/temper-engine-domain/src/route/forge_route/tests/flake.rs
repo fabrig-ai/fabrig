@@ -1,4 +1,4 @@
-//! Landing repair choices and their typed endings (forge/change/repairs.md).
+//! Landing repair choices and their typed endings.
 use super::super::{Domain, Limits, forge, forge_change as change, tasks};
 use super::*;
 use skein_lib::{Env, Queue, bytes::find};

@@ -1,4 +1,4 @@
-//! The Tasks detail's committed display projection (temper/docs/design/client/pages/tasks.md, 3–4).
+//! The Tasks detail's committed display projection.
 use jig_client_kit::harness::{ClientId, Until, World};
 use jig_client_protocol_wire::{self as w, Record as _};
 use skein_fake_person::{Find, Step};

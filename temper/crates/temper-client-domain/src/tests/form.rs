@@ -4,7 +4,7 @@ use skein_lib::{Queue, RequestEnvelope};
 use temper_client_protocol_wire::v1::Record;
 
 #[test]
-fn a_new_form_holds_the_designs_defaults() {
+fn a_new_form_holds_its_defaults() {
     let root = fixtures::on_adoption_page();
     let form = root.forge().form().expect("form entered");
     let rows: [(forge::Text, &[u8]); 6] = [

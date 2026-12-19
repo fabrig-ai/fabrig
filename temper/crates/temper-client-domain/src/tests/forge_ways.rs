@@ -1,4 +1,4 @@
-//! Session settings and proposal reads (client/pages/settings.md, 2).
+//! Session settings and proposal reads.
 use super::fixtures as f;
 use crate::{
     Address, Domain, Event, Place, Request,
@@ -289,10 +289,7 @@ fn proposal_cards(key: u64, kind: u32) -> List<crate::pages::inbox::Card> {
 fn proposal_read(root: &mut Domain, key: u64) -> Queue<forge::Request> {
     proposal_read_kind(root, key, 8)
 }
-#[expect(
-    clippy::disallowed_methods,
-    reason = "map lends each card read value without a list (client/domain-crates.md, 3.1)"
-)]
+#[expect(clippy::disallowed_methods, reason = "map lends each card read value without a list")]
 fn proposal_read_kind(root: &mut Domain, key: u64, kind: u32) -> Queue<forge::Request> {
     let mut out = Queue::uncapped();
     ways::proposals(
@@ -330,10 +327,7 @@ fn proposal_told(root: &mut Domain, told: Told) {
     ways::told(&mut root.forge, &root.client, &told, f::limits().forge, &mut out);
 }
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "map lends each card read value without a list (client/domain-crates.md, 3.1)"
-)]
+#[expect(clippy::disallowed_methods, reason = "map lends each card read value without a list")]
 fn a_proposals_items_are_read_once_and_bounded() {
     let mut f = fixture();
     let handle = proposal_handle(&proposal_read(&mut f.root, PROPOSAL), PROPOSAL);

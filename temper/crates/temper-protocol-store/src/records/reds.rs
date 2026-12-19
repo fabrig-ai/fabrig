@@ -1,4 +1,4 @@
-//! A goal's reds (temper/docs/design/protocol/store.md, 2).
+//! A goal's reds.
 use super::w;
 use crate::{Bounds, Undecodable};
 use temper_engine_domain_forge_vocabulary as d;

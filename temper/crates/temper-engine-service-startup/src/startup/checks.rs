@@ -1,4 +1,4 @@
-//! The engine's startup envelopes and declarations (protocol/services.md, 4).
+//! The engine's startup envelopes and declarations.
 use super::{Problems, What};
 use crate::{limits, settings};
 use alloc::boxed::Box;
@@ -21,7 +21,7 @@ fn charter_path(engine: &config::Engine, index: usize) -> Path {
     Path::root().member(&name.finish())
 }
 /// Each default charter passes both room checks with its resolved named models before
-/// the core admits work (temper/docs/design/domain/agent/room.md, 4.1).
+/// the core admits work.
 pub fn room(engine: &config::Engine, run_bytes: u32, host: domain::room::HostPart, problems: &mut Problems) {
     // Temper supplies the core's run_bytes from its journal carrier.
     let limits = jig_domain_core::Limits { run_bytes, ..engine.limits.core };
@@ -32,7 +32,7 @@ pub fn room(engine: &config::Engine, run_bytes: u32, host: domain::room::HostPar
         }
     }
 }
-/// The binary's stock fits before any listener opens (protocol/configuration/stock.md).
+/// The binary's stock fits before any listener opens.
 /// The caller selects `Given::Stock`; worlds size their own defaults.
 pub fn stock(engine: &config::Engine, problems: &mut Problems) {
     if engine.defaults != config::Defaults::Document
@@ -122,7 +122,7 @@ pub fn standalone(
 }
 
 /// The root has no hub child: the engine runs no slot, and every charter's
-/// runs are placed on the workers (domain/root.md, 2).
+/// runs are placed on the workers.
 pub fn hub(engine: &config::Engine, problems: &mut Problems) {
     let path = Path::root().member(b"engine");
     if engine.limits.core.fleet.engine_slots != 0 {
@@ -141,7 +141,7 @@ pub fn hub(engine: &config::Engine, problems: &mut Problems) {
         }
     }
 }
-/// The smallest resumed start within the engine's room (temper/docs/design/protocol/configuration/limits.md).
+/// The smallest resumed start within the engine's room.
 pub fn resumed_start(engine: &config::Engine, problems: &mut Problems) {
     let core = &engine.limits.core;
     let needs = match u32::try_from(core.fleet.call_name_bytes) {
@@ -165,7 +165,7 @@ pub fn resumed_start(engine: &config::Engine, problems: &mut Problems) {
     );
 }
 /// The deployment's provider is not 0, which the root keeps for the forge's
-/// sign-in (domain/root-translation.md, 1).
+/// sign-in.
 pub fn provider(engine: &config::Engine, problems: &mut Problems) {
     for (index, provider) in engine.providers.iter().enumerate() {
         match provider.kind {
@@ -246,8 +246,7 @@ pub fn limits(limits: &limits::Limits, _: &limits::GitComponent, problems: &mut 
     }
 }
 /// The assignment, tell and copy view must carry the configured chat file counts.
-/// Retention must fit a whole turn, and each byte budget must fit one whole file
-/// (temper/docs/design/domain/copies/files.md, 6).
+/// Retention must fit a whole turn, and each byte budget must fit one whole file.
 pub(super) fn chat_files(forge: &temper_engine_domain_forge::Limits, problems: &mut Problems) {
     for (name, count, bound) in [
         (b"forge.chat_waiting_files".as_slice(), forge.chat_waiting_files, 16),
@@ -422,8 +421,8 @@ fn resume_window(bytes: u32) -> Option<u64> {
 fn forge_result(bytes: u32, result: u32, problems: &mut Problems) {
     short(problems, own(b"forge.client.op_bytes"), u64::from(bytes), b"tasks.result_bytes", Some(u64::from(result)));
 }
-/// Each process checks the turn bounds its own document can know
-/// (protocol/configuration/settings-output.md, 1). A worker alone knows its agent and hub.
+/// Each process checks the turn bounds its own document can know.
+/// A worker alone knows its agent and hub.
 pub fn turns(
     engine: Option<&config::Limits>,
     workers: &[config::Worker],
@@ -529,7 +528,7 @@ fn index_of(numbers: &[u32], number: u32) -> usize {
     index
 }
 /// What the root's construction asserts, refused before it is made, each
-/// naming the configuration that breaks it (domain/root-translation.md, 1).
+/// naming the configuration that breaks it.
 #[expect(clippy::too_many_lines, reason = "root admission checks each landing bound before construction")]
 pub fn root(
     mut core: jig_domain_core::Config,
@@ -641,7 +640,7 @@ pub fn root(
         problems.push(path, what);
     }
 }
-/// Workers' figures carry at most 64 endpoints (protocol/configuration/figures.md, 2).
+/// Workers' figures carry at most 64 endpoints.
 pub fn figures(engine: &config::Engine, problems: &mut Problems) {
     let count = u32::try_from(engine.llm.endpoints.len()).expect("document bounds endpoints");
     if count > temper_engine_service_vocabulary::figures::ENDPOINTS {
@@ -674,8 +673,7 @@ pub fn agent(engine: &config::Engine, agent: &Declaration, problems: &mut Proble
         }
     }
 }
-/// Charter settings warn; deployment receiving bounds still refuse
-/// (temper/docs/design/protocol/configuration/worker.md, 1).
+/// Charter settings warn; deployment receiving bounds still refuse.
 pub fn admission(
     core: &jig_domain_core::Config,
     engine: &config::Engine,
@@ -949,7 +947,7 @@ pub fn records(jig: &config::Engine, limits: &limits::Limits, problems: &mut Pro
             );
         }
     }
-    // Every observed installation must fit the deployment's client document (client/forge/records.md).
+    // Every observed installation must fit the deployment's client document.
     let bound = temper_client_protocol_wire::INSTALLATIONS;
     if limits.forge_component.installations > bound {
         problems.push(

@@ -1,5 +1,4 @@
-//! The TUI's screens and paints (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/theme.md;
-//! temper/docs/design/client/tui/pages/chat.md, 1, Reading back; skein/docs/design/ui/screen.md, sections 4 and 5).
+//! The TUI's screens and paints (skein/docs/design/ui/screen.md, sections 4 and 5).
 //!
 //! Frames pin the view trees and theme contracts; `SKEIN_CODEGEN_WRITE=1` rewrites them.
 

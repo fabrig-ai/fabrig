@@ -1,4 +1,4 @@
-//! Worker settings, unkeyed asks and wait preflight (client/ctl/workers.md, 2).
+//! Worker settings, unkeyed asks and wait preflight.
 use super::{Out, Runner, acts, reads::Reading};
 use crate::jig::{
     Limits,

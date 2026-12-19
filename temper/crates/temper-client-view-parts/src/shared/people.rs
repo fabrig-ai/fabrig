@@ -1,4 +1,4 @@
-//! Team's person line (temper/docs/design/client/pages/team.md, 1).
+//! Team's person line.
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use skein_ui::phrases::Hole;

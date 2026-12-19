@@ -1,4 +1,4 @@
-//! Connect and install through the manifest, then exercise picker scope or delivery (temper/docs/design/testing/tiers.md, 1.5).
+//! Connect and install through the manifest, then exercise picker scope or delivery.
 use super::{ACME, GIT_RECORDS, REPOSITORY, UMBRA, adopt, peer_with_readme, set_active};
 use crate::{
     ctl::{Caller, Command},

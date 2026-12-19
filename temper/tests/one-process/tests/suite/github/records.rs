@@ -1,4 +1,4 @@
-//! The GitHub fixture's records through the deployment store (temper/docs/design/protocol/credentials.md, 2.1).
+//! The GitHub fixture's records through the deployment store.
 use jig_domain_core::{CoreKey, CoreRecord, Deployment, Key, Record};
 use jig_protocol_store::{Event, Get, Request, Row, SecretOwner, SecretValue, Secrets, Write};
 use skein_fake_machine::Machine;

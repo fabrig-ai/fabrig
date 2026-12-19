@@ -1,4 +1,4 @@
-//! The worker binary's table and dispatch (temper/docs/design/protocol/binaries.md, 5).
+//! The worker binary's table and dispatch.
 // macOS deliberately never refuses a run for lack of Landlock.
 #[cfg(target_os = "linux")]
 mod fence;

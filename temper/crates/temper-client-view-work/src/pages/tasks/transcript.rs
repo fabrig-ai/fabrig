@@ -1,4 +1,4 @@
-//! Compact and Raw task transcripts (temper/docs/design/client/pages/tasks.md, 3).
+//! Compact and Raw task transcripts.
 use super::{Census, facts, key};
 use crate::{
     accounts::words::join,

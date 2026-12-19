@@ -1,4 +1,4 @@
-//! How work runs' reaches and budget (temper/docs/design/client/pages/settings.md, 2).
+//! How work runs' reaches and budget.
 pub(crate) use crate::common::how::{Who, chip, project_name, text};
 use crate::{
     bindings::Bindings,
@@ -97,7 +97,7 @@ pub(crate) fn draw_budgets(b: &mut Builder, w: &Words, parts: &how::Parts) {
     }
     b.close();
 }
-/// The project's classes and live rows (client/pages/settings.md, 2, *What reaches you* and *Its rows*).
+/// The project's classes and live rows.
 pub(crate) fn reaches(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
     let parts = how::parts(&how::facts(root, project));
     b.open(Role::Slot);
@@ -237,7 +237,7 @@ fn period_words(w: &Words, period: how::Period) -> Box<[u8]> {
 pub(crate) fn follows(b: &mut Builder, root: &Domain, w: &Words, project: u32) {
     draw_follows(b, w, &how::landed(root, project));
 }
-/// Shared boxes (client/pages/settings.md, 2, *What follows a landing*).
+/// Shared boxes.
 pub fn draw_follows(b: &mut Builder, w: &Words, landed: &how::Landed) {
     if landed.follows.is_empty() && landed.tiers.is_none() && landed.too_large.is_none() {
         return;
@@ -308,7 +308,7 @@ pub fn draw_follows(b: &mut Builder, w: &Words, landed: &how::Landed) {
     b.close();
     b.close();
 }
-/// Repository files (temper/docs/design/client/pages/settings-workflow.md, 1).
+/// Repository files.
 pub(crate) fn files(b: &mut Builder, root: &Domain, w: &Words, project: u32) {
     let files = how::files(root, project);
     if files.is_empty() {

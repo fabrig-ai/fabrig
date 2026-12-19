@@ -1,4 +1,4 @@
-//! Key handling for the message box and link field (temper/docs/design/client/tui/pages/paste.md, 1).
+//! Key handling for the message box and link field.
 use super::{Duties, Host};
 use crate::limits::LINK;
 use skein_lib::usize_of;

@@ -1,5 +1,4 @@
-//! The watcher's rule approvals and owner notices (temper/docs/design/client/forge/records-stock.md, 1;
-//! temper/docs/design/domain/forge/role-files.md, 9).
+//! The watcher's rule approvals and owner notices.
 use crate::{Approvals, Domain, FollowNeed, Limits};
 use alloc::boxed::Box;
 use jig_domain_contract::settings::{PartyKind, Roster};

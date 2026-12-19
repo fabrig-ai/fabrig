@@ -1,4 +1,4 @@
-//! Deployment push configuration (temper/docs/design/protocol/configuration/engine.md, push).
+//! Deployment push configuration.
 use super::{Problems, What, read, settings};
 use alloc::boxed::Box;
 use jig_protocol_config::{self as config, Path};

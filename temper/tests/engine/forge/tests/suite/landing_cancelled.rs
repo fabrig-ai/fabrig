@@ -1,4 +1,4 @@
-//! A person's cancellation redispatches proof without repairing the member (domain/landing-proof.md, 2.4, and domain/landing.md, 15–16).
+//! A person's cancellation redispatches proof without repairing the member.
 use jig_domain_contract as contract;
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;

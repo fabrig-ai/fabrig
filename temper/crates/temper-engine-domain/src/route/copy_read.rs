@@ -1,4 +1,4 @@
-//! A holder's readable copy (temper/docs/design/domain/copies/README.md, 6; offers.md, 7).
+//! A holder's readable copy.
 use super::{Decision, Delivery, Domain, Limits, Work, emit, forge, people};
 use alloc::boxed::Box;
 use jig_domain_core::{

@@ -1,4 +1,4 @@
-//! Views read when shown, at a newer revision and on a copy's head move (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Views read when shown, at a newer revision and on a copy's head move.
 use super::{Chat, Request, handle, unwatch};
 use crate::{
     Limits, forge,

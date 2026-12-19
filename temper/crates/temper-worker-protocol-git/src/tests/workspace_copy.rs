@@ -1,4 +1,4 @@
-//! Scripted copy and checkout steps (temper/docs/design/protocol/git-bases.md, 2.9–2.10).
+//! Scripted copy and checkout steps.
 use super::{
     fixtures::{self, Started},
     view,

@@ -1,8 +1,8 @@
-//! Typed engine settings on the core's shared settings (protocol/services.md, 4).
+//! Typed engine settings on the core's shared settings.
 use alloc::boxed::Box;
 use skein_lib::{List, Secret};
 
-/// The composed playground story and its scripted provider (temper/docs/design/protocol/setup/playground.md).
+/// The composed playground story and its scripted provider.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Demo {
     pub provider: u32,
@@ -11,11 +11,10 @@ pub struct Demo {
     pub story: temper_engine_domain_forge::playground_story::Story,
 }
 
-/// A runtime forge row made from its kept record (temper/docs/design/protocol/forge/engine.md, 1).
+/// A runtime forge row made from its kept record.
 #[derive(Clone, Debug)]
 pub struct Forge {
-    /// Resolved configured job-log origins; none uses the kind's runtime defaults
-    /// (temper/docs/design/protocol/configuration/engine.md).
+    /// Resolved configured job-log origins; none uses the kind's runtime defaults.
     pub log_origins: Option<List<skein_forge_connection::settings::LogOrigin>>,
     pub mode: temper_engine_domain_forge::Mode,
     pub number: u16,
@@ -52,7 +51,7 @@ pub enum Transport {
     Tls { server_name: Box<[u8]>, trust: Option<Box<[u8]>> },
 }
 
-/// A runtime git identity made from its kept forge (temper/docs/design/protocol/forge/engine.md, 1).
+/// A runtime git identity made from its kept forge.
 #[derive(Clone, Debug)]
 pub struct Identity {
     pub number: u32,
@@ -79,16 +78,16 @@ pub struct Seeds {
     pub seed: u64,
     pub crypto: Secret,
     pub first_link: FirstLink,
-    /// The first link's secret supplied by the box (temper/docs/design/protocol/setup/box.md, 1).
+    /// The first link's secret supplied by the box.
     pub link_secret: Option<Secret>,
-    /// The local link's first secret supplied by the box (temper/docs/design/protocol/setup/box.md, 1).
+    /// The local link's first secret supplied by the box.
     pub local_secret: Option<Secret>,
     /// The installation's identifier drawn for a first start; a later start
     /// sends the one its store keeps.
     pub installation: [u8; 16],
 }
 
-/// One setup fixture entry and its handover (protocol/setup/playground.md).
+/// One setup fixture entry and its handover.
 #[derive(Clone, Debug)]
 pub struct Setup {
     pub entry: temper_forge_setup::setup::Entry,
@@ -97,7 +96,7 @@ pub struct Setup {
 }
 
 /// The engine's settings: jig's part, typed by jig-protocol-config, and
-/// temper's members (protocol/configuration/README.md, section 2 and protocol/configuration/engine.md).
+/// temper's members.
 #[derive(Debug)]
 pub struct Engine {
     /// The composing binary's build name, not read from the deployment document.
@@ -109,11 +108,11 @@ pub struct Engine {
     pub host_reply_bytes: Option<u32>,
     /// The local agent's charter allowance, smith's `run_bytes`; none when no local agent is configured.
     pub agent_charter_bytes: Option<u64>,
-    /// Measured charter costs, also without a local agent (domain/agent/room.md, 4.4).
+    /// Measured charter costs, also without a local agent.
     pub host_part: temper_engine_domain::room::HostPart,
     /// Kept setup files supplied by a world; a shell reads them through `PlaceIo`.
     pub setups: Box<[(u16, temper_forge_setup::setup_file::SetupFile)]>,
-    /// Checked file-only paths for new owned forges (protocol/setup/place.md, 2).
+    /// Checked file-only paths for new owned forges.
     pub owned_forgejo: Option<Box<[u8]>>,
     pub owned_runner: Option<Box<[u8]>>,
     pub test_github: Option<temper_forge_setup::machine::GitHubMachine>,
@@ -128,9 +127,9 @@ pub struct Engine {
     /// A composition can offer the welcome without being supervised by a box.
     pub welcome_without_box: bool,
     pub program_environment: Box<[u8]>,
-    /// Core kinds carried by startup at the start's limits and first connector (protocol/services.md, 4.2).
+    /// Core kinds carried by startup at the start's limits and first connector.
     pub kinds: Box<[jig_domain_core::settings::Kind]>,
-    /// The stock period span carried by startup (protocol/services.md, 4.2).
+    /// The stock period span carried by startup.
     pub period_span: skein_lib::Duration,
     pub kinds_stock: Box<[temper_engine_domain_forge::settings::Stock]>,
     pub limits: super::limits::Limits,
@@ -141,7 +140,7 @@ pub struct Engine {
 
 pub use temper_service_core::agent::Declaration as Agent;
 
-/// Checked push key and destinations (domain/forge/being-told.md, 3).
+/// Checked push key and destinations.
 #[derive(Debug)]
 pub struct Push {
     pub key: skein_push::Vapid,
@@ -164,7 +163,7 @@ pub struct SignIn {
     pub forges: Box<[crate::startup::application::sign_in::ForgeSignIn]>,
 }
 
-/// The encoding's configured endpoint names, without addresses (domain/agent/room.md, 4.4).
+/// The encoding's configured endpoint names, without addresses.
 #[must_use]
 pub fn charter_endpoints(engine: &jig_protocol_config::Engine) -> smith_protocol_translate::Endpoints {
     let mut entries = List::with_capacity(u32::try_from(engine.llm.endpoints.len()).expect("endpoint count"));
@@ -180,7 +179,7 @@ pub fn charter_endpoints(engine: &jig_protocol_config::Engine) -> smith_protocol
     smith_protocol_translate::Endpoints::new(entries)
 }
 
-/// Measure both charter checks, even without a local agent (domain/agent/room.md, 4.1).
+/// Measure both charter checks, even without a local agent.
 #[must_use]
 pub fn host_part(engine: &jig_protocol_config::Engine, agent: Option<&Agent>) -> temper_engine_domain::room::HostPart {
     let (limits, allowance) = match agent {

@@ -1,4 +1,4 @@
-//! The launchpad's project picker through the host (temper/docs/design/client/tui/pages/launchpad.md, 7).
+//! The launchpad's project picker through the host.
 use super::*;
 
 const HELLO: u32 = 3;

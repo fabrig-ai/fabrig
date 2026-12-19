@@ -1,4 +1,4 @@
-//! The checked Whiteboard screenplay (temper/docs/design/playground.md, 5).
+//! The checked Whiteboard screenplay.
 use crate::{Refusal, forge, llm, read};
 use alloc::boxed::Box;
 use core::net::{IpAddr, Ipv4Addr, SocketAddr};

@@ -1,4 +1,4 @@
-//! The forges table shared by readers and the component (protocol/services.md, 4.2).
+//! The forges table shared by readers and the component.
 use crate::settings::Forge;
 use skein_lib::{List, Map};
 

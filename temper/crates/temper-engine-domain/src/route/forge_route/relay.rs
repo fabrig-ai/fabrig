@@ -1,5 +1,4 @@
-//! The root's half of a change's relay (temper/docs/design/domain/forge/change/questions.md, 1;
-//! temper/docs/design/domain/copies/README.md, 5).
+//! The root's half of a change's relay.
 pub(super) use super::forge::relay_route::questions_held;
 use super::forge::relay_route::{find_question, has_ask};
 use super::{Box, Domain, Env, Limits, List, ProcedureStep, StepEnd, append, forge_change as change, holds, tasks};

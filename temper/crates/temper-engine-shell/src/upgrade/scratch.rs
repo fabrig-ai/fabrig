@@ -1,4 +1,4 @@
-//! Rehearsal scratch lifetime and stale removal (protocol/binaries.md, section 2).
+//! Rehearsal scratch lifetime and stale removal.
 use std::ffi::OsString;
 use std::fs::{DirBuilder, DirEntry, File, TryLockError};
 use std::os::unix::{ffi::OsStrExt, fs::DirBuilderExt};
@@ -6,10 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 /// Removal faults precede the rehearsal's report; an unreadable cache is silent.
-#[expect(
-    clippy::disallowed_types,
-    reason = "the scratch sweep compares filesystem times to the wall clock (binaries.md, 2)"
-)]
+#[expect(clippy::disallowed_types, reason = "the scratch sweep compares filesystem times to the wall clock")]
 pub(super) fn sweep(binary: &str, cache: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(cache) else { return Vec::new() };
     let now = SystemTime::now();
@@ -28,7 +25,7 @@ pub(super) fn sweep(binary: &str, cache: &Path) -> Vec<String> {
     )
 }
 
-#[expect(clippy::disallowed_types, reason = "filesystem modification times use SystemTime (binaries.md, 2)")]
+#[expect(clippy::disallowed_types, reason = "filesystem modification times use SystemTime")]
 pub(super) fn sweep_with<T, S, Held>(
     binary: &str,
     entries: impl IntoIterator<Item = (OsString, T)>,
@@ -66,7 +63,7 @@ pub(super) fn sweep_with<T, S, Held>(
     lines
 }
 
-#[expect(clippy::disallowed_types, reason = "filesystem modification times use SystemTime (binaries.md, 2)")]
+#[expect(clippy::disallowed_types, reason = "filesystem modification times use SystemTime")]
 fn modified_directory(entry: &DirEntry) -> std::io::Result<Option<SystemTime>> {
     let metadata = entry.metadata()?;
     if !metadata.is_dir() {

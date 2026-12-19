@@ -77,7 +77,7 @@ fn file_error(file: &[u8], why: &io::Error) -> Failed {
     Failed::File { file: file.into(), why: why.kind() }
 }
 
-/// Finds Claude Code by size, serializing a missing build's fetch (protocol/setup/owned.md, 6).
+/// Finds Claude Code by size, serializing a missing build's fetch.
 pub fn claude_code(
     limits: &skein_io::Limits,
     trust: &Trust,
@@ -120,8 +120,7 @@ fn claude_code_with<L>(
     download(out)
 }
 
-/// Fetches ripgrep's packed pin under its cache lock, without progress output
-/// (temper/docs/design/protocol/setup/owned.md, 6).
+/// Fetches ripgrep's packed pin under its cache lock, without progress output.
 pub fn ripgrep(
     limits: &skein_io::Limits,
     trust: &Trust,

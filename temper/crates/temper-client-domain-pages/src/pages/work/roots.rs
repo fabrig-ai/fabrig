@@ -1,4 +1,4 @@
-//! The complete live way-root list and its folded rows (temper/docs/design/client/pages/work.md, 1).
+//! The complete live way-root list and its folded rows.
 use super::{
     Progress,
     history::{self, History},

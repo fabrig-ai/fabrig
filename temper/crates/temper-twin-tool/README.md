@@ -1,7 +1,7 @@
 # A stopped run's twin
 
 `temper-twin` turns the selected tasks' transcripts from a cleanly stopped deployment
-into a `temper fake llm --document` document (temper/docs/design/testing/fakes.md, 1).
+into a `temper fake llm --document` document.
 The binary is in `temper/bin/temper-twin`; its crate is `temper-twin-tool`.
 It is a developer tool, never shipped or published.
 

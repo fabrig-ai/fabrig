@@ -1,4 +1,4 @@
-//! A world's goal and renewal over a worker opening (temper/docs/design/protocol/wires.md, 11).
+//! A world's goal and renewal over a worker opening.
 use crate::referee::Store;
 use std::cell::RefCell;
 

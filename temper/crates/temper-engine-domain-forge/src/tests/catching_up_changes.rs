@@ -1,4 +1,4 @@
-//! Restart decisions wait for observations, not the start barrier (forge/catching-up.md, 4).
+//! Restart decisions wait for observations, not the start barrier.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,

@@ -1,4 +1,4 @@
-//! A model's trials, a row per account (temper/docs/design/domain/trial.md, 3).
+//! A model's trials, a row per account.
 #![no_std]
 #![forbid(unsafe_code)]
 
@@ -74,9 +74,9 @@ pub enum Request {
     Changed { person: u64 },
 }
 
-/// The minute from the trial's beginning (temper/docs/design/domain/trial.md, 3.2).
+/// The minute from the trial's beginning.
 pub const WAIT: Duration = Duration::from_secs(60);
-/// The person's trials document (temper/docs/design/domain/trial.md, 6).
+/// The person's trials document.
 pub const TRIALS_SUBJECT: u64 = (1 << 62) | (1 << 36);
 
 impl Trials {
@@ -146,7 +146,7 @@ impl Trials {
     }
 }
 
-/// Apply one event (temper/docs/design/domain/trial.md, 3.2).
+/// Apply one event.
 pub fn step(trials: &mut Trials, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     match event {
         Event::Try { account, person, again } => start(trials, env.wall, account, person, again, out),

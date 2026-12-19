@@ -1,4 +1,4 @@
-//! Forge choices and unfinished records (temper/docs/design/client/forge/deployment.md; temper/docs/design/client/pages/README.md).
+//! Forge choices and unfinished records.
 use super::forges::{Connection, Kind, Mode, Offer, Row, State};
 use crate::Choice as AddressChoice;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,8 +158,7 @@ pub fn choices(rows: &[Row], playground: Option<u16>, owned: bool) -> Box<[Choic
     choices.into_boxed()
 }
 
-/// Settings offers the first available card not already connected, Forgejo first
-/// (temper/docs/design/client/forge/deployment.md, Connecting a forge).
+/// Settings offers the first available card not already connected, Forgejo first.
 #[must_use]
 pub fn default_choice(rows: &[Row], playground: Option<u16>, owned: bool) -> Option<Choice> {
     if playground.is_some() {
@@ -289,8 +288,7 @@ pub fn underway(row: &Row) -> bool {
         | Connection::Stopped { .. } => false,
     }
 }
-/// The Forge step's status in the column (temper/docs/design/client/pages/README.md,
-/// The Forge step with a forge); recovery and installation keep their own steps.
+/// The Forge step's status in the column; recovery and installation keep their own steps.
 #[must_use]
 pub fn status_shown(row: &Row, playground: Option<u16>) -> bool {
     if row.mode == Mode::Fake || playground == Some(row.number) || failed(row) {

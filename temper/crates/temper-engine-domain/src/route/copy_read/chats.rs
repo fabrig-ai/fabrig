@@ -1,4 +1,4 @@
-//! One reader's live copies and their work (temper/docs/design/domain/copies/following.md, 7).
+//! One reader's live copies and their work.
 use super::{
     Answer, Decision, Destination, Domain, End, Env, Limits, List, Queue, Stage, Token, forge, live_task, people,
 };

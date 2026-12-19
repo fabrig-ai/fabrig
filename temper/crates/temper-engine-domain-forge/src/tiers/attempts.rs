@@ -1,4 +1,4 @@
-//! Job evidence from the forge's run reads (temper/docs/design/domain/after-landing-runs.md, 3).
+//! Job evidence from the forge's run reads.
 use super::{Box, Domain, List, Queue, Request, TierRow, p};
 use crate::{ReceiptJob, ReceiptRun, TierAttempt, TierAttemptKey, TierAttemptPart, TierExecution, TierJobOutcome};
 use crate::{TierJobReading, TierObservedJob};

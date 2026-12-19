@@ -1,5 +1,4 @@
-//! Renaming through the host (temper/docs/design/client/tui/pages/chat.md, 1;
-//! temper/docs/design/client/tui/pages/keys.md, 4–5).
+//! Renaming through the host.
 use super::*;
 use temper_client_domain::pages::chat_name;
 

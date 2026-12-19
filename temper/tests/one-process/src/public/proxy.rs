@@ -1,4 +1,4 @@
-//! The caching proxy's contract (temper/docs/design/protocol/sign-in.md, 2.4).
+//! The caching proxy's contract.
 use super::{
     http::{self, Answer, header},
     wire::{Event, Wire},

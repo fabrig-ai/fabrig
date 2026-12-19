@@ -1,8 +1,8 @@
 # design-economy E2: the count
 
-2026-11-14. Milestone E3 of `temper/docs/design/draft/design-economy.execution.md`: the figures `temper/docs/design/draft/design-economy.md`, 7.3 asks of the pilot, goal 2893, at its two endpoints: `4d7dcc520e`, the commit its goal started from, and `355f28a06a`, its landing on main. No other commit touched the area between them, or since.
+2026-11-14. Milestone E3 of `temper/docs/design/unbuilt.md`: the figures `temper/docs/design/unbuilt.md` asks of the pilot, goal 2893, at its two endpoints: `4d7dcc520e`, the commit its goal started from, and `355f28a06a`, its landing on main. No other commit touched the area between them, or since.
 
-Counted by script from git at both endpoints, and from the goal's and every change's records: specs, reports, questions, answers and deliveries. Lines are Rust lines that are neither blank nor comments; characters are characters other than whitespace, outside comment lines in the code, as `temper/docs/design/draft/design-economy.md`, 7.1 counts them. Constructs of the Rust subset are counted by parsing with syn, not by searching text. Not checked: the code by building or running it, beyond the gate that landed it.
+Counted by script from git at both endpoints, and from the goal's and every change's records: specs, reports, questions, answers and deliveries. Lines are Rust lines that are neither blank nor comments; characters are characters other than whitespace, outside comment lines in the code, as `temper/docs/design/unbuilt.md` counts them. Constructs of the Rust subset are counted by parsing with syn, not by searching text. Not checked: the code by building or running it, beyond the gate that landed it.
 
 ## 1. In one page
 
@@ -11,7 +11,7 @@ Counted by script from git at both endpoints, and from the goal's and every chan
 - **Guidance:** the implementers started from 33,937 characters of the lasting design their specs cite, a contracts document of 3,228 and `## Steps` of 549 in all. No detail was added on demand: no change asked a question, and none had a delivery refused.
 - **Quality:** the code is shorter and less repetitive, but its largest cut breaks the programming model in step code (`skein/docs/foundation/programming-model.md`, 10.3), as the goal's contracts asked: generic types, function pointers and closures. Section 5.4 lists the review's findings by kind.
 - **Cost:** 274 minutes. The goal agent spent 1,083.22 and its changes 323.56, in the record's unit. The design took 86 minutes and 72% of the goal agent's spend before its first change was cut. The changes took 26 minutes side by side, and the landing 157, held three times by a failed effect.
-- **The figure:** in this area, fewer concepts shortened the design and narrowed the crate's edge, but bought few lines, because the records between the pipeline's stages differ in rules the code reads (position, provenance, ownership), as the survey warned (`temper/docs/design/draft/design-economy.md`, 7.1). Goal 3045 then repaired the subset's breaches, keeping the programming model whole by the user's decision: it gave back 244 of the 407 lines, and the crate now holds none of the constructs it counts (section 8).
+- **The figure:** in this area, fewer concepts shortened the design and narrowed the crate's edge, but bought few lines, because the records between the pipeline's stages differ in rules the code reads (position, provenance, ownership), as the survey warned (`temper/docs/design/unbuilt.md`). Goal 3045 then repaired the subset's breaches, keeping the programming model whole by the user's decision: it gave back 244 of the 407 lines, and the crate now holds none of the constructs it counts (section 8).
 
 ## 2. Size
 
@@ -43,7 +43,7 @@ The contracts document held 3,228 characters at its fullest and was deleted by t
 - **In the design** (the goal's note): one name added, "admitted entries", the third of the four results the design now frames the pipeline by (`hearth/docs/design/domain/render/README.md`, 3); none removed. The module list and the history of the tool render replaces went.
 - **In the code** (the note and the changes' reports): added `diff::Keyed<T>` and `diff::Changed<T>`. Removed as definitions: 9 keyed-change enums and 9 before-and-after records, now aliases of those two; `resolution::Triple`, and `diff::Listed`, now an alias of `resolution::Inst`; the repository tree's file records, merged into the declared installs' `Install` and `Make`; the collision checks' own claimant, merged into the entries'.
 - **Narrowed, not removed:** 27 public types, and many functions, became the crate's own, since no code outside reads them.
-- The aliases stand because the pilot kept every source outside the crate as it was (`temper/docs/design/draft/design-economy.md`, 7.2): each removed record lives on as a second name for a shared one.
+- The aliases stand because the pilot kept every source outside the crate as it was (`temper/docs/design/unbuilt.md`): each removed record lives on as a second name for a shared one.
 
 ## 4. Guidance and detail on demand
 
@@ -76,7 +76,7 @@ Counted by syn in the crate's code outside its tests, at the start and at the la
 
 ### 5.4 The review
 
-One code review of E2's diff, findings by the kinds of `temper/docs/design/draft/design-economy.md`, 7.3:
+One code review of E2's diff, findings by the kinds of `temper/docs/design/unbuilt.md`:
 
 | Kind | Count | Findings |
 |---|---:|---|
@@ -104,11 +104,11 @@ For scale, three goals of the same week on template 4 (2699, 2811, 2833), each c
 
 ## 7. Reading the figures
 
-Which figures count as success is the user's (`temper/docs/design/draft/design-economy.md`, 10.1). What they show:
+Which figures count as success is the user's (`temper/docs/design/unbuilt.md`). What they show:
 
 - **A lean design reads as well and costs no more detail:** 14% shorter, and no implementer needed anything added.
 - **Fewer concepts bought little code here.** The survey proved 16 to 19 lines; the goal cut 407, most of it by folding copies, and the largest part of that by the generics the model rules out. Kept inside the model, as goal 3045 does, some of it comes back as concrete records.
-- **The designer is where the subset slipped.** A lean design's contracts name the shared shapes, and they named generic ones. The charters gain a line for it (`temper/docs/design/draft/design-economy.md`, 8).
+- **The designer is where the subset slipped.** A lean design's contracts name the shared shapes, and they named generic ones. The charters gain a line for it (`temper/docs/design/unbuilt.md`).
 - **The design did not cost less to write.** Most of the goal agent's spend went into reading the area before it wrote anything.
 
 ## 8. The repair

@@ -1,4 +1,4 @@
-//! Undo for the active prompt (temper/docs/design/client/tui/host.md, 1).
+//! Undo for the active prompt.
 use super::{Duties, Host};
 use skein_ui::NodeId;
 use skein_ui_screen::Focus;

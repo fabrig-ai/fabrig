@@ -1,5 +1,4 @@
 //! Executable restart boundaries on minimal deployments.
-//! temper/docs/design/testing/process-tier.md and temper/docs/design/testing/checks.md, 1.
 use super::{
     Ended, Scratch, boxed,
     ctl::{Call, Step},

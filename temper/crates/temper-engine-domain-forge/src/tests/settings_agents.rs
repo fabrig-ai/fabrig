@@ -1,4 +1,4 @@
-//! Agents setting rules (temper/docs/design/protocol/configuration/figures.md, 5).
+//! Agents setting rules.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

@@ -83,7 +83,7 @@ pub(crate) struct Process {
 }
 
 /// The process service's live producer, played here because smith's domain
-/// world emits only whole turns (testing/tiers.md, 1.1).
+/// world emits only whole turns.
 struct Producer {
     count: usize,
     pieces: VecDeque<host::Piece>,

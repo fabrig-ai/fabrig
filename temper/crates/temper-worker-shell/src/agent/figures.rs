@@ -1,4 +1,4 @@
-//! Smith's document from figures and this machine (protocol/configuration/figures.md, 6).
+//! Smith's document from figures and this machine.
 use jig_protocol_worker_wire::{Figures, Oversized, Transport};
 use serde_json::{Value, json};
 use std::{os::unix::ffi::OsStrExt, path::Path};

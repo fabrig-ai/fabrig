@@ -1,4 +1,4 @@
-//! Committed sessions for the role card (client/web/gallery.md, 2).
+//! Committed sessions for the role card.
 use super::{List, c};
 pub(super) fn page() -> c::ActivityPage {
     use skein_lib::Wall;

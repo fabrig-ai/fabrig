@@ -1,4 +1,4 @@
-//! Team's plain facts and parts (temper/docs/design/client/pages/README.md, Team).
+//! Team's plain facts and parts.
 mod areas;
 mod follows;
 mod sessions;

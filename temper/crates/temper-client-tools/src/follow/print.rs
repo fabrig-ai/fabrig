@@ -1,4 +1,4 @@
-//! Bound and print a follow read (temper/docs/design/domain/forge/follows.md, 7).
+//! Bound and print a follow read.
 use super::{Box, Limits, Text, jig, render, w};
 use skein_json::writer::Encoder;
 use temper_client_domain_forge::readout::follow::{json, text};

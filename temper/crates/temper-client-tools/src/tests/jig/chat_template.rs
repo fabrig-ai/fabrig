@@ -1,4 +1,4 @@
-//! Chat template selection (temper/docs/design/client/ctl/tools-acts.md, 1, and temper/docs/design/client/ctl/results.md, 3).
+//! Chat template selection.
 use crate::tests::fixtures as f;
 use jig_client::{contract as c, shapes};
 use skein_lib::List;

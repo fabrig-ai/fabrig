@@ -1,4 +1,4 @@
-//! GitHub service composition (temper/docs/design/protocol/setup/github.md).
+//! GitHub service composition.
 use super::*;
 use jig_domain_people as people;
 use jig_protocol_engine_clients as clients;

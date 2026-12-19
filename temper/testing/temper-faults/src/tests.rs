@@ -1,5 +1,4 @@
-//! Fault vocabulary value contracts (`temper/docs/design/testing/restarts.md`, section 10;
-//! `temper/docs/design/testing/workloads.md`, section 2.2).
+//! Fault vocabulary value contracts.
 
 use std::collections::BTreeSet;
 

@@ -1,4 +1,4 @@
-//! Check markers and bounded results (temper/docs/design/domain/forge/reds.md, 5).
+//! Check markers and bounded results.
 use skein_io::kernel::Error;
 use skein_lib::Token;
 use std::collections::BTreeMap;

@@ -1,4 +1,4 @@
-//! The deployment's forge tools (temper/docs/design/client/ctl/areas.md).
+//! The deployment's forge tools.
 use crate::jig::render::suggestion::Suggestion;
 use crate::jig::table::{
     Keyed, Kind,
@@ -1045,7 +1045,7 @@ fn text_identity(row: &Row, out: &mut Text) {
     out.put(&row.host);
 }
 
-#[expect(clippy::too_many_lines, reason = "one forge row keeps its public fields together; client/ctl/areas.md")]
+#[expect(clippy::too_many_lines, reason = "one forge row keeps its public fields together")]
 fn encode_rows(rows: &[Row], full: &[domain::FullTable], digest: Option<Digest>, out: &mut Encoder) {
     out.object_start();
     out.key(b"forges");

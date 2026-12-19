@@ -1,4 +1,4 @@
-//! The gallery's inventory, reference page and file forms (temper/docs/design/protocol/way-gallery.md, 2, 3 and 5).
+//! The gallery's inventory, reference page and file forms.
 extern crate alloc;
 
 use alloc::collections::BTreeSet;
@@ -12,7 +12,7 @@ mod copy;
 #[test]
 fn gallery_has_ordered_unique_names_and_complete_entries() {
     use GalleryKind::{Defaults, Grant, Way};
-    // The public order, availability and paths (way-gallery.md, 2).
+    // The public order, availability and paths.
     type Entry = (&'static str, GalleryKind, Option<&'static str>, &'static [&'static str]);
     const EXPECTED: &[Entry] = &[
         ("land", Way, None, &[".temper/ways/land.toml"]),

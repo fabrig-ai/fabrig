@@ -1,5 +1,4 @@
-//! How work runs' parts, reaches, landing boxes and budgets
-//! (temper/docs/design/client/pages/settings.md, 2, *Its parts* and *What reaches you*).
+//! How work runs' parts, reaches, landing boxes and budgets.
 use crate::pages::Root;
 use alloc::boxed::Box;
 use jig_client::contract as c;
@@ -50,7 +49,7 @@ pub struct Rules {
     pub review: bool,
 }
 
-/// What How work runs draws (client/pages/settings.md, 2, *Its parts*).
+/// What How work runs draws.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Parts {
     pub period: Option<Period>,
@@ -146,7 +145,7 @@ pub struct Line {
     pub class: Class,
 }
 
-/// What reaches you's three columns (client/pages/settings.md, 2, *What reaches you*).
+/// What reaches you's three columns.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reaches {
     /// "Agents decide, then tell you": the lines at `Decide`, in the settings order.
@@ -229,7 +228,7 @@ fn item_line(lines: &mut List<Line>, subject: Subject, index: usize, class: Clas
     }
 }
 
-/// Budgets' period and rows (client/pages/settings.md, 2, *Budgets*).
+/// Budgets' period and rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Period {
     pub week: bool,
@@ -274,7 +273,7 @@ pub fn standing(tasks: &[c::TaskLine], project: u32) -> Box<[Standing]> {
     }
     ordered.into_boxed()
 }
-/// Boxes after a landing (client/pages/settings.md, 2, *What follows a landing*).
+/// Boxes after a landing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Landed {
     pub too_large: Option<jig_client::TooLarge>,
@@ -399,7 +398,7 @@ fn follow_owner(
     }
     Owner::Unknown
 }
-/// The running way, not the inspected tab (client/pages/settings.md, 2, *Its parts*).
+/// The running way, not the inspected tab.
 #[must_use]
 pub fn landed(root: &dyn Root, project: u32) -> Landed {
     let pages = root.pages();
@@ -427,8 +426,7 @@ pub fn landed(root: &dyn Root, project: u32) -> Landed {
     };
     Landed { too_large, ..follows(panel.as_ref(), path, members, reader, &roles) }
 }
-/// File-held gates and tiers from the shown ways read
-/// (temper/docs/design/client/pages/settings-workflow.md, 1).
+/// File-held gates and tiers from the shown ways read.
 #[must_use]
 pub fn files(root: &dyn Root, project: u32) -> &[w::RepositoryFile] {
     use super::project_ways::State;
@@ -565,7 +563,7 @@ pub(super) fn dial_told(
     true
 }
 
-/// The own-scope dial watch, held by How work runs or the launchpad (client/tui/pages/config.md, 3).
+/// The own-scope dial watch, held by How work runs or the launchpad.
 #[derive(Debug)]
 pub(super) struct DialWatch {
     handle: jig_client::Handle,
@@ -597,7 +595,7 @@ impl DialWatch {
     }
 }
 
-/// Settings-only watches (client/pages/settings.md, 2, *What the client holds*).
+/// Settings-only watches.
 #[derive(Debug)]
 pub(crate) struct Open {
     dial: Option<DialWatch>,

@@ -1,4 +1,4 @@
-//! Playground journeys (temper/docs/design/client/testing.md).
+//! Playground journeys.
 use jig_client_kit::harness::{App, ClientId, Duty, Front};
 use skein_lib::{Duration, Env, Queue, Time, Wall};
 use skein_ui::{Node, Role, Tree};

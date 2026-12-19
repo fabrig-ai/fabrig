@@ -3275,7 +3275,7 @@ fn merged_head_checkout_failure_ends_preparation_transient() {
 
 #[test]
 fn merged_heads_empty_or_too_many_are_invalid() {
-    // channel.md, 4: one to 64 heads; the two invalid sides share the refusal.
+    // One to 64 heads; the two invalid sides share the refusal.
     const HEADS: usize = 64;
     for heads in [&[][..], &[commit(7); HEADS + 1][..]] {
         let mut h = Harness::new(MERGES);

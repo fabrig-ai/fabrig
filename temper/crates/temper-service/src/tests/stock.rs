@@ -368,7 +368,6 @@ fn a_fresh_box_admits_the_stock_at_inits_catalogue() {
     }
 }
 
-// temper/docs/design/protocol/configuration/settings.md, 1 and 5.
 #[test]
 fn a_standard_document_admits_stock_policy_one_without_seeding_a_project() {
     let mut document: serde_json::Value = serde_json::from_slice(&generated()).unwrap();

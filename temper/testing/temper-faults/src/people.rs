@@ -1,4 +1,4 @@
-//! People's acts (`temper/docs/design/testing/workloads.md`, 2.3).
+//! People's acts.
 
 use skein_world::faults::Kind;
 

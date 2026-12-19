@@ -4,7 +4,7 @@ use temper_service::stock;
 use std::path::Path;
 use temper_config_shell::{File, Shape};
 
-/// A standalone fixture's explicit file values (temper/docs/design/protocol/configuration/file.md, 4).
+/// A standalone fixture's explicit file values.
 #[must_use]
 pub fn file() -> File {
     File {
@@ -57,8 +57,7 @@ pub mod turn_bounds {
         temper_playground::documents::turn_bounds::turn_body(&agent)
     }
 }
-/// Leave the agent's carriers to the product's stock, derivations, overrides order
-/// (temper/docs/design/protocol/configuration/derived.md, 4 and 5.1).
+/// Leave the agent's carriers to the product's stock, derivations, overrides order.
 pub fn use_derived(document: &mut temper_playground::documents::Configuration) {
     document.use_stock_carriers();
 }

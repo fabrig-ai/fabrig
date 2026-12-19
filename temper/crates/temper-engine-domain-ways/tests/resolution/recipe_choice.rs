@@ -1,4 +1,4 @@
-//! Choice of models at a creation (temper/docs/design/domain/ways/values.md, 1).
+//! Choice of models at a creation.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

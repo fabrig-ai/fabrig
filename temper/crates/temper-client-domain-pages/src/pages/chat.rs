@@ -1,6 +1,5 @@
-//! One chat borrows its task and retains jig's bounded conversation projection
-//! (temper/docs/design/client/pages/README.md and temper/docs/design/client/pages/chat/conversation.md, 2).
-//! Resumes kept windows (temper/docs/design/client/tui/pages/kept-chats.md, 3).
+//! One chat borrows its task and retains jig's bounded conversation projection.
+//! Resumes kept windows.
 mod copy;
 pub(super) use copy::attend;
 pub use copy::{ACCEPTS, Accept, Accepted, Copy, accept_answer, standing_offers};
@@ -78,7 +77,7 @@ pub enum Sending {
     Close,
 }
 
-/// What keeps Enter from sending this chat's composer (temper/docs/design/client/tui/pages/chat.md, 1).
+/// What keeps Enter from sending this chat's composer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SendBlock {
     Reading,
@@ -97,14 +96,14 @@ enum SendMode {
     Files,
     Supplied,
 }
-/// Each card's read follows the conversation's waits (client/pages/README.md, client/pages/settings.md, 2).
+/// Each card's read follows the conversation's waits.
 #[derive(Debug)]
 struct CardRead {
     handle: Handle,
     asking: Asking,
     departed: bool,
 }
-// One fallback for the linked goal (temper/docs/design/client/pages/chat/document.md, 1).
+// One fallback for the linked goal.
 #[derive(Debug)]
 enum GoalRead {
     Unasked,
@@ -117,7 +116,7 @@ enum CurrentCall {
     Writing(Box<c::CurrentCall>),
 }
 
-/// What a chat waits on (temper/docs/design/client/tui/pages/waiting.md, 3).
+/// What a chat waits on.
 #[derive(Debug)]
 pub struct Waited<'a> {
     /// Reconciled live delegates, named or not, and the offer's landing if awaited.
@@ -266,7 +265,7 @@ pub struct Chat {
     files: files::Files,
     pub beyond: u64,
     pub composer_focus: u64,
-    /// The proposal "Change something" was pressed on, until something is sent or it is decided (client/pages/settings.md, 2).
+    /// The proposal "Change something" was pressed on, until something is sent or it is decided.
     pub change_asked: Option<c::ProposalKey>,
     pub pending: List<(Key, Sending)>,
     pub outcome: Option<jig_client::Outcome>,
@@ -283,7 +282,7 @@ pub struct Chat {
     reading_final_task: bool,
 }
 impl Chat {
-    /// The first message's bytes and whether they are whole (client/view.md, 4).
+    /// The first message's bytes and whether they are whole.
     #[must_use]
     pub fn request<'a>(&'a self, client: &'a Client) -> Option<(&'a [u8], bool)> {
         if self.talking.is_some() {
@@ -293,13 +292,13 @@ impl Chat {
         Some(self.request.words(words))
     }
 
-    /// A standing role's talk (temper/docs/design/client/pages/talk.md, 2).
+    /// A standing role's talk.
     #[must_use]
     pub fn talk(&self) -> Option<&Talking> {
         self.talking.as_ref()
     }
 
-    /// The log's end request (temper/docs/design/client/pages/chat/conversation.md, 2).
+    /// The log's end request.
     #[must_use]
     pub fn to_end(&self) -> u64 {
         self.to_end
@@ -397,7 +396,7 @@ impl Chat {
         false
     }
 
-    /// The supplied call being made, or else the one being written (client/pages/chat/conversation.md, 1).
+    /// The supplied call being made, or else the one being written.
     #[must_use]
     pub fn current_call(&self) -> Option<&c::CurrentCall> {
         match &self.current_call {
@@ -1333,7 +1332,7 @@ impl Chat {
         let document = self.delegation(client, task)?;
         if document.requester == c::Requester::Task(self.task) { Some(document) } else { None }
     }
-    /// Reconcile independently delivered chat and card documents (client/pages/README.md).
+    /// Reconcile independently delivered chat and card documents.
     #[must_use]
     pub fn waiting_delegates(&self, client: &Client) -> u32 {
         let Some(task) = self.task(client) else { return 0 };
@@ -1447,7 +1446,7 @@ impl Chat {
             let turn = match line {
                 jig_client::thread::Line::Turn { turn, .. } => turn,
                 // A heard result names its delegate as a result block does, before
-                // the chat's resumed turn carries one (client/view.md, 5).
+                // the chat's resumed turn carries one.
                 jig_client::thread::Line::Activity { line } => {
                     if let Some(task) = delegation::heard(&line.source.line)
                         && !tasks.as_slice().contains(&task)
@@ -1480,7 +1479,7 @@ impl Chat {
                 }
             }
         }
-        // The live delegates anchor follows the window's anchors (client/view.md, 5).
+        // The live delegates anchor follows the window's anchors.
         for task in &live {
             if !tasks.as_slice().contains(task) && tasks.push(*task).is_err() {
                 break;
@@ -1518,7 +1517,7 @@ impl Chat {
                 delegation::Delegation { task: *task, handle, final_task: None, result_read: false }
             };
             // Hearing the result proves the delegate ended; its watch may still
-            // hold an earlier document. Read its durable result once (5.7).
+            // hold an earlier document. Read its durable result once.
             if !delegation.result_read
                 && delegation.final_task.is_none()
                 && self.delegation(client, *task).is_some()
@@ -1671,7 +1670,7 @@ impl Chat {
         }
         self.sync_card_reads(out);
     }
-    // Retained answers survive task documents; an unanswered making line keeps its read too (5.13).
+    // Retained answers survive task documents; an unanswered making line keeps its read too.
     fn keeps_card(&self, card: &super::inbox::Card) -> bool {
         if let Some(c::ReadValue::Ended(_)) = &card.page {
             return true;
@@ -1713,7 +1712,7 @@ impl Chat {
         }
         true
     }
-    /// Making lines bring back retained proposals independently of the live list (client/pages/settings.md, 2).
+    /// Making lines bring back retained proposals independently of the live list.
     fn made_cards(&mut self, client: &Client, out: &mut Queue<Request>) {
         let mut keys = List::with_capacity(self.thread.limits.lines);
         for line in self.thread.lines().into_boxed() {
@@ -2287,8 +2286,7 @@ pub(super) fn conversation_thread(task: u64, limits: &Limits, thinking: bool, ke
 }
 
 /// A screen and a half as a chat's opening reads hold it: the held lines'
-/// weight, a screen and a half of an 80 by 24 terminal
-/// (temper/docs/design/client/pages/chat/conversation.md, 2).
+/// weight, a screen and a half of an 80 by 24 terminal.
 pub const OPENING_WEIGHT: u64 = 2_880;
 #[must_use]
 pub fn thread_limits(limits: &Limits) -> jig_client::thread::Limits {
@@ -2418,7 +2416,7 @@ fn run_notes(call: Option<&c::CurrentCall>) -> bool {
     }
 }
 
-/// The person's own pause (client/pages/README.md): held by a placed hold of theirs, mode Stop, over the task's own subtree.
+/// The person's own pause: held by a placed hold of theirs, mode Stop, over the task's own subtree.
 #[must_use]
 pub fn paused(chip: &c::Chip, me: &c::Me) -> bool {
     let c::ChipPhaseFacts { phase, details } = chip.details.as_ref();

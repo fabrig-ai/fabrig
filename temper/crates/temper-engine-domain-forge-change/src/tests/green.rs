@@ -1,4 +1,4 @@
-//! A green head ends only CI repair (temper/docs/design/domain/forge/change/repairs.md).
+//! A green head ends only CI repair.
 use super::*;
 
 fn repairing(why: Repair, requested: bool) -> Change {

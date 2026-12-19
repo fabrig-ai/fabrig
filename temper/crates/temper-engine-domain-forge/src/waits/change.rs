@@ -1,4 +1,4 @@
-//! The waits of a change (temper/docs/design/domain/forge/waits.md, 4).
+//! The waits of a change.
 use crate::domain::{connection_wait, first_in_queue, outage, read_session};
 use crate::{ChangeRow, Domain, Limits, room};
 use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};

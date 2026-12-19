@@ -1,4 +1,4 @@
-//! The session's approvals (temper/docs/design/client/pages/README.md, temper/docs/design/client/forge/records.md).
+//! The session's approvals.
 use super::{Limits, Request, Side, wire_limits};
 use crate::generated::client_wire as maps;
 use alloc::boxed::Box;
@@ -20,7 +20,7 @@ pub enum Yours {
     OtherRole,
 }
 
-/// The pull request's size at the reviewed head (temper/docs/design/client/forge/records.md, approvals).
+/// The pull request's size at the reviewed head.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Size {
     pub files: u32,
@@ -29,8 +29,7 @@ pub struct Size {
     pub cut: bool,
 }
 
-/// A change waiting on a person's review on its forge
-/// (temper/docs/design/client/forge/records.md; temper/docs/design/client/forge/README.md, 4.1).
+/// A change waiting on a person's review on its forge.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Row {
     pub task: u64,
@@ -61,21 +60,21 @@ pub struct Row {
     /// When the sign-off wait goes overdue.
     pub bound: Option<Wall>,
 }
-/// A path set touched by this approval's change (temper/docs/design/client/forge/README.md, 4.1).
+/// A path set touched by this approval's change.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ApprovalSet {
     pub number: u8,
     pub name: Box<[u8]>,
 }
 
-/// A counted signer or someone who can still sign (temper/docs/design/client/forge/records.md).
+/// A counted signer or someone who can still sign.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ApprovalPerson {
     pub person: u64,
     pub name: Box<[u8]>,
 }
 
-/// One follow waiting for its person owner (temper/docs/design/client/forge/records.md, 12).
+/// One follow waiting for its person owner.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FollowNeed {
     pub project: u32,
@@ -145,7 +144,7 @@ impl Approvals {
             State::Unknown | State::Ended => &[],
         }
     }
-    /// The projects running by stock, for their owners (client/forge/records-stock.md, 1).
+    /// The projects running by stock, for their owners.
     #[must_use]
     pub fn stock(&self) -> &[StockNeed] {
         match &self.state {
@@ -153,7 +152,7 @@ impl Approvals {
             State::Unknown | State::Ended => &[],
         }
     }
-    /// Refused role-file acts, for project owners (domain/forge/role-files.md, 9).
+    /// Refused role-file acts, for project owners.
     #[must_use]
     pub fn role_files(&self) -> &[RoleFileNeed] {
         match &self.state {
@@ -212,7 +211,7 @@ pub fn configure(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
     }
 }
 
-/// A whole approvals delivery, or the end of its watch (client/forge/records.md).
+/// A whole approvals delivery, or the end of its watch.
 #[derive(Debug)]
 pub enum Event {
     Rows {

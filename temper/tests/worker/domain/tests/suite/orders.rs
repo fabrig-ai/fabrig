@@ -158,8 +158,7 @@ fn answers(driver: &runtime::Driver) -> Vec<skein_lib::Token> {
         .collect()
 }
 
-/// An idle host checks and publishes a lapsed login without another entrance
-/// (temper/docs/design/protocol/credentials-llm-accounts.md, 1).
+/// An idle host checks and publishes a lapsed login without another entrance.
 #[test]
 fn an_idle_workers_login_is_checked_at_its_interval() {
     use skein_lib::{Env, Queue, Wall};

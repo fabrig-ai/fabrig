@@ -1,4 +1,4 @@
-//! Clearing, many ids and durable waiting, in judged-run order (red-findings.md, 2, 5–7).
+//! Clearing, many ids and durable waiting, in judged-run order.
 use super::*;
 mod judging;
 pub(crate) mod repairs;

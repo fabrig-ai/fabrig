@@ -1,4 +1,4 @@
-//! The words of a supplied wait (temper/docs/design/client/pages/waits.md, 2).
+//! The words of a supplied wait.
 use super::{DAY, MINUTE, TimeForm, Times, Word, Words, shown};
 use alloc::boxed::Box;
 use jig_client::contract as c;

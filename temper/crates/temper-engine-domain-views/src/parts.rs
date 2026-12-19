@@ -1,5 +1,4 @@
-//! Make row parts from the ask and bounded note loads
-//! (temper/docs/design/client/forge/parts.md, 2–4).
+//! Make row parts from the ask and bounded note loads.
 use alloc::boxed::Box;
 use jig_domain_contract::parts::TaskFacts;
 use jig_domain_core as core;

@@ -1,4 +1,4 @@
-//! The playground's native world (temper/docs/design/playground.md, 9).
+//! The playground's native world.
 
 pub mod stories;
 

@@ -1,5 +1,4 @@
-//! The box's stopped service lays its fake forge before letting the store commit
-//! (temper/docs/design/protocol/setup/playground-laying.md, 5.2 and 5.3).
+//! The box's stopped service lays its fake forge before letting the store commit.
 use jig_protocol_config::Path;
 use skein_fake_forge_domain::{Config, Domain};
 use skein_lib::{Env, Time};

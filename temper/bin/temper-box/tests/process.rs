@@ -10,7 +10,7 @@ mod checkpoint;
 use temper_box_kit::box_link;
 #[path = "suite/client_binary.rs"]
 mod client_binary;
-// Cluster members need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster members need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 #[path = "process/reach.rs"]
 mod cluster_reach;
@@ -27,7 +27,7 @@ use temper_box_kit as support;
 #[path = "suite/tui_box.rs"]
 mod tui_box;
 use skein_io::kernel::Exit;
-// Cluster signals and retained process identities need Linux (temper/docs/design/testing/macos.md, 3).
+// Cluster signals and retained process identities need Linux.
 #[cfg(target_os = "linux")]
 use skein_io::kernel::Signal;
 #[cfg(target_os = "linux")]
@@ -204,7 +204,7 @@ fn a_turn_landing_is_found_after_a_runner_cancellation_and_restarts() {
     turn_landing_restarts("turn-retry-restarts");
 }
 
-/// temper/docs/design/testing/process-tier.md: a red narrowed.
+/// A red narrowed.
 #[test]
 #[ignore = "real Forgejo by choice: dispatch-only probes, prefix fast-forward and merged pull heads; run by name with --run-ignored only"]
 fn a_red_batch_is_narrowed_before_the_remaining_change_lands() {
@@ -417,7 +417,7 @@ fn boxed_example(scratch: &support::Scratch) -> support::owned::Owned {
         temper_config_shell::render(&support::owned::example_file(&owned), temper_config_shell::Shape::Standalone),
     )
     .expect("box example");
-    // A retained group starts only with its started record (temper/docs/design/protocol/setup/box.md, 1).
+    // A retained group starts only with its started record.
     for directory in ["box/groups", "box/started"] {
         std::fs::create_dir_all(scratch.path().join(directory)).expect("box group directory");
     }
@@ -534,7 +534,7 @@ fn a_csv_change_passes_ci_and_a_blocking_agent_review_on_the_owned_forge_then_la
         let began = clock.now().now;
         steps.push(Step::Mark("first repository ready"));
         if run == "first" {
-            // protocol/setup/testing.md, 4: main's push run is taken before the owner's
+            // Main's push run is taken before the owner's
             // first task; no pull exists yet to have caused this runner line.
             steps.push(Step::Stderr(b" repo is work/hello "));
             steps.extend(support::first_repository::short_waiting_steps(&client_root));
@@ -732,8 +732,8 @@ fn assert_plan_chat_reply(chat: &serde_json::Value, reply: &str) {
     assert_eq!(replies, [reply], "the run's reply is committed once");
 }
 
-// protocol/cluster.md, 6: the description's first process stories.
-// Cluster helpers need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// The description's first process stories.
+// Cluster helpers need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 struct ClusterJudge {
     seeded: bool,
@@ -762,7 +762,7 @@ impl ClusterJudge {
                     }
                 }
             }
-            // Readiness does not cover the post-start cleanup (domain/agent/agents.md, 4).
+            // Readiness does not cover the post-start cleanup.
             // Wait for its report before signalling; engine_lines checks that it succeeded.
             let cleanup_reported = self.workers
                 || self.members.binary("engine", hosts).is_some_and(|engine| {
@@ -890,7 +890,7 @@ fn clean_cluster_exit(stopped: &support::cluster::Stopped) -> Result<(), String>
     }
     Ok(())
 }
-// Cluster members need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster members need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 #[test]
 fn an_engine_alone_prints_its_lines_and_drains_on_a_signal() {
@@ -898,11 +898,11 @@ fn an_engine_alone_prints_its_lines_and_drains_on_a_signal() {
     cluster_story(scratch.path(), false);
     scratch.remove();
 }
-// Cluster helpers need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster helpers need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 fn engine_lines(engine: &support::cluster::Stopped) -> Result<(), String> {
     let stderr = std::str::from_utf8(&engine.stderr).map_err(|why| format!("engine lines: {why:?}"))?;
-    // configuration/figures.md, 2: beside its listeners the engine reports its composed figures.
+    // Beside its listeners the engine reports its composed figures.
     let binary = temper_engine_shell::ENGINE.binary;
     let figures_prefix = format!("{binary} serve: figures for workers: ");
     let figures: Vec<_> = stderr.lines().filter_map(|line| line.strip_prefix(&figures_prefix)).collect();
@@ -917,9 +917,9 @@ fn engine_lines(engine: &support::cluster::Stopped) -> Result<(), String> {
         }
     }
     let lines: Vec<_> = stderr.lines().filter(|line| line.starts_with("listening ")).collect();
-    // The fixture's kept providers differ from a fresh store's stock (providers.md, 3).
+    // The fixture's kept providers differ from a fresh store's stock.
     let warning = format!("{binary} serve: warning: LLM providers changed; they apply at the engine's next start");
-    // A scratch engine has no scopes or notes from the retired drafter (domain/agent/agents.md, 4).
+    // A scratch engine has no scopes or notes from the retired drafter.
     let cleanup = format!("{binary} serve: drafter notes: erased 0 scopes, 0 notes");
     if lines.len() != 3
         || stderr.lines().filter(|line| *line == warning).count() != 1
@@ -1050,7 +1050,7 @@ fn a_mixed_document_exits_1_naming_its_path() {
     scratch.remove();
 }
 
-// Cluster members need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster members need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 #[test]
 fn the_cluster_stops_in_reverse_each_exiting_0() {
@@ -1060,7 +1060,7 @@ fn the_cluster_stops_in_reverse_each_exiting_0() {
 }
 
 // The engine supplies the owned example's limits to its worker.
-// Cluster helpers need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster helpers need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 fn prepare_owned_worker(members: &mut support::cluster::Members) -> Result<(), String> {
     let directory = members.prepare("w1");
@@ -1090,7 +1090,7 @@ fn prepare_owned_worker(members: &mut support::cluster::Members) -> Result<(), S
     let (directories, _) = temper_box_shell::directories::resolve(&arguments, &[], b"/")
         .map_err(|why| format!("worker directories: {why:?}"))?;
     let directories = temper_box_shell::directories::jig_directories(&directories);
-    // config.md, 6.3: size the worker from its engine's figures without opening a link in the referee.
+    // Size the worker from its engine's figures without opening a link in the referee.
     let mut part = temper_worker_service::startup::worker_part(
         &serde_json::to_vec(&document).map_err(|why| format!("worker JSON: {why:?}"))?,
         &directories,
@@ -1225,7 +1225,7 @@ impl skein_world::Referee<support::cluster::Root> for OwnedWorkerJudge {
         self.finding.is_none() && self.members.verdict().unwrap_or(false)
     }
 }
-// Cluster members need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster members need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_worker_alone_with_the_owned_examples_worker_links_and_drains_on_a_signal() {
@@ -1251,12 +1251,12 @@ fn a_worker_alone_with_the_owned_examples_worker_links_and_drains_on_a_signal() 
 
 // Both the idle threshold and ordinary time allowance hold an open chat's slot.
 // Past the story's deadline, a run that parks has already failed it.
-// Cluster helpers need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster helpers need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 const CHAT_HOLDS_ITS_SLOT: Duration = support::WITHIN.saturating_mul(2);
 
-/// A task on each worker, on the deployment's binaries (protocol/cluster.md, 6).
-// Cluster members need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+/// A task on each worker, on the deployment's binaries.
+// Cluster members need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_task_runs_on_each_worker_of_the_deployments_binaries() {
@@ -1268,7 +1268,7 @@ fn a_task_runs_on_each_worker_of_the_deployments_binaries() {
     .unwrap_or_else(|why| panic!("{why}"));
 }
 
-// Cluster members need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster members need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_worker_killed_mid_run_ends_by_its_signal_and_its_link_closes() {
@@ -1276,14 +1276,14 @@ fn a_worker_killed_mid_run_ends_by_its_signal_and_its_link_closes() {
 }
 
 // Continue immediately after the engine reads connected:false. The same attempt
-// checks that re-hello reached the engine within fleet grace (protocol/cluster.md, 3 and 6).
+// checks that re-hello reached the engine within fleet grace.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_worker_stopped_past_the_silence_links_again_as_the_same_process() {
     cluster_chats("cluster_continued", ClusterStory::Continue).unwrap_or_else(|why| panic!("{why}"));
 }
 
-// Cluster members need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster members need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 #[test]
 fn an_unexpected_member_exit_is_reported_after_its_client_settles() {
@@ -1294,7 +1294,7 @@ fn an_unexpected_member_exit_is_reported_after_its_client_settles() {
     assert!(!message.contains("EBUSY") && !message.contains("ResourceBusy"), "{message}");
 }
 
-// Cluster helpers need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
+// Cluster helpers need Linux's delegated cgroups.
 #[cfg(target_os = "linux")]
 fn cluster_chats(case: &str, story: ClusterStory) -> Result<(), String> {
     cluster_chats_with(case, story, |_| {})
@@ -1679,7 +1679,7 @@ impl ClusterChatJudge {
         Ok(())
     }
     fn verify(&mut self, client: &mut support::cluster::Root, read: &ClusterRead) -> Result<(), String> {
-        // The person closes the copy (domain/copies/README.md, 5); there is no finish result.
+        // The person closes the copy; there is no finish result.
         let cancelled = &read.owner()["details"]["ending"]["cancelled"];
         if cancelled["by"]["person"] != 1 {
             return Err(format!(
@@ -2164,28 +2164,28 @@ exec "$@"
     assert_eq!(ended.left, Some(Vec::new()), "no process outlived the box: {diagnostic}");
 }
 
-// testing/process-tier.md: the person's App, one push and both services restarted.
+// The person's App, one push and both services restarted.
 
 // Shows the opener and timer cancellation on three processes. Leaves out pools,
-// lending, host moves and the other omissions in testing/reference-case.md's 4.1/4.3 rows;
+// lending, host moves and the other omissions;
 // A and the reviewer leave no placement evidence in an ended document or workspace.
 
 // Leaves out the director as asker, plan pacing, B's model, repeated questions,
-// and amending only A's model (testing/reference-case.md's 4.4 row).
+// and amending only A's model.
 // On ws alone, no s2: a worker's own sources and sign-in are undesigned.
 // Past 6.1's 2 s guide, as its real-loop twin is, by its seven activations.
 
 // Leaves out s2's sign-in, credentials never copied between machines, B's work,
-// five hours and a session that never ends (testing/reference-case.md's 4.5 row).
+// five hours and a session that never ends.
 // On ws alone, no s2: a worker's own sources and sign-in are undesigned.
 
 // Leaves out s2's sign-in, credentials never copied between machines, B's work,
-// five hours and a session that never ends (testing/reference-case.md's 4.5 row).
+// five hours and a session that never ends.
 // On ws alone, no s2: a worker's own sources and sign-in are undesigned.
 // Past 6.1's 2 s guide, as its real-loop twin is, by its reset: one second,
 // the shortest a provider's wire carries.
 
-// testing/process-tier.md: the person's App, one push and both services restarted.
+// The person's App, one push and both services restarted.
 
 // On Linux its restored Forgejo starts while discovery answers 502 with the
 // engine held down, then signs in after it returns, without a Forgejo restart.
@@ -2238,7 +2238,7 @@ fn a_restart_over_an_imported_then_exported_account_answers_ctl() {
     account_transfer_restart("restart-imported-exported-account");
 }
 
-/// temper/docs/design/testing/live-tier.md: the launcher's return after a sitting stopped.
+/// The launcher's return after a sitting stopped.
 #[test]
 fn a_held_record_returns_on_a_box_of_its_own_after_the_storys_box_stopped() {
     use std::os::unix::fs::PermissionsExt;

@@ -1,4 +1,4 @@
-//! temper/docs/design/client/tui/pages/launchpad.md, 7, *Commands from a bare word*.
+//! Commands from a bare word.
 use super::{CHAT, PROJECT, build, chat_words, f, list_home, pick};
 use crate::{Arrow, Event, Row, Told, Tui, View, look};
 use skein_ui::{Act, Node, Role, State};

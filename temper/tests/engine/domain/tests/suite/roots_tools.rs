@@ -1,4 +1,4 @@
-//! Prior builds' work tools at the root (temper/docs/design/domain/ways/roots.md, 3).
+//! Prior builds' work tools at the root.
 use super::work::use_tools::{assert_role_work, assigned, delegated, plain_chat, refused_tool, role, worker};
 use super::{World, engine, live_task, tasks, work};
 use engine::{ChangeCall, RoleWork, StartCall, Tool};

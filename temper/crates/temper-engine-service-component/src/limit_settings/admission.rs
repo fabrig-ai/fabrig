@@ -1,5 +1,4 @@
-//! Whole-limit admission before party or run work reaches the root
-//! (temper/docs/design/protocol/configuration/limit-settings.md, 4).
+//! Whole-limit admission before party or run work reaches the root.
 use alloc::boxed::Box;
 use jig_domain_core::people;
 use jig_domain_core::settings::{self as s, Override};

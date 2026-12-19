@@ -1,5 +1,4 @@
-//! A tier's enumerated verdict is one opportunity for each flake whose ids it lists
-//! (temper/docs/design/domain/finding-proofs.md, 10).
+//! A tier's enumerated verdict is one opportunity for each flake whose ids it lists.
 use super::{Box, Domain, Env, Limits, List, Queue, Request, TierRow, p};
 use crate::findings::{Finding, FindingKind, FindingSignature, FindingState, FindingWrite};
 

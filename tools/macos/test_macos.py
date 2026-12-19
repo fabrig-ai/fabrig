@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline fixtures for macos.md, 4–7; no builds, network or credentials."""
+"""Offline fixtures for the macOS helper; no builds, network or credentials."""
 
 import contextlib
 import hashlib

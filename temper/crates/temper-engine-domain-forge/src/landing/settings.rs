@@ -1,4 +1,4 @@
-//! A project's landing in force (temper/docs/design/domain/landing-settings.md, 1.1, 1.4 and 1.5).
+//! A project's landing in force.
 use super::{Domain, Env, Limits, List, Map, Queue, Request, api, change, file_checks, policy, project_file};
 use alloc::boxed::Box;
 

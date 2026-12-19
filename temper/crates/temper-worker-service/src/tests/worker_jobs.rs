@@ -1,4 +1,4 @@
-//! The service's job operations (temper/docs/design/protocol/tooling.md, 2).
+//! The service's job operations.
 #[path = "worker_jobs/hooks.rs"]
 mod hooks;
 
@@ -74,7 +74,7 @@ fn released(worker: &mut Worker, owner: Token) {
     assert!(worker.jobs.empty());
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: the explicit environment, arguments and group signal.
+/// The explicit environment, arguments and group signal.
 #[test]
 fn a_jobs_command_gets_exactly_four_environment_variables_and_its_own_group() {
     let mut stand = fixtures::started_worker();
@@ -122,7 +122,7 @@ fn a_jobs_command_gets_exactly_four_environment_variables_and_its_own_group() {
     released(worker, owner);
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: the deadline kills the group, even after its leader exits.
+/// The deadline kills the group, even after its leader exits.
 #[test]
 fn a_job_past_its_deadline_has_its_group_killed_and_exits_deadline() {
     for leader_exited in [false, true] {
@@ -155,7 +155,7 @@ fn a_job_past_its_deadline_has_its_group_killed_and_exits_deadline() {
     }
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: kill waits for the process and pipes' release before Gone.
+/// Kill waits for the process and pipes' release before Gone.
 #[test]
 fn a_kill_ends_the_group_and_gone_follows_the_release() {
     let mut stand = fixtures::started_worker();
@@ -235,7 +235,7 @@ fn close_file(worker: &mut Worker) {
     assert_eq!(complete(worker, Ok(Done::Nothing)), FileOp::Close);
 }
 
-/// temper/docs/design/protocol/tooling.md, 2 and 6: a result at its bound succeeds; one byte past it is None.
+/// A result at its bound succeeds; one byte past it is None.
 #[test]
 fn a_result_file_past_its_bound_reads_as_none() {
     for (size, expected) in [(4, Some(Box::from(b"abcd".as_slice()))), (5, None)] {
@@ -257,10 +257,10 @@ fn a_result_file_past_its_bound_reads_as_none() {
     }
 }
 
-/// temper/docs/design/protocol/tooling.md, 4.1 and 6: a bounded result carries exactly the bytes read before EOF.
+/// A bounded result carries exactly the bytes read before EOF.
 #[test]
 fn a_result_file_shorter_than_its_bound_reads_exact_bytes() {
-    // Merge kind's small-profile result bound (temper/docs/design/domain/worker/jobs.md).
+    // Merge kind's small-profile result bound.
     const RESULT_BOUND: u32 = 512;
     const CHUNK_BYTES: usize = br#"{"settled":"#.len();
     for bytes in [
@@ -284,7 +284,7 @@ fn a_result_file_shorter_than_its_bound_reads_exact_bytes() {
     }
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: a spec or workspace decode failure crosses as Undecodable.
+/// A spec or workspace decode failure crosses as Undecodable.
 #[test]
 fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
     use temper_protocol_worker_wire::v1::{self, Record};
@@ -350,7 +350,7 @@ fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
     }
 }
 
-/// temper/docs/design/protocol/tooling.md, 2 and 6: stderr keeps only its last `tail_bytes`, including an unterminated end.
+/// Stderr keeps only its last `tail_bytes`, including an unterminated end.
 #[test]
 fn a_jobs_error_tail_wraps_and_outlives_its_pipe() {
     let mut stand = fixtures::started_worker();
@@ -368,7 +368,7 @@ fn a_jobs_error_tail_wraps_and_outlives_its_pipe() {
     released(worker, owner);
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: a deadline or Kill racing the spawn still kills its eventual group.
+/// A deadline or Kill racing the spawn still kills its eventual group.
 #[test]
 fn a_stop_before_spawn_waits_for_the_spawn_and_release() {
     for deadline in [false, true] {
@@ -472,7 +472,7 @@ fn a_failed_wait_drains_the_pipes_without_an_exit_status() {
     released(worker, owner);
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: a spawn failure has one Exited and one Gone, after io closes it.
+/// A spawn failure has one Exited and one Gone, after io closes it.
 #[test]
 fn a_failed_spawn_ends_once_and_releases_its_owner() {
     let mut stand = fixtures::started_worker();
@@ -495,7 +495,7 @@ fn a_failed_spawn_ends_once_and_releases_its_owner() {
     assert!(worker.jobs.empty());
 }
 
-/// temper/docs/design/protocol/tooling.md, 6: the service profile bounds every job, with no configured kinds yet.
+/// The service profile bounds every job, with no configured kinds yet.
 #[test]
 fn the_jobs_profile_uses_the_workers_slots_and_tooling_bounds() {
     let worker = fixtures::worker();
@@ -506,7 +506,7 @@ fn the_jobs_profile_uses_the_workers_slots_and_tooling_bounds() {
     assert_eq!(worker.payload.job_spec_command, limits.path_bytes);
 }
 
-/// temper/docs/design/protocol/tooling.md, 2 and 6: writes are bounded, handle short writes, and replace an existing file's length.
+/// Writes are bounded, handle short writes, and replace an existing file's length.
 #[test]
 fn a_request_write_is_bounded_and_truncates_an_existing_file() {
     let mut stand = fixtures::started_worker();
@@ -540,7 +540,7 @@ fn a_request_write_is_bounded_and_truncates_an_existing_file() {
     assert!(worker.jobs.empty());
 }
 
-/// temper/docs/design/protocol/tooling.md, 2 and 6: missing results and read failures are None and release their descriptors.
+/// Missing results and read failures are None and release their descriptors.
 #[test]
 fn a_missing_or_unreadable_result_is_none() {
     let mut stand = fixtures::started_worker();
@@ -555,8 +555,8 @@ fn a_missing_or_unreadable_result_is_none() {
     assert!(worker.jobs.empty());
 }
 
-/// temper/docs/design/protocol/tooling.md, 2: the real child gets only the job environment and leads its own group.
-/// temper/docs/design/protocol/tooling.md, 2: abort closes a running or late-spawned job's child and pipes before Gone.
+/// The real child gets only the job environment and leads its own group.
+/// Abort closes a running or late-spawned job's child and pipes before Gone.
 #[test]
 fn an_aborted_spawn_waits_for_its_child_and_pipes_to_close() {
     for before_spawn in [false, true] {
@@ -595,7 +595,7 @@ fn an_aborted_spawn_waits_for_its_child_and_pipes_to_close() {
     }
 }
 
-/// temper/docs/design/protocol/tooling.md, 2 and 6: a zero-byte bound admits only an empty file without reading it.
+/// A zero-byte bound admits only an empty file without reading it.
 #[test]
 fn a_zero_byte_result_bound_reads_no_bytes() {
     for (size, expected) in [(0, Some(Box::from(b"".as_slice()))), (1, None)] {

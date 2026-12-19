@@ -1,4 +1,4 @@
-//! Live call inputs through the engine and link (temper/docs/design/client/testing.md, 5).
+//! Live call inputs through the engine and link.
 use super::kit;
 use jig_client_kit::harness::{ClientId, Until, World};
 use jig_client_protocol_link::translate::live;

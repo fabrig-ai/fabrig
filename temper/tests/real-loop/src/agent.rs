@@ -1,4 +1,4 @@
-//! Hosted agent startup and cancellation (temper/docs/design/testing/real-loop.md).
+//! Hosted agent startup and cancellation.
 use crate::{
     fixtures,
     world::{Kind, Proc},

@@ -1,4 +1,4 @@
-//! Each operation holds the ledger's rules (qa/ledger.md, 4).
+//! Each operation holds the ledger's rules.
 use super::{case, landing, session};
 use serde_json::json;
 use temper_qa_tool::{Answer, BuildState, CaseInput, Exit, Ledger};

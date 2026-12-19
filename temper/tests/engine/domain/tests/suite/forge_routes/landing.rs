@@ -992,7 +992,7 @@ fn dependent_pair(same_repository: bool) -> (World, u64, u64) {
 }
 
 // A full batch is these stories' setup: finish its restart reads before giving
-// the train room, so no waiting member is excluded (domain/landing-turn.md, 2).
+// the train room, so no waiting member is excluded.
 fn restart_waiting_batch(world: &mut World, batch: u16, changes: &[u64]) {
     world.restart_with_unheld_batch(batch);
     world.root.hold_landings(true);
@@ -1226,7 +1226,7 @@ fn dependent_changes_in_two_repositories_are_refused_as_a_unit() {
     let words = std::str::from_utf8(words).expect("words");
     assert!(words.starts_with("unit of 2 changes:"));
     assert!(words.contains(&format!("C{a}")) && words.contains(&format!("C{b}")));
-    assert!(words.contains("temper/docs/design/draft/merge-queue.md, 13"));
+    assert!(words.contains("lands with the merge queue's later batches"));
     assert!(!world.repository_writes.iter().any(|(_, write)| matches!(write, api::Write::Merge { .. })));
 }
 

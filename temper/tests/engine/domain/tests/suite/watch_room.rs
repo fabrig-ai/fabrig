@@ -1,11 +1,11 @@
-//! Watch admission and terminal ownership (temper/docs/design/protocol/configuration/limits.md).
+//! Watch admission and terminal ownership.
 use jig_domain_core::documents::{Watched, Window};
 use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_world::{direct::Driver, store::Store, walking};
 
-// One shipped client's watches, including me (protocol/configuration/limits.md).
+// One shipped client's watches, including me.
 const ROOM: u32 = root::WATCHES_PER_STREAM;
 const FIRST: Token = Token::new(1_000);
 const EXTRA: Token = Token::new(2_000);
@@ -132,7 +132,7 @@ fn two_parties_share_the_deployments_room() {
     }
 }
 
-// The shipped clients' watches (protocol/configuration/limits-client.md, 1): the browser's page and the terminal's.
+// The shipped clients' watches: the browser's page and the terminal's.
 const PAGE: u32 = 31;
 const TERMINAL: u32 = 48;
 

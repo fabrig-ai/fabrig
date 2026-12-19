@@ -1,5 +1,4 @@
-//! Binary-shaped configuration through the file's table
-//! (temper/docs/design/protocol/configuration/file.md, 6).
+//! Binary-shaped configuration through the file's table.
 use temper_config_shell::{Keys, Shape};
 use temper_shell::directories::Directories;
 
@@ -67,7 +66,7 @@ pub fn login_problems(command: &str, lines: &str) -> String {
 }
 
 impl Read {
-    /// Programs are process inputs, not members of the start's document (file.md, 4).
+    /// Programs are process inputs, not members of the start's document.
     pub fn programs(&self) -> Result<temper_config_shell::Programs, String> {
         self.programs_with(temper_shell::lookup::is_executable)
     }

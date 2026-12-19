@@ -1,4 +1,4 @@
-//! Parts shared by `ConnectForge`, `ConnectModel` and the welcome (client/view.md, 2).
+//! Parts shared by `ConnectForge`, `ConnectModel` and the welcome.
 use crate::{
     look,
     words::{Word, Words},
@@ -131,8 +131,7 @@ fn control_in(b: &mut Builder, action: Control<'_>, style: skein_ui::Style) {
     b.close();
 }
 
-/// A command and its Copy share the model panel's clipboard action and feedback
-/// (temper/docs/design/client/pages/README.md).
+/// A command and its Copy share the model panel's clipboard action and feedback.
 pub fn command(
     b: &mut Builder,
     root: &temper_client_domain::Domain,

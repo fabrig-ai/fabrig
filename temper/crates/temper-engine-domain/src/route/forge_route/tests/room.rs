@@ -1,4 +1,4 @@
-//! Settled panels give their room to new changes (domain/forge/change/records.md, 1).
+//! Settled panels give their room to new changes.
 
 use super::change_start_fixture;
 use crate::{Decision, Key, Record, Write, route::forge_route::start_change};

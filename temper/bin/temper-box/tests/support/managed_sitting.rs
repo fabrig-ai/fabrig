@@ -1,5 +1,5 @@
-//! The managed fake sitting (temper/docs/design/testing/process-tier.md).
-//! Connect makes the person's App (temper/docs/design/protocol/setup/github.md, 2).
+//! The managed fake sitting.
+//! Connect makes the person's App.
 use super::{
     managed_client::{self, Mode},
     patience::Patience,

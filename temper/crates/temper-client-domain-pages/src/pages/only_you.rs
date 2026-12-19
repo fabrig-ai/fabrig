@@ -1,4 +1,4 @@
-//! Only you (temper/docs/design/client/pages/README.md, Only you).
+//! Only you.
 use crate::pages::Root;
 use jig_client::contract::{AccountHolder, AccountKind, AccountLine, AccountState, Accounts};
 use skein_lib::List;

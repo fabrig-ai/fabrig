@@ -1,4 +1,4 @@
-//! The QA runner's replaying world (temper/docs/design/testing/qa/README.md, 6).
+//! The QA runner's replaying world.
 mod build_files;
 mod builds;
 mod catalogue;
@@ -13,7 +13,7 @@ mod run_passes;
 
 use temper_qa_tool::testing::{case, passes};
 
-const HAPPY_PATH: &str = "QA judges the happy path alone: v0.1.0's stories and each part's bar, used as intended (temper/docs/design/draft/v0.1.0.md, 4). Edge cases are off it: malformed, out-of-range or oversized input, limits and bounds, refusals of bad input and their exit codes, errors, races and recovery.";
+const HAPPY_PATH: &str = "QA judges the happy path alone: v0.1.0's stories and each part's bar, used as intended. Edge cases are off it: malformed, out-of-range or oversized input, limits and bounds, refusals of bad input and their exit codes, errors, races and recovery.";
 
 fn engine_file() -> Box<[u8]> {
     temper_config_shell::render(

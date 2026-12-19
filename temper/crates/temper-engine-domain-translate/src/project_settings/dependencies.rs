@@ -1,4 +1,4 @@
-//! Cross-domain judgement of kind 13 (temper/docs/design/domain/forge/dependencies.md, 2).
+//! Cross-domain judgement of kind 13.
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Project;
 use skein_lib::{Decimal, List};

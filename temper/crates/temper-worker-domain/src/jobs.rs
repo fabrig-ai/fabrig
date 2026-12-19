@@ -1,5 +1,5 @@
 //! The job capability beside smith and the checkout: routing and translation
-//! and temper's own prepare, head, write and trial jobs (temper/docs/design/domain/worker/jobs.md).
+//! and temper's own prepare, head, write and trial jobs.
 
 pub(crate) mod finish;
 mod head;
@@ -564,7 +564,7 @@ pub(crate) fn deliver(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
     workspace::write(domain, env, owner, workspace, Write::Job { title });
 }
 
-/// Close titles name the goal in the canonical request (temper/docs/design/protocol/tooling.md, 4.2).
+/// Close titles name the goal in the canonical request.
 pub(crate) fn commit_title(kind: JobKind, request: &[u8]) -> Box<[u8]> {
     if kind == JobKind(4)
         && let Some(goal) = close_goal(request)
@@ -759,7 +759,7 @@ fn delivery_why(outcome: &checkout::Outcome) -> Option<Box<[u8]>> {
     None
 }
 
-/// Operator-only fallback for endings whose hub answer carries no detail (domain/worker/jobs.md).
+/// Operator-only fallback for endings whose hub answer carries no detail.
 fn job_reason(answer: &host::JobEnding) -> Box<[u8]> {
     use host::{DeliveryOutcome, JobFailure, JobInvalid, JobRefusal, Reason};
     let why: &[u8] = match answer {
@@ -799,7 +799,7 @@ pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut checkout::
     let Some(hosting) = domain.host.hosting(owner) else { return false };
     let Some(job) = domain.job_specs.get(&(hosting.run, hosting.attempt)) else { return false };
     let kind = domain.job_evidence.get(&(hosting.run, hosting.attempt)).expect("job evidence").kind;
-    // Only a close job's repository is copied from its base, as a run's is (domain/worker/jobs.md, 2, kind 4).
+    // Only a close job's repository is copied from its base, as a run's is.
     spec.bases = kind == JobKind(4);
     if let Some(own) = &job.own {
         let repository = spec.repositories.first_mut().expect("a built-in job has one repository");

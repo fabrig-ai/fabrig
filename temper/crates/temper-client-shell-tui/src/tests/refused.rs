@@ -1,4 +1,4 @@
-//! A refusal stops the host at the report that carries it (client/tui/pages/refused.md, 1).
+//! A refusal stops the host at the report that carries it.
 use super::*;
 use crate::host::{Need, Phase};
 use jig_client::{Event as ClientEvent, Link, Streamed, Up};

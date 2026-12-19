@@ -2,8 +2,7 @@ Contract: the merge hook's command line, request, `result.json`, exit and stderr
 
 # The merge hook's command line
 
-What the job settles and why is its map, [`README.md`](README.md). temper's side of the hook,
-how a job runs it and what it does with the result, is `temper/docs/design/protocol/tooling.md`.
+What the job settles and why is its map, [`README.md`](README.md).
 
 ## Arguments
 

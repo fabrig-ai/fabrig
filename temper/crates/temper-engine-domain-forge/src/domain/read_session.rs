@@ -1,6 +1,5 @@
-//! A gather's clock is separate from policy waits (temper/docs/design/domain/forge/change/stalls.md, 1).
-//! A caller waiting on a read behind the record keeps its bound across restart
-//! (temper/docs/design/domain/forge/writes.md, 5).
+//! A gather's clock is separate from policy waits.
+//! A caller waiting on a read behind the record keeps its bound across restart.
 use super::{
     Domain, Env, Limits, PendingStep, Request, change, outage, step_owner, wait_for_forge, waits_for_dependencies,
 };

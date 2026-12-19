@@ -1,5 +1,5 @@
 //! What a change's panel draws at the edges of its life: an ended change, a closed pull, a rejected gate, a
-//! failed CI (temper/docs/design/client/forge/README.md, 2).
+//! failed CI.
 use super::change::{contains, draw, joined, parts, repair, styled};
 use super::fixtures as f;
 use crate::look;

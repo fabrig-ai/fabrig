@@ -1,4 +1,4 @@
-//! The round reads the head's trailers from its containment range (domain/landing-prepare.md, 1.2).
+//! The round reads the head's trailers from its containment range.
 use super::*;
 use skein_forge::api::{Answer, Bound, CommitMessage, Error, Excess, Op, Read};
 

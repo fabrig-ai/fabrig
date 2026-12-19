@@ -1,4 +1,4 @@
-//! Recorded requests and first answers, with event times (client/drive.md, 3.2 and 6).
+//! Recorded requests and first answers, with event times.
 use super::*;
 
 const ORIGIN: &str = "http://127.0.0.1:8367";

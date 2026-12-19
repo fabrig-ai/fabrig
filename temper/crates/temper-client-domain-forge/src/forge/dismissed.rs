@@ -1,4 +1,4 @@
-//! A person's facts (temper/docs/design/client/forge/records.md).
+//! A person's facts.
 use super::{Limits, Request, Side, wire_limits};
 use crate::generated::client_wire as maps;
 use alloc::boxed::Box;
@@ -9,7 +9,7 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_protocol_reaches::{Subject, subject_from, subject_record};
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-/// Facts the party keeps (temper/docs/design/client/forge/records.md).
+/// Facts the party keeps.
 pub enum PersonFact {
     /// "Skip" on the project's "To begin".
     ToBegin { project: u32 },

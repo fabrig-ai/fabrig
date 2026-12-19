@@ -23,9 +23,9 @@ const BAD_CHARTER: &[u8] = b"+++\nmodel = 'fast'\n+++\nWrite the change.\n";
 const BAD_WAY_FAULT: &[u8] = b".temper/ways/ship.toml:1: unknown key `extra`";
 const BAD_CHARTER_FAULT: &[u8] = b".temper/charters/implementer.md:2: unknown key `model`: a charter's file holds words alone; models, tools, wakes and budgets are settings";
 const LONG_LINE_FAULT: &[u8] = b".temper/ways/ship.toml:1: `line` is 161 bytes; at most 160";
-// One beyond the way-file line bound (temper/docs/design/protocol/way-file.md, 2).
+// One beyond the way-file line bound.
 const LONG: usize = 161;
-// Whole-file and report bounds (temper/docs/design/protocol/temper-dir.md, 8).
+// Whole-file and report bounds.
 const FAULT_WORD_BYTES: usize = 1024;
 const FILE_BYTES: u32 = 65_536;
 pub(in crate::way_pages) const FAULTS: usize = 16;

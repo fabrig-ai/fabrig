@@ -1,4 +1,4 @@
-//! Documents push settlement (temper/docs/design/domain/documents/README.md, 4).
+//! Documents push settlement.
 use super::temper_revision::World;
 use super::*;
 use skein_fake_forge_domain::{api as raw, commit_count};

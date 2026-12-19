@@ -1,4 +1,4 @@
-//! What a chat waits on, in words (temper/docs/design/client/tui/pages/waiting.md, 3).
+//! What a chat waits on, in words.
 use crate::words::{TimeForm, Word, Words};
 use alloc::boxed::Box;
 use skein_lib::{

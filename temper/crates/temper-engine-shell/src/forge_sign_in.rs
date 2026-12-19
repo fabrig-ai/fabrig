@@ -1,5 +1,4 @@
 //! Host the sign-in file effects; all printable bytes belong to forge-setup.
-//! Source serving follows temper/docs/design/protocol/openid-provider.md, 9.
 use temper_shell::directories::EnvironmentEntry;
 mod http;
 use jig_protocol_config as config;
@@ -22,7 +21,7 @@ use temper_forge_setup_shell::command;
 use temper_forge_setup_shell::process as host;
 use temper_service_shell::jig_directories;
 
-/// A dogfood hack's switch (temper/docs/design/draft/dogfood-hacks.md, 2.8).
+/// A dogfood hack's switch (temper/docs/development/dogfood-hacks.md, 2.8).
 pub(crate) fn first_sign_in(environment: &[EnvironmentEntry]) -> sign_in::FirstSignIn {
     if NO_REGISTRATION.value(environment).is_some() {
         sign_in::FirstSignIn::LinksOnly
@@ -258,7 +257,7 @@ fn source_with(
     Ok(0)
 }
 
-/// The current issuer's origin and discovery path (protocol/openid-provider.md, 2).
+/// The current issuer's origin and discovery path.
 pub(crate) fn discovery(bytes: &[u8], named: &Named) -> Result<Vec<u8>, String> {
     let document = config::document(
         bytes,
@@ -279,7 +278,7 @@ pub(crate) fn discovery(bytes: &[u8], named: &Named) -> Result<Vec<u8>, String> 
     Ok(discovery)
 }
 
-/// First sign-in policy for the forge (cli/README.md, 8).
+/// First sign-in policy for the forge.
 pub const NO_REGISTRATION: skein_shell::Variable = skein_shell::Variable {
     name: "TEMPER_INTERNAL_FORGE_NO_REGISTRATION",
     set: skein_shell::Set::Internal,

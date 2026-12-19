@@ -1,4 +1,4 @@
-//! The reference case's judgements, played word for word (testing/reference-case.md).
+//! The reference case's judgements, played word for word.
 use super::{
     A, A_REPORT, A_SPEC, Agent, DESIGN_DELEGATED, DESIGN_DOC, DESIGN_LINE, DESIGN_SPEC, DESIGN_TITLE, DESIGN_WORDS,
     DIRECTOR_REPORT, REVIEWED, SCHEDULED,
@@ -233,7 +233,7 @@ pub fn step_4_6(_forge: SocketAddr) -> Box<[Script]> {
     ])
 }
 
-// Act 2, step 5.1 (testing/reference-case.md)
+// Act 2, step 5.1
 #[must_use]
 pub fn step_5_1(_forge: SocketAddr) -> Box<[Script]> {
     let director: Box<[Turn]> =
@@ -255,7 +255,7 @@ pub fn step_5_1_rules() -> Box<[Box<[Rule]>]> {
     Box::new([Box::new(resumed), Box::new(director), Box::new([])])
 }
 
-// Act 2, step 5.3 (testing/reference-case.md)
+// Act 2, step 5.3
 #[must_use]
 pub fn step_5_3(_forge: SocketAddr) -> Box<[Script]> {
     use super::{
@@ -305,7 +305,7 @@ pub fn step_5_3_rules() -> Box<[Box<[Rule]>]> {
     Box::new([Box::new(director), Box::new([])])
 }
 
-// Act 2, step 5.2 (testing/reference-case.md)
+// Act 2, step 5.2
 #[must_use]
 pub fn step_5_2_rules() -> Box<[Box<[Rule]>]> {
     use super::{BOWNER, BOWNER_REPORT, H1};
@@ -359,7 +359,7 @@ pub fn step_5_2(_forge: SocketAddr) -> Box<[Script]> {
     ])
 }
 
-// Act 2, step 5.4 (testing/reference-case.md)
+// Act 2, step 5.4
 fn direction_held(name: &[u8], mut turn: Turn) -> Turn {
     use skein_fake_llm_domain::api::Piece;
     let mut lines = vec![Line::Pieces {
@@ -493,7 +493,7 @@ pub fn step_5_4_rules() -> Box<[Box<[Rule]>]> {
     ])
 }
 
-// Act 3, step 6.4 (testing/reference-case.md)
+// Act 3, step 6.4
 #[must_use]
 pub fn step_6_4(_forge: SocketAddr) -> Box<[Script]> {
     use super::{
@@ -556,7 +556,7 @@ fn finish_change(mut work: Turn, title: &str, body: &str) -> Turn {
     work
 }
 
-// Act 3, step 6.6 (testing/reference-case.md)
+// Act 3, step 6.6
 #[must_use]
 pub fn step_6_6(_forge: SocketAddr) -> Box<[Script]> {
     use super::waiting::{APP, E1_SPEC, FILE, FIXED, KIT, PIN, REPIN_HOLD, REPIN_SPEC, REPORT, pin_input};
@@ -628,7 +628,7 @@ pub fn step_6_6_rules() -> Box<[Box<[Rule]>]> {
     ])
 }
 
-// Act 3, step 6.8 (testing/reference-case.md).
+// Act 3, step 6.8.
 #[must_use]
 pub fn step_6_8(_forge: SocketAddr) -> Box<[Script]> {
     use super::qa::{

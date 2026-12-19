@@ -1,4 +1,4 @@
-//! Public paths come only from me (client/web/public.md, 1).
+//! Public paths come only from me.
 use super::{Text, outcome::newline};
 use crate::jig::{
     digest::Digest,

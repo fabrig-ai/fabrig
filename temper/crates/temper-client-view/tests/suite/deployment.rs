@@ -1,4 +1,4 @@
-//! Deployment read states in both shells (temper/docs/design/client/pages/README.md).
+//! Deployment read states in both shells.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

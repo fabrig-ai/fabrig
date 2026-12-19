@@ -1,4 +1,4 @@
-//! Domain bounds and identity field rules (protocol/channel.md, sections 6 and 8).
+//! Domain bounds and identity field rules.
 mod application;
 mod drift;
 mod fixtures;
@@ -9,7 +9,7 @@ use crate::v1::{self, Record};
 use alloc::boxed::Box;
 use skein_lib::List;
 
-/// Another version is distinct from a malformed Items body (protocol/wires.md, 5).
+/// Another version is distinct from a malformed Items body.
 #[test]
 fn items_refuse_another_version_before_reading_the_body() {
     use skein_codec::Reason;
@@ -142,7 +142,7 @@ fn limits_take_each_bound_from_its_source_field() {
     assert_eq!(crate::limits(&bounds), None, "past the repository ceiling");
 }
 
-/// temper/docs/design/protocol/tooling.md, 2 and 6, and wires.md, 8: job spec bytes are bounded.
+/// Job spec bytes are bounded.
 #[test]
 fn a_job_specs_fields_stop_at_their_bounds_when_encoded_and_decoded() {
     use v1::paths::{JOB_SPEC_COMMAND, JOB_SPEC_REQUEST};
@@ -477,7 +477,7 @@ fn a_repositorys_save_branch_past_its_name_bound_is_refused() {
 
 #[test]
 fn merged_heads_stop_at_sixty_four_when_encoded_and_decoded() {
-    const HEADS: u32 = 64; // channel.md, 4: at most 64 heads.
+    const HEADS: u32 = 64; // At most 64 heads.
     let limits = fixtures::limits();
     let mut heads = List::with_capacity(HEADS);
     for _ in 0..HEADS {

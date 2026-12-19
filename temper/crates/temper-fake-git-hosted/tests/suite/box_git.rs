@@ -1,4 +1,4 @@
-//! The box's fake git invocation on the hosted disk and wire (temper/docs/design/testing/box/README.md, 3.13).
+//! The box's fake git invocation on the hosted disk and wire.
 mod wire;
 
 use super::documents;

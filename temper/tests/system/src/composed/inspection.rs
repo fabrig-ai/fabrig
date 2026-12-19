@@ -1,4 +1,4 @@
-//! Cross-root quiet-point checks (temper/docs/design/testing/checks.md, 6.1).
+//! Cross-root quiet-point checks.
 use super::{World, engine, host, process::Process, worker};
 use jig_domain_core::test_access;
 use jig_inspect::{HOST_CALLS, PLACEMENTS};

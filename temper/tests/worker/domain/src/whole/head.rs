@@ -1,4 +1,4 @@
-//! Head assignments in the whole worker world (temper/docs/design/domain/worker/jobs.md, 2).
+//! Head assignments in the whole worker world.
 use super::jobs::World;
 use jig_domain_link::JobBound;
 use skein_lib::{Duration, Token};

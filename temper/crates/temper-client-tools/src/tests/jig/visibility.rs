@@ -1,4 +1,4 @@
-//! Visibility and public paths (temper/docs/design/client/ctl/tools-reads.md, 1, and temper/docs/design/client/ctl/tools-acts.md, 1).
+//! Visibility and public paths.
 use crate::{jig, tests::fixtures as f};
 use jig_client::{Ask, contract as c};
 

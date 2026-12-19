@@ -1,4 +1,4 @@
-//! The inbox keeps cards through refreshes (temper/docs/design/client/pages/README.md).
+//! The inbox keeps cards through refreshes.
 mod launchpad;
 mod provenance;
 mod tasks;
@@ -82,7 +82,7 @@ pub fn waiting_since(page: &ReadValue) -> Option<skein_lib::Wall> {
     }
 }
 
-/// What a card's question reads (temper/docs/design/client/pages/README.md, Whole, Cut).
+/// What a card's question reads.
 #[derive(Debug)]
 pub enum QuestionWords<'a> {
     Whole(&'a [u8]),
@@ -301,7 +301,7 @@ pub struct Inbox {
 fn client(out: &mut Queue<Request>, event: jig_client::Event) {
     out.push(Request::Client(event));
 }
-/// Inbox's sixteen cards share the read pool with Home's other facts (client/pages/README.md).
+/// Inbox's sixteen cards share the read pool with Home's other facts.
 #[must_use]
 pub fn card_capacity(reads: u32) -> u32 {
     reads.min(16)
@@ -993,8 +993,7 @@ impl Inbox {
         self.next = self.next.checked_add(1).expect("inbox handles fit");
         card.whole = Some(Whole::start(task.task.task, contract::TaskTextField::Specification, handle, out));
     }
-    /// Whether this section's read has answered with its value since the page opened
-    /// (temper/docs/design/client/pages/README.md).
+    /// Whether this section's read has answered with its value since the page opened.
     #[must_use]
     pub const fn answered(&self, group: InboxReadGroup) -> bool {
         match group {
@@ -1183,7 +1182,7 @@ impl Inbox {
         }
         None
     }
-    /// The needs' groups in the inbox's order (temper/docs/design/client/pages/README.md, Home).
+    /// The needs' groups in the inbox's order.
     #[expect(clippy::disallowed_methods, reason = "Home's contract exposes a filtered iterator over the inbox's cards")]
     pub fn needs(&self) -> impl Iterator<Item = &Card> {
         self.cards.iter().filter(|card| match card.group {

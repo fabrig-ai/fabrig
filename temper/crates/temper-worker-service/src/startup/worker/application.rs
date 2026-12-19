@@ -1,4 +1,4 @@
-//! The worker's application members (protocol/services.md, 5).
+//! The worker's application members.
 use super::{Limits, Problems, What};
 use alloc::boxed::Box;
 use jig_protocol_config::{self as config, Path, read};
@@ -46,7 +46,7 @@ pub(super) fn finish_shape(document: &Document, object: read::Object, path: &Pat
     }
     problems.past = problems.past.saturating_add(found.past);
 }
-/// The shell supplies git; workspaces belong to the data directory (moved.md, 2).
+/// The shell supplies git; workspaces belong to the data directory.
 #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 pub fn fixed(
     directories: &config::Directories,
@@ -73,7 +73,7 @@ pub fn fixed(
     };
     Some(Worker { root, git, claude: None, environment })
 }
-/// The agents' variables, with only HOME and PATH inherited (configuration/figures.md, 6).
+/// The agents' variables, with only HOME and PATH inherited.
 #[must_use]
 pub fn agents_environment(given: Option<&[EnvironmentEntry]>, own: &[EnvironmentEntry]) -> Box<[EnvironmentEntry]> {
     let given = given.unwrap_or(&[]);
@@ -99,7 +99,7 @@ pub fn agents_environment(given: Option<&[EnvironmentEntry]>, own: &[Environment
     }
     entries.into_boxed()
 }
-/// Read the same entries for a worker alone and the box (protocol/configuration/worker.md, 1).
+/// Read the same entries for a worker alone and the box.
 pub fn environment(document: &Document, at: u32, path: &Path, problems: &mut Problems) -> Box<[EnvironmentEntry]> {
     let mut entries = List::with_capacity(document.len());
     match read::list(document, at, document.len()) {

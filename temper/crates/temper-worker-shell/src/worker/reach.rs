@@ -1,5 +1,4 @@
-//! The roots and supplemental paths a confined worker holds from startup
-//! (temper/docs/design/domain/worker/reach.md, 2–4 and 8–9).
+//! The roots and supplemental paths a confined worker holds from startup.
 pub(super) mod check;
 pub(super) mod configuration;
 use std::{

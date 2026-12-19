@@ -1,4 +1,4 @@
-//! Choose the box's constant before composing its worker (protocol/configuration/providers.md, 4).
+//! Choose the box's constant before composing its worker.
 use std::net::{SocketAddr, TcpListener};
 use temper_service::stock::Given;
 

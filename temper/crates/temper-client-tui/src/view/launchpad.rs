@@ -1,4 +1,4 @@
-//! The tabs of Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 1–2, and temper/docs/design/client/tui/pages/status.md, 1, and temper/docs/design/client/tui/pages/launchpad.md, 4–7).
+//! The tabs of Home's launchpad.
 mod activity;
 mod config;
 mod keys;
@@ -64,7 +64,7 @@ pub(crate) struct Launchpad {
     rename: Option<RowName>,
 }
 
-/// The root's name editor in place of its chat's row (temper/docs/design/client/tui/pages/keys.md, 4).
+/// The root's name editor in place of its chat's row.
 #[derive(Debug)]
 struct RowName {
     row: Row,

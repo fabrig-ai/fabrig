@@ -1,4 +1,4 @@
-//! The static host's table and refusals (temper/docs/design/testing/tools.md, 6).
+//! The static host's table and refusals.
 use std::process::{Command, Stdio};
 
 fn empty(text: &str) -> bool {
@@ -11,7 +11,7 @@ fn help(text: &str) -> bool {
         && !text.contains("OUT")
         && text.contains("-h, --help")
         && text.contains("--version")
-        && text.ends_with("Read temper/docs/design/playground.md, section 7.\n")
+        && text.ends_with("Read temper/docs/design/protocol/setup/playground/README.md.\n")
         && text.lines().all(|line| line.chars().count() <= 80)
 }
 

@@ -1,5 +1,4 @@
-//! Admit the subprocess bootstrap and worker opening without a sitting
-//! (temper/docs/design/testing/box/README.md, 2.1).
+//! Admit the subprocess bootstrap and worker opening without a sitting.
 #[path = "opening.rs"]
 mod opening;
 

@@ -1,4 +1,4 @@
-//! Ordering and readback of converted entries (temper/docs/design/domain/forge/writes.md, 3–4 and 7).
+//! Ordering and readback of converted entries.
 use super::{
     Check, Checked, Commit, Domain, Env, Found, Limits, Name, Operation, Queue, Request, Sender, Then, WriteState,
 };

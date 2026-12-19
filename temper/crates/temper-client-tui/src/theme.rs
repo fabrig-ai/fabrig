@@ -1,4 +1,4 @@
-//! The TUI's two themes (temper/docs/design/client/tui/theme.md and temper/docs/design/client/tui/box.md).
+//! The TUI's two themes.
 use crate::look;
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -11,7 +11,7 @@ pub enum Scheme {
 }
 
 impl Scheme {
-    /// The terminal's background luma (temper/docs/design/client/tui/theme.md).
+    /// The terminal's background luma.
     #[must_use]
     pub const fn of_background(background: Rgb) -> Self {
         let red = u32::from_be_bytes([0, 0, 0, background.red]);
@@ -26,7 +26,7 @@ impl Scheme {
     }
 }
 
-/// The theme kept in the TUI's small store (temper/docs/design/client/tui/theme.md).
+/// The theme kept in the TUI's small store.
 pub const THEME_KEY: &[u8] = b"theme";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -81,7 +81,7 @@ const fn fore(colour: Rgb) -> Paint {
 
 pub const BAND_STEP: u8 = 20;
 
-/// Move each channel toward the ink, saturating (temper/docs/design/client/tui/theme.md).
+/// Move each channel toward the ink, saturating.
 #[must_use]
 pub const fn band(background: Rgb) -> Rgb {
     match Scheme::of_background(background) {
@@ -107,7 +107,7 @@ pub const fn neutral_band(scheme: Scheme) -> Rgb {
     }
 }
 
-/// The named palette shared by the terminal and its journey pages (temper/docs/design/client/tui/journeys.md, 6.4).
+/// The named palette shared by the terminal and its journey pages.
 #[must_use]
 pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 11] {
     const LIGHT_ACCENT: Rgb = rgb(0xb8, 0x66, 0x4e);

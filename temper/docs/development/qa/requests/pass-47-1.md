@@ -25,7 +25,7 @@ ctl way list --project Hello
 ctl way copy pair --into DIR
 ```
 
-Expected: With landing 568 (pair.md) in the build, the gallery page tells a person the truth about pair: either it shows pair's way file and a way copy line, as hotfix and night-batch now do, or, if the gallery keeps it out of its built entries (protocol/way-gallery.md, 2: it becomes the stock landing exit), it no longer says the build lacks it
+Expected: With landing 568 (pair.md) in the build, the gallery page tells a person the truth about pair: either it shows pair's way file and a way copy line, as hotfix and night-batch now do, or, if the gallery keeps it out of its built entries (../../../design/protocol/README.md: it becomes the stock landing exit), it no longer says the build lacks it
 
 Seen: temper help way-gallery's pair entry reads 'This build doesn't hold it: it needs a pair's own copy and its Land this.' on build 5a8de655bb, yet ctl way list --project Hello lists 'pair  chat  You and one agent, in its own copy' among the stock ways, and ctl way copy pair --into DIR (a gallery copy, per temper help ctl-way) exits 0 writing .temper/ways/pair.toml (454 bytes, holds = ["copy"], offers = "land", producer = "handed"), .temper/charters/pair.md and ways.toml offering pair. The page's reason names exactly what landing 568 built.
 

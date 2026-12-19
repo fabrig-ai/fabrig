@@ -1,4 +1,4 @@
-//! Commit-pinned reads of the change's method (domain/forge/temper-dir.md, 4).
+//! Commit-pinned reads of the change's method.
 #![expect(clippy::disallowed_macros, clippy::disallowed_types, reason = "the fake forge's read trace")]
 
 use super::walk::{Pages, Trees, blob, folder};
@@ -709,7 +709,7 @@ const CLEAN_OFFERS: &[u8] = b"offer = [\"pair\"]\n";
 
 pub(super) const LONG_WAY: &[u8] = b".temper/ways/hand-it-over.toml";
 pub(super) const LONG_LINE_FAULT: &[u8] = b".temper/ways/hand-it-over.toml:1: `line` is 161 bytes; at most 160";
-// The way file's `line` limit and one byte past it (protocol/way-file.md, 2).
+// The way file's `line` limit and one byte past it.
 const LINE_LIMIT: usize = 160;
 const LONG_LINE: usize = LINE_LIMIT + 1;
 const MAIN: &[u8] = b"main";

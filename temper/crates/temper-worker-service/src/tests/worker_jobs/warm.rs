@@ -1,4 +1,4 @@
-//! The warm hook's file, time and process (temper/docs/design/protocol/hooks.md, 2.2–2.4).
+//! The warm hook's file, time and process.
 
 use super::super::{STDOUT, output};
 use super::{CHILD, DEADLINE, FILE, HOOKS, JOB, JOB_TIME, ROOT, STDERR, Step, Time, Worker};

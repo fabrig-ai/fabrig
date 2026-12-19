@@ -1,4 +1,4 @@
-//! The web client's native page (temper/docs/design/playground.md, 6 and 9).
+//! The web client's native page.
 
 use crate::{
     Clients, Native, facts,
@@ -76,7 +76,7 @@ enum Mount {
     Ready,
 }
 
-/// A bounded driver operation could not finish (client/journey-walks.md, 3.2).
+/// A bounded driver operation could not finish.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Failed {
     Bound,

@@ -1,4 +1,4 @@
-//! The document's shape (protocol/services.md, 3).
+//! The document's shape.
 use jig_protocol_config::{self as config, read};
 
 pub mod url;
@@ -7,7 +7,7 @@ pub mod url;
 #[expect(clippy::disallowed_macros, reason = "the example's file is exported as static text")]
 pub const OWNED: &str = include_str!("../owned.json");
 
-/// The services selected by the document's members (protocol/cluster.md, 1).
+/// The services selected by the document's members.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Shape {
     Standalone,
@@ -18,7 +18,7 @@ pub enum Shape {
 pub fn member(document: &skein_json::Document, at: u32, name: &[u8]) -> Option<u32> {
     read::Object::new(document, at).ok()?.member(document, name)
 }
-/// The nearest shape of a parsed document (protocol/cluster.md, 1).
+/// The nearest shape of a parsed document.
 #[must_use]
 pub fn nearest_document(document: &skein_json::Document) -> Shape {
     let Some(engine) = member(document, 0, b"engine") else { return Shape::WorkerAlone };
@@ -28,7 +28,7 @@ pub fn nearest_document(document: &skein_json::Document) -> Shape {
     let Some(first) = listeners.get(0) else { return Shape::Standalone };
     if member(document, *first, b"socket").is_some() { Shape::EngineAlone } else { Shape::Standalone }
 }
-/// The document's nearest shape (protocol/cluster.md, 1), read from its
+/// The document's nearest shape, read from its
 /// members alone; `None` when the bytes are no JSON document whose root is an object.
 #[must_use]
 pub fn nearest(input: &[u8]) -> Option<Shape> {
@@ -39,7 +39,7 @@ pub fn nearest(input: &[u8]) -> Option<Shape> {
     Some(nearest_document(&document))
 }
 
-/// temper's worker constants (protocol/configuration/moved.md, 2).
+/// temper's worker constants.
 #[must_use]
 pub fn fixed_worker() -> config::FixedWorker {
     use skein_lib::Duration;
@@ -57,7 +57,7 @@ pub fn fixed_worker() -> config::FixedWorker {
 }
 pub mod moved;
 pub mod problems;
-/// Paths shared by the halves' starts (protocol/services.md, 3).
+/// Paths shared by the halves' starts.
 #[must_use]
 pub fn at(index: usize, path: config::Path) -> config::Path {
     path.child(config::Segment::Index(u32::try_from(index).expect("bounded configuration")))
@@ -104,7 +104,7 @@ pub fn call_answer<E>(path: config::Path, bytes: u32, problems: &mut problems::P
     );
 }
 
-/// Raw membership preserves an explicit profile-default override (protocol/configuration/limits.md).
+/// Raw membership preserves an explicit profile-default override.
 #[derive(Clone, Copy, Debug)]
 pub enum CallAnswer {
     Profile,
@@ -141,7 +141,7 @@ impl CallAnswer {
     }
 }
 
-/// The shared limits grammar (protocol/services.md, 3).
+/// The shared limits grammar.
 pub fn configured_limits<E>(
     document: &skein_json::Document,
     at: u32,

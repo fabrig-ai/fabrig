@@ -1,5 +1,4 @@
 //! Long saved conversations cross the engine, worker decoding and Smith admission.
-//! Contract: temper/docs/design/domain/agent/README.md, 6.
 use super::{World, engine, open_config, parties, people, tasks, text_script, worker};
 
 const HISTORY_BYTES: u32 = 2 * 1_048_576;

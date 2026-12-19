@@ -778,7 +778,7 @@ fn the_csv_chat_receives_the_whole_turn_and_anchors_the_landed_card_at_its_call(
 // QA frame 004: the change's result reached the parked chat, before the
 // resumed turn and before its independently watched task document caught up.
 // Whole, the first turn's delegate call anchors the card; cut, the heard
-// result does, and it is never drawn as bare words (client/view.md, 5).
+// result does, and it is never drawn as bare words.
 #[test]
 fn the_csv_chat_keeps_its_card_and_header_together_as_the_result_arrives() {
     for turn_text in [2048, 512] {

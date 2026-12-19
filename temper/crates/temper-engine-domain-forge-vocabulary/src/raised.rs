@@ -1,4 +1,4 @@
-//! A change's raised lines (temper/docs/design/domain/forge/change/README.md, 2, step 7).
+//! A change's raised lines.
 
 use alloc::boxed::Box;
 use skein_lib::{Buffer, Decimal, Set, Writer, usize_of};

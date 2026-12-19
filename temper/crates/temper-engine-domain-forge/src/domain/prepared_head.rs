@@ -1,5 +1,4 @@
-//! A prepared landing, before ordinary change policy sees its head
-//! (temper/docs/design/domain/forge/goal-plan.md, 4).
+//! A prepared landing, before ordinary change policy sees its head.
 use super::{Domain, Env, Limits, PendingStep, Request, StepStage, change, change_reads, writes};
 use crate::{Actor, ChangeRow, Seen};
 use alloc::boxed::Box;

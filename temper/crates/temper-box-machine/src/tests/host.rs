@@ -841,7 +841,7 @@ fn a_restarted_serve_has_no_stdin_and_its_link_is_fresh() {
     stop_first_link(&mut h);
 }
 const SERVE_ARGS: [&[u8]; 3] = [b"internal", b"serve", b"--box"];
-// box-supervision.md, 1: serve's laid end is a planned restart.
+// Serve's laid end is a planned restart.
 const PLANNED_EXIT: u8 = 75;
 
 fn serve_link_harness() -> Harness {
@@ -2892,7 +2892,7 @@ fn debug_of_settings_and_first_link_hides_credentials_and_the_url() {
     }
 }
 
-// protocol/setup/box-supervision.md, 1: fetch progress belongs to the pipe and private log.
+// Fetch progress belongs to the pipe and private log.
 const FETCH_LINE: &[u8] = b"fetched forgejo 1 of 2 bytes\n";
 const FETCH_STDERR: &[u8] = b"download refused\n";
 fn fetch_harness(echo: crate::host::Echo, buffer: u32, items: &[skein_fake_machine::Item]) -> Harness {

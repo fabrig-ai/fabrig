@@ -226,7 +226,7 @@ impl Side {
     pub fn playground_start_accepted(&self) -> bool {
         self.playground.start_answer == Some(playground::StartAnswer::Running)
     }
-    /// From the act's send until the read is none (temper/docs/design/client/forge/family.md, 7).
+    /// From the act's send until the read is none.
     #[must_use]
     pub const fn leaving(&self) -> bool {
         self.playground.leaving
@@ -265,7 +265,7 @@ impl Side {
     pub const fn panel(&self) -> Option<&panel::Panel> {
         self.panel.as_ref()
     }
-    /// Whether the printed link signed in, once the forges watch delivered (client/forge/records.md).
+    /// Whether the printed link signed in, once the forges watch delivered.
     #[must_use]
     pub const fn linked(&self) -> Option<bool> {
         self.linked
@@ -650,7 +650,7 @@ pub fn restored_adoption(ask: &jig_client::Ask, limits: &Limits) -> Option<Adopt
     let w::Request::Adopt(adopt) = requesting.request else { return None };
     Some(crate::generated::client_wire::adopt_to_domain(adopt))
 }
-/// Encode a checked making request in its destination's scope (client/forge/records.md).
+/// Encode a checked making request in its destination's scope.
 #[must_use]
 pub fn make_repository(
     request: &temper_client_protocol_wire::v1::MakeRepository,
@@ -662,7 +662,7 @@ pub fn make_repository(
     };
     Some(jig_client::Ask::Family { scope, record: family::make_repository(request, &wire_limits(limits)?)? })
 }
-/// Ready's copies are named in address order, starting at one (client/pages/README.md).
+/// Ready's copies are named in address order, starting at one.
 #[must_use]
 pub fn copy_key(number: u64) -> skein_lib::RequestKey {
     let number = skein_lib::Decimal::of(number);
@@ -685,7 +685,7 @@ pub fn answer(limits: &crate::Limits, answered: &jig_client::Answered) -> Option
     }
 }
 
-/// Ready and ctl name the same adoption (temper/docs/design/client/pages/README.md).
+/// Ready and ctl name the same adoption.
 #[must_use]
 pub fn first_repository_key(forge: u16, additional: bool) -> skein_lib::RequestKey {
     let prefix: &[u8] = if additional { b"first-repository-additional-" } else { b"first-repository-" };

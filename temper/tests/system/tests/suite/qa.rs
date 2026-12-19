@@ -1,4 +1,4 @@
-//! Milestone words and report-only QA at the model boundary (testing/reference-case.md).
+//! Milestone words and report-only QA at the model boundary.
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Part, Query, Script};

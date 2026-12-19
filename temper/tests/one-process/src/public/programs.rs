@@ -1,4 +1,4 @@
-//! Programs composed on one simulated machine (temper/docs/design/testing/tiers.md, 1.5).
+//! Programs composed on one simulated machine.
 use super::{
     http::{self, Answer},
     proxy::Proxy,

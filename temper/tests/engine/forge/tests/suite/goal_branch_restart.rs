@@ -1,5 +1,4 @@
-//! A restart makes a missing goal branch from the beginning of catching up
-//! (temper/docs/design/domain/forge/branches.md, 1).
+//! A restart makes a missing goal branch from the beginning of catching up.
 use jig_domain_contract as contract;
 use skein_forge::api::{Op, Write};
 use skein_forge_client::{Condition, Effect, Entry};

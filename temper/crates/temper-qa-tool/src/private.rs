@@ -1,4 +1,4 @@
-//! Exact modes for the tool's own place paths (qa/places.md, 2).
+//! Exact modes for the tool's own place paths.
 use crate::{
     Refusal,
     faces::{FilesFace, WriteMode, WriteOptions, private_directory},

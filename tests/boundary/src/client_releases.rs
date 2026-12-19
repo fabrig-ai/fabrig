@@ -1,4 +1,4 @@
-//! Reserve the client release switch for its listed files (temper/docs/design/client/root.md, 1.1).
+//! Reserve the client release switch for its listed files.
 
 use std::{collections::BTreeSet, path::Path};
 

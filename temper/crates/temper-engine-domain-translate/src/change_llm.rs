@@ -1,5 +1,4 @@
-//! A change's producer and role choices in parameter 11
-//! (`temper/docs/design/domain/forge/change/README.md`, 1).
+//! A change's producer and role choices in parameter 11.
 
 use crate::append;
 use alloc::boxed::Box;

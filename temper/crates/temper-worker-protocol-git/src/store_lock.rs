@@ -1,5 +1,4 @@
-//! A store fetch shares its lock; Pack's store part holds it alone
-//! (temper/docs/design/protocol/git-operations.md, 1.14, A store's lock).
+//! A store fetch shares its lock; Pack's store part holds it alone.
 use crate::invocation::{BaseCommand, Command};
 use skein_lib::Token;
 use temper_worker_domain_checkout::git;

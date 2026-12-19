@@ -1,4 +1,4 @@
-//! Ways documents and settings overlays (temper/docs/design/protocol/configuration/settings.md, 8).
+//! Ways documents and settings overlays.
 use crate::{Card, Path};
 use alloc::boxed::Box;
 use temper_engine_domain_forge_vocabulary::settings::Value;
@@ -17,7 +17,7 @@ pub enum Edit {
     Remove,
 }
 
-/// One offered way and its path for the reader (temper/docs/design/client/forge/records.md, 13).
+/// One offered way and its path for the reader.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WayRow {
     pub name: Box<[u8]>,
@@ -29,8 +29,7 @@ pub struct WayRow {
     pub faults: Box<[Box<[u8]>]>,
 }
 
-/// The judgement and the offered paths at the copy's head
-/// (temper/docs/design/domain/copies/ways.md, 3).
+/// The judgement and the offered paths at the copy's head.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct CopyWays {
     pub commit: skein_forge::api::Commit,
@@ -43,7 +42,7 @@ pub struct CopyWays {
     pub composed: Box<[Box<[u8]>]>,
 }
 
-/// One gallery entry over this project (temper/docs/design/client/forge/records.md, 13).
+/// One gallery entry over this project.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct GalleryRow {
     pub name: Box<[u8]>,
@@ -54,7 +53,7 @@ pub struct GalleryRow {
     pub path: Option<Path>,
 }
 
-/// The live change written from a batch of ways (temper/docs/design/domain/forge/change/written.md, 7).
+/// The live change written from a batch of ways.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WaysWriting {
     pub task: u64,
@@ -83,7 +82,7 @@ pub struct WaysDocument {
     pub stock: Option<temper_engine_domain_forge_vocabulary::DotTemperRefusal>,
 }
 
-/// The project's train methods held by its home's `ways.toml` (temper/docs/design/domain/landing-share.md, 4).
+/// The project's train methods held by its home's `ways.toml`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HeldCombine {
     pub home: Box<[u8]>,
@@ -92,8 +91,7 @@ pub struct HeldCombine {
     pub other: temper_engine_domain_forge_vocabulary::LandingCombine,
 }
 
-/// The saved and in-force sources of a repository's gates and tiers
-/// (temper/docs/design/client/forge/records.md, A project's ways).
+/// The saved and in-force sources of a repository's gates and tiers.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RepositoryFile {
     pub forge: u16,
@@ -112,7 +110,7 @@ pub enum FileState {
     Held(temper_engine_domain_forge_vocabulary::ChecksRevision),
 }
 
-/// A view's answer (client/pages/chat/conversation.md, 3).
+/// A view's answer.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum View {
     Way(WayView),
@@ -124,7 +122,7 @@ pub enum View {
     NotDrawn(Box<[u8]>), // one line, at most 512 bytes
 }
 
-/// One way drawn for the reader (temper/docs/design/domain/copies/ways.md, 4).
+/// One way drawn for the reader.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WayView {
     pub name: Box<[u8]>,

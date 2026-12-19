@@ -1,4 +1,4 @@
-//! Ask temper's first request (temper/docs/design/domain/agent/ask-temper.md).
+//! Ask temper's first request.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_macros,
@@ -15,15 +15,14 @@ use smith_protocol_program::mcp;
 use temper_engine_domain as engine;
 use temper_engine_domain_world::{direct::Driver, protocol, store::Store, walking};
 
-/// What temper gives the first request (temper/docs/design/domain/agent/ask-temper.md).
+/// What temper gives the first request.
 const FIRST_REQUEST_BYTES: u64 = 16_384;
 const ASKING_CHARTER: u32 = 11;
 const ASKING_TEMPLATE: u32 = 5;
 const PROJECT: u32 = 1;
 const CHANNEL: Token = Token::new(7);
 const PROGRAM_SOURCE: &[u8] = b"ask-bound";
-// The stock agent's declared payload and endpoint output
-// (temper/docs/design/protocol/configuration/derived.md, 3).
+// The stock agent's declared payload and endpoint output.
 const TOOL_PAYLOAD: u32 = 106_464;
 const OUTPUT_TOKENS: u32 = 128_000;
 // The stock-brief admission fixture's eight-turn window and maximum turn body.

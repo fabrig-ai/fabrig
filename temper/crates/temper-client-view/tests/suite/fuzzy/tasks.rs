@@ -1,4 +1,4 @@
-//! Paged census under reordered watch delivery and navigation (client/pages/tasks.md, 1).
+//! Paged census under reordered watch delivery and navigation.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

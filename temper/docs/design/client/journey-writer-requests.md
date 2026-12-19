@@ -1,3 +1,5 @@
+Contract: how a look request is compared with the journeys' print, rendered beside it and given its verdict; the journeys' writer, the landing's look check and whoever writes a look request follow it.
+
 # Look requests against the journey print
 
 The landing compares a look request against the print. The [journeys'
@@ -11,7 +13,7 @@ lets the refresh drop the request.
   does, the request adds a walk, which the person prints with
   `temper-client-walk print`; it lands as its sources, and the writer
   prints its pages after the landing (`journey-writer.md`, section 2).
-- **The refresh goes by the print** (`web/journeys.md`, 7):
+- **The refresh goes by the print** (`web/README.md`):
   `cargo run --locked --quiet -p temper-client-journeys --
   look-refresh` reads PRINTED, the value of the newest valid
   `Printed:` trailer in topological order among every commit reachable
@@ -94,12 +96,12 @@ account's evidence; the account's judgement stays the landing's
    `look-compare` in the checkout's git directory, which each run makes
    afresh and leaves for reading: `TEMPER_INTERNAL_BUNDLE=none cargo
    run --locked --quiet -p temper-client-walk -- print --out DIR
-   JOURNEY...` (`journey-walks.md`, 5.1).
+   JOURNEY...` (`temper-client-walk-tool`).
    - A journey whose directory in the landing's tree has no `walk` of
      version 2 is a row, missing, and is not printed.
    - A TUI journey whose name has a `walk` under the browser's root
      too can't be printed by its name, which finds the browser's first
-     (`journey-walks.md`, 5.1): the comparison stops before printing,
+     (`temper-client-walk-tool`): the comparison stops before printing,
      exit 3, naming both directories, for the landing to rename one.
    - A `stopped NAME: WHY` line is a row, and that journey's pages get
      none. A stopped walk holds no landing (`journey-writer.md`, section 1): the landing
@@ -111,7 +113,7 @@ account's evidence; the account's judgement stays the landing's
    DIR holds it (what landed).
    - Each is first made comparable: its generated ids are numbered
      afresh by `temper-client-walk-lines`' `print::numbered_ids`
-     (`web/journeys.md`, 5.3), so that an element moved on either side
+     (`web/README.md`), so that an element moved on either side
      renumbers no reference. The three texts are written under
      `look-compare`.
    - `git merge-file -p` applies the person's edit, P's page to C's,
@@ -145,7 +147,7 @@ account's evidence; the account's judgement stays the landing's
    - Listed for the landing to read: the order the browser's rules
      cascade in, one row, which the render check sees
      (`web/look-requests.md`, 4); each of the TUI's rules, which land
-     in its theme's code (`tui/journeys.md`, 10); and each other
+     in its theme's code (`tui/README.md`); and each other
      at-rule C changes, by its prelude.
 7. **Writes the account's rows** on stdout, as `web/look-requests.md`,
    5's table: its header, then a row for each directory and page, the
@@ -177,7 +179,7 @@ account's evidence; the account's judgement stays the landing's
 ### 1.2 The render check
 
 `temper-client-journeys look-render NAME C`, the journeys tool's
-command (`../testing/tools.md`, 2), which the writer's run asks after
+command (`../testing/README.md`), which the writer's run asks after
 its print (`journey-writer.md`, section 4, step 5), in its checkout, on the print in place;
 C is the request's commit at `docs/look/NAME`. A person may run it in
 any checkout whose roots hold a print. As the comparison does (1.1), it
@@ -224,14 +226,14 @@ terminal.
    `temper/crates/temper-client-shell-web/` from git, and `print`, the
    checkout's same files as they stand, each root's `overlay.css` empty.
    Each keeps their paths below the repository's root, so that a page's
-   links resolve within its copy (`web/journeys.md`, 5.3). In each
+   links resolve within its copy (`web/README.md`). In each
    copy's pages every `details` and `dialog` start tag gains `open`
    where it lacks it, so that every disclosure and dialog shows; no other
    byte changes, and nothing is clicked. Nothing else is copied: no
    credential, ctl directory or home is in either.
    - **The gallery's print,** where step 2 renders a page beside a
      gallery state: `TEMPER_INTERNAL_BUNDLE=none cargo run --locked
-     --quiet -p temper-client-gallery -- DIR` (`web/gallery.md`, 1),
+     --quiet -p temper-client-gallery -- DIR` (`web/README.md`),
      once, in the checkout's root, DIR `gallery` under `look-render`,
      so that the state is printed from the checkout's tree as the print
      is, main's tip in the writer's run. A state's page, `DIR/NAME.html`,
@@ -240,11 +242,11 @@ terminal.
      in DIR, whose stylesheets are the tree's own
      (`web/look-requests.md`, 2).
 4. **One Chromium,** started by the kit's command with file access and
-   its scrollbars hidden (`skein/docs/design/testing/browser.md`, 3),
+   its scrollbars hidden (`skein/docs/design/testing/README.md`),
    so that a page taller than 900 px lays out at its whole width, as a
    shorter one does (step 7), its profile under the
    scratch directory, with one person. Each page of step 2 is opened
-   from each copy as a `file://` page kept to files (skein/docs/design/testing/browser-vocabulary.md, 1), so
+   from each copy as a `file://` page kept to files (skein/docs/design/testing/README.md), so
    that every request outside `file://` fails. A page's `Trouble` goes
    to stderr under the page, and the check judges none.
    - **File access** lets a `file://` page read other `file://` URLs,
@@ -267,8 +269,8 @@ terminal.
      is `uncompared`, `its markup doesn't parse as written`. So the k-th
      start tag is the k-th element, and its line is the line it starts
      on. A page whose `Elements` counts any past the kit's
-     `Limits::elements` in either copy (`skein/docs/design/testing/browser-vocabulary.md`, 1,
-     and `skein/docs/design/testing/browser.md`, 8), N as the check's browser runs it, 4096 by the kit's
+     `Limits::elements` in either copy (`skein/docs/design/testing/README.md`,
+     and `skein/docs/design/testing/README.md`), N as the check's browser runs it, 4096 by the kit's
      default, is `uncompared`, `too large to compare, over N elements`,
      judged before its names are: its elements past N go unread, so
      its start tags can't all be matched.
@@ -302,7 +304,7 @@ terminal.
    line its copy added by hand; where none of its touched elements has
    a pair, the page is `uncompared`, `nothing printed beside it`.
    - **Comparable** as 1.1, step 5, makes a text, and in the form a
-     print's page takes for a diff (`web/journeys.md`, 5.3): a line
+     print's page takes for a diff (`web/README.md`): a line
      break before each `>` that starts no line, and no `data-node`
      attribute. A print's page is in that form already; a gallery
      state's page, printed on one line with its `data-node`s, and a copy
@@ -366,9 +368,9 @@ terminal.
 - **The TUI's** themed frames are rendered as the browser's pages are,
   under `theme.css` and the overlay, and the entry says these are the
   browser's renders, not a terminal's. A real terminal's look stays the
-  after-landing owner's (`tui/journeys.md`, 11).
+  after-landing owner's (`tui/README.md`).
 - **Why by source lines:** the comparison's hunks are the page's lines
-  (1.1), and the print writes a tag a line (`web/journeys.md`, 5.3), so
+  (1.1), and the print writes a tag a line (`web/README.md`), so
   a start tag's line names the element a person edited; a gallery
   state's page, which the gallery prints on one line, is put in the
   same form first (step 6), else every tag past the first that differs
@@ -384,13 +386,13 @@ terminal.
 `looks.html`, beside each root's journeys (`web/journeys/looks.html`,
 `tui/journeys/looks.html`), is a written file (`journey-writer.md`, section 2): the
 writer's run alone writes it (`journey-writer.md`, section 4, step 5), and the person opens
-it from a checkout as a page (`web/journeys.md`, 5.4). A request's
+it from a checkout as a page (`web/README.md`). A request's
 entry is in its root's page: the TUI's for a name starting `tui-`
 (`web/look-requests.md`, 2), the browser's otherwise.
 
 - **The page:** `<!doctype html>`, `html` with `lang="en"`, the title
   `Look requests rendered · temper`, no script and no stylesheet; a tag
-  a line, as a print (`web/journeys.md`, 5.3); an `h1`, then its
+  a line, as a print (`web/README.md`); an `h1`, then its
   entries, newest first, then its foot where it lists a candidate. A
   root with no entry has no page.
 - **An entry** is a `section` whose start tag carries, in this order,
@@ -424,7 +426,7 @@ entry is in its root's page: the TUI's for a name starting `tui-`
   finish (`journey-writer.md`, section 4, step 5).
 - **Escaped:** every value from `look-render`'s lines, its own escapes
   undone first, is written with `<`, `>`, `"` and `&` escaped, as
-  `dom::print` writes text (`web/journeys.md`, 5.3), so that no value a
+  `dom::print` writes text (`web/README.md`), so that no value a
   page computes becomes markup.
 - **Which entry stands:** for a request, the entry whose
   `data-look-landed` is its newest `Look-landed` commit on main, read

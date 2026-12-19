@@ -1,4 +1,4 @@
-//! The whole story's Dashboard and Deployment deliveries (temper/docs/design/client/web/gallery-project-states.md, 1).
+//! The whole story's Dashboard and Deployment deliveries.
 use super::{Reference, Then, answer, base_frame, base_task, c, deliver, doc, step};
 use jig_client::{Down, Readable, Up, Watchable};
 use skein_lib::{List, Queue, Token, Wall};

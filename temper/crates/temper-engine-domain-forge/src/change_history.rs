@@ -1,4 +1,4 @@
-//! Change effects at their deciding steps (domain/landing-history.md, 2.2, 3.2 and 3.4).
+//! Change effects at their deciding steps.
 use crate::{ChangeRow, Domain, Request, history};
 use skein_forge::api::{Commit, Pull, State};
 use skein_lib::{List, Queue, Wall};

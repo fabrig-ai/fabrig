@@ -1,4 +1,4 @@
-//! A project’s areas and finding rows (temper/docs/design/domain/areas.md, 7).
+//! A project’s areas and finding rows.
 use super::{held_json, holder, row_fields, row_text, success, tier_no_longer_run};
 use crate::revision::{revision_json, short_commit};
 use skein_json::writer::Encoder;

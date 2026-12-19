@@ -1,4 +1,4 @@
-//! Profile figures and smith's override declarations (tools/repository-step/design.md, 3).
+//! Profile figures and smith's override declarations.
 #![cfg(test)]
 
 use std::fs;

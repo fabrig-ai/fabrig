@@ -1,4 +1,4 @@
-//! Public row and page contracts (temper/docs/design/client/web/public.md, 3 and 4).
+//! Public row and page contracts.
 #![expect(clippy::disallowed_types, reason = "test oracles collect complete paragraphs as UTF-8 strings")]
 #![expect(clippy::disallowed_methods, reason = "test oracles inspect and collect semantic subtrees")]
 #![expect(clippy::disallowed_macros, reason = "page test cases build document lists and compose literal row oracles")]

@@ -49,7 +49,7 @@ pub struct Driver {
     pub events: VecDeque<engine::Event>,
     pub store: Store,
     pub delivered: Vec<Delivery>,
-    /// Fake push service at the root boundary (testing/fakes.md, 6).
+    /// Fake push service at the root boundary.
     pub pushes: Vec<engine::Push>,
     /// Answers in delivery order, Made when the story supplies none.
     pub push_answers: VecDeque<engine::PushAnswer>,

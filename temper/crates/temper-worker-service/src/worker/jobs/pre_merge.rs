@@ -1,6 +1,6 @@
 //! The pre-merge and prepare merge hooks use the job file, hook check and process lanes. The
 //! checkout retains the hold until this lane has removed the exchange files
-//! and drained the process (temper/docs/design/protocol/tooling.md, 4.3).
+//! and drained the process.
 use super::{Event, Exit, Hooks, Timeout, Worker, files, hook_failure, hooks, io, joined, root, timeout_why};
 use alloc::boxed::Box;
 use root::checkout::{DEFAULT_HOOK_SECONDS, HookBudget, HookKind, Left, PreMerge, PreMergeAnswer, PreMergeNote, git};

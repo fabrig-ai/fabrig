@@ -1,4 +1,4 @@
-//! Refused role-file acts, told to the project's owners (temper/docs/design/domain/forge/role-files.md, 9).
+//! Refused role-file acts, told to the project's owners.
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use skein_ui::phrases::Hole;

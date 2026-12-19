@@ -1,4 +1,4 @@
-//! Repair admission and words need no engine root (domain/red-repairs.md, 4.2–4.4).
+//! Repair admission and words need no engine root.
 use super::*;
 use crate::settings::Repairs;
 
@@ -240,9 +240,9 @@ fn repair_words_keep_the_act_attempt_evidence_and_whole_findings_with_character_
 
 #[test]
 fn repair_words_take_only_a_bounded_title_with_an_empty_line() {
-    const BOUND: usize = 60; // red-repairs.md, 4.4, counts characters.
-    const SPEC_BYTES: u32 = 8192; // The minimum for repairs (red-repairs.md, 7).
-    const ATTEMPTS: u8 = 2; // The default for repairs (red-repairs.md, 7).
+    const BOUND: usize = 60; // Counts characters.
+    const SPEC_BYTES: u32 = 8192; // The minimum for repairs.
+    const ATTEMPTS: u8 = 2; // The default for repairs.
     const FIRST: u32 = 1;
     const FALLBACK: &str = "Repair 1 test failing in tier-a";
     const EXAMPLE: &str = "Repair 10 tests that broke when handed-work tracking landed";

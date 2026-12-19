@@ -20,7 +20,7 @@ fn the_source_figures_have_their_stock_units_and_lines() {
 
 #[test]
 fn forge_caps_have_their_stock_units_and_values() {
-    // Stock caps: configuration/limit-settings.md, 2.3.
+    // Stock caps.
     let stock = limits::stock();
     for (name, unit, value) in [
         ("forge.hook_timeout_max_ms", Unit::Milliseconds, 3_600_000),
@@ -71,7 +71,7 @@ fn only_the_live_limits_take_a_raise_at_once() {
 
 #[test]
 fn live_rows_match_the_design_for_temper_and_jig() {
-    // configuration/limit-settings.md, 5.2: fourteen temper rows and ten jig rows.
+    // Fourteen temper rows and ten jig rows.
     assert_eq!(
         temper_names(Applies::Live).as_ref(),
         [
@@ -124,7 +124,7 @@ const FILE_BYTES: &[u8] = b"forge.chat_file_bytes";
 const WAITING_BYTES: &[u8] = b"forge.chat_waiting_bytes";
 const HAND_BYTES: &[u8] = b"forge.chat_hand_bytes";
 const KEPT_BYTES: &[u8] = b"forge.chat_kept_bytes";
-// The two wire ceilings and the stock file size (temper/docs/design/domain/copies/files.md, 6).
+// The two wire ceilings and the stock file size.
 const WAITING_CEILING: u64 = 16;
 const KEPT_CEILING: u64 = 64;
 const FILE_SIZE: u64 = 1_048_576;

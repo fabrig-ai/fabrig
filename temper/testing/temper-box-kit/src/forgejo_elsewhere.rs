@@ -1,5 +1,4 @@
-//! A second deployment connects to the owned fixture solely as a Forgejo elsewhere
-//! (temper/docs/design/protocol/setup/testing.md, 4).
+//! A second deployment connects to the owned fixture solely as a Forgejo elsewhere.
 use super::{Forge, Process, Scratch, ctl, forgejo::Throwaway, write_private};
 use serde_json::{Value, json};
 use skein_io::kernel::{Exit, Signal};
@@ -227,7 +226,7 @@ fn setup(root: &Path, restarted: bool, providers: &[Value]) -> Vec<ctl::Step> {
             serde_json::from_slice(&fs::read(root.join(CONNECTED)).expect("kept project")).expect("connected JSON");
         steps.push(ctl::Step::Run(project_show(kept["project"].as_u64().expect("project number"))));
     } else {
-        // The client keeps its sign-in across the restart (client/ctl/command-line.md, 1.1).
+        // The client keeps its sign-in across the restart.
         steps.push(ctl::Step::Run(ctl::Call::sign_in()));
         steps.push(ctl::Step::Run(ctl::Call::new(&[
             "forge",

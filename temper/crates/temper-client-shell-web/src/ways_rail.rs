@@ -1,5 +1,4 @@
-//! Local browser enhancement of the Settings rail
-//! (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Local browser enhancement of the Settings rail.
 mod replay;
 #[cfg(target_arch = "wasm32")]
 mod web;

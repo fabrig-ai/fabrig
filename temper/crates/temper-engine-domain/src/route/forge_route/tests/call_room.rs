@@ -1,4 +1,4 @@
-//! A description promises room until its flight ends (domain/forge/room.md, 2 and 5–6).
+//! A description promises room until its flight ends.
 use super::adopted;
 use crate::{
     CallAnswer, CallKey, Decision, Domain, Limits, Work,

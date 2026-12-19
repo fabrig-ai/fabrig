@@ -1,4 +1,4 @@
-//! Width alone chooses the path's layout (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Width alone chooses the path's layout.
 
 use super::{KIND, Mark, Stop, decode};
 use crate::look::WAYS_AUTH;

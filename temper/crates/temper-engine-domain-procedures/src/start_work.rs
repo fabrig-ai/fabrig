@@ -1,5 +1,4 @@
-//! Plan a start from a role's grant or the calling task's recorded edges
-//! (temper/docs/design/domain/agent/tools-start.md, 2–4).
+//! Plan a start from a role's grant or the calling task's recorded edges.
 use crate::change::{self as proc_change, ChangeRefused};
 use crate::recipe_terms::{self, Binding, Setup};
 use crate::work_members::{self, Inputs, Making};

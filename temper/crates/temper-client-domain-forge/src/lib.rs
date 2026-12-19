@@ -1,4 +1,4 @@
-//! The forge's side and vocabulary (temper/docs/design/client/domain-crates.md, 2).
+//! The forge's side and vocabulary.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]

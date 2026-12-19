@@ -13,7 +13,7 @@ pub type BranchHead = (Box<[u8]>, Box<[u8]>);
 // The landing story gathers its agent's brief before the person's next command.
 const BRIEF_GATHER_MS: u64 = 5000;
 
-/// Hold real host-executed jobs by run id (temper/docs/design/testing/process-tier.md).
+/// Hold real host-executed jobs by run id.
 pub struct JobBarrier {
     directory: PathBuf,
 }
@@ -82,7 +82,7 @@ impl JobBarrier {
     }
 }
 
-/// The owned Forgejo of testing/process-tier.md, prepared and run by temper's
+/// The process tier's owned Forgejo, prepared and run by temper's
 /// commands with its runner, attached through skein's `Instance`, with a kept
 /// bot, the person's token and repository.
 pub struct Throwaway {
@@ -108,7 +108,7 @@ impl Throwaway {
         forge
     }
 
-    /// A public local fixture with a workflow on every push (documents/README.md, 9).
+    /// A public local fixture with a workflow on every push.
     pub fn documents_proof(scratch: &Scratch) -> Result<(), String> {
         use crate::documents_refs::{NAME, Probe, Read};
         let workflow = format!("on: [push]\n{CHECK_JOB}");
@@ -386,7 +386,7 @@ pub fn seed(directory: &Path, instance: &mut Instance) {
 }
 
 /// Let the first service start commit stock settings and owners before adding fixture records.
-/// temper/docs/design/protocol/forge/engine.md, 1; jig's start owns the initial store mark.
+/// Jig's start owns the initial store mark.
 pub fn bootstrap(config: &Path, data: &Path, cache: &Path) {
     use skein_world::end_to_end::{Binary, Command, Mode};
     let path = config.join(temper_config_shell::FILE);
@@ -661,7 +661,7 @@ impl Throwaway {
         serde_json::from_slice(&response.body).expect("elsewhere JSON")
     }
 
-    /// A merge train's members use Forgejo's manual-merge detection (domain/landing.md, 10).
+    /// A merge train's members use Forgejo's manual-merge detection.
     pub fn detect_manual_merges(&self) {
         let response = self
             .instance

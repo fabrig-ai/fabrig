@@ -1,4 +1,4 @@
-//! The role's limits and links in a whole tree (temper/docs/design/protocol/role-file.md, 3–4).
+//! The role's limits and links in a whole tree.
 use super::*;
 use temper_engine_domain_forge_vocabulary::settings::Bounds;
 use temper_protocol_temper_dir::{MethodFile, ROLES};

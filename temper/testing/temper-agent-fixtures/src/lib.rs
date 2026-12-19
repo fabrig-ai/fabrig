@@ -1,6 +1,4 @@
 //! Agent fixtures come from the stock figures' writer, not a retained document.
-//!
-//! temper/docs/design/testing/README.md, 5.
 use serde_json::Value;
 use std::path::Path;
 use temper_client_protocol_wire::v1::Record;

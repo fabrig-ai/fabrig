@@ -1,4 +1,4 @@
-//! Visibility decisions and the last fresh proxy copy (temper/docs/design/protocol/sign-in.md, 2.5).
+//! Visibility decisions and the last fresh proxy copy.
 use super::{
     checks::PROXY, jig_target, observation::Observer, proxy::Proxy, requests, service_checks, visitor::Visitor,
 };

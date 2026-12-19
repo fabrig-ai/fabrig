@@ -43,7 +43,7 @@ fn a_real_model_answers_a_chat_and_pushes_a_small_change() {
     scratch.remove();
 }
 
-/// testing/live-tier.md: init's shipped copy chat offers change on real Responses.
+/// Init's shipped copy chat offers change on real Responses.
 #[test]
 #[ignore = "live: a held ChatGPT account, TEMPER_TEST_LIVE_ACCOUNT; bin/temper-box/proof-live.sh forge-land"]
 fn a_person_asks_chatgpt_to_land_a_change_on_the_owned_forge() {
@@ -51,14 +51,14 @@ fn a_person_asks_chatgpt_to_land_a_change_on_the_owned_forge() {
     owned_forge_landing(support::forge_land::LiveModel::ChatGpt { account: account.as_deref() });
 }
 
-/// testing/live-tier.md: B0's passing walk, with its original phase bounds.
+/// B0's passing walk, with its original phase bounds.
 #[test]
 #[ignore = "live: a held ChatGPT account, on the rung's sol; bin/temper-box/proof-live.sh rung-b0"]
 fn rung_b0_a_person_agrees_a_plan_before_the_change_lands() {
     support::forge_land::rung::green_light();
 }
 
-/// testing/live-tier.md: the launcher supplies the story's own store after its process ends.
+/// The launcher supplies the story's own store after its process ends.
 #[test]
 #[ignore = "live: the held record's return on a box of its own, run by bin/temper-box/proof-live.sh once a held-login story's process has ended"]
 fn the_held_record_returns_on_a_box_of_its_own() {
@@ -75,7 +75,7 @@ fn the_held_record_returns_on_a_box_of_its_own() {
     .unwrap_or_else(|message| panic!("{}", support::held_login::not_back(&message, &store)));
 }
 
-/// testing/live-tier.md and protocol/credentials-llm-accounts.md, 1: a held login used in place.
+/// A held login used in place.
 #[test]
 #[ignore = "live: a held Claude Code login, TEMPER_TEST_LIVE_CLAUDE; the after-landing tier, or bin/temper-box/proof-live.sh forge-land-claude"]
 fn a_person_asks_claude_code_to_land_a_change_on_the_owned_forge() {
@@ -85,7 +85,7 @@ fn a_person_asks_claude_code_to_land_a_change_on_the_owned_forge() {
     owned_forge_landing(support::forge_land::LiveModel::ClaudeCode { login: &login });
 }
 
-/// testing/live-tier.md: the direct backend on an Anthropic key, with no held record.
+/// The direct backend on an Anthropic key, with no held record.
 #[test]
 #[ignore = "live: an Anthropic API key, TEMPER_TEST_LIVE_ANTHROPIC_KEY; the after-landing tier, or bin/temper-box/proof-live.sh forge-land-claude-key"]
 fn a_person_asks_claude_on_an_api_key_to_land_a_change_on_the_owned_forge() {

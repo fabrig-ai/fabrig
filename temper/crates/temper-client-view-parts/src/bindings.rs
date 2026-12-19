@@ -1,4 +1,4 @@
-//! Page bindings and shared controls (temper/docs/design/client/view-crates.md, 3.2).
+//! Page bindings and shared controls.
 use crate::look::owner;
 use skein_lib::{List, Token};
 use skein_ui::{Binding, Builder, Role, Run};
@@ -7,7 +7,7 @@ use temper_client_domain::{
     pages::{Act as PageAct, chat_name, switcher},
 };
 
-/// A page act carried by the browser shell rather than the domain (client/view.md, 1).
+/// A page act carried by the browser shell rather than the domain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShellEvent {
     Reload,

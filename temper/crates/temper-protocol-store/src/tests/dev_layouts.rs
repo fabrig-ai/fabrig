@@ -1,4 +1,4 @@
-//! Read conversion from dev's kept text (temper/docs/design/protocol/floor.md, 6).
+//! Read conversion from dev's kept text.
 #![expect(clippy::disallowed_macros, reason = "ordinary Rust deployed-layout fixtures")]
 use super::fixtures;
 use crate::{keys, records};

@@ -1,5 +1,4 @@
-//! Project release survives cold starts (temper/docs/design/domain/forge/adoption-connection.md, 1;
-//! domain/root-restart.md, 1.1).
+//! Project release survives cold starts.
 use std::collections::BTreeMap;
 
 use jig_domain_core as core;

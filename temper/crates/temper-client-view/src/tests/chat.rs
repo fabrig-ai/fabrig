@@ -2449,7 +2449,7 @@ fn a_chats_long_line_draws_whole() {
     }
 }
 
-// client/pages/README.md: this hold is the reader's own Stop on this chat.
+// This hold is the reader's own Stop on this chat.
 
 fn pause_root(paused: bool, own: bool, release: bool) -> temper_client_domain::Domain {
     bar_root(temper_client_domain::Address::Chat { task: TASK }, pause_task(paused, own, release))
@@ -2777,7 +2777,7 @@ fn a_refused_resume_says_why() {
     }
 }
 
-// client/view.md, 4: the message composers share the bound.
+// The message composers share the bound.
 fn bounded_composers(browser: bool) -> Box<[temper_client_domain::Domain]> {
     use temper_client_domain::Address;
     let mut agent = fixtures::task::document();

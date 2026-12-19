@@ -536,7 +536,7 @@ pub fn check_completions(directory: &Path) -> Result<u32, String> {
     count_completions(directory, &super::configuration::directories(directory))
 }
 
-/// Committed transcript turns, grouped by task and attempt (temper/docs/design/testing/live-tier.md, 2).
+/// Committed transcript turns, grouped by task and attempt.
 #[derive(Default)]
 pub struct CompletionTurns(std::collections::BTreeMap<(u64, u64), std::collections::BTreeSet<u64>>);
 

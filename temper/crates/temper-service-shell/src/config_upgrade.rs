@@ -1,4 +1,4 @@
-//! The print-only configuration upgrade (temper/docs/design/protocol/configuration/file.md, 7).
+//! The print-only configuration upgrade.
 use skein_shell::{Argument, Command, Reach, Set, Table};
 use std::{os::unix::ffi::OsStrExt, path::Path};
 use temper_config_shell::Shape;

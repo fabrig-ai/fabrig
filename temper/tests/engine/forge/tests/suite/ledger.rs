@@ -1,4 +1,4 @@
-//! The world's fault ledger (testing/fakes.md, 2).
+//! The world's fault ledger.
 use skein_fake_forge_domain::{self as forge, api as raw};
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
 use skein_world::{

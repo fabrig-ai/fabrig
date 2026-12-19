@@ -1,4 +1,4 @@
-//! Seeded queue steps and restarts (domain/landing-history.md, 8).
+//! Seeded queue steps and restarts.
 use std::convert::Infallible;
 
 use skein_fake_forge_domain::api as raw;

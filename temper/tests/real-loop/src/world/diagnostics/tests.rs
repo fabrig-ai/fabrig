@@ -1,4 +1,4 @@
-//! Diagnostic hooks and bounded history (temper/docs/design/testing/real-loop.md).
+//! Diagnostic hooks and bounded history.
 use super::terminals::Terminals;
 use super::{Context, Judge, Operation, Operations, ROWS, Rows, Summary, Task, Tasks};
 use crate::{

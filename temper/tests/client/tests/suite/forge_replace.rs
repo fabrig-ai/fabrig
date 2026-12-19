@@ -1,4 +1,4 @@
-//! Page and ctl replacement on the joined client/engine (temper/docs/design/client/ctl/testing.md, 2).
+//! Page and ctl replacement on the joined client/engine.
 use jig_client_kit::harness::{ClientId, Until, World};
 use skein_lib::{Duration, Token};
 use skein_ui::{Act, Role};

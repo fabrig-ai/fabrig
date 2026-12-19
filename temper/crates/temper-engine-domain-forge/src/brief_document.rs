@@ -1,5 +1,4 @@
-//! Charter documents gathered at one branch head and retained for line cuts
-//! (temper/docs/design/protocol/configuration/settings.md, 6).
+//! Charter documents gathered at one branch head and retained for line cuts.
 
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};

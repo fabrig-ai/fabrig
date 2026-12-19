@@ -1,4 +1,4 @@
-//! Transfer accounting (temper/docs/design/domain/worker/checkouts.md).
+//! Transfer accounting.
 use skein_lib::{Duration, Time, Token};
 use std::collections::BTreeSet;
 use temper_fake_checkout::{git::Remote, in_git};

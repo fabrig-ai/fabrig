@@ -1,4 +1,4 @@
-//! Hand-made person documents read as lines (domain/agent/ask-temper.md, 1).
+//! Hand-made person documents read as lines.
 use super::see::{cursor_hex, task_cursor};
 use jig_domain_core::{
     documents as d,

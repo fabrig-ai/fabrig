@@ -1,5 +1,4 @@
-//! The inspection adapter over real checkout transitions and the fake disk
-//! (temper/docs/design/testing/worker.md, 2).
+//! The inspection adapter over real checkout transitions and the fake disk.
 
 use std::collections::VecDeque;
 

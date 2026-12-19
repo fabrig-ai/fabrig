@@ -1,4 +1,4 @@
-//! Whiteboard arrival and tours, and the explicit Widget walk (temper/docs/design/playground.md, 9).
+//! Whiteboard arrival and tours, and the explicit Widget walk.
 
 use skein_fake_forge_domain::api;
 use skein_fake_person::{Person, Step};
@@ -38,7 +38,7 @@ fn story_a_walks_from_the_welcome_to_the_csv_change_landed() {
     super::wait_for_home_ways(&mut page, BOUND);
     let mut script = stories::a();
     // Landing follows green CI at the change's head. The fake also runs CI on
-    // main's new head, at the story's 4-second pace (playground.md, 5.2).
+    // main's new head, at the story's 4-second pace.
     script.push(Step::Pause { span: Duration::from_secs(4) });
     let steps = u32::try_from(script.len()).expect("a finite story");
     let mut person = Person::new(script.into_boxed_slice());

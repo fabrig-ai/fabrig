@@ -1,4 +1,4 @@
-//! The box's capture and dispatch (temper/docs/design/cli/README.md, 3 and 4).
+//! The box's capture and dispatch.
 use crate::{Command, TABLE};
 use skein_shell::{Reach, Reached, Table};
 use std::{os::unix::ffi::OsStrExt, path::PathBuf, process::ExitCode};
@@ -28,7 +28,7 @@ pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
     main_for(version, commit, Playground::Whiteboard)
 }
 
-/// Entry point for the Widget fixture executable (temper/docs/design/playground.md, 5.1).
+/// Entry point for the Widget fixture executable.
 /// Its supervised children run the same executable; no command or setting selects it.
 pub fn widget_main(version: &'static str, commit: &'static str) -> ExitCode {
     main_for(version, commit, Playground::Widget)

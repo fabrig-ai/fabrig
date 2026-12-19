@@ -1,4 +1,4 @@
-//! One bounded HTTP/TLS exchange per socket (protocol/sign-in.md, 6.3).
+//! One bounded HTTP/TLS exchange per socket.
 //! Adapted from skein-oauth-accounts' exchange.rs; no account driver is used.
 #![expect(
     clippy::single_match,
@@ -122,7 +122,7 @@ impl Web {
         ))
     }
 
-    /// A push needs the status and Retry-After, never the response's body (domain/forge/being-told.md, 3).
+    /// A push needs the status and Retry-After, never the response's body.
     pub(crate) fn push(sealed: skein_push::Sealed, transport: &Transport, deadline: Time, limits: &Limits) -> Self {
         let mut headers = List::with_capacity(8);
         let start = bytes::find(&sealed.origin, b"://").expect("sealed origin").checked_add(3).expect("origin bound");

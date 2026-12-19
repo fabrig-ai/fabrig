@@ -1,4 +1,4 @@
-//! The milestone's pure vocabulary (temper/docs/design/client/pages/milestone.md, 2).
+//! The milestone's pure vocabulary.
 use jig_client::contract as c;
 use skein_lib::{List, Map};
 use temper_client_protocol_wire::v1 as w;

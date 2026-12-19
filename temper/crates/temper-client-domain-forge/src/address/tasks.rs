@@ -1,4 +1,4 @@
-//! The census view and transcript mode in Tasks addresses (temper/docs/design/client/pages/tasks.md, 1–2).
+//! The census view and transcript mode in Tasks addresses.
 use super::ProjectPage;
 use alloc::boxed::Box;
 use core::cmp::Ordering;

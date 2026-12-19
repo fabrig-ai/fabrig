@@ -8,8 +8,7 @@
 # and temper-version's debug builds that read git (0aa7bc8821).
 # Set no build variables: the outputs match a run's build in the same environment.
 # config.toml leaves [warm] out until older readers are gone, so this hook runs
-# at the deployment's ceiling (temper/docs/design/protocol/hooks.md, 2.3).
-# temper/docs/design/protocol/hooks.md, 2.1 and 2.4.
+# at the deployment's ceiling.
 set -eu
 cd "$(dirname "$0")/../.."
 # Cargo never deletes a unit a later build replaced, and each base starts from

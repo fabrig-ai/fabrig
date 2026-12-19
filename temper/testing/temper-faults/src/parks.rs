@@ -1,4 +1,4 @@
-//! Runs that park, resume and move (`temper/docs/design/testing/workloads.md`, 2.3).
+//! Runs that park, resume and move.
 
 use skein_world::faults::Kind;
 

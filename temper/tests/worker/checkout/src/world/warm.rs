@@ -1,4 +1,4 @@
-//! A warm job's client and the fake git/disk boundary (temper/docs/design/domain/worker/bases.md, 3–5).
+//! A warm job's client and the fake git/disk boundary.
 
 use std::collections::BTreeMap;
 

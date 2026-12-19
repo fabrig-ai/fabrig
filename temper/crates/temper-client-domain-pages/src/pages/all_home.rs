@@ -1,4 +1,4 @@
-//! Home on All projects (temper/docs/design/client/pages/home-across-projects.md, 1).
+//! Home on All projects.
 use super::{
     Pages, Request,
     decided::DecisionLine,
@@ -16,7 +16,7 @@ use skein_lib::{Env, List, Map, Queue, Time, Wall, bytes};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 pub const ACROSS: u32 = 16;
-/// Home alone reads these projects’ follows (client/pages/home.md, 1, *Its reads*).
+/// Home alone reads these projects’ follows.
 pub const FOLLOWED: u32 = 4;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Facts {
@@ -29,7 +29,7 @@ pub struct Facts {
     pub showing: u32,
     pub follows: Box<[Relation]>,
 }
-/// What follows what (temper/docs/design/client/pages/home.md, 1).
+/// What follows what.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Relation {
     Follow { project: u32, name: Box<[u8]>, source: Box<[u8]>, line: Box<[u8]>, stopped: Option<Box<[u8]>> },

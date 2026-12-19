@@ -1,4 +1,4 @@
-//! One person's latch releases a goal's batch (temper/docs/design/testing/tiers.md, 1.1).
+//! One person's latch releases a goal's batch.
 use super::{Key, Script, VecDeque, World, call, engine, goals, people, run, tasks};
 use jig_domain_core::{documents, reads};
 use serde_json::json;

@@ -1,4 +1,4 @@
-//! Print world-walked journeys (temper/docs/design/client/journey-walks.md, 5).
+//! Print world-walked journeys.
 mod cli;
 mod files;
 pub use cli::{TABLE, answer, main};

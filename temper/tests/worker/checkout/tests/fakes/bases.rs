@@ -1,4 +1,4 @@
-//! Focused stories for base updates (temper/docs/design/domain/worker/bases.md, 2–5).
+//! Focused stories for base updates.
 
 use temper_fake_checkout::git::Tree;
 use temper_worker_checkout_world::{LIMITS, Settings, World, client::Plan, translate};

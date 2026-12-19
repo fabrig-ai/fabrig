@@ -1,4 +1,4 @@
-//! Completion obligations at the frozen stop boundary (testing/real-loop.md).
+//! Completion obligations at the frozen stop boundary.
 use crate::service::ServiceHost;
 use crate::world::{Kind, Proc};
 use jig_domain_core::test_access;

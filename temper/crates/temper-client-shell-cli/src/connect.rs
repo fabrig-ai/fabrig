@@ -1,4 +1,4 @@
-//! Explicit Box setup (temper/docs/design/protocol/setup/box-connect.md, 1, 3 and 4).
+//! Explicit Box setup.
 use crate::{
     bound::{Authorization, Binding, BoundDirectory},
     box_session::{Error, Session, SignedIn},

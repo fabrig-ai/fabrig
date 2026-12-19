@@ -1,5 +1,4 @@
 //! A landing repair's verdict regates without a person's release.
-//! temper/docs/design/domain/forge/change/repairs.md, A landing repair.
 use super::*;
 use crate::forge_routes::{landing::produced_turn_change_with, reviews::finish_review};
 use jig_domain_core::test_access;

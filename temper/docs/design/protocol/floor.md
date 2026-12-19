@@ -1,9 +1,11 @@
+Contract: the oldest store a temper build opens, the owner sets temper hands jig's store, the golden store at the floor and the policy on stored changes; every deployment's store and every build's upgrade depend on it.
+
 # The floor
 
 Temper's side of the oldest store a temper build opens: dev.fabrig.ai's
 store as F0 settled it, redeployed onto `3d1c717d37`. The mechanisms are
 jig's (`jig/docs/design/protocol/store/records.md`, 3;
-`jig/docs/design/protocol/store/opening.md`, 1.8, and `jig/docs/design/protocol/store/opening-owners.md`, 1) and skein's
+`jig/docs/design/protocol/store/opening.md`, 1.8) and skein's
 (`skein/docs/design/data/codec/layouts.md`, 2). This document fixes what
 temper hands them, its fixture and its policy.
 
@@ -90,7 +92,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
 | `OWNER_SET` | `temper-protocol-store` | 14 | `temper-store`, `temper-secrets`, `temper-worker-wire` |
 
 - **`OwnerSet`, `OwnerSets` and `KeptFamily`** are jig's data contract
-  (`jig/docs/design/protocol/store/opening-owners.md`, 1): current families and key ranges,
+  (`jig/docs/design/protocol/store/opening.md`): current families and key ranges,
   registered value types, retired ranges, jobs and levels. A frames'
   family also carries its frames' root, number and the texts frames
   were written at before the registry; no set
@@ -99,7 +101,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   its `current` the worker wire crate's embedded text (`wires.md`, 3.1),
   with no keys and no value types, its `job_spec` the root `JobSpec` at
   number 0: the record jig's tasks keep as a job's spec, registered and
-  converted as it is read (jig's `protocol/store/job-specs.md`;
+  converted as it is read (jig's `protocol/store/layouts.md`;
   `wires.md`, 8). The guard (6) holds its value type as any family's,
   at each build whose texts it keeps that declared it. `JIG_STORE_SET` owns the store's metadata;
   accounts appends its held family without the store naming that
@@ -109,7 +111,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   prefix for temper's secrets. Held families have no key range:
   skein's token is held in `Source`, smith's turn in `TurnRecord` and
   jig-accounts' `Moved` in `Carried`. The core's frames name
-  `TurnRecord`; smith's name `Turn` (jig's `protocol/store/opening-owners.md`, 1).
+  `TurnRecord`; smith's name `Turn` (jig's `protocol/store/opening.md`).
 - **Every engine shape hands the same sets** through
   `Store::owner_sets` before opening, beside its wires and build name.
   `Service::owner_sets`, called before `adopt_store`, is the test seam
@@ -117,7 +119,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   the sets for the next open. Production keeps the binary's sets.
 - **And the binary's schemas, prepared once a process:**
   `temper_engine_service::store::prepare_schemas` prepares, through
-  skein's `schema::prepare` (`skein/docs/design/data/codec/run-time.md`, 1.4), the
+  skein's `schema::prepare` (`skein/docs/design/data/codec/schema.md`), the
   `current` text of each family of `OWNER_SETS`, in the sets' order,
   then jig's wires' (`jig_protocol_worker_wire::TEXTS`) and
   `temper-worker-wire`'s: the three this table lacks, `jig-worker-wire`,
@@ -130,7 +132,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   that compose it, and each of temper's test kits once a process for
   every service it builds. The engine hands it to its store before it
   opens (jig's `Store::prepared_schemas`,
-  `jig/docs/design/protocol/store/opening-owners.md`, 1) and to its
+  `jig/docs/design/protocol/store/opening.md`) and to its
   workers' host and wires (`jig/docs/design/protocol/channel/layouts.md`, 7); a worker's start
   (`worker_settings::prepare`) takes the wires' texts so from its shell,
   the worker's service naming no engine crate. A test that opens a store
@@ -139,10 +141,9 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   none, and a start given none parses as it did.
 - **`versions` prints the same levels:**
   `jig_protocol_store::levels(&OWNER_SETS)` supplies `level skein 0`,
-  `level smith 0`, `level jig 6` and `level temper 14`
-  (`binaries.md`, 2).
+  `level smith 0`, `level jig 6` and `level temper 14`.
 - **Admission checks the sets at open** (jig's
-  `protocol/store/opening-owners.md`, 1). The one-process test
+  `protocol/store/opening.md`). The one-process test
   `every_golden_key_has_exactly_one_owner_family_or_a_reserved_component_row`
   additionally reads both maps of the golden deployment (5): each
   non-reserved key lies in exactly one family's range. It checks the
@@ -179,8 +180,7 @@ again.
 
 This applies to any other store, a laptop's box or a test deployment
 left behind: upgrade through the named builds where they serve it, or
-start afresh. Staging is made again at dev's build for each drill
-(`../draft/archive/store-floor.md`, 6).
+start afresh. Staging is made again at dev's build for each drill.
 
 ## 5. The golden store at the floor
 
@@ -211,7 +211,7 @@ start afresh. Staging is made again at dev's build for each drill
   the floor or from dev's build's image, by every loader, then appends
   one map commit with the settings change the user makes on
   dev.fabrig.ai before deploying the build that retires charters 1 and
-  12 (`configuration/stock-settings.md`, 1, *Retired*, *The upgrade*):
+  12 (`configuration/settings-kinds.md`):
   neither charter named in the stored rules', policy 1's or a
   project's policy delegation, and no overlay of either, written as
   that settings change writes it, at the store's own layouts, with the
@@ -230,7 +230,7 @@ start afresh. Staging is made again at dev's build for each drill
 - **Its refusal:** a copy with the floor row erased refuses
   `OlderBuild { why: Floor }`, naming `FLOOR_BRIDGE`, before decoding.
   `active` and all existing paths and bytes stay unchanged; only
-  recovery's empty log segments are added (skein's `data/kv.md`, 3).
+  recovery's empty log segments are added (skein's `data/kv-files.md`).
 - **Its rehearsal:** `upgrade --check` decodes every record and
   restores with no job pending; a broken record is named
   `Undecodable`; the floorless copy refuses before decoding. Each
@@ -239,7 +239,7 @@ start afresh. Staging is made again at dev's build for each drill
   the loaded copy only if a build's limits require it; the kept file
   stays as made. Its retired `limits.profile` `small` is dropped from
   the loaded copy, which takes small's figures from test fixtures with
-  the kept overrides over them (`../draft/config.md`, 5). No other
+  the kept overrides over them (`configuration/README.md`). No other
   configuration member is changed to evade a refusal. Its paths are listed in `.config/fixture-readers.toml`.
 - **Dev's build's image:** `temper/tests/one-process/golden/dev/`, the
   settled image (7) as `13efa77461`, a build dev.fabrig.ai ran, made
@@ -265,18 +265,26 @@ start afresh. Staging is made again at dev's build for each drill
   version.** An added field takes a default (`= value`), a renamed part
   its former name (`was`); a change no plan derives is its owner's
   written job (jig's `protocol/store/layouts.md`;
-  `jig/docs/design/protocol/store/jobs.md`).
+  `jig/docs/design/protocol/store/README.md`).
   `temper-protocol-store-codec/schema/store-v25.schema` holds temper's
   current text, not older map versions. The codec's drift test checks
   it; tests build their values, with the bytes pinned
-  by skein's `every` (`skein/docs/design/data/codec/golden.md`, 1).
+  by skein's `every` (`skein/docs/design/data/codec/README.md`).
+- **What every change keeps.** An added field's value is true of every
+  old record: a field old records hold no evidence for is an `option`,
+  none for them, since unknown is not zero. A change of meaning that
+  moves no layout is a written job, held by its review and a scenario.
+  Every number and counter is kept, so the next number given after an
+  upgrade is one no record holds; keyed requests' answers, connectors'
+  keyed outcomes and decisions are kept, so a request sent again is
+  answered as before; a job that changes what an index derives from
+  rebuilds that index from its records.
 - **Formats outside the registry are fixed at their versions.** A
   landing changing one designs how dev.fabrig.ai's store gets there:
   an executor, conversion at read, or registration (`CODING.md`, 1).
   The transcripts' frames are registered and converted as read (jig's
   `protocol/store/transcripts.md`, 6).
-- **No patch history is kept** for any format or wire (temper's
-  `../draft/archive/layouts-both-ways.md`, 9): a format outside the registry is
+- **No patch history is kept** for any format or wire: a format outside the registry is
   held by its byte tests, the schemas' records drift, built-value round
   trips, registry tests, the golden deployment's outcomes and the guard
   below.
@@ -290,10 +298,10 @@ start afresh. Staging is made again at dev's build for each drill
   each build whose layouts dev.fabrig.ai's store holds. The test and the
   builds' texts sit in the codecs' sweeps' package, whose dependencies
   are their inputs alone (`../testing/README.md`, 5; skein's
-  `data/codec/golden.md`, 1, *memory*), so the gate runs the guard
+  `data/codec/README.md`), so the gate runs the guard
   when a family's text, a set, the registry or a kept build changes:
   - **The builds:** `3d1c717d379e`, the floor's bridge, at whose layouts
-    F0 settled every value (`../draft/archive/store-floor.md`, 2);
+    F0 settled every value;
     `13efa77461`, a build dev.fabrig.ai ran, whose layouts its store may
     still hold; and `050b8fe3d20e`, the build dev.fabrig.ai runs since
     2026-12-07. Each build's texts are
@@ -352,57 +360,15 @@ start afresh. Staging is made again at dev's build for each drill
   engine's plans. A store's floor promises no wire compatibility of its
   own.
 
-## 7. Stories through an upgrade
-
-- **The fixture is a registry change and a job, not a patch.** In
-  `temper/tests/one-process/src/upgrade.rs`, `CURRENT_SETS` is the
-  production `OWNER_SETS`. `first_sets()` keeps those levels and
-  families, omits `deleted-repository-forge-rows` and removes the unused
-  `ReceiptRow.report` field from `temper-store`'s text. The stories
-  write no receipts. A restart with `CURRENT_SETS` registers the
-  binary's layout, whose field defaults to `unset`, and runs the job
-  once in a copy before restoring, switching and committing its wires.
-  It closes no window by a mark (`../testing/tiers.md`, 1.5).
-- **The settled image** in `tests/one-process/golden/settled/` is kept
-  for upgrade replay. It holds the four machine roots, modes and
-  configuration, the fake forge's image, issued fake tokens and users,
-  the stop wall, mid-run task and attempt, terminal answer and ledger.
-  The loader makes a cold referee store and rebuilds its committed
-  prefix from the image. `the_settled_image_matches_the_story` compares
-  every file of the current story's image against
-  `tests/one-process/golden/settled-current/` and regenerates only that
-  directory, only with `TEMPER_TEST_UPGRADE_IMAGE=1`.
-- **Focused stories** cover the settled upgrade, a drawn power loss,
-  an unsettled stop, rehearsal and going back, and a worker's opening
-  kept through the stop. Fuzzy sweeps moments and named cuts at the
-  copy's first write, the seal commit, switch rename and wires'
-  commit. The referee compares the kept history across the upgrade,
-  permitting the job's declared changes, restores and wires; no forge
-  write is made twice. Jig's store world checks the store's own cuts
-  (jig's `domain/testing.md`, 9).
-- **Reports come from jobs:** the shell renders `Event::Ran` as
-  `ran OWNER JOB: ROWS rows in COMMITS commits` with declared counts.
-  The check's job line ends `time unavailable`; it separately prints
-  the whole rehearsal/tool time (`binaries.md`, 1 and 2).
-
 ## 8. The floor moves
 
 After dev.fabrig.ai runs a build's jobs, a small landing drops their
 code. A retired job's name is never reused; its done row stays inert
-(jig's `protocol/store/jobs.md`, 1). No code serves a store older than
+(jig's `protocol/store/README.md`). No code serves a store older than
 dev's (`CODING.md`, 1).
 
 The floor's number moves only when a landing drops a whole older
 form. That landing also names the bridge build and designs how its
 upgrade writes the new floor row, replaces the golden floor fixture,
 and keeps the named refusals true. Another store left behind uses
-those builds or starts afresh (`../draft/archive/store-floor.md`, 6).
-
-## 9. Open questions
-
-- **Builds between the floor's bridge and dev's:** a build dev.fabrig.ai
-  ran between `3d1c717d379e` and `13efa77461` may have left values at
-  layouts of its own, which the guard (6) does not keep. The redeploy's
-  check over a checkpoint of dev's store refuses such a layout by name
-  (jig's `protocol/store/layouts.md`, 5.3); its registry's texts could
-  be added to the guard's builds from that store.
+those builds or starts afresh.

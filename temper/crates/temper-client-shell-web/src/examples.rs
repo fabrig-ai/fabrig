@@ -1,4 +1,4 @@
-//! The examples carousel's local scroll and focus (temper/docs/design/client/pages/settings-workflow.md, 1).
+//! The examples carousel's local scroll and focus.
 
 #[cfg(any(test, target_arch = "wasm32"))]
 fn current(left: i32, width: i32, count: u32) -> Option<u32> {

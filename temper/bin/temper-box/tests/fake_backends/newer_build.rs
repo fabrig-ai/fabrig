@@ -1,6 +1,4 @@
-//! A newer build at the same paths: temper/docs/design/protocol/setup/box.md, 1, and temper/docs/design/protocol/setup/box-backends.md, 1.
-//! The worker's pin follows temper/docs/design/domain/worker/agent-processes.md, 1;
-//! live executable observations follow temper/docs/design/testing/process-tier.md's newer-build story.
+//! A newer build at the same paths: the worker's pin and live executable observations.
 use crate::support::{
     self, Ended, boxed,
     ctl::{self, Call, Step},
@@ -218,7 +216,6 @@ pub(super) fn same_bytes(left: File, right: File) -> bool {
     }
 }
 
-/// Opening values follow temper/docs/design/client/drive.md, 3.4.
 struct Forgejo {
     origin: String,
     admin: PathBuf,

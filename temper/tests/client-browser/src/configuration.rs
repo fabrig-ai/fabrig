@@ -3,8 +3,8 @@
 //! until connected; `application.clients.bundle` names the bundle; and every relative path is made absolute
 //! under the scratch, as jig's `tests/client-browser` does, since `temper serve` joins paths to its working
 //! directory and the harness starts it in the test's. The first-run demo reserves every listener init wrote
-//! through `temper_fixtures::ports` (temper/docs/design/testing/process-tier.md, Three at a time).
-//! Ctl commits the world's kept providers before a restart (temper/docs/design/protocol/configuration/providers.md, 3, 6).
+//! through `temper_fixtures::ports`.
+//! Ctl commits the world's kept providers before a restart.
 use temper_engine_service_stock::stock;
 
 use std::{fs, net::SocketAddr, os::unix::fs::PermissionsExt, path::Path};
@@ -403,8 +403,7 @@ fn provider_settings(directory: &Path, settings: &mut serde_json::Value) {
     items.extend(temper_box_kit::provider_setup::items(&providers));
 }
 
-/// Persist the prospective startup figures through the owner's settings decision as well
-/// (temper/docs/design/draft/config.md, 6.3; protocol/configuration/settings-kinds.md, 1, kind 21).
+/// Persist the prospective startup figures through the owner's settings decision as well.
 fn agent_settings(agent: &serde_json::Value) -> serde_json::Value {
     let mut profile = serde_json::Map::new();
     for group in ["declared", "policy"] {
@@ -495,7 +494,7 @@ pub(crate) fn demo_cued(directory: &Path, cue: &str, turns: serde_json::Value) {
     crate::scripted::write(directory, &value);
 }
 
-/// Public reading's demo and its admitted board bounds (temper/docs/design/protocol/sign-in.md, 2.4).
+/// Public reading's demo and its admitted board bounds.
 pub(crate) fn public_demo(directory: &Path, program: &Path, bundle: &Path) {
     demo(directory, program, bundle);
     public_limits(directory);
@@ -603,7 +602,7 @@ mod tests {
         use jig_domain_core::settings::{Current, Setting};
         use jig_domain_core_vocabulary::reads::SettingDocument;
         use serde_json::{Value, json};
-        // stock.md: stock numbers, with 8 reserved for the fake's demo model.
+        // Stock numbers, with 8 reserved for the fake's demo model.
         const STOCK_MODELS: [u32; 10] = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11];
         let limits = temper_client_tools::limits::tools();
         let client = temper_client_tools::limits::client().client;

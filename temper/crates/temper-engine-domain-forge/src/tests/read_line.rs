@@ -1,4 +1,4 @@
-//! Forge admission turns (temper/docs/design/domain/forge/keeping-up.md, 3).
+//! Forge admission turns.
 use super::*;
 use crate::domain::read_line::{self, Waiter};
 use skein_forge::api::{Answer, Error, Op, Permission, Read, UserPermission};

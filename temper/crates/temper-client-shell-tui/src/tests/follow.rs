@@ -1,4 +1,4 @@
-//! Following the conversation (temper/docs/design/client/tui/pages/chat.md, 1, Reading back).
+//! Following the conversation.
 
 use super::*;
 use smith_transcript as s;

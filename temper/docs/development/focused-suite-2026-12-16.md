@@ -1,6 +1,6 @@
 # temper's focused suite, measured 2026-12-16
 
-The figures behind `temper/docs/design/draft/fast-focused.md`: where temper's share of the gate's focused suite
+The figures behind `temper/docs/design/testing/README.md`: where temper's share of the gate's focused suite
 spends, its costliest tests, and the causes profiled. Task 41439, on main `0cd7316b0d`.
 
 ## 1. How it was measured
@@ -9,7 +9,7 @@ spends, its costliest tests, and the causes profiled. Task 41439, on main `0cd73
   packages, `CARGO_INCREMENTAL=0`, `TEMPER_INTERNAL_BUNDLE=none`, and a walls file of one hour so that nothing
   starved. 18,945 tests in 1,040 processes, the real loop and end to end left out as the gate leaves them.
 - **Instructions, not seconds:** the runs shared an 8-CPU worker at load 30 to 40. Their CPU and wall seconds are
-  inflated, and their instruction counts are not (`temper/docs/design/draft/test-budgets.md`, 2). Two runs on two
+  inflated, and their instruction counts are not (`temper/docs/design/testing/README.md`). Two runs on two
   workers counted 3,266.1 G and 3,268.9 G. Seconds below are instructions at main's 4.38 G per CPU second on the
   gate's builder (`tools/tiers/budgets.toml`), estimates, never walls.
 - **Per test:** the 21 largest binaries, 7,445 tests and about 90% of the instructions, counted one process per
@@ -77,7 +77,7 @@ playground tours among the 45 costliest, at least 139 G (≈32 s).
 
 ## 4. Against their guides
 
-The per-test guides are `skein/docs/foundation/testing-strategy.md`, 8 and `temper/docs/design/testing/checks.md`, 1.
+The per-test guides are `skein/docs/foundation/testing-strategy.md`, 8 and `temper/docs/design/testing/README.md`.
 
 | Tests | Layer | Guide | Measured | Over |
 |---|---|---|---|---|
@@ -121,7 +121,7 @@ The per-test guides are `skein/docs/foundation/testing-strategy.md`, 8 and `temp
 - **A replayed prefix:** about ten of the engine domain world's gate tests open with `whiteboard::lay_whiteboard()`,
   laying Whiteboard afresh. Its share of each was not separated.
 - **A second run for determinism:** five of the walk tool's tests print their walk twice and compare the bytes,
-  about half of each, as `temper/docs/design/client/journey-walks.md`, 7 asks.
+  about half of each, as `temper/docs/design/client/README.md` asks.
 - **The same story twice:** the engine domain world's two `milestone_work` tests run one four-goal story, differing
   only in the laid translations' state when the first goal lands.
 - **History at production scale:** the long-chat system test builds over 1 MiB of history three times, once per

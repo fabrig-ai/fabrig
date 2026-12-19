@@ -1,4 +1,4 @@
-//! Real-loop fixtures on kernel-assigned ports (temper/docs/design/protocol/forge/engine.md, 1).
+//! Real-loop fixtures on kernel-assigned ports.
 use temper_service::stock;
 
 pub(crate) mod file;

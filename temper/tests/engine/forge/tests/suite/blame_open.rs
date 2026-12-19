@@ -1,4 +1,4 @@
-//! Target rows where the engine's policy differs (testing/blame.md, 6).
+//! Target rows where the engine's policy differs.
 use super::blame::{ask_repair, finish_landing, judged, one_change};
 use skein_fake_forge_domain::api as raw;
 use temper_blame::{Names, Reaction};

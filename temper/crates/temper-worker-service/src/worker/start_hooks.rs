@@ -1,5 +1,5 @@
-//! The worker reads hook times in the held checkout before sending an agent start
-//! (temper/docs/design/protocol/hooks.md, 2.3 and 4.1). Only one directory and
+//! The worker reads hook times in the held checkout before sending an agent start.
+//! Only one directory and
 //! its bounded time file are open at a time. The reader keeps no credentials.
 
 use super::HOOK_CONFIG_READER;

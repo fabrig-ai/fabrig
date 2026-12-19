@@ -60,7 +60,7 @@ fn a_repository_hint_wakes_only_the_changes_it_concerns() {
         }
     }
     // An unchanged commit's CI is read alone, not a reason to gather every
-    // procedure fact again (keeping-up.md, 2, A commit's news).
+    // procedure fact again.
     for branch in [b"temper/a".as_slice(), b"release"] {
         let commit = translate::commit(world.branch(branch));
         assert_eq!(hint(&mut world, Change::Commit(commit)).len(), 0);
@@ -407,8 +407,7 @@ fn two_change_hint_request_profile() {
                 .any(|(_, row)| matches!(row, forge::Stored::Landed { task: landed, .. } if *landed == task))
         );
         // Keep reads may interleave with the landing's fresh reads and merge.
-        // Bound their total; their order is not the hint-wake contract
-        // (temper/docs/design/domain/forge/keeping-up.md, 2 and 3).
+        // Bound their total; their order is not the hint-wake contract.
         let calls = world.take_calls();
         let probes = calls
             .iter()

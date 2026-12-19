@@ -1,4 +1,4 @@
-//! Scripted tree answers at the walk's boundary (temper/docs/design/domain/forge/tree-walk.md, 7).
+//! Scripted tree answers at the walk's boundary.
 #![expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "the small fixture is a tree oracle")]
 
 use crate::walk::{Bounds, Outcome, Walk, Walked};

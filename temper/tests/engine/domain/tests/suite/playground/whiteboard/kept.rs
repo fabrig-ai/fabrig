@@ -1,4 +1,4 @@
-//! The focused world's Whiteboard cut, before opening (temper/docs/design/protocol/setup/playground-laying.md, 6).
+//! The focused world's Whiteboard cut, before opening.
 use super::{Driver, ForgeStand, Numbers, Prepared, START, Screenplay, Store};
 use temper_engine_domain_world::store::laid::{Parts, REWRITE, Unreadable};
 use temper_playground::stories::WHITEBOARD_LAID;

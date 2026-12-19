@@ -1,5 +1,5 @@
 //! Application reference checks are private to jig's settings transaction; exercise
-//! them through the root (temper/docs/design/testing/settings-tests.md, 3, 6 and 7).
+//! them through the root.
 use jig_domain_authority::Executor;
 use jig_domain_core::settings as s;
 use jig_domain_people as people;

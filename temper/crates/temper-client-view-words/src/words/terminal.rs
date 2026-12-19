@@ -1,10 +1,10 @@
-//! The terminal's own phrase table (temper/docs/design/client/pages/README.md).
+//! The terminal's own phrase table.
 use crate::words::Words;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};
 use skein_ui::phrases::{Form, Phrase, PhraseId, PhraseShape, PluralClass, Segment};
 #[derive(Clone, Copy, Debug)]
-/// The terminal's phrases (temper/docs/design/client/pages/README.md, A chat's terminal).
+/// The terminal's phrases.
 pub enum TerminalWord {
     Star,
     Slash,

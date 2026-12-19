@@ -1,4 +1,4 @@
-//! Gap commands and their read-only views (temper/docs/design/testing/qa/gaps.md, 8).
+//! Gap commands and their read-only views.
 use super::{commands::home, put, run, success};
 use temper_qa_tool::{CaseInput, CaseState, Exit, GapClosed, GapState, faces::FilesFace, testing::World};
 

@@ -1,5 +1,4 @@
 //! Stock defaults with the world's scripted model and bounded store.
-//! Box identity worlds follow temper/docs/design/domain/forge/adoption-person.md, 1.
 use super::*;
 use serde_json::{Value, json};
 use skein_lib::Duration;
@@ -209,7 +208,7 @@ fn box_owner_identity() -> people::IdentityKey {
 pub(super) fn restart_box_with_second_owner(world: &mut World) {
     use temper_engine_domain_forge as forge;
     // A link retained by the person's earlier one-owner deployment is stale
-    // under this world's two configured owners (temper/docs/design/domain/forge/adoption-person.md, 1).
+    // under this world's two configured owners.
     let mut record = world
         .driver
         .store
@@ -262,7 +261,7 @@ pub(super) fn worker_hello() -> Event {
     greeting
 }
 
-/// The settings family's own tools (temper/docs/design/domain/agent/tools.md).
+/// The settings family's own tools.
 pub(super) fn settings_config() -> engine::Config {
     let mut config = config();
     let mut charter = config
@@ -453,7 +452,7 @@ impl World {
         driver.settle();
         Self { driver, owner, templates }
     }
-    /// Restore a roster already holding the retained forge writer (adoption.md, 3).
+    /// Restore a roster already holding the retained forge writer.
     pub(super) fn restore_writer_holding(&mut self, config: engine::Config, writer: u64, login: &[u8]) {
         let mut holdings = self
             .driver
@@ -783,7 +782,7 @@ impl World {
     }
 }
 
-/// A `see` answer whole, following `more: TOKEN` (domain/agent/ask-temper.md, 1); the parts it took.
+/// A `see` answer whole, following `more: TOKEN`; the parts it took.
 pub(super) fn see_whole(
     driver: &mut Driver,
     run: &engine::Assignment,

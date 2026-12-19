@@ -1,4 +1,4 @@
-//! Whole judgement curves, each actor's fade (temper/docs/design/client/pages/chat/conversation.md, 3).
+//! Whole judgement curves, each actor's fade.
 
 use super::{Layout, Position, judgement};
 use crate::{

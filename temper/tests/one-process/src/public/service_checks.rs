@@ -1,4 +1,4 @@
-//! Service answers observed through HTTP (temper/docs/design/protocol/sign-in.md, 2.5).
+//! Service answers observed through HTTP.
 use super::{
     checks,
     http::Answer,

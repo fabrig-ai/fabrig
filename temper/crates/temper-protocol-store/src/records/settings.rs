@@ -1,4 +1,4 @@
-//! The forge's kinds (temper/docs/design/protocol/store.md, 2; temper/docs/design/domain/forge/change/gates.md, 3).
+//! The forge's kinds.
 use super::{Bounds, FITS, Undecodable, w};
 use alloc::boxed::Box;
 use skein_codec::Record;

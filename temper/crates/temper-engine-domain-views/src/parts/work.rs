@@ -1,4 +1,4 @@
-//! Folded way-root facts from memory (temper/docs/design/client/forge/parts.md, 3–4).
+//! Folded way-root facts from memory.
 use super::{Making, TaskFacts, TaskLine, attention, encode, encoded, forge, milestones, nothing, tasks};
 use jig_domain_contract::parts::PhaseLine;
 use temper_client_protocol_wire::v1::WorkPart;

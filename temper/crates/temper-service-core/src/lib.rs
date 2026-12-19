@@ -1,4 +1,4 @@
-//! Vocabulary shared by the services (temper/docs/design/protocol/services.md, 3).
+//! Vocabulary shared by the services.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -13,7 +13,7 @@ pub mod startup;
 pub mod tokens;
 pub mod values;
 
-/// One stage of a pass, in the loop's order (protocol/service-process.md, 1.1).
+/// One stage of a pass, in the loop's order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Stage {
     Io,
@@ -32,7 +32,7 @@ pub enum Refusal {
     Malformed,
 }
 
-/// A documentation answer's byte bound (protocol/services.md, 2).
+/// A documentation answer's byte bound.
 pub const DOC_ANSWER: u32 = 2_048;
 
 #[cfg(test)]

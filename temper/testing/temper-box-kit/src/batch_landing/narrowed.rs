@@ -1,5 +1,4 @@
-//! The selected boundary and the remaining members' whole next round
-//! (temper/docs/design/domain/landing-search-by-test.md, 6–8).
+//! The selected boundary and the remaining members' whole next round.
 use super::{Judge, Phase, Process, Proof, Script, Turn, Value, gate_runs, get, hold, member_branch, members, sha};
 use skein_fake_llm_domain::api::Finish;
 

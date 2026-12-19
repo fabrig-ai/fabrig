@@ -1,5 +1,4 @@
-//! Deletion through the web's pages and sheets against the real engine
-//! (temper/docs/design/client/pages/settings.md, 1; home.md, 1).
+//! Deletion through the web's pages and sheets against the real engine.
 use jig_client_kit::harness::Until;
 use skein_fake_person::{Find, Step, Target};
 use skein_ui::Role;
@@ -129,7 +128,7 @@ fn an_owner_ends_live_work_deletes_the_project_and_reads_its_old_address() {
         vec![
             Step::Press { find: in_sheet(Find::exactly_named(Role::Button, b"Delete project")) },
             Step::Gone { find: Find::exactly_named(Role::Dialog, sheet.as_bytes()), within: fixtures::WITHIN },
-            // With one survivor the switcher names it, even on AllHome (client/view-navigation.md, 1).
+            // With one survivor the switcher names it, even on AllHome.
             Step::Gone { find: Find::exactly_named(Role::Button, &name), within: fixtures::WITHIN },
             see(Find::exactly_named(Role::Button, b"Survivor")),
         ],

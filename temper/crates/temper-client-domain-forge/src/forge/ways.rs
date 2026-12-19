@@ -1,4 +1,4 @@
-//! The session's settings and project values (temper/docs/design/client/pages/settings.md, 2).
+//! The session's settings and project values.
 use super::{Limits, Request, Side, wire_limits};
 use alloc::boxed::Box;
 use jig_client::{Handle, Latest, Link, Readable, Readout, Told, contract as c};
@@ -201,7 +201,7 @@ fn status_agent(bytes: &[u8], bounds: &w::Limits) -> Option<bool> {
     let record = w::StatusAgent::decode(bounds, &mut reader).ok()?;
     if reader.is_empty() { Some(record.on) } else { None }
 }
-/// Reconcile only proposals on the current chat or inbox page (client/pages/settings.md, 2).
+/// Reconcile only proposals on the current chat or inbox page.
 pub fn proposals(
     side: &mut Side,
     cards: &mut dyn ExactSizeIterator<Item = Option<&c::ReadValue>>,

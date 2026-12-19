@@ -1,6 +1,4 @@
-//! Values of temper's kinds, typed at the entrance
-//! (temper/docs/design/domain/routing.md, 6;
-//! temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+//! Values of temper's kinds, typed at the entrance.
 
 use crate::generated::client_wire::{
     dependency_to_domain, dependency_to_record, landing_rule_to_domain, landing_rule_to_record,

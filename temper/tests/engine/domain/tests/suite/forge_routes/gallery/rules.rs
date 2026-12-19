@@ -1,4 +1,4 @@
-//! The gallery's rules by path (temper/docs/design/protocol/way-gallery.md, 5).
+//! The gallery's rules by path.
 use super::{
     DOCS_FAST_LANE, PROJECT, REVIEW_RULE, approve_stock_named_review, assert_taken, gallery_world, project_file_rule,
 };
@@ -175,7 +175,7 @@ fn path_gallery_copies_differ_from_stock_only_as_documented() {
         } else {
             "CI into base"
         };
-        assert_eq!(copy, expected, "{name} omits only {omissions} (temper/docs/design/protocol/way-gallery.md, 2)");
+        assert_eq!(copy, expected, "{name} omits only {omissions}");
     }
 
     let mut stock = work::method_world(

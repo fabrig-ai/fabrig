@@ -1,4 +1,4 @@
-//! Enter on the chat's box (temper/docs/design/client/tui/pages/chat.md, 1–2).
+//! Enter on the chat's box.
 use super::{Act, Address, Host, Told, root, tui};
 use root::pages::{
     chat::{Chat, SendBlock},

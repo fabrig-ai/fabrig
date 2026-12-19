@@ -292,8 +292,7 @@ pub fn describe_change_effect(
     })
 }
 
-/// Branch writes use the stored hold name for jig's writer slot
-/// (temper/docs/design/domain/forge/branches.md, 1).
+/// Branch writes use the stored hold name for jig's writer slot.
 /// Authority names remain separate: every additional authority resource needs a grant.
 #[must_use]
 pub fn change_effect_hold(

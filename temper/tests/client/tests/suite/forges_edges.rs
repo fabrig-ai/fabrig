@@ -1,5 +1,4 @@
-//! Adversarial scenarios: client/forge/deployment.md; client/pages/README.md and client/forge/records.md and client/forge/family.md, 7 and client/view.md, 1–2, and client/view-navigation.md, 1 and client/pages/welcome.md, 2
-//! ; client/web/addresses.md 1.
+//! Adversarial scenarios.
 use jig_client_kit::harness::{ClientId, Until, World};
 use skein_fake_person::{Find, Step as PersonStep};
 use skein_lib::Duration;
@@ -96,7 +95,7 @@ fn configured_accounts(owner: bool, under_box: bool, rows: &[forge::Configured],
             .collect();
         store.seed(Box::new([]), accounts);
     }
-    // temper/docs/design/client/forge/deployment.md: kept records supply the fixture's forges.
+    // Kept records supply the fixture's forges.
     let forges = store
         .rows
         .iter()
@@ -345,7 +344,7 @@ fn admin_private(world: &mut Pages, client: ClientId) {
 #[test]
 fn elsewhere_welcome_after_restart_connects_retries_and_leaves_the_repository_unadopted() {
     let mut world = admin_world(forge::Mode::Managed);
-    // Enter by address: the welcome draws no admin card (client/forge/deployment.md).
+    // Enter by address: the welcome draws no admin card.
     let client = open(&mut world, Address::Welcome { step: Step::Forge { forge: Some(Choice::Forge(OWNED)) } });
     follow(&mut world, client, vec![see(Role::TextField, "The site admin’s token".as_bytes())]);
     admin_input(&mut world, client, b"Runner label", b"linux-arm");
@@ -396,8 +395,8 @@ fn elsewhere_welcome_after_restart_connects_retries_and_leaves_the_repository_un
         why: None,
         stop: None,
     })));
-    // Connection advances welcome to Model (client/pages/README.md); the durable
-    // runner label belongs to this forge's Ready (client/forge/deployment.md).
+    // Connection advances welcome to Model; the durable
+    // runner label belongs to this forge's Ready.
     follow(
         &mut world,
         client,

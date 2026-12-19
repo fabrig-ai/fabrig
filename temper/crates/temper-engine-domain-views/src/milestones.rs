@@ -1,4 +1,4 @@
-//! A milestone's totals (temper/docs/design/domain/milestones.md, 7 and 8).
+//! A milestone's totals.
 use jig_domain_contract::parts::TaskFacts;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::Wall;

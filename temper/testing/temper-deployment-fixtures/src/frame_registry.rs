@@ -1,4 +1,4 @@
-//! The frame registry in loaded golden copies (temper/docs/design/protocol/floor.md, 5).
+//! The frame registry in loaded golden copies.
 use crate::log;
 use jig_protocol_store::{keys, registry_v1 as registry};
 use skein_codec::Record as _;

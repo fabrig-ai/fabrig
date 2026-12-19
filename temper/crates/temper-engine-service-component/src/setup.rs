@@ -1,4 +1,4 @@
-//! Durable setup needs and held manifest pages (protocol/forge/engine.md, 6).
+//! Durable setup needs and held manifest pages.
 pub(crate) mod coordinator;
 pub(crate) mod diagnostics;
 pub mod lifecycle;
@@ -59,7 +59,7 @@ pub(crate) struct Layer {
     #[cfg(test)]
     membership: Queue<host::Request>,
     /// A test that plays the plans holds here every request the layer makes of them; none reaches a host, and
-    /// the test answers with the host's events in `above` (temper/docs/design/testing/checks.md, 1).
+    /// the test answers with the host's events in `above`.
     #[cfg(test)]
     pub(crate) script: Option<Queue<host::Request>>,
 }
@@ -103,7 +103,7 @@ impl Layer {
             }
         }
     }
-    /// Keep the shell-resolved endpoint before the forge joins setup (temper/docs/design/protocol/forge/engine.md, 6).
+    /// Keep the shell-resolved endpoint before the forge joins setup.
     pub(crate) fn resolved(&mut self, endpoint: crate::ForgeRuntime) {
         if let Some(runtime) = &mut self.runtime {
             runtime.resolved(endpoint);
@@ -117,7 +117,7 @@ impl Layer {
     ) -> Option<crate::clients::fetch::Endpoint> {
         self.runtime.as_ref()?.link_endpoint(forge, api)
     }
-    /// Replace a held setup entry with the shell's resolved address (temper/docs/design/protocol/setup/init.md, 6).
+    /// Replace a held setup entry with the shell's resolved address.
     pub(crate) fn replace_endpoint(&mut self, forge: u16, address: core::net::SocketAddr) {
         let Some(entry) = self.served.get_mut(&forge) else { return };
         entry.address = skein_io::Addr::Ip(address);
@@ -338,8 +338,7 @@ impl Layer {
                 || coordinator::making_ready(engine))
     }
 }
-/// Stop serving a removed forge, including events already queued by its host
-/// (temper/docs/design/protocol/forge/engine.md, 3).
+/// Stop serving a removed forge, including events already queued by its host.
 pub(crate) fn forget(engine: &mut crate::engine::Engine, forge: u16) {
     engine.clients.link_forget(forge);
     if let Some(mut waiting) = engine.forge.github_waiting.remove(&forge) {

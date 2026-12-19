@@ -1,4 +1,4 @@
-//! The binary's three directories (protocol/configuration/directories.md).
+//! The binary's three directories.
 use skein_io::kernel::{Error, Kind, Stat};
 use skein_shell::{self as settings, Base, Fallback, Origin, Setting, Settings};
 use std::{
@@ -168,7 +168,7 @@ pub fn make_private(path: &Path, user: u32) -> Result<(), String> {
     make_private_with(path, user, &mut Native)
 }
 
-/// Facts and effects for preparing a private root (temper/docs/design/testing/shells.md, 3.11).
+/// Facts and effects for preparing a private root.
 pub(crate) trait PrivateDirectories {
     fn symlink_stat(&mut self, path: &Path) -> io::Result<Stat>;
     fn create_directories(&mut self, path: &Path, mode: u32) -> io::Result<()>;

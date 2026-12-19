@@ -1,5 +1,4 @@
-//! The selected task's document, committed calls and job output, independent of the census
-//! (temper/docs/design/client/pages/tasks.md, 3).
+//! The selected task's document, committed calls and job output, independent of the census.
 mod person;
 
 use super::{

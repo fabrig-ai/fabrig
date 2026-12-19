@@ -1,4 +1,4 @@
-//! A visible task's kept file, one store piece at a time (temper/docs/design/domain/copies/files.md, 5.1).
+//! A visible task's kept file, one store piece at a time.
 use alloc::boxed::Box;
 use jig_domain_core::reads::{Answer, Why};
 use skein_lib::{ReplyTo, Token, usize_of};

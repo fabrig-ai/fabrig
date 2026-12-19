@@ -1,5 +1,4 @@
-//! A new chat's run branch after home adoption (temper/docs/design/domain/forge/branches.md;
-//! temper/docs/design/testing/tiers.md, 1.1).
+//! A new chat's run branch after home adoption.
 use super::{Adoption, Key, World, call, engine, fake, parties, run, tasks};
 use jig_domain_core::CoreRecord;
 use skein_fake_llm_domain::api::{Finish, Line, Part, Script, Turn};
@@ -35,7 +34,7 @@ fn script() -> Script {
 }
 
 #[test]
-#[ignore = "a chat's deliver before its end is not built: domain/agent/tools.md, and its status"]
+#[ignore = "a chat's deliver before its end is not built"]
 fn a_chat_created_after_home_adoption_gets_a_writable_run_branch() {
     let mut world = World::configured_with(962, script(), true, config);
     world.party = super::signed_in_party(b"@new Read the home");

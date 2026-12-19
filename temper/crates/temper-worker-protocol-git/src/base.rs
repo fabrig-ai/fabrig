@@ -1,4 +1,4 @@
-//! A repository base's invocations and their readings (temper/docs/design/protocol/git-bases.md, 1–4).
+//! A repository base's invocations and their readings.
 use crate::{
     contents,
     files::bases::{self as paths, PROBE, PROBE_CLONE},

@@ -1,4 +1,4 @@
-//! Parts and row additions (client/forge/parts.md, 3; records.md, A project's changes; domain/trial.md, 6).
+//! Parts and row additions.
 use super::{fixtures, v1};
 use crate::v1::Record;
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! A work start's flags over its recipe's models (temper/docs/design/domain/ways/values.md, 1).
+//! A work start's flags over its recipe's models.
 use super::{Offers, WorkLlm, core, start_account, start_recipe_choice, tasks};
 use tasks::{LlmChoice, LlmLater, ModelEffort, Models};
 use temper_protocol_temper_dir::{WayLlm, WayModel};

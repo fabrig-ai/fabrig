@@ -1,4 +1,4 @@
-//! The view's events (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
+//! The view's events.
 use alloc::boxed::Box;
 use temper_client_domain::pages::terminal::Command;
 use temper_client_view_parts::shared::NeedTarget;
@@ -44,7 +44,7 @@ pub enum Event {
     Theme { choice: Option<crate::theme::ThemeChoice> },
 }
 
-/// The open launchpad tab (temper/docs/design/client/tui/pages/launchpad.md, 1).
+/// The open launchpad tab.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tab {
     Chats,
@@ -64,7 +64,7 @@ impl Tab {
     }
 }
 
-/// The preferences in Config (temper/docs/design/client/tui/pages/config.md, 1).
+/// The preferences in Config.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Preference {
     Thinking,
@@ -74,7 +74,7 @@ pub enum Preference {
     RunConfinement,
 }
 
-/// A selectable row of the launchpad (temper/docs/design/client/tui/pages/launchpad.md, 7).
+/// A selectable row of the launchpad.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Row {
     Chat { task: u64 },
@@ -105,17 +105,17 @@ pub struct WaitingPick {
     pub index: u32,
 }
 
-/// The TUI's own command (temper/docs/design/client/tui/box.md).
+/// The TUI's own command.
 pub const LOG_COMMAND: &[u8] = b"/log";
 
-/// The TUI's closing command (temper/docs/design/client/tui/pages/README.md).
+/// The TUI's closing command.
 pub const QUIT: &[u8] = b"/quit";
-/// Sent whole, the same closing command, never listed (client/tui/pages/README.md).
+/// Sent whole, the same closing command, never listed.
 pub const EXIT: &[u8] = b"/exit";
 /// The composer prefix that opens the project picker.
 pub const PROJECT_INPUT: &[u8] = b"/project ";
 
-/// The TUI's own commands (temper/docs/design/client/tui/pages/README.md).
+/// The TUI's own commands.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Own {
     Talk,
@@ -201,7 +201,7 @@ pub fn command_name(command: Command) -> &'static [u8] {
         | Command::Help => command.name(),
     }
 }
-/// An act on one need's prompt (temper/docs/design/client/tui/pages/README.md).
+/// An act on one need's prompt.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum WalkStep {
     Choose { words: Box<[u8]> },

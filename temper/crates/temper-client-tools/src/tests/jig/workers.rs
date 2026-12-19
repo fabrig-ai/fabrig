@@ -1,4 +1,4 @@
-//! Worker shorthands against the tools' fake engine (client/ctl/workers.md, 3).
+//! Worker shorthands against the tools' fake engine.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_macros,

@@ -4451,7 +4451,7 @@ fn the_worst_ways_batch_answer_fits_its_decision() {
 
 #[test]
 fn the_worst_small_ways_document_fits_its_decision() {
-    // A stock headline's bound (temper/docs/design/protocol/configuration/settings.md, 8).
+    // A stock headline's bound.
     let limits = crate::limits::stock();
     let worst_view = w::ViewAnswer::encoded_bound(&w::CEILINGS).unwrap();
     let delivery_bytes = limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes);

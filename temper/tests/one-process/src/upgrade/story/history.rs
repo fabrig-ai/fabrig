@@ -364,8 +364,7 @@ fn stock_release(
             let previous = expected.value.clone();
             if setting == cadence_template {
                 let wire::Value::Template(template) = &mut expected.value else { panic!("standing-role template") };
-                // The file names its charter; template 7 retains the settings executor
-                // (roles-as-code.status.md, departure from section 4).
+                // The file names its charter; template 7 retains the settings executor.
                 template.executor = wire::TemplateExecutor::Charter(wire::TemplateCharter { number: 13 });
                 template.cadence = Some(wire::Cadence {
                     anchor: 1_796_623_200_000_000_000, // Monday 2026-12-07 at 06:00 UTC.
@@ -487,8 +486,7 @@ fn stock_release(
     changed
 }
 
-// Only deployments following stock take the new defaults
-// (temper/docs/design/protocol/configuration/stock.md, 8). All other rows are
+// Only deployments following stock take the new defaults. All other rows are
 // still compared byte for byte.
 fn release_application(
     source: &mut MapReader<'_>,
@@ -733,7 +731,7 @@ fn release_authority(value: &mut jig_protocol_store::settings_v3::Value) {
 fn released_tools(charter: u32, tools: u64) -> u64 {
     let families = jig_domain_core::ToolFamilies::JIG;
     match charter {
-        // The status agent reads its project's live work itself (temper/docs/design/domain/forge/status-agent.md, 1).
+        // The status agent reads its project's live work itself.
         STATUS => {
             assert!(tools == 0 || tools == families.ask.0, "source status tools");
             families.ask.0
@@ -742,12 +740,12 @@ fn released_tools(charter: u32, tools: u64) -> u64 {
             assert_ne!(tools & families.subscribe.0, 0, "the kept charter had the subscribe family");
             tools & !families.subscribe.0
         }
-        // Roles propose a landing of their files, not a settings edit (roles-as-code.md, 5).
+        // Roles propose a landing of their files, not a settings edit.
         13..=16 => {
             assert_ne!(tools & families.subscribe.0, 0, "the kept charter had the subscribe family");
             tools & !(families.subscribe.0 | families.settings)
         }
-        // Copy chats steer their milestones' goals (temper/docs/design/protocol/configuration/stock.md, 3).
+        // Copy chats steer their milestones' goals.
         temper_engine_domain::room::COPY_CHAT_CHARTER => tools | families.control.0 | families.propose.0,
         _ => tools,
     }
@@ -983,7 +981,7 @@ fn release_results(old: &[u8], stock: &[u8]) {
 }
 
 fn release_triager(old: &[u8], stock: &[u8]) {
-    // Starting work on its files replaces a role's proposal of settings (roles-as-code.md, 5).
+    // Starting work on its files replaces a role's proposal of settings.
     const OLD: &str = "Propose changes to your own rules, wakes or budget with `propose_settings`.";
     assert_word_edits(
         old,

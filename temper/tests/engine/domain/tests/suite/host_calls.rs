@@ -1,5 +1,5 @@
 //! Calls answered at decode, as errors or successes, leave no commit and
-//! no record (domain/routing.md, 2; protocol/documentation.md, 5).
+//! no record.
 use jig_domain_core::test_access;
 use jig_domain_host as host;
 use jig_domain_link::EndpointBound;
@@ -710,11 +710,9 @@ fn task_report_selectors_render_complete_retained_continuations() {
     }
 }
 
-// temper/docs/design/draft/reference-code-production.md, 8;
-// temper/docs/design/protocol/configuration/reference.md.
 type PersonWorld = temper_engine_domain_world::forge_routes::World;
 
-// temper/docs/design/protocol/configuration/reference.md: the closer reads CI selection;
+// The closer reads CI selection;
 // a coordinator's result part handles failures and escalations.
 #[test]
 fn reference_goal_leaves_ci_selection_to_its_closer() {
@@ -767,7 +765,7 @@ fn reference_result_wake(world: &mut PersonWorld, goal: &engine::Assignment) -> 
     resumed
 }
 
-// temper/docs/design/protocol/configuration/reference.md: delivered rules and retained
+// Delivered rules and retained
 // evidence stay in producer reports; scripted choices do not prove model compliance.
 pub(super) fn scripted_task_read(
     world: &mut PersonWorld,
@@ -841,7 +839,7 @@ fn producers_keep_unresolved_acceptance_evidence_in_left() {
     }
 }
 
-// temper/docs/design/protocol/configuration/reference.md: scripted replacement records
+// Scripted replacement records
 // exercise delivered charters and retained reports, without real-model compliance.
 #[test]
 fn help_trimming_requires_existing_fact_preservation_evidence() {
@@ -901,7 +899,7 @@ fn assert_help_preservation_instructions(run: &engine::Assignment) {
     }
 }
 
-// temper/docs/design/protocol/configuration/reference.md: scripted choices check
+// Scripted choices check
 // instruction delivery and evidence retention, not real-model compliance.
 #[test]
 fn producers_keep_missing_row_timings_in_left() {
@@ -1766,7 +1764,6 @@ fn person_fallback_refusals(world: &mut PersonWorld, goal: &engine::Assignment) 
     assert_eq!(person_needs(world), 0, "neither refused fallback creates a person task");
 }
 
-// temper/docs/design/domain/routing.md, 2.
 const WINDOW: u32 = 512;
 const REPLY: u32 = 2048;
 const SMALL: u32 = 1024;
@@ -1856,7 +1853,7 @@ fn read_task_whole(
     }
 }
 
-/// A read-room row (temper/docs/design/domain/routing.md, 2): the local
+/// A read-room row: the local
 /// agent's bound, the one the run's worker names, the spec, and what the
 /// root answers: its reply bound, the first page's word bytes where
 /// pinned, and the calls to read it whole where pinned.
@@ -1946,7 +1943,6 @@ fn task_reads_take_their_workers_reply_bound() {
     }
 }
 
-// temper/docs/design/domain/routing.md, 2 and domain/agent/tools.md.
 #[test]
 fn a_goal_reads_a_whole_design_result_in_practical_pages() {
     const PRACTICAL_REPLY: u32 = 16_384;
@@ -1986,7 +1982,7 @@ fn a_goal_reads_a_whole_design_result_in_practical_pages() {
     }
 }
 
-// temper/docs/design/protocol/configuration/reference.md: only the closer closes the goal.
+// Only the closer closes the goal.
 fn assert_no_coordinator_close_out(run: &engine::Assignment) {
     let instructions = String::from_utf8_lossy(&run.run.policy.instructions);
     assert!(instructions.contains("No agent merges or lands."));

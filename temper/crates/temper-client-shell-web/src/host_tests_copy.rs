@@ -1,4 +1,4 @@
-//! The Copy leaves in its press’s turn (temper/docs/design/client/pages/README.md).
+//! The Copy leaves in its press’s turn.
 use super::*;
 use temper_client_domain::copy::Written;
 

@@ -1,5 +1,4 @@
-//! A sign-in's tab: the press opens it, the answer points or closes it, never the state
-//! (temper/docs/design/client/pages/README.md, `ConnectModel`, The sign-in's tab).
+//! A sign-in's tab: the press opens it, the answer points or closes it, never the state.
 use crate::{Address, Domain, Request, Step, Tab};
 use jig_client::{Answered, Outcome, Told, contract as c};
 use skein_lib::Queue;

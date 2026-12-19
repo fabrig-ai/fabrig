@@ -1,4 +1,4 @@
-//! One base update, from its admission through the hook and moves (temper/docs/design/domain/worker/bases.md, 3).
+//! One base update, from its admission through the hook and moves.
 
 use alloc::boxed::Box;
 use core::mem;
@@ -44,7 +44,7 @@ enum State {
     },
     Ready,
     /// Its move of the base, `Place` or, with an `end`, `Retire`, waits for the copies of the
-    /// base in flight, until the deadline fixed when the wait began (domain/worker/bases.md, 4.1).
+    /// base in flight, until the deadline fixed when the wait began.
     Pending {
         phase: Phase,
         end: Option<End>,
@@ -250,8 +250,7 @@ impl Update {
         Op::Base { at, operation: Box::new(operation) }
     }
 
-    /// The `Place`, once no copy reads the base: it waits for the copies in flight
-    /// (domain/worker/bases.md, 4.1).
+    /// The `Place`, once no copy reads the base: it waits for the copies in flight.
     fn move_in(&self, cache: &mut Cache, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Request>) -> State {
         let deadline = env.now.saturating_add(env.limits.local_timeout);
         if cache.want_move(self.store.store, id) {
@@ -436,7 +435,7 @@ pub(crate) fn abort(domain: &mut Domain, env: &Env<Limits>, hold: Token, out: &m
 }
 
 /// The last copy in flight of the base ended: an update's move that waited for it goes on,
-/// or, with its deadline passed, is never asked (domain/worker/bases.md, 4.1).
+/// or, with its deadline passed, is never asked.
 pub(crate) fn copies_ended(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, out: &mut Queue<Request>) {
     let Some(update) = updating(&mut domain.holds, id) else { return };
     let State::Pending { .. } = update.state else { return };

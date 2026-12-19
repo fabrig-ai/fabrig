@@ -1,4 +1,4 @@
-//! Dashboard's Work tile (temper/docs/design/client/pages/home.md, 1.1, Its tiles).
+//! Dashboard's Work tile.
 use skein_ui::{Node, Role, Tree};
 use temper_client_view::look;
 

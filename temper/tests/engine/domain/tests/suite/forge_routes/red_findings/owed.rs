@@ -1,4 +1,4 @@
-//! Milestone reads and parts count the findings now, never cached reds (red-findings.md, 10).
+//! Milestone reads and parts count the findings now, never cached reds.
 use super::*;
 use jig_domain_core::{documents as d, reads};
 use skein_lib::{List, Reader};

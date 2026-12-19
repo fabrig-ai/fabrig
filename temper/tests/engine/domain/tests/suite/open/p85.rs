@@ -1,5 +1,4 @@
 //! P85's symptom: a held relay answer accounts to its requester, then reaches its asker.
-//! temper/docs/design/domain/forge/change/questions.md, 1.
 use crate::forge_routes::{live_task, questions};
 use jig_domain_core::{
     Bound, Thing, Unbounded, Wait, WaitKind, WaitObject,

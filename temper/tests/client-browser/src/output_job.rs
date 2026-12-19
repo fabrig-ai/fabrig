@@ -1,4 +1,4 @@
-//! A close job on the browser tier's box (temper/docs/design/client/web/testing.md, 6, story 19).
+//! A close job on the browser tier's box.
 use crate::{Tier, WITHIN, configuration, scripted, temper};
 use serde_json::json;
 use skein_fake_peers::forge::Peer;
@@ -22,7 +22,7 @@ const FORGE: &str = "1";
 const HOOK_PATH: &str = ".temper/hooks/close";
 const RELEASE: &str = "read-output";
 const ADMIN: &str = "output-forge-admin";
-// The digest of the empty task-list page (client/ctl/tools-waiting.md, 1).
+// The digest of the empty task-list page.
 const NO_LIVE_DELEGATES: &str = "832c124041f0d04e";
 
 // A fresh project has no other tasks: the goal, its closer, its close-step change, then its job.

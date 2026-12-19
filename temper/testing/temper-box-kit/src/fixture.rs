@@ -1,4 +1,4 @@
-//! Bind a long-running process to its test (temper/docs/design/testing/fixture-lifetime.md, 1).
+//! Bind a long-running process to its test.
 use skein_io::kernel::Signal;
 use skein_world::end_to_end::Command;
 use std::{path::Path, process};

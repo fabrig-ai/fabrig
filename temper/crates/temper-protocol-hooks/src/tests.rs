@@ -111,8 +111,7 @@ fn reads_all_seven_times_into_distinct_fields() {
 #[test]
 fn format_one_keeps_the_unmarked_hook_times() {
     // The repository's unmarked .temper/hooks/config.toml.
-    const OWN_FILE: &[u8] =
-        b"# Hook timeouts (temper/docs/design/protocol/hooks.md, 2.3).\n[close]\ntimeout_seconds = 1800\n";
+    const OWN_FILE: &[u8] = b"# Hook timeouts.\n[close]\ntimeout_seconds = 1800\n";
     let cases: &[&[u8]] = &[
         b"format = 1\n[close]\ntimeout_seconds = 1800\n",
         b"[close]\ntimeout_seconds = 1800\n",

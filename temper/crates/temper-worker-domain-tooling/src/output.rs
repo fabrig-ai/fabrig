@@ -1,4 +1,4 @@
-//! One attempt's process output (temper/docs/design/domain/worker/output.md, 2–5).
+//! One attempt's process output.
 
 use alloc::boxed::Box;
 use jig_domain_link::{

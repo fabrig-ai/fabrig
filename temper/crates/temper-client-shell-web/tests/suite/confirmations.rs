@@ -1,4 +1,4 @@
-//! Confirmation placement (temper/docs/design/client/root.md, 1.6).
+//! Confirmation placement.
 const SHEET: &str = include_str!("../../temper.css");
 
 #[test]

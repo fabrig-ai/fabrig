@@ -1,4 +1,4 @@
-//! Stage-one step tests: `temper/docs/design/testing/checks-stage-one.md`, 1.4.
+//! Stage-one step tests.
 mod check;
 mod cli;
 mod collect;

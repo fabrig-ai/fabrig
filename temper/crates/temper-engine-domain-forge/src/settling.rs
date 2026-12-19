@@ -1,4 +1,4 @@
-//! A release into a train waits for the change's first decision (temper/docs/design/domain/landing-turn.md, 2).
+//! A release into a train waits for the change's first decision.
 use crate::{ChangeRow, Domain, Request, Stored};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};

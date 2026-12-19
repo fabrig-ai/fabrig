@@ -1,6 +1,5 @@
 //! Gallery worlds and the comparison of drawn and taken stops.
-//! Stock Change's capped review stays separate from an explicit floor review
-//! (temper/docs/design/domain/forge/change/review-rounds.md, 2).
+//! Stock Change's capped review stays separate from an explicit floor review.
 use super::{StoryLimits, World, engine, fake, forge_top, light_rules, raw, stock, translate, ways, work};
 use engine::ways::{Opens, Path, Step, Stop};
 use jig_domain_core::test_access;

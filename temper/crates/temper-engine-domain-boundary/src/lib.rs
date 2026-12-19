@@ -1,4 +1,4 @@
-//! The engine root's typed ports and journal barrier (temper/docs/design/domain/root.md, 4).
+//! The engine root's typed ports and journal barrier.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 

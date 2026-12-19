@@ -1,4 +1,4 @@
-//! Top-owned state and coherent current facts (domain/landing.md, 1–4, and domain/landing-prepare.md, 1, and domain/landing-proof.md, 1–2, and domain/landing-turn.md, 1–2, and domain/landing.md, 10).
+//! Top-owned state and coherent current facts.
 use alloc::boxed::Box;
 use skein_lib::{Duration, Wall};
 
@@ -6,9 +6,9 @@ use crate::Verdict;
 
 /// A forge object id: 32 bytes, a SHA-1 one padded.
 pub type Commit = [u8; 32];
-/// A failing case (domain/landing-search-by-test.md, 10).
+/// A failing case.
 pub type TestId = Box<[u8]>;
-/// A gate's key (domain/landing-proof.md, 1.1).
+/// A gate's key.
 pub type Key = [u8; 32];
 /// Bound of a branch-name-safe gate or after-landing tier name.
 pub const CHECK_NAME_BYTES: usize = 32;
@@ -22,7 +22,7 @@ pub struct Repository {
     pub repository: u32,
 }
 
-/// A repository's test gate (domain/landing.md, 13.1).
+/// A repository's test gate.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Gate {
     /// Unique branch-name-safe final segment of `temper/gate/<name>`.
@@ -37,7 +37,7 @@ pub struct Gate {
     pub report: Option<GateReport>,
 }
 
-/// A failed gate's report and repair labels (temper/docs/design/domain/landing-search-by-test.md, 2).
+/// A failed gate's report and repair labels.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct GateReport {
     pub artifact: Box<[u8]>,
@@ -66,7 +66,7 @@ pub enum Status {
     Failed,
 }
 
-/// A landing's committed place (domain/landing.md, 3, and domain/landing-prepare.md, 1, and domain/landing-proof.md, 1–2, and domain/landing-turn.md, 1).
+/// A landing's committed place.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Phase {
     Waiting,
@@ -79,7 +79,7 @@ pub enum Phase {
     Cancelled,
 }
 
-/// Why a release is needed (domain/landing-proof.md, 2.4).
+/// Why a release is needed.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Hold {
     Faults {
@@ -105,7 +105,7 @@ pub enum Hold {
     Stuck(Stuck),
 }
 
-/// What fails a live landing's check (temper/docs/design/domain/landing-liveness.md, 2.1 and 3.3).
+/// What fails a live landing's check.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Stuck {
     /// An active member whose task is held, or, `held` false, closing, ended or gone.
@@ -116,7 +116,7 @@ pub enum Stuck {
     Wake { on: Awaited },
 }
 
-/// One gate's proof at a member's candidate (domain/landing-proof.md, 2).
+/// One gate's proof at a member's candidate.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Proof {
     Unkeyed,
@@ -145,7 +145,7 @@ pub struct GateProof {
     pub faults: u32,
 }
 
-/// One change into one repository (domain/landing.md, 4.1).
+/// One change into one repository.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent per-member effect and judgement receipts")]
 pub struct Member {
@@ -176,7 +176,7 @@ pub struct Member {
     pub leave_told: bool,
 }
 
-/// Why a member leaves, retaining its first-ready time (domain/landing.md, 4.3).
+/// Why a member leaves, retaining its first-ready time.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Leave {
     Conflict,
@@ -192,28 +192,28 @@ pub enum Leave {
     TemperDir { red: Commit, green: Commit },
 }
 
-/// The top-owned landing task record (domain/landing.md, 12).
+/// The top-owned landing task record.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Landing {
-    /// Last member to leave, in stack order within a decision (landing-history.md, 3.3).
+    /// Last member to leave, in stack order within a decision.
     pub last_left: Option<u16>,
     pub searched: Option<Searched>,
     pub task: u64,
     pub project: u32,
     pub phase: Phase,
-    /// Upstream first: a member follows every member it depends on (domain/landing.md, 4.1, domain/landing-turn.md, 1).
+    /// Upstream first: a member follows every member it depends on.
     pub members: Box<[Member]>,
     /// Candidates' preparation, counted from 1.
     pub preparation: u16,
     pub stale_proofs: u32,
-    /// The train's landing branch (domain/landing-turn.md, 2, domain/landing.md, 12).
+    /// The train's landing branch.
     pub branch: Box<[u8]>,
     pub round: Round,
-    /// Kept across rounds, which a stale end re-forms (domain/landing-preparing.md, 5).
+    /// Kept across rounds, which a stale end re-forms.
     pub last_prepare: Option<LastPrepare>,
 }
 
-/// The round's prepare last asked, and how often in a row (domain/landing-preparing.md, 5).
+/// The round's prepare last asked, and how often in a row.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LastPrepare {
     pub member: u16,
@@ -227,7 +227,7 @@ pub struct LastPrepare {
     pub again: Option<Wall>,
 }
 
-/// A round's own branch, preparation and pull request (domain/landing-prepare.md, 1.1).
+/// A round's own branch, preparation and pull request.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Round {
     pub branch: Box<[u8]>,
@@ -256,7 +256,7 @@ pub struct Search {
     pub tests: SearchTests,
 }
 
-/// How this round probes (domain/landing-search-by-test.md, 10).
+/// How this round probes.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum SearchTests {
     Whole,
@@ -270,7 +270,7 @@ pub struct Probed {
     pub run: u64,
     pub passed: bool,
 }
-/// Search context kept until the next round opens (domain/landing-search-by-test.md, 8).
+/// Search context kept until the next round opens.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Searched {
     pub red: Commit,
@@ -321,7 +321,7 @@ pub enum Preparation {
     Failed,
 }
 
-/// A prepare job's outcome for a member (domain/landing-prepare.md, 1.2).
+/// A prepare job's outcome for a member.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Outcome {
     Combined,
@@ -329,7 +329,7 @@ pub enum Outcome {
     EarlierConflict,
 }
 
-/// A conflict the prepare job's hooks settled in the stack (domain/landing-prepare.md, 1.4).
+/// A conflict the prepare job's hooks settled in the stack.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Settlement {
     /// Whether the conflict was with an earlier member alone.
@@ -342,7 +342,7 @@ pub struct Settlement {
     pub cut: bool,
 }
 
-/// Why the hooks left a conflict (protocol/tooling.md, 4).
+/// Why the hooks left a conflict.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HooksLeft {
     Left,
@@ -353,7 +353,7 @@ pub enum HooksLeft {
 }
 
 /// Current dispatch of this key. The top follows the current try, clearing
-/// its old run when committing a retry (domain/landing-proof.md, 2.4).
+/// its old run when committing a retry.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Flight {
     None,
@@ -400,7 +400,7 @@ pub struct MemberFacts {
     pub main: Commit,
     /// Whether head contains main.
     pub contains_main: Status,
-    /// The train's tip contains the proved candidate (domain/landing-turn.md, 1).
+    /// The train's tip contains the proved candidate.
     pub contains_candidate: Status,
     pub asked: bool,
     /// This landing's own merge effect: Unknown until asked, then Pending,
@@ -428,7 +428,7 @@ pub struct MemberFacts {
     pub deleted: Status,
 }
 
-/// The round's pull request, read afresh before a send or to settle an uncertain merge (domain/landing-turn.md, 1).
+/// The round's pull request, read afresh before a send or to settle an uncertain merge.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum RoundPull {
     Unread,
@@ -439,7 +439,7 @@ pub enum RoundPull {
     Changed,
 }
 
-/// The land job's state at a turn without a pull request (domain/forge/change/direct.md, 4).
+/// The land job's state at a turn without a pull request.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Push {
     Ready,
@@ -469,7 +469,7 @@ pub struct Facts {
     pub train_holder: Option<u64>,
 }
 
-/// The candidate's gate status (domain/landing.md, 10).
+/// The candidate's gate status.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Posting {
     Pending,
@@ -477,7 +477,7 @@ pub enum Posting {
     Received,
 }
 
-/// What holds this step (domain/landing-waits.md, 2–3).
+/// What holds this step.
 /// Member and gate positions are counted from zero.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Awaited {

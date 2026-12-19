@@ -1,4 +1,4 @@
-//! The template's small document pages, independent of other client fixtures (client/ctl/testing.md, 2).
+//! The template's small document pages, independent of other client fixtures.
 use super::{Joint, Temper, World, domain_limits, make_goal, report_task, work_ways::work_report_delegate, world_with};
 use jig_domain_authority::Executor;
 use jig_domain_tasks as tasks;

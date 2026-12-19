@@ -1,4 +1,4 @@
-//! A landed dependency's catch-up (temper/docs/design/domain/worker/checkouts-push.md, 4):
+//! A landed dependency's catch-up:
 //! keep the work, move the pin, then merge the landing tip, work first. If the work
 //! already contains the tip, cover the unreachable second parent with a one-parent
 //! commit if needed. A delivery checks again; an unchecked save may push immediately.

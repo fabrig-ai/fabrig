@@ -1,4 +1,4 @@
-//! Talk frames and prompts (client/tui/pages/talk.md, 1).
+//! Talk frames and prompts.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

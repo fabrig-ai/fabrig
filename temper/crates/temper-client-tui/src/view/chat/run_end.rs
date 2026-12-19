@@ -1,4 +1,4 @@
-//! A run end in the conversation (temper/docs/design/client/tui/pages/run-end.md, 1–2).
+//! A run end in the conversation.
 use super::{Words, working};
 use crate::{look, words::Word};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! The two halves of a held drive session (temper/docs/design/testing/qa/README.md, 6).
+//! The two halves of a held drive session.
 use std::{
     cell::RefCell,
     io::{Read, Write},

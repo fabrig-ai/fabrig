@@ -73,7 +73,7 @@ fn effect_lookups_report_declared_writes_and_exclude_other_kinds() {
 fn owner_words_end_on_a_whole_character() {
     // 1,666 three-byte characters plus two ASCII bytes make 5,000 bytes.
     const CHARACTERS: usize = 1_666;
-    // The last full three-byte character before the 4,096-byte store limit (temper-dir.md, 5.3).
+    // The last full three-byte character before the 4,096-byte store limit.
     const KEPT_BYTES: usize = 4_095;
     let mut input = "猫".repeat(CHARACTERS);
     input.push_str("ab");

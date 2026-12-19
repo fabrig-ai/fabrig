@@ -1,4 +1,4 @@
-//! Make the forge's whole document from its records and the watcher's reads (domain/routing.md, 1).
+//! Make the forge's whole document from its records and the watcher's reads.
 use super::{Decision, Delivery, Domain, Env, Limits, Queue, Token, core, emit};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people::ApplicationScope;

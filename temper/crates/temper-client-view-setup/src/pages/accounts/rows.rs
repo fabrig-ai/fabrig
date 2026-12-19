@@ -1,4 +1,4 @@
-//! Folded account rows; every control carries the row that offered it (temper/docs/design/domain/trial.md, 6.2).
+//! Folded account rows; every control carries the row that offered it.
 use super::{
     confirmation, heading, key_field, named, named_control, omitted, outcome, provider_name, run, state, text,
 };

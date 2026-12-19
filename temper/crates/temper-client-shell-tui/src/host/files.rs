@@ -1,4 +1,4 @@
-//! The terminal's local file interactions (temper/docs/design/client/tui/host.md, 1, A chat's files).
+//! The terminal's local file interactions.
 use super::{Command, Duties, Event, Focus, Given, Host, Key, List, Told, command, tui};
 use tui::{FileInput, PathPhase};
 

@@ -6,7 +6,7 @@ use jig_domain_core::engine::Class;
 use temper_engine_domain_forge as forge;
 
 /// Whether an input finishes or advances work the root already admitted,
-/// so that it is taken at any backlog (domain/root.md, 4). New work (a
+/// so that it is taken at any backlog. New work (a
 /// worker's call, a party's request, a credential, a restart, a forge's
 /// binding, installation or hint) waits at the watermark.
 #[must_use]

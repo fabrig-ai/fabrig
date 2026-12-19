@@ -1,4 +1,4 @@
-//! Dev's registered layouts open by read conversion (temper/docs/design/protocol/floor.md, 6).
+//! Dev's registered layouts open by read conversion.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! Pure section assembly (temper/docs/design/domain/agent/ask-temper.md, 3).
+//! Pure section assembly.
 use alloc::boxed::Box;
 use skein_lib::{List, Writer};
 use temper_engine_domain_store::{
@@ -198,7 +198,7 @@ fn joined(
     Ok(out.finish())
 }
 
-/// The call's words join the note family's durable result (domain/agent/ask-temper.md, 3).
+/// The call's words join the note family's durable result.
 #[derive(Hash, Debug)]
 pub struct DocumentFlight {
     pub action: DocumentAction,

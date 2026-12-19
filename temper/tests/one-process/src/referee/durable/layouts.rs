@@ -1,5 +1,4 @@
 //! The durable observer decodes registered rows through their retained layouts.
-//! See temper/docs/design/testing/tiers.md, 1.5 and temper/docs/design/testing/checks.md, 1.
 use crate::schemas::{binary_schemas, current_schemas};
 use jig_protocol_store::core_v6::Record as _;
 use jig_protocol_store::{KeptFamily, KeyRange, Owner, ValueType, keys, registry_v1 as wire};

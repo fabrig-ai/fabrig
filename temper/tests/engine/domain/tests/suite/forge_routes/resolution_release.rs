@@ -1,5 +1,4 @@
-//! A party's release retires a failed resolution and reads the goal anew
-//! (temper/docs/design/domain/forge/change/repairs.md, A release).
+//! A party's release retires a failed resolution and reads the goal anew.
 use super::goal_branch::{branch_tip, running_goal_in};
 use super::goal_landing::{ended, finish_run, land_into_goal, row, status};
 use super::*;

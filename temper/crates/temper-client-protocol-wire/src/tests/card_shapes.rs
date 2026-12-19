@@ -1,4 +1,4 @@
-//! The card members and suggestion tombstones (domain/copies/following.md, 8).
+//! The card members and suggestion tombstones.
 use crate::{CLIENT_SCHEMA, v1 as w};
 use alloc::boxed::Box;
 use skein_codec::{

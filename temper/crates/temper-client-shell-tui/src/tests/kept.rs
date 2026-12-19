@@ -1,4 +1,4 @@
-//! Opening a kept chat (temper/docs/design/client/tui/pages/kept-chats.md, 3).
+//! Opening a kept chat.
 
 use super::{
     follow::{

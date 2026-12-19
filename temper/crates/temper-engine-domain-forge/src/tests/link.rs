@@ -1,4 +1,4 @@
-//! The link follows the sole owner and the forge's account read (temper/docs/design/domain/forge/adoption-person.md, 1).
+//! The link follows the sole owner and the forge's account read.
 use super::*;
 
 #[test]

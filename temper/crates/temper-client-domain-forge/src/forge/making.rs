@@ -1,5 +1,4 @@
-//! Repository making facts and the client's checks (temper/docs/design/client/pages/README.md and temper/docs/design/client/forge/records.md;
-//! temper/docs/design/draft/repository-copies.md, 5.2 to 5.4).
+//! Repository making facts and the client's checks.
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 use temper_client_protocol_wire::v1::Record;
@@ -57,7 +56,7 @@ pub fn parse_copies(text: &[u8]) -> Result<List<Box<[u8]>>, CopiesRefused> {
     Ok(addresses)
 }
 
-/// Each address keeps its own repair (temper/docs/design/client/forge/family.md, 4).
+/// Each address keeps its own repair.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Line {
     To { address: Box<[u8]>, org: Box<[u8]>, name: Box<[u8]> },
@@ -132,7 +131,7 @@ fn line(raw: &str, has: &dyn Fn(&[u8], &[u8], &[u8]) -> bool) -> Line {
     }
 }
 
-/// The copies of the real forge numbered lowest whose intent names them (client/pages/README.md).
+/// The copies of the real forge numbered lowest whose intent names them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Copies {
     pub forge: u16,
@@ -161,7 +160,7 @@ pub fn copies(rows: &super::forges::State, playground: Option<u16>) -> Option<Co
     }
     found
 }
-/// A copy's org and name, the source's (repository-copies.md, 5.3).
+/// A copy's org and name, the source's.
 #[must_use]
 #[expect(clippy::type_complexity, reason = "the shared copy target contract returns the source org and name")]
 pub fn target(address: &[u8]) -> Option<(Box<[u8]>, Box<[u8]>)> {
@@ -190,7 +189,7 @@ pub fn is_target(making: &Making, address: &[u8]) -> bool {
         w::MakeFrom::Empty => false,
     }
 }
-/// A copy already asked or held anywhere on this forge (client/pages/README.md, Home).
+/// A copy already asked or held anywhere on this forge.
 #[must_use]
 pub fn asked(row: &super::forges::Row, address: &[u8]) -> bool {
     for making in &row.makings {

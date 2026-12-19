@@ -1,5 +1,4 @@
-//! A real worker, jig host and checkout with scripted Git and hook terminals
-//! (temper/docs/design/domain/worker/jobs.md, 2, kind 11; temper/docs/design/domain/worker/bases.md, 3 and 6).
+//! A real worker, jig host and checkout with scripted Git and hook terminals.
 
 use jig_domain_link::{JobBound, JobKind, Output, OutputPart};
 use skein_lib::{Duration, Env, Queue, Time, Token, Wall};

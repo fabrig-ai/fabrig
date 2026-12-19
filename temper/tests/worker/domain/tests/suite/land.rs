@@ -1,4 +1,4 @@
-//! A direct land uses prepare's tree and a branch lease (domain/worker/jobs.md, kind 10).
+//! A direct land uses prepare's tree and a branch lease.
 use temper_worker_domain_world::whole::prepare::land::{Case, run};
 
 const SEED: u64 = 10;

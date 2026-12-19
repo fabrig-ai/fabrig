@@ -1,4 +1,4 @@
-//! Dashboard's reads and counts (temper/docs/design/client/pages/home.md, 1.1, Its tiles and Its budget).
+//! Dashboard's reads and counts.
 mod work;
 pub use crate::pages::work::WorkState;
 pub use work::{RedsRow, WorkRow, WorkTile};

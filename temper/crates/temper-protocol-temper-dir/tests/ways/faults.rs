@@ -15,7 +15,7 @@ fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
 }
 
 fn overlong_way() -> String {
-    const OVERLONG: usize = 161; // temper/docs/design/protocol/way-file.md, 2: one byte past the bound.
+    const OVERLONG: usize = 161; // One byte past the bound.
     BASE.replace("[tasks.build]", &format!("line = '{}'\n[tasks.build]", "x".repeat(OVERLONG)))
 }
 

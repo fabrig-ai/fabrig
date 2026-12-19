@@ -1,4 +1,4 @@
-//! Single landings outside a train (temper/docs/design/domain/landing.md, 12).
+//! Single landings outside a train.
 use crate::domain::{active, assert_departing, poll_at};
 use crate::{
     Awaited, Decision, Facts, Flight, GateFacts, GateProof, Hold, Landing, Limits, Phase, Posted, Posting, Project,
@@ -7,8 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{List, Wall};
 
-/// Remove a cancelled member, retaining the remaining members' proofs
-/// (domain/landing.md, 4.2, domain/landing-prepare.md, 1.1).
+/// Remove a cancelled member, retaining the remaining members' proofs.
 #[must_use]
 pub(crate) fn leave(mut landing: Landing, position: usize, change: u64) -> Landing {
     let reserved = landing.members.get(position);
@@ -365,7 +364,7 @@ fn gate_step(
 }
 
 fn turn(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) -> Stepped {
-    // Record read-back successes before any stale exit (domain/landing-turn.md, 1).
+    // Record read-back successes before any stale exit.
     for (member, fresh) in landing.members.iter_mut().zip(&facts.members) {
         if active(member) && member.candidate.is_some() && fresh.merged == member.candidate {
             member.landed = member.candidate;

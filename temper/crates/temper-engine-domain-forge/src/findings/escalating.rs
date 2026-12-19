@@ -1,4 +1,4 @@
-//! An escalation's finding links, answers and consumption (temper/docs/design/domain/escalations.md, 4–6).
+//! An escalation's finding links, answers and consumption.
 use super::{Domain, Escalation, Finding, FindingRefusal, FindingState, Key, Limits, Request, Stored, mark_findings};
 use skein_lib::{Decimal, List, Queue};
 

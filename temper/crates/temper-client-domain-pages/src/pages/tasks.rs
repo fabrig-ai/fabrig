@@ -1,4 +1,4 @@
-//! The live project census (temper/docs/design/client/pages/tasks.md, 1 and 2).
+//! The live project census.
 use super::{
     Request, handle,
     live_tasks::{LiveRead, Progress, Received, Window, collect},

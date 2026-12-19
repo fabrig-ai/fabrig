@@ -1,4 +1,4 @@
-//! Shared page facts (temper/docs/design/client/view-crates.md, 3.2).
+//! Shared page facts.
 pub mod accounts;
 pub mod all_home;
 pub mod approval;
@@ -34,7 +34,7 @@ pub fn project_name(me: Option<&jig_client::contract::Me>, project: u32) -> Opti
     None
 }
 
-/// The playground's forge has no external pages (temper/docs/design/client/forge/family.md, 7).
+/// The playground's forge has no external pages.
 #[must_use]
 pub fn serves_pages(root: &temper_client_domain::Domain, forge: u16) -> bool {
     match root.forge().playground() {

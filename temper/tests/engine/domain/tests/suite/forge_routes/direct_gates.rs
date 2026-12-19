@@ -1,4 +1,4 @@
-//! A branch-only change waits for its gates at its own head (temper/docs/design/domain/forge/change/direct.md, 5).
+//! A branch-only change waits for its gates at its own head.
 use super::direct_change as direct;
 use super::goal_landing::row;
 use super::owner_ask::{act, person, person_form, set_roles};

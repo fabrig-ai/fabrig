@@ -1,4 +1,4 @@
-//! Starting a chat in its own copy (temper/docs/design/client/pages/chat/README.md, 2).
+//! Starting a chat in its own copy.
 use super::{Chats, Request, show_chat};
 use crate::{
     Address, Limits, forge,

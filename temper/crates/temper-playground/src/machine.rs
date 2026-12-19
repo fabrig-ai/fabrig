@@ -1,4 +1,4 @@
-//! The fake disk and hosted roots (temper/docs/design/playground.md, 3–4).
+//! The fake disk and hosted roots.
 use skein_io::kernel::{Complete, Fd, Op, Submit};
 use skein_lib::{Queue, Time, Token, Wall};
 use skein_shell::Host;
@@ -82,8 +82,7 @@ impl<H: Host> Host for SignalHost<H> {
     }
 }
 
-// Agent roots bind to Start's workspace before the agent uses its supplied descriptor
-// (temper/docs/design/testing/tiers.md, 1.5).
+// Agent roots bind to Start's workspace before the agent uses its supplied descriptor.
 #[derive(Default)]
 struct Roots {
     next: u64,

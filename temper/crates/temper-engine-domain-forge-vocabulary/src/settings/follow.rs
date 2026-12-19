@@ -1,4 +1,4 @@
-//! Structure and codec of kind 12 (temper/docs/design/domain/forge/follows.md, 2).
+//! Structure and codec of kind 12.
 use super::{Bounds, Follow, Refusal, within};
 use crate::generated::client_wire::{follow_to_domain, follow_to_record};
 use temper_client_protocol_wire::v1 as w;

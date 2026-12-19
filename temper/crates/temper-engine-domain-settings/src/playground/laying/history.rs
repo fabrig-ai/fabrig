@@ -1,4 +1,4 @@
-//! The landing log and project counts kept at arrival (temper/docs/design/protocol/setup/playground-laying.md, 3.3).
+//! The landing log and project counts kept at arrival.
 use super::{Laying, Site, forge};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;

@@ -1,5 +1,4 @@
-//! Views read stored settings in a project's scope (temper/docs/design/client/pages/chat/conversation.md, 3;
-//! temper/docs/design/domain/forge/change/branch-path.md; temper/docs/design/draft/ask-temper.status.md, Design departs).
+//! Views read stored settings in a project's scope.
 use super::copy_ways::{self, Ask, Asker, Reader};
 use crate::{Decision, Domain, ForgeReadAnswer, Limits, ways};
 use alloc::boxed::Box;

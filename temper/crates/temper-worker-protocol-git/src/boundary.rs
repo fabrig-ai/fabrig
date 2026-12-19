@@ -1,4 +1,4 @@
-//! The git component's boundary (protocol/git.md, sections 2 and 7).
+//! The git component's boundary.
 use alloc::boxed::Box;
 use skein_io::{self as io, kernel};
 use skein_lib::{Queue, Secret, Time, Token};
@@ -18,7 +18,7 @@ pub struct Identity {
 #[derive(Debug)]
 pub struct Settings {
     pub git: Option<Box<[u8]>>,
-    /// Absolute path of the machine's cp (temper/docs/design/protocol/git-bases.md, 4).
+    /// Absolute path of the machine's cp.
     pub cp: Option<Box<[u8]>>,
     pub home: Box<[u8]>,
     pub root: kernel::Fd,

@@ -1,4 +1,4 @@
-//! Milestone reads cross the project's family boundary (domain/milestones.md, 7).
+//! Milestone reads cross the project's family boundary.
 use super::*;
 
 #[test]

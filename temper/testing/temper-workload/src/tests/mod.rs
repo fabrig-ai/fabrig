@@ -1,4 +1,4 @@
-//! Focused contracts (`temper/docs/design/testing/workloads.md`, 9).
+//! Focused contracts.
 
 mod draw;
 mod names;

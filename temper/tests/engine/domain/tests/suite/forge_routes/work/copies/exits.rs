@@ -1,4 +1,4 @@
-//! Exits in the chat's assigned brief (temper/docs/design/domain/copies/README.md, 4).
+//! Exits in the chat's assigned brief.
 use super::*;
 use jig_domain_core::test_access;
 

@@ -4,7 +4,7 @@ use crate::common::goals;
 
 use skein_lib::List;
 
-// The mock's row has six landed tasks out of nine (client/pages/README.md).
+// The mock's row has six landed tasks out of nine.
 
 use super::fixtures::goals::{named_template, template};
 

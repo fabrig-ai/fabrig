@@ -1,4 +1,4 @@
-//! Charter defaults read and written by the rehearsal (temper/docs/design/protocol/binaries-box.md, 2).
+//! Charter defaults read and written by the rehearsal.
 use alloc::boxed::Box;
 use jig_domain_core::{CoreRecord, Record};
 use jig_domain_core_vocabulary::{CharterLater, settings};

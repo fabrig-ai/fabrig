@@ -1,4 +1,4 @@
-//! The drive session's terminal and save observer (temper/docs/design/client/tui/journeys.md, 8.2).
+//! The drive session's terminal and save observer.
 use super::super::{Event, Program};
 use crate::tui_driver::{key_bytes, optional_file, replaced, terminal::Terminal};
 use skein_fake_person_browser::harness::session::Pump;

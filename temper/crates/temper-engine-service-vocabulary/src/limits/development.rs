@@ -1,5 +1,5 @@
 //! Fabrig's own development, the operator's engine document of 2026-11-16.
-//! The stock covers it (temper/docs/design/protocol/configuration/limits.md).
+//! The stock covers it.
 use super::*;
 
 const DEV_TURN_BYTES: u64 = 18_431_842;

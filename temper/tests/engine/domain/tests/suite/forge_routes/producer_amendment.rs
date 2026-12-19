@@ -1,4 +1,4 @@
-//! A change amends its live producer (temper/docs/design/domain/forge/change/questions.md, 1).
+//! A change amends its live producer.
 use super::questions::{call, finish_producing, make_change, next_producer, plan_world_with_limits, replies, row};
 use super::*;
 use temper_engine_domain_forge_change::State;

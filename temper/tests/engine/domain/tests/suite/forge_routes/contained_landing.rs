@@ -1,4 +1,4 @@
-//! A head contained from its turn has landed (domain/forge/change/README.md, 2).
+//! A head contained from its turn has landed.
 use super::catch_up::{catch_up, finish_job, goal_world_with_limits, next_job, push_merge};
 use super::goal_branch::branch_tip;
 use super::light_rules::change_row;

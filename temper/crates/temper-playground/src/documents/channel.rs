@@ -1,4 +1,4 @@
-//! Engine and worker documents (temper/docs/design/playground.md, 3).
+//! Engine and worker documents.
 use skein_lib::{List, Secret};
 pub(super) const CATALOGUE: &[u8] = br#"{
 "providers":[{"name":"fake-provider","number":1,"models":["fake"],"sources":{"keys":true}}],

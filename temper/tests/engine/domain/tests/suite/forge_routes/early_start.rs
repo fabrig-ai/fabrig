@@ -1,4 +1,4 @@
-//! Early producers, their once rule and kept landings (temper/docs/design/domain/forge/change/questions.md, 1).
+//! Early producers, their once rule and kept landings.
 use super::goal_branch::branch_tip;
 use super::*;
 use jig_domain_core::test_access;
@@ -974,7 +974,7 @@ fn land_through_another_pull(world: &mut World, branch: &[u8], c2_head: u64) {
     world.fake.reclaim();
 }
 
-/// A contained dependency is done, not cancelled (domain/forge/change/README.md, 2).
+/// A contained dependency is done, not cancelled.
 #[test]
 fn an_early_dependent_goes_on_when_its_dependency_is_already_contained() {
     let EarlyStory {

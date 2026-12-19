@@ -1,4 +1,4 @@
-//! The cookie-free Forgejo OAuth return and its pages (temper/docs/design/domain/forge/adoption-person.md, 4).
+//! The cookie-free Forgejo OAuth return and its pages.
 use super::{CODE_BYTES, Clients, Links, google};
 use alloc::boxed::Box;
 use skein_http::{Method, server::Call};

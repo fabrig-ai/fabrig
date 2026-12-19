@@ -1,4 +1,4 @@
-//! The worker's absences across both roots (temper/docs/design/domain/worker/README.md, 2 and 9).
+//! The worker's absences across both roots.
 use super::text::occurrences;
 use jig_domain_core::{CoreRecord, Record as CoreRow};
 use jig_domain_host as host;

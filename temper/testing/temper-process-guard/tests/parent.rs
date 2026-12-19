@@ -1,5 +1,4 @@
-//! Executable observations retain Linux process identities
-//! (temper/docs/design/testing/process-tier.md, the newer-build story).
+//! Executable observations retain Linux process identities in the newer-build story.
 #![cfg(target_os = "linux")]
 
 use std::{

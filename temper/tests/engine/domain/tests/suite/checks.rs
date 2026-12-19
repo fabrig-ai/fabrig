@@ -1,4 +1,4 @@
-//! Root inspection and the bounded-wait referee (engine-checks.md, 6).
+//! Root inspection and the bounded-wait referee.
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Time};

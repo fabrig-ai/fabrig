@@ -1,4 +1,4 @@
-//! Pure oracle calibration (temper/docs/design/testing/real-loop.md).
+//! Pure oracle calibration.
 use super::*;
 use serde_json::json;
 

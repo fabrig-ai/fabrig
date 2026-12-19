@@ -1,4 +1,4 @@
-//! The live membership index and the change's ask queue (temper/docs/design/domain/landing-members.md, 2 and 3).
+//! The live membership index and the change's ask queue.
 use super::{State, commit_hex, concat, matches_terminal, policy};
 use crate::{ChangeRow, Domain, LandingRow, RecordKind, Request, RestoreFit, RestoreSet};
 use alloc::boxed::Box;
@@ -69,7 +69,7 @@ impl State {
         self.memberships_unbuilt = true;
     }
 
-    /// Check claims in task order before publishing the index (domain/landing-members.md, 2.2).
+    /// Check claims in task order before publishing the index.
     pub(crate) fn restore_memberships(&mut self) -> Result<(), RestoreFit> {
         if !self.memberships_unbuilt {
             return Ok(());

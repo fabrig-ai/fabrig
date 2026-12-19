@@ -1,4 +1,4 @@
-//! The repository's checks in force (temper/docs/design/domain/landing-settings.md, 1.4).
+//! The repository's checks in force.
 use crate::{ChecksRevision, Domain, DotTemperRefusal, RepositoryGates, RepositoryRevision, Request, Tier, Tries};
 use alloc::boxed::Box;
 use skein_forge::api::Repository;

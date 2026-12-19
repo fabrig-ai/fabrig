@@ -1,4 +1,4 @@
-//! Work rows' states and words (temper/docs/design/client/pages/work.md, 1).
+//! Work rows' states and words.
 
 use super::is_change;
 use jig_client::contract as c;

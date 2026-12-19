@@ -1,4 +1,4 @@
-//! Standalone draw menus (temper/docs/design/protocol/setup/playground.md, 9).
+//! Standalone draw menus.
 use crate::{Refusal, read, turn};
 use alloc::boxed::Box;
 use jig_protocol_config::Path;

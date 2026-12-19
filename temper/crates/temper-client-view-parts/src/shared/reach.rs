@@ -1,5 +1,4 @@
-//! A reach's subject in shared words (temper/docs/design/client/pages/needs-you.md, 1;
-//! temper/docs/design/client/pages/home-decisions.md, 1).
+//! A reach's subject in shared words.
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract::Budgets;
@@ -100,7 +99,7 @@ fn allowed_words(w: &Words, reach: &Reach, budgets: Budgets, decide: Word, moved
     Some(w.say(word, &[Hole::Name(under_words(w, object, words))]))
 }
 
-/// A question's path, said the same way in every shell (temper/docs/design/client/pages/needs-you.md, 1).
+/// A question's path, said the same way in every shell.
 #[must_use]
 pub fn path(root: &Domain, w: &Words, need: Need<'_>) -> Option<Box<[u8]>> {
     Some(path_words(w, &needs::path(root, need)?))
@@ -143,12 +142,12 @@ fn node_words(w: &Words, node: &NeedNode) -> Box<[u8]> {
     w.say(word, &[Hole::Number(node.task)])
 }
 
-/// A need's reason line, every shell's (temper/docs/design/client/pages/README.md, Needs you, Why it reached you).
+/// A need's reason line, every shell's.
 #[must_use]
 pub fn why(root: &Domain, w: &Words, need: Need<'_>) -> Option<Box<[u8]>> {
     why_words(root, w, &needs::why(root, need)?, false)
 }
-/// The same reason, said of one card or several (client/pages/needs-you.md, 1, In the plural).
+/// The same reason, said of one card or several.
 #[must_use]
 pub fn why_words(root: &Domain, w: &Words, why: &needs::Why, plural: bool) -> Option<Box<[u8]>> {
     why_as(root, w, why, if plural { ReasonForm::Plural } else { ReasonForm::Line })

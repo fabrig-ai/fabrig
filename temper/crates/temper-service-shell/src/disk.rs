@@ -1,4 +1,4 @@
-//! Standalone worker disk admission (temper/docs/design/protocol/configuration/worker.md).
+//! Standalone worker disk admission.
 use skein_lib::{Duration, Time};
 use temper_shell::directories::EnvironmentEntry;
 

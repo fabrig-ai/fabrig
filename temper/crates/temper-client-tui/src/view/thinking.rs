@@ -1,4 +1,4 @@
-//! A committed turn's display summary (temper/docs/design/client/tui/pages/thinking.md, 1–2).
+//! A committed turn's display summary.
 use super::{foot::width, text};
 use crate::look;
 use jig_client::contract as c;

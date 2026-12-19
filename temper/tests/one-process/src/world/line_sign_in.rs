@@ -1,4 +1,4 @@
-//! The native line shell on a spent link and its replacement (temper/docs/design/testing/tiers.md, 1.5).
+//! The native line shell on a spent link and its replacement.
 use super::{HarnessProcess, OneProcess, Phase, Proc, Settings, Story, lower_store, parameters};
 use crate::{
     ctl::{self, Caller, Command},

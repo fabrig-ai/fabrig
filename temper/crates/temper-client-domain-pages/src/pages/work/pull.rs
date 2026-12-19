@@ -1,4 +1,4 @@
-//! The selected work's pull number and repository, from its keyed forge watch (temper/docs/design/client/pages/piece.md, 3).
+//! The selected work's pull number and repository, from its keyed forge watch.
 use crate::forge;
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest};

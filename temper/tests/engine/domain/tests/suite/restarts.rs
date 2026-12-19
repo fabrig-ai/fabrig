@@ -1,4 +1,4 @@
-//! Named engine cuts (testing/restarts.md, 4 and 10).
+//! Named engine cuts.
 use super::*;
 use skein_world::faults::{FaultLedger, Kind, Struck};
 use skein_world::streams::{Stream, Streams};

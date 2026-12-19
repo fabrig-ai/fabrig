@@ -1,4 +1,4 @@
-//! The plan face's landing tail below the process boundary (temper/docs/design/testing/process-tier.md).
+//! The plan face's landing tail below the process boundary.
 use super::*;
 use crate::accounts_restart::{connect_plan, plan_provider, plan_sign_in, plan_source};
 use jig_domain_core::{documents, reads};

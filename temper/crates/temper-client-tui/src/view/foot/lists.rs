@@ -1,4 +1,4 @@
-//! The first standing list (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
+//! The first standing list.
 use super::{Binds, Event, OptionItem, Options, Words, look, text};
 use crate::{
     Own, PROJECT_INPUT, Scheme, Tui, WalkStep,
@@ -389,7 +389,7 @@ pub(crate) fn proposal(root: &Domain, tui: &Tui, words: &Words) -> Option<Option
     None
 }
 
-// Another project (temper/docs/design/client/tui/pages/launchpad.md, 7).
+// Another project.
 pub(crate) fn other_projects<'a>(root: &'a Domain, tui: &Tui) -> Option<(u32, &'a [c::MeProject])> {
     let Address::Home { project } = *root.pages().address() else { return None };
     if tui.place().is_some() || crate::landing(root) {
@@ -528,7 +528,6 @@ fn command_prefix(value: &[u8]) -> bool {
 }
 
 /// Before sign-in lands, a send presses the first matching row, or `/quit` for a whole `/exit`.
-/// See temper/docs/design/client/tui/pages/README.md, 1, *Typed before the sign-in lands*.
 #[must_use]
 pub fn landing_command(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Event> {
     if crate::sign_in_drawn(root, tui) {
@@ -595,7 +594,7 @@ pub(super) fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) ->
     Some(command_list(words, items, Event::Dismiss))
 }
 
-/// temper/docs/design/client/tui/pages/launchpad.md, 7, *Commands from a bare word*.
+/// Commands from a bare word.
 fn bare_commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Options> {
     if tui.bare_word_aside() || !crate::state::bare_word(value) {
         return None;

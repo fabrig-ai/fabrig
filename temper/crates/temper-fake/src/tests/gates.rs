@@ -1,4 +1,4 @@
-//! Gates and merges declared by the process document (testing/fakes.md, 2).
+//! Gates and merges declared by the process document.
 use super::{forge, forge_document};
 use serde_json::{Value, json};
 use skein_fake_forge_domain::{self as domain, api as a};

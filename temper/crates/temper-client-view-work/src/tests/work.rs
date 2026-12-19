@@ -1,4 +1,4 @@
-//! Work roots, the separate filters, and both shells (client/pages/work.md, 1).
+//! Work roots, the separate filters, and both shells.
 mod piece;
 mod refusals;
 
@@ -1112,7 +1112,7 @@ fn a_failed_work_part_does_not_replace_the_last_success() {
 
 #[test]
 fn whole_summaries_give_eight_segments_then_one_proportional_bar() {
-    const SEGMENT_LIMIT: u32 = 8; // work.md, 1, Bar.
+    const SEGMENT_LIMIT: u32 = 8; // Bar.
     const CONTINUOUS: u32 = 9; // One beyond the segment limit.
     let (mut page, mut roots, _) = compact_flight();
     for (total, segments, waiting, count) in [(SEGMENT_LIMIT, true, 1, b"2 / 8"), (CONTINUOUS, false, 2, b"2 / 9")] {

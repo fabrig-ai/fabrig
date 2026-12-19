@@ -1,9 +1,8 @@
-//! A project's whole queues and retained titles (temper/docs/design/domain/forge/queues.md;
-//! temper/docs/design/client/forge/records.md; temper/docs/design/client/forge/README.md, 3).
+//! A project's whole queues and retained titles.
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
-/// Bounded task names on changes rows (client/forge/records.md, Where each row came from).
+/// Bounded task names on changes rows.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeFrom {
     pub task: u64,
@@ -123,7 +122,7 @@ pub struct ChangesLanded {
     pub default_branch: bool,
 }
 
-/// The verification log's bounded landing-branch history for Team (client/forge/records.md, 9).
+/// The verification log's bounded landing-branch history for Team.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangesSignOffHistory {
     pub rows: Box<[ChangesSignOff]>,

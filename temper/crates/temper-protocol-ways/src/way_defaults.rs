@@ -1,4 +1,4 @@
-//! The project's defaults and gate recipes (temper/docs/design/protocol/ways-toml.md, 1).
+//! The project's defaults and gate recipes.
 use crate::way_checks::find;
 use crate::way_landing::{combine_method, landing, landing_fields, patterns};
 use crate::way_names::Place;

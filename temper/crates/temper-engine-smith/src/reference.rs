@@ -1,5 +1,4 @@
-//! The host-tool declarations as their reference page
-//! (protocol/documentation.md, 8).
+//! The host-tool declarations as their reference page.
 
 use alloc::boxed::Box;
 use skein_lib::{List, Overflow, Writer};
@@ -13,8 +12,7 @@ use crate::{
     json::{self, Value},
 };
 
-/// The reference page `host-tools`, whole, as `temper-docs`' `help/reference/` holds it
-/// (protocol/documentation.md, 8).
+/// The reference page `host-tools`, whole, as `temper-docs`' `help/reference/` holds it.
 pub fn reference(out: &mut Writer) -> Result<(), Overflow> {
     render(&SPECS, out)
 }

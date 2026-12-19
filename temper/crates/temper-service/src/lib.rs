@@ -1,4 +1,4 @@
-//! One process composing the engine and worker (temper/docs/design/protocol/services.md, 6).
+//! One process composing the engine and worker.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]

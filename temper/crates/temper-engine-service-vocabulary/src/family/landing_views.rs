@@ -1,4 +1,4 @@
-//! Landing view records (temper/docs/design/domain/landing.md, 14).
+//! Landing view records.
 use super::{forge, maps, w};
 use alloc::boxed::Box;
 use temper_client_protocol_wire::v1::Record;

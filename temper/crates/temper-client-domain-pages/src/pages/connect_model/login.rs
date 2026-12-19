@@ -1,4 +1,4 @@
-//! Claude Code's terminal sign-in (temper/docs/design/client/pages/welcome.md, 1).
+//! Claude Code's terminal sign-in.
 use super::{ConnectModel, Output, accounts, program_default};
 use jig_client::{Client, contract as c};
 use skein_lib::Queue;

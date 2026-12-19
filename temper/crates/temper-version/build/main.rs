@@ -1,4 +1,4 @@
-//! Reads the build's commit (temper/docs/design/release.md, 3).
+//! Reads the build's commit.
 use std::{
     env,
     path::{Path, PathBuf},

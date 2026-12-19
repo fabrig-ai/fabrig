@@ -1,4 +1,4 @@
-//! Only you on Needs you (temper/docs/design/client/pages/README.md, Only you).
+//! Only you on Needs you.
 use crate::{
     accounts::words::{self, Word as W},
     bindings::Bindings,

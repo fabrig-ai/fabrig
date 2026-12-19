@@ -1,4 +1,4 @@
-//! A finding's holder defers it through its tool and jig (temper/docs/design/domain/finding-holdings.md, 6).
+//! A finding's holder defers it through its tool and jig.
 use super::*;
 use forge_top::findings::{FindingHeard, FindingHolding, HoldingState};
 use skein_lib::Wall;

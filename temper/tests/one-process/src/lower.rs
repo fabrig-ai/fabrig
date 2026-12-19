@@ -1,4 +1,4 @@
-//! Lower owners of service composition behaviors (temper/docs/design/testing/real-loop.md).
+//! Lower owners of service composition behaviors.
 pub mod github;
 use serde_json::json;
 use std::cell::Cell;

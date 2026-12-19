@@ -1,4 +1,4 @@
-//! Engine startup problems around the core's vocabulary (protocol/services.md, 3).
+//! Engine startup problems around the core's vocabulary.
 use super::{AGENT_WORDS, admission};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Writer};

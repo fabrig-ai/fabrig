@@ -1,4 +1,4 @@
-//! A chat's terminal frame (temper/docs/design/client/pages/README.md).
+//! A chat's terminal frame.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,

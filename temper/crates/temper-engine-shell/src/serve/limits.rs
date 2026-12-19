@@ -1,4 +1,4 @@
-//! The deployment is opened before its engine is sized (configuration/limit-settings.md, 3).
+//! The deployment is opened before its engine is sized.
 use crate::path;
 use jig_domain_core::settings::Override;
 use skein_io::kernel::{Complete, Fd, Submit};
@@ -138,8 +138,8 @@ pub struct Opening {
     pub began: skein_lib::Time,
 }
 /// The check opens its copy as a start opens its store, at the stock's figures, and
-/// resolves the copy's two kinds, or `held`'s figures, as a start does
-/// (configuration/limit-settings.md, 3). `adopt` gives the store the copy's roots.
+/// resolves the copy's two kinds, or `held`'s figures, as a start does.
+/// `adopt` gives the store the copy's roots.
 /// The rehearsal's progress and terminals stay queued for its engine's report.
 pub fn rehearse_limits(
     inputs: LimitInputs,

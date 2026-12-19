@@ -1,4 +1,4 @@
-//! Plan a person's start using admitted work and repository facts (temper/docs/design/domain/forge/change/opened.md, 2–3).
+//! Plan a person's start using admitted work and repository facts.
 mod copies;
 pub mod source;
 use crate::{

@@ -1,4 +1,4 @@
-//! Party visibility and attempt fencing for sent chat files (temper/docs/design/domain/copies/files.md, 3).
+//! Party visibility and attempt fencing for sent chat files.
 use super::{Decision, Domain, Env, Limits, Work, forge, forge_route};
 use jig_domain_contract::requests::PartyKind;
 use jig_domain_core::{

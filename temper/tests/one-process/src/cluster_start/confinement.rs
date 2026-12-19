@@ -1,4 +1,4 @@
-//! Owner edits reach new agent spawns over both channels (temper/docs/design/domain/worker/reach.md, 12).
+//! Owner edits reach new agent spawns over both channels.
 use super::{ENGINE, Process, Taking, WORKERS, add_agents_setting, seed_workers};
 use crate::{
     ctl::{self, Caller, Command},

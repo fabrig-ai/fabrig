@@ -2,7 +2,7 @@
 use crate::words::Words;
 // A run's line is cut at 253 bytes and its rows at 160 (chat_line.rs).
 // Their names and displayed text fit 512 bytes per structure node, even
-// when the receiving text bound is smaller (client/view.md, 4, and client/pages/chat/conversation.md, 2).
+// when the receiving text bound is smaller.
 const STRUCTURE_TEXT: u32 = 512;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
@@ -22,7 +22,7 @@ impl Limits {
         let ways_pushed = words.ways_pushed_capacity()?;
         let chat_title = words.chat_title_capacity()?;
         // A follow box has its title, composed words, status and optional stopped line;
-        // the tiers box composes every verify stop (client/pages/settings.md, 2).
+        // the tiers box composes every verify stop.
         let follows_phrase = words.follows_capacity()?;
         let follows_boxes = temper_client_protocol_wire::v1::CEILINGS.follows_panel_follows.checked_add(1)?;
         let follows_nodes = follows_boxes.checked_mul(24)?.checked_add(receiving.rows.checked_mul(7)?)?;
@@ -47,7 +47,7 @@ impl Limits {
         // A file row can show its name, source, pending revision and refusal, with text leaves.
         let file_nodes = wire.ways_panel_files.checked_mul(9)?.checked_add(6)?;
         // Home draws every follow and dependency of its first four answered panels
-        // (client/pages/home.md, 1). Its boxes compose no paths or tier lists.
+        //. Its boxes compose no paths or tier lists.
         let home_boxes = wire
             .follows_panel_follows
             .checked_add(wire.follows_panel_dependencies)?
@@ -76,7 +76,7 @@ impl Limits {
         let text = text.max(temper_client_protocol_wire::CUE_BYTES.checked_add(24)?);
         // The sign-in return link percent-encodes a whole authorization address.
         let text = text.max(3400).max(wire.tour_step_words);
-        // Builders draws each admitted host name whole, as name and text (client/pages/README.md).
+        // Builders draws each admitted host name whole, as name and text.
         let builder_name = jig_client::contract::PROGRAM_HOST_NAME.checked_mul(2)?;
         // Each base has a line, named detail and text leaf; a cut adds a paragraph and text.
         let worker_base = words.worker_base_capacity()?;
@@ -92,7 +92,7 @@ impl Limits {
         let delegated = markdown.checked_add(16)?.checked_mul(delegations)?.checked_add(1)?;
         // The window charges LINE_ROOM for each line, message, block, object
         // and part. Ten nodes per room cover block shells and per-document
-        // Markdown wrappers (client/view.md, 4, and client/pages/chat/conversation.md, 2).
+        // Markdown wrappers.
         let bytes = u32::try_from(draw_bytes).ok()?;
         let lines = bytes.checked_div(jig_client::contract::LINE_ROOM)?;
         let window_structure = lines.checked_mul(10)?;
@@ -138,10 +138,10 @@ impl Limits {
             .checked_add(hosts)?
             .checked_add(domain.row_uses.checked_mul(2)?)?
             .checked_add(64)?
-            // Trial (domain/trial.md, 6.2): stacked line 3, why 2, acts 4,
+            // Trial: stacked line 3, why 2, acts 4,
             // disclosure/list 2 and three steps with text/status/text 12.
             .checked_add(23)?
-            // Usage (client/pages/accounts-words.md, 1): one group, up to 24 held
+            // Usage: one group, up to 24 held
             // facts, each a window group, name, meter, share, pace and two texts.
             .checked_add(1_u32.checked_add(24_u32.checked_mul(7)?)?)?;
         let account_nodes = account
@@ -178,13 +178,13 @@ impl Limits {
             .checked_add(jig_client::contract::AUTHORITY_MODELS.checked_mul(2)?)?;
         // Each plan row adds a spend paragraph, dependency list and cut item
         // with a paragraph: six nodes including their text children. Each
-        // dependency adds an item, link, status and added mark (client/pages/goal.md,
-        // 2) with text: seven nodes, bounded by jig's receiving rows count per row.
+        // dependency adds an item, link, status and added mark
+        // with text: seven nodes, bounded by jig's receiving rows count per row.
         let dependencies = receiving.rows.checked_mul(7)?.checked_add(6)?.checked_mul(receiving.rows)?;
         // An agent's lineage, taskbar, brief and run: 32 fixed nodes including
         // text leaves, plus the spec's markdown and a dependency list. Jig's
         // task translation bounds dependencies by the receiving rows count:
-        // one item, link, status and added mark (client/pages/goal.md, 2),
+        // one item, link, status and added mark,
         // seven nodes with text per dependency.
         let agent = markdown.checked_add(33)?.checked_add(receiving.rows.checked_mul(7)?)?;
         // A full document's Markdown, two slots per heading (at most one
@@ -205,9 +205,9 @@ impl Limits {
             )?
             // One held task's limit facts, raise and refusal.
             .checked_add(12)?
-            // Tell temper: head, field, About, Goes to, refusal, bound and acts (client/pages/needs-you.md, 1).
+            // Tell temper: head, field, About, Goes to, refusal, bound and acts.
             .checked_add(28)?
-            // Needs you draws one paragraph and text leaf per role-file notice (domain/forge/role-files.md, 9).
+            // Needs you draws one paragraph and text leaf per role-file notice.
             .checked_add(wire.approvals_role_files.checked_mul(2)?)?
             .checked_add(findings)?
             .checked_add(follows_nodes)?
@@ -227,20 +227,20 @@ impl Limits {
             .max(temper_client_domain::forge::forges::ROWS.checked_mul(16)?.checked_add(152)?)
             // The menu feedback uses the ordinary text bound.
             .checked_add(40)?
-            // What reaches you and its question routing row (client/pages/settings-workflow.md, 1).
+            // What reaches you and its question routing row.
             .checked_add(51)?
-            // Each of Home's seven live decision rows can offer Overturn (3.5).
+            // Each of Home's seven live decision rows can offer Overturn.
             .checked_add(7)?
             // Owned rows add Runs and First password: a slot, term and description each.
             .checked_add(temper_client_domain::forge::forges::ROWS.checked_mul(6)?)?
             // The context line splits the repository from its forge suffix.
             .checked_add(1)?
-            // Task amendment region, fields, buttons and explanatory text leaves (5.11).
+            // Task amendment region, fields, buttons and explanatory text leaves.
             .checked_add(16)?
             // Chats adds its intro (seven nodes), section head and repository tag
             // above the filters and empty words; rows retain borrowed lines and scalar keys.
             .checked_add(16)?
-            // Chat rename: form, field, two buttons and refusal with its text (client/pages/chat/README.md, 1).
+            // Chat rename: form, field, two buttons and refusal with its text.
             .checked_add(6)?
             .checked_add(offers.checked_mul(6)?.checked_add(4)?)?
             // A chat log holds its inner column and the working indicator with three dots.
@@ -248,7 +248,7 @@ impl Limits {
             // Start a chat heading and its text outside the playground start (2), and
             // a failed playground start's alert, its text leaf and Try again (3).
             .checked_add(5)?
-            // Home's stopped try paragraph and retry button (temper/docs/design/domain/trial.md, 6.3).
+            // Home's stopped try paragraph and retry button.
             .checked_add(2)?
             // The rail menu wrapper, menu and three items.
             .checked_add(5)?
@@ -336,13 +336,13 @@ impl Limits {
                 .checked_add(comparison_bytes)?
                 .checked_add(bases_text)?
                 .checked_add(text.checked_mul(4)?)?,
-            // Room for a flow and a 32-stop path (client/pages/chat/conversation.md, 3).
+            // Room for a flow and a 32-stop path.
             drawing_bytes: 2048_u32.max(crate::paths::DATA).max(crate::rail::DATA),
             scene_marks: skein_ui::flow::marks(24)?.max(crate::paths::MARKS).max(crate::rail::MARKS),
             scene_bytes: skein_ui::flow::scene_bytes(24, 2048)?
                 .max(crate::paths::SCENE_BYTES)
                 .max(crate::rail::SCENE_BYTES),
-            // Work, tool and run, plus independent running and failed states (3.5).
+            // Work, tool and run, plus independent running and failed states.
             styles_per_node: 5,
             // A diff emits at most four patches a node (skein's ui/README.md, 7).
             patches: nodes.checked_mul(4)?,
@@ -356,7 +356,7 @@ impl Limits {
     }
 }
 // A job's output replaces the conversation, but can stand over a task plan
-// (temper/docs/design/client/pages/task-output.md, 1–3, 5). A whole page can
+//. A whole page can
 // exceed the window and has at most the receiving owned record's bytes.
 fn job_output(window: u32, page: u32, phrase: u32) -> Option<(u32, u32)> {
     // A heading with its text and a keyed button slot with its button and

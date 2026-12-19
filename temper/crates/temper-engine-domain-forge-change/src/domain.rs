@@ -1,6 +1,6 @@
-//! One level-triggered change step (domain/forge/change/README.md).
-//! Updates with no result or outstanding write decide again (temper/docs/design/domain/forge/updates.md, 1).
-//! A moved head starts its own stall (temper/docs/design/domain/forge/change/stalls.md, 1).
+//! One level-triggered change step.
+//! Updates with no result or outstanding write decide again.
+//! A moved head starts its own stall.
 //!
 //! The top keeps the returned state and commits each decision before it sends
 //! a delegate or effect. The top reports Pending while a write is outstanding.
@@ -125,7 +125,7 @@ fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: 
     }
     clear_old_gate_failures(&mut next, facts);
     // A conflicting preparation cancels its producer before waiting for that
-    // producer's writer slot (domain/forge/change/questions.md, 1).
+    // producer's writer slot.
     let start_conflicted = match next.early {
         Early::None => false,
         Early::Started(_) | Early::Spent(_) => standing.start_conflict.is_some(),
@@ -142,7 +142,7 @@ fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: 
         && next.last_head != Some(head)
     {
         // End the stale pin before judging drift; WaitingProducer keeps the
-        // change's own cancel apart from a person's (repairs.md, A resolution's moved head).
+        // change's own cancel apart from a person's.
         next.state = State::WaitingProducer { base };
         next.since = now;
         next.owns_turn = false;
@@ -171,8 +171,7 @@ fn same_repair(delegate: Option<&Delegate>, why: &Repair) -> bool {
     if let Some(Delegate::Repair(held)) = delegate { held == why } else { false }
 }
 
-// Resolutions and repairs end at a moved head
-// (temper/docs/design/domain/forge/change/repairs.md, A resolution's moved head).
+// Resolutions and repairs end at a moved head.
 fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
     match &change.state {
         State::Resolving { requested: true, base } if facts.delegate == Some(Delegate::Resolve { base: *base }) => {
@@ -218,7 +217,7 @@ fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
     }
 }
 
-/// Only before its turn may a contained head end with no change (domain/forge/change/README.md, 2).
+/// Only before its turn may a contained head end with no change.
 fn finishing_review(change: &Change) -> bool {
     if let State::Repairing { why: Repair::Gate(number), .. } = change.state
         && let Some(review) = capped_review(change, number)
@@ -508,7 +507,7 @@ fn step_head(state: &State, last: Option<[u8; 32]>, effect: EffectResult, update
     }
 }
 
-/// A hold whose reason is CI failed at the head (temper/docs/design/domain/forge/change/repairs.md).
+/// A hold whose reason is CI failed at the head.
 /// `was` `Repairing` with a CI reason: `Failed`, `Stalled`, `Repairs`, `Authority` or `RedStands`.
 /// `was` `Checking` or `CancellingGates`: `Repairs` or `Authority`.
 /// A `Runner` hold always belongs to CI.
@@ -1062,7 +1061,7 @@ fn reentry(change: &mut Change, was: &State, why: Cause, facts: &Facts, standing
             unreachable!("held state retains a live predecessor")
         }
         // A release decides from branch, base and pull, not the ended resolution's
-        // status (temper/docs/design/domain/forge/change/repairs.md, A release).
+        // status.
         State::Resolving { base, .. } if why == Cause::Failed => State::WaitingProducer { base: *base },
         State::Taking { .. } => State::Taking { requested: false },
         State::Producing { requested: true } if why == Cause::Failed || why == Cause::CloseRefused => {
@@ -1162,7 +1161,7 @@ fn hold(mut change: Change, why: Cause, now: Wall) -> Stepped {
     Stepped { took: None, change, decision: Decision::Hold(why) }
 }
 
-// Taking makes only the head the connector kept (temper/docs/design/domain/forge/change/opened.md, 4).
+// Taking makes only the head the connector kept.
 fn taking(mut change: Change, facts: &Facts, standing: &Heard, now: Wall, limits: &Limits) -> Stepped {
     let Some(head) = facts.taken else { return waiting(change, facts, now, limits) };
     if let Some(observed) = facts.branch {
@@ -1228,7 +1227,7 @@ fn producing(
         }
         Early::None => {}
     }
-    // A failed producer holds whatever it delivered (domain/forge/change/repairs.md).
+    // A failed producer holds whatever it delivered.
     if requested && standing.delegate == Status::Failed {
         return hold(change, Cause::Failed, now);
     }
@@ -1395,7 +1394,7 @@ fn close_refusal_stands(facts: &Facts) -> Option<Replay> {
     }
 }
 
-// A catch-up's producer is the merge job (temper/docs/design/domain/forge/change/README.md, 2, temper/docs/design/domain/forge/change/repairs.md).
+// A catch-up's producer is the merge job.
 fn catch_up_due(mut change: Change, commit: [u8; 32], facts: &Facts, now: Wall, limits: &Limits) -> Stepped {
     match facts.contains_catch_up {
         Status::Passed => {
@@ -1446,8 +1445,7 @@ fn request_producer(mut change: Change, facts: &Facts, standing: &Heard, now: Wa
     Stepped { took: None, change, decision: Decision::Delegate(Delegate::Produce) }
 }
 
-// Dependency waits arm no stall; producing starts its clock when the wait ends
-// (temper/docs/design/domain/forge/change/questions.md, 1).
+// Dependency waits arm no stall; producing starts its clock when the wait ends.
 fn producer_start(change: &mut Change, facts: &Facts, standing: &Heard) -> bool {
     match change.early {
         Early::Started(_) | Early::Spent(_) => {
@@ -1655,8 +1653,7 @@ fn wait_for_ci(mut change: Change, head: [u8; 32], facts: &Facts, now: Wall, lim
     }
 }
 
-/// Bound execution and runner wait without charging queued time to running
-/// (temper/docs/design/domain/forge/change/stalls.md, 2.3).
+/// Bound execution and runner wait without charging queued time to running.
 fn checking_clock(change: Change, clock: crate::Clock, facts: &Facts, now: Wall, limits: &Limits) -> Stepped {
     let remaining = clock.remaining(now, limits);
     let stalled = remaining == Duration::ZERO;
@@ -1674,8 +1671,7 @@ fn checking_clock(change: Change, clock: crate::Clock, facts: &Facts, now: Wall,
 }
 
 /// A head already behind takes its base before CI concludes on it, once for
-/// a head a push gave it, and never with the change's last update
-/// (temper/docs/design/domain/forge/change/README.md, 2, step 3).
+/// a head a push gave it, and never with the change's last update.
 fn behind_unchecked(change: &Change, facts: &Facts, limits: &Limits) -> bool {
     facts.contains_base == Status::Failed
         && change.clean.is_empty()
@@ -2020,7 +2016,7 @@ fn queued(
     }
 }
 
-// Re-asking a stale review is not a failed review (gates.md, 1, Valid at a spec revision).
+// Re-asking a stale review is not a failed review.
 fn stale_review(gate: Gate, reports: &[crate::GateReport], revision: u64) -> bool {
     let mut stale = false;
     for report in reports {
@@ -2059,7 +2055,7 @@ pub(crate) fn blocking_gates_pass(change: &Change, facts: &Facts, head: [u8; 32]
     gates_pass(change, &facts.gates, head, facts.revision)
 }
 
-/// Every blocking gate has a passing verdict valid at this head (domain/forge/change/gates.md, 1).
+/// Every blocking gate has a passing verdict valid at this head.
 #[must_use]
 pub fn gates_pass(change: &Change, reports: &[crate::GateReport], head: [u8; 32], revision: u64) -> bool {
     for gate in &change.gates {
@@ -2240,7 +2236,7 @@ fn updating(
     }
 }
 
-// A refusal before any send spends stall, not another update (domain/forge/updates.md, 1).
+// A refusal before any send spends stall, not another update.
 fn stale_update(mut change: Change, facts: &Facts, now: Wall, limits: &Limits) -> Stepped {
     let (from, pin, ready_since, preparing) = if let State::Preparing { from, main, ready_since } = change.state {
         (from, main, ready_since, true)
@@ -2427,7 +2423,7 @@ fn update_due(
     send_update(change, head, base, ready_since, now, false)
 }
 
-// Each conflict counts once, including a job followed by a resolution (temper/docs/design/domain/forge/change/repairs.md).
+// Each conflict counts once, including a job followed by a resolution.
 fn conflict_due(
     change: Change,
     base: [u8; 32],
@@ -2656,7 +2652,7 @@ fn waiting_producer(
         Status::Failed if released => resolving_due(change, facts.base_tip, facts, standing, now, limits),
         Status::Failed => match facts.delegate {
             // A released resolution asks directly at the base now read, with no
-            // merge job (temper/docs/design/domain/forge/change/repairs.md, A release).
+            // merge job.
             Some(Delegate::Resolve { .. } | Delegate::Merge { .. }) => {
                 resolving_due(change, facts.base_tip, facts, standing, now, limits)
             }
@@ -2770,7 +2766,7 @@ pub fn take_pushed_head(mut change: Change, head: [u8; 32], now: Wall, direct: b
     Stepped { took: None, change, decision: Decision::None }
 }
 
-/// Its turn's contained head lands at the tip the fresh ancestry read proved (change/README.md, 2).
+/// Its turn's contained head lands at the tip the fresh ancestry read proved.
 fn contained_landing(change: &Change, facts: &Facts, standing: &Heard, now: Wall) -> Option<Stepped> {
     contained_landing_at(change, &change.state, facts, standing, now)
 }
@@ -2815,7 +2811,7 @@ fn landing(change: Change, head: [u8; 32], facts: &Facts, standing: &Heard, now:
     }
 }
 
-/// Record a failed review without inventing a verdict (domain/forge/change/gates.md, 1).
+/// Record a failed review without inventing a verdict.
 /// The top consumes the child's result once before calling this transition.
 #[must_use]
 pub fn review_failed(change: &Change, number: u64, head: [u8; 32], now: Wall, limits: &Limits) -> Change {
@@ -3002,7 +2998,7 @@ fn missing(standing: &Heard, delegate: &Delegate, written: bool, budgets: Budget
         released: false,
     })
 }
-// A turn change judges every pushed head without reading CI (domain/landing.md, 3).
+// A turn change judges every pushed head without reading CI.
 fn pushed(change: &Change, head: [u8; 32]) -> State {
     match change.way {
         Way::Queue => State::Checking { head },
@@ -3022,7 +3018,7 @@ fn ci_passed_at(facts: &Facts, head: [u8; 32]) -> bool {
     facts.ci.head == head && facts.ci.status == Status::Passed
 }
 
-/// An ask the change cannot answer at its ready head (domain/landing-members.md, 3.4).
+/// An ask the change cannot answer at its ready head.
 fn dropped_ask(head: [u8; 32], facts: &Facts) -> Option<Took> {
     let handed = facts.ask.as_ref()?;
     let unanswerable = match &handed.ask {
@@ -3054,7 +3050,7 @@ fn ready(
     let dropped = dropped_ask(head, facts);
     let ask = if dropped.is_some() { None } else { facts.ask.as_ref() };
     // A ready change uses its existing gate-asking path after an amendment; a
-    // landing's judge asks at its target instead (gates.md, 1, Valid at a spec revision).
+    // landing's judge asks at its target instead.
     let judging = match ask {
         Some(Handed { ask: Ask::Judge(_), .. }) => true,
         Some(Handed {
@@ -3229,7 +3225,7 @@ fn prepared(
     change.ready_since = Some(ready_since);
     change.since = now;
     change.state = State::Gating { head, asked: Box::new([]) };
-    // Clean verdicts carry; exact verdicts are sought at the candidate (domain/landing.md, 3).
+    // Clean verdicts carry; exact verdicts are sought at the candidate.
     gating(change, head, &[], facts, now, limits)
 }
 

@@ -1,5 +1,4 @@
-//! Read a checked change's claims, merge base and finish hook before admitting its push
-//! (temper/docs/design/domain/finding-proofs.md, 3–4, 6; temper/docs/design/domain/worker/checkouts-push.md, 1).
+//! Read a checked change's claims, merge base and finish hook before admitting its push.
 use super::{Asked, Hold, Holding, Push, PushStep, State, admission, complete_push, end_push, io, nth, place};
 use crate::git::{Commit, Done, Op};
 use crate::{Admission, AdmitClaims, ClaimLine, Landing, Limits, Request};

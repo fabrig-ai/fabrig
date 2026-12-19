@@ -1,4 +1,4 @@
-//! The catalogue's batch note, navigation and keyed outcomes (temper/docs/design/client/pages/settings-workflow.md, 1).
+//! The catalogue's batch note, navigation and keyed outcomes.
 use crate::{
     bindings::Bindings,
     look,

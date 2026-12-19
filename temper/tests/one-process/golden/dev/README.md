@@ -8,8 +8,7 @@ Copied unchanged from that commit's tree at
 `temper/tests/one-process/golden/settled/`, using `git archive`. Every file
 except this README is byte for byte from that tree. **Nothing writes this
 directory again.** The settled image's README rewrite instruction does not
-apply here: this is a golden deployment, not the current story's output
-(`temper/docs/design/protocol/floor.md`, 5).
+apply here: this is a golden deployment, not the current story's output.
 
 In each loaded copy, the loader appends one commit with the two frame layout
 rows written by dev.fabrig.ai's 2026-11-25 08:44Z open: `jig-store-core`'s

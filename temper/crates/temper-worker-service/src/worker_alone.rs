@@ -1,4 +1,4 @@
-//! The worker's service and vocabulary (temper/docs/design/protocol/services.md, 5).
+//! The worker's service and vocabulary.
 use crate::{Worker, WorkerRuntime, settings, worker_settings};
 use jig_protocol_config::{Problems, What};
 use skein_codec::schema::Schema;

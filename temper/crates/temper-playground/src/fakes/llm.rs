@@ -1,4 +1,4 @@
-//! Scripted LLM capacities (temper/docs/design/playground.md, 4).
+//! Scripted LLM capacities.
 use skein_lib::Duration;
 /// The calm scripted LLM domain configuration.
 #[must_use]

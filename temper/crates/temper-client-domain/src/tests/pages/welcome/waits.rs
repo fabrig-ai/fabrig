@@ -1,5 +1,5 @@
 //! The welcome's four facts (the playground, the accounts, the forges and `me`): it decides only with all four in,
-//! in whatever order, and a fact that will never come counts as empty (client/pages/welcome.md, 1).
+//! in whatever order, and a fact that will never come counts as empty.
 use super::*;
 use crate::Choice;
 use jig_client::Handle;

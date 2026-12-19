@@ -1,4 +1,4 @@
-//! The playground composition (temper/docs/design/playground.md, 3).
+//! The playground composition.
 pub mod documents;
 pub mod fakes;
 pub mod machine;

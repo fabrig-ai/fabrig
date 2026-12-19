@@ -238,7 +238,7 @@ pub fn told(
         | Told::Dropped { .. } => {}
     }
 }
-/// Whether an adoption's text says its protection went unread (temper/docs/design/client/ctl/areas.md).
+/// Whether an adoption's text says its protection went unread.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Unread {
     Said,
@@ -657,7 +657,7 @@ pub fn change(kind: u16, resource: &c::Part, words: &c::DocumentText, out: &mut 
     if let Some(commit) = temper_client_domain_forge::delegation::merge_commit(words.bytes()) {
         out.put(b" \xc2\xb7 ");
         // A core Change result names its settled pull by number. Resource paths,
-        // when supplied, additionally name its repository and host (client/forge/family.md, 1).
+        // when supplied, additionally name its repository and host.
         if kind == 1
             && let c::PartKey::Number(number) = resource.key
         {
@@ -705,7 +705,7 @@ fn verification_room(evidence: &[u8]) -> usize {
         0
     }
 }
-/// The pull line supplies its address and trailing evidence (domain/forge/change/README.md, 2).
+/// The pull line supplies its address and trailing evidence.
 /// A following newline proves that line whole even when later evidence was cut.
 #[must_use]
 pub fn landing_lines(words: &[u8], cut: bool) -> (Option<&[u8]>, &[u8]) {

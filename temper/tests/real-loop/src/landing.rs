@@ -1,4 +1,4 @@
-//! Shared landing configuration and scripted turns (testing/real-loop.md).
+//! Shared landing configuration and scripted turns.
 use serde_json::{Value, json};
 use std::net::SocketAddr;
 use temper_fixtures::landing_story::{CODING_WORDS, REVIEW_WORDS, change_result, readme_text, verdict};

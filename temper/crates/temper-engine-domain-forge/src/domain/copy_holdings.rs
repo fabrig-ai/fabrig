@@ -1,4 +1,4 @@
-//! Durable copy holdings (temper/docs/design/domain/copies/holdings.md, 2–8).
+//! Durable copy holdings.
 use super::{Domain, Request, Stored, copy_branch};
 use crate::findings::{HOLDING_RAISE_AFTER, holding_next_due};
 use crate::{CopyHolding, CopyHoldingKind as Kind, CopyLanding, CopyRecord, Documents, FindingHolding, HoldingState};

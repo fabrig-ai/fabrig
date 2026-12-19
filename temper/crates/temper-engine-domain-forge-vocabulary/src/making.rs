@@ -1,4 +1,4 @@
-//! Repositories being made (temper/docs/design/domain/forge/adoption.md, 9).
+//! Repositories being made.
 use alloc::boxed::Box;
 use skein_lib::Wall;
 

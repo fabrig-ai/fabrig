@@ -1,4 +1,4 @@
-//! The checkout fault sweep (temper/docs/design/testing/worker.md, 4).
+//! The checkout fault sweep.
 
 use skein_lib::Duration;
 use skein_world::streams::{Stream, Streams};

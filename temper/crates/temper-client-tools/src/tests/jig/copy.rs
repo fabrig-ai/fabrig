@@ -627,7 +627,7 @@ fn task_show_prints_whether_the_copy_is_attended() {
 fn task_show_lists_chat_files_below_the_documents() {
     const REPORT_BYTES: u32 = 3_120;
     const SHOT_BYTES: u32 = 150_000;
-    const ONE_PIECE: u32 = 65_536; // copies/files.md, 3.1
+    const ONE_PIECE: u32 = 65_536;
     const A_BYTES: u32 = 12;
     const LOG_BYTES: u32 = 900;
     const DIGEST: [u8; 32] = [0xab; 32];

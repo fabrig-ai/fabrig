@@ -1,4 +1,4 @@
-//! Temper's stock kind marks (temper/docs/design/protocol/configuration/engine.md, 9).
+//! Temper's stock kind marks.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::documents::summary::AgentKindMark;
 use jig_protocol_config as config;

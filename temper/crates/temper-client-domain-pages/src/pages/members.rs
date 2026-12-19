@@ -1,4 +1,4 @@
-//! Deployment's project members (temper/docs/design/client/pages/README.md, Members).
+//! Deployment's project members.
 use super::Request;
 use crate::owner::Owner;
 use alloc::boxed::Box;

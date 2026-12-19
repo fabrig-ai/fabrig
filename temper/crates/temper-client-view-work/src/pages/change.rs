@@ -1,4 +1,4 @@
-//! Layout of the forge's change facts (client/pages/task.md, 3).
+//! Layout of the forge's change facts.
 pub(crate) use crate::common::change::say;
 use crate::{
     bindings::Bindings,

@@ -1,5 +1,4 @@
-//! The root's person screen and translation of jig's admitted answers
-//! (temper/docs/design/domain/forge/temper-dir.md, 5.2–5.3).
+//! The root's person screen and translation of jig's admitted answers.
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_core as core;
 use jig_domain_core_vocabulary::people;

@@ -1,4 +1,4 @@
-//! Quitting, the box's state and /log (temper/docs/design/client/tui/box.md).
+//! Quitting, the box's state and /log.
 use super::foot::{OptionItem, Options};
 use crate::{
     BoxEnd, BoxStage, BoxState, Event, Tui, limits, look,

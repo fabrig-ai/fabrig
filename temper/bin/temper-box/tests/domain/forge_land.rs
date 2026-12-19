@@ -579,7 +579,7 @@ fn claude_and_key_model_settings_are_admitted_on_stock() {
             json!({"setting":charter["setting"],"set":selected})
         });
         assert_eq!(select.file, json!({"items":items}));
-        // temper/docs/design/testing/live-tier.md, 2: two chat activations, a closing reply, a producer and a reviewer.
+        // Two chat activations, a closing reply, a producer and a reviewer.
         let policy = |at: usize, field: &str| select.file["items"][at]["set"][field].as_u64().expect(field);
         let planned_turns =
             2 * policy(0, "turns") + policy(0, "reserve_turns") + policy(1, "turns") + policy(2, "turns");
@@ -635,7 +635,7 @@ fn an_anthropic_list_can_make_haiku_the_duplicate_at_model_63() {
     engine.send(protocol::lost(channel));
     engine.settle();
     let bounds = jig_domain_link::Bounds {
-        // The stock agent's endpoint output (temper/docs/design/protocol/configuration/derived.md, 3).
+        // The stock agent's endpoint output.
         endpoints: Box::new([EndpointBound { endpoint: 4, window: 1_048_576, output: 128_000 }]),
         turns: 1024,
         spend: 1_000_000_000,
@@ -789,7 +789,7 @@ fn an_imported_records_path_is_printed_as_file() {
     }
 }
 
-/// testing/live-tier.md: the work started by accepting the offer must be a change.
+/// The work started by accepting the offer must be a change.
 #[test]
 fn accepted_work_is_a_change_or_names_the_task_and_charter() {
     use support::forge_land::offer::change_task;
@@ -835,7 +835,7 @@ fn delegate_read(rows: &[u64], cut: bool, after: Option<&str>) -> Value {
     })
 }
 
-/// testing/live-tier.md: the chat's and the change's ended delegates are read whole,
+/// The chat's and the change's ended delegates are read whole,
 /// a page at a time, by the cursor each page prints.
 #[test]
 fn ended_delegates_are_read_whole_by_their_cursor() {
@@ -859,7 +859,7 @@ fn ended_delegates_are_read_whole_by_their_cursor() {
     assert_eq!(ended.whole(), [vec![3, 5], vec![6, 7]]);
 }
 
-/// testing/live-tier.md: what the story refuses of a delegate page, naming it.
+/// What the story refuses of a delegate page, naming it.
 #[test]
 fn an_ended_delegate_read_refuses_live_rows_a_cut_without_a_cursor_and_a_33rd_page() {
     use support::forge_land::EndedDelegates;

@@ -1,4 +1,4 @@
-//! Pass places through the command entry and scripted programs (temper/docs/design/testing/qa/places.md, 4 and 6).
+//! Pass places through the command entry and scripted programs.
 use super::{Reply, invoke, output, put, run, success};
 use serde_json::json;
 use std::{

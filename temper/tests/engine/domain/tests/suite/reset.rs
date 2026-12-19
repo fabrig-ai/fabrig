@@ -1,4 +1,4 @@
-//! Reset crash cuts (temper/docs/design/protocol/setup/playground.md; temper/docs/design/domain/forge/README.md, 10).
+//! Reset crash cuts.
 use jig_domain_accounts as accounts;
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_core as core;

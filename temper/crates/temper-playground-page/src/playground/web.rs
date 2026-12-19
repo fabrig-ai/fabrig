@@ -1,5 +1,4 @@
-//! The page's life, frame and fail-stop hook (temper/docs/design/playground.md, 6;
-//! skein/docs/design/playground.md, 7).
+//! The page's life, frame and fail-stop hook (skein/docs/design/playground.md, 7).
 use super::{
     Control, DEFAULT_STORY, Figures, PACES, STORIES, control, memory_words, printed_link, restart, slice_words,
     time_words,

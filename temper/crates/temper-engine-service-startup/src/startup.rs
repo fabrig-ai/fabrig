@@ -1,4 +1,4 @@
-//! The document's shape and its checked startup (protocol/configuration/README.md, 2).
+//! The document's shape and its checked startup.
 pub mod application;
 mod limit_settings;
 #[cfg(test)]
@@ -27,7 +27,7 @@ use temper_service_core::agent::Declaration;
 use temper_service_core::startup::{CallAnswer, nearest_document};
 pub use temper_service_core::startup::{Shape, nearest};
 
-/// Build the core configuration with temper's stock run names (protocol/configuration/engine.md, 9).
+/// Build the core configuration with temper's stock run names.
 #[must_use]
 pub fn core(engine: &config::Engine, deployment: [u8; 16], seed: u64) -> jig_domain_core::Config {
     let mut core = temper_engine_service_vocabulary::startup::core(engine, deployment, seed);
@@ -35,7 +35,7 @@ pub fn core(engine: &config::Engine, deployment: [u8; 16], seed: u64) -> jig_dom
     core
 }
 
-/// Refuse a shape the engine service does not serve (protocol/binaries.md, 1, and protocol/cluster.md, 1).
+/// Refuse a shape the engine service does not serve.
 #[must_use]
 pub fn unserved(shape: Shape) -> Option<Problem> {
     match shape {
@@ -269,7 +269,7 @@ fn problem(path: Path, what: What) -> Problems {
     problems.push(path, what);
     problems
 }
-/// Worker stop bound plus a margin, rounded up to a minute (moved.md, 2).
+/// Worker stop bound plus a margin, rounded up to a minute.
 #[must_use]
 pub fn fleet_grace(stop_bound: skein_lib::Duration) -> skein_lib::Duration {
     use skein_lib::Duration;
@@ -297,7 +297,7 @@ pub fn check_fleet_grace(engine: &config::Engine, problems: &mut Problems) {
         );
     }
 }
-/// temper's engine constants (protocol/configuration/moved.md, 2).
+/// temper's engine constants.
 /// # Errors
 /// A data directory whose joined store path exceeds the path bound.
 pub fn fixed(directories: &config::Directories) -> Result<config::Fixed, config::Problems> {
@@ -338,7 +338,7 @@ pub fn fixed(directories: &config::Directories) -> Result<config::Fixed, config:
     })
 }
 /// Parse jig's engine member and pass the supplied defaults, refusing document
-/// settings members (protocol/configuration/settings.md, 4 and 5).
+/// settings members.
 /// # Errors
 /// The document's problems at its paths under `engine`.
 pub fn engine_with(

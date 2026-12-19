@@ -123,7 +123,7 @@ fn a_copy_update_keeps_wake_and_defaults_off_at_the_previous_layout() {
 const CHAT: u64 = 70;
 const FILE: u64 = 11;
 const ATTEMPT: u64 = 7;
-// The store's name, piece and sent-history ceilings (temper/docs/design/domain/copies/files.md, 2, 3.5 and 6).
+// The store's name, piece and sent-history ceilings.
 const FILE_NAME_BYTES: usize = 128;
 const PIECE_BYTES: usize = 65_536;
 const SENT_HISTORY: u32 = 64;
@@ -170,7 +170,7 @@ fn the_previous_copy_layout_defaults_the_file_counts_and_history() {
 
 #[test]
 fn chat_file_metadata_round_trips_at_the_name_ceiling() {
-    const SIZE: u32 = 1_048_576; // The stock file bound (temper/docs/design/domain/copies/files.md, 6).
+    const SIZE: u32 = 1_048_576; // The stock file bound.
     for row in [
         forge::Stored::WaitingFile(forge::WaitingFileRecord {
             task: CHAT,
@@ -1309,7 +1309,7 @@ fn each_change_delegate_round_trips_unchanged() {
     }
 }
 
-/// The merge delegate and its retained fields survive storage (temper/docs/design/domain/forge/change/repairs.md).
+/// The merge delegate and its retained fields survive storage.
 #[test]
 fn a_change_row_with_a_merge_delegate_and_a_catch_up_round_trips() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture limits fit");
@@ -1828,7 +1828,7 @@ fn forge_writers_round_trip_with_the_current_golden_bytes() {
 #[test]
 fn binding_rows_round_trip_at_the_field_bounds() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
-    // protocol/sign-in.md, 3.1 and 5: address <=254, subject <=255 bytes.
+    // Address <=254, subject <=255 bytes.
     let mut longest_address = [b'a'; 254];
     longest_address[252] = b'@';
     longest_address[253] = b'b';
@@ -2681,7 +2681,7 @@ fn a_landing_follow_round_trips_with_or_without_checks() {
     }
 }
 
-const MAX_FORMED_GATES: usize = 64; // Family 23's gate count (protocol/store.md, 2).
+const MAX_FORMED_GATES: usize = 64; // Family 23's gate count.
 const FORMED_TIMEOUT_MS: u64 = 123_456;
 const FORMED_RETRIES: u8 = 3;
 
@@ -3219,7 +3219,7 @@ fn a_producer_report_is_bounded_by_the_forge_operation_bytes() {
 fn questions_open_follows_the_change_bound() {
     use temper_engine_domain_forge_change::{Open, Stands, State};
     const ASKER: u64 = 7;
-    // domain/forge/change/questions.md, 1: the policy's questions and the one that holds the change.
+    // The policy's questions and the one that holds the change.
     // The stock takes four, standard takes eighty; 126 leaves one past encodable at the ceiling.
     for (questions, open_bound) in [(0, 1), (4, 5), (80, 81), (126, 127)] {
         let mut limits = fixtures::LIMITS;
@@ -3315,7 +3315,7 @@ fn a_changes_questions_round_trip_unchanged() {
     assert_eq!(records::decode(&records::encode(&row), &bounds), Ok(row));
 }
 
-/// questions.md, 1, Its answers, kept for later work: the bounded record survives a restart.
+/// The bounded record survives a restart.
 #[test]
 fn a_changes_kept_answers_round_trip_unchanged() {
     use temper_engine_domain_forge_change::{AMENDMENTS_KEPT, ANSWERS_KEPT, Amended, Answered, Route, State};
@@ -4331,7 +4331,7 @@ fn rows_refuse_invalid_options_and_keys() {
     }
 }
 
-/// temper/docs/design/domain/forge/change/README.md, 1: the request and producer survive restart.
+/// The request and producer survive restart.
 #[test]
 fn a_change_row_with_a_close_request_round_trips() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture limits fit");
@@ -5612,7 +5612,7 @@ fn a_changes_regate_round_trips_in_its_hot_part_and_joins_unchanged() {
     }
 }
 
-/// A project's former brief and run are dropped by the layout's derived plan (store.md, 2).
+/// A project's former brief and run are dropped by the layout's derived plan.
 #[test]
 fn project_facts_written_with_a_brief_and_run_decode_with_both_dropped() {
     let mut family = None;
@@ -5929,7 +5929,7 @@ fn a_temper_dir_repair_round_trips_but_cannot_be_kept_by_the_previous_layout() {
 
 #[expect(clippy::disallowed_macros, reason = "ordinary Rust revision fixture at the byte ceiling")]
 fn revision_files(extra: Option<&[u8]>) -> Box<[forge::DotTemperFile]> {
-    // Eight files at 65,536 bytes each make the 524,288-byte body limit (protocol/store.md, 2).
+    // Eight files at 65,536 bytes each make the 524,288-byte body limit.
     const FILES_AT_LIMIT: u32 = 8;
     const FILE_BYTES: usize = 65_536;
     let mut files = skein_lib::List::with_capacity(FILES_AT_LIMIT.saturating_add(u32::from(extra.is_some())));

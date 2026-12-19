@@ -1,5 +1,5 @@
 //! A goal's documents across smith, the worker and the engine: a design, its correction heard by a running
-//! change, and the keeping at the goal's end (temper/docs/design/domain/documents/README.md, 12).
+//! change, and the keeping at the goal's end.
 //! The chat's save and offer run through the engine's own world (`forge_routes::work::copies`), since the
 //! fake checkout this world drives refuses a copy's sequences.
 use super::{Lane, Script, Token, World, call, engine, fake, parties, two_workers};

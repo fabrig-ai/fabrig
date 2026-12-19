@@ -1,4 +1,4 @@
-//! Shared terminal items (temper/docs/design/client/view-crates.md, 3.3).
+//! Shared terminal items.
 pub mod commands;
 use crate::{
     look,
@@ -15,7 +15,7 @@ pub fn shown(root: &Domain, w: &Words) -> bool {
     w.shell == Shell::Browser && root.pages().look().terminal && terminal::draws(root.pages().address())
 }
 
-/// The running line (temper/docs/design/client/pages/README.md, A chat's terminal).
+/// The running line.
 #[must_use]
 pub fn running_words(root: &Domain, w: &Words, times: &mut Times) -> Option<Box<[u8]>> {
     let chat = root.pages().chat()?;

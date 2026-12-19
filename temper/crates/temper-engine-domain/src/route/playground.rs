@@ -1,4 +1,4 @@
-//! The person's playground acts and the deployment's reset (temper/docs/design/protocol/setup/playground.md).
+//! The person's playground acts and the deployment's reset.
 use super::{Decision, Delivery, Domain, Env, Limits, Work, core, emit, forge, people};
 use alloc::boxed::Box;
 

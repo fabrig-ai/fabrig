@@ -1,4 +1,4 @@
-//! Probe after stock preflight and before taking work (domain/worker/reach.md, 8–10).
+//! Probe after stock preflight and before taking work.
 use skein_io::kernel::Unenforced;
 
 pub(in crate::worker) fn check(

@@ -1,4 +1,4 @@
-//! Codec worlds (temper/docs/design/testing/tiers.md, 1).
+//! Codec worlds.
 
 #[path = "../support/store.rs"]
 mod fixture;

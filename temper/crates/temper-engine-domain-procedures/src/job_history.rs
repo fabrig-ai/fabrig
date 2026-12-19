@@ -1,4 +1,4 @@
-//! Jobs' durable claim and inbox transitions (domain/landing-history.md, 2.2, 3.2).
+//! Jobs' durable claim and inbox transitions.
 use forge::history::{Job, JobFailure, JobOutcome, JobStep};
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::Queue;

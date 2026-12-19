@@ -1,4 +1,4 @@
-//! A release uses the pull state its poll kept (forge/change/README.md, 4).
+//! A release uses the pull state its poll kept.
 use super::*;
 use crate::domain::{from_client, pull_changed};
 use jig_domain_contract as contract;

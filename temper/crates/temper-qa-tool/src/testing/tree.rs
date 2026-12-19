@@ -1,4 +1,4 @@
-//! The QA world's shared paths and their handles (temper/docs/design/testing/qa/README.md, 6).
+//! The QA world's shared paths and their handles.
 use super::Connection;
 use crate::{
     Refusal,

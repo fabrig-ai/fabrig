@@ -1,4 +1,4 @@
-//! Ready's guarded adoption and Home's recovery (temper/docs/design/client/pages/welcome.md, 1.3).
+//! Ready's guarded adoption and Home's recovery.
 use super::welcome::{
     default_answer, deliver, event, go, made_name, name_default, press_default, ready_default, ready_without_first,
     shown_name,

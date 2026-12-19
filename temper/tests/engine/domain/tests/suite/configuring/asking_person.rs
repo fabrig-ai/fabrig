@@ -1,4 +1,4 @@
-//! Joined person reads (temper/docs/design/domain/agent/ask-temper.md, 1).
+//! Joined person reads.
 use super::*;
 use serde_json::json;
 use smith_transcript::Record;

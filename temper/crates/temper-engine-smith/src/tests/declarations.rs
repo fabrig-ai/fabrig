@@ -1,4 +1,4 @@
-//! Declared forms and role shares (domain/agent/declarations.md, 2 to 4).
+//! Declared forms and role shares.
 #![expect(clippy::disallowed_macros, reason = "schema projection diagnostics carry the nested path")]
 #![expect(clippy::disallowed_methods, reason = "step tests read schema names as UTF-8 diagnostics")]
 
@@ -130,7 +130,7 @@ fn kept_subscriptions_are_never_offered_to_runs() {
 #[expect(clippy::print_stderr, reason = "report the stock roles' declared UTF-8 byte totals")]
 fn stock_roles_offers_are_exact_and_within_their_bounds() {
     use jig_domain_tasks::Tools;
-    const RECIPE_GOAL_TOOLS: u32 = 21; // declarations.md, 1: the goal's tools plus start.
+    const RECIPE_GOAL_TOOLS: u32 = 21; // The goal's tools plus start.
     let stock = crate::tests::room::stock_defaults();
     let authority = Tools(stock.policies.get(&1).unwrap().policy.ceiling.tools.0);
     assert_eq!(authority, Tools(3_975));

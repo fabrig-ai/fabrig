@@ -1,5 +1,4 @@
 //! Executable calls beside serve, with every descriptor on one real ring.
-//! temper/docs/design/testing/process-tier.md.
 mod member;
 use super::{Ended, Process, WITHIN, patience::Patience};
 use skein_io::kernel::{Complete, Done, Error, Exit, Fd, Op, Pipe, Signal, Spawn, Submit, Target, Way};
@@ -32,7 +31,7 @@ const PACE: Duration = Duration::from_millis(100);
 // The shared engine document gives the native person's project number one.
 pub const PROJECT: &str = "1";
 
-/// ctl's result keeps the full merge id after any pull request identity (client/ctl/results.md, 1).
+/// ctl's result keeps the full merge id after any pull request identity.
 #[must_use]
 pub fn landed_result(task: &str) -> (&str, &str) {
     check_landed_result(task).unwrap_or_else(|why| panic!("{why}"))
@@ -88,8 +87,7 @@ impl Call {
     pub fn command(program: &Path, arguments: &[&str]) -> Self {
         Self { program: Some(program.into()), directory: false, ..Self::new(arguments) }
     }
-    /// Run the call by another binary's `ctl`, as the deployment's client runs it
-    /// (protocol/binaries.md).
+    /// Run the call by another binary's `ctl`, as the deployment's client runs it.
     #[must_use]
     pub fn by(self, program: &Path) -> Self {
         Self { ctl_program: Some(program.into()), ..self }

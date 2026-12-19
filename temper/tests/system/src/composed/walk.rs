@@ -1,4 +1,4 @@
-//! A recorded walk on stock chat, agreement and landing policy (temper/docs/design/testing/tiers.md, 1.1).
+//! A recorded walk on stock chat, agreement and landing policy.
 use super::{Key, Script, Token, World, agreement, engine, provider::Playback, signed_in_forge_party};
 use jig_domain_core::{CoreRecord, Record, documents, reads};
 use skein_fake_forge_domain::{Observation, api};

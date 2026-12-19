@@ -1,4 +1,4 @@
-//! Finding membership follows the question, the holder and the clearing run (domain/escalations.md, 4–6).
+//! Finding membership follows the question, the holder and the clearing run.
 use super::*;
 use crate::findings::{Escalation, FindingCleared};
 

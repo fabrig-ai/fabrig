@@ -1,4 +1,4 @@
-//! A fake hook beside the real worker, checkout and host (temper/docs/design/domain/worker/jobs.md, 2, kind 9).
+//! A fake hook beside the real worker, checkout and host.
 
 use jig_domain_link::{JobBound, OutputEnding};
 use skein_lib::{Duration, Time, Token, Wall};
@@ -28,7 +28,7 @@ pub enum Case {
     Time,
 }
 
-/// The trial declaration in jobs.md, 1 and 2, using the worker's one-day hook ceiling.
+/// The trial declaration, using the worker's one-day hook ceiling.
 pub(super) fn declaration() -> (tooling::Kind, temper_worker_domain::Limits) {
     let bound =
         JobBound { kind: tooling::TRIAL_KIND, spec: 65_536, result: 4_096, deadline: Duration::from_secs(86_400) };

@@ -1,4 +1,4 @@
-//! Direct ordinary parts and the piece's exact owed-red watches (client/pages/piece.md, 3).
+//! Direct ordinary parts and the piece's exact owed-red watches.
 use super::super::{self as work, expand};
 use super::{Flight, Need, family, read, timeline, watch};
 use crate::pages::{self, Request};

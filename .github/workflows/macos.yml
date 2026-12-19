@@ -1,4 +1,4 @@
-# Dispatched parts and one report (temper/docs/design/testing/macos.md, 1–8).
+# Dispatched parts and one report.
 name: macos
 run-name: ${{ inputs.request || format('Temper Box browser smoke {0}', github.sha) }}
 
@@ -44,26 +44,26 @@ env:
   # These two pins move together when Linux's Chromium changes major version.
   CHROME_FOR_TESTING_VERSION: 147.0.7727.117
   CHROME_FOR_TESTING_SHA256: 7a91c88d288500033f00fecbd1b3f1a0aa61803fec74432658012bdd83fd1c9f
-  # Linux's machines carry ripgrep 14.1.1 at /usr/bin/rg (macos.md, 6).
+  # Linux's machines carry ripgrep 14.1.1 at /usr/bin/rg.
   # The aarch64-apple-darwin archive's published release SHA-256, checked before unpacking.
   RIPGREP_VERSION: 14.1.1
   RIPGREP_SHA256: 24ad76777745fbff131c8fbc466742b011f925bfa4fffa2ded6def23b5b937be
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
-  # Line tables fit the runner's disk (macos.md, 6).
+  # Line tables fit the runner's disk.
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
   CARGO_PROFILE_TEST_DEBUG: line-tables-only
   # Unsplit: macOS's default, unpacked, leaves the line tables in the object
   # files, where a backtrace finds no function's name; with off, it names each
   # frame from the symbol table. Off is also the one value the browser part's
-  # wasm32 bundle accepts (macos.md, 6).
+  # wasm32 bundle accepts.
   CARGO_PROFILE_DEV_SPLIT_DEBUGINFO: "off"
   CARGO_PROFILE_TEST_SPLIT_DEBUGINFO: "off"
   NEXTEST_DOUBLE_SPAWN: "0"
   TEMPER_INTERNAL_BUNDLE: none
 
 jobs:
-  # macos.md, 1, 4.1–4.2: validate before any checkout or build; place by package.
+  # Validate before any checkout or build; place by package.
   plan:
     runs-on: ubuntu-24.04
     outputs:
@@ -93,7 +93,7 @@ jobs:
           COMMIT: ${{ inputs.commit || github.sha }}
           REPOSITORY: ${{ github.repository }}
         run: |
-          # This check precedes even the helper checkout (macos.md, 1).
+          # This check precedes even the helper checkout.
           mkdir -p "$RUNNER_TEMP/logs"
           exec > >(tee "$RUNNER_TEMP/logs/commit.log") 2>&1
           annotate_commit_failure() {
@@ -146,7 +146,7 @@ jobs:
           TESTS: ${{ github.event_name == 'push' && 'temper-client-browser-world::browser_all.browser_playground::whiteboard_lands_one_change_in_chromium' || inputs.tests }}
         run: python3 -I -B _macos/tools/macos/macos.py plan --packages tested/tools/tiers/packages.toml
 
-  # macos.md, 1, 2, 4–6: build first, fetch the forge, then the process pair.
+  # Build first, fetch the forge, then the process pair.
   process:
     needs: plan
     if: ${{ needs.plan.outputs.process == 'true' }}
@@ -251,7 +251,7 @@ jobs:
           du -sh tested/target ~/.cargo/registry || true
           echo "Elapsed wall seconds: $(( $(date +%s) - MACOS_STARTED ))"
 
-  # macos.md, 1, 4–6: all pair builds precede Chrome and the selected pair runs.
+  # All pair builds precede Chrome and the selected pair runs.
   browser:
     needs: plan
     if: ${{ needs.plan.outputs.browser == 'true' }}
@@ -302,7 +302,7 @@ jobs:
       - *verdict
       - *disk
 
-  # macos.md, 6.3: the playground has its own bound, cache and lighter profiles.
+  # The playground has its own bound, cache and lighter profiles.
   browser-temper:
     needs: plan
     if: ${{ needs.plan.outputs.browser-temper == 'true' }}
@@ -340,7 +340,7 @@ jobs:
       - *verdict
       - *disk
 
-  # macos.md, 1, 4–6: name-selected packages, listed binary builds, focused then fuzzy.
+  # Name-selected packages, listed binary builds, focused then fuzzy.
   skein:
     needs: plan
     if: ${{ needs.plan.outputs.skein == 'true' }}
@@ -370,7 +370,7 @@ jobs:
       - *verdict
       - *disk
 
-  # macos.md, 1, 4–6: smith's packages and binary prerequisites, with no macOS budget.
+  # Smith's packages and binary prerequisites, with no macOS budget.
   smith:
     needs: plan
     if: ${{ needs.plan.outputs.smith == 'true' }}
@@ -403,7 +403,7 @@ jobs:
       - *verdict
       - *disk
 
-  # macos.md, 1, 4–6: jig's packages and binary prerequisites, focused then fuzzy.
+  # Jig's packages and binary prerequisites, focused then fuzzy.
   jig:
     needs: plan
     if: ${{ needs.plan.outputs.jig == 'true' }}
@@ -433,7 +433,7 @@ jobs:
       - *verdict
       - *disk
 
-  # macos.md, 1, 4–6: temper's packages and binary prerequisites, focused then fuzzy.
+  # Temper's packages and binary prerequisites, focused then fuzzy.
   temper:
     needs: plan
     if: ${{ needs.plan.outputs.temper == 'true' }}
@@ -481,7 +481,7 @@ jobs:
       - *verdict
       - *disk
 
-  # macos.md, 1, 2, 4–6, 8: main checked again; only this job reaches the live key.
+  # Main checked again; only this job reaches the live key.
   live:
     needs: plan
     if: ${{ needs.plan.outputs.live == 'true' }}
@@ -554,7 +554,7 @@ jobs:
           if [ -n "${MACOS_LIVE_KEY_FILE:-}" ]; then rm -f "$MACOS_LIVE_KEY_FILE"; fi
       - *disk
 
-  # macos.md, 1, 5.3–5.4: a missing part is a fault, never a partial report.
+  # A missing part is a fault, never a partial report.
   report:
     needs: [plan, process, browser, browser-temper, skein, smith, jig, temper, live]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}

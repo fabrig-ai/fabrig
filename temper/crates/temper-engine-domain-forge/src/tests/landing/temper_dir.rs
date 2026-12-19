@@ -21,7 +21,7 @@ const FIRST: u64 = fixtures::CHANGE;
 const SECOND: u64 = 52;
 const THIRD: u64 = 53;
 const MAIN: &[u8] = b"main";
-// The held landing requirement (change/gates.md, 2).
+// The held landing requirement.
 const LANDING_REQUIREMENT: u16 = 5;
 const STACK: &[u8] = b"temper/1/l61";
 const LOWER: &[u8] = b"temper/1/l61-1";

@@ -1,4 +1,4 @@
-//! Forge configuration shared by the startup and component (protocol/services.md, 4.2).
+//! Forge configuration shared by the startup and component.
 use crate::{limits, settings};
 use alloc::boxed::Box;
 use jig_protocol_config::{Path, Problems, Segment, What};
@@ -8,7 +8,7 @@ use temper_engine_domain_forge as forge;
 /// The user agent every forge request carries; a test pins it.
 pub const USER_AGENT: &str = "temper/0.0.0";
 const WORD: &[u8] = b"temper";
-/// A forge's endpoint and TLS transport (protocol/forge/README.md, 2.6).
+/// A forge's endpoint and TLS transport.
 /// For GitHub, `address == HELD_ADDRESS` (127.0.0.1:0) means the API host is unresolved.
 #[derive(Debug)]
 pub struct ForgeRuntime {
@@ -114,8 +114,7 @@ pub fn shared_limits(limits: &limits::Limits, io: &skein_io::Limits) -> skein_fo
         io: *io,
     }
 }
-/// The call deadline follows the lifetime, capped for GitHub
-/// (temper/docs/design/protocol/configuration/limits.md, "The forge client's lifetime and the forge call's deadline").
+/// The call deadline follows the lifetime, capped for GitHub.
 #[must_use]
 pub(crate) fn deadline(lifetime: Duration) -> Duration {
     lifetime.min(skein_forge_connection::limits::APP_DEADLINE)
@@ -223,9 +222,7 @@ pub fn problems(unusable: skein_forge_connection::Unusable, found: &mut Problems
             return;
         }
         Unusable::Token { .. } | Unusable::Credential { .. } | Unusable::Key { .. } | Unusable::User { .. } => {
-            unreachable!(
-                "temper's prepared settings carry no forge access: a forge's access is its records' (credentials.md, 5)"
-            )
+            unreachable!("temper's prepared settings carry no forge access: a forge's access is its records'")
         }
         Unusable::PlaintextName { forge } => {
             found.push(forge_path(u32::from(forge)).member(b"api"), What::Bound);

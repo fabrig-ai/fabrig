@@ -31,7 +31,7 @@ ctl task show 2
 ctl inbox --kind questions --json
 ```
 
-Expected: The CSV goal (task 2), whose plan question waits on the person, is marked '!' in the signal colour on Home's Where things stand with its reason beneath, 'Waits on you: one question.', and on Work its card is drawn first, outlined, with that reason as its first line (home-at-a-glance.md, 6, 7 and 8).
+Expected: The CSV goal (task 2), whose plan question waits on the person, is marked '!' in the signal colour on Home's Where things stand with its reason beneath, 'Waits on you: one question.', and on Work its card is drawn first, outlined, with that reason as its first line (../../../design/client/pages/README.md).
 
 Seen: Home's Where things stand · 1 in flight draws the goal as '▸ Add CSV export to widget. Before changing anything, have the work inspect the… · 1 / 1 · running' with no mark and no reason line; Work's In flight · 1 card reads 'goal · … · Task by task · 82 of 621782 spent / One of one tasks done.' with no reason; 'web see "Waits on you"' fails on both. ctl task show 2 reads 'waiting on: you: question 2 of task 2' with 'party question 2 at you', but the inbox row for that question names task 1 (the chat, its requester) with selection goals [1], so no open need names task 2 and the client's join (temper-client-domain-pages/src/pages/attention.rs, join/names) finds none for the goal's card. The chat holds no changes, so it has no line of its own either: nothing on Home or Work says the work waits on the person.
 

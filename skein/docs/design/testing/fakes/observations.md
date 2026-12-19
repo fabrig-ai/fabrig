@@ -14,7 +14,7 @@ map is [`README.md`](README.md).
   full queue drops and counts (`observations_lost`).
 - **Written out, each is a JSON line,** for a referee in another process,
   such as temper's fake forge's `--observations` file (temper's
-  `protocol/setup/playground.md`). The protocol layer's `observations` holds the
+  `protocol/setup/playground/README.md`). The protocol layer's `observations` holds the
   encoding, since the domain has no JSON: `encode` writes a `Recorded`, an
   observation or a checkpoint, as one object and a newline, and
   `decode` reads one back exactly. For example:
@@ -42,7 +42,7 @@ map is [`README.md`](README.md).
     checkpoint. A stopped writer's last line is a checkpoint, so a stream
     that does not end with one is truncated, and a judge reading it rules
     Undecided. temper's writer sends nothing of a pass before its flush
-    is written (temper's `protocol/setup/playground.md`), so a reader
+    is written (temper's `protocol/setup/playground/README.md`), so a reader
     that has seen a reply, or what it caused, finds what it observed.
   - **A number,** a commit, a user, an item, an id, a revision or a
     position, is a JSON integer, exact to `u64`; a flag is `true` or
