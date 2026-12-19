@@ -243,27 +243,6 @@ landing = { ci = false, up_to_date = false }"#,
     starting::method_world(world, &files)
 }
 
-pub(super) fn nested_method(mut world: World) -> World {
-    method_room(&mut world);
-    let way = core::str::from_utf8(SCRIPTED_GOAL).expect("scripted way").replacen(
-        "delegates = { change = {} }",
-        r#"delegates = { change = {}, child = {} }
-[tasks.child]
-executor = { agent = "coordinator" }
-contract = "report"
-holds = ["branch"]
-lands = "whole"
-into = "parent"
-gates = []
-landing = { ci = false, up_to_date = false }
-delegates = { change = {} }"#,
-        1,
-    );
-    let mut files = SCRIPTED_FILES.to_vec();
-    files[1].1 = way.as_bytes();
-    starting::method_world(world, &files)
-}
-
 pub(crate) fn seed_method(world: &mut World) {
     method_room(world);
     starting::put_files(world, SCRIPTED_FILES);
@@ -844,49 +823,6 @@ pub(super) fn hint_goal_branch(world: &mut World, branch: &[u8]) {
 pub(super) fn observe_goal_branch(world: &mut World, branch: &[u8]) {
     hint_goal_branch(world, branch);
     world.advance_ticks(200);
-}
-
-/// Delay a keep observation without reserving a procedure's fresh-read chain.
-pub(super) fn start_slow_keep_read(world: &mut World, branch: &[u8]) -> Token {
-    for _ in 0..STEPS {
-        world.tick();
-        let deciding = world.store.rows.values().any(|record| {
-            matches!(record,
-            Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
-                if matches!(row.executor(), tasks::Executor::Procedure { .. })
-                && matches!(row.phase, tasks::Phase::Active(tasks::Active::Due)))
-        });
-        if !deciding
-            && world.root.quiescent()
-            && world.events.is_empty()
-            && world.store.pending.is_empty()
-            && world.pending.is_empty()
-        {
-            break;
-        }
-    }
-    assert!(world.pending.is_empty(), "prior forge reads settle before delaying keep");
-    world.slow_branch = Some(branch.into());
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::Client(skein_forge_client::Event::Hint {
-        hint: skein_forge::api::Hint {
-            repository: forge_world::REPO,
-            change: skein_forge::api::Change::Branch(branch.into()),
-            key: None,
-        },
-    }))));
-    for _ in 0..STEPS {
-        if let Some(call) = world.pending.iter().find_map(|(call, op)| match op {
-            skein_forge::api::Op::Read(skein_forge::api::Read::Branch { branch: read }) if read.as_ref() == branch => {
-                Some(*call)
-            }
-            _ => None,
-        }) {
-            world.slow_branch = None;
-            return call;
-        }
-        world.tick();
-    }
-    panic!("the keep read must start before the merge")
 }
 
 #[test]

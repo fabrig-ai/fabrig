@@ -768,44 +768,6 @@ fn a_closers_landing_held_escalates_to_the_goal() {
     world.close();
 }
 
-pub(super) fn updating_landing(close: bool) -> (World, engine::Assignment, Box<[u8]>, u64, u64) {
-    updating_landing_with_stall(close, None)
-}
-
-pub(super) fn updating_landing_with_stall(
-    close: bool,
-    stall: Option<Duration>,
-) -> (World, engine::Assignment, Box<[u8]>, u64, u64) {
-    let (mut world, goal, branch) =
-        goal_world_with_updates(CloseKind::fixture(close), true, None, true, true, STEPS, None, true, stall, 1);
-    add_change(&mut world, &goal, &branch, 93, b"First", b"done");
-    let main = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"base", b"new main", 1)
-        .expect("main advances");
-    status(&mut world, main, raw::Check::Passed);
-    let closer = make_closer(&mut world, &goal, 94);
-    if close {
-        let job = close_job(&mut world);
-        let tasks::Party::Task(close) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
-        finish_close(&mut world, close, &branch, &job);
-        wait_ended(&mut world, close);
-        assert!(matches!(row(&world, close).change.state, change::State::Landed { .. }));
-    }
-    let landing = wait_landing(&mut world, closer);
-    for _ in 0..STEPS {
-        world.tick();
-        if matches!(row(&world, landing).change.state, change::State::Updating { .. }) {
-            break;
-        }
-    }
-    assert!(
-        matches!(row(&world, landing).change.state, change::State::Updating { .. }),
-        "{:?}",
-        row(&world, landing).change.state
-    );
-    assert_eq!(world.writes.iter().filter(|write| matches!(write, skein_forge::api::Write::Update { .. })).count(), 0);
-    (world, goal, branch, closer, landing)
-}
-
 fn pending_landing() -> (World, engine::Assignment, Box<[u8]>, u64, u64) {
     // Hold/release stories judge each ended landing, rather than automatic attempts.
     pending_landing_with_attempts(1)

@@ -208,6 +208,7 @@ fn run_watch(restored: bool, goal: bool) {
     }
     assert_eq!(run_reads, usize::from(!goal), "goal={goal}, restored={restored}");
     assert_eq!(d.names(GOAL).unwrap().contains(&run), !goal);
+    assert!(d.hold(&run).is_some(), "the run branch stays held, watched or not: goal={goal}, restored={restored}");
     if goal {
         assert!(goal_reads > 0, "g stays watched");
     }
@@ -881,6 +882,27 @@ fn a_closing_goal_keeps_its_branch_when_no_change_landed_it() {
         assert_eq!(d.hold(&name(GOAL_BRANCH)), None);
         assert_eq!(d.branch_head(&name(GOAL_BRANCH)), None);
         assert!(released.contains(&Request::Erase { key: Key::BranchHead(name(GOAL_BRANCH)) }));
+    }
+}
+
+#[test]
+fn a_closing_goal_releases_its_unused_run_branch_without_deleting_it() {
+    let run = name(b"temper/7/r7");
+    for ending in [ReleaseEnding::Done, ReleaseEnding::Failed, ReleaseEnding::Cancelled] {
+        let mut d = fresh();
+        take(&mut d);
+        fixtures::answer_next(&mut d, Ok(Answer::Commit(TIP)));
+        outputs(&mut d, Event::Hold { entry: 0, task: GOAL, resource: run.clone(), from: None });
+        assert!(d.hold(&run).is_some(), "the goal's workspace holds its run branch");
+        let released =
+            outputs(&mut d, Event::Release { task: GOAL, root: OTHER, ending, reason: None, entry: CLOSING });
+        assert!(released.contains(&Request::Erase { key: Key::Hold(run.clone()) }), "{released:?}");
+        for request in &released {
+            if let Request::Call { op: Op::Write(Write::DeleteBranch { .. }), .. } = request {
+                panic!("a run branch is released, never deleted: {request:?}");
+            }
+        }
+        assert_eq!(d.hold(&run), None);
     }
 }
 
