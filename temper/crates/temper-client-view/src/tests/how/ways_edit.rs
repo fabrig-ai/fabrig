@@ -72,17 +72,27 @@ fn row(name: &[u8]) -> w::WayRow {
 
 impl World {
     fn open(written_default: Option<w::WrittenDefault>) -> Self {
-        Self::open_under(written_default, &f::domain_limits(), None)
+        Self::open_under(written_default, &f::domain_limits(), None, Self::stock_offer())
+    }
+
+    /// A world whose first panel already offers these ways, so that nothing pins a selection before them.
+    fn open_offering(offered: List<w::WayRow>) -> Self {
+        Self::open_under(Some(w::WrittenDefault { key: None }), &f::domain_limits(), None, offered)
+    }
+
+    fn stock_offer() -> List<w::WayRow> {
+        List::from_boxed(Box::new([row(CHANGE), row(MILESTONE), row(GOAL)]))
     }
 
     fn open_with_home(limits: &d::Limits) -> Self {
-        Self::open_under(Some(w::WrittenDefault { key: None }), limits, Some(super::forges(true)))
+        Self::open_under(Some(w::WrittenDefault { key: None }), limits, Some(super::forges(true)), Self::stock_offer())
     }
 
     fn open_under(
         written_default: Option<w::WrittenDefault>,
         limits: &d::Limits,
         forges: Option<List<w::ForgeRow>>,
+        offered: List<w::WayRow>,
     ) -> Self {
         let address = Address::Settings { project: f::PROJECT };
         let (mut root, ..) = f::root_at_with_values(
@@ -118,7 +128,7 @@ impl World {
             rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
             may_change: true,
             files: List::with_capacity(0),
-            offered: List::from_boxed(Box::new([row(CHANGE), row(MILESTONE), row(GOAL)])),
+            offered,
             gallery: List::with_capacity(0),
             writing: None,
             own_ways: true,
@@ -995,15 +1005,22 @@ fn the_selected_way_draws_one_rail_of_the_engines_stops_and_a_swap_replaces_it()
         ("without checks", without_checks, true),
         ("for a member", with_checks, false),
     ] {
-        let mut world = World::open(Some(w::WrittenDefault { key: None }));
-        world.panel.may_change = may_change;
-        world.panel.offered = List::from_boxed(Box::new([
+        let mut world = World::open_offering(List::from_boxed(Box::new([
             offered(b"land", b"Land a change", b"Hand in code and land it.", land_path),
             offered(b"change", b"Change how work runs", b"Talk first, then review.", change.clone()),
-        ]));
+        ])));
+        world.panel.may_change = may_change;
         world.publish_panel();
         let first = world.panel.offered.get(0).unwrap().clone();
         let next = world.panel.offered.get(1).unwrap().clone();
+        // With nothing pressed, the first offered way is the selected one and draws the rail.
+        let page = view(&world.root, true);
+        assert_rail(page.tree(), &first);
+        let tabs = |tree: &skein_ui::Tree, row: &w::WayRow| {
+            super::named(tree.nodes(), Role::Tab, &row.headline).states.as_slice().contains(&skein_ui::State::Selected)
+        };
+        assert!(tabs(page.tree(), &first), "{what}: the first way's tab is selected by default");
+        assert!(!tabs(page.tree(), &next), "{what}: the second way's tab is not");
         world.select(&first.headline);
         let page = view(&world.root, true);
         let tree = page.tree();
