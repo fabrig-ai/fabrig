@@ -766,7 +766,7 @@ mod tests {
 
     #[test]
     fn the_catalogue_reports_source_controls_after_recipe_controls() {
-        let branch = b"headline = 'Build'\nstart = 'build'\ntakes = ['documents', 'branch', 'words']\n[tasks.build]\nexecutor = { agent = 'implementer' }\nholds = ['branch']\n";
+        let branch = b"headline = 'Build'\nline = 'Build it.'\nstart = 'build'\ntakes = ['documents', 'branch', 'words']\n[tasks.build]\nexecutor = { agent = 'implementer' }\nholds = ['branch']\n";
         let row = revision(Box::new([
             DotTemperFile { path: b".temper/ways/land.toml".as_slice().into(), bytes: method::STOCK_LAND.text.into() },
             DotTemperFile { path: b".temper/ways/build.toml".as_slice().into(), bytes: branch.as_slice().into() },
@@ -792,12 +792,18 @@ mod tests {
             (fix, b"person".as_slice(), [].as_slice(), [].as_slice()),
         ] {
             assert_eq!(offered.start.as_deref(), Some(executor));
+            assert_eq!(offered.default, offered.name.as_ref() == b"build", "the way an unnamed start takes is marked");
             assert_eq!(offered.takes.as_ref(), takes);
             assert_eq!(offered.inputs.len(), controls.len());
             for (input, control) in offered.inputs.iter().zip(controls) {
                 assert_eq!(input.as_ref(), *control);
             }
         }
+        assert_eq!(
+            (build.headline.as_ref(), build.line.as_deref()),
+            (b"Build".as_slice(), Some(b"Build it.".as_slice()))
+        );
+        assert_eq!((fix.headline.as_ref(), fix.line.as_deref()), (b"Fix".as_slice(), None));
     }
 
     #[test]
@@ -822,6 +828,14 @@ mod tests {
                 None => assert_eq!(None, expected, "{text:?}"),
             }
         }
+    }
+
+    #[test]
+    fn an_own_catalogue_names_its_repository_and_the_first_twelve_digits_of_its_commit() {
+        let home = temper_engine_step_kit::project_charters::owned_repository(1);
+        let name = temper_engine_domain_forge_vocabulary::routing::repository_name(&home);
+        let expected = [name.as_ref(), b" at ".as_slice(), b"abababababab".as_slice()].concat();
+        assert_eq!(super::source(&home, &[0xab; 32]).as_ref(), expected);
     }
 
     #[test]

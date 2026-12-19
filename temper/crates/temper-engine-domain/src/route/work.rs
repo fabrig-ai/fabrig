@@ -537,3 +537,6 @@ fn refuse(
 fn bounded_refusal(words: Box<[u8]>) -> Box<[u8]> {
     bounded_text(words, skein_lib::usize_of(temper_client_protocol_wire::v1::CEILINGS.work_refused_words))
 }
+
+#[cfg(test)]
+mod tests;

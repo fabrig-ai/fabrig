@@ -35,6 +35,18 @@ impl D {
         &self.called
     }
 
+    /// The call a goal's run makes to delegate to its way's recipe `recipe`, in these words.
+    #[must_use]
+    pub fn delegate_to(recipe: &str, words: &str) -> Tool {
+        Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: Some(recipe.as_bytes().into()),
+            agree: false,
+            advisor: false,
+            words: words.as_bytes().into(),
+        }
+    }
+
     /// The run makes the calls, one after the other, and parks.
     pub(crate) fn calling(&mut self, run: &engine::Assignment, tools: Vec<Tool>) {
         for tool in tools {

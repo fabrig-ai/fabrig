@@ -14,6 +14,8 @@ mod fuzzy;
 mod landing;
 #[path = "resolution/recipe_choice.rs"]
 mod recipe_choice;
+#[path = "resolution/ways_preview.rs"]
+mod ways_preview;
 
 use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
@@ -1097,6 +1099,31 @@ fn a_tracked_conversation_uses_its_shape_deadline_and_the_goal_priority() {
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
         let template = &recipe(&work, b"chat").template;
         assert_eq!((template.deadline, template.tracked), (TemplateDeadline::Given, Some(expected)));
+    }
+}
+
+#[test]
+fn a_starts_deadline_replaces_its_recipes_span_only_as_a_span_and_otherwise_leaves_the_wall_to_the_offer() {
+    let room = Room::new();
+    let way = read_way(
+        b"deliver",
+        b"headline = 'Get it done'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'draft' }\ntracked = true\ndeadline = 60\n",
+    )
+    .unwrap();
+    let charters = project_charters();
+    let own = TemplateDeadline::Span(Duration::from_secs(60));
+    let thirty = Duration::from_secs(30);
+    for (asked, expected) in [
+        (None, own),
+        (Some(WorkDeadline::Named), TemplateDeadline::Given),
+        (Some(WorkDeadline::At(skein_lib::Wall::from_nanos(thirty.as_nanos()))), TemplateDeadline::Given),
+        (Some(WorkDeadline::None), TemplateDeadline::Given),
+        (Some(WorkDeadline::Span(thirty)), TemplateDeadline::Span(thirty)),
+    ] {
+        let values = WorkValues { deadline: asked, ..WorkValues::EMPTY };
+        let input = Resolving { stock: false, charters: &charters, ..room.input(&way.name, &values) };
+        let work = resolve(&input, &way).unwrap();
+        assert_eq!(recipe(&work, b"goal").template.deadline, expected, "{asked:?}");
     }
 }
 

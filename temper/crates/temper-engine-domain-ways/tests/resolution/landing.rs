@@ -552,6 +552,7 @@ fn project_gates_path_rules_and_approvals_keep_their_layers() {
         };
         let work = resolve(&input, &way).unwrap();
         assert_eq!(work.recipes.revision, 42, "{case}");
+        assert_eq!(work.recipes.name.as_ref(), b"release", "{case}");
         assert_eq!(work.recipes.source.as_ref(), b"acme/shop at 1a2b3c4d5e6f");
         assert_eq!(recipe(&work, b"build").template.executor, RecipeExecutor::Agent(RecipeCharter::Composed));
         let held = change(&work, b"change");

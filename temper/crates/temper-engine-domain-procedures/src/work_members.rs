@@ -555,8 +555,11 @@ fn handed_parameters(
 }
 
 #[cfg(test)]
+mod tests;
+
+#[cfg(test)]
 #[expect(clippy::disallowed_types, reason = "tests compare texts with strings")]
-mod tests {
+mod start_inputs {
     use super::{Recipe, RecipeCharter, RecipeExecutor, Refusal, Start, check_inputs, tasks};
     use alloc::boxed::Box;
     use jig_domain_core_vocabulary::{GATHERING, RECURRING};
