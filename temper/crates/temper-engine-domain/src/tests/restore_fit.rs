@@ -388,3 +388,139 @@ fn a_lone_change_part_stops_the_root_as_an_unreadable_row_before_linking() {
     assert_eq!(d.start_stop(), Some(crate::StartStop::ForgeRow(forge::Key::ChangeCold(task))));
     assert!(!d.ready());
 }
+
+fn stored_person(number: u64, subject: u64, name: &[u8]) -> RootRecord {
+    use jig_domain_people as people;
+    RootRecord::Core(jig_domain_core::Record::People(people::Stored::Person {
+        number,
+        identity: people::Identity {
+            key: people::IdentityKey { provider: 0, subject: subject.to_be_bytes().into() },
+            login: b"same".as_slice().into(),
+            name: name.into(),
+        },
+    }))
+}
+
+/// A refused start releases its refusal and one `Stop` and asks the store for nothing more.
+fn refused_then_stopped(domain: &mut Domain, env: &Env<crate::Limits>, failure: jig_domain_core::start::Failure) {
+    let mut out = Queue::uncapped();
+    crate::release(domain, env, &mut out);
+    assert_eq!(out.pop(), Some(Request::StartRefused { phase: Phase::LoadCore, failure }));
+    assert_eq!(out.pop(), Some(Request::Stop));
+    assert!(out.is_empty(), "the failed page asked for no continuation: {out:?}");
+}
+
+#[test]
+fn a_duplicate_person_identity_refuses_naming_both_rows() {
+    use jig_domain_core::{Key, Linked, start::Failure};
+    use jig_domain_people as people;
+    let (mut domain, env) = starting();
+    let mut store = StartStore::new();
+    for number in 1..=3 {
+        store.keep(stored_person(number, 7, b"Same"));
+    }
+    store.advance(&mut domain, &env, Until::Open);
+    assert_eq!(
+        domain.start_stop(),
+        Some(crate::StartStop::Core {
+            phase: Some(Phase::LoadCore),
+            failure: Failure::Link {
+                record: Key::People(people::Key::Person(2)),
+                linked: Linked::Record(Key::People(people::Key::Person(1))),
+            },
+        })
+    );
+    assert!(!domain.ready());
+    assert_eq!(store.switches, 0, "the refused start switched nothing");
+}
+
+#[test]
+fn an_invalid_person_in_a_page_that_is_not_the_last_stops_before_the_next_page_is_asked_for() {
+    use jig_domain_people as people;
+    let (mut domain, env) = starting();
+    let oversized = vec![b'x'; skein_lib::usize_of(env.limits.people.identity_bytes) + 1];
+    let mut store = StartStore::new();
+    // The fixture reads two rows a page: the second row of the first page is the invalid one.
+    for number in 1..=4 {
+        let name: &[u8] = if number == 2 { &oversized } else { b"Same" };
+        store.keep(stored_person(number, number, name));
+    }
+    store.advance(&mut domain, &env, Until::Open);
+    let failure = jig_domain_core::start::Failure::LiveSet {
+        set: jig_domain_core::start::LiveSet::PeopleBound(people::RestoreBound::IdentityBytes),
+        key: jig_domain_core::Key::People(people::Key::Person(2)),
+        // The name past its bound, the login "same" and the subject's eight bytes.
+        held: u64::from(env.limits.people.identity_bytes) + 1 + 4 + 8,
+        limit: u64::from(env.limits.people.identity_bytes),
+    };
+    assert_eq!(
+        domain.start_stop(),
+        Some(crate::StartStop::Core { phase: Some(Phase::LoadCore), failure: failure.clone() }),
+        "an oversized identity in a middle page is a terminal startup failure"
+    );
+    assert!(!domain.ready());
+    refused_then_stopped(&mut domain, &env, failure);
+}
+
+#[test]
+fn an_invalid_task_in_a_page_that_is_not_the_last_stops_before_the_next_page_is_asked_for() {
+    use jig_domain_core::Record;
+    use jig_domain_tasks as tasks;
+    let (source, _, goal) = super::projection_settled::live_goal(None);
+    let mut task = test_access::core(&source.engine).tasks.task(goal).unwrap().clone();
+    task.part = tasks::ExecutorPart::new(tasks::Executor::Agent { charter: 1 });
+    task.spec.words = vec![b'x'; skein_lib::usize_of(source.limits.tasks.spec_bytes) + 1].into_boxed_slice();
+    let funding = *test_access::core(&source.engine).tasks.funding(task.funder).unwrap();
+    let (mut domain, env) = starting();
+    let mut store = StartStore::new();
+    store.keep(RootRecord::Core(Record::Tasks(tasks::Stored::Ledger(funding))));
+    for number in 1..=3 {
+        task.number = number;
+        store.keep(RootRecord::Core(Record::Tasks(tasks::Stored::Live(Box::new(task.clone())))));
+    }
+    store.advance(&mut domain, &env, Until::Open);
+    let failure = jig_domain_core::start::Failure::LiveSet {
+        set: jig_domain_core::start::LiveSet::TasksBound(tasks::RestoreBound::SpecBytes),
+        key: jig_domain_core::Key::Tasks(tasks::Key::Live(1)),
+        held: u64::from(env.limits.tasks.spec_bytes) + 1,
+        limit: u64::from(env.limits.tasks.spec_bytes),
+    };
+    assert_eq!(
+        domain.start_stop(),
+        Some(crate::StartStop::Core { phase: Some(Phase::LoadCore), failure: failure.clone() }),
+        "an oversized child shape ends startup"
+    );
+    assert!(!domain.ready());
+    refused_then_stopped(&mut domain, &env, failure);
+}
+
+#[test]
+fn an_early_worker_hello_numbers_no_commit_before_the_durable_header() {
+    let (mut domain, env) = starting();
+    let hello = crate::Link::Hello { worker: 0, hello: super::worker_hello(Box::new([])) };
+    crate::step(
+        &mut domain,
+        &env,
+        Event::Worker(crate::WorkerInput::Link { channel: skein_lib::Token::new(7), link: hello }),
+    );
+    assert!(
+        crate::decision::commit(&mut domain.journal, &env.limits.journal).is_none(),
+        "the cold load must precede commit numbering"
+    );
+    // Only the header's load is asked for: no commit is numbered and the early worker is told nothing.
+    let store = StartStore::new();
+    let mut out = Queue::uncapped();
+    crate::release(&mut domain, &env, &mut out);
+    while let Some(request) = out.pop() {
+        if let Request::Start { .. } = request {
+            continue;
+        }
+        let Request::Store(crate::StoreRequest::Load { owner, range, after, most, .. }) = request else {
+            panic!("the cold load precedes every other output: {request:?}");
+        };
+        let (rows, next) = store.load(&range, after.as_ref(), most);
+        crate::step(&mut domain, &env, Event::Store(StoreInput::Loaded { owner, rows, next }));
+    }
+    assert_eq!(domain.start_stop(), None);
+    assert!(!domain.ready(), "the header is not yet read");
+}

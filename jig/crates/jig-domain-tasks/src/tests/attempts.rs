@@ -656,3 +656,94 @@ fn a_cancel_keeps_raised_lines_in_its_partial_report() {
     };
     assert_eq!(partial.raised(), RAISED);
 }
+
+/// What each attempt of a task wrote as its end, from the activity lines saved so far, in order.
+fn ends(h: &Harness) -> Vec<(u64, EndKind, u64)> {
+    let mut lines = alloc::collections::BTreeMap::new();
+    for record in h.stored.values() {
+        if let Stored::Activity(row) = record
+            && row.task == 1
+            && let crate::Line::RunEnded { attempt, end, spent, .. } = &row.line
+        {
+            lines.insert(*attempt, (end.clone(), *spent));
+        }
+    }
+    let mut ordered = Vec::new();
+    for (attempt, (end, spent)) in lines {
+        ordered.push((attempt, end, spent));
+    }
+    ordered
+}
+
+#[test]
+fn rechecks_at_no_spend_end_their_attempts_refused_and_the_work_still_ends_done() {
+    for rechecks in [0_u64, 1, 3] {
+        let mut h = Harness::new();
+        h.make([task(1, &[])].into());
+        for attempt in 1..=rechecks {
+            claim(&mut h, attempt, attempt * 100);
+            start(&mut h, attempt, attempt * 100 + 1);
+            end(&mut h, attempt, attempt * 100 + 2, End::Recheck);
+            let row = h.domain.task(1).unwrap();
+            assert_eq!(row.phase, Phase::Active(Active::Due), "a recheck retries at once");
+            assert_eq!(row.tries(), crate::Tries::NONE, "a recheck spends no try");
+        }
+        let last = rechecks + 1;
+        claim(&mut h, last, last * 100);
+        start(&mut h, last, last * 100 + 1);
+        let result = crate::TaskResult::Report { raised: Box::new([]), words: b"finished".as_slice().into() };
+        end(&mut h, last, last * 100 + 2, End::Finished { result, cancel_delegates: false });
+        let ends = ends(&h);
+        assert_eq!(ends.len(), usize::try_from(last).unwrap(), "every attempt has its one terminal");
+        for (attempt, end, spent) in &ends {
+            if *attempt == last {
+                assert_eq!(*end, EndKind::Finished);
+            } else {
+                assert_eq!((end, spent), (&EndKind::Refused, &0), "no failure and no spent refusal");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_refused_attempt_backs_off_without_a_try_or_a_charge() {
+    let mut h = Harness::new();
+    h.make([task(1, &[])].into());
+    claim(&mut h, 1, 10);
+    start(&mut h, 1, 11);
+    end(&mut h, 1, 12, End::Refused);
+    let row = h.domain.task(1).unwrap();
+    let Phase::Active(Active::BackingOff { .. }) = row.phase else { panic!("a refusal backs off: {:?}", row.phase) };
+    assert_eq!(row.tries(), crate::Tries::NONE);
+    assert_eq!((row.run_spent(), row.numbers.spent), (0, 0));
+    assert_eq!(ends(&h), [(1, EndKind::Refused, 0)]);
+}
+
+#[test]
+fn a_report_past_its_word_bound_is_invalid_and_charges_nothing() {
+    // `task` asks a report of at most 32 words.
+    let (within, past) = ([b'x'; 32], [b'x'; 33]);
+    for (words, invalid) in [(within.as_slice(), None), (past.as_slice(), Some(crate::InvalidResult::Words))] {
+        let mut h = Harness::new();
+        h.make([task(1, &[])].into());
+        claim(&mut h, 1, 10);
+        start(&mut h, 1, 11);
+        let result = crate::TaskResult::Report { raised: Box::new([]), words: words.into() };
+        end(&mut h, 1, 12, End::Finished { result, cancel_delegates: false });
+        let row = h.domain.task(1).unwrap();
+        assert_eq!((row.run_spent(), row.numbers.spent), (0, 0));
+        match invalid {
+            None => assert_eq!(ends(&h), [(1, EndKind::Finished, 0)]),
+            Some(invalid_result) => {
+                assert_eq!(row.tries(), crate::Tries { invalid: 1, ..crate::Tries::NONE });
+                let Phase::Active(Active::BackingOff { .. }) = row.phase else { panic!("an invalid result retries") };
+                let failed = EndKind::Failed {
+                    class: crate::Class::Invalid,
+                    invalid_result: Some(invalid_result),
+                    unreadable: None,
+                };
+                assert_eq!(ends(&h), [(1, failed, 0)]);
+            }
+        }
+    }
+}

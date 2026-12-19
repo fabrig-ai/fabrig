@@ -656,6 +656,32 @@ fn zero_watermark_refuses_startup_and_the_default_saturates() {
     assert_eq!(crate::default_watermark(&journal), u32::MAX);
 }
 
+/// A figure the root cannot start with is refused by `valid`, never by a panic: a transcript budget of no bytes,
+/// and child limits whose products overflow.
+#[test]
+fn limits_the_root_cannot_start_with_are_refused_and_their_edge_is_valid() {
+    type Change = fn(&mut crate::Limits);
+    let rows: [(&str, Change, bool); 5] = [
+        ("no transcript bytes", |limits| limits.transcript_memory = 0, false),
+        ("one transcript byte", |limits| limits.transcript_memory = 1, true),
+        ("tasks at the largest count", |limits| limits.tasks.tasks = u32::MAX, false),
+        (
+            "workers and slots at the largest count",
+            |limits| {
+                limits.fleet.workers = u32::MAX;
+                limits.fleet.slots = u32::MAX;
+            },
+            false,
+        ),
+        ("the fixture's own limits", |_| {}, true),
+    ];
+    for (name, change, valid) in rows {
+        let mut limits = resume_fixture::limits();
+        change(&mut limits);
+        assert_eq!(crate::valid(&limits), valid, "{name}");
+    }
+}
+
 #[test]
 fn bulk_task_drops_cross_the_journal_without_replacing_record_erases() {
     use jig_domain_core as core;
