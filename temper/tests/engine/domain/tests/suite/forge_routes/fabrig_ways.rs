@@ -158,7 +158,7 @@ fn fabrigs_own_ways_offer_land_change_goal_and_milestone() {
     let copy = world.party_copy(PROJECT, chat).expect("the chat's copy view");
     assert_eq!(
         copy.exits.iter().map(|exit| exit.name.as_ref()).collect::<Vec<_>>(),
-        [b"land".as_slice(), b"change", b"goal", b"milestone", b"maps"]
+        [b"land".as_slice(), b"change", b"goal", b"milestone"]
     );
     // Drain the work started by this story before the restart oracle.
     for (key, task) in [(157, goal), (158, change), (159, child), (160, milestone), (161, chat)] {
