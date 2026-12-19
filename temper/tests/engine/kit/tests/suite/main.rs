@@ -4,6 +4,7 @@ use temper_engine_kit::{Ask, GOAL, deploy};
 
 mod a_bad_ways_file_leaves_the_other_ways_offered;
 mod a_batch_beyond_authority_is_refused_whole;
+mod a_batch_member_whose_branch_moves_leaves_and_the_others_land;
 mod a_box_persons_change_waits_in_needs_until_their_review_lands_it;
 mod a_box_with_no_sign_in_reads_its_handover_once;
 mod a_cancel_closes_three_levels;
@@ -99,6 +100,7 @@ mod a_github_projects_change_holds_while_its_installation_is_suspended;
 mod a_github_repository_on_an_accepted_installation_is_adopted;
 mod a_goal_answers_its_changes_question_and_the_change_lands;
 mod a_goal_asks_its_person_and_no_stranger;
+mod a_goal_hears_each_change_of_its_batch_join_prove_and_land;
 mod a_goal_in_a_way_milestone_waits_for_both_siblings;
 mod a_goal_is_told_why_its_change_holds;
 mod a_goal_lands_its_changes_in_main;

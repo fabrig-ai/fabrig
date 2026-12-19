@@ -176,6 +176,8 @@ fn landing_repair_context_round_trips() {
         None,
         Some(Below { by_test: false, top: false, green: [0xbb; 32], changes: [None; 4] }),
         Some(Below { by_test: false, top: false, green: [0xbb; 32], changes }),
+        Some(Below { by_test: true, top: false, green: [0xbb; 32], changes }),
+        Some(Below { by_test: true, top: true, green: [0xbb; 32], changes: [None; 4] }),
     ] {
         let mut row = seed.clone();
         row.landing.phase = landing::Phase::Preparing;

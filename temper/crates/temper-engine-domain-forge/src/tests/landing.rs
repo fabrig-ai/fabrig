@@ -14,6 +14,8 @@ mod head_trailers;
 mod kept_answers;
 #[path = "landing/members.rs"]
 mod members;
+#[path = "landing/news.rs"]
+mod news;
 #[path = "landing/room.rs"]
 mod room;
 #[path = "landing/round_ends.rs"]

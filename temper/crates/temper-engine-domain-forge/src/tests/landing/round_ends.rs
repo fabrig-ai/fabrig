@@ -81,6 +81,7 @@ struct World {
     read_log: List<LandingReadNote>,
     wait_report: Option<Box<[Reported]>>,
     held_news: List<u16>,
+    left_news: List<u16>,
     refused_pull: Option<u64>,
     walks: List<api::Commit>,
     stack_guard: Option<StackGuard>,
@@ -142,6 +143,7 @@ impl World {
             read_log: List::uncapped(),
             wait_report: None,
             held_news: List::uncapped(),
+            left_news: List::uncapped(),
             refused_pull: None,
             walks: List::uncapped(),
             stack_guard: None,
@@ -396,6 +398,8 @@ impl World {
                     self.read_log.push(note).unwrap();
                 } else if let Request::LandingNews { member, step: LandingNews::Held, .. } = request {
                     self.held_news.push(member).unwrap();
+                } else if let Request::LandingNews { member, step: LandingNews::Left, .. } = request {
+                    self.left_news.push(member).unwrap();
                 }
             }
             resume(&mut self.d, &self.env, &mut out);
@@ -412,6 +416,9 @@ impl World {
                     Request::LandingRead(note) => self.read_log.push(note).unwrap(),
                     Request::LandingNews { member, step: LandingNews::Held, .. } => {
                         self.held_news.push(member).unwrap();
+                    }
+                    Request::LandingNews { member, step: LandingNews::Left, .. } => {
+                        self.left_news.push(member).unwrap();
                     }
                     other => {
                         assert!(
@@ -653,6 +660,16 @@ fn kept_lower_prefix(history: PrefixHistory) -> World {
     w.decide(D::None);
     w.history = history;
     w
+}
+
+#[test]
+fn a_member_whose_head_moved_leaves_and_only_its_goal_hears_it() {
+    let w = kept_lower_prefix(PrefixHistory::Unscripted);
+    assert_eq!(w.left_news.as_slice(), &[1], "the leaving member alone hears its leave");
+    let (change, words) = w.d.landing_news_words(TASK, 1, LandingNews::Left).expect("leave news");
+    assert_eq!(change, 52);
+    let moved = alloc::format!("landing {TASK}: change {change} left: head moved to {}", "15".repeat(32));
+    assert_eq!(words.as_ref(), moved.as_bytes());
 }
 
 #[test]

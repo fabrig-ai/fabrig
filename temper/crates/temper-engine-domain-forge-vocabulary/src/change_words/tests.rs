@@ -914,6 +914,52 @@ fn landing_repair_words_keep_whole_failure_lines_and_name_missing_facts() {
 }
 
 #[test]
+fn a_landing_repairs_ci_section_names_its_evidence_and_says_when_its_failure_is_reused() {
+    use super::forge_change::Repair;
+    use skein_lib::bytes::concat;
+    const URL: &[u8] = b"https://forge.example/o/r/actions/runs/998";
+    let failed = |key: &[u8]| super::forge::ReceiptTest { key: key.into(), matched: false };
+    let header = super::landing_log_header(b"gate", URL, &commit_text(&SHA1), &commit_text(&SHA256));
+    let receipt = super::forge::Receipt {
+        report: super::forge::ReceiptReport::Tests(super::forge::ReceiptTests {
+            tests: Box::new([failed(b"test suite first"), failed(b"test suite second")]),
+            matched: None,
+            rest: None,
+        }),
+        base: Some(SHA256),
+        jobs: Box::new([]),
+        logs: concat(&[&header, b"failing check test 3\n"]),
+        failures: None,
+        passed: false,
+        run: super::forge::ReceiptRun { id: 4211, number: 998, url: URL.into() },
+        candidate: SHA1,
+        ended: skein_lib::Wall::EPOCH,
+    };
+    let evidence = concat(&[
+        b"Gate: gate\nGate run: 4211 at ",
+        &commit_text(&SHA1),
+        b", base ",
+        &commit_text(&SHA256),
+        b": ",
+        URL,
+    ]);
+    let tests = b"\nFailed test: test suite first\nFailed test: test suite second";
+    let logs = b"\n\nfailing check test 3\n";
+    let reused = concat(&[b"\nGate result reused for landing candidate ", &commit_text(&SHA256), b"."]);
+    // (what the repair is for, whether its words say the failure is reused)
+    let cases = [
+        (Repair::LandingAt { gate: 1, candidate: SHA1, settled: None, below: None }, false),
+        (Repair::LandingAt { gate: 1, candidate: SHA256, settled: None, below: None }, true),
+        (Repair::Landing { gate: 1 }, false),
+    ];
+    for (why, says_reused) in cases {
+        let words = super::landing_ci_words(&why, b"gate", &receipt);
+        let expected = concat(&[&evidence, if says_reused { &reused } else { b"" }, tests, logs]);
+        assert_eq!(words, expected, "{why:?}");
+    }
+}
+
+#[test]
 fn a_blamed_by_test_repair_keeps_both_sentences_before_a_bounded_list() {
     use super::forge_change::{Below, Landed, Repair};
     use skein_lib::bytes::concat;
