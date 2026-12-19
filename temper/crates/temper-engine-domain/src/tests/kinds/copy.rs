@@ -860,3 +860,198 @@ fn a_visible_task_with_no_handed_file_answers_unknown() {
         }
     );
 }
+
+/// Keep file 1 of the holder, of which two files were handed: it has two pieces, the second 9 bytes, as a restart
+/// keeps it, and file 2 is long dropped.
+fn keep_two_piece_file(domain: &mut Domain, env: &Env<RootLimits>, holder: u64) {
+    let forge_env = crate::translate::environment_forge(env);
+    let mut copy = domain.forge.copy(holder).expect("the holder's copy").clone();
+    copy.handed_files = 2;
+    restore_forge(domain, &forge_env, forge::Stored::Copy(Box::new(copy)));
+    restore_forge(
+        domain,
+        &forge_env,
+        forge::Stored::HandedFile(forge::HandedFileRecord {
+            task: holder,
+            number: 1,
+            name: b"a.bin".as_slice().into(),
+            size: PIECE.saturating_add(9),
+            sha256: [8; 32],
+            attempt: 1,
+            at: 0,
+            received: PIECE.saturating_add(9),
+        }),
+    );
+}
+
+const PIECE: u32 = forge::HANDED_PIECE_BYTES;
+
+fn piece_bytes(index: u32) -> Box<[u8]> {
+    let length = if index == 0 { PIECE } else { 9 };
+    let mut bytes = List::with_capacity(length);
+    for _ in 0..length {
+        bytes.push(0xc3_u8.saturating_add(u8::try_from(index).expect("two pieces"))).expect("room for the piece");
+    }
+    bytes.into_boxed()
+}
+
+fn piece_read(domain: &mut Domain, env: &Env<RootLimits>, holder: u64, reply: skein_lib::ReplyTo, from: u32) {
+    let query = crate::ForgeRead::HandedFile { task: holder, number: 1, from };
+    let scope = ApplicationScope::Project(PROJECT);
+    crate::try_step(
+        domain,
+        env,
+        crate::Event::Party(crate::PartyInput::ForgeRead { reply, sign_in: READ_SIGN_IN, scope, query }),
+    )
+    .unwrap();
+}
+
+/// Release what the domain has to say, acknowledging its commits, until it says nothing more: its piece loads
+/// and deliveries.
+#[expect(clippy::wildcard_enum_match_arm, reason = "the fixture acknowledges commits and keeps the rest")]
+fn settle_reads(domain: &mut Domain, env: &Env<RootLimits>) -> Box<[crate::Request]> {
+    let mut said = List::with_capacity(8);
+    let mut out = Queue::uncapped();
+    for _ in 0_u32..32 {
+        crate::release(domain, env, &mut out);
+        while let Some(request) = out.pop() {
+            match request {
+                crate::Request::Store(crate::StoreRequest::Commit { number, .. }) => {
+                    crate::try_step(domain, env, crate::Event::Store(crate::StoreInput::Committed { number, fill: 0 }))
+                        .unwrap();
+                }
+                crate::Request::ToChild(released) => {
+                    crate::try_step(domain, env, crate::Event::Released(released)).unwrap();
+                }
+                other => said.push(other).expect("room for what is said"),
+            }
+        }
+    }
+    said.into_boxed()
+}
+
+fn piece_reply(number: u32) -> skein_lib::ReplyTo {
+    skein_lib::ReplyTo::new(Token::new(u64::from(number).saturating_add(900)))
+}
+
+#[test]
+fn a_handed_file_piece_read_needs_a_free_piece_load_slot_and_answers_once_loaded() {
+    // A page of piece bytes fits the load bounds, as the stock limits have it.
+    let mut limits = copy_limits(IMMEDIATE);
+    limits.loads.bytes = limits.loads.bytes.max(PIECE * 4);
+    limits.loads.reply_bytes = limits.loads.reply_bytes.max(PIECE * 4);
+    limits.loads.transcript_bytes = limits.loads.transcript_bytes.max(PIECE * 4);
+    limits.loads.read_bytes = limits.loads.read_bytes.max(u64::from(PIECE) * 8);
+    let root = root_with_config(copy_roles(resume_fixture::config(7)), limits);
+    let (mut domain, env, holder, _) = paired_in(root, Some(Role::Observer), IMMEDIATE, None);
+    keep_two_piece_file(&mut domain, &env, holder);
+    let slots = env.limits.loads.loads;
+    let mut loading = List::with_capacity(slots);
+    // Each read of a stored piece takes a slot until its rows arrive.
+    for number in 0..slots {
+        let index = number % 2;
+        piece_read(&mut domain, &env, holder, piece_reply(number), index * PIECE);
+        let said = settle_reads(&mut domain, &env);
+        let [crate::Request::Store(crate::StoreRequest::Load { owner, range, .. })] = said.as_ref() else {
+            panic!("the read waits on its piece load: {said:?}")
+        };
+        assert_eq!(*range, crate::Range::HandedPiece { task: holder, number: 1, index });
+        loading.push((*owner, index)).expect("room");
+    }
+    // Every slot is taken: the next read is told to come back.
+    piece_read(&mut domain, &env, holder, piece_reply(slots), 0);
+    let busy = Delivery::Read {
+        reply: piece_reply(slots),
+        answer: jig_domain_core::reads::Answer::None(jig_domain_core::reads::Why::Busy),
+    };
+    assert_eq!(*settle_reads(&mut domain, &env), [read_delivery(busy)]);
+    // The loaded pieces answer their readers, each from its offset's piece.
+    for (number, (owner, index)) in loading.as_slice().iter().enumerate() {
+        let bytes = piece_bytes(*index);
+        let row = forge::Stored::HandedPiece {
+            task: holder,
+            number: 1,
+            index: *index,
+            piece: forge::ChatFilePiece { bytes: bytes.clone() },
+        };
+        let rows = Box::new([Record::Forge { row: Box::new(row) }]);
+        crate::try_step(
+            &mut domain,
+            &env,
+            crate::Event::Store(crate::StoreInput::Loaded { owner: *owner, rows, next: None }),
+        )
+        .unwrap();
+        let expected = Delivery::ForgeRead {
+            reply: piece_reply(u32::try_from(number).expect("a few slots")),
+            answer: crate::ForgeReadAnswer::HandedFile(crate::HandedFileResult::Piece(crate::HandedFilePiece {
+                name: b"a.bin".as_slice().into(),
+                size: PIECE.saturating_add(9),
+                sha256: [8; 32],
+                from: index.saturating_mul(PIECE),
+                bytes,
+            })),
+        };
+        assert_eq!(*settle_reads(&mut domain, &env), [read_delivery(expected)]);
+        domain.reclaim();
+    }
+    // A slot is free again.
+    piece_read(&mut domain, &env, holder, piece_reply(slots), 0);
+    let said = settle_reads(&mut domain, &env);
+    let [crate::Request::Store(crate::StoreRequest::Load { .. })] = said.as_ref() else {
+        panic!("a freed slot loads the piece: {said:?}")
+    };
+}
+
+#[test]
+fn a_handed_file_read_answers_from_what_the_chat_kept_and_was_numbered() {
+    use crate::HandedFileResult::{Dropped, Piece, Unknown};
+    let (mut domain, env, holder, _) = paired(Some(Role::Observer), IMMEDIATE);
+    keep_two_piece_file(&mut domain, &env, holder);
+    let size = PIECE.saturating_add(9);
+    let read = |number, from| crate::ForgeRead::HandedFile { task: holder, number, from };
+    let end = Piece(crate::HandedFilePiece {
+        name: b"a.bin".as_slice().into(),
+        size,
+        sha256: [8; 32],
+        from: size,
+        bytes: Box::new([]),
+    });
+    let rows: [(&str, crate::ForgeRead, crate::HandedFileResult); 5] = [
+        ("the end of a kept file is an empty piece", read(1, size), end),
+        ("past the end of a kept file is unknown", read(1, size.saturating_add(1)), Unknown),
+        ("a number the chat was given and lost is dropped", read(2, 0), Dropped),
+        ("a number the chat was never given is unknown", read(3, 0), Unknown),
+        ("number zero is unknown", read(0, 0), Unknown),
+    ];
+    for (what, query, expected) in rows {
+        let reply = read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Project(PROJECT), query);
+        let answer = crate::ForgeReadAnswer::HandedFile(expected);
+        assert_eq!(reply, Delivery::ForgeRead { reply: READ_REPLY, answer }, "{what}");
+    }
+}
+
+#[test]
+fn a_copy_read_lists_the_files_its_chat_handed_and_kept() {
+    let (mut domain, env, holder, _) = paired(Some(Role::Observer), IMMEDIATE);
+    let query = crate::ForgeRead::Copy { task: holder };
+    let scope = ApplicationScope::Project(PROJECT);
+    let reply = read_forge(&mut domain, &env, READ_SIGN_IN, scope, query.clone());
+    let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Copy(Some(copy)), .. } = reply else {
+        panic!("an observer reads the copy: {reply:?}")
+    };
+    assert!(copy.handed_files.is_empty(), "nothing handed yet");
+    keep_two_piece_file(&mut domain, &env, holder);
+    let reply = read_forge(&mut domain, &env, READ_SIGN_IN, scope, query);
+    let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Copy(Some(copy)), .. } = reply else {
+        panic!("an observer reads the copy: {reply:?}")
+    };
+    let line = forge::HandedFileLine {
+        number: 1,
+        name: b"a.bin".as_slice().into(),
+        size: PIECE.saturating_add(9),
+        sha256: [8; 32],
+        run: 1,
+        at: Wall::from_nanos(0),
+    };
+    assert_eq!(copy.handed_files.as_ref(), [line]);
+}

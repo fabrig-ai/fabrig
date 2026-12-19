@@ -5728,6 +5728,44 @@ fn a_documents_subscribers_news_does_not_require_a_procedure_or_hold() {
     assert!(words.starts_with(b"The goal's documents moved"));
 }
 
+#[test]
+fn each_unhanded_file_is_its_own_kept_message_to_its_chat() {
+    use super::{Work, forge, topics};
+    const HOLDER: u64 = 27;
+    const SUBSCRIPTION: u64 = 12;
+    let (mut domain, env, _) = change_start_fixture();
+    let mut out = skein_lib::Queue::with_capacity(2);
+    let said: [&[u8]; 2] = [b"Not handed: d: not a regular file.", b"And 2 more files weren't handed."];
+    for words in said {
+        out.push(forge::Request::News {
+            task: HOLDER,
+            subscription: SUBSCRIPTION,
+            topic: forge::Topic::Copy { holder: HOLDER },
+            news: forge::News::UnhandedFile { words: words.into() },
+            class: forge::Class::Kept,
+        });
+    }
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::outputs(&mut domain, &env, &mut decision, &mut out);
+    for expected in said {
+        let Some(Work::Connector(
+            Connector(0),
+            Up::Topics(topics::Up::News {
+                task: HOLDER,
+                subscription: SUBSCRIPTION,
+                class: tasks::NewsClass::Kept,
+                each: true,
+                words,
+                ..
+            }),
+        )) = domain.work.pop()
+        else {
+            panic!("each unhanded file is handed to jig on its own")
+        };
+        assert_eq!(words.as_ref(), expected);
+    }
+}
+
 fn report_tests() -> super::forge::ReceiptReport {
     super::forge::ReceiptReport::Tests(super::forge::ReceiptTests {
         tests: Box::new([

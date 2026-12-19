@@ -83,4 +83,46 @@ mod tests {
             assert_eq!(matches!(parse(subject.as_bytes()), Some(Subject::WorkLine)), work_line, "{subject:?}");
         }
     }
+
+    #[derive(Debug, PartialEq, Eq)]
+    enum Owner {
+        Finding(u32, u32),
+        Copy(CopyHoldingKind),
+        WorkLine,
+        None,
+    }
+
+    fn owner(subject: &[u8]) -> Owner {
+        match parse(subject) {
+            Some(Subject::Finding { project, number }) => Owner::Finding(project, number),
+            Some(Subject::Copy(kind)) => Owner::Copy(kind),
+            Some(Subject::WorkLine) => Owner::WorkLine,
+            None => Owner::None,
+        }
+    }
+
+    #[test]
+    fn a_holding_subject_names_its_owner_and_a_spelling_that_is_not_the_numbers_names_none() {
+        let line = |number: &[u8]| bytes::concat(&[copy_hearing::WORK_LINE, number]);
+        let rows: [(&str, Box<[u8]>, Owner); 15] = [
+            ("a repair of a change", CopyHoldingKind::Repair(12).subject(), Owner::Copy(CopyHoldingKind::Repair(12))),
+            ("a repair of change zero", b"repair of change 0".as_slice().into(), Owner::None),
+            ("a repair with a padded number", b"repair of change 012".as_slice().into(), Owner::None),
+            ("a repair with no number", b"repair of change ".as_slice().into(), Owner::None),
+            ("a repair of a word", b"repair of change x".as_slice().into(), Owner::None),
+            ("unsaved documents", CopyHoldingKind::Documents.subject(), Owner::Copy(CopyHoldingKind::Documents)),
+            ("a sent file", CopyHoldingKind::SentFile(3).subject(), Owner::Copy(CopyHoldingKind::SentFile(3))),
+            ("a sent file zero", bytes::concat(&[SENT_FILE_HOLDING_PREFIX, b"0"]), Owner::None),
+            ("a finding", b"finding 2/174".as_slice().into(), Owner::Finding(2, 174)),
+            ("a finding with no number", b"finding 2".as_slice().into(), Owner::None),
+            ("a finding with a padded number", b"finding 2/07".as_slice().into(), Owner::None),
+            ("a work line", line(b"4"), Owner::WorkLine),
+            ("a work line zero", line(b"0"), Owner::None),
+            ("a subject no handler here owns", b"review".as_slice().into(), Owner::None),
+            ("no subject", Box::default(), Owner::None),
+        ];
+        for (what, subject, expected) in rows {
+            assert_eq!(owner(&subject), expected, "{what}");
+        }
+    }
 }

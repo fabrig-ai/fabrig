@@ -2348,3 +2348,105 @@ fn closing_a_goal_matches_the_prepared_landings_source_tip_not_its_head() {
     let mut d = held_goal_with_change(row);
     assert_kept_goal(&mut d);
 }
+
+/// What a goal's hold made of its first reads: the branch written at a commit, with the branch read to find it, or
+/// the failure told to its task.
+#[derive(Debug, PartialEq, Eq)]
+enum Start {
+    Made { at: Commit, read: Option<Box<[u8]>> },
+    Failed(Box<[u8]>),
+}
+
+fn failure(requests: &[Request]) -> Option<Box<[u8]>> {
+    for request in requests {
+        if let Request::MakeFailed { task: GOAL, reason, .. } = request {
+            return Some(reason.clone());
+        }
+        if let Request::Up(contract::Up::Procedures(contract::procedures::Up::Control {
+            control: contract::procedures::Control::Fail(contract::procedures::Fail { task: GOAL, reason }),
+            ..
+        })) = request
+        {
+            return Some(reason.clone());
+        }
+    }
+    None
+}
+
+fn started_from(base: Option<GoalBase>, source: Result<Commit, Error>) -> Start {
+    let mut d = fresh_with_home_read();
+    take(&mut d);
+    if let Some(base) = base {
+        d.bind_goal_base(name(GOAL_BRANCH), base);
+    }
+    let (call, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Read(Read::Branch { branch: GOAL_BRANCH.into() }));
+    let mut out = fixtures::answer(&mut d, call, Err(Error::Missing));
+    let mut read = None;
+    // The one read the making asks for, if any, until it has a commit to write or has failed.
+    for _ in 0_u8..2 {
+        if let Some(reason) = failure(&out) {
+            return Start::Failed(reason);
+        }
+        if d.hold(&name(GOAL_BRANCH)).unwrap().writer == Some(Writer::Entry(TAKING)) {
+            break;
+        }
+        let (call, op) = fixtures::next_call(&mut d);
+        let Op::Read(Read::Branch { branch }) = op else { panic!("a branch read: {op:?}") };
+        let result = if branch.as_ref() == b"main" {
+            Ok(Answer::Commit(TIP))
+        } else {
+            match source {
+                Ok(commit) => Ok(Answer::Commit(commit)),
+                Err(error) => Err(error),
+            }
+        };
+        read = Some(branch);
+        out = fixtures::answer(&mut d, call, result);
+    }
+    if let Some(reason) = failure(&out) {
+        return Start::Failed(reason);
+    }
+    outputs(&mut d, Event::Committed { entry: TAKING });
+    fixtures::answer_next(&mut d, Ok(Answer::Items { cut: false, items: Box::new([]), more: false, now: env().now }));
+    let (_, op) = fixtures::next_call(&mut d);
+    let Op::Write(Write::CreateBranch { branch, commit }) = op else { panic!("the branch is made: {op:?}") };
+    assert_eq!(branch.as_ref(), GOAL_BRANCH);
+    Start::Made { at: commit, read }
+}
+
+type StartRow = (&'static str, Option<GoalBase>, Result<Commit, Error>, Start);
+
+#[test]
+fn a_missing_goal_branch_is_made_at_its_offered_commit_its_sources_head_or_the_landing_tip() {
+    const OFFERED: Commit = [5; 32];
+    const PUSHED: Commit = [6; 32];
+    const MOVED: Commit = [7; 32];
+    let source = |at| Some(GoalBase::Source { project: 1, branch: b"person-edit".as_slice().into(), at });
+    let made = |at, read: Option<&[u8]>| match read {
+        Some(branch) => Start::Made { at, read: Some(branch.into()) },
+        None => Start::Made { at, read: None },
+    };
+    let repository = adopted();
+    let moved = skein_lib::bytes::concat(&[
+        b"person-edit is at ",
+        &commit_text(&PUSHED),
+        b", not ",
+        &commit_text(&MOVED),
+        b": push it and open again",
+    ]);
+    let gone = skein_lib::bytes::concat(&[b"person-edit is not in ", &repository.owner, b"/", &repository.name]);
+    let foreign: Box<[u8]> = b"its start belongs to another repository".as_slice().into();
+    let rows: [StartRow; 7] = [
+        ("no base: the landing tip", None, Ok(PUSHED), made(TIP, Some(b"main"))),
+        ("an offered commit, not the tip", Some(GoalBase::Offered(OFFERED)), Ok(PUSHED), made(OFFERED, None)),
+        ("a source's head", source(None), Ok(PUSHED), made(PUSHED, Some(b"person-edit"))),
+        ("a source's head at the commit named", source(Some(PUSHED)), Ok(PUSHED), made(PUSHED, Some(b"person-edit"))),
+        ("a source moved off the commit named", source(Some(MOVED)), Ok(PUSHED), Start::Failed(moved)),
+        ("a source that is gone", source(None), Err(Error::Missing), Start::Failed(gone)),
+        ("a refused base", Some(GoalBase::Refused(foreign.clone())), Ok(PUSHED), Start::Failed(foreign)),
+    ];
+    for (what, base, head, expected) in rows {
+        assert_eq!(started_from(base, head), expected, "{what}");
+    }
+}
