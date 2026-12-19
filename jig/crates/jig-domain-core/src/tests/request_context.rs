@@ -592,9 +592,14 @@ fn assert_raised_delivery(core: &mut Core, limits: &Limits, result: tasks::TaskR
     let env = Env { limits: *limits, now: Time::ZERO, wall: Wall::EPOCH };
     let mut out = step(core, &env, CoreEvent::Tasks(tasks::Event::Settled { task: CHILD }));
     let mut ended = None;
+    let mut requester = None;
     while let Some(output) = out.pop() {
         if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row))))) = output {
             assert!(ended.replace(row).is_none());
+        } else if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) = output
+            && row.number == ROOT
+        {
+            requester = Some(row);
         }
     }
     let kept = ended.expect("saved an ended task");
@@ -603,8 +608,14 @@ fn assert_raised_delivery(core: &mut Core, limits: &Limits, result: tasks::TaskR
     let before = core.tasks.task(ROOT).expect("requester remains live").clone();
     let [word] = before.inbox.as_ref() else { panic!("one result message: {:?}", before.inbox) };
     assert_eq!(word.from, tasks::Party::Task(CHILD));
+    let tasks::MessageKind::Result(_) = word.kind else { panic!("the delegate's end arrives as its result") };
     assert_eq!(word.words.as_ref(), RESULT_WORDS);
     assert_eq!(word.raised(), RAISED);
+    assert_eq!(
+        requester.expect("the requester's row saved in the step that ended its delegate").inbox,
+        before.inbox,
+        "the end and the result are one step's writes"
+    );
     fixtures::restore(core, limits, Box::new([before.clone()]));
     assert_eq!(core.tasks.task(ROOT).expect("restored requester").inbox, before.inbox);
 }

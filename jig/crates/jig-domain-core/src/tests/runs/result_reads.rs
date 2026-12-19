@@ -368,6 +368,37 @@ fn unavailable_or_rejected_results_back_off_without_spending_attempts() {
 }
 
 #[test]
+fn a_dependencys_result_names_its_kind_and_a_verdicts_code_and_carries_its_words() {
+    let (mut core, _) = make_tree();
+    for (kind, words, expected) in [
+        (
+            tasks::ResultKind::Report { raised: Box::new([]) },
+            b"spike says yes".as_slice(),
+            b"task 12: report\nspike says yes\n\n".as_slice(),
+        ),
+        (
+            tasks::ResultKind::Verdict { code: 7, fields: Box::new([]), raised: Box::new([]) },
+            b"choose path".as_slice(),
+            b"task 12: verdict 7\nchoose path\n\n".as_slice(),
+        ),
+        (
+            tasks::ResultKind::Verdict { code: 0, fields: Box::new([]), raised: Box::new([]) },
+            b"no".as_slice(),
+            b"task 12: verdict 0\nno\n\n".as_slice(),
+        ),
+        (
+            tasks::ResultKind::Change { connector: 1, kind: 2, resource: 17, raised: Box::new([]) },
+            b"changed".as_slice(),
+            b"task 12: change\nchanged\n\n".as_slice(),
+        ),
+    ] {
+        core.preparation.keep_context(PREPARING, settings::charters::context(PREPARING, CHARTER));
+        core.runs.retain_results(PREPARING, Box::new([RetainedResult { task: DEPENDENCY, kind, words: words.into() }]));
+        assert_eq!(read_brief_part(&core, TEXT_LIMITS, PREPARING, BriefPart::Dependencies).unwrap().as_ref(), expected);
+    }
+}
+
+#[test]
 fn added_dependency_lines_name_the_time_party_and_outcome() {
     let (mut core, _) = make_tree();
     for (party, kind, expected) in [

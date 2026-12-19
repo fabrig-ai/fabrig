@@ -13,6 +13,25 @@ fn with_row(row: ChangeRow) -> Domain {
     d
 }
 #[test]
+fn a_producing_change_before_its_branch_is_pushed_draws_a_whole_panel_with_no_head_or_pull() {
+    let mut row = fixtures::opening_row();
+    row.change.state = change::State::Producing { requested: true };
+    row.change.last_head = None;
+    row.pending = None;
+    let shown = panel(&with_row(row));
+    assert_eq!((shown.task, shown.forge), (fixtures::CHANGE, REPO.forge));
+    assert_eq!((shown.owner.as_ref(), shown.name.as_ref()), (b"org".as_slice(), b"repo".as_slice()));
+    assert_eq!((shown.branch.as_ref(), shown.landing.as_ref()), (b"temper/51".as_slice(), b"main".as_slice()));
+    assert_eq!(shown.step, PanelStep::Producing);
+    assert_eq!((shown.head, shown.pull, shown.hold, shown.runs), (None, None, None, None));
+    assert_eq!(shown.ci, change::Status::Unknown);
+    assert!(shown.gates.is_empty());
+    let policy = LIMITS.change_policy;
+    assert_eq!(shown.repairs, PanelUsed { used: 0, limit: policy.repairs });
+    assert_eq!(shown.resolutions, PanelUsed { used: 0, limit: policy.resolutions });
+    assert_eq!(shown.updates, PanelUsed { used: 0, limit: policy.updates });
+}
+#[test]
 fn a_pull_panel_shows_head_checks_without_a_comparison() {
     let mut row = fixtures::opening_row();
     row.pull = Some(17);
@@ -425,6 +444,88 @@ fn queue_entry_and_departure_mark_the_nearest_followers_within_the_subject_bound
     };
     assert_eq!(tasks.as_ref(), &[51, changes_subject(5), APPROVALS_SUBJECT, 52]);
     assert_eq!(status.as_ref(), &[status_subject(5)]);
+}
+#[test]
+fn a_queue_entry_ahead_of_a_long_queue_marks_the_subject_bound_with_the_status_in_the_last_place() {
+    const CHANGES: u32 = MARKED + 4;
+    let limits = Limits { changes: CHANGES, ..LIMITS };
+    let mut d = Domain::new(
+        &limits,
+        4,
+        Config { push: None, namespace: Box::from(&b"test"[..]), writers: Box::new([]) },
+        &[],
+        &configured(),
+        false,
+    )
+    .expect("queue bounds");
+    let environment = Env { limits, ..env() };
+    d.restore_begin(environment.wall);
+    let mut out = Queue::uncapped();
+    step(&mut d, &environment, Event::Restore { record: Stored::Repository(adopted()) }, &mut out);
+    let entering = u64::from(CHANGES);
+    for task in 1..entering {
+        step(&mut d, &environment, Event::Restore { record: Stored::Change(Box::new(queued(task, 0, 95))) }, &mut out);
+    }
+    status::rebuild_queues(&mut d, &limits, &mut Queue::uncapped());
+    let mut out = Queue::uncapped();
+    step(&mut d, &environment, Event::Change { row: queued(entering, -10, 95) }, &mut out);
+    let mut marks = skein_lib::List::uncapped();
+    while let Some(request) = out.pop() {
+        if let Request::Marked { tasks } = request {
+            marks.push(tasks).expect("room for every mark");
+        }
+    }
+    let tasks = marks.as_slice().last().expect("the entry's mark follows its save");
+    let mut expected = skein_lib::List::with_capacity(MARKED);
+    expected.push(entering).expect("own subject");
+    expected.push(changes_subject(5)).expect("project changes");
+    expected.push(APPROVALS_SUBJECT).expect("approvals");
+    for task in 1..u64::from(MARKED - 3) {
+        expected.push(task).expect("nearest followers");
+    }
+    expected.push(status_subject(5)).expect("status replaces the farthest follower");
+    assert_eq!(*tasks, expected.into_boxed());
+    for marked in &marks {
+        assert!(marked.len() <= usize::try_from(MARKED).expect("bound fits"), "{marked:?}");
+    }
+    // A panel past the bound is not marked: it reads its new place when it is next opened.
+    let beyond =
+        d.panel(u64::from(CHANGES - 1), ApplicationScope::Project(5), env().wall, &limits).expect("last panel");
+    let PanelStep::Queued { place, ahead } = beyond.step else { panic!("still queued") };
+    assert_eq!(place, CHANGES);
+    assert_eq!(u32::try_from(ahead.len()).expect("ahead fits"), CHANGES - 1);
+}
+#[test]
+fn leaving_the_queue_and_coming_back_moves_the_place_behind_it_and_marks_it_each_time() {
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    for task in 51..=53 {
+        outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(queued(task, 1, task))) });
+    }
+    let place = |d: &Domain, task| match d.panel(task, ApplicationScope::Project(5), env().wall, &LIMITS) {
+        Some(Panel { step: PanelStep::Queued { place, .. }, .. }) => place,
+        other => panic!("queued panel expected: {other:?}"),
+    };
+    assert_eq!(place(&d, 53), 3);
+    let marks_53 = |out: &[Request]| {
+        let mut marked = false;
+        for request in out {
+            if let Request::Marked { tasks } = request
+                && tasks.contains(&53)
+            {
+                marked = true;
+            }
+        }
+        marked
+    };
+    let questions = queued(52, 1, 52).questions;
+    let out = outputs(&mut d, Event::RelayRefused { task: 52, questions, words: b"Relay refused".as_slice().into() });
+    assert!(marks_53(&out), "a queue exit marks the change behind: {out:?}");
+    assert_eq!(place(&d, 53), 2);
+    let out = outputs(&mut d, Event::ReleaseChange { task: 52, release: None });
+    assert!(marks_53(&out), "a re-entry marks the change behind: {out:?}");
+    assert_eq!(place(&d, 53), 3, "re-entry keeps its first ready time and so its place");
+    assert_eq!(place(&d, 52), 2);
 }
 #[test]
 fn gates_are_judged_at_the_head_with_failed_and_pending_verdicts_taking_precedence() {

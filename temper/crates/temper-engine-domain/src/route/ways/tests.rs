@@ -927,6 +927,8 @@ fn a_charter_card_keeps_the_withdrawn_configured_models_shown_name() {
     assert_eq!((agent.model, agent.usable), (None, false), "a withdrawn model cannot be chosen");
 }
 
+mod views;
+
 const STRANGER: u64 = 2;
 const HOST_READ: Token = Token::new(73);
 const COPY_BASE: [u8; 32] = [5; 32];

@@ -3,7 +3,6 @@
 //! parts exceed their bounds.
 use jig_conformance::store_check::StoreChecks;
 use jig_domain_core::{self as core, engine::store as engine_store};
-use jig_domain_host as host;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, ReplyTo, Token};
@@ -974,83 +973,4 @@ fn a_transcript_read_landing_after_a_message_ended_its_preparation_is_dropped() 
         assert_eq!(driver.task(first.task).expect("resumed chat").tries(), tasks::Tries::NONE);
         no_transcript_failure(&mut driver);
     }
-}
-
-// Parts beyond their bounds make the answer invalid; the run fails as invalid.
-#[test]
-fn an_answer_pushing_more_heads_than_a_task_may_hold_fails_its_run_as_invalid() {
-    let (mut driver, run) = Driver::chat();
-    let pushed = (0..5).map(|tag| temper_engine_domain_forge::Pushed { tag, commit: [7; 32], checked: true }).collect();
-    let parts = engine::Parts { documents: None, copy: None, saved: None, pushed, preparation: None };
-    let end = tasks::End::Finished {
-        result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
-        cancel_delegates: false,
-    };
-    driver.answer(Token::new(7), run.task, run.attempt, 1, end, parts);
-    driver.settle();
-    let task = driver.task(run.task).expect("the chat lives on");
-    assert_eq!(task.tries().invalid, 1);
-}
-
-fn failed_preparation(run: &engine::Assignment, preparation: engine::Preparation) -> engine::Event {
-    let ending = host::Ending::Failed {
-        failure: host::Failure::Unprepared(host::Preparation::Permanent { resource: None }),
-        detail: Box::new([]),
-        work: host::Work { left: None, saved: None },
-        model: None,
-    };
-    let answer = host::RunAnswer {
-        bound: None,
-        cut: Box::new([]),
-        read: None,
-        refused: Box::new([]),
-        turns: 0,
-        spent: 1,
-        ending,
-    };
-    let parts = engine::Parts {
-        documents: None,
-        copy: None,
-        saved: None,
-        pushed: Box::new([]),
-        preparation: Some(preparation),
-    };
-    let up = host::LinkUp::Answer { run: Token::new(run.task), attempt: Token::new(run.attempt), answer };
-    protocol::up(Token::new(7), up, parts)
-}
-
-fn chat_after_start_reports() -> (Driver, engine::Assignment) {
-    let (mut driver, run) = Driver::chat();
-    while driver.root.pop_fact().is_some() {}
-    (driver, run)
-}
-
-// A permanent preparation failure names its repository beside the answer;
-// the root reports it as a fact of the attempt.
-#[test]
-fn a_permanent_preparation_failure_is_reported_as_a_fact_of_its_attempt() {
-    let (mut driver, run) = chat_after_start_reports();
-    let preparation = engine::Preparation::Missing { tag: 3, missing: engine::Missing::Branch };
-    driver.send(failed_preparation(&run, preparation));
-    driver.settle();
-    let fact = engine::Fact::PreparationFailed { task: run.task, attempt: run.attempt, preparation };
-    assert_eq!(driver.root.pop_fact(), Some(fact));
-    assert_eq!(driver.root.pop_fact(), None);
-}
-
-#[test]
-fn an_answer_without_a_preparation_reports_no_fact() {
-    let (mut driver, run) = chat_after_start_reports();
-    driver.answer(Token::new(7), run.task, run.attempt, 1, tasks::End::Parked, engine::Parts::none());
-    driver.settle();
-    assert_eq!(driver.root.pop_fact(), None);
-}
-
-#[test]
-fn a_failed_preparation_retries_by_its_answers_class() {
-    let (mut driver, run) = Driver::chat();
-    let preparation = engine::Preparation::Refused { tag: 3 };
-    driver.send(failed_preparation(&run, preparation));
-    driver.settle();
-    assert_eq!(driver.task(run.task).expect("the chat lives on").tries().permanent, 1);
 }

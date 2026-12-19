@@ -90,6 +90,20 @@ fn a_floor_producer_line_explains_the_step() {
 }
 
 #[test]
+fn a_repair_stop_explains_itself_only_where_ci_checks_the_change() {
+    // The approval rule asks CI alone; the review rule asks CI and an agent's review.
+    for (way, ci, line) in [
+        (0, true, Some(b"If CI fails, an agent fixes it, then CI runs again.".as_slice())),
+        (0, false, None),
+        (1, true, Some(b"If CI or the review fails, an agent fixes it, then they run again.".as_slice())),
+    ] {
+        let path = derive(&inputs(way, ci, false, Way::Queue, false));
+        let repair = path.stops.iter().find(|stop| stop.step == Step::Repair);
+        assert_eq!(repair.and_then(|stop| stop.card.line.as_deref()), line, "rule {way}, ci {ci}");
+    }
+}
+
+#[test]
 fn fixed_lines_are_shared_by_the_same_actor_words() {
     let mut lines = skein_lib::Map::uncapped();
     for way in 0..3 {

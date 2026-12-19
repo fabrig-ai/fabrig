@@ -93,7 +93,7 @@ fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label:
         }
     }
 }
-fn setting(domain: &mut Domain, env: &Env<Limits>, kind: u32, value: forge::settings::Value) {
+fn setting_facts(domain: &Domain) -> Facts {
     let mut facts = Facts::rules_only(0, test_access::core(&domain.engine).authority.rules().clone());
     let mut tasks = List::uncapped();
     for entry in &test_access::core(&domain.engine).tasks.view_tasks() {
@@ -119,6 +119,10 @@ fn setting(domain: &mut Domain, env: &Env<Limits>, kind: u32, value: forge::sett
         charter_set: None,
         older_charter_sets: Box::new([]),
     }]);
+    facts
+}
+fn setting(domain: &mut Domain, env: &Env<Limits>, kind: u32, value: forge::settings::Value) {
+    let facts = setting_facts(domain);
     domain.forge.keep_settings(
         &super::super::environment_forge(env),
         1,
@@ -1264,4 +1268,345 @@ fn a_holding_unheard_for_six_hours_is_raised_and_its_due_ends_instead_of_a_signa
     let raised = holding_of(&domain, 1);
     assert_eq!((raised.raised, raised.due, &raised.state), (true, None, &forge::HoldingState::Delivered));
     assert!(signals(&domain, task).is_empty(), "the raise signals nothing");
+
+    super::super::route_into(&mut domain, &env, &mut decision);
+    later(&mut env, BACKSTOP_PACE);
+    backstop::pass(&mut domain, &env, &mut decision, &page);
+    assert_eq!(holding_of(&domain, 1), raised, "a raised holding has no due to pass again");
+    assert!(signals(&domain, task).is_empty(), "nothing is signalled after the raise");
+}
+
+/// A holder whose subscription table is already full of other topics.
+fn holder_without_subscription_room() -> (Domain, Env<Limits>, u64) {
+    let (mut domain, mut env, task) = triager();
+    env.limits.tasks.subscriptions = 1;
+    fill_subscriptions(&mut domain, &env, task);
+    // The one slot beyond the bound is for the findings topic: fill it too.
+    task_event(
+        &mut domain,
+        &env,
+        tasks::Event::SubscribeTopic {
+            reply_to: ReplyTo::new(Token::new(2000)),
+            task,
+            subscription: tasks::Subscription {
+                number: 2000,
+                kind: tasks::SubscriptionKind::Timer { at: skein_lib::Wall::from_nanos(u64::MAX), period: None },
+            },
+        },
+    );
+    assert_eq!(test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions.len(), 2);
+    (domain, env, task)
+}
+
+#[test]
+fn a_holder_with_no_subscription_room_keeps_a_filing_unheard_and_holds_it_for_its_next_run() {
+    let (mut domain, env, task) = holder_without_subscription_room();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
+    super::super::route_into(&mut domain, &env, &mut decision);
+    assert_eq!(domain.forge.finding(1, 1).unwrap().state, forge::FindingState::New);
+    assert_eq!(holder(&domain, 1, None), Holder::Task(task));
+    assert!(domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).is_none());
+    assert_eq!(test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions.len(), 2);
+    assert_eq!(queued_news(&domain, task).len(), 0);
+    let kept = domain.forge.finding(1, 1).unwrap().holding.as_ref().unwrap();
+    assert_eq!((kept.holder, kept.generation, &kept.state), (Some(task), 1, &forge::HoldingState::Delivered));
+    let held = test_access::core(&domain.engine).tasks.task(task).unwrap().connector_holdings();
+    assert!(
+        held.iter().any(|row| row.subject.as_ref() == b"finding 1/1" && row.entry.is_some()),
+        "offered to the next run"
+    );
+}
+
+#[test]
+fn a_backstop_signal_takes_no_subscription_room_the_holder_lacks() {
+    let (mut domain, mut env, task) = holder_without_subscription_room();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let first = holding_of(&domain, 1).due.unwrap();
+    env.wall = first;
+    backstop::pass(&mut domain, &env, &mut decision, &[forge::HoldingOwner::Finding { project: 1, number: 1 }]);
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let kept = holding_of(&domain, 1);
+    assert_eq!(kept.due, Some(skein_lib::Wall::from_nanos(first.as_nanos() + BACKSTOP_PACE)));
+    assert_eq!(kept.state, forge::HoldingState::Delivered);
+    assert!(signals(&domain, task).is_empty(), "no signal without a subscription to carry it");
+    assert!(domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).is_none());
+    assert_eq!(test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions.len(), 2);
+}
+
+#[test]
+fn a_party_hand_to_a_holder_with_one_subscription_slot_left_takes_the_hand_and_its_news() {
+    use super::super::people;
+    let (mut domain, mut env, task) = triager();
+    env.limits.tasks.message_bytes = 128;
+    env.limits.tasks.subscriptions = 1;
+    fill_subscriptions(&mut domain, &env, task);
+    crate::tests::restore_people(
+        &mut domain,
+        &env,
+        [
+            people::Stored::Person {
+                number: 1,
+                identity: people::Identity { key: forge::user_key(1, 7), login: Box::default(), name: Box::default() },
+            },
+            people::Stored::Roles {
+                project: 1,
+                holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+            },
+        ],
+        None,
+    );
+    set_area(&mut domain, &env, AreaOwner::Task(task));
+    set_triager(&mut domain, &env, AreaOwner::Party(1));
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
+    assert_eq!(queued_news(&domain, task).len(), 0, "the triager is a person");
+    let hand = forge::HandFinding {
+        project: 1,
+        number: 1,
+        area: b"tests".as_slice().into(),
+        why: b"your suite".as_slice().into(),
+    };
+    assert_eq!(hand_finding(&mut domain, &env, &mut decision, Filer::Party(1), hand), forge::HandFindingAnswer::Handed);
+    assert_eq!(domain.forge.finding(1, 1).unwrap().state, forge::FindingState::New);
+    assert_eq!(holder(&domain, 1, Some(b"tests")), Holder::Task(task));
+    let subscription = domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).unwrap();
+    let subscriptions = &test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions;
+    assert_eq!(subscriptions.len(), 2);
+    assert!(subscriptions.iter().any(|row| row.number == subscription.number));
+    let news = queued_news(&domain, task);
+    let [heard] = news.as_ref() else { panic!("one piece of news") };
+    assert_eq!(
+        heard.words,
+        b"Finding 1/1 is yours: Red\nred, high, area tests\nHanded on by party 1: your suite\n".as_slice()
+    );
+    assert_eq!(
+        heard.kind,
+        tasks::MessageKind::News { subscription: subscription.number, class: tasks::NewsClass::Wakes }
+    );
+}
+
+#[test]
+fn a_backstop_signals_only_the_findings_the_run_was_not_offered_and_has_not_heard() {
+    let heard = forge::HoldingState::Heard { attempt: 3, at: skein_lib::Wall::from_nanos(7) };
+    let delivered = forge::HoldingState::Delivered;
+    let red = b"finding 1/1".as_slice();
+    let flake = b"finding 1/2".as_slice();
+    // (the red's state, the flake's state, what the backstop signals)
+    for (first, second, signalled) in [
+        (&heard, &heard, &[][..]),
+        (&heard, &delivered, &[b"You hold 1 finding not heard yet: finding 1/2.".as_slice()][..]),
+        (&delivered, &heard, &[b"You hold 1 finding not heard yet: finding 1/1.".as_slice()][..]),
+        (&delivered, &delivered, &[b"You hold 2 findings not heard yet: finding 1/1, finding 1/2.".as_slice()][..]),
+    ] {
+        let (mut domain, mut env, task) = triager();
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
+        let call = forge::FileFinding {
+            project: 1,
+            kind: forge::FindingKind::Flake,
+            severity: forge::Severity::Low,
+            area: None,
+            title: b"Flake".as_slice().into(),
+            body: Box::default(),
+            proof: None,
+            proof_why: None,
+        };
+        assert_eq!(
+            file_finding(&mut domain, &env, &mut decision, Filer::Party(1), call),
+            forge::FileFindingAnswer::Filed { number: 2 }
+        );
+        super::super::route_into(&mut domain, &env, &mut decision);
+        for (number, state) in [(1, first), (2, second)] {
+            let mut holding = holding_of(&domain, number);
+            if *state != forge::HoldingState::Delivered {
+                holding.state = state.clone();
+                holding.due = None;
+            }
+            domain.forge.keep_finding_holding(&env.limits.forge, 1, number, holding, &mut Queue::uncapped());
+        }
+        env.wall = skein_lib::Wall::from_nanos(env.wall.as_nanos() + BACKSTOP_PACE);
+        let page = [
+            forge::HoldingOwner::Finding { project: 1, number: 1 },
+            forge::HoldingOwner::Finding { project: 1, number: 2 },
+        ];
+        backstop::pass(&mut domain, &env, &mut decision, &page);
+        let signalled: Box<[Box<[u8]>]> = signalled.iter().map(|words| Box::from(*words)).collect();
+        assert_eq!(signals(&domain, task), signalled, "{first:?} red, {second:?} flake");
+        for (number, subject, state) in [(1, red, first), (2, flake, second)] {
+            let kept = holding_of(&domain, number);
+            assert_eq!(&kept.state, state, "{}", core::str::from_utf8(subject).unwrap());
+            assert_eq!(kept.due.is_some(), *state == forge::HoldingState::Delivered);
+        }
+    }
+}
+
+fn area_item(owner: AreaOwner) -> forge::settings::Asked {
+    let value = forge::settings::Value::ProjectAreas(forge::settings::ProjectAreas {
+        areas: Box::new([forge::settings::Area {
+            name: b"tests".as_slice().into(),
+            words: b"test suite".as_slice().into(),
+            owner,
+        }]),
+    });
+    forge::settings::Asked {
+        kind: 14,
+        scope: 1,
+        number: 1,
+        edit: forge::settings::Edit::Set(forge::settings::SizedValue { value, size: 1 }),
+    }
+}
+
+fn triager_item(owner: AreaOwner) -> forge::settings::Asked {
+    let value = forge::settings::Value::ProjectTriager(forge::settings::ProjectTriager { owner });
+    forge::settings::Asked {
+        kind: 15,
+        scope: 1,
+        number: 1,
+        edit: forge::settings::Edit::Set(forge::settings::SizedValue { value, size: 1 }),
+    }
+}
+
+fn file_in(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, number: u32, area: Option<&[u8]>) {
+    let call = forge::FileFinding {
+        project: 1,
+        kind: forge::FindingKind::Red,
+        severity: forge::Severity::High,
+        area: area.map(Into::into),
+        title: b"Red".as_slice().into(),
+        body: Box::default(),
+        proof: None,
+        proof_why: None,
+    };
+    assert_eq!(file_finding(domain, env, decision, Filer::Party(1), call), forge::FileFindingAnswer::Filed { number });
+}
+
+fn end_in(domain: &mut Domain, env: &Env<Limits>, number: u32, state: forge::FindingState) {
+    let mut row = domain.forge.finding(1, number).unwrap().clone();
+    row.state = state;
+    domain.forge.commit_finding(&env.limits.forge, forge::FindingWrite { row, erase: None }, &mut Queue::uncapped());
+}
+
+#[test]
+fn a_save_reads_the_open_findings_with_their_holders_before_and_after_so_only_changed_holders_move() {
+    let (mut domain, env, task) = triager();
+    set_area(&mut domain, &env, AreaOwner::Role(0));
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let areas = [Some(b"tests".as_slice()), Some(b"tests".as_slice()), Some(b"tests".as_slice()), None];
+    for (number, area) in (1..).zip(areas) {
+        file_in(&mut domain, &env, &mut decision, number, area);
+    }
+    end_in(&mut domain, &env, 2, forge::FindingState::Backlog);
+    end_in(&mut domain, &env, 3, forge::FindingState::Dropped);
+    let asked = [area_item(AreaOwner::Task(task)), triager_item(AreaOwner::Task(task))];
+    let before = settings_holders(&domain, &setting_facts(&domain), &asked);
+    assert_eq!(
+        before.as_slice(),
+        [(1, 1, Holder::Role(0)), (1, 2, Holder::Role(0)), (1, 4, Holder::Task(task))],
+        "a dropped finding is not read"
+    );
+    set_area(&mut domain, &env, AreaOwner::Task(task));
+    let facts = setting_facts(&domain);
+    let mut moved = List::uncapped();
+    for &(project, number, old) in &before {
+        let area = domain.forge.finding(project, number).unwrap().area.as_deref();
+        if reporting::settings_holder(area_view(&domain), &facts, project, area) != old {
+            moved.push(number).unwrap();
+        }
+    }
+    assert_eq!(moved.as_slice(), [1, 2], "the finding in no area stays with the triager task");
+}
+
+#[test]
+fn an_owner_change_groups_the_findings_each_new_task_holder_takes_and_leaves_people_and_roles_unwritten() {
+    let (mut domain, env, task) = triager();
+    let other = task + 1;
+    // (the finding, the holder it moves to)
+    let moves = [
+        (1, Holder::Task(task)),
+        (2, Holder::Party(1)),
+        (3, Holder::Role(0)),
+        (4, Holder::Task(other)),
+        (5, Holder::Task(task)),
+    ]
+    .map(|(number, holder)| (1, number, holder));
+    let groups = reporting::owners_moved(&mut domain.forge, &env.limits.forge, &moves, &mut Queue::uncapped());
+    let mut told = groups.iter();
+    for (project, holder, numbers) in [(1, task, [1, 5].as_slice()), (1, other, [4].as_slice())] {
+        let (&(told_project, told_holder), told_numbers) = told.next().expect("one group a new task holder");
+        assert_eq!((told_project, told_holder, told_numbers.as_slice()), (project, holder, numbers));
+    }
+    assert!(told.next().is_none(), "a person or a role is told by no news");
+}
+
+#[test]
+fn each_save_tells_a_holder_on_its_one_findings_subscription_in_a_news_of_its_own() {
+    let (mut domain, env, task) = triager();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    tell_owner(&mut domain, &env, &mut decision, 1, task, ownership_words(1, &[1, 2], 128));
+    let subscription = domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).unwrap().number;
+    tell_owner(&mut domain, &env, &mut decision, 1, task, ownership_words(1, &[3], 128));
+    let news = queued_news(&domain, task);
+    let kind = tasks::MessageKind::News { subscription, class: tasks::NewsClass::Wakes };
+    let [first, second] = news.as_ref() else { panic!("one news for each save") };
+    assert_eq!((&first.kind, first.words), (&kind, b"Findings on project 1 are yours now: 1, 2".as_slice()));
+    assert_eq!((&second.kind, second.words), (&kind, b"Findings on project 1 are yours now: 3".as_slice()));
+    assert_eq!(test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions.len(), 1);
+}
+
+#[test]
+fn a_rejection_starts_the_owners_holding_with_the_reason_in_the_same_decision() {
+    use forge::findings::{ClaimIntegration, FindingAsk, FindingClaim, HOLDING_RAISE_AFTER};
+    const ASKED: u64 = 8;
+    const CLAIM: u32 = 3;
+    const WHY: &[u8] = b"The reset still fails";
+    let (mut domain, env, task) = triager();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
+    let mut row = domain.forge.finding(1, 1).unwrap().clone();
+    row.kind = forge::FindingKind::Feedback;
+    row.state = forge::FindingState::Claimed;
+    row.claims = CLAIM;
+    row.holding = None;
+    row.claim = Some(FindingClaim {
+        number: CLAIM,
+        change: 404,
+        pull: None,
+        repository: skein_forge::api::Repository { forge: 1, repository: 2 },
+        branch: b"main".as_slice().into(),
+        commits: Box::new([[0x12; 32]]),
+        test: None,
+        integrated: Some(ClaimIntegration { commit: [0x12; 32], at: env.wall }),
+        sources: Box::new([]),
+        missed: Box::new([]),
+    });
+    row.ask = Some(FindingAsk {
+        claim: CLAIM,
+        asked: Some(ASKED),
+        since: env.wall,
+        due: Some(skein_lib::Wall::from_nanos(env.wall.as_nanos() + HOLDING_RAISE_AFTER)),
+        raised: false,
+        why: None,
+    });
+    domain.forge.commit_finding(&env.limits.forge, forge::FindingWrite { row, erase: None }, &mut Queue::uncapped());
+    let call = forge::AnswerFinding { project: 1, number: 1, claim: Some(CLAIM), accept: false, why: Some(WHY.into()) };
+    assert_eq!(
+        person::answer(&mut domain, &env, &mut decision, ASKED, call, None),
+        forge::AnswerFindingAnswer::Answered
+    );
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let kept = domain.forge.finding(1, 1).unwrap();
+    assert_eq!(
+        (kept.state, &kept.claim, &kept.ask, kept.claims, kept.why.as_deref()),
+        (forge::FindingState::New, &None, &None, CLAIM, Some(WHY))
+    );
+    let holding = kept.holding.as_ref().expect("the owner's new holding");
+    assert_eq!(
+        (holding.holder, holding.since, &holding.state),
+        (Some(task), env.wall, &forge::HoldingState::Delivered)
+    );
+    let held = test_access::core(&domain.engine).tasks.task(task).unwrap().connector_holdings();
+    assert!(held.iter().any(|row| row.subject.as_ref() == b"finding 1/1" && row.entry.is_some()));
 }

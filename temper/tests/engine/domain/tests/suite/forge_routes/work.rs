@@ -164,23 +164,6 @@ fn two_diff_ways(offer: &[u8], ship: &[u8]) -> World {
 }
 
 pub(super) const LAND_FIRST_GOAL: &[u8] = b"headline = 'Build on the change'\nstart = 'goal'\ntakes = ['diff', 'words', 'documents']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
-pub(crate) const DELEGATE_DIFF_OFFER: &[u8] = b"offer = ['land', 'goal', 'milestone']\n";
-
-pub(crate) fn delegate_diff_ways(world: World, offer: &[u8]) -> World {
-    let milestone = std::str::from_utf8(GATHER)
-        .expect("the gathering fixture is UTF-8 TOML")
-        .replace("[tasks.milestone]", "takes = ['diff', 'words', 'documents']\n[tasks.milestone]");
-    method_world(
-        world,
-        &[
-            (WAY_FILE, offer),
-            (CHARTER, CHARTER_WORDS),
-            (b".temper/ways/land.toml", method::STOCK_LAND.text),
-            (b".temper/ways/goal.toml", LAND_FIRST_GOAL),
-            (b".temper/ways/milestone.toml", milestone.as_bytes()),
-        ],
-    )
-}
 
 fn land_first_world(mut world: World, land: &[u8]) -> World {
     world.fake_env.limits.limits.files = 16;

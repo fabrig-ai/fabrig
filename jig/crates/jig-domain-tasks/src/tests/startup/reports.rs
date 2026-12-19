@@ -94,6 +94,24 @@ fn make_before_ready_refuses() {
 }
 
 #[test]
+fn escalation_reads_before_ready_refuse_and_an_empty_project_then_has_none() {
+    let (mut domain, env, mut out) = fresh();
+    let to = super::super::revisions::to;
+    step(&mut domain, &env, Event::InspectEscalations { reply_to: to(), project: PROJECT }, &mut out);
+    let inspected = Request::EscalationsInspected { reply_to: to(), result: Err(Refusal::NotReady) };
+    assert_eq!((out.len(), out.pop()), (1, Some(inspected)), "no mutation or lost startup terminal");
+    step(&mut domain, &env, Event::RecheckEscalations { reply_to: to(), project: PROJECT }, &mut out);
+    let rechecked = Request::EscalationsRechecked { reply_to: to(), result: Err(Refusal::NotReady) };
+    assert_eq!((out.len(), out.pop()), (1, Some(rechecked)), "no mutation or lost startup terminal");
+    step(&mut domain, &env, Event::Check, &mut out);
+    step(&mut domain, &env, Event::Restored, &mut out);
+    assert!(out.is_empty());
+    step(&mut domain, &env, Event::InspectEscalations { reply_to: to(), project: PROJECT }, &mut out);
+    let empty = Request::EscalationsInspected { reply_to: to(), result: Ok(Box::new([])) };
+    assert_eq!(out.pop(), Some(empty), "one empty snapshot terminal");
+}
+
+#[test]
 fn unknown_preparation_notifications_are_ignored() {
     let (mut domain, env, mut out) = fresh();
     step(

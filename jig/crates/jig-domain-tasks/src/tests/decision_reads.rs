@@ -205,6 +205,108 @@ fn decided_proposal_entries_remain_readable_by_their_holder() {
     assert_eq!(results, expected);
 }
 
+#[test]
+fn a_decision_leaves_its_proposer_a_message_naming_the_proposal_and_giving_the_reason() {
+    for (label, decision, outcome, accepted, words) in [
+        ("accepted", ProposalDecision::Accept, ProposalOutcome::Accepted, true, b"".as_slice()),
+        (
+            "rejected",
+            ProposalDecision::Reject { reason: Box::from(b"different plan".as_slice()) },
+            ProposalOutcome::Rejected,
+            false,
+            b"different plan".as_slice(),
+        ),
+    ] {
+        let mut h = running_holder();
+        h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
+        h.send(Event::Propose {
+            reply_to: to(),
+            proposal: Proposal {
+                number: ENTRY,
+                proposer: CHILD,
+                project: 1,
+                action: ProposalAction::Release { task: CHILD },
+                reason: Box::from(b"please release".as_slice()),
+                as_holder: false,
+                state: ProposalState::Pending {
+                    holder: ProposalHolder::Task(HOLDER),
+                    since: h.env.wall,
+                    holding: None,
+                },
+            },
+        });
+        assert!(h.domain.task(CHILD).expect("proposer live").proposal.is_some(), "{label}");
+        let out = h.send(Event::DecideProposal {
+            reply_to: to(),
+            proposer: CHILD,
+            proposal: ENTRY,
+            message: Some(NEXT_ENTRY),
+            by: Party::Task(HOLDER),
+            decision,
+        });
+        let decided = out.iter().find_map(|request| match request {
+            Request::ProposalDecided { outcome, .. } => Some(*outcome),
+            _ => None,
+        });
+        assert_eq!(decided, Some(outcome), "{label}");
+        let proposer = h.domain.task(CHILD).expect("proposer live");
+        assert!(proposer.proposal.is_none(), "{label}: nothing waits");
+        let told: Vec<_> = proposer
+            .inbox
+            .iter()
+            .filter(|word| word.kind == crate::MessageKind::ProposalDecision { proposal: ENTRY, accepted })
+            .collect();
+        let [told] = told[..] else { panic!("{label}: one decision message: {:?}", proposer.inbox) };
+        assert_eq!((told.from, told.words.as_ref()), (Party::Task(HOLDER), words), "{label}");
+    }
+}
+
+#[test]
+fn a_proposal_left_waiting_past_the_stall_asks_for_a_holder_and_moves_only_from_the_holder_it_names() {
+    let mut h = running_holder();
+    h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
+    h.send(Event::Propose {
+        reply_to: to(),
+        proposal: Proposal {
+            number: ENTRY,
+            proposer: CHILD,
+            project: 1,
+            action: ProposalAction::Release { task: CHILD },
+            reason: Box::from(b"please release".as_slice()),
+            as_holder: false,
+            state: ProposalState::Pending { holder: ProposalHolder::Task(HOLDER), since: h.env.wall, holding: None },
+        },
+    });
+    let revision = h.domain.task(CHILD).expect("proposer live").revision;
+    let mut out = skein_lib::Queue::uncapped();
+    crate::fire(&mut h.domain, &h.env, &mut out);
+    assert!(out.is_empty(), "nothing stalls before its bound");
+    h.env.now = skein_lib::Time::from_nanos(h.env.limits.proposal_stall.as_nanos());
+    crate::fire(&mut h.domain, &h.env, &mut out);
+    let asked = out.pop();
+    assert_eq!(
+        asked,
+        Some(Request::ProposalStalled { proposer: CHILD, proposal: ENTRY, holder: ProposalHolder::Task(HOLDER) })
+    );
+    let waiting_at = |h: &Harness| match &h.domain.task(CHILD).expect("proposer live").proposal {
+        Some(proposal) => match proposal.state {
+            ProposalState::Pending { holder, .. } => Some(holder),
+            _ => None,
+        },
+        None => None,
+    };
+    let up = ProposalHolder::Person(REQUESTER);
+    for (label, from, at, moved) in [
+        ("a holder it no longer waits at", up, revision, false),
+        ("a task changed since the choice", ProposalHolder::Task(HOLDER), revision + 1, false),
+        ("the holder and revision it chose from", ProposalHolder::Task(HOLDER), revision, true),
+    ] {
+        h.send(Event::StalledProposal { proposer: CHILD, proposal: ENTRY, from, revision: at, holder: up });
+        let expected = if moved { up } else { ProposalHolder::Task(HOLDER) };
+        assert_eq!(waiting_at(&h), Some(expected), "{label}");
+    }
+}
+
 fn word(number: u64, kind: crate::MessageKind) -> crate::Word {
     crate::Word {
         forced: false,

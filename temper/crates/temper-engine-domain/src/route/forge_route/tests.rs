@@ -185,6 +185,32 @@ fn forge_news_is_numbered_by_the_engine_and_kept_in_the_task_inbox() {
 }
 
 #[test]
+fn a_collaborators_permission_seeds_the_role_the_policy_maps_it_to() {
+    use jig_domain_contract::ops::party::PermissionRole;
+    use jig_domain_people as people;
+    use skein_forge::api::Permission::{Admin, None as Nobody, Read, Write};
+    let policy = [
+        PermissionRole { connector: 0, permission: 3, role: 3 },
+        PermissionRole { connector: 0, permission: 2, role: 1 },
+    ];
+    for (name, mappings, permission, role) in [
+        ("admin maps to the role the policy gives it", policy.as_slice(), Admin, Some(people::Role::Observer)),
+        ("write maps to the role the policy gives it", policy.as_slice(), Write, Some(people::Role::Maintainer)),
+        ("an unmapped read seeds no one", policy.as_slice(), Read, None),
+        ("no permission seeds no one", policy.as_slice(), Nobody, None),
+        ("an empty policy seeds no one", &[], Write, None),
+        (
+            "the first mapping of a permission wins",
+            [policy[1], PermissionRole { connector: 0, permission: 2, role: 0 }].as_slice(),
+            Write,
+            Some(people::Role::Maintainer),
+        ),
+    ] {
+        assert_eq!(super::seeded_role(mappings, permission), role, "{name}");
+    }
+}
+
+#[test]
 fn not_installed_ends_the_roots_adoption_part_as_missing_access() {
     use jig_domain_people as people;
     assert_eq!(
@@ -2268,6 +2294,35 @@ fn a_finding_blame_mark_reaches_the_core_as_a_milestone_parts_mark() {
     assert_eq!(connector, domain.config.forge_connector);
     assert_eq!(tasks.as_slice(), &[812]);
     assert!(domain.work.is_empty());
+}
+
+#[test]
+fn a_saved_milestone_row_marks_its_task_parts_once() {
+    use super::{Decision, Work, forge};
+    let (mut domain, env) = two_forges();
+    let row = forge::MilestoneRow {
+        project: 1,
+        task: 812,
+        name: b"Store shape".as_slice().into(),
+        last_landing: None,
+        ended: None,
+    };
+    let mut out = skein_lib::Queue::uncapped();
+    out.push(forge::Request::Save { read_afresh: None, release: None, record: forge::Stored::Milestone(row) });
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::outputs(&mut domain, &env, &mut decision, &mut out);
+    let mut marked = 0_u32;
+    while let Some(work) = domain.work.pop() {
+        if let Work::Connector(Connector(connector), Up::Parts(jig_domain_contract::parts::Up::Marked { tasks })) = work
+        {
+            assert_eq!(connector, domain.config.forge_connector);
+            for task in tasks.as_slice() {
+                assert_eq!(*task, 812, "a saved row marks only its milestone's parts");
+                marked += 1;
+            }
+        }
+    }
+    assert_eq!(marked, 1, "the milestone is marked once");
 }
 
 #[test]

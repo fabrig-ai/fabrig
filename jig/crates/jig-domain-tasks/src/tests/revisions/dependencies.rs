@@ -7,7 +7,7 @@
     reason = "unit tests build fixtures and inspect selected child events"
 )]
 use super::{Harness, LIMITS, amendment, task, to};
-use crate::{DependencyPlace, Event, Funder, Party, Problem, Refusal, Request, Status};
+use crate::{DependencyPlace, Event, Funder, MessageKind, Party, Problem, Refusal, Request, Spec, Status};
 
 const ROOT: u64 = 10;
 const AMENDER: u64 = 1;
@@ -308,10 +308,76 @@ fn a_list_at_the_dependency_bound_is_admitted_and_each_name_is_waited_on() {
 }
 
 #[test]
-fn a_sibling_may_not_amend_another_sibling() {
-    let mut test = family();
-    let before = test.stored.clone();
-    let out = amended(&mut test, Party::Task(ANCESTOR), vec![]);
-    assert_eq!(out, vec![Request::Refused { reply_to: to(), problem: Problem::new(Some(TARGET), Refusal::Reference) }]);
-    assert_eq!(test.stored, before);
+fn only_a_requesting_ancestor_may_amend_a_task_and_the_amendment_reaches_its_inbox() {
+    for (label, by, allowed) in [
+        ("a sibling", Party::Task(ANCESTOR), false),
+        ("its requester", Party::Task(AMENDER), true),
+        ("its requester's requester", Party::Task(ROOT), true),
+    ] {
+        let mut test = family();
+        let before = test.stored.clone();
+        let mut change = amendment();
+        change.spec = Some(Spec {
+            job: None,
+            asks: false,
+            words: Box::from(b"revised by ancestor".as_slice()),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        });
+        let out = test.send(Event::Amend {
+            reads_project: false,
+            operation: crate::Amend {
+                funder: None,
+                task: TARGET,
+                message: 1,
+                stop_run: false,
+                amendment: Box::new(change),
+            },
+            places: Box::new([]),
+            reply_to: to(),
+            by,
+        });
+        let row = test.domain.task(TARGET).unwrap();
+        if allowed {
+            let done = out.iter().any(|request| match request {
+                Request::Done { .. } => true,
+                _ => false,
+            });
+            assert!(done, "{label}: {out:?}");
+            assert_eq!(row.spec.words.as_ref(), b"revised by ancestor", "{label}");
+            assert_eq!(row.revisions.spec, 1, "{label}");
+            let heard = row.inbox.iter().any(|word| match word.kind {
+                MessageKind::Amendment { revision: 1 } => true,
+                _ => false,
+            });
+            assert!(heard, "{label}: the amendment is a message of the target");
+        } else {
+            let problem = Problem::new(Some(TARGET), Refusal::Reference);
+            assert_eq!(out, vec![Request::Refused { reply_to: to(), problem }], "{label}");
+            assert_eq!(test.stored, before, "{label}");
+        }
+    }
+}
+
+#[test]
+fn a_cancelled_prerequisite_holds_the_task_waiting_on_it() {
+    use crate::{Cancel, Hold, Phase, Was};
+    let mut test = Harness::new();
+    test.make(vec![task(1, &[]), task(2, &[1]), task(3, &[])]);
+    test.send(Event::Cancel {
+        reply_to: to(),
+        by: Party::Person(9),
+        operation: Cancel { task: 1, reason: Box::new([]), grace: None, message: None },
+    });
+    test.send(Event::EffectsSettled { task: 1 });
+    test.send(Event::Settled { task: 1 });
+    assert_eq!(
+        test.domain.task(2).expect("dependent stays live").phase,
+        Phase::Held { was: Was::Waiting, why: Hold::Dependency(1), source: None },
+        "the dependent is held on the cancelled prerequisite"
+    );
+    assert_eq!(test.domain.task(2).expect("dependent").dependencies.as_ref(), &[1]);
+    let Phase::Active(_) = test.domain.task(3).expect("unrelated task").phase else {
+        panic!("an unrelated task is not held");
+    };
 }

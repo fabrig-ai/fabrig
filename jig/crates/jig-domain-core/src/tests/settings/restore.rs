@@ -429,51 +429,59 @@ fn a_restore_asks_the_connector_for_an_applications_replaced_values() {
 }
 #[test]
 fn erasing_a_revision_from_the_history_tells_connectors_to_forget_what_it_replaced() {
-    let (mut core, mut limits) = fixture(2);
-    limits.settings.history = 0;
-    let value = charter(&core, 1, b"changed");
-    let output = send(&mut core, &limits, {
-        let change = Box::new(s::Change {
-            against: 2,
-            items: Box::new([s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(value) }]),
-            running: s::Running::Stays,
+    // The revision made, the history kept beside it, and what the connectors forget: the replaced rows
+    // before the oldest revision still held, only once one fell out of the history.
+    for (newest, history, forgets) in [(2, 0, Some(3)), (4, 2, Some(3)), (3, 2, Some(2)), (2, 2, None), (3, 4, None)] {
+        let (mut core, mut limits) = fixture(newest);
+        limits.settings.history = history;
+        let value = charter(&core, 1, b"changed");
+        let output = send(&mut core, &limits, {
+            let change = Box::new(s::Change {
+                against: newest,
+                items: Box::new([s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(value) }]),
+                running: s::Running::Stays,
+            });
+            CoreEvent::Act {
+                act: Box::new(ops::Act::one(
+                    ops::Actor::Party { reply: ReplyTo::new(Token::new(99)), sign_in: 10, key: [1; 16] },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [1; 32],
+                        projects: crate::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(Carrying::Settings(change)),
+                models: Box::new([]),
+            }
         });
-        CoreEvent::Act {
-            act: Box::new(ops::Act::one(
-                ops::Actor::Party { reply: ReplyTo::new(Token::new(99)), sign_in: 10, key: [1; 16] },
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                ops::Op::ChangeSettings {
-                    against: change.against,
-                    digest: [1; 32],
-                    projects: crate::settings::application::projects(&change.items),
-                },
-            )),
-            carrying: Some(Carrying::Settings(change)),
-            models: Box::new([]),
+        assert_eq!(outcome(&output), people::Outcome::SettingsChanged { revision: newest + 1 });
+        let mut forgotten = List::with_capacity(4);
+        for request in &output {
+            if let Output::Port(Request::Ask(
+                contract::Connector(1),
+                contract::Ask::Settings(contract::settings::Ask::ForgetReplaced { before }),
+            )) = request
+            {
+                forgotten.push(*before).unwrap();
+            }
         }
-    });
-    assert_eq!(outcome(&output), people::Outcome::SettingsChanged { revision: 3 });
-    let mut forgets = 0_u32;
-    for request in &output {
-        if let Output::Port(Request::Ask(
-            contract::Connector(1),
-            contract::Ask::Settings(contract::settings::Ask::ForgetReplaced { before }),
-        )) = request
-        {
-            assert_eq!(*before, 3);
-            forgets = forgets.checked_add(1).unwrap();
+        assert_eq!(
+            forgotten.as_slice(),
+            forgets.as_slice(),
+            "newest {newest}, history {history}: one notification for the connector owning both kinds"
+        );
+        let mut erased = false;
+        for request in &output {
+            if let Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::History(1)))))) =
+                request
+            {
+                erased = true;
+            }
         }
+        assert_eq!(erased, forgets.is_some(), "newest {newest}, history {history}");
     }
-    assert_eq!(forgets, 1, "one notification for the connector owning both kinds");
-    let mut erased = false;
-    for request in &output {
-        if let Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::History(1)))))) = request {
-            erased = true;
-        }
-    }
-    assert!(erased);
 }
-
 #[test]
 fn busy_and_unknown_restores_name_the_newest() {
     let (mut core, limits) = fixture(2);

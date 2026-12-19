@@ -3,7 +3,6 @@ use super::*;
 use skein_lib::Wall;
 
 const CHANNEL: Token = Token::new(7);
-const LATER: Token = Token::new(8);
 const ONE: &[u8] = b"You hold 1 finding not heard yet: finding 1/1.";
 
 fn file_at(driver: &mut Driver, area: Option<&[u8]>, number: u32) {
@@ -60,79 +59,6 @@ fn a_restart_signals_an_overdue_finding_at_once() {
     assert_eq!((word.at, word.words.as_ref()), (overdue, ONE));
     assert_eq!(due(&resumed, 1), plus(overdue, PACE));
     assert_eq!(holding(&resumed, 1).generation, 1);
-}
-
-#[test]
-fn identical_waiting_news_is_unchanged() {
-    let (mut driver, run) = driver();
-    disconnect(&mut driver, &run);
-    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
-    file_at(&mut driver, None, 1);
-    file_at(&mut driver, None, 2);
-    let first = due(&driver, 1);
-    at(&mut driver, first);
-    let subscription = findings_subscriber(&driver, run.task).expect("findings topic").number;
-    let pending = signals(&driver, run.task);
-    let [word] = pending.as_slice() else { panic!("one signal per holder: {pending:?}") };
-    assert_eq!(word.kind, tasks::MessageKind::News { subscription, class: tasks::NewsClass::Wakes });
-    assert_eq!(word.words.as_ref(), b"You hold 2 findings not heard yet: finding 1/1, finding 1/2.");
-    assert_eq!((word.at, word.hits), (first, 1));
-    let word = (*word).clone();
-    let before = driver.task(run.task).expect("live triager").clone();
-    driver.delivered.clear();
-    let next = due(&driver, 1);
-    at(&mut driver, next);
-    assert_eq!(signals(&driver, run.task), [&word]);
-    assert_eq!(driver.task(run.task), Some(&before), "same wake and same inbox");
-    assert!(!driver.delivered.iter().any(|out| matches!(out, Delivery::Assigned { .. })));
-    assert_eq!(due(&driver, 1), plus(next, PACE));
-}
-
-#[test]
-fn the_backstop_raises_then_a_later_fence_hears_it() {
-    let mut limits = limits();
-    limits.waits.host = Duration::from_secs(8 * 60 * 60);
-    limits.forge.waits = limits.waits;
-    let (mut driver, run) = driver_with_limits(&limits);
-    disconnect(&mut driver, &run);
-    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
-    file_at(&mut driver, None, 1);
-    let start = holding(&driver, 1).since;
-    for number in 1..12 {
-        at(&mut driver, plus(start, Duration::from_secs(30 * 60 * number)));
-    }
-    let end = plus(start, Duration::from_secs(6 * 60 * 60));
-    at(&mut driver, Wall::from_nanos(end.as_nanos() - 1));
-    assert!(!holding(&driver, 1).raised);
-    assert_eq!(due(&driver, 1), end);
-    at(&mut driver, end);
-    let raised = holding(&driver, 1).clone();
-    assert_eq!((raised.raised, raised.due, &raised.state), (true, None, &forge::HoldingState::Delivered));
-    let old_news = signals(&driver, run.task)[0].clone();
-    at(&mut driver, plus(end, PACE));
-    assert_eq!(holding(&driver, 1), &raised);
-    assert_eq!(signals(&driver, run.task), [&old_news]);
-    assert!(old_news.at < end, "nothing was signalled at the raise");
-
-    driver.hello(LATER);
-    driver.settle();
-    let next = driver.last_assignment();
-    assert_eq!(next.task, run.task);
-    assert!(next.attempt > run.attempt);
-    let text = holdings_section(&next);
-    assert_eq!(text, b"What you hold, oldest first:\nfinding 1/1: qa, high, no area: Broken test\n");
-    driver.send(protocol::turn(
-        LATER,
-        next.task,
-        next.attempt,
-        1,
-        0,
-        next.messages.last().map(|word| word.number),
-        b"Heard it",
-    ));
-    driver.settle();
-    assert!(matches!(holding(&driver, 1).state, forge::HoldingState::Heard { .. }));
-    assert!(!holding(&driver, 1).raised);
 }
 
 #[test]
@@ -213,24 +139,6 @@ fn from_earlier_layout(rows: Vec<forge::Stored>, limits: &engine::Limits) -> Box
 }
 
 #[test]
-fn backstop_signals_take_no_subscription_room_the_holder_lacks() {
-    let (mut driver, run) = four_person_fixture(true);
-    watch_four_person_tasks(&mut driver, &run);
-    let kind = tasks::SubscriptionKind::Timer { at: Wall::from_nanos(u64::MAX), period: None };
-    tool_call(&mut driver, &run, 206, engine::Tool::Subscribe { kind });
-    assert!(matches!(driver.answered(206), Some(engine::CallAnswer::Subscribed { .. })));
-    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
-    disconnect(&mut driver, &run);
-    file_at(&mut driver, None, 1);
-    let first = due(&driver, 1);
-    at(&mut driver, first);
-    assert_eq!(due(&driver, 1), plus(first, PACE));
-    assert_eq!(holding(&driver, 1).state, forge::HoldingState::Delivered);
-    assert_eq!(news(&driver, run.task), [] as [&tasks::Word; 0]);
-    assert!(findings_subscriber(&driver, run.task).is_none());
-}
-
-#[test]
 fn a_due_page_is_one_commit_and_its_news_keeps_whole_subjects() {
     let mut limits = limits();
     limits.forge.findings_per_project = 40;
@@ -299,73 +207,4 @@ fn a_due_page_is_one_commit_and_its_news_keeps_whole_subjects() {
             ((33..=40).collect::<Vec<_>>(), b"You hold 8 findings not heard yet: finding 1/33, and 7 more.".as_slice()),
         ]
     );
-}
-
-#[test]
-fn one_restored_backstop_pages_findings_and_documents_together() {
-    let mut limits = limits();
-    limits.forge.tasks = 40;
-    limits.forge.findings_per_project = 40;
-    limits.tasks.inbox_messages = 40;
-    let (mut driver, run) = configured_driver(&limits, configuration(), 0, 1);
-    super::super::home::adopt(&mut driver, super::super::home::TESTS);
-    disconnect(&mut driver, &run);
-    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
-    file_at(&mut driver, None, 1);
-    let first = due(&driver, 1);
-    let finding = row(&driver, 1).clone();
-    let mut rows = vec![];
-    for number in 2..=20 {
-        rows.push(Record::Forge {
-            row: Box::new(forge::Stored::Finding(forge::Finding { number, ..finding.clone() })),
-        });
-    }
-    // Twelve copies are earlier than the findings; eight are later. A
-    // separate alarm for copies could not keep these two mixed pages.
-    for number in 0..20 {
-        let work = 100 + number;
-        let mut holding = forge::FindingHolding::started(1, work, driver.env.wall);
-        // Fixture document owners are not live agents: retry the refused
-        // offer rather than manufacturing a subscription for a dead worker.
-        holding.state = forge::HoldingState::Blocked;
-        holding.due = Some(if number < 12 { Wall::from_nanos(first.as_nanos() - 1) } else { first });
-        rows.push(Record::Forge {
-            row: Box::new(forge::Stored::Documents(forge::Documents {
-                work,
-                repository: skein_forge::api::Repository { forge: 1, repository: 2 },
-                reference: format!("refs/temper/test/{work}/d{work}").into_bytes().into_boxed_slice(),
-                head: None,
-                saved: None,
-                source: None,
-                unsaved_holding: Some(forge::CopyHolding {
-                    holding,
-                    line: b"Documents were not saved".as_slice().into(),
-                }),
-                ending: None,
-            })),
-        });
-    }
-    driver.store.seed(rows.into_boxed_slice(), Box::new([]));
-    driver.reopen(driver.restart_configuration());
-    driver.settle();
-    let before = driver.transactions.len();
-    at(&mut driver, first);
-    let mut pages = vec![];
-    for writes in &driver.transactions[before..] {
-        let mut findings = Vec::new();
-        let mut documents = Vec::new();
-        for write in writes {
-            if let Write::Save(Record::Forge { row }) = write {
-                match row.as_ref() {
-                    forge::Stored::Finding(row) => findings.push(row.number),
-                    forge::Stored::Documents(row) => documents.push(row.work),
-                    _ => {}
-                }
-            }
-        }
-        if !(findings.is_empty() && documents.is_empty()) {
-            pages.push((findings, documents));
-        }
-    }
-    assert_eq!(pages, [((1..=20).collect(), (100..112).collect()), (vec![], (112..120).collect())]);
 }

@@ -101,6 +101,29 @@ fn only_settings_over_settings_replaces_a_pending_proposal() {
     }
 }
 #[test]
+fn a_proposers_withdrawal_ends_its_pending_proposal_once_and_keeps_it_as_history() {
+    use crate::ProposalOutcome;
+    let decided = |out: &[Request], number: u64, expected: ProposalOutcome| {
+        out.iter().any(|r| match r {
+            Request::ProposalDecided { proposer: 1, number: found, outcome, .. } => {
+                *found == number && *outcome == expected
+            }
+            _ => false,
+        })
+    };
+    let mut h = pending();
+    let out = h.send(Event::WithdrawProposal { reply_to: to(), proposer: 1, proposal: 100 });
+    assert!(decided(&out, 100, ProposalOutcome::Withdrawn), "{out:?}");
+    assert_eq!(h.domain.proposal(1, 100), None);
+    let Stored::History(history) = &h.stored[&Key::History { task: 1, revision: 2 }] else { panic!("withdrawal") };
+    assert_eq!((history.change, history.by), (Change::ProposalWithdrawn, Party::Task(1)));
+    assert_eq!(history.proposal.as_ref().expect("withdrawn").state, ProposalState::Withdrawn);
+    for number in [100, 101] {
+        let out = h.send(Event::WithdrawProposal { reply_to: to(), proposer: 1, proposal: number });
+        assert!(decided(&out, number, ProposalOutcome::Stale), "no live proposal {number}: {out:?}");
+    }
+}
+#[test]
 fn a_replacement_needs_room_for_two_task_revisions() {
     let mut h = Harness::new();
     h.make(vec![task(1, &[])]);

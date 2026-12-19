@@ -39,7 +39,7 @@ fn recipe(name: &[u8], executor: RecipeExecutor) -> Recipe {
     }
 }
 
-fn recipes(revision: u64, max: u32) -> Recipes {
+pub(super) fn recipes(revision: u64, max: u32) -> Recipes {
     let agent = RecipeExecutor::Agent(RecipeCharter::Deployment(1));
     let mut root = recipe(b"start", agent.clone());
     root.delegates = Box::new([Edge { recipe: b"child".as_slice().into(), at_most: Some(max) }]);
@@ -54,7 +54,7 @@ fn recipes(revision: u64, max: u32) -> Recipes {
     }
 }
 
-fn root(set: Recipes) -> New {
+pub(super) fn root(set: Recipes) -> New {
     let mut root = task(1, &[]);
     root.recipe = Some(b"start".as_slice().into());
     root.recipes = Some(Box::new(set));

@@ -95,6 +95,26 @@ impl D {
         engine::Tool::Delegate { batch }
     }
 
+    /// Like `delegates`, but the delegated tasks may run `onward` tasks of their own under the same charter.
+    #[must_use]
+    pub fn delegates_onward(&self, work: u64, recipe: &str, words: &[&str], onward: u32) -> engine::Tool {
+        let run = live(&self.world, work);
+        let tasks::Executor::Agent { charter } = run.executor() else { panic!("work {work} is not an agent's") };
+        let engine::Tool::Delegate { batch } = self.delegates(work, recipe, words, &[]) else {
+            unreachable!("a delegation")
+        };
+        let mut batch = batch.into_vec();
+        for member in &mut batch {
+            member.authority.tools = run.authority.tools;
+            member.authority.delegation = tasks::Delegation {
+                kinds: Box::new([tasks::AuthorityExecutor::Charter(charter)]),
+                tasks: onward,
+                depth: 1,
+            };
+        }
+        engine::Tool::Delegate { batch: batch.into() }
+    }
+
     /// What the task heard of its holds and its delegates' results, in the order of its journal.
     #[must_use]
     pub fn heard(&self, task: u64) -> Vec<Heard> {

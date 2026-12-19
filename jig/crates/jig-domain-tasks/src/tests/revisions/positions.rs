@@ -167,6 +167,53 @@ fn word(h: &mut Harness, task: u64, from: Party, number: u64, kind: MessageKind)
 }
 
 #[test]
+fn introduced_siblings_may_message_each_other_and_the_words_sent_before_stay() {
+    let done = |out: &[Request]| {
+        out.iter().any(|request| match request {
+            Request::Done { .. } => true,
+            _ => false,
+        })
+    };
+    let refused = |out: &[Request]| {
+        out.iter().any(|request| match request {
+            Request::Refused { .. } => true,
+            _ => false,
+        })
+    };
+    let mut h = Harness::new();
+    h.env.limits.inbox_bytes = 512;
+    let mut parent = task(1, &[]);
+    parent.numbers.budget = 1000;
+    parent.authority.budget.spend = 1000;
+    h.make(vec![parent]);
+    let children = [2, 3].map(|number| {
+        let mut child = task(number, &[]);
+        child.funder = Funder::Task(1);
+        child
+    });
+    h.send(Event::Make {
+        reads_project: false,
+        maker: None,
+        places: Box::new([]),
+        reply_to: to(),
+        creator: Party::Task(1),
+        batch: Box::new(children),
+    });
+    let out = word(&mut h, 3, Party::Task(1), 1, MessageKind::Words);
+    assert!(!refused(&out), "the requester may always write: {out:?}");
+    let out = word(&mut h, 3, Party::Task(2), 2, MessageKind::Words);
+    assert!(refused(&out), "strangers may not write: {out:?}");
+    let out = h.send(Event::Introduce { reply_to: to(), by: 1, left: 2, right: 3 });
+    assert!(done(&out), "{out:?}");
+    assert_eq!(live(&h, 2).references.as_ref(), [3]);
+    assert_eq!(live(&h, 3).references.as_ref(), [2]);
+    let out = word(&mut h, 3, Party::Task(2), 3, MessageKind::Words);
+    assert!(!refused(&out), "introduced siblings may write: {out:?}");
+    let heard: Vec<_> = live(&h, 3).inbox.iter().map(|word| (word.from, word.number)).collect();
+    assert_eq!(heard, [(Party::Task(1), 1), (Party::Task(2), 3)], "the earlier word stays beside the new one");
+}
+
+#[test]
 fn a_tasks_answer_names_the_line_in_the_delegates_activity() {
     let mut h = question_cohort(2);
     start(&mut h, 1);
