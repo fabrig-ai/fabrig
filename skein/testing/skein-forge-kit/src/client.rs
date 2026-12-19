@@ -1,4 +1,4 @@
-//! Shared client fixtures (skein/docs/design/testing/layout.md, 1).
+//! Shared client fixtures.
 use skein_forge::api as client;
 use skein_forge_client::Limits;
 use skein_lib::Duration;

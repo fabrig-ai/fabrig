@@ -1,5 +1,5 @@
-//! Incremental harness transport for a program with its own session policy
-//! (ui/web/testing.md, 2). The caller supplies every writable directory.
+//! Incremental harness transport for a program with its own session policy.
+//! The caller supplies every writable directory.
 use super::{BROWSER, PROCESS, capacity, ending_report};
 use crate::BrowserFace;
 use skein_browser::{
@@ -24,7 +24,7 @@ const PAGE: Token = Token::new(100);
 const ROOT_CLOSE: Token = Token::new(u64::MAX);
 const TRANSPORT: usize = 0;
 const EXTERNAL: usize = 1;
-/// Page observations stay apart from transport failures (ui/web/testing.md, 2).
+/// Page observations stay apart from transport failures.
 #[derive(Debug)]
 pub enum Report {
     Io(io::Event),
@@ -256,7 +256,7 @@ impl Pump {
     }
     /// A spawn's `dir` beneath the session's root, `/`: the path's leading
     /// slashes dropped, since a spawn opens `dir` beneath its root and refuses
-    /// an absolute one (runtime/io/processes.md, 3).
+    /// an absolute one.
     #[must_use]
     pub fn beneath(path: &Path) -> Box<[u8]> {
         let bytes = path.as_os_str().as_bytes();

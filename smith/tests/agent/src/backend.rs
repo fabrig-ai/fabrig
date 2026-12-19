@@ -213,8 +213,7 @@ impl Backend for Typed {
                     if let Some(credential) = credential {
                         self.faults.push((now, owner, credential, error.error));
                     }
-                    // Domain-face strikes stand for the OpenAI response column
-                    // (skein/docs/design/testing/fakes/llm.md, 2.7).
+                    // Domain-face strikes stand for the OpenAI response column.
                     let status = match &error.error {
                         provider::api::Error::SignedOut => Some(401),
                         provider::api::Error::Spent | provider::api::Error::Window { .. } => Some(429),

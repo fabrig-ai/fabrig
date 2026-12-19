@@ -144,7 +144,7 @@ pub struct Flight {
 }
 
 impl Flight {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_answered(&self) -> bool {
         match self.answer {
@@ -229,25 +229,25 @@ impl Ready {
 }
 
 impl Domain {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_run(&self) -> &run::Domain {
         &self.run
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_session(&self) -> &session::Domain {
         &self.session
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_completions(&self) -> &Map<Token, IssuedCompletion> {
         &self.completions
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_flights(&self) -> &Map<Token, Flight> {
         &self.flights

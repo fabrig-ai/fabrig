@@ -1,4 +1,4 @@
-//! Codec owners' largest-root memory checks (skein/docs/design/data/codec/golden.md, 1).
+//! Codec owners' largest-root memory checks.
 //! Each caller installs its own counting allocator.
 
 #[doc(hidden)]

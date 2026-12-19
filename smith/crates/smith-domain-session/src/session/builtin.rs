@@ -60,13 +60,13 @@ pub(super) struct Owed {
 }
 
 impl Claim {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_receiving(&self) -> Option<(u64, u64)> {
         self.state.receiving()
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_call(&self) -> &ToolCall {
         &self.metadata

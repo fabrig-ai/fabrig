@@ -1,6 +1,6 @@
 //! The driver the scenarios run on: records submitted one at a time to a
 //! [`Backend`], and every completion checked as it is reaped, as the
-//! simulator checks its own (testing/simulator.md, 5): a valid completion of
+//! simulator checks its own: a valid completion of
 //! the operation's shape, one per submission, with the record handed back,
 //! each of its boxes the same `Box`, written only where the contract says.
 
@@ -1032,7 +1032,7 @@ fn handed_back<P>(flight: &Flight<P>, complete: &Complete) {
                     "the reach returns in its submitted Box"
                 );
                 assert_eq!(back.rules.as_ptr().addr(), *rules, "the reach keeps its rule table's Box");
-                assert_eq!(back, held, "a reach's ABI, roots, paths and rights return untouched (kernel.md, 4)");
+                assert_eq!(back, held, "a reach's ABI, roots, paths and rights return untouched");
             }
             (None, None) => {}
             _ => unexpected("the spawn keeps its reach", &spawn.reach),
@@ -1044,16 +1044,12 @@ fn handed_back<P>(flight: &Flight<P>, complete: &Complete) {
         for (before, after) in held.iter().zip(&spawn.pipes) {
             assert_eq!(before.child, after.child, "a Spawn keeps each requested child descriptor");
             assert_eq!(before.way, after.way, "a Spawn keeps each requested pipe direction");
-            assert!(before.parent.is_none(), "parent ends are empty on submission (runtime/kernel.md, section 4)");
+            assert!(before.parent.is_none(), "parent ends are empty on submission");
             let filled = match before.way {
                 Way::In | Way::Out | Way::Given(_) => complete.result.is_ok(),
                 Way::Null | Way::Inherit => false,
             };
-            assert_eq!(
-                after.parent.is_some(),
-                filled,
-                "only a successful Spawn fills requested parent ends (runtime/kernel.md, section 4)"
-            );
+            assert_eq!(after.parent.is_some(), filled, "only a successful Spawn fills requested parent ends");
         }
     }
 }

@@ -188,13 +188,13 @@ pub struct Run {
 }
 
 impl Run {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_host_name(&self) -> Token {
         self.host_name
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_closed(&self) -> bool {
         match self.state {

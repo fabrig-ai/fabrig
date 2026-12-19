@@ -31,16 +31,15 @@ child's roots; a kill closes every descriptor still owned by the child.
 Parent and child may select the same directory, but never share descriptor
 ownership.
 
-The `streams` module derives independent workload, fault, party and scheduling RNGs, each with named parts, from a world's seed (`skein/docs/design/testing/sweeps.md`, 2).
+The `streams` module derives independent workload, fault, party and scheduling RNGs, each with named parts, from a world's seed.
 
 The `faults` module keeps one run's injected faults, closed intervals, struck
-identities and six independent counters (`skein/docs/design/testing/sweeps.md`, 3).
+identities and six independent counters.
 
 The `sweep` module runs the gate's seeds, fresh campaign seeds or one replayed
 seed, and names failing cases. It checks configured faults across seeds and
-leaves out named combinations before injection, never findings
-(`skein/docs/design/testing/sweeps.md`, 4 and 5). The mode's variables are in
-[`test_env::TESTS`](reference/test-env.md).
+leaves out named combinations before injection, never findings. The mode's
+variables are in [`test_env::TESTS`](reference/test-env.md).
 
 The `domain` module is the shared machinery of domain worlds:
 
@@ -57,7 +56,7 @@ The `domain` module is the shared machinery of domain worlds:
   `Meter` and `Measured`; there is one allocator implementation.
 
 `inspect` supplies frozen component records and shared wait and table checks,
-filled by each component's own adapter (`skein/docs/design/testing/inspection.md`).
+filled by each component's own adapter.
 
 These helpers are ordinary Rust used only by tests. The world supplies
 clock values, limits and observations, bounds the work it scripts and

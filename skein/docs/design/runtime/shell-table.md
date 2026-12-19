@@ -94,7 +94,7 @@ by one blank line.
 
 Rendered for `../../foundation/cli.md`, 8, each a Markdown document whose
 first line is its title and whose second paragraph says it's generated
-(`Generated from BINARY's table (...): a test checks it byte for byte,
+(`Generated from BINARY's table: a test checks it byte for byte,
 and the tree's rewrite switch rewrites it.`). Each holds `## Public`
 and `## Internal`, in that order, and `## Test` after them when it has a
 test entry; an entry's list leaves out an item it has nothing for.

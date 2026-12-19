@@ -1,4 +1,4 @@
-//! A walk of descendants kept below a live parent (skein/docs/design/examples.md, 6).
+//! A walk of descendants kept below a live parent.
 //! The leader is borrowed; the walk owns the exit watches it opens below it.
 
 use alloc::collections::BTreeMap;
@@ -9,7 +9,7 @@ use skein_shell::keeper;
 
 use super::NO_PROCESS;
 
-// The adoption needed to reap this fixture is Linux's (examples.md, 6).
+// The adoption needed to reap this fixture is Linux's.
 #[cfg(test)]
 #[cfg(target_os = "linux")]
 pub(super) mod tests;

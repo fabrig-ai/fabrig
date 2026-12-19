@@ -1,4 +1,4 @@
-//! Seeded draws below protocol machines (skein/docs/design/testing/layout.md, 1).
+//! Seeded draws below protocol machines.
 
 use skein_lib::Rng;
 use skein_lib::stream::Fault;

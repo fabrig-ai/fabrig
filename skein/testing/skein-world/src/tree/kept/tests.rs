@@ -1,4 +1,4 @@
-//! The kept-process walk against Linux's pidfds (skein/docs/design/examples.md, 6).
+//! The kept-process walk against Linux's pidfds.
 
 use core::time::Duration as Sleep;
 use skein_io::kernel::{Fd, Signal, Spawn, Target};

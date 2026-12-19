@@ -1,5 +1,5 @@
 //! Shipped binaries beside the scripted processes of a real world
-//! (testing-strategy.md, section 2.9; examples.md, section 6). This module
+//! (testing-strategy.md, section 2.9). This module
 //! keeps the child's pidfd, captured stderr and pending kernel operations;
 //! it never knows the service's state. `Binary::start` opens its pipes or
 //! controlling terminal, `take_streams` transfers the scripted ends for
@@ -22,7 +22,7 @@ use crate::Host;
 use crate::tree::{self, Tree};
 pub use crate::tree::{Cleanup, Containment, Counts, Expectation, Method, PeakScope, TreeStatus};
 
-// A run's finding scope is its thread's (skein/docs/design/testing/service-tiers.md, 1).
+// A run's finding scope is its thread's.
 // Nested runs keep and return their own findings while the outer run waits.
 // Keep each run's first finding until its forced cleanup finishes; leaving its
 // scope drops later findings and restores what the enclosing run kept.
@@ -325,7 +325,7 @@ impl Binary {
                 .collect(),
             pipes: pipes.into_boxed_slice(),
         };
-        // Cgroups are Linux's (runtime/readiness.md, 5).
+        // Cgroups are Linux's.
         #[cfg(target_os = "linux")]
         let child = match tree.cgroup() {
             Some(cgroup) => skein_shell::keeper::start_binary_in_cgroup(&mut spawn, terminal, cgroup),
@@ -431,7 +431,7 @@ impl Binary {
 
     /// Abandons observation and cancels its pending reads and wait. Keep driving
     /// this host until `is_empty`: target and cancel completions precede tree
-    /// reaping and descriptor closure, on every kernel backend (runtime/kernel.md, 7).
+    /// reaping and descriptor closure, on every kernel backend.
     /// Repeating the request while it settles has no effect.
     pub fn abandon(&mut self) {
         if self.abandoning {
@@ -494,7 +494,7 @@ impl Binary {
     }
 
     // Tree settlement is supplied by the keeper; records and descriptor ownership
-    // remain the observer's (skein/docs/design/examples.md, 6).
+    // remain the observer's.
     fn finished(&mut self, counts: Result<Option<Counts>, String>) {
         self.counts = match counts {
             Ok(counts) => counts,

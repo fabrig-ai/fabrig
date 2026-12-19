@@ -1,4 +1,4 @@
-//! The fake echo client (examples.md, 5; testing-strategy.md, 4): a step
+//! The fake echo client (testing-strategy.md, 4): a step
 //! machine, io and one layer above it that plays the echo's line protocol
 //! over io's stream vocabulary, so that the simulator and the real loop host
 //! it as they host the echo. It shares no type with the echo.
@@ -100,10 +100,10 @@ pub struct Plan {
     /// The most bytes in one send, at least 1 and at most io's output cap.
     pub piece: u32,
     /// When it starts reading answers; `None`, never. A demand is never
-    /// replaced (runtime/lib-streams.md, 1): one for room alone, still outstanding when the
+    /// replaced: one for room alone, still outstanding when the
     /// time comes, reads only once its room is granted. And a connection
     /// that never reads never hears the server's end, which waits behind the
-    /// answers it left unread (runtime/io/sockets.md, 3): with lines to send, it needs an
+    /// answers it left unread: with lines to send, it needs an
     /// abort of its own.
     pub read_from: Option<Time>,
     /// The bytes after which it sends nothing more, in each attempt.

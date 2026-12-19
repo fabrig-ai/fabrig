@@ -9,7 +9,7 @@ const CSP: &[u8] = br"<!doctype html><html><body><h1>CSP page</h1><script>docume
 
 const LEAVE: &[u8] = br#"<!doctype html><html><body><button onclick="window.onbeforeunload=event=>{event.preventDefault();event.returnValue='';};document.querySelector('h1').textContent='Held'">Hold</button><button onclick="document.querySelector('h1').textContent='Answer: '+confirm('Delete it?')">Ask</button><h1>Before</h1></body></html>"#;
 const FIGURE: &[u8] = br#"<!doctype html><html><body><figure aria-label="Error rate"><svg aria-hidden="true" width="200" height="100"><rect id="bar" x="20" y="15" width="30" height="25" fill="blue" /></svg></figure><h1>Before</h1><script src="/press.js"></script></body></html>"#;
-// The origin signals only after the reload's document request, before answering it (browser.md, 9).
+// The origin signals only after the reload's document request, before answering it.
 const REQUESTS: &[u8] = br"<!doctype html><h1>Requests</h1><script>
 fetch('/request-stream').then(async response => {
     const reader = response.body.getReader();

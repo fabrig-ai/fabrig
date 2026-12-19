@@ -1,4 +1,4 @@
-//! Shared protocol-world harness parts (skein/docs/design/testing/layout.md, 1).
+//! Shared protocol-world harness parts.
 
 pub mod below;
 pub mod random;

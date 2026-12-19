@@ -1,4 +1,4 @@
-//! The committed Forgejo recordings (skein/docs/design/testing/fakes/throwaway.md, 2).
+//! The committed Forgejo recordings.
 use std::{
     ffi::OsStr,
     fs, io,

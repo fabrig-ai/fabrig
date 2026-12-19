@@ -1,4 +1,4 @@
-//! Maps refuse author mistakes before emitting a module (data/codec/maps.md, 6-7).
+//! Maps refuse author mistakes before emitting a module.
 
 use skein_codegen::{parse, translate};
 
@@ -269,7 +269,7 @@ fn long_translation_pairs_expect_only_the_direction_over_the_line_bound() {
             104,
         ),
     ];
-    let expectation = "#[expect(clippy::too_many_lines, reason = \"one translation step per field or variant (data/codec/maps.md, 4.1)\")]";
+    let expectation = "#[expect(clippy::too_many_lines, reason = \"one translation step per field or variant\")]";
     for (declaration, mapping, record_lines, domain_lines) in cases {
         let schema = parse(&format!("family line_bound 1\n{declaration}")).expect("schema");
         let output = translate(&schema, &format!("records r\n{mapping}")).expect("maps");

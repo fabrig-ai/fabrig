@@ -32,13 +32,13 @@ pub struct Domain {
 }
 
 impl Domain {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_runs(&self) -> &Slab<Run> {
         &self.runs
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_calls(&self) -> &Slab<crate::call::Call> {
         self.calls.inspection_slab()

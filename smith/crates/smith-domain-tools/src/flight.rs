@@ -95,13 +95,13 @@ pub struct Flight {
 }
 
 impl Flight {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_kit(&self) -> Id<Kit> {
         self.kit
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_terminal(&self) -> bool {
         match self.state {
@@ -116,7 +116,7 @@ impl Flight {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_yielding(&self) -> bool {
         match self.state {
@@ -131,7 +131,7 @@ impl Flight {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_job(&self) -> Option<crate::JobNumber> {
         match self.state {

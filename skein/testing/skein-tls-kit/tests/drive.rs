@@ -1,5 +1,4 @@
-//! The prompt wire preserves fills across a wrapped byte queue
-//! (skein/docs/design/testing/layout.md, 1).
+//! The prompt wire preserves fills across a wrapped byte queue.
 
 use skein_lib::stream::{Down, Read, Up};
 use skein_tls_kit::{drive::Wire, pki, server::Server};

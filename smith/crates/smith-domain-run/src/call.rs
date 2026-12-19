@@ -34,7 +34,7 @@ pub struct Call {
 }
 
 impl Call {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_host_call(&self) -> Option<&crate::CallName> {
         match &self.work {

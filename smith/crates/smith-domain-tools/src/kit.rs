@@ -68,13 +68,13 @@ enum State {
 }
 
 impl Kit {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_session(&self) -> Token {
         self.session
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_closed(&self) -> bool {
         match self.state {
@@ -83,7 +83,7 @@ impl Kit {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_jobs(&self) -> &crate::jobs::Jobs {
         &self.jobs

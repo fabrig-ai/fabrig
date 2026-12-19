@@ -1,4 +1,4 @@
-//! Shared current-text values (data/codec/golden.md, section 1).
+//! Shared current-text values.
 
 use alloc::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
@@ -14,10 +14,7 @@ pub struct Values {
 
 /// Returns the process's values for this text, panicking with its parse error.
 #[must_use]
-#[expect(
-    clippy::panic,
-    reason = "invalid author-owned schema text panics with its parse error (data/codec/golden.md, 1)"
-)]
+#[expect(clippy::panic, reason = "invalid author-owned schema text panics with its parse error")]
 pub fn values(text: &'static str) -> &'static Values {
     static TEXTS: OnceLock<Mutex<BTreeMap<&'static str, &'static OnceLock<Values>>>> = OnceLock::new();
     let cell = {

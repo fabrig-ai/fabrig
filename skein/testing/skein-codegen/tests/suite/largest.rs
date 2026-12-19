@@ -1,4 +1,4 @@
-//! Largest-value bytes written independently of the generator (data/codec/golden.md, 1).
+//! Largest-value bytes written independently of the generator.
 
 #[cfg(test)]
 mod tests {

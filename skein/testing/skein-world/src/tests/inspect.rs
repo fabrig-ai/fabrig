@@ -4,7 +4,7 @@ use crate::inspect::{
 };
 use skein_lib::Time;
 
-// The finding fixture from inspection.md, 6.
+// The finding fixture.
 const MOMENT: Moment = Moment { seed: 7, at: Time::from_nanos(120_000_000), iteration: 48 };
 const BEFORE: Time = Time::from_nanos(119_999_999);
 const AFTER: Time = Time::from_nanos(120_000_001);
@@ -20,7 +20,7 @@ const TABLE: &str = "forge write entries";
 const KEY: &str = "write 3";
 const NEWCOMER: &str = "write 4";
 const RULE: &str = "the write's settlement";
-// One occupied slot is full; removing its entry leaves room (inspection.md, 4.2).
+// One occupied slot is full; removing its entry leaves room.
 const CAPACITY: u64 = 1;
 
 fn wait(waiter: &str, kind: &str, wakes: Vec<Wake>, bound: Option<Time>) -> Wait {

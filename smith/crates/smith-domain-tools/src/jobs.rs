@@ -57,13 +57,13 @@ pub(crate) struct JobRead {
 }
 
 impl Jobs {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_reserved(&self) -> &Set<Id<Flight>> {
         &self.reserved
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_held(&self) -> &Map<u32, Job> {
         &self.held
@@ -191,7 +191,7 @@ impl Jobs {
 }
 
 impl Job {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_ended(&self) -> bool {
         match self.state {
@@ -200,7 +200,7 @@ impl Job {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_owner(&self) -> Id<Flight> {
         self.owner

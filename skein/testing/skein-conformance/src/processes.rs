@@ -89,11 +89,7 @@ pub fn processes<B: Backend>(backend: &mut B, executable: &[u8]) -> Processes {
     let mut missing = command(executable, root, &[b"exit", b"42"], &[Pipe { child: 1, way: Way::Out, parent: None }]);
     missing.dir = Box::from(&b"missing-spawn-directory"[..]);
     let failed = run.call(process, Op::Spawn { spawn: Box::new(missing) });
-    assert_eq!(
-        failed.result,
-        Err(Error::NotFound),
-        "a failed Spawn makes no usable descriptors (runtime/kernel.md, sections 3 and 4)"
-    );
+    assert_eq!(failed.result, Err(Error::NotFound), "a failed Spawn makes no usable descriptors");
 
     let status = command(executable, root, &[b"exit", b"42"], &[]);
     let (status_pidfd, status_pipes) = spawned(run.call(process, Op::Spawn { spawn: Box::new(status) }));

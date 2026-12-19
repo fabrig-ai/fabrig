@@ -1,8 +1,8 @@
-//! A scratch directory, for tests on the real kernel (testing/layout.md, 1): made
+//! A scratch directory, for tests on the real kernel: made
 //! empty and private beneath the system's temporary directory, the owner's alone (0700),
 //! and removed when dropped, whatever it holds and whatever modes a test gave what is in it,
 //! a failing test's included. The conformance suite lays out a root there
-//! for each scenario on files (`tests/conformance/real`; runtime/kernel.md, 8), and
+//! for each scenario on files (`tests/conformance/real`), and
 //! the ring's own tests their files (`tests/ring`). [`paths`] is where a
 //! test finds its package, its tree, its workspace and its binaries when
 //! it runs.
@@ -34,11 +34,11 @@ impl Scratch {
     /// A new, empty directory, `skein-<label>-<pid>-<n>` beneath the
     /// system's temporary directory, `n` the first not taken. The directory is
     /// the owner's alone (0700). Its path is canonical, no link on its way:
-    /// the shell's startup reads refuse links there (runtime/readiness.md, 5),
+    /// the shell's startup reads refuse links there,
     /// and macOS's temporary directory is under
     /// `/var`, a link to `/private/var`. The directory is private at creation
     /// and any owner permissions removed by the umask are restored before
-    /// returning, so tests of private roots (runtime/io/files.md, 11) can use
+    /// returning, so tests of private roots can use
     /// it regardless of the runner's umask.
     #[must_use]
     pub fn new(label: &str) -> Scratch {

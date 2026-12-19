@@ -1,8 +1,8 @@
 //! The counting allocator (testing-strategy.md, 6): it counts the live heap
 //! of each thread and its peak, so that a test can check the most a part
 //! held at once in each step against its worst case (programming-model.md,
-//! 6.3). skein supplies it to a service's worlds as to its own (testing/service-tiers.md,
-//! 1). Each memory test binary declares it its global allocator, and
+//! 6.3). skein supplies it to a service's worlds as to its own. Each memory
+//! test binary declares it its global allocator, and
 //! measures each step with a [`Meter`]:
 //!
 //! ```ignore
@@ -16,7 +16,7 @@
 //! # A step's own
 //!
 //! An input moved into a step was counted by whoever made it; the step's
-//! bound covers what it keeps and what it allocates (testing/service-tiers.md, 1). What a
+//! bound covers what it keeps and what it allocates. What a
 //! step hands out in its requests is no longer its own (programming-model.md,
 //! 6.2), but the input of the step that takes it, which a test checks
 //! against its bound and that input. So a step is checked at the most it held
@@ -31,12 +31,12 @@
 //!
 //! # Around a call
 //!
-//! A simulated world checks the heap its processes hold at every iteration
-//! (testing/simulator.md, 5), counting what grew within their own calls and leaving
+//! A simulated world checks the heap its processes hold at every iteration,
+//! counting what grew within their own calls and leaving
 //! out the simulator's. A process frees what it allocated in earlier calls,
 //! so the heap may fall below where a call began: a [`Span`] measures the
 //! growth around one call, signed, at its peak and in all. It also counts
-//! the allocations its thread made, a reallocation as one (testing/service-tiers.md, 1).
+//! the allocations its thread made, a reallocation as one.
 //!
 //! # The runtime's own
 //!
@@ -64,7 +64,7 @@
 //!
 //! A global allocator is an `unsafe impl`: beside the ring adapter, the one
 //! `unsafe` in skein, allowed because this crate is test-only and never
-//! linked into a service (testing/layout.md, 1). It only counts; `System`
+//! linked into a service. It only counts; `System`
 //! allocates. On an allocation's path it never panics: where an invariant of
 //! its own breaks, it aborts, as a global allocator must not unwind. It
 //! constructs a padded layout after checking its size once in `alloc`;
@@ -98,7 +98,7 @@ struct High {
     handed: u64,
 }
 
-/// The highs of the step measured last (testing/service-tiers.md, 1).
+/// The highs of the step measured last.
 /// When the table of 256 fills, a pass takes adjacent pairs in order,
 /// merging each whose span is no wider than the 128th narrowest of the
 /// 255 (their median), unless its earlier high has just merged. A pair's
@@ -337,10 +337,7 @@ fn padded(layout: Layout) -> (usize, usize) {
     (layout.size().wrapping_add(offset), offset)
 }
 
-#[expect(
-    unsafe_code,
-    reason = "a global allocator is an unsafe impl; it only counts, and System allocates (testing/layout.md, 1)"
-)]
+#[expect(unsafe_code, reason = "a global allocator is an unsafe impl; it only counts, and System allocates")]
 // SAFETY: each block is `offset` bytes into one of System's, which is aligned
 // to `offset`, a multiple of the block's alignment, and `offset` bytes longer
 // than the block: the block has its layout, within System's. Its number is in
@@ -535,7 +532,7 @@ impl Span {
     }
 
     /// The allocations this thread made since the start, a reallocation
-    /// as one: none shows a table kept rather than replaced (testing/service-tiers.md, 1).
+    /// as one: none shows a table kept rather than replaced.
     #[must_use]
     pub fn made(&self) -> u64 {
         COUNTS.with(|counts| counts.made.get().wrapping_sub(self.before))
