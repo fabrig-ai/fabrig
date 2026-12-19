@@ -1,4 +1,4 @@
-//! Page the live run's alternatives, retaining no named-call record (domain/hosts/charters.md, 3).
+//! Page the live run's alternatives, retaining no named-call record.
 use super::{Answer, RunReadKind, model_read, run_answer};
 use crate::runs::llm::Beyond;
 use crate::{CallKey, Core};

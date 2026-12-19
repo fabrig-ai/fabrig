@@ -1,4 +1,4 @@
-//! Result contracts and unread replies (client/domain/objects.md, section 8).
+//! Result contracts and unread replies.
 use crate::JigBindings;
 use crate::words::phrases::jig::JigPhrase;
 use crate::words::{Words, name};

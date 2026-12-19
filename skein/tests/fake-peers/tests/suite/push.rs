@@ -1,4 +1,4 @@
-//! A sealed push across the simulator's sockets (testing/fakes/push.md, 4).
+//! A sealed push across the simulator's sockets.
 use skein_fake_peers::{Limits, Listening, push::Peer};
 use skein_fake_peers_tests::call;
 use skein_fake_push::Script;

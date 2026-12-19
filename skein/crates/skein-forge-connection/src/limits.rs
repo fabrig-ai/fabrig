@@ -1,15 +1,15 @@
-//! Forge component limits (forge/connection.md, sections 2 and 3.5, and forge/connection-machines.md, sections 1 and 2).
+//! Forge component limits.
 use skein_forge::forgejo::limits as documents;
 use skein_lib::{Duration, len_u64, usize_of};
 
-/// The component's limits (forge/connection-machines.md, section 1).
+/// The component's limits.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Limits {
     /// The forges served.
     pub forges: u32,
     /// The longest API token.
     pub token_bytes: u32,
-    /// The longest App key, PKCS#1 DER (forge/connection.md, 5.2).
+    /// The longest App key, PKCS#1 DER.
     pub key_bytes: u32,
     /// Forge connections in all: the client's `calls`.
     pub connections: u32,
@@ -27,7 +27,7 @@ pub struct Limits {
     pub string_bytes: u32,
     /// The longest body kept whole: at least twice the client's `op_bytes` plus the word's length and 15.
     pub body_bytes: u32,
-    /// Conditional answers in all: the client's `calls` times `answer_bytes` (4.6).
+    /// Conditional answers in all: the client's `calls` times `answer_bytes`.
     pub kept_bytes: u64,
     /// The most elements kept of a list inside one document (06's `inner`).
     pub inner: u32,
@@ -37,7 +37,7 @@ pub struct Limits {
     pub repositories: u32,
     /// The users' table.
     pub users: u32,
-    /// The installations kept per GitHub forge (4.4).
+    /// The installations kept per GitHub forge.
     pub installations: u32,
     /// Configured and remembered job log origins per GitHub forge, at least one.
     pub log_origins: u32,
@@ -48,9 +48,9 @@ pub struct Limits {
     /// A forge's start asked again after this, doubling to `start_backoff_max`.
     pub start_backoff: Duration,
     pub start_backoff_max: Duration,
-    /// An installation token is minted again this long before it expires (5.1).
+    /// An installation token is minted again this long before it expires.
     pub renew_before: Duration,
-    /// Delivery-log poll interval and catch-up horizon (6.5).
+    /// Delivery-log poll interval and catch-up horizon.
     pub log_poll: Duration,
     pub log_catch_up: Duration,
     /// Maximum pages per poll and bytes per whole delivery.
@@ -66,8 +66,7 @@ pub struct Limits {
     pub tls: skein_tls::client::Limits,
 }
 
-/// What the component is given of its neighbours' limits
-/// (forge/connection-machines.md, 1.3).
+/// What the component is given of its neighbours' limits.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Shared {
     /// The forge client's: `calls`, `rows`, `answer_bytes`, `op_bytes`, `lifetime`.
@@ -84,7 +83,7 @@ pub struct Shared {
     pub io: skein_io::Limits,
 }
 
-/// Configured forge counts by dialect (forge/connection-machines.md, 1.5).
+/// Configured forge counts by dialect.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Forges {
     pub forgejo: u32,
@@ -105,7 +104,7 @@ impl Forges {
     }
 }
 
-/// The listings whose page size the component chooses (forge/connection.md, 3.1).
+/// The listings whose page size the component chooses.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Listing {
     Items,
@@ -131,8 +130,8 @@ pub enum Stacked {
     JsonOverServer,
 }
 
-/// Why the component cannot start (protocol/configuration.md, 6:
-/// "each failure naming both limits").
+/// Why the component cannot start, each failure
+/// naming both limits.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Unusable {
     /// More configured job log origins than the bound.
@@ -181,7 +180,7 @@ pub enum Unusable {
     Token { forge: u16 },
     /// A forge's App key past `key_bytes`, or one that will not sign.
     Key { forge: u16 },
-    /// `deadline` past 270 s with a GitHub forge: half a JWT's life (5.2).
+    /// `deadline` past 270 s with a GitHub forge: half a JWT's life.
     AppDeadline { deadline: Duration },
     /// `renew_before` below twice `deadline`, or past 30 minutes.
     RenewBefore { renew_before: Duration, deadline: Duration },
@@ -204,7 +203,7 @@ use crate::{
 use core::mem::size_of;
 use skein_forge::api;
 use skein_json::{tokenizer, writer};
-/// A GitHub call's cap, half a JWT's life (skein/docs/design/forge/connection-machines.md, 1.4).
+/// A GitHub call's cap, half a JWT's life.
 pub const APP_DEADLINE: Duration = Duration::from_secs(270);
 const MAX_RENEW_BEFORE: Duration = Duration::from_secs(1800);
 
@@ -489,7 +488,7 @@ fn check_origins(l: &Limits, s: &Shared, user_agent: &[u8], forge: &Forge, tls: 
     }
     Ok(())
 }
-/// Checks one resolved origin by the same rules at Add and at runtime (3.1, 7.4).
+/// Checks one resolved origin by the same rules at Add and at runtime.
 pub(crate) fn check_origin(
     l: &Limits,
     s: &Shared,
@@ -519,7 +518,7 @@ pub(crate) fn check_origin(
     }
     Ok(())
 }
-/// A connect's check of one access (forge/connection.md, 3.5), before any io.
+/// A connect's check of one access, before any io.
 pub(crate) fn access(l: &Limits, kind: Kind, listener: bool, access: &Access) -> Result<(), Value> {
     use skein_forge::credential::Credential;
     match (&access.credential, kind) {

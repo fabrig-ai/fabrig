@@ -31,8 +31,8 @@ pub struct Plan {
     pub echo: bool,
     pub reads: Reads,
     /// How much it expects to receive. A demand past the end of the stream
-    /// is never met, and what the intake holds then is never delivered
-    /// (runtime/io/sockets.md, 3), so a reader that must receive everything caps its
+    /// is never met, and what the intake holds then is never delivered,
+    /// so a reader that must receive everything caps its
     /// demands by what is left, as a protocol's framing does.
     pub total: Total,
     /// Whether it finishes (half-closes) once it has sent everything.
@@ -42,7 +42,7 @@ pub struct Plan {
     pub abort: bool,
 }
 
-/// How a connection demands what it reads (runtime/lib-streams.md, 1).
+/// How a connection demands what it reads.
 #[derive(Clone, Copy, Debug)]
 pub enum Reads {
     /// Fills of 1 to this many bytes, drawn from the seed.
@@ -163,7 +163,7 @@ pub struct Conn {
     pub error: Option<Error>,
     pub finished: bool,
     /// Its demand outstanding: a read, and room; nothing once answered. It
-    /// states the next only then (runtime/lib-streams.md, 1), and keeps it across `End`,
+    /// states the next only then, and keeps it across `End`,
     /// which `Room` may still answer.
     pub asked: (Read, u32),
     pub closed_at: Option<Time>,
@@ -469,7 +469,7 @@ impl Owner {
         let conn = self.conns.get_mut(&owner).expect("a connection of this owner");
         let socket = conn.socket.expect("a stream told is bound or connected");
         // An answer on its way when it closed, which withdrew its demand:
-        // dropped, as the side above drops it (runtime/lib-streams.md, 1).
+        // dropped, as the side above drops it.
         let answering = match up {
             Up::Bytes(_) | Up::Room => true,
             Up::End | Up::Failed(_) => false,
@@ -541,7 +541,7 @@ impl Owner {
             }
         }
         // The next demand only once the last is answered, never in place of
-        // it (runtime/lib-streams.md, 1).
+        // it.
         if conn.waits() {
             return;
         }

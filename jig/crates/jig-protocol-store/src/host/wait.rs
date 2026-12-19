@@ -1,4 +1,4 @@
-//! Payload-free opening steps and driver counts (protocol/store/opening.md, 1, and protocol/store/opening-rehearsal.md, 1).
+//! Payload-free opening steps and driver counts.
 use super::Hosted;
 use crate::{directory::Opening, upgrade::phase::Upgrading};
 

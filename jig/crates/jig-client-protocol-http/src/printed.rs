@@ -1,4 +1,4 @@
-//! The printed link takes the route's or the application's page's form (protocol/client/default-http.md, 1 and 4).
+//! The printed link takes the route's or the application's page's form.
 use crate::Mapping;
 use alloc::boxed::Box;
 use skein_lib::{
@@ -17,7 +17,7 @@ pub enum Unlinked {
     NoSecret,
     Address,
 }
-/// Makes an asked link's URL in the printed link's form (protocol/client/default-http.md, 1).
+/// Makes an asked link's URL in the printed link's form.
 #[must_use]
 pub fn link_url(mapping: &Mapping, host: &[u8], secret: &Secret) -> Box<[u8]> {
     let encoded = base64::encoded_len(Alphabet::Url, u32::try_from(secret.len()).expect("bounded secret"))

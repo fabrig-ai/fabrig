@@ -1,4 +1,4 @@
-//! Retained page sayings (client/domain/view.md, 7).
+//! Retained page sayings.
 use crate::Owner;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};

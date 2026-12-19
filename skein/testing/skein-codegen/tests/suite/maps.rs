@@ -1,4 +1,4 @@
-//! The maps command writes a translation or prints a refusal (data/codec/command.md, 9).
+//! The maps command writes a translation or prints a refusal.
 
 use std::{fs, process::Command};
 

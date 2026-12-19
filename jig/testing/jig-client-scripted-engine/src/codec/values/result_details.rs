@@ -1,4 +1,4 @@
-//! Wire projections of result details facts (client/domain/testing.md, 4).
+//! Wire projections of result details facts.
 use super::super::{c, facts, try_pieces, w};
 use super::{wire_executor, wire_proposal_key, wire_task_contract_document};
 pub(in crate::codec) fn wire_requester(value: &c::Requester) -> w::Requester {

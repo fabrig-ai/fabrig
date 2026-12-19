@@ -1,4 +1,4 @@
-//! Index-only public reads and their completion (jig/docs/design/domain/people/public-reading.md, 9–10).
+//! Index-only public reads and their completion.
 //!
 //! | State | Event | Next | Output |
 //! | --- | --- | --- | --- |

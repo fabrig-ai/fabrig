@@ -1,4 +1,4 @@
-//! Dense revision reads (domain/engine/settings-store.md, 1; client/domain/contract/reads.md, section 1).
+//! Dense revision reads.
 
 use crate::engine::host::{Assemble, OfferedModel, SettingsFacts, SettingsInventory, SettingsMember};
 use crate::engine::store as engine_store;
@@ -528,7 +528,7 @@ fn setting_value(core: &Core, setting: settings::Setting, revision: u32) -> Answ
     }
 }
 
-// domain/engine/settings-proposals.md, 1: current authority is read whole, never as a retained revision.
+// Current authority is read whole, never as a retained revision.
 fn project_policy(core: &Core, project: u32, revision: u32) -> Answer {
     if revision != core.settings.current().newest() {
         return Answer::None(Why::Unknown);
@@ -715,7 +715,7 @@ pub(crate) fn revision_metadata(
 }
 
 /// A project's member may load its application revision metadata for the application's own reads.
-/// Core values and other scopes' items stay private (jig/docs/design/domain/engine/settings-application.md, 1, and jig/docs/design/domain/engine/settings-store.md, 1).
+/// Core values and other scopes' items stay private.
 #[expect(clippy::too_many_arguments, reason = "the scoped read carries its original recipient and admission")]
 pub(super) fn revision_metadata_for(
     core: &mut Core,
@@ -758,8 +758,8 @@ pub(crate) fn project_proposal(
     )
 }
 
-/// A project's member reads a proposal of settings that touches the project, for the application's own reads
-/// (jig/docs/design/domain/engine/settings-proposals.md, 1). Other scopes' items and core values stay as the run's read gives them.
+/// A project's member reads a proposal of settings that touches the project, for the application's own reads.
+/// Other scopes' items and core values stay as the run's read gives them.
 /// Decided party proposals have no retained projects and are unknown to this read.
 #[expect(clippy::too_many_arguments, reason = "the read carries its authorized party and the scoped proposal key")]
 pub(super) fn project_proposal_for(
@@ -1201,7 +1201,7 @@ fn item_preview(revision: &settings::Revision, lines: u32) -> List<RevisionItemH
     items
 }
 
-/// Restore pages use the same range and byte admission as history reads (domain/engine/settings.md, 10).
+/// Restore pages use the same range and byte admission as history reads.
 pub(crate) fn restore_load(
     core: &mut Core,
     env: &Env<Limits>,

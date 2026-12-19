@@ -1,5 +1,5 @@
 //! The protocol layer's step tests (testing-strategy.md, 2.1): the cells of
-//! the connection and the listener (examples.md, 3.4) driven by hand, the
+//! the connection and the listener driven by hand, the
 //! refusals at a full slab, the idle deadline and its spread, replies to
 //! connections gone, and the worst case. Every entry point is called with
 //! uncapped output queues.

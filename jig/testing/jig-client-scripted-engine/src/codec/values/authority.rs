@@ -1,4 +1,4 @@
-//! Wire projections of owner authority facts (client/domain/testing.md, 4).
+//! Wire projections of owner authority facts.
 use super::super::{bytes, c, list, pieces, w};
 pub(in crate::codec) fn wire_authority(value: &c::Authority, limits: &w::Limits) -> Result<w::Authority, w::Problem> {
     Ok(w::Authority {

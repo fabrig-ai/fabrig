@@ -1163,7 +1163,7 @@ fn cancel_grace(call: &Call) -> Option<skein_lib::Duration> {
     if let Some(Value::Duration(duration)) = value(call, 1) { Some(*duration) } else { None }
 }
 
-// jig/docs/design/domain/people/acts.md, 3: move the person-funded work,
+// Move the person-funded work,
 // then cancel the chat in the same decision.
 fn copy_close(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits, parts: &dyn render::Parts) -> Prepared {
     let mut delegates = List::with_capacity(task.delegates.len());

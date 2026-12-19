@@ -1,4 +1,4 @@
-//! The test root's edge validity (service.md, 4).
+//! The test root's edge validity.
 use crate::Limits;
 use jig_domain_core as core;
 use jig_test_connector as connector;

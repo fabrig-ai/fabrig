@@ -1,4 +1,4 @@
-//! Lean modules (skein/docs/design/data/codec/README.md, 4).
+//! Lean modules.
 
 use crate::{
     Declaration, Output, Schema, Type,

@@ -1,5 +1,4 @@
-//! The engine's in-process vocabulary
-//! (`jig/docs/design/domain/engine/vocabulary.md`, 2 and 2.6).
+//! The engine's in-process vocabulary.
 
 use alloc::boxed::Box;
 pub use jig_domain_contract::Class;

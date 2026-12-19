@@ -1,4 +1,4 @@
-//! Runtime membership (skein/docs/design/forge/setup/README.md, 4.3).
+//! Runtime membership.
 use super::*;
 
 fn unknown(run: u64, forge: u16) -> Event {

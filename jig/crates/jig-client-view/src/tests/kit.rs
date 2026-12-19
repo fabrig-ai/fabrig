@@ -1,4 +1,4 @@
-//! Fixture trees printed by the text shell (jig/docs/design/client/domain/view.md, 15).
+//! Fixture trees printed by the text shell.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_macros,

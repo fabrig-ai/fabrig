@@ -1,4 +1,4 @@
-//! Moving live agent tasks to the newest settings (domain/engine/settings.md, 4).
+//! Moving live agent tasks to the newest settings.
 use crate::domain::{Domain, task_mut};
 use crate::{
     CharterModels, Executor, Limits, LlmChoice, LlmLater, ModelEffort, Request, SAVED_EFFORTS, SavedEffort, Stored,

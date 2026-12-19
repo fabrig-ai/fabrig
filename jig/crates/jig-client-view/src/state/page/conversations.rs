@@ -2,7 +2,7 @@
 //! List rows retain committed runtime, spend and unread facts; card objects are
 //! shared by key. No charter or budget is chosen here: the frame offers both.
 //! A pending start survives page navigation and opens its task only after a durable
-//! answer. Bounded reads are bounded and use opaque cursors. See pages.md, 4.
+//! answer. Bounded reads are bounded and use opaque cursors.
 //!
 //! | Form | Event | Next | Emits |
 //! |---|---|---|---|

@@ -1,4 +1,4 @@
-//! Startup and keeper process calls (runtime/readiness.md, 5).
+//! Startup and keeper process calls.
 
 #[cfg(target_os = "linux")]
 use std::path::Path;
@@ -7,7 +7,7 @@ use skein_io::kernel::{Error, Exit, Fd, ServiceSignal};
 
 use crate::system;
 
-/// Pipe descriptors for a spawned service hosted in the real loop (examples.md, section 6).
+/// Pipe descriptors for a spawned service hosted in the real loop.
 pub use crate::system::process::HostedPipes;
 
 /// Executes a command with a parent-death signal, returning only on failure.
@@ -34,7 +34,7 @@ pub fn exec_dying_with_parent(
     }
 }
 
-/// The stage at which a child-side exec failed (runtime/shell.md, 3).
+/// The stage at which a child-side exec failed.
 #[derive(Debug)]
 pub enum ExecFailure {
     /// Installing parent-death handling or checking the parent failed before exec.
@@ -54,7 +54,7 @@ pub fn exec_dying_with_parent_staged(
     system::process::exec_dying_with_parent(command, parent, signal)
 }
 
-/// Spawns a command with a parent-death signal (runtime/shell.md, 3).
+/// Spawns a command with a parent-death signal.
 /// On Linux the signal survives exec of a non-setuid binary and is cleared
 /// by a setuid/setgid exec. It fires when the spawning thread exits, rather
 /// than when the spawning process exits: spawn on the thread that keeps
@@ -70,7 +70,7 @@ pub fn spawn_dying_with_parent(
     system::process::spawn_dying_with_parent(command, signal)
 }
 
-/// The effective user's login from the system command at startup (runtime/shell-startup.md, 1).
+/// The effective user's login from the system command at startup.
 /// Kept on every Unix platform so tests can compare macOS's lookup with passwd's.
 #[expect(clippy::disallowed_types, reason = "startup waits for id to finish before the service loop starts")]
 pub fn login_id() -> Result<Box<[u8]>, String> {
@@ -91,7 +91,7 @@ pub fn login_id() -> Result<Box<[u8]>, String> {
 }
 
 /// Opens the service's termination signal source for io
-/// to adopt before the loop starts (runtime/shell-startup.md, section 1; runtime/io/README.md, section 4).
+/// to adopt before the loop starts.
 pub fn open_termination_signals() -> Result<Fd, i32> {
     system::process::open_signals(crate::Watch::Termination)
 }
@@ -102,7 +102,7 @@ pub fn hosted_pipes(command: &mut skein_io::kernel::Spawn) -> Result<HostedPipes
 }
 
 /// Starts a shipped binary on pipes or a controlling pseudo-terminal for
-/// an end-to-end world; stderr is always separate (examples.md, section 6).
+/// an end-to-end world; stderr is always separate.
 pub fn start_binary(command: &mut skein_io::kernel::Spawn, terminal: bool) -> Result<(Fd, Option<Fd>), Error> {
     system::process::start_binary(command, terminal, None)
 }
@@ -130,7 +130,7 @@ pub fn signal_kept_child(
     result
 }
 
-/// Closes a descriptor opened at startup and never given to io (runtime/readiness.md, 5).
+/// Closes a descriptor opened at startup and never given to io.
 pub fn close_startup_fd(descriptor: Fd) {
     system::process::close_keeper_fd(descriptor);
 }
@@ -144,29 +144,29 @@ pub fn close_keeper_fd(descriptor: Fd) {
 /// end-to-end settlement uses the kernel (testing-strategy.md, section 2.9).
 /// Every descriptor must be quiescent: an observer with outstanding records
 /// cancels and drains them before closure, or leaves their descriptors open
-/// in its emergency destructor (runtime/kernel.md, section 7).
+/// in its emergency destructor.
 pub fn abandon_binary(pidfd: Option<Fd>, descriptors: &[Fd]) {
     system::process::abandon_binary(pidfd, descriptors);
 }
 
-/// Sends a signal record to a hosted service's signal pipe (examples.md, section 6).
+/// Sends a signal record to a hosted service's signal pipe.
 pub fn write_service_signal(writer: Fd, signal: ServiceSignal) -> Result<(), Error> {
     system::process::write_signal(writer, signal)
 }
 
-/// Opens a signal-record pipe, returning its reader and writer (examples.md, section 6).
+/// Opens a signal-record pipe, returning its reader and writer.
 pub fn open_signal_pipe() -> Result<(Fd, Fd), Error> {
     system::process::signal_pipe()
 }
 
-/// Sends to this thread's termination signal source (runtime/io/README.md, section 4).
+/// Sends to this thread's termination signal source.
 /// Call only after `open_termination_signals` on the same thread. On macOS
-/// it signals the process, which every signal kqueue in it hears (runtime/readiness.md, 5).
+/// it signals the process, which every signal kqueue in it hears.
 pub fn signal_current_thread(signal: ServiceSignal) -> Result<(), Error> {
     system::process::signal_current_thread(signal)
 }
 
-// Linux's own (runtime/readiness.md, 5)
+// Linux's own
 
 /// Starts the binary in an already-open delegated cgroup, before its exec.
 #[cfg(target_os = "linux")]

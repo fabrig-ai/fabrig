@@ -1,4 +1,4 @@
-//! Run blame for smith's worlds (`smith/docs/design/faults.md`, 4).
+//! Run blame for smith's worlds.
 //!
 //! Worlds record starts, retries and ends in [`Runs`], then judge them against
 //! their fault ledger. Only account identities and observed spans are known here;

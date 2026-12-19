@@ -1,4 +1,4 @@
-//! A pending decider job precedes the core's link checks (protocol/store/jobs.md, 2).
+//! A pending decider job precedes the core's link checks.
 use jig_core_world::{
     fixtures,
     world::{Setup, World},

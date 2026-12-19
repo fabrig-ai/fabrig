@@ -1,5 +1,4 @@
-//! Party note edits and run note requests translated through the notes child
-//! (`domain/engine/vocabulary.md`, section 1.4; `domain/people/acts.md`, section 1).
+//! Party note edits and run note requests translated through the notes child.
 
 use crate::engine::application;
 use crate::engine::host::Assemble;
@@ -447,8 +446,7 @@ fn defer_brief(core: &mut Core, work: &mut Queue<Work>, task: u64) {
     }
 }
 
-/// One wait per live task; a full table pauses as capacity
-/// (`jig/docs/design/domain/engine/briefs.md`, 2.2).
+/// One wait per live task; a full table pauses as capacity.
 pub(crate) fn wait_for_notes(core: &mut Core, work: &mut Queue<Work>, task: u64, wait: NoteBrief) -> bool {
     if core.preparation.wait_for_notes(task, wait) {
         return true;

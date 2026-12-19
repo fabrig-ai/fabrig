@@ -1,4 +1,4 @@
-//! Root/people messages and durable child records (domain/people/README.md, sections 3–4 and domain/people/acts.md). The root supplies authenticated identities, roles and keyed
+//! Root/people messages and durable child records. The root supplies authenticated identities, roles and keyed
 //! requests; people returns bounded routes and persistence intentions. Every
 //! routed flight ends with `Decided`; the root commits before releasing replies.
 //! These values contain no credential secrets, task internals or protocol bytes.
@@ -19,7 +19,7 @@ use skein_lib::{Duration, ReplyTo, Token, Wall};
 /// Maximum address bytes retained in an account sign-in answer.
 pub const ADDRESS: u32 = 2_048;
 
-/// The source whose volatile needs a projection replaces (domain/people/README.md, 5).
+/// The source whose volatile needs a projection replaces.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum NeedSource {
     /// A durable task: its questions, escalation, person task, replies and its own proposal.
@@ -53,7 +53,7 @@ pub struct Identity {
 pub use jig_domain_contract::settings::PartyKind as Kind;
 
 /// Root-configured first-owner grant used only when this identity's party record is first made;
-/// bootstrap matches are bounded. (domain/people/README.md, section 3).
+/// bootstrap matches are bounded.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct InitialOwner {
     /// Project whose roles must already be initialized before first sign-in.
@@ -62,7 +62,7 @@ pub struct InitialOwner {
     pub identity: IdentityKey,
 }
 
-/// Exact addressed work by kind, beyond the recent inbox cache (client/domain/pages.md, 2).
+/// Exact addressed work by kind, beyond the recent inbox cache.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Needs {
     pub questions: u32,
@@ -81,7 +81,7 @@ pub struct Counts {
 }
 
 /// Child-to-client answer routed by the parent; state-changing answers are withheld externally
-/// until their decision is durable. (domain/people/README.md, section 3, and domain/people/acts.md, section 1).
+/// until their decision is durable.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Reply {
     /// The sign-in's party, or none when unknown, ended or past either clock.
@@ -118,7 +118,7 @@ pub enum Reply {
 }
 
 /// Person-scoped idempotency key shared across that person's sign-ins; a different ask under the
-/// same key is a conflict. (domain/people/acts.md, section 1).
+/// same key is a conflict.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct RequestKey {
     pub person: u64,
@@ -126,14 +126,14 @@ pub struct RequestKey {
     pub key: [u8; 16],
 }
 
-/// A connector's key space for the deployment's acts (domain/people/acts.md, 3).
+/// A connector's key space for the deployment's acts.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct ActKey {
     pub connector: u16,
     pub key: [u8; 16],
 }
 
-/// Which acts the configuration grants a connector (domain/people/acts.md, 3).
+/// Which acts the configuration grants a connector.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ActKind {
     Close,
@@ -141,7 +141,7 @@ pub enum ActKind {
     RemoveAccount,
     Adopt,
     MakeProject,
-    /// Delete a project (jig/docs/design/domain/people/acts.md, 2).
+    /// Delete a project.
     RemoveProject,
     MakeStanding,
     AmendStanding,
@@ -161,7 +161,7 @@ impl ActKind {
     ];
 }
 
-/// A connector's configured deployment authority (domain/people/acts.md, 3).
+/// A connector's configured deployment authority.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ActGrant {
     pub connector: u16,
@@ -176,7 +176,7 @@ pub struct DeploymentIntent {
 }
 
 /// Logical store key for a people record; the protocol handles bytes and secrets outside this
-/// domain. (domain/people/README.md, sections 3–4 and domain/people/acts.md).
+/// domain.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Key {
     /// Logical person-record key.
@@ -197,16 +197,16 @@ pub enum Key {
     EndedRead { task: u64, party: u64 },
     /// One durable deployment act.
     Acted(ActKey),
-    /// Live deletion, resumed at start (jig/docs/design/domain/people/acts.md, 2).
+    /// Live deletion, resumed at start.
     Deletion(u32),
-    /// Present while the project is public (jig/docs/design/domain/people/public-reading.md, 2).
+    /// Present while the project is public.
     Public(u32),
-    /// Number-only deletion mark, restored at start (domain/people/acts.md, 2).
+    /// Number-only deletion mark, restored at start.
     Deleted(u32),
 }
 
 impl Key {
-    /// Ended positions are read on demand (protocol/store/loads.md, 2).
+    /// Ended positions are read on demand.
     #[must_use]
     pub const fn live(&self) -> bool {
         match self {
@@ -227,12 +227,12 @@ impl Key {
 }
 
 /// Owned durable record submitted to the parent or restored from it; capacities and payload
-/// bytes are checked when admitted. (domain/people/README.md, sections 3–4 and domain/people/acts.md).
+/// bytes are checked when admitted.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Stored {
-    /// Kept deletion (jig/docs/design/domain/people/acts.md, 2).
+    /// Kept deletion.
     Deletion { project: u32, step: DeletionStep, grace: Option<Duration> },
-    /// Connector-scoped act and its permanent answer (domain/people/acts.md, 3).
+    /// Connector-scoped act and its permanent answer.
     Acted { key: ActKey, act: Box<DeploymentIntent>, outcome: Outcome, at: Wall },
     /// Persistent party identity; provider/subject and party numbers must be unique on restore.
     Person {
@@ -272,16 +272,16 @@ pub enum Stored {
         key: RequestKey,
         /** Original request with words bounded by `Limits::words`, compared on every retry. */
         intent: Box<PartyIntent>,
-        /// Canonical original names referenced by the ask's tagged selectors (protocol/store/records.md, 1).
+        /// Canonical original names referenced by the ask's tagged selectors.
         models: Box<[Box<[u8]>]>,
         /** Retained permanent outcome returned without remaking the decision. */
         outcome: Outcome,
         /** Wall time the answer was made; completed keys are retained for `Limits::request_retention`. */
         at: Wall,
     },
-    /// Present while the project is public (jig/docs/design/domain/people/public-reading.md, 2).
+    /// Present while the project is public.
     Public { project: u32 },
-    /// Number-only deletion mark (domain/people/acts.md, 2).
+    /// Number-only deletion mark.
     Deleted { project: u32 },
 }
 
@@ -307,7 +307,7 @@ impl Stored {
     }
 }
 
-/// Where a kept deletion stands, resumed at start (jig/docs/design/domain/people/acts.md, 2).
+/// Where a kept deletion stands, resumed at start.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DeletionStep {
     /// Its live tasks cancelled and ended, then each ended task erased whole.
@@ -318,8 +318,7 @@ pub enum DeletionStep {
     Release,
 }
 
-/// A kept deletion's step and the grace its conversations are cancelled with
-/// (jig/docs/design/domain/people/acts.md, 2).
+/// A kept deletion's step and the grace its conversations are cancelled with.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct KeptDeletion {
     pub step: DeletionStep,
@@ -327,14 +326,14 @@ pub struct KeptDeletion {
 }
 
 /// Root-to-child inputs; authenticated identity, authoritative roles and restored records
-/// cross this boundary without protocol secrets. (domain/people/README.md, sections 3–4 and domain/people/acts.md).
+/// cross this boundary without protocol secrets.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Event {
-    /// Keep or erase a deletion row (jig/docs/design/domain/people/acts.md, 2).
+    /// Keep or erase a deletion row.
     Deleting { project: u32, step: Option<DeletionStep>, grace: Option<Duration> },
-    /// Remove project roles from memory and storage (jig/docs/design/domain/people/acts.md, 2).
+    /// Remove project roles from memory and storage.
     CloseProject { project: u32 },
-    /// Erase retained project answers and acts (jig/docs/design/domain/people/acts.md, 2).
+    /// Erase retained project answers and acts.
     ForgetProject { project: u32 },
     /// Admit an act in the deployment's name without a sign-in.
     Act { act: Box<Act>, models: Box<[Box<[u8]>]> },
@@ -438,7 +437,7 @@ pub enum Event {
 }
 
 /// Child-to-root outputs; persistence joins the root's decision, and the root withholds external
-/// replies until required writes are durable. (domain/people/acts.md, section 1).
+/// replies until required writes are durable.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Request {
     /// A deployment flight; the root owes one Decided.
@@ -475,7 +474,7 @@ pub enum Request {
         role: Option<Role>,
         /** Original bounded request, owned by the root for routing and atomic decision. */
         intent: Box<PartyIntent>,
-        /// Canonical original names referenced by the ask's tagged selectors (protocol/store/records.md, 1).
+        /// Canonical original names referenced by the ask's tagged selectors.
         models: Box<[Box<[u8]>]>,
     },
     /// Terminal client output; the parent enforces durability before exposure.
@@ -511,17 +510,16 @@ pub enum Request {
         /** Restore representation bound reason; this instance stays unready. */
         refusal: Refusal,
     },
-    /// A new task-derived need reaches this party; the root holds it until durable
-    /// (domain/people/README.md, section 8).
+    /// A new task-derived need reaches this party; the root holds it until durable.
     NeedArrived { party: u64, project: u32, task: u64, needs: u32 },
 }
 
 pub use jig_domain_contract::requests::ProjectRole;
 
-/// Maximum explicit account uses (domain/accounts-uses.md, 1.2).
+/// Maximum explicit account uses.
 pub const USES: u32 = 16;
 
-/// The live sign-in's party (domain/people/README.md, 3).
+/// The live sign-in's party.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Signer {
     pub identity: Identity,

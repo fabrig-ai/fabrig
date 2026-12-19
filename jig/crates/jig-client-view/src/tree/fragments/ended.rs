@@ -1,5 +1,5 @@
-//! Passive whole ended objects (client/domain/client/README.md, 5;
-//! client/domain/contract/reads.md, 1 and view.md, 7, 10). Original identities and independent
+//! Passive whole ended objects.
+//! Original identities and independent
 //! sources are retained without acquiring current offers or manufacturing context.
 use super::document_text::{preview, preview_loss};
 use crate::JigBindings;

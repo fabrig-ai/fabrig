@@ -1,4 +1,4 @@
-//! Refusals, their exact words, precedence and duplicate fields (skein/docs/design/net/mcp.md, 8 and 12).
+//! Refusals, their exact words, precedence and duplicate fields.
 
 use alloc::boxed::Box;
 

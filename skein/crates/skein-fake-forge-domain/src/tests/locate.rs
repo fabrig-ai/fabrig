@@ -1,4 +1,4 @@
-//! A repository located with read permission (temper/docs/design/protocol/forge/README.md, 10).
+//! A repository located with read permission.
 use super::*;
 
 #[test]

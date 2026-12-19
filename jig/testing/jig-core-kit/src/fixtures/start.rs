@@ -1,4 +1,4 @@
-//! A scripted store and connector restore peer for engine step fixtures (jig/docs/design/domain/testing.md, 4).
+//! A scripted store and connector restore peer for engine step fixtures.
 use jig_domain_contract::{Ask, Connector, Up, lifecycle};
 use jig_domain_core::test_access;
 use jig_domain_core::{

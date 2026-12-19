@@ -4,8 +4,8 @@
 //!
 //! The fleet has two faces, both through its parent:
 //!
-//! - The workers', which the parent routes to and from their channels
-//!   (domain/hosts/README.md, sections 2 and 4). A worker's channel is named by the
+//! - The workers', which the parent routes to and from their channels.
+//!   A worker's channel is named by the
 //!   protocol's token for it, `channel`, and is in contact from its
 //!   [`Event::Hello`], the first thing said on it, until its
 //!   [`Event::Lost`]. [`Request::Assign`] is a call to the worker, answered
@@ -70,7 +70,7 @@ pub struct Assignment {
     pub answered: Token,
 }
 
-/// A restored job's bound and named worker position (jig/docs/design/domain/engine/fleet.md, 2).
+/// A restored job's bound and named worker position.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct NamedJob {
     pub bound: jig_domain_link::JobBound,
@@ -80,13 +80,13 @@ pub struct NamedJob {
 /// parent -> fleet
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Event {
-    /// A task's program source started without its tools on this channel (domain/engine/fleet.md).
+    /// A task's program source started without its tools on this channel.
     Untooled {
         run: Token,
         channel: Token,
         source: crate::SourceName,
     },
-    /// The kept word supplied before the start adopts its claims (domain/engine/restart.md, 5).
+    /// The kept word supplied before the start adopts its claims.
     Restarting {
         wait: Duration,
     },
@@ -112,8 +112,7 @@ pub enum Event {
         channel: Token,
         state: jig_domain_link::PauseState,
     },
-    /// The worker of `channel` drains: nothing more is placed on it
-    /// (domain/engine/fleet.md).
+    /// The worker of `channel` drains: nothing more is placed on it.
     Draining {
         channel: Token,
     },
@@ -134,7 +133,7 @@ pub enum Event {
         read: u64,
         outcome: jig_domain_link::ListOutcome,
     },
-    /// Replace needs, retaining channels and their running attempts (domain/engine/settings.md, 2).
+    /// Replace needs, retaining channels and their running attempts.
     Needs(crate::Needs),
     /// Desired absence for issued names; names remain in Sources for reconnect checks.
     CleanupPrograms {
@@ -181,8 +180,8 @@ pub enum Event {
         assignment: Assignment,
         grants: Box<[Grant]>,
     },
-    /// Place or restore a job claim without agent placement requirements
-    /// (jig/docs/design/domain/engine/executors.md, 5). Restored claims use the
+    /// Place or restore a job claim without agent placement requirements.
+    /// Restored claims use the
     /// same adoption grace and listings as `Adopt`, with no turn prefix.
     StartJob {
         reply_to: ReplyTo,
@@ -190,7 +189,7 @@ pub enum Event {
         attempt: Token,
         workstream: u64,
         job: jig_domain_link::JobBound,
-        /// The job's worker position, or none for any host (jig/docs/design/domain/engine/fleet.md, 2).
+        /// The job's worker position, or none for any host.
         worker: Option<u32>,
         adopt: bool,
     },
@@ -222,8 +221,8 @@ pub enum Event {
         grants: Box<[Grant]>,
     },
     /// From the parent, a claim restored after restart that an upgrade
-    /// across a fresh mark crossed, on a worker (domain/engine/restart.md step 3
-    /// and 7.2): never adopted. Its run is cancelled when a worker lists
+    /// across a fresh mark crossed, on a worker: never adopted. Its run is
+    /// cancelled when a worker lists
     /// it. An answer or an already kept answer ends the call `Lost`. At the
     /// adrift grace it ends `Lost` if listed or worked, otherwise
     /// `NotStarted`. A fenced attempt ends `Lost`, as for `Adopt`.
@@ -243,7 +242,7 @@ pub enum Event {
         attempt: Token,
     },
     /// The engine stops and settles this attempt as interrupted: forget it,
-    /// telling its host nothing (jig/docs/design/domain/engine/restart.md, 5).
+    /// telling its host nothing.
     Interrupt {
         run: Token,
         attempt: Token,
@@ -433,7 +432,7 @@ pub enum Request {
         read: u64,
         outcome: jig_domain_link::ListOutcome,
     },
-    /// A usable login reports its account email (domain/accounts-lists.md, 1).
+    /// A usable login reports its account email.
     ProgramEmail {
         name: Box<[u8]>,
         email: Box<[u8]>,
@@ -482,7 +481,7 @@ pub enum Request {
         activation: u64,
         assignment: Assignment,
     },
-    /// Place the job's attempt (jig/docs/design/domain/engine/executors.md, 5).
+    /// Place the job's attempt.
     AssignJob {
         channel: Token,
         run: Token,
@@ -647,7 +646,7 @@ pub enum Request {
         attempt: Token,
     },
     /// To the parent, terminal for `Start`, `Adopt`, `Cross` and `StartJob`:
-    /// the claim's worker returned as a new process without listing it (executors.md, 6.5).
+    /// the claim's worker returned as a new process without listing it.
     Suspended {
         to: ReplyTo,
         run: Token,
@@ -716,8 +715,7 @@ pub enum Outcome {
     Stopped,
 }
 
-/// How a run's attempt was answered (jig/docs/design/domain/hosts/README.md, section 2, and jig/docs/design/domain/hosts/hub.md, section 2
-/// ): what the fleet acts on. The rest is the payload's.
+/// How a run's attempt was answered: what the fleet acts on. The rest is the payload's.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Answer {
     /// Refused by the engine before sending; exclude only this task on this channel.

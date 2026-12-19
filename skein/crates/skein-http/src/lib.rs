@@ -1,5 +1,5 @@
 //! HTTP/1.1 and server-sent events for a connection's stack of protocol
-//! machines (http.md): both sides of HTTP/1.1, and both sides of an event
+//! machines: both sides of HTTP/1.1, and both sides of an event
 //! stream.
 //!
 //! - [`client`] is a step machine (programming-model.md, 4). Below it, a

@@ -1,11 +1,11 @@
-//! The server-sent events writer (http.md, 4.3): a step machine that frames
+//! The server-sent events writer: a step machine that frames
 //! each event the side above gives it as the standard's lines (WHATWG
 //! HTML, 9.2.6), sized, and writes it into the body stream below, one at a
 //! time, within the room it is granted.
 //!
 //! # Its two sides
 //!
-//! Below, a `lib::stream` (runtime/lib-streams.md, 1), written: a response body, from the
+//! Below, a `lib::stream`, written: a response body, from the
 //! HTTP server. The writer demands room only, of at most
 //! [`Limits::chunk`], and sends an event in as many pieces as that takes,
 //! each within the room granted; it reads nothing, so the stream's end
@@ -15,7 +15,7 @@
 //!
 //! - **`Event` writes one event, and `Comment` one comment,** a block
 //!   ended by a blank line each, so that a reader counts each on its own
-//!   and a stream kept alive by comments runs on (http.md, 4.2). Exactly
+//!   and a stream kept alive by comments runs on. Exactly
 //!   one event answers each: `Sent`, once all of it went down; `Refused`,
 //!   for what the side above got wrong, writing nothing; or `Failed`, the
 //!   stream's failure. One at a time: the side above's bug otherwise,
@@ -55,7 +55,7 @@ pub struct Limits {
 }
 
 /// The most room the writer demands below at once: whoever stacks it
-/// checks at startup that the side below grants this much (runtime/lib-streams.md, 1), the
+/// checks at startup that the side below grants this much, the
 /// server's `Limits::send`.
 #[must_use]
 pub fn largest_room(limits: &Limits) -> u32 {

@@ -1,4 +1,4 @@
-//! Rust field types for data/codec/README.md, section 4.
+//! Rust field types.
 
 use crate::{Record, Type, emit_limits};
 

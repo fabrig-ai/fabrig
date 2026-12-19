@@ -1,5 +1,4 @@
-//! Concrete turns become durable transcript bytes (smith/docs/design/protocol/transcript.md,
-//! sections 2–4 and 8; domain/session.md, section 3).
+//! Concrete turns become durable transcript bytes.
 //!
 //! This translation keeps no state and knows only configured endpoint names.
 //! It never sees credential values, addresses or host policy. `encode_turn`

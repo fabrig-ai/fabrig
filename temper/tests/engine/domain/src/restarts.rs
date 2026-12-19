@@ -211,7 +211,7 @@ impl World {
     }
 
     /// A same-process hello proves only listed claims. An unlisted durable
-    /// claim waits out the stored restart hold (jig's domain/engine/fleet.md).
+    /// claim waits out the stored restart hold.
     /// With no runnable input, jump to the next existing alarm, not a new bound.
     pub fn advance_to_recovery_deadline(&mut self) {
         if self.root.quiescent()

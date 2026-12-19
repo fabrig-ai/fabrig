@@ -1,12 +1,11 @@
-//! Setting names and check faults carried by keyed answers (jig/docs/design/domain/engine/settings.md, 1, jig/docs/design/domain/engine/settings-application.md, 1).
+//! Setting names and check faults carried by keyed answers.
 
 pub use jig_domain_contract::ops::party::{Running, Setting, SettingDetail, SettingFault, SettingMember, SettingRule};
 
-/// The last number of a charter, template, policy or model (jig/docs/design/domain/engine/settings.md, 1).
+/// The last number of a charter, template, policy or model.
 pub const NUMBERS: u32 = 64;
 
-/// The defaults' last number; higher numbers through `NUMBERS` are a deployment's own
-/// (jig/docs/design/domain/engine/settings.md, 1).
+/// The defaults' last number; higher numbers through `NUMBERS` are a deployment's own.
 pub const STOCK_NUMBERS: u32 = 32;
 
 pub use jig_domain_contract::recipes::{NAME_BYTES, is_name};

@@ -39,7 +39,7 @@ pub fn failed(
     }))
 }
 
-/// Each shared failure keeps its session class (domain/session.md, section 4).
+/// Each shared failure keeps its session class.
 pub(crate) fn class(failure: skein_llm::Failure) -> llm::Failure {
     match failure {
         skein_llm::Failure::Overloaded => llm::Failure::Overloaded,

@@ -1,4 +1,4 @@
-//! Whole supplied tree presentation (client/domain/pages.md, 5.2; view.md, 10).
+//! Whole supplied tree presentation.
 //! Local folds and filters hide presentation only. Source depth, parentage,
 //! count folds and continuation are never reconstructed from displayed rows.
 use crate::JigBindings;

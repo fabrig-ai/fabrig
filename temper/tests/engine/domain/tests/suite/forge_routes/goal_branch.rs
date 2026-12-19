@@ -1,5 +1,4 @@
-//! A goal holds its own branch through the root, core and independent forge
-//! (jig/docs/design/domain/tasks/holds.md, 1–3).
+//! A goal holds its own branch through the root, core and independent forge.
 use super::*;
 use jig_domain_link::EndpointBound;
 use temper_engine_domain_world::starting;

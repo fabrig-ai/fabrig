@@ -1,5 +1,4 @@
-//! One project decision includes its roster, policy, first period and answer
-//! (domain/people/acts.md, 1–3; domain/model.md, 6.1; client/domain/contract/requests.md, 2).
+//! One project decision includes its roster, policy, first period and answer.
 use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::{

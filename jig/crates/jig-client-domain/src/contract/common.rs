@@ -1,6 +1,6 @@
 //! Owned facts, identities and bounded text shared within the client vocabulary.
 //! No engine or application type crosses here. Text is checked before ownership
-//! moves in; list owners choose capacities from limits. See client/domain/contract/documents.md.
+//! moves in; list owners choose capacities from limits.
 use super::PhaseClass;
 use alloc::boxed::Box;
 use skein_lib::{List, Wall};
@@ -75,7 +75,7 @@ pub struct Revision {
     pub value: u64,
 }
 
-/// The actual maker of a proposal (client/domain/contract/requests.md, 2).
+/// The actual maker of a proposal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Proposer {
     /// A task's proposal store.
@@ -144,7 +144,6 @@ pub enum Actor {
 
 /// The kind of executor carrying out a task.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-/// Job tasks: jig/docs/design/client/domain/contract/documents.md, 7.
 pub enum ChipExecutor {
     /// An agent and its charter.
     Agent {
@@ -266,7 +265,7 @@ pub enum NoteScope {
     Task { project: u32, task: u64 },
     /// Read-only list of a project's goal-scoped notes, without bodies.
     Tasks { project: u32 },
-    /// A person's own preferences, in no project (domain/engine/briefs.md, 2.1).
+    /// A person's own preferences, in no project.
     Party { party: u64 },
 }
 
@@ -318,7 +317,7 @@ pub struct Count {
     pub limited: bool,
 }
 
-/// The owner-supplied scope of a part's application document (client/domain/contract/watches.md, 1.1).
+/// The owner-supplied scope of a part's application document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PartScope {
     Project(u32),

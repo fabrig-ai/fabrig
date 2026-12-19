@@ -1,4 +1,4 @@
-//! Check admission and pricing (protocol/programs.md, sections 3 and 4.2).
+//! Check admission and pricing.
 use super::{Account, Checks};
 use crate::{Error, Service};
 use alloc::boxed::Box;
@@ -10,7 +10,6 @@ use smith_protocol_program::Programs;
 impl Service {
     /// Install program accounts and transfer their root before the first pass.
     /// Each source gives its number, name and whether startup covered its first request.
-    /// Later checks obey domain/host.md, section 8.
     pub fn handed_programs(
         &mut self,
         sources: List<(u32, SourceName, bool)>,

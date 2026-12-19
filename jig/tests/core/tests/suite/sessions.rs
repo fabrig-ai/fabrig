@@ -1,4 +1,4 @@
-//! Standing sessions through the real preparation, claim and store barrier (standing.md, 5).
+//! Standing sessions through the real preparation, claim and store barrier.
 use jig_core_world::{
     fixtures,
     fixtures::live_row,

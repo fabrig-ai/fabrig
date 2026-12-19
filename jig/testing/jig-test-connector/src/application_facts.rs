@@ -1,4 +1,4 @@
-//! Root translations preserve the party's core refusal facts (domain/connectors-facts.md, 1.5).
+//! Root translations preserve the party's core refusal facts.
 use crate::application_core as application;
 use jig_domain_contract::ops::party as people;
 

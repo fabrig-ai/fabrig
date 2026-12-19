@@ -1,4 +1,4 @@
-//! Method and route dispatch (protocol/client/default-http.md, 1).
+//! Method and route dispatch.
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
@@ -63,7 +63,7 @@ pub(crate) fn route(prefix: &[u8], call: &skein_http::server::Call) -> Route {
         _ => Route::Missing,
     }
 }
-/// Version and predecessor are independent, each present at most once (protocol/client/default-http.md, 2).
+/// Version and predecessor are independent, each present at most once.
 fn stream_query(path: &[u8]) -> Result<(Option<u32>, Option<[u8; 16]>), ()> {
     if path == b"/v1/stream" {
         return Ok((None, None));

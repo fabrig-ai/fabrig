@@ -132,7 +132,7 @@ pub fn to_bot(run: &mut Run) {
     run.step(Event::Read(Some(secret(ADMIN))));
     run.step(Event::Reply(Reply::Document(Box::new(Document::User(admin())))));
 }
-// Shared profile and small page sizes from forge/setup/forgejo.md, 1.3 and 1.4.
+// Shared profile and small page sizes.
 pub const PROFILE_REACHABLE: u32 = 4;
 pub const PROFILE_ORGS: u32 = 8;
 pub const PROFILE_REPOSITORIES: u32 = 8;
@@ -262,7 +262,7 @@ pub fn token_row(id: u64, name: &[u8]) -> skein_forge::forgejo::document::Row {
     use skein_forge::forgejo::document::{AccessToken, Row};
     Row::Token(AccessToken { id, name: name.into(), scopes: Box::new([]), last_eight: Box::new([]), value: None })
 }
-// The bot step requests 32 draw bytes (4.3).
+// The bot step requests 32 draw bytes.
 pub const DRAW_BYTES: usize = 32;
 pub fn drawn() -> crate::reconcile::Event {
     crate::reconcile::Event::Drawn(secret(&[0x0a; DRAW_BYTES]))

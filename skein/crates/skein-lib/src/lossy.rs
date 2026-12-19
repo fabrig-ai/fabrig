@@ -1,5 +1,4 @@
-//! Facts a reader may miss: kept up to a cap, the rest dropped and counted
-//! (skein/docs/design/runtime/lib-containers.md, 1).
+//! Facts a reader may miss: kept up to a cap, the rest dropped and counted.
 
 use crate::Queue;
 

@@ -1,4 +1,4 @@
-//! The phase rule shared by the project census and task listings (jig/docs/design/domain/engine/views.md, 7).
+//! The phase rule shared by the project census and task listings.
 
 use crate::ops::Active;
 

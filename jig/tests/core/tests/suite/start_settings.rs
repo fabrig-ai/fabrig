@@ -1,5 +1,4 @@
-//! Direct Core over settings rows from the reference root's real seed
-//! (jig/docs/design/domain/engine/restart.md, jig/docs/design/domain/engine/settings-store.md, 1).
+//! Direct Core over settings rows from the reference root's real seed.
 use crate::settings_support as support;
 use jig_core_kit::fixtures::{
     start::{Exchange, Start},

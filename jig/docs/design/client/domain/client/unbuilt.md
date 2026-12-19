@@ -1,0 +1,33 @@
+# The client: unbuilt
+
+What jig's client design ("The client", its README, and its status file; "Conversations"; "Helpers"; "Signing in"; "Watches and the link"; and their status files) asked for and the code hasn't built, and the questions it left. One line each; the map is [`README.md`](README.md).
+
+## Not built
+
+- A story in jig's client world of a one-shot client, which signs in, reads or sends, waits for the durable answer and stops, its small store a file, so the next run sends again what a stopped run left unanswered; temper's command-line shell holds the client so, but jig's world doesn't (client README, its modes and its world; its status).
+- A host or a story in jig's client world of a service holding the client, signed in with a service's credential and no presentation, its small store a file written and synced before any request it keeps is sent; only temper's command-line shell signs a client in so (client README, its modes; its status).
+- A turn read alone whose answer does not decode ends malformed without the link's undecodable-document fact, which every other read's undecodable answer emits; the design asks for the fact beside every malformed read (client README, below the client; its status).
+- A committed turn's call to the engine carries, as its objects and parts, what the core wrote beside the turn under its name; `jig-protocol-transcript` decodes them empty ("Conversations", committed activity and turns; its status).
+- A world story of a bot relaying a person's decision with that person's own credential, given `Held` ("Signing in"; its status).
+- The browser approval's flow between hosts by a public name, and ending another of the party's sign-ins from the browser; the client takes an approval on loopback and signs out its own sign-in alone (client README, open questions).
+
+## Questions
+
+- Question: after `link_used`, `link_expired` or `link_unknown`, should a client with a live transport sign-in fall back to it? Default: no fallback, the link's reason stays visible, and a browser's reload signs in by its cookie (client README, open questions; "Signing in"'s status).
+- Question: should a busy watch say its cause, the watch room apart from another admission bound? `watches_full` records the refusal with no count. Default: the existing busy refusal and a boolean the application reads on demand (client README, open questions).
+- Question: activity past a client's read bounds: a page past `document_bytes` ends the read malformed without cutting its words; should an application grow its bounds for a larger deployment, or the engine page to bounds the client negotiates? Default: the read ends, and no bound is negotiated (client README, open questions).
+- Question: a task query's summary row holds no run wait, so a chat that can't start says starting in a list and its document alone says why. Default: so (client README, open questions; "Helpers", refused starts).
+- Question: should several clients of one party, such as two tabs, share their pending requests, which they don't? And they share the party's room for watches on the engine while each counts its own, so one may find its watches busy until the other's end (client README, open questions).
+- Question: how a thread shows a turn that opens a window, a compaction's summary of what came before it, beside the earlier window's turns it summarises (client README, open questions).
+- Question: a thread's `lines` bound beside its `bytes`, for presentations that price their tree by rows; should they price theirs by bytes, so that it goes? Default: it stays (client README, open questions; "Conversations").
+- Question: signing out with the engine out of reach: should a client keep the sign-out and send it once the engine is reached, or a host forget its credential there, leaving the sign-in live on the engine until it expires? A browser's cookie only its server clears (client README, open questions).
+- Question: keyed requests until durable, level-triggered watches and the link are jig's while they have one user; should they move to skein, by a rename and a crate move, once a second user wants them? (client README, open questions).
+- Question: the derivation by class lists each class's members of the wire's bounds by hand; should bound classes in the schema generate the lists? Default: by hand until the schema has them (client README, open questions).
+- Question: a stream record's bound, its body's bound plus 512, is written at each shell, the native shell's and each application's; should one helper hold it once the shells hold still? Default: each keeps its expression (client README, open questions).
+- Question: a run's text past what the engine retains: a client following a turn from its start holds it whole, one opened later holds the retained end until the committed turn comes, and a thread whose next suffix skips bytes keeps its prefix marked cut; holding the whole takes delivery in pieces, a protocol change. Default: as it stands (client README, open questions; "Watches and the link").
+- Question: a committed turn past a client's `document_bytes` is refused as too large and shows no calls' names, whatever `turn_text` would keep of it. Default: too large, and tools read it by its parts (client README, open questions; "Conversations").
+- Question: a run that committed no turn, or whose newest turn is undecodable or nameless, names no model, so the thread keeps an earlier completion's model and effort; should the task keep the latest run's model and effort, at the price of a stored field and a field of the client's wire? Default: from the turns, keeping the last named model (client README, open questions; "Conversations"; the client status).
+- Question: a browser tab frozen then thawed, whose silence deadline is judged before what was buffered meanwhile is read, takes its stream as dropped and is offline until its next hello; should a signal of the page's thaw prevent it? Default: as any silence ("Watches and the link", open questions).
+- Question: one row past a bound could be refused alone and its page drawn without it, since rows cross as length-prefixed pieces. Default: the watch is the unit ("Watches and the link", open questions).
+- Question: a list whose items are bounded too names both bounds by one path, so refusing one item tells the list's count as its bound; telling the item's needs the decoder to name the item apart. Default: so ("Watches and the link", open questions).
+- Question: `words` keys its phrases under skein-ui owner 65537, beside jig's owner 65536, with no reason written; keep it, or move them under jig's? ("Helpers"' status).

@@ -1,4 +1,4 @@
-//! Durable proposals owned by live proposers (domain/tasks/proposals.md).
+//! Durable proposals owned by live proposers.
 //! The root decides authority, funding and holder coverage. This child keeps
 //! one pending proposal per live task, its action and current recipient; it
 //! never knows role membership or a worker call identity. Terminal proposals
@@ -99,7 +99,7 @@ impl PersonProposal {
 }
 
 /// A party's requested action. Task actions use the accepter's funding;
-/// deployment settings carry no funding (domain/tasks/proposals.md).
+/// deployment settings carry no funding.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum PersonAction {
     Settings { against: u32, items: Box<[SettingHead]> },
@@ -486,7 +486,7 @@ pub(crate) fn propose(
     out.push(Request::Done { reply_to: to });
 }
 
-/// The pending proposal of settings a task's fresh one replaces (domain/tasks/proposals.md).
+/// The pending proposal of settings a task's fresh one replaces.
 fn replaced(task: &TaskRecord, proposal: &Proposal) -> Option<u64> {
     if kind(&proposal.action) != ProposalKind::Settings {
         return None;
@@ -1032,7 +1032,7 @@ impl Domain {
     }
 }
 
-/// The accepted action and its decision are preflighted before either changes (domain/tasks/lifecycle-holds.md, 2).
+/// The accepted action and its decision are preflighted before either changes.
 fn release_plan(
     domain: &Domain,
     env: &Env<Limits>,

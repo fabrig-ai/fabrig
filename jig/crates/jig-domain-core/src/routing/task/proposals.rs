@@ -1,5 +1,4 @@
-//! Proposal terminals and recipient changes
-//! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
+//! Proposal terminals and recipient changes.
 
 use crate::{
     CallPart, Core, Limits, Output, RoutedCall,

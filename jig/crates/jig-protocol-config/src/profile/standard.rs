@@ -1,4 +1,4 @@
-//! Limits for fabrig-scale development (jig/docs/design/protocol/limits.md).
+//! Limits for fabrig-scale development.
 //! Counts cover twice fabrig's own development (2026-11-16), retaining higher stock figures.
 use super::{Limits, Link};
 use jig_client_protocol_wire::Record as _;
@@ -129,7 +129,7 @@ pub(super) const FLEET: fleet::Limits = fleet::Limits {
     progress_bytes: 1_024,
     // Above the stop bound on the link profile with a 300 s engine-away grace:
     // max(5 + 15 + 300, 180) + max(5, 1) + 1 = 326 s. The engine-away grace
-    // dominates the bound; keep a margin (jig/docs/design/domain/engine/fleet.md).
+    // dominates the bound; keep a margin.
     grace: Duration::from_secs(360),
     restart_wait: Duration::from_millis(1_200_000),
 };
@@ -315,7 +315,7 @@ pub(super) const LIMITS: Limits = Limits {
         file_stall: Duration::from_secs(30),
         lock_wait: Duration::from_secs(1),
         // A full answer at the client's bounds, 13,407 bytes (redirect_room),
-        // with room to grow (jig's protocol/limits.md).
+        // with room to grow.
         redirect_bytes: REDIRECT,
         server: skein_http::server::Limits {
             // The request line at the redirect bound, BROWSER_FIELDS for a browser's fields
@@ -395,9 +395,9 @@ pub(super) const CLIENTS: jig_protocol_engine_clients::Limits = jig_protocol_eng
     public: jig_protocol_engine_clients::PublicLimits::OFF,
     // Twice fabrig's own development's 32 streams (2026-11-16).
     streams: STREAMS,
-    // A full web page holds this many watches (protocol/limits.md).
+    // A full web page holds this many watches.
     watches_per_stream: 48,
-    // The stock's streams plus four ordinary exchanges (protocol/limits.md).
+    // The stock's streams plus four ordinary exchanges.
     exchanges: STREAMS.checked_add(4).expect("stock stream carriers fit u32"),
     mints: 16,
     provider_codes: 256,
@@ -418,19 +418,19 @@ pub(super) const CLIENTS: jig_protocol_engine_clients::Limits = jig_protocol_eng
 };
 
 // One extra Sources output at hello adds eight core route positions.
-// Close cancellation adds one output per pending sign-in: four in Standard (protocol/llm.md, 5.2).
+// Close cancellation adds one output per pending sign-in: four in Standard.
 // Account moves count 56 core route positions for their emitted outputs.
 // Retained-revision release adds 2 * 8 heads + 16 versions + one extent = 33.
 // Core routes plus 18 connector slots. The 1,536 ending saves also cover a
 // read mark erasing two indexes per cached result (8 + 1 witness), or one cleanup.
 const JOURNAL: super::JournalSizes = super::JournalSizes { commits: 3, writes: 153_209, door: 1024, release: 1024 };
-// The retained party answer is the largest map value (jig/docs/design/protocol/store/records.md, 4).
-// Its key and value together exceed the full TurnRecord frame for smith's 33,554,432-byte turn
-// (jig/docs/design/protocol/store/transcripts.md, 1). The chunk adds 20 bytes of framing.
+// The retained party answer is the largest map value.
+// Its key and value together exceed the full TurnRecord frame for smith's 33,554,432-byte turn.
+// The chunk adds 20 bytes of framing.
 // The map's budget is the core's fill mark, 1 GiB: a project of fabrig's scale fills a team's
 // 256 MiB, since its tasks keep every milestone in the map, and past its budget the map refuses
 // every commit that grows it, before the fill mark refuses new party work.
-// The snapshot ceiling bounds crash replay independently of commit sizing (jig/docs/design/protocol/store/README.md, 8).
+// The snapshot ceiling bounds crash replay independently of commit sizing.
 const STORE_KV: skein_kv::Limits = skein_kv::Limits {
     value: 122_118_012,
     ops: 459_632,

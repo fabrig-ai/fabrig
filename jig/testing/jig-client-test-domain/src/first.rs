@@ -1,8 +1,8 @@
 //! First connector's client side. Parts and family objects have one working
-//! set, owned reads/watches and revision-naming acts (root.md, sections 6–8).
+//! set, owned reads/watches and revision-naming acts.
 //! Departures stay beside the supplied document and keyed answer. Busy,
 //! stopping and dropped watches wait for the supplied retry deadline; signed
-//! out watches park until confirmation (client/domain/contract/reads.md, section 1, and client/domain/contract/watches.md, section 1).
+//! out watches park until confirmation.
 pub mod me;
 pub mod proposal;
 use crate::family::{self, Document, Kind, Scope, Subject};

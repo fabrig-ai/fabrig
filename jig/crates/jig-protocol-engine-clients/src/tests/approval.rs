@@ -1,4 +1,4 @@
-//! Browser approvals, their refusals and durable takes (jig/docs/design/protocol/client/sign-in.md).
+//! Browser approvals, their refusals and durable takes.
 use super::fixtures::{self as f, Exchange};
 use crate::{Event, Message, Request, SecretOwner, SecretsAnswer, SecretsRequest, Settings, Via};
 use ::core::net::{Ipv4Addr, Ipv6Addr};

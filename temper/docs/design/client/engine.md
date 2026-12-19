@@ -16,7 +16,7 @@ does for the client:
   it, it mounts jig's clients' component (`jig-protocol-engine-clients`)
   with jig's default HTTP mapping's engine end
   (`jig-protocol-engine-clients-http`) under the prefix `/jig` (jig's
-  `protocol/service.md`, section 2). A request's path is offered first
+  `protocol/README.md`). A request's path is offered first
   to jig's component, which says whether it claims it (jig's clients'
   listener claims `/jig/...`); then to temper's forge routes,
   `/forges/...` (the routes, below); then to the browser's page and
@@ -118,7 +118,7 @@ does for the client:
   | `Looked { project }` | none; its scope the project | the party's `Looked` row moved in the request's decision, the subject `status` marked, and, at a new sitting, the status agent's run asked (`../domain/forge/README.md`) | looked; forge refused, too large |
   | `StartPlayground` | the scripted model's key, which the routing reads from its file at each start and carries as a pasted value | the playground's start (`../protocol/setup/README.md`): the `Playground` row written starting when none, its fake forge's record made and the box asked for its group, then the scripted model's account added and its repository adopted into its project, each unless done; refused "not offered" while a real forge is kept | running, once all are done; start failed, naming why |
   | `EndPlayground` | none | the playground's reset (`../protocol/setup/README.md`): the `Playground` row resetting in one decision, then its kept acts in order, the project deleted, the fake forge removed, the scripted account removed, the row erased | reset, once the row is erased; end refused, not offered, with no playground |
-  | `Reachable { forge, installation?, page }` | none | on every kind, the setup's host's `Reachable { forge, installation?, page }` plan (skein's `forge/setup/forgejo.md`, 1.8; `../domain/forge/README.md`, what the picker offers): on GitHub one accepted installation's repositories, `GET /installation/repositories` paged by number on a token minted for the page; on a connected Forgejo what the API token can push to; on a managed or owned Forgejo every repository the site admin can see by id ascending, read on the admin's token, which stays the setup's host's (`../protocol/forge/README.md`, the setup's host) | a page, `{ rows, more }`: at most `picker.page` rows on every forge, clipped to the forge's own page cap, each the repository's id, its owner's id and login, its name and whether it is private; `more` set when the page is full |
+  | `Reachable { forge, installation?, page }` | none | on every kind, the setup's host's `Reachable { forge, installation?, page }` plan (skein's `forge/setup/README.md`; `../domain/forge/README.md`, what the picker offers): on GitHub one accepted installation's repositories, `GET /installation/repositories` paged by number on a token minted for the page; on a connected Forgejo what the API token can push to; on a managed or owned Forgejo every repository the site admin can see by id ascending, read on the admin's token, which stays the setup's host's (`../protocol/forge/README.md`, the setup's host) | a page, `{ rows, more }`: at most `picker.page` rows on every forge, clipped to the forge's own page cap, each the repository's id, its owner's id and login, its name and whether it is private; `more` set when the page is full |
 
   `first` is a `FirstAsk { org, repository, label }`: the
   first repository's fields, as `SetUp`'s, with no project, and `label`, the runner label
@@ -196,7 +196,7 @@ does for the client:
     one given for a Forgejo (the plan's `Installation` stop), and on a
     managed or owned Forgejo the admin's token's, missing (`Missing`) or
     not a site admin's (`NotAdmin`), as the plan's first step has them
-    (skein's `forge/setup/forgejo.md`, 1.3 and 1.8).
+    (skein's `forge/setup/README.md`).
 - **The root routes an adoption** (`../domain/forge/README.md`;
   `../domain/README.md`): jig's people child admits it by key, and
   refuses at admission as jig's answer; admitted, it goes to the forge
@@ -218,7 +218,7 @@ does for the client:
   one past its retention is.
 - **The forge's errors as reasons,** by the forge connector
   (`temper-engine-domain-forge`'s `reason`, from `skein-forge`'s
-  `Error`, skein's `forge/vocabulary.md`, section 1.4): `NotConnected` is not
+  `Error`, skein's `forge/README.md`): `NotConnected` is not
   connected; `NotInstalled` is not installed; `Missing` is not granted
   on a repository whose account has an installation of selected
   repositories, with that installation's page, and not found

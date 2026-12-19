@@ -1,4 +1,4 @@
-//! Exhaustive settings and history translations (protocol/client/wire.md, 1).
+//! Exhaustive settings and history translations.
 use crate::Limits;
 use crate::generated::client;
 use alloc::boxed::Box;

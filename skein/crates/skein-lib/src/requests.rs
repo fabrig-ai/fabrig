@@ -1,4 +1,4 @@
-//! Bounded keyed requests and their store barrier (runtime/lib.md, section 12).
+//! Bounded keyed requests and their store barrier.
 //!
 //! The table owns requests, opaque scopes and owner values, declared byte
 //! counts, seeded keys and attempt tokens. It never reads an owner or a
@@ -84,7 +84,7 @@ pub enum RequestRefused<T> {
     Held(T),
 }
 
-/// Fixed admission, output and retry bounds (runtime/lib.md, section 12).
+/// Fixed admission, output and retry bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RequestLimits {
     /// Requests held, including work whose store output has not been taken.
@@ -735,7 +735,7 @@ impl<O: Copy, R> RequestTake<'_, O, R> {
     }
 }
 
-// runtime/lib-containers.md, 1.1: hash held state, never capacity or storage layout.
+// Hash held state, never capacity or storage layout.
 impl<O: Hash, R: Hash> Hash for RequestTable<O, R> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.entries.hash(state);

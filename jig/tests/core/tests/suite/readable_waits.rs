@@ -1,4 +1,4 @@
-//! Cross-tree dependency and watch admission (jig/docs/design/domain/tasks/messages.md, 5).
+//! Cross-tree dependency and watch admission.
 use super::stories::{finish, plan_world, running};
 use jig_core_world::fixtures::{
     CONNECTOR, PARTY, PROJECT, ask_as, chat_for, delegate, live_row, member, second_party, two_projects,

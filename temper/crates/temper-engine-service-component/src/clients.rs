@@ -1,5 +1,4 @@
-//! The clients child and secret-free root handoffs (jig's
-//! protocol/service.md, 3).
+//! The clients child and secret-free root handoffs.
 //! Local links stay apart from printed links.
 use crate::settings::Seeds;
 use alloc::boxed::Box;

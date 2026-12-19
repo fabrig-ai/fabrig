@@ -1,4 +1,4 @@
-//! The client-facing seam of the core world (client/domain/testing.md, 5).
+//! The client-facing seam of the core world.
 //! Values reach this peer only after the existing store and core referee saw
 //! their release. Workers and systems remain the world's independent fakes.
 use jig_domain_core::engine::party;

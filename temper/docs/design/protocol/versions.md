@@ -69,7 +69,7 @@ section 8 give them. temper's sit beside them:
     `pieces`, converted at read through the registry.
   - **An effect's key is an identity, never patched:** kept as written,
     in the store and in the forge's markers, compared byte for byte.
-    Its first byte is its version (skein's `forge/client-effects.md`, 1.1);
+    Its first byte is its version (skein's `forge/README.md`);
     the connector reads the versions the floor's stores hold,
     and a purpose's tag keeps its meaning for good, a new meaning taking
     a new tag (forge/README.md, section 3). The marker's wrapper and the bot's
@@ -88,7 +88,7 @@ section 8 give them. temper's sit beside them:
     as they were; the preparation's `state` and an owned Forgejo's data
     are the forge's, and going back past a preparation that migrated it
     needs its dump.
-  - **The bytes' pin is skein's `every`** (`skein/docs/design/data/codec/golden.md`,
+  - **The bytes' pin is skein's `every`** (`skein/docs/design/data/codec/README.md`,
     1). Each schema's drift compares its records with the committed code;
     round trips, fuzzing and memory tests build their values,
     without family golden files or generated tests. Fixed forms and the

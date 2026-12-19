@@ -1,4 +1,4 @@
-//! Decode history only up to the extent in a durable map frame (jig's protocol/store/logs.md, 3).
+//! Decode history only up to the extent in a durable map frame.
 use super::{Store, in_generation, keys, root, transcripts};
 use skein_lib::{List, Reader};
 use std::collections::BTreeMap;

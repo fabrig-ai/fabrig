@@ -1,4 +1,4 @@
-//! The server and Chromium are children of one io loop (ui/web/testing.md, 2).
+//! The server and Chromium are children of one io loop.
 use crate::BrowserFace;
 use browser::boundary::{Below, Down, Ending, Event, Request, Trouble};
 use skein_browser::{self as browser, Browser};
@@ -224,8 +224,7 @@ impl Harness {
         self
     }
     /// Sets the whole run's horizon for a program with bounds of its own on each step.
-    /// No test sets it: every test stands on the forty-second horizon
-    /// (skein/docs/design/ui/web/testing.md, 2).
+    /// No test sets it: every test stands on the forty-second horizon.
     #[must_use]
     pub fn horizon(mut self, horizon: Duration) -> Self {
         bounds(horizon);

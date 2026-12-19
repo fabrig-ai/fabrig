@@ -1,5 +1,4 @@
-//! Each source's record, kept in the owner's secrets' store (protocol/llm.md,
-//! 5.1, 5.2 and 5.4; protocol/store/secrets.md).
+//! Each source's record, kept in the owner's secrets' store.
 //!
 //! The driver starts from the records the store holds; each renewed record
 //! goes to the store stating the digest of the one it replaces, and the
@@ -43,7 +42,7 @@ struct Slot {
     held: Option<[u8; 32]>,
     generation: Option<u64>,
     waiting: Option<Waiting>,
-    /// The store holds a record that could not be read (llm.md 5.4).
+    /// The store holds a record that could not be read.
     unread: bool,
 }
 
@@ -85,7 +84,7 @@ impl Records {
     /// The record the store holds for `account`, read at start: the record,
     /// when it is the account's and fits the driver's limits; otherwise
     /// none, and the source fails as unloaded until a new record replaces
-    /// it (llm.md 5.4).
+    /// it.
     pub fn load(&mut self, account: u32, value: &[u8], limits: &oauth::Limits) -> Option<oauth::SavedToken> {
         self.admit(account).ok()?;
         let slot = self.slots.get_mut(&account)?;
@@ -155,7 +154,7 @@ impl Records {
         }
     }
 
-    /// Translates the driver's event (llm.md 5.2); a source whose stored
+    /// Translates the driver's event; a source whose stored
     /// record could not be read fails as unloaded, saying where and why,
     /// where the driver, holding no record for it, fails its grant as
     /// expired.

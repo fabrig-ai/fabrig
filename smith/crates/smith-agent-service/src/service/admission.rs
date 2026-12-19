@@ -1,7 +1,6 @@
 //! The run handle and a drain or cancel waiting for admission share one state.
 //! No handle is known until the domain names it. `drain` and `cancel` retain controls,
 //! `admit` retains the handle, and `follow` delivers the owed control after requests.
-//! Contract: smith/docs/design/protocol/agent.md, section 6.
 
 use super::Stages;
 use skein_lib::{Duration, Token};

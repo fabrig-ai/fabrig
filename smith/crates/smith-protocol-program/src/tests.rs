@@ -190,7 +190,7 @@ fn an_environment_past_its_bounds_is_refused() {
 }
 
 #[test]
-fn each_status_reads_as_programs_md_says() {
+fn each_exit_and_record_reads_as_its_status() {
     let otherwise = Status::Otherwise(Method::new(b"api_key").expect("printable method"));
     let cases: &[(u8, &[u8], Status)] = &[
         (0, br#"{"loggedIn":true,"authMethod":"claude.ai","extra":42}"#, Status::Usable),
@@ -239,7 +239,7 @@ fn each_status_reads_as_programs_md_says() {
 #[expect(clippy::disallowed_macros, reason = "test fixtures format JSON independently of the production collector")]
 #[expect(clippy::type_complexity, reason = "each table row carries the exit, output, email and unchanged status")]
 fn an_email_is_optional_bounded_text_from_a_usable_status() {
-    const EMAIL_BYTES: usize = 255; // protocol/programs.md, section 3.
+    const EMAIL_BYTES: usize = 255;
     let maximum = "x".repeat(EMAIL_BYTES);
     let overlong = "x".repeat(EMAIL_BYTES.checked_add(1).expect("one past"));
     let long = "x".repeat(EMAIL_BYTES.checked_add(2).expect("past collector cap"));

@@ -1,4 +1,4 @@
-//! The example's live tree fixture (skein/docs/design/ui/web/testing.md, 3).
+//! The example's live tree fixture.
 use skein_lib::{Decimal, Queue, Token, Writer};
 use skein_ui::{Act, Binding, Builder, Key, Limits, NodeId, Owner, Patch, Role, Run, View};
 

@@ -1,4 +1,4 @@
-//! Settings values shared with application judgements (domain/engine/settings-application.md, 1).
+//! Settings values shared with application judgements.
 use super::Model;
 use crate::ops::{HostKind, Reasons, Tools, WakePolicy};
 use crate::parts::Document;
@@ -33,16 +33,14 @@ impl HostKinds {
     }
 }
 
-/// A charter's part: instructions for runs whose reasons meet `on`
-/// (jig/docs/design/domain/tasks/messages.md, 6).
+/// A charter's part: instructions for runs whose reasons meet `on`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CharterPart {
     /// Nonempty, known bits (`Reasons::is_known`).
     pub on: Reasons,
     pub instructions: Box<[u8]>,
 }
-/// One numbered charter offered by the deployment, with its documents
-/// (protocol/configuration-engine.md, 1; domain/engine/settings.md, 9).
+/// One numbered charter offered by the deployment, with its documents.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Charter {
     pub name: Option<Box<[u8]>>,
@@ -51,13 +49,13 @@ pub struct Charter {
     pub policy: RunPolicy,
     pub hosts: HostKinds,
     pub spend: u64,
-    /// Its default wake policy, which a task made under it takes when its batch entry names none (domain/tasks/messages.md, 3).
+    /// Its default wake policy, which a task made under it takes when its batch entry names none.
     pub wake: WakePolicy,
     pub documents: Box<[Document]>,
     pub parts: Box<[CharterPart]>,
 }
 
-/// Root-owned charter policy, independent of smith's run vocabulary (domain/tasks/models.md, 6).
+/// Root-owned charter policy, independent of smith's run vocabulary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent charter grants and run behavior")]
 pub struct RunPolicy {
@@ -81,7 +79,7 @@ pub struct RunPolicy {
     pub call_timeout: skein_lib::Duration,
     /// The host families its runs are offered, a mask of the configured `ToolFamilies` as a
     /// task's authority's tools are; a family it or the task's authority leaves out is not
-    /// offered (domain/engine/executors.md, 1).
+    /// offered.
     pub tools: Tools,
     /// If absent, the first phase's sub-agents take its order's other models.
     pub subagents: Option<Box<[Model]>>,
@@ -89,7 +87,7 @@ pub struct RunPolicy {
     pub later: Option<Box<CharterLater>>,
 }
 
-/// The later phase's order and optional sub-agents (domain/tasks/models.md, 6).
+/// The later phase's order and optional sub-agents.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CharterLater {
     pub model: Model,
@@ -219,8 +217,7 @@ impl Overlay {
 }
 
 /// The bytes a charter's parts add to its stored policy: each part's own size, its
-/// instructions and the two bytes of the blank line that joins them
-/// (jig/docs/design/protocol/limits.md).
+/// instructions and the two bytes of the blank line that joins them.
 #[must_use]
 pub fn parts_owned_bytes(parts: &[CharterPart]) -> Option<u64> {
     let mut bytes = u64::try_from(parts.len()).ok()?.checked_mul(u64::try_from(size_of::<CharterPart>()).ok()?)?;

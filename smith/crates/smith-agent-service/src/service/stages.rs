@@ -1,7 +1,7 @@
 //! Shared LLM, machine, program and file composition for framed and inline owners.
 //! It keeps their queues, routes, projected events and teardown, and never owns
 //! a root domain, host channel or native IO. Borrowed framed consumers are explicit
-//! at the passes. Contract: smith/docs/design/protocol/agent.md, sections 4–6.
+//! at the passes.
 
 use super::{
     Config, ConfigError, Failure, Frame, Parts, START_REPLY, Stages, Teardown, channel_event_ready,

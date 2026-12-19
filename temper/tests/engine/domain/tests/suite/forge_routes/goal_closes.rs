@@ -1,5 +1,4 @@
-//! Stock way goals close without an agent's judgement after their work lands
-//! (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! Stock way goals close without an agent's judgement after their work lands.
 use super::close_change::{CLOSE_COUNTS, CLOSE_FAILURE, finish_with, refusal_with};
 use super::goal_branch::{self, branch_tip, stock_defaults};
 use super::goal_closer::{

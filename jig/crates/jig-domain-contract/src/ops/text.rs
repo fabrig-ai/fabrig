@@ -1,4 +1,4 @@
-//! A cadence and its UTC anchor (jig/docs/design/domain/tasks/cadence.md, 2).
+//! A cadence and its UTC anchor.
 use super::Cadence;
 use skein_lib::{Duration, Wall, bytes};
 

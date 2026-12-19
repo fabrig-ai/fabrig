@@ -1,6 +1,6 @@
-//! Byte positions on the line being read (data/json.md, 3.6).
+//! Byte positions on the line being read.
 
-/// Where the tokenizer's last answer is in the document (data/json.md, 3.6).
+/// Where the tokenizer's last answer is in the document.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Position {
     /// The bytes delivered before it, from 0.

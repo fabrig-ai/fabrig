@@ -1,4 +1,4 @@
-//! Rejection names classify one write's report (skein/docs/design/ui/web/effects.md, section 2).
+//! Rejection names classify one write's report.
 use crate::clipboard::{Outcome, rejected};
 
 #[test]

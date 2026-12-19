@@ -249,7 +249,7 @@ fn a_program_child_asking_to_write_is_refused() {
     }
 }
 
-// The declared room includes main, leaving four child conversations (domain/run.md, 5.3).
+// The declared room includes main, leaving four child conversations.
 const BURST_ROOM: u32 = 5;
 const CHILD_ANSWERS: [&str; 6] =
     ["exports run", "tests run", "third answer", "fourth answer", "fifth answer", "sixth answer"];

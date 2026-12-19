@@ -1,4 +1,4 @@
-//! Connector wait reports (jig/docs/design/domain/engine/waits.md, 6).
+//! Connector wait reports.
 use crate::engine::Request;
 use crate::{Bound, Core, Figures, Limits, Output, ReportRefusal, Reported, ReportedBound, Wait, WaitKind, WaitObject};
 use jig_domain_contract as contract;

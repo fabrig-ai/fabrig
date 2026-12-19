@@ -1,4 +1,4 @@
-//! A note's answer counts a single changed span (jig/docs/design/domain/engine/briefs.md, 2).
+//! A note's answer counts a single changed span.
 
 use crate::Refusal;
 use alloc::boxed::Box;

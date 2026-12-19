@@ -1,5 +1,5 @@
 //! Party task controls, amendments, messages, answers and moves routed to tasks
-//! under current authority (`domain/people/acts.md`, section 1).
+//! under current authority.
 
 use crate::loads::point::{self, Point};
 use crate::{
@@ -256,7 +256,7 @@ pub(crate) fn stop_request(
     }
 }
 
-/// Concluding uses a cancel's tree reach, without cancelling any work (gatherings.md, 3).
+/// Concluding uses a cancel's tree reach, without cancelling any work.
 pub(crate) fn conclude_request(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, party: Party, task: u64) {
     if core.tasks.task(task).is_none() {
         crate::routing::run::results::conclude(core, &mut routed.work, party, task);

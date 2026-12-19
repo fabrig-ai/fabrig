@@ -1,4 +1,4 @@
-//! The store alone encodes secrets envelopes; held bytes remain opaque (protocol/store/secrets.md).
+//! The store alone encodes secrets envelopes; held bytes remain opaque.
 #[cfg(test)]
 mod tests;
 

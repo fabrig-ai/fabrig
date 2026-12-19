@@ -1,4 +1,4 @@
-//! Session and kept records, encoded under an application's prefix (skein/docs/design/ui/web/effects.md, 1).
+//! Session and kept records, encoded under an application's prefix.
 use crate::platform::Platform;
 use skein_lib::{
     Writer,

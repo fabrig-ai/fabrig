@@ -1,4 +1,4 @@
-//! Creation checks and preparation use the held project charter (jig/docs/design/domain/engine/project-charters.md, 4–6).
+//! Creation checks and preparation use the held project charter.
 use super::*;
 use crate::documents::{AgentKindMark, task_from_row};
 use crate::engine::application;

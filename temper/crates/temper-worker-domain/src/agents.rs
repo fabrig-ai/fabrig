@@ -1,5 +1,4 @@
-//! The agent capability at the worker root (jig's `domain/hosts/README.md`, sections 4 and 5.1, and `domain/hosts/hub.md`, section 8
-//! ): the hub's requests to smith's parent face, smith's notices
+//! The agent capability at the worker root: the hub's requests to smith's parent face, smith's notices
 //! to the hub, and smith's payloads by hand-out. A start goes out to be
 //! decoded, and comes back as smith's, which the root completes with where
 //! the repositories sit. A given model goes out to be decoded and comes
@@ -86,8 +85,8 @@ pub(crate) fn to_agent(domain: &mut Domain, env: &Env<Limits>, request: host::To
             if cut { smith::parent::Event::Drop { agent } } else { smith::parent::Event::Stop { agent } }
         }
         // The hub hands its agent only the LLM accounts' grants, and keeps
-        // the application credentials, the git identities, to itself (jig's
-        // domain/hosts/hub.md, 2): the table needs no reading.
+        // the application credentials, the git identities, to itself:
+        // the table needs no reading.
         host::ToAgent::Grant { agent, grant } => smith::parent::Event::Grant {
             agent,
             grant: translate::grant(grant).expect("the hub forwards only account grants"),

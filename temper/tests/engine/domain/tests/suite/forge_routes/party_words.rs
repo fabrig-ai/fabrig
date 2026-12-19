@@ -7,7 +7,7 @@ const OWNER: u64 = 1;
 const MESSAGE_KEY: u8 = 130;
 const STOP_KEY: u8 = 131;
 const WORDS: &[u8] = "Keep the café heading.\nLeave its examples unchanged.".as_bytes();
-const FIRST_OPERATION: u32 = 0; // Compound positions are zero-based (jig's domain/people/acts.md, 1).
+const FIRST_OPERATION: u32 = 0; // Compound positions are zero-based.
 const REPAIR_TICKS: u32 = 1000; // The CI failure must reach the change and start its repair.
 
 fn party(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> people::Reply {

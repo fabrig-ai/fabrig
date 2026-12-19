@@ -1,4 +1,4 @@
-//! Harness login layout and existence-only admission (../../../docs/design/benchmarks/isolation.md, section 1).
+//! Harness login layout and existence-only admission.
 //! The developer creates these paths; the harness never writes them.
 
 use crate::{Fault, FaultKind, credential};

@@ -1,4 +1,4 @@
-//! Test application records and request fixtures (`jig/docs/design/domain/testing.md`, 2).
+//! Test application records and request fixtures.
 use jig_domain_authority as authority;
 use jig_domain_core as core;
 use jig_domain_link::{Bounds, EndpointBound};

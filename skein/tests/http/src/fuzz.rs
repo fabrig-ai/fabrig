@@ -1,4 +1,4 @@
-//! Coverage-guided checks of the HTTP machine worlds (skein/docs/design/net/http/testing.md, 8).
+//! Coverage-guided checks of the HTTP machine worlds.
 
 use skein_lib::Rng;
 

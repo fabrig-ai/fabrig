@@ -1,4 +1,4 @@
-//! Exact Inbox sayings, composed into each checked normal book (view.md, 7).
+//! Exact Inbox sayings, composed into each checked normal book.
 use crate::Owner;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};

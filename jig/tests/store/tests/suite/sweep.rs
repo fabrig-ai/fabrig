@@ -1,4 +1,4 @@
-//! Held-prefix file-operation sweeps (domain/testing.md, 4 and 9).
+//! Held-prefix file-operation sweeps.
 use jig_store_world::World;
 use skein_fork::{Exit, Split, passed, split};
 use std::{

@@ -1,4 +1,4 @@
-//! Scripted journeys (jig/docs/design/client/domain/testing.md, 4).
+//! Scripted journeys.
 
 #[test]
 fn moving_between_named_projects() {

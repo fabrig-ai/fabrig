@@ -1,4 +1,4 @@
-//! Typed facts said through a checked phrasebook (client/domain/view.md, section 7).
+//! Typed facts said through a checked phrasebook.
 //! Keeps language data, a selected language and the person's UTC offset. It never
 //! computes authority. Each saying must fit the phrasebook's checked shape.
 pub(crate) mod held;

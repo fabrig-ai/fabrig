@@ -1,5 +1,5 @@
-//! Project policy and notes (`client/domain/pages.md`, sections 6.1, 6.4, 6.5).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Project policy and notes.
+//! Closed at once.
 //! Notes' bodies are loaded on demand by their child; this module builds a
 //! document from that loaded entry without adding a mutable cache.
 //! Pool edits target the configured period independently of the observed

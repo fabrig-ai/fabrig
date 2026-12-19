@@ -1,5 +1,5 @@
 //! Byte-for-byte history, with registry, job and startup differences named.
-//! Live task puts use the current layout (`jig/docs/design/protocol/store/layouts.md`, 4).
+//! Live task puts use the current layout.
 use super::{Maps, Wall};
 use crate::referee::durable::MapReader;
 use jig_domain_authority::Executor;
@@ -133,7 +133,7 @@ pub(super) fn history(
 }
 
 /// Check the ended indexes against the source's retained summaries. Only
-/// missing rows count as history differences (jig/docs/design/protocol/store/jobs.md, 3).
+/// missing rows count as history differences.
 /// The live source keeps already-written indexes byte for byte.
 fn ended_indexes(
     before: &Maps,
@@ -626,7 +626,7 @@ fn project_executors(source: &mut MapReader<'_>, target: &mut MapReader<'_>, key
     }
     // A widening is checked against the released rules. If the kept ceiling
     // still grants `subscribe`, the widening is refused and the policy stays
-    // whole (jig/docs/design/domain/engine/settings-store.md, 1).
+    // whole.
     let found = target.serving(key).expect("target project policy");
     if fits_rules {
         let bytes = expected.encode(&wire::CEILINGS).expect("new project policy");
@@ -1136,8 +1136,7 @@ fn source_models(
     defaults.into_values().collect()
 }
 
-/// A tasks row may move from its source layout to the current registered layout
-/// (jig/docs/design/protocol/store/layouts.md, 5).
+/// A tasks row may move from its source layout to the current registered layout.
 fn tasks_relayout(before: &Maps, after: &Maps, key: &[u8], registry: &std::collections::BTreeSet<Vec<u8>>) -> bool {
     let Some(old) = before.store.get(key).and_then(|bytes| Reader::new(bytes).u16()) else { return false };
     let Some(new) = after.store.get(key).and_then(|bytes| Reader::new(bytes).u16()) else { return false };
@@ -1171,7 +1170,7 @@ fn serving_task(reader: &mut MapReader<'_>, key: &[u8]) -> Box<[u8]> {
     reader.serving(key).expect("tasks row converts through its generation's registry")
 }
 
-/// The startup allowance for live delegation (jig/docs/design/domain/engine/settings-store.md, 1).
+/// The startup allowance for live delegation.
 pub(super) struct RestartDelegation {
     brought: Box<[wire::AuthorityExecutor]>,
     limits: wire::Limits,

@@ -1,4 +1,4 @@
-//! The copy's read-only check before the switch (protocol/store/opening.md 2, step 5).
+//! The copy's read-only check before the switch.
 use super::admission::Levels;
 use crate::codec::component::Count;
 use crate::directory::OWNER;

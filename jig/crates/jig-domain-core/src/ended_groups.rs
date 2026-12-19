@@ -1,4 +1,4 @@
-//! Memory-only ended-group positions (jig/docs/design/domain/engine/views.md, 2).
+//! Memory-only ended-group positions.
 //! At most `limits.tasks.tasks` keys survive; eviction advances every key's floor.
 
 use crate::{

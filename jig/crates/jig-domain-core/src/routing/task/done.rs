@@ -1,5 +1,4 @@
-//! Successful task continuations and their named-call terminals
-//! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
+//! Successful task continuations and their named-call terminals.
 
 use crate::engine::Request;
 use crate::{

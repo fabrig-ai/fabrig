@@ -1,4 +1,4 @@
-//! Step tests (net/push.md, 6). RFC 8291 Appendix A's public test key in OpenSSL PKCS#8 form.
+//! Step tests. RFC 8291 Appendix A's public test key in OpenSSL PKCS#8 form.
 #![expect(clippy::disallowed_types, reason = "tests edit owned requests and collect decoded token parts")]
 #![expect(clippy::disallowed_methods, reason = "tests inspect bounded wire fixtures using ordinary Rust")]
 use crate::*;

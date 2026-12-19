@@ -1,5 +1,4 @@
-//! Connector plans and completed briefs belong to the preparation, not a gathering slot
-//! (jig/docs/design/domain/engine/briefs.md, 1.4).
+//! Connector plans and completed briefs belong to the preparation, not a gathering slot.
 
 use super::preparation::{self, WorkspaceAdmission};
 use crate::engine::Request;

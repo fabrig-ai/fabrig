@@ -1,4 +1,4 @@
-//! Owned party routing values (domain/engine/vocabulary.md, section 1.4).
+//! Owned party routing values.
 use crate::{Output, admission::compound::PartyTask, routing::Work};
 use jig_domain_people as people;
 use skein_lib::{Queue, Token};

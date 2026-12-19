@@ -1,5 +1,5 @@
 //! Small machine limits for deterministic scenarios (testing-strategy.md, 1).
-//! Shared fixtures (smith/docs/design/testing.md, section 7).
+//! Shared fixtures.
 
 #![forbid(unsafe_code)]
 

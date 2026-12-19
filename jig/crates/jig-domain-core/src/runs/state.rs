@@ -1,4 +1,4 @@
-//! Live run and restart correlation held by the core (domain/engine/README.md, 3, and domain/engine/executors-transcripts.md, 1).
+//! Live run and restart correlation held by the core.
 
 pub use jig_domain_core_vocabulary::runs::state::*;
 
@@ -23,8 +23,7 @@ pub enum RunAdmission {
 }
 
 /// Bounded recent opaque conversation while a due task's store pages are read.
-/// Each retained turn counts its four-byte length beside its opaque body
-/// (domain/engine/executors-transcripts.md, 1).
+/// Each retained turn counts its four-byte length beside its opaque body.
 #[derive(Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent load and resume facts for one saved window")]
 pub struct Transcript {
@@ -33,7 +32,7 @@ pub struct Transcript {
     pub closed: bool,
     /// Activation found that this window ran on another endpoint.
     pub moved: bool,
-    /// A loaded turn was past its store page room (domain/engine/executors-transcripts.md, 1).
+    /// A loaded turn was past its store page room.
     pub cut: bool,
     /// The preparation has received its final store page.
     pub loaded: bool,
@@ -48,7 +47,7 @@ pub struct Transcript {
     pub text_kept: u64,
 }
 
-/// Proofs, restoration and retained run state (`jig/docs/design/domain/engine/state.md`, 2).
+/// Proofs, restoration and retained run state.
 #[derive(Hash, Debug)]
 pub struct Runs {
     proofs: Map<u64, RunProof>,
@@ -105,7 +104,7 @@ impl Runs {
         Some((window.attempt, window.turn))
     }
 
-    /// Only unusable window history closes a window (jig/docs/design/domain/engine/executors-transcripts.md, 1).
+    /// Only unusable window history closes a window.
     pub(crate) fn close_window(&mut self, task: u64) {
         if let Some(proof) = self.proofs.get_mut(&task)
             && let Some(window) = &mut proof.window
@@ -203,7 +202,7 @@ impl Runs {
         transcript.bytes = total;
         transcript.cut |= cut;
         transcript.last = Some((turn.attempt, turn.turn));
-        // A standing retry carries only the attempt it retries (domain/tasks/standing.md, 5.4).
+        // A standing retry carries only the attempt it retries.
         if !standing || turn.attempt == transcript.previous_attempt {
             transcript.append_text(text, tail_bytes);
         }
@@ -547,8 +546,8 @@ impl Core {
         })
     }
 
-    /// Whether a due agent's admission for no writes is anything but a wait
-    /// (domain/engine/executors.md, 1), asking the cheaper checks first.
+    /// Whether a due agent's admission for no writes is anything but a wait,
+    /// asking the cheaper checks first.
     pub(crate) fn agent_ready(&self, task: u64, needs_load: bool, now: Time, wall: Wall) -> bool {
         let Some(row) = self.tasks.task(task) else { return false };
         // A budget hold is ready to be applied even without an account.
@@ -631,7 +630,7 @@ impl Core {
     }
 
     /// Admit a window turn's fields and length without its body, retaining its
-    /// fixed text in the tail and preventing resume (domain/engine/executors-transcripts.md, 1).
+    /// fixed text in the tail and preventing resume.
     #[must_use]
     pub fn append_cut_transcript(&mut self, task: u64, turn: TurnRecord, bytes: u64) -> bool {
         self.append_loaded_transcript(task, turn, Some(Box::from(crate::CUT_TURN_TEXT)), bytes, true)
@@ -767,7 +766,7 @@ pub enum GoalRoute {
 
 impl Core {
     /// The spend a run of `task` reserves: its reserve turns and one completion more of its LLM
-    /// choice's main model (domain/authority-budgets.md, 1, and domain/authority-checks.md, 1.3).
+    /// choice's main model.
     pub(crate) fn run_reserve(&self, task: u64) -> u64 {
         // No spend holds a reserve beyond the numbers' range, so no run of it starts.
         reserve_floor(&self.chosen_policy(task)).unwrap_or(u64::MAX)

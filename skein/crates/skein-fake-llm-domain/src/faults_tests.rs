@@ -1,4 +1,4 @@
-//! Account and cut transitions (testing/fakes/llm.md, 2.7–2.8).
+//! Account and cut transitions.
 use crate::api::{Answer, Cut, Error, Failure, Line, Part, Piece, Query, Report, Strike, Turn};
 use crate::tests::{CONFIG, query, says, script, user};
 use crate::{Config, Domain, Event, Request, fire, step};

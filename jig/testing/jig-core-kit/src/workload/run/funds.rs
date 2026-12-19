@@ -1,5 +1,4 @@
-//! Funds are drawn independently of tasks and parties, checked at admission
-//! (jig/docs/design/domain/testing-workloads.md, 5).
+//! Funds are drawn independently of tasks and parties, checked at admission.
 use super::{
     Driver, Kind, Party, Stream, Streams, Struck, Sweep, TaskKind, Workload, World, core, fixtures, open, person,
     requests, root, tasks,

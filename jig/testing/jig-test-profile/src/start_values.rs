@@ -77,7 +77,7 @@ pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
         parts: Box::new([]),
         deployment: [31; 16],
         seed,
-        // The worlds' workers run apart from the engine (domain/root.md, 2).
+        // The worlds' workers run apart from the engine.
         build: "test-build".into(),
         workers_in_process: false,
         own_worker: None,
@@ -184,7 +184,7 @@ pub fn models() -> Box<[jig_domain_core::Model]> {
 }
 
 /// The deployment's one charter for its agent work.
-/// Its default spend holds its reserve floor (jig's `domain/authority-budgets.md`, 1).
+/// Its default spend holds its reserve floor.
 #[must_use]
 pub fn charter() -> jig_domain_core::Charter {
     jig_domain_core::Charter {

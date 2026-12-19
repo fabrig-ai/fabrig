@@ -1,4 +1,4 @@
-//! Retention's rows (protocol/store/retention.md, 3–4).
+//! Retention's rows.
 use super::fixtures;
 use crate::codec;
 use crate::tasks_v13::Record as _;
@@ -18,7 +18,7 @@ fn round_trip(row: &t::Stored) -> u64 {
 }
 #[test]
 fn summaries_and_retention_rows_round_trip_with_a_1792_byte_summary_bound() {
-    // retention.md, 3, and the text bounds in tasks-v13.schema.
+    // The text bounds in tasks-v13.schema.
     const SUMMARY_ROW_BYTES: u64 = 1792;
     const TEXT_BYTES: usize = 256;
     // The Row version, value tag and empty model list's count.

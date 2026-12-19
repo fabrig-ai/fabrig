@@ -16,10 +16,10 @@ pub use readback::ReadbackFinding;
 mod tests;
 
 /// The installation's identifier these worlds draw: an empty store keeps it,
-/// and a reopened one answers the one it kept (configuration.md, 7).
+/// and a reopened one answers the one it kept.
 const INSTALLATION: [u8; 16] = [0; 16];
 
-/// Store transport and disk faults (jig/docs/design/protocol/store/testing.md, 1).
+/// Store transport and disk faults.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     Hold { commits: u32 },
@@ -115,7 +115,7 @@ impl Store {
     ) -> Store {
         Self::starting_with_read_reuse(limits, models, sets, true, None)
     }
-    /// Open the real store with typed start pages (protocol/store/loads.md, 1).
+    /// Open the real store with typed start pages.
     #[must_use]
     pub fn starting(limits: &root::Limits, models: &[jig_domain_core::Model]) -> Store {
         Self::starting_with_owner_sets(limits, models, protocol::OwnerSets::NONE)
@@ -472,7 +472,7 @@ impl Store {
         }
         Ok(())
     }
-    /// Fork only the selected file-operation boundaries (domain/testing.md, 4).
+    /// Fork only the selected file-operation boundaries.
     /// Unarmed stores do not split or change their operation boundaries.
     pub fn sweep_kills(&mut self, cuts: Vec<(KillFrom, u32)>) {
         if let Some(disk) = &mut self.disk {

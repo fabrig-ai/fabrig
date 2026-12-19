@@ -1,5 +1,5 @@
 //! Run delegation, procedure batches and recurring work routed through tasks
-//! and numbered connector holdings (`domain/engine/vocabulary.md`, section 1.4 and `domain/engine/executors.md`).
+//! and numbered connector holdings.
 
 use super::Proposing;
 use crate::engine::Request;
@@ -911,7 +911,7 @@ pub(crate) fn start_recurring(
     authority: tasks::Authority,
     mut template: tasks::RecurringTemplate,
 ) {
-    // Its members are its delegates, so they take its models (domain/authority.md, section 5).
+    // Its members are its delegates, so they take its models.
     for member in &mut template.batch {
         member.authority.models = authority.models;
     }

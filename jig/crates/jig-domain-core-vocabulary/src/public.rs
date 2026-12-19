@@ -1,4 +1,4 @@
-//! Public reading's documents and messages (jig/docs/design/domain/people/public-reading.md).
+//! Public reading's documents and messages.
 
 pub use jig_domain_contract::parts::PublicApplication;
 
@@ -38,7 +38,7 @@ pub struct PublicProjects {
     pub projects: Box<[PublicProject]>,
 }
 
-/// A public project and its name (jig/docs/design/client/domain/contract/README.md, 10).
+/// A public project and its name.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PublicProject {
     pub project: u32,

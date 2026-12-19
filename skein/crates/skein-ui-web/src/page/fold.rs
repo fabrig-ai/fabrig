@@ -1,4 +1,4 @@
-//! Disclosures fold when the path or query moves between applies (ui/web/patches.md, 1).
+//! Disclosures fold when the path or query moves between applies.
 
 #[derive(Default)]
 pub(crate) struct Fold {

@@ -1,5 +1,5 @@
 //! A surface world with a scripted caller, held transport and small-store
-//! completions (jig/docs/design/client/domain/testing.md, 4). Order tests
+//! completions. Order tests
 //! observe requests; watch stories also read the client's public documents.
 #[cfg(test)]
 mod watch_refusal;

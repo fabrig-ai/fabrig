@@ -6,7 +6,7 @@ use jig_domain_core::{
 };
 use skein_lib::{Duration, Wall};
 
-// A report holds at most four waits, and each object at most four things (engine/waits.md, 6).
+// A report holds at most four waits, and each object at most four things.
 const MAX_WAITS: usize = 4;
 const MAX_THINGS: usize = 4;
 const TASK: u64 = 7;

@@ -1,4 +1,4 @@
-//! A real engine, worker and agent list child over simulated pipes and a fake provider (protocol/channel/README.md, 7, and protocol/channel/testing.md, 1).
+//! A real engine, worker and agent list child over simulated pipes and a fake provider.
 use crate::{
     fixtures,
     processes::{self, Proc},

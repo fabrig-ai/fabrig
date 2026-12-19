@@ -1,4 +1,4 @@
-//! Charter policy and endpoint resolution (smith/docs/design/protocol/charter.md, sections 2, 5 and 7).
+//! Charter policy and endpoint resolution.
 use crate::Endpoints;
 use crate::generated::charter as mapped;
 use skein_lib::{List, Reader};

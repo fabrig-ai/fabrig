@@ -1,4 +1,4 @@
-//! Adapt the engine's startup walks to temper's paged ranges (jig/docs/design/domain/engine/vocabulary.md, 2.6).
+//! Adapt the engine's startup walks to temper's paged ranges.
 use crate::{CoreRange, Key, Range};
 use alloc::boxed::Box;
 use jig_domain_core::{RestoreRange, engine::store::Cursor};

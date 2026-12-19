@@ -1,6 +1,5 @@
 //! Smith's one-version body table. It keeps no state and knows no domain;
 //! [`schema`] projects the generated body bounds into Skein's channel table.
-//! Contract: `protocol/channel.md`, sections 2-4.
 
 use skein_channel::{Direction, Kind, Role, Schema, Term};
 use skein_lib::List;

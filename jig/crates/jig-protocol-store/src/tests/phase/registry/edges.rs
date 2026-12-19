@@ -1,4 +1,4 @@
-//! Serving edges and the rehearsal over the registered fixture (protocol/store/layouts.md, 4).
+//! Serving edges and the rehearsal over the registered fixture.
 use super::*;
 use crate::{Load, Restore};
 use skein_codec::{schema, value::Value};

@@ -1,4 +1,4 @@
-//! The store-only context for a job's opaque bytes (jig/docs/design/protocol/store/job-specs.md, 3–4).
+//! The store-only context for a job's opaque bytes.
 use super::layouts::ReadWork;
 use crate::tasks_v13 as wire;
 use alloc::boxed::Box;

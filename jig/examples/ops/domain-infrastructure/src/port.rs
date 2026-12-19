@@ -1,4 +1,4 @@
-//! Infrastructure's engine port (jig/docs/design/domain/connectors.md, 2).
+//! Infrastructure's engine port.
 use crate::translate::{
     admission, holdings, infrastructure_added, infrastructure_description, infrastructure_executor, infrastructure_key,
     infrastructure_outcome, infrastructure_spec, resource_role,

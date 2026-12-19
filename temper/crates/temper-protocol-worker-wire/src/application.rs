@@ -36,7 +36,7 @@ pub fn application(limits: &v1::Limits, prepared: &[Schema]) -> Result<Applicati
     Ok(Application { spoken: spoken_wires, roots, written: List::uncapped() })
 }
 
-/// Temper's written converters (jig/docs/design/protocol/channel/layouts.md, 7).
+/// Temper's written converters.
 #[expect(clippy::disallowed_methods, reason = "the protocol validates parsed schema identifiers")]
 pub fn convert(_mode: Mode, from: &Side<'_>, _to: &Side<'_>, _value: &[u8], out: &mut Buffer) -> Result<(), Refusal> {
     out.clear();

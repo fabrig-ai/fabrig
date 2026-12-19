@@ -1,5 +1,5 @@
 //! Question facts carry bounded words and their cut marker; this module supplies its typed projection.
-//! Nothing computes authority or supplies words. See client/domain/objects.md, 6.
+//! Nothing computes authority or supplies words.
 use super::{Body, Object};
 /// Reads the document without copying the working set's one object.
 #[must_use]

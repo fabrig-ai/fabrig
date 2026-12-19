@@ -1,4 +1,4 @@
-//! Account strikes, bounded at configuration (testing/fakes/llm.md, 2.7).
+//! Account strikes, bounded at configuration.
 use crate::Config;
 use crate::api::{Error, Query, Strike};
 use skein_lib::{Duration, List, Time, len_u64};

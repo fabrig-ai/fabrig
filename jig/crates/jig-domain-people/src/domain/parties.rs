@@ -1,4 +1,4 @@
-//! Parties, sign-ins, project roles and restart census (domain/people/README.md, sections 3–4).
+//! Parties, sign-ins, project roles and restart census.
 use super::{Domain, again, fact, prune_unheld_roles, refused, signed_out};
 use crate::{
     Again, Fact, Holding, Identity, IdentityKey, InitialOwner, Key, Kind, LimitKind, Limits, Outcome, Refusal, Reply,
@@ -18,7 +18,7 @@ pub(crate) struct SignIn {
 }
 
 impl Domain {
-    /// People census for the host rule (domain/accounts-sources.md, 1); restoration is conservative.
+    /// People census for the host rule; restoration is conservative.
     #[must_use]
     pub fn persons(&self) -> u32 {
         if !self.ready() {
@@ -291,10 +291,7 @@ pub(super) fn signin(
         && let Some(row) = domain.sign_ins.get(&held)
     {
         // A held sign-in is kept only for the same person as the identity.
-        #[expect(
-            clippy::collapsible_if,
-            reason = "held ownership is an explicit comparison (domain/people/README.md, 3)"
-        )]
+        #[expect(clippy::collapsible_if, reason = "held ownership is an explicit comparison")]
         if row.person == person {
             if row.expires > env.wall && row.due > env.now {
                 return out.push(Request::Reply {

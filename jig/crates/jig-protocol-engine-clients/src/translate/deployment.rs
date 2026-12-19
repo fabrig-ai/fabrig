@@ -1,4 +1,4 @@
-//! Whole live document facts (protocol/client/wire.md, 1, and protocol/client/README.md, 5).
+//! Whole live document facts.
 use super::{chips, owner, pieces, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

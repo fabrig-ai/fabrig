@@ -145,7 +145,7 @@ above, under compiler-cache keys that no other build asks for
   platform. The one pair is rustls's: `rustls`, without `std`, for
   `wasm32-unknown-unknown`, whose clock that `std` needs; and
   `rustls-std`, with it, for the native targets
-  (`skein/docs/design/net/tls.md`, 4). Cargo refuses one package under
+  (`skein/docs/design/net/tls.md`). Cargo refuses one package under
   two names in one crate, whatever their conditions, so a crate built
   for both platforms names the wasm32 entry in its wasm32 table and, in
   its native one, a bridge crate of ours that names the native entry
@@ -223,7 +223,7 @@ above, under compiler-cache keys that no other build asks for
   Each entry has its name, its set, its form, one line, what holds when
   it's absent, and notes.
 - **The table's types and their rendering are skein's,** in
-  `skein-shell` beside its settings (`../design/runtime/shell-startup.md`, 1.5, and `../design/runtime/shell-table.md`, 1),
+  `skein-shell` beside its settings (`../design/runtime/shell-table.md`, 1),
   so every tree's binaries share one format. A tree's rows are its own.
 - **Code reads the process's arguments and environment once,** in the
   binary's crate, through the table.
@@ -241,7 +241,7 @@ above, under compiler-cache keys that no other build asks for
     ones;
   - a test harness, reading the test set through its tree's test table
     (section 8). A value that every test of a process must see alike,
-    as skein's fuzzy sweeps' mode (`../design/testing/sweeps.md`, 4.3),
+    as skein's fuzzy sweeps' mode (`../design/testing/sweeps.md`),
     is read once in the process.
 
   A name a build script hands the code at compile time (`env!`) is
@@ -321,7 +321,7 @@ pages.
     - skein's is the world harness's, `skein_world::test_env::TESTS`,
       a `TestTable` whose tree is `skein`, its document in
       `skein-world`. It holds the fuzzy sweeps' two variables
-      (`../design/testing/sweeps.md`, 4.3), and skein's round brings the
+      (`../design/testing/sweeps.md`), and skein's round brings the
       rest of skein's test set into it;
     - smith's hand-written `test-env.md` is in `smith-agent-shell`;
     - the other trees' come with their rounds.
@@ -389,7 +389,7 @@ otherwise.
    Made-up names in tests' data take no tree's prefix, so the check
    needs no exclusion for them. The tokens `SKEIN_SET`,
    `SMITH_SET`, `JIG_STORE_SET` and `JIG_SET` name owner sets, Rust
-   constants (`jig/docs/design/protocol/store/opening-owners.md`, 1), not
+   constants (`jig/docs/design/protocol/store/opening.md`), not
    variables, and are not findings. This exemption is those four names,
    not a suffix rule.
    The check reads each file once and splits it into its words (maximal

@@ -1,4 +1,4 @@
-//! Keyed accounting of a commit's rows (`jig/docs/design/domain/testing.md`, 10).
+//! Keyed accounting of a commit's rows.
 use super::{Commit, Write, core, r};
 use std::collections::{BTreeMap, BTreeSet};
 mod joins;

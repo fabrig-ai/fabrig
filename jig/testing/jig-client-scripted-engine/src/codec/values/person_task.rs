@@ -1,4 +1,4 @@
-//! Wire projections of owner person task facts (client/domain/testing.md, 4).
+//! Wire projections of owner person task facts.
 use super::super::{c, facts, try_pieces, w};
 use super::{
     wire_offered, wire_person_address, wire_requester, wire_result_document, wire_revision,

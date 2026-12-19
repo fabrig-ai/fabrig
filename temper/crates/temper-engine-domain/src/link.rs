@@ -1,5 +1,4 @@
-//! The root's assignment and answer parts beside the engine's hosts' port
-//! (jig/docs/design/domain/engine/vocabulary.md, 2.7).
+//! The root's assignment and answer parts beside the engine's hosts' port.
 use crate::boundary::{Link, Parts, Work};
 use crate::domain::Domain;
 use alloc::boxed::Box;

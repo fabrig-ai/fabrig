@@ -1,4 +1,4 @@
-//! Each case checks a world under stream cuts (skein/docs/design/testing/sweeps.md, 4.2 and 4.5).
+//! Each case checks a world under stream cuts.
 
 use skein_lib::Rng;
 use skein_oauth_accounts_world::world::{self, Story};

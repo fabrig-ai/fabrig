@@ -1,5 +1,4 @@
 //! Observed content observations through Smith's component and the native HTTP/SSE client.
-//! Contracts: protocol/events.md, sections 3.5 and 3.11.
 
 use skein_lib::Token;
 use smith_events::Block;

@@ -1,4 +1,4 @@
-//! Whole single-read owner documents (protocol/client/wire.md, 1, and protocol/client/README.md, 4).
+//! Whole single-read owner documents.
 use super::super::{owner, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
@@ -75,7 +75,7 @@ pub fn proposal_history(
 ) -> Result<w::ProposalHistory, w::Problem> {
     mapped::proposal_history_to_record(value, &(models, limits))
 }
-/// Retained lifecycle facts (client/domain/contract/reads.md, 1).
+/// Retained lifecycle facts.
 pub fn attempt(value: &d::AttemptLine) -> Result<w::AttemptLine, w::Problem> {
     mapped::attempt_line_to_record(value)
 }

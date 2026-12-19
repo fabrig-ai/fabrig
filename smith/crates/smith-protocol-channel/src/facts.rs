@@ -1,5 +1,4 @@
-//! Domain observations become counts or a preparation report
-//! (protocol/channel.md, section 8; domain/run.md, section 10).
+//! Domain observations become counts or a preparation report.
 //!
 //! This projection keeps no state, guide text or credential values. The component
 //! owns elapsed time, output room and the count of facts it drops.

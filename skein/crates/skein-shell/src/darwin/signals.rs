@@ -1,4 +1,4 @@
-//! Ignored signals delivered by `EVFILT_SIGNAL` (runtime/readiness.md, 5).
+//! Ignored signals delivered by `EVFILT_SIGNAL`.
 //!
 //! # The `unsafe`, and why it is sound
 //!
@@ -17,11 +17,8 @@ use std::{
 };
 
 // Descriptor identities are process-wide; the lock serializes their ownership
-// when harnesses or separately hosted loops share one process (runtime/readiness.md, 5).
-#[expect(
-    clippy::disallowed_types,
-    reason = "process-wide signal pipe ownership is serialized across hosted loops (runtime/readiness.md, 5)"
-)]
+// when harnesses or separately hosted loops share one process.
+#[expect(clippy::disallowed_types, reason = "process-wide signal pipe ownership is serialized across hosted loops")]
 static PIPES: std::sync::Mutex<BTreeSet<Fd>> = std::sync::Mutex::new(BTreeSet::new());
 
 pub(super) fn warm_table() {

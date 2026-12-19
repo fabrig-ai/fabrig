@@ -1,10 +1,10 @@
-//! Fixed attempt admission and receiving bounds (protocol/client/README.md, 10; client/domain/client/README.md, 11).
+//! Fixed attempt admission and receiving bounds.
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use skein_lib::Duration;
-/// Hold explanations have their own bound (domain/tasks/lifecycle-holds.md, 3).
+/// Hold explanations have their own bound.
 pub(crate) const HOLD_WORDS: u32 = 1_024;
-/// The most bytes of a gathered batch's record (protocol/client/wire.md, 2.3).
+/// The most bytes of a gathered batch's record.
 pub const BATCH_BYTES: u32 = 131_072;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {

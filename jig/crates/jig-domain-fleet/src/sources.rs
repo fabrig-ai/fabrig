@@ -1,4 +1,4 @@
-//! Whole per-channel inventories and once-ended sign-outs (protocol/channel/records.md).
+//! Whole per-channel inventories and once-ended sign-outs.
 use crate::{Domain, Limits, Request};
 use crate::{Login, LoginState, SignOutResult, SourceName};
 use alloc::boxed::Box;

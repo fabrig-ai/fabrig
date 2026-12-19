@@ -1,4 +1,4 @@
-//! Sources at the held cut, one map page per step (protocol/store/checkpoints.md, 4.3).
+//! Sources at the held cut, one map page per step.
 use super::FILES;
 use crate::{
     CheckpointRefusal, Store,

@@ -1,4 +1,4 @@
-//! A task's current proposal and escalation assignments (jig/docs/design/domain/tasks/proposals.md, 7).
+//! A task's current proposal and escalation assignments.
 use crate::connector_holdings::DeferSubject;
 use crate::deferrals::{self, UntilCheck};
 use crate::domain::{record, task_mut};

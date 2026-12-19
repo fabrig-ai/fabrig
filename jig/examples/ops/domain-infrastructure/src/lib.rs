@@ -1,5 +1,4 @@
-//! Ops's infrastructure connector (examples.md, section 3.2;
-//! domain/connectors.md, section 3, and domain/connectors-effects.md, section 1, and domain/connectors-procedures.md, section 1, and domain/connectors.md, section 11).
+//! Ops's infrastructure connector.
 //!
 //! It keeps the resources tasks rely on, fresh service and environment facts,
 //! level-triggered procedures, proposed payloads and durable outbox entries. The root
@@ -8,7 +7,7 @@
 //! A proposal grants no permission: describe stages it for the core again,
 //! keep creates its outbox only after acceptance, and drop erases its payload.
 //! Scale reads replicas before deciding a conditional effect; the core checks
-//! observability's observed load requirement (examples.md, section 3.3).
+//! observability's observed load requirement.
 //!
 //! | State | Event | Next state | Emits |
 //! | --- | --- | --- | --- |

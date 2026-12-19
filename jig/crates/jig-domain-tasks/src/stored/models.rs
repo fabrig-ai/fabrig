@@ -1,5 +1,5 @@
-//! Effective authorities follow configured names (jig/docs/design/protocol/store/records.md, 1).
-//! Choices follow them in the returning decision (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+//! Effective authorities follow configured names.
+//! Choices follow them in the returning decision.
 
 use alloc::boxed::Box;
 use jig_domain_contract::ModelMoves;
@@ -120,7 +120,7 @@ pub(crate) fn names_move(choice: &crate::LlmChoice, moved: &ModelMoves, position
 }
 
 impl crate::Stored {
-    /// Remap every retained effective authority (jig/docs/design/protocol/store/records.md, 1).
+    /// Remap every retained effective authority.
     pub fn remap_models(&mut self, moved: &[u64; 64]) {
         let mapping = Mapping::Stored(*moved);
         match self {

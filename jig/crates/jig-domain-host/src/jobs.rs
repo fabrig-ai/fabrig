@@ -1,4 +1,4 @@
-//! Hosted jobs share the run slab, names and kept answers (jig/docs/design/domain/hosts/hub.md, 9).
+//! Hosted jobs share the run slab, names and kept answers.
 use crate::hosted::Hosted;
 use crate::output::{Names, Records};
 use crate::{
@@ -265,8 +265,8 @@ pub(crate) fn stop(domain: &mut Hub, id: Id<Hosted>, reason: Reason, out: &mut Q
                 job.stopped = true;
                 out.push(Request::Job(ToJob::Stop { owner: id.token() }));
             }
-            // Shutdown may interrupt only work whose delivery has not begun
-            // (domain/hosts/hub.md, 9). A begun delivery owns its answer.
+            // Shutdown may interrupt only work whose delivery has not begun.
+            // A begun delivery owns its answer.
             let keep_ending = was_cancelled || reason == Reason::Shutdown && job.delivery_began;
             State::Running {
                 workspace,

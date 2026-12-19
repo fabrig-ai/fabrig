@@ -1,4 +1,4 @@
-//! Regeneration check for data/codec/golden.md, section 1.
+//! Regeneration check.
 
 #[cfg(test)]
 mod tests {

@@ -996,7 +996,7 @@ fn an_unknown_name_is_refused() {
     }
 }
 
-/// Configured public indexes reach the effective core (jig/docs/design/domain/root.md, 10).
+/// Configured public indexes reach the effective core.
 #[test]
 fn configured_public_index_bounds_reach_the_core() {
     let mut config = fixtures::engine();
@@ -1113,7 +1113,7 @@ fn each_broken_public_relation_refuses_the_start() {
     }
 }
 
-// jig/docs/design/domain/engine/briefs.md, 2: recall loads a document's whole stored row.
+// Recall loads a document's whole stored row.
 #[test]
 #[expect(clippy::disallowed_macros, reason = "ordinary test builds note text at each configured bound")]
 fn the_standard_archive_load_holds_a_whole_note_row() {

@@ -1,4 +1,4 @@
-//! The forge machine world's machine, peers, pipes and joint world, and its GitHub face (skein/docs/design/testing/layout.md, 1).
+//! The forge machine world's machine, peers, pipes and joint world, and its GitHub face.
 pub mod client;
 pub mod fake_github;
 pub mod fixtures;

@@ -1,12 +1,12 @@
-//! Secret-free party account facts (client/domain/contract/documents.md, 1; domain/accounts.md, 3, and domain/accounts-uses.md, 1, and domain/accounts.md, 5).
+//! Secret-free party account facts.
 use super::{AccountPlace, AccountState, AccountUnread, DocumentText};
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, Wall};
-/// An account's payers at most: `jig_domain_accounts::USES` (domain/accounts.md, 3).
+/// An account's payers at most: `jig_domain_accounts::USES`.
 pub const ACCOUNT_USES: u32 = 16;
-/// Whole public manage-usage addresses, matching protocol/configuration-engine.md, section 1.
+/// Whole public manage-usage addresses, matching the engine's configuration.
 pub const ACCOUNT_MANAGE_USAGE: u32 = 2_048;
-/// A whole ASCII HTTPS manage target safe for client rendering (client/domain/contract/documents.md, 1).
+/// A whole ASCII HTTPS manage target safe for client rendering.
 /// Configuration additionally checks host labels and ports; it accepts a subset.
 #[must_use]
 pub fn valid_manage_usage(value: &[u8]) -> bool {
@@ -159,7 +159,7 @@ pub enum AccountEnd {
     Failed { failure: AccountFailure },
 }
 
-/// A lent terminal's login (domain/terminal-login.md, 5).
+/// A lent terminal's login.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Terminal {
     pub login: Option<TerminalLogin>,
@@ -190,7 +190,7 @@ pub enum LoginExit {
     NotStarted,
 }
 
-/// Registry numbers the client reads (domain/accounts-lists.md, 1).
+/// Registry numbers the client reads.
 pub const FACT_EMAIL: u16 = 1;
 pub const FACT_NAME: u16 = 2;
 pub const FACT_USAGE: u16 = 7;
@@ -249,7 +249,7 @@ fn email(facts: &List<AccountFact>) -> Option<&[u8]> {
     None
 }
 
-/// Public list history (jig/docs/design/client/domain/contract/documents.md, 1).
+/// Public list history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct AccountList {
     pub read: Option<Wall>,

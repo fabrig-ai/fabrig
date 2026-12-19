@@ -1,4 +1,4 @@
-//! Task facts named at a request's admission (jig/docs/design/domain/engine/peers.md, 5.2).
+//! Task facts named at a request's admission.
 
 use crate::{Core, Limits};
 use alloc::boxed::Box;

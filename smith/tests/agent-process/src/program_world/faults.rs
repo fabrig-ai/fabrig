@@ -1,5 +1,5 @@
 //! The host's run clock, played faults and response retries, kept independently
-//! of program classification (`smith/docs/design/faults.md`, 3 and 4).
+//! of program classification.
 
 use std::collections::BTreeMap;
 

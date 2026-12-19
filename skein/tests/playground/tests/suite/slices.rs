@@ -1,4 +1,4 @@
-//! The slices' world tests (playground.md, 8).
+//! The slices' world tests.
 
 mod support;
 

@@ -1,5 +1,4 @@
-//! Temper's clients component and link joined in memory
-//! (jig/docs/design/protocol/client/sign-in.md).
+//! Temper's clients component and link joined in memory.
 use jig_client::contract as c;
 use jig_client_kit::harness::ClientId;
 use jig_client_kit::joint::transport::{KeyedOwner, Reply, Transport, Watched};

@@ -1,4 +1,4 @@
-//! Frozen seed files and their digest (smith/docs/design/benchmarks/README.md, 5.2).
+//! Frozen seed files and their digest.
 
 use std::path::{Path, PathBuf};
 

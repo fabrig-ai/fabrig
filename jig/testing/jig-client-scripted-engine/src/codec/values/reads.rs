@@ -1,4 +1,4 @@
-//! Wire projections of reads facts (client/domain/testing.md, 4).
+//! Wire projections of reads facts.
 use super::super::{bytes, c, try_pieces, w};
 use super::{
     wire_archived_turn, wire_decoded_activity_line, wire_deployment, wire_ended, wire_ended_page, wire_escalation,

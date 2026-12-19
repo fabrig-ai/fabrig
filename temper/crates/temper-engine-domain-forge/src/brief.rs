@@ -1,5 +1,5 @@
-//! Forge-owned brief sections, gathered from current provider facts
-//! (jig's domain/connectors.md, section 9). Sections stop at their cutoff.
+//! Forge-owned brief sections, gathered from current provider facts.
+//! Sections stop at their cutoff.
 use crate::brief_words::{self, bounds, busy, moved, moved_transient, room, unnamed};
 use crate::domain::read_line::{self, Waiter};
 use crate::{BriefCommit, BriefItem, BriefRead, BriefSource, DocumentsBrief, Domain, DotGoal, Request};

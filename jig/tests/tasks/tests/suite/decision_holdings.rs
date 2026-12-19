@@ -1,4 +1,4 @@
-//! Task-held proposals and escalations (jig/docs/design/domain/tasks/proposals.md, 7).
+//! Task-held proposals and escalations.
 use jig_domain_contract::ops::Op;
 use jig_domain_core::{CallPart, test_access::start_messages};
 use jig_domain_tasks as tasks;

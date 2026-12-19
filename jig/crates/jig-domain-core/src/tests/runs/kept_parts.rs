@@ -1,5 +1,4 @@
-//! Parts stay opaque between turns until a committed turn makes them moot
-//! (jig/docs/design/domain/engine/executors-transcripts.md, 1).
+//! Parts stay opaque between turns until a committed turn makes them moot.
 use crate::engine::Request;
 use crate::tests::*;
 

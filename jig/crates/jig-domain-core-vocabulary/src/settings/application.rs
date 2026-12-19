@@ -1,4 +1,4 @@
-//! Application-owned setting values (jig/docs/design/domain/engine/settings-application.md, 1).
+//! Application-owned setting values.
 use super::Setting;
 use crate::Limits;
 use alloc::boxed::Box;
@@ -31,13 +31,13 @@ pub fn projects(items: &[super::Item]) -> Box<[u32]> {
 }
 pub use jig_domain_contract::settings::{Edit, Item, Restored, RestoredEdit};
 
-/// Where a kind's values are kept (jig/docs/design/domain/engine/settings-application.md, 1).
+/// Where a kind's values are kept.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum KindScope {
     Deployment,
     Project,
 }
-/// A declared application kind and its bounds (jig/docs/design/domain/engine/settings-application.md, 1).
+/// A declared application kind and its bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Kind {
     pub number: u32,
@@ -57,7 +57,7 @@ pub struct Recorded {
     pub number: u32,
     pub edit: SizedEdit,
 }
-/// The state and size an application item replaced (jig/docs/design/domain/engine/settings.md, 10).
+/// The state and size an application item replaced.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Replaced {
     Changed { size: u32 },
@@ -65,7 +65,7 @@ pub enum Replaced {
     Removed,
     NotOffered,
 }
-/// A revision's application item (jig/docs/design/domain/engine/settings.md, 10).
+/// A revision's application item.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RevisionRecorded {
     pub kind: u32,

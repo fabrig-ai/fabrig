@@ -494,7 +494,7 @@ pub(crate) fn demo_cued(directory: &Path, cue: &str, turns: serde_json::Value) {
     crate::scripted::write(directory, &value);
 }
 
-/// Public reading's demo and its admitted board bounds (jig/docs/design/domain/people/public-reading.md, 7).
+/// Public reading's demo and its admitted board bounds.
 pub(crate) fn public_demo(directory: &Path, program: &Path, bundle: &Path) {
     demo(directory, program, bundle);
     public_limits(directory);

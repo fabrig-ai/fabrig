@@ -1,4 +1,4 @@
-//! The forge's continuations on the procedures port (jig/docs/design/domain/engine/peers.md, 5.1).
+//! The forge's continuations on the procedures port.
 use super::{
     Box, Domain, Env, Limits, List, follow_route, forge, landing_route, status_route, tier_route, way_catch_up,
 };

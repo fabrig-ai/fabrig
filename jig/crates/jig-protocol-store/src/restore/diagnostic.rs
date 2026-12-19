@@ -1,9 +1,9 @@
-//! Key-only restore diagnostics (jig/docs/design/protocol/store/loads.md, 1 and jig/docs/design/protocol/store/secrets.md).
+//! Key-only restore diagnostics.
 use crate::{Family, OpenRefusal, Phase, Store};
 use alloc::boxed::Box;
 use skein_lib::length::len_u64;
 
-/// An open's first available cause (protocol/store/opening.md, 1 and 2).
+/// An open's first available cause.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum OpenFailure {
     Refused(OpenRefusal),
@@ -37,7 +37,7 @@ pub enum Cause {
     Arithmetic(Arithmetic),
 }
 
-/// The check that refused a task history fetch (protocol/store/logs.md, 4).
+/// The check that refused a task history fetch.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum HistoryFailure {
     LogId,

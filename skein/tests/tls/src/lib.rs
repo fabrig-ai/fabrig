@@ -1,5 +1,4 @@
-//! The TLS client's machine worlds (testing-strategy.md, 2.4 and 4.4;
-//! net/tls.md, 5).
+//! The TLS client's machine worlds (testing-strategy.md, 2.4 and 4.4).
 //!
 //! What the test binaries share:
 //!

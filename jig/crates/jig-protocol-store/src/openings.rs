@@ -1,4 +1,4 @@
-//! Openings are read only for rehearsal and erased by Wires (protocol/store/records.md 3).
+//! Openings are read only for rehearsal and erased by Wires.
 use crate::{
     CommitCheck, KeptOpening, Store, keys, pages,
     rows::{self, openings::Earlier},

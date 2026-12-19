@@ -1,4 +1,4 @@
-//! Field conversions shared by whole and overlaid charters (client/domain/contract/reads.md, 1).
+//! Field conversions shared by whole and overlaid charters.
 use crate::translate::{count, w};
 use jig_domain_core_vocabulary as core;
 use skein_lib::List;

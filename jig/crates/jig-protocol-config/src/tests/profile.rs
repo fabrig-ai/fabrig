@@ -119,7 +119,7 @@ fn configured_read_room_is_smaller_than_the_maximum_frame() {
     assert!(request.min(u64::from(page)) < MAX_FRAME);
 }
 
-// jig/docs/design/protocol/limits.md: sized from fabrig's own development (2026-11-16).
+// Sized from fabrig's own development (2026-11-16).
 #[test]
 fn stock_figures_cover_development_and_read_cleanly() {
     let limits = crate::stock();
@@ -162,7 +162,7 @@ fn stock_figures_cover_development_and_read_cleanly() {
 
 #[test]
 fn standard_caps_both_snapshot_thresholds_at_sixteen_mib() {
-    // protocol/store/README.md, 8: the maps share the stock cap.
+    // The maps share the stock cap.
     const CEILING: u64 = 16_777_216;
     let store = crate::stock().store;
     assert_eq!((store.store.snapshot_after, store.secrets.snapshot_after), (CEILING, CEILING));
@@ -252,7 +252,7 @@ fn profiles_retain_a_day_of_deciding_answers_with_fivefold_room() {
     assert_eq!(people.request_retention, skein_lib::Duration::from_secs(86_400));
 }
 
-// jig/docs/design/domain/engine/briefs.md, 2: bodies and the calls and loads carrying them.
+// Bodies and the calls and loads carrying them.
 #[test]
 fn profiles_hold_a_documents_body_and_carriers() {
     {
@@ -301,7 +301,7 @@ fn standard_clients_use_the_people_renewal_figures() {
     assert_eq!(limits.clients.sign_ins, limits.core.people.sign_ins);
 }
 
-// jig/docs/design/protocol/limits.md: first deliveries and the HTTP frame carrying each.
+// First deliveries and the HTTP frame carrying each.
 #[test]
 fn standard_stream_edges_hold_every_first_delivery() {
     use jig_client_protocol_wire as w;

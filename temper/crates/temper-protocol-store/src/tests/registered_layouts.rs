@@ -1,4 +1,4 @@
-//! Registered layouts derive field defaults (jig protocol/store/layouts.md, 4 and 5).
+//! Registered layouts derive field defaults.
 #![expect(clippy::disallowed_methods, reason = "ordinary Rust schema contract tests")]
 
 use skein_codec::Record;

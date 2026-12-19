@@ -1,4 +1,4 @@
-//! The App's setup exchanges, without repository tables (forge/github-app.md, 1.1–1.4).
+//! The App's setup exchanges, without repository tables.
 use super::{Body, Heard, failure, plan};
 use crate::api::Excess;
 use crate::{

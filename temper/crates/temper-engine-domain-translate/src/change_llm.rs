@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn change_llm_text_fits_both_roles_at_their_longest() {
-        const SUBAGENTS: usize = 64; // jig domain/tasks/README.md, section 3.
+        const SUBAGENTS: usize = 64;
         const MAIN: &[u8] = b"255.255@abcdefghijklmnopqrstuvwxyz0123-_"; // 32 speed bytes.
         const TEXT_BYTES: u32 = 5340; // 12 charter/separator bytes, plus both roles' 40 + 64 * 41 bytes.
         assert_eq!(SUBAGENTS, skein_lib::usize_of(tasks::MODELS));

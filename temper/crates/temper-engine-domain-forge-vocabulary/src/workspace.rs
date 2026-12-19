@@ -107,7 +107,7 @@ pub struct HandBounds {
 }
 
 /// Concrete checkout roots for one assignment; the workstream that owns
-/// their cache is the hub's (jig's `domain/hosts/README.md`, 2).
+/// their cache is the hub's.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ForgeWorkspace {
     /// The project's rerun bound, if it states one.

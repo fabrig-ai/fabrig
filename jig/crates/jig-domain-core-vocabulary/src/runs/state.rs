@@ -1,16 +1,16 @@
-//! Run models, policies and charters (jig/docs/design/domain/engine/executors.md, 1).
+//! Run models, policies and charters.
 
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
 
 pub use jig_domain_contract::settings::{EFFORT_BYTES, EFFORTS, Model, Speed};
-/// Byte bounds on a configured model's name and description (protocol/limits.md).
+/// Byte bounds on a configured model's name and description.
 pub use jig_domain_people::{MODEL_DESCRIPTION_BYTES, MODEL_NAME_BYTES};
 
 pub use jig_domain_contract::settings::RunPolicy;
 
-/// Which alternatives enter the start charter (domain/hosts/charters.md, 3).
+/// Which alternatives enter the start charter.
 /// Neither form changes the policy used for placement or account grants.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum CarriedModels {
@@ -38,7 +38,7 @@ impl CarriedModels {
 
 /// The root's complete task-specific charter, kept behind one bounded
 /// assignment cell so delivery queues carry a small fixed-size value. Its settings
-/// revision is fixed when preparation begins (domain/engine/settings.md, 3).
+/// revision is fixed when preparation begins.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RunCharter {
     /// The settings revision recorded as this run began preparation.
@@ -57,7 +57,7 @@ pub struct RunCharter {
     pub budget: u64,
 }
 
-/// A completion's maximum price, rounded up once (domain/authority-budgets.md, 1).
+/// A completion's maximum price, rounded up once.
 #[must_use]
 pub fn most_costly(model: &Model) -> Option<u64> {
     let (input_price, cached_price, cache_write_price, output_price) = match model.run_speed() {
@@ -73,7 +73,7 @@ pub fn most_costly(model: &Model) -> Option<u64> {
     u64::try_from(rounded).ok()
 }
 
-/// Reserve turns and one completion more (domain/authority-budgets.md, 1).
+/// Reserve turns and one completion more.
 #[must_use]
 pub fn reserve_floor(policy: &RunPolicy) -> Option<u64> {
     most_costly(&policy.model)?.checked_mul(u64::from(policy.reserve_turns).checked_add(1)?)

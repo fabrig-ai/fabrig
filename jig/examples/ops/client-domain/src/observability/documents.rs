@@ -1,6 +1,6 @@
 //! Keep: scoped whole documents and bounded owner facts; missing facts stay unknown.
 //! Replace: incident/service vocabulary and the application objects its pages name.
-//! Observability owns incident history and health (examples.md, 3 and 8).
+//! Observability owns incident history and health.
 use alloc::boxed::Box;
 use jig_client::contract::{ApplicationPart, ObjectKey, ProposalKey};
 use skein_lib::List;
@@ -63,7 +63,7 @@ impl Document {
             None => false,
         }
     }
-    /// The incident's lead's plan, as jig's whole section (examples.md, 8).
+    /// The incident's lead's plan, as jig's whole section.
     #[must_use]
     pub fn sections(&self) -> List<jig_client_view::page::Section> {
         let Self::Value(document) = self;

@@ -1,4 +1,4 @@
-//! Admission while the engine drains (domain/engine/restart.md, 5).
+//! Admission while the engine drains.
 use crate::engine::application;
 use crate::engine::host::Hosting;
 use crate::engine::hosts::HostWork;
@@ -12,7 +12,7 @@ use jig_domain_views as views;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
 /// Settle each agent claim on a host in this process as interrupted, then
-/// refuse what would commit (jig/docs/design/domain/engine/restart.md, 5).
+/// refuse what would commit.
 pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) -> Queue<Output> {
     let mut claims = List::with_capacity(core.runs.claims().len());
     for (&task, proof) in core.runs.claims() {
@@ -340,7 +340,7 @@ impl Core {
         }
     }
 
-    /// Pure, allocation-free finishing derivation (domain/root.md, section 3).
+    /// Pure, allocation-free finishing derivation.
     /// Child-held waits and future alarms alone owe no finishing. Before
     /// omitting a closure the root must also check its current-clock timers.
     #[must_use]
@@ -355,8 +355,7 @@ impl Core {
             || routing::view::marks::endings_owed(self)
     }
 
-    /// Idle fence including journal, routing and finishing (domain/root.md,
-    /// section 3). A host may still hold a live attempt. False can mean a child
+    /// Idle fence including journal, routing and finishing. A host may still hold a live attempt. False can mean a child
     /// awaits input; use `finish_owed` for closure after checking due timers.
     #[must_use]
     pub fn quiescent(&self, journal_idle: bool) -> bool {

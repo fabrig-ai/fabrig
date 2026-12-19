@@ -1,4 +1,4 @@
-//! The engine's in-process hosts' port (`jig/docs/design/domain/engine/vocabulary.md`, 2.7).
+//! The engine's in-process hosts' port.
 
 use super::Class;
 use crate::vocabulary::Claimed;
@@ -317,7 +317,7 @@ pub enum Assemble {
         /// Named executor findings of a fresh delegation refusal, in check order. Never recorded.
         executors: Box<[authority::ExecutorFinding]>,
     },
-    /// An unrecorded run read leaves immediately (domain/engine/executors-tools.md, 1).
+    /// An unrecorded run read leaves immediately.
     Read {
         to: ReplyTo,
         key: CallKey,

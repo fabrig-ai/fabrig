@@ -1,4 +1,4 @@
-//! Family pages and part fragments, with jig objects left to jig (root.md, 6–9).
+//! Family pages and part fragments, with jig objects left to jig.
 use crate::{
     bindings::{Bindings, Meaning},
     words::{Word, Words},
@@ -271,7 +271,7 @@ fn card(b: &mut Builder, card: &Card, words: &Words, jig: &jig_client_view::word
     }
 }
 
-/// Stable card identity from its public document subject (testing.md, 6).
+/// Stable card identity from its public document subject.
 /// Slab identities remain the side's private routing vocabulary.
 #[must_use]
 pub fn key(subject: &Subject) -> Key {

@@ -1,4 +1,4 @@
-//! Open failures and their intended outcomes (jig/docs/design/domain/testing-fakes.md, 1.3).
+//! Open failures and their intended outcomes.
 use jig_core_world::{
     fixtures::{ask, ask_as, delegate, finish_chat, goal, live_row, member, second_party},
     world::{Setup, World},
@@ -11,7 +11,7 @@ use jig_test_domain as root;
 use jig_test_profile::fixtures::{Goal, people_member, person_unchanged};
 use skein_lib::{Duration, ReplyTo, Token, Wall};
 
-const PACE: Duration = Duration::from_secs(30 * 60); // holdings.md, 6
+const PACE: Duration = Duration::from_secs(30 * 60);
 const SEED: u64 = 43_431_577;
 const PROJECT: u32 = 1;
 const QUESTION: &[u8] = b"May I proceed?\nMore detail.";
@@ -213,7 +213,7 @@ fn deadline_change(world: &World, task: u64, deadline: Wall) -> people::Amendmen
 /// the goal started. Today whole-authority admission refuses the unchanged
 /// per-task spend, rather than judging the later deadline.
 #[test]
-#[ignore = "S15, open: provider failures (jig/docs/design/domain/testing-fakes.md, 1.3)"]
+#[ignore = "S15, open: provider failures"]
 fn a_party_extends_its_goals_deadline() {
     let (mut world, _, maker, task) = retained_goal();
     let run = running(&world, task);
@@ -257,7 +257,7 @@ fn a_party_extends_its_goals_deadline() {
 /// the goal started, and beyond role 0's per-task spend too. A proposal reaching
 /// that owner must be acceptable; today admission refuses the unchanged spend.
 #[test]
-#[ignore = "P77, open: provider failures (jig/docs/design/domain/testing-fakes.md, 1.3)"]
+#[ignore = "P77, open: provider failures"]
 fn an_owners_widening_is_never_proposed_to_itself() {
     let (mut world, owner, maker, task) = retained_goal();
     let deadline = Wall::from_nanos(10_000_000_000);

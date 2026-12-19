@@ -1,4 +1,4 @@
-//! Project asks reach the core with the correct scope (domain/people/acts.md, 1–2).
+//! Project asks reach the core with the correct scope.
 use super::*;
 const PARTY: u64 = 1;
 const OTHER: u64 = 2;

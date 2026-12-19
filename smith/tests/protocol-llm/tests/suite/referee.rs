@@ -1,4 +1,4 @@
-//! Negative controls for the native stable-prefix contract (protocol/llm.md, section 10).
+//! Negative controls for the native stable-prefix contract.
 use skein_lib::{Time, Token};
 use skein_world::domain::{Referee, Verdict};
 use smith_protocol_llm_world::referee::{Meeting, NativeRequest, Seen};

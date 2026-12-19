@@ -4,7 +4,7 @@ pub use jig_domain_contract::procedures::{ReportRefusal, Reported, ReportedBound
 
 use skein_lib::Duration;
 
-/// The core's figures for waits with no clock of their own (jig/docs/design/domain/engine/waits.md, 5).
+/// The core's figures for waits with no clock of their own.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Figures {
     pub question: Duration,
@@ -19,7 +19,7 @@ pub struct Figures {
 
 use skein_lib::{List, Wall};
 
-/// One wall time per kind (jig/docs/design/domain/engine/waits.md, 7),
+/// One wall time per kind,
 /// kept inline so copying the deployment header doesn't allocate.
 /// A presence bit distinguishes a floor at the epoch from an unset floor.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

@@ -1,4 +1,4 @@
-//! Private keeper entrance and terminal ownership (oauth/accounts.md, section 4).
+//! Private keeper entrance and terminal ownership.
 
 use super::*;
 use crate::{FileLower, Place, Unloaded};

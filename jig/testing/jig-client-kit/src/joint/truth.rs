@@ -1,6 +1,5 @@
 //! Client-referee facts projected from externally observed whole applied store images.
-//! No submitted request, client callback or live Domain state supplies durable truth
-//! (client/domain/testing.md, sections 5–6).
+//! No submitted request, client callback or live Domain state supplies durable truth.
 use crate::harness::{CardKey, Observed};
 use jig_client_domain::contract::{ObjectKey, ProposalKey, Proposer};
 use jig_core_kit::store_peer::DurableSnapshot;

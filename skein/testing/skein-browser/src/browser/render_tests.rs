@@ -1,4 +1,4 @@
-//! Synthetic DOM and CSS replies for the rendering reads (skein/docs/design/testing/browser.md, 9).
+//! Synthetic DOM and CSS replies for the rendering reads.
 use super::super::cdp_tests::{PAGE, Peer, ROOT};
 use crate::Limits;
 use crate::boundary::{Event, Node, Property, Rect, Refusal, Request, Trouble};

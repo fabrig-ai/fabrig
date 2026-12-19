@@ -1,5 +1,5 @@
 //! Check the recorded room against its holders, not the domain's assertions
-//! on mutations (smith/docs/design/testing.md, 6).
+//! on mutations.
 
 use skein_lib::{Id, Token};
 use skein_world::inspect::{Inspection, Moment};

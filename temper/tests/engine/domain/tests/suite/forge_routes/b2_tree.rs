@@ -296,7 +296,7 @@ fn a_chats_an_advisors_and_a_reviewers_runs_inspect_alone() {
 }
 
 /// Smith rounds each completion's combined input/output charge upward once
-/// (smith's domain/session.md, 6; smith-domain-session's record.rs).
+/// (smith-domain-session's record.rs).
 fn charge(turns: u64, model: &engine::Model) -> u64 {
     let completion = (TOKENS_PER_TURN * model.input_price + OUTPUT_PER_TURN * model.output_price)
         .div_ceil(u64::from(model.price_unit))

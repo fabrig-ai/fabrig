@@ -81,7 +81,6 @@ for fakes and specialized protocol stacks. Both share `Json` and dialect limits.
 The Anthropic event vocabulary follows the
 [Messages streaming protocol](https://platform.claude.com/docs/en/build-with-claude/streaming).
 
-The [design](../../docs/design/llm.md) defines lifecycle and memory contracts.
 `cargo nextest run -p skein-llm -p skein-llm-world` checks codecs and the full
 stack; the world crate's fuzzy profile varies fragmentation, flow control and
 close races. The [Anthropic captures and their provenance](../../tests/llm/tests/fixtures/anthropic/README.md)
@@ -105,8 +104,8 @@ export SKEIN_TEST_LIVE_OPENAI_AUTH="$HOME/.codex/auth.json"
 cargo nextest run -p skein-llm-world --profile live-skein
 ```
 
-The other five provider stories stay ignored
-(skein/docs/design/llm/README.status.md, 5). The daily live run runs the two OpenAI
+The other five provider stories stay ignored.
+The daily live run runs the two OpenAI
 stories, `openai_streamed_text_and_history` and `openai_tool_round_trip`, with a
 lent API key's login, using the owner's command below once for each name. The three
 Anthropic stories, `anthropic_streamed_text_and_history`,
@@ -153,8 +152,8 @@ Applications can retain `Replay::to_bytes` envelopes without owning provider
 codecs. `replay_bytes` bounds the receiving envelope: its seven-byte header
 is additional to `DocumentLimits::bytes`. `Prompt::output_ceiling` handles the
 configured dialect's supported wire option, while local output limits remain
-caller-owned. Shared independent scripts and HTTP/SSE peers are described in
-[fake-llm.md](../../docs/design/fake-llm.md).
+caller-owned. Shared independent scripts and HTTP/SSE peers live in
+`skein-fake-llm-domain` and `skein-fake-llm-protocol`.
 
 Owners may enable `client::Limits.drop_reasoning` to receive `Block::Dropped`
 for Responses reasoning beyond the opaque cap. Dropped blocks emit no history item;

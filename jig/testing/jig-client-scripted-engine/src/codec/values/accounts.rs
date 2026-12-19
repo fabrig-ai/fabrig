@@ -1,4 +1,4 @@
-//! Wire projections of owner accounts facts (client/domain/testing.md, 4).
+//! Wire projections of owner accounts facts.
 use super::super::{bytes, c, list, pieces, try_pieces, w};
 use super::{
     wire_account_place, wire_account_state, wire_account_unread, wire_document_text, wire_payer_readiness,

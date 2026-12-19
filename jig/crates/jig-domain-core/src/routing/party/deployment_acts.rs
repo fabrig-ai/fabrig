@@ -1,4 +1,4 @@
-//! Deployment acts retain the same child decisions as party requests (domain/people/acts.md, 3).
+//! Deployment acts retain the same child decisions as party requests.
 use super::dispatch::{Party, Routed};
 use crate::engine::application;
 use crate::engine::{Peer, Request};

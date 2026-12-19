@@ -1,4 +1,4 @@
-//! Watches retain their whole subject and stream record (protocol/client/README.md, 5).
+//! Watches retain their whole subject and stream record.
 use super::{chips, cursor, deployment, inbox, live, objects, task, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

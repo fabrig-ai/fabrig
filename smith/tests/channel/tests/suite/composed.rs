@@ -1,5 +1,5 @@
 //! Both real domains meet across the channel halves, with the process and
-//! provider kept as scripted neighbours (protocol/channel.md, section 10).
+//! provider kept as scripted neighbours.
 
 use skein_channel::StreamMode;
 use skein_lib::{Duration, Env, Queue, Reader, ReplyTo, Time, Token, Wall};

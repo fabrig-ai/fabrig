@@ -1,4 +1,4 @@
-//! Slow forge sections still start runs (jig/docs/design/domain/engine/briefs.md, 1).
+//! Slow forge sections still start runs.
 use super::*;
 
 const STEPS: u32 = 600; // Usual 100 ms ticks cover discovery and the shipped 30 s brief.

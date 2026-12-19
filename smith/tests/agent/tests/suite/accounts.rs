@@ -1,4 +1,4 @@
-//! Charter accounts are admitted before any provider effect (smith/docs/design/domain/run.md, section 4).
+//! Charter accounts are admitted before any provider effect.
 use smith_agent_world::{Job, Settings, scripted_charter, world};
 use smith_domain::run;
 

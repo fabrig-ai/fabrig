@@ -1,4 +1,4 @@
-//! Question credits, requester moves and unanswered exits (domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md).
+//! Question credits, requester moves and unanswered exits.
 use crate::domain::{Domain, publish, record, refused, task_mut};
 use crate::{
     EscalationHolder, Limits, MessageKind, Party, Phase, QuestionAnswerNotice, QuestionAnswerer, QuestionCredit,
@@ -15,7 +15,7 @@ pub use holdings::WaitingQuestion;
 pub const ANSWER_NOTICE_BYTES: usize = 256;
 
 /// An unanswered received question whose asker still reserves an answer from this task.
-/// Words stay on the asker's activity line (domain/tasks/lifecycle-endings.md, 1).
+/// Words stay on the asker's activity line.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct OpenQuestion {
     pub asker: u64,
@@ -139,7 +139,7 @@ impl Domain {
         }
     }
 
-    /// Open questions asked of this task, oldest first (domain/tasks/inbox.md, 1).
+    /// Open questions asked of this task, oldest first.
     #[must_use]
     pub fn open_questions(&self, number: u64) -> List<OpenQuestion> {
         let Some(row) = record(self, number) else { return List::with_capacity(0) };

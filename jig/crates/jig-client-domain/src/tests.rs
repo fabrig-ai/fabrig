@@ -8,7 +8,7 @@ mod text;
 mod versions;
 mod watches;
 
-// The inclusive bounds in domain/tasks/cadence.md, 2.
+// The inclusive cadence bounds.
 const CADENCE_MIN: u64 = 3_600_000_000_000;
 const CADENCE_MAX: u64 = 31_622_400_000_000_000;
 
@@ -30,7 +30,7 @@ fn cadence_refuses_periods_one_nanosecond_outside_its_bounds() {
     }
 }
 
-/// Each compact phase selects its task query class (jig/docs/design/client/domain/testing.md, 4).
+/// Each compact phase selects its task query class.
 #[test]
 fn every_task_phase_has_its_query_class() {
     use crate::contract::{Phase, PhaseClass};
@@ -54,7 +54,7 @@ fn every_task_phase_has_its_query_class() {
     }
 }
 
-/// A party cannot create a job (jig/docs/design/client/domain/contract/documents.md, 7).
+/// A party cannot create a job.
 #[test]
 fn create_naming_a_job_is_refused_as_not_offered() {
     use crate::contract::{self as c, Admission, Executor, Refusal};

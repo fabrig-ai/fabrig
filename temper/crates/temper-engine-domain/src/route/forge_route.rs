@@ -146,7 +146,7 @@ pub(crate) fn saved_branches(
     branches.into_boxed()
 }
 
-/// Report stored adoption facts to jig (jig/docs/design/domain/connectors.md, 12 and 14).
+/// Report stored adoption facts to jig.
 fn report_adoption(domain: &mut Domain, repository: &forge::Repository) {
     super::forge_up(domain, forge::adoption_up(domain.config.forge_connector, repository));
 }

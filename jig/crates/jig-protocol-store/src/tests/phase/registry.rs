@@ -1,4 +1,4 @@
-//! Registry planning over a simulated disk (protocol/store/layouts.md, 8).
+//! Registry planning over a simulated disk.
 #![expect(clippy::arithmetic_side_effects, reason = "ordinary Rust disk step tests")]
 use super::*;
 use crate::{KeptFamily, KeptMap, KeyRange, Keys, Owner, OwnerSet, OwnerSets, Unplanned, ValueType};

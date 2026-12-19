@@ -1,4 +1,4 @@
-//! Retained party acts keep the v17 row layout (jig/docs/design/domain/operations.md, 5).
+//! Retained party acts keep the v17 row layout.
 use super::people_limits;
 use crate::codec::people;
 use jig_domain_contract::ops::{Amending, Batch, MessageKind, NotePlace, Op, Proposed};

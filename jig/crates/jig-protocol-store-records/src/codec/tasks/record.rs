@@ -1,4 +1,4 @@
-//! Durable task values translated exhaustively (protocol/store/records.md, 1).
+//! Durable task values translated exhaustively.
 use super::Context;
 use super::{efforts, phase, state, value};
 use crate::generated::tasks as mapped;
@@ -950,7 +950,7 @@ fn read_task_record_at(
     Ok(record)
 }
 
-// Live parts (jig/docs/design/protocol/store/parts.md, 2).
+// Live parts.
 pub(super) fn live_cold(
     spec: &domain::Spec,
     contract: &domain::Contract,
@@ -1214,7 +1214,7 @@ fn hot_added(source: &[domain::Added], limits: &wire::Limits) -> Result<List<wir
     Ok(rows)
 }
 
-/// Join the hot and cold fields, then translate the live record (protocol/store/parts.md, 2).
+/// Join the hot and cold fields, then translate the live record.
 #[expect(clippy::too_many_lines, reason = "every hot and cold field is named in the whole record join")]
 pub(super) fn read_live(
     hot: wire::LiveHot,

@@ -1,5 +1,4 @@
-//! Random people on authentic core worlds, one sweep per fault pair
-//! (jig/docs/design/domain/testing-workloads.md, 7).
+//! Random people on authentic core worlds, one sweep per fault pair.
 use jig_client_world::joint::random::{self, ClientFault, EngineFault};
 use skein_lib::Rng;
 use skein_world::{

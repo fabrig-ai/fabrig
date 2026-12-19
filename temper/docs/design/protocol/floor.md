@@ -5,7 +5,7 @@ Contract: the oldest store a temper build opens, the owner sets temper hands jig
 Temper's side of the oldest store a temper build opens: dev.fabrig.ai's
 store as F0 settled it, redeployed onto `3d1c717d37`. The mechanisms are
 jig's (`jig/docs/design/protocol/store/records.md`, 3;
-`jig/docs/design/protocol/store/opening.md`, 1.8, and `jig/docs/design/protocol/store/opening-owners.md`, 1) and skein's
+`jig/docs/design/protocol/store/opening.md`, 1.8) and skein's
 (`skein/docs/design/data/codec/layouts.md`, 2). This document fixes what
 temper hands them, its fixture and its policy.
 
@@ -92,7 +92,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
 | `OWNER_SET` | `temper-protocol-store` | 14 | `temper-store`, `temper-secrets`, `temper-worker-wire` |
 
 - **`OwnerSet`, `OwnerSets` and `KeptFamily`** are jig's data contract
-  (`jig/docs/design/protocol/store/opening-owners.md`, 1): current families and key ranges,
+  (`jig/docs/design/protocol/store/opening.md`): current families and key ranges,
   registered value types, retired ranges, jobs and levels. A frames'
   family also carries its frames' root, number and the texts frames
   were written at before the registry; no set
@@ -101,7 +101,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   its `current` the worker wire crate's embedded text (`wires.md`, 3.1),
   with no keys and no value types, its `job_spec` the root `JobSpec` at
   number 0: the record jig's tasks keep as a job's spec, registered and
-  converted as it is read (jig's `protocol/store/job-specs.md`;
+  converted as it is read (jig's `protocol/store/layouts.md`;
   `wires.md`, 8). The guard (6) holds its value type as any family's,
   at each build whose texts it keeps that declared it. `JIG_STORE_SET` owns the store's metadata;
   accounts appends its held family without the store naming that
@@ -111,7 +111,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   prefix for temper's secrets. Held families have no key range:
   skein's token is held in `Source`, smith's turn in `TurnRecord` and
   jig-accounts' `Moved` in `Carried`. The core's frames name
-  `TurnRecord`; smith's name `Turn` (jig's `protocol/store/opening-owners.md`, 1).
+  `TurnRecord`; smith's name `Turn` (jig's `protocol/store/opening.md`).
 - **Every engine shape hands the same sets** through
   `Store::owner_sets` before opening, beside its wires and build name.
   `Service::owner_sets`, called before `adopt_store`, is the test seam
@@ -119,7 +119,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   the sets for the next open. Production keeps the binary's sets.
 - **And the binary's schemas, prepared once a process:**
   `temper_engine_service::store::prepare_schemas` prepares, through
-  skein's `schema::prepare` (`skein/docs/design/data/codec/run-time.md`, 1.4), the
+  skein's `schema::prepare` (`skein/docs/design/data/codec/schema.md`), the
   `current` text of each family of `OWNER_SETS`, in the sets' order,
   then jig's wires' (`jig_protocol_worker_wire::TEXTS`) and
   `temper-worker-wire`'s: the three this table lacks, `jig-worker-wire`,
@@ -132,7 +132,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   that compose it, and each of temper's test kits once a process for
   every service it builds. The engine hands it to its store before it
   opens (jig's `Store::prepared_schemas`,
-  `jig/docs/design/protocol/store/opening-owners.md`, 1) and to its
+  `jig/docs/design/protocol/store/opening.md`) and to its
   workers' host and wires (`jig/docs/design/protocol/channel/layouts.md`, 7); a worker's start
   (`worker_settings::prepare`) takes the wires' texts so from its shell,
   the worker's service naming no engine crate. A test that opens a store
@@ -143,7 +143,7 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   `jig_protocol_store::levels(&OWNER_SETS)` supplies `level skein 0`,
   `level smith 0`, `level jig 6` and `level temper 14`.
 - **Admission checks the sets at open** (jig's
-  `protocol/store/opening-owners.md`, 1). The one-process test
+  `protocol/store/opening.md`). The one-process test
   `every_golden_key_has_exactly_one_owner_family_or_a_reserved_component_row`
   additionally reads both maps of the golden deployment (5): each
   non-reserved key lies in exactly one family's range. It checks the
@@ -230,7 +230,7 @@ start afresh. Staging is made again at dev's build for each drill.
 - **Its refusal:** a copy with the floor row erased refuses
   `OlderBuild { why: Floor }`, naming `FLOOR_BRIDGE`, before decoding.
   `active` and all existing paths and bytes stay unchanged; only
-  recovery's empty log segments are added (skein's `data/kv.md`, 3).
+  recovery's empty log segments are added (skein's `data/kv-files.md`).
 - **Its rehearsal:** `upgrade --check` decodes every record and
   restores with no job pending; a broken record is named
   `Undecodable`; the floorless copy refuses before decoding. Each
@@ -265,11 +265,11 @@ start afresh. Staging is made again at dev's build for each drill.
   version.** An added field takes a default (`= value`), a renamed part
   its former name (`was`); a change no plan derives is its owner's
   written job (jig's `protocol/store/layouts.md`;
-  `jig/docs/design/protocol/store/jobs.md`).
+  `jig/docs/design/protocol/store/README.md`).
   `temper-protocol-store-codec/schema/store-v25.schema` holds temper's
   current text, not older map versions. The codec's drift test checks
   it; tests build their values, with the bytes pinned
-  by skein's `every` (`skein/docs/design/data/codec/golden.md`, 1).
+  by skein's `every` (`skein/docs/design/data/codec/README.md`).
 - **What every change keeps.** An added field's value is true of every
   old record: a field old records hold no evidence for is an `option`,
   none for them, since unknown is not zero. A change of meaning that
@@ -298,7 +298,7 @@ start afresh. Staging is made again at dev's build for each drill.
   each build whose layouts dev.fabrig.ai's store holds. The test and the
   builds' texts sit in the codecs' sweeps' package, whose dependencies
   are their inputs alone (`../testing/README.md`, 5; skein's
-  `data/codec/golden.md`, 1, *memory*), so the gate runs the guard
+  `data/codec/README.md`), so the gate runs the guard
   when a family's text, a set, the registry or a kept build changes:
   - **The builds:** `3d1c717d379e`, the floor's bridge, at whose layouts
     F0 settled every value;
@@ -364,7 +364,7 @@ start afresh. Staging is made again at dev's build for each drill.
 
 After dev.fabrig.ai runs a build's jobs, a small landing drops their
 code. A retired job's name is never reused; its done row stays inert
-(jig's `protocol/store/jobs.md`, 1). No code serves a store older than
+(jig's `protocol/store/README.md`). No code serves a store older than
 dev's (`CODING.md`, 1).
 
 The floor's number moves only when a landing drops a whole older

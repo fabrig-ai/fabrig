@@ -1,4 +1,4 @@
-//! Delivery hook discovery (smith/docs/design/domain/run-delivery.md, 1.1).
+//! Delivery hook discovery.
 //! Holds only the open directory, the current entry and the first result;
 //! the file layer keeps descriptors and enforces one sibling link at most.
 

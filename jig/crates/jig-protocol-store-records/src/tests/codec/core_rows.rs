@@ -1,4 +1,4 @@
-//! Every core row and the transcript frame body (protocol/store/records.md, 1, protocol/store/transcripts.md, 3).
+//! Every core row and the transcript frame body.
 use super::super::fixtures::core_rows as fixtures;
 use super::{call_limits, core_round_trip};
 use crate::codec::core as codec;

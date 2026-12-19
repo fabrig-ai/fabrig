@@ -1,4 +1,4 @@
-//! Short walking scripts share the core world's store and loop (domain/engine/world.md, 1).
+//! Short walking scripts share the core world's store and loop.
 use super::{ReplyTo, Token, World, core, people, root, tasks};
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;

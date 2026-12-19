@@ -1,6 +1,6 @@
 //! Watch admission and construction in the core's vocabulary.
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
-//! `client/domain/contract/requests.md`, section 2, and `client/domain/contract/watches.md`, section 1. Documents are made when
+//! Closed at once.
+//! Documents are made when
 //! views asks and moved into held outputs, taking the bound snapshot for project summaries.
 //! Query documents wait in Pending while parts are made.
 //! The child owns per-watch delivery and provisional text, and knows no concrete subject.
@@ -71,7 +71,7 @@ fn subject_project(core: &Core, subject: &Subject) -> Option<u32> {
 }
 
 fn closed_subject(core: &Core, party: u64, subject: &Subject) -> bool {
-    // Only the payer's Task watch crosses project 0 (domain/authority.md, 6.1).
+    // Only the payer's Task watch crosses project 0.
     match subject {
         Subject::Task { task } => {
             if let Some(row) = core.tasks.task(*task)
@@ -376,7 +376,7 @@ pub(crate) fn open_run(
     )
 }
 
-// Retain one clamped window for every construction (`client/domain/contract/watches.md`, 1.2).
+// Retain one clamped window for every construction.
 fn open_follow(
     core: &mut Core,
     env: &Env<Limits>,
@@ -467,7 +467,7 @@ fn open_follow(
 }
 
 // Construction authenticates jig's named values; connector values remain opaque.
-// Unmakeable documents refuse Unknown (`client/domain/contract/watches.md`, 1.2).
+// Unmakeable documents refuse Unknown.
 fn admission(core: &Core, env: &Env<Limits>, party: u64, subject: &Subject, window: &Window) -> Option<WatchRefusal> {
     if closed_subject(core, party, subject) {
         return Some(WatchRefusal::NotAllowed);

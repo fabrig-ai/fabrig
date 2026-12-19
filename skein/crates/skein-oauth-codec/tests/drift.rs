@@ -1,4 +1,4 @@
-//! The kept record's schema, generated code and bounds (skein/docs/design/data/codec/golden.md, 1).
+//! The kept record's schema, generated code and bounds.
 
 #[cfg(test)]
 mod tests {

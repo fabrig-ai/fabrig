@@ -1,4 +1,4 @@
-//! Job hosts in the fleet's scripted world (jig/docs/design/domain/engine/executors.md, 5).
+//! Job hosts in the fleet's scripted world.
 use jig_domain_fleet::{
     Answer, Domain, Event, HelloRefusal, JobRefusal, JobShort, JobShortfall, Limits, Refusal, Request, Undelivered,
 };
@@ -80,7 +80,7 @@ impl Harness {
 
 use skein_lib::Duration;
 
-/// jig/docs/design/domain/engine/executors.md, 5: jobs finish and acknowledge without agent traffic.
+/// Jobs finish and acknowledge without agent traffic.
 #[test]
 fn jobs_settle_in_the_workers_world_without_messages_relays_or_grants() {
     for seed in 0..5 {
@@ -161,7 +161,7 @@ fn assigned_to_b(run: Token, attempt: Token) -> [Request; 2] {
     [Request::AssignJob { channel: C2, run, attempt }, Request::Placed { run, attempt }]
 }
 
-/// jig/docs/design/domain/engine/fleet.md, 2: only the named position's slots count.
+/// Only the named position's slots count.
 #[test]
 fn a_named_job_is_placed_on_its_worker_alone() {
     let mut h = two_workers_for_the_job();
@@ -190,7 +190,7 @@ fn b_answers_job(h: &mut Harness, answer: Answer) {
     });
 }
 
-/// jig/docs/design/domain/engine/fleet.md, 2: only the named position's refusal counts.
+/// Only the named position's refusal counts.
 #[test]
 fn a_named_jobs_refusal_judges_its_worker_alone() {
     let mut h = Harness::new(LIMITS);
@@ -210,7 +210,7 @@ fn a_named_jobs_refusal_judges_its_worker_alone() {
     assert_eq!(h.domain.job_refusal(R1, JOB, Some(WORKER_B)), None);
 }
 
-/// jig/docs/design/domain/engine/fleet.md, 2: an untranslated job is refused on its worker's channel.
+/// An untranslated job is refused on its worker's channel.
 #[test]
 fn a_named_job_reports_its_workers_untranslated_refusal() {
     let mut h = two_workers_for_the_job();
@@ -224,7 +224,7 @@ fn a_named_job_reports_its_workers_untranslated_refusal() {
     assert!(!h.domain.job_available(R1, JOB, Some(WORKER_B)));
 }
 
-/// jig/docs/design/domain/engine/fleet.md, 2: a busy reply does not loosen the worker restriction.
+/// A busy reply does not loosen the worker restriction.
 #[test]
 fn a_named_job_answered_busy_is_placed_again_on_its_worker_alone() {
     let mut h = two_workers_for_the_job();
@@ -237,7 +237,7 @@ fn a_named_job_answered_busy_is_placed_again_on_its_worker_alone() {
     assert_eq!(h.settle(), assigned_to_b(R1, A1));
 }
 
-/// jig/docs/design/domain/engine/fleet.md, 2: a restored job keeps its worker when placed again.
+/// A restored job keeps its worker when placed again.
 #[test]
 fn a_restored_named_job_keeps_its_worker_on_busy() {
     let mut h = Harness::new(LIMITS);
@@ -262,7 +262,7 @@ fn listing_the_job() -> Hello {
     }
 }
 
-/// jig/docs/design/domain/engine/fleet.md, 2: only a listing from the named position can locate the claim.
+/// Only a listing from the named position can locate the claim.
 #[test]
 fn a_restored_named_job_is_located_only_by_its_worker() {
     for listed_first in [false, true] {
@@ -296,7 +296,7 @@ fn a_restored_named_job_is_located_only_by_its_worker() {
     }
 }
 
-/// jig/docs/design/domain/engine/fleet.md, 2: adoption does not take another worker's buffered output.
+/// Adoption does not take another worker's buffered output.
 #[test]
 fn a_restored_named_job_drops_output_from_another_worker() {
     const FIRST_OUTPUT: u32 = 1;
@@ -310,7 +310,7 @@ fn a_restored_named_job_drops_output_from_another_worker() {
     assert_eq!(h.settle(), []);
 }
 
-/// jig/docs/design/domain/engine/executors.md, 5: placement depends only on job bounds and room.
+/// Placement depends only on job bounds and room.
 #[test]
 fn a_job_is_placed_only_on_a_worker_whose_hello_declares_its_kind() {
     let mut h = Harness::new(LIMITS);
@@ -333,7 +333,7 @@ fn a_job_is_placed_only_on_a_worker_whose_hello_declares_its_kind() {
     );
 }
 
-/// jig/docs/design/domain/engine/executors.md, 5: every bound is inclusive.
+/// Every bound is inclusive.
 #[test]
 fn a_job_past_a_workers_bounds_for_its_kind_is_not_placed_there() {
     for bound in [
@@ -348,7 +348,6 @@ fn a_job_past_a_workers_bounds_for_its_kind_is_not_placed_there() {
     }
 }
 
-/// jig/docs/design/domain/engine/executors.md, 5; jig/docs/design/protocol/channel/README.md, 4.3.
 #[test]
 fn a_hello_with_job_kinds_out_of_order_is_not_admitted() {
     for jobs in [Box::new([JobBound { kind: JobKind(9), ..JOB }, JOB]), Box::new([JOB, JOB])] {
@@ -374,7 +373,7 @@ fn a_hello_with_job_kinds_out_of_order_is_not_admitted() {
     }
 }
 
-/// jig/docs/design/domain/engine/executors.md, 5: jobs receive no messages, turns, relay or renewed grants.
+/// Jobs receive no messages, turns, relay or renewed grants.
 #[test]
 fn a_worker_never_gets_a_message_or_relay_for_a_job() {
     let mut h = Harness::new(LIMITS);
@@ -403,7 +402,7 @@ fn a_worker_never_gets_a_message_or_relay_for_a_job() {
     );
 }
 
-/// jig/docs/design/domain/engine/executors.md, 5: a restored claim finds its worker with the run's adoption machinery.
+/// A restored claim finds its worker with the run's adoption machinery.
 #[test]
 fn an_engine_restart_adopts_a_job_its_worker_still_hosts() {
     for listed_first in [false, true] {
@@ -453,7 +452,7 @@ fn an_engine_restart_adopts_a_job_its_worker_still_hosts() {
     }
 }
 
-/// jig/docs/design/domain/engine/executors.md, 5: an unlisted job claim is lost past the adoption grace.
+/// An unlisted job claim is lost past the adoption grace.
 #[test]
 fn an_engine_restart_loses_a_job_past_the_grace() {
     let mut h = Harness::new(LIMITS);
@@ -464,7 +463,7 @@ fn an_engine_restart_loses_a_job_past_the_grace() {
     assert_eq!(h.domain.attempts(), 0);
 }
 
-/// jig/docs/design/domain/engine/executors.md, 5: the scripted world's restart restores jobs through adoption.
+/// The scripted world's restart restores jobs through adoption.
 #[test]
 fn jobs_are_adopted_after_a_restart_in_the_workers_world() {
     let mut adopted = 0;

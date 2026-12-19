@@ -1,4 +1,4 @@
-//! A restore adoption owns the safety checkpoint and gives one terminal (restoring.md, 3–4).
+//! A restore adoption owns the safety checkpoint and gives one terminal.
 use super::super::Adoption;
 use super::checkpoints::adopt;
 use super::*;

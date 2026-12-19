@@ -1,4 +1,4 @@
-//! Read the engine's structured waits as supplied (jig/docs/design/client/domain/contract/documents.md, 1).
+//! Read the engine's structured waits as supplied.
 use super::{Limits, documents, w};
 use crate::generated::client;
 use jig_client_domain::contract as c;

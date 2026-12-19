@@ -1,4 +1,4 @@
-//! One terminal page per handle's current read (jig/docs/design/client/domain/client/README.md, 6).
+//! One terminal page per handle's current read.
 use crate::{
     Domain, Down, Handle, Limits, Readable, Readout, Request, Told,
     domain::{down, tell},

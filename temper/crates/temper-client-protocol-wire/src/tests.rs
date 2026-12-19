@@ -65,7 +65,7 @@ fn goal_provenance_reads_the_first_line_of_each_kind() {
     }
 }
 
-/// A version is its schema's family line (jig/docs/design/protocol/client/versions.md, section 1).
+/// A version is its schema's family line.
 #[test]
 fn version_constants_match_their_schemas() {
     let client = &skein_codegen::values(crate::CLIENT_SCHEMA).schema;

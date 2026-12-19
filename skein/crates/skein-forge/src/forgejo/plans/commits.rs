@@ -1,5 +1,4 @@
-//! Pages a newest-first Forgejo comparison in oldest-first order
-//! (skein/docs/design/forge/forgejo-operations.md, 1).
+//! Pages a newest-first Forgejo comparison in oldest-first order.
 use super::{
     Body, Heard,
     plan::{Bounds, Step},

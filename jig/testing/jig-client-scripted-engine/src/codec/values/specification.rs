@@ -1,4 +1,4 @@
-//! Wire projections of specification facts (client/domain/testing.md, 4).
+//! Wire projections of specification facts.
 use super::super::{bytes, c, list, w};
 use super::wire_document_text;
 pub(in crate::codec) fn wire_specification_document(value: &c::SpecificationDocument) -> w::SpecificationDocument {

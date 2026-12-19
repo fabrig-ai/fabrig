@@ -1,4 +1,4 @@
-//! Current jobs run over a directory store (jig protocol/store/jobs.md, 2).
+//! Current jobs run over a directory store.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_types,

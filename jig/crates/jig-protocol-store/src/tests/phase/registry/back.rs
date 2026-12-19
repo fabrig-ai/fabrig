@@ -1,4 +1,4 @@
-//! Going back and the layout order (protocol/store/layouts.md, 5.6).
+//! Going back and the layout order.
 use super::*;
 use jig_test_layouts::layouts::{BACK_EARLIER, BACK_LATER, BACK_NEWEST, FIRST};
 use skein_codec::layout::Refused;

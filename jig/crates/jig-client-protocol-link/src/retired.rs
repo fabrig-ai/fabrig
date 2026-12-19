@@ -1,5 +1,4 @@
-//! A continued watch's old name keeps its room through admission and closing
-//! (protocol/client/README.md, 5 and 10; client/domain/client/watches.md, 1).
+//! A continued watch's old name keeps its room through admission and closing.
 use crate::{
     Fact, Link, Request, Signing,
     component::{Attempt, ExchangeKind},

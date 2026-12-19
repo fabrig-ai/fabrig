@@ -1,4 +1,4 @@
-//! Largest schema values through the lean byte pin (data/codec/golden.md, 1).
+//! Largest schema values through the lean byte pin.
 
 #[cfg(test)]
 mod tests {

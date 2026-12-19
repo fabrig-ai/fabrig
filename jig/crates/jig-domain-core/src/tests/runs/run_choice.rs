@@ -531,7 +531,7 @@ fn a_due_agent_s_readiness_is_its_admission_in_every_state() {
     }
 }
 
-/// Claims and jobs check the task's moved deadline, including the open gap (executors.md, 6.3).
+/// Claims and jobs check the task's moved deadline, including the open gap.
 #[test]
 fn run_and_job_checks_move_only_the_suspended_tasks_deadline() {
     fn minute(value: u64) -> Wall {
@@ -948,7 +948,7 @@ fn claim_account_run(core: &mut Core, env: &Env<Limits>, attempt: u64) {
     );
 }
 
-/// A shutdown uses its answering worker and the current restart window (executors.md, 6.1, 6.4).
+/// A shutdown uses its answering worker and the current restart window.
 #[test]
 fn a_shutdown_answer_uses_its_worker_and_current_restart_window() {
     for (worker, window) in [(Some(1), Duration::from_secs(17)), (None, Duration::ZERO)] {

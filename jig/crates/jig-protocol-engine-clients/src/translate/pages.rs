@@ -1,4 +1,4 @@
-//! Whole selected page rows and their owner continuations (protocol/client/wire.md, 1, and protocol/client/README.md, 4).
+//! Whole selected page rows and their owner continuations.
 use super::{cursor, w};
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;

@@ -1,4 +1,4 @@
-//! Original history revisions, snapshots and lifecycle facts (protocol/client/wire.md, 1).
+//! Original history revisions, snapshots and lifecycle facts.
 use super::w;
 use crate::generated::client as mapped;
 use jig_domain_core_vocabulary::documents as d;

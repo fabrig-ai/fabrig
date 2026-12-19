@@ -1,4 +1,4 @@
-//! jig's phrase tables and their envelope (client/domain/view.md, section 7).
+//! jig's phrase tables and their envelope.
 
 pub mod english;
 pub mod jig;

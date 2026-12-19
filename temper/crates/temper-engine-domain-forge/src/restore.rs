@@ -130,8 +130,7 @@ impl Domain {
         Ok(())
     }
     /// A retired run cannot own a slot. Keep its old durable row until the
-    /// post-switch fresh read saves the writerless hold; a crash repeats the read
-    /// (jig's domain/tasks/holds.md, 3).
+    /// post-switch fresh read saves the writerless hold; a crash repeats the read.
     fn link_writers(&mut self, tasks: &skein_lib::Set<u64>, env: &Env<Limits>, out: &mut Queue<Request>) {
         use super::{LostReadState, LostWriterKind, PendingLost};
         let mut retired = skein_lib::List::with_capacity(self.holds.len());

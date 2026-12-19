@@ -1,4 +1,4 @@
-//! Total, bounded moved-record decoding (protocol/llm.md, 5.6 and 8).
+//! Total, bounded moved-record decoding.
 use jig_protocol_accounts::moved::{self, Moved};
 use skein_lib::{Rng, Wall, bytes, length::len_u64};
 use skein_oauth::{Limits, SavedToken};

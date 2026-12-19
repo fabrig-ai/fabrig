@@ -1,5 +1,4 @@
-//! Content-free room-refusal facts for deployment capacity
-//! (client/domain/pages.md, section 7; domain/people/acts.md, section 1).
+//! Content-free room-refusal facts for deployment capacity.
 //! Permanent facts come from retained keyed answers; entrance pressure is
 //! bounded live history, independent of diagnostics and replay decisions.
 

@@ -1,4 +1,4 @@
-//! Field-for-field client contract translation (protocol/client/wire.md, 1, and protocol/client/README.md, 3).
+//! Field-for-field client contract translation.
 use crate::generated::client;
 use jig_client_domain::contract as c;
 use jig_client_protocol_wire as w;

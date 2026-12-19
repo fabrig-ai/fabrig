@@ -1,5 +1,5 @@
 //! The journal against a plain queue model, with all sequences from one stream
-//! in one case (skein/docs/design/testing/sweeps.md, 4.2).
+//! in one case.
 
 use core::convert::Infallible;
 use skein_lib_tests::journal::check;

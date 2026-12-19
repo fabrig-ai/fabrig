@@ -1,4 +1,4 @@
-//! A run's read as its task's person (`jig/docs/design/domain/engine/executors-tools.md`, 1).
+//! A run's read as its task's person.
 use super::{Answer, Destination, Read, RunReadKind, Why};
 use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;

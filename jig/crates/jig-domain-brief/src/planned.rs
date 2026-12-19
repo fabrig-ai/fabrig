@@ -1,4 +1,4 @@
-//! The brief's section inventory and byte plan (domain/engine/briefs.md, section 1).
+//! The brief's section inventory and byte plan.
 //! Core sections arrive as text. A connector's section is only its
 //! number, kind, fixed name, token and reported size; its bytes stay with the connector.
 //! The plan gives required sections first claim on the budget, then visits
@@ -17,7 +17,7 @@ use crate::Holdings;
 pub enum Core {
     /// The task's specification and result contract.
     Task,
-    /// A standing task's current note (domain/tasks/standing.md, 6).
+    /// A standing task's current note.
     Now,
     /// A task's connector holdings.
     Holdings,
@@ -35,13 +35,13 @@ pub enum Core {
     Waiting,
     /// The index of notes in scope.
     NotesIndex,
-    /// The requester's whole preferences (domain/engine/briefs.md, 2.1).
+    /// The requester's whole preferences.
     Preferences,
     /// The end of a transcript when it cannot be resumed whole.
     TranscriptTail,
 }
 
-/// The fixed name of a core section in a failure (domain/engine/briefs.md, 1.1).
+/// The fixed name of a core section in a failure.
 #[must_use]
 pub fn core_name(kind: Core) -> &'static [u8] {
     match kind {
@@ -220,8 +220,8 @@ pub enum Placing {
     Failed { failure: Failure, dropped: Box<[ConnectorAction]> },
 }
 
-/// Place the core's sections, planned documents and other connector sections, in that order
-/// (jig/docs/design/domain/engine/briefs.md, 1.4). Each connector gives one plan.
+/// Place the core's sections, planned documents and other connector sections, in that order.
+/// Each connector gives one plan.
 #[must_use]
 pub fn place(core: &[Planned], documents: &[u16], plans: &[ConnectorPlan], sections: u32) -> Placing {
     let numbers = u32::from(u16::MAX).saturating_add(1);

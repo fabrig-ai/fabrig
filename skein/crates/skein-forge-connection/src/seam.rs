@@ -1,4 +1,4 @@
-//! Machine-world state access (skein/docs/design/forge/connection.md, 10).
+//! Machine-world state access.
 //! State access requires naming this module and importing its traits.
 pub use crate::connection::{Connection, Phase};
 pub use crate::installations::{Accepted, Clock, Diff, GitHub, HeldToken, Read, Reading, Row, Selected, Tokens};

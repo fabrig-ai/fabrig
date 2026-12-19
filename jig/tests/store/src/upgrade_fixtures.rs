@@ -1,4 +1,4 @@
-//! Equal-level fixture binaries and their independent record model (protocol/store/testing.md 1).
+//! Equal-level fixture binaries and their independent record model.
 use crate::{World, root, world::Change};
 use jig_protocol_store::{Event, KeptFamily, KeptMap, Keys, Owner, OwnerSet, OwnerSets, SecretOwner, Secrets, Write};
 use jig_test_layouts::{self as fixture, frames, layouts, records};
@@ -76,8 +76,8 @@ const APPLICATION: OwnerSet = OwnerSet {
 };
 const JIG: OwnerSet =
     OwnerSet { jobs: &[], owner: Owner::Jig, name: fixture::FIXTURE_JIG_OWNER, families: &[NOTE], level: Some(0) };
-/// A read-only fixture job makes an upgrade without changing any layout or level
-/// (protocol/store/jobs.md, 1–3). Each test's source omits its done row.
+/// A read-only fixture job makes an upgrade without changing any layout or
+/// level. Each test's source omits its done row.
 pub const JOB: jig_protocol_store::Job = jig_protocol_store::Job {
     name: "inspect-fixtures",
     keys: &[jig_protocol_store::KeyRange { from: b"s", to: b"t" }],
@@ -342,7 +342,7 @@ pub fn source(world: &mut World) -> BTreeMap<Vec<u8>, Option<Vec<u8>>> {
 
 /// A start leaves every file it found as it was; the one write before its
 /// checks is skein-kv's recovery, which may open an empty log segment in
-/// each map it reads (protocol/store/opening.md 1, step 4).
+/// each map it reads.
 pub fn kept(
     before: &BTreeMap<Vec<u8>, Option<Vec<u8>>>,
     after: &BTreeMap<Vec<u8>, Option<Vec<u8>>>,

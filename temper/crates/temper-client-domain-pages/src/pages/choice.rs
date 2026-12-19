@@ -14,7 +14,7 @@ pub const EFFORTS: u32 = jig_client_protocol_wire::CEILINGS.me_model_efforts;
 /// The search admits at most this many UTF-8 bytes.
 pub const FIND: u32 = 256;
 
-/// The provider's usual speed, kept and sent by this name (jig/docs/design/domain/tasks/README.md, 3).
+/// The provider's usual speed, kept and sent by this name.
 pub const STANDARD: &[u8] = b"standard";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

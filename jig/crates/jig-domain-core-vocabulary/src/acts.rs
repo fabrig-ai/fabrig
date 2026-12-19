@@ -1,5 +1,4 @@
-//! Party acts judged from current engine facts (`client/domain/contract/requests.md`, section 2, and `client/domain/contract/documents.md`, section 3
-//! ; `domain/people/acts.md`, section 1).
+//! Party acts judged from current engine facts.
 //! No state, drafts, keys or document cache is retained. A request and a
 //! document use the same judgments. Draft-dependent acts carry numerical and
 //! listed bounds; the client compares its form with these engine facts.
@@ -15,7 +14,7 @@ use skein_lib::{List, Wall};
 /// An act in the client's closed order, translated between vocabularies by the wire.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Act {
-    /// Delete the project (jig/docs/design/domain/people/acts.md, 2).
+    /// Delete the project.
     RemoveProject,
     /// Write to an agent.
     Message,
@@ -69,7 +68,7 @@ pub enum Act {
     Withdraw,
 }
 
-/// Proposal and escalation decisions (`client/domain/contract/documents.md`, section 3).
+/// Proposal and escalation decisions.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Decision {
     Accept,
@@ -136,7 +135,7 @@ pub struct CreateProcedure {
     pub code: u32,
 }
 
-/// Creating bounds and the judgement beyond the first (client/domain/contract/documents.md, 3).
+/// Creating bounds and the judgement beyond the first.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Creating {
     pub within: Bounds,

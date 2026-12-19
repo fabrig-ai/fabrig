@@ -1,7 +1,6 @@
 //! The engine core composes the task hub, policy, parties, fleet, accounts,
 //! briefs, notes and views. It keeps work in jig's vocabulary and asks its
 //! application's root to route the store, hosts, parties and connectors.
-//! See `domain/engine/README.md`, section 3, and `domain/engine/vocabulary.md`, section 1, and `domain/engine/decisions.md`, section 1.
 //!
 //! The core never holds a connector's value or a store encoding.
 
@@ -132,8 +131,7 @@ pub use jig_domain_core_vocabulary::{
 };
 pub use jig_domain_core_vocabulary::{CardLink, CardRefusal};
 
-/// The engine's children, routing and durable live state (domain/engine/README.md,
-/// section 3). Configuration limits stay immutable (programming-model.md,
+/// The engine's children, routing and durable live state. Configuration limits stay immutable (programming-model.md,
 /// section 10.1); the hand-off bound also validates restored projection history.
 #[derive(Hash, Debug)]
 #[expect(clippy::partial_pub_fields, reason = "the keyed escalation route remains private to the core")]
@@ -185,14 +183,13 @@ pub struct Core {
 mod inspect;
 
 impl Core {
-    /// The kept project name for a root's read context (domain/model.md, 6.1).
+    /// The kept project name for a root's read context.
     #[must_use]
     pub fn project_name(&self, project: u32) -> Option<&str> {
         self.projects.name(project)
     }
 
-    /// The templates `project` offers: the current ones under its overrides, as `me` delivers them
-    /// (jig/docs/design/domain/engine/settings.md, 2).
+    /// The templates `project` offers: the current ones under its overrides, as `me` delivers them.
     #[must_use]
     pub fn project_templates(&self, project: u32) -> Box<[Template]> {
         let overrides = self.projects.overrides(project).unwrap_or_default();
@@ -201,7 +198,7 @@ impl Core {
 
     /// Templates the active settings decision would offer this project, including its policy
     /// overrides. `owner` is the token from `JudgeSettings`; accepted settings remain unchanged
-    /// until every judge accepts (jig/docs/design/domain/engine/settings.md, 1–2).
+    /// until every judge accepts.
     #[must_use]
     pub fn settings_project_templates(&self, owner: skein_lib::Token, project: u32) -> Box<[Template]> {
         settings::application::project_templates(self, owner, project)

@@ -1,4 +1,4 @@
-//! Worker wire records and bounds drift (jig/docs/design/protocol/channel/testing.md, 1).
+//! Worker wire records and bounds drift.
 
 use alloc::collections::BTreeSet;
 use skein_codegen::{bounds_text, drift, generate, values};

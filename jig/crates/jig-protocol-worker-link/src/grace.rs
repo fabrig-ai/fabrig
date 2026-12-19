@@ -1,5 +1,4 @@
-//! One grace from the first loss, stopped by an admitted hello
-//! (jig/docs/design/protocol/channel/worker-link.md, 1.1).
+//! One grace from the first loss, stopped by an admitted hello.
 use skein_lib::{Duration, Time};
 #[derive(Debug)]
 pub(crate) struct Grace {

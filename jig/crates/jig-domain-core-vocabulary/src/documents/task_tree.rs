@@ -1,5 +1,5 @@
-//! Task pages, live trees and goal lines (`client/domain/pages.md`, 5 and 6.2).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Task pages, live trees and goal lines.
+//! Closed at once.
 //! Copies bounded rows from their owners. Trees fold every unshown live row into
 //! phase counts; held counts cover the whole subtree. Goal progress uses retained
 //! goal projections, including ended rows. Nothing here mutates a task or policy.
@@ -62,7 +62,7 @@ pub struct AuthorityLine {
 /// Result form and its admitted bounds, usable as a person task's form.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ContractLine {
-    /// Maximum application result bytes (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+    /// Maximum application result bytes.
     Job { bytes: u32 },
     /// Exact connector state required for approval; it is never shortened.
     Approval { state: Box<[u8]>, part: Part },
@@ -103,8 +103,7 @@ pub enum Parameter {
     Resource { name: u32, part: Part },
 }
 
-/// The settings revisions an agent task's runs read their charter from
-/// (client/domain/contract/documents.md, 1; domain/engine/settings.md, 3).
+/// The settings revisions an agent task's runs read their charter from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TaskSettings {
     /// The revision the task records.
@@ -115,11 +114,10 @@ pub struct TaskSettings {
     pub newest: u32,
 }
 
-/// Maximum UTF-8 prefix of directing words in a task document
-/// (client/domain/contract/documents.md, 1).
+/// Maximum UTF-8 prefix of directing words in a task document.
 pub const UNREAD_HEAD_BYTES: u32 = 256;
 
-/// Directing words no run has recorded (client/domain/contract/documents.md, 1).
+/// Directing words no run has recorded.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct UnreadWords {
     pub message: u64,
@@ -131,7 +129,7 @@ pub struct UnreadWords {
 }
 
 /// A selection for a task document: the model number and the resolved effort's name.
-/// Speeds retain the choice's override (domain/tasks/README.md, 3).
+/// Speeds retain the choice's override.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct TaskModel {
     pub model: u8,
@@ -139,8 +137,7 @@ pub struct TaskModel {
     pub speed: Option<skein_lib::Name<32>>,
 }
 
-/// A resolved phase, marked member by member where the charter gave the selection
-/// (jig/docs/design/domain/tasks/models.md, 7).
+/// A resolved phase, marked member by member where the charter gave the selection.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TaskLlmGroup {
     pub main: TaskModel,
@@ -180,7 +177,7 @@ pub struct Task {
     pub label: u32,
     pub flags: tasks::Flags,
     pub last_activity: Wall,
-    /// When the task was made: its record's `created_at` (jig/docs/design/client/domain/contract/documents.md, 1).
+    /// When the task was made: its record's `created_at`.
     pub made: Wall,
     pub chip: Chip,
     pub acts: List<crate::acts::Offered>,
@@ -222,7 +219,7 @@ pub struct Task {
     pub result: Option<Ending>,
     pub budget: BudgetLine,
     pub authority: AuthorityLine,
-    /// Tasks left over the subtree's life, excluding itself (jig/docs/design/client/domain/contract/documents.md, 1).
+    /// Tasks left over the subtree's life, excluding itself.
     pub tasks_left: u32,
     pub hold: Option<HoldPhaseLine>,
     pub proposals: List<ProposalRef>,
@@ -231,7 +228,7 @@ pub struct Task {
     pub output: Option<OutputFrontier>,
 }
 
-/// The latest process and committed output of a task's run (client/domain/contract/output.md, 2).
+/// The latest process and committed output of a task's run.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct OutputFrontier {
     pub attempt: u64,
@@ -355,8 +352,7 @@ pub fn ending(limits: &Limits, value: &tasks::Ending) -> Result<Ending, Missing>
     })
 }
 
-/// Retention keeps cut result words but no fields, state or job payload
-/// (protocol/store/retention.md, 3 and 7).
+/// Retention keeps cut result words but no fields, state or job payload.
 pub fn ending_from_summary(limits: &Limits, summary: &tasks::TaskSummary) -> Ending {
     let reason = super::small::kept_text(limits, &summary.reason, summary.reason_cut);
     let result = match &summary.result {
@@ -406,7 +402,7 @@ pub fn hold_source(limits: &Limits, source: Option<&tasks::HoldSource>) -> Resul
     }
 }
 
-// client/domain/root.md, section 6: the core names the hold account from retained origin facts.
+// The core names the hold account from retained origin facts.
 fn hold_account(task: u64, reason: tasks::Hold, source: Option<&tasks::HoldSource>) -> Option<Part> {
     if let Some(tasks::HoldSource::Account { connector, .. }) = source {
         return Some(Part { connector: *connector, kind: PartKind::Hold, key: PartKey::Number(task) });

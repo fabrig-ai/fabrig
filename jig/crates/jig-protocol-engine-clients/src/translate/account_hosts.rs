@@ -1,4 +1,4 @@
-//! Retained configured host identities (domain/accounts-sources.md, 1).
+//! Retained configured host identities.
 use super::w;
 use jig_domain_core_vocabulary::people as p;
 use skein_lib::List;

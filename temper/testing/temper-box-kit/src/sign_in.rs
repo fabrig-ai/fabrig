@@ -815,8 +815,8 @@ fn plan_chat(directory: &Path, issuer: oauth::Peer, exceeded: bool) {
         assert_eq!(model_requests(&outcome.procs), 2, "one additional model request after release");
     } else {
         // Close cancels with the chat template's grace: one final model turn to finish.
-        // A provider's context-too-long rejection would start Smith's compaction
-        // (smith smith/docs/design/domain/session-context.md, 1.2), a fourth request.
+        // A provider's context-too-long rejection would start Smith's compaction,
+        // a fourth request.
         assert_eq!(model_requests(&outcome.procs), 3, "two replies and the closing grace turn, without retry");
         assert_eq!(model_answers(&outcome.procs), [Ok(()); 3], "each request answered, the closing turn too");
     }

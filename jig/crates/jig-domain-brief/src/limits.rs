@@ -1,5 +1,4 @@
-//! Capacity bounds for core sections and connector section tokens
-//! (domain/engine/briefs.md, section 1).
+//! Capacity bounds for core sections and connector section tokens.
 
 use skein_lib::Duration;
 

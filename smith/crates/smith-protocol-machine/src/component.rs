@@ -1,5 +1,4 @@
-//! Workspace authority, file and process ownership (protocol/agent.md,
-//! sections 2 and 3; domain/tools.md, sections 4–6).
+//! Workspace authority, file and process ownership.
 //! The component keeps root tokens, in-flight domain owners and io pipe
 //! bindings until their `Closed` events (programming-model.md, sections 4.2
 //! and 5.2). `from_below` distinguishes child owners from pipe tokens by
@@ -42,7 +41,7 @@ pub(crate) enum Kind {
 pub(crate) enum Pending {
     /// One request, whose terminal answers the operation.
     One { kind: Kind },
-    /// A create still making its directories (domain/tools.md, section 3).
+    /// A create still making its directories.
     Create(crate::files::Create),
     /// A removal keeps its parent until close.
     Remove(crate::removing::Removing),

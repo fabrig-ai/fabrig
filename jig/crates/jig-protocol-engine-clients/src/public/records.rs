@@ -1,4 +1,4 @@
-//! Identifier-only records (jig/docs/design/protocol/client/public-reads.md).
+//! Identifier-only records.
 use super::{Names, PublicKind};
 use crate::generated::public as map;
 use alloc::boxed::Box;

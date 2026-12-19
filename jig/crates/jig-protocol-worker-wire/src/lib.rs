@@ -1,6 +1,5 @@
 //! Worker channel records and their sizes, and a resumed start's
 //! committed calls fitted to a room, without domain or payload policy.
-//! Contracts: protocol/channel/README.md, sections 3 and 4.1, and protocol/channel/owners.md, section 1.2.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -62,11 +61,11 @@ pub struct Part {
     pub bytes: Box<[u8]>,
 }
 
-/// The magic and current version (protocol/channel/wires.md, 2).
+/// The magic and current version.
 pub const MAGIC: [u8; 4] = *b"jigw";
 pub const VERSION: u16 = wire::VERSION;
 
-/// Jig's refusal reasons, above skein's reserved range (protocol/channel/README.md, 4.1).
+/// Jig's refusal reasons, above skein's reserved range.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Reason {
     Unauthorized,
@@ -114,7 +113,7 @@ pub use v22::{
 
 pub use v22::{BackgroundBegun, BackgroundEnded, InputCall, LiveAsk, LiveKind, Piece, RunBound};
 
-// Jobs use the worker channel's own records (jig/docs/design/protocol/channel/records.md, 4).
+// Jobs use the worker channel's own records.
 pub use v22::{
     DeliveryOutcomeValue, Job, JobAnswer, JobBound, JobEnding, JobFailed, JobFailure, JobFinished, JobInvalid,
     JobInvalidStart, JobInvalidValue, JobRefusal, JobRefusalValue,
@@ -122,7 +121,7 @@ pub use v22::{
 
 pub use v22::{ListFailed, ListFailureValue, ListOutcome, ListRead, ListRefused, ListRow, ListedRows, ReadList};
 
-/// This crate's spoken family and layout (protocol/channel/wires.md, 2).
+/// This crate's spoken family and layout.
 pub mod wire {
     /// The family named by the current schema's header.
     pub const FAMILY: &str = "jig-worker-wire";

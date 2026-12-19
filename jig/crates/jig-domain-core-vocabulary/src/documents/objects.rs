@@ -1,6 +1,6 @@
-//! Decision objects and retained rows (`client/domain/objects.md`, sections 4–8;
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
-//! `client/domain/pages.md`, 5.2). Store readers supply retained rows. Routing
+//! Decision objects and retained rows.
+//! Closed at once.
+//! Store readers supply retained rows. Routing
 //! trails and before/after history require those store rows; no trail is cached.
 
 use super::{
@@ -246,7 +246,7 @@ pub struct AmendmentChange {
 }
 use tasks::RunSources;
 
-/// Attempts and held phases (domain/tasks/lifecycle.md, 12).
+/// Attempts and held phases.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AttemptLine {
     pub task: u64,

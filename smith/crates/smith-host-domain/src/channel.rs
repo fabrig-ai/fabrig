@@ -1,5 +1,4 @@
-//! Typed host channel (domain/host.md, sections 2, 3, 6 and 7;
-//! protocol/channel.md, sections 3 and 7).
+//! Typed host channel.
 //! Concrete parent values move; metadata controls sequence, spend, read fences and ACKs.
 //! No framing, secrets or policy decoding. All payloads are
 //! checked against receiving Limits before retained state changes. Durable decisions
@@ -16,7 +15,7 @@ pub use smith_domain::run::{
     Report, TranscriptRefusal,
 };
 
-/// The host asks for live content, one boolean per kind (protocol/channel.md, section 3).
+/// The host asks for live content, one boolean per kind.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct LiveAsk {
     pub text: bool,
@@ -107,8 +106,7 @@ pub struct Directory {
     pub hooks: Option<HookTimes>,
 }
 
-/// Credential name and value form forwarded to the protocol; never credential bytes
-/// (domain/host.md, section 7).
+/// Credential name and value form forwarded to the protocol; never credential bytes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Grant {
     /// Known parent credential account.
@@ -120,7 +118,7 @@ pub struct Grant {
     pub form: Form,
 }
 
-/// What a grant's value lends, named by the host (protocol/channel.md, section 6).
+/// What a grant's value lends, named by the host.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Form {
     /// A credential, sent as its provider takes this scheme.
@@ -129,7 +127,7 @@ pub enum Form {
     Program(SourceName),
 }
 
-/// A credential's scheme, named by the host (protocol/channel.md, section 6).
+/// A credential's scheme, named by the host.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Scheme {
     /// A bearer credential sent as the provider takes it.

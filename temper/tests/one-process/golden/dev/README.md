@@ -38,8 +38,8 @@ production owner sets, reads the kept person, chat and ended tasks through
 the shipped ctl and the kept client's token, paginates each ended task's full
 activity, and repeats the start over the started copy without making another
 generation. Source files stay byte for byte unchanged; shared logs keep their
-source-extent prefix unchanged and may only append after it as task 6 resumes
-(jig's `protocol/store/logs.md`, 7). The reader uses the floor's configuration
+source-extent prefix unchanged and may only append after it as task 6 resumes.
+The reader uses the floor's configuration
 adapter and operator prepare step on the loaded copy, with no dev-specific
 limit override; no kept file is rewritten.
 

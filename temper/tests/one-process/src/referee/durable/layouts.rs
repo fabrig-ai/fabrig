@@ -245,8 +245,7 @@ struct Entry {
     value: Resolved,
 }
 
-/// Index the binary's disjoint value types by key, in their two key spaces
-/// (jig/docs/design/protocol/store/layouts.md, 2).
+/// Index the binary's disjoint value types by key, in their two key spaces.
 #[derive(Default)]
 struct Ranges {
     shared: Vec<Entry>,

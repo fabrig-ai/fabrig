@@ -26,9 +26,9 @@ This document holds git identity credentials, split from [`credentials.md`](cred
   installation, account, token, expires }` and held in memory only, by
   installation. The component mints each token with the App's key, for
   contents, and workflows where the installation holds it (skein's
-  `forge/connection.md`, 5.3), for every accepted installation that is present and
+  `forge/README.md`), for every accepted installation that is present and
   not suspended, and again `renew_before` ahead of its expiry (skein's
-  `forge/connection.md`). The login is `x-access-token`; the author
+  `forge/README.md`). The login is `x-access-token`; the author
   defaults to the App's bot, `<slug>[bot]` with
   `<id>+<slug>[bot]@users.noreply.github.com`, `<slug>` the `AppSlug`
   record's and `<id>` the `User` record's. The value's validity is the
@@ -41,7 +41,7 @@ This document holds git identity credentials, split from [`credentials.md`](cred
   no longer accepted, takes its entry out, when it has one. A forge that
   stops (its access refused, whatever the `why`: `credentials.md`, section 5) takes all
   its entries out at once, in one change, as skein's stopped component
-  holds no access (`skein/docs/design/forge/connection-machines.md`, 2.3): temper routes no git
+  holds no access (`skein/docs/design/forge/README.md`): temper routes no git
   request with a token it can no longer vouch for. Its accepted
   installations stay as they are; a forge connected again puts its
   entries back as its new tokens come.
@@ -108,13 +108,13 @@ This document holds git identity credentials, split from [`credentials.md`](cred
   file.
 - **Agents never get one.** jig's hub never forwards an application's
   credential to an agent: an agent process's environment holds no
-  credential (jig's `protocol/service.md`, section 6), and the hub hands
+  credential (jig's `protocol/README.md`), and the hub hands
   an agent its LLM grants only.
 - **A forge that refuses the identity** fails the workspace, never the
   credential: a preparation it refuses is `Preparation::Refused`
   (`../domain/worker/README.md`), a push `Landing::Refused`
   (`../domain/worker/checkout/README.md`). Limited, refused and unauthorized
-  are LLM accounts' notices only (jig's `domain/accounts-sources.md`, 2).
+  are LLM accounts' notices only (jig's `protocol/README.md`).
 - **Withdrawn with its forge.** A forge's removal takes its identity's
   values out of the identities' table at once, and withdraws its grant
   in jig's accounts with a last generation valid for no time, which

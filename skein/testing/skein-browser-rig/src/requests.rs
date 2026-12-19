@@ -1,4 +1,4 @@
-//! Chromium's first streamed bytes and leaving document's loader (browser.md, 9).
+//! Chromium's first streamed bytes and leaving document's loader.
 use super::{Event, KEY, PAGE, Request, Rig, Stage};
 use skein_browser::boundary::Go;
 

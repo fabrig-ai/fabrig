@@ -1,4 +1,4 @@
-//! The client's end (testing-strategy.md, 2.5; http.md, 2): an LLM
+//! The client's end (testing-strategy.md, 2.5): an LLM
 //! client's stack as a service builds it, the HTTP client over the stream,
 //! the event stream reader on its response body, and a JSON tokenizer for
 //! each event's data through `sse::Data`, or for the body itself when it
@@ -30,7 +30,7 @@ pub struct Limits {
 
 impl Limits {
     /// The stack's startup checks, as whoever stacks the machines makes
-    /// them (http.md, 2): each machine's largest demand within its side
+    /// them: each machine's largest demand within its side
     /// below's.
     pub fn check(&self) {
         assert!(sse::largest_demand(&self.reader) <= self.client.read, "the reader's scans within the client's reads");

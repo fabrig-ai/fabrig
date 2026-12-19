@@ -1,4 +1,4 @@
-//! Independent acceptance checks for protocol/store/transcripts.md, 6, and protocol/store/opening-owners.md, 1, and protocol/store/README.md, 8.
+//! Independent acceptance checks of frame reads across upgrades.
 use crate::frame_reads;
 use jig_domain_core::engine::store as engine_store;
 
@@ -457,7 +457,7 @@ fn converted_frames_continue_at_their_own_offsets_in_both_directions() {
                 panic!("page terminal: {events:?}")
             };
             assert_eq!(*owner, READER);
-            // protocol/store/transcripts.md 3 selects a page from either end without promising its turn order.
+            // A page is selected from either end without promising its turn order.
             let mut page_turns: Vec<_> = turns.iter().map(|turn| turn.turn - 1).collect();
             page_turns.sort_unstable();
             let mut expected = page.to_vec();

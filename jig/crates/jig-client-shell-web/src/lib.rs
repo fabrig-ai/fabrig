@@ -1,4 +1,4 @@
-//! Jig's independent browser parts (protocol/browser/loop.md, 1.1).
+//! Jig's independent browser parts.
 #![forbid(unsafe_code)]
 pub mod adapter;
 pub mod look;

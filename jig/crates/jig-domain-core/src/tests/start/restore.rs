@@ -1,4 +1,4 @@
-//! The core owns the start's record families and child sequencing (domain/engine/restart.md).
+//! The core owns the start's record families and child sequencing.
 use crate::engine::Request;
 use crate::tests::new_core;
 use crate::{

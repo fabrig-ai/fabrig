@@ -1,4 +1,4 @@
-//! Attempt and hold history through the tasks step (domain/tasks/lifecycle.md, 12).
+//! Attempt and hold history through the tasks step.
 #![expect(clippy::disallowed_types, reason = "the existing step harness returns ordinary Rust request lists")]
 use super::revisions::{Harness, task, to};
 use crate::{Active, AttemptRow, Cause, End, EndKind, Event, Key, Phase, Request, Stored};

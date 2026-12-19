@@ -1,6 +1,6 @@
-//! lib's step tests (runtime/lib.md, 10; testing-strategy.md, 2.1): each container
+//! lib's step tests (testing-strategy.md, 2.1): each container
 //! driven through its operations, at and past its capacity, and each value
-//! type through its edges, one module per area of runtime/lib.md.
+//! type through its edges, one module per area of lib.
 
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;

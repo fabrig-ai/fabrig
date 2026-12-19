@@ -1,4 +1,4 @@
-//! The executable's first dispatch (runtime/kernel-cgroups.md, 1; runtime/shell-startup.md, 1.4).
+//! The executable's first dispatch.
 //!
 //! Marker: `--skein-reach-v1`, followed by spec, report and ruleset descriptor numbers.
 //! Spec: LE u32 argument/environment/descriptor counts, then length-prefixed program,

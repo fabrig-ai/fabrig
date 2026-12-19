@@ -1,4 +1,4 @@
-//! An application-owned proposal section and dialog (client/domain/testing.md, 4).
+//! An application-owned proposal section and dialog.
 use crate::bindings::{Bindings, Meaning};
 use alloc::boxed::Box;
 use jig_client::contract::{ActKind, ObjectKey, Proposal, ProposalKey};

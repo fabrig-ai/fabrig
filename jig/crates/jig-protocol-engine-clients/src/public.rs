@@ -1,4 +1,4 @@
-//! Public reading's identifiers and declared kinds (jig/docs/design/protocol/client/public-reads.md).
+//! Public reading's identifiers and declared kinds.
 mod names;
 pub(crate) mod records;
 use jig_client_protocol_wire::{

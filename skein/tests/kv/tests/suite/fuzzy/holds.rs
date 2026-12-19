@@ -1,5 +1,4 @@
-//! Seeded holds race snapshots, rollovers, payload drops and file-operation crashes (skein/docs/design/data/kv.md, 9).
-//! Cases take their seeds as in skein/docs/design/testing/sweeps.md, 4.
+//! Seeded holds race snapshots, rollovers, payload drops and file-operation crashes.
 
 use super::super::logs::{self, OWNER};
 use skein_kv::{Event, Op, Range, Request};

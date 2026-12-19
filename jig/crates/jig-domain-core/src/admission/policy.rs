@@ -1,4 +1,4 @@
-//! Party policy edits and snapshots (jig/docs/design/domain/authority.md, 6).
+//! Party policy edits and snapshots.
 
 pub use jig_domain_core_vocabulary::admission::policy::*;
 
@@ -244,7 +244,7 @@ impl Core {
         Ok((snapshot, resize))
     }
 
-    /// The current project policy, whole, independently of revisioned settings (domain/engine/settings.md, 2).
+    /// The current project policy, whole, independently of revisioned settings.
     pub(crate) fn configured_policy(&self, project: u32) -> Option<crate::ConfiguredPolicy> {
         Some(crate::ConfiguredPolicy {
             name: None,

@@ -1,4 +1,4 @@
-//! The start's wait and settings lines in words (jig/docs/design/domain/engine/settings-store.md, 1).
+//! The start's wait and settings lines in words.
 use alloc::boxed::Box;
 use jig_domain_core::{
     settings::{Brought, Lacking, Left, LeftBy, Setting},
@@ -23,7 +23,7 @@ pub fn starting(step: Option<Phase>) -> &'static [u8] {
     }
 }
 
-/// One warning after start, including both kinds of settings kept after a release (jig/docs/design/domain/engine/settings.md, 1).
+/// One warning after start, including both kinds of settings kept after a release.
 #[must_use]
 pub fn settings_warning(kept: &[Setting], unnamed: &[Setting]) -> Box<[u8]> {
     let mut line: Box<[u8]> = Box::new([]);

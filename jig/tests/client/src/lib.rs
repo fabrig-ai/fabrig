@@ -1,2 +1,2 @@
-//! Client domain world (jig/docs/design/client/domain/testing.md, 4).
+//! Client domain world.
 pub use jig_client_kit::*;

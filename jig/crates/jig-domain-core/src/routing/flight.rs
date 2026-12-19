@@ -1,5 +1,4 @@
-//! Child replies resume the continuation named by their handle
-//! (`jig/docs/design/domain/engine/vocabulary.md`, sections 1.3 and 1.4).
+//! Child replies resume the continuation named by their handle.
 
 use crate::Core;
 use alloc::boxed::Box;
@@ -66,7 +65,7 @@ struct SettingsOffer {
     flight: Token,
 }
 
-/// The core's live continuations and their indexes (jig/docs/design/domain/engine/state.md, 2).
+/// The core's live continuations and their indexes.
 #[derive(Hash, Debug)]
 pub(crate) struct Flights {
     slots: Slab<Flight>,
@@ -166,14 +165,14 @@ impl Core {
         Some((next, id.token(), kind, owner))
     }
 
-    /// Uncommitted batches waiting for connector reports (domain/tasks/holds.md, 2).
+    /// Uncommitted batches waiting for connector reports.
     #[must_use]
     pub fn awaiting_resources_flights(&self) -> u32 {
         self.flights.count(Kind::AwaitingResources)
     }
 
     /// The parent application request naming connector state while this party part
-    /// awaits its answer (jig/docs/design/domain/connectors-facts.md, 1.5).
+    /// awaits its answer.
     #[must_use]
     pub fn application_part_request(&self, token: Token) -> Option<Token> {
         match self.flights.get(Id::from_token(token)) {
@@ -579,8 +578,7 @@ impl Flights {
             Some(_) | None => None,
         }
     }
-    /// Name a connector payload before handing it to the core's effect route
-    /// (`jig/docs/design/domain/engine/vocabulary.md`, section 1.4).
+    /// Name a connector payload before handing it to the core's effect route.
     pub(crate) fn effect_owner(&mut self) -> Token {
         self.fly(Flight::EffectStaging)
     }

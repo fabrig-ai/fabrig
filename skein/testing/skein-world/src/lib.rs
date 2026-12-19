@@ -1,4 +1,4 @@
-//! The world harness (testing-strategy.md, 7; examples.md, 6): skein's,
+//! The world harness (testing-strategy.md, 7): skein's,
 //! since its examples are the second user of a world. One thread, one loop,
 //! driving every process of a world through its own `iterate`, with a
 //! referee beside them, and checking as it goes:
@@ -12,9 +12,9 @@
 //!   expectations, safety on every observation and liveness as deadlines,
 //!   and what the referee injects that belongs to no process;
 //! - [`World`]: the loop over the simulator, which moves time only when the
-//!   world is idle (testing/simulator.md, 3), returns the run's trace for replay,
+//!   world is idle, returns the run's trace for replay,
 //!   checks each process's heap at every iteration against its own worst
-//!   case, under the counting allocator (testing/simulator.md, 5), and once
+//!   case, under the counting allocator, and once
 //!   settled checks that every process holds
 //!   nothing and the simulator nothing in flight;
 //! - [`inspect`]: frozen records filled by each component's own adapter,
@@ -89,13 +89,13 @@ pub use skein_sim_world::{PipeCapture, PipeHost, PipeWriter};
 pub use world::World;
 
 /// Fails the world, loudly, with what it found: a world fails its test as
-/// the simulator does (testing/simulator.md, 5).
+/// the simulator does.
 #[expect(clippy::panic, reason = "a world fails its test on what it finds, as the simulator does")]
 pub(crate) fn fail(what: &str) -> ! {
     panic!("{what}")
 }
 
-/// The world's deterministic 32-byte cryptographic seed (runtime/shell.md, 5).
+/// The world's deterministic 32-byte cryptographic seed.
 #[must_use]
 pub fn crypto_seed(seed: u64) -> skein_lib::Secret {
     let mut random = skein_lib::Rng::new(seed);

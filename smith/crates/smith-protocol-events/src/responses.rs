@@ -11,7 +11,6 @@
 //! replay bytes are retained. Typed diagnostics join the request terminal,
 //! then its conversation and failed main answer; child diagnostics never supply
 //! the main failure. Capture none keeps no provider diagnostic content.
-//! Contracts: smith/docs/design/protocol/events.md, sections 3.4–3.5, 3.10–3.11 and 4.
 
 mod retry;
 
@@ -894,7 +893,7 @@ fn stop_kind(stop: llm::Stop) -> Stop {
     }
 }
 
-/// A derived window limit keeps the native failure that caused it (smith/docs/design/protocol/events.md, 3.10).
+/// A derived window limit keeps the native failure that caused it.
 fn end_failure(mut projected: CompletionFailure, observed: CompletionFailure) -> CompletionFailure {
     match &projected.limit {
         Some(limit) if limit.which.as_ref() == b"window" => {

@@ -1,4 +1,4 @@
-//! REST refusal is the only entrance to queue admission (forge/github-operations.md, 2.1).
+//! REST refusal is the only entrance to queue admission.
 use super::{Plan, Request, Stage, Step, api};
 use crate::github::document;
 impl Plan {

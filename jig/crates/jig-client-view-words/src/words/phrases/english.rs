@@ -1,4 +1,4 @@
-//! English is checked data (client/domain/view.md, section 7).
+//! English is checked data.
 use super::jig::{ALL, JigPhrase, shapes};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};

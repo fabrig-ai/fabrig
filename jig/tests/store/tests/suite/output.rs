@@ -1,4 +1,4 @@
-//! Task output through crashes, generation changes and retention (protocol/store/output.md, 8).
+//! Task output through crashes, generation changes and retention.
 use jig_protocol_store::{Event, OwnerSets, Request, Undecoded, Write, logs};
 use jig_store_world::{
     World,

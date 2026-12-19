@@ -1,4 +1,4 @@
-//! The page and its starter (ui/web/bundle.md, 3).
+//! The page and its starter.
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::fs;

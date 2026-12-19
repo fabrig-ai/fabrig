@@ -1,4 +1,4 @@
-//! Check's account projection (shell/commands.md, 4; protocol/host.md, 5.2).
+//! Check's account projection.
 //! `program_accounts` names the inspections to make; `report` projects their
 //! answers to redacted states. Neither starts a program or a sign-in.
 use crate::{credentials, credentials::program_check, settings::resolve::Resolved};

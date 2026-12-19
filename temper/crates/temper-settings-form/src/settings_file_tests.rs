@@ -840,7 +840,7 @@ fn role_file(ending: &[u8], cadence: Option<&[u8]>) -> Box<[u8]> {
 
 #[test]
 fn cadence_period_bounds_match_jigs_client() {
-    // One hour and 366 days, and one second outside each bound (jig/docs/design/domain/tasks/cadence.md, 2).
+    // One hour and 366 days, and one second outside each bound.
     const BOUNDS: [(u64, bool); 4] = [(3_599, false), (3_600, true), (31_622_400, true), (31_622_401, false)];
     let anchor = skein_lib::Wall::from_nanos(0);
     for (seconds, valid) in BOUNDS {

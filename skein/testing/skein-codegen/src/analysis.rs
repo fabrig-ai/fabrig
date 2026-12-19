@@ -1,4 +1,4 @@
-//! Declaration and bound metadata computed once for a generation (data/codec/golden.md, 1).
+//! Declaration and bound metadata computed once for a generation.
 
 use alloc::collections::BTreeMap;
 

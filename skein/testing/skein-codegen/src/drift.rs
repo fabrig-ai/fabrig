@@ -1,4 +1,4 @@
-//! Check or refresh committed codec artifacts (skein/docs/design/data/codec/golden.md, 1).
+//! Check or refresh committed codec artifacts.
 
 use alloc::collections::BTreeSet;
 use std::{

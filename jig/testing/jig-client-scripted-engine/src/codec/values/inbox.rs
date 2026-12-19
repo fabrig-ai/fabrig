@@ -1,4 +1,4 @@
-//! Wire projections of owner inbox facts (client/domain/testing.md, 4).
+//! Wire projections of owner inbox facts.
 use super::super::{c, list, pieces, try_pieces, w};
 use super::{wire_count, wire_cursor, wire_proposer, wire_task_line, wire_task_link, wire_wait_bound};
 pub(in crate::codec) fn wire_inbox_page(value: &c::InboxPage, limits: &w::Limits) -> Result<w::InboxPage, w::Problem> {

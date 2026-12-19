@@ -1,10 +1,10 @@
-//! Source paths and explicit environments (protocol/programs.md, section 4.2).
+//! Source paths and explicit environments.
 //! Retains no state or login; the caller supplies paths and whole environments.
 
 use alloc::boxed::Box;
 use skein_lib::List;
 
-/// A host or agent's absolute programs directory and Claude executable (protocol/agent.md, section 4).
+/// A host or agent's absolute programs directory and Claude executable.
 #[derive(Debug)]
 pub struct Programs {
     pub directory: Box<[u8]>,
@@ -14,7 +14,7 @@ pub struct Programs {
 /// A refused source binding, returned to the caller before any child starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
-    /// The source name is outside protocol/channel.md, section 6's set.
+    /// The source name is outside the channel protocol's set.
     Name,
     /// The programs directory is empty, relative or contains NUL.
     Directory,
@@ -22,7 +22,7 @@ pub enum Error {
     Environment,
 }
 
-/// Resolve the source's named configuration directory (protocol/programs.md, 4.2).
+/// Resolve the source's named configuration directory.
 pub fn configuration_directory(programs: &Programs, source: &[u8]) -> Result<Box<[u8]>, Error> {
     if source.is_empty() || source.len() > 32 {
         return Err(Error::Name);
@@ -59,7 +59,7 @@ pub fn configuration_directory(programs: &Programs, source: &[u8]) -> Result<Box
     Ok(path.into_boxed())
 }
 
-/// Whether a caller's variable stays in a source's environment (smith/docs/design/protocol/programs.md, 4.2).
+/// Whether a caller's variable stays in a source's environment.
 #[must_use]
 pub fn keeps(name: &[u8]) -> bool {
     name != b"CLAUDE_CONFIG_DIR"
@@ -69,17 +69,17 @@ pub fn keeps(name: &[u8]) -> bool {
         && name != b"AWS_BEARER_TOKEN_BEDROCK"
 }
 
-/// The source-relative Anthropic profiles directory (smith/docs/design/protocol/programs.md, 4.2).
+/// The source-relative Anthropic profiles directory.
 pub const ANTHROPIC_DIRECTORY: &str = "anthropic";
 
-/// Maximum filtered environment bytes supplied to a source (protocol/programs.md, 4.2).
+/// Maximum filtered environment bytes supplied to a source.
 pub const ENVIRONMENT_BYTES: usize = 4096;
 
-/// Maximum filtered environment entries supplied to a source (protocol/programs.md, 4.2).
+/// Maximum filtered environment entries supplied to a source.
 pub const ENVIRONMENT_ENTRIES: u32 = 64;
 
 /// Replace competing login variables with the source's Claude and Anthropic configuration directories.
-/// The result holds at most 64 entries and 4096 bytes (smith/docs/design/protocol/programs.md, 4.2).
+/// The result holds at most 64 entries and 4096 bytes.
 pub fn environment(base: &[Box<[u8]>], configuration: &[u8]) -> Result<Box<[Box<[u8]>]>, Error> {
     if configuration.contains(&0) {
         return Err(Error::Environment);

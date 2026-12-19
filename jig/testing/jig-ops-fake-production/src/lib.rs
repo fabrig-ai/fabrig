@@ -1,4 +1,4 @@
-//! One deterministic production seen by both ops connectors (examples.md, section 9).
+//! One deterministic production seen by both ops connectors.
 //!
 //! The fake reports what its own API received. An incident changes both its
 //! logs and metrics; a remediation changes both again. Calls, unlike stored

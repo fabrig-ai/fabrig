@@ -1,4 +1,4 @@
-//! Goal board, factual funding and typed form controls (pages.md, 6.2).
+//! Goal board, factual funding and typed form controls.
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;
 use crate::{JigBindings, JigMeaning, tree::cards};

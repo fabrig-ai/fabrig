@@ -1,4 +1,4 @@
-//! Each case draws a sign-in story and replays it (skein/docs/design/testing/sweeps.md, 4.2 and 4.5).
+//! Each case draws a sign-in story and replays it.
 
 use skein_lib::len_u64;
 use skein_oauth_accounts_world::sign_in::{self, Story};

@@ -1,4 +1,4 @@
-//! Settled puts across power loss (jig/docs/design/protocol/store/settling.md, 6).
+//! Settled puts across power loss.
 use jig_protocol_store::{KeptFamily, KeptMap, KeyRange, Keys, Owner, OwnerSet, OwnerSets, ValueType, Write};
 use jig_store_world::{World, referee::Referee, root};
 use jig_test_layouts::layouts::{CURRENT, KEPT};

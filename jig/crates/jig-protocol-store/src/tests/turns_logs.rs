@@ -1,4 +1,4 @@
-//! New turns use compressed payload logs, with the same reads as retained files (protocol/store/logs.md, 5).
+//! New turns use compressed payload logs, with the same reads as retained files.
 use super::fixtures::{self, LIVE};
 use crate::{Event, Request, Store, TranscriptRead, Write, codec, keys, logs};
 use alloc::boxed::Box;

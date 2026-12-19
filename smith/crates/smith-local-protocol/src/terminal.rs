@@ -1,5 +1,4 @@
-//! Bounded line and signal translation for one person at a terminal
-//! (protocol/host.md, section 5.1). Only completed lines reach the local
+//! Bounded line and signal translation for one person at a terminal. Only completed lines reach the local
 //! domain; a second interrupt asks the selected child to drop through local policy.
 
 use alloc::boxed::Box;

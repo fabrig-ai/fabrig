@@ -1,4 +1,4 @@
-//! Task logs travel with their generation (protocol/store/logs.md, 7).
+//! Task logs travel with their generation.
 use jig_protocol_store::{Event, Request, codec, keys};
 use jig_store_world::{
     World, root,

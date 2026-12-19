@@ -2,7 +2,7 @@ use jig_protocol_store::{Generations, Older, OpenRefusal};
 
 #[test]
 fn generation_refusal_words_match_operator_instructions() {
-    // protocol/store/opening.md 1: Each Generations refusal's text, whole, is what OpenRefusal::words gives.
+    // Each Generations refusal's text, whole, is what OpenRefusal::words gives.
     for (why, expected) in [
         (
             Generations::Busy,
@@ -27,7 +27,7 @@ fn generation_refusal_words_match_operator_instructions() {
 
 #[test]
 fn an_older_builds_refusal_names_the_whole_layout_to_move() {
-    // protocol/store/README.md 2: Older::Directory carries the whole instruction to move store/, secrets/ and transcripts/ together.
+    // Older::Directory carries the whole instruction to move store/, secrets/ and transcripts/ together.
     let words = OpenRefusal::OlderBuild { why: Older::Directory }.words().join("<deployment>");
     assert_eq!(
         words,

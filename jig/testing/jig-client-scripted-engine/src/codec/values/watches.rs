@@ -1,4 +1,4 @@
-//! Wire projections of watches facts (client/domain/testing.md, 4).
+//! Wire projections of watches facts.
 use super::super::{bytes, c, facts, problem, try_pieces, w};
 use super::{
     wire_accounts, wire_current_call, wire_deployment, wire_inbox, wire_live_call, wire_me, wire_project,

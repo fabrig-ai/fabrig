@@ -1,4 +1,4 @@
-//! The single index serving a task query's ended group (protocol/store/loads.md, 3).
+//! The single index serving a task query's ended group.
 
 use crate::{
     Core, Limits,
@@ -29,8 +29,7 @@ pub(super) fn line(
     Ok(Some(PageRow::Line(Box::new(line))))
 }
 
-/// Summary-only rows keep query keys, but join no ancestry or conversation
-/// (protocol/store/retention.md, 7).
+/// Summary-only rows keep query keys, but join no ancestry or conversation.
 fn summary_line(
     core: &Core,
     limits: &Limits,

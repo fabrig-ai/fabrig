@@ -1,6 +1,5 @@
-//! The link's shared values and worker membership (jig/docs/design/domain/root.md, 2; domain/hosts/hub.md, 1).
+//! The link's shared values and worker membership.
 //! The fleet, hub and accounts share these values; the crate holds no domain state.
-//! Account lists follow jig/docs/design/protocol/channel/records.md, 1.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -21,7 +20,7 @@ pub use run::{
     RunBound, RunFailure, RunStop, SettledAnswer, StartCause, StartMessage, Turn, Work, Workspace, cut_bytes,
 };
 
-/// The engine's pause ask (jig/docs/design/protocol/channel/pause.md, 2).
+/// The engine's pause ask.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PauseMode {
     Resume,
@@ -29,7 +28,7 @@ pub enum PauseMode {
     Drain,
 }
 
-/// The worker's pause state (jig/docs/design/protocol/channel/pause.md, 2).
+/// The worker's pause state.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PauseState {
     Taking,
@@ -38,7 +37,7 @@ pub enum PauseState {
     Drained,
 }
 
-/// A turn part's kind (jig/docs/design/domain/hosts/hub.md, 4).
+/// A turn part's kind.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PartKind {
     Answer,
@@ -46,7 +45,7 @@ pub enum PartKind {
     Window,
 }
 
-/// A numbered part told within one attempt (domain/hosts/hub.md, 4).
+/// A numbered part told within one attempt.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Part {
     pub number: u32,
@@ -57,7 +56,7 @@ pub struct Part {
     pub body: Box<[u8]>,
 }
 
-/// A part kept since the task's last committed turn (domain/hosts/hub.md, 4).
+/// A part kept since the task's last committed turn.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct KeptPart {
     pub attempt: u64,
@@ -68,7 +67,7 @@ pub struct KeptPart {
     pub body: Box<[u8]>,
 }
 
-/// An output record numbered within its attempt (jig/docs/design/protocol/channel/output.md, 2).
+/// An output record numbered within its attempt.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Output {
     pub number: u32,
@@ -77,7 +76,7 @@ pub struct Output {
     pub part: OutputPart,
 }
 
-/// A record's part, shared with the output log (jig/docs/design/protocol/store/output.md, 2).
+/// A record's part, shared with the output log.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum OutputPart {
     Begin(OutputBegin),
@@ -145,7 +144,7 @@ pub enum OutputEnding {
     Cancelled,
 }
 
-/// A configuration-directory name (domain/accounts-sources.md, 1), never an account number.
+/// A configuration-directory name, never an account number.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct SourceName(skein_lib::Name<32>);
 
@@ -154,7 +153,7 @@ impl SourceName {
     pub fn new(value: &[u8]) -> Option<Self> {
         Some(Self(skein_lib::Name::new(value, skein_lib::Grammar::LowercaseDigitsHyphen)?))
     }
-    /// Reconstruct stored bytes without judging their spelling (domain/engine/restart.md).
+    /// Reconstruct stored bytes without judging their spelling.
     #[must_use]
     pub fn from_stored(value: &[u8]) -> Option<Self> {
         Some(Self(skein_lib::Name::from_checked(value)?))
@@ -184,7 +183,7 @@ pub enum Problem {
     WorkerName { worker: u32, limit: u32 },
 }
 
-/// A fleet member's stable identity and admission places (domain/engine/workers.md, 4).
+/// A fleet member's stable identity and admission places.
 #[derive(Hash, Debug)]
 pub struct Member {
     pub number: u32,
@@ -261,7 +260,7 @@ impl Membership {
 #[path = "tests.rs"]
 mod membership_tests;
 
-/// Maximum endpoint identities admitted in one host hello (domain/hosts/charters.md, 4).
+/// Maximum endpoint identities admitted in one host hello.
 /// Independent of the number of model declarations.
 pub const PROGRAM_ENDPOINTS: u32 = 64;
 
@@ -353,8 +352,7 @@ pub struct Bounds {
     pub message_bytes: u32,
     pub inbox: u32,
     pub unacknowledged: u32,
-    /// The longest host answer the agent takes, in bytes, if the application names it
-    /// (jig/docs/design/domain/hosts/README.md, section 2).
+    /// The longest host answer the agent takes, in bytes, if the application names it.
     pub reply_bytes: Option<u32>,
 }
 
@@ -366,7 +364,7 @@ pub struct Grant {
     pub valid: Duration,
 }
 
-/// The form in which a grant lends its value (protocol/channel/README.md, section 7).
+/// The form in which a grant lends its value.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Form {
     /// A credential with the scheme its provider takes.
@@ -377,7 +375,7 @@ pub enum Form {
     Program(SourceName),
 }
 
-/// A credential's scheme (protocol/channel/README.md, section 7).
+/// A credential's scheme.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Scheme {
     /// A bearer credential.
@@ -398,7 +396,7 @@ impl Form {
     }
 }
 
-/// The protocol layer's table that holds a credential (protocol/channel/README.md, section 7).
+/// The protocol layer's table that holds a credential.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum GrantTable {
     Accounts,
@@ -407,15 +405,15 @@ pub enum GrantTable {
     Name,
 }
 
-/// The most bytes a root may put in a hello (jig/docs/design/protocol/channel/records.md, 1).
+/// The most bytes a root may put in a hello.
 pub const HELLO_APPLICATION_BYTES: u32 = 393_216;
 
-/// What a worker says first on every channel (domain/engine/fleet.md).
+/// What a worker says first on every channel.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Hello {
-    /// Job kinds this host runs, ascending and unique (jig/docs/design/domain/hosts/hub.md, 9).
+    /// Job kinds this host runs, ascending and unique.
     pub jobs: Box<[JobBound]>,
-    /// Whether the agreed channel carries usage reads (protocol/channel/records.md, 1).
+    /// Whether the agreed channel carries usage reads.
     pub reads_usage: bool,
     /// Whether this worker can receive a model answer.
     pub models: bool,
@@ -428,7 +426,7 @@ pub struct Hello {
     pub workstreams: Box<[u64]>,
     /// The runs it hosts, and those whose answers it holds.
     pub hosting: Box<[Hosting]>,
-    /// No hello of this worker process has yet been admitted (domain/engine/executors.md, 6.5).
+    /// No hello of this worker process has yet been admitted.
     pub fresh: bool,
     /// The application's own bytes, carried unread.
     pub application: Box<[u8]>,
@@ -442,8 +440,7 @@ pub struct Hosting {
     pub phase: Phase,
 }
 
-/// Where a hosted run is in its lifecycle (jig/docs/design/domain/hosts/hub.md,
-/// 2), as a hello says.
+/// Where a hosted run is in its lifecycle, as a hello says.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Phase {
     Preparing,
@@ -545,11 +542,11 @@ mod grammar_tests {
     }
 }
 
-/// An application's job kind (jig/docs/design/domain/hosts/hub.md, 9).
+/// An application's job kind.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct JobKind(pub u32);
 
-/// The bounds of a declared job kind (jig/docs/design/domain/hosts/hub.md, 9).
+/// The bounds of a declared job kind.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct JobBound {
     pub kind: JobKind,
@@ -558,7 +555,7 @@ pub struct JobBound {
     pub deadline: Duration,
 }
 
-/// Account list bounds and values (jig/docs/design/protocol/channel/records.md, 1).
+/// Account list bounds and values.
 pub const LIST_ROWS: u32 = 256;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -585,14 +582,14 @@ pub enum ListOutcome {
     Failed(ListFailure),
 }
 
-/// An application's read-only answer (jig/docs/design/domain/hosts/hub.md, 10).
+/// An application's read-only answer.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum AskAnswer {
     Bytes(Box<[u8]>),
     Refused,
 }
 
-/// A program's usage window (jig/docs/design/domain/accounts-lists.md, 1).
+/// A program's usage window.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct FactWindow {
     pub length: Option<Duration>,

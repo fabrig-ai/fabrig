@@ -1,4 +1,4 @@
-//! Wire projections of owner part facts (client/domain/testing.md, 4).
+//! Wire projections of owner part facts.
 use super::super::{c, list, w};
 pub(in crate::codec) fn wire_part(value: &c::Part) -> w::Part {
     w::Part { connector: value.connector, kind: wire_part_kind(&value.kind), key: wire_part_key(&value.key) }

@@ -1,4 +1,4 @@
-//! Job placement and shared claims (jig/docs/design/domain/engine/executors.md, 5).
+//! Job placement and shared claims.
 use super::*;
 use jig_domain_link::{JobBound, JobKind};
 
@@ -29,7 +29,7 @@ fn greet(h: &mut Harness, channel: Token, worker: u32, jobs: Box<[JobBound]>) {
     assert!(h.step(Event::Hello { channel, worker, hello }).is_empty());
 }
 
-/// jig/docs/design/domain/engine/executors.md, 5: busy releases its slot and retries the same fenced attempt.
+/// Busy releases its slot and retries the same fenced attempt.
 #[test]
 fn a_busy_job_is_placed_again_and_its_answer_is_acknowledged() {
     let mut h = Harness::new(LIMITS);
@@ -61,7 +61,7 @@ fn a_busy_job_is_placed_again_and_its_answer_is_acknowledged() {
     );
 }
 
-/// jig/docs/design/domain/engine/fleet.md, 2: adoption keeps the job target apart from the proof's worker.
+/// Adoption keeps the job target apart from the proof's worker.
 #[test]
 fn a_named_job_restored_through_adopt_returns_only_to_its_worker_on_busy() {
     let mut h = Harness::new(LIMITS);
@@ -93,7 +93,7 @@ fn a_named_job_restored_through_adopt_returns_only_to_its_worker_on_busy() {
     );
 }
 
-/// jig/docs/design/domain/engine/executors.md, 5: affinity and capacity are shared with runs.
+/// Affinity and capacity are shared with runs.
 #[test]
 fn a_job_prefers_its_workstream_and_waits_for_a_free_slot() {
     let mut h = Harness::new(LIMITS);
@@ -117,7 +117,7 @@ fn a_job_prefers_its_workstream_and_waits_for_a_free_slot() {
     assert!(h.settle().contains(&Request::AssignJob { channel: C1, run: R2, attempt: A2 }));
 }
 
-/// jig/docs/design/domain/engine/executors.md, 5: stray traffic is dropped once a claim identifies a job.
+/// Stray traffic is dropped once a claim identifies a job.
 #[test]
 fn adopting_a_job_drops_a_turn_retained_before_its_claim() {
     let mut h = Harness::new(Limits { turns: 2, ..LIMITS });
@@ -139,7 +139,7 @@ fn adopting_a_job_drops_a_turn_retained_before_its_claim() {
     h.settle();
     assert_eq!(h.domain.transcript_bytes(), 0, "adopting a job drops the held body");
 }
-/// jig/docs/design/domain/engine/executors.md, 5: a job does not wait on a run's login inventory.
+/// A job does not wait on a run's login inventory.
 #[test]
 fn a_job_needs_no_run_models_or_login_inventory() {
     let mut h = Harness::new(LIMITS);
@@ -190,7 +190,7 @@ fn a_disk_pause_and_crossed_busy_recover_the_same_job_attempt() {
     }
 }
 
-/// Judge declarations in kind, spec, result, deadline order (jig/docs/design/domain/engine/fleet.md, 2).
+/// Judge declarations in kind, spec, result, deadline order.
 #[test]
 fn job_short_reports_the_first_short_bound_in_its_own_unit() {
     use crate::{Figures, JobShort, JobShortfall, job_short};

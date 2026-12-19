@@ -1,5 +1,5 @@
 //! Route the engine's connector port and temper's application asks
-//! (jig's `domain/root.md`, 5; `examples/ops/domain/src/route.rs`).
+//! (`examples/ops/domain/src/route.rs`).
 use super::{
     Decision, Delivery, Domain, Env, Limits, List, ReplyTo, Work, emit, forge, forge_release_ending, forge_route,
 };
@@ -791,8 +791,8 @@ fn step_refused(
         {
             domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind }));
         }
-        // Jig's domain/connectors-procedures.md, 1.2: step again on refusal. A kept change waits
-        // without a deadline; its dependency's Met wakes it (jig's domain/tasks/lifecycle-endings.md, 1).
+        // Step again on refusal. A kept change waits
+        // without a deadline; its dependency's Met wakes it.
         if !held
             && connector == domain.config.forge_connector
             && forge_route::waiting_effect_problem(domain, task).as_ref() == Some(&problem)

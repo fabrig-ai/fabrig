@@ -1,4 +1,4 @@
-//! Single-flight payload I/O (skein/docs/design/data/kv.md, 6.2–6.4).
+//! Single-flight payload I/O.
 
 #![expect(
     clippy::disallowed_types,

@@ -1,5 +1,4 @@
-//! Core-owned funding admission for person-origin goals
-//! (domain/engine/vocabulary.md, section 1.4; domain/authority.md, section 9).
+//! Core-owned funding admission for person-origin goals.
 
 use jig_domain_authority as authority;
 use jig_domain_contract::procedures::{CarvePool, OpenPeriod};

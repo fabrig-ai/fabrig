@@ -1,4 +1,4 @@
-//! Ops values mapped explicitly to their versioned family records (root.md, 7).
+//! Ops values mapped explicitly to their versioned family records.
 use alloc::boxed::Box;
 use jig_ops_client_protocol_wire::{codec, v1 as w};
 /// A value outside the family wire's bounds or vocabulary.

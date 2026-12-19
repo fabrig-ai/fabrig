@@ -1,4 +1,4 @@
-//! Current holders, fence-taken entries and reminders (jig/docs/design/domain/tasks/deferrals.md, 2, 4 and 5).
+//! Current holders, fence-taken entries and reminders.
 pub(crate) mod conditions;
 pub(crate) mod escalation;
 pub(crate) mod pace;

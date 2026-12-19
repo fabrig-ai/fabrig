@@ -925,7 +925,7 @@ mod kept_reads {
         }
 
         fn damage_record(&mut self) -> Event {
-            const BODY: usize = 9; // The length, kind and record length precede the body (data/kv.md, 6.1).
+            const BODY: usize = 9; // The length, kind and record length precede the body.
             let before = self.first(PAYLOAD_LOG);
             let bytes = self.store.memory_log_bytes(PAYLOAD_LOG).expect("committed log");
             *bytes.get_mut(BODY).expect("nonempty frame body") ^= 1;

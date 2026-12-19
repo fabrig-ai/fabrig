@@ -275,7 +275,6 @@ fn merge_worker_with_details() -> (Worker, fixtures::worker_peers::LinkPeer) {
     panic!("git start finishes");
 }
 
-/// jig/docs/design/protocol/channel/records.md, 4, and jig/docs/design/protocol/channel/owners.md, 1.2.
 #[test]
 fn a_delivering_job_answers_with_left_parts_and_replays_until_acknowledged() {
     let (mut worker, mut peer) = merge_worker();

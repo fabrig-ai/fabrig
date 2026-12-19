@@ -1,4 +1,4 @@
-//! Checked Project owner captions; client/domain/view.md, 7.
+//! Checked Project owner captions.
 use crate::Owner;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};

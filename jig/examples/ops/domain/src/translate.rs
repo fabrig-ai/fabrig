@@ -1,5 +1,4 @@
-//! Configuration and small translations for the application's connectors
-//! (jig/docs/design/domain/root.md, 6).
+//! Configuration and small translations for the application's connectors.
 use alloc::boxed::Box;
 use jig_domain_contract::{Connector as ContractConnector, Declaration};
 use jig_ops_domain_connectors::{Connector, number};

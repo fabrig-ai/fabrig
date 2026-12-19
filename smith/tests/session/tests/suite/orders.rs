@@ -1,4 +1,4 @@
-//! Tools entrance settlement and batch boundaries (smith/docs/design/domain/session.md, 5 and smith/docs/design/domain/session-world.md).
+//! Tools entrance settlement and batch boundaries.
 
 use smith_session_world::bytes;
 

@@ -1,4 +1,4 @@
-//! Application-owned settings (jig/docs/design/domain/engine/settings-application.md, 1).
+//! Application-owned settings.
 
 use crate::engine::Request;
 use jig_domain_contract as contract;
@@ -675,7 +675,7 @@ pub(crate) struct StartDefaults {
     dropped: Box<[connector::DroppedDefault]>,
 }
 
-/// Replies may precede settings restore; preparation waits for every owner (domain/engine/settings-application.md, 1, and domain/engine/settings-proposals.md, 1, and domain/engine/settings-store.md, 1).
+/// Replies may precede settings restore; preparation waits for every owner.
 #[derive(Hash, Debug)]
 pub(crate) enum Starting {
     Waiting { replies: Map<u16, StartDefaults> },

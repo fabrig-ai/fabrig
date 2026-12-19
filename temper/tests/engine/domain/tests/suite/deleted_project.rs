@@ -1,4 +1,4 @@
-//! Project release survives cold starts (jig/docs/design/domain/people/acts.md, 2).
+//! Project release survives cold starts.
 use std::collections::BTreeMap;
 
 use jig_domain_core as core;

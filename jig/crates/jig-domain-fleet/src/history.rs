@@ -1,11 +1,10 @@
-//! Bounded deployment facts read independently of the diagnostic drain
-//! (client/domain/pages.md, section 7; domain/engine/fleet.md).
+//! Bounded deployment facts read independently of the diagnostic drain.
 
 pub use jig_domain_contract::ops::{Figures, HelloRefusal};
 
 use skein_lib::{Duration, Time, Token, Wall};
 
-/// Why the fleet refuses a hello, for the refusal's text (protocol/channel/README.md, 4.3).
+/// Why the fleet refuses a hello, for the refusal's text.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct HelloRefused {
     pub why: HelloRefusal,
@@ -24,7 +23,7 @@ pub struct HelloRefusalRecord {
     pub figures: Option<Figures>,
 }
 
-/// Every admitted host of an allowed kind falls short (domain/engine/fleet.md).
+/// Every admitted host of an allowed kind falls short.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct BoundsRefusal {
     pub kind: crate::HostKind,

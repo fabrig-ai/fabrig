@@ -159,7 +159,7 @@ fn a_failed_keep_makes_nothing_and_keeps_the_old_key() {
 fn a_full_key_table_is_kept_as_the_holders_last_end() {
     use jig_accounts_world::OWNER;
     use jig_domain_accounts::{End, Ended, FullTable, TableFull};
-    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component (protocol/llm.md, 5.1).
+    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component.
     let mut world = fresh();
     let source = add(&mut world, None);
     let why = KeyFailure::Full(TableFull { table: FullTable::KeySources, figure: DRIVER_ACCOUNTS });

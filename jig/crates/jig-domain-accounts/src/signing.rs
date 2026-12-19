@@ -1,11 +1,11 @@
-//! A party's sign-in and sign-out (accounts.md, 3.3 and section 5; protocol/llm.md, 5.2).
+//! A party's sign-in and sign-out.
 //!
 //! A sign-in takes its source's number as it starts, so that the component's record is named by
 //! it from the first; the counter is saved then. The component's answer decides: a new subject
 //! makes an account, the holder's own renews it with this source in its signed-in source's
 //! place, and anything else is refused and the new record revoked. Plan usage declined keeps
 //! the sign-in and refuses the source. A sign-out removes the source at once, and its account
-//! with its last source (accounts.md, 5); the
+//! with its last source; the
 //! party is answered when the component says whether the provider confirmed the revocation.
 use crate::checks::room_for_sign_in;
 use crate::domain::{Account, Hold, Source, changed, stored};
@@ -168,7 +168,7 @@ fn startable(domain: &Domain, limits: &Limits, holder: Holder, provider: u32) ->
     Ok(())
 }
 
-/// The component's sign-in decides what the subject does (accounts.md, 3.3).
+/// The component's sign-in decides what the subject does.
 #[expect(clippy::too_many_arguments, reason = "the sign-in boundary carries the subject, display and report together")]
 pub(crate) fn signed_in(
     domain: &mut Domain,
@@ -225,7 +225,7 @@ pub(crate) fn failed(domain: &mut Domain, source: u32, failure: Failure, out: &m
     domain.end(Ended { request: under_way.request, source, by: under_way.by, end: End::Failed { failure } });
 }
 
-/// A renewal's source position (jig/docs/design/domain/accounts-sources.md, 1, and jig/docs/design/domain/accounts.md, 6).
+/// A renewal's source position.
 /// Appending is resolved only when the live renewal is kept.
 #[derive(Clone, Copy, Debug)]
 enum Place {
@@ -325,7 +325,7 @@ fn renew(
 }
 
 /// The source joins its account at its place, is saved, and is wanted; refused when plan usage
-/// was declined, until its holder acts (accounts.md, section 5).
+/// was declined, until its holder acts.
 fn join(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -423,7 +423,7 @@ pub(crate) fn signed_out(domain: &mut Domain, source: u32, confirmed: bool, out:
     }
 }
 
-/// A move owns a number apart from its source's (accounts.md, section 6).
+/// A move owns a number apart from its source's.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Move {
     request: Token,

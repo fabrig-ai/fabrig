@@ -1,4 +1,4 @@
-//! Run adoption and decision opening (jig/docs/design/domain/engine/restart.md, jig/docs/design/domain/engine/fleet.md).
+//! Run adoption and decision opening.
 use crate::Core;
 use jig_domain_fleet as fleet;
 

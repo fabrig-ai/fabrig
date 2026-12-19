@@ -1,4 +1,4 @@
-//! Exact batch member contracts, funding and connector references (objects.md, 4).
+//! Exact batch member contracts, funding and connector references.
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;
 use crate::words::proposed_task_words::ProposedPhrase;

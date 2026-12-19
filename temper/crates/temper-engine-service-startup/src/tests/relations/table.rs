@@ -572,7 +572,7 @@ pub(super) fn relations() -> List<Relation> {
         minimum(row(
             "message holds result",
             CheckedTogether,
-            "jig protocol/limits.md, message bounds",
+            "jig's message bounds",
             "tasks.message_bytes",
             &["tasks.result_bytes"],
             |p| u64::from(p.jig.core.tasks.result_bytes),

@@ -1,5 +1,5 @@
 //! Configured deployment connector references are supplied independently of their
-//! owners' values (`client/domain/pages.md`, 7; `client/domain/root.md`, 6).
+//! owners' values.
 use crate::engine::{Peer, Request};
 use crate::{documents::Deployment, tests::*};
 use jig_domain_link::{EndpointBound, Hello, Login, LoginState, SourceFailure, SourceName};

@@ -1,4 +1,4 @@
-//! Host support for the shared reach scenarios (testing/conformance.md, 1).
+//! Host support for the shared reach scenarios.
 
 use std::ffi::OsStr;
 use std::fs;

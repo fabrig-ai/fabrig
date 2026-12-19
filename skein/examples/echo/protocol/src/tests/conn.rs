@@ -1,4 +1,4 @@
-//! The connection's cells (examples.md, 3.4): a line and its answer, room
+//! The connection's cells: a line and its answer, room
 //! asked before the next line, the refusals, the peer's end and its stream's
 //! failure in every state, the idle deadline, and the retirement that waits
 //! for both io and the domain.

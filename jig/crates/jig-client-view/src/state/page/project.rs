@@ -1,7 +1,6 @@
 //! Project documents, board and scoped notes belong to the page generation.
 //! Cards remain in the shared object set; connector values stay in root slots.
-//! Goal creation has one page confirmation and one keyed intent. See
-//! client/domain/pages.md, 6, and client/domain/root.md, 6.
+//! Goal creation has one page confirmation and one keyed intent.
 //!
 //! | Page | Event | Next | Emits |
 //! |---|---|---|---|

@@ -1,4 +1,4 @@
-//! Owner tokens carried unchanged by the tree (client/domain/view.md, section 5).
+//! Owner tokens carried unchanged by the tree.
 
 use crate::Owner;
 use alloc::boxed::Box;

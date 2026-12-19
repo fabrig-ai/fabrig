@@ -1,4 +1,4 @@
-//! Cold cuts and keyed replay between effort edits (jig/docs/design/domain/testing.md, 4).
+//! Cold cuts and keyed replay between effort edits.
 
 use crate::models::effort_replay::{
     Choice, Talk, advance, assert_holders, cold, introduce_level, remove_low, reorder, restore_levels, start,

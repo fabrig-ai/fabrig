@@ -1,4 +1,4 @@
-//! Whole-prefix, header, transcript and output promises (protocol/store/testing.md, 1).
+//! Whole-prefix, header, transcript and output promises.
 use crate::{Restored, model::Model, root, world::OutputPages};
 use jig_domain_core as core;
 

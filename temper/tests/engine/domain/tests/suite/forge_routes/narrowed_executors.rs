@@ -1,4 +1,4 @@
-//! Live tasks keep their stored kinds but compose within current ceilings (jig/docs/design/domain/authority.md, 6).
+//! Live tasks keep their stored kinds but compose within current ceilings.
 use super::catch_up;
 use super::goal_branch::branch_tip;
 use super::goal_closer::{close_job, finish_close, wait_ended, wait_landing};

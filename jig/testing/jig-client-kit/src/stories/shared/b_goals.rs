@@ -1,4 +1,4 @@
-//! A person's project board (jig/docs/design/client/domain/testing.md, 4–6).
+//! A person's project board.
 use super::{
     b_conversations::{WAIT, finish, sign_in},
     b_seed::Facts,

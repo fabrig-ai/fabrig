@@ -525,7 +525,7 @@ fn repeated_provider_ids_keep_distinct_origins_and_restore_includes_history_pref
 }
 
 // Receiving-credit controls use the session domain and its observed turns,
-// rather than supplied answers as evidence. Contract: smith/docs/design/domain/session.md, 3/5.
+// rather than supplied answers as evidence.
 fn initial_owned(opening: &record::Opening) -> u64 {
     let spec = &opening.spec;
     skein_lib::len_u64(

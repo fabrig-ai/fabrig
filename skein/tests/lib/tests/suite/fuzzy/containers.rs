@@ -1,5 +1,5 @@
-//! Map joins and caller-driven searches against naive ones (runtime/lib-containers.md, 1.2, 1.3).
-//! Each seeded stream is one case (skein/docs/design/testing/sweeps.md, 4.2).
+//! Map joins and caller-driven searches against naive ones.
+//! Each seeded stream is one case.
 
 use core::convert::Infallible;
 use skein_lib::{Bisection, Rng};

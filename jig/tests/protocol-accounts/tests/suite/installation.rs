@@ -1,5 +1,5 @@
-//! The installation's identifier on the sign-in's wire (llm.md 5.4;
-//! providers.md 2.2): the authorization request carries
+//! The installation's identifier on the sign-in's wire: the authorization
+//! request carries
 //! `ext_agent_host_id` with the identifier the store keeps, at a first
 //! start and at a later one that restores it instead of its own draw.
 use jig_protocol_accounts::installation;

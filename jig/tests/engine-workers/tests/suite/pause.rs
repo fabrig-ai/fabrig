@@ -1,4 +1,4 @@
-//! Pause asks and reports at the admitted channel (protocol/channel/pause.md, 3).
+//! Pause asks and reports at the admitted channel.
 use jig_domain_host::{LinkDown, LinkUp};
 use jig_domain_link::{PauseMode, PauseState};
 use jig_engine_workers_world::{World, fixtures};

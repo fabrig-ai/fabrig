@@ -1,4 +1,4 @@
-//! The map's bounded, in-memory census (skein/docs/design/data/kv.md, 2.2).
+//! The map's bounded, in-memory census.
 
 #![expect(clippy::disallowed_types, reason = "sorted census tables grow exactly as filled, under the census constants")]
 

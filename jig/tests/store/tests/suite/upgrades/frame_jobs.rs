@@ -1,4 +1,4 @@
-//! Frame reads over an equal-level job upgrade (protocol/store/transcripts.md, 6).
+//! Frame reads over an equal-level job upgrade.
 use jig_protocol_store::{Event, Request, TranscriptRead};
 use jig_store_world::{root, upgrade_fixtures};
 use skein_lib::{Token, length::len_u64};

@@ -1,4 +1,4 @@
-//! Referee controls and direct step inputs (jig/docs/design/domain/testing.md, 9).
+//! Referee controls and direct step inputs.
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 

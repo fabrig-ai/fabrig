@@ -71,7 +71,7 @@ fn cut_turn(mut turn: TurnRecord, bytes: u64, more: bool, rows: u32) -> port::An
     port::Answer::Cut { turn, bytes, more }
 }
 
-// Each rendering fits a tail, as jig's protocol/store/transcripts.md, 3 prices it.
+// Each rendering fits a tail, as jig prices it.
 fn rendered(turn: &TurnRecord) -> Option<Box<[u8]>> {
     let bound = u32::try_from(turn.transcript.len()).expect("bounded stored turn");
     let limits = jig_protocol_transcript::Limits::new(

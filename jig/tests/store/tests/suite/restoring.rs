@@ -1,4 +1,4 @@
-//! Restore, undo, refusals and independently replayed power cuts (restoring.md, 8).
+//! Restore, undo, refusals and independently replayed power cuts.
 use jig_protocol_store::{
     CheckpointName, CheckpointRefusal, Event, Request, RestoreRefusal, SecretOwner, SecretValue, Secrets, Write,
     host::Adoption,

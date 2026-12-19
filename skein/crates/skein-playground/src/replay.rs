@@ -1,4 +1,4 @@
-//! A session log replayed natively (skein/docs/design/playground.md, 6.2).
+//! A session log replayed natively.
 
 use crate::slices::Reach;
 use alloc::collections::VecDeque;
@@ -6,7 +6,7 @@ use skein_shell::Host;
 use skein_sim_world::{Machine, Meter, Turns, World};
 use skein_ui_web::{bridge, bridge::Stamp, fetch, log};
 
-/// Where a replay first differed from its log, and what differed (skein/docs/design/playground.md, 6.2).
+/// Where a replay first differed from its log, and what differed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Differs {
     /// The log's line, from 1: the input's, or the last line's.

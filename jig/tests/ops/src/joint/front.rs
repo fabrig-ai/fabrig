@@ -1,4 +1,4 @@
-//! The real Ops engine and client meet at an ordinary protocol face (testing.md, 5).
+//! The real Ops engine and client meet at an ordinary protocol face.
 use super::engine::OpsApplication;
 use crate::conformance::{Config, Entrance, Story};
 use jig_client_kit::harness::{ClientId, Front, FrontFault, Observed};

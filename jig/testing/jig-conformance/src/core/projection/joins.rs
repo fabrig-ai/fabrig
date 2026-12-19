@@ -1,5 +1,4 @@
-//! Cross-row facts retained by their source keys, resolved once per commit
-//! (`jig/docs/design/domain/testing.md`, 10).
+//! Cross-row facts retained by their source keys, resolved once per commit.
 use super::super::{acceptance, core, people, r, tasks};
 use std::collections::BTreeMap;
 

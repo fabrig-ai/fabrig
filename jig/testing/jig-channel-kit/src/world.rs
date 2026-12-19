@@ -1,5 +1,5 @@
-//! Two reference services joined by loopback, with independent parties and durable rows.
-//! Contract: protocol/channel/testing.md, 1, on the real deployment store.
+//! Two reference services joined by loopback, with independent parties and durable rows,
+//! on the real deployment store.
 use crate::{
     fixtures,
     processes::{self, Machine, Proc},
@@ -380,7 +380,7 @@ pub(crate) fn answer_store(
     Ok(())
 }
 
-// An ended attempt drops its refusal marks; its refused messages remain in the durable inbox (domain/tasks/inbox.md, 1).
+// An ended attempt drops its refusal marks; its refused messages remain in the durable inbox.
 fn answer_refusals(
     host: &processes::ServiceHost,
     store: &Store,

@@ -1,4 +1,4 @@
-//! A process's output as text (jig/docs/design/client/domain/client/helpers.md, 7).
+//! A process's output as text.
 use crate::contract as c;
 use alloc::boxed::Box;
 use core::mem;

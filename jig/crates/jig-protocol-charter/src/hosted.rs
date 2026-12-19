@@ -1,4 +1,4 @@
-//! A run's whole hand-over and messages (jig/docs/design/domain/hosts/charters.md and jig/docs/design/domain/hosts/README.md, 7).
+//! A run's whole hand-over and messages.
 use crate::Section;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
@@ -11,7 +11,7 @@ pub(super) const MISSING: &[u8] = b"[missing]";
 // The transcript title is the longest fixed section title.
 pub(super) const TRANSCRIPT_TITLE: &[u8] = b"Conversation";
 
-/// A root's own part of a run's hand-over (domain/hosts/charters.md).
+/// A root's own part of a run's hand-over.
 #[derive(Debug)]
 pub struct RootParts<'a> {
     pub tools: Box<[crate::Tool]>,
@@ -84,7 +84,7 @@ pub fn hosted(assignment: &core::Assignment, parts: RootParts<'_>) -> Option<hos
     })
 }
 
-/// A task's message, as the host carries it (domain/hosts/README.md, 7).
+/// A task's message, as the host carries it.
 #[must_use]
 pub fn message(run: Token, attempt: Token, word: &tasks::Word) -> host::LinkDown {
     let host::StartMessage { name, sender, finish_requested, words } = start_message(word);
@@ -98,8 +98,7 @@ fn start_message(word: &tasks::Word) -> host::StartMessage {
         words: jig_protocol_tools::words(word),
     }
 }
-/// Title a Now with its rendered note identity, revision and write time
-/// (`jig/docs/design/domain/tasks/standing.md`, section 6).
+/// Title a Now with its rendered note identity, revision and write time.
 #[must_use]
 pub fn now_title(text: &[u8]) -> Box<[u8]> {
     let end = skein_lib::bytes::find(text, b"\n").unwrap_or(text.len());

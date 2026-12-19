@@ -1,6 +1,5 @@
-//! Turns and parts retained for the engine until it acknowledges them (domain/hosts/hub.md,
-//! section 4). The root handles link retries when needed; the host owns the
-//! bytes and the credit bound that pauses an agent reader.
+//! Turns and parts retained for the engine until it acknowledges them. The root handles link retries
+//! when needed; the host owns the bytes and the credit bound that pauses an agent reader.
 
 use skein_lib::bytes::copy_of;
 use skein_lib::{Map, Token, length::len_u64};

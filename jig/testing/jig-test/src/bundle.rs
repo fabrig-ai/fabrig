@@ -1,4 +1,4 @@
-//! Bounded bundle reads before the service loop (protocol/service.md, 7).
+//! Bounded bundle reads before the service loop.
 use jig_test_service::server::{self, Bundle, File};
 use skein_lib::Map;
 use std::{

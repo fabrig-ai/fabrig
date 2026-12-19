@@ -1,4 +1,4 @@
-//! The procedure context's separate work and requester roots (jig/docs/design/domain/engine/peers.md, 5.2).
+//! The procedure context's separate work and requester roots.
 use crate::{LIMITS, PERSON_PARTY, Reply, World, domain, task};
 use jig_domain_tasks as tasks;
 use skein_lib::Queue;

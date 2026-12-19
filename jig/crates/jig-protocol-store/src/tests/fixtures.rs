@@ -1,4 +1,4 @@
-//! Store fixtures and shared domain values (protocol/store/crates.md, 4.2).
+//! Store fixtures and shared domain values.
 use alloc::boxed::Box;
 
 mod keys;

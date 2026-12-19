@@ -1,9 +1,6 @@
 //! Workspace outcomes into bounded text for a live or resumed LLM prompt.
 //! The domain chooses retained content; this module chooses only its words.
 //! It holds no state across calls and never decides whether an effect ran.
-//! Contract: smith/docs/design/protocol/llm.md, section 5;
-//! smith/docs/design/protocol/transcript.md, section 5;
-//! smith/docs/design/domain/tools.md, section 4.
 
 use alloc::boxed::Box;
 
@@ -21,7 +18,7 @@ pub enum RenderError {
 }
 
 /// Room for a newline, brackets, a u64 byte count and the cut's words.
-/// Derived result bounds always hold this marker (smith/docs/design/protocol/limits.md, section 6).
+/// Derived result bounds always hold this marker.
 pub const CUT_MARKER_BYTES: u32 = MARKER_WORD_BYTES + 20;
 
 const MARKER_PREFIX: &[u8] = b"\n[";

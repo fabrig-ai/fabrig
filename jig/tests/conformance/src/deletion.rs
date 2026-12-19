@@ -1,4 +1,4 @@
-//! Store-family deletion stories (jig/docs/design/domain/people/acts.md, 2, and jig/docs/design/domain/people/README.md, 7).
+//! Store-family deletion stories.
 use crate::SendStory;
 use crate::{Config, actions::World};
 use jig_conformance::Cut;

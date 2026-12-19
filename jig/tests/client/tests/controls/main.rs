@@ -1,4 +1,4 @@
-//! Pure client and referee controls (jig/docs/design/domain/testing.md, 9).
+//! Pure client and referee controls.
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 

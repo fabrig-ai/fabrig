@@ -1,4 +1,4 @@
-//! Job admission (jig/docs/design/domain/engine/executors.md, 5).
+//! Job admission.
 use crate::documents::{TaskRunWait, TaskWaitRefused, run_wait};
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
@@ -54,7 +54,7 @@ fn job_member(jobs: &[JobBound], member: &mut Delegate) -> Result<(), tasks::Ref
     crate::runs::delegation::job_member(jobs, core.settings.current(), member)
 }
 
-/// The application declares job kinds and their bounds (jig/docs/design/domain/engine/executors.md, 5).
+/// The application declares job kinds and their bounds.
 #[test]
 fn a_declared_job_within_its_bounds_takes_its_kinds_result_bound_as_its_contract() {
     let mut member = member();
@@ -63,7 +63,7 @@ fn a_declared_job_within_its_bounds_takes_its_kinds_result_bound_as_its_contract
     assert_eq!(member.llm, None);
 }
 
-/// The application declares job kinds and their bounds (jig/docs/design/domain/engine/executors.md, 5).
+/// The application declares job kinds and their bounds.
 #[test]
 fn a_job_of_an_undeclared_kind_is_refused() {
     assert_eq!(job_member(&[], &mut member()), Err(tasks::Refusal::Executor));
@@ -72,7 +72,7 @@ fn a_job_of_an_undeclared_kind_is_refused() {
     assert_eq!(job_member(&[bound()], &mut member), Err(tasks::Refusal::Executor));
 }
 
-/// The application declares job kinds and their bounds (jig/docs/design/domain/engine/executors.md, 5).
+/// The application declares job kinds and their bounds.
 #[test]
 fn a_job_past_its_kinds_spec_or_deadline_is_refused() {
     let mut member = member();
@@ -83,7 +83,7 @@ fn a_job_past_its_kinds_spec_or_deadline_is_refused() {
     assert_eq!(job_member(&[bound()], &mut member), Err(tasks::Refusal::Spec));
 }
 
-/// The application declares job kinds and their bounds (jig/docs/design/domain/engine/executors.md, 5).
+/// The application declares job kinds and their bounds.
 #[test]
 fn a_job_without_its_spec_is_refused() {
     let mut member = member();
@@ -91,7 +91,7 @@ fn a_job_without_its_spec_is_refused() {
     assert_eq!(job_member(&[bound()], &mut member), Err(tasks::Refusal::Spec));
 }
 
-/// The application declares job kinds and their bounds (jig/docs/design/domain/engine/executors.md, 5).
+/// The application declares job kinds and their bounds.
 #[test]
 fn a_job_naming_an_llm_is_refused() {
     let mut member = member();
@@ -104,14 +104,14 @@ fn a_job_naming_an_llm_is_refused() {
     assert_eq!(job_member(&[bound()], &mut member), Err(tasks::Refusal::Executor));
 }
 
-/// The application declares job kinds and their bounds (jig/docs/design/domain/engine/executors.md, 5).
+/// The application declares job kinds and their bounds.
 #[test]
 fn a_jobs_delegation_executor_names_its_kind() {
     let (core, _) = core();
     assert_eq!(core.delegation_executor(1, tasks::Executor::Job { kind: 7 }), Some(authority::Executor::Job(7)));
 }
 
-/// The application declares job kinds and their bounds (jig/docs/design/domain/engine/executors.md, 5).
+/// The application declares job kinds and their bounds.
 #[test]
 fn configured_job_bounds_fit_at_the_tasks_childs_limits() {
     let limits = limits();
@@ -222,7 +222,7 @@ fn new_job(core: &Core) -> tasks::New {
     row
 }
 
-/// A prepared connector batch checks the worker at admission too (jig/docs/design/domain/engine/fleet.md, 2).
+/// A prepared connector batch checks the worker at admission too.
 #[test]
 fn a_prepared_job_batch_may_only_name_a_current_worker() {
     let limits = limits();
@@ -257,8 +257,7 @@ fn a_prepared_job_batch_may_only_name_a_current_worker() {
     assert_eq!(core.check_make(&limits, &make(row)), Ok(()));
 }
 
-/// A job's preparation and claim need no agent, account, brief or transcript
-/// (jig/docs/design/domain/engine/executors.md, 5).
+/// A job's preparation and claim need no agent, account, brief or transcript.
 #[test]
 fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connectors() {
     let (mut core, limits) = due_job();
@@ -410,8 +409,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     assert!(core.preparation.workspaces().is_empty());
 }
 
-/// A blocked start remains due, without preparing agent state
-/// (jig/docs/design/domain/engine/executors.md, 5).
+/// A blocked start remains due, without preparing agent state.
 #[test]
 fn a_due_job_is_remembered_until_decisions_open_and_preparation_is_ready() {
     let (mut core, limits) = due_job();
@@ -425,8 +423,7 @@ fn a_due_job_is_remembered_until_decisions_open_and_preparation_is_ready() {
     assert!(core.due_ready(core.decision.now(), core.decision.wall()));
 }
 
-/// A job waits for its application's credentials, independently of LLM accounts
-/// (jig/docs/design/domain/engine/executors.md, 5).
+/// A job waits for its application's credentials, independently of LLM accounts.
 #[test]
 fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application() {
     let (mut core, limits) = due_job();
@@ -464,8 +461,7 @@ fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application
     assert!(proof.accounts.is_empty());
 }
 
-/// A job's deadline holds even when a credential would make it wait
-/// (jig/docs/design/domain/engine/executors.md, 5).
+/// A job's deadline holds even when a credential would make it wait.
 #[test]
 fn a_jobs_past_deadline_holds_before_credential_readiness() {
     let (mut core, limits) = due_job();
@@ -481,8 +477,7 @@ fn a_jobs_past_deadline_holds_before_credential_readiness() {
     );
 }
 
-/// A job's application bytes reach its requester unchanged
-/// (jig/docs/design/domain/engine/executors.md, 5; jig/docs/design/domain/tasks/lifecycle.md, 7).
+/// A job's application bytes reach its requester unchanged.
 #[test]
 fn a_jobs_result_notice_preserves_its_bytes() {
     assert_eq!(
@@ -493,8 +488,7 @@ fn a_jobs_result_notice_preserves_its_bytes() {
     );
 }
 
-/// Jobs claim their connectors' held names, distinct from authority paths
-/// (jig/docs/design/domain/engine/executors.md, 1, step 3 and 7.5).
+/// Jobs claim their connectors' held names, distinct from authority paths.
 #[test]
 fn a_job_claims_the_names_its_connector_planned() {
     let held = tasks::Name { connector: 1, path: Box::new([Box::from(b"slot".as_slice())]) };
@@ -816,8 +810,7 @@ fn a_finished_job_without_an_application_end_keeps_its_result_bytes() {
     panic!("the job's durable result: {out:?}");
 }
 
-/// A host must cover the declaration even when this payload needs less
-/// (jig/docs/design/domain/engine/fleet.md, 2).
+/// A host must cover the declaration even when this payload needs less.
 #[test]
 fn a_job_waits_for_its_declared_kind_and_deadline_then_places_on_the_covering_worker() {
     let offered = JobBound { deadline: Duration::from_secs(10), ..bound() };
@@ -859,7 +852,7 @@ fn a_job_waits_for_its_declared_kind_and_deadline_then_places_on_the_covering_wo
     }
 }
 
-/// Host capacity and pause are readiness, not a shortfall (fleet.md, 2).
+/// Host capacity and pause are readiness, not a shortfall.
 #[test]
 fn a_job_waits_for_the_only_covering_hosts_room_and_resume() {
     let (mut core, limits) = due_job_without_host(Box::new([]));
@@ -912,7 +905,7 @@ fn a_job_waits_for_the_only_covering_hosts_room_and_resume() {
     }
 }
 
-/// A lost host before claim prevents commitment; loss after claim causes Recheck (fleet.md, 2).
+/// A lost host before claim prevents commitment; loss after claim causes Recheck.
 #[test]
 fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
     for claimed in [false, true] {
@@ -960,7 +953,7 @@ fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
     }
 }
 
-/// An untranslated job keeps only its task off the channel until it is lost (layouts.md, 5.1).
+/// An untranslated job keeps only its task off the channel until it is lost.
 #[test]
 fn an_untranslated_job_is_due_after_the_pause_and_waits_for_a_new_channel() {
     let (mut core, limits) = due_job();

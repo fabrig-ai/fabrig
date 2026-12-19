@@ -1,4 +1,4 @@
-//! The reference service and its agent command (protocol/service.md, 7).
+//! The reference service and its agent command.
 use std::{env, process::ExitCode};
 
 #[expect(clippy::disallowed_methods, reason = "jig's round: reads the reference service and agent command arguments")]

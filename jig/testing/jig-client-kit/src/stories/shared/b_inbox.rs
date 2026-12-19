@@ -1,4 +1,4 @@
-//! Inbox row order on each front (jig/docs/design/client/domain/testing.md, 4–5).
+//! Inbox row order on each front.
 use super::{
     b_conversations::{WAIT, finish, sign_in},
     b_seed::{Facts, inbox_source, install},
@@ -130,7 +130,6 @@ fn update(front: &mut Scripted, task: u64, position: u64) -> c::InboxEntry {
         None,
     )
 }
-/// jig/docs/design/domain/engine/views.md, 2.
 pub fn a_person_s_inbox_lists_needs_oldest_first_and_updates_newest_first<F: Front<Test>>(world: &mut World<Test, F>) {
     world.seed(Seed::ChatProject { party: SIGNING_PARTY, project: PROJECT });
     world.seed(Seed::Project(Facts::InboxOrder));

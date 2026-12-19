@@ -1,4 +1,4 @@
-//! A job log's location, split for origin admission (forge/github.md, 10).
+//! A job log's location, split for origin admission.
 
 use alloc::boxed::Box;
 use skein_lib::{Writer, bytes};
@@ -13,7 +13,7 @@ pub struct Origin {
     pub port: u16,
 }
 
-/// A family of origins whose hosts differ only in a decimal number (forge/github.md, 10).
+/// A family of origins whose hosts differ only in a decimal number.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Family {
     pub tls: bool,
@@ -59,8 +59,7 @@ pub struct Redirect {
 }
 
 impl Origin {
-    /// Host comparison ignores ASCII case; the scheme and port are exact
-    /// (forge/connection-calls.md, 1.5).
+    /// Host comparison ignores ASCII case; the scheme and port are exact.
     #[must_use]
     pub fn same(&self, other: &Origin) -> bool {
         self.tls == other.tls && self.port == other.port && self.host.eq_ignore_ascii_case(&other.host)

@@ -16,7 +16,7 @@ impl Core {
         self.loads.reads()
     }
 
-    /// For the inspection adapter: timers held for the next start (domain/testing-fakes.md, 1.1).
+    /// For the inspection adapter: timers held for the next start.
     #[must_use]
     pub fn inspection_timer_withheld(&self, timer: Timer) -> bool {
         (self.stopping() && timer.waits_while_stopping())
@@ -35,7 +35,7 @@ impl Core {
         self.decision.now()
     }
 
-    /// The bound alarm has decided a hold and awaits the run's end (domain/testing-fakes.md, 1.1).
+    /// The bound alarm has decided a hold and awaits the run's end.
     #[must_use]
     pub fn inspection_wait_hold_pending(&self, task: u64) -> bool {
         self.waits.alarms().hold_pending(task)

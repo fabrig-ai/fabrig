@@ -1,6 +1,6 @@
-//! The intake against a plain reference (runtime/lib-streams.md, 1), over many random
+//! The intake against a plain reference, over many random
 //! inputs, demands, caps and splits.
-//! Each seeded stream is one case (skein/docs/design/testing/sweeps.md, 4.2).
+//! Each seeded stream is one case.
 
 use core::convert::Infallible;
 use skein_lib::stream::{Delimiter, Read};

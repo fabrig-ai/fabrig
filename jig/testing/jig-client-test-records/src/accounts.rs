@@ -94,7 +94,7 @@ pub fn accounts_record(end: Option<w::AccountEnd>) -> w::Accounts {
         last_end: end.map(|end| w::AccountLastEnd { source: 11, end }),
     }
 }
-/// A fixture driver's accounts bound (protocol/llm.md, 5.1).
+/// A fixture driver's accounts bound.
 pub const KEY_TABLE_ROOM: u32 = 16;
 
 #[must_use]

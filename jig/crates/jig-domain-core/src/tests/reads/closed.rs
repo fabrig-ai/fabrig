@@ -1,4 +1,4 @@
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Closed at once.
 use crate::engine::store as engine_store;
 use crate::engine::{Peer, Request};
 use crate::tests::*;

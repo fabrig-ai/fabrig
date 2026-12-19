@@ -1,4 +1,4 @@
-//! A check's held clock across the run and machine boundary (domain/run-delivery.md, 1.1).
+//! A check's held clock across the run and machine boundary.
 
 use super::*;
 use skein_io::kernel;

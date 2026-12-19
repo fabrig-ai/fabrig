@@ -1,4 +1,4 @@
-//! Family scopes and windows outside the application's opaque records (client/domain/contract/watches.md, 1.5).
+//! Family scopes and windows outside the application's opaque records.
 use crate::generated::client;
 use alloc::boxed::Box;
 use jig_client_domain::{Family, contract as c};

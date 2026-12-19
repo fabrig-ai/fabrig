@@ -1,4 +1,4 @@
-//! Worker changes as kept in the scratch map (protocol/store/opening-rehearsal.md, 1).
+//! Worker changes as kept in the scratch map.
 use crate::{KeptWorker, Store, keys, pages, registry::rehearsal::Decoder};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{

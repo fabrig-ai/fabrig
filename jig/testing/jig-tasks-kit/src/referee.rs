@@ -1,5 +1,4 @@
-//! Independent judgements from committed records and world inputs
-//! (domain/tasks/lifecycle-endings.md, 1, domain/tasks/holds.md, 7, sections 7 and 12).
+//! Independent judgements from committed records and world inputs.
 use jig_domain_tasks::{
     Contract, Ending, HoldKind, Holding, Last, Limits, Name as ResourceName, Parameter, Party, Phase, PoolSlots,
     ResourceKind, SettingsRevision, Status, TaskRecord, TaskResult, Was, WriterSlot,
@@ -312,7 +311,7 @@ impl Expectations for Tasks {
             }
             Seen::Amended { task, dependencies } => {
                 for dependency in &dependencies {
-                    // Retaining a prerequisite that failed later is not an add (section 7).
+                    // Retaining a prerequisite that failed later is not an add.
                     let mut retained = false;
                     if let Some(before) = self.dependencies.get(&task) {
                         retained = before.contains(dependency);
@@ -663,7 +662,7 @@ fn holding_name(holding: &Holding) -> &ResourceName {
     }
 }
 
-// Only the rules sent by the world resolve a resource (domain/tasks/holds.md).
+// Only the rules sent by the world resolve a resource.
 struct Rules {
     kinds: Vec<(u16, ResourceKind)>,
     reports: Vec<(ResourceName, HoldKind)>,

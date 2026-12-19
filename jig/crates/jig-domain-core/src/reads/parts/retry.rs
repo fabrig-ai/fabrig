@@ -1,4 +1,4 @@
-//! The load that refused a watch's part, and its next change mark (jig/docs/design/domain/engine/views.md, 2).
+//! The load that refused a watch's part, and its next change mark.
 
 use crate::Core;
 use skein_lib::{List, Token};

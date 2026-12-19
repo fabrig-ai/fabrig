@@ -1,11 +1,10 @@
-//! Program source answers (protocol/host.md, section 2; protocol/programs.md,
-//! sections 3 and 4.1). Keeps typed results and bounded stderr detail; knows
+//! Program source answers. Keeps typed results and bounded stderr detail; knows
 //! no login contents, executable paths or I/O. The half returns these to its host.
 
 use crate::UsageWindow;
 use alloc::boxed::Box;
 
-/// A program source check returned by the half to its host (protocol/programs.md, section 3).
+/// A program source check returned by the half to its host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProgramCheck {
     /// The program is signed in through the person's subscription.
@@ -18,7 +17,7 @@ pub enum ProgramCheck {
     Failed(ProgramFailure),
 }
 
-/// A program sign-out returned by the half to its host (protocol/programs.md, section 4.1).
+/// A program sign-out returned by the half to its host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProgramSignOut {
     /// The program's sign-out exited successfully.
@@ -27,7 +26,7 @@ pub enum ProgramSignOut {
     Failed(ProgramFailure),
 }
 
-/// A usage read returned by the half after inspection and child settlement (protocol/programs-claude-code.md, 1.11).
+/// A usage read returned by the half after inspection and child settlement.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProgramUsage {
     /// The program reported up to eight subscription allowance windows.
@@ -48,7 +47,7 @@ pub struct ProgramFailure {
     pub detail: Box<[u8]>,
 }
 
-/// Why the half could not complete the source operation (protocol/programs.md, section 3).
+/// Why the half could not complete the source operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FailureReason {
     /// The program could not start.

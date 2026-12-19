@@ -1,4 +1,4 @@
-//! Application failure uses cancellation's tree lifecycle, but returns failure (domain/tasks/lifecycle.md, 13).
+//! Application failure uses cancellation's tree lifecycle, but returns failure.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

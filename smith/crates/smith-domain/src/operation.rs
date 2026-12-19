@@ -1,5 +1,4 @@
-//! Issued provider and command notices (smith/docs/design/domain/host.md, section 4; smith/docs/design/protocol/channel.md,
-//! section 4). The root's bounded map retains IO owners and logical runs.
+//! Issued provider and command notices. The root's bounded map retains IO owners and logical runs.
 //! These entry points announce provider/Spawn issuance and terminals,
 //! never a cancellation request or provider/tool syntax.
 

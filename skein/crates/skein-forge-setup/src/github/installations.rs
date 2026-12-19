@@ -1,4 +1,4 @@
-//! Prune complete listings and uninstall strays when permitted (forge/setup/github.md, 1.6, step 4).
+//! Prune complete listings and uninstall strays when permitted.
 use super::{app::Kept, given::Given};
 use crate::github::{Reply, reply};
 use crate::{
@@ -42,7 +42,7 @@ pub(crate) enum Progress {
 }
 
 /// A bounded sweep against one parent-supplied wall snapshot. Only ids survive
-/// each page; credentials and all scratch belong to the live states (5.6).
+/// each page; credentials and all scratch belong to the live states.
 #[derive(Debug)]
 pub(crate) struct Sweep {
     forge: u16,
@@ -193,8 +193,7 @@ fn deleted(event: Event) -> Result<(), Why> {
 
 /// Consumes one event and emits its next need, emitting at most one need
 /// or internal completion. Every end drops the key and scratch; later events
-/// are silent. Invalid or failed listing replies cannot prune or delete (5.6,
-/// step 4).
+/// are silent. Invalid or failed listing replies cannot prune or delete.
 pub(crate) fn step(machine: &mut Sweep, event: Event, out: &mut Queue<Progress>) {
     let state = core::mem::replace(&mut machine.state, State::Ended);
     let progress = match state {

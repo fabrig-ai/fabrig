@@ -133,12 +133,12 @@ pub enum EndedBy {
     Result,
     /// Only its requester ends it; a run's raw finish parks it (5.8).
     Requester,
-    /// A named procedure closes an agent task (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// A named procedure closes an agent task.
     Closer(Closer),
     Standing,
 }
 
-/// The procedure named to close a task (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+/// The procedure named to close a task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Closer {
     pub connector: u16,
@@ -346,7 +346,7 @@ pub struct RevisionItem {
     pub edit: RevisionEdit,
     pub replaced: RevisionReplaced,
 }
-/// The state before an item changed it (jig/docs/design/domain/engine/settings.md, 10).
+/// The state before an item changed it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum RevisionReplaced {
     Value(SettingSet),
@@ -412,7 +412,7 @@ pub enum Setting {
     Policy(SettingNumber),
     Rules,
     Limits,
-    /// A project's own policy (jig/docs/design/domain/engine/settings.md, 2).
+    /// A project's own policy.
     ProjectPolicy {
         project: u32,
     },
@@ -583,7 +583,7 @@ pub struct TaskFlags {
     pub retention: Retention,
     pub ended_by: EndedBy,
 }
-/// The phase and fixed period of a standing task's turns (jig/docs/design/domain/tasks/cadence.md, 2).
+/// The phase and fixed period of a standing task's turns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Cadence {
     pub anchor: Wall,
@@ -598,7 +598,7 @@ impl Cadence {
     }
 }
 
-/// A whole task template (jig/docs/design/protocol/configuration-templates.md, 1).
+/// A whole task template.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Template {
     pub name: Option<Box<[u8]>>,
@@ -636,7 +636,7 @@ pub enum TemplateExecutor {
     Charter(u32),
     Chosen,
 }
-/// A connector's resource named after the task (jig/docs/design/protocol/configuration-templates.md, 3).
+/// A connector's resource named after the task.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Symbol {
     /// The connector that resolves the symbol.
@@ -727,7 +727,7 @@ impl Charter {
     }
 }
 
-/// A charter's default activation policy (jig/docs/design/domain/tasks/messages.md, 3).
+/// A charter's default activation policy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct WakePolicy {
     pub words: WakeRule,
@@ -782,7 +782,7 @@ pub enum SizedEdit {
     Reset,
 }
 
-/// The charter member rejected by the settings check (jig/docs/design/domain/engine/settings.md, 9).
+/// The charter member rejected by the settings check.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SettingMember {
     /// The charter's document count.
@@ -874,7 +874,7 @@ impl Overlay {
     }
 }
 
-/// Worker value (jig/docs/design/domain/engine/workers.md, 1).
+/// Worker value.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WorkerSetting {
     pub number: u32,
@@ -901,9 +901,9 @@ pub struct Provider {
     /// Its name for showing.
     pub name: Box<[u8]>,
     pub number: u32,
-    /// The endpoint its added models take (jig/docs/design/protocol/configuration-engine.md, 1).
+    /// The endpoint its added models take.
     pub endpoint: Option<Box<[u8]>>,
-    /// The program-free endpoint its sign-ins and keys take (jig/docs/design/protocol/configuration-engine.md, 1).
+    /// The program-free endpoint its sign-ins and keys take.
     pub direct: Option<Box<[u8]>>,
     pub list: Option<ProviderList>,
     pub signed_in_plan: bool,

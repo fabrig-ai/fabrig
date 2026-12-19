@@ -1,4 +1,4 @@
-//! Whole single-read documents, exhaustive over the core vocabulary (protocol/client/wire.md, 1, and protocol/client/README.md, 4).
+//! Whole single-read documents, exhaustive over the core vocabulary.
 use super::{deployment, owner, task, w};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{documents as d, reads};

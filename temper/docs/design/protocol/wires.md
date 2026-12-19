@@ -139,7 +139,7 @@ them.
   `smith-charter` and `smith-transcript`, from their crates' texts (jig's
   `protocol/channel/layouts.md`, 7).
 - **The wires are computed from the texts when the service builds**
-  (`../testing/checks.md`, 1), read from the schemas prepared once a
+  (`../testing/README.md`, 1), read from the schemas prepared once a
   process (`floor.md`, 3):
   the engine where it makes its workers host, the worker where it checks
   its link's limits, `worker_settings::prepare`, which keeps its channel
@@ -166,15 +166,15 @@ them.
   - the worker, at each refusal it hears: `the engine refused the
     opening: REASON: TEXT`, then its redial as after any refusal;
   - the engine, at its settled stop, for each worker its component
-    tells of (jig's `protocol/channel/restart.md`, 3): `worker NAME
+    tells of (jig's `protocol/channel/README.md`): `worker NAME
     told the engine restarts: wait MS ms`, MS the wait sent, or `worker
     NAME not told the engine restarts: its layout lacks the word; it
     keeps its grace`;
-  - the worker, at each word heard (jig's `protocol/channel/restart.md`,
+  - the worker, at each word heard (jig's `protocol/channel/README.md`,
     4): `the engine said it restarts: runs kept up to MS ms after the
     link drops`, MS the longer of the wait and its grace;
   - the engine, at each pause its component could not send (jig's
-    `protocol/channel/pause.md`, 3): `worker NAME not told to MODE: its
+    `protocol/channel/README.md`): `worker NAME not told to MODE: its
     layout lacks the kind; the engine's placement follows the ask`,
     MODE `pause`, `drain` or `resume`;
   - the engine, at each message to a running attempt it could not send
@@ -279,7 +279,7 @@ them.
 - **A run's charter names its version:** the engine writes
   `wire::VERSION` as the charter's `contract` (smith's
   `protocol/charter.md`, 2), and each of the run's calls carries it up
-  (jig's `domain/hosts/hub.md`, 8).
+  (jig's `domain/hosts/README.md`).
 - **The engine answers every version from its floor:** a call of the
   current version as today; of an older one from the floor, the tool's
   line in that version's kept text equal to the current's, as today too;
@@ -318,7 +318,7 @@ them.
   job's spec from its making to its last attempt, across redeploys, and
   names beside it the registry's id of the layout it was written at;
   the store converts it to the binary's layout as it reads the task
-  (jig's `protocol/store/job-specs.md`). temper declares the spec's
+  (jig's `protocol/store/layouts.md`). temper declares the spec's
   record in its owner set: `temper-worker-wire`, root `JobSpec`
   (`floor.md`, 3). So a prepare, merge or close job made by the build
   before reaches the engine at its own layout after the switch, and
@@ -327,7 +327,7 @@ them.
   that does not decode is malformed, refused naming `job spec`
   (`../domain/worker/README.md`), a permanent failure. Because the
   store holds every layout of the spec it has held, `JobSpec` changes
-  by derived edits alone (jig's `protocol/store/job-specs.md`, 5). A
+  by derived edits alone (jig's `protocol/store/layouts.md`). A
   spec written before the store named its layout is read at the layout
   of the first build that does, whose `JobSpec` is that of the build
   dev.fabrig.ai ran before it (unchanged since `find` was dropped).
@@ -339,7 +339,7 @@ them.
 - **A kind's bounds are judged as its number is:** a job goes only to a
   worker whose hello declares its kind with a spec, a result and a
   deadline at least the engine's declaration of it, and waits, saying
-  why, while none does (jig's `domain/engine/fleet.md`, 2, *A job goes
+  why, while none does (jig's `domain/engine/README.md`, *A job goes
   only where a host runs it*). An engine whose declaration of a kind
   grows (a longer close deadline, a larger spec) places none of that
   kind on a worker of the build before until it restarts on the new
@@ -497,7 +497,7 @@ them.
   hello's job kinds among it (jig's `protocol/channel/wires.md`, 3, *The
   statement handed up whole*). A figures-only opening, and a channel
   lost before its hello, hand up no statement (jig's
-  `protocol/channel/figures.md`, 3). The service logs the link opening
+  `protocol/channel/README.md`). The service logs the link opening
   (section 4) and hands the root the name and the statement; the root
   commits them, `Write::Opening`, in a decision of its own, `at` its
   wall time (jig's `protocol/store/records.md`, 3, *The workers' openings*).
@@ -533,7 +533,7 @@ verdict does not change its exit code.
 3. **The copy's current workers,** read without a restore: temper's
    default workers (`Defaults.workers`, the box's `local` where it
    passes one) with the copy's stored worker settings
-   over them (jig's `protocol/store/opening-rehearsal.md`, 1, *The
+   over them (jig's `protocol/store/opening.md`, *The
    workers kept*), the withdrawn ones left out, in number order. Where
    a stored worker setting does not decode: `workers may stay: unknown;
    the copy's workers cannot be read`, and nothing more of this step or
@@ -551,7 +551,7 @@ verdict does not change its exit code.
    2. **Its job kinds:** for each kind this binary's engine declares
       (`temper_engine_service_vocabulary::limits::jobs`, ascending), the
       kept hello's kinds judged by `jig_domain_fleet::job_short`, the
-      function placement judges by (jig's `domain/engine/fleet.md`, 2).
+      function placement judges by (jig's `domain/engine/README.md`).
       Each kind it falls short of: `worker NAME must restart: job kind K
       (VERB): WHAT, this binary's REQUIRED`, VERB the kind's
       (`../domain/worker/README.md`: `prepare`, `key`, `merge`, `close`),

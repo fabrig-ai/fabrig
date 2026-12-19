@@ -1,4 +1,4 @@
-//! Lost updates and their copies (jig/docs/design/domain/connectors.md, 15).
+//! Lost updates and their copies.
 use skein_fake_forge_domain::api as raw;
 use skein_forge::api;
 use skein_lib::Duration;

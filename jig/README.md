@@ -35,8 +35,9 @@ and people, durably and within the authority each task was given.
 
 - [`docs/design/README.md`](docs/design/README.md): what jig is, how an
   application is built around it, and the promises it keeps.
-- [`docs/design/examples.md`](docs/design/examples.md): `ops`, the
-  example application, whose root every application copies.
+- [`examples/ops/`](examples/ops/): `ops`, the example application,
+  whose root every application copies; the design's map says what it
+  shows.
 - skein's foundation, which jig follows: `programming-model.md`,
   `testing-strategy.md` and `notes.md`.
 

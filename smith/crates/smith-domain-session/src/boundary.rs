@@ -1,7 +1,6 @@
 //! The records that cross the boundary with the session's parent, the
 //! root domain (skein/docs/foundation/programming-model.md, section 4.5), which routes them to and from the protocol layer and
 //! the session's opener. The session defines them; its parent depends on it.
-//! Contracts: smith/docs/design/domain/session.md, sections 3–7.
 //! This module retains no runtime state and knows no provider wire format,
 //! host policy or workspace contents; [`Event`] and [`Request`] are the typed
 //! entrances and exits for the stateful session module.
@@ -97,7 +96,7 @@ pub enum Event {
     CancelJobs { session: Token },
     /// The run asks this session to yield its outstanding Complete; its terminal remains owed.
     Yield { session: Token },
-    /// The program reports a built-in call's result after its completion (smith/docs/design/protocol/programs-claude-code.md, 1.5).
+    /// The program reports a built-in call's result after its completion.
     BuiltinResult { session: Token, id: Box<[u8]>, text: Box<[u8]>, error: bool },
     /// Terminal for `Complete`: the LLM produced its next message.
     Completed {
@@ -158,7 +157,7 @@ pub enum Event {
     Cancelled { owner: Token },
     /// Terminal for `Io`, for the tools.
     Done { owner: Token, done: tools::Done },
-    /// The program observed this whole file version for the addressed session (smith/docs/design/domain/tools.md, 10).
+    /// The program observed this whole file version for the addressed session.
     ReadVersion { session: Token, place: tools::Place, version: tools::Version },
 }
 
@@ -284,7 +283,7 @@ pub enum Request {
 pub struct Spec {
     /// Tell answers and results as they arrive, beside whole turns.
     pub tell_parts: bool,
-    /// Transport named in this conversation's opening turns (smith/docs/design/domain/session-context.md 1.2).
+    /// Transport named in this conversation's opening turns.
     pub backend: crate::record::Backend,
     /// Account named by the charter, absent for uncredentialed calls.
     pub account: Option<u32>,
@@ -325,7 +324,7 @@ pub struct Spec {
     pub budget: Budget,
 }
 
-/// Opener-supplied child wrap-up note and allowance (smith/docs/design/domain/session.md, section 7).
+/// Opener-supplied child wrap-up note and allowance.
 #[derive(PartialEq, Eq, Debug)]
 pub struct FinalTurn {
     /// Appended once after the latest settled tool results.
@@ -424,7 +423,7 @@ pub enum Yield {
     Malformed,
 }
 
-/// Why a compaction answer cannot open a new window (smith/docs/design/domain/session-context.md, 1.2).
+/// Why a compaction answer cannot open a new window.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum NoSummary {
     /// The provider refused the summary, with or without accompanying text.

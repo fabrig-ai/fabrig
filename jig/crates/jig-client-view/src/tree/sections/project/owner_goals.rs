@@ -1,4 +1,4 @@
-//! Project goal form over the creating bounds in me; pages.md, 6.2.
+//! Project goal form over the creating bounds in me.
 use crate::JigBindings;
 use crate::words::Words;
 use skein_ui::Builder;

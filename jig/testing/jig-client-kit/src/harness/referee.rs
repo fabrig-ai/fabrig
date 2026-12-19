@@ -1,5 +1,5 @@
-//! Safety and liveness from shell, tree and durable boundary observations
-//! (client/domain/testing.md, 6). No rule reads a root or a binding table.
+//! Safety and liveness from shell, tree and durable boundary observations.
+//! No rule reads a root or a binding table.
 pub(crate) mod offers;
 use super::{CardKey, CardSeen, ClientId, Observation, Observed, Receipt, Seen, Sent};
 use skein_lib::{Duration, Token};
@@ -175,7 +175,7 @@ impl Rules {
         }
     }
     /// A tab's page starts, first or on a reload: its stream has only its own
-    /// heartbeat until a hello (protocol/client/sign-in.md), so it tells the link
+    /// heartbeat until a hello, so it tells the link
     /// within the bound of a link coming back, whatever an earlier page owed.
     fn started(&mut self, client: ClientId, judge: &mut JudgeOf) {
         judge.withdraw(&Deadline::Online(client));

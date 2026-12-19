@@ -1,5 +1,4 @@
-//! The application's judgement before settings proposals, edits or a party's role act enter jig
-//! (jig/docs/design/domain/engine/peers.md, 5.2).
+//! The application's judgement before settings proposals, edits or a party's role act enter jig.
 use super::{Event, Peer, Request, application, host::Hosting, party};
 use crate::{Carrying, Core, settings};
 use alloc::boxed::Box;

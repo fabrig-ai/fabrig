@@ -1,4 +1,4 @@
-//! Turn and answer admission fences (domain/engine/executors-transcripts.md, 1, and domain/engine/executors.md, 4).
+//! Turn and answer admission fences.
 use crate::engine::Request;
 use crate::{Core, Limits, Output, TurnRecord, routing::Work};
 use alloc::boxed::Box;
@@ -6,7 +6,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
 #[expect(clippy::too_many_lines, reason = "a fenced terminal routes its summary, saved state and end together")]
-/// An account terminal whose source is usable again takes a refusal pause (jig/docs/design/domain/tasks/lifecycle-holds.md, 1).
+/// An account terminal whose source is usable again takes a refusal pause.
 pub(crate) fn route_answer(
     core: &mut Core,
     limits: &Limits,
@@ -84,7 +84,7 @@ pub(crate) fn route_answer(
                     }));
                 }
                 if unusable_history {
-                    // Only this window's history closes it (jig/docs/design/domain/engine/executors-transcripts.md, 1).
+                    // Only this window's history closes it.
                     core.runs.close_window(run.raw());
                 }
                 let end = if untooled {
@@ -168,7 +168,7 @@ fn answer_end(outcome: jig_domain_fleet::Outcome, worker: Option<u32>, window: s
     }
 }
 
-/// Fixed words and a u32 account number fit within `REASON_BYTES` (domain/tasks/lifecycle-holds.md, 1).
+/// Fixed words and a u32 account number fit within `REASON_BYTES`.
 fn account_terminal_reason(account: u32) -> Box<[u8]> {
     let number = skein_lib::Decimal::of(u64::from(account));
     let parts = [b"account ".as_slice(), number.as_bytes(), b"'s source ended the run and is usable again"];
@@ -246,7 +246,7 @@ fn untooled_place(core: &Core, run: Token, attempt: Token) -> Option<(Box<[u8]>,
     Some((place_reason(&text), fleet::Event::Untooled { run, channel, source }))
 }
 
-/// Diagnostic heads keep the same character boundary and marker as invalid starts (hosts/hub.md, 3).
+/// Diagnostic heads keep the same character boundary and marker as invalid starts.
 fn place_reason(words: &[u8]) -> Box<[u8]> {
     let mut text = skein_lib::Writer::new(words.len());
     let utf8 = skein_lib::bytes::is_utf8(words);

@@ -1,4 +1,4 @@
-//! One repository's access for the bot (forge/setup/forgejo.md, 1.5, steps 2 to 4).
+//! One repository's access for the bot.
 use crate::forgejo::{Reply, reply, unexpected};
 use crate::{
     item::Item,
@@ -12,7 +12,7 @@ use skein_forge::forgejo::{
 };
 use skein_lib::{List, Secret, Writer, usize_of};
 
-/// What the repositories of one run share (forge/setup/forgejo.md, 1.4 and 1.5).
+/// What the repositories of one run share.
 #[derive(Debug)]
 pub(crate) struct Shared {
     pub cap: Option<u32>,
@@ -32,7 +32,7 @@ enum Phase {
     Delete,
     Save,
 }
-/// A repository's collaborator and remade listener hook (forge/setup/forgejo.md, 1.5).
+/// A repository's collaborator and remade listener hook.
 #[derive(Debug)]
 pub(crate) struct Access {
     id: Option<u64>,

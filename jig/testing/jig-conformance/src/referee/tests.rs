@@ -18,7 +18,7 @@ fn a_successful_check_does_not_format_its_diagnostic() {
     assert_eq!(diagnostic.0.get(), 1, "failure formats once at the reporting boundary");
 }
 
-/// Projectless authority is checked independently (jig/docs/design/domain/authority.md, 6.1).
+/// Projectless authority is checked independently.
 #[test]
 fn a_projectless_task_has_only_stripped_deployment_authority() {
     const BUDGET: u64 = 100;

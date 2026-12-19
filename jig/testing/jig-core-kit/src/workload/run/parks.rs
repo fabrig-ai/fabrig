@@ -1,4 +1,4 @@
-//! Requester questions and park faults (`jig/docs/design/domain/testing-workloads.md`, 3 and 4).
+//! Requester questions and park faults.
 use super::{
     Bound, Driver, Kind, Struck, Sweep, Token, Workload, World, answer, core, ended, requests, root, row, stuck, tasks,
 };

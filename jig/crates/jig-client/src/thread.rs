@@ -4,7 +4,6 @@
 //! a new tail only while the window reaches it; `older` and `newer` read beside lines let go.
 //! `accept` consumes one requested page and may ask for another new-tail page.
 //! The owner routes reads and keeps returned object names live in its working set.
-//! See client/domain/client/README.md, 6 and client/domain/client/conversations.md, and objects.md, 10.
 //!
 //! | State | Event | Next | Emits |
 //! |---|---|---|---|
@@ -93,8 +92,7 @@ struct Used {
     context_reference: Option<u32>,
 }
 
-/// A thread's committed window, without the live conversation
-/// (jig/docs/design/client/domain/client/conversations.md, 1 and 4).
+/// A thread's committed window, without the live conversation.
 #[derive(Debug)]
 pub struct Kept {
     task: u64,
@@ -152,8 +150,7 @@ pub struct Thread {
     pub committed: u64,
     /// The newest position this conversation has read.
     pub loaded: u64,
-    /// The `llm` of the newest decoded turn, taken when the window reaches the live end
-    /// (client/domain/client/conversations.md).
+    /// The `llm` of the newest decoded turn, taken when the window reaches the live end.
     pub latest_llm: Option<ModelEffort>,
     used: Option<Used>,
     pub reading: Option<Reading>,

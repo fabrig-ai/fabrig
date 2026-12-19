@@ -1,4 +1,4 @@
-//! Limits are durable settings, never applied by the core (domain/engine/settings.md, 1).
+//! Limits are durable settings, never applied by the core.
 use crate::settings_support::*;
 use jig_domain_core::{self as core, documents, reads, settings as s};
 use jig_domain_people as people;

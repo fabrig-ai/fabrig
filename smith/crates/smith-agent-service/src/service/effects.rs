@@ -1,6 +1,6 @@
 //! Host-owned effects over the service's shared lower stages.
 //! It retains the lower stages and installed grant names, never a root domain or
-//! channel. Contract: smith/docs/design/domain/host.md, section 9; smith/docs/design/protocol/host.md, section 5.6.
+//! channel.
 
 use super::stages::{clocks, done, next_deadline, work_pending};
 
@@ -14,8 +14,7 @@ use skein_lib::{Id, Map, Queue, Time, Token, Wall};
 use smith_domain::{self as domain, run};
 
 /// Agent LLM and machine effects owned by a host that keeps the domain itself.
-/// Typed requests have typed terminals, with no channel, frames or agent process
-/// (smith/docs/design/domain/host.md, section 9; smith/docs/design/protocol/host.md, section 5.6).
+/// Typed requests have typed terminals, with no channel, frames or agent process.
 #[derive(Debug)]
 pub struct Effects {
     stages: super::Stages,
@@ -149,7 +148,7 @@ impl Effects {
     }
 
     /// Entries in the effects' own handoffs for the colocated host's
-    /// backlog (smith/docs/design/protocol/limits-derivation.md 1.8).
+    /// backlog.
     #[must_use]
     pub fn backlog(&self) -> u64 {
         super::stages::backlog(&self.stages)

@@ -1,5 +1,5 @@
 //! Both phases must be admitted before dispatch; frozen inputs cannot silently differ.
-//! No private workspace or credential is created by these checks (benchmarks.md3.2/4.2).
+//! No private workspace or credential is created by these checks.
 
 use crate::arm::Build;
 use crate::run::Request;

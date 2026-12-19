@@ -1,5 +1,5 @@
 //! The core's immediate outputs: payload reads, preparation and the door
-//! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
+//! (`testing/jig-test-domain/src/routes.rs`).
 use super::{Decision, Domain, Env, Limits, List, Request, forge, forge_route};
 use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;

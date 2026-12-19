@@ -1,4 +1,4 @@
-//! Visibility decisions, projections and kept rows (jig/docs/design/domain/people/public-reading.md, 2).
+//! Visibility decisions, projections and kept rows.
 use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::tests::*;

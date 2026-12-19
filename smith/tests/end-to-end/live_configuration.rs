@@ -1,3 +1,3 @@
-//! The shipped smith check with a synthetic user layer (smith/docs/design/testing-tiers.md, 3).
+//! The shipped smith check with a synthetic user layer.
 
 mod live_tests;

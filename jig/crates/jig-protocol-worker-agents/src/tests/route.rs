@@ -4,7 +4,7 @@ use skein_lib::Writer;
 use smith_channel::Record;
 use smith_host_domain as agent;
 
-/// smith/docs/design/protocol/agent.md, 2: the host uses smith's words for missing ripgrep.
+/// The host uses smith's words for missing ripgrep.
 #[test]
 fn a_ripgrep_refusal_encodes_as_the_designs_words() {
     let result = agent::RunResult::Refused { refusal: agent::Refusal::Invalid(agent::RunInvalid::Ripgrep) };

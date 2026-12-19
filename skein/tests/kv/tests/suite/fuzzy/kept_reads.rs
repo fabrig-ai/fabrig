@@ -1,5 +1,4 @@
-//! Seeded agreement between kept and uncached reads (skein/docs/design/data/kv.md, 6.5).
-//! Cases take their seeds as in skein/docs/design/testing/sweeps.md, 4.
+//! Seeded agreement between kept and uncached reads.
 
 use super::super::logs::{OWNER, limits};
 use super::logs::draw;

@@ -1,4 +1,4 @@
-//! The same scripted world paced by slices or replayed whole (playground.md, 8).
+//! The same scripted world paced by slices or replayed whole.
 
 use skein_lib::{Rng, Time};
 use skein_playground::slices::{Reach, Slices};

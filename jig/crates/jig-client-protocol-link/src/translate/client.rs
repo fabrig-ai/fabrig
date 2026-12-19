@@ -169,7 +169,7 @@ pub(crate) fn proposal_decision_created_to_domain(record: w::ProposalDecisionCre
     (record.first, record.last)
 }
 
-/// A basis-point measurement fits a whole share (jig/docs/design/client/domain/contract/documents.md, 1).
+/// A basis-point measurement fits a whole share.
 pub(crate) fn basis_to_domain(value: u16) -> Result<u16, skein_codec::Reason> {
     if value > 10_000 {
         return Err(skein_codec::Reason::Bound);

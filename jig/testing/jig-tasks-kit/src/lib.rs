@@ -1,5 +1,5 @@
 //! Tasks with scripted executors and an atomic durable parent at the retained
-//! production boundary (domain/tasks/README.md, 6; domain/engine/executors.md).
+//! production boundary.
 use jig_domain_tasks::{
     Contract, Event, Executor, Limits, New, Party, PersonAddress, ProcedureDecision, REPORT_FLOOR, Refusal,
 };
@@ -58,7 +58,7 @@ pub fn person_report(number: u64, dependencies: &[u64], address: PersonAddress) 
     new
 }
 
-/// Send a request and read its terminal reply (jig/docs/design/domain/tasks/changes.md).
+/// Send a request and read its terminal reply.
 pub fn response(world: &mut World, event: impl FnOnce(ReplyTo) -> Event) -> Reply {
     let to = world.to();
     let call = to.into_token();
@@ -66,14 +66,14 @@ pub fn response(world: &mut World, event: impl FnOnce(ReplyTo) -> Event) -> Repl
     world.replies[&call.raw()].clone()
 }
 
-/// Finish an agent task and settle its effects (jig/docs/design/domain/tasks/lifecycle.md, 1).
+/// Finish an agent task and settle its effects.
 pub fn done(world: &mut World, number: u64) {
     world.claim_fresh(number);
     world.finish(number);
     world.settle(number);
 }
 
-/// Check the task, cause and dependencies of a refusal (jig/docs/design/domain/tasks/changes.md).
+/// Check the task, cause and dependencies of a refusal.
 pub fn refused(reply: Reply, task: u64, why: Refusal, blocked: &[u64]) {
     let Reply::Refused(problem) = reply else { panic!("expected refusal, got {reply:?}") };
     assert_eq!(problem.task, Some(task));
@@ -81,7 +81,7 @@ pub fn refused(reply: Reply, task: u64, why: Refusal, blocked: &[u64]) {
     assert_eq!(problem.blocked_by.as_deref(), Some(blocked));
 }
 
-/// Step a procedure with its current inbox (jig/docs/design/domain/tasks/lifecycle.md, 3).
+/// Step a procedure with its current inbox.
 pub fn step(world: &mut World, task: u64, decision: ProcedureDecision) -> Reply {
     let step = world.record(task).attempt + 1;
     let read = world.contexts[&task].inbox.last().map(|word| word.number);

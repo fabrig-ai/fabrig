@@ -1,4 +1,4 @@
-//! The store's upgrade phase, between the open's checks and cuts (protocol/store/opening.md 2).
+//! The store's upgrade phase, between the open's checks and cuts.
 use super::check::{self, Checking, Counted};
 use crate::directory::{OWNER, Opening};
 use crate::generations::{Copying, Dropping, Map, Progress};
@@ -117,7 +117,7 @@ fn close_directories(store: &mut Store, below: &mut Below) {
     let private = store.directory.private_root.take().expect("secrets directory open until KV closes");
     below.store.push(file::Request::Close { owner: OWNER, file: public.token });
     below.secrets.push(file::Request::Close { owner: OWNER, file: private.token });
-    // Release A's in-memory maps before opening the copy (protocol/store/opening.md 2, Room).
+    // Release A's in-memory maps before opening the copy.
     store.stores.store = skein_kv::Store::new(&store.limits.store);
     store.stores.store.count(store.census.rule);
     store.stores.store.logs(skein_kv::LogRule { prefix: Box::from(crate::logs::EXTENTS) });

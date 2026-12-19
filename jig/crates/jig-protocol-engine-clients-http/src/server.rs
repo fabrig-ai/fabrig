@@ -1,4 +1,4 @@
-//! One listener's connections and routed calls (jig/docs/design/protocol/service-parts.md, 1.4).
+//! One listener's connections and routed calls.
 use core::net::{IpAddr, SocketAddr};
 use skein_http::server as http;
 use skein_io as io;
@@ -15,7 +15,7 @@ pub struct Limits {
     pub connections: u32,
     pub http: http::Limits,
     pub stall: Duration,
-    /// What a peer's end does while a call is unfinished (protocol/client/default-http.md, 4).
+    /// What a peer's end does while a call is unfinished.
     pub peer_end: PeerEnd,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

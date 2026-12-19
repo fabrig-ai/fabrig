@@ -1,4 +1,4 @@
-//! Provider failures and rate-limit waits (`skein/docs/design/llm/rate-limits.md`, 1–2).
+//! Provider failures and rate-limit waits.
 use super::{Json, Limits, detail as common, json};
 use crate::{Failure, Provider};
 use alloc::boxed::Box;
@@ -7,7 +7,6 @@ use skein_lib::{Duration, Wall, bytes};
 
 /// A bounded document entrance refused its grammar, shape or receiving limits.
 /// These errors can arise during local admission or an active response decode.
-/// See `docs/design/llm/README.md`, Vocabulary and ownership.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DecodeError {
     /// Tokens, bytes or required framing do not form the admitted grammar.
@@ -219,8 +218,8 @@ fn word_unit(input: &[u8], units: &[(&[u8], u64)]) -> Option<u64> {
 #[cfg(test)]
 mod tests;
 
-/// A route's named error decides before its HTTP status (llm/wire.md, sections 1.7 and 1.8).
-/// A 403 without a decoded provider error is unavailable (section 2.5).
+/// A route's named error decides before its HTTP status.
+/// A 403 without a decoded provider error is unavailable.
 #[must_use]
 pub fn classify(
     provider: Provider,

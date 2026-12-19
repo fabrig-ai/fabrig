@@ -1,4 +1,4 @@
-//! Jobs run after the copy opens and windows close, before the seal (protocol/store/jobs.md, 2–3).
+//! Jobs run after the copy opens and windows close, before the seal.
 use super::{Upgrading, refuse, sealing, state, take};
 use crate::{
     Below, Cursor, Event, Job, JobAnswer, JobCount, JobLayout, JobPage, JobRefusal, JobRoom, JobRow, JobWrite, Limits,
@@ -155,7 +155,7 @@ fn load(store: &mut Store, running: &mut Running, above: &mut Queue<Event>) -> O
     let ranges = ranges(store, of, &job)?;
     let mut next = None;
     // Each layout gets its own walk from the first key. Only the last
-    // walk's empty page ends the job (protocol/store/jobs.md, 4).
+    // walk's empty page ends the job.
     for _ in 0..running.layouts.len().max(1) {
         let id = match running.layouts.iter().next() {
             Some((id, _)) => Some(*id),

@@ -1,4 +1,4 @@
-//! Scripted client worlds (jig/docs/design/client/domain/testing.md, 4).
+//! Scripted client worlds.
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 

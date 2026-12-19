@@ -1,4 +1,4 @@
-//! Observability's engine port (jig/docs/design/domain/connectors.md, 2).
+//! Observability's engine port.
 use crate::translate::{
     news_class, observability_description, observability_key, observability_outcome, observability_spec, requirement,
     service, verdict, watch_inputs,

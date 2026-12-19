@@ -1,4 +1,4 @@
-//! Run admission and the parent's one terminal (domain/host.md, sections 3 and 6).
+//! Run admission and the parent's one terminal.
 //! The process may keep running after this lifecycle ends. `domain::follow`
 //! applies process demands and deadlines after each entrance changes a word.
 use core::mem;

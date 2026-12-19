@@ -1,4 +1,4 @@
-//! Opaque bearer and browser credentials (protocol/client/default-http.md, 3).
+//! Opaque bearer and browser credentials.
 use crate::{Settings, Via};
 use alloc::boxed::Box;
 use skein_lib::{
@@ -44,7 +44,7 @@ fn decode(value: &[u8]) -> Option<Secret> {
 // RFC 6265bis, The Max-Age Attribute: user agents cap cookie lifetime at 400 days.
 const COOKIE_AGE_SECONDS: u64 = 34_560_000;
 
-/// Set the mapping's cookie after a sign-in or `Minted` (protocol/client/default-http.md, 3).
+/// Set the mapping's cookie after a sign-in or `Minted`.
 #[must_use]
 pub fn cookie(settings: &Settings, via: Via, credential: &Secret) -> skein_http::Header {
     header(settings, via, credential.expose(), COOKIE_AGE_SECONDS)

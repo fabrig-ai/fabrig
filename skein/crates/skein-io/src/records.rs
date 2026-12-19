@@ -1,4 +1,4 @@
-//! The records between io and the layer above (runtime/io/README.md, 2): the requests io
+//! The records between io and the layer above: the requests io
 //! takes, the events it tells, and its errors, which are what the layer above
 //! can act on, not the kernel's.
 
@@ -12,7 +12,7 @@ use crate::kernel::{self, Exit, Reason, ServiceSignal, Signal, Spawn, Target};
 /// What the layer above asks of io. Each names an entity by a token: its
 /// owner's, for an entity it asks io to make, and io's (from `Listening`,
 /// `Accepted` or `Connecting`) for one that exists. A request naming an
-/// entity that is gone, or closing, is dropped (runtime/io/sockets.md, 1).
+/// entity that is gone, or closing, is dropped.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
     /// A listener at `addr`: told `Listening` or `Failed`, then `Closed`.
@@ -27,49 +27,48 @@ pub enum Request {
     /// The answer to `Accepted` that refuses the socket: io closes it, and
     /// tells no one.
     Reject { socket: Token },
-    /// The stream vocabulary (runtime/lib-streams.md, 1), to a socket once it is connected or
+    /// The stream vocabulary, to a socket once it is connected or
     /// bound.
     Stream { stream: Token, down: stream::Down },
-    /// Native independent output (runtime/lib-streams.md, 1.1), once connected or bound.
+    /// Native independent output, once connected or bound.
     /// Only positive within-cap Room on idle writable output is admitted;
     /// its exact terminal precedes Closed. Stale identities are inert.
     Output {
-        /// The connected socket or actual writable parent pipe (runtime/io/sockets.md, 3).
+        /// The connected socket or actual writable parent pipe.
         stream: Token,
-        /// One bounded request or owning Send within a matching grant (runtime/lib-streams.md, 1.1).
+        /// One bounded request or owning Send within a matching grant.
         down: stream::OutputDown,
     },
     /// Start a child, returning its pidfd-backed token and pipe tokens.
     Spawn { owner: Token, spawn: Spawn },
     /// Like `Spawn`, with a `ChildUsage` report at reaping, before `Closed`.
     SpawnMeasured { owner: Token, spawn: Spawn },
-    /// Start a child whose close signals only it, leaving its descendants alive (runtime/io/processes.md).
+    /// Start a child whose close signals only it, leaving its descendants alive.
     SpawnAlone { owner: Token, spawn: Spawn },
-    /// An owner signals its child or group, naming why, before closing the child (runtime/io/processes.md, 5).
+    /// An owner signals its child or group, naming why, before closing the child.
     Signal { child: Token, signal: Signal, to: Target, reason: Reason },
     /// Reads this process and its reaped children at submit: exactly one `Usage` terminal.
     Usage { owner: Token },
     /// Reads the terminal stream size: exactly one Window terminal.
     Window { owner: Token, stream: Token },
-    // Files, processes and signals (runtime/io/files.md and runtime/io/processes.md and runtime/io/README.md, 4) go here when a user pulls
+    // Files, processes and signals go here when a user pulls
     // them: File { owner, root, op }, Spawn { owner, spawn },
     // Signal { child, signal, to, reason }.
-    /// A graceful close (runtime/io/sockets.md): the output flushed and half-closed, the
+    /// A graceful close: the output flushed and half-closed, the
     /// input discarded until the peer ends or the close deadline passes. On
     /// the classic face only `Closed` follows; a pending native output right
-    /// also receives its owed `Cancelled` terminal before `Closed`
-    /// (runtime/lib-streams.md, 1.1; runtime/io/sockets.md, 3).
+    /// also receives its owed `Cancelled` terminal before `Closed`.
     Close { entity: Token },
     /// Close a socket after flushing and half-closing, without waiting for the peer's end
     /// or arming the close deadline. As with `Close`, the socket reports `Closed` once settled.
     CloseAfterFlush { entity: Token },
     /// A close at once, whatever is in flight or queued. On the classic face
     /// only `Closed` follows; a pending native output right also receives its
-    /// owed `Cancelled` terminal before `Closed` (runtime/lib-streams.md, 1.1; runtime/io/sockets.md, 3).
+    /// owed `Cancelled` terminal before `Closed`.
     Abort { entity: Token },
 }
 
-/// Routing queries (skein/docs/design/runtime/io/sockets.md, 1).
+/// Routing queries.
 impl Request {
     /// The owner named by this request, absent when it names only an io entity.
     #[must_use]
@@ -146,16 +145,16 @@ pub enum Event {
     Connected {
         owner: Token,
     },
-    /// The stream vocabulary (runtime/lib-streams.md, 1), once connected or bound.
+    /// The stream vocabulary, once connected or bound.
     Stream {
         owner: Token,
         up: stream::Up,
     },
-    /// Native independent output terminal, distinct from classic Stream (runtime/lib-streams.md, 1.1).
+    /// Native independent output terminal, distinct from classic Stream.
     Output {
-        /// The owner of the actual stream, retained until Closed (runtime/io/sockets.md, 3).
+        /// The owner of the actual stream, retained until Closed.
         owner: Token,
-        /// One exactly-once terminal for its admitted output right (runtime/lib-streams.md, 1.1).
+        /// One exactly-once terminal for its admitted output right.
         up: stream::OutputUp,
     },
     Spawned {
@@ -184,7 +183,7 @@ pub enum Event {
         owner: Token,
         window: Window,
     },
-    /// A blocked termination signal to the service itself (runtime/io/README.md, section 4).
+    /// A blocked termination signal to the service itself.
     Shutdown {
         signal: ServiceSignal,
         /// The live child that sent it, when the backend identifies the sender.
@@ -207,7 +206,7 @@ pub enum Event {
     },
 }
 
-/// Routing and lifecycle queries (skein/docs/design/runtime/io/README.md, 2, and skein/docs/design/runtime/io/sockets.md, 1).
+/// Routing and lifecycle queries.
 impl Event {
     /// The destination owner, absent for service signals and resize notifications.
     #[must_use]
@@ -252,7 +251,7 @@ impl Event {
         self
     }
 
-    /// Whether this is the entity's final event (skein/docs/design/runtime/io/sockets.md, 1).
+    /// Whether this is the entity's final event.
     #[must_use]
     pub const fn is_closed(&self) -> bool {
         match self {
@@ -275,8 +274,8 @@ impl Event {
     }
 }
 
-/// Why a listen or a connect failed, as far as the layer above can act on it
-/// (runtime/io/README.md, 2). Kernel errors stay below io.
+/// Why a listen or a connect failed, as far as the layer above can act on it.
+/// Kernel errors stay below io.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Error {
     /// Nothing was spawned because its reach could not be enforced.
@@ -298,7 +297,7 @@ pub enum Error {
     Other,
 }
 
-/// What a terminal size read returned (runtime/io/README.md, section 4).
+/// What a terminal size read returned.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Window {
     /// The terminal's current size.
@@ -307,7 +306,7 @@ pub enum Window {
     Gone,
 }
 
-/// What a process resource read returned (runtime/io/processes.md, section 1).
+/// What a process resource read returned.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Measured {
     /// The kernel read the process's own usage and its reaped children's.

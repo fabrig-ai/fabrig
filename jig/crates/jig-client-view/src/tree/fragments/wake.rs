@@ -1,5 +1,4 @@
 //! Standalone exact wake fragments for owner document and editor consumers.
-//! See client/domain/objects.md, 3 and 11; view.md, section 7.
 use crate::words::wake_words::WakePhrase;
 use skein_ui::phrases::{Hole, Phrasebook};
 use skein_ui::{Builder, Role, Run};

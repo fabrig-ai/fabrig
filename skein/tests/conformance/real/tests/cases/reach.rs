@@ -1,4 +1,4 @@
-//! One probe per scenario on each Linux backend (testing/conformance.md, 1).
+//! One probe per scenario on each Linux backend.
 
 use skein_conformance::{Check, reach};
 use skein_conformance_real::Real;

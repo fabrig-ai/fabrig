@@ -7,7 +7,7 @@ and restoring one: the
 deployment's binaries' commands, the owner's act through `temper ctl`,
 and the setting. What a checkpoint is and how the store takes it are
 jig's `protocol/store/checkpoints.md`, and how it restores one is jig's
-`protocol/store/restoring.md`.
+`protocol/store/checkpoints.md`.
 
 ## 1. In one page
 
@@ -73,10 +73,10 @@ does: no worker, no listener, no root.
   which keeps kernel errors below io (skein's `runtime/io/README.md`,
   2): `no process slot` for `Busy`, `io refused the command` for every
   other.
-- **The child** is io's (skein's `runtime/io/processes.md`), spawned
+- **The child** is io's (skein's `runtime/io/README.md`), spawned
   from the step code with descriptors 0, 1 and 2 inherited
   (`Way::Inherit`), as a front end lends its terminal to a child
-  (skein's `runtime/shell-startup.md`, 1.3). Its program is COMMAND as a path
+  (skein's `runtime/README.md`). Its program is COMMAND as a path
   when it holds a `/`, made absolute against the working directory.
   Otherwise it is the first regular executable file found in the
   entries of the invocation's `PATH`. A termination signal while the
@@ -106,7 +106,7 @@ does: no worker, no listener, no root.
 
 - **Restores** the checkpoint NAME over the stopped deployment: the
   store host's `Adoption::Restore { name, draw }` (jig's
-  `protocol/store/restoring.md`, 3 and 4), `draw` 16 bytes drawn as
+  `protocol/store/checkpoints.md`), `draw` 16 bytes drawn as
   2.1 draws them. It holds the deployment's lock throughout, NAME's
   lock, and the lock of the safety checkpoint it takes first.
 - **Prints one line and exits 0:**
@@ -145,7 +145,7 @@ does: no worker, no listener, no root.
   plan for (jig's `protocol/store/layouts.md`, 5.3). The generation
   restored holds the checkpoint's format row and registry, those the
   previous build left, which it opens in place with nothing to register
-  or run (jig's `protocol/store/restoring.md`, 4.3). Where the new build
+  or run (jig's `protocol/store/checkpoints.md`). Where the new build
   registered nothing the previous build lacks, the previous build also
   opens the store as it stands, with no restore. Where the previous
   build reads the store's order of layouts (jig's
@@ -197,7 +197,7 @@ enum CheckpointWhy { NotOwner, InProgress, Unavailable, Files, Unrecognized { pa
   keeps the admitted request until the store's terminal returns as
   `StoreInput::Checkpointed` or `StoreInput::CheckpointRefused`, and
   answers it then, finishing the application, as `Reachable`'s answer
-  waits for its forge (`../domain/root.md`). The root keeps one ask or
+  waits for its forge (`../domain/README.md`). The root keeps one ask or
   answer per admitted key in tables sized by `people.requests`; a new
   answer in a full table replaces the lowest-token answer.
 - **`draw`** is drawn where the engine's service routes the request to

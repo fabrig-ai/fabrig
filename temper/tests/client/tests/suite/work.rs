@@ -755,7 +755,7 @@ fn paused_delegate_reaches_the_line_and_tile(
     changes: Handle,
 ) {
     // The ninth goal's phase class moves the tail and starts the walk. A child-only
-    // hold on an omitted root does not invalidate it (jig/docs/design/client/domain/contract/watches.md, 1.2).
+    // hold on an omitted root does not invalidate it.
     let (_, before) = root_head(world, person);
     assert!(before.rows.iter().all(|row| row.chip.task != ninth && row.chip.task != tenth));
     let child = fixtures::delegate_report(world.front(), tenth);

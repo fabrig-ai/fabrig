@@ -1,4 +1,4 @@
-//! The reference origin's policy (protocol/browser/serving.md, 1.1).
+//! The reference origin's policy.
 use alloc::boxed::Box;
 use skein_http::{Header, server::Response};
 use skein_lib::{List, bytes};

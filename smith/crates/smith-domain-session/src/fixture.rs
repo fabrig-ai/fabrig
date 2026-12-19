@@ -1,5 +1,4 @@
 //! Small session admission limits for deterministic worlds and inline tests.
-//! Contract: smith/docs/design/domain/session.md, sections 3 and 6.
 
 use crate::{Budget, Limits};
 use skein_lib::Duration;

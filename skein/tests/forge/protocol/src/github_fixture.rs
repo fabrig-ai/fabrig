@@ -1,4 +1,4 @@
-//! GitHub scenario overrides (skein/docs/design/testing/fakes/github.md, 1.6).
+//! GitHub scenario overrides.
 use skein_fake_forge_github::{
     app::App,
     fixture, installations, pages,

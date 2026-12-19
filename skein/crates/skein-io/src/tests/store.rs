@@ -1,4 +1,4 @@
-//! Conditional whole-file store transitions (runtime/io/files.md).
+//! Conditional whole-file store transitions.
 
 use alloc::boxed::Box;
 

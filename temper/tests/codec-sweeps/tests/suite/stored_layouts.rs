@@ -42,8 +42,7 @@ fn parsed(text: &str) -> &'static Schema {
     parsed.insert(text.into(), schema);
     schema
 }
-// What a shell supplies a judge: copies of parsed schemas, which it matches by whole text
-// (jig/docs/design/protocol/store/opening-owners.md, 1).
+// What a shell supplies a judge: copies of parsed schemas, which it matches by whole text.
 fn supplied(schemas: impl IntoIterator<Item = &'static Schema>) -> &'static [Schema] {
     Box::leak(schemas.into_iter().cloned().collect())
 }
@@ -149,7 +148,7 @@ fn registered(build: &str, judge: &mut HeldLayouts, family: &KeptFamily, texts: 
 
 fn outside(build: &str, old: &Schema, old_held: &[&Schema], new: &Schema, new_held: &[&Schema]) -> Vec<String> {
     if old.version() != new.version() {
-        // jig/docs/design/protocol/store/records.md, 3: earlier openings are read by head
+        // Earlier openings are read by head
         // alone and cleared by the next start, without translating their bodies.
         if matches!(
             (name(old), name(new), old.version(), new.version()),

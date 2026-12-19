@@ -1,4 +1,4 @@
-//! One exchange, independently released members (protocol/client/wire.md, 2.2).
+//! One exchange, independently released members.
 use super::renewal::{Check, Rejection};
 use super::{Box, Component, Env, Limits, Queue, Request, Token, Waiting, routes, w};
 use crate::{Reply, ToTransport};

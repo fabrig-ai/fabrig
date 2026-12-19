@@ -1,4 +1,4 @@
-//! Deployment account identity, ordered sources and payers (pages.md, 7).
+//! Deployment account identity, ordered sources and payers.
 use super::{A, P, Words, account_state, field_number, text, wall};
 use jig_client::contract::{Account, AccountHolder, AccountKind, AccountUse};
 use skein_ui::{Builder, Role};

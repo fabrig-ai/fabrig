@@ -1,4 +1,4 @@
-//! The hosts with slots (domain/engine/fleet.md): workers are known by
+//! The hosts with slots: workers are known by
 //! their channel for delivery and by the configured worker position each channel
 //! authenticated as for program logins and their answers. A returning worker
 //! gets a fresh channel; stale channel results never update its replacement.
@@ -182,7 +182,7 @@ pub(crate) struct HeldHello {
     hello: Hello,
 }
 
-/// Judge held hellos in arrival order only against restored needs (domain/engine/fleet.md).
+/// Judge held hellos in arrival order only against restored needs.
 pub(crate) fn needs_restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     domain.needs_restored = true;
     for _ in 0..domain.held_hellos.len() {
@@ -415,7 +415,7 @@ pub(crate) fn lost(domain: &mut Domain, env: &Env<Limits>, channel: Token, out: 
     domain.facts.push(Fact::Lost { adrift: hosts.len() });
 }
 
-/// A shutdown keeps this channel out of placement (jig/docs/design/domain/engine/fleet.md).
+/// A shutdown keeps this channel out of placement.
 pub(crate) fn draining(domain: &mut Domain, channel: Token) {
     let Some(&id) = domain.tokens.get(&channel) else {
         return;
@@ -476,7 +476,7 @@ pub(crate) fn choose(
 }
 
 /// Candidate hosts in affinity/free-room order, checking only retained run models.
-/// A suspension restricts candidates to its worker's position (domain/engine/executors.md, 6.4).
+/// A suspension restricts candidates to its worker's position.
 pub(crate) fn probe(
     domain: &Domain,
     workstream: u64,
@@ -587,7 +587,7 @@ pub(crate) fn job_refusal(
     first
 }
 
-/// A job uses declared bounds and room on its eligible channels (jig/docs/design/domain/engine/fleet.md, 2).
+/// A job uses declared bounds and room on its eligible channels.
 pub(crate) fn choose_job(
     domain: &Domain,
     run: Token,

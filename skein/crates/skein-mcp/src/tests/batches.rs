@@ -1,4 +1,4 @@
-//! Batch admission, ordered replies and cancellation (skein/docs/design/net/mcp.md, 7, 9 and 12).
+//! Batch admission, ordered replies and cancellation.
 
 use alloc::boxed::Box;
 

@@ -1,4 +1,4 @@
-//! Routing the engine's drain without deciding connector work (domain/engine/restart.md, 5).
+//! Routing the engine's drain without deciding connector work.
 use crate::{Domain, Event, Request, Work};
 use alloc::boxed::Box;
 use jig_domain_core::engine::host::Hosting;

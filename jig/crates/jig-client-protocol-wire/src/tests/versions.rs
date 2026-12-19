@@ -1,4 +1,4 @@
-//! Client version constants follow their headers (jig/docs/design/protocol/README.md, 7).
+//! Client version constants follow their headers.
 
 #[test]
 fn version_constants_equal_the_family_headers() {

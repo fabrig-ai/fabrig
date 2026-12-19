@@ -1,4 +1,4 @@
-//! Whole pages and single documents (protocol/client/wire.md, 1, and protocol/client/README.md, 4).
+//! Whole pages and single documents.
 use super::{Limits, List, Reader, Wall, c, carried_turn_fields, cursor_fields, long_text, too_large, w};
 use crate::generated::client;
 use alloc::boxed::Box;

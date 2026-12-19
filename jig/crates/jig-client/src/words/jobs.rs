@@ -1,4 +1,4 @@
-//! Job refusals shared by client views (jig/docs/design/domain/engine/fleet.md, 2).
+//! Job refusals shared by client views.
 
 use super::Word;
 use crate::contract::{Figures, JobShort, JobWhy};

@@ -1,5 +1,5 @@
-//! Accepted streams and the workers' component (jig/docs/design/protocol/channel/worker-link.md, 1.2).
-//! The owner's pull and listener lifecycle (jig/docs/design/protocol/service-parts.md, 1.3).
+//! Accepted streams and the workers' component.
+//! The owner's pull and listener lifecycle.
 use crate::{Component, Event, Limits, Loss, PreparedWires, Request};
 use alloc::boxed::Box;
 use jig_domain_host as hub;
@@ -30,7 +30,7 @@ pub enum Closing {
 pub enum Output {
     /// The oldest value waits for a written converter.
     Convert,
-    /// A pause ask the worker's layout cannot carry (protocol/channel/pause.md, 3).
+    /// A pause ask the worker's layout cannot carry.
     Unpaused {
         worker: Box<[u8]>,
         version: u16,
@@ -41,7 +41,7 @@ pub enum Output {
         version: u16,
         wait: Option<Duration>,
     },
-    /// The engine logs `worker NAME took its figures` (protocol/channel/figures.md, 3).
+    /// The engine logs `worker NAME took its figures`.
     FiguresTaken {
         worker: Box<[u8]>,
     },
@@ -246,12 +246,12 @@ impl Workers {
         }
         None
     }
-    /// Takes timers for the next operation (protocol/channel/figures.md, 3).
+    /// Takes timers for the next operation.
     #[must_use]
     pub fn retime(&mut self, timers: crate::Timers) -> bool {
         self.component.retime(timers)
     }
-    /// Tell each admitted worker the restart wait (protocol/channel/restart.md, 3).
+    /// Tell each admitted worker the restart wait.
     pub fn restarting(&mut self, wait: Duration) {
         self.component.down(self.now, Event::Restarting { wait }, &mut self.out);
     }

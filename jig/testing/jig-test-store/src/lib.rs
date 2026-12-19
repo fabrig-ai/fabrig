@@ -1,4 +1,4 @@
-//! The test application's store family (protocol/store/README.md, 7 and 10).
+//! The test application's store family.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]

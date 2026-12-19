@@ -1,4 +1,4 @@
-//! The serving walk and the operations it rides (jig/docs/design/protocol/store/settling.md, 2–5).
+//! The serving walk and the operations it rides.
 use super::{Digest, Layouts, ReadAs, RowKey, check, head, rehead, rows};
 use crate::{KeptMap, Store, keys, pages};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! A record's encoding refusal (jig/docs/design/protocol/channel/records.md, 2).
+//! A record's encoding refusal.
 use alloc::boxed::Box;
 use skein_codec::Reason;
 use skein_lib::{Decimal, Writer};

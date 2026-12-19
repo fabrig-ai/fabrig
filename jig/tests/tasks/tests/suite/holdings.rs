@@ -1,4 +1,4 @@
-//! Connector offers in the tasks world (jig/docs/design/domain/tasks/holdings.md, 2–5).
+//! Connector offers in the tasks world.
 use jig_domain_contract::topics::HoldingNews;
 use jig_domain_core::test_access::start_messages;
 use jig_domain_tasks as tasks;

@@ -1,4 +1,4 @@
-//! Jig's names, pictures and the browser parts' English phrases (protocol/browser/application.md, 1.3).
+//! Jig's names, pictures and the browser parts' English phrases.
 use jig_client_view_words::{Owner, regions::JigRegion};
 use skein_lib::Duration;
 use skein_ui::look::Names;
@@ -87,7 +87,7 @@ pub const fn phrases() -> Phrases<'static> {
     }
 }
 
-/// The reference shell's restart part, outside the client's small store (jig/docs/design/protocol/browser/loop.md, 1).
+/// The reference shell's restart part, outside the client's small store.
 #[must_use]
 pub fn restart() -> Restart {
     Restart::new(3, Duration::from_secs(60), "jig-restarts", phrases().failed)

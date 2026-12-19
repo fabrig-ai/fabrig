@@ -1,4 +1,4 @@
-//! Public task facts at their deciding step (jig/docs/design/domain/tasks/history.md, 1, 3).
+//! Public task facts at their deciding step.
 use crate::{Domain, Hold, New, Party, Request, Stored, TaskRecord, domain};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};

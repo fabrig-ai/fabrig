@@ -1,4 +1,4 @@
-//! Segment coverage and componentwise authority order (domain/authority.md, 4–5).
+//! Segment coverage and componentwise authority order.
 
 use alloc::boxed::Box;
 pub use jig_domain_contract::effects::Lacks;
@@ -53,7 +53,7 @@ pub fn resolve_task_grants(symbolic: &[Grant], task: u64, limits: &Limits) -> Op
 }
 
 /// One component deficit emitted by the pure `fits` query, without modifying either authority
-/// value. (domain/authority.md, sections 4–5).
+/// value.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Lack {
     /// Requested tool families do not fit.
@@ -150,8 +150,8 @@ pub fn at_most(a: &Authority, b: &Authority, implies: &Implies) -> bool {
 }
 
 /// Whether every part of `a` but its models is at most `b`. A policy's ceiling or a role naming
-/// models beyond the rules' or the ceiling's is narrowed to their intersection (`Domain::models`,
-/// section 6), not refused, so a policy's validity leaves models out.
+/// models beyond the rules' or the ceiling's is narrowed to their intersection (`Domain::models`),
+/// not refused, so a policy's validity leaves models out.
 pub(crate) fn at_most_but_models(a: &Authority, b: &Authority, implies: &Implies, budgets: Budgets) -> bool {
     let lacks = differences(
         a,

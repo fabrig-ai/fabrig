@@ -1,5 +1,4 @@
-//! Joined closes and aborts across moves under small intakes
-//! (`skein/docs/design/runtime/io/README.md`, 5; `skein/docs/design/testing/sweeps.md`, 4.2).
+//! Joined closes and aborts across moves under small intakes.
 
 use std::convert::Infallible;
 

@@ -7,8 +7,8 @@ Contract: how temper fetches the owned tools at its pins (Forgejo, its runner, C
 - **The binaries are checked** by every command that runs them: the
   first line of each one's version equal to temper's pin, Forgejo's and
   the runner's (`skein-forge`'s `VERSION` and `RUNNER_VERSION`, skein's
-  `forge/dialects.md`, section 1.3), the versions skein's conformance checks
-  (`skein/docs/design/testing/fakes/throwaway.md`, section 2). Another binary refuses the command,
+  `forge/README.md`), the versions skein's conformance checks
+  (`skein/docs/design/testing/fakes/README.md`). Another binary refuses the command,
   naming its path and what it printed. A fetched binary is checked so
   too, after its digest at its fetch; temper downloads nothing but by
   `temper-box forge fetch` (section 2).
@@ -58,13 +58,13 @@ its own for any other host.
   to the same pins. A host that keeps its own copies names it; the
   process tier needs none, its binaries placed where the fetch looks.
 - **TLS with the machine's roots,** read at the command's start as
-  skein's shell reads them (skein's `runtime/shell-startup.md`, 1.2): the bundle
+  skein's shell reads them (skein's `runtime/README.md`): the bundle
   `SSL_CERT_FILE` names, or the first of the distributions' bundles that
   exists. skein-tls embeds none, so a machine with neither refuses the
   command.
 - **The digests are pinned,** one SHA-256 per binary and platform, in
   `skein-forge` beside `VERSION` and `RUNNER_VERSION` (skein's
-  `forge/dialects.md`, 1.3), each the unpacked binary's, and required:
+  `forge/README.md`), each the unpacked binary's, and required:
   on Linux a fetched binary is the build the conformance checked, byte
   for byte. The packed file has no pin of its own, and the frame's own
   checksum is not what's trusted: the unpacked binary's digest is.
@@ -145,7 +145,7 @@ its own for any other host.
   source that needs it does, its
   sign-in, its status or a run, so a machine that never chooses Claude
   never downloads it. Declaring a source has each host report its login
-  (jig's `domain/accounts.md`, 5), so the fetch may begin with a status,
+  (jig's `protocol/README.md`), so the fetch may begin with a status,
   before any sign-in: declaring is choosing Claude.
 
   | Binary | From | Into |

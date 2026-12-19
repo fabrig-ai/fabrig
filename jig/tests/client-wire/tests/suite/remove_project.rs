@@ -1,4 +1,4 @@
-//! Project deletion records (jig/docs/design/domain/people/acts.md, 2).
+//! Project deletion records.
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use skein_lib::{Reader, Writer};

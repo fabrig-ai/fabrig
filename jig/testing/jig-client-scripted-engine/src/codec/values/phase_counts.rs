@@ -1,4 +1,4 @@
-//! Wire projections of owner phase counts facts (client/domain/testing.md, 4).
+//! Wire projections of owner phase counts facts.
 use super::super::{c, w};
 pub(in crate::codec) fn wire_phase_counts(value: &c::PhaseCounts) -> w::PhaseCounts {
     w::PhaseCounts {

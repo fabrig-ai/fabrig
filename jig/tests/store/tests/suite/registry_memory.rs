@@ -1,4 +1,4 @@
-//! Real registered sets at open (protocol/store/layouts.md, 7).
+//! Real registered sets at open.
 use super::upgrades::commits;
 use jig_protocol_store::{KeptFamily, KeptMap, KeyRange, Keys, Owner, OwnerSet, OwnerSets, ValueType, Write};
 use jig_store_world::{World, root};

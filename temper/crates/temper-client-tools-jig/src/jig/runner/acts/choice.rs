@@ -1,5 +1,4 @@
-//! Model-choice flags are checked against me's offer
-//! (jig/docs/design/domain/tasks/README.md, 3).
+//! Model-choice flags are checked against me's offer.
 use super::{Call, Failed, value};
 use crate::jig::{
     call::{Value, repeated, split_model_value},

@@ -471,7 +471,7 @@ pub fn models() -> Box<[engine::Model]> {
 }
 
 /// The deployment's one charter: the chats' and the forge's agent work's.
-/// Its default spend holds its reserve floor (jig's `domain/authority-budgets.md`, 1).
+/// Its default spend holds its reserve floor.
 #[must_use]
 pub fn charter() -> engine::Charter {
     engine::Charter {
@@ -537,8 +537,7 @@ pub struct Settings {
     /// World script cuts after the final ended/financial transaction is applied
     /// before its completion or ACK/result release; mutually exclusive with
     /// `restart`. The retained worker answer recovers through the real root
-    /// routes; reading the result after the cut is the core's (jig's
-    /// `client/domain/contract/reads.md`, 1).
+    /// routes; reading the result after the cut is the core's.
     pub terminal_restart: bool,
     /// Drain observational child facts or leave their tiny queues saturated.
     pub facts: bool,
@@ -853,8 +852,8 @@ impl World {
                 }
             }
         }
-        // The deployment's first period, at its first start (jig's
-        // `protocol/configuration.md`, 5; `testing/jig-test-service/src/engine.rs`).
+        // The deployment's first period, at its first start
+        // (`testing/jig-test-service/src/engine.rs`).
         if self.domain.ready() && !self.period_sent {
             self.period_sent = true;
             self.queue(

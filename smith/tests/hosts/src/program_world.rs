@@ -1,5 +1,4 @@
-//! A host driving source operations beside the hosted program fake
-//! (protocol/host.md, section 2; protocol/programs.md, section 8).
+//! A host driving source operations beside the hosted program fake.
 //! The shared world owns scheduling, teardown, memory and replay mechanics.
 
 use skein_fake_machine::{How, Item, Machine as Files, Opened};

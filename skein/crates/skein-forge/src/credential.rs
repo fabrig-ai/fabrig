@@ -1,4 +1,4 @@
-//! Owner-supplied credentials (forge/README.md, section 7).
+//! Owner-supplied credentials.
 use skein_lib::Secret;
 
 /// A credential whose debug view delegates to the secret's redaction.

@@ -1,6 +1,6 @@
 //! The emitted inventory reconciles known type counts with destination loss.
 //! Unknown record types remain skipped; their per-type cardinalities cannot be
-//! reconstructed. Contract: protocol/events.md sections3.2/5.1/5.2.
+//! reconstructed.
 
 use std::collections::BTreeMap;
 

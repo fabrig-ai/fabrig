@@ -1,4 +1,4 @@
-//! The hosted browser replies at the kit's boundary (skein/docs/design/ui/web/testing.md, 2).
+//! The hosted browser replies at the kit's boundary.
 use super::BROWSER;
 use skein_browser::boundary::{Event, Expect, Go, Match, Query, Read, Refusal, Request, Seen, States};
 use skein_lib::{List, Queue, Time, Token};

@@ -1,4 +1,4 @@
-//! Bounded schema tables and layout checks (data/codec/run-time.md, section 1).
+//! Bounded schema tables and layout checks.
 
 use alloc::boxed::Box;
 use skein_lib::{List, Set, bytes, usize_of};
@@ -158,7 +158,7 @@ pub struct Variant {
     pub boxed: bool,
 }
 
-/// A part whose former names are kept separately (data/codec/run-time.md, 1.3).
+/// A part whose former names are kept separately.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Named {
     /// A declaration in the schema.
@@ -308,7 +308,7 @@ pub enum Expected {
     Declaration,
 }
 
-/// A schema's owned text and bounded tables (data/codec/run-time.md, section 1.3).
+/// A schema's owned text and bounded tables.
 #[derive(Clone, Debug)]
 pub struct Schema {
     text: Box<[u8]>,
@@ -482,7 +482,7 @@ impl Schema {
         None
     }
 
-    /// The fewest encoded bytes of a type (data/codec/run-time.md, section 1.3).
+    /// The fewest encoded bytes of a type.
     #[must_use]
     pub fn fewest_bytes(&self, at: TypeIx) -> u32 {
         match self.ty(at) {
@@ -533,7 +533,7 @@ pub fn parse(text: &[u8]) -> Result<Schema, SchemaError> {
     Ok(parsed.schema.fitted())
 }
 
-/// Parses each distinct text in order and keeps its family fingerprint (data/codec/run-time.md, 1.4).
+/// Parses each distinct text in order and keeps its family fingerprint.
 /// Malformed texts are left for readers to refuse with their own parse.
 #[must_use]
 pub fn prepare(texts: &[&str]) -> Box<[Schema]> {
@@ -551,7 +551,7 @@ pub fn prepare(texts: &[&str]) -> Box<[Schema]> {
     schemas.into_boxed()
 }
 
-/// Finds a supplied schema by its whole text (data/codec/run-time.md, 1.4).
+/// Finds a supplied schema by its whole text.
 #[must_use]
 #[expect(clippy::manual_find, reason = "step code uses no closures")]
 pub fn prepared<'a>(schemas: &'a [Schema], text: &[u8]) -> Option<&'a Schema> {

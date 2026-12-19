@@ -1,6 +1,6 @@
 //! Jig objects shown by an application's page remain jig's working-set objects.
 //! One window names them; their chips and deciding documents remain live through
-//! jig's watches and reads. No application value is held here (root.md, section 7).
+//! jig's watches and reads. No application value is held here.
 use crate::{
     Request, Ui,
     state::{
@@ -371,8 +371,7 @@ fn chip_parts(parts: &mut Parts, chip: &contract::Chip) {
         }
     }
 }
-// The account is an explicit owner reference, independent of the hold's origin
-// (client/domain/contract/documents.md, 1; objects.md, 3).
+// The account is an explicit owner reference, independent of the hold's origin.
 pub(crate) fn owner_hold(chip: &contract::Chip) -> Option<ApplicationPart> {
     let details = {
         let contract::ChipPhaseFacts { details, .. } = chip.details.as_ref();
@@ -395,7 +394,6 @@ pub(crate) fn owner_hold(chip: &contract::Chip) -> Option<ApplicationPart> {
     }
 }
 // The connector's effect number is independent of the jig proposal maker
-// (client/domain/root.md, 6; objects.md, 4).
 /// Preserve the raw effect subject namespace for a supplied owner part.
 /// Maker-keyed effects remain distinct; other owner part shapes do not
 /// acquire a guessed subject.

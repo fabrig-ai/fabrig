@@ -28,7 +28,7 @@ fn setup_bundle(bundle: std::path::PathBuf) -> Setup<'static> {
     }
 }
 
-/// Each write reports once, with the gesture kept (skein/docs/design/ui/web/testing.md, 3).
+/// Each write reports once, with the gesture kept.
 #[test]
 fn a_clipboard_write_keeps_the_press_and_reports_once() {
     let see =
@@ -81,7 +81,7 @@ fn upload(name: &[u8], bytes: &[u8]) -> Upload {
     Upload { name: name.into(), kind: b"text/plain".as_slice().into(), bytes: bytes.into() }
 }
 
-/// The files part reports picker results (skein/docs/design/ui/web/testing.md, 3).
+/// The files part reports picker results.
 #[test]
 fn picking_files_lists_them_in_order_up_to_the_count_bound() {
     const A: &str = "a.txt · text/plain · 5 bytes · Whole";

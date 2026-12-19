@@ -1,4 +1,4 @@
-//! Drives the same harness turn on the ring and in a world (skein/docs/design/ui/web/testing.md, 2).
+//! Drives the same harness turn on the ring and in a world.
 use super::{
     Account, BrowserEnd, BrowserFace, Complete, Duration, Harness, Lent, Outcome, Play, Queue, ROOT, Request, Runtime,
     SERVER_ROOT, Scripted, Starved, Submit, Time, Wall, bounds, capacity, kernel, peers, person, pidfd_pid,

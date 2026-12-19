@@ -1,4 +1,4 @@
-//! Ephemeral, forge-wide dispatch admission (testing/fakes/forge.md, 2.3).
+//! Ephemeral, forge-wide dispatch admission.
 use crate::{Domain, Fault, Fell, Limits, store::Repository};
 use skein_lib::{Id, Map, Time};
 

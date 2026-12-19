@@ -1,4 +1,4 @@
-//! The agent's startup environment overlays its validated configuration (smith/docs/design/protocol/agent.md, 3).
+//! The agent's startup environment overlays its validated configuration.
 //! The overlay retains no control variables in a child environment and performs no native reads.
 
 use smith_protocol_machine as machine;

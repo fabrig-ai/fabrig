@@ -1,4 +1,4 @@
-//! Selected amendments are independent of displayed source facts (client/domain/view-state.md, 5).
+//! Selected amendments are independent of displayed source facts.
 
 use crate::tests::fixtures::Fixture;
 use crate::tests::kit::Goldens;

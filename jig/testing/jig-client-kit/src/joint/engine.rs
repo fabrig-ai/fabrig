@@ -1,4 +1,4 @@
-//! The actual root/store/peer driver beneath the joint Front (testing.md, 5).
+//! The actual root/store/peer driver beneath the joint Front.
 //! It accepts supplied clocks and owner inputs and exposes only external peer
 //! deliveries. Request durability and every business decision stay in the root.
 use super::transport::Transport;

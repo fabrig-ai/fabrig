@@ -1,4 +1,4 @@
-//! The admitted step and ordered journal release (jig's domain/root.md, 3).
+//! The admitted step and ordered journal release.
 
 use crate::boundary::{Event, Fact, Read, Released, Request, Work};
 use crate::limits::{Limits, backlog, core_limits, environment_core};
@@ -24,7 +24,7 @@ use temper_engine_domain_views::copy_changes::{KEPT_WALKS, Walked};
 /// Why a start stopped before decisions opened.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum StartStop {
-    /// jig's start refused a fit at this phase (jig/docs/design/domain/engine/restart.md).
+    /// jig's start refused a fit at this phase.
     Core { phase: Option<jig_domain_core::start::Phase>, failure: Failure },
     /// A restored charter does not fit.
     Room(crate::room::Refusal),
@@ -46,8 +46,7 @@ pub enum StartStop {
 
 /// Core, forge, journal and bounded child-requested continuation bindings.
 /// The core owns policy and current proofs; the forge owns connector payloads
-/// and timer decisions. Every outbound envelope passes through the journal
-/// (jig's domain/root.md, sections 2–4).
+/// and timer decisions. Every outbound envelope passes through the journal.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub(crate) struct AdoptionRestore {
     pub request: Token,
@@ -206,7 +205,7 @@ pub struct Domain {
     /// (transcript, dependencies, inputs) and historical queries.
     pub(crate) archive_reads: Slab<Option<Read>>,
     /// Ended tasks wait for archive and load room, in the core's read-flight bound.
-    /// Read loads' answers that waited for journal room (jig's `domain/root.md`, 3).
+    /// Read loads' answers that waited for journal room.
     pub(crate) store_answers: Queue<Event>,
     pub(crate) host_calls: temper_engine_domain_reporting::calls::Calls,
     pub(crate) work: Queue<Work>,
@@ -348,7 +347,7 @@ impl Domain {
         if facts.attempt == attempt { Some(facts) } else { None }
     }
 
-    /// Whole current model settings (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+    /// Whole current model settings.
     #[must_use]
     pub fn catalogue(&self) -> Box<[CatalogueModel]> {
         self.catalogue.clone()
@@ -858,7 +857,7 @@ impl Domain {
         self.pending_now > 0 && !self.journal.stopped() && self.start_stop().is_none()
     }
 
-    /// Own values kept at stock numbers after start (jig/docs/design/domain/engine/settings-store.md, 1).
+    /// Own values kept at stock numbers after start.
     #[must_use]
     pub fn settings_kept(&self) -> Box<[Setting]> {
         self.settings_kept.clone()
@@ -1049,8 +1048,7 @@ impl Domain {
     }
 
     #[cfg(test)]
-    /// Live pieces dropped for an unkept kind or an offset beyond the views' u32
-    /// (jig's `domain/hosts/hub.md`, 5; `jig/docs/design/domain/engine/views.md`).
+    /// Live pieces dropped for an unkept kind or an offset beyond the views' u32.
     #[must_use]
     pub const fn pieces_dropped(&self) -> u64 {
         engine::host_pieces_dropped(&self.engine)
@@ -1411,8 +1409,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
         return;
     }
     // From the stop on, nothing that would make a commit is taken: connector
-    // work stays with the connector and no run is placed (jig's
-    // `domain/engine/restart.md`, 5).
+    // work stays with the connector and no run is placed.
     if domain.stopping {
         if !engine::idle(&domain.engine) {
             domain.settled = None;
@@ -1476,7 +1473,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
 }
 
 // An activation takes one decision of its own, including its synchronous
-// hand-offs to the connector (jig's domain/engine/preparation.md, 2).
+// hand-offs to the connector.
 fn fire_activation(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     domain.settled = None;
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);

@@ -1,4 +1,4 @@
-//! Startup file decisions over a path or the facts of an open file (runtime/shell-startup.md, 1.1).
+//! Startup file decisions over a path or the facts of an open file.
 
 use std::ffi::{CStr, CString};
 use std::os::unix::ffi::OsStrExt;
@@ -13,7 +13,7 @@ use super::{DirectoryAccess, Unread};
 use crate::posix::files::kernel_error;
 
 /// Checks whether the effective user can write and search the directory at `path`
-/// without changing it (runtime/shell-startup.md, 1.1).
+/// without changing it.
 pub fn directory_access(path: &Path) -> DirectoryAccess {
     directory_access_with(path, crate::system::directory_access)
 }

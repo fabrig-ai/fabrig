@@ -1,8 +1,7 @@
 //! Objects offer the engine's acts verbatim; this module translates one act to one ask.
-//! Adoption stays in its connector form; generic confirmation emits no adoption ask (pages.md, 6.5).
+//! Adoption stays in its connector form; generic confirmation emits no adoption ask.
 //! No authority, key or retry is computed here. Revisions come from the confirmation
-//! that the person opened. See client/domain/objects.md, 2, 4–9 and 11, and
-//! client/domain/view-state.md, 4.
+//! that the person opened.
 use crate::state::{
     confirm::Confirmation,
     fields::{Fields, Purpose},

@@ -1,4 +1,4 @@
-//! Reads bounded by durable places, walking complete frames (jig/docs/design/protocol/store/transcripts.md, 3).
+//! Reads bounded by durable places, walking complete frames.
 use super::{File, Stage, frame};
 use crate::registry::{self, Frame};
 use crate::{Arrived, Below, Event, Phase, Store, TranscriptRead, WindowPage, keys, reads};
@@ -262,7 +262,7 @@ pub(crate) fn activity(
     let (task, attempt, turn) = page.identity().expect("pending turn line");
     if source::place(store, owner, task).or(Err(reads::Failure::Corrupt))?.is_none() {
         // Dropped transcripts leave every turn unread, not a cut at the first
-        // frame (protocol/store/retention.md, 7; protocol/store/transcripts.md, 3).
+        // frame.
         for _ in 0..page.rows.len() {
             let row = page.rows.get(page.index).expect("pending turn row");
             let bytes = row.owned_bytes().ok_or(reads::Failure::Corrupt)?;

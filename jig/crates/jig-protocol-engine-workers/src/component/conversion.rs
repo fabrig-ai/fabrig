@@ -1,4 +1,4 @@
-//! Holding values for a written converter (jig/docs/design/protocol/channel/layouts.md, 6 and 7).
+//! Holding values for a written converter.
 use super::{Component, Connection, Phase, Sending};
 use crate::{Bound, Loss, Request};
 use alloc::boxed::Box;

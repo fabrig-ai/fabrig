@@ -1,4 +1,4 @@
-//! Inclusive item pages and byte-cut tie recovery (forge/client.md, 4, "Paging").
+//! Inclusive item pages and byte-cut tie recovery.
 use skein_forge::api::{Kind, Read, Summary};
 use skein_lib::Time;
 

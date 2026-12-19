@@ -1,4 +1,4 @@
-//! Field-for-field document values (client/domain/contract/documents.md and client/domain/contract/reads.md, 1, and client/domain/contract/watches.md, 1).
+//! Field-for-field document values.
 use super::{
     Box, Limits, List, Wall, authority_document_fields, c, chip_fields, chip_piece, live_delegate_piece, offered_piece,
     piece_problem, specification_document_fields, subscriptions_fields, task_contract_document_fields, task_link_piece,

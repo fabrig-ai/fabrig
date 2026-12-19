@@ -1,10 +1,8 @@
 //! Bounded subject marks gathered while a decision routes.
 //! Task saves gather the affected watched subjects; party-entry updates gather
 //! frame and inbox subjects. Marks coalesce until projection handoffs finish.
-//! A watch that loses its subject ends as gone
-//! (`jig/docs/design/client/domain/contract/watches.md`, 1.2).
-//! Summary marks refresh one shared snapshot at its pace
-//! (`jig/docs/design/domain/engine/views.md`, 7).
+//! A watch that loses its subject ends as gone.
+//! Summary marks refresh one shared snapshot at its pace.
 
 use crate::{
     Core, Limits, Output,

@@ -1,5 +1,4 @@
 //! Recount rows and the period's operations, retaining only overflow assignments.
-//! Cases take their seeds as in skein/docs/design/testing/sweeps.md, 4.
 
 use std::{
     collections::{BTreeMap, BTreeSet},

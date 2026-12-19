@@ -1,16 +1,13 @@
 //! The agent, run, session and tools together on a scripted typed host
-//! (smith/docs/design/domain/run.md, section 12; smith/docs/design/domain/host.md, sections 2 and 10;
-//! skein/docs/foundation/testing-strategy.md, sections 2.2, 6 and 7).
+//! (skein/docs/foundation/testing-strategy.md, sections 2.2, 6 and 7).
 //!
 //! The world keeps time, seeds, a fake checkout, a provider face, boundary
 //! observations and pending host replies. It never knows provider grammar or
 //! transport bytes. Its step, fire and resume entrances drive the domain under
 //! bounded output pressure. The parent-delivery entrance exposes root requests
-//! and accepts one sealed terminal through the shared schedule and flight ledger
-//! (smith/docs/design/domain/run-delivery.md, section 1.2; smith/docs/design/domain/host.md, section 9).
+//! and accepts one sealed terminal through the shared schedule and flight ledger.
 //! An opt-in host-call entrance accepts the caller's complete Start and yields
-//! each pending relay to its parent before the parent returns a `HostReply`
-//! (smith/docs/design/domain/run.md, section 5.2; smith/docs/design/domain/host.md, section 9).
+//! each pending relay to its parent before the parent returns a `HostReply`.
 //!
 //! A fixture translator recognizes the scripted fixtures, not arbitrary provider
 //! documents. The independent referee sees only boundary observations. Facts

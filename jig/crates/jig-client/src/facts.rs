@@ -1,5 +1,4 @@
-//! Facts read from delivered documents (client/domain/client/helpers.md;
-//! client/domain/contract/documents.md, 3–4).
+//! Facts read from delivered documents.
 use crate::contract::{
     ActKind, Admission, Chip, ChipDetails, ChipPhase, ChipPhaseFacts, ChipWork, Effect, HeldRole, HoldCategory, Me,
     Offered, RetryNotice, RunStage, TaskRunWait, TaskSourceState, TaskWaitWhy, WaitedFor, WaitsOn, Whom,
@@ -7,7 +6,7 @@ use crate::contract::{
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
-/// What a run that can't start waits for (client/domain/client/helpers.md, 6).
+/// What a run that can't start waits for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunWaitKind {
     Account,
@@ -16,7 +15,7 @@ pub enum RunWaitKind {
     Worker { worker: u32, until: Wall },
 }
 
-/// A chat's status, in the precedence of client/domain/client/helpers.md.
+/// A chat's status, in a fixed precedence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChatStatus {
     Starting,
@@ -175,7 +174,7 @@ pub fn offer(offers: &[Offered], act: ActKind) -> Option<&Admission> {
     }
     None
 }
-/// Dangerous acts, which a presentation that confirms marks so (client/domain/client/helpers.md).
+/// Dangerous acts, which a presentation that confirms marks so.
 #[must_use]
 pub const fn dangerous(act: ActKind) -> bool {
     match act {

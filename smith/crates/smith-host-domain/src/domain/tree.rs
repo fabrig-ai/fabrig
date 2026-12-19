@@ -1,4 +1,4 @@
-//! Spawn and process-tree proofs (domain/host.md, sections 4 and 6).
+//! Spawn and process-tree proofs.
 //! A pending spawn owns Start; a spawned tree owns its process token. Wait
 //! supplies exit status and Reap supplies the final tail. `domain::follow`
 //! derives demands and retirement after every entrance.

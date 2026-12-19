@@ -1,4 +1,4 @@
-//! A person reacts only to visible turns, answers and typed notices (testing.md, section 5).
+//! A person reacts only to visible turns, answers and typed notices.
 
 use std::collections::VecDeque;
 

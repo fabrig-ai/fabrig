@@ -1,4 +1,4 @@
-//! Owed program results (smith/docs/design/protocol/programs-claude-code.md, sections 1.4–1.5; smith/docs/design/domain/tools.md, section 10).
+//! Owed program results.
 //! A bounded table retains provider identity, result credit and its current place.
 //! It knows no paths or program policy. Preparation makes stand-ins immediately;
 //! result patches consume their credit, and forgetting settles the remaining stand-ins.
@@ -60,13 +60,13 @@ pub(super) struct Owed {
 }
 
 impl Claim {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_receiving(&self) -> Option<(u64, u64)> {
         self.state.receiving()
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_call(&self) -> &ToolCall {
         &self.metadata

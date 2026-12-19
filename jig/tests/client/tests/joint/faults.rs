@@ -1,4 +1,4 @@
-//! A stream can be gone at the engine while the client still uses it (jig/docs/design/protocol/client/wire.md, 2).
+//! A stream can be gone at the engine while the client still uses it.
 use jig_client::{Asker, Handle, Link, State, Watchable, contract::Subject};
 use jig_client_protocol_kit::{
     client::{Story, WatchTraffic},

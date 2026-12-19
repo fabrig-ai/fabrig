@@ -1,4 +1,4 @@
-//! Restart-rebuilt document fields (jig/docs/design/domain/engine/world.md, 1).
+//! Restart-rebuilt document fields.
 use jig_domain_core::{WaitKind, documents as docs, reads::Answer};
 use jig_domain_tasks::Active;
 
@@ -99,7 +99,7 @@ fn procedure_wait(kind: WaitKind) -> bool {
 /// comes from a stored change clock, which the row inventory still compares.
 fn without_procedure_report(task: &mut docs::Task) -> (bool, bool) {
     // A visible report means the durable prefix fits. News is the alternative
-    // to a report in this last group (jig/docs/design/domain/engine/waits.md, 4).
+    // to a report in this last group.
     let reported_group = |kind| procedure_wait(kind) || kind == WaitKind::News;
     let prefix = task.waits.iter().take_while(|wait| !reported_group(wait.kind)).count();
     let prefix = u32::try_from(prefix).expect("bounded wait lines");
@@ -117,7 +117,7 @@ fn without_procedure_report(task: &mut docs::Task) -> (bool, bool) {
 }
 
 /// Keep durable wait episodes and report whether first or nearest projected a
-/// volatile one (jig/docs/design/domain/engine/waits.md, 4).
+/// volatile one.
 fn durable_waits(task: &mut docs::Task) -> (bool, bool) {
     use docs::{ChipWork, PhaseLine, WaitsOn};
     let volatile: fn(WaitKind) -> bool = match task.chip.phase {

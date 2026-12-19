@@ -1,6 +1,5 @@
 //! Random people over the real core world, with independently drawn fault doors.
-//! Engine cuts use the actual store; client faults use the shared shell harness
-//! (client/domain/testing.md, sections 5–7).
+//! Engine cuts use the actual store; client faults use the shared shell harness.
 use super::{Joint, fixture};
 use crate::{Fault, FrontFault, Outcome, Test, Until, World};
 use skein_fake_person::{Face, Find, Found, Step, TreeFace};

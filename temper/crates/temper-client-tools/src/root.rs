@@ -64,7 +64,7 @@ pub enum Request {
     Client {
         request: jig_client::Request,
     },
-    /// What the unlinked client asks, which its host carries (jig's client/domain/client/vocabulary.md, 1.4).
+    /// What the unlinked client asks, which its host carries.
     Unlinked {
         request: jig_client::UnlinkedRequest,
     },
@@ -724,7 +724,7 @@ pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
     root.client.reclaim();
     root.changed();
 }
-/// Settle once after routing the iteration (jig/docs/design/client/domain/root.md, 3).
+/// Settle once after routing the iteration.
 pub fn settle(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut requests = Queue::uncapped();
     root.client.settle(env.now, env.wall, &mut requests);

@@ -1,4 +1,4 @@
-//! Scope/search and note cards retain the revision read (pages.md, 6.4).
+//! Scope/search and note cards retain the revision read.
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;
 use crate::{JigBindings, JigMeaning, tree::cards};

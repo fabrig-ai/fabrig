@@ -1,4 +1,4 @@
-//! A restart wait belongs to the channel that heard it (protocol/channel/restart.md, 4).
+//! A restart wait belongs to the channel that heard it.
 use jig_protocol_worker_link::{Event, Request};
 use jig_protocol_worker_wire as wire;
 use jig_worker_link_world::{World, fixtures};

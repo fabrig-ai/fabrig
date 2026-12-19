@@ -1,5 +1,4 @@
-//! Public reading through the native service and simulated TCP sockets
-//! (jig/docs/design/protocol/client/default-http.md, 5 and jig/docs/design/protocol/client/public-reads.md).
+//! Public reading through the native service and simulated TCP sockets.
 use crate::{
     fixtures,
     native::{self, NativeClient, Received, Script},

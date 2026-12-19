@@ -1,4 +1,4 @@
-//! Closed wake rules and bounded batch and pace timers (domain/tasks/messages.md, section 3).
+//! Closed wake rules and bounded batch and pace timers.
 //! Policies and unread messages are durable in task rows. Monotonic deadlines
 //! are derived from injected wall and monotonic time after restore. Procedures
 //! batch news by their policy and step immediately on other messages.
@@ -57,7 +57,7 @@ fn quiet_holding(word: &Word) -> bool {
     word.kind == MessageKind::Holding && !word.eligible
 }
 
-/// Every message wakes an agent holding a pending escalation (domain/tasks/messages.md, 3).
+/// Every message wakes an agent holding a pending escalation.
 pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
     let task = record(domain, number).expect("inbox task live");
     if crate::inbox::silent(task.executor(), task.requester, word)
@@ -142,8 +142,8 @@ pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
     }
 }
 
-/// A live run hears results by its wake policy, without choosing another part
-/// (jig/docs/design/domain/tasks/messages.md, 6). Refill judges waiting results again.
+/// A live run hears results by its wake policy, without choosing another part.
+/// Refill judges waiting results again.
 pub(crate) fn offered(domain: &Domain, number: u64, word: &Word) -> bool {
     let task = record(domain, number).expect("offered task live");
     if crate::offered(word, task.offered()) {
@@ -159,8 +159,7 @@ pub(crate) fn offered(domain: &Domain, number: u64, word: &Word) -> bool {
     }
 }
 
-/// The attempt's kept reasons and the kinds that wake this activation
-/// (jig/docs/design/domain/tasks/messages.md, 6).
+/// The attempt's kept reasons and the kinds that wake this activation.
 pub(crate) fn reasons(domain: &Domain, number: u64, inbox: &[Word]) -> crate::Reasons {
     let row = record(domain, number).expect("activation task live");
     let mut reasons = match row.run() {
@@ -217,7 +216,7 @@ fn batch_state(domain: &Domain, number: u64, word: &Word) -> (u32, Wall, bool) {
     (hits, oldest, latched)
 }
 
-/// Admit root's numbered notice only while the kept task can go on (domain/tasks/lifecycle-endings.md, 1).
+/// Admit root's numbered notice only while the kept task can go on.
 pub(crate) fn met(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -404,8 +403,7 @@ pub(crate) fn after_message(
             if !offered(domain, number, &word) {
                 return;
             }
-            // A run behind its choice hears nothing more: the message starts the next run
-            // (domain/tasks/changes.md).
+            // A run behind its choice hears nothing more: the message starts the next run.
             if row.llm_changed() {
                 if !row.run().expect("message for a hosted attempt").narrowing {
                     let row = &mut task_mut(domain, number).expect("message task live").record;

@@ -1,5 +1,4 @@
-//! A hosted shell uses its own worker's PATH. The creating offer lists every charter
-//! (jig/docs/design/client/domain/contract/documents.md, 3).
+//! A hosted shell uses its own worker's PATH. The creating offer lists every charter.
 use temper_real_loop_world::{
     Exit, argv,
     calls::{D1, file, task},

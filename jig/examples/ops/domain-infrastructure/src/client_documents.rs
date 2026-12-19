@@ -1,5 +1,4 @@
-//! Infrastructure-owned subjects and parts (`domain/connectors-facts.md`, 1.5;
-//! `client/domain/root.md`, section 6; `examples.md`, section 8).
+//! Infrastructure-owned subjects and parts.
 use crate::{Domain, Environment, EnvironmentFact, Limits, Request, Resource};
 use skein_lib::{List, Queue, Token};
 

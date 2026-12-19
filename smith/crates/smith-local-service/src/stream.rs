@@ -1,6 +1,5 @@
 //! The local writer's terminal from the parent face's answer, for either kind.
 //! Only accepted results carry content, under the configured capture policy.
-//! Contract: protocol/events.md, sections 3.3 and 4.
 
 use smith_events::{AnswerClass, AnswerFailure, CompletionFailure, Evidence, FailureClass, Status};
 use smith_host_domain as host;
@@ -30,7 +29,7 @@ pub fn answered(answer: &host::Answer, capture: Capture) -> Answered {
     }
 }
 
-/// Parts of `run.completed` for a run that went without answering (protocol/events.md, section 3.3).
+/// Parts of `run.completed` for a run that went without answering.
 #[must_use]
 pub fn unanswered(
     cause: smith_local_domain::EndCause,
@@ -296,7 +295,7 @@ const USAGE: skein_lib::Token = skein_lib::Token::new(u64::MAX - 1);
 pub(crate) struct Spawned {
     pub(crate) producer: smith_protocol_events::events::Producer,
     capture: Capture,
-    /// Bounds each write to the adopted trace (protocol/events.md, section 5.2).
+    /// Bounds each write to the adopted trace.
     pub(crate) write_deadline: skein_lib::Duration,
     start: skein_lib::Time,
     pub(crate) exit: Option<u8>,

@@ -1,4 +1,4 @@
-//! Host calls in flight (domain/hosts/hub.md): a delivery served by the
+//! Host calls in flight: a delivery served by the
 //! workspace, or a call relayed to the engine. A delivery stays in flight
 //! after withdrawal or stop until the workspace reports its terminal. A
 //! relay settles after its local cancellation terminal arrives.
@@ -28,7 +28,7 @@ pub(crate) enum State {
     /// Relayed to the engine for the agent `agent`.
     Relayed {
         agent: Token,
-        /// The link may have carried this relay (domain/hosts/hub.md, 6).
+        /// The link may have carried this relay.
         carried: bool,
     },
     /// The agent has its answer; local delivery is being cancelled.

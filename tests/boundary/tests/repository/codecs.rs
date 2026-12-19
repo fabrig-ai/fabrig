@@ -12,17 +12,17 @@ const ALLOWED: &[Allowance] = &[
     Allowance {
         package: "jig-protocol-worker-wire",
         dependency: "smith-channel",
-        reason: "protocol/channel/wires.md, 2: spoken() states smith's channel identity",
+        reason: "spoken() states smith's channel identity",
     },
     Allowance {
         package: "jig-protocol-worker-wire",
         dependency: "smith-charter",
-        reason: "protocol/channel/wires.md, 2: spoken() states smith's charter identity",
+        reason: "spoken() states smith's charter identity",
     },
     Allowance {
         package: "jig-protocol-worker-wire",
         dependency: "smith-transcript",
-        reason: "protocol/channel/wires.md, 2: spoken() states smith's transcript identity",
+        reason: "spoken() states smith's transcript identity",
     },
     Allowance {
         package: "temper-protocol-worker-wire",

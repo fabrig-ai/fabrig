@@ -1,4 +1,4 @@
-//! Machine-world state access (skein/docs/design/forge/connection.md, 10).
+//! Machine-world state access.
 use super::{Component, Connection, Dialect, Event, ForgeEntry, GitHubForge, Limits, Side, Start};
 use crate::seam::{Access, ConnectionAccess};
 use skein_lib::{Env, Queue};

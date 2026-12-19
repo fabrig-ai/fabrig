@@ -1,4 +1,4 @@
-//! Scripted procedure and job peers (jig/docs/design/domain/engine/executors.md, 5).
+//! Scripted procedure and job peers.
 use crate::world::World;
 use jig_domain_contract as jig;
 use jig_domain_core as core;

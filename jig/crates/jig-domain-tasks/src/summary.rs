@@ -1,4 +1,4 @@
-//! Ended task summaries and their next retention stage (protocol/store/retention.md, 3–4).
+//! Ended task summaries and their next retention stage.
 use crate::{
     Ending, Executor, ExecutorPart, Flags, Funder, Numbers, Party, Phase, Status, TaskPurpose, TaskRecord, TaskResult,
 };
@@ -27,7 +27,7 @@ impl RetentionRow {
     #[must_use]
     pub const fn of(record: &TaskRecord) -> Self {
         // A hosted attempt may have kept output without a turn, including an
-        // earlier attempt of this task (jig/docs/design/protocol/store/output.md, 5).
+        // earlier attempt of this task.
         let may_have_output = record.attempt != 0
             && match &record.part {
                 ExecutorPart::Agent(_) | ExecutorPart::Job(_) => true,

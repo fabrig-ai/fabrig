@@ -1,4 +1,4 @@
-//! Deferrals drawn on the open questions of the parks workload (jig/docs/design/domain/tasks/deferrals.md, 3–6).
+//! Deferrals drawn on the open questions of the parks workload.
 use super::{
     Driver, Duration, Kind, Party, Wall, Workload, World, answer, core, ops, parks, requests, root, row, stuck, tasks,
 };

@@ -1,4 +1,4 @@
-//! Connector loading and the durable output gate (jig/docs/design/domain/engine/restart.md).
+//! Connector loading and the durable output gate.
 use crate::engine::{Peer, Request, application};
 use crate::tests::new_core;
 use crate::{

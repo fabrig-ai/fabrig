@@ -1,5 +1,5 @@
 //! The channel pieces a host keeps across builds, laid out as the channel's
-//! declarations (smith/docs/design/protocol/README.md, 8). No separate codec or
+//! declarations. No separate codec or
 //! runtime state is kept: readers and writers use the channel's record types.
 
 /// The kept pieces' family, version and layout.

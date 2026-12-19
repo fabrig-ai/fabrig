@@ -1,5 +1,4 @@
-//! Run reasons and offered kinds (jig/docs/design/domain/tasks/messages.md, 6;
-//! jig/docs/design/protocol/store/records.md).
+//! Run reasons and offered kinds.
 pub use jig_domain_contract::ops::{REASON_NAMES, Reasons};
 
 use crate::{MessageKind, Party, Word};
@@ -16,8 +15,7 @@ pub const ALWAYS_OFFERED_NAMES: [&[u8]; 7] = [
 ];
 
 /// Whether `word` goes to a run offered `offered`: always-offered kinds, entries and
-/// a person's words always; other kinds when their bit meets the offering
-/// (jig/docs/design/domain/tasks/messages.md, 6).
+/// a person's words always; other kinds when their bit meets the offering.
 #[must_use]
 pub fn offered(word: &Word, offered: Reasons) -> bool {
     match &word.kind {

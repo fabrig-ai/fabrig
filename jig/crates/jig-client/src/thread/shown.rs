@@ -1,11 +1,11 @@
-//! Literal cards drawn by the conversation (view.md, 4 and 9).
+//! Literal cards drawn by the conversation.
 //! Task-page proposals remain beside the log unless that exact shared key
 //! already has a card in a supplied turn, live call or decision.
 use crate::contract::{ArchivedTurn, Block, LiveCall, ObjectKey, Turn, TurnRead};
 use crate::thread::Thread;
 
 impl Thread {
-    /// Whether a shown conversation line or live call shows this object (view.md, 4.1).
+    /// Whether a shown conversation line or live call shows this object.
     #[must_use]
     pub fn shows(&self, key: ObjectKey, live: &[crate::thread::LiveTurn]) -> bool {
         for line in &self.lines.rows {

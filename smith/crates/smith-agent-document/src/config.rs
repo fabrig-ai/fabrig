@@ -1,7 +1,7 @@
 //! Generated configuration values or JSON read once before the agent opens its channel.
 //! It retains endpoint names and destinations, program paths, limits, command environment,
 //! and trace settings; no credential is read here.
-//! Durations in JSON are milliseconds. Contract: smith/docs/design/protocol/agent.md, sections 4 and 6.
+//! Durations in JSON are milliseconds.
 
 #[cfg(unix)]
 use std::path::Path;
@@ -43,7 +43,7 @@ pub use refusal::ConfigurationRefusal;
 
 /// Parsed startup configuration and the service it can build.
 pub struct Configuration {
-    /// The program the configuration declares (smith/docs/design/protocol/agent.md, section 4).
+    /// The program the configuration declares.
     pub program: Option<Program>,
     /// The endpoints the program serves; only endpoints naming a program are present.
     pub program_endpoints: std::collections::BTreeSet<u32>,
@@ -163,7 +163,7 @@ pub fn parse(bytes: &[u8]) -> Result<Configuration, String> {
 }
 
 // The exact encoded count supplies machine.env_bytes before the shared encoder
-// validates names. Contract: smith/docs/design/protocol/limits-derivation.md, section 1.5, and smith/docs/design/protocol/limits.md, section 4.
+// validates names.
 fn environment_size_refusal() -> ConfigurationRefusal {
     ConfigurationRefusal::Profile(Refusal::Derived { limit: LimitName::deployment(Layer::Machine, "env_bytes") })
 }

@@ -1,4 +1,4 @@
-//! The notes example's write-before-send path (skein/docs/design/ui/web/testing.md, 3).
+//! The notes example's write-before-send path.
 use skein_fake_person::{Face, Find, Found, TreeFace};
 use skein_http::{
     Method, Version,

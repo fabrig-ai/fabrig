@@ -2161,7 +2161,7 @@ fn assert_run_end_line(root: &Domain, expected: &[u8]) {
 
 #[test]
 fn a_silent_park_names_the_commands_it_cut_short() {
-    // ActivityRunEnded.cut and its item ceiling (jig/docs/design/protocol/client/wire.md, 1).
+    // ActivityRunEnded.cut and its item ceiling.
     const CUT_MAX: usize = 16;
     const DESCRIPTION_MAX: usize = 256;
     let full_words = [b'x'; DESCRIPTION_MAX];

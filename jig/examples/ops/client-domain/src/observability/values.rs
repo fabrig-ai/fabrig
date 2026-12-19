@@ -1,4 +1,4 @@
-//! Whole genuine observability facts (examples.md, 7.1 and 8; root.md, 6).
+//! Whole genuine observability facts.
 //! jig owns the lead's proposals; no connector revision is invented.
 use super::documents::{Service, State, Subject};
 use alloc::boxed::Box;

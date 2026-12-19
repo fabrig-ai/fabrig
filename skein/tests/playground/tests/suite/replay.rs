@@ -1,4 +1,4 @@
-//! The session log replay's world tests (skein/docs/design/playground.md, 8).
+//! The session log replay's world tests.
 
 mod site;
 

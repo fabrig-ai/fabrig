@@ -1,8 +1,6 @@
 //! Independent streams and named parts of a world's seed.
 //!
-//! The derivation is fixed by `skein/docs/design/testing/sweeps.md`, section 2;
-//! comparable runs use it as `temper/docs/design/draft/failure-worlds.md`,
-//! section 3.5 describes. Drawing one stream or part never advances another.
+//! The derivation is fixed, and comparable runs use it. Drawing one stream or part never advances another.
 
 use skein_lib::Rng;
 

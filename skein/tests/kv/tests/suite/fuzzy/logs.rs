@@ -1,5 +1,4 @@
-//! Seeded file-operation crashes keep extents on whole durable frames (skein/docs/design/data/kv.md, 9).
-//! Cases take their seeds as in skein/docs/design/testing/sweeps.md, 4.
+//! Seeded file-operation crashes keep extents on whole durable frames.
 
 use super::super::logs::{self, OWNER};
 use skein_kv::{Direction, Event, LogRecord, Op, Request};

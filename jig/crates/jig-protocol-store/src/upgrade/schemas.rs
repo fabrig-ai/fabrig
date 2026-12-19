@@ -1,4 +1,4 @@
-//! Caller-prepared binary texts, matched whole (protocol/store/opening-owners.md, 1).
+//! Caller-prepared binary texts, matched whole.
 use skein_codec::schema::{self, Schema};
 use skein_lib::List;
 

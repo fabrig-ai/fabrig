@@ -1,9 +1,8 @@
-//! Validated program source names (protocol/channel.md, section 6).
+//! Validated program source names.
 //! Keeps only the public name, never credentials. `new` validates the channel's
 //! byte set and bound; `as_bytes` returns the name without its zero padding.
 
-/// A host's program source name: 1 to 32 bytes of `a-z`, `0-9` and `-`
-/// (protocol/channel.md, section 6).
+/// A host's program source name: 1 to 32 bytes of `a-z`, `0-9` and `-`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SourceName {
     len: u8,

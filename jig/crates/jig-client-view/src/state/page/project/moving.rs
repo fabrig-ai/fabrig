@@ -1,4 +1,4 @@
-//! A board move is one confirmed compound of priority-only amendments (pages.md, 6.2).
+//! A board move is one confirmed compound of priority-only amendments.
 use crate::{Ui, state::objects::Object};
 use alloc::boxed::Box;
 use jig_client::contract::{self as c, ActKind, Admission, Ask, ObjectKey};

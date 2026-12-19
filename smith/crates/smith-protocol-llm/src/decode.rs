@@ -1,7 +1,6 @@
 //! Bounded decoding of provider-written tool inputs into the domain vocabulary.
 //! No call starts here. The original bytes stay in the completion for replay;
 //! invalid inputs become typed problems for the domain to answer.
-//! Contract: protocol/llm.md, section 4; domain/tools.md, sections 3 and 4.
 
 use alloc::boxed::Box;
 

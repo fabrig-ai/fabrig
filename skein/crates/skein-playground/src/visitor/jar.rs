@@ -1,4 +1,4 @@
-//! The visit's bounded, same-origin cookie jar (skein/docs/design/playground.md, 4).
+//! The visit's bounded, same-origin cookie jar.
 use skein_lib::{Wall, usize_of};
 
 struct Cookie {
@@ -8,7 +8,7 @@ struct Cookie {
     expires: Option<Wall>,
 }
 
-// skein/docs/design/playground.md, 4: the jar keeps cookie values private; Debug shows their lengths.
+// The jar keeps cookie values private; Debug shows their lengths.
 impl core::fmt::Debug for Cookie {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Cookie")

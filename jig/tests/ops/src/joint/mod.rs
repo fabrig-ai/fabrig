@@ -1,4 +1,4 @@
-//! Ops's clients over its actual conformance engine (client/domain/testing.md, 5).
+//! Ops's clients over its actual conformance engine.
 mod bytes;
 pub mod engine;
 pub mod fixture;

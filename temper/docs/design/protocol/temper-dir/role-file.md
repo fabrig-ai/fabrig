@@ -29,7 +29,7 @@ does, `../../domain/agent/README.md`.
 
 ## 2. The file
 
-TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
+TOML, read by `skein-toml` (`skein/docs/design/data/README.md`), at most
 65,536 bytes, a regular file directly in `.temper/roles/`
 (`temper-dir.md`, 2). Its stem is a name (`temper-dir.md`, 4). Its keys
 at format 1, all at its top table:
@@ -40,7 +40,7 @@ at format 1, all at its top table:
 | `charter` | a name: the project's charter of that name, `.temper/charters/NAME.md` in the same tree (3) | a fault |
 | `brief` | text, 1 to 65,536 bytes of UTF-8: the role's spec words, what it covers and how; no line of it a grant's or a topic's (4) | a fault |
 | `budget` | a string holding an amount as `temper ctl` reads one (`../../client/ctl/README.md`), `"25"` or `"12.50"`: its budget each period, above 0 | a fault |
-| `cadence` | a string `TIME/PERIOD`, as `role start --cadence` read it: TIME a UTC minute, `2026-12-14T06:00Z`, and PERIOD a whole number then `h` or `d`, from 1 hour to 366 days (jig's `domain/tasks/cadence.md`, 2) | template 7's (`../configuration/settings-kinds.md`) |
+| `cadence` | a string `TIME/PERIOD`, as `role start --cadence` read it: TIME a UTC minute, `2026-12-14T06:00Z`, and PERIOD a whole number then `h` or `d`, from 1 hour to 366 days (jig's `domain/tasks/README.md`) | template 7's (`../configuration/settings-kinds.md`) |
 | `hears` | an array of at most 4 strings, each a topic as a `Hears:` line names one after `Hears: ` (`../../domain/forge/README.md`), none twice | none |
 | `ways` | an array of 1 to 16 names, none twice: the ways the role may start, its grant's `Ways:` (`way-reader.md`, 1.2) | no grant: the project's default way alone (`../../domain/ways/README.md`) |
 | `may_set` | an array of the values `May set:` takes (`way-reader.md`, 1.2) | none |

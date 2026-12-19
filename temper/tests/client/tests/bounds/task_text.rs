@@ -1,4 +1,4 @@
-//! Task source text at the shells' receiving bounds (jig/docs/design/client/domain/contract/reads.md, 1).
+//! Task source text at the shells' receiving bounds.
 use super::kit;
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, contract as c};
 use jig_client_kit::harness::{ClientId, Front, Settings, Until, World};

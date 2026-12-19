@@ -1,4 +1,4 @@
-//! Each phase owns its channel (protocol/channel/worker-link.md, 1.3).
+//! Each phase owns its channel.
 use crate::Limits;
 use skein_channel::{Machine, Term, WriteWait};
 use skein_lib::{Duration, List, Time, Token};
@@ -49,7 +49,7 @@ impl Connection {
         false
     }
 
-    /// The word lengthens this channel's grace at its loss (protocol/channel/restart.md, 4).
+    /// The word lengthens this channel's grace at its loss.
     pub(crate) fn loss_wait(&self, grace: Duration) -> Duration {
         self.restart_wait.unwrap_or(grace).max(grace)
     }

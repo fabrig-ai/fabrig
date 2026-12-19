@@ -1,5 +1,4 @@
 //! Patches applied in place, with the host deciding each document operation.
-//! Log measurements and view keeping follow skein/docs/design/ui/web/patches.md, 1.
 
 use std::collections::BTreeMap;
 
@@ -29,10 +28,7 @@ use crate::{
 /// The platform replays operations in order, with a tree's focus request (`Focus` then `Reveal`)
 /// and log settlement and measurement following writes.
 #[derive(Clone, PartialEq, Eq, Debug)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "component operations carry a whole node without a separate allocation (ui/web/elements.md, 5)"
-)]
+#[expect(clippy::large_enum_variant, reason = "component operations carry a whole node without a separate allocation")]
 pub enum Op {
     Insert { node: NodeId, parent: NodeId, before: Option<NodeId>, shown_folded: bool, element: Element },
     Remove { node: NodeId },
@@ -151,10 +147,7 @@ impl<'a> Page<'a> {
         self.words = words;
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "patch ordering keeps log state changes before the final measurements (ui/web/patches.md, 1)"
-    )]
+    #[expect(clippy::too_many_lines, reason = "patch ordering keeps log state changes before the final measurements")]
     pub fn apply(&mut self, patches: &[Patch], ops: &mut Vec<Op>) {
         if patches.is_empty() {
             return;
@@ -833,7 +826,7 @@ impl Page<'_> {
         Some((node, act))
     }
 
-    /// A pointer's press on this node leaves the focus where it was (ui/web/patches.md, 1).
+    /// A pointer's press on this node leaves the focus where it was.
     #[must_use]
     pub fn press_keeps_focus(&self, node: NodeId) -> bool {
         let node = self.pressed(node);
@@ -956,7 +949,7 @@ impl Page<'_> {
         }
     }
 
-    // A measure and a person's scroll share the same rules (ui/web/patches.md, 1).
+    // A measure and a person's scroll share the same rules.
     fn scrolled(
         &mut self,
         node: NodeId,

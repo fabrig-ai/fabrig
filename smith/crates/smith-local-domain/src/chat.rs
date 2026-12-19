@@ -1,5 +1,4 @@
-//! One chat's durable activation and transient lifecycle (domain/host.md,
-//! sections 2, 8 and 9). Startup owns grants and the head survey; a live run
+//! One chat's durable activation and transient lifecycle. Startup owns grants and the head survey; a live run
 //! owns its repository heads, and an answered run retains its answer until saves settle.
 use crate::credentials::Grants;
 use crate::{ChatState, CredentialFailure};

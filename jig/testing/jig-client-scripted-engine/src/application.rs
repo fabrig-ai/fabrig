@@ -1,4 +1,4 @@
-//! Typed world hooks beside jig's documents; client/domain/testing.md, 4.
+//! Typed world hooks beside jig's documents.
 //! The world supplies its canonical digest. Owner and project join that digest in
 //! the party's shared key space. Every hook entrance and output is validated;
 //! application changes and jig changes become durable in the same numbered commit.

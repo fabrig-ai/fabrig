@@ -1,4 +1,4 @@
-//! One admitted exchange and its answer (protocol/client/wire.md, 2.2).
+//! One admitted exchange and its answer.
 use crate::{Ended, Reply};
 use skein_lib::Token;
 #[derive(Debug)]

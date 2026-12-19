@@ -1,4 +1,4 @@
-//! Requested snapshots on simulated disk (skein/docs/design/data/kv.md, 5 and 9).
+//! Requested snapshots on simulated disk.
 
 use skein_kv::{Event, Op, Refusal, Request, Store};
 use skein_kv_tests::world::World;

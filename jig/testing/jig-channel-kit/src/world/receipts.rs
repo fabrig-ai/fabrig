@@ -1,5 +1,4 @@
 //! Keyed views of the independently observed durable receipts.
-//! Contract: jig/docs/design/protocol/channel/testing.md, 1.
 use super::{Store, core, root};
 
 impl Store {

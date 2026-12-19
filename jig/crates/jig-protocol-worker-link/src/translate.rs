@@ -1,5 +1,5 @@
-//! The hub's records across the channel (protocol/channel/records.md and protocol/channel/owners.md, 1).
-//! Jobs use their own records (jig/docs/design/protocol/channel/records.md, 4).
+//! The hub's records across the channel.
+//! Jobs use their own records.
 //! Pieces cross whole; only the root judges their kinds and offsets (6.4).
 use crate::generated::worker_wire as mapped;
 use crate::{GrantValue, Request, Scheme};
@@ -763,7 +763,7 @@ fn part_frame(run: Token, attempt: Token, part: jig_domain_link::Part, limits: &
     frame(wire::Kind::Part.number(), record.encode(limits).ok()?)
 }
 
-// The output log and the link use wall milliseconds (protocol/channel/output.md, 2).
+// The output log and the link use wall milliseconds.
 #[cfg_attr(
     target_pointer_width = "64",
     expect(clippy::trivially_copy_pass_by_ref, reason = "the generated map borrows Wall")

@@ -1,4 +1,4 @@
-//! Single-attempt writes and read prerequisites (forge/github-operations.md, 1.2, and forge/github.md, 7).
+//! Single-attempt writes and read prerequisites.
 use super::{
     Body, Failure, Heard, failure as read_failure,
     plan::{Bounds, Exchange, Step},

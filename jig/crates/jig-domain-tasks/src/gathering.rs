@@ -1,4 +1,4 @@
-//! A gathering's concluding word, delegate gate and reach (jig/docs/design/domain/tasks/gatherings.md, 2–6).
+//! A gathering's concluding word, delegate gate and reach.
 use crate::domain::{Domain, publish, record, refused, task_mut};
 use crate::{
     Closing, Contract, EndedBy, Ending, Executor, Limits, New, Party, Phase, Refusal, Request, Stage, TaskResult,
@@ -6,14 +6,14 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, Queue, ReplyTo, Wall, Writer};
 
-/// The first party to conclude a gathering and the decision's wall time (gatherings.md, 3).
+/// The first party to conclude a gathering and the decision's wall time.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Concluded {
     pub by: u64,
     pub at: Wall,
 }
 
-/// Whether this executor is a gathering (domain/tasks/gatherings.md, 2).
+/// Whether this executor is a gathering.
 #[must_use]
 pub fn executor(executor: Executor) -> bool {
     match executor {

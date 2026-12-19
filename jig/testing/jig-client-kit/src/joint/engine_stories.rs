@@ -1,17 +1,15 @@
-//! Genuine engine acts feed the root; the person's corrections use the view
-//! (domain/engine/world.md, 1; client/domain/testing.md, 5).
+//! Genuine engine acts feed the root; the person's corrections use the view.
 use super::super::offered_acts;
 use super::*;
 use jig_domain_people::operations as ops;
 
-// Standard's note body fits in one DocumentText, and its goal words fit one specification
-// (jig/docs/design/client/domain/client/README.md, 11; protocol/limits.md).
+// Standard's note body fits in one DocumentText, and its goal words fit one specification.
 const DOCUMENT_BODY_BYTES: usize = 60_000;
 const PERSON_WORDS_BYTES: usize = 100_000;
 // One past the engine's message bound still fits the client's long text.
 const MESSAGE_BYTES: u32 = 110_000;
 const LONG_TEXT: u32 = 131_072;
-// The short field beside whole document text (client/domain/client/README.md, 11).
+// The short field beside whole document text.
 const FIELD_TEXT: u32 = 512;
 const DOCUMENT_OWNER: crate::harness::ClientId = crate::harness::ClientId(0);
 const DOCUMENT_PROJECT: u32 = 1;

@@ -1,4 +1,4 @@
-//! Exact policy edit review fragments; client/domain/view.md, 7.
+//! Exact policy edit review fragments.
 //! Numeric flags and literal segments remain supplied facts, not reconstructed policy.
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;

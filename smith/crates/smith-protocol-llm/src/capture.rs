@@ -2,7 +2,7 @@
 //! No replay envelope or credential enters an observation. The caller supplies
 //! the bounded conversation cursor; `prompt` copies only the new part, and
 //! `completion` preserves provider block order before policy decoding replaces
-//! cut calls. Contracts: protocol/events.md, sections 3.5, 3.11 and 5.3.
+//! cut calls.
 
 use alloc::boxed::Box;
 

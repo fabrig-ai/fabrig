@@ -1,5 +1,4 @@
-//! Mounted-root routing and retained machine rights (domain/host.md, section
-//! 9.1, The workspace, and section 9.2). This module keeps each lower family
+//! Mounted-root routing and retained machine rights. This module keeps each lower family
 //! separate: equal callback tokens never consume another family's terminal.
 //! It knows no paths outside the typed mounts, descriptors or delivery policy.
 //! Routing forwards operations; settlement requests cancellation once and

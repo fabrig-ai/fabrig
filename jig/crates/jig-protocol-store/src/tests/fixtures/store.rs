@@ -1,4 +1,4 @@
-//! Memory component fixtures (protocol/store/testing.md, section 1).
+//! Memory component fixtures.
 use super::{
     APPLICATION, CORE_LIMITS, ENDED, INSTALLATION, KEY_LIMIT, LIVE, cold_task, deployment_record, header_record,
     kv_limits,

@@ -1,5 +1,5 @@
 //! Small live documents and the shared bounded chip construction.
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Closed at once.
 
 use super::{Chip, ExecutorKind, Missing, PhaseLine, Text};
 use crate::Limits;
@@ -60,7 +60,7 @@ pub fn chip_from_row(
     Ok(Chip { number, title, executor, phase, details: Box::new(super::chip_phase::from_row(limits, row, domain)?) })
 }
 
-/// Kept title and terminal chip facts only (protocol/store/retention.md, 7).
+/// Kept title and terminal chip facts only.
 #[must_use]
 pub fn chip_from_summary(limits: &Limits, summary: &tasks::TaskSummary) -> Chip {
     let (title, cut) = summary.title();

@@ -1,4 +1,4 @@
-//! Configuration held in force (domain/authority.md, section 6, and domain/authority-checks.md, section 1, and domain/authority.md, section 10).
+//! Configuration held in force.
 
 use alloc::boxed::Box;
 pub use jig_domain_contract::effects::Judge;
@@ -8,7 +8,7 @@ use crate::Authority;
 pub use jig_domain_contract::settings::rules::{Guard, Requirement, Rules};
 
 /// Root-submitted project policy; policy events validate its bounded values before replacing the
-/// current entry. (domain/authority.md, section 6, and domain/authority-checks.md, section 1.4).
+/// current entry.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Policy {
     /// Optional final escalation recipient role, distinct from acceptance permissions. When present
@@ -28,7 +28,7 @@ pub struct Policy {
 }
 
 /// Numbered project permission and funding ceiling; role membership is supplied by people through
-/// the root. (domain/authority.md, section 6, and domain/authority-checks.md, section 1.4).
+/// the root.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Role {
     pub number: u32,
@@ -42,7 +42,7 @@ pub struct Role {
 }
 
 /// Kinds of person request checked against a role's request bit set; execution remains with the
-/// root. (domain/authority.md, section 6, and domain/authority-checks.md, section 1.4).
+/// root.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum RequestKind {
     /// Create a task batch.
@@ -66,7 +66,6 @@ pub enum RequestKind {
 }
 
 /// Role's request-permission bit set; policy admission rejects bits outside `ALL`.
-/// (domain/authority.md, section 6, and domain/authority-checks.md, section 1.4).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Requests(
     /** Bits 1 through 256 for Create, Allot, Accept, Amend, Cancel, Release, Move, Watch and Policy respectively. */
@@ -96,7 +95,6 @@ impl Requests {
 }
 
 /// Kinds of proposal a role may accept; permission does not replace the fresh action check.
-/// (domain/authority.md, section 6, and domain/authority-checks.md, section 1.4).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ProposalKind {
     /// A batch of delegated tasks.
@@ -112,7 +110,6 @@ pub enum ProposalKind {
 }
 
 /// Role's proposal-decision bit set; policy admission rejects bits outside `ALL`.
-/// (domain/authority.md, section 6, and domain/authority-checks.md, section 1.4).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Proposals(/** Bits 1, 2, 4, 8 and 16 for Batch, Effect, Widen, Amend and Escalation respectively. */ pub u8);
 

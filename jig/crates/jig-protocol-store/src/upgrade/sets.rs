@@ -1,4 +1,4 @@
-//! Static owner data handed in by the shell (protocol/store/records.md, 3, and protocol/store/opening-owners.md, 1).
+//! Static owner data handed in by the shell.
 use alloc::boxed::Box;
 use skein_codec::schema::{self, Schema};
 use skein_lib::List;
@@ -17,11 +17,11 @@ pub struct OwnerSet {
     pub owner: Owner,
     pub name: &'static str,
     pub families: &'static [KeptFamily],
-    /// The owner's level (protocol/store/records.md, 3).
+    /// The owner's level.
     pub level: Option<u32>,
     pub jobs: &'static [crate::jobs::Job],
 }
-/// Which of the deployment's two maps a kept family's records live in (protocol/store/secrets.md, protocol/store/opening-owners.md, 1).
+/// Which of the deployment's two maps a kept family's records live in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum KeptMap {
     Store,
@@ -33,41 +33,41 @@ pub struct KeptFamily {
     pub name: &'static str,
     pub map: KeptMap,
     pub keys: &'static [Keys],
-    /// The frames' family's registry value type (protocol/store/transcripts.md, 6).
+    /// The frames' family's registry value type.
     pub frames: Option<Frames>,
-    /// The output log's registry value type (protocol/store/output.md, 7).
+    /// The output log's registry value type.
     pub output: Option<Frames>,
-    /// The application's job spec value type (protocol/store/job-specs.md, 2).
+    /// The application's job spec value type.
     pub job_spec: Option<JobSpecRoot>,
     /// The binary's schema text.
     pub current: &'static str,
-    /// Registered value types; empty for a family outside the registry (protocol/store/layouts.md, 2).
+    /// Registered value types; empty for a family outside the registry.
     pub types: &'static [ValueType],
     pub retired: &'static [Retired],
 }
 
-/// A frames' family's value type (protocol/store/transcripts.md, 6).
+/// A frames' family's value type.
 #[derive(Clone, Copy, Debug)]
 pub struct Frames {
     pub root: &'static str,
     pub number: u16,
 }
 
-/// The root kept in a job task's specification (protocol/store/job-specs.md, 2).
+/// The root kept in a job task's specification.
 #[derive(Clone, Copy, Debug)]
 pub struct JobSpecRoot {
     pub root: &'static str,
     pub number: u16,
 }
 
-/// A value type whose ranges must hold nothing (protocol/store/layouts.md, 2).
+/// A value type whose ranges must hold nothing.
 #[derive(Clone, Copy, Debug)]
 pub struct Retired {
     pub number: u16,
     pub keys: &'static [crate::KeyRange],
 }
 
-/// A stable kind of value, distinguished by its keys (protocol/store/layouts.md, 2).
+/// A stable kind of value, distinguished by its keys.
 #[derive(Clone, Copy, Debug)]
 pub struct ValueType {
     pub number: u16,
@@ -94,7 +94,7 @@ impl OwnerSets {
     pub const NONE: OwnerSets = OwnerSets { sets: &[] };
 
     /// Parses each distinct text in first-seen order, leaving malformed texts for open to refuse.
-    /// The shell can retain the result for `Store::prepared_schemas` (protocol/store/opening-owners.md, 1).
+    /// The shell can retain the result for `Store::prepared_schemas`.
     #[must_use]
     pub fn prepare(&self) -> Box<[Schema]> {
         let mut texts = List::uncapped();
@@ -107,7 +107,7 @@ impl OwnerSets {
     }
 }
 
-/// jig's secrets rows, excluding the application's own rows (protocol/store/secrets.md, protocol/store/opening-owners.md, 1).
+/// jig's secrets rows, excluding the application's own rows.
 pub const JIG: OwnerSet = OwnerSet {
     jobs: &[],
     owner: Owner::Jig,

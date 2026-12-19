@@ -1,4 +1,4 @@
-//! Task-row parts at the wire boundary (client/domain/contract/parts.md, 3).
+//! Task-row parts at the wire boundary.
 use super::*;
 use skein_lib::List;
 

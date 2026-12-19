@@ -1,4 +1,4 @@
-//! Pause notices retain the channel's ordering and terms gate (protocol/channel/pause.md, 4).
+//! Pause notices retain the channel's ordering and terms gate.
 use jig_domain_host as host;
 use jig_domain_link::{PauseMode, PauseState};
 use jig_protocol_worker_link::Request;

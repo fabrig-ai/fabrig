@@ -1,4 +1,4 @@
-//! The fixed head of Opened precedes any layout-dependent bytes (protocol/client/versions.md, 1).
+//! The fixed head of Opened precedes any layout-dependent bytes.
 use jig_client_protocol_wire::{self as w, Record as _};
 use skein_codec::field;
 use skein_lib::{List, Reader};

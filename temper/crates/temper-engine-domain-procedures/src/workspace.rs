@@ -719,7 +719,7 @@ pub struct RunWorkspace {
     pub own_holds: Box<[forge::Name]>,
 }
 
-/// One retained workspace and its skippable branch pushes (jig/docs/design/domain/engine/preparation.md, 3–4).
+/// One retained workspace and its skippable branch pushes.
 #[derive(Hash, Debug)]
 #[expect(clippy::partial_pub_fields, reason = "only the forge claim route applies the pending choices")]
 pub struct WorkspacePlan {

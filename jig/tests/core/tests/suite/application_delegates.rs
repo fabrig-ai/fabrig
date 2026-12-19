@@ -1,4 +1,4 @@
-//! The application's own delegate in a work (jig/docs/design/domain/tasks/recipes.md, 4).
+//! The application's own delegate in a work.
 use jig_core_world::fixtures::{CONNECTOR, PROJECT, live_row, member};
 use jig_core_world::{
     test_support::request_seed,

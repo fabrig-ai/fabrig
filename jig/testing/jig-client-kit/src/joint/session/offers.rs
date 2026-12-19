@@ -1,4 +1,4 @@
-//! Observations of engine and component offered lists (client/domain/testing.md, 5).
+//! Observations of engine and component offered lists.
 //! These ordinary observations never decide or manufacture an offer.
 use super::{CardOffers, Incoming};
 use crate::ClientId;

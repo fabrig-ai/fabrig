@@ -42,7 +42,7 @@ fn workspace_start_without_rg(inspect: bool) -> World {
     world
 }
 
-/// smith/docs/design/protocol/agent.md, 2: a refused start has no admission or usage.
+/// A refused start has no admission or usage.
 #[test]
 fn a_workspace_start_with_inspect_but_no_rg_is_refused() {
     let mut world = workspace_start_without_rg(true);

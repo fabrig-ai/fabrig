@@ -1,4 +1,4 @@
-//! Limit overrides are shape alone, not resolved figures (domain/engine/settings.md, 1).
+//! Limit overrides are shape alone, not resolved figures.
 use crate::settings::{
     OVERRIDE_NAME_BYTES, OVERRIDE_REASON_BYTES, OVERRIDES, Override, OverrideFault, check_overrides,
 };

@@ -1,4 +1,4 @@
-//! Byte and limit sweeps (skein/docs/design/data/toml.md, 8).
+//! Byte and limit sweeps.
 
 use skein_lib::Rng;
 use skein_toml::{Document, Limit, Limits, Table, Text, ValueKind, Why, parse};

@@ -1,4 +1,4 @@
-//! Protocol worlds for the stacked LLM client (skein/docs/design/testing/layout.md, 1).
+//! Protocol worlds for the stacked LLM client.
 pub use skein_llm_kit::*;
 
 pub mod live_login;

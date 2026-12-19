@@ -1,4 +1,4 @@
-//! Channel opening stories (protocol/channel.md, sections 2 and 10).
+//! Channel opening stories.
 use skein_channel::{Closed, StreamMode};
 use smith_channel::CEILINGS;
 use smith_channel_world::{Observation, World, initial_grant, latest_grant, refreshed_grant, window_turn_fixture};

@@ -1,4 +1,4 @@
-//! Owner routing and shell exchanges (protocol/client/README.md, 2 and 3).
+//! Owner routing and shell exchanges.
 use alloc::boxed::Box;
 use core::net::IpAddr;
 use jig_client_domain::{Answered, Ask, Family, Readable, Readout, Retry, Watchable, contract};
@@ -47,7 +47,7 @@ pub enum Event {
         attempt: Token,
         key: RequestKey,
         ask: Ask,
-        /// A value the request carries once, put into `Keyed` and never kept (protocol/client/README.md, 3).
+        /// A value the request carries once, put into `Keyed` and never kept.
         value: Option<Secret>,
     },
     Read {
@@ -180,7 +180,7 @@ pub enum Request {
 pub enum Fact {
     UndecodableAnswer,
     UndecodableDocument,
-    /// A stream record refused as malformed or of another version (protocol/client/versions.md, 1).
+    /// A stream record refused as malformed or of another version.
     UndecodableEvent,
     UndecodableWatchAnswer,
     StreamDropped,
@@ -188,7 +188,7 @@ pub enum Fact {
     UndecodableStore,
 }
 
-/// Authentication held by the link (client/domain/client/sign-in.md, 1).
+/// Authentication held by the link.
 #[derive(Debug, PartialEq, Eq)]
 pub enum With {
     Service(Secret),
@@ -253,7 +253,7 @@ pub enum Streamed {
     SignedOut,
 }
 
-/// Authorization's terminal answer (protocol/client/openid.md).
+/// Authorization's terminal answer.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Authorized {
     Go { location: Box<[u8]> },
@@ -272,7 +272,7 @@ pub enum AuthorizeWhy {
     NotAPerson,
 }
 
-/// Why an approval take installed nothing (jig/docs/design/client/domain/client/sign-in.md, 1).
+/// Why an approval take installed nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Taking {
     Waiting,
@@ -283,7 +283,7 @@ pub enum Taking {
     Unknown,
 }
 
-/// An asked link's transient answer (jig/docs/design/client/domain/client/sign-in.md, 1).
+/// An asked link's transient answer.
 #[derive(Debug, PartialEq, Eq)]
 pub enum AskedLink {
     Asked { secret: Secret, expires: u64 },
@@ -291,7 +291,7 @@ pub enum AskedLink {
     SignedOut,
 }
 
-/// An approval's single answer to its host (jig/docs/design/protocol/client/sign-in.md).
+/// An approval's single answer to its host.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Approval {
     Asked { secret: Secret, code: ApprovalCode, expires: Wall },
@@ -339,7 +339,7 @@ pub enum Decided {
     Lost,
 }
 
-// Encoded records can carry secrets and credentials (jig/docs/design/protocol/client/sign-in.md).
+// Encoded records can carry secrets and credentials.
 impl core::fmt::Debug for Message {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
@@ -362,7 +362,7 @@ impl core::fmt::Debug for Message {
     }
 }
 
-// A reply may carry a credential (jig/docs/design/protocol/client/sign-in.md).
+// A reply may carry a credential.
 impl core::fmt::Debug for Event {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
@@ -415,7 +415,7 @@ impl core::fmt::Debug for Event {
     }
 }
 
-// A reply may carry a credential (jig/docs/design/protocol/client/sign-in.md).
+// A reply may carry a credential.
 impl core::fmt::Debug for Heard {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {

@@ -1,4 +1,4 @@
-//! Host policy retained by one admitted run (smith/docs/design/domain/run-start.md, section 1.1).
+//! Host policy retained by one admitted run.
 //! Admission checks counts and owned bytes before effects; this module knows no
 //! task vocabulary, provider credentials or meaning behind the supplied text.
 //!
@@ -20,7 +20,7 @@ pub use crate::conventions::Conventions;
 
 pub use crate::host::{HostEffect, HostTool};
 
-/// What the host keeps for main to finish with (smith/docs/design/domain/budget.md, section 1).
+/// What the host keeps for main to finish with.
 /// Spend is derived from main's completions and is never supplied separately.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Reserve {
@@ -28,7 +28,7 @@ pub struct Reserve {
     pub time: Duration,
 }
 
-/// Host-selected lifecycle of main; the run answers once in either mode (smith/docs/design/domain/run-start.md, section 1.1).
+/// Host-selected lifecycle of main; the run answers once in either mode.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Mode {
     /// The host permits main to finish with a result accepted by the run.
@@ -140,7 +140,7 @@ pub struct Section {
 /// What the LLM may do besides talking. Data, never derived from a role.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Grants {
-    /// The host tools' contract version, carried without interpretation (protocol/charter.md, 2).
+    /// The host tools' contract version, carried without interpretation.
     pub contract: u16,
 
     /// Main-only waiting authority. When absent the main session cannot call
@@ -367,7 +367,7 @@ pub(crate) fn check(charter: &Charter, workspace: Option<&crate::Workspace>, lim
 }
 
 /// Bytes of the host part left for a run's brief after all other charter and
-/// workspace bytes counted at admission (smith/docs/design/domain/run.md, section 4), including
+/// workspace bytes counted at admission, including
 /// empty-guide scaffolding. Compare with `brief_bytes`; the current brief is
 /// ignored. Returns `None` if the non-brief bytes exceed `limits.host_part`,
 /// the count overflows, or the remaining room cannot be represented as a `u32`.
@@ -617,7 +617,7 @@ pub(crate) fn len(bytes: &[u8]) -> Option<u64> {
     Some(skein_lib::len_u64(bytes.len()))
 }
 
-/// Smith-owned tool names that a host declaration cannot take (smith/docs/design/domain/run.md, section 5.1).
+/// Smith-owned tool names that a host declaration cannot take.
 pub(crate) const RESERVED_NAMES: [&[u8]; 13] = [
     b"finish",
     b"deliver",

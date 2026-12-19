@@ -1,5 +1,5 @@
-//! Ephemeral reads, brief sections and workspace items (domain/connectors.md,
-//! sections 9 and 10). A token owns exactly one value until handover or drop.
+//! Ephemeral reads, brief sections and workspace items. A token owns exactly one
+//! value until handover or drop.
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, Token};
 

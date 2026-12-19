@@ -1,4 +1,4 @@
-//! Mount the example's live tree fixture (skein/docs/design/ui/web/testing.md, 3).
+//! Mount the example's live tree fixture.
 use super::NAMES;
 use skein_lib::Queue;
 use skein_ui::{Act, NodeId};

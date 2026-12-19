@@ -1,4 +1,4 @@
-//! Carved funding and exact spend (domain/authority-budgets.md, section 1).
+//! Carved funding and exact spend.
 //!
 //! These functions own no counters: the tasks child keeps its own numbers,
 //! and the root translates their values. An arithmetic or accounting
@@ -13,7 +13,7 @@ use crate::{Authority, Rules};
 
 /// The four numbers against one current allotment, including spend recorded past its budget.
 /// Caller-owned allotment snapshot; value queries return replacements without keeping a ledger or
-/// recognizing duplicate settlements. (domain/authority-budgets.md, section 1).
+/// recognizing duplicate settlements.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Numbers {
     /// Full amount reserved for this current allotment.
@@ -44,8 +44,7 @@ pub(crate) const fn spend_limit(budgets: Budgets, limit: u64) -> u64 {
 /// A run holds back at most half of what its task has left, where half funds a run.
 /// Where the authority may start a delegate and half, rounded down, is above the deployment's
 /// minimum, take half; otherwise take what is left. Either share is capped by the deployment.
-/// With budgets off, take that cap regardless of the task's balance
-/// (jig/docs/design/domain/authority-budgets.md, section 1).
+/// With budgets off, take that cap regardless of the task's balance.
 #[must_use]
 pub fn run_spend(rules: &Rules, budgets: Budgets, authority: &Authority, numbers: Numbers) -> u64 {
     if budgets == Budgets::Off {

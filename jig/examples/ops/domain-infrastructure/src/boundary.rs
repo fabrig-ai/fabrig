@@ -634,7 +634,7 @@ pub enum SystemEvent {
     Looked { key: Key, result: Looked },
 }
 
-/// Outputs at the connector's step boundary (jig/docs/design/domain/connectors.md, 2).
+/// Outputs at the connector's step boundary.
 #[derive(Debug)]
 pub enum Out {
     Up(jig_domain_contract::Up),
@@ -721,7 +721,7 @@ pub enum RestartStage {
     Outbox,
 }
 
-/// The maker of a dependency amendment (domain/tasks/changes.md).
+/// The maker of a dependency amendment.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Party {
     Person(u64),
@@ -729,7 +729,7 @@ pub enum Party {
     Deployment { project: u32 },
 }
 
-/// A dependency added to a live procedure's task (domain/connectors-procedures.md, 1.1).
+/// A dependency added to a live procedure's task.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Added {
     pub task: u64,
@@ -737,7 +737,7 @@ pub struct Added {
     pub by: Party,
 }
 
-/// Infrastructure's translation of domain/people/acts.md 3's close answers.
+/// Infrastructure's translation of the people's close answers.
 /// The root preserves the full saved refusal as a report fact.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum CloseOutcome {
@@ -755,7 +755,7 @@ pub enum CloseOutcome {
     Refused,
 }
 
-/// The core's effect admission translated into infrastructure's vocabulary (domain/root.md, 9).
+/// The core's effect admission translated into infrastructure's vocabulary.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Admission {
     Allow,

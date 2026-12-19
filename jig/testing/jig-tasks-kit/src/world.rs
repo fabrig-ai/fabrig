@@ -1,5 +1,4 @@
-//! Durable parent and scripted executors at the retained tasks boundary
-//! (domain/tasks/README.md, 6; domain/engine/executors.md).
+//! Durable parent and scripted executors at the retained tasks boundary.
 mod compound;
 use crate::PERSON;
 use crate::referee::{Seen, Stimulus, Tasks};
@@ -95,7 +94,7 @@ fn levels(names: &[&[u8]]) -> tasks::EffortLevels {
 }
 
 /// The configured models' declared efforts, in configuration's order: model 0 declares two,
-/// model 1 none, model 2 one and model 3 none (domain/tasks/README.md, section 3).
+/// model 1 none, model 2 one and model 3 none.
 #[must_use]
 pub fn efforts() -> Box<[tasks::EffortLevels]> {
     Box::new([
@@ -198,27 +197,27 @@ pub enum Reply {
 }
 
 /// Complete frozen run evidence, including internal deterministic state and all
-/// parent/executor state; facts are diagnostic only (domain/tasks/README.md, 6).
+/// parent/executor state; facts are diagnostic only.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Frozen {
-    /// Durable parent rows (domain/tasks/lifecycle.md).
+    /// Durable parent rows.
     pub records: BTreeMap<Key, Stored>,
-    /// Committed call replies (domain/tasks/lifecycle.md).
+    /// Committed call replies.
     pub replies: BTreeMap<u64, Reply>,
-    /// Pending executor preparations (domain/engine/executors.md).
+    /// Pending executor preparations.
     pub activations: BTreeSet<u64>,
     activation_counts: BTreeMap<u64, u32>,
-    /// Owned activation briefs (domain/engine/briefs.md, 1).
+    /// Owned activation briefs.
     pub contexts: BTreeMap<u64, RunContext>,
-    /// Physical executor attempts (domain/engine/executors.md).
+    /// Physical executor attempts.
     pub runs: BTreeMap<u64, u64>,
-    /// Requested stops awaiting terminal work (domain/tasks/lifecycle.md, 1).
+    /// Requested stops awaiting terminal work.
     pub stops: BTreeSet<(u64, u64)>,
-    /// Relayed words by task, attempt and message (domain/tasks/changes.md).
+    /// Relayed words by task, attempt and message.
     pub relays: BTreeSet<(u64, u64, u64)>,
-    /// Effects settlement gates (domain/tasks/lifecycle.md, 1).
+    /// Effects settlement gates.
     pub closing: BTreeSet<u64>,
-    /// Committed requester outcomes (domain/tasks/lifecycle.md, 7).
+    /// Committed requester outcomes.
     pub results: BTreeMap<u64, Ending>,
     ended_topics: Vec<(u64, u64, u16)>,
     deadlines: BTreeMap<u64, (Wall, Time)>,
@@ -269,11 +268,11 @@ pub struct World {
     pub replies: BTreeMap<u64, Reply>,
     pub activations: BTreeSet<u64>,
     activation_counts: BTreeMap<u64, u32>,
-    /// Owned activation brief supplied by the child (domain/engine/briefs.md, 1).
+    /// Owned activation brief supplied by the child.
     pub contexts: BTreeMap<u64, RunContext>,
     pub runs: BTreeMap<u64, u64>,
     pub stops: BTreeSet<(u64, u64)>,
-    /// Relayed words by task, attempt and message (domain/tasks/changes.md).
+    /// Relayed words by task, attempt and message.
     pub relays: BTreeSet<(u64, u64, u64)>,
     pub closing: BTreeSet<u64>,
     pub results: BTreeMap<u64, Ending>,
@@ -348,8 +347,7 @@ impl World {
     }
 
     #[must_use]
-    /// Capture all retained domain, parent and executor state between steps
-    /// (domain/tasks/README.md, 6).
+    /// Capture all retained domain, parent and executor state between steps.
     pub fn frozen(self) -> Frozen {
         Frozen {
             records: self.records,
@@ -1098,8 +1096,7 @@ impl World {
         self.deliver();
     }
 
-    /// Commit state and requester results together before executor delivery
-    /// (domain/tasks/lifecycle.md; domain/engine/executors.md).
+    /// Commit state and requester results together before executor delivery.
     #[expect(clippy::too_many_lines, reason = "the fake commits or classifies every request in the same decision")]
     pub fn durable(&mut self) {
         self.commit += 1;
@@ -1452,7 +1449,7 @@ impl World {
         self.records.keys().filter(|key| matches!(key, Key::Live(_))).count()
     }
 
-    /// Current holder eligibility as the core reads it (domain/tasks/lifecycle-endings.md, 1 and domain/tasks/proposals.md).
+    /// Current holder eligibility as the core reads it.
     #[must_use]
     pub fn delegation(&self, number: u64) -> tasks::DelegationContext {
         self.domain.delegation(number).expect("live task's delegation context")
@@ -1658,7 +1655,7 @@ impl World {
         self.terminal_cause(task, end, Cause::Unpriced)
     }
 
-    /// Submit a priced or recovery terminal (domain/tasks/lifecycle.md).
+    /// Submit a priced or recovery terminal.
     pub fn terminal_cause(&mut self, task: u64, end: End, cause: Cause) -> Reply {
         let attempt = self.runs[&task];
         let reply_to = self.to();
@@ -1848,7 +1845,7 @@ impl World {
     }
 
     /// Complete the stopped descendants after an accepted delegate-cancelling
-    /// terminal (domain/tasks/lifecycle.md, 7).
+    /// terminal.
     pub fn complete_cancel(&mut self) {
         for (task, _) in self.stops.clone() {
             if self.runs.contains_key(&task) {
@@ -1864,7 +1861,7 @@ impl World {
         }
     }
 
-    /// Report and retain the connector's latest named rule (domain/tasks/holds.md).
+    /// Report and retain the connector's latest named rule.
     pub fn report_resource(&mut self, name: tasks::Name, hold: tasks::HoldKind) {
         self.send(Event::Resource { name, hold });
     }
@@ -1905,8 +1902,8 @@ fn result_notice(ending: Ending) -> (ResultKind, Box<[u8]>) {
     }
 }
 
-/// Seeded dependency, priced work, retry, crash and delegate-close story
-/// (domain/tasks/README.md, 6). Replay includes complete frozen state.
+/// Seeded dependency, priced work, retry, crash and delegate-close story.
+/// Replay includes complete frozen state.
 #[must_use]
 pub fn run_story(seed: u64) -> (Trace, Frozen) {
     run_story_facts(seed, true)

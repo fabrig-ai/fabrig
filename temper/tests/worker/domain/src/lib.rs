@@ -1,7 +1,6 @@
 //! The complete worker: jig's hub, smith's process host and temper's
 //! checkout, against scripted engine and agent peers, the protocol layer's
-//! routing played with smith's codecs, and the fake forge and disk (jig's
-//! `domain/hosts/README.md`, section 4, and `domain/hosts/hub.md`, sections 6 and 8, and `domain/hosts/README.md`, section 9).
+//! routing played with smith's codecs, and the fake forge and disk.
 //! `whole` checks remote trees, delivery settlement, contact loss and the
 //! hello's stop bound. `runtime` measures retained state and replays small
 //! turn windows.
@@ -20,7 +19,7 @@ pub mod whole;
 /// The most text in one of the scripted agent's turns.
 pub const TURN_TEXT: usize = 24;
 
-// A synthetic step-world dialect no document takes (smith's protocol/agent.md, 4).
+// A synthetic step-world dialect no document takes.
 pub const DIALECT: u32 = 1;
 
 /// The bytes of the largest turn the scripted agent says: encoded, as the

@@ -1,4 +1,4 @@
-//! The accounts family's rows (protocol/store/keys.md, 1.4): the installation's
+//! The accounts family's rows: the installation's
 //! identifier, and the accounts child's counter, accounts, sources and facts (item 9).
 use crate::accounts_v2::{self as wire, Record};
 use crate::generated::accounts as maps;
@@ -6,7 +6,7 @@ use alloc::boxed::Box;
 use jig_domain_core_vocabulary::accounts as domain;
 use skein_lib::Reader;
 
-/// The installation's identifier, drawn at the first start (configuration.md, 7).
+/// The installation's identifier, drawn at the first start.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Installation {
     pub id: [u8; 16],

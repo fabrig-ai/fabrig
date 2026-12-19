@@ -1,4 +1,4 @@
-//! Independent checks for protocol/store/README.md, 2 and protocol/store/secrets.md and protocol/store/opening.md, 1–2, and protocol/store/opening-owners.md, 1, and protocol/store/opening.md, 4 and protocol/store/README.md, 11.
+//! Independent checks of the store's upgrading opens.
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use jig_protocol_store::{Check, Event, KeptFamily, OpenRefusal, Owner, OwnerSet, OwnerSets, SecretOwner, Secrets};
@@ -9,7 +9,7 @@ use skein_lib::Secret;
 pub(crate) const SEED: u64 = 401;
 // fixture-token's schema bounds its payload at 64 bytes.
 const TOKEN_BOUND: usize = 64;
-// Manifest's family and name bounds (protocol/store/opening-owners.md 1).
+// Manifest's family and name bounds.
 const FAMILY_BOUND: usize = 64;
 const NAME_BOUND: usize = 64;
 const CARRIED_FIRST: u64 = 1_u64 << 63;
@@ -89,7 +89,7 @@ fn tokens_at_bounds_keep_numbers_across_many_pages() {
         panic!("deployment header");
     };
     assert_eq!(header.commits, last);
-    // The start's wires follow the sealing commit (protocol/store/opening.md 2, step 8).
+    // The start's wires follow the sealing commit.
     assert_eq!(world.mark(), Some(last + 1));
     records.check(&mut world, &"both token bounds and number bounds");
     world.crash(SEED);
@@ -279,7 +279,7 @@ fn ended_position_with_its_task_passes_join() {
 #[test]
 fn live_sets_past_arena_limits_switch_before_restart() {
     let records = empty();
-    // The check decodes each row, but does not enforce the child's live-set bound (protocol/store/README.md 11).
+    // The check decodes each row, but does not enforce the child's live-set bound.
     let rows = [root::live_task(root::LIVE), root::live_task(root::LIVE + 1), root::live_task(root::LIVE + 2)];
     let mut world = records.committed_with(SEED, upgrade_fixtures::BASE, upgrade_fixtures::limits(), &rows);
     let before = upgrade_fixtures::source(&mut world);
@@ -442,7 +442,7 @@ fn a_check_cut_recovers(
         records.check_public(world, &cut);
     }
     upgrade_fixtures::kept(before, &upgrade_fixtures::source(world), &cut);
-    // Observe recovery before check commits the start's wires to serve secrets (protocol/store/records.md 3).
+    // Observe recovery before check commits the start's wires to serve secrets.
     if source_active {
         records.check(world, &cut);
     }

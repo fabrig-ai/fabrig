@@ -1,4 +1,4 @@
-//! Canonical draws agree with generated codecs (data/codec/run-time.md, section 2.3).
+//! Canonical draws agree with generated codecs.
 
 extern crate alloc;
 

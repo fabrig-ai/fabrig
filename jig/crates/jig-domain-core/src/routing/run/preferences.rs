@@ -1,5 +1,4 @@
-//! Whole requester preferences in asking briefs
-//! (`jig/docs/design/domain/engine/briefs.md`, sections 1, 1.1 and 2.1).
+//! Whole requester preferences in asking briefs.
 //! The run's charter must name the asking family and its authority must hold it.
 //! The party index is gathered before the ordinary notes index and retained
 //! for this preparation alone. Its required section cannot be cut.

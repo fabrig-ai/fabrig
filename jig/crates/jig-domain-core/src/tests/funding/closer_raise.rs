@@ -1,4 +1,4 @@
-//! An owner can widen a closer without funding its task's runs (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! An owner can widen a closer without funding its task's runs.
 use crate::tests::{
     acts::{amend_task, ask_now, ask_with_outputs, sign_in},
     request_context::{CLOSER_START, activation, closable_task},

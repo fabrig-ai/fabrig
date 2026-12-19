@@ -1,4 +1,4 @@
-//! Shape alone of limit overrides (domain/engine/settings.md, 1).
+//! Shape alone of limit overrides.
 
 pub const OVERRIDE_NAME_BYTES: u32 = 64;
 pub const OVERRIDE_REASON_BYTES: u32 = 120;

@@ -1,4 +1,4 @@
-//! macOS refuses a reach whole (io/processes.md, 6).
+//! macOS refuses a reach whole.
 
 use skein_conformance::{Check, reach};
 use skein_conformance_real::Real;

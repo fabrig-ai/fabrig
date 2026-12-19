@@ -1,4 +1,4 @@
-//! Ordered admission and whole application of a party's task operations (domain/people/acts.md, 1).
+//! Ordered admission and whole application of a party's task operations.
 mod staged;
 use crate::domain::record;
 use crate::{Amend, Cancel, Domain, Funder, Limits, Message, Move, Numbers, Party, Problem, Refusal, Release, Request};

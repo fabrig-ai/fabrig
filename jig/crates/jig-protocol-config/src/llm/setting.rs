@@ -1,4 +1,4 @@
-//! Provider setting JSON (jig/docs/design/domain/engine/llm-providers.md, 6).
+//! Provider setting JSON.
 use super::{Endpoint, EndpointAddress, ProviderSetting, Registration, Transport};
 use crate::{Directories, Path, Problems, What, check, read};
 use alloc::boxed::Box;

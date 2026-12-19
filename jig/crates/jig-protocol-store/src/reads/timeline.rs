@@ -1,4 +1,4 @@
-//! Bounded seeks in a task's timeline rows (jig/docs/design/domain/tasks/history.md, 3).
+//! Bounded seeks in a task's timeline rows.
 use super::{Failure, Spent, empty, joins, paged, point};
 use crate::{Cursor, Store, keys, pages, view};
 use alloc::boxed::Box;

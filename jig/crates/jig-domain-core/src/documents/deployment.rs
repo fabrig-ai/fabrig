@@ -1,5 +1,5 @@
-//! Deployment facts and store fill (client/domain/pages.md, 7; protocol/store/growth.md, 1.2).
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Deployment facts and store fill.
+//! Closed at once.
 
 use crate::{
     Core, Limits,

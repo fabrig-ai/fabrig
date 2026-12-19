@@ -1,5 +1,4 @@
-//! Assemble claimed assignments before the journal holds their starts
-//! (jig/docs/design/domain/root.md, 7).
+//! Assemble claimed assignments before the journal holds their starts.
 
 use crate::Domain;
 use alloc::boxed::Box;

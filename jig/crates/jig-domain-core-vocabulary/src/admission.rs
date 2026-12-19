@@ -1,4 +1,4 @@
-//! Admission outcomes and snapshots (jig/docs/design/domain/engine/README.md, 3).
+//! Admission outcomes and snapshots.
 
 pub mod amendments;
 pub mod policy;

@@ -1,5 +1,4 @@
-//! Remembered preferences across chats, person reads and private turns
-//! (jig/docs/design/domain/engine/briefs.md, 2.1).
+//! Remembered preferences across chats, person reads and private turns.
 use super::*;
 use jig_client::contract as c;
 use jig_domain_core::reads;

@@ -398,7 +398,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
                         | host::LinkUp::Background { .. }
                         | host::LinkUp::UsageRead { .. }
                         | host::LinkUp::ListRead { .. }
-                        // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
+                        // Paused over the link.
                         | host::LinkUp::Guides { .. }
                         | host::LinkUp::Paused { .. }
                         | host::LinkUp::Draining

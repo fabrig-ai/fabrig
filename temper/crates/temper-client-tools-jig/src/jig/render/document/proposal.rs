@@ -751,7 +751,7 @@ fn origin_text(origin: &c::SettingOrigin, out: &mut Text) {
         c::SettingOrigin::NotOffered => out.put(b"not offered"),
     }
 }
-// jig/docs/design/domain/engine/settings-application.md, 1, and jig/docs/design/domain/engine/settings-proposals.md, 1: application state is separate from values.
+// Application state is separate from values.
 fn application_origin(reading: &Reading, setting: c::Setting) -> Option<&c::ApplicationFollows> {
     let (_, review) = crate::jig::runner::proposal::review(reading.pages.get(&1)?)?;
     for item in &review.items {
@@ -889,7 +889,6 @@ fn inventory(reading: &Reading) -> Option<&c::SettingsDocument> {
         _ => None,
     }
 }
-// jig/docs/design/domain/engine/settings.md, 4.
 const EFFECT: &[u8] = b"New work follows this from the moment it is accepted. Nothing restarts.\n\
 --running stays (default): let running tasks finish on their revision.\n\
 --running moves: move compatible tasks at their next run; a live run continues until it ends.\n\

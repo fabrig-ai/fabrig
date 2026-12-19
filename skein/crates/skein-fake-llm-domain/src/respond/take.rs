@@ -1,4 +1,4 @@
-//! Conversation takes through the domain entrance (testing/fakes/llm.md, 2.6).
+//! Conversation takes through the domain entrance.
 use crate::api::{
     Answer, Error, Failure, Finish, Line, Message, Part, Piece, Query, Role, Rule, Rules, Scripts, TakeSource, Turn,
 };

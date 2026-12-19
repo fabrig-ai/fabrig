@@ -1,4 +1,4 @@
-//! Public reading's documents and messages (jig/docs/design/domain/people/public-reading.md).
+//! Public reading's documents and messages.
 
 pub use jig_domain_core_vocabulary::public::*;
 
@@ -12,7 +12,7 @@ use index::Index;
 pub(crate) use index::{follow, publish, restored};
 use skein_lib::{Id, ReplyTo, Slab, Token};
 
-/// The public index and the reads waiting on it (jig/docs/design/domain/engine/state.md, 2).
+/// The public index and the reads waiting on it.
 #[derive(Hash, Debug)]
 pub(crate) struct Reading {
     index: Index,
@@ -95,7 +95,7 @@ impl Reading {
         match &mut pending.state {
             State::Asking { .. } => return Barrier::Ignore,
             State::Waiting { after, .. } if *after != commits => {
-                // Cover every commit preceding the completing step (public-reading.md, 10).
+                // Cover every commit preceding the completing step.
                 *after = commits;
                 return Barrier::Hold;
             }

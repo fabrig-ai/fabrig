@@ -3,8 +3,7 @@ Contract: the secrets temper's processes hold, where each comes from, who may us
 # Credentials
 
 LLM accounts, workers' secrets
-and people's sign-ins are jig's (jig's `protocol/README.md`, section 8;
-jig's `domain/accounts.md`; jig's `protocol/llm.md`, sections 5 and 6),
+and people's sign-ins are jig's (jig's `protocol/README.md`),
 and temper adds `temper-box program-login` (`credentials-llm-accounts.md`, section 1); temper's own are its
 forges' credentials, records in jig's secrets' store under temper's tag
 (jig's `protocol/store/secrets.md`), and the git identities made from
@@ -138,7 +137,7 @@ setup/README.md's (`setup/README.md`). What is open is listed in [`unbuilt.md`](
   | 9 | `Accepted` | the accepted installations' ids, at most `forges.installations` | GitHub |
   | 10 | `Origin` | the forge's kind and `api` address the records were made for | both |
   | 11 | `Pasted` | a pasted App key's PEM, in a pasted bundle alone (2.2), never a record: a row under 11 is unreadable | GitHub |
-  | 12 | `AppMade` | the id of the App the manifest flow made, written first by `Convert` (setup/github.md, 2) and kept with `AppId`, since no write spans this store and the forge's record. A pasted App never writes it | GitHub, when a manifest made the App |
+  | 12 | `AppMade` | the id of the App the manifest flow made, written first by `Convert` (`setup/forges.md`) and kept with `AppId`, since no write spans this store and the forge's record. A pasted App never writes it | GitHub, when a manifest made the App |
 
   Code 0 is never written, and a code never changes its meaning. temper
   maps skein's setup items to these codes; on GitHub, `User` is the
@@ -187,7 +186,7 @@ setup/README.md's (`setup/README.md`). What is open is listed in [`unbuilt.md`](
   answer as with it, and tokens of another user stop the run
   `OtherUser`, the forge as it was (setup/README.md). A forge's
   writer is its user (section 5), which skein's client never changes
-  under a writer (skein's `forge/client-effects.md`, 1.1): another user's
+  under a writer (skein's `forge/README.md`): another user's
   tokens are another forge, connected anew once this one is removed.
 - **An unreadable row** (an unknown version, bytes skein's decoder
   refuses): that forge is not connected, named, "its records are
@@ -212,7 +211,7 @@ setup/README.md's (`setup/README.md`). What is open is listed in [`unbuilt.md`](
 - **The main store** keeps no credential. It keeps each forge's
   record, its kind, mode, place and bot (../domain/forge/adoption/README.md), and its writer,
   neither secret: the writer given at runtime (`credentials.md`, section 5), kept by
-  skein's forge client as its own record (skein's `forge/client-effects.md`,
+  skein's forge client as its own record (skein's `forge/README.md`,
   1.1), `Stored::Writer` under `Key::Writer(forge)`, temper's small
   store's tag 16. It is restored at start, so effects
   restored with it never meet `Forbidden`.
@@ -285,7 +284,7 @@ setup/README.md's (`setup/README.md`). What is open is listed in [`unbuilt.md`](
   forge's rows. When the run ends, done or failed, the core decides the
   row's erase, which the routing carries out; on done, the items the run
   wrote, and each pasted item but `Pasted` (the tokens and the secret
-  the plan was given, which it keeps: skein's `forge/setup/forgejo.md`, 1.6),
+  the plan was given, which it keeps: skein's `forge/setup/README.md`),
   are kept under the forge's family-1 numbers first, after the run's
   writes.
 - **A restart** drops runs, whose states are in memory: the core decides
@@ -313,7 +312,7 @@ a multi-item tokens bundle must also fit the aggregate carried-value bound
     App's own requests, and by which the component mints a token for
     each installation the `Accepted` record names, expiring within the
     hour and minted again `renew_before` ahead of its expiry (skein's
-    `forge/connection.md`); the `User` record's id, the App's bot's; no
+    `forge/README.md`); the `User` record's id, the App's bot's; no
     webhooks' secret. The App's hook points at `https://<slug>.invalid/`,
     and the component reads changes from the App's delivery log (forge/README.md,
     a GitHub App's delivery log).
@@ -333,10 +332,10 @@ a multi-item tokens bundle must also fit the aggregate carried-value bound
   GitHub be a key of the same App (setup/README.md, the setup host's plans).
   A connected Forgejo's login is its record's bot's, kept by its
   connector at each `Check` (../domain/forge/adoption/README.md). The forge component's first exchange with each forge
-  checks its access answers as that user (skein's `forge/connection.md`,
+  checks its access answers as that user (skein's `forge/README.md`,
   section 3): until it passes, the forge's calls wait in the component,
   and a check that goes unanswered is made again (skein's
-  `forge/connection.md`, 3.3).
+  `forge/README.md`).
 - **A forge that refuses its access stops that forge, never the
   engine.** A `401`, a `403` for the credential, or an answer as another
   user, ends in `Stopped { forge, why }` from the forge component; the
@@ -348,7 +347,7 @@ a multi-item tokens bundle must also fit the aggregate carried-value bound
   until a replacement answers as the forge's user: never a degraded mode.
   A failure of jig's secrets' store itself stops the engine, as the main
   store's does (jig's `protocol/store/secrets.md`). A restored secret
-  of the wrong kind stops it too (jig's `protocol/service-parts.md`, 1.1): the
+  of the wrong kind stops it too (jig's `protocol/README.md`): the
   store holds what the account's row says it should not.
 - **The same user is the forge writer** in the domain (`Writer { forge,
   author: user }`), by which the forge connector tells temper's own
@@ -362,7 +361,7 @@ a multi-item tokens bundle must also fit the aggregate carried-value bound
   component's. The setup host holds a managed or owned Forgejo's while a
   plan runs (reconcile at each start and at a managed connect; access at
   an adoption; the picker's reads, a `Reachable` plan, skein's
-  `forge/setup/forgejo.md`, 1.8), from its record, and drops it when the plan ends (setup/README.md, the
+  `forge/setup/README.md`), from its record, and drops it when the plan ends (setup/README.md, the
   setup host in the engine; forge/README.md, the setup's host). The picker's
   page holds repositories only, never the token (`../domain/forge/README.md`,
   the picker). `Forget` erases the record: the forge is then connected,

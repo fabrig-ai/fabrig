@@ -1,4 +1,4 @@
-//! Parse and check everything before constructing a running service (service.md, 3).
+//! Parse and check everything before constructing a running service.
 use crate::{Agent, Engine, Files, Limits, Seeds, Service, limits, system::System};
 use alloc::boxed::Box;
 use jig_domain_link::valid_program_endpoints;
@@ -216,7 +216,7 @@ fn parse_in(document: &Document) -> Result<Parsed, Problems> {
     })
 }
 
-/// The application's listener is loopback until a TLS server is available (service.md, 7).
+/// The application's listener is loopback until a TLS server is available.
 fn server(
     document: &Document,
     application: &mut read::Object,
@@ -512,7 +512,7 @@ pub(super) fn engine_startup(
         store,
         charter_room,
     );
-    // configuration.md, 5: the smallest source opens only an empty deployment.
+    // The smallest source opens only an empty deployment.
     engine.first_periods = first_periods;
     Ok((engine, parsed.limits.io))
 }

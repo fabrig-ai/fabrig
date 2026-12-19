@@ -12,7 +12,7 @@ use skein_io::kernel::{Complete, Done, Fd, Op};
 use skein_lib::Reader;
 use std::collections::{BTreeMap, VecDeque};
 
-// The output-log namespace (jig/docs/design/protocol/store/output.md, 1).
+// The output-log namespace.
 const OUTPUT_BASE: u64 = 1 << 63;
 
 #[derive(Debug)]

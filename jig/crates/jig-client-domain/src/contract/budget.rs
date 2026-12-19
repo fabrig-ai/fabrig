@@ -1,6 +1,6 @@
-//! Exact owner budget and pool ledger facts (client/domain/contract/documents.md, 1).
-//! The owner keeps all four numbers, availability and funding identity
-//! (domain/authority-budgets.md, section 1). The client never recomputes them.
+//! Exact owner budget and pool ledger facts.
+//! The owner keeps all four numbers, availability and funding identity.
+//! The client never recomputes them.
 use super::Funder;
 use skein_lib::Wall;
 

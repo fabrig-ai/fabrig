@@ -1,4 +1,4 @@
-//! An existing stopped conversation (jig/docs/design/client/domain/testing.md, 4–5).
+//! An existing stopped conversation.
 use super::b_seed::{inbox_source, install};
 use crate::{PROJECT, Scripted, joint::engine::Driver};
 use jig_client_domain::contract as c;

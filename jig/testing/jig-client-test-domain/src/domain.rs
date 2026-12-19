@@ -1,4 +1,4 @@
-//! The application-held client and its three presentation children (root.md, 3).
+//! The application-held client and its three presentation children.
 use crate::{Event, Limits, Request, first, route};
 use skein_lib::{Env, Queue, Rng, Time};
 #[derive(Debug)]
@@ -99,7 +99,7 @@ pub fn fire(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     }
     children_first(out);
 }
-/// Settle once after routing the iteration (jig/docs/design/client/domain/root.md, 3).
+/// Settle once after routing the iteration.
 pub fn settle(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut client = Queue::uncapped();
     root.client.settle(env.now, env.wall, &mut client);

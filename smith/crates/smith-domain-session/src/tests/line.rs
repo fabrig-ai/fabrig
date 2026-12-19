@@ -1,4 +1,4 @@
-//! Batch result caps below the guard's line (smith/docs/design/domain/session-context.md, section 1.1).
+//! Batch result caps below the guard's line.
 
 #![expect(
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! Bounds supplied by the layer (protocol/channel/README.md, 10).
+//! Bounds supplied by the layer.
 use crate::Unusable;
 use jig_protocol_worker_wire::Record;
 use jig_protocol_worker_wire::{
@@ -12,7 +12,7 @@ pub struct Limits {
     pub sizes: Sizes,
     pub chunk: u32,
     /// The most bytes the stream below grants at once: io's
-    /// `largest_room` (protocol/channel/liveness.md, 1, and protocol/channel/README.md, 10).
+    /// `largest_room`.
     pub room: u32,
     pub handshake: Duration,
     pub ping: Duration,
@@ -24,7 +24,7 @@ pub struct Limits {
     pub grace: Duration,
     pub busy: Duration,
 }
-/// Live timers, read when each operation begins (protocol/channel/figures.md, 4).
+/// Live timers, read when each operation begins.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Timers {
     pub handshake: Duration,

@@ -1,4 +1,4 @@
-//! Projection feeds and durable rows (jig/docs/design/domain/connectors.md, 8).
+//! Projection feeds and durable rows.
 
 pub use jig_domain_contract::projections::{
     MilestoneId, ProjectionFeed, ProjectionGoal, ProjectionGoalHot, ProjectionKey, ProjectionMilestone,

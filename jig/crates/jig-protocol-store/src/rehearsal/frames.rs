@@ -1,4 +1,4 @@
-//! Walk committed transcript prefixes and task logs before planning (protocol/store/opening-rehearsal.md, 1; protocol/store/output.md, 6).
+//! Walk committed transcript prefixes and task logs before planning.
 use crate::{Arrived, Below, Cursor, Event, OpenRefusal, Owner, Phase, Store, Undecoded, codec, keys, open, pages};
 use alloc::boxed::Box;
 use skein_codec::value::Value;

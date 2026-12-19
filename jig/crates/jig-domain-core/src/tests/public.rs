@@ -1,4 +1,4 @@
-//! Public reads decide nothing (jig/docs/design/domain/engine/views.md).
+//! Public reads decide nothing.
 #![expect(
     clippy::disallowed_macros,
     reason = "unit tests snapshot the complete core state to check that public messages change nothing"

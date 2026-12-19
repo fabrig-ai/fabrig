@@ -3,7 +3,6 @@
 //! IO gives it up, why. No provider syntax or credential is known here. `record`
 //! accepts typed records; `up` and `down` meet Skein IO at the owner's clock, and
 //! `pop_given_up` supplies the shell diagnostic.
-//! Contracts: smith/docs/design/protocol/events.md, sections 5.1–5.3; smith/docs/design/protocol/agent.md, sections 5–6.
 
 use alloc::boxed::Box;
 
@@ -23,7 +22,7 @@ pub enum Destination {
     Output,
 }
 
-/// Why IO gave a destination up, in IO's terms (smith/docs/design/protocol/events.md, section 5.2).
+/// Why IO gave a destination up, in IO's terms.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Why {
     /// It stayed behind past the write deadline, as the sink's own clock tells.
@@ -702,8 +701,7 @@ impl Sinks {
     }
 
     /// Abort each stream that still owes its terminal after the authoritative end.
-    /// A teardown's abort is the end, not a failure: it gives no destination up
-    /// (smith/docs/design/protocol/events.md, section 5.2; smith/docs/design/protocol/agent.md, section 6).
+    /// A teardown's abort is the end, not a failure: it gives no destination up.
     pub fn abort(&mut self, out: &mut Queue<io::Request>) {
         for index in 0..self.writers.len() {
             let writer = self.writers.get_mut(index).expect("bounded destinations");

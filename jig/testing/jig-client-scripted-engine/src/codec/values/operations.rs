@@ -1,4 +1,4 @@
-//! Wire projections of operations facts (client/domain/testing.md, 4).
+//! Wire projections of operations facts.
 use super::super::{c, w};
 use super::wire_malformed_settings;
 pub(in crate::codec) fn wire_task_flags(value: &c::TaskFlags) -> w::TaskFlags {

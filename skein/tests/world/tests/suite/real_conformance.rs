@@ -213,10 +213,7 @@ fn real_conformance_fixture_and_hosted_equivalent_return_the_same_parent_records
     let hosted = fixture(true);
     assert_eq!(real.script.received, b"hello");
     assert_eq!(hosted.script.received, b"hello");
-    assert_eq!(
-        real.records, hosted.records,
-        "kernel.md record return and runtime/io/processes.md: parent cannot distinguish hosting"
-    );
+    assert_eq!(real.records, hosted.records, "record return: parent cannot distinguish hosting");
 }
 
 fn opening(_spawn: &Spawn, _inherited: &Inherited) -> Proc {

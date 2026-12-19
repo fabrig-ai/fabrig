@@ -1,4 +1,4 @@
-//! Concrete integer JSON for the client contract (jig/docs/design/client/domain/contract/documents.md).
+//! Concrete integer JSON for the client contract.
 use skein_json::writer::Encoder;
 pub(super) fn encode_part_scope(value: jig_client::contract::PartScope, out: &mut Encoder, _budget: &mut super::Cut) {
     let value = &value;

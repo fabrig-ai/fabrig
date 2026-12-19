@@ -1,4 +1,4 @@
-//! Templates are data served to clients, never used by decisions (domain/engine/views.md, 1).
+//! Templates are data served to clients, never used by decisions.
 use alloc::boxed::Box;
 pub use jig_domain_contract::settings::Template;
 use jig_domain_people::TemplateExecutor;
@@ -19,7 +19,7 @@ pub fn normalize_edits(items: &mut [super::Item]) {
     }
 }
 
-/// Apply the project's named overrides in configuration order (protocol/configuration-templates.md, 1).
+/// Apply the project's named overrides in configuration order.
 ///
 /// A policy overrides a template at most once, refused at start and on a policy change, so
 /// the first override naming a template is its only one.
@@ -51,7 +51,7 @@ pub fn merged(templates: &[Template], overrides: &[jig_domain_people::TemplateOv
     merged.into_boxed()
 }
 
-/// The executor whose flags a template admits (protocol/configuration-templates.md, 1).
+/// The executor whose flags a template admits.
 #[must_use]
 pub fn shape_executor(flags: Flags, executor: TemplateExecutor) -> jig_domain_tasks::Executor {
     use jig_domain_tasks::{EndedBy, Executor, PersonAddress};
@@ -67,7 +67,7 @@ pub fn shape_executor(flags: Flags, executor: TemplateExecutor) -> jig_domain_ta
     }
 }
 
-/// Cadence is a standing template's alone (protocol/configuration-templates.md, 1).
+/// Cadence is a standing template's alone.
 #[must_use]
 pub fn valid_cadence(template: &Template) -> bool {
     match template.cadence {
@@ -76,7 +76,7 @@ pub fn valid_cadence(template: &Template) -> bool {
     }
 }
 
-/// Whether a template's retained choice fits its effective executor (protocol/configuration-templates.md, 1).
+/// Whether a template's retained choice fits its effective executor.
 /// A chosen executor still requires configured models and valid efforts and speeds; a named
 /// charter must also allow the choice. This checks data served in `me`, without granting task authority.
 #[must_use]

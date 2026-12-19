@@ -1,4 +1,4 @@
-//! The deployment store’s routes over jig’s file-driver host (jig's protocol/store/README.md, 8).
+//! The deployment store’s routes over jig’s file-driver host.
 mod ranges;
 pub mod route;
 mod task;
@@ -11,8 +11,7 @@ use skein_lib::{List, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as forge;
 pub use unreadable::UnreadableRow;
-/// The worker wire versions and host tools' contract version kept at start
-/// (jig's protocol/store/records.md, 3).
+/// The worker wire versions and host tools' contract version kept at start.
 pub const WIRES: [protocol::Wire; 6] = [
     protocol::Wire {
         name: jig_protocol_worker_wire::wire::FAMILY,

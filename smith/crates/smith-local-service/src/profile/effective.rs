@@ -1,5 +1,5 @@
 //! The product's effective inventory extends the agent's names with its host layers.
-//! It retains no configuration. Contract: protocol/limits.md, section 9.
+//! It retains no configuration.
 
 use alloc::boxed::Box;
 use skein_lib::{Duration, List};

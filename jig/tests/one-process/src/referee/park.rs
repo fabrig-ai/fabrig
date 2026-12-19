@@ -1,5 +1,4 @@
-//! Pairs the delegate's park on the agent pipe with its wake in the journal
-//! (jig/docs/design/domain/testing-cells.md, 2, 4–5).
+//! Pairs the delegate's park on the agent pipe with its wake in the journal.
 use super::agent::Frame;
 use crate::{
     fixtures::{

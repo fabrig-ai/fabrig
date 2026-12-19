@@ -1,4 +1,4 @@
-//! Wire projections of ended pages facts (client/domain/testing.md, 4).
+//! Wire projections of ended pages facts.
 use super::super::{c, facts, list, try_pieces, w};
 use super::{wire_cursor, wire_funder, wire_numbers};
 pub(in crate::codec) fn wire_ended_page(value: &c::EndedPage, limits: &w::Limits) -> Result<w::EndedPage, w::Problem> {

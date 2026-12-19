@@ -1,5 +1,4 @@
-//! The store's four single-flight file drivers, adoption and close
-//! (jig/docs/design/protocol/store/README.md, 8; jig/docs/design/protocol/service-parts.md, 1.5).
+//! The store's four single-flight file drivers, adoption and close.
 use crate::Below;
 use alloc::boxed::Box;
 use skein_codec::Record as _;
@@ -13,7 +12,7 @@ mod settled;
 mod wait;
 pub use wait::{Wait, WaitLane};
 
-/// Whether a get the store can't answer yet is answered in the pass (protocol/service-parts.md, 1.5).
+/// Whether a get the store can't answer yet is answered in the pass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotReady {
     /// `Hosted::secrets` returns it, as any answer to a get.
@@ -29,7 +28,7 @@ pub struct Hosted {
     pub above: Queue<crate::Event>,
     /// Terminals the owner's dispatch hands its clients' side.
     pub secrets: Queue<crate::Event>,
-    /// The answers to the accounts' records' loads and writes (protocol/store/secrets.md).
+    /// The answers to the accounts' records' loads and writes.
     pub sources: Queue<crate::Event>,
     env: Env<crate::Limits>,
     opening_limits: crate::Checked,
@@ -48,7 +47,7 @@ impl core::fmt::Debug for Hosted {
             .finish_non_exhaustive()
     }
 }
-/// Operation issued once its roots are adopted (protocol/store/opening-rehearsal.md, 1; checkpoints.md, 5–6).
+/// Operation issued once its roots are adopted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Adoption {
     Open,

@@ -1,4 +1,4 @@
-//! Ordered replies for 2025-03-26 batches (skein/docs/design/net/mcp.md, 7, 9 and 10).
+//! Ordered replies for 2025-03-26 batches.
 
 use alloc::boxed::Box;
 

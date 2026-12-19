@@ -1,4 +1,4 @@
-//! The work root owns its edges, their lifetime counts and the future set (domain/tasks/recipes.md, 9).
+//! The work root owns its edges, their lifetime counts and the future set.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,
@@ -561,7 +561,7 @@ fn a_gathering_recipe_can_name_its_closer() {
     assert_eq!(h.domain.task(2).expect("application work within the gathering").work, 1);
 }
 
-// Just below the report floor in the people design, section 7.
+// Just below the people's report floor.
 const SHORT_REPORT: u32 = 255;
 const REPORT_LIMITS: crate::Limits = crate::Limits { result_bytes: SHORT_REPORT + 1, ..super::revisions::LIMITS };
 const REPORT_ADDRESSES: [crate::PersonAddress; 2] = [crate::PersonAddress::Person(9), crate::PersonAddress::Role(1)];
@@ -620,7 +620,7 @@ fn work_keeps_empty_and_full_utf8_shown_names() {
 
 #[test]
 fn a_batch_charges_the_work_recipes_shown_name() {
-    const SHOWN_BYTES: usize = 120; // The full shown name (recipes.md, 2).
+    const SHOWN_BYTES: usize = 120; // The full shown name.
     let mut member = root(recipes(1, 1));
     let empty = crate::batch_bytes(core::slice::from_ref(&member)).expect("batch with no shown name");
     member.recipes.as_mut().expect("work recipes").shown = Box::new([b'x'; SHOWN_BYTES]);
@@ -632,9 +632,9 @@ fn a_batch_charges_the_work_recipes_shown_name() {
 }
 
 #[test]
-fn invalid_work_definitions_name_the_section_two_fault() {
+fn invalid_work_definitions_name_their_fault() {
     use crate::InvalidRecipe;
-    const OVER_SHOWN_BYTES: usize = 121; // One past the shown-name limit (recipes.md, 2).
+    const OVER_SHOWN_BYTES: usize = 121; // One past the shown-name limit.
     for (fault, words) in [
         (InvalidRecipe::Name, b"invalid name".as_slice()),
         (InvalidRecipe::ShownBound, b"shown name exceeds its bound"),

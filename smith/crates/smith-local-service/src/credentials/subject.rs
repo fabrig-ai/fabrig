@@ -1,6 +1,5 @@
 //! Guard a shared sign-in's write using its keeper's last locked read.
-//! Keeps only the subject per private root; no credential enters a diagnostic
-//! (shell/credentials.md, section 3; skein/docs/design/oauth/accounts.md, section 4).
+//! Keeps only the subject per private root; no credential enters a diagnostic.
 use super::{Accounts, Origin, oauth};
 use alloc::boxed::Box;
 use skein_io::file;

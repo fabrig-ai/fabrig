@@ -9,7 +9,7 @@ use jig_client::contract as c;
 use jig_client_protocol_wire::Record as _;
 use skein_lib::List;
 /// Recover the base of a charter from a setting read, which carries its composed
-/// instructions and parts (jig/docs/design/domain/engine/overlays.md, 1).
+/// instructions and parts.
 #[must_use]
 pub fn without_overlay<'a>(
     instructions: &'a [u8],

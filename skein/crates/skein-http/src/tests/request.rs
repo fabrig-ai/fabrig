@@ -1,4 +1,4 @@
-//! The request head (http.md, 3.1): written sized, its framing the
+//! The request head: written sized, its framing the
 //! client's own, and every refusal before anything is sent.
 
 #![expect(clippy::disallowed_types, reason = "a test collects what it reads in a Vec")]

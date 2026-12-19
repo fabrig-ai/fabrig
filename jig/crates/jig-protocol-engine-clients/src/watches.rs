@@ -1,4 +1,4 @@
-//! Watch exchanges and released stream outputs (protocol/client/wire.md, 2, and protocol/client/README.md, 5).
+//! Watch exchanges and released stream outputs.
 use super::{Box, Component, Env, Limits, Queue, Request, Token, Waiting, core, routes, w};
 use crate::{
     digest::{self, Compare},

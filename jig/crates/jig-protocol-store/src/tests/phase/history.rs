@@ -1,4 +1,4 @@
-//! Every commit routes history to logs (protocol/store/logs.md, 3).
+//! Every commit routes history to logs.
 use super::*;
 
 #[test]

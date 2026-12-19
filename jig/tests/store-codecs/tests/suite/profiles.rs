@@ -1,4 +1,4 @@
-//! Shipped profiles fit the byte-summed families (protocol/store/records.md, 1).
+//! Shipped profiles fit the byte-summed families.
 
 use jig_protocol_store::codec;
 use jig_protocol_store::tasks_v13::Record;
@@ -7,7 +7,7 @@ use jig_client_protocol_wire as wire;
 use jig_domain_tasks::timeline::{TimelineEvent, TimelineKind, TimelineRow, TimelineTask};
 use skein_lib::{List, Reader, Wall};
 
-// Standard's development figures (protocol/limits.md), with small's other limits.
+// Standard's development figures, with small's other limits.
 fn fabrig_scale() -> jig_domain_core::Limits {
     let mut core = jig_protocol_config_fixtures::small().core;
     core.tasks = jig_domain_tasks::Limits {
@@ -90,7 +90,7 @@ fn the_client_codec_carries_the_whole_delegated_batch_in_the_timeline() {
 #[test]
 fn the_codecs_refuse_figures_past_the_ceilings() {
     let core = fabrig_scale();
-    // One past each binding schema ceiling (protocol/store/records.md, 1).
+    // One past each binding schema ceiling.
     let cases = [
         ("delegates", jig_domain_tasks::Limits { delegates: 257, ..core.tasks }),
         ("inbox_messages", jig_domain_tasks::Limits { inbox_messages: 129, ..core.tasks }),

@@ -1,5 +1,4 @@
-//! File prefixes, terminal ordering, memory and replay under every append fault
-//! (`skein/docs/design/testing/sweeps.md`, 4.2–4.5).
+//! File prefixes, terminal ordering, memory and replay under every append fault.
 
 use std::collections::BTreeSet;
 use std::convert::Infallible;

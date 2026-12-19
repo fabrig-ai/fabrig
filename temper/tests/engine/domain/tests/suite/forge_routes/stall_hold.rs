@@ -1,5 +1,4 @@
-//! A stalled row holds its task and reaches its deciding holder
-//! (jig/docs/design/domain/tasks/proposals.md).
+//! A stalled row holds its task and reaches its deciding holder.
 use super::early_start::{active_without_producer, goal_world_with_report, make, observe_push, stop};
 use super::questions::{next_producer, row};
 use super::*;

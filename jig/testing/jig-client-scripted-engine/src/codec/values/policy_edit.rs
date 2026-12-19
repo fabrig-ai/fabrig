@@ -1,4 +1,4 @@
-//! Wire projections of policy edit facts (client/domain/testing.md, 4).
+//! Wire projections of policy edit facts.
 use super::super::{c, w};
 use super::{wire_authority, wire_pattern};
 pub(in crate::codec) fn wire_template_executor(value: &c::TemplateExecutor) -> w::TemplateExecutor {

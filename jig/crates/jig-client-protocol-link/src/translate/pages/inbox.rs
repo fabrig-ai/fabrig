@@ -1,4 +1,4 @@
-//! Whole pages and single documents (protocol/client/wire.md, 1, and protocol/client/README.md, 4).
+//! Whole pages and single documents.
 use super::{Limits, List, Reader, c, cursor_fields, too_large, w};
 use crate::generated::client;
 use jig_client_protocol_wire::Record as _;

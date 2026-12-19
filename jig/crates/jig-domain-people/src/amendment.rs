@@ -1,4 +1,4 @@
-//! Person amendment payloads (domain/people/acts.md, 1; domain/tasks/changes.md).
+//! Person amendment payloads.
 //! People retains these only with keyed requests. The root translates them to
 //! tasks and checks current policy; this child never sees task records.
 use alloc::boxed::Box;

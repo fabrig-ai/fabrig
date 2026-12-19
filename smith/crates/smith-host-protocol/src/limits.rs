@@ -1,4 +1,4 @@
-//! Host-side opening limits (protocol/channel.md, sections 2 and 7).
+//! Host-side opening limits.
 use skein_channel::SchemaError;
 
 /// Codec, framing and queue allowances fixed before the channel opens.

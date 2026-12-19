@@ -1,4 +1,4 @@
-//! Retained last-change wall facts (client/domain/pages.md, 6.3).
+//! Retained last-change wall facts.
 //! The private published row permits a structural comparison before a save; duplicate
 //! publication and cold restore retain the clock. The cache is bounded by one row per task.
 use crate::domain::Task;

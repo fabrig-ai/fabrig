@@ -1,4 +1,4 @@
-//! Suspended placement through the worker link (domain/engine/executors.md, 6.4).
+//! Suspended placement through the worker link.
 use jig_core_world::fixtures::{live_row, sign_in};
 use jig_core_world::world::{Boot, Setup, World};
 use jig_domain_accounts as accounts;

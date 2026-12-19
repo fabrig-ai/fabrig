@@ -1,5 +1,5 @@
-//! HTTP framing over seeded streams (skein/docs/design/testing/fakes/github.md, 1.6).
-//! Fresh cases constrain cut eligibility (skein/docs/design/testing/sweeps.md, 4.5).
+//! HTTP framing over seeded streams.
+//! Fresh cases constrain cut eligibility.
 use crate::{fixtures, github_fixture as fixture, referee::Accounting};
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_fake_forge_github::{

@@ -1,4 +1,4 @@
-//! Largest schema values and their roots (data/codec/golden.md, section 1).
+//! Largest schema values and their roots.
 
 use alloc::collections::{BTreeMap, BTreeSet};
 

@@ -1,4 +1,4 @@
-//! Requester question keeps and task-batched exits (domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md).
+//! Requester question keeps and task-batched exits.
 use jig_domain_tasks::{self as tasks, Cancel, *};
 use jig_tasks_world::{
     LIMITS, PERSON, PERSON_PARTY, PERSON_REPORT_EXTRA, PERSON_REPORT_LIMITS, Reply, World, person_report, task,

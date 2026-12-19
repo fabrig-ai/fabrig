@@ -1,7 +1,7 @@
 //! Keep: the child routing shape and exhaustive connector variants.
 //! Replace: Ops connector sides, family addresses and application vocabulary.
 //! The children keep documents, visibility and pending acts. The root retains
-//! only those children and the client (client/domain/root.md, 3–10).
+//! only those children and the client.
 //! Each step routes one event; the client saves requests before keyed sends.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

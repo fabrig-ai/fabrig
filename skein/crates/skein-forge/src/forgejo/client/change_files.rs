@@ -1,4 +1,4 @@
-//! One authenticated contents commit (temper/docs/design/client/drive.md, 3.5).
+//! One authenticated contents commit.
 use super::{Encoded, Refusal, items::Target};
 use crate::forgejo::{
     limits::Limits,

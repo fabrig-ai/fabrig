@@ -1,5 +1,5 @@
 //! Scripted command terminals for a checked local change on the fake filesystem.
-//! The check sees the workspace that the host will commit (smith/docs/design/domain/run-delivery.md, section 1).
+//! The check sees the workspace that the host will commit.
 
 use skein_fake_llm_domain::api;
 use skein_fake_machine::{How, Item, Machine, Opened};

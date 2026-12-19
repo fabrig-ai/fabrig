@@ -62,7 +62,7 @@ pub fn use_derived(document: &mut temper_playground::documents::Configuration) {
     document.use_stock_carriers();
 }
 
-// Eight native exchanges beside Small's two event streams (jig/docs/design/protocol/client/default-http.md, 5).
+// Eight native exchanges beside Small's two event streams.
 const NATIVE_HTTP_CALLS: u32 = 10;
 #[must_use]
 pub fn documents(directory: &Path, program: &str) -> (Vec<u8>, Vec<u8>) {

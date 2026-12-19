@@ -1,230 +1,150 @@
-# smith
+# smith's domain: the agent and its hosts
 
-Provisional, 2026-10-05, revised 2026-10-16. smith is a kit for building flexible LLM
-agents, and a standard agent built from it. It is built on skein and
-follows skein's foundation documents. Nothing here depends on its hosts:
-jig and temper are named only as examples.
+## Purpose
 
-## 1. Names
+The agent as step machines: one run, from the charter its host gives it
+to the answer it gives back, its conversations with LLMs, and the tools
+they use on a workspace; and, on the other side, the domains a host
+embeds to run agents, and the local host the `smith` binary runs. It
+serves hosts (temper's worker, jig's hosts, smith's local host, a test's
+world), which decide policy while smith decides the mechanics. jig and
+temper are examples here, never relied on.
 
-| Name | What it is |
-|---|---|
-| agent | smith's agent: a process running one run at a time, or the loop inside it |
-| host | what starts runs and serves them: temper's worker, smith's local host, a world |
-| inline agent | smith's domains run in a host's process, a child speaking the same vocabulary as the host kit (host.md, section 9) |
-| run | one activation of an agent, started with a charter, answering once (run.md) |
-| starting a run | the charter, the start, the prompt and the opening (run-start.md) |
-| messages and waiting | how the run reads messages, waits, parks and resumes (run-messages.md) |
-| delivering a change | checks, delivery and saving during a run (run-delivery.md) |
-| charter | how a run is set up: instructions, brief, tools, result contract, conventions, budget, models, waiting time (run-start.md, 1.1) |
-| start | the charter, with the workspace, the transcript, the messages that triggered the run, the run's identity and credentials (run-start.md, 1.2) |
-| a start's messages | the messages that triggered a run, such as a person's first line or a headless prompt, carried in its start and entering its inbox at admission, before any relayed after; the run opens on them (run-start.md, 1.2 and 1.4) |
-| run identity | opaque, of a fixed size, the same across a run's activations and resumes: its host's, or minted by the run when its start has none; with each conversation's thread number, the affinity its requests carry (run-start.md, 1.2) |
-| brief | titled sections of text the host wrote for why the run runs |
-| workspace | the directories a run works in, if any, each writable or not; a git working tree among them is a repository (tools.md, section 2) |
-| repository | a workspace directory that is a git working tree |
-| conventions | the files a run looks for in a workspace: guides and hooks (run-delivery.md, 1.1) |
-| guide | a directory's instructions for agents, such as `AGENTS.md` |
-| checks | a directory's executable that says whether a change is good |
-| session | one conversation with an LLM (session.md) |
-| context management | admission against the window and compaction (session-context.md) |
-| turn | one completion of a session, with its calls and their results, told as it ends |
-| transcript | the main session's turns from its current window's opening, versioned, kept by the host, to resume from (session.md, section 3) |
-| part | a completion's answer, a call's result or a sub-agent's window, told as it comes to a host that asks, so a turn a drain cut resumes where it stopped (turn-parts.md) |
-| owned tool | a tool a session runs itself, on the workspace (tools.md) |
-| served tool | a tool the run answers: `finish`, `deliver`, `wait`, sub-agents (run.md, section 5) |
-| host tool | a tool the charter declares and the host answers, relayed (run.md, 5.2) |
-| call | a run's request to its host, named by the run, answered once |
-| message | what a host relays to a live run or carries in its start, named, read in order, and ending once: read, refused or unread (run-messages.md, section 1) |
-| fence | the last message a run read; messages are read in order, so it covers every one before it, and the answer carries the final one (run-messages.md, section 1) |
-| result, result contract | what a run declares to finish; what counts as done (run.md, section 7) |
-| delivery | the host making a checked change durable (run-delivery.md, section 1) |
-| stale | a run whose deliveries can no longer land, as its host says |
-| spend, unit, prices | what completions cost, in the host's unit, at each model's prices (budget.md) |
-| reserve | the part of a run's budget, in turns and time with a derived spend, kept for main's last word; sub-agents and ordinary work draw on what is above it, and when that is spent the run winds down on it (budget.md, 1) |
-| endpoint | a provider and its credentials, configured in the agent; a charter names it |
-| credential grant | a credential a host lends a run, refreshed over the channel (host.md, section 7) |
-| fact | what happened, content-free, and when: lossless inside the process; the event stream keeps every one by default, and the channel's projection for a host's liveness drops what does not fit, counting it as not projected (run.md, section 10) |
-| answer | how a run ends: accepted, parked or failed (run.md, section 9) |
+## Ideas
 
-## 2. Structure
+- **A run** is one activation, started with a charter and a start (a
+  workspace, the messages that triggered it, a transcript to resume,
+  credential grants, its identity and activation number), and answering
+  once: accepted, parked, failed (typed) or refused at the entrance.
+  Nothing of it lives between runs; the transcript is the continuity.
+- **Finite or Open:** a Finite run ends by `finish` with a result; an
+  Open one replies, waits and parks, and its host ends the conversation.
+- **The charter** carries the host's choices as data: instructions, a
+  brief of titled sections, tool families, a result contract,
+  conventions (guides and hooks), a budget, LLMs, a waiting time.
+- **A session** is one conversation with an LLM and knows nothing of
+  runs: it calls the model, runs or delegates the tools it asks for,
+  tells each turn whole, and yields when the model stops calling tools.
+  Main's turns are the run's transcript.
+- **A window:** within one, the model, affinity, system text and tools
+  stay fixed and history is only appended. Near the model's window the
+  session compacts, and a summary opens a new one; a window from another
+  endpoint, dialect, account or backend is carried over the same way.
+- **Tools from four sources:** the workspace's (`read`, `list`,
+  `search`, `write`, `edit`, `remove`, `shell`, `job`), the run's
+  served ones (`finish`, `deliver`, `save`, `wait`, `sub_agent`), the
+  host's, declared in the charter and relayed as the bytes the LLM
+  wrote, and MCP servers, unbuilt. A write runs alone; adjacent reads
+  run together.
+- **The workspace:** directories side by side, the first the working
+  directory, the others `/name/...`, each writable or not; a git working
+  tree is a repository. Write needs the file read, edit a unique match;
+  every output is bounded, its limit told; a command runs in its own
+  process group with a deadline, and past its yield goes on as a job.
+- **Sub-agents:** a served call opening another session on a share of
+  what is above the reserve, with its own families, told its share,
+  given a final turn, its answer capped. A writing child holds the
+  run's lease; inspect-only children run side by side.
+- **Results** are judged against the contract: a report, a verdict
+  from a closed list, a change, or a declared failure.
+- **Checks and delivery:** a directory's hooks judge a change by their
+  exit; the host makes the checked tree durable and answers delivered,
+  nothing, refused, failed or stale. `save` hands it over unchecked.
+- **Messages** are named and read in order; the fence, the last read,
+  covers every one before it. Main is offered them before each
+  completion; a run waits for more, and parks past its waiting time.
+- **The budget:** spend in the host's unit, wall time and turns. Each
+  completion's most is reserved before it is made; a reserve keeps
+  main's last word, and when the rest is spent the run winds down.
+- **Turn parts,** for a host that asks: answers and call results told
+  as they come, so a drain cuts at the answer and the next activation
+  resumes the cut turn without asking the model again.
+- **Facts:** what happened, content-free, lossless in the process.
+- **Two kinds of agent, one face:** `smith-host-domain` supervises an
+  agent process per run; `smith-inline-agent` composes `smith-domain`
+  in the host's process. The local host runs the inline agent, and
+  spawns a run whose account is a program.
 
-`crates/` holds libraries only. Binaries are glue in the root package,
-`smith`, under its `src/`: each parses its arguments, opens what its
-shell needs and hands over to a shell crate.
+## Invariants
 
-```
-smith-domain                  the agent loop: one run, its sessions; the host boundary
-├── smith-domain-run          one activation: charter, served tools, results, delivery, budget
-└── smith-domain-session      one conversation with an LLM
-    └── smith-domain-tools    read, list, search, write, edit, remove, shell, job
+- A run answers once, after every turn it tells, naming its final fence.
+- Every message ends once: read, refused at the entrance, or unread.
+- Within a window each prompt extends the one before.
+- A run never spends past its budget, but by one completion a program
+  makes.
+- A host decides each call name once; names carry the activation.
+- Credentials never reach the domain: grants by name, none in an
+  agent's environment.
+- A run acts only through its host and its workspace: it never commits
+  or pushes on its own.
+- Only a run opens sessions; a child never opens children; one writer
+  holds the lease at a time.
+- What the LLM can fix goes back to it as feedback; only the rest ends
+  the run.
+- A host writes the workspace only once the run and all it started are
+  gone, but for the delivery it asked for; an acknowledgement means
+  durable.
 
-smith-host-domain             an agent capability: one agent process per run, supervised
-smith-inline-agent            an agent capability: one composed smith-domain per run, in the host's process
-smith-local-domain            the local host: a workspace in place, a person at a terminal or a prompt
-└── its agent                 smith-inline-agent; smith-host-domain as a capability
-```
+## Edges
 
-The agent's tree follows programming-model.md, 4.5: each child domain is
-a step machine with its own world; a parent owns its children's state and
-routes between them; siblings share no domain types, so the run and the
-session meet only through translations in `smith-domain`. Its vocabulary
-is what crosses the domain boundary: the host's messages, the run's
-calls, turns and answer, calls to LLM providers, and the file and process
-operations the tools and the checks ask of io.
+- **Reads:** skein's foundation and kit: the step model, the LLM client,
+  io, framed channels, OAuth; the protocol layer's codecs and limits
+  ([protocol](../protocol/README.md)).
+- **Read by:** the shell, which composes and configures it
+  ([shell](../shell/README.md)); hosts: temper's worker, jig's hosts
+  through the inline agent; the benchmarks
+  ([benchmarks](../benchmarks/README.md)); the worlds
+  ([testing](../testing/README.md)).
 
-Domain stages and the request and fact queues between children are
-uncapped. A domain entrance has no output or fact allowance. A stage
-takes the input count present when it starts; routing within one entrance
-finishes its finite chain of child hand-offs before returning. The root gathers the run's and session's facts by their
-`pending_facts()` counts after each child step. Captured content is a
-separate, capped edge: provider and tool output fills it, omissions are
-counted, and its owner drains the count given by `pending_content()`.
-Its turn-hand-off slab is `Slab::with_capacity(u32::MAX)`: slots grow on
-demand, and retired slots remain until the iteration's reclaim point. The root's `feedback_bound`
-bounds the complete tool-feedback text from the run's admitted payload
-caps, including labels, counts, escaping and child cut/stop markers.
+## Decisions
 
-The parent keeps these orders while routing between its children:
+- Policy as data, never code in the agent: host tools, contract,
+  delivery, messages and money arrive in the charter and the start, so a
+  host runs smith's stock agent.
+- Siblings share no types: the run and the session meet only through
+  translations in `smith-domain`, so each has its own world.
+- Fixed, then appended: providers cache the prefix; editing or eliding
+  old results in place was turned down.
+- Time and spend plan the work; turns only guard the loop, since a
+  turn's worth differs by tool and provider.
+- Every rate is positive, and a flat-rate host prices notionally, so
+  spend bounds how many completions a run makes.
+- No spend shown to the model: the host's unit means nothing to it.
+- A reserve for main's last word rather than a hard stop, so a run that
+  runs out still finishes with what it has.
+- Retrying a failed run is the host's, across runs.
+- The inline agent is a crate beside `smith-host-domain`, not a mode:
+  they share only their vocabulary, carried as values, never bytes.
+- An agent counts its host's silence only while it waits on the host:
+  host keepalives would change the channel's wire.
+- No nested sub-agents: a child does its work itself.
+- Search is `rg` run as its own process.
 
-- **A session's notice is translated through the run before its next
-  request.** `run_handoffs_drained` gives the run's hand-offs precedence
-  over later session requests, so a concrete turn precedes the provider
-  call that follows it; `child_handoffs_drained` holds when routing
-  returns. The agent world holds this under load in `smith-agent-world`,
-  `orders::run_handoffs_drained_before_later_session_requests`.
-- **Deferred returns and closes follow reclaim.**
-  `handoff_promoted_after_reclaim` makes a deferred answer or close
-  deliverable in the next iteration, after the children reclaim. The
-  agent world holds this for immediate refusals and child cancellation
-  in `smith-agent-world`,
-  `orders::handoff_promoted_after_reclaim_for_returns_and_closes`.
-- **Child facts are gathered before their requests are routed.**
-  `child_facts_gathered_before_handoff` gathers after each run or session
-  step, preserving an opening's activation, ordinal and LLM metadata
-  before its hand-off. The agent world holds this with fact writes held
-  in `smith-agent-world`,
-  `orders::child_facts_gathered_before_open_handoff_under_load`.
+## In the code
 
-`smith-host-domain`, `smith-inline-agent` and `smith-local-domain` are
-domains of the other side (host.md). The first two are the two kinds of
-agent capability a host embeds as a child, speaking one vocabulary: the
-first starts and supervises agent processes, the second runs smith's
-domains in the host's own process (host.md, sections 4 and 9). The third
-is a whole host, the one the `smith` binary runs, with the inline agent
-as its agent.
+- `smith-domain`: the agent's root, `Domain`, `step`, `fire`,
+  `resume`, `Config`.
+- `smith-domain-run`: `Charter`, `Mode`, `Answer`, the inbox, the lease
+  and the budget gate.
+- `smith-domain-session`: a conversation, its compaction and limits.
+- `smith-domain-tools`: `Authority`, `Path`, the tools' calls, jobs.
+- `smith-host-domain` (its `parent` face), `smith-inline-agent`,
+  `smith-local-domain` (the chat machine).
+- Worlds: `smith/tests/run`, `session`, `tools`, `host`, `local`,
+  `agent`.
 
-| Layer | Crates | What a project built on smith takes |
-|---|---|---|
-| domain | `smith-domain` and its children | the agent in its worlds, or composed by the inline agent |
-| domain | `smith-host-domain`, `smith-inline-agent` | an agent capability of either kind, as its host's child: agent processes supervised, or runs in its own process (host.md, sections 4 and 9) |
-| protocol | `smith-protocol-channel`, `smith-protocol-llm`, `smith-protocol-machine` | the agent's protocol layer: its half of the channel; calls through skein's LLM client, with tools' schemas and decoding; files and processes. The last two also serve the inline agent in its host's process |
-| protocol | `smith-protocol-program` | a run on a program backend: the program's status, command, settings and stream, and the agent's MCP server with its permission prompt (`protocol/programs.md`) |
-| protocol | `smith-protocol-events` | the event sink: facts and measurements projected into the event stream (`protocol/events.md`) |
-| protocol | `smith-protocol-translate` | the translations between the channel's, the charter's and the transcript's records and the domains' values, shared by the agent's and the host's halves |
-| protocol | `smith-host-protocol` | the host's half of the channel, on the streams its host makes |
-| protocol | `smith-local-protocol` | the local host's protocol layer: the terminal, transcripts in files, signing in, committing in place |
-| protocol | `smith-channel`, `smith-charter`, `smith-transcript`, `smith-events` | codecs: the channel's records; the charter and the result; turns, for a host that keeps or shows them; the event vocabulary, as JSON lines (`protocol/events.md`) |
-| service | `smith-agent-service`, `smith-local-service` | each process's `iterate`, with the profiles of declared limits it ships, the `standard` profile among them; the local service composes the local domain, which owns its agent as a child, with the effects: the LLM, the machine, the store and the terminal |
-| shell | `smith-agent-shell`, `smith-local-shell` | libraries in ordinary Rust: the agent process a host spawns, with its configuration, the one adapter its binary and the worlds both run; the local host's settings, composition, front ends and commands (`../shell/README.md`) |
-| skein | `skein-llm` | providers' APIs, behind one shared client |
-| protocol | `smith-mcp`, later | MCP servers as a tool source |
-| testing | skein's fake LLM, a scripted agent, a scripted host | fakes for its own worlds |
-| binary | the root package `smith` | glue in `src/`: `smith`, the product (an interactive chat, a headless run, a check of its settings, signing in), and `smith-agent`, the agent process a host spawns, the real-process proof of the channel |
+## Contracts
 
-Step crates follow the strict subset (programming-model.md, section 10);
-shell crates and the root package are ordinary Rust under skein's shell
-rules (programming-model.md, 2.1).
+- [`host.md`](host.md): what a host and an agent process owe each other,
+  and how credentials reach a run.
+- The channel's, charter's and transcript's schemas are the protocol
+  layer's ([protocol](../protocol/README.md)).
 
-io is skein's: contained process trees, files, HTTP, pipes. The
-protocol layer's design is in `docs/design/protocol/`.
+## Open questions
 
-**What goes to skein.** smith, jig and temper share skein; what each would
-otherwise keep goes there, as generic kit:
-
-- **framed channels:** frames over any stream, an opening that agrees a
-  version, bounds sealed by constructors, a channel's state machine; and
-  codecs generated from schemas; smith's and jig's channels keep only
-  their records;
-- **an OAuth client:** sign-in, refresh, tokens kept as secrets, records
-  that hold an access token alone, `localhost` redirects, and the io that
-  drives a sign-in; smith's local host and temper's forge sign-in add
-  their endpoints;
-- **supervised processes:** spawning within a deadline, with a view of
-  the file system in which only named directories are writable, cancel
-  then terminate then kill, proof that a tree is empty;
-  `smith-host-domain` adds the channel's rules and the watchdog;
-- **connections for LLM calls:** connecting, TLS and the deadlines
-  skein's LLM client leaves to its owner;
-- **worlds' common fakes,** such as a scripted peer on a channel;
-- **what a shell needs:** the loop and its host interface, append streams
-  for an event stream written through io, and durable whole-file
-  replacement.
-
-What is about conversations, tools or runs stays in smith; providers'
-APIs are skein's; what is about tasks, authority or connectors is jig's.
-
-## 3. How smith stays generic
-
-smith decides the mechanics of an agent; its host decides everything
-that is policy. The line between them:
-
-| smith decides | the host decides |
-|---|---|
-| how a conversation runs, retries, budgets and prices | which runs exist, and with which charters |
-| what the workspace's tools do, and their confinement | whether there is a workspace: which directories, from where, which writable |
-| how a result is judged against a contract | the contract, and what an accepted result means |
-| checks before a change leaves the run | what delivering it means: a commit, a push, a pull request |
-| how a host tool's call is named, scheduled, asked again | the host tools: their names, schemas, decisions, answers' text |
-| reading messages in order, waiting, parking | which messages reach a run, in which words |
-| a transcript's shape and version | where transcripts are kept, and whether a run resumes |
-| the answer's types | retrying, holding, what comes next |
-
-What varies between agents, and between hosts, arrives as data:
-
-- **Host tools,** declared in the charter by name, description, input
-  schema and effect, relayed with the LLM's input as written, answered
-  with text the host wrote (run.md, 5.2). A host's whole repertoire of
-  actions (temper's delegating, messaging, deciding, its connectors'
-  reads) is host tools; smith never decodes one.
-- **The result contract:** a report, a verdict from a closed list, a
-  change, a declared failure, each with the fields and items it requires,
-  named by the host (run.md, section 7). A pull request's title and body
-  are a change's fields; a review's follow-ups are a verdict's items.
-- **Delivery:** the run asks, the host does it and answers in smith's
-  terms: delivered, nothing to deliver, refused, failed or stale (run-delivery.md,
-  section 1). The host's git, forge and branches stay its own.
-- **Conventions:** the guide's file name and the hooks directory, from
-  the charter, with smith's defaults (run-delivery.md, 1.1).
-- **The brief:** titled text sections. A host that keeps typed context
-  renders it itself; smith adds only the sections about its own
-  mechanics, which it enforces.
-- **Messages:** named, with a sender's label and text the host rendered;
-  smith reads their order, never their kinds (run-messages.md, section 1).
-- **Money:** a unit and each model's prices; smith prices, the host
-  funds.
-
-So a host needs no code built into the agent: temper's workers run
-smith's stock agent binary. A project that wants an action inside the agent's
-own process, beside the workspace's tools, offers it as an MCP server
-first (run.md, 5.1); tools compiled in are an open question (section 5).
-
-## 4. Conventions
-
-- **A bare file name** names a document of this directory: `run.md` is
-  smith's run.
-- **skein's foundation documents** are named as their own file names:
-  `programming-model.md`, `testing-strategy.md`, `notes.md`, cited by
-  section.
-- **A host's documents** are named with their project: temper's
-  `domain/worker/README.md`. They are examples, never relied on.
-- **Each document** says in one page what it is, then its parts, what it
-  owes and is owed below the domain, its world, and what is open.
-
-## 5. Open questions
-
-- **Tools compiled in:** whether a project may add owned tools at build
-  time, as a child domain the run composes, or only through MCP servers.
-- **Workspaces beyond directories:** a remote filesystem, an object
-  store, a sandbox; a host mounts them as directories, or offers
-  them as host tools.
+- Whether a project may compile owned tools into the agent, or add them
+  only through MCP servers.
+- Workspaces beyond directories: a remote filesystem, an object store, a
+  sandbox, mounted as directories or offered as host tools.
+- What was asked and isn't built, and the questions it left:
+  [`unbuilt.md`](unbuilt.md).

@@ -1,5 +1,5 @@
-//! Cross-child required links before sweep (jig/docs/design/domain/engine/restart.md).
-//! Kept deletions own remaining project rows (jig/docs/design/domain/people/acts.md, 2).
+//! Cross-child required links before sweep.
+//! Kept deletions own remaining project rows.
 use crate::{
     Core, CoreKey, Key,
     start::{Failure, Linked},
@@ -43,7 +43,7 @@ impl Core {
         true
     }
 
-    /// First live task or call whose required run proof is absent (domain/engine/restart.md).
+    /// First live task or call whose required run proof is absent.
     #[must_use]
     pub fn missing_proof_link(&self) -> Option<(Key, Key)> {
         for (task, _) in self.runs.restoring() {
@@ -64,7 +64,7 @@ impl Core {
         None
     }
 
-    /// First live task whose charter is absent from its held settings (domain/engine/restart.md).
+    /// First live task whose charter is absent from its held settings.
     #[must_use]
     pub fn missing_charter_link(&self) -> Option<(Key, u32, u32)> {
         for view in self.tasks.view_tasks() {
@@ -501,7 +501,7 @@ impl Core {
     }
 
     fn link_allocated_task(&self, source: &Key, task: u64) -> Result<(), Failure> {
-        // Answer outcomes retain task identities after their live rows end (domain/engine/restart.md).
+        // Answer outcomes retain task identities after their live rows end.
         require_link(
             task != 0 && task <= self.counters.deployment().tasks,
             source,

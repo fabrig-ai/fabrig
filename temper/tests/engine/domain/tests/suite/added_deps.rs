@@ -208,7 +208,7 @@ fn finish_task(driver: &mut Driver, task: u64) {
 
 #[test]
 fn restarting_a_parked_kept_task_does_not_start_it() {
-    // jig's domain/tasks/lifecycle-endings.md, 1, and domain/tasks/holds.md, 7: restoration preserves the pending keep.
+    // Restoration preserves the pending keep.
     let (mut driver, parent, report, prerequisite) = kept_story();
     finish_task(&mut driver, report);
     let prerequisite_run = assignment(&driver, prerequisite);
@@ -229,7 +229,7 @@ fn restarting_a_parked_kept_task_does_not_start_it() {
 
 #[test]
 fn a_live_run_hears_the_amendment_that_keeps_it() {
-    // jig's domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md: a run already live hears the amendment as it arrives.
+    // A run already live hears the amendment as it arrives.
     let (driver, _, report, _) = kept_story();
     let run = assignment(&driver, report);
     let messages: Vec<_> = driver
@@ -270,7 +270,7 @@ fn met_notices(run: &engine::Assignment) -> Vec<(u64, bool)> {
 
 #[test]
 fn final_dependency_met_is_in_the_resumed_runs_start() {
-    // jig's domain/tasks/lifecycle-endings.md, 1, domain/tasks/messages.md, 1: completion wakes once, carrying the Met notice.
+    // Completion wakes once, carrying the Met notice.
     let (mut driver, _, report, prerequisite) = kept_story();
     finish_task(&mut driver, report);
     finish_task(&mut driver, prerequisite);
@@ -281,7 +281,7 @@ fn final_dependency_met_is_in_the_resumed_runs_start() {
 
 #[test]
 fn removing_the_last_dependency_emits_a_removed_met() {
-    // jig's domain/tasks/changes.md and domain/tasks/messages.md, 1: removal wakes with a notice as completion does.
+    // Removal wakes with a notice as completion does.
     let (mut driver, parent, report, prerequisite) = kept_story();
     finish_task(&mut driver, report);
     amend(&mut driver, &parent, FOLLOWUP_CALL, report, 1, &[]);
@@ -292,7 +292,7 @@ fn removing_the_last_dependency_emits_a_removed_met() {
 
 #[test]
 fn parking_a_kept_done_run_spends_no_failure_try() {
-    // jig's domain/tasks/lifecycle-endings.md 1; jig/docs/design/domain/engine/executors.md 4: a done run parked while kept spends no try.
+    // A done run parked while kept spends no try.
     let (mut driver, _, report, _) = kept_story();
     let before = driver.task(report).expect("live report").tries();
     finish_task(&mut driver, report);
@@ -305,7 +305,7 @@ fn parking_a_kept_done_run_spends_no_failure_try() {
 
 #[test]
 fn a_turn_committed_while_kept_resumes_in_the_transcript() {
-    // jig's domain/tasks/lifecycle-endings.md 1; jig/docs/design/domain/engine/executors-transcripts.md, 1, jig/docs/design/domain/engine/executors.md, 4: the current turn and saved state survive parking.
+    // The current turn and saved state survive parking.
     const TURN: &[u8] = b"work finished while kept";
     const FIRST_TURN: u32 = 1;
     let (mut driver, _, report, prerequisite) = kept_story();
@@ -345,7 +345,7 @@ fn a_turn_committed_while_kept_resumes_in_the_transcript() {
 
 #[test]
 fn only_the_final_pending_dependency_produces_met() {
-    // jig's domain/tasks/messages.md 1: the notice is for the last pending dependency.
+    // The notice is for the last pending dependency.
     let (mut driver, parent) = story();
     let children = siblings(&mut driver, &parent, &[b"report", b"first", b"last"]);
     let [report, first, last] = children.as_slice() else { panic!("three delegates") };

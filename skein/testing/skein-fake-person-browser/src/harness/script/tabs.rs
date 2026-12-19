@@ -1,4 +1,4 @@
-//! Poll tab reads until the script's deadline (skein/docs/design/ui/web/testing.md, 2).
+//! Poll tab reads until the script's deadline.
 use super::{Bound, TabSeen};
 use crate::BrowserFace;
 use skein_browser::boundary::Tab;

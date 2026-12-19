@@ -1,4 +1,4 @@
-//! Payload frames, admission and bounded traversal (skein/docs/design/data/kv.md, 6).
+//! Payload frames, admission and bounded traversal.
 
 #![expect(
     clippy::disallowed_types,
@@ -14,7 +14,7 @@ use crate::{
 use alloc::{boxed::Box, vec::Vec};
 use skein_lib::{List, Map, Writer, usize_of};
 
-/// An opaque frame made by `Store::frame` (data/kv.md, 6.1).
+/// An opaque frame made by `Store::frame`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct LogFrame {
     pub(crate) bytes: Box<[u8]>,
@@ -521,7 +521,7 @@ pub(crate) fn name(number: u64) -> Box<[u8]> {
     }
     Box::from(bytes)
 }
-/// A payload log's shard, `logs/<log >> 12>` (skein/docs/design/data/kv.md, 6.1).
+/// A payload log's shard, `logs/<log >> 12>`.
 #[must_use]
 pub fn directory(log: u64) -> Box<[u8]> {
     let mut out = Writer::new(21);
@@ -529,7 +529,7 @@ pub fn directory(log: u64) -> Box<[u8]> {
     out.put(&name(log >> 12)).expect("sized directory");
     out.finish()
 }
-/// A payload log's path, `logs/<log >> 12>/<log>` (skein/docs/design/data/kv.md, 6.1).
+/// A payload log's path, `logs/<log >> 12>/<log>`.
 #[must_use]
 pub fn path(log: u64) -> Box<[u8]> {
     let mut out = Writer::new(38);

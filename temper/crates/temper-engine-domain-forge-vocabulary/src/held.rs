@@ -1,5 +1,5 @@
-//! Brief sections retained by the forge connector (jig's domain/connectors.md,
-//! section 9). The parent sees a token and rendered size while the connector
+//! Brief sections retained by the forge connector.
+//! The parent sees a token and rendered size while the connector
 //! owns the words. Taking or dropping a token ends that ownership.
 
 pub fn edge(text: &[u8], wanted: usize, tail: bool) -> &[u8] {

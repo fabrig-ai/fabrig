@@ -1,4 +1,4 @@
-//! Wire projections of live call facts (client/domain/testing.md, 4).
+//! Wire projections of live call facts.
 use super::super::{bytes, c, w};
 use super::wire_call;
 pub(in crate::codec) fn wire_call_identity(value: &c::CallIdentity) -> w::CallIdentity {

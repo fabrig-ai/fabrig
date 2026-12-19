@@ -1,4 +1,4 @@
-//! Prepared constants and per-reader copies (protocol/channel/testing.md, 1).
+//! Prepared constants and per-reader copies.
 use jig_domain_link::{Form, Grant, Scheme};
 use jig_protocol_engine_workers::{Limits, PreparedWires, Worker};
 use jig_protocol_worker_wire::Record;

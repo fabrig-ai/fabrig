@@ -138,7 +138,7 @@ pub enum Event {
     },
 }
 
-/// Files retained for a copy (skein/docs/design/data/kv.md, 2.3).
+/// Files retained for a copy.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct HeldSegment {
     pub first: u64,
@@ -147,8 +147,7 @@ pub struct HeldSegment {
 
 pub const HELD_REMOVALS: usize = 4096;
 
-/// Why a request was refused, as bounded data without a key's or value's bytes
-/// (skein/docs/design/data/kv.md, 2).
+/// Why a request was refused, as bounded data without a key's or value's bytes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Refusal {
     TooLarge(Large),
@@ -158,7 +157,7 @@ pub enum Refusal {
     Logs,
 }
 
-/// What passed its limit (skein/docs/design/data/kv.md, 2).
+/// What passed its limit.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Large {
     Key,
@@ -171,7 +170,7 @@ pub enum Large {
     Log,
 }
 
-/// What the commit would exhaust (skein/docs/design/data/kv.md, 2).
+/// What the commit would exhaust.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Exhausted {
     Budget { used: u64, budget: u64, projected: u64 },
@@ -186,7 +185,7 @@ pub enum Failure {
     Full,
 }
 
-/// Payload log traversal (skein/docs/design/data/kv.md, 6.3).
+/// Payload log traversal.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Direction {
     Forward,
@@ -201,7 +200,7 @@ pub struct LogRecord {
     pub record: Option<Box<[u8]>>,
 }
 
-/// The store alone writes rows under this prefix (data/kv.md, 6.1).
+/// The store alone writes rows under this prefix.
 #[derive(Clone, Debug)]
 pub struct LogRule {
     pub prefix: Box<[u8]>,

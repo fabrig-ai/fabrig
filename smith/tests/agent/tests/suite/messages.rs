@@ -1,6 +1,5 @@
 //! Shared-fake root/run/session messages and replay histories.
-//! Contract: smith/docs/design/domain/run-messages.md, section 1, and smith/docs/design/domain/run.md, sections 9 and 12; smith/docs/design/domain/session.md, section 3;
-//! skein/docs/foundation/testing-strategy.md, sections 2.3 and 7.
+//! Contract: skein/docs/foundation/testing-strategy.md, sections 2.3 and 7.
 
 use skein_fake_llm_domain::api::Part;
 use skein_lib::{Duration, Time, Token};

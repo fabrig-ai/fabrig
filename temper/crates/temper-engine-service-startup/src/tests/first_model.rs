@@ -1,5 +1,4 @@
-//! Init's offers, template previews and runs for the party's usable accounts
-//! (jig/docs/design/client/domain/contract/documents.md, 1).
+//! Init's offers, template previews and runs for the party's usable accounts.
 #![expect(
     clippy::disallowed_methods,
     reason = "ordinary domain stories inspect generated settings and typed documents"

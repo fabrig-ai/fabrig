@@ -1,4 +1,4 @@
-//! Bounded issue listings and comments paged by Link (forge/github-operations.md, 1.1).
+//! Bounded issue listings and comments paged by Link.
 use super::{Bounds, Plan, Read, Response, Stage, Step, api, document, size};
 use crate::api::Excess;
 use crate::{

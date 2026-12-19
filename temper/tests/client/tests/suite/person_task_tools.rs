@@ -1,4 +1,4 @@
-//! Revisioned ctl answers wake the real requesting goal (jig/docs/design/client/domain/contract/requests.md, 2).
+//! Revisioned ctl answers wake the real requesting goal.
 use jig_domain_tasks as tasks;
 use skein_lib::{Time, Wall};
 use temper_client_tools::jig::{

@@ -1,0 +1,52 @@
+# Tasks: unbuilt
+
+What the tasks area's old documents asked for and jig doesn't build, one line each, with the document it came from. Work that builds an item deletes its line.
+
+- A placed hold in drain mode: live runs in scope park at their next committed turn with no try spent, procedures in scope are told to drain and step until their connector says they are idle, no due task in scope gets a run, and each task is held as it goes idle; only a stop is built (from the lifecycle holds document and its status file).
+- A placed hold whose scope is a whole project, every task of it but each conversation a party requested directly; only a task's subtree is built (from the lifecycle holds document and its status file).
+- A placed hold a task places on a task below it, naming the event that lifts it with every task it holds: a connector's event classed as waking for the hold, a named task's end, or a time (from the lifecycle holds document and its status file).
+- A proposal to release a task from a placed hold, waiting for the hold's owner and accepted only by those who may lift it, withdrawn when the hold is lifted or its revision moves (from the lifecycle holds document and its status file).
+- An account's terminal read once its source is usable again rechecked at once, with no backoff; today it takes a refusal's pause (from the lifecycle holds status file).
+- A claim's cause kept readable in memory while its attempt is placed (the due reason it found, the retry notice it cleared, and whether the attempt before it ended in a recheck), so an application can say why each assignment left (from the lifecycle holds document and its status file).
+- An owner's deletion of a project with live tasks cancels them; today the owner must end the project's live roots first (from the changes status file).
+- A widening of a task's authority funded from then on by whoever gives it, the amender or the proposal's accepter; today the task's existing funder is charged (from the changes document and its status file).
+- Moving a task under another live task by whoever may amend both: same project, no circle of waits, the first's authority within the second's, its reservation taken from the new requester; a party's `Move` and a run's `move` (from the changes document and its status file).
+- A successor: a live task of the same project named in an ending task's result or later, taking its open questions, unread news, notes and, when named in the result, its subscriptions (from the changes document and its status file).
+- Questions that outlive their asker: a task finishing done or failed detaches its open person tasks asking in words, moving them to its successor or a handoff record that keeps its stub until they end (from the changes document and its status file).
+- Markers: names a connector offers on its news, at most 32 as a set of bits in a wake policy, passed to each connector with each subscription so that it classes an event carrying one as waking (from the messages document and its status file).
+- A connector's report of a new resource role or resource access past the room of `tasks.resource_reports` answered with a refusal; today the entry is dropped without an answer and a sticky full flag fails unknown entries closed (from the holds status file).
+- A live report of a new pool past `tasks.pools` answered to its connector; today it fails an assertion (from the holds status file).
+- A client's words for a person's batch refused `Unreported`, naming the members that block it, once the client's wire carries `blocked_by` (from the holds document).
+- A connector's refused `defer` until a task's end, and a refusal for a condition's room, carrying the watch's own refusal; today the refusal names only the task, or only the room (from the holdings status file).
+- Questions as the first kind of the brief's *What you hold*, moving the waiting section's open questions into it (from the holdings document).
+- A reminder inside the run: `wait` answering that a question is still open before the run parks (from the deferrals and holdings documents).
+- A part given as a message when a resumed run first meets its kind, so that a charter whose runs resume may have parts for tasks that don't stand (from the tasks overview).
+- Documents chosen per part of a charter (from the tasks overview).
+- An LLM choice per kind of wake, if a first choice and `later` prove too coarse (from the tasks overview and the models document).
+- Offering a live run a message with its part, rather than keeping it for the next run (from the tasks overview).
+- What follows a charter's sub-agents list, if a deployment asks for it; today a list is exactly its models (from the models document).
+- Calendar cadences, such as the first of each month or a local time across summer time; a period is a fixed span (from the cadence document).
+- A task line's `concluded`, for lists that show a gathering without its document (from the gatherings document).
+- A gathering made by a task's own run, gatherings within gatherings, a `Conclude` in a compound request, and proposing a `Delegate` (from the gatherings document and its status file).
+- A standing task requested by a task, so that one standing task may hand work to another (from the standing document).
+- An account that takes a longer cache, so that a session's quiet span is the account's and the model's together (from the standing document).
+- A run's context in tokens, reported with its turns, in place of the transcript's bytes for a session's bound (from the standing document).
+- A talk holding two people at once; today a second person's talk is refused while one is open (from the standing document).
+- The client wire showing an escalation rejection's decider by its kind, a task or a person, not its number alone (from the proposals document).
+- A held answer as an edge the stuck walk reads: a procedure's reported wait naming the task it waits behind (from the stuck document).
+- A held task's escalation waiting at a task, and a kept task's dependencies, as edges of the stuck walk (from the stuck document).
+- Event search in a task's timeline, and browsing history the store no longer retains (from the timeline document).
+- Question: at the deployment's bound on settings proposals, may a fresh proposal count the set it replaces as room? Today the bound is checked first, and a full bound refuses the fresh one and leaves the old one pending (from the tasks overview).
+- Question: which kinds wake each charter's tasks by default, how batching is tuned, and whether a cheap model should triage news before a coordinator wakes (from the tasks overview).
+- Question: should a task be able to depend on another's ending whatever its result, for clean-ups? Today a requester makes the clean-up task itself (from the tasks overview).
+- Question: may a run's batch name an ended dependency, as a party's may? Today a task's batch names live tasks alone (from the tasks overview).
+- Question: how are tasks that are not goals ordered when hosts or pools are scarce? Today by when each became due (from the tasks overview).
+- Question: are a pool's slots shared fairly between projects, or by goal priority alone (from the tasks overview)?
+- Question: who may decide a pending proposal whose holders go, or is it withdrawn, saying why (from the tasks overview)?
+- Question: should a run's `finish` with its own question open be refused at the call rather than parked? Today it parks (from the tasks overview).
+- Question: should a run be told that its task's last run finished while its delegates were live? Today it isn't (from the tasks overview).
+- Question: should a procedure its connector declares nothing of take neither words nor questions, passing them up? Today it takes both (from the messages document).
+- Question: should a proposal make every message wake its holder, as an escalation does (from the proposals document)?
+- Question: what can a deferral's `until` name beyond an answer, a task and a time (from the deferrals document)?
+- Question: may an amendment clear a standing task's cadence? Today it sets one and never clears it (from the cadence document).
+- Question: the shares of a session's quiet span and bound (nine tenths of the cache's life, half the window) and a talk's 30-minute lapse, to be set from the first standing tasks' numbers (from the standing document).

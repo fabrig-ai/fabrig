@@ -1,4 +1,4 @@
-//! The process reply's prefixes precede its turn (protocol/channel/testing.md, 1).
+//! The process reply's prefixes precede its turn.
 use crate::processes::Proc;
 use jig_client::{Asker, Handle, contract as c};
 use jig_client_protocol_kit::native::Received;

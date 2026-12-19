@@ -1,4 +1,4 @@
-//! Task and batch values carried by operations (jig/docs/design/domain/connectors.md, 2).
+//! Task and batch values carried by operations.
 
 mod activation;
 mod acts;
@@ -30,7 +30,7 @@ use crate::topics::NewsClass;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Duration, Wall};
 
-/// The operation that stopped an act, and its refusal facts (jig/docs/design/domain/operations.md, 5).
+/// The operation that stopped an act, and its refusal facts.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Refused {
     /// Zero-based place in a compound; absent for a single operation.
@@ -75,7 +75,7 @@ pub enum SubscriptionKind {
     Topic { connector: u16, topic: u64 },
 }
 
-/// Application-made agent goal delegated by a live task (jig/docs/design/domain/authority.md, 6.3).
+/// Application-made agent goal delegated by a live task.
 #[derive(Hash, Debug)]
 pub struct SeededGoal {
     pub charter: u32,
@@ -91,7 +91,7 @@ pub struct SeededGoal {
 }
 
 /// People's project membership label; the root translates it to authority policy and performs the
-/// action checks. (domain/people/README.md, section 4).
+/// action checks.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Role {
     /// `Owner` membership; may start chats here, while broader owner actions remain root policy.
@@ -132,7 +132,7 @@ impl Role {
     }
 }
 
-/// A closed wake rule for task words and subscription hints (domain/tasks/messages.md, section 3).
+/// A closed wake rule for task words and subscription hints.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum WakeRule {
     Never,
@@ -141,7 +141,7 @@ pub enum WakeRule {
         count: u32,
         age: Duration,
     },
-    /// At most once in `span` from the task's last run's start (domain/tasks/messages.md, 3).
+    /// At most once in `span` from the task's last run's start.
     Paced {
         span: Duration,
     },
@@ -189,7 +189,7 @@ pub enum NoticeState {
     Unreadable,
 }
 
-/// The condition named by a question deferral (jig/docs/design/domain/tasks/deferrals.md, 3).
+/// The condition named by a question deferral.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DeferUntil {
     Answer { question: u64 },
@@ -197,7 +197,7 @@ pub enum DeferUntil {
     At { at: Wall },
 }
 
-/// Kind of a task-inbox message (domain/tasks/lifecycle.md, section 7 and domain/tasks/messages.md).
+/// Kind of a task-inbox message.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum MessageKind {
     /// Virtual, durable held decision entry projected from the held task.
@@ -227,31 +227,30 @@ pub enum MessageKind {
     Notice { subscription: u64, target: u64, state: NoticeState },
     /// Merged timer fire for one standing interest.
     Timer { subscription: u64 },
-    /// A standing task’s turn (domain/tasks/cadence.md, 3).
+    /// A standing task’s turn.
     Cadence { turn: Wall },
     /// Merged connector hint routed by its topic.
     News { subscription: u64, class: NewsClass },
     /// A delegate's terminal result, sent with its end.
     Result(ResultKind),
     /// The core's notice that a kept task's last pending dependency is done,
-    /// or was removed by an amendment: always waking, one per task, merged
-    /// (domain/tasks/lifecycle-endings.md, 1, and domain/tasks/messages.md, 1). `dependency` is the one whose end or
+    /// or was removed by an amendment: always waking, one per task, merged.
+    /// `dependency` is the one whose end or
     /// removal emptied the pending set; of several removed at once, the
     /// first in the old list.
     Met { dependency: u64, removed: bool },
     /// The question ended without an answer; its asker may go on.
     QuestionEnded { question: u64 },
-    /// Its person answered the question in their inbox; `Word::from` names its asker
-    /// (domain/people/README.md, 5; domain/tasks/lifecycle-endings.md, 1).
+    /// Its person answered the question in their inbox; `Word::from` names its asker.
     QuestionAnswered { question: u64 },
     /// A question offered to another task. The word's number orders the offer;
     /// the question number is the one its answer names.
     PassedQuestion { question: u64 },
     /// A question answered by someone other than the task it was asked of.
     PassedAnswer { question: u64 },
-    /// Its requester is owed a question before a done finish (domain/tasks/lifecycle-endings.md, 1).
+    /// Its requester is owed a question before a done finish.
     QuestionOwed,
-    /// Nothing remains to await after a result-ended task parks (domain/tasks/lifecycle.md, 2).
+    /// Nothing remains to await after a result-ended task parks.
     NothingAwaited,
     /// A projected entry for a question deferral whose condition is met.
     DeferralMet { question: u64 },
@@ -347,7 +346,7 @@ impl ResultKind {
     }
 }
 
-/// Where a word passed from and who reads it (domain/tasks/messages.md, section 5).
+/// Where a word passed from and who reads it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Passed {
     /// The task the word was addressed to.
@@ -356,8 +355,7 @@ pub struct Passed {
     pub requester: bool,
 }
 
-/// One durable whole message in a task's bounded inbox
-/// (domain/tasks/inbox.md, section 1).
+/// One durable whole message in a task's bounded inbox.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Word {
     /// Root-issued commit-order message identity.
@@ -400,7 +398,7 @@ impl Word {
 }
 
 /// Root-verified requester/creator identity; requester topology and financial source are
-/// separate values. (domain/tasks/README.md, sections 2–3).
+/// separate values.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Party {
     /// Task requester/creator whose delegation topology this child owns.
@@ -418,7 +416,7 @@ pub enum Party {
 }
 
 impl Party {
-    /// The numeric party label carried by a host message (domain/hosts/README.md, 7).
+    /// The numeric party label carried by a host message.
     #[must_use]
     pub fn sender(self) -> Box<[u8]> {
         match self {
@@ -438,7 +436,6 @@ pub enum PersonAddress {
 }
 
 /// Task executor selected by the root. The procedure's owner interprets its opaque code.
-/// (domain/tasks/README.md, section 2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Executor {
     /// Configured agent charter.
@@ -450,7 +447,7 @@ pub enum Executor {
     Procedure { connector: u16, code: u32 },
     /// A person or any current holder of a project role answers in the people inbox.
     Person(PersonAddress),
-    /// Application job kind (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+    /// Application job kind.
     Job { kind: u32 },
 }
 
@@ -473,7 +470,7 @@ pub struct RecurringTemplate {
     pub overlap: RecurringOverlap,
 }
 
-/// One addressed word admitted to a task inbox (jig/docs/design/domain/tasks/inbox.md, 1).
+/// One addressed word admitted to a task inbox.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Message {
     pub task: u64,
@@ -481,7 +478,7 @@ pub struct Message {
 }
 
 /// Bounded semantic parameter carrier; tasks does not interpret names or resources, and the
-/// current root chat constructor supplies no parameters. (domain/tasks/README.md, section 3).
+/// current root chat constructor supplies no parameters.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Parameter {
     /// Numeric specification carrier; current chat construction supplies no parameters.
@@ -509,10 +506,10 @@ pub enum Parameter {
     },
 }
 
-/// Owned task description supplied by root, bounded at admission (domain/tasks/README.md, section 3).
+/// Owned task description supplied by root, bounded at admission.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Spec {
-    /// Application bytes, present exactly for a job executor (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+    /// Application bytes, present exactly for a job executor.
     pub job: Option<Box<JobSpec>>,
     /// Owned UTF-8 specification words; combined with text-valued parameters, bounded by
     /// `Limits::spec_bytes`.
@@ -522,11 +519,11 @@ pub struct Spec {
     pub parameters: Box<[Parameter]>,
     /// Retained input identities, bounded by `Limits::inputs` on creation and restore.
     pub inputs: Box<[u64]>,
-    /// Immutable obligation to ask its requester a question (domain/tasks/lifecycle-endings.md, 1).
+    /// Immutable obligation to ask its requester a question.
     pub asks: bool,
 }
 
-/// A job task's specification (jig/docs/design/domain/tasks/lifecycle.md, 3.1; domain/engine/fleet.md, 2).
+/// A job task's specification.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct JobSpec {
     pub bytes: Box<[u8]>,
@@ -550,7 +547,6 @@ pub struct ResultField {
 }
 
 /// One admitted result choice with a unique code and a per-choice word-byte bound.
-/// (domain/tasks/README.md, section 3, and domain/tasks/lifecycle.md, section 7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Verdict {
     /// Distinct permitted choice code within its contract.
@@ -564,12 +560,12 @@ pub struct Verdict {
 }
 
 /// Root-supplied bounded result shape; tasks validates returned results against it before terminal
-/// admission. (domain/tasks/README.md, section 3, and domain/tasks/lifecycle.md, section 7).
+/// admission.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Contract {
-    /// Maximum application result bytes (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+    /// Maximum application result bytes.
     Job { bytes: u32 },
-    /// Approval of exact opaque connector state (domain/people/README.md, section 7).
+    /// Approval of exact opaque connector state.
     Approval { state: Box<[u8]>, part: Part },
     /// Bounded report result.
     Report {
@@ -595,7 +591,7 @@ pub enum Contract {
 }
 
 /// Explicit change-title bytes, boxed beside the result to keep inline carriers small.
-/// Admission bounds the words by the result contract (jig/docs/design/domain/tasks/README.md, 3, and jig/docs/design/domain/tasks/lifecycle.md, 7).
+/// Admission bounds the words by the result contract.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeTitle {
     pub words: Box<[u8]>,
@@ -610,10 +606,10 @@ impl ChangeTitle {
 }
 
 /// Owned executor outcome checked against the admitted task contract before lifecycle admission;
-/// connector interpretation and outward delivery remain with root. (domain/tasks/lifecycle.md, section 7).
+/// connector interpretation and outward delivery remain with root.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TaskResult {
-    /// Opaque application result (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+    /// Opaque application result.
     Job { bytes: Box<[u8]> },
     /// Exact state approved by the addressed person, with optional explanation.
     Approved { state: Box<[u8]>, words: Option<Box<[u8]>> },
@@ -676,10 +672,10 @@ impl TaskResult {
 pub use jig_domain_link::{CutDescriptions, RunBound, RunStop, cut_bytes};
 
 /// Root-to-tasks activation terminal, fenced by task/attempt; a terminal may park or retry without
-/// ending the task. (domain/tasks/lifecycle.md, section 2, and domain/tasks/lifecycle-holds.md, section 1, and domain/tasks/lifecycle.md, section 7).
+/// ending the task.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum End {
-    /// A configured bound refused the run's model call (domain/hosts/hub.md, 3).
+    /// A configured bound refused the run's model call.
     Exceeded(Exceeded),
     /// Proposed final result; valid finishing with live delegates requires cancelling them or is
     /// refused without admission.
@@ -700,7 +696,7 @@ pub enum End {
     Parked,
     /// Count one classified failure, then back off or hold beyond the configured retry allowance.
     Failed(/** Reported failure category whose counter/backoff policy applies. */ Class),
-    /// A classified failure whose bounded cause reaches the retry notice and hold (domain/tasks/lifecycle-holds.md, 1).
+    /// A classified failure whose bounded cause reaches the retry notice and hold.
     FailedWithReason { class: Class, reason: Box<[u8]> },
     /// Pre-execution refusal pause using the transient delay policy, without spending a failure
     /// try.
@@ -709,11 +705,11 @@ pub enum End {
     RefusedWithReason { reason: Box<[u8]> },
     /// Its source or checked placement requires a fresh check; release the run without a try or timer.
     Recheck,
-    /// Its worker stopped or restarted; release without a try (domain/engine/executors.md, 6).
+    /// Its worker stopped or restarted; release without a try.
     Suspended(Suspended),
 }
 
-/// Why an attempt's worker cut it (domain/engine/executors.md, 6.1).
+/// Why an attempt's worker cut it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SuspendWhy {
     Stopped,
@@ -738,7 +734,7 @@ pub enum ResultFollowups {
 }
 
 /// Durable final outcome, or a pending closing outcome; requester notification follows
-/// settlement. (domain/tasks/lifecycle.md, sections 1 and 7).
+/// settlement.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ending {
     /// Checked successful result proposed for final ending; retained while closing and made
@@ -765,7 +761,6 @@ pub enum Ending {
 }
 
 /// Current agent-task activation phase; task and attempt identity fence every external transition.
-/// (domain/tasks/lifecycle.md, section 2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Active {
     /// `Activation` parked; no current wake input is exposed by this contracted child.
@@ -792,7 +787,6 @@ pub enum Active {
 }
 
 /// Ordered closing obligation; the root confirms effect settlement before resource release.
-/// (domain/tasks/lifecycle.md, section 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Stage {
     /// Wait for the exact live attempt's terminal.
@@ -812,7 +806,7 @@ pub enum Stage {
 }
 
 /// Owned pending ending and closing stage retained until every obligation and financial allocation
-/// settles. (domain/tasks/lifecycle.md, section 1).
+/// settles.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Closing {
     /// Next unsettled closing obligation.
@@ -822,7 +816,7 @@ pub struct Closing {
 }
 
 /// Lifecycle preserved while held; terminal/settlement notifications can update it without lifting
-/// the hold. (domain/tasks/lifecycle.md, section 1).
+/// the hold.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Was {
     /// Prior dependency-waiting phase.
@@ -834,7 +828,7 @@ pub enum Was {
 }
 
 /// Task's complete lifecycle value; ended values occur in retained durable rows rather than the
-/// live arena. (domain/tasks/lifecycle.md, section 1).
+/// live arena.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Phase {
     /// `Some` live dependency remains; readiness becomes `Due` when `waiting_on` empties.
@@ -857,7 +851,7 @@ pub enum Phase {
 }
 
 /// What explains a hold beyond its reason: a connector account, a failure cause,
-/// a circle of waits, or the waits at a bound (client/domain/objects.md, 5; domain/tasks/lifecycle-holds.md, 1, and domain/tasks/holds.md, 7).
+/// a circle of waits, or the waits at a bound.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum HoldSource {
     /// Why preparation or activation failed, or a closer failed or could not be made.
@@ -883,7 +877,7 @@ pub enum HoldSource {
 }
 
 /// A circle of waits: tasks each waiting for the next, the last for the first, so that none of
-/// them could end (domain/tasks/holds.md, 7).
+/// them could end.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Circle {
     /// The circle's tasks in order, from the one whose new wait would close it, at most
@@ -894,10 +888,10 @@ pub struct Circle {
 }
 
 /// Root-reported or task-derived reason to preserve a task's prior lifecycle while stopping its
-/// live activation. (domain/tasks/lifecycle-holds.md, section 1).
+/// live activation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Hold {
-    /// A configured bound refused the run's model call (domain/hosts/hub.md, 3).
+    /// A configured bound refused the run's model call.
     Exceeded(Exceeded),
     /// Configured retry allowance was exhausted.
     Failures(/** Failure class whose retry allowance was exhausted. */ Class),
@@ -932,7 +926,7 @@ pub enum Hold {
     /// A procedure asked its requester for a decision.
     Procedure,
     /// Joining a queue, or the waits a release gives back, would close a circle of waits; the
-    /// hold's source names the circle, and the hold lifts once it breaks (domain/tasks/holds.md, 7).
+    /// hold's source names the circle, and the hold lifts once it breaks.
     Circle,
     /// A wait reached its bound.
     Waited,
@@ -980,7 +974,7 @@ pub enum CharterScope {
     Deployment,
 }
 
-/// The phase and fixed period of a standing task’s turns (domain/tasks/cadence.md, 2).
+/// The phase and fixed period of a standing task’s turns.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Cadence {
     pub anchor: Wall,
@@ -1003,7 +997,7 @@ impl Cadence {
 }
 
 /// Root-authorized member of an atomic creation batch; tasks preflights the whole graph, payloads,
-/// capacity and finite reservations before mutation. (domain/tasks/README.md, sections 3–4).
+/// capacity and finite reservations before mutation.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct New {
     pub charter: Option<crate::recipes::CharterRef>,
@@ -1025,7 +1019,7 @@ pub struct New {
     pub charter_scope: CharterScope,
     /// An agent task's LLM choice, checked against the configured models, its charter and its
     /// authority; absent for a procedure's or a person's task, and where the root resolves the
-    /// default (domain/tasks/README.md, sections 3 and 4).
+    /// default.
     pub llm: Option<LlmChoice>,
     pub cadence: Option<Cadence>,
     /// Owned specification within configured counts/bytes, with empty retained inputs.
@@ -1088,7 +1082,7 @@ pub enum Bound {
     Output,
 }
 
-/// Close a whole subtree with a common bounded reason (domain/tasks/changes.md).
+/// Close a whole subtree with a common bounded reason.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Cancel {
     pub task: u64,
@@ -1121,11 +1115,10 @@ pub struct Amendment {
     pub wake: Option<WakePolicy>,
     /// The requester's mark on this delegate, separate from its own wake policy.
     pub wake_mark: Option<bool>,
-    /// Whole replacement dependency list, at any mutable phase (domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md).
+    /// Whole replacement dependency list, at any mutable phase.
     pub dependencies: Option<Box<[u64]>>,
     pub authority: Option<Authority>,
-    /// A new LLM choice for an agent task's next run; `None` keeps its choice (domain/tasks/changes.md
-    /// ).
+    /// A new LLM choice for an agent task's next run; `None` keeps its choice.
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
     pub cadence: Option<Cadence>,
@@ -1178,7 +1171,7 @@ impl Amendment {
     }
 }
 
-/// A task name's maximum length in bytes (jig/docs/design/domain/tasks/README.md, 3).
+/// A task name's maximum length in bytes.
 pub const TASK_NAME_BYTES: usize = 256;
 
 /// The shape rule broken by a task name, or an error for invalid UTF-8.
@@ -1233,10 +1226,10 @@ pub enum Change {
     ProposalWithdrawn,
 }
 
-/// Amend a task with its root-issued message (domain/tasks/changes.md).
+/// Amend a task with its root-issued message.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Amend {
-    /// The giver's source for a widening or an accepted proposal (domain/authority-budgets.md, 1, and domain/authority.md, 9).
+    /// The giver's source for a widening or an accepted proposal.
     pub funder: Option<Funder>,
     pub task: u64,
     pub message: u64,
@@ -1245,7 +1238,7 @@ pub struct Amend {
 }
 
 /// Root-reported activation failure category; each category has its own bounded retry policy and
-/// counter. (domain/tasks/lifecycle-holds.md, section 1).
+/// counter.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Class {
     /// Transient peer/read/transcript failure reported by the root.
@@ -1290,7 +1283,7 @@ impl Flags {
     }
 }
 
-/// How long an ended task is retained (domain/people/README.md, section 5; protocol/store/growth.md, section 1.1).
+/// How long an ended task is retained.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Retention {
     /// Kept to the deployment's retention horizon.
@@ -1299,30 +1292,30 @@ pub enum Retention {
     ForgottenOnceRead,
 }
 
-/// The immutable authority that may end a task (domain/tasks/lifecycle-endings.md, 2).
+/// The immutable authority that may end a task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EndedBy {
     /// Its run's judged result ends it.
     Result,
     /// Only its requester ends it; a run's raw finish parks it (5.8).
     Requester,
-    /// A named procedure closes an agent task (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// A named procedure closes an agent task.
     Closer(Closer),
-    /// A standing agent task ends only by cancel (jig/docs/design/domain/tasks/standing.md, 2).
+    /// A standing agent task ends only by cancel.
     Standing,
 }
 
-/// The procedure named to close a task (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+/// The procedure named to close a task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Closer {
     pub connector: u16,
     pub code: u32,
 }
 
-/// The name a choice gives the provider's standard speed (domain/tasks/README.md, 3).
+/// The name a choice gives the provider's standard speed.
 pub const STANDARD_SPEED: &[u8] = b"standard";
 
-/// One model with its effort and speed (domain/tasks/README.md, section 3).
+/// One model with its effort and speed.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ModelEffort {
     /// The catalogue number's position, starting at zero.
@@ -1336,11 +1329,11 @@ pub struct ModelEffort {
 
 impl ModelEffort {
     /// The index of a kept choice whose model, or the effort it named, left the catalogue:
-    /// no configured model has it (jig/docs/design/protocol/store/records.md, 1).
+    /// no configured model has it.
     pub const GONE: u8 = u8::MAX;
 }
 
-/// A task-owned entry for an admitted effort (jig/docs/design/protocol/store/records.md, 1).
+/// A task-owned entry for an admitted effort.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct SavedEffort {
     pub model: u8,
@@ -1409,8 +1402,7 @@ impl SavedEffort {
     }
 }
 
-/// What an agent task's runs' LLMs are, including its creator's optional account preference
-/// (domain/tasks/models.md, 1 and 7; domain/accounts-uses.md, 1.3).
+/// What an agent task's runs' LLMs are, including its creator's optional account preference.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LlmChoice {
     /// Creator preference, distinct from the task's successfully claimed account.
@@ -1424,7 +1416,7 @@ pub struct LlmChoice {
 }
 
 impl LlmChoice {
-    /// A later group with no named members is absent (domain/tasks/models.md, 1).
+    /// A later group with no named members is absent.
     #[must_use]
     pub fn named_later(&self) -> Option<&LlmLater> {
         let later = self.later.as_ref()?;
@@ -1521,7 +1513,7 @@ impl LlmGroup<'_> {
     }
 }
 
-/// Overrides to the first members for a later run (jig/docs/design/domain/tasks/models.md, 7).
+/// Overrides to the first members for a later run.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LlmLater {
     pub main: Option<ModelEffort>,
@@ -1529,8 +1521,7 @@ pub struct LlmLater {
     pub subagents: Option<Box<[ModelEffort]>>,
 }
 
-/// The model numbers a stock model's return moves
-/// (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+/// The model numbers a stock model's return moves.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ModelMoves {
     /// At most one per returned model, ascending by `from`; never empty.
@@ -1663,7 +1654,7 @@ impl ModelMove {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::large_enum_variant, reason = "a stored proposed amendment stays inline and is priced by size_of")]
 pub enum ProposalAction {
-    /// Settings values stay in the core (domain/engine/settings-proposals.md, 1).
+    /// Settings values stay in the core.
     Settings { against: u32, items: Box<[SettingHead]>, projects: Box<[u32]> },
     /// Whole batch with IDs allocated on proposal admission, before reservation.
     Batch(Box<[New]>),
@@ -1704,14 +1695,14 @@ pub enum ProposalKind {
     Release,
 }
 
-/// What the holder asked above (jig/docs/design/domain/tasks/deferrals.md, 6.2).
+/// What the holder asked above.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AskedAbove {
     Question(u64),
     Task(u64),
 }
 
-/// A holder's progress on a holding (jig/docs/design/domain/tasks/holdings.md, 4–6).
+/// A holder's progress on a holding.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HoldingState {
     pub heard: Option<Heard>,
@@ -1735,7 +1726,7 @@ impl HoldingState {
     };
 }
 
-/// The attempt and instant crediting a holding as heard (jig/docs/design/domain/tasks/holdings.md, 4).
+/// The attempt and instant crediting a holding as heard.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Heard {
     pub attempt: u32,
@@ -1747,7 +1738,7 @@ impl Heard {
     pub const UNDATED: Self = Self { attempt: 0, at: Wall::EPOCH };
 }
 
-/// The wait named by a holder, and its pending met entry (jig/docs/design/domain/tasks/deferrals.md, 3 and 5).
+/// The wait named by a holder, and its pending met entry.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Deferral {
     pub until: DeferUntil,
@@ -1783,7 +1774,7 @@ pub struct Proposal {
     pub state: ProposalState,
 }
 
-/// The tasks child retains only settings item heads (domain/engine/settings-proposals.md, 1).
+/// The tasks child retains only settings item heads.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Setting {
     Model(u32),
@@ -1818,13 +1809,12 @@ pub enum SettingsOutcome {
 }
 
 /// Task-owned permission carrier supplied by the root after authority checks; tasks admits its
-/// bounded shape but does not judge permission inclusion. (domain/tasks/README.md, sections 2–3).
-/// (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1).
+/// bounded shape but does not judge permission inclusion.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Authority {
     /// Configured permitted tool-family bits; no tool is served by tasks.
     pub tools: Tools,
-    /// Configured models the task's LLM choice may name (domain/authority.md, section 3).
+    /// Configured models the task's LLM choice may name.
     pub models: Models,
     /// Owned resource grants, bounded by `Limits::authority_grants` and the aggregate authority-
     /// byte limit.
@@ -1840,12 +1830,11 @@ pub struct Authority {
 }
 
 /// Root-configured tool-family bit set carried with a task, independent of authority's vocabulary.
-/// (domain/tasks/README.md, sections 2–3). (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Tools(/** Up to 64 configured family bits; tasks assigns no family meanings. */ pub u64);
 
 /// Configured-model bit set carried with a task, in configuration's order: bit `i` is the `i`th
-/// configured model (domain/tasks/README.md, section 3; domain/authority.md, section 3).
+/// configured model.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Models {
     /// Every model, including models configured later.
@@ -1899,8 +1888,7 @@ impl Models {
 }
 
 /// Task-relative note-scope bits carried as semantic data; the authority child checks scope
-/// permission through the root. (domain/tasks/README.md, sections 2–3). (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1
-/// ).
+/// permission through the root.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Scopes(/** Goal 1, project 2 and deployment 4 scope bits. */ pub u8);
 
@@ -1923,8 +1911,7 @@ pub struct ResourceScope {
 }
 
 /// Owned connector permission carried by tasks; connector interpretation and authority decisions
-/// remain outside this child. (domain/tasks/README.md, sections 2–3). (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1
-/// ).
+/// remain outside this child.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Grant {
     pub connector: u16,
@@ -1935,7 +1922,7 @@ pub struct Grant {
 }
 
 /// Literal base segments and terminal coverage rule carried without connector parsing or
-/// normalization. (domain/tasks/README.md, sections 2–3). (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1).
+/// normalization.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Pattern {
     /// `Exact` literal base segments, bounded per grant by `Limits::authority_segments`; bytes
@@ -1946,7 +1933,6 @@ pub struct Pattern {
 }
 
 /// Terminal resource coverage carrier; tasks bounds bytes while authority interprets coverage.
-/// (domain/tasks/README.md, sections 2–3). (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Last {
     /// Requires one exact additional segment alone, as interpreted by authority.
@@ -1957,10 +1943,10 @@ pub enum Last {
 }
 
 /// Permitted executor identities carried in authority; these are not additional implemented task
-/// execution routes. (domain/tasks/README.md, sections 2–3). (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1).
+/// execution routes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AuthorityExecutor {
-    /// Permission to delegate to an application job kind (jig/docs/design/domain/authority.md, 3).
+    /// Permission to delegate to an application job kind.
     Job(u32),
     /// Permission to delegate to an agent charter.
     Charter(u32),
@@ -1984,8 +1970,7 @@ impl AuthorityExecutor {
 }
 
 /// `Authority`'s permitted executors, lifetime task capacity and depth carried with a task; current
-/// topology limits are checked separately. (domain/tasks/README.md, sections 2–3).
-/// (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1).
+/// topology limits are checked separately.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Delegation {
     /// Permitted executor entries, bounded by `Limits::executor_kinds`.
@@ -1998,8 +1983,7 @@ pub struct Delegation {
 }
 
 /// Task's permission ceiling for deployment-unit spend and latest wall time; available `funding` is
-/// tracked separately in `Numbers`. (domain/tasks/README.md, sections 2–3). (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1
-/// ).
+/// tracked separately in `Numbers`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Budget {
     /// Maximum allotment in the root-configured deployment spending unit.
@@ -2009,8 +1993,7 @@ pub struct Budget {
 }
 
 /// Concrete accounting of one current allotment, owned by tasks: direct spend, settled funded spend
-/// and still-open reservations. (domain/tasks/README.md, sections 2–3). (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1
-/// ).
+/// and still-open reservations.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Numbers {
     /// Full amount of this allotment reserved against its funder.
@@ -2025,8 +2008,7 @@ pub struct Numbers {
 }
 
 /// Financial source, distinct from requester topology; original period identities survive
-/// later period openings. (domain/tasks/README.md, sections 2–3). (domain/authority.md, sections 3–6, and domain/authority-budgets.md, section 1
-/// ).
+/// later period openings.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Funder {
     /// Financial reservation against a live task in the creator's verified ancestry.

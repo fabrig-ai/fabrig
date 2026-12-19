@@ -1,4 +1,4 @@
-//! Wire projections of run facts facts (client/domain/testing.md, 4).
+//! Wire projections of run facts facts.
 use super::super::{bytes, c, facts, w};
 use super::{wire_call_identity, wire_failure_class, wire_hold_failure};
 pub(in crate::codec) fn wire_run_stage(value: &c::RunStage) -> w::RunStage {

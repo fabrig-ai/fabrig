@@ -1,4 +1,4 @@
-//! Read host values for the fleet's admissions (jig/docs/design/domain/engine/decoding.md, 5).
+//! Read host values for the fleet's admissions.
 use super::Link;
 use crate::CoreEvent;
 use crate::engine::host::{Answer, Ended};
@@ -16,7 +16,7 @@ pub(super) fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<
         host::LinkUp::Guides { .. } => return None,
         host::LinkUp::Output { run, attempt, output } => fleet::Event::Output { channel, run, attempt, output },
         host::LinkUp::Part { run, attempt, part } => fleet::Event::Part { channel, run, attempt, part },
-        // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too builds this route.
+        // A paused worker leaves placement too; this builds its route.
         host::LinkUp::Paused { state } => fleet::Event::Paused { channel, state },
         host::LinkUp::Draining => fleet::Event::Draining { channel },
         host::LinkUp::Piece { run, attempt, piece } => return live_piece(domain, run, attempt, piece),
@@ -307,7 +307,7 @@ fn start_reason(why: &[u8]) -> Box<[u8]> {
     reason.finish()
 }
 
-/// Unusable resume history keeps its own reason (jig/docs/design/domain/hosts/hub.md, 3).
+/// Unusable resume history keeps its own reason.
 fn unusable_history(ending: &host::Ending) -> bool {
     match ending {
         host::Ending::Refused(host::Refusal::Invalid(
@@ -398,7 +398,7 @@ fn live_piece(domain: &mut Link, run: Token, attempt: Token, piece: host::Piece)
     None
 }
 
-/// A job carries its bytes directly, with no result read (jig/docs/design/domain/engine/executors.md, 5).
+/// A job carries its bytes directly, with no result read.
 fn job_end(ending: &host::JobEnding) -> tasks::End {
     let end = match ending {
         host::JobEnding::Finished { .. } => unreachable!("job result moves into its end"),

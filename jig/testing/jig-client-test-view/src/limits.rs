@@ -1,4 +1,4 @@
-//! Checked composition includes both slot passes (view.md, section 10).
+//! Checked composition includes both slot passes.
 use crate::{drawing, family, words};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {

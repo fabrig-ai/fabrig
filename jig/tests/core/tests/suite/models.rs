@@ -1,4 +1,4 @@
-//! The current catalogue and revision-held resolutions (domain/engine/settings-catalogue.md, 1).
+//! The current catalogue and revision-held resolutions.
 use crate::settings_support::*;
 use jig_core_world::{
     client_peer::ClientPeer,

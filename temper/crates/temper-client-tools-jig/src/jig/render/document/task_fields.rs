@@ -1,4 +1,4 @@
-//! Concrete integer JSON for the client contract (jig/docs/design/client/domain/contract/documents.md).
+//! Concrete integer JSON for the client contract.
 use skein_json::writer::Encoder;
 pub(super) fn encode_task_contract_document(
     value: &jig_client::contract::TaskContractDocument,

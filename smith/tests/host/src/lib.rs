@@ -1,6 +1,6 @@
 //! Host world: scripted parent, agent channel and contained tree, driven by
 //! skein's Stage, Schedule, Ledger and Trace (testing-strategy.md, sections 2.2,
-//! 6 and 7; domain/host.md, section 10). Observations, never domain cells, prove
+//! 6 and 7). Observations, never domain cells, prove
 //! exact terminals, parent-owned turns and no Gone before tree/EOF/rights.
 pub mod inline;
 

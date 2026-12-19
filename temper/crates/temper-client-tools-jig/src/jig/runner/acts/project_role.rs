@@ -1,4 +1,4 @@
-//! Set or remove one holding in the whole roster (jig/docs/design/domain/people/acts.md, 2).
+//! Set or remove one holding in the whole roster.
 use super::{Failed, Prepared, Request};
 use crate::jig::{
     call::{Call, Value, number, value},

@@ -1,4 +1,4 @@
-//! Connector sides route only their asker's client handles and keys (root.md, 7).
+//! Connector sides route only their asker's client handles and keys.
 use crate::{Domain, Limits, Request, route, wire};
 use alloc::boxed::Box;
 use jig_client::{Asker, Family, Handle, Key, Outcome, Progress, Told};

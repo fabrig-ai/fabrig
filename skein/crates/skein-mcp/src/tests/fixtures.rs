@@ -1,4 +1,4 @@
-//! The published examples, with this server's capabilities and tool results (skein/docs/design/net/mcp.md, 12).
+//! The published examples, with this server's capabilities and tool results.
 
 mod examples;
 
@@ -17,7 +17,7 @@ use crate::Server;
 const WEATHER: &[u8] = br#""name":"get_weather","arguments":{"location":"New York"}"#;
 const CLIENT: &[u8] = br#""io.modelcontextprotocol/clientCapabilities":{}"#;
 
-// The plan's composed batch fixture (skein/docs/design/net/mcp.md, 12).
+// The plan's composed batch fixture.
 // https://modelcontextprotocol.io/specification/2025-03-26/basic, Batching.
 const BATCH: &[u8] = br#"[{"jsonrpc":"2.0","id":10,"method":"tools/list"},{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":"call-1","method":"tools/call","params":{"name":"get_weather","arguments":{"location":"New York"}}},{"foo":"boo"},{"jsonrpc":"2.0","id":11,"method":"ping"},{"jsonrpc":"2.0","id":12,"method":"other"}]"#;
 const BATCH_LIST: &[u8] = br#"{"jsonrpc":"2.0","id":10,"result":{"tools":[{"name":"get_weather","description":"Get current weather information for a location","inputSchema":{"type":"object","properties":{"location":{"type":"string","description":"City name or zip code"}},"required":["location"]}}]}}"#;

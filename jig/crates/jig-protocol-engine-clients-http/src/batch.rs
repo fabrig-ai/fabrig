@@ -1,4 +1,4 @@
-//! Paced batch frames, one call through the body's end (protocol/client/default-http.md, 6).
+//! Paced batch frames, one call through the body's end.
 use crate::{Limits, call::Call};
 use alloc::boxed::Box;
 use skein_http::server as http;

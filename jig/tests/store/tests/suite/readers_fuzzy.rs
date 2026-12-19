@@ -1,4 +1,4 @@
-//! Seeded pages against independently committed inputs (protocol/store/loads.md, 1, and protocol/store/testing.md, 1).
+//! Seeded pages against independently committed inputs.
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_core::{
     self as core,
@@ -102,7 +102,7 @@ fn pages_match(seed: u64, limits: &jig_protocol_store::Limits) {
 }
 
 /// Mix retained records, summary-only owners and stale indexes, varying the
-/// page boundaries independently (protocol/store/retention.md, 7).
+/// page boundaries independently.
 #[test]
 fn seeded_task_queries_list_summary_only_owners_and_other_reads_are_gone() -> Result<(), Case<Infallible>> {
     cases(this_test!("seeded_task_queries_list_summary_only_owners_and_other_reads_are_gone"), 0..SEEDS, |seed| {

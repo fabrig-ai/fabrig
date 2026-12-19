@@ -1,5 +1,5 @@
-//! The bridge's messages between a page and its world's worker (playground.md, 5).
-//! The visitor reads no exchange in pieces (playground.md, 4); their reports encode as failures.
+//! The bridge's messages between a page and its world's worker.
+//! The visitor reads no exchange in pieces; their reports encode as failures.
 use crate::{fetch, transport::StreamDuty};
 use skein_lib::{Duration, Time, Wall};
 
@@ -19,7 +19,7 @@ pub struct Start {
     pub start: Wall,
 }
 
-/// An input for the visitor: fetch's duties (ui/web/effects.md, 1).
+/// An input for the visitor: fetch's duties.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Input {
     Exchange(Exchange),
@@ -28,7 +28,7 @@ pub enum Input {
     ReadOn,
 }
 
-/// An exchange crossing the worker boundary, with owned kept names (skein/docs/design/ui/web/README.md, 15).
+/// An exchange crossing the worker boundary, with owned kept names.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Exchange {
     pub id: u32,

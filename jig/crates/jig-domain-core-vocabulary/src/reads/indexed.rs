@@ -1,4 +1,4 @@
-//! Physical continuations for durable indexes (protocol/store/loads.md 4).
+//! Physical continuations for durable indexes.
 use crate::{
     Key,
     documents::{self, Proposer},
@@ -194,7 +194,7 @@ pub fn ended_delegate_row(
         | crate::Record::Accounts(_) => return Ok(None),
     };
     let Some(owner) = &row.owner else {
-        // Ended delegates remain listable after shrinking (protocol/store/retention.md, 7).
+        // Ended delegates remain listable after shrinking.
         let Some(summary) = &row.summary else { return Ok(None) };
         if edge.requester != requester
             || edge.task != summary.number

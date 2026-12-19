@@ -1,13 +1,12 @@
 //! Retains the answer sent by the framed service for its final operator line.
 //! No event destination decides whether that answer crossed the channel.
-//! Contract: smith/docs/design/protocol/agent.md, section 6.
 
 use alloc::boxed::Box;
 use skein_lib::Time;
 use smith_domain::run;
 use smith_events::AnswerFailure;
 
-/// The settled agent's last operator line (smith/docs/design/protocol/agent.md, section 6).
+/// The settled agent's last operator line.
 #[derive(Clone, Debug)]
 pub enum Last {
     /// No answer yet, or an accepted or parked answer that needs no failure line.

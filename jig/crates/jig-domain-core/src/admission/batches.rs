@@ -1,5 +1,4 @@
-//! A batch names only people held by the core before any task child changes
-//! (jig/docs/design/domain/engine/decisions.md, 1.1).
+//! A batch names only people held by the core before any task child changes.
 #![expect(clippy::result_large_err, reason = "batch admission keeps the task child's exact refusal without allocation")]
 use crate::Core;
 use alloc::boxed::Box;
@@ -25,7 +24,7 @@ impl PreparedPartyPerson {
 
 impl Core {
     /// Read-only admission for a translated batch, after its resource reports
-    /// and without a party's held dependency loads (domain/authority.md, 6.3).
+    /// and without a party's held dependency loads.
     pub fn check_make(&self, limits: &crate::Limits, make: &procedures::Up) -> Result<(), tasks::Refusal> {
         let (creator, origin, batch, places) = match make {
             procedures::Up::Make { creator, maker, batch, places, .. } => {
@@ -91,8 +90,7 @@ impl Core {
         }
     }
 
-    /// Prepare a party's no-spend report question as a Create, without opening its funder yet
-    /// (jig/docs/design/domain/authority.md, 6.3).
+    /// Prepare a party's no-spend report question as a Create, without opening its funder yet.
     pub(crate) fn prepare_party_person(
         &mut self,
         env: &skein_lib::Env<crate::Limits>,
@@ -265,7 +263,7 @@ impl Core {
         self.resolve_llm(limits, batch, bindings)
     }
 
-    /// Check the named workers when a prepared batch is admitted (jig/docs/design/domain/engine/fleet.md, 2).
+    /// Check the named workers when a prepared batch is admitted.
     pub(crate) fn check_job_workers(&self, batch: &[tasks::New]) -> Result<(), tasks::Problem> {
         for member in batch {
             if let tasks::Executor::Job { .. } = member.executor

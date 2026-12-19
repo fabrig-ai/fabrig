@@ -1,4 +1,4 @@
-//! Front-neutral starting facts (jig/docs/design/client/domain/testing.md, 4–5).
+//! Front-neutral starting facts.
 use crate::joint::engine::Driver;
 use skein_lib::{Time, Wall, length::len_u64};
 

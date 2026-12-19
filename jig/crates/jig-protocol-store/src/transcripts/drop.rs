@@ -1,4 +1,4 @@
-//! Drop transcripts and sweep their orphan places (protocol/store/transcripts.md, 5, and protocol/store/output.md, 5).
+//! Drop transcripts and sweep their orphan places.
 use super::{
     File, Stage,
     cut::{self, Arrival},

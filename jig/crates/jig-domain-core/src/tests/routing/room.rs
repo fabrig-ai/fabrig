@@ -6,7 +6,7 @@ use jig_domain_contract::ops::{Refused, Why};
 
 #[test]
 fn a_full_key_table_names_the_retry_for_the_act() {
-    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component (protocol/llm.md, 5.1).
+    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component.
     let (core, _) = tree_core();
     let full = people::TableFull { table: people::FullTable::KeyAdoptions, figure: DRIVER_ACCOUNTS };
     let answer = jig_domain_accounts::Answer::Refused {

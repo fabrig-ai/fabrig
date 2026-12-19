@@ -1,4 +1,4 @@
-//! The first reply can use its selected script's clock range (testing/fakes/llm.md, 2.2).
+//! The first reply can use its selected script's clock range.
 use super::{CONFIG, Playback, STREAM_CONFIG, empty_menu, piece, pieces_turn, request, says, script};
 use crate::api::{Caching, Capture, Error, Line, Pace, Report, Rules, Script, Scripts, Seeds, Turn};
 use crate::{Domain, Request};

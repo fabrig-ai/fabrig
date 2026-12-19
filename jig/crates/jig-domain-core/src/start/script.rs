@@ -1,4 +1,4 @@
-//! Script transitions and journal release identities (jig/docs/design/domain/engine/restart.md).
+//! Script transitions and journal release identities.
 use crate::engine::{Peer, Request, Resume, application};
 use crate::{
     Core, Key, Limits, Output, Queue, Write,
@@ -189,7 +189,7 @@ impl Core {
             SweepInput::Next => {
                 let Some(record) = self.lifecycle.script_mut().sweep.pop() else { return Action::Idle };
                 match &record {
-                    // The sweep erases only expired rows (jig/docs/design/domain/engine/restart.md).
+                    // The sweep erases only expired rows.
                     people::Stored::Policy { .. }
                     | people::Stored::EndedRead { .. }
                     | people::Stored::Deleted { .. }

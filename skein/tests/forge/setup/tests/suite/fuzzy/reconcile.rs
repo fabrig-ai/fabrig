@@ -1,4 +1,4 @@
-//! Refusal coverage is checked over the gate seeds (skein/docs/design/testing/sweeps.md, 4.5).
+//! Refusal coverage is checked over the gate seeds.
 
 use std::convert::Infallible;
 

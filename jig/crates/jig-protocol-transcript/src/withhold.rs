@@ -1,6 +1,5 @@
-//! Withheld archive copies (`jig/docs/design/client/domain/client/conversations.md`, 2).
-//! A turn's private parts belong to its task's requester
-//! (`jig/docs/design/domain/engine/briefs.md`, 2.1).
+//! Withheld archive copies.
+//! A turn's private parts belong to its task's requester.
 
 use alloc::boxed::Box;
 use skein_lib::{Intake, List, Set, stream::Read};
@@ -9,7 +8,7 @@ use smith_transcript::Record;
 
 use crate::{Limits, Undecodable, classify, decode_source, smith, summary};
 
-/// What a turn shows its task's requester alone (domain/engine/briefs.md, 2.1).
+/// What a turn shows its task's requester alone.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Private {
     /// The brief section's title as runs' briefs render it; empty withholds no section.

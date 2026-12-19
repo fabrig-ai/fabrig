@@ -1,5 +1,5 @@
 //! Result facts are carried whole; this module supplies its typed projection.
-//! Nothing computes authority or supplies words. See client/domain/objects.md, 8.
+//! Nothing computes authority or supplies words.
 use super::{Body, Object};
 /// Reads the document without copying the working set's one object.
 #[must_use]

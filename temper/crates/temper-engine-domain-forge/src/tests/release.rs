@@ -1,4 +1,4 @@
-//! Project adoption release (jig/docs/design/domain/people/acts.md, 2).
+//! Project adoption release.
 use super::*;
 use jig_domain_contract as contract;
 

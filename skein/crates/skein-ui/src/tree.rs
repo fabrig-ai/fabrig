@@ -1,6 +1,6 @@
 //! Accessibility roles and owned bytes, with no layout or application types.
 //! Nodes are preorder; a subtree occupies `size` consecutive nodes including
-//! its root (skein's ui/tree.md, section 1). New builds have unassigned ids;
+//! its root. New builds have unassigned ids;
 //! the diff assigns ids when the tree becomes visible.
 
 use alloc::boxed::Box;
@@ -297,7 +297,7 @@ impl Role {
     }
 }
 
-/// A semantic state, never a visual style (ui/tree.md, 1.2).
+/// A semantic state, never a visual style.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum State {
     /// The node is disabled.
@@ -346,19 +346,19 @@ pub struct Style {
     pub token: u16,
 }
 
-/// A region's language-free name from its owner's closed set (ui/README.md, 8).
+/// A region's language-free name from its owner's closed set.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Region {
     pub owner: Owner,
     pub number: u16,
 }
-/// One of an owner's pictures, supplied when a shell is built (ui/tree.md, 1.5).
+/// One of an owner's pictures, supplied when a shell is built.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Picture {
     pub owner: Owner,
     pub number: u16,
 }
-/// A field's keyboard or control (ui/tree.md, 1.4).
+/// A field's keyboard or control.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EntryKind {
     Text,
@@ -370,38 +370,38 @@ pub enum EntryKind {
     Time,
     Secret,
 }
-/// A column header's order (ui/tree.md, 1.2).
+/// A column header's order.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Sort {
     Ascending,
     Descending,
 }
-/// The rows and columns a cell spans, each at least one (ui/tree.md, 1.2).
+/// The rows and columns a cell spans, each at least one.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Spans {
     pub rows: u16,
     pub columns: u16,
 }
-/// Done of total, in its owner's numbers (ui/tree.md, 1.2).
+/// Done of total, in its owner's numbers.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Fraction {
     pub done: u64,
     pub total: u64,
 }
-/// An image's owner picture or checked address (ui/tree.md, 1.5).
+/// An image's owner picture or checked address.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Source {
     Picture(Picture),
     Address(Box<[u8]>),
 }
-/// A key a bound node answers to as a press (ui/README.md, 6.1).
+/// A key a bound node answers to as a press.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Shortcut {
     pub key: u8,
     pub modifier: Modifier,
 }
 impl Shortcut {
-    /// Escape is named only inside a dialog or a form (ui/README.md, 6.1 and 12).
+    /// Escape is named only inside a dialog or a form.
     pub const ESCAPE: Shortcut = Shortcut { key: 0x1b, modifier: Modifier::Plain };
     /// The unmodified left arrow.
     pub const LEFT: Shortcut = Shortcut { key: 0x1c, modifier: Modifier::Plain };
@@ -477,8 +477,7 @@ pub struct Drawing {
     pub data: Box<[u8]>,
 }
 
-/// The words and name of the button a shell shows a menu behind
-/// (skein's ui/tree.md, 1.2).
+/// The words and name of the button a shell shows a menu behind.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct MenuButton {
     pub words: Box<[u8]>,
@@ -499,14 +498,14 @@ pub struct Node {
     pub source: Option<Source>,
     pub description: Option<Box<[u8]>>,
     pub placeholder: Option<Box<[u8]>>,
-    /// Words a shell with a pointer shows on hover, never needed to decide (ui/tree.md, 1.2).
+    /// Words a shell with a pointer shows on hover, never needed to decide.
     pub hint: Option<Box<[u8]>>,
     pub button: Option<MenuButton>,
     pub entry: Option<EntryKind>,
     pub focus: Option<u64>,
     pub end_request: Option<u64>,
     pub count: Option<u32>,
-    /// A list's order: its items are numbered, and this is the first one's number (ui/tree.md, 1.2).
+    /// A list's order: its items are numbered, and this is the first one's number.
     pub ordered: Option<u32>,
     pub position: Option<u32>,
     pub spans: Option<Spans>,
@@ -594,8 +593,7 @@ impl Node {
         }
     }
 
-    /// The bytes the builder charges this node against `Limits::text_per_node`
-    /// (ui/README.md, section 13).
+    /// The bytes the builder charges this node against `Limits::text_per_node`.
     #[must_use]
     pub fn text_bytes(&self) -> u32 {
         let mut bytes = 0_u32;
@@ -655,8 +653,8 @@ impl Tree {
     pub fn nodes(&self) -> &[Node] {
         self.nodes.as_slice()
     }
-    /// The finished tree's builder-charged storage over `Limits::EMPTY`
-    /// (ui/README.md, section 13). Slots count references still in the tree.
+    /// The finished tree's builder-charged storage over `Limits::EMPTY`.
+    /// Slots count references still in the tree.
     #[must_use]
     pub fn used(&self) -> crate::Limits {
         let mut used = crate::Limits { nodes: self.len(), ..crate::Limits::EMPTY };

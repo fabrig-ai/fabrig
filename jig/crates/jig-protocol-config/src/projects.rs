@@ -1,4 +1,4 @@
-//! Deployment rules and seeded project policies (protocol/configuration-engine.md, 1; authority.md, 6).
+//! Deployment rules and seeded project policies.
 use crate::{Path, Problems, What, check, domain, read};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::Model;
@@ -16,7 +16,7 @@ pub struct Project {
     pub policy: authority::Policy,
 }
 
-/// A numbered policy copied into projects made after the first start (protocol/configuration-engine.md, 1).
+/// A numbered policy copied into projects made after the first start.
 #[derive(Clone, Debug)]
 pub struct Policy {
     pub name: Option<Box<[u8]>>,

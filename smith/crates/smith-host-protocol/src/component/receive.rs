@@ -1,4 +1,4 @@
-//! Checked record dispatch (protocol/channel.md, sections 3–4).
+//! Checked record dispatch.
 //! The channel state admits a record before its handler changes the call,
 //! turn, live-piece or long-operation ledger. No host policy is interpreted.
 

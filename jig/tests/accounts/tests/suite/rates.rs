@@ -1,4 +1,4 @@
-//! A window's memory and pace (jig/docs/design/domain/accounts-lists.md, 1).
+//! A window's memory and pace.
 use jig_accounts_world::{HOLDER, LIMITS, PROVIDER, World, held, issued, program, provider, providers};
 use jig_domain_accounts::{
     Event, FactValue, FactWindow, ORIGIN_PROGRAM, ORIGIN_USAGE_READ, Request, Stored, WindowReading,

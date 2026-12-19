@@ -1,4 +1,4 @@
-//! Both agent kinds share the parent referee (domain/host.md, section 10).
+//! Both agent kinds share the parent referee.
 use skein_lib::Token;
 use smith_agent_world::Job;
 use smith_domain::{run, session::record};

@@ -95,7 +95,7 @@ pub(crate) fn text(
     settings_form::render::text(&a::form_read_value(value), crate::jig::call::number(call, 0), &a::limits(limits), out);
 }
 
-// jig/docs/design/domain/engine/project-charters.md, 5 and 7: the returned
+// The returned
 // deployment value is effective, with the overlay also provided separately.
 fn preview_text(
     document: &c::SettingDocument,
@@ -133,7 +133,7 @@ fn preview_text(
         let Some((instructions, parts)) = base_charter_words(charter, overlay) else { return };
         out.put(b"-- charter ");
         charter_identity(number, charter.name.as_deref(), out);
-        // Revision 1 holds the first start's defaults (jig/docs/design/domain/engine/settings-store.md, 1).
+        // Revision 1 holds the first start's defaults.
         let source = if overlay.is_some() || document.revision == 1 {
             out.put(b", the stock's");
             b"the stock's".as_slice()

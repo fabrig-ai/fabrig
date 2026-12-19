@@ -1,4 +1,4 @@
-//! Whole-set checks precede replay (domain/engine/restart.md; domain/tasks/holds.md, 7).
+//! Whole-set checks precede replay.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! Seeded connector profile (`jig/docs/design/domain/testing.md`, 2).
+//! Seeded connector profile.
 use jig_test_connector::{
     Config, Form, Hold, HoldMode, KindSpec, Limits, Path, PoolSpec, ProcedureAction, ProcedureResult, ProcedureSpec,
     Recovery, RequirementSpec, ResourceSpec, TopicSpec,

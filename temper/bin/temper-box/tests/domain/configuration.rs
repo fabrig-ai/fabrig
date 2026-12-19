@@ -303,7 +303,7 @@ fn the_native_forge_fixture_fits_its_store() {
 fn the_process_http_mount_fits_the_native_clients_burst() {
     let engine = process_engine();
     let native = temper_client_shell_terminal::limits::native();
-    // jig/docs/design/protocol/client/default-http.md, 4: streams occupy mounted calls too.
+    // Streams occupy mounted calls too.
     let calls = native.connections.exchanges + engine.limits.clients_http.streams;
     assert!(
         engine.limits.clients_http.calls >= calls,

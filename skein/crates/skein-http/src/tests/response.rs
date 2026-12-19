@@ -1,4 +1,4 @@
-//! The response head (http.md, 3.2): the status line, the fields and their
+//! The response head: the status line, the fields and their
 //! folds, every limit at and past its edge, interim responses, and the
 //! framing and persistence a head decides.
 
@@ -281,8 +281,8 @@ fn the_response_goes_up_when_its_head_is_whole_and_not_before() {
     assert!(requests.is_empty(), "nothing is read until the body is demanded");
     let [Event::Response(response)] = events.as_slice() else { panic!("{events:?}") };
     assert_eq!(response.framing, Framing::Length(2));
-    // An end with nothing demanded comes only once nothing is held below
-    // (runtime/lib-streams.md, 1): the body's two bytes never came.
+    // An end with nothing demanded comes only once nothing is held below:
+    // the body's two bytes never came.
     let (events, _) = machine.up(Up::End);
     assert_eq!(
         events,

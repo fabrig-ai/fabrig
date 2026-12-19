@@ -1,6 +1,5 @@
-//! Shared card facts, acts and part slots (client/domain/objects.md, sections 2–9),
-//! and the saying of a request's progress
-//! (jig/docs/design/client/domain/view-crates.md, 3.2).
+//! Shared card facts, acts and part slots,
+//! and the saying of a request's progress.
 use crate::state::intents::Progress;
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;

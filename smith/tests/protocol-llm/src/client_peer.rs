@@ -1,7 +1,6 @@
 //! Isolated codec fixtures over a prepared skein Client and scripted byte peer.
 //! Root stories use the production Component backend. This fixture observes native
 //! codec handoffs and the Client's lower closure without domain scheduling.
-//! Contract: smith/docs/design/protocol/llm.md, sections 3, 4 and 10.
 
 use crate::codec::{self as codec, Context, Limits, Receiving};
 use skein_lib::Token;

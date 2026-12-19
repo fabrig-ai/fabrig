@@ -1,4 +1,4 @@
-//! Single scopes use exact keys and retained positions (protocol/store/loads.md, 3).
+//! Single scopes use exact keys and retained positions.
 use super::{Failure, Spent, empty, joins};
 use crate::{Below, Event, Get, Row, Store, TranscriptRead, gets, transcripts::read};
 use alloc::boxed::Box;
@@ -45,7 +45,7 @@ pub(super) fn task(
         };
         return Ok(engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([row]), next: None }));
     }
-    // A summary serves lists only (protocol/store/retention.md, 7).
+    // A summary serves lists only.
     match record(store, &core::Key::Tasks(tasks::Key::Summary(task)))? {
         Some(core::Record::Tasks(tasks::Stored::Summary(_))) => {
             Ok(engine_store::Answer::Failed(engine_store::Failure::Gone))

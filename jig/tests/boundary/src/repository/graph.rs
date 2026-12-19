@@ -46,7 +46,7 @@ pub(crate) fn core_breaches(manifests: &[CrateManifest]) -> Vec<String> {
                     match manifest.name.as_deref() {
                         Some(CONTRACT) => true,
                         Some("jig-domain-core") => !core_family(name),
-                        // Below the core, above its children (jig/docs/design/domain/engine/README.md, 3).
+                        // Below the core, above its children.
                         Some("jig-domain-core-vocabulary") => {
                             !core_family(name) || ["jig-domain-core", "jig-domain-core-vocabulary"].contains(&name)
                         }
@@ -76,7 +76,7 @@ pub fn hosts_and_translation_use_only_their_core_vocabularies_even_when_empty(in
                 .iter()
                 .filter(|name| {
                     core_family(name)
-                        // jig/docs/design/domain/hosts/charters.md: assignment translates the run charter and task contract.
+                        // Assignment translates the run charter and task contract.
                         && !(manifest.name.as_deref() == Some("jig-protocol-charter")
                             && name.as_str() == "jig-domain-core-vocabulary")
                 })
@@ -196,7 +196,7 @@ pub fn client_and_engine_step_crates_share_no_dependencies(input: &Inventory<'_>
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Only the below-domain transcript translator links Smith (client/domain/README.md, 2).
+/// Only the below-domain transcript translator links Smith.
 pub fn client_transcript_is_the_client_only_smith_link(input: &Inventory<'_>) {
     let clients: Vec<_> =
         input.manifests().iter().filter(|manifest| manifest.name.as_deref().is_some_and(client_step)).collect();
@@ -331,9 +331,9 @@ pub fn client_world_joins_only_the_client_and_test_roles(input: &Inventory<'_>) 
                 "jig-client-test-view",
                 "skein-fake-person",
                 "jig-client-scripted-engine",
-                // The real joint world joins the core and pure test connector
-                // (client/domain/testing.md, 5); client step crates stay separate.
-                // Joint stories use shipped limits (jig/docs/design/protocol/limits.md).
+                // The real joint world joins the core and pure test connector;
+                // client step crates stay separate.
+                // Joint stories use shipped limits.
                 "jig-protocol-config",
                 "jig-domain-core",
                 "jig-domain-authority",

@@ -1,6 +1,4 @@
 //! Arbitrary and mutated client bytes (skein's data/codec/golden.md, section 1).
-//! Job arms follow jig/docs/design/client/domain/contract/documents.md, 7.
-//! Cases follow jig/docs/design/domain/testing-workloads.md, section 7.
 use jig_client_protocol_wire::*;
 use skein_lib::{Reader, Rng, Writer, length::len_u64};
 use skein_world::{

@@ -1,6 +1,6 @@
-//! Jig versions, independent of application versions; client/domain/contract/README.md, 6.
+//! Jig versions, independent of application versions.
 //! Compatibility is supplied by the protocol stream hello before page requests leave.
-/// The owner of versioned records (client/domain/contract/README.md, 6).
+/// The owner of versioned records.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Owner {
     Jig,

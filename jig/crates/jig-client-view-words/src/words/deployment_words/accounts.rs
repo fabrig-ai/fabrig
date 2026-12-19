@@ -1,4 +1,4 @@
-//! Account failure details, translated from the component (domain/engine/README.md, 6).
+//! Account failure details, translated from the component.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AccountPhrase {
     Later,

@@ -1,4 +1,4 @@
-//! Worker-root stories at the protocol's boundary (jig's `domain/hosts/README.md`, section 4 and `domain/hosts/hub.md`).
+//! Worker-root stories at the protocol's boundary.
 
 mod admission;
 mod entrance;

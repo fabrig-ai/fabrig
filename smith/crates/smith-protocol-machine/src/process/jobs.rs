@@ -1,4 +1,4 @@
-//! A command's yield and successive acts on its held output (protocol/agent.md, 2).
+//! A command's yield and successive acts on its held output.
 //! The process keeps its original deadline; only an outstanding answer has a wait.
 
 use super::{Process, Stop, Why, tool_exit};

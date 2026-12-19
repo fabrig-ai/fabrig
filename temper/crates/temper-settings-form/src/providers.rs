@@ -1,4 +1,4 @@
-//! Provider JSON in jig's form (jig/docs/design/domain/engine/llm-providers.md, 6).
+//! Provider JSON in jig's form.
 //! The shared client form cannot name the engine's configuration parser.
 use crate::file::{Decoder, Error, Fields, error, field, optional};
 use crate::view as c;

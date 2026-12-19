@@ -1,4 +1,4 @@
-//! Root output routing (domain/host.md, section 9.4).
+//! Root output routing.
 //! Retains each slot's turn and call ledgers and emits parent notices or lower
 //! requests. No codec, policy interpretation or credential values are known.
 use crate::domain::{Domain, Relay, Slot};

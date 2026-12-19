@@ -1,4 +1,4 @@
-//! An exchange's life (http.md, 3): the upload, a response that comes
+//! An exchange's life: the upload, a response that comes
 //! first, reuse, the stream ending or failing in each state, and a close in
 //! each state.
 

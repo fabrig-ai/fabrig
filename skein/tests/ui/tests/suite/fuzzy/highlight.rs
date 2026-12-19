@@ -1,4 +1,4 @@
-//! Seeded lines tile into spans for every language (skein/docs/design/ui/highlight.md, 2).
+//! Seeded lines tile into spans for every language.
 
 use skein_lib::Rng;
 use skein_ui::highlight::{Language, Lexer};

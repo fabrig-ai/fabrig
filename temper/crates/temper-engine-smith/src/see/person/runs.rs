@@ -13,8 +13,7 @@ fn name(attempt: u64, turn: u32) -> Box<[u8]> {
 
 // Use the client's whole-turn contract and its lossless receiving shape. The
 // wire's carried-turn ceiling bounds the ordinary copy; the decoded text can
-// include both a call's outcome and its result block
-// (jig/docs/design/client/domain/client/conversations.md, 2).
+// include both a call's outcome and its result block.
 fn decode(
     record: &jig_domain_core::TurnRecord,
     inspect: bool,

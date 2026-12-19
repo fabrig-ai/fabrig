@@ -1,4 +1,4 @@
-//! The restore copies agree with core's ending-authority check (domain/tasks/lifecycle-endings.md, 2).
+//! The restore copies agree with core's ending-authority check.
 use crate::tests::{fixtures, people, tasks};
 use people::{EndedBy, Malformed, TaskExecutor};
 

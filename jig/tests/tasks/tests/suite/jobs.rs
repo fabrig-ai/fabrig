@@ -70,7 +70,7 @@ fn ended(world: &World, number: u64) -> &tasks::TaskRecord {
     row
 }
 
-/// Dependencies gate a job and its bytes wake its procedure (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// Dependencies gate a job and its bytes wake its procedure.
 #[test]
 fn a_procedures_job_is_due_once_its_dependency_is_done_and_ends_with_its_result() {
     let mut world = procedure();
@@ -131,7 +131,7 @@ fn a_procedures_job_is_due_once_its_dependency_is_done_and_ends_with_its_result(
     assert_eq!(world.records, before);
 }
 
-/// A result beyond its contract spends an invalid try (jig/docs/design/domain/tasks/lifecycle.md, 3.1, and jig/docs/design/domain/tasks/lifecycle-holds.md, 1).
+/// A result beyond its contract spends an invalid try.
 #[test]
 fn a_job_result_past_its_contract_is_an_invalid_attempt() {
     let mut world = with_job();
@@ -151,7 +151,7 @@ fn a_job_result_past_its_contract_is_an_invalid_attempt() {
     assert_eq!(world.record(JOB).phase, Phase::Active(Active::Due));
 }
 
-/// Past its run tries a job is held for its procedure (jig/docs/design/domain/tasks/lifecycle.md, 3.1, and jig/docs/design/domain/tasks/lifecycle-holds.md, 1).
+/// Past its run tries a job is held for its procedure.
 #[test]
 fn a_failing_job_is_retried_within_its_tries_then_held_and_its_procedure_hears_it() {
     let mut world = with_job();
@@ -215,7 +215,7 @@ fn amendment() -> tasks::Amendment {
     }
 }
 
-/// Messages and amendments never change a job (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// Messages and amendments never change a job.
 #[test]
 fn a_jobs_unread_messages_and_unsupported_amendments_are_refused() {
     let mut world = with_job();
@@ -297,7 +297,7 @@ fn a_jobs_unread_messages_and_unsupported_amendments_are_refused() {
     assert_eq!(world.record(JOB), &before);
 }
 
-/// Cancellation skips a job's grace and drains its live run (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// Cancellation skips a job's grace and drains its live run.
 #[test]
 fn a_cancel_ends_a_running_job_at_once_even_with_a_grace() {
     let mut world = with_job();
@@ -357,7 +357,7 @@ fn a_cancel_ends_a_running_job_at_once_even_with_a_grace() {
     assert!(matches!(world.results[&JOB], Ending::Cancelled { .. }));
 }
 
-/// Claims require zero budget and reserve nothing (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// Claims require zero budget and reserve nothing.
 #[test]
 fn a_job_claim_reserves_nothing() {
     let mut world = with_job();

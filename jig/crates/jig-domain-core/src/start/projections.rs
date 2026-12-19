@@ -1,4 +1,4 @@
-//! Bounded projection assembly and links (jig/docs/design/domain/engine/restart.md).
+//! Bounded projection assembly and links.
 use crate::engine::Request;
 use crate::{
     Core, CoreKey, CoreRecord, Key, Limits, Output, Projection, ProjectionGoalHot, ProjectionKey, ProjectionMilestone,

@@ -1,4 +1,4 @@
-//! Bounded one-time authority for setup callbacks (forge/setup/github.md, 1.7).
+//! Bounded one-time authority for setup callbacks.
 use crate::reconcile::{Failure, Stage, Why};
 use alloc::boxed::Box;
 use skein_lib::{Duration, Queue, Time, bytes::hex_digit};
@@ -33,7 +33,7 @@ impl States {
         assert!(capacity > 0, "host limits admit a nonzero state table");
         Self { entries: Queue::with_capacity(capacity) }
     }
-    /// Issues host-drawn bytes as lowercase hex, bound to forge and purpose (5.7).
+    /// Issues host-drawn bytes as lowercase hex, bound to forge and purpose.
     /// Expired entries go first, then the oldest issuance if full. A collision
     /// or expiry overflow refuses without evicting a live binding.
     pub(super) fn issue(
@@ -66,7 +66,7 @@ impl States {
         self.entries.push(Entry { state: text.into(), forge, purpose, birth: now, expiry });
         Ok(text.into())
     }
-    /// Takes a matching live binding once, valid on [birth, expiry) (5.7).
+    /// Takes a matching live binding once, valid on [birth, expiry).
     /// A wrong forge or purpose leaves the right binding available.
     pub(super) fn take(&mut self, forge: u16, purpose: Purpose, state: &[u8], now: Time) -> Result<(), Failure> {
         self.prune(now);
@@ -86,11 +86,11 @@ impl States {
             Err(Failure { forge, step: Stage::State, subject: purpose.name().into(), why: Why::Unknown })
         }
     }
-    /// Close forgets every binding without arming an expiry timer (5.7).
+    /// Close forgets every binding without arming an expiry timer.
     pub(super) fn clear(&mut self) {
         self.entries.clear();
     }
-    /// Removal forgets all callback authority for this forge (skein/docs/design/forge/setup/README.md, 4.3).
+    /// Removal forgets all callback authority for this forge.
     pub(super) fn remove(&mut self, forge: u16) {
         for _ in 0..self.entries.len() {
             let entry = self.entries.pop().expect("bounded traversal");

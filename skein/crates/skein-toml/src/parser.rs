@@ -1,4 +1,4 @@
-//! Whole-document grammar and table definitions (skein/docs/design/data/toml.md, 2, 3 and 6).
+//! Whole-document grammar and table definitions.
 
 use alloc::boxed::Box;
 use core::ops::Range;

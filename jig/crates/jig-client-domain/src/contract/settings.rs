@@ -1,4 +1,4 @@
-//! Whole settings values and retained revision facts (client/domain/contract/requests.md and client/domain/contract/answers.md, 1 and client/domain/contract/documents.md and client/domain/contract/reads.md, 1, and client/domain/contract/watches.md, 1; domain/engine/settings.md).
+//! Whole settings values and retained revision facts.
 use super::{
     Authority, DocumentText, Grant, KindImplication, PolicyEditRole, PolicyPermission, PolicyRequirement, ProposalKey,
     Proposer, Template, TemplateOverride, Text, WakePolicy,
@@ -24,7 +24,7 @@ pub enum Setting {
         scope: u32,
         number: u32,
     },
-    /// A project's own policy, an item of its scope (domain/engine/settings.md, 2).
+    /// A project's own policy, an item of its scope.
     ProjectPolicy {
         project: u32,
     },
@@ -63,7 +63,7 @@ pub enum SettingHosts {
     Engine,
     Both,
 }
-/// A charter's document (jig/docs/design/domain/engine/settings.md, 9).
+/// A charter's document.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CharterDocument {
     pub connector: u16,
@@ -71,14 +71,13 @@ pub struct CharterDocument {
     pub path: Box<[u8]>,
     pub heading: Option<Box<[u8]>>,
 }
-/// A charter's instructions for runs whose reasons meet `on`
-/// (jig/docs/design/client/domain/contract/requests.md, 2).
+/// A charter's instructions for runs whose reasons meet `on`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CharterPart {
     pub on: u32,
     pub instructions: Text,
 }
-/// The reasons in bit order (jig/docs/design/client/domain/contract/requests.md, 2).
+/// The reasons in bit order.
 pub const REASON_NAMES: [&str; 15] = [
     "first",
     "question",
@@ -96,7 +95,7 @@ pub const REASON_NAMES: [&str; 15] = [
     "words",
     "cadence",
 ];
-/// A charter whole (jig/docs/design/client/domain/contract/requests.md, 2).
+/// A charter whole.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[expect(clippy::struct_excessive_bools, reason = "the whole charter carries independent tool grants and resume")]
 pub struct Charter {
@@ -126,14 +125,14 @@ pub struct Charter {
     pub subagents: Option<List<SettingModel>>,
     pub later: Option<CharterLater>,
 }
-/// The charter's subsequent phase (jig/docs/design/domain/tasks/models.md, 6).
+/// The charter's subsequent phase.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CharterLater {
     pub model: SettingModel,
     pub alternatives: List<SettingModel>,
     pub subagents: Option<List<SettingModel>>,
 }
-/// Fields replaced and text appended over a charter's default (domain/engine/overlays.md, 1).
+/// Fields replaced and text appended over a charter's default.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Overlay {
     pub rest: Option<bool>,
@@ -180,7 +179,7 @@ pub struct Rules {
     pub implies: List<KindImplication>,
     pub requirements: List<PolicyRequirement>,
 }
-/// A limit override carried without resolving its name (domain/engine/settings.md, 1).
+/// A limit override carried without resolving its name.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Override {
     pub name: Box<[u8]>,
@@ -356,7 +355,7 @@ pub struct SettingDocument {
     pub proposed: Option<SizedEdit>,
     pub project: Option<Box<ProjectCharterDocument>>,
 }
-/// The project charter whole, beside the deployment value and overlay (jig/docs/design/domain/engine/project-charters.md, 7).
+/// The project charter whole, beside the deployment value and overlay.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectCharterDocument {
     pub name: Box<[u8]>,
@@ -384,7 +383,7 @@ pub enum RevisionEdit {
     Removed,
     Reset,
 }
-/// What a revision item replaced (jig/docs/design/domain/engine/settings.md, 10).
+/// What a revision item replaced.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum RevisionReplaced {
     Value(SettingSet),
@@ -501,7 +500,7 @@ pub struct RetainedActionSettings {
     pub made: Option<u32>,
 }
 
-/// An owner's move of live agent tasks (domain/engine/settings.md, 4; client/domain/contract/requests.md, 2).
+/// An owner's move of live agent tasks.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MoveToNewest {
     pub revision: u32,
@@ -521,7 +520,7 @@ pub struct OutcomeMovedToNewest {
     pub stayed: u32,
 }
 
-/// The charter member rejected by the settings check (jig/docs/design/domain/engine/settings.md, 9).
+/// The charter member rejected by the settings check.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SettingMember {
     /// The charter's document count.
@@ -566,7 +565,7 @@ pub struct SettingDetail {
     pub bound: u32,
 }
 
-/// A whole model setting (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+/// A whole model setting.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CatalogueEntry {
     pub number: u32,
@@ -585,7 +584,7 @@ pub enum ModelSource {
     Person,
 }
 
-/// A model act uses the newest catalogue (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+/// A model act uses the newest catalogue.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ModelAct {
     Picker { number: u32, on: bool },
@@ -596,7 +595,7 @@ pub struct ChangeModel {
     pub act: ModelAct,
 }
 
-/// Worker value (jig/docs/design/domain/engine/workers.md, 1).
+/// Worker value.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WorkerSetting {
     pub number: u32,
@@ -605,7 +604,7 @@ pub struct WorkerSetting {
     pub digest: Option<[u8; 32]>,
     pub withdrawn: bool,
 }
-/// A stable name's number, or the lowest unused number (workers.md, 2).
+/// A stable name's number, or the lowest unused number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WorkerNumber {
     Live(u32),
@@ -655,9 +654,9 @@ pub struct Provider {
     /// Its name for showing.
     pub name: Box<[u8]>,
     pub number: u32,
-    /// The endpoint its added models take (protocol/configuration-engine.md, 1).
+    /// The endpoint its added models take.
     pub endpoint: Option<Box<[u8]>>,
-    /// The program-free endpoint its sign-ins and keys take (protocol/configuration-engine.md, 1).
+    /// The program-free endpoint its sign-ins and keys take.
     pub direct: Option<Box<[u8]>>,
     pub list: Option<ProviderList>,
     pub signed_in_plan: bool,

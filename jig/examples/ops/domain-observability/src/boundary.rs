@@ -470,7 +470,7 @@ pub enum SystemRequest {
     FindSilence { key: Key, rule: Box<[u8]> },
 }
 
-/// Outputs at the connector's step boundary (jig/docs/design/domain/connectors.md, 2).
+/// Outputs at the connector's step boundary.
 #[derive(Debug)]
 pub enum Out {
     Up(jig_domain_contract::Up),

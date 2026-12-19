@@ -1,7 +1,7 @@
 //! Connector vocabulary crossing the application's root in jig's terms.
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
+//! Closed at once.
 //! The root translates numbered connectors' own types to these values;
-//! connector-owned payloads remain with their owner (domain/connectors.md, 2).
+//! connector-owned payloads remain with their owner.
 
 pub use jig_domain_core_vocabulary::effects::connector::*;
 
@@ -78,7 +78,7 @@ impl Core {
         if given.budget.spend == 0 && self.budgets_on() { None } else { Some(given) }
     }
 
-    /// Allocate a person's task in no project (jig/docs/design/domain/authority.md, 6.1).
+    /// Allocate a person's task in no project.
     /// None: the person is unknown, no task number is left, or the pool has no room for a run.
     pub(crate) fn person_seed(&mut self, person: u64) -> Option<PersonSeed> {
         self.start_input();
@@ -105,7 +105,7 @@ impl Core {
         Some(PersonSeed { number, funder, authority: translate::task_authority(&authority), opens })
     }
 
-    /// Allocate a person's automatic work in a project (jig/docs/design/domain/authority.md, 6.2).
+    /// Allocate a person's automatic work in a project.
     /// None: no open project with a policy, no role, no pool room or no task number.
     pub(crate) fn pool_seed(&mut self, project: u32, person: u64) -> Option<RepairSeed> {
         self.start_input();
@@ -176,8 +176,8 @@ impl Core {
         })
     }
 
-    /// Allocate a deployment-started procedure task that runs no agent
-    /// (jig/docs/design/domain/authority.md, 6): the project's ceiling authority
+    /// Allocate a deployment-started procedure task that runs no agent:
+    /// the project's ceiling authority
     /// and a budget of zero, so a period reserved whole never stops it. None
     /// only when the project is not open, has no policy or no task number is left.
     pub(crate) fn procedure_seed(&mut self, project: u32) -> Option<RepairSeed> {
@@ -208,7 +208,7 @@ impl Core {
     }
 
     /// Deployment procedures with no task budget spend only at the effect,
-    /// from the current period (jig/docs/design/domain/authority.md, 6, and jig/docs/design/domain/authority-budgets.md, 1).
+    /// from the current period.
     /// These durable facts distinguish them from procedures funded by a task
     /// or a person's pool.
     pub(crate) fn procedure_effect_funder(&self, task: u64) -> Option<tasks::Funder> {
@@ -418,7 +418,7 @@ impl Core {
     }
 
     /// Check a connector-described projection against live project grants and
-    /// requirements, independently of goal grants and funding (domain/authority.md, 6).
+    /// requirements, independently of goal grants and funding.
     pub fn connector_goal_effect_admit(
         &self,
         project: u32,

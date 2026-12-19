@@ -1,6 +1,6 @@
 //! Values crossing the connector top's parent boundary. Durable records are
 //! whole rows: the parent saves them in the decision and only then sends
-//! `Committed` for a new outbox entry (jig's domain/connectors-effects.md, 1.2).
+//! `Committed` for a new outbox entry.
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::tasks::NewsClass;
@@ -3003,7 +3003,7 @@ pub enum Stored {
     },
     /// An unsettled outbox entry. A held one is out of the client's outbox,
     /// keeping its room until a person makes it again or it is settled not
-    /// made (jig's `domain/connectors-effects.md`, 1.3).
+    /// made.
     Entry {
         entry: skein_forge_client::Entry,
         held: bool,
@@ -3274,7 +3274,7 @@ pub struct Installation {
     pub suspended: bool,
 }
 /// Pending task dependencies supplied by the root, never retained by the connector
-/// (jig's domain/tasks/lifecycle-endings.md, 1; domain/landing.md, 4.1).
+/// (domain/landing.md, 4.1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeDependencies {
     pub change: u64,
@@ -4094,8 +4094,7 @@ pub enum Event {
     Committed {
         entry: u64,
     },
-    /// A person settled a held entry: make it again, or record it not made
-    /// (jig's `domain/connectors-effects.md`, 1.3).
+    /// A person settled a held entry: make it again, or record it not made.
     Resolve {
         entry: u64,
         again: bool,

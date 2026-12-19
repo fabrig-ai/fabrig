@@ -1,4 +1,4 @@
-//! Local check notices (domain/host.md, sections 4 and 8). State counts all
+//! Local check notices. State counts all
 //! anonymous outstanding spans and remembers whether checks were announced.
 //! It never knows which overlapping operation a terminal ended; only the
 //! last terminal proves every check finished. The parent face admits bounds.

@@ -1,4 +1,4 @@
-//! What a holder asked above about a question (jig/docs/design/domain/tasks/deferrals.md, 6.2).
+//! What a holder asked above about a question.
 
 use crate::deferrals::holding_slot;
 use crate::domain::{Domain, record};

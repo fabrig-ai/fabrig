@@ -34,7 +34,7 @@ gates and tiers by it is `../../domain/forge/README.md`, and `../../domain/landi
 
 ## 2. The file
 
-TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
+TOML, read by `skein-toml` (`skein/docs/design/data/README.md`), at most
 65,536 bytes, at `.temper/ci.toml` alone, a regular file
 (`temper-dir.md`, 2). Its keys at format 1:
 

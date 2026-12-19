@@ -1,4 +1,4 @@
-//! Placed holds, their owners, subtree stops and lifting (domain/tasks/lifecycle-holds.md, 2).
+//! Placed holds, their owners, subtree stops and lifting.
 pub use jig_domain_contract::ops::{Mode, Scope};
 
 use crate::compound::Staged;
@@ -10,7 +10,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo};
 
-/// Who placed a hold, and so who lifts it (domain/tasks/lifecycle-holds.md, 2).
+/// Who placed a hold, and so who lifts it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Owner {
     Party { person: u64 },

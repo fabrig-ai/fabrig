@@ -1,4 +1,4 @@
-//! Brief failure classification at bounded core routes (domain/engine/briefs.md, 1.1).
+//! Brief failure classification at bounded core routes.
 use super::briefs::{self, SERVING, plan_fixture, section};
 use crate::engine::application;
 use crate::engine::{Peer, Request};

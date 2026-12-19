@@ -1,4 +1,4 @@
-//! Credential source inspection for startup and check (shell/credentials.md).
+//! Credential source inspection for startup and check.
 //! Reports retain names, locations and expiry only. Login bytes and variable
 //! values leave this module only for the service's credential storage.
 pub(crate) const PROGRAM_SOCKETS: u32 = 3;
@@ -153,11 +153,11 @@ pub enum Source {
         /// Scopes required by the selected registration, absent for an explicit client.
         required_scopes: Option<Box<[u8]>>,
     },
-    /// A private key lent once by the shell, never refreshed (domain/host.md, 7).
+    /// A private key lent once by the shell, never refreshed.
     Key { file: PathBuf },
-    /// The program owns this account's login; the shell lends its name (domain/host.md, 7).
+    /// The program owns this account's login; the shell lends its name.
     Program { name: String },
-    /// This account lends nothing; its models name no account (domain/host.md, 7).
+    /// This account lends nothing; its models name no account.
     Nothing,
 }
 

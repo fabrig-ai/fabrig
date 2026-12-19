@@ -1,4 +1,4 @@
-//! Schema type comparison for layout derivation (skein/docs/design/data/codec/layouts.md, 2).
+//! Schema type comparison for layout derivation.
 
 use super::add;
 use crate::schema::{DeclIx, Held, Schema, Type, TypeIx};
@@ -72,10 +72,7 @@ pub(crate) fn width(ty: Type) -> Option<u32> {
         | Type::Named(_) => None,
     }
 }
-#[expect(
-    clippy::too_many_lines,
-    reason = "the leaf comparison exhaustively lists schema type pairs (data/codec/layouts.md, 2)"
-)]
+#[expect(clippy::too_many_lines, reason = "the leaf comparison exhaustively lists schema type pairs")]
 pub(crate) fn leaf(matching: &List<Option<DeclIx>>, old: &Schema, new: &Schema, a: Type, b: Type) -> Comparison {
     let equal = match a {
         Type::Named(_) | Type::Bytes { .. } | Type::Secret { .. } | Type::List { .. } | Type::Option(_) => false,

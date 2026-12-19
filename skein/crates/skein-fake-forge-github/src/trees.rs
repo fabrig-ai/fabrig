@@ -1,4 +1,4 @@
-//! One GitHub tree document over the shared domain's paged tree reads (skein/docs/design/forge/github-operations.md, 1.5).
+//! One GitHub tree document over the shared domain's paged tree reads.
 use crate::{
     answers::{self, Body},
     reads,

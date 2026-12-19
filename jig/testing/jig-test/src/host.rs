@@ -1,4 +1,4 @@
-//! The shell's adapter over the reference composition (protocol/service.md, 7).
+//! The shell's adapter over the reference composition.
 use jig_test_service::{End, Service};
 use skein_io::kernel::{Complete, Exit, Submit};
 use skein_lib::{Queue, Time, Wall};

@@ -1,4 +1,4 @@
-//! The engine's lines and handover io (jig/docs/design/domain/engine/settings-store.md, 1).
+//! The engine's lines and handover io.
 use temper_engine_service::{CommitStop, End, RouteStop, Stop};
 use temper_shell::directories::Directories;
 

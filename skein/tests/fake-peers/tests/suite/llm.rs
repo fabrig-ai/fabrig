@@ -612,7 +612,7 @@ fn the_public_route_takes_its_scope_from_the_cache_key_alone() {
 
 #[test]
 fn without_records_serves_past_a_zero_cap() {
-    // Accepted, head, credential, query, answered and closed (llm.md, 3).
+    // Accepted, head, credential, query, answered and closed.
     const EXCHANGE_RECORDS: u32 = 6;
     // body("") has model "gpt", one message with one text part "hi", and no system or tools.
     const QUERY_BYTES: usize = b"gpt".len() + size_of::<api::Message>() + size_of::<api::Part>() + b"hi".len();

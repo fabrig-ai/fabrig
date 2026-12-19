@@ -1,4 +1,4 @@
-//! Turn-local conversation values, measured before copying (testing/fakes/llm.md, 2.6).
+//! Turn-local conversation values, measured before copying.
 use alloc::boxed::Box;
 use skein_lib::{Writer, bytes, len_u64};
 

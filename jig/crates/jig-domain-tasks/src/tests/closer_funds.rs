@@ -1,4 +1,4 @@
-//! A closer's funds follow its task's runs while its task funds it (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! A closer's funds follow its task's runs while its task funds it.
 use super::revisions::{Harness, amendment, task, to};
 use crate::{
     Active, AuthorityExecutor, Cause, Closer, End, EndedBy, Event, Executor, Funder, Key, New, Numbers, Party, Phase,

@@ -6,9 +6,9 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Deadlines, Duration, Env, List, Map, Queue, Time, Wall};
 
-/// An account (accounts.md, 3.1): its provider, its holder, the subject a signed-in source gave
+/// An account: its provider, its holder, the subject a signed-in source gave
 /// it, the display name its holder gives it, and its sources' numbers by place, in its holder's
-/// order, with its explicit payers or the default uses (4.2).
+/// order, with its explicit payers or the default uses.
 #[derive(Hash, Debug)]
 pub struct Account {
     pub(crate) list: Option<crate::ListRecord>,
@@ -40,7 +40,7 @@ impl Account {
         self.uses.as_deref()
     }
     /// A source classified as a plan by configuration, or any program source, makes
-    /// this a plan's account (accounts.md, 3.2; protocol/configuration-engine.md, 1).
+    /// this a plan's account.
     #[must_use]
     pub const fn plan(&self) -> bool {
         self.plan
@@ -61,16 +61,16 @@ impl Account {
     }
 }
 
-/// A source, with its own state (domain/accounts-sources.md, 2): what the component says of a signed-in
+/// A source, with its own state: what the component says of a signed-in
 /// source's grant, and what runs' agents noticed of any source. The sign-in that brought it
-/// keeps its asker here until the component answers (domain/accounts.md, section 5).
+/// keeps its asker here until the component answers.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Source {
     pub(crate) account: u32,
     pub(crate) kind: Kind,
     pub(crate) name: Box<[u8]>,
     pub(crate) awaiting_sign_in: Option<u64>,
-    /// Stored position awaiting the start's link pass (domain/engine/restart.md).
+    /// Stored position awaiting the start's link pass.
     pub(crate) restore_place: u32,
     state: State,
     grant: Option<Granted>,
@@ -107,7 +107,7 @@ impl Source {
         }
     }
 }
-/// What runs' agents noticed, over whatever the component says (domain/accounts-sources.md, 2).
+/// What runs' agents noticed, over whatever the component says.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Hold {
     Limited { until: Option<Deadline> },
@@ -129,14 +129,14 @@ enum Phase {
 }
 /// What an account's runs take: the first source by place that is usable; a program's not
 /// held is passed over, being usable on some host alone; any other unusable source holds
-/// the account until its holder acts on it (domain/accounts-sources.md, 1).
+/// the account until its holder acts on it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Choice {
     Usable(u32),
     Held(u32),
     Empty,
 }
-/// Where a catalogue model came from (jig/docs/design/domain/accounts-lists.md, 1).
+/// Where a catalogue model came from.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ModelKind {
     Stock,
@@ -187,13 +187,13 @@ pub struct Domain {
     phase: Phase,
 }
 impl Domain {
-    /// The account's last list reads (jig/docs/design/domain/accounts-lists.md, 1).
+    /// The account's last list reads.
     #[must_use]
     pub fn list(&self, account: u32) -> Option<&crate::ListRecord> {
         self.accounts.get(&account)?.list.as_ref()
     }
 
-    /// Whether the provider and the first source give this account a list (domain/accounts-lists.md, 1).
+    /// Whether the provider and the first source give this account a list.
     #[must_use]
     pub fn has_list(&self, account: u32) -> bool {
         let Some(entry) = self.accounts.get(&account) else { return false };
@@ -207,7 +207,7 @@ impl Domain {
             Kind::Program | Kind::None => false,
         }
     }
-    /// A person's models always pass; a good read decides the rest (domain/accounts-lists.md, 1).
+    /// A person's models always pass; a good read decides the rest.
     #[must_use]
     pub fn allows(&self, account: u32, number: u32, kind: ModelKind) -> bool {
         match kind {
@@ -225,7 +225,7 @@ impl Domain {
         }
         kind == ModelKind::Stock
     }
-    /// The other accounts' good reads for one provider (domain/accounts-lists.md, 1).
+    /// The other accounts' good reads for one provider.
     #[must_use]
     pub fn listed_names(&self, provider: u32, except: u32) -> u64 {
         let mut names = 0;
@@ -283,7 +283,7 @@ impl Domain {
             phase: Phase::New,
         }
     }
-    /// What the provider says of this account (domain/accounts-lists.md, 1); empty when absent.
+    /// What the provider says of this account; empty when absent.
     #[must_use]
     pub fn account_facts(&self, account: u32) -> &[crate::AccountFact] {
         match self.said.get(&account) {
@@ -300,7 +300,7 @@ impl Domain {
         }
         None
     }
-    /// The rate beside a usage fact, in basis points per hour (domain/accounts-lists.md, 1).
+    /// The rate beside a usage fact, in basis points per hour.
     #[must_use]
     pub fn window_rate(&self, account: u32, label: &[u8]) -> Option<u32> {
         self.window_memory(account, label)?.rate
@@ -351,7 +351,7 @@ impl Domain {
     pub(crate) fn wanted(&self) -> bool {
         self.phase == Phase::Wanted
     }
-    /// All operations sharing the sign-ins-at-once bound (accounts.md, 3.6).
+    /// All operations sharing the sign-ins-at-once bound.
     pub(crate) fn sign_ins(&self) -> u32 {
         self.signing
             .len()
@@ -392,7 +392,7 @@ impl Domain {
         let entry = self.sources.get(&number)?;
         Some(fact(number, entry))
     }
-    /// The number the counter gives next; the store keeps it (domain/engine/decisions.md, 1.4).
+    /// The number the counter gives next; the store keeps it.
     #[must_use]
     pub const fn next_number(&self) -> u32 {
         self.next
@@ -408,7 +408,7 @@ impl Domain {
         self.restore_failure
     }
 
-    /// A stored reference that prevented the start from linking (domain/engine/restart.md).
+    /// A stored reference that prevented the start from linking.
     #[must_use]
     pub const fn restore_link(&self) -> Option<crate::RestoreLink> {
         self.restore_link
@@ -820,7 +820,7 @@ fn credential(
     out.push(Request::Granted { grant: Grant { form: Form::Application, account: number, generation, valid } });
 }
 /// The deployment's account of each provider offering no source, made at the first start that
-/// configures it (accounts.md, 3.1), while the accounts' bound and the counter leave room; the
+/// configures it, while the accounts' bound and the counter leave room; the
 /// account and its source are saved as they are made.
 fn none_accounts(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     for index in 0..domain.providers.providers.len() {
@@ -1249,7 +1249,7 @@ pub(crate) fn changed(
     }
 }
 /// A source's record: its place in its account's order, and a limit's reset on the wall clock,
-/// so that it means the same after a restart (domain/engine/decisions.md, 1.4).
+/// so that it means the same after a restart.
 pub(crate) fn stored(domain: &Domain, number: u32) -> Stored {
     let entry = domain.sources.get(&number).expect("a kept source");
     let account = domain.accounts.get(&entry.account).expect("a source's account is kept");

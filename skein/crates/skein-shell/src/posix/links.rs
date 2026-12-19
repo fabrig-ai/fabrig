@@ -1,4 +1,4 @@
-//! Reading links (runtime/kernel-files.md, 2) and passing only trusted parents (runtime/readiness.md, 5).
+//! Reading links and passing only trusted parents.
 //!
 //! # The `unsafe`, and why it is sound
 //!

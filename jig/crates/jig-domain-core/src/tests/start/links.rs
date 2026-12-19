@@ -1,4 +1,4 @@
-//! Link obligations and stored diagnostics (jig/docs/design/domain/engine/restart.md).
+//! Link obligations and stored diagnostics.
 #![expect(clippy::disallowed_macros, reason = "stored fixtures exercise byte limits")]
 use crate::engine::application;
 use crate::engine::{Peer, Request};

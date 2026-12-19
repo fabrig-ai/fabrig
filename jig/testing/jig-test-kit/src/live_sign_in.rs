@@ -22,7 +22,7 @@ const MODEL: &str = "gpt-6-luna";
 /// smith's openai preset window. The engine's model asks no more than the agent holds, or the
 /// worker's hello is refused.
 pub const WINDOW: u32 = 272_000;
-// configuration.md's small profile: 300 seconds, plus exchange/observation margin.
+// The small profile's sign-in wait: 300 seconds, plus exchange/observation margin.
 const SIGN_IN_WAIT: Duration = Duration::from_secs(660);
 const WHOLE: Duration = Duration::from_secs(1200);
 
@@ -404,7 +404,7 @@ pub fn completions(directory: &Path, limits: &codec::View) -> Result<u32, String
                 return Err(format!("assertion `left == right` failed: left: {observed_value:?}, right: {wanted:?}"));
             }
         }
-        // Smith's transcript.md, 1: a turn is one completion, including compaction.
+        // A smith turn is one completion, including compaction.
         count += 1;
         at += length;
     }

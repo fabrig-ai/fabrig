@@ -1,4 +1,4 @@
-//! Shared page sections, counts and accounting (client/domain/pages.md, 5–7).
+//! Shared page sections, counts and accounting.
 use crate::JigBindings;
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;

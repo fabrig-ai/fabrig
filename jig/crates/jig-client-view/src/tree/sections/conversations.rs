@@ -1,4 +1,4 @@
-//! Conversations and the offered first-words form (client/domain/pages.md, 4).
+//! Conversations and the offered first-words form.
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;
 use crate::{JigBindings, Owner, tree::cards};

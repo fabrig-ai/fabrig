@@ -1,4 +1,4 @@
-//! Role fixtures at the engine boundary (jig/docs/design/client/domain/testing.md, 5).
+//! Role fixtures at the engine boundary.
 use super::{Joint, engine::Driver, fixture::clock, session::Session};
 use crate::harness::seed::RoleStory as Story;
 use jig_client_domain::contract as client;

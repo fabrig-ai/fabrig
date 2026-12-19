@@ -1,4 +1,4 @@
-//! Read pages and the owner-keyed store transport (`client/domain/contract/reads.md`, section 1).
+//! Read pages and the owner-keyed store transport.
 //! Cursors name a query and an owner key. The client only echoes them.
 use crate::{
     CoreRecord, Key, OutputProcess, OutputRecord, Record,
@@ -71,12 +71,11 @@ pub enum Scope {
     Timeline {
         task: u64,
     },
-    /// Ended task records in key order for whole-task erasure (jig/docs/design/protocol/store/growth.md, 1.1;
-    /// jig/docs/design/domain/people/acts.md, 2).
+    /// Ended task records in key order for whole-task erasure.
     EndedTasks,
-    /// Summary-only deletion sweep (protocol/store/growth.md, 1.1).
+    /// Summary-only deletion sweep.
     TaskSummaries,
-    /// Due stage prefix (protocol/store/retention.md, 4–5).
+    /// Due stage prefix.
     Retention {
         stage: tasks::RetentionStage,
         through: Wall,
@@ -89,13 +88,12 @@ pub enum Scope {
     ProposalRemains {
         proposal: u64,
     },
-    /// Only ranges keyed by this task (protocol/store/retention.md, 6.2).
+    /// Only ranges keyed by this task.
     TaskOwnRows {
         task: u64,
     },
     /// History, attempts, holds, activity, terminals, decisions, ended reads and the
-    /// party proposal and update rows whose task link names this owner
-    /// (jig/docs/design/protocol/store/growth.md, 1.1; jig/docs/design/domain/people/acts.md, 2).
+    /// party proposal and update rows whose task link names this owner.
     TaskRows {
         task: u64,
     },
@@ -214,13 +212,13 @@ pub enum Cursor {
     /// An offset in the task's output log, within this process's records.
     Output { task: u64, attempt: u64, process: u32, at: u64 },
 }
-/// Which side of an activity line to read (client/domain/contract/reads.md, section 1).
+/// Which side of an activity line to read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Side {
     Earlier,
     Later,
 }
-/// The authority under which a run reads (domain/operations.md, 4).
+/// The authority under which a run reads.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Standing {
     Itself,
@@ -385,7 +383,7 @@ pub enum Read {
         task: u64,
         before: Option<Cursor>,
     },
-    /// The page next to a line of a task's activity, that line left out (client/domain/contract/reads.md, section 1).
+    /// The page next to a line of a task's activity, that line left out.
     ActivityBeside {
         task: u64,
         position: u64,
@@ -419,12 +417,12 @@ pub enum Read {
     },
     /// Deployment state.
     Deployment,
-    /// A task's processes (client/domain/contract/output.md, 3).
+    /// A task's processes.
     Processes {
         task: u64,
         after: Option<Cursor>,
     },
-    /// A page of one process's output (client/domain/contract/output.md, 4).
+    /// A page of one process's output.
     Output {
         task: u64,
         attempt: u64,
@@ -433,7 +431,7 @@ pub enum Read {
     },
 }
 
-/// Where a page of output starts (client/domain/contract/output.md, 4).
+/// Where a page of output starts.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum OutputFrom {
     Start,
@@ -459,13 +457,13 @@ pub struct Range {
 pub struct Row {
     pub value: Record,
     pub owner: Option<Box<tasks::TaskRecord>>,
-    /// Ended-index fallback only, when retention left no record (protocol/store/retention.md, 7).
+    /// Ended-index fallback only, when retention left no record.
     pub summary: Option<Box<tasks::TaskSummary>>,
     /// Requester ancestors nearest first, copied from durable task records.
     pub ancestors: Box<[u64]>,
     /// Related immutable evidence, such as a decision or answered question.
     pub related: Option<Record>,
-    /// A page turn whose bytes could not be carried (protocol/store/loads.md, 3).
+    /// A page turn whose bytes could not be carried.
     pub unjoined: Option<UnjoinedTurn>,
     /// The ended read position joined for this ended conversation's requester party.
     pub ended_read: Option<u64>,
@@ -485,7 +483,7 @@ impl Row {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum TurnFailure {
     /// Size charged past the read budget: opaque bytes without frame machines,
-    /// or a complete frame when frame machines are configured (protocol/store/transcripts.md 6).
+    /// or a complete frame when frame machines are configured.
     TooLarge { bytes: u64 },
     /// The frame could not be read whole.
     Malformed,
@@ -533,22 +531,20 @@ pub enum EndedValue {
     Reply(tasks::Word),
     /// Immutable opaque transcript bytes, not decoded by the core.
     Turn(crate::TurnRecord),
-    /// A turn carried to a party other than its task's requester, projected before it leaves
-    /// (domain/engine/briefs.md, 2.1).
+    /// A turn carried to a party other than its task's requester, projected before it leaves.
     WithheldTurn(crate::TurnRecord),
 }
-/// A transcript frame not carried beside its activity line (protocol/store/loads.md, 3).
+/// A transcript frame not carried beside its activity line.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum UnjoinedTurn {
     TooLarge { task: u64, attempt: u64, turn: u32, spent: u64, read: Option<u64>, at: Wall, bytes: u64 },
     Unread { task: u64, attempt: u64, turn: u32 },
 }
-/// The turn supplied within an activity page's bounds (protocol/store/loads.md, 3).
+/// The turn supplied within an activity page's bounds.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum PageTurn {
     Carried(crate::TurnRecord),
-    /// A turn carried to a party other than its task's requester, projected before it leaves
-    /// (domain/engine/briefs.md, 2.1).
+    /// A turn carried to a party other than its task's requester, projected before it leaves.
     Withheld(crate::TurnRecord),
     TooLarge {
         spent: u64,
@@ -593,7 +589,7 @@ pub struct Page {
     /// Complete original membership contexts for Inbox rows only, when supplied.
     pub inbox_selection: Option<List<documents::InboxSelection>>,
 }
-/// A task's processes in attempt and process order (client/domain/contract/output.md, 3).
+/// A task's processes in attempt and process order.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProcessPage {
     pub processes: List<OutputProcess>,
@@ -601,7 +597,7 @@ pub struct ProcessPage {
     pub gone: bool,
 }
 
-/// One process's records (client/domain/contract/output.md, 4).
+/// One process's records.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OutputPage {
     pub process: OutputProcess,
@@ -612,7 +608,7 @@ pub struct OutputPage {
     pub after: Cursor,
 }
 
-/// One task query's two independently continued groups (domain/engine/views.md, 2).
+/// One task query's two independently continued groups.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TaskPage {
     pub live: List<documents::TaskLine>,
@@ -637,7 +633,7 @@ pub enum WaitPlace {
     Unbounded,
 }
 
-/// Exclusive key in a project's ordered waits (client/domain/contract/reads.md, 1.2).
+/// Exclusive key in a project's ordered waits.
 #[derive(Clone, Copy, PartialOrd, Ord, PartialEq, Eq, Hash, Debug)]
 pub struct WaitPosition {
     pub place: WaitPlace,
@@ -718,7 +714,7 @@ pub enum Answer {
     None(Why),
 }
 /// Facts present only on an application's held read reply. The client still
-/// receives `Answer` alone (jig/docs/design/domain/engine/peers.md, 1).
+/// receives `Answer` alone.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ApplicationFacts {
     Task(Box<jig_domain_contract::parts::TaskFacts>),
@@ -871,7 +867,7 @@ pub fn row_bytes(row: &Row) -> Option<u64> {
     }
     Some(total)
 }
-/// One setting's value, or an application setting's state and size (jig/docs/design/client/domain/contract/reads.md, 1).
+/// One setting's value, or an application setting's state and size.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct SettingDocument {
     pub overlay: Option<Box<crate::settings::Overlay>>,
@@ -882,7 +878,7 @@ pub struct SettingDocument {
     pub proposed: Option<crate::settings::application::SizedEdit>,
     pub project: Option<Box<ProjectCharterDocument>>,
 }
-/// The whole project charter beside the deployment setting (jig/docs/design/domain/engine/project-charters.md, 7).
+/// The whole project charter beside the deployment setting.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProjectCharterDocument {
     pub name: Box<[u8]>,

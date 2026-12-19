@@ -1,4 +1,4 @@
-//! Room kept in an asked task's inbox (jig/docs/design/domain/tasks/inbox.md, 1).
+//! Room kept in an asked task's inbox.
 use crate::domain::{Domain, record, task_mut};
 use crate::{Limits, MessageKind, Party, ProcedureMessage, TaskRecord};
 use alloc::boxed::Box;

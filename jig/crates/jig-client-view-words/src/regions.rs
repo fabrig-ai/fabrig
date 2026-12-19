@@ -1,4 +1,4 @@
-//! jig's stable region names (client/domain/pages.md, sections 12.1 to 12.4).
+//! jig's stable region names.
 use crate::Owner;
 use skein_ui::Region;
 /// jig's region names, numbered in declaration order.

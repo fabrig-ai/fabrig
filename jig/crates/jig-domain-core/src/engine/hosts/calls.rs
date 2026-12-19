@@ -1,4 +1,4 @@
-//! Decoded calls and answers (jig/docs/design/domain/engine/decoding.md, 2–3).
+//! Decoded calls and answers.
 
 mod admission;
 
@@ -17,8 +17,7 @@ use jig_domain_notes as notes;
 use jig_domain_views as views;
 use skein_lib::{Decimal, Env, Queue, ReplyTo, Token, Wall, Writer, bytes::copy_of};
 
-/// A sub-agent's model read, answered immediately and not recorded
-/// (jig/docs/design/domain/hosts/charters.md, 3).
+/// A sub-agent's model read, answered immediately and not recorded.
 pub(in crate::engine) fn model(
     core: &mut Core,
     env: &Env<Limits>,

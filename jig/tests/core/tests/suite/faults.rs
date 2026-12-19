@@ -1,4 +1,4 @@
-//! Chosen crash cuts and their sweep bodies (`jig/docs/design/domain/testing.md`, 5, 9 and 10).
+//! Chosen crash cuts and their sweep bodies.
 
 use jig_core_world::Fault as StoreFault;
 use jig_core_world::faults;

@@ -76,8 +76,7 @@ pub enum Delivery {
         workspace: Option<crate::ForgeWorkspace>,
     },
 
-    /// Adoption release reaches the core after its erasures commit
-    /// (jig/docs/design/domain/people/acts.md, 2).
+    /// Adoption release reaches the core after its erasures commit.
     ProjectReleased {
         connector: u16,
         project: u32,
@@ -152,7 +151,7 @@ pub enum Delivery {
         channel: Token,
         given: Box<jig_domain_core::engine::host::GivenModel>,
     },
-    /// One record of the hub's link to a worker channel (jig's `domain/hosts/README.md`, 2).
+    /// One record of the hub's link to a worker channel.
     Link {
         channel: Token,
         down: jig_domain_host::LinkDown,
@@ -206,8 +205,7 @@ pub enum Delivery {
         reply: people::Reply,
     },
     /// Root to the clients' component: a request's carried value the core
-    /// left unused, erased there before the request's answer (jig's
-    /// `protocol/store/secrets.md`).
+    /// left unused, erased there before the request's answer.
     CarriedUnused {
         number: u64,
     },
@@ -290,7 +288,7 @@ pub enum Delivery {
         /// Owned result text, at most journal `result_bytes`.
         words: Box<[u8]>,
     },
-    /// Complete a public read after its barrier (jig/docs/design/domain/people/public-reading.md, 10).
+    /// Complete a public read after its barrier.
     /// Keep the public document's envelope out of other delivery slots.
     Public {
         reply: ReplyTo,

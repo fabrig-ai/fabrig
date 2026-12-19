@@ -1,5 +1,4 @@
-//! Stock concurrency through Smith's domain (smith/docs/design/domain/session.md, 5;
-//! smith/docs/design/protocol/limits.md, 2.3).
+//! Stock concurrency through Smith's domain.
 
 #![expect(clippy::disallowed_methods, reason = "ordinary Rust test code traverses fake provider observations")]
 

@@ -1,4 +1,4 @@
-//! Settled stop and its abort over the simulated directory (jig/docs/design/protocol/service.md, 5).
+//! Settled stop and its abort over the simulated directory.
 use crate::{End, Service, tests::fixtures::directory::Directory};
 use jig_protocol_store::{Event, Request, SecretOwner, SecretValue, Secrets};
 use skein_fake_machine::{How, Refusal};

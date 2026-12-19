@@ -1,4 +1,4 @@
-//! Bounded protocol tables checked before use (net/channel.md, section 4).
+//! Bounded protocol tables checked before use.
 //! These tables keep wire numbers and size limits, but never body semantics.
 use skein_lib::List;
 
@@ -67,7 +67,7 @@ pub(super) enum KindTableError {
 }
 
 impl Schema {
-    /// Checks the whole table and this role's sent frames (net/channel.md, section 4).
+    /// Checks the whole table and this role's sent frames.
     pub fn check(&self, role: Role, limits: &Limits) -> Result<(), SchemaError> {
         if limits.chunk == 0
             || limits.output_frames == 0

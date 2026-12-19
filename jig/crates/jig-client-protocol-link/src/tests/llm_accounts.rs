@@ -1,6 +1,6 @@
 use super::*;
 
-// MODEL_DESCRIPTION_BYTES (protocol/limits.md).
+// MODEL_DESCRIPTION_BYTES.
 const DESCRIPTION_BYTES: usize = 512;
 
 fn me_with_model(prices: w::MePrices, description: Option<Box<[u8]>>) -> w::Me {

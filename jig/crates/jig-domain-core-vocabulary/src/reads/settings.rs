@@ -1,9 +1,9 @@
-//! Dense revision read values (domain/engine/settings-store.md, 1).
+//! Dense revision read values.
 use super::{Answer, Read, RevisionAnswer, RevisionsPage, Row, SettingDocument};
 use crate::{CoreRecord, Limits, Record, settings};
 use skein_lib::Map;
 
-/// Run reads use the same documents and load slots as party reads (domain/engine/executors-tools.md, 1).
+/// Run reads use the same documents and load slots as party reads.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum SettingsRead {
     Inventory,
@@ -59,7 +59,7 @@ impl SettingsAnswer {
         })
     }
 }
-/// One proposal of settings, as a run reads it (domain/engine/executors-tools.md, 1).
+/// One proposal of settings, as a run reads it.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(
     target_pointer_width = "64",

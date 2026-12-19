@@ -27,8 +27,7 @@ pub(super) fn work_recipes(core: &Core, number: u64, work: u64, kept: Option<&Wo
     }
 }
 
-/// A shrunk task has a line, but no conversation read or live subtree
-/// (protocol/store/retention.md, 7).
+/// A shrunk task has a line, but no conversation read or live subtree.
 pub fn task_line_from_summary(
     core: &Core,
     limits: &Limits,

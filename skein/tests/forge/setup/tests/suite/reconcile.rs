@@ -20,7 +20,7 @@ fn an_empty_forge_is_given_its_bot_and_both_tokens() {
     assert!(world.secrets_absent(), "no secret in a failure, a debug or the trace");
 }
 #[test]
-fn the_tokens_hold_the_scopes_of_setup_section_4() {
+fn the_tokens_hold_the_scopes_of_setup() {
     let mut world = HostWorld::new(7, &[]);
     assert_eq!(world.reconcile(), Ended::Done);
     let id = world.store().find(b"kit").expect("bot").id;

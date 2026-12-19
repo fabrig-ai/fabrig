@@ -1,4 +1,4 @@
-//! Checked authority words and selected language (client/domain/view.md, 7).
+//! Checked authority words and selected language.
 //! Phrase IDs 3000..3022 are reserved for the owner authority vocabulary.
 use crate::Owner;
 use alloc::boxed::Box;

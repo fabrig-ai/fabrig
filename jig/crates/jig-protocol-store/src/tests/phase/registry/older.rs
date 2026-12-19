@@ -1,4 +1,4 @@
-//! Older map layouts are read, with a check before any write (jig/docs/design/protocol/store/layouts.md, 5.6).
+//! Older map layouts are read, with a check before any write.
 use super::{
     back::{get, write},
     *,

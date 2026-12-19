@@ -25,7 +25,7 @@ const RESULT_BYTES: u32 = 384;
 // Three change results, two topic notices, core news, a question and a hold escalation.
 const INBOX_BYTES: u32 = 8 * RESULT_BYTES;
 // One slot beyond the usual eight for the released question's procedure notice beside the
-// hold words (jig/docs/design/domain/tasks/inbox.md, 1).
+// hold words.
 const RELEASE_QUESTION_INBOX_MESSAGES: u32 = 9;
 
 pub(super) struct Story {

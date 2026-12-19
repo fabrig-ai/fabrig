@@ -1,4 +1,4 @@
-//! First person-facing routes from the same projection as the Inbox (domain/tasks/history.md, 2).
+//! First person-facing routes from the same projection as the Inbox.
 use crate::{Core, Limits};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;

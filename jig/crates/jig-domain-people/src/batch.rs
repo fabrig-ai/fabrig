@@ -1,4 +1,4 @@
-//! A party's batch (domain/tasks/README.md, sections 3 and 4).
+//! A party's batch.
 use crate::Parameter;
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::party::{
@@ -79,7 +79,7 @@ pub(crate) fn valid(limits: &crate::Limits, batch: &[Member]) -> bool {
     true
 }
 
-/// Ending authority fits its executor and conversation (jig/docs/design/domain/tasks/lifecycle-endings.md, 2 and 3).
+/// Ending authority fits its executor and conversation.
 #[must_use]
 pub fn shaped(member: &Member) -> bool {
     let gathering = match member.executor {

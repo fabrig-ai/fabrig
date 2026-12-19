@@ -10,7 +10,7 @@ const WORK: &[u8] = b"work";
 const CHANGED: &[u8] = b"updated";
 const MADE: &[u8] = b"ai/made";
 const MADE_ID: u32 = 3;
-// forge-ci-sequences.md, 1: the count and inclusive duration bounds.
+// The count and inclusive duration bounds.
 const RULE_CAP: u32 = 16;
 const CAP: Duration = Duration::from_secs(60);
 const PATH_BYTES: usize = 16; // LIMITS.name_bytes

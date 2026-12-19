@@ -1,4 +1,4 @@
-//! Take up application asks after the fleet fences them (jig/docs/design/domain/engine/decoding.md, 4).
+//! Take up application asks after the fleet fences them.
 //! Documents push outcomes arrive here.
 use super::{Decision, Delivery, Domain, Env, Limits, Work, forge_route};
 use crate::HostDelivery;

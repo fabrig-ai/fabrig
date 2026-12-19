@@ -1,4 +1,4 @@
-//! Fuzzy checks of worker layout conversion (jig/docs/design/protocol/channel/layouts.md, 8).
+//! Fuzzy checks of worker layout conversion.
 
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;

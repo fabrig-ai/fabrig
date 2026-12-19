@@ -1,5 +1,4 @@
-//! Turn the wire last word into the host domain's concrete result (protocol/channel.md, sections 4 and 5;
-//! domain/host.md, sections 2 and 6).
+//! Turn the wire last word into the host domain's concrete result.
 //!
 //! This module keeps no state, never learns policy or credential values, and
 //! enters through `decode_answer` after the channel body decoder succeeds.

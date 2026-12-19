@@ -120,7 +120,7 @@ fn quoted_description(description: &[u8]) -> Box<[u8]> {
     quoted.put(b"\"").unwrap();
     quoted.finish()
 }
-// MODEL_DESCRIPTION_BYTES (protocol/limits.md); each é takes two bytes.
+// MODEL_DESCRIPTION_BYTES; each é takes two bytes.
 const DESCRIPTION_BYTES: usize = 512;
 const DESCRIPTION_CHARACTERS: usize = DESCRIPTION_BYTES / 2;
 #[test]
@@ -313,7 +313,7 @@ fn the_document_refuses_the_same_speed_shapes_as_settings() {
 
 #[test]
 fn a_model_names_its_default_apart_from_effort_order() {
-    // EFFORT_BYTES (protocol/configuration-engine.md, 1): the second name reaches the byte bound.
+    // EFFORT_BYTES: the second name reaches the byte bound.
     for (members, expected) in [
         (br#""output": 1024, "efforts": ["low", "medium", "high"], "effort": "medium","#.as_slice(), b"medium".as_slice()),
         (br#""output": 1024, "efforts": ["12345678901234567890123456789012"], "effort": "12345678901234567890123456789012","#, b"12345678901234567890123456789012"),

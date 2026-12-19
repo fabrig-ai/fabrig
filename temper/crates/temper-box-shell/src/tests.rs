@@ -31,7 +31,6 @@ fn reference_matches(name: &str, rendered: &str) {
     }
 }
 
-// jig/docs/design/protocol/client/sign-in.md.
 #[test]
 fn the_box_footer_hours_agree_with_the_small_profile() {
     let span = jig_protocol_config_fixtures::small().clients.link_span;

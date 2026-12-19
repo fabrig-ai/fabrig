@@ -1,5 +1,5 @@
-//! Cancel only the credential prefix preceding Interrupt or Drop (domain/host.md,
-//! section 8). Keeps counts, never credential values; service routing consumes them.
+//! Cancel only the credential prefix preceding Interrupt or Drop. Keeps counts,
+//! never credential values; service routing consumes them.
 use super::{Queue, local};
 use crate::Service;
 

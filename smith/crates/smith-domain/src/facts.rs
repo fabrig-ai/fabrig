@@ -1,4 +1,4 @@
-//! What the agent tells whoever watches it (smith/docs/design/domain/run.md, section 10): the
+//! What the agent tells whoever watches it: the
 //! child domains' facts, content-free, gathered after every entry point into one
 //! uncapped queue; every observation is preserved until the owner drains it.
 //!
@@ -16,8 +16,7 @@ use smith_domain_session as session;
 /// Provider observations carry the issued completion snapshot alongside its
 /// session owner token. Neither later completions nor lost facts can rename
 /// queued observations. `Request::Complete` supplies each start independently
-/// of capture, including retries that produce no text (smith/docs/design/domain/session.md,
-/// sections 3–4). Tool observations keep their operation owner instead.
+/// of capture, including retries that produce no text. Tool observations keep their operation owner instead.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Content {
     /// Owned bounded text in its original provider position.

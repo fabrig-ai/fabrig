@@ -1,4 +1,4 @@
-//! Optional checks over deliveries and person acts (client/domain/testing.md, 6.2).
+//! Optional checks over deliveries and person acts.
 use jig_client::{
     Key,
     contract::{

@@ -1,4 +1,4 @@
-//! Jig's enum phrases, overridable one by one (client/domain/client/helpers.md).
+//! Jig's enum phrases, overridable one by one.
 mod decision;
 mod facts;
 mod jobs;
@@ -18,7 +18,7 @@ pub const PHRASES: u32 = 153;
 /// Owner of jig's public enum vocabulary.
 pub const OWNER: skein_ui::Owner = skein_ui::Owner { number: 65_537 };
 
-/// The shared phrase for a fixed table (client/domain/contract/answers.md, 1).
+/// The shared phrase for a fixed table.
 #[must_use]
 pub fn full_table_phrase(table: crate::FullTable) -> &'static str {
     jig_client_protocol_link::translate::full_table_to_record(&table).phrase()

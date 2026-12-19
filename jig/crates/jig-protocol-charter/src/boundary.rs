@@ -1,4 +1,4 @@
-//! The core-owned charter vocabulary toward Smith (domain/hosts/charters.md).
+//! The core-owned charter vocabulary toward Smith.
 //! Its sections, tools and contracts name no application system.
 
 use alloc::boxed::Box;
@@ -16,7 +16,7 @@ pub struct Model {
     /// The most output tokens one completion may have, thinking included.
     pub output: u32,
     /// The reasoning effort the task's LLM choice names for this model, one it declares; `None`
-    /// is the LLM provider's default (domain/tasks/README.md, section 3; domain/engine/executors.md, 1).
+    /// is the LLM provider's default.
     pub effort: Option<Box<[u8]>>,
 }
 
@@ -76,8 +76,7 @@ pub struct Budget {
 }
 
 /// The turns and time a run keeps to finish once the rest of its budget is
-/// spent; its spend is the main model's costliest completions for those turns
-/// (smith's `domain/budget.md`, section 1).
+/// spent; its spend is the main model's costliest completions for those turns.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Reserve {
     pub turns: u32,
@@ -147,7 +146,7 @@ pub struct Conventions {
     pub hooks: Option<Box<[u8]>>,
 }
 
-/// Workspace tool rights granted by the core's run policy (domain/hosts/charters.md).
+/// Workspace tool rights granted by the core's run policy.
 /// Translation grants `modify` only with `deliver`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct WorkspaceTools {
@@ -158,10 +157,7 @@ pub struct WorkspaceTools {
 
 /// One core charter with its explicit tool rights.
 #[derive(Clone, PartialEq, Eq, Debug)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independent run grants and workspace facts (domain/hosts/charters.md)"
-)]
+#[expect(clippy::struct_excessive_bools, reason = "independent run grants and workspace facts")]
 pub struct Charter {
     pub mode: smith_domain_run::Mode,
     pub conversation: bool,
@@ -171,11 +167,11 @@ pub struct Charter {
     pub wait: bool,
     pub agents: bool,
     pub workspace: WorkspaceTools,
-    /// The application's workspace delivers for this run, outside a change among its outcomes
-    /// (domain/hosts/charters.md). A fact of the connectors' items; it grants nothing alone.
+    /// The application's workspace delivers for this run, outside a change among its outcomes.
+    /// A fact of the connectors' items; it grants nothing alone.
     pub delivers: bool,
     pub conventions: Option<Conventions>,
-    /// The report or change contract's words, zero for other result forms (domain/hosts/charters.md).
+    /// The report or change contract's words, zero for other result forms.
     pub words: u32,
     pub contract: Contract,
     pub budget: Budget,

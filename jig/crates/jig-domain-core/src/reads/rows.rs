@@ -1,6 +1,6 @@
 //! Read-only construction from bounded authenticated owner rows.
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
-//! Deployment period spend includes removed projects (jig/docs/design/domain/people/acts.md, 2).
+//! Closed at once.
+//! Deployment period spend includes removed projects.
 
 use crate::{
     Core, CoreKey, CoreRecord, Key, Limits, Record,
@@ -418,7 +418,7 @@ pub(super) fn proposal_from_store(
 }
 
 /// Person reads keep party visibility and require every loaded owner to be of
-/// the run's project (`jig/docs/design/domain/engine/executors-tools.md`, 1).
+/// the run's project.
 pub(super) fn person_from_store(
     core: &Core,
     limits: &Limits,
@@ -530,7 +530,7 @@ pub(super) fn validate_rows(limits: &Limits, range: &Range, raw: &[Row], next: O
 }
 
 /// An owner-only point read proves a retained page's project without building
-/// its task document or joining its lineage (`domain/engine/executors-tools.md`, 1).
+/// its task document or joining its lineage.
 pub(super) fn person_owner(
     core: &Core,
     limits: &Limits,

@@ -1,5 +1,4 @@
-//! The testing root's connector and peer evidence for jig's conformance core
-//! (`jig/docs/design/domain/testing.md`, 5).
+//! The testing root's connector and peer evidence for jig's conformance core.
 pub mod naming;
 use crate::{Store, referee as r};
 use jig_conformance::core as conformance;

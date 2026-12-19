@@ -1,4 +1,4 @@
-//! Scripted admission at the link's whole-document boundary (client/domain/testing.md, 4).
+//! Scripted admission at the link's whole-document boundary.
 use super::*;
 use crate::tests::{REQUESTER, REQUESTER_SIGN_IN};
 use crate::{Bounds, Engine, Invalid, Script, Truth, Up};
@@ -168,7 +168,7 @@ fn committed_call_outcomes_survive_with_or_without_an_explicit_result_block() {
     }
 }
 
-/// Both job executor forms round-trip through the link (jig/docs/design/client/domain/contract/documents.md, 7).
+/// Both job executor forms round-trip through the link.
 #[test]
 fn a_job_chip_round_trips_wire_to_domain_to_wire() {
     let limits = front::limits(&Bounds::default()).expect("valid limits");
@@ -216,7 +216,7 @@ fn a_tasks_charter_marks_round_trip_between_wire_and_client() {
     assert_eq!(translate::reads::value(&bytes, &limits), Ok(value));
 }
 
-/// jig/docs/design/protocol/channel/README.md, 4.3: scripted engines carry the fleet's reason.
+/// Scripted engines carry the fleet's reason.
 #[test]
 fn job_kinds_hello_refusal_round_trips() {
     let record = values::wire_hello_refusal(&c::HelloRefusal::JobKinds);

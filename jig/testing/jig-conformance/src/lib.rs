@@ -1,5 +1,4 @@
-//! Application conformance from durable records and independent neighbours
-//! (`domain/testing.md`, 5–6, and `domain/testing-fakes.md`, 1).
+//! Application conformance from durable records and independent neighbours.
 #![forbid(unsafe_code)]
 pub mod harness;
 pub mod peers;

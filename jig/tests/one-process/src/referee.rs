@@ -138,7 +138,7 @@ impl Referee {
             if state.driver_made {
                 return Err(String::from("driver is made only after the mark"));
             }
-            // jig/docs/design/domain/engine/restart.md: the core holds account requests until durable Wires.
+            // The core holds account requests until durable Wires.
             {
                 let (observed_value, wanted) = (&(state.restores_waiting), &(0));
                 if observed_value != wanted {

@@ -1,5 +1,4 @@
 //! Concrete turns and content-free facts. The cursor tracks the told prefix; emitted turns resolve live calls into historical blocks.
-//! Contract: smith/docs/design/domain/session.md, sections 3, 4 and 6; smith/docs/design/domain/turn-parts.md, section 3.
 
 use super::{
     Block, Box, Conversation, Decoded, End, FactKind, Facts, Id, List, Message, Queue, Request, Run, Session, Slab,

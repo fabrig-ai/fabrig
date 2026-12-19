@@ -1,4 +1,4 @@
-//! Diagnostics for the reference binary's stories (jig/docs/design/protocol/service-testing.md, 1).
+//! Diagnostics for the reference binary's stories.
 use skein_io::kernel::Exit;
 
 pub const STDERR_TAIL: usize = 4096;

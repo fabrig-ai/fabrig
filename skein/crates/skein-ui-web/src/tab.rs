@@ -1,3 +1,3 @@
-//! A tab of the page's own (skein/docs/design/ui/web/effects.md, section 1).
+//! A tab of the page's own.
 #[cfg(target_arch = "wasm32")]
 pub mod web;

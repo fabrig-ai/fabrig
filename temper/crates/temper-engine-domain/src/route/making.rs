@@ -1,4 +1,4 @@
-//! The made repository's connector act (jig/docs/design/domain/people/acts.md, 3).
+//! The made repository's connector act.
 use super::{Domain, Work, forge, forge_route, people};
 use alloc::boxed::Box;
 use jig_domain_contract::{

@@ -1,9 +1,9 @@
-//! Consistent stock limits, in each owner's types (protocol/limits.md).
+//! Consistent stock limits, in each owner's types.
 mod standard;
 use jig_domain_core_vocabulary as core;
 use jig_domain_host as host;
 use skein_lib::Duration;
-/// The channel components' own numbers (protocol/channel/README.md, 10).
+/// The channel components' own numbers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Link {
     pub chunk: u32,
@@ -23,7 +23,7 @@ pub struct Link {
     pub busy: Duration,
     pub facts: u32,
 }
-/// The journal's sizes (`domain/root.md` 4, 10).
+/// The journal's sizes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct JournalSizes {
     /// Commits in flight at once: the store's `sizes::Commits::in_flight` and the watermark's first term.
@@ -50,14 +50,14 @@ pub struct Limits {
     pub clients_http: jig_protocol_engine_clients_http::Limits,
 }
 impl Limits {
-    /// A job's output room as counted by the channel caps (protocol/channel/output.md, 4).
+    /// A job's output room as counted by the channel caps.
     #[must_use]
     pub fn link_output_room(&self) -> Option<u32> {
         u32::try_from(self.hub.output_room_bytes).ok()
     }
 }
 
-/// Jig's one stock of consistent limits (protocol/limits.md, the stock).
+/// Jig's one stock of consistent limits.
 #[must_use]
 pub fn stock() -> Limits {
     standard::limits()

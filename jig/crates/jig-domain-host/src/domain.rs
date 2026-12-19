@@ -1,4 +1,4 @@
-//! The host child domain's state and its entry points (section 3).
+//! The host child domain's state and its entry points.
 
 use crate::{Event, Hosting, LinkDown, LinkUp, Reason, Request};
 use alloc::boxed::Box;
@@ -30,7 +30,7 @@ pub struct Hub {
     pub(crate) output_room_bytes: u64,
     pub(crate) answers: Map<(Token, Token), Id<Hosted>>,
     /// A drain or shutdown cancel has begun: it admits no more runs, and
-    /// attributes interrupted work to shutdown (domain/hosts/hub.md, 7, 9).
+    /// attributes interrupted work to shutdown.
     pub(crate) shut: bool,
     pub(crate) pause: jig_domain_link::PauseState,
     pub(crate) local_places: u32,
@@ -72,7 +72,7 @@ impl Hub {
         self.sources.settled()
     }
 
-    /// Grant names held by attempts, including those awaiting acknowledgement (protocol/channel/README.md, 7).
+    /// Grant names held by attempts, including those awaiting acknowledgement.
     #[must_use]
     pub fn holds_grant(&self, account: u32, generation: u64) -> bool {
         if self.sources.holds_grant(account, generation) {
@@ -545,7 +545,7 @@ pub fn step(domain: &mut Hub, env: &Env<Limits>, event: Event, out: &mut Queue<R
     domain.report_capacity(out);
 }
 
-// jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
+// Paused over the link.
 fn pause(
     domain: &mut Hub,
     drain_grace: skein_lib::Duration,

@@ -1,4 +1,4 @@
-//! Key order against protocol/store/keys.md, 1.3: live families come first.
+//! Key order: live families come first.
 use crate::{Funder, Key};
 
 #[test]

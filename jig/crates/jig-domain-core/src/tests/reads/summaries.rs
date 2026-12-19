@@ -1,4 +1,4 @@
-//! Lines survive record erasure; point reads do not (protocol/store/retention.md, 7).
+//! Lines survive record erasure; point reads do not.
 use crate::engine::Peer;
 use crate::engine::store as engine_store;
 use crate::reads::{self, Answer, EndedGroup, Read, Why};

@@ -1,4 +1,4 @@
-//! Bounded job-state labels (forge/job-state.md, 2).
+//! Bounded job-state labels.
 use crate::api;
 use alloc::boxed::Box;
 pub(crate) fn keep(labels: &mut Box<[Box<[u8]>]>, cut: &mut bool, label: Box<[u8]>) {

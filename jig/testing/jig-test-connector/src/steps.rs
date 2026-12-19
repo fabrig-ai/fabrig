@@ -231,7 +231,7 @@ fn specification(words: Box<[u8]>) -> tasks::Spec {
     tasks::Spec { job: None, asks: false, words, parameters: Box::new([]), inputs: Box::new([]) }
 }
 
-/// A job delegate's opaque spec and empty child delegation (jig/docs/design/domain/engine/executors.md, 5).
+/// A job delegate's opaque spec and empty child delegation.
 fn job(context: &StepContext, kind: u32, spec: Box<[u8]>, deadline: skein_lib::Duration) -> core::ProcedureStep {
     let mut authority = context.authority.clone();
     authority.budget.spend = 0;

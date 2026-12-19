@@ -1,4 +1,4 @@
-//! Agent-side opening machine (protocol/channel.md, sections 2 and 5).
+//! Agent-side opening machine.
 use alloc::boxed::Box;
 use skein_channel::{Closed, Event, Frame, Lower, LowerEvent, Machine, Request, Role, Schema, StreamMode};
 use skein_lib::{Duration, Map, Queue, Time, Token};

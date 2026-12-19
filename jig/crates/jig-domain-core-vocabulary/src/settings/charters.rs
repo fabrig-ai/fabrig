@@ -1,4 +1,4 @@
-//! Configured charter values and resolution (domain/engine/executors.md, 1).
+//! Configured charter values and resolution.
 use super::{CatalogueModel, Current, NamedOrders, Setting};
 use crate::limits::PolicyBytes;
 use crate::{Limits, Model};
@@ -10,7 +10,7 @@ pub use jig_domain_contract::parts::Document;
 
 pub use jig_domain_contract::settings::{Charter, CharterLater, CharterPart};
 
-/// Resolve names against the current catalogue (domain/engine/settings-catalogue.md, 1).
+/// Resolve names against the current catalogue.
 #[must_use]
 pub fn resolved(charter: &Charter, models: &[CatalogueModel], limits: &Limits) -> Option<Charter> {
     resolution(charter, models, limits).0

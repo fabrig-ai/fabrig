@@ -1,4 +1,4 @@
-//! The core names own watch subjects from live and restored sign-ins (protocol/client/README.md, 5).
+//! The core names own watch subjects from live and restored sign-ins.
 use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::tests::new_core;

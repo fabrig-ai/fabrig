@@ -1,5 +1,4 @@
 //! Native endpoint resolution and bounded trust loading before channel startup.
-//! Contract: smith/docs/design/shell/README.md, section 2.6; smith/docs/design/protocol/agent.md, section 4.
 use super::document::TrustDocument;
 use super::{
     ConfigurationRefusal,

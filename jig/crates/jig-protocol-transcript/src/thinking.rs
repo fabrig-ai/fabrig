@@ -1,4 +1,4 @@
-//! Optional activity projection (jig/docs/design/client/domain/client/conversations.md, 2).
+//! Optional activity projection.
 use jig_client_domain::contract::{Block, Message, Speaker, Text};
 use skein_lib::{Intake, List, bytes::utf8_prefix, stream::Read, usize_of};
 use skein_llm::{REASONING_SUMMARY_BYTES, Replay};

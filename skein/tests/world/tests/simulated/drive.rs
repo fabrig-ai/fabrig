@@ -1,4 +1,4 @@
-//! The shipped loop over scripted kernel records and clock readings (skein/docs/design/runtime/shell.md, 8 and 11).
+//! The shipped loop over scripted kernel records and clock readings.
 
 use std::cell::RefCell;
 use std::slice;

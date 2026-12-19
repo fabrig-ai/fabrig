@@ -1,4 +1,4 @@
-//! Fixtures and observations for the world harness's tests (tools/crates/design.md, 3.2).
+//! Fixtures and observations for the world harness's tests.
 
 pub mod deadline {
     pub use crate::deadline::testing::at;

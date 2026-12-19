@@ -1,4 +1,4 @@
-//! Content-free best-effort activity (domain/hosts/hub.md, section 5).
+//! Content-free best-effort activity.
 use crate::{AgentActivity, Hub, LinkUp, Phase, Request};
 use alloc::boxed::Box;
 use skein_lib::{Duration, Queue, Token};

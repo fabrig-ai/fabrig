@@ -1,4 +1,4 @@
-//! Public project identifiers in me (jig/docs/design/domain/people/public-reading.md, 8).
+//! Public project identifiers in me.
 use super::{Component, Env, Limits, Queue, Request, Token, Waiting, core, routes, w};
 use crate::translate;
 use jig_client_protocol_wire::Record as _;

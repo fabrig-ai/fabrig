@@ -1,4 +1,4 @@
-//! The project's whole live census, shared and paced (jig/docs/design/domain/engine/views.md, 7).
+//! The project's whole live census, shared and paced.
 
 use jig_core_world::{
     Fault, fixtures, watches,

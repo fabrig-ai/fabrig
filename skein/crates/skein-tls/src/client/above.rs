@@ -1,4 +1,4 @@
-//! The side above and its plaintext stream (net/tls.md, 3.1).
+//! The side above and its plaintext stream.
 use super::close::fail;
 use super::{Buffers, Event, Limits, Open, Peer, State, Writing, room_for, settle};
 use crate::session;
@@ -42,7 +42,7 @@ pub(super) fn stream(
     below: &mut Queue<Down>,
 ) -> State {
     match down {
-        // A withdrawal: the side above reads no more (runtime/lib-streams.md, 1), and closes
+        // A withdrawal: the side above reads no more, and closes
         // next. What the client reads below for it may still come, and is
         // dropped with the intake. After the end, it gives up the read that
         // crossed it, and may write on.
@@ -53,10 +53,7 @@ pub(super) fn stream(
             }
         }
         Down::Demand { read, room } => {
-            assert!(
-                open.above.demand.is_none(),
-                "one demand at a time, stated after the last was answered (runtime/lib-streams.md, 1)"
-            );
+            assert!(open.above.demand.is_none(), "one demand at a time, stated after the last was answered");
             let wanted = largest(read);
             assert!(wanted <= limits.read, "no read past Limits::read");
             assert!(
@@ -70,7 +67,7 @@ pub(super) fn stream(
             // Room granted below for a demand the side above then withdrew
             // is held: handed on now if it takes this demand's records, or
             // given up, so that room is asked for again, as a grant not sent
-            // within gives way to the next (runtime/io/sockets.md, 3).
+            // within gives way to the next.
             if room > 0 && open.below.granted > 0 {
                 if room_for(room).expect("checked by valid") <= open.below.granted {
                     open.above.demand = None;
@@ -113,7 +110,7 @@ pub(super) fn sent(
     above: &mut Queue<Event>,
     below: &mut Queue<Down>,
 ) -> State {
-    let grant = open.above.grant.take().expect("a Send within the room granted (runtime/lib-streams.md, 1)");
+    let grant = open.above.grant.take().expect("a Send within the room granted");
     assert!(bytes.len() <= usize_of(grant), "a Send within the room granted");
     let room = mem::replace(&mut open.below.granted, 0);
     match session::encrypt(&mut open.tls, &mut buffers.records, bytes, &mut buffers.owed) {
@@ -127,7 +124,7 @@ pub(super) fn sent(
     settle(open, buffers, above, below)
 }
 
-/// What the intake answers a read with, as runtime/lib-streams.md, 1 says.
+/// What the intake answers a read with.
 #[derive(Debug)]
 pub(in crate::client) enum Answer {
     Wait,
@@ -152,14 +149,14 @@ pub(in crate::client) fn answer(read: Read, reading: &mut Reading, peer: Peer, i
         Peer::Cut => Answer::Truncated,
         Peer::Closed => {
             // The end answers nothing: a read outstanding stays so, never
-            // met, until the side above withdraws it (runtime/lib-streams.md, 1).
+            // met, until the side above withdraws it.
             *reading = Reading::Ended;
             Answer::End
         }
     }
 }
 
-/// The intake capacity a read needs to be met (runtime/lib-streams.md, 1).
+/// The intake capacity a read needs to be met.
 pub(in crate::client) fn largest(read: Read) -> u32 {
     match read {
         Read::Nothing => 0,

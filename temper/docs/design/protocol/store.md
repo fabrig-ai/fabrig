@@ -8,7 +8,7 @@ keys, records, store version and restart ranges. jig's store
 (jig's `protocol/store/README.md`), `jig-protocol-store`, is skein's key-value
 store in the engine's process, with transcripts as files and secrets in
 a second store. temper's engine-only crate is `temper-protocol-store`
-(`components.md`). Open questions: [`unbuilt.md`](unbuilt.md).
+(`README.md`). Open questions: [`unbuilt.md`](unbuilt.md).
 
 ## 1. In one page
 
@@ -52,9 +52,9 @@ a second store. temper's engine-only crate is `temper-protocol-store`
   - opening: the format row and the header checked before the root
     starts (jig's `protocol/store/opening.md`);
   - fill: reported with each commit, new work refused above the
-    high-water mark (jig's `protocol/store/growth.md`, 1.2);
+    high-water mark (jig's `protocol/store/README.md`);
   - retention: the core's ended work shrunk past horizons (jig's
-    `protocol/store/growth.md`, 1.1); temper's families have none (`store.md`, section 7).
+    `protocol/store/README.md`); temper's families have none (`store.md`, section 7).
 
 ## 2. temper's families
 
@@ -76,19 +76,19 @@ configuration/limit-settings.md).
 | 7 | `PullState` | `PullState(Name)` | a pull request's last published state | the client's `resources` |
 | 8 | `Ci` | `Ci { repository, head }` | the last CI verdict published for a commit | `subscriptions` |
 | 9 | `Landed` | `Landed(Commit)` | a merge temper made, and its task | `landings` |
-| 10 | `Entry` | `Entry(u64)`: the entry's number | an unsettled outbox entry, held or not, and whether the forge's merge queue holds its merge (`queued`, skein's `forge/client-effects.md`, 1.7) | `entries` |
+| 10 | `Entry` | `Entry(u64)`: the entry's number | an unsettled outbox entry, held or not, and whether the forge's merge queue holds its merge (`queued`, skein's `forge/README.md`) | `entries` |
 | 11 | `Client` | `Client(client::Key)`: `Live(Resource)` or `Repository(Repository)` | the client's working set: a live resource's row, or a repository's listing mark | the client's `resources` and `repositories` |
 | 12 | `Change` | `Change(u64)`: the task | reserved (jig's `protocol/store/layouts.md`, 2): its byte lies outside `temper-store`'s keys and its value type's number is never given again; no row holds it and `Row` has no `change` variant (`store-versions.md`, section 1); it held a change's record whole, which families 47 and 48 hold in two parts (below); the record is a change procedure's state, with its last producer's failure words (`producer_failure`, fitted to the hold's account bytes and cut with `...`; a new delegate or a producer's success clears them), which become a producing hold's account (`../domain/forge/change/README.md`); and its questions: its route, those taken since its making or last release, and its open questions, each with its asker, number, words whole, first line and where it stands, an answer held with its words (`../domain/forge/change/README.md`); and `signed`, the sign-offs its last admitted merge counted, at most 8, each a person, a head and a wall time (`../domain/forge/change/README.md`) | `changes` |
 | 13 | `Issue` | `Issue(u64)`: the goal | a goal's issue projection | `issues` |
 | 14 | `Release` | `Release(u64)`: the task | a closing task's release | `tasks` |
-| 15 | `Application` | `Application(u64)`: the people child's token for the request | a keyed adoption's outcome, or a keyed outcome of the FORGE family, kept until its retention ends or erased earlier to make room for a newer request (`../domain/forge/adoption/README.md`; jig's `domain/connectors-facts.md`, 1.5: a connector keeps its keyed requests' outcomes durably); an outcome carrying a link is kept in memory alone, until its state's life ends (`setup.state_life_ms` after `Done`; `../client/engine.md`) | `applications` |
-| 16 | `Writer` | `Writer(forge)`: the forge's number | the forge's writer, given at runtime from its connect's user (skein's `forge/client-effects.md`, 1.1; credentials.md, section 5), restored at start so that restored effects never meet `Forbidden`; erased in its forge's removal's decision (../domain/forge/adoption/README.md) | `forges`, the forges kept |
+| 15 | `Application` | `Application(u64)`: the people child's token for the request | a keyed adoption's outcome, or a keyed outcome of the FORGE family, kept until its retention ends or erased earlier to make room for a newer request (`../domain/forge/adoption/README.md`; jig's `domain/engine/README.md`: a connector keeps its keyed requests' outcomes durably); an outcome carrying a link is kept in memory alone, until its state's life ends (`setup.state_life_ms` after `Done`; `../client/engine.md`) | `applications` |
+| 16 | `Writer` | `Writer(forge)`: the forge's number | the forge's writer, given at runtime from its connect's user (skein's `forge/README.md`; credentials.md, section 5), restored at start so that restored effects never meet `Forbidden`; erased in its forge's removal's decision (../domain/forge/adoption/README.md) | `forges`, the forges kept |
 | 17 | reserved | none | no row: the byte is never reused | none |
 | 18 | `Binding` | `Binding(address)`: a member's address, ASCII letters folded to lower case | the Google subject that first signed in with that member's address, `{ address, subject }`, the subject at most 255 bytes (`sign-in.md`, section 5). Written by the first sign-in alone, never erased. A family of the forge connector's though it is people's, as `Playground` is: `Stored` holds every family of temper's, restored in the one restart step and written in the root's decisions, so it takes no range of its own | `bindings`, the configured members |
 | 19 | reserved | none | no row, as 17 | none |
-| 20 | `Setting` | `Setting { kind, scope, number, slot }`: a kind of temper's (1, 2, 3, 6, 7, 8, 9, 10, 11 or 12), 0 or a project's number, the setting's number, and the slot, `Default`, `Change`, `Proposal(proposal)`, the proposal as jig's core names it to its connector (jig's `domain/engine/settings-proposals.md`, 1), or `Replaced(revision)`, the revision whose change replaced the value | its key's fields and its edit: a value of temper's kinds (configuration/settings-kinds.md, 1), a `LandingRule`, the forge's charter's number, a `ProjectLanding`, `ProjectGates`, `ProjectQuestions`, `ProjectWays` or `ProjectWords`, each decoding empty (configuration/settings-kinds.md, 1), a `ProjectClasses`, a `CharterWords`, a `TemplateGoal` or a `Follow`, with its size, the bytes of its encoding that jig counts; a removal; or, for a proposal's item alone, a reset. The stock default the binary last gave, the current change, a removal being a change with no value, a pending proposal's item, or the value a committed change replaced, kept for a restore (jig's `domain/engine/settings.md`, 10). Written in jig's decisions as jig's `domain/engine/settings-application.md`, 1 says: a default in the release's revision when the stock differs, a change at its commit, beside it the value it replaced where the setting held a change with a value, a proposal's item at its making; erased with the change a reset undoes, with the proposal's end, and a replaced value with its revision's record, in the decision that erases it from jig's history | the forge's `landing_rules` per scope, each project's questions, ways, classes and words, each charter's words and each template's work, times the scopes and the slots, plus the pending proposals of settings' items and, for each revision jig's history keeps (`settings.history`), a whole set of its kinds' values |
+| 20 | `Setting` | `Setting { kind, scope, number, slot }`: a kind of temper's (1, 2, 3, 6, 7, 8, 9, 10, 11 or 12), 0 or a project's number, the setting's number, and the slot, `Default`, `Change`, `Proposal(proposal)`, the proposal as jig's core names it to its connector (jig's `domain/engine/README.md`), or `Replaced(revision)`, the revision whose change replaced the value | its key's fields and its edit: a value of temper's kinds (configuration/settings-kinds.md, 1), a `LandingRule`, the forge's charter's number, a `ProjectLanding`, `ProjectGates`, `ProjectQuestions`, `ProjectWays` or `ProjectWords`, each decoding empty (configuration/settings-kinds.md, 1), a `ProjectClasses`, a `CharterWords`, a `TemplateGoal` or a `Follow`, with its size, the bytes of its encoding that jig counts; a removal; or, for a proposal's item alone, a reset. The stock default the binary last gave, the current change, a removal being a change with no value, a pending proposal's item, or the value a committed change replaced, kept for a restore. Written in jig's decisions as jig's `domain/engine/README.md` says: a default in the release's revision when the stock differs, a change at its commit, beside it the value it replaced where the setting held a change with a value, a proposal's item at its making; erased with the change a reset undoes, with the proposal's end, and a replaced value with its revision's record, in the decision that erases it from jig's history | the forge's `landing_rules` per scope, each project's questions, ways, classes and words, each charter's words and each template's work, times the scopes and the slots, plus the pending proposals of settings' items and, for each revision jig's history keeps (`settings.history`), a whole set of its kinds' values |
 | 21 | `Flight` | `Flight { task, entry }`: the entry's task, then its number | a write the forge sent and has not settled for good: saved in the commit that records an entry's attempt, beside the `Entry` row; kept through an uncertain outcome, a retry, a merge queued on the forge's queue and the restart's settlement; erased in the commit that settles the entry for good (made, failed for good, withdrawn, not made) or holds it for a person, and saved again before a held entry is made again. So after a stop that settled none is left (`../domain/README.md`). Its record is its key's fields, `{ task, entry }`, as every row holds its key's (`store.md`, section 3); the restart settles an unresolved write from its kept entry, and registry conversion does not refuse merely because it is in flight | `entries` |
-| 22 | `Delivery` | `Delivery(CallKey)`: the call's task, attempt, completion and position | a delivery's reply, typed in temper's schema (from smith's `DeliveryReply`), which the worker's routing renders for a resumed run: saved in the decision that settles the delivery, first settlement kept, erased when the call retires (a later turn commits, or the task ends); the routing encodes smith's reply from it into the assignment's evidence (jig's `protocol/channel/owners.md`, 1.2). | `named_calls` |
+| 22 | `Delivery` | `Delivery(CallKey)`: the call's task, attempt, completion and position | a delivery's reply, typed in temper's schema (from smith's `DeliveryReply`), which the worker's routing renders for a resumed run: saved in the decision that settles the delivery, first settlement kept, erased when the call retires (a later turn commits, or the task ends); the routing encodes smith's reply from it into the assignment's evidence (jig's `protocol/channel/README.md`). | `named_calls` |
 
 - **Beside them** (`../domain/landing/README.md`): 23
   `Landing`, keyed by the landing's task, a landing's state; 24
@@ -158,7 +158,7 @@ configuration/limit-settings.md).
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 34 | `Dismissed` | `Dismissed { party, what }`: the party, then a `PersonFact`, `ToBegin { project }`, `GoalFrom { project, chat, goal, at }`; `KeepAsking { project, subject, at }`, its subject a movable kind or a path set's number (`../domain/forge/attention/README.md`), written no more and kept for the rows stored; or `Ways { project }` | what the person dismissed, on every device and across restarts (`../domain/forge/attention/README.md`). Its record is its key's fields, `{ party, what }`, as `Flight`'s is. Written by the party's `Dismiss` (`../client/forge/README.md`), a second of the same writing nothing and a `KeepAsking` refused with nothing written; erased in the decision that releases its project (jig's `domain/connectors.md`, section 2). A family of the forge connector's though it is people's, as `Binding` is. jig erases no party, so nothing erases a row by its party: a member removed keeps theirs, as a binding stays (`sign-in.md`, section 5; `store.md`, section 7) | 8 times the forge's `bindings` times its `judge_projects`: eight times the members times the projects |
+  | 34 | `Dismissed` | `Dismissed { party, what }`: the party, then a `PersonFact`, `ToBegin { project }`, `GoalFrom { project, chat, goal, at }`; `KeepAsking { project, subject, at }`, its subject a movable kind or a path set's number (`../domain/forge/attention/README.md`), written no more and kept for the rows stored; or `Ways { project }` | what the person dismissed, on every device and across restarts (`../domain/forge/attention/README.md`). Its record is its key's fields, `{ party, what }`, as `Flight`'s is. Written by the party's `Dismiss` (`../client/forge/README.md`), a second of the same writing nothing and a `KeepAsking` refused with nothing written; erased in the decision that releases its project (jig's `domain/engine/README.md`). A family of the forge connector's though it is people's, as `Binding` is. jig erases no party, so nothing erases a row by its party: a member removed keeps theirs, as a binding stays (`sign-in.md`, section 5; `store.md`, section 7) | 8 times the forge's `bindings` times its `judge_projects`: eight times the members times the projects |
   | 36 | `ProjectFacts` | `ProjectFacts { project }` | a project's landed count and the wall of its latest landing (`../domain/forge/attention/README.md`). A row stored with the former `brief` and `running` fields is converted as it is read, both dropped, a change the layout's plan derives (jig's `protocol/store/layouts.md`, 5.3), with no job and no version moved: a brief is each person's now, family 50. Written in the decision that lands a change and at a sitting that makes a project's row for its open findings; erased with its project | `judge_projects` |
   | 37 | `Looked` | `Looked { party, project }` | a party's `previous` and `latest` looks at a project, walls, and the `landed` counts at them, `seen` and `next_seen` (`../domain/forge/attention/README.md`). Written by the party's request; erased with its project | `bindings` times `judge_projects` |
 
@@ -224,7 +224,7 @@ configuration/limit-settings.md).
   they land (47 and 48 where no other family has taken them since): a
   change's record kept as a part an act changes and a part that changes
   on most saves (jig's
-  `protocol/store/parts.md`, 1):
+  `protocol/store/records.md`):
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
@@ -365,7 +365,7 @@ configuration/limit-settings.md).
   `Erase` become the root's `Write::Save(Record::Forge { row })` and
   `Write::Erase(Key::Forge(key))`, which the routing encodes into jig's
   application writes, `Put { key, value }` and `Remove { key }`, in the
-  same commit as jig's (jig's `protocol/store/README.md`, section 3, and `protocol/store/commits.md`, section 1).
+  same commit as jig's (jig's `protocol/store/README.md`).
 - **A repository's release** (`../domain/forge/adoption/README.md` and *A release in pages*) erases its family 2
   row last, after every row that names it: families 1 and 3; 4, the
   repository taken out of a row and a row left with none erased; 5 to
@@ -418,7 +418,7 @@ configuration/limit-settings.md).
     then the number.
 - **Each family's byte has a name** for the store's census, in a table
   of `temper-protocol-store` that the engine hands jig's component with
-  its owner set (jig's `protocol/store/growth.md`, 1.3): `temper.` and the
+  its owner set (jig's `protocol/store/README.md`): `temper.` and the
   family's name in lower case, its words joined by `-` (`temper.changes`,
   `temper.landing-history`), one per family byte `store.md`, section 2 names. A test
   holds the table to the families' bytes: every byte written has one
@@ -432,4 +432,4 @@ configuration/limit-settings.md).
   its key's fields among them; the routing checks that a decoded
   record's key encodes to the row's key, and a row where they differ is
   one that does not decode, which stops the engine (jig's
-  `protocol/store/loads.md`, 1).
+  `protocol/store/README.md`).

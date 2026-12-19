@@ -1,4 +1,4 @@
-//! Each sweep keeps one mutation stream across its fixtures (skein/docs/design/testing/sweeps.md, 4.2).
+//! Each sweep keeps one mutation stream across its fixtures.
 
 #![cfg(test)]
 use crate::common;

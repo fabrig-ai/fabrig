@@ -1,7 +1,6 @@
 //! An engine at the client's wire protocol boundary, without an engine domain.
 //! Keeps parties, sign-ins, documents, keyed decisions and numbered commits;
 //! serves generated wire records through the client link without a transport.
-//! See client/domain/testing.md, 4 and 6, and client/domain/contract/requests.md and client/domain/contract/answers.md, 1 and client/domain/contract/documents.md.
 //!
 //! | State | Input | Next | Emits |
 //! |---|---|---|---|
@@ -13,7 +12,7 @@
 #![forbid(unsafe_code)]
 mod application;
 mod codec;
-/// Scripted wire projections (client/domain/testing.md, 4).
+/// Scripted wire projections.
 pub mod wire {
     pub use crate::codec::{
         delivery_record, wire_malformed_settings, wire_proposal_action_settings, wire_retained_action_settings,

@@ -1,4 +1,4 @@
-//! Choosers and in-memory file transfers (skein/docs/design/testing/browser-operations.md, 1).
+//! Choosers and in-memory file transfers.
 
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Token};

@@ -1,4 +1,4 @@
-//! The last upgrade commit follows the jobs (protocol/store/opening.md, 2, step 4).
+//! The last upgrade commit follows the jobs.
 use super::{Upgrading, refuse, state};
 use crate::{Below, Event, Limits, Store, codec, commits, format, keys, open};
 use jig_domain_core_vocabulary::{CoreKey, CoreRecord, Deployment, Key, Record};

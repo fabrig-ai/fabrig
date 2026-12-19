@@ -96,7 +96,6 @@ fn finish(world: &mut World, task: u64) {
     assert!(matches!(world.results.get(&task), Some(Ending::Done(_))));
 }
 
-// domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md and domain/tasks/messages.md, 1 and domain/tasks/README.md, 7.
 // Story 3's queue order is already covered in added.rs by
 // a_waiter_given_a_dependency_leaves_the_queue_and_returns_ahead_of_a_later_waiter.
 #[test]
@@ -163,7 +162,6 @@ fn a_running_repin_given_a_dependency_lands_after_the_other_and_starts_its_depen
     world.complete_cancel();
 }
 
-// domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md and domain/tasks/messages.md, 1 and domain/tasks/README.md, 7.
 #[test]
 fn an_owner_adds_a_dependency_its_child_found_while_working() {
     const CHILD: u64 = 2;
@@ -183,7 +181,7 @@ fn an_owner_adds_a_dependency_its_child_found_while_working() {
     world.claim(CHILD, 1);
     world.claim(FOUND, 1);
     // The child that found the dependency may not add it: only a requester, a
-    // task above and a party may amend (section 7, "Who may"), and the owner's
+    // task above and a party may amend, and the owner's
     // subtree reaches both children. One that may amend but not reach is
     // a_task_amender_may_name_any_live_task_below_it_but_not_an_outside_task.
     let Reply::Refused(problem) = amend(&mut world, Party::Task(CHILD), CHILD, &[FOUND]) else {

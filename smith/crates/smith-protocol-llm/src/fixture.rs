@@ -1,5 +1,5 @@
-//! Small translation and component presets (smith/docs/design/protocol/llm.md, sections 8 and 10).
-//! Step-test copy (smith/docs/design/testing.md, section 7). The caller supplies
+//! Small translation and component presets.
+//! Step-test copy. The caller supplies
 //! its dependency bounds and stated quantities; this crate owns the remaining
 //! admission capacities and their receiving derivation.
 use crate::{ComponentLimits, Limits, Receiving, Stated};

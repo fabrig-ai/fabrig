@@ -1,4 +1,4 @@
-//! Signing state, without request records (testing/fakes/github.md, 1.7).
+//! Signing state, without request records.
 use super::Store;
 use crate::{
     Limits,

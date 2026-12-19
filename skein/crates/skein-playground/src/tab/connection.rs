@@ -1,4 +1,4 @@
-//! One tab request (skein/docs/design/playground.md, 4).
+//! One tab request.
 use skein_http::{Header, Method, client as http};
 use skein_io as io;
 use skein_lib::{

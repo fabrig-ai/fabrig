@@ -1,5 +1,4 @@
-//! Native output settlement under the simulated kernel's reordered completions
-//! (`skein/docs/design/testing/sweeps.md`, 4.2).
+//! Native output settlement under the simulated kernel's reordered completions.
 
 use std::convert::Infallible;
 

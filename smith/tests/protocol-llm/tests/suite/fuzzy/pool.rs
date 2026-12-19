@@ -1,5 +1,5 @@
 //! Deterministic declared pool sizes through the observed adapter and native byte client.
-//! Contract: protocol/limits.md, section 6; testing-strategy.md, section 7.
+//! Contract: testing-strategy.md, section 7.
 
 use skein_lib::{Rng, Token};
 use smith_protocol_llm::ToDomain;

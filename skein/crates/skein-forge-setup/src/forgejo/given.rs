@@ -1,4 +1,4 @@
-//! Owner-provided values and admission (forge/setup/forgejo.md, 1.1).
+//! Owner-provided values and admission.
 use crate::limits::{self, Limits};
 use alloc::boxed::Box;
 use core::net::SocketAddr;
@@ -16,7 +16,7 @@ pub struct Given {
     pub orgs: Box<[Box<[u8]>]>,
     /// Who owns the orgs made; set with `orgs`.
     pub org_owner: Option<Box<[u8]>>,
-    /// The person whose id reconcile answers, when given (4.3, step 7).
+    /// The person whose id reconcile answers, when given.
     pub person: Option<Box<[u8]>>,
     /// The repositories adopted, by id, in the order given; none when no repository is.
     pub adopted: Box<[u64]>,
@@ -102,7 +102,7 @@ pub fn check(given: &Given) -> Result<(), Refused> {
     check_adopted(&given.adopted, &given.limits)
 }
 /// Checks a plan's adopted repositories before the owner sends a `Reconcile`.
-/// The host asserts this check: a refused plan is the owner's bug (forge/setup/README.md, 4.3).
+/// The host asserts this check: a refused plan is the owner's bug.
 pub fn check_adopted(adopted: &[u64], limits: &Limits) -> Result<(), Refused> {
     if adopted.len() > usize_of(limits.repositories) {
         return Err(Refused { place: Place::Repositories, other: None });
@@ -179,7 +179,7 @@ pub fn email(b: &[u8]) -> bool {
     ats == 1
 }
 
-/// Checks a creation plan before its owner sends it (forge/setup/forgejo.md, 1.9).
+/// Checks a creation plan before its owner sends it.
 /// `string_bytes` is the host's admitted decoder string bound.
 pub fn check_create(limits: &Limits, string_bytes: u32, plan: &crate::host::Plan) -> Result<(), Refused> {
     limits::check(limits)?;
@@ -189,7 +189,7 @@ pub fn check_create(limits: &Limits, string_bytes: u32, plan: &crate::host::Plan
     create_fields(limits, string_bytes, org, repository, files)
 }
 
-/// Checks a copy's destination, files and public source (forge/setup/forgejo.md, 1.10).
+/// Checks a copy's destination, files and public source.
 /// `string_bytes` is the host's admitted decoder string bound.
 pub fn check_copy(limits: &Limits, string_bytes: u32, plan: &crate::host::Plan) -> Result<(), Refused> {
     limits::check(limits)?;
@@ -238,7 +238,7 @@ pub(crate) fn create_fields(
     Ok(())
 }
 
-/// Forgejo repository names (forge/setup/forgejo.md, 1.9).
+/// Forgejo repository names.
 #[must_use]
 pub(crate) fn repository_name(name: &[u8]) -> bool {
     if name.is_empty() || name.len() > 100 || name == b"." || name == b".." {

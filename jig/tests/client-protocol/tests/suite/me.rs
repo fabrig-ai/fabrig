@@ -1,4 +1,4 @@
-//! The signed-in party's document through the engine and native bytes (client/domain/contract/documents.md, 1).
+//! The signed-in party's document through the engine and native bytes.
 use jig_client::{Answered, Ask, Asker, Handle, Key, Latest, Outcome, Watchable, contract};
 use jig_client_protocol_world::{
     client::{Front, Story},

@@ -1,4 +1,4 @@
-//! Counted edits to the MCP corpus (skein/docs/design/net/mcp.md, 12).
+//! Counted edits to the MCP corpus.
 
 use skein_checks::{Mutation, MutationBatch, mutation};
 use skein_lib::Rng;

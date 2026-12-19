@@ -1,8 +1,7 @@
 //! Random settings and sessions: small limits, a provider that fails and
 //! answers slowly or badly, tools that fail, openers that abandon, cancel
 //! and close twice; and sessions opened at random, with budgets of every
-//! size, some too large and some spent before they start
-//! (smith/docs/design/domain/session-world.md).
+//! size, some too large and some spent before they start.
 
 use skein_fake_llm_domain::Config;
 use skein_lib::{Duration, Rng, Time};
@@ -112,7 +111,7 @@ fn draw(seed: u64, campaign: bool) -> Settings {
         ..calm
     };
     // The 2000..8000 draw pressures retained payload; provider/result credit
-    // reserves additional room before effects (smith/docs/design/domain/session.md, 3 and 5).
+    // reserves additional room before effects.
     // The receiving maxima and seeded draw order stay fixed.
     settings.agent.history_bytes = settings
         .agent
@@ -163,7 +162,7 @@ fn vary_workspace(settings: &mut Settings, rewrite_rounds: u32, mut pick: impl F
 }
 
 // The default read window fits one payload, and a listing uses that window
-// with room for at least one entry and a nonempty name (limits-derivation.md, 1).
+// with room for at least one entry and a nonempty name.
 fn limit_payload(tools: &mut tools::Limits, bound: u32) {
     tools.tool_payload = bound;
     tools.read_bytes = tools.read_bytes.min(bound);

@@ -1,4 +1,4 @@
-//! Shared domain fixtures and translation limits (protocol/store/crates.md, 4.3).
+//! Shared domain fixtures and translation limits.
 pub(crate) use jig_protocol_store_kit::{
     CORE_LIMITS, DEADLINE, NOTES_LIMITS, TASKS_LIMITS, calls, cold_task, configured_model_names, core_rows, holds,
     identity, model_names, note_entry, note_line, people_amendment, people_authority, people_intents, people_member,

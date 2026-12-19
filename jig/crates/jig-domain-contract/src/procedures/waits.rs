@@ -1,9 +1,9 @@
-//! Connector wait reports (jig/docs/design/domain/engine/waits.md, 6).
+//! Connector wait reports.
 
 use crate::ops::{AtBound, Unbounded, WaitKind, WaitObject};
 use skein_lib::Wall;
 
-/// One wait in a connector's replacement report (jig/docs/design/domain/engine/waits.md, 6).
+/// One wait in a connector's replacement report.
 /// Use `Procedure` objects for `Step`, `Room`, and `SignOff`, and `Task` for `Turn`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Reported {

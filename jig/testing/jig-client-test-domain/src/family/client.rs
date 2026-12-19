@@ -1,4 +1,4 @@
-//! The first side's values on its owner's versioned bytes (root.md, 7).
+//! The first side's values on its owner's versioned bytes.
 use super::wire;
 use crate::{Domain, Limits, Request, first, route};
 use alloc::boxed::Box;

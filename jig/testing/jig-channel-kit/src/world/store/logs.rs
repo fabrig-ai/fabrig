@@ -59,7 +59,7 @@ pub fn record(bytes: &[u8], bound: u32) -> Option<(usize, Box<[u8]>)> {
     Some((frame.len(), record))
 }
 
-/// A history body, decoded independently of the store's history reader (store/logs.md, 3).
+/// A history body, decoded independently of the store's history reader.
 #[must_use]
 pub(super) fn history(body: &[u8]) -> Option<Vec<skein_kv::Op>> {
     let mut reader = Reader::new(body);

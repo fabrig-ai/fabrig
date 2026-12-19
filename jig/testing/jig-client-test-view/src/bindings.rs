@@ -1,4 +1,4 @@
-//! Family meanings are rebuilt with each tree; no token is reused (view.md, 5).
+//! Family meanings are rebuilt with each tree; no token is reused.
 use jig_client_domain::contract::{ObjectKey, Revision};
 use jig_client_test_domain::first;
 use jig_client_view::Owner;

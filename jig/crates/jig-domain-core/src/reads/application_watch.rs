@@ -1,4 +1,4 @@
-//! Watches of projectless Task documents as their payer (jig/docs/design/domain/authority.md, 6.1).
+//! Watches of projectless Task documents as their payer.
 //! A local watch has no client window or outstanding delivery; its marks share
 //! the ordinary Task document's change sites and decision boundary.
 use crate::{

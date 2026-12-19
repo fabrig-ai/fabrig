@@ -1,4 +1,4 @@
-//! The terminal offered for a program's login (jig/docs/design/domain/terminal-login.md, 4–6).
+//! The terminal offered for a program's login.
 use crate::pages::Routing;
 use crate::{Limits, owner::Owner};
 use alloc::boxed::Box;

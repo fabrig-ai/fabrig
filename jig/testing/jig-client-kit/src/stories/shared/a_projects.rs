@@ -1,4 +1,4 @@
-//! Project identities shared by all seeding fronts (jig/docs/design/client/domain/testing.md, 4–5).
+//! Project identities shared by all seeding fronts.
 use crate::{Front, Test, World, harness::Seed};
 use skein_fake_person::{Find, Step};
 use skein_lib::Duration;

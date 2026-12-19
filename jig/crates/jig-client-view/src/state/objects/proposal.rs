@@ -1,5 +1,5 @@
 //! Proposal facts are carried whole; this module supplies its typed projection.
-//! Nothing computes authority or supplies words. See client/domain/objects.md, 4.
+//! Nothing computes authority or supplies words.
 use super::{Body, Object};
 
 /// Pending owner facts share the original typed proposal identity.

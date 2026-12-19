@@ -1,5 +1,4 @@
-//! Observed drift is this owner's account (`examples.md`, section 8;
-//! `client/domain/root.md`, section 6), including explicit unknown attribution.
+//! Observed drift is this owner's account, including explicit unknown attribution.
 use crate::{Domain, Limits, Record, Request, Resource};
 use alloc::boxed::Box;
 use skein_lib::{Env, Queue, Wall};

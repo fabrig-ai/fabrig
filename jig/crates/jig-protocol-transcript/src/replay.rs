@@ -1,4 +1,4 @@
-//! Bounded replay projection on an admitted carrier (client/domain/client/conversations.md, 2).
+//! Bounded replay projection on an admitted carrier.
 use alloc::boxed::Box;
 use skein_lib::Reader;
 use skein_llm::{DocumentLimits, Provider, REPLAY_HEADER_BYTES, Replay};

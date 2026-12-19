@@ -25,7 +25,7 @@ struct HeldListener {
 impl HeldListener {
     fn assert_flags(&self, when: &str) {
         let flags = status_flags(self.fd.raw()).expect("read held listener status flags");
-        assert_eq!(flags, self.flags, "the given listener keeps its flags {when} (runtime/readiness.md, 3)");
+        assert_eq!(flags, self.flags, "the given listener keeps its flags {when}");
     }
 }
 

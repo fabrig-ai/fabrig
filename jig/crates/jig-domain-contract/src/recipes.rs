@@ -1,4 +1,4 @@
-//! A work's application-given recipes (jig/docs/design/domain/tasks/recipes.md, 2–5).
+//! A work's application-given recipes.
 use crate::ops::{Contract, Flags, LlmChoice, Parameter, PersonAddress, WakePolicy};
 use alloc::boxed::Box;
 use skein_lib::Duration;
@@ -183,11 +183,11 @@ pub enum MoveRefusal {
     Invalid(RecipeFault),
 }
 
-/// The byte bound for a charter, template or policy's name (jig/docs/design/domain/engine/settings.md, 1).
+/// The byte bound for a charter, template or policy's name.
 pub const NAME_BYTES: u32 = 32;
-/// The byte bound for a work's recipe set display name (jig/docs/design/domain/tasks/recipes.md, 2).
+/// The byte bound for a work's recipe set display name.
 pub const SHOWN_BYTES: u32 = 120;
-/// The byte bound for a work's recipe source (jig/docs/design/domain/tasks/recipes.md, 2).
+/// The byte bound for a work's recipe source.
 pub const SOURCE_BYTES: u32 = 256;
 
 /// A name starts with a lowercase ASCII letter, followed by letters, digits or hyphens.

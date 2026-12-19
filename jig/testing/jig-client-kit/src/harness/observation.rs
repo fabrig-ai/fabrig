@@ -1,5 +1,5 @@
-//! What shells and people can observe, independent of a root's state
-//! (client/domain/testing.md, 6). Applications translate their vocabulary here.
+//! What shells and people can observe, independent of a root's state.
+//! Applications translate their vocabulary here.
 use super::ClientId;
 use skein_lib::{Time, Token};
 
@@ -64,7 +64,7 @@ pub enum Receipt {
         final_answer: bool,
         /// An unknown model name refused by the clients component before core admission.
         unconfigured_model: bool,
-        /// A closed-project application refusal without a stored answer (domain/people/acts.md, 2).
+        /// A closed-project application refusal without a stored answer.
         closed_project: bool,
         words: Option<(u64, u64)>,
     },
@@ -88,7 +88,7 @@ pub enum DraftOutcome {
         number: u64,
         to: u32,
     },
-    /// A single `AsAllowed` task would receive nothing at admission (client/domain/contract/requests.md, 2).
+    /// A single `AsAllowed` task would receive nothing at admission.
     NoBudget,
     Refused,
 }

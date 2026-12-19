@@ -1,4 +1,4 @@
-//! Cancel and terminal settlement (domain/host.md, section 9.2).
+//! Cancel and terminal settlement.
 //! The slot keeps submitted rights after its answer and requests their cleanup
 //! once. Gone requires every provider/parent terminal; a drop releases held
 //! turns unacknowledged. Answered roots still hear their owed terminals;
@@ -124,7 +124,7 @@ pub(crate) enum State {
     Gone,
 }
 
-/// Whether the root may hear its remaining owed terminals (domain/host.md, section 9.2).
+/// Whether the root may hear its remaining owed terminals.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Settling {
     /// An answered root continues receiving the terminals it owns.

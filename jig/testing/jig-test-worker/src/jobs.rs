@@ -1,5 +1,4 @@
-//! A test job capability that reports one scripted record per hand-off
-//! (jig/docs/design/protocol/channel/output.md, 3).
+//! A test job capability that reports one scripted record per hand-off.
 use alloc::boxed::Box;
 use jig_domain_host::{FromJob, JobEnd, ToJob};
 use jig_domain_link::{

@@ -1,4 +1,4 @@
-//! One safe terminal line, after the shell drains (protocol/service.md, 7).
+//! One safe terminal line, after the shell drains.
 use jig_domain_core::start;
 use jig_protocol_store::{Check, OpenRefusal, restore};
 use jig_test_service::{End, Stop};

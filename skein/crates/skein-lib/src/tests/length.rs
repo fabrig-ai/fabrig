@@ -1,4 +1,4 @@
-//! Widening lengths and counts (skein/docs/design/runtime/lib-bytes.md, 1).
+//! Widening lengths and counts.
 
 use crate::{len_u64, usize_of};
 

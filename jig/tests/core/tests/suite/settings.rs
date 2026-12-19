@@ -1,4 +1,4 @@
-//! Settings travel through the real restart, store and commit barrier (domain/engine/settings-store.md, 1).
+//! Settings travel through the real restart, store and commit barrier.
 
 use jig_client_protocol_wire::Record as _;
 use jig_core_world::client_peer::ClientPeer;
@@ -1404,7 +1404,7 @@ fn revision_loads_wait_when_the_load_slab_is_full() {
     let mut parties = jig_core_world::reads::Parties::new(world.store.applied);
     parties.hold_loads = true;
     world.reads = Some(parties);
-    // The small profile has four load slots (jig/docs/design/protocol/limits.md).
+    // The small profile has four load slots.
     for number in 1..=5 {
         jig_core_world::reads::ask(&mut world, number, reads::Read::Revision { number: 1 });
     }

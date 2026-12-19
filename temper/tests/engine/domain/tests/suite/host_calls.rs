@@ -710,7 +710,6 @@ fn task_report_selectors_render_complete_retained_continuations() {
     }
 }
 
-// jig/docs/design/domain/people/README.md, 7.
 type PersonWorld = temper_engine_domain_world::forge_routes::World;
 
 // The closer reads CI selection;

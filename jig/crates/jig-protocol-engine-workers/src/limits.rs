@@ -1,4 +1,4 @@
-//! Checked channel capacity (protocol/channel/README.md, section 10).
+//! Checked channel capacity.
 use jig_protocol_worker_wire::Record;
 use jig_protocol_worker_wire::{
     self as wire,
@@ -14,7 +14,7 @@ pub struct Limits {
     pub opening: u32,
     pub chunk: u32,
     /// The most bytes the stream below grants at once: io's
-    /// `largest_room` (protocol/channel/liveness.md, 1, and protocol/channel/README.md, 10).
+    /// `largest_room`.
     pub room: u32,
     pub handshake: Duration,
     pub hello: Duration,
@@ -22,7 +22,7 @@ pub struct Limits {
     pub silence: Duration,
     pub stall: Duration,
 }
-/// Live timers, read when each operation begins (protocol/channel/figures.md, 3).
+/// Live timers, read when each operation begins.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Timers {
     pub handshake: Duration,

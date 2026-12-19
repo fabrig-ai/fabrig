@@ -1,5 +1,5 @@
 //! One engine watch per subject, held through its closing terminal.
-//! A stream its transport let go keeps its handles (jig/docs/design/client/domain/client/watches.md, 2).
+//! A stream its transport let go keeps its handles.
 use crate::{
     Domain, Latest, Limits, Request, State, Told, Up, Watchable, Why,
     contract::{Delivery, Inbox, PartFailure, RowPart, Tasks, TooLarge, WatchEnd, WatchEvent},

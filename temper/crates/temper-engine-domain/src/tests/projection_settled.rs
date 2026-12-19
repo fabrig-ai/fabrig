@@ -1,5 +1,4 @@
-//! Explicit connector terminals belong to core bookkeeping even for live tasks
-//! (`jig/docs/design/domain/connectors.md`, 8).
+//! Explicit connector terminals belong to core bookkeeping even for live tasks.
 
 use jig_domain_contract as contract;
 use jig_domain_core as core;

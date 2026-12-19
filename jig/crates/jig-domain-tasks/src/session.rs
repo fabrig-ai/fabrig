@@ -1,4 +1,4 @@
-//! A standing task's session record and ends (jig/docs/design/domain/tasks/standing.md, 5 and 7).
+//! A standing task's session record and ends.
 use crate::Reasons;
 use skein_lib::{Duration, Queue, Wall};
 
@@ -21,8 +21,7 @@ pub enum SessionEnd {
     Left,
 }
 
-/// Facts loaded for a wake, never for a retry or an activation's continuation
-/// (jig/docs/design/domain/tasks/standing.md, 5.1–5.3).
+/// Facts loaded for a wake, never for a retry or an activation's continuation.
 #[derive(Debug)]
 pub struct SessionWake {
     pub talk: TalkState,
@@ -49,7 +48,7 @@ pub fn context_bound(tokens: u32) -> u64 {
 }
 
 /// The first applicable end at a wake; closed work and changed rules are judged
-/// at their committing decisions (jig/docs/design/domain/tasks/standing.md, 5.2).
+/// at their committing decisions.
 #[must_use]
 pub fn session_end(session: Session, wake: SessionWake) -> Option<SessionEnd> {
     if wake.talk == TalkState::Lapsed {
@@ -93,7 +92,7 @@ pub(crate) fn work_closed(record: &crate::TaskRecord) -> bool {
     true
 }
 
-/// A person's talk, restored with its task (standing.md, 5.6).
+/// A person's talk, restored with its task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Talk {
     pub party: u64,
@@ -104,7 +103,7 @@ pub struct Talk {
 /// More than this span without talk words or a session turn lapses the talk.
 pub const TALK_LAPSE: Duration = Duration::from_secs(30 * 60);
 
-/// The talk fact beside a wake's other facts (standing.md, 5.2).
+/// The talk fact beside a wake's other facts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum TalkState {
     None,

@@ -1,6 +1,6 @@
-//! Step-test fixtures (smith/docs/design/testing.md, section 7).
+//! Step-test fixtures.
 //! Small admitted configuration values and one model declaration for composition tests.
-//! No service is constructed here (smith/docs/design/shell/README.md, section 2.6).
+//! No service is constructed here.
 
 use crate::{Config, ProgramBackend};
 use alloc::boxed::Box;

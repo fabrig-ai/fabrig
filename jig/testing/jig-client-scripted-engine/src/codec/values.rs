@@ -1,4 +1,4 @@
-//! Scripted documents in the generated client wire vocabulary (client/domain/testing.md, 4).
+//! Scripted documents in the generated client wire vocabulary.
 #![expect(clippy::trivially_copy_pass_by_ref, reason = "field translations borrow all source facts uniformly")]
 #[path = "values/admission_limits.rs"]
 mod admission_limits;

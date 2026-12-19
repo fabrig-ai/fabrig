@@ -1,5 +1,4 @@
-//! Lossless rendering of completion requests in the world's replay trace
-//! (smith/docs/design/testing.md, section 6).
+//! Lossless rendering of completion requests in the world's replay trace.
 //! Long resumed prompts can repeat large text blocks at successive boundaries.
 //! For uniform byte lists, write the decimal spelling once and copy it in bulk.
 

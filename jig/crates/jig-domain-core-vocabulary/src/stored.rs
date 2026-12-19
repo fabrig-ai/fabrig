@@ -1,4 +1,4 @@
-//! The core's durable run and call identities (domain/engine/decisions.md, 1.4 and domain/engine/executors.md).
+//! The core's durable run and call identities.
 
 pub use jig_domain_contract::ops::CallKey;
 pub use jig_domain_link::{
@@ -47,7 +47,7 @@ impl MessagePass {
 
 /// The core's retained part of a named call answer. A connector owns its
 /// answer; the core keeps only its number, while it keeps complete
-/// answers for calls routed among its children (domain/engine/executors-tools.md, 1).
+/// answers for calls routed among its children.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CallPart {
     /// The application made one card and linked it to a held question.
@@ -62,7 +62,7 @@ pub enum CallPart {
         why: jig_domain_tasks::CardRefusal,
     },
     SettingsRefused(jig_domain_people::Refusal),
-    /// A placed hold can be released only by its owner (domain/tasks/lifecycle-holds.md, 2).
+    /// A placed hold can be released only by its owner.
     HoldOwner {
         task: u64,
         hold: u64,
@@ -183,7 +183,7 @@ pub enum CallPart {
         recorded: Box<[u64]>,
         unknown: Box<[u64]>,
     },
-    /// One scoped note was dropped at the revision seen by the run (domain/engine/briefs.md, 2.1).
+    /// One scoped note was dropped at the revision seen by the run.
     NoteDeleted {
         name: u64,
     },
@@ -355,7 +355,7 @@ pub struct CallRecord {
     pub settled: Option<crate::SettledCall>,
 }
 
-/// A kept part of a turn in flight (domain/engine/executors-transcripts.md, 1).
+/// A kept part of a turn in flight.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct PartKey {
     pub task: u64,
@@ -374,7 +374,7 @@ pub struct PartRecord {
 }
 
 /// Core-owned durable rows before the application's store wrapper assigns
-/// its own child-family variant (domain/engine/decisions.md, 1.4).
+/// its own child-family variant.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CoreRecord {
     /// Settings have their own independently versioned store family.
@@ -400,7 +400,7 @@ pub enum CoreRecord {
 }
 
 impl CoreRecord {
-    /// The durable address of this core-owned row (domain/engine/decisions.md, 1.4).
+    /// The durable address of this core-owned row.
     #[must_use]
     pub fn key(&self) -> CoreKey {
         match self {
@@ -444,7 +444,7 @@ pub enum CoreKey {
 }
 
 impl CoreKey {
-    /// Live families restored after the deployment header (protocol/store/loads.md, 2).
+    /// Live families restored after the deployment header.
     #[must_use]
     pub const fn live(&self) -> bool {
         match self {
@@ -471,12 +471,12 @@ pub enum Record {
     People(jig_domain_people::Stored),
     /// Scoped note entries and index lines.
     Notes(jig_domain_notes::Record),
-    /// The accounts' counter, accounts and their sources (protocol/store/keys.md, 1.4).
+    /// The accounts' counter, accounts and their sources.
     Accounts(jig_domain_accounts::Stored),
 }
 
 impl Record {
-    /// The durable address owned by the core or its child (domain/engine/decisions.md, 1.4).
+    /// The durable address owned by the core or its child.
     #[must_use]
     pub fn key(&self) -> Key {
         match self {
@@ -506,8 +506,8 @@ pub enum Key {
 
 /// Root to store: an accepted numbered transcript and cumulative priced spend,
 /// saved atomically with child task/funding and root latest-turn proof before
-/// its worker ACK
-/// (domain/engine/decisions.md, 1.1, and domain/engine/executors-transcripts.md, 1). Loads return the same owned shape.
+/// its worker ACK.
+/// Loads return the same owned shape.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TurnRecord {
     /// A window turn, or the conversation's first.
@@ -530,7 +530,7 @@ pub struct TurnRecord {
     pub transcript: Box<[u8]>,
 }
 
-/// A process listed without reading its output log (protocol/store/output.md, 4).
+/// A process listed without reading its output log.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OutputProcess {
     pub attempt: u64,
@@ -542,7 +542,7 @@ pub struct OutputProcess {
     pub end: Option<OutputEnd>,
 }
 
-/// A record of a task's output log (protocol/store/output.md, 2).
+/// A record of a task's output log.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OutputRecord {
     pub attempt: u64,
@@ -553,7 +553,7 @@ pub struct OutputRecord {
 
 /// Root's accepted terminal identity (worker offer or root-translated
 /// unpriced terminal), saved atomically with task and
-/// financial writes before ACK; result bytes obey root admission (domain/engine/executors.md, 4).
+/// financial writes before ACK; result bytes obey root admission.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TerminalRecord {
     /// Root-issued positive durable task identity.
@@ -570,7 +570,7 @@ pub struct TerminalRecord {
 }
 
 /// Root's latest accepted turn metadata; the full transcript stays only in
-/// the immutable turn archive. Fleet fences earlier bodies (domain/engine/executors-transcripts.md, 1).
+/// the immutable turn archive. Fleet fences earlier bodies.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct TurnProof {
     /// Positive consecutive accepted turn, supplied by the worker.
@@ -581,8 +581,7 @@ pub struct TurnProof {
     pub read: Option<u64>,
 }
 
-/// Last settled output number and the last process's committed shape
-/// (jig/docs/design/protocol/channel/output.md, 5).
+/// Last settled output number and the last process's committed shape.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct OutputProof {
     pub number: u32,
@@ -595,8 +594,7 @@ pub struct OutputProof {
 /// tasks.tasks rows are kept; each has one latest turn and one terminal.
 /// Claim reserves map room before child mutation and replaces this row. Ending
 /// erases it atomically; immutable transcript/terminal archives never enter the
-/// live map. Startup validates every row or stops, dropping none silently
-/// (domain/engine/restart.md and domain/engine/executors-transcripts.md, section 1; domain/tasks/proposals.md).
+/// live map. Startup validates every row or stops, dropping none silently.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RunProof {
     /// Positive task identity allocated by root; unique in the live proof table.
@@ -606,7 +604,7 @@ pub struct RunProof {
     /// The conversation's first attempt: this claim's attempt when its run starts
     /// fresh, the previous proof's when it resumes; never zero.
     pub conversation: u64,
-    /// Main model endpoint committed with this claim (domain/engine/executors.md, 1, and domain/engine/executors-transcripts.md, 1).
+    /// Main model endpoint committed with this claim.
     pub endpoint: Option<u32>,
     /// Application credential numbers lent with this claim.
     pub credentials: Box<[u32]>,
@@ -619,7 +617,7 @@ pub struct RunProof {
     /// conversation that opened a window, by attempt and turn.
     pub window: Option<CurrentWindow>,
     /// An upgrade across a fresh mark crossed this claim: the restart never
-    /// adopts it (domain/engine/restart.md step 3 and 7.2). A claim's preparation
+    /// adopts it. A claim's preparation
     /// writes its own proof, never crossed.
     pub crossed: bool,
     /// Host selected for this claim; engine claims cannot survive a restart.
@@ -647,7 +645,7 @@ pub struct RunProof {
     pub output: Option<OutputProof>,
 }
 
-/// Durable current-window position (protocol/store/transcripts.md 6).
+/// Durable current-window position.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CurrentWindow {
     pub attempt: u64,

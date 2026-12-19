@@ -1,6 +1,5 @@
 //! Tabs retain records and history; epochs discard old deliveries. Each callback
-//! writes its store, dispatches wire duties, then applies and checks patches
-//! (client/domain/testing.md, 4; client/domain/view.md, 11).
+//! writes its store, dispatches wire duties, then applies and checks patches.
 mod decisions;
 #[cfg(test)]
 mod words_tests;

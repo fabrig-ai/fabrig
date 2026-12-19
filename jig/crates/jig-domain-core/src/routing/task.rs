@@ -1,5 +1,4 @@
-//! Task-child decisions routed to people, hosts and connectors
-//! (`domain/engine/vocabulary.md`, section 1.4).
+//! Task-child decisions routed to people, hosts and connectors.
 
 mod done;
 mod escalations;
@@ -288,7 +287,7 @@ pub(crate) fn route_connector_repair(
     Queue::uncapped()
 }
 
-/// The pool opens precede the task in one decision (jig/docs/design/domain/authority.md, 6.1).
+/// The pool opens precede the task in one decision.
 pub(crate) fn route_person_task(
     core: &mut Core,
     work: &mut Queue<Work>,

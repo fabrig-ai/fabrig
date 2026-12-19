@@ -1,5 +1,5 @@
-//! Seeded arbitrary and mutated kept records (`skein/docs/design/data/codec/golden.md`, 1).
-//! Each case keeps one stream across all rounds (`skein/docs/design/testing/sweeps.md`, 4.2).
+//! Seeded arbitrary and mutated kept records.
+//! Each case keeps one stream across all rounds.
 
 use core::convert::Infallible;
 use skein_lib::{Rng, Wall};

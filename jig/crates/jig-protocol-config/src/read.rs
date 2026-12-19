@@ -1,4 +1,4 @@
-//! Index-based strict readers (configuration.md, 1). No borrowed state is retained.
+//! Index-based strict readers. No borrowed state is retained.
 use crate::{Path, Problems, What};
 use alloc::boxed::Box;
 use skein_json::{Document, document::Kind};

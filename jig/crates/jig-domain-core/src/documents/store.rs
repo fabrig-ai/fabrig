@@ -1,7 +1,7 @@
 use super::StoreCensus;
 use alloc::boxed::Box;
 
-/// The latest store figures (jig/docs/design/domain/engine/state.md, 2).
+/// The latest store figures.
 #[derive(Hash, Debug)]
 pub struct StoreFigures {
     fill: u64,

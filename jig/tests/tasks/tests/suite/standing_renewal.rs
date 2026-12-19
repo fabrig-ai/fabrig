@@ -1,4 +1,4 @@
-//! Standing agents are funded anew each period (tasks/standing.md, section 4).
+//! Standing agents are funded anew each period.
 use super::standing_lifecycle::{cancel, read, standing, wake, world};
 use jig_domain_tasks::{
     self as tasks, Active, Cause, End, Event, Funder, Hold, Key, Numbers, Party, Phase, Stored, Subscription,

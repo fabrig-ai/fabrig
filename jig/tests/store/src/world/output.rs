@@ -1,4 +1,4 @@
-//! Observe output through the component's paging protocol (protocol/store/output.md, 4 and 8).
+//! Observe output through the component's paging protocol.
 use super::{OWNER, World, root};
 use jig_domain_core_vocabulary::OutputRecord;
 use jig_protocol_store::{Event, OutputAnswer, OutputProcess, OutputRead, Request, Write, codec, keys, logs};

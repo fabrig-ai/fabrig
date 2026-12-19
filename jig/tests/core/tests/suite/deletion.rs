@@ -1,4 +1,4 @@
-//! Project deletion on the real store (`jig/docs/design/domain/people/acts.md`, 2, and `jig/docs/design/domain/people/README.md`, 7).
+//! Project deletion on the real store.
 
 use super::read_support::request;
 use jig_core_world::fixtures::{PARTY, PROJECT};
@@ -382,7 +382,7 @@ fn rows_naming(world: &World, project: u32) -> Vec<String> {
                     )
                     | core::Record::Tasks(
                         tasks::Stored::ClosedLedger(_)
-                        // Retention rows are left, erased alone when due (protocol/store/retention.md, 4; brief, Step 6).
+                        // Retention rows are left, erased alone when due (brief, Step 6).
                         | tasks::Stored::Retention(_),
                     )
                     | core::Record::Core(core::CoreRecord::Deployment(_) | core::CoreRecord::Settings(_)),

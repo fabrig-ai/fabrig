@@ -1,4 +1,4 @@
-//! Lay facts without playing their history (skein/docs/design/testing/fakes/forge-laid.md, 2).
+//! Lay facts without playing their history.
 //! Only a successful call changes state; none sends effects or draws from the seed.
 
 use alloc::boxed::Box;

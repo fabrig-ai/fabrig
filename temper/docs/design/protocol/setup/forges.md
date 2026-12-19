@@ -127,10 +127,10 @@ connected  the forge component       ◄── its access, built from the record
 - **What temper strictly needs** of a connected Forgejo: the bot's API
   token and its git token, and, for webhooks, their secret; the bot's
   id is read with the tokens ([credentials-git-identities.md](../credentials-git-identities.md), [credentials.md](../credentials.md)). The
-  scopes (skein's `forge/setup/forgejo.md`, section 2): `read:user`,
+  scopes (skein's `forge/setup/README.md`): `read:user`,
   `write:issue` and `write:repository` for the API token;
   `write:repository` and `read:user` for the git token, the second so
-  that the setup's plans can ask whose it is (skein's `forge/setup/forgejo.md`,
+  that the setup's plans can ask whose it is (skein's `forge/setup/README.md`,
   1.3, step 3, and 4.6).
 - **What the person does:** a Forgejo user for temper, not a site admin;
   its two tokens; its write access to each repository temper will adopt,
@@ -149,7 +149,7 @@ connected  the forge component       ◄── its access, built from the record
   admission, before any run; or, on a connected Forgejo kept and not
   connected or stopped, connects it again. Any other forge refuses it,
   *not taken*. The setup host's `Check { forge }` (skein's
-  `forge/setup/forgejo.md`, 1.6) finds that both answer as one user, not a site
+  `forge/setup/README.md`) finds that both answer as one user, not a site
   admin, and writes that user; the routing keeps the tokens and the
   secret as the forge's records, then its `Origin`, and the forge
   connector keeps the user's login as the record's bot ([the forge's protocol](../forge/README.md));
@@ -177,7 +177,7 @@ connected  the forge component       ◄── its access, built from the record
 
 | Credential | Mode | Made by | Kept | Used by |
 |---|---|---|---|---|
-| a site admin's token | Forgejo, managed; owned; fake | the person, pasted; the preparation, by Forgejo's command line, or drawn for a fake, or the fake from its seed in a document's form ([playground](playground/README.md)) | the `AdminToken` record; an owned or fake forge's handover, until the engine takes it, which a fake forge reads at its start | the setup host alone, while a plan runs: reconcile, `TakeOver`, access at adoption (`Adopt`), and the picker's read (`Reachable`, skein's `forge/setup/forgejo.md`, 1.8) |
+| a site admin's token | Forgejo, managed; owned; fake | the person, pasted; the preparation, by Forgejo's command line, or drawn for a fake, or the fake from its seed in a document's form ([playground](playground/README.md)) | the `AdminToken` record; an owned or fake forge's handover, until the engine takes it, which a fake forge reads at its start | the setup host alone, while a plan runs: reconcile, `TakeOver`, access at adoption (`Adopt`), and the picker's read (`Reachable`, skein's `forge/setup/README.md`) |
 | the bot's API and git tokens | Forgejo, every mode | the person, pasted; reconcile | the `ApiToken` and `GitToken` records | the forge component; the identities' table |
 | the bot's password | Forgejo, managed, owned, fake | reconcile, random, when it makes the bot | nowhere | nothing |
 | temper's admin's password | owned | Forgejo, random | nowhere | nothing |

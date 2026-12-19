@@ -1,4 +1,4 @@
-//! Translate a production observation to settlement first, then any news (jig/docs/design/examples.md, 3.1–3.2).
+//! Translate a production observation to settlement first, then any news.
 use jig_ops_domain_infrastructure as infra;
 use jig_ops_domain_observability as obs;
 

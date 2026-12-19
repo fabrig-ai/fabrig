@@ -1,4 +1,4 @@
-//! Pin the narrow PATH for shipped-binary stories (smith/docs/design/testing-tiers.md, section 3).
+//! Pin the narrow PATH for shipped-binary stories.
 
 use crate::support::{stories_path_from_rg, stories_path_from_test_path};
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};

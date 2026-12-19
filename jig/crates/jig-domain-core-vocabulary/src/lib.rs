@@ -1,4 +1,4 @@
-//! The core's vocabulary: what crosses its edge (jig/docs/design/domain/engine/README.md, section 3).
+//! The core's vocabulary: what crosses its edge.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -102,7 +102,7 @@ pub use crate::{
 use alloc::boxed::Box;
 use jig_domain_accounts::{Kind, Ways};
 
-/// Policy copied into a later project (protocol/configuration-engine.md, 1; domain/model.md, 6.1).
+/// Policy copied into a later project.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ConfiguredPolicy {
     pub name: Option<Box<[u8]>>,
@@ -111,7 +111,7 @@ pub struct ConfiguredPolicy {
     pub templates: Box<[people::TemplateOverride]>,
 }
 
-/// One first-start project seed (protocol/configuration-engine.md, 1; domain/model.md, 6.1).
+/// One first-start project seed.
 #[derive(Clone, Hash, Debug)]
 pub struct SeedProject {
     pub number: u32,
@@ -119,11 +119,10 @@ pub struct SeedProject {
     pub policy: ConfiguredPolicy,
 }
 
-/// Application-supplied initial core state, in jig's vocabulary
-/// (`domain/engine/restart.md`; `protocol/configuration-engine.md`, 1).
+/// Application-supplied initial core state, in jig's vocabulary.
 #[derive(Clone, Debug)]
 pub struct Config {
-    /// The application build name (domain/tasks/lifecycle.md, 12.1).
+    /// The application build name.
     pub build: Box<str>,
     /// Identity committed with the first decision.
     pub deployment: [u8; 16],
@@ -139,7 +138,7 @@ pub struct Config {
     pub hub_turns: u32,
     /// Initial authenticated owners.
     pub owners: Box<[people::InitialOwner]>,
-    /// Configured deployment acts for each connector (domain/people/acts.md, 3).
+    /// Configured deployment acts for each connector.
     pub grants: Box<[people::ActGrant]>,
     /// Configured authority and policy.
     pub defaults: settings::Defaults,
@@ -151,26 +150,26 @@ pub struct Config {
     pub charter_admission: Option<settings::charter_room::HostPart>,
     /// Application constants, checked but never changed.
     pub fixed_providers: Box<[settings::ProviderSetting]>,
-    /// An application's kinds of settings (domain/engine/settings-application.md, 1).
+    /// An application's kinds of settings.
     pub kinds: Box<[settings::Kind]>,
     /// Deployment and run settings retained by the core.
     pub settings: Settings,
-    /// Project names the application reserves (domain/model.md, 6.1).
+    /// Project names the application reserves.
     pub reserved: &'static [&'static str],
-    /// Projects used only by the first start (protocol/configuration-engine.md, 1).
+    /// Projects used only by the first start.
     pub seed_projects: Box<[SeedProject]>,
     /// Numbered connectors the application routes for task lifecycle handoffs.
     pub connectors: Box<[u16]>,
-    /// Application job kinds and their bounds (jig/docs/design/domain/engine/executors.md, 5).
+    /// Application job kinds and their bounds.
     pub jobs: Box<[jig_domain_link::JobBound]>,
-    /// Connectors' procedures that start kept (jig/docs/design/domain/connectors-procedures.md, 1.1).
+    /// Connectors' procedures that start kept.
     pub kept_starts: Box<[jig_domain_tasks::KeptStart]>,
     pub procedure_takes: Box<[jig_domain_tasks::ProcedureTakes]>,
     /// Whether people answer directly in their inbox.
     pub person_answers: bool,
     /// Charters whose conversations answer their own questions.
     pub answering_charters: Box<[u32]>,
-    /// Application task-row parts (domain/engine/views.md, 2).
+    /// Application task-row parts.
     pub parts: Box<[PartKind]>,
 }
 
@@ -184,8 +183,7 @@ pub struct Settings {
     pub agent_run_names: Box<[documents::summary::AgentRunNames]>,
     /// Provider number for the application's services.
     pub deployment_provider: u16,
-    /// The current catalogue by number: row `i` is setting `i + 1`, including holes
-    /// (domain/engine/settings-catalogue.md, 1; authority.md, 3; domain/tasks/README.md, 3).
+    /// The current catalogue by number: row `i` is setting `i + 1`, including holes.
     pub models: Box<[Model]>,
     /// Maximum committed conversation bytes resumed whole.
     pub resume_bytes: u32,
@@ -193,9 +191,9 @@ pub struct Settings {
     pub tail_bytes: u32,
     /// Jig's one-bit authority family for each engine tool.
     pub tools: ToolFamilies,
-    /// Tool names whose calls belong to the task's requester alone (domain/engine/briefs.md, 2.1).
+    /// Tool names whose calls belong to the task's requester alone.
     pub private_tools: Box<[Box<[u8]>]>,
-    /// Configured LLM providers, for the accounts child (accounts.md, 3.1).
+    /// Configured LLM providers, for the accounts child.
     pub llm_providers: accounts::Providers,
     /// Actual client key ceiling, supplied by startup after protocol limits are checked.
     pub key_bytes: u32,
@@ -204,7 +202,7 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// The provider's credential endpoint, where configured (protocol/configuration-engine.md, 1).
+    /// The provider's credential endpoint, where configured.
     #[must_use]
     #[expect(clippy::manual_find, reason = "the strict subset iterates without a closure")]
     pub fn direct_endpoint(&self, provider: u32) -> Option<&EndpointFacts> {
@@ -217,18 +215,18 @@ impl Settings {
     }
 }
 
-/// Connector number reserved for the core's recurring and gathering procedures (domain/tasks/README.md, 5).
+/// Connector number reserved for the core's recurring and gathering procedures.
 pub const RECURRING: u16 = u16::MAX;
 
-/// Gathering procedure code (jig/docs/design/domain/tasks/gatherings.md, section 2).
+/// Gathering procedure code.
 pub const GATHERING: u32 = 2;
 
-/// Endpoint identity used to check model settings (domain/engine/settings-catalogue.md, 1).
+/// Endpoint identity used to check model settings.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct EndpointFacts {
-    /// Providers that name this endpoint for added models (domain/engine/settings-catalogue.md, 1).
+    /// Providers that name this endpoint for added models.
     pub providers: Box<[u32]>,
-    /// Providers that name this endpoint as their direct way (protocol/configuration-engine.md, 1).
+    /// Providers that name this endpoint as their direct way.
     pub direct: Box<[u32]>,
     pub number: u32,
     pub dialect: u32,

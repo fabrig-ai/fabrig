@@ -1,4 +1,4 @@
-//! Authenticated reads and their one durable answer (protocol/client/README.md, 4).
+//! Authenticated reads and their one durable answer.
 use super::{cursor, objects, output, pages, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

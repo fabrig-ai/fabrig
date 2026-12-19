@@ -40,7 +40,7 @@ grant are `way-reader.md`. How a way is resolved and run is
 
 ## 2. A way's file
 
-TOML read by `skein-toml` (`skein/docs/design/data/toml.md`), within
+TOML read by `skein-toml` (`skein/docs/design/data/README.md`), within
 `temper-dir.md`, 3.2's bytes, its keys at format 1:
 
 | Key | Its value | Absent |
@@ -122,7 +122,7 @@ gathers; `build` is an agent``.
 | `effort` | one of that model's efforts by its name: UTF-8, 1 to 32 bytes, no control character | the charter's effort for the model, else the model's default |
 | `speed` | one of that model's speeds by its name, or `standard`: UTF-8, 1 to 32 bytes, no colon and no control character | the charter's speed for the model, else the model's default, else standard |
 | `sub_agents` | an array of at most 8 tables `{ model, effort, speed }`, each member as above and `model` required, no model twice: the models its runs' sub-agents may use; `[]` names none | the settings charter's, at each run |
-| `later` | a table of `model`, `effort`, `speed` and `sub_agents`, each as above, for every run after its first activation's (jig's `domain/tasks/models.md`, 1) | each member the recipe's first where it names it, else the settings charter's later phase's (`../../domain/ways/README.md`) |
+| `later` | a table of `model`, `effort`, `speed` and `sub_agents`, each as above, for every run after its first activation's (jig's `domain/tasks/README.md`) | each member the recipe's first where it names it, else the settings charter's later phase's (`../../domain/ways/README.md`) |
 
 - **A charter's name** is a project's charter file `.temper/charters/NAME.md`
   in a project's way, or the deployment's charter of that name in a
@@ -130,7 +130,7 @@ gathers; `build` is an agent``.
 - **Composed in place:** `instructions` names 1 to 8 charter files,
   their instructions joined in order; `parts` names 0 to 16, each the
   file's instructions as one part, selected by `on`, reasons named as
-  jig names them (`jig/docs/design/domain/tasks/messages.md`, 6). Each
+  jig names them (`jig/docs/design/domain/tasks/README.md`). Each
   FILE is a project's charter file, by its name. The charter it makes is
   `../domain/ways/README.md`, 5's.
 - **Models by the catalogue's names** (`../../domain/ways/README.md`):
@@ -165,7 +165,7 @@ gathers; `build` is an agent``.
   is (`../../domain/README.md`), and ended by its requester, one
   holding a branch by the goal closer too, made once its requester has
   concluded it and nothing of it lives
-  (`jig/docs/design/domain/tasks/gatherings.md`, 3;
+  (`jig/docs/design/domain/tasks/README.md`;
   `../../domain/README.md`); a change is not tracked. `tracked` left out is `true` for an agent
   holding a branch and `false` for any other agent or person; `tracked
   = false` on one holding a branch, and `tracked = true` on one holding a

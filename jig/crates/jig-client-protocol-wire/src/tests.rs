@@ -1,4 +1,4 @@
-//! Client wire refusals and round trips (protocol/client/wire.md, section 1).
+//! Client wire refusals and round trips.
 mod approval;
 mod drift;
 mod fixtures;
@@ -10,7 +10,7 @@ mod versions;
 use crate::*;
 use skein_lib::Reader;
 
-/// A version is its schema's family line (protocol/client/versions.md, section 1).
+/// A version is its schema's family line.
 #[test]
 fn version_constants_match_their_schemas() {
     let client = &skein_codegen::values(CLIENT_SCHEMA).schema;
@@ -19,7 +19,7 @@ fn version_constants_match_their_schemas() {
     assert_eq!(PUBLIC_VERSION, public.version, "jig-public-wire PUBLIC_VERSION must equal its family version");
 }
 
-/// A kept record holds the largest request (protocol/client/small-store.md, 1).
+/// A kept record holds the largest request.
 #[test]
 fn kept_holds_the_widest_table_entry_and_round_trips_a_ceiling_request() {
     let widest = TableEntry::encoded_bound(&CEILINGS).expect("representable table entry");
@@ -99,7 +99,7 @@ fn each_answer_kind_round_trips_unchanged() {
 
 #[test]
 fn account_key_failure_round_trips_a_full_table() {
-    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component (protocol/llm.md, 5.1).
+    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component.
     // AccountKeyFailure's third tag, then FullTable::KeySources and a big-endian u32 figure.
     let encoded = [2, 7, 0, 0, 0, 16];
     let value = AccountKeyFailure::decode(&CEILINGS, &mut Reader::new(&encoded)).expect("full key sources");
@@ -287,7 +287,7 @@ fn a_chip_with_each_phase_round_trips_unchanged() {
     }
 }
 
-// A project charter's name (jig/docs/design/domain/engine/project-charters.md, 4 and 6).
+// A project charter's name.
 const CHIP_SCOPE_BYTES: u32 = 32;
 
 #[test]
@@ -609,7 +609,7 @@ fn a_me_project_without_its_name_cannot_decode() {
     );
 }
 
-// protocol/client/README.md, 3: Keyed.value holds at most 128 KiB of a moved file.
+// Keyed.value holds at most 128 KiB of a moved file.
 const MOVED_FILE_BYTES: usize = 131_072;
 #[test]
 fn a_keyed_value_at_the_move_bound_round_trips() {

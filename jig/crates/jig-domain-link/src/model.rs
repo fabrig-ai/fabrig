@@ -1,4 +1,4 @@
-//! A named model call's failure (jig/docs/design/domain/hosts/hub.md, 3).
+//! A named model call's failure.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Writer};
 

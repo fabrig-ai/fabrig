@@ -1,5 +1,4 @@
-//! People act on the view; the engine and workers decide the outcomes
-//! (domain/people/README.md, 10; domain/engine/world.md, 1).
+//! People act on the view; the engine and workers decide the outcomes.
 use super::*;
 
 #[test]

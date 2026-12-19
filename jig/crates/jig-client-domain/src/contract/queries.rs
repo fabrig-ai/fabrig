@@ -1,4 +1,4 @@
-//! The fixed task query and the single task line (client/domain/contract/documents.md, 1, and client/domain/contract/reads.md, 1.1).
+//! The fixed task query and the single task line.
 use super::{Budget, Chip, Count, Cursor, PhaseCounts, Requester, TaskFlags};
 use alloc::boxed::Box;
 use skein_lib::Wall;
@@ -22,7 +22,6 @@ pub enum PhaseClass {
 }
 /// The selected executor kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-/// Job tasks: jig/docs/design/client/domain/contract/documents.md, 7.
 pub enum ExecutorKind {
     Agent,
     Procedure,
@@ -64,7 +63,7 @@ pub enum WaitedFor {
 /// The task's wait, supplied by its owner.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum WaitsOn {
-    /// Its oldest unanswered question to its requester (domain/engine/views.md, 3).
+    /// Its oldest unanswered question to its requester.
     Question {
         number: u64,
     },
@@ -119,7 +118,7 @@ pub struct TaskLine {
     pub wait: Option<super::Wait>,
     pub nearest: Option<super::Nearest>,
     pub phases: PhaseCounts,
-    /// Direct delegates ended done (jig/docs/design/client/domain/contract/documents.md, 1).
+    /// Direct delegates ended done.
     pub delegates_done: u32,
     /// Direct delegates live or ended, cancelled ones left out.
     pub delegates_total: u32,

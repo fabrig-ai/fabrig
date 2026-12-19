@@ -1,4 +1,4 @@
-//! Domain fixtures shared by the store and records tests (protocol/store/crates.md, 4.2).
+//! Domain fixtures shared by the store and records tests.
 #![forbid(unsafe_code)]
 extern crate alloc;
 

@@ -109,7 +109,7 @@ pub(super) fn decode(client: &Client, handle: Handle, limits: Limits) -> Watched
     if let Some(refused) = document.too_large {
         return Watched::TooLarge(refused);
     }
-    // Changed also reports progress before the first record (jig's client/domain/client/watches.md, 1).
+    // Changed also reports progress before the first record.
     let waiting = match document.state {
         jig_client::State::Opening | jig_client::State::Behind => document.latest.is_none(),
         jig_client::State::Live | jig_client::State::Ended => false,

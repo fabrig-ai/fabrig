@@ -1,5 +1,4 @@
 //! A scripted stand-in for the visitor, for the slices' tests.
-//! The world and its trace follow skein/docs/design/playground.md, 8.
 
 use std::{collections::VecDeque, io::Write};
 

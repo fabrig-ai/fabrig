@@ -1,4 +1,4 @@
-//! Keep: owner-tagged bounded bindings, rebuilt each tree (view.md, 5).
+//! Keep: owner-tagged bounded bindings, rebuilt each tree.
 //! Replace: application actions and family document identities.
 use jig_client::contract::{ObjectKey, Revision};
 use jig_client_view::Owner;

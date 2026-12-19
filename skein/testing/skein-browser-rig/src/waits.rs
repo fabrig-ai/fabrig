@@ -1,4 +1,4 @@
-//! The real-browser referee's wait verdicts (skein/docs/design/testing/browser.md, 9).
+//! The real-browser referee's wait verdicts.
 
 use super::{FIND, PAGE, Rig, Stage};
 use skein_browser::boundary::{Event, Refusal, Request};

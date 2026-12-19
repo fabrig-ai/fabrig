@@ -1,4 +1,4 @@
-//! Directory opens and restarts on the fake machine (jig protocol/store/jobs.md, 2–3).
+//! Directory opens and restarts on the fake machine.
 use crate::{Service, store::Store};
 use jig_protocol_store::{Event, Get, OwnerSet, OwnerSets, Request, Row};
 use skein_fake_machine::{Machine, Opened, serve};

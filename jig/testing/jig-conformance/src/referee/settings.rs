@@ -1,4 +1,4 @@
-//! Settings provenance from atomic rows and delivered assignments (domain/testing.md, 6).
+//! Settings provenance from atomic rows and delivered assignments.
 use super::{Promise, Task, Violation};
 
 /// A task's retained revision and its run's prepared revision.

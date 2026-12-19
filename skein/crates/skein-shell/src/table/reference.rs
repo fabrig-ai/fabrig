@@ -1,4 +1,4 @@
-//! A table's reference documents (skein/docs/design/runtime/shell-table.md, 1.3).
+//! A table's reference documents.
 
 use std::collections::BTreeSet;
 
@@ -50,7 +50,7 @@ impl Table {
         out
     }
 
-    /// `<tree>/docs/design/cli/common-env.md`: the variables two or more of `tables` read.
+    /// The common environment document: the variables two or more of `tables` read.
     #[must_use]
     pub fn common_document(tree: &str, tables: &[&Table]) -> String {
         let mut out = document(tree, "common environment", "the tree's tables");
@@ -81,7 +81,7 @@ impl Table {
 }
 
 impl TestTable {
-    /// `<tree>/docs/design/cli/test-env.md`: the tree's test table.
+    /// The test environment document: the tree's test table.
     #[must_use]
     pub fn document(&self) -> String {
         let mut out = document(self.tree, "test environment", "the tree's test table");
@@ -98,7 +98,7 @@ impl TestTable {
 
 fn document(name: &str, kind: &str, source: &str) -> String {
     format!(
-        "# {name}: {kind}\n\nGenerated from {source} (`skein/docs/design/runtime/shell-table.md`, 1.3): \
+        "# {name}: {kind}\n\nGenerated from {source}: \
          a test checks it byte for byte, and the tree's rewrite switch rewrites it.\n"
     )
 }

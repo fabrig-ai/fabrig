@@ -1,4 +1,4 @@
-//! Parts share the turns' retention, order and room (domain/hosts/hub.md, 4).
+//! Parts share the turns' retention, order and room.
 use super::*;
 use crate::{FromAgent, ToAgent};
 use jig_domain_link::{Part, PartKind};

@@ -1,4 +1,4 @@
-//! Keep: frame, owner page and two slot passes (root.md, 9).
+//! Keep: frame, owner page and two slot passes.
 //! Replace: connector fragments, family addresses and phrasebooks.
 use crate::{
     Action, Limits,
@@ -227,7 +227,7 @@ fn arranged_task(client: &jig_client_view::Borrowed<'_>) -> Option<u64> {
     }
 }
 
-// The application's arrangement keeps jig's outline and its whole sections (pages.md, 12.3).
+// The application's arrangement keeps jig's outline and its whole sections.
 fn task_page(
     b: &mut Builder,
     client: &jig_client_view::Borrowed<'_>,

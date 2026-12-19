@@ -1,4 +1,4 @@
-//! Keep: checked phrase data beside jig's phrasebook (view.md, section 7).
+//! Keep: checked phrase data beside jig's phrasebook.
 //! Replace: the application's closed English vocabulary.
 use alloc::boxed::Box;
 use jig_client_view::Owner;

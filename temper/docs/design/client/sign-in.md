@@ -7,7 +7,7 @@ Signing in and the client's small store are split from [the client's overview](R
 ## 1. Signing in and the small store
 
 How jig signs a client in, and how a native client keeps its credential
-and its small store, are jig's (jig's `protocol/client/sign-in.md` and `jig/docs/design/protocol/client/small-store.md`, section 1, and `jig/docs/design/protocol/client/shells.md`, section 1
+and its small store, are jig's (jig's `protocol/client/sign-in.md` and `jig/docs/design/protocol/client/small-store.md`, section 1, and `jig/docs/design/protocol/client/README.md`
 ; jig's `client/domain/client/small-store.md`, section 1, and `client/domain/client/sign-in.md`, section 1).
 temper's:
 
@@ -109,7 +109,7 @@ temper's:
   network in plaintext: plain HTTP reaches an engine on loopback alone
   (`../protocol/configuration/README.md`, section 2; `temper-client-shell-terminal`), and
   the TUI reaches a deployment by name over HTTPS
-  (`tui/README.md`; jig's `protocol/client/shells.md`, section 1),
+  (`tui/README.md`; jig's `protocol/client/README.md`),
   each deployment's credential and small store in a directory of its
   own (`tui/directory.md`, 1). `temper-box open` and `temper ctl` stay on
   loopback.
@@ -205,7 +205,7 @@ was answered with. A box enables it beside the printed link
     says reaches the screen; its environment is the TUI's. Its exit
     ended, the run reports `Opened { opened }`, done on 0. Closing
     aborts and reaps the opener alone, without waiting for it to finish
-    by itself or signalling the browser's group (skein's `runtime/io/processes.md`
+    by itself or signalling the browser's group (skein's `runtime/io/README.md`
     , `SpawnAlone`).
   - *The opener* is the binary's choice, at start: none on an SSH
     session (`SSH_CONNECTION` or `SSH_TTY` set) or, on Linux, with no

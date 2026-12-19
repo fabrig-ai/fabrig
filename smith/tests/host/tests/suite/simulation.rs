@@ -1,5 +1,5 @@
 //! Supervision stories, entirely through boundary
-//! observations (domain/host.md, section 10; testing-strategy.md, sections 2.2, 6).
+//! observations (testing-strategy.md, sections 2.2, 6).
 use skein_lib::{Duration, Time, Token};
 use smith_host_domain::{
     Answer, Ask, CallName, Delivered, Delivery, Down, Effect, End, Fault, Grant, Input, Invalid, MessageRefusal,

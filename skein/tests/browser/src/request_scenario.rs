@@ -1,4 +1,4 @@
-//! Request reports interleaved with operations and streamed answers (browser.md, 9).
+//! Request reports interleaved with operations and streamed answers.
 use crate::{referee::Referee, world::World};
 use skein_browser::boundary::{Event, Request};
 use skein_lib::Token;

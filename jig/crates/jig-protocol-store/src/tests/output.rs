@@ -1,4 +1,4 @@
-//! Output records and their layout ids (protocol/store/output.md, 8).
+//! Output records and their layout ids.
 #![expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "ordinary Rust builds fixture bytes and rows")]
 use super::{
     dev_store::first_frame_commit,

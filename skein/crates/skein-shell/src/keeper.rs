@@ -1,4 +1,4 @@
-//! What a test harness alone needs of the processes it keeps (runtime/readiness.md, 5).
+//! What a test harness alone needs of the processes it keeps.
 //! A service has no use for this module: its calls are at the crate's root.
 
 pub use crate::group::{child_id, group_has_other_members, group_live, process_live, signal_group};
@@ -44,8 +44,7 @@ pub fn child_usage(pidfd: Fd) -> Result<Option<skein_io::kernel::Resources>, Err
     crate::system::process::child_usage(pidfd)
 }
 
-/// CPU consumed by the calling thread, or `None` when its clock is unavailable
-/// (skein/docs/design/testing/service-tiers.md, 1).
+/// CPU consumed by the calling thread, or `None` when its clock is unavailable.
 #[must_use]
 pub fn thread_cpu() -> Option<skein_lib::Duration> {
     crate::system::clock_nanos(libc::CLOCK_THREAD_CPUTIME_ID).map(skein_lib::Duration::from_nanos)

@@ -1,4 +1,4 @@
-//! Wire projections of settings facts (client/domain/testing.md, 4).
+//! Wire projections of settings facts.
 use super::super::{bytes, c, list, try_list, try_pieces, w};
 use super::{
     wire_authority, wire_document_text, wire_grant, wire_kind_implication, wire_policy_edit_role,

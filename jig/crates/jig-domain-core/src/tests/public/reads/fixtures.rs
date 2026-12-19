@@ -1,4 +1,4 @@
-//! Small core steps with public bounds enabled (jig/docs/design/domain/people/public-reading.md, 6).
+//! Small core steps with public bounds enabled.
 use super::*;
 use crate::engine::Request;
 use crate::tests::new_core;

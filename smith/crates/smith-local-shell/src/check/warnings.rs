@@ -1,4 +1,4 @@
-//! Wrapper configuration sources and name-only credential warnings (shell/README.md, 4).
+//! Wrapper configuration sources and name-only credential warnings.
 use super::Warning;
 use crate::settings::{Origin, Problem, Refusal, Settings, environment};
 use std::{

@@ -1,5 +1,4 @@
-//! Stored rows without owner or transcript joins for whole-task erasure
-//! (jig/docs/design/protocol/store/growth.md, 1.1).
+//! Stored rows without owner or transcript joins for whole-task erasure.
 use super::{Failure, Spent, joins, paged};
 use crate::{Store, intervals, pages};
 use ::core::mem::size_of;

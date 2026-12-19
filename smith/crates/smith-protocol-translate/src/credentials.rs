@@ -1,4 +1,4 @@
-//! Bounded credential forms below the domain (smith/docs/design/protocol/channel.md, section 6).
+//! Bounded credential forms below the domain.
 //! Conversion retains no state. Callers store values below the domain and
 //! expose only grant names, validity and renewal policy above it.
 
@@ -54,7 +54,7 @@ impl GrantValue {
     }
 }
 
-/// Renewal policy already carried by the existing wire form (smith/docs/design/protocol/channel.md, section 6).
+/// Renewal policy already carried by the existing wire form.
 pub(crate) fn renewable(value: &channel::GrantValue) -> bool {
     match value {
         channel::GrantValue::Credential(credential) => match credential.scheme {
@@ -65,7 +65,7 @@ pub(crate) fn renewable(value: &channel::GrantValue) -> bool {
     }
 }
 
-/// Refresh conversion used after the channel retains the value (smith/docs/design/protocol/channel.md, section 6).
+/// Refresh conversion used after the channel retains the value.
 /// Expose only a refreshed grant name and validity to the domain.
 #[must_use]
 pub fn refreshed_grant(value: &channel::Grant) -> smith_domain::Grant {
@@ -80,7 +80,7 @@ pub fn refreshed_grant(value: &channel::Grant) -> smith_domain::Grant {
 mod tests {
     use super::program_name;
     use crate::Error;
-    // protocol/channel.md, section 6 bounds a program source name at 32 bytes.
+    // The protocol bounds a program source name at 32 bytes.
     const PROGRAM_NAME_BYTES: usize = 32;
 
     #[test]

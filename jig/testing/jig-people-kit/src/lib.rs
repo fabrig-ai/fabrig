@@ -1,2 +1,2 @@
-//! The people's referee (jig/docs/design/domain/testing-fakes.md, 1).
+//! The people's referee.
 pub mod referee;

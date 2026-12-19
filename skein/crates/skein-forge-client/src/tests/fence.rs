@@ -1,4 +1,4 @@
-//! A fence leaves kept facts untouched until a read sent after it (forge/client.md, 4).
+//! A fence leaves kept facts untouched until a read sent after it.
 use super::fixtures::keep::{Harness, branch, current, pull, summary, watch};
 use super::{LIMITS, at};
 use crate::{Event, Limits};

@@ -1,4 +1,4 @@
-//! Revocation decisions finish independently of readers (jig/docs/design/domain/people/public-reading.md, 6).
+//! Revocation decisions finish independently of readers.
 use super::*;
 use crate::tests::new_core;
 

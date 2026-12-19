@@ -1,6 +1,4 @@
-//! Seeded public decoders (jig/docs/design/client/domain/contract/README.md, section 10;
-//! jig/docs/design/protocol/client/public-reads.md).
-//! Cases follow jig/docs/design/domain/testing-workloads.md, section 7.
+//! Seeded public decoders.
 use jig_client_protocol_wire::{PublicIndexBounds, public_limits, public_v1::*};
 use skein_lib::{Reader, Rng, Writer};
 use skein_world::{

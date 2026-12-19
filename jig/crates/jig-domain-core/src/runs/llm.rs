@@ -1,5 +1,4 @@
-//! A task's named or current default LLM choice (domain/tasks/models.md, 7;
-//! domain/engine/executors.md, 1).
+//! A task's named or current default LLM choice.
 
 pub(crate) use jig_domain_core_vocabulary::runs::llm::party_choice as choice;
 pub use jig_domain_core_vocabulary::runs::llm::*;
@@ -29,7 +28,7 @@ pub(crate) struct ResolvedLlm {
 }
 
 impl Core {
-    /// Check each agent task's named or omitted choice (domain/tasks/README.md, section 3),
+    /// Check each agent task's named or omitted choice,
     /// and the members of a recurring task's template, which tasks makes each occurrence from.
     /// Each order supplying a main must have an authorized model.
     #[expect(clippy::result_large_err, reason = "the refusal keeps tasks' exact problem for the creator")]
@@ -304,7 +303,7 @@ impl Core {
         kept.or(usable).or(serving)
     }
 
-    /// A template's named members and the offered defaults for the ones it leaves (domain/engine/views.md, 1).
+    /// A template's named members and the offered defaults for the ones it leaves.
     pub(crate) fn preview_llm(
         &self,
         charter: Option<u32>,
@@ -370,8 +369,8 @@ impl Core {
     }
 
     /// The policy a run of `task` uses: its charter's, running its LLM choice's models, each the
-    /// charter's model of that configured name with its chosen effort and speed (domain/engine/executors.md,
-    /// 1). A claimed run's model selection is independent of changes to the task's next choice.
+    /// charter's model of that configured name with its chosen effort and speed. A claimed run's
+    /// model selection is independent of changes to the task's next choice.
     pub(crate) fn chosen_policy(&self, task: u64) -> RunPolicy {
         let row = self.tasks.task(task).expect("live agent task");
         let charter = self.charter_of(task);
@@ -540,8 +539,7 @@ impl Core {
 
 /// The selected records, efforts and speeds by position **within the held charter version**.
 /// The live claim needs no copy of that version's model bytes. Keep the
-/// charter record before account binding so claim checks can still see its ways
-/// (domain/engine/settings.md, 3 and 4).
+/// charter record before account binding so claim checks can still see its ways.
 #[derive(Hash, Debug)]
 pub(super) struct PreparedModels {
     main: PreparedModel,
@@ -797,7 +795,7 @@ pub(super) fn gives_beyond(policy: &RunPolicy) -> bool {
     policy.agents || !has_phase_lists(policy)
 }
 
-/// A phase's named order and explicit sub-agents (domain/tasks/models.md, 6).
+/// A phase's named order and explicit sub-agents.
 #[derive(Clone, Copy)]
 pub(super) struct PhaseModels<'a> {
     policy: &'a RunPolicy,

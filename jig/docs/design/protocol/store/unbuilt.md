@@ -1,0 +1,42 @@
+# The store: unbuilt
+
+What the store's old documents and status files asked for that the code does not build, one item a line, with the document it came from.
+
+- The store's worst case (`sizes.rs`) counting what the open holds of the registry: its rows and parsed schema texts, the derived plans' tables and the one layout workspace fitted to them; its memory is bounded today only by the registered families' texts (README.status.md and layouts.md).
+- Retiring a layout that no census count can clear (its value type sharing a keyspace with another, or past the census's heads) by a walk of its value type's ranges at a writing open; such a layout is never retired now (layouts.md).
+- Keeping a job's progress across starts: its cursor in its row and its new generation kept, for a job too long for one start; a job now begins again from its first page at each start (jobs.md).
+- Other application values jig keeps as bytes (what a run left, its saved resources, an answer's bytes) named by a layout beside their bytes and converted as read, as a job's spec is; none is declared (job-specs.md).
+- A census of job specs' layout ids, taken from the task records, so that a spec layout no spec names retires and an underived change to the spec becomes possible; every spec layout is held now (job-specs.md).
+- Settling an idle store on a timer of its own, by a commit the root would number; a store that never commits settles nothing (settling.md).
+- Checking the free space before an upgrade's copy, which needs room for the newest log segment, the secrets' store and the registry's and jobs' commits; a disk too small now fails the copy at every start (README.md).
+- Question: whether an upgrade's copy should read and write its files in pieces of skein-kv's chunk target rather than its row ceiling, and the switch's check of `active` read into a smaller buffer than the drivers' whole read, since an upgrade now pays about 60 MB on the standard profile however small its rows (README.md).
+- A row per turn in the map, should walking an attempt's frames prove slow for parties' reads (README.md).
+- Values on disk with only keys in memory, should a deployment outgrow its map's budget after retention (README.md).
+- Question: search over tasks, notes and transcripts, by an index of the domain's or a file-based one beside the store (README.md).
+- Several engines over one store, by replicating the log of commits; the store is one process's (README.md).
+- One `remap` of a model mask shared by `jig-domain-tasks`' and `jig-domain-people`'s `Models`, each of which keeps its own copy since step code has no generics (README.md).
+- When the secrets' store's pending-write table is full at `secrets.queued`, naming the bound and answering the refused write and every pending write failed; the store now stops without either (secrets.md and secrets.status.md).
+- Past `secrets.budget`, reporting the bound and answering the refused write's owner when the private map refuses it; the store now stops without either (secrets.md and secrets.status.md).
+- Collecting secrets a crash orphaned before the core said a carried value was used or unused, an LLM key not yet adopted among them; they stay in the secrets' store (secrets.md).
+- A sweep of transcript files no row names, which a crash leaves when it falls while a checkpoint defers a dropped transcript's removal (checkpoints.md).
+- Question: whether one filesystem sync before a checkpoint's manifest should replace syncing each copied file, should thousands of small history logs make a checkpoint slow (checkpoints.md).
+- Question: linking, rather than copying, the history log of a task whose record retention has shrunk and whose drop is due, which needs retention to stop appending to it (checkpoints.md).
+- Question: linking at a restore's staging, rather than copying again, the history log of a task ended at the checkpoint's commit whose drop retention has already scheduled, should copying every log twice prove slow (restoring.md).
+- An index of positions to frames kept in a task's history log, so that a page of a task with tens of thousands of lines reads its own frames rather than the whole log (logs.md).
+- Linking task logs into a rehearsal's scratch, copying only a log the rehearsal appends to, so its copy does not grow with the logs (logs.md).
+- Counting the task logs' bytes in the map's census (logs.md).
+- Question: whether a walk that ends a task's history should stop erasing its log-held rows one by one before the log goes whole, which needs the domain to know which of its families a log holds (logs.md).
+- A seek to an output offset within a process's records, by an index of offsets to frames, so a page from the middle of a long output need not walk from its first or last record (output.md).
+- A log per process, should a job's processes often run side by side, so a page reads without passing over another process's records (output.md).
+- A page of a task's history, of spend or of notes cut before its first row, which the store's growth document's retention part required and its status file lists as not built (growth.md and growth.status.md).
+- Moving older ended tasks' summaries into a log by month, should a year of summaries (about 330 MB in the map at dev.fabrig.ai's pace) weigh too much (retention.md).
+- Question: a bound on how long an unread result defers its task's retention; a requester who never reads keeps their unread tasks whole (retention.md).
+- Collecting the remains of tasks forgotten before retention rows existed, which have no retention row and stay until their project is deleted; finding them would walk every history family once (retention.md).
+- Question: whether a live conversation's updates should go before its record does; they stay while it lives, read or not, since an update names no read mark of its own (retention.md).
+- The reference binary killed around each phase of a turn's commit and started again; `jig/testing/jig-test/tests/process.rs` kills and restarts it once (testing.md and testing.status.md).
+- `jig/tests/ops` running over the real store component rather than `jig-fake-store`, so that no world fakes the store (testing.md and testing.status.md).
+- The core's world on the simulated disk killing a snapshot racing commits and a group of several commits in flight; those rows run only in the store's world (`jig/tests/store`, `crashes::snapshots_racing_linked_commits_and_several_commits_in_flight_keep_whole_prefixes`), below the component (testing.md and testing.status.md).
+- The focused stray-cleanup story in the store's world choosing its first cut at the upgrade's first removal; it chooses it at the copy's first directory made (testing.status.md).
+- The store world's model (`jig/tests/store/src/model.rs`) reading a copy of any row; it reads a copy only as a settings revision's and panics on any other, the rules of a copy being held by `jig-protocol-store`'s own commit tests (testing.status.md).
+- The store component's boundary as a crate of its own below `Store`: the boundary's types, keys, intervals, the owner sets and the jobs' vocabulary, which most of its readers (the accounts' and clients' components, the engine service's vocabulary) name alone (crates.md).
+- Moving a recurring task's state and a pending proposal, which may each hold a task's spec, out of the live task's hot part, should the census show them heavy (parts.md).

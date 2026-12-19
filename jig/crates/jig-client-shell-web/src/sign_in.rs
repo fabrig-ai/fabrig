@@ -1,4 +1,4 @@
-//! Take the printed link out of history before starting the host (protocol/browser/sign-in.md, 1).
+//! Take the printed link out of history before starting the host.
 use skein_lib::base64::{self, Alphabet};
 #[derive(Debug)]
 pub struct Route<'a> {

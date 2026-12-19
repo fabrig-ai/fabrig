@@ -61,7 +61,7 @@
 //! once it is Done ([`follow`]), which also ends a closing kit with its last
 //! flight and held owner.
 //!
-//! Contract: smith/docs/design/domain/tools.md, sections 3, 5 and 6; skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
+//! Contract: skein/docs/foundation/programming-model.md, sections 4.4 and 6.3.
 
 use alloc::boxed::Box;
 use core::mem;
@@ -95,13 +95,13 @@ pub struct Flight {
 }
 
 impl Flight {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_kit(&self) -> Id<Kit> {
         self.kit
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_terminal(&self) -> bool {
         match self.state {
@@ -116,7 +116,7 @@ impl Flight {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_yielding(&self) -> bool {
         match self.state {
@@ -131,7 +131,7 @@ impl Flight {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub const fn inspection_job(&self) -> Option<crate::JobNumber> {
         match self.state {

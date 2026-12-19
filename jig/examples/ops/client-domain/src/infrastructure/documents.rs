@@ -1,6 +1,6 @@
 //! Keep: scoped whole documents, bounded facts and revision-naming requests.
 //! Replace: infrastructure resources, procedures and the application's own forms.
-//! The owner supplies prices, end facts and drift (examples.md, 3 and 8).
+//! The owner supplies prices, end facts and drift.
 use alloc::boxed::Box;
 use jig_client::contract::{ApplicationPart, ObjectKey, ProposalKey, Revision};
 use skein_lib::{List, length::len_u64};

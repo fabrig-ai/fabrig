@@ -1,9 +1,9 @@
-//! The checks a sign-in and a new source make (accounts.md, 3.3 and 3.6), as functions of the
+//! The checks a sign-in and a new source make, as functions of the
 //! child's state alone, shared by sign-ins and LLM-key keeps.
 use crate::records::within;
 use crate::{Domain, Holder, Kind, Limits, SUBJECT};
 
-/// What a sign-in's subject does with its provider's accounts (accounts.md, 3.3).
+/// What a sign-in's subject does with its provider's accounts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SignIn {
     /// A subject no account of the provider holds: a new account, with its signed-in source.
@@ -18,11 +18,11 @@ pub enum Refusal {
     NoTerminal,
     LoginUnderWay,
     NotLending,
-    /// A finish refused while the sign-in may still wait (accounts.md, section 5).
+    /// A finish refused while the sign-in may still wait.
     SignInRedirect {
         why: SignInRedirectWhy,
     },
-    /// No signed-in source holding a record that reads (accounts.md, section 6).
+    /// No signed-in source holding a record that reads.
     NotSignedIn,
     /// The carried file does not belong to this application.
     NotOurs,
@@ -33,14 +33,14 @@ pub enum Refusal {
     NotLimited,
     Uses,
     /// A live source holds the program source's name a declaration gives, or another holder's
-    /// reservation does (domain/accounts-sources.md, 1).
+    /// reservation does.
     NameTaken,
     /// The program source name remains reserved after its account is forgotten.
     ProgramNameReserved,
     NotKept {
         why: crate::KeyFailure,
     },
-    /// A bound of the deployment's (accounts.md, 3.6) would be passed.
+    /// A bound of the deployment's would be passed.
     Limit {
         bound: Bound,
     },
@@ -50,7 +50,7 @@ pub enum Refusal {
         provider: u32,
     },
     /// No configured provider of this number offers this source to this holder; a plan's
-    /// sign-in belongs to a person (accounts.md, 3.2).
+    /// sign-in belongs to a person.
     Provider {
         provider: u32,
     },
@@ -70,7 +70,7 @@ pub enum Refusal {
     NotStarted,
 }
 
-/// The bounds of accounts.md, 3.6 that the child keeps.
+/// The account bounds that the child keeps.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Bound {
     Accounts,
@@ -81,7 +81,7 @@ pub enum Bound {
 
 impl Domain {
     /// A sign-in's subject, for a holder at a provider: a new subject makes an account, the
-    /// holder's own renews it, and another holder's is refused (accounts.md, 3.3).
+    /// holder's own renews it, and another holder's is refused.
     ///
     /// # Errors
     ///
@@ -201,7 +201,7 @@ pub const fn room_for_sign_in(limits: &Limits, under_way: u32) -> Result<(), Ref
     Ok(())
 }
 
-/// Why a finish was refused (client/domain/contract/answers.md, section 1).
+/// Why a finish was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SignInRedirectWhy {
     /// No sign-in of this party's waits for its redirect under that number.

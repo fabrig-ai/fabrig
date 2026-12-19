@@ -1,4 +1,4 @@
-//! A task's standing interests share one room (domain/tasks/messages.md, 4).
+//! A task's standing interests share one room.
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,
@@ -16,7 +16,7 @@ use skein_lib::{Duration, Queue, Time, Wall};
 
 const HOLDER: u64 = 1;
 const TOPIC: u64 = 10;
-// Four configured subscriptions and one more (domain/tasks/messages.md, 4).
+// Four configured subscriptions and one more.
 const LIMIT: u32 = 4;
 const ROOM: usize = 5;
 const WATCHES: [u64; 4] = [1, 2, 3, 4];

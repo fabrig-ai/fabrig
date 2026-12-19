@@ -1,4 +1,4 @@
-//! The engine's worker channels (protocol/channel/README.md, section 4, and protocol/channel/worker-link.md, section 1.2).
+//! The engine's worker channels.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

@@ -1,4 +1,4 @@
-//! One root decision per input, with store terminals taken before decisions (service.md, 4).
+//! One root decision per input, with store terminals taken before decisions.
 use crate::{End, PartyOutput, route, stop, system::System};
 use alloc::boxed::Box;
 use jig_domain_core as core;

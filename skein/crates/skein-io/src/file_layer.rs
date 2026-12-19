@@ -1,4 +1,4 @@
-//! Bounded file operations over kernel records (runtime/io/files.md).
+//! Bounded file operations over kernel records.
 //!
 //! `FileIo` keeps open file and root descriptors behind tokens, one request
 //! in flight, its deadline, and bounded bytes or entries while a whole-file
@@ -30,16 +30,16 @@ mod private;
 pub mod step;
 mod store;
 
-/// The file-operation lane, below a service's namespace tags (runtime/io/files.md; runtime/lib.md, 4).
+/// The file-operation lane, below a service's namespace tags.
 pub const LANE: u64 = 1 << 59;
 
-/// Whether an operation belongs to `FileIo` rather than `Io` (runtime/io/files.md).
+/// Whether an operation belongs to `FileIo` rather than `Io`.
 #[must_use]
 pub const fn owns(op: Token) -> bool {
     op.raw() & LANE != 0
 }
 
-// runtime/io/files.md: a file's contents print as their length, never their bytes.
+// A file's contents print as their length, never their bytes.
 struct Contents(Vec<u8>);
 
 impl core::fmt::Debug for Contents {
@@ -254,7 +254,7 @@ struct Opened {
     private_owner: Option<u32>,
 }
 
-/// File admission and transfer bounds (skein/docs/design/runtime/io/files.md).
+/// File admission and transfer bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Limits {
     pub files: u32,
@@ -270,7 +270,7 @@ pub fn valid(limits: &Limits) -> bool {
     limits.files > 0 && limits.read > 0 && limits.entries > 0 && limits.whole > 0 && limits.timeout.as_nanos() > 0
 }
 
-/// A bounded file driver with one terminal per owner request (runtime/io/files.md).
+/// A bounded file driver with one terminal per owner request.
 #[derive(Debug)]
 pub struct FileIo {
     files: Map<Token, Opened>,
@@ -297,7 +297,7 @@ impl FileIo {
         }
     }
 
-    /// Configures the shell's effective user read once at startup (runtime/io/files.md, section 11).
+    /// Configures the shell's effective user read once at startup.
     #[must_use]
     pub fn with_effective_user(mut self, effective_user: u32) -> FileIo {
         assert!(self.takes() && self.files.is_empty(), "configure the user before adopting roots");
@@ -327,8 +327,8 @@ impl FileIo {
         self.insert(root)
     }
 
-    /// Adopts an io-owned root already checked by the shell as private to the configured user
-    /// (runtime/io/files.md, section 11). Loads and stores beneath it use the private-file checks.
+    /// Adopts an io-owned root already checked by the shell as private to the configured user.
+    /// Loads and stores beneath it use the private-file checks.
     pub fn adopt_checked_private_root(&mut self, root: Fd) -> Option<Token> {
         self.insert_private(root, self.effective_user?)
     }

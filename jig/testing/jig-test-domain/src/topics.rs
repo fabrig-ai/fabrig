@@ -1,4 +1,4 @@
-//! Offered topics, completed hub operations, and classified news (domain/connectors-facts.md, 1.3).
+//! Offered topics, completed hub operations, and classified news.
 use crate::{Domain, Work};
 use alloc::boxed::Box;
 use jig_domain_contract::effects;

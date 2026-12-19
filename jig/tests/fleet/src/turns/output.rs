@@ -1,4 +1,4 @@
-//! Scripted host and parent for output admission (jig/docs/design/protocol/channel/output.md, 5).
+//! Scripted host and parent for output admission.
 use jig_domain_fleet::{self as fleet, Domain, Event, Limits, Request};
 use jig_domain_link::{self as link, Hello, Hosting, JobBound, JobKind, Phase};
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};

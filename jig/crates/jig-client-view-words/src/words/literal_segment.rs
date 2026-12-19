@@ -1,5 +1,5 @@
-//! Resource name segments are display bytes, never joined or parsed (authority.md, 4).
-//! Their text bound belongs to the words (jig/docs/design/client/domain/view-crates.md, 3.3).
+//! Resource name segments are display bytes, never joined or parsed.
+//! Their text bound belongs to the words.
 use alloc::boxed::Box;
 use skein_lib::List;
 use skein_ui::{Builder, Role, Run};

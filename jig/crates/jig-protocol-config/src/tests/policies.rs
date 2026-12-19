@@ -1,4 +1,4 @@
-//! Configured policies use the seed policy's parser and checks (protocol/configuration-engine.md, 1).
+//! Configured policies use the seed policy's parser and checks.
 use crate::{
     Path, Problem, Segment, What,
     tests::{domain, fixtures},
@@ -139,8 +139,7 @@ fn configured_policies_reach_the_core_configuration() {
     assert_eq!(policy.templates[0].priority, Some(5));
 }
 
-/// A role's delegation preserves job kinds through core configuration
-/// (jig/docs/design/protocol/configuration-engine.md, 1).
+/// A role's delegation preserves job kinds through core configuration.
 #[test]
 fn a_roles_delegation_may_name_a_job_kind() {
     let mut document = configured();
@@ -159,8 +158,7 @@ fn a_roles_delegation_may_name_a_job_kind() {
     assert!(config.jobs.is_empty(), "job numbers need no declaration while parsing configuration");
 }
 
-/// Unknown delegation kinds are refused at the entry's kind
-/// (jig/docs/design/protocol/configuration-engine.md, 1).
+/// Unknown delegation kinds are refused at the entry's kind.
 #[test]
 fn an_unknown_delegation_kind_is_refused_at_its_kind() {
     let document = fixtures::with(

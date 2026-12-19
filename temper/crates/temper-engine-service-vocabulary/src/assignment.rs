@@ -14,7 +14,7 @@ mod context;
 pub use context::ContextRoutes;
 
 /// A worker's charter allowance where the engine doesn't know it: smith's
-/// `run_bytes` at its floor (smith/docs/design/protocol/limits-derivation.md, 1.10).
+/// `run_bytes` at its floor.
 pub const WORKER_CHARTER_BYTES: u64 = 65_536;
 
 /// The bound a charter is fitted to: the hub's, and no more than its
@@ -973,8 +973,8 @@ mod tests {
 
     #[test]
     fn a_starting_run_hears_its_met_dependency_by_name() {
-        // A run resumed by its last dependency's end hears the Met notice that woke it (jig's
-        // domain/tasks/messages.md, section 1), as a live run does.
+        // A run resumed by its last dependency's end hears the Met notice that woke it,
+        // as a live run does.
         let met = tasks::Word {
             forced: false,
             number: 2,

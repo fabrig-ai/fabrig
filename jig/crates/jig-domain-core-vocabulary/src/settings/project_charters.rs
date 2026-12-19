@@ -1,4 +1,4 @@
-//! Sets of project charter words (jig/docs/design/domain/engine/project-charters.md, 2 and 6).
+//! Sets of project charter words.
 
 use super::check::{WordsFault, words_fault};
 use crate::Limits;

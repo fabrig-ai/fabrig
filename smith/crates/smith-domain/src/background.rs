@@ -1,6 +1,5 @@
 //! Activation-local background work, independent of tool result collection.
-//! Main's ordinary idle guard and channel notices share this ledger
-//! (smith/docs/design/protocol/channel.md, 4; smith/docs/design/domain/run-messages.md, 1).
+//! Main's ordinary idle guard and channel notices share this ledger.
 
 use alloc::boxed::Box;
 use skein_lib::{Id, List, Map, Queue, Time, Token};

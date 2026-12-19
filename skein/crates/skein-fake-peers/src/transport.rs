@@ -1,4 +1,4 @@
-//! The peers' transport: plaintext everywhere, buffered TLS on Unix (testing/README.md, 10).
+//! The peers' transport: plaintext everywhere, buffered TLS on Unix.
 
 use crate::{Error, Limits};
 
@@ -26,8 +26,7 @@ pub enum Transport {
 
 pub(crate) fn validate(limits: &Limits, transport: Transport) -> Result<(), Error> {
     if transport == Transport::Tls && cfg!(not(unix)) {
-        // TLS is not available on the portable target: a world runs in plaintext
-        // (testing/README.md, 10).
+        // TLS is not available on the portable target: a world runs in plaintext.
         return Err(Error::Limits);
     }
     if transport == Transport::Tls && limits.plaintext < 16_384 {

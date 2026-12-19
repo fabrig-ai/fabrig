@@ -1,4 +1,4 @@
-//! Deployment diagnostics sayings (client/domain/view.md, 7).
+//! Deployment diagnostics sayings.
 pub(crate) mod accounts;
 pub(crate) mod agents;
 pub(crate) mod programs;

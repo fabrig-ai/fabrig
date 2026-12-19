@@ -1,4 +1,4 @@
-//! Scripted records, without an engine domain (protocol/store/testing.md, 1).
+//! Scripted records, without an engine domain.
 use jig_domain_core as core;
 use jig_domain_core_vocabulary::{
     OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputGap, OutputPart, OutputPipe, OutputRecord, OutputRun,
@@ -275,7 +275,7 @@ const fn core_fleet_limits() -> jig_domain_fleet::Limits {
     }
 }
 
-/// The shell's commit size check (protocol/store/commits.md, 1).
+/// The shell's commit size check.
 pub fn check_commits(limits: &Limits) -> Result<sizes::Sizes, sizes::SizeRefusal> {
     sizes::check_commits(&limits.core, &APPLICATION, &limits.commits, &limits.store, limits.orphan_erases)
 }
@@ -285,7 +285,7 @@ pub fn limits() -> Limits {
     let commits = sizes::Commits { in_flight: 2, writes: 2000 };
     let mut map = skein_kv::Limits {
         key: 1024,
-        // Admit the record bounds before tightening to check_commits' sizes (protocol/store/records.md, 4).
+        // Admit the record bounds before tightening to check_commits' sizes.
         value: 2_097_152,
         // A log append and two places per write, three creation rows and one orphan erase.
         ops: 6005,
@@ -519,7 +519,7 @@ pub fn plain_commit(number: u64) -> Box<[Write]> {
     Box::new([Write::Save(header(number)), Write::Save(live_task(LIVE + 1))])
 }
 
-/// One attempt precedes its process output (protocol/store/output.md, 5).
+/// One attempt precedes its process output.
 #[must_use]
 pub fn attempt(task: u64, number: u64) -> Write {
     Write::Save(core::Record::Tasks(tasks::Stored::Attempt(tasks::AttemptRow {
@@ -588,7 +588,7 @@ pub fn output_commit(number: u64, batch: u64, ends: bool) -> Box<[Write]> {
     writes.into_boxed_slice()
 }
 
-/// Several tasks' history shares one atomic commit (protocol/store/logs.md, 10).
+/// Several tasks' history shares one atomic commit.
 #[must_use]
 pub fn history_commit(number: u64) -> Box<[Write]> {
     let mut writes = vec![Write::Save(header(number))];
@@ -604,7 +604,7 @@ pub fn history_commit(number: u64) -> Box<[Write]> {
     writes.into_boxed_slice()
 }
 
-/// A linked person/task pair for crash rows (protocol/store/testing.md, 1).
+/// A linked person/task pair for crash rows.
 #[must_use]
 pub fn person(number: u64) -> core::Record {
     core::Record::People(people::Stored::Person {

@@ -1,5 +1,4 @@
-//! Core-owned proposal action checks and nearest-holder routing
-//! (domain/engine/vocabulary.md, 1.4; domain/tasks/proposals.md).
+//! Core-owned proposal action checks and nearest-holder routing.
 
 use super::proposal_budget;
 use alloc::boxed::Box;
@@ -441,8 +440,8 @@ impl Core {
         holder(self, (limits.tasks.depth, limits.tasks.tree_tasks), proposer, action, as_holder, after, decision)
     }
 
-    /// Whether a pending proposal has a further covering holder at the core's clock
-    /// (domain/tasks/README.md, 8), for its inspection adapter.
+    /// Whether a pending proposal has a further covering holder at the core's clock,
+    /// for its inspection adapter.
     #[must_use]
     pub fn inspection_proposal_has_further(&self, proposer: u64, proposal: u64) -> bool {
         let Some(row) = self.tasks.proposal(proposer, proposal) else { return false };

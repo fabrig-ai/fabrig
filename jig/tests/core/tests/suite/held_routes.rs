@@ -1,4 +1,4 @@
-//! Escalations and question pass-up in a gathering's tree (jig/docs/design/domain/tasks/proposals.md, 3).
+//! Escalations and question pass-up in a gathering's tree.
 use jig_core_world::{
     faults::plan_fixture,
     fixtures::{PROJECT, ask_as, inbox_objects, live_row, member, second_party},

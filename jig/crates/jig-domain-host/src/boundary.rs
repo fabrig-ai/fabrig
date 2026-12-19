@@ -1,4 +1,4 @@
-//! The host's boundary (domain/hosts/README.md, sections 4 to 5 and domain/hosts/hub.md and domain/hosts/README.md, section 6). Its root
+//! The host's boundary. Its root
 //! translates core messages and the optional workspace and agent capabilities. A
 //! request's `owner` names the hosted run or its call; a terminal echoes it.
 //! The root owns application workspace items and interprets opaque tokens.
@@ -11,7 +11,7 @@ use alloc::boxed::Box;
 use jig_domain_link::OutputPart;
 use skein_lib::{Duration, Token};
 
-/// What of the hub's start did not decode (jig/docs/design/protocol/service-parts.md, 1.2).
+/// What of the hub's start did not decode.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Undecoded {
     Version(Mismatch),
@@ -59,7 +59,7 @@ pub enum Event {
         attempt: Token,
         call: Box<[u8]>,
     },
-    /// The root asks the hub to drain (domain/hosts/hub.md, 7): admit no more
+    /// The root asks the hub to drain: admit no more
     /// work and ask live runs to stop at their turn's end. Jobs run on.
     Drain,
     /// The root's link-drain bound passed; cancel what remains without shutting down.
@@ -201,8 +201,7 @@ pub enum Request {
     },
 }
 
-/// The host's agent capability, translated by its root (domain/hosts/hub.md
-/// ). These requests carry no process or channel vocabulary.
+/// The host's agent capability, translated by its root. These requests carry no process or channel vocabulary.
 #[derive(PartialEq, Eq, Debug)]
 pub enum ToAgent {
     /// The engine link cannot renew grants, or can again.
@@ -243,7 +242,7 @@ pub enum ToAgent {
         grant: Grant,
     },
     /// Ask the run to stop at the end of its current turn, then answer and
-    /// report `Gone` as for a cancel (domain/hosts/hub.md, 7).
+    /// report `Gone` as for a cancel.
     Drain {
         agent: Token,
         grace: Option<Duration>,
@@ -279,7 +278,7 @@ pub enum FromAgent {
         owner: Token,
         part: jig_domain_link::Part,
     },
-    /// A piece of live content (domain/hosts/hub.md, 5).
+    /// A piece of live content.
     Piece {
         owner: Token,
         piece: crate::Piece,
@@ -329,7 +328,7 @@ pub enum FromAgent {
         finish: Finish,
         stopped: jig_domain_link::RunStop,
     },
-    /// Routing decoded the start's charter (domain/hosts/hub.md, 8).
+    /// Routing decoded the start's charter.
     Decoded {
         owner: Token,
         contract: u16,
@@ -382,7 +381,7 @@ pub enum FromAgent {
     },
 }
 
-/// The agent's complete start (domain/hosts/README.md, sections 2 and 7).
+/// The agent's complete start.
 #[derive(PartialEq, Eq, Debug)]
 pub struct Start {
     pub tell_parts: bool,
@@ -447,7 +446,7 @@ pub enum CallAnswer {
     /// The run withdrew the relayed call: nothing more is done for it, and
     /// the engine's answer, if one comes, is dropped.
     Withdrawn,
-    /// The run withdrew a relay the link never carried (domain/hosts/hub.md, 6).
+    /// The run withdrew a relay the link never carried.
     Unsent,
     /// The run has as many calls in flight as it may, or a delivery in flight
     /// already: nothing was done. Calls answered within the loop's current
@@ -466,7 +465,7 @@ pub struct Delivery {
 }
 
 impl Event {
-    /// Whether this input starts work, rather than settling admitted work (domain/hosts/hub.md).
+    /// Whether this input starts work, rather than settling admitted work.
     #[must_use]
     pub fn new_work(&self) -> bool {
         match self {
@@ -492,7 +491,7 @@ impl Event {
     }
 }
 impl FromAgent {
-    /// Calls start new work; other reports settle hosted work (domain/hosts/hub.md).
+    /// Calls start new work; other reports settle hosted work.
     #[must_use]
     pub const fn new_work(&self) -> bool {
         match self {
@@ -534,7 +533,7 @@ pub enum ToJob {
 }
 
 impl ToJob {
-    /// What a root without a job capability answers (domain/hosts/hub.md, 9).
+    /// What a root without a job capability answers.
     #[must_use]
     pub fn refused(self) -> Option<FromJob> {
         match self {

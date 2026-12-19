@@ -1,4 +1,4 @@
-//! Durable indexes for parties' reads (protocol/store/loads.md, section 4).
+//! Durable indexes for parties' reads.
 pub use jig_domain_contract::ops::Endings;
 use skein_lib::Wall;
 
@@ -59,7 +59,7 @@ impl Update {
 }
 
 /// Logical store `key` for task state or financial history, with no byte encoding performed
-/// in this child. (domain/tasks/README.md, section 2).
+/// in this child.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Key {
     Timeline {
@@ -163,7 +163,7 @@ pub enum Key {
 }
 
 impl Key {
-    /// Whether a restart loads this family (protocol/store/loads.md, 2).
+    /// Whether a restart loads this family.
     #[must_use]
     pub const fn live(&self) -> bool {
         match self {
@@ -206,14 +206,14 @@ pub struct ResultRow {
     pub task: u64,
 }
 
-/// A requester-to-delegate edge retained until adoption (protocol/store/loads.md 3).
+/// A requester-to-delegate edge retained until adoption.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Edge {
     pub requester: u64,
     pub task: u64,
 }
 
-/// An ended task indexed by its requesting party (protocol/store/loads.md, 4).
+/// An ended task indexed by its requesting party.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct EndedByParty {
     pub party: u64,
@@ -234,7 +234,7 @@ impl EndedByParty {
     }
 }
 
-/// An ended task indexed by its project when listed (protocol/store/loads.md, 4).
+/// An ended task indexed by its project when listed.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct EndedByProject {
     pub project: u32,
@@ -255,7 +255,7 @@ impl EndedByProject {
     }
 }
 
-/// An ended work root indexed by its project (protocol/store/loads.md, 4).
+/// An ended work root indexed by its project.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct EndedWorkByProject {
     pub project: u32,
@@ -274,7 +274,7 @@ impl EndedWorkByProject {
     }
 }
 
-/// An ended tracked task indexed by its project (protocol/store/loads.md, 4).
+/// An ended tracked task indexed by its project.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct EndedTrackedByProject {
     pub project: u32,

@@ -1,4 +1,4 @@
-//! jig's view limits (client/domain/view.md, section 10).
+//! jig's view limits.
 
 use skein_ui::Limits;
 

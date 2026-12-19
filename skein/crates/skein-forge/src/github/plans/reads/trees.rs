@@ -1,4 +1,4 @@
-//! GitHub returns the whole tree; only the requested slice is kept (skein/docs/design/forge/github-operations.md, 1.5).
+//! GitHub returns the whole tree; only the requested slice is kept.
 use super::{Bounds, Plan, Read, Request, Response, Stage, Step, api, document, size};
 use crate::{api::Excess, measure::TREE_ENTRY_BYTES};
 use skein_lib::{List, len_u64};

@@ -1,4 +1,4 @@
-//! Agent task read values (jig/docs/design/domain/engine/executors-tools.md, 1).
+//! Agent task read values.
 use super::TaskText;
 use crate::Limits;
 use alloc::boxed::Box;
@@ -43,7 +43,7 @@ pub struct TaskRead {
     pub words: TaskText,
     /// Verdict selected by a result read; offsets still count only reason bytes.
     pub verdict_code: Option<u32>,
-    /// A result read of a live task, answered with its specification (domain/engine/executors-tools.md, 1).
+    /// A result read of a live task, answered with its specification.
     pub result_pending: bool,
     pub hold: Option<TaskHold>,
 }

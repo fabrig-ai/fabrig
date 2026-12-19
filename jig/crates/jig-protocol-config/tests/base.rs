@@ -1,4 +1,4 @@
-//! Documents read over an application's base (jig/docs/design/protocol/limits.md, the stock).
+//! Documents read over an application's base.
 #![cfg(test)]
 use jig_protocol_config::{
     self as config, Defaults, Directories, DocumentLimits, Fixed, FixedWorker, Limits, Path, What,

@@ -1,5 +1,4 @@
-//! Resolve an application-made gathering proposal's budget from its stored root recipe
-//! (jig/docs/design/domain/authority-budgets.md, 1).
+//! Resolve an application-made gathering proposal's budget from its stored root recipe.
 use crate::Core;
 use alloc::boxed::Box;
 use jig_domain_authority as authority;

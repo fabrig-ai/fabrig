@@ -1,4 +1,4 @@
-//! Complete task rows for the codec fixtures (protocol/store/records.md, 1).
+//! Complete task rows for the codec fixtures.
 use super::{task_creation, task_name, task_phase, task_proposal, task_template};
 
 #[must_use]

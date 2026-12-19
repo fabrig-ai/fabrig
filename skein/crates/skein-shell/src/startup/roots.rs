@@ -1,4 +1,4 @@
-//! Durable startup directories (runtime/shell-startup.md, section 1).
+//! Durable startup directories.
 
 use std::ffi::{CStr, CString};
 use std::os::unix::ffi::OsStrExt;
@@ -38,8 +38,8 @@ impl DirectoryCalls for Native {
     }
 }
 
-/// Makes absent directories along `path` durable, then opens it as a root
-/// (runtime/shell-startup.md, 1). Existing directories keep their modes; errors are errno.
+/// Makes absent directories along `path` durable, then opens it as a root.
+/// Existing directories keep their modes; errors are errno.
 pub fn make_root(path: &Path, mode: u32) -> Result<Fd, i32> {
     walk(path, mode, &mut Native)
 }

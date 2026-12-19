@@ -43,7 +43,7 @@ The TUI's map is [README.md](README.md).
   - `sign-in`, the note of how the TUI's last sign-in at the origin
     stands, one line, `0o600`: `AUTHORITY until NANOS`, signed in there
     until that wall time in nanoseconds, as the sign-in's answer said
-    (jig's `client/domain/client/watches.md`); or `AUTHORITY signed-out`,
+    (jig's `client/domain/client/README.md`); or `AUTHORITY signed-out`,
     its sign-in there ended before that time, so that only a person's act
     signs it in there again ([the pages](pages/README.md));
     AUTHORITY `Origin::authority`'s, `127.0.0.1:8367` or

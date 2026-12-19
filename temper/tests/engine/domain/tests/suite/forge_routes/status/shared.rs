@@ -1,5 +1,4 @@
-//! Shared projects' status funding, interleaved sittings and late reports
-//! (jig/docs/design/domain/accounts-uses.md, 1.2).
+//! Shared projects' status funding, interleaved sittings and late reports.
 use super::*;
 use jig_domain_accounts as accounts;
 use jig_domain_core::test_access;

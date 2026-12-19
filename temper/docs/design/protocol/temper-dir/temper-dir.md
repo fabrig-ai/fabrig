@@ -20,7 +20,7 @@ is `way-file.md`, which adds its checks to this judgement.
   temper reads of `.temper/` (2). Anything else there is neither read nor
   judged.
 - **Each file has a form** (3): `ways.toml` and a way's file are TOML,
-  read by `skein-toml` (`skein/docs/design/data/toml.md`); a charter's
+  read by `skein-toml` (`skein/docs/design/data/README.md`); a charter's
   file is Markdown with optional front matter; `hooks/config.toml` is
   the hooks' own subset (`hooks.md`, 2.3).
 - **Names** (4) are jig's: 1 to 32 bytes of lowercase letters, digits
@@ -68,7 +68,7 @@ is `way-file.md`, which adds its checks to this judgement.
   tells whether it contains a file or link named `deliver`, without
   reading its contents or following a link. Hooks are
   checked where they run (`hooks.md`, 2.2 and 4.3).
-- **A listing names kinds** (skein's `forge/vocabulary.md`, 1.3): a
+- **A listing names kinds** (skein's `forge/README.md`): a
   file, a link, a directory or a submodule. An entry of the table above
   of another kind than it must be is a fault, naming its path and what
   it is: ``.temper/ways.toml: a symbolic link; temper reads a regular
@@ -123,7 +123,7 @@ files are read by it too, taking `format` alone
   | `format` | a whole number from 1 (7) | 1 |
   | `settings` | a name (4): the deployment's charter whose settings it runs by, its models, tools, hosts, waiting, resume and budget | the file's own name |
   | `line` | a string of one line, 1 to 184 bytes: what the charter is for, its stop's card's line (`../../domain/forge/change/README.md`) | the first sentence of its instructions |
-  | `runs` | an inline table of two names (4), `first` and `later`, neither `job`: what its tasks are called, `first`'s until a task's first activation ends, `later`'s after (jig's `jig/docs/design/domain/engine/views.md`, 7): `runs = { first = "designer", later = "coordinator" }` | none: its tasks take the stock run names for its name (`../configuration/file.md`) |
+  | `runs` | an inline table of two names (4), `first` and `later`, neither `job`: what its tasks are called, `first`'s until a task's first activation ends, `later`'s after (jig's `jig/docs/design/domain/engine/README.md`): `runs = { first = "designer", later = "coordinator" }` | none: its tasks take the stock run names for its name (`../configuration/file.md`) |
 
   A `line` of another form names its key and what it must be:
   ``.temper/charters/careful.md:2: `line`: one line of 1 to 184 bytes``.
@@ -162,7 +162,7 @@ files are read by it too, taking `format` alone
 - **The parts:** each from a line beginning `## part, on:` to the next
   such line or the file's end, other headings included; its reasons the
   rest of that line, split at commas, each trimmed of spaces, named as
-  jig names a part's reasons (`jig/docs/design/domain/tasks/messages.md`,
+  jig names a part's reasons (`jig/docs/design/domain/tasks/README.md`,
   6). The heading line is no part of its text. A heading whose reasons
   are none, hold an empty name between commas, repeat one, or name one
   jig doesn't, is a fault at its line: ``.temper/charters/lead.md:40:
@@ -188,7 +188,7 @@ this judgement's, at its line. Missing, it is silent.
 
 - **A name** is 1 to 32 bytes of lowercase ASCII letters, digits and
   `-`, starting with a letter: jig's `is_name`
-  (`jig/docs/design/domain/engine/settings.md`, 1, *Names*). A way's
+  (`jig/docs/design/domain/engine/README.md`). A way's
   name is its file's stem in `ways/`, a charter's in `charters/`, a
   role's in `roles/`.
 - **Unique within its kind,** by its path: no two ways, no two
@@ -210,7 +210,7 @@ this judgement's, at its line. Missing, it is silent.
   (`hooks.md`, 2.2); at any path of section 2's table, or inside
   `ways/`, `charters/` or `roles/`, it is a fault (2), and its bytes are never
   read. A hook's link is judged where the hook runs, since the forge's
-  listing gives no link's target (skein's `forge/vocabulary.md`, 1.3).
+  listing gives no link's target (skein's `forge/README.md`).
 
 ## 6. Home
 
@@ -344,12 +344,12 @@ this judgement's, at its line. Missing, it is silent.
 ### 8.1 The deployment's charters
 
 - **What they are:** for each charter the newest settings offer that has
-  a name (`jig/docs/design/domain/engine/settings.md`, 1, *Names*), its
+  a name (`jig/docs/design/domain/engine/README.md`), its
   name and the room it leaves a project's words, by the one measure the
   engine's start and the settings' entrances judge a charter by
   (`../../domain/agent/README.md`): whole, the most bytes and parts a
   project's charter run by its settings may hold so that the charter
-  jig composes (`jig/docs/design/domain/engine/project-charters.md`, 5)
+  jig composes (`jig/docs/design/domain/engine/README.md`)
   passes jig's bounds, `core.run_bytes` and `tasks.charter_parts`, the
   words counted as jig counts a charter's, its instructions and each
   part with what joins it; and on each wake that section judges, the
@@ -378,7 +378,7 @@ this judgement's, at its line. Missing, it is silent.
   name, COMMIT the revision's at 12 hexadecimal digits and the fault the
   first the judgement gives; the first such project in number order is
   named. So a revision that passed passes still, and the binding
-  (`jig/docs/design/domain/engine/project-charters.md`, 6) refuses
+  (`jig/docs/design/domain/engine/README.md`) refuses
   nothing a read admitted.
 - **What isn't judged again:** a proposal's acceptance, as for a
   charter's room (`../../domain/agent/README.md`). A revision a landing
@@ -430,7 +430,7 @@ this judgement's, at its line. Missing, it is silent.
 - **A charter's `runs`** (3.3) joins format 1 as `line` did: a build
   before refuses it, so nothing temper ships or writes names it. A
   build gone back drops the stored names (jig's
-  `jig/docs/design/domain/engine/project-charters.md`, 8), and its last
+  `jig/docs/design/domain/engine/README.md`), and its last
   good revision of `.temper/` is the one before the key.
 - **`ways.toml`'s `default`** (3.1) is one name at format 1, in place of
   the `[default]` table keyed by start commands

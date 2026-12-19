@@ -1,4 +1,4 @@
-//! The compact task facts a page keeps from a party's answer (jig/docs/design/domain/engine/peers.md, 1).
+//! The compact task facts a page keeps from a party's answer.
 use alloc::boxed::Box;
 use jig_domain_core::{
     documents,

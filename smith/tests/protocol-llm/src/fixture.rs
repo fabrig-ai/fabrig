@@ -1,4 +1,4 @@
-//! Shared protocol story setup (smith/docs/design/protocol/llm.md, section 10).
+//! Shared protocol story setup.
 use smith_protocol_llm::{ComponentLimits, Limits};
 
 // Fault stories carry one scalar progress result or a four-byte final report.

@@ -1,5 +1,4 @@
-//! Derived byte passes between two layouts, in Read and Keep modes
-//! (skein/docs/design/data/codec/layouts.md, 1–5).
+//! Derived byte passes between two layouts, in Read and Keep modes.
 
 use crate::schema::{Root, Schema, Span};
 use alloc::boxed::Box;
@@ -21,7 +20,7 @@ pub enum Mode {
     Keep,
 }
 
-/// One layout of a value type (skein/docs/design/data/codec/layouts.md, 4).
+/// One layout of a value type.
 #[derive(Debug)]
 pub struct Side<'a> {
     pub text: &'a Schema,
@@ -29,7 +28,7 @@ pub struct Side<'a> {
     pub held: &'a [&'a Schema],
 }
 
-/// A written converter's refusal, by the source text's names (skein/docs/design/data/codec/layouts.md, 4).
+/// A written converter's refusal, by the source text's names.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refusal {
     pub declaration: Box<str>,
@@ -190,7 +189,7 @@ enum ReadKind {
     Enum { variants: List<Option<u32>>, only: Option<u8> },
 }
 
-/// Reusable mutable scratch, fitted before any pass (data/codec/layouts.md, 4–5).
+/// Reusable mutable scratch, fitted before any pass.
 #[derive(Clone, Debug)]
 pub struct Workspace {
     frames: List<run::Frame>,

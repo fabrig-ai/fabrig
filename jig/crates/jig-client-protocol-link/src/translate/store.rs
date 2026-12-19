@@ -1,4 +1,4 @@
-//! The small store's owner records (protocol/client/small-store.md, 1).
+//! The small store's owner records.
 use super::{answers, documents, pages, too_large};
 use crate::Limits;
 use crate::generated::client;

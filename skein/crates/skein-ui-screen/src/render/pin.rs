@@ -1,4 +1,4 @@
-//! A pinned body's first row, independent of wrapping (skein/docs/design/ui/screen.md, 5.2).
+//! A pinned body's first row, independent of wrapping.
 
 use skein_lib::List;
 use skein_ui::{Role, Tree};

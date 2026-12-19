@@ -1,4 +1,4 @@
-//! A sweep holds its prefix once (`skein/docs/design/testing/layout.md`, 1).
+//! A sweep holds its prefix once.
 mod process;
 
 #[cfg(target_os = "linux")]

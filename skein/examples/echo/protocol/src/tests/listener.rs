@@ -1,4 +1,4 @@
-//! The listener's cells (examples.md, 3.4): listening from the ready list, a
+//! The listener's cells: listening from the ready list, a
 //! listen that fails, an accept that stops, the domain's `Stop` in every
 //! state, a socket announced while it closes, and the shutdown told the
 //! domain.

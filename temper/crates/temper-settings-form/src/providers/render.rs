@@ -1,4 +1,4 @@
-//! Provider JSON writer (jig/docs/design/domain/engine/llm-providers.md, 6).
+//! Provider JSON writer.
 use crate::view::{Endpoint, EndpointAddress, ProviderSetting, Registration, Transport};
 use alloc::boxed::Box;
 use skein_json::writer::Encoder;

@@ -1,9 +1,9 @@
-//! Job assignments and answers (jig/docs/design/domain/hosts/hub.md, 9).
+//! Job assignments and answers.
 use crate::{DeliveryOutcome, Grant, JobKind, Preparation, Reason, Work, Workspace};
 use alloc::boxed::Box;
 use skein_lib::{Duration, Token};
 
-/// What the core gives the host for one job (jig/docs/design/domain/hosts/hub.md, 9).
+/// What the core gives the host for one job.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct JobAssignment {
     /// The engine's names for the job task and this attempt at it.
@@ -27,7 +27,7 @@ pub enum JobEnding {
     Failed { failure: JobFailure, detail: Box<[u8]>, work: Work },
 }
 
-/// Why a hosted job failed (jig/docs/design/domain/hosts/hub.md, 9): what the engine acts on.
+/// Why a hosted job failed: what the engine acts on.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum JobFailure {
     /// Its workspace could not be prepared.

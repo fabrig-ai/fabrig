@@ -1,4 +1,4 @@
-//! Records translation tests staged for their crate (protocol/store/crates.md, 4.3).
+//! Records translation tests staged for their crate.
 mod codec;
 mod drift;
 pub(crate) mod fixtures;

@@ -1,5 +1,4 @@
-//! Checked slot and routing bounds (domain/host.md, sections 9.1 and 9.4;
-//! programming-model.md, section 6.3). This module keeps no runtime state.
+//! Checked slot and routing bounds (programming-model.md, section 6.3). This module keeps no runtime state.
 //! `valid` checks compatibility and constructor capacities without knowing live ownership.
 
 use skein_lib::Duration;

@@ -1,5 +1,4 @@
-//! The forge arm's brief bindings and the assignment handoff
-//! (jig/docs/design/domain/engine/briefs.md, 1.4; jig/docs/design/domain/root.md, 7).
+//! The forge arm's brief bindings and the assignment handoff.
 use crate::boundary::{BriefSection, Work};
 use crate::domain::Domain;
 use crate::limits::Limits;

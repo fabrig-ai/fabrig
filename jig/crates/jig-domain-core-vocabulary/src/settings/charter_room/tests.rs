@@ -1,4 +1,4 @@
-//! The per-wake host allowance and the whole encoded bound (domain/engine/peers.md, 5.1).
+//! The per-wake host allowance and the whole encoded bound.
 use super::{Cost, Fixed, HostPart, Measure, ModelSize, Refusal, RenderedText, Room};
 use crate::settings::{CatalogueModel, ModelSource, charters::CharterLater};
 use crate::{Charter, Model, RunPolicy};

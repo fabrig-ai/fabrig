@@ -497,11 +497,11 @@ Focused and native: no box, browser or terminal starts.
     form one side adds and the other doesn't read fails it. It asks no
     effect.
 - **The kit's reads** of Chromium, in skein's browser suite
-  (`skein/docs/design/testing/browser.md`, 9), in the session its
+  (`skein/docs/design/testing/README.md`), in the session its
   viewport story starts: written and compiled in the plan, run after
   landing. None is in temper's browser tier. The command's file access
   and hidden scrollbars (`journey-writer-requests.md`, 1.2, step 4) are held by the kit's step tests
-  of its arguments (browser.md, 9); the tool's host asks for both at
+  of its arguments (skein's `testing/README.md`); the tool's host asks for both at
   every start.
 - **The comparison's decisions,** step tests in the same library, the
   `look-compare` command on canned answers (git's output and exit, the

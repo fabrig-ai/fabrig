@@ -1,4 +1,4 @@
-//! A person changes a connector's object (jig/docs/design/client/domain/testing.md, 4–5).
+//! A person changes a connector's object.
 use super::{
     b_conversations::{WAIT, finish, sign_in},
     b_seed::Facts,

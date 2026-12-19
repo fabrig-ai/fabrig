@@ -1,5 +1,4 @@
-//! One request per connection (skein/docs/design/forge/setup/README.md, 4.3),
-//! over the transport of skein/docs/design/net/link.md, 3.
+//! One request per connection, over `skein_link`'s transport.
 use super::{
     Limits, limits,
     settings::{self, Forge, Transport},
@@ -261,7 +260,7 @@ impl Connection {
     fn document_limits(&self, l: &Limits) -> skein_forge::forgejo::limits::Limits {
         let mut documents = limits::documents(l);
         if self.refusal.is_some() {
-            // Keep the bounded error document's message before cutting its UTF-8 words (6.3).
+            // Keep the bounded error document's message before cutting its UTF-8 words.
             documents.string_bytes = l.body_bytes_in;
             documents.json.string = l.body_bytes_in;
         }

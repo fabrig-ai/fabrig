@@ -1,4 +1,4 @@
-//! End a conversation by its requester after its Finite run parks (jig/docs/design/domain/hosts/charters.md, 4).
+//! End a conversation by its requester after its Finite run parks.
 use jig_core_world::{fixtures, world::World};
 use jig_domain_core as core;
 use jig_domain_people as people;

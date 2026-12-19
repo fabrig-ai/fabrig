@@ -1,4 +1,4 @@
-//! Public lines take only their field sources (jig/docs/design/client/domain/contract/README.md, 10).
+//! Public lines take only their field sources.
 use super::*;
 use crate::{PublicExecutor, PublicHold, PublicLine, PublicPhase, documents::Text};
 

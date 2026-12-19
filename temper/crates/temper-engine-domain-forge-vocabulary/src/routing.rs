@@ -620,7 +620,7 @@ pub fn repair_verdict(kind: &forge_change::Delegate, code: u32) -> bool {
     }
 }
 
-// Only a procedure's own hold can be released by the deployment (jig's domain/tasks/changes.md).
+// Only a procedure's own hold can be released by the deployment.
 pub fn own_hold(task: &tasks::TaskRecord) -> bool {
     own_hold_phase(&task.phase, task.placed)
 }

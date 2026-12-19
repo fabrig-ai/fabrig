@@ -1,4 +1,4 @@
-//! Choose the reader once, before a task's words or question are admitted (jig/docs/design/domain/tasks/messages.md, 5).
+//! Choose the reader once, before a task's words or question are admitted.
 use crate::Core;
 use alloc::boxed::Box;
 use jig_domain_tasks as tasks;

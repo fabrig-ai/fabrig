@@ -1,4 +1,4 @@
-//! Stream state, confirmed by the stream's me (client/domain/client/watches.md, 2).
+//! Stream state, confirmed by the stream's me.
 use crate::{Domain, Link, Request, Told, Watchable, contract, domain::tell};
 use skein_lib::Queue;
 impl Domain {
@@ -14,7 +14,7 @@ impl Domain {
     pub fn streams_full(&self) -> Option<crate::StreamsFull> {
         self.streams_full
     }
-    /// A watch held was last answered busy, with no answer since (client/domain/client/watches.md, 2).
+    /// A watch held was last answered busy, with no answer since.
     #[must_use]
     pub fn watches_full(&self) -> bool {
         for (_, watch) in &self.watches {

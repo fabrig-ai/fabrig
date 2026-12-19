@@ -1,4 +1,4 @@
-//! The person's API requests use the default branch by name (temper/docs/design/client/drive.md, 3.5).
+//! The person's API requests use the default branch by name.
 use super::fixtures::{self, Harness, boxed};
 use skein_fake_forge_domain as fake;
 

@@ -1,4 +1,4 @@
-//! Service reissue checks in people (domain/people/acts.md, 1).
+//! Service reissue checks in people.
 use super::*;
 
 const OWNER: u64 = 1;

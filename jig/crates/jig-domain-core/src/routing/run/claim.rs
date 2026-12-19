@@ -1,4 +1,4 @@
-//! Workspace judgements and the tasks child's claim (domain/engine/preparation.md, 4–5).
+//! Workspace judgements and the tasks child's claim.
 
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};

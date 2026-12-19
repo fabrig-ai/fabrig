@@ -1,4 +1,4 @@
-//! Openings wait for the initial settings table (domain/engine/workers.md, 4).
+//! Openings wait for the initial settings table.
 use super::fixtures;
 use crate::{Component, Event, Loss, Request, Worker};
 use alloc::boxed::Box;

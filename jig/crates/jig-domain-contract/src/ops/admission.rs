@@ -12,7 +12,6 @@ pub enum QuestionAnswerer {
 }
 
 /// Content-free terminal classification used in observations and dependency readiness.
-/// (domain/tasks/lifecycle.md, section 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Status {
     /// Task completed successfully; dependents can become due after settlement.
@@ -24,10 +23,9 @@ pub enum Status {
 }
 
 /// Terminal bounded admission reason; refusal makes no requested lifecycle or financial mutation.
-/// (domain/tasks/README.md, section 4 and domain/tasks/lifecycle.md).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Refusal {
-    /// No delegate joins a concluded gathering (domain/tasks/gatherings.md, 3).
+    /// No delegate joins a concluded gathering.
     Concluded {
         at: Wall,
     },
@@ -74,7 +72,7 @@ pub enum Refusal {
     /// A required resource is unavailable in this project.
     ResourceUnavailable,
     /// A batch's reports did not all come within `tasks.hold_wait`;
-    /// `blocked_by` names its missing members in batch order (domain/tasks/holds.md, 2).
+    /// `blocked_by` names its missing members in batch order.
     Unreported,
     /// Startup is restoring, checked or failed; no mutation is admitted.
     NotReady,
@@ -106,24 +104,23 @@ pub enum Refusal {
     /// An unreachable dependency is named in `blocked_by`; count and duplicate refusals name none.
     Dependencies,
     /// The new waits would close a circle of waits; `blocked_by` names its tasks in order, each
-    /// waiting for the next, at most `Limits::circle` (domain/tasks/holds.md, 7).
+    /// waiting for the next, at most `Limits::circle`.
     Circle {
         cut: bool,
     },
     /// A dependency a party's batch names or an amendment adds has ended failed or cancelled;
-    /// `blocked_by` names it (jig/docs/design/domain/tasks/README.md, 4).
+    /// `blocked_by` names it.
     DependencyEnded {
         how: Status,
     },
     /// The task is kept by pending dependencies, which `blocked_by` names, the oldest first: a
-    /// person's answer, a procedure's step ending it done, or an effect that waits for them
-    /// (domain/tasks/lifecycle-endings.md, 1).
+    /// person's answer, a procedure's step ending it done, or an effect that waits for them.
     Kept,
-    /// Its own unanswered question keeps it (domain/tasks/lifecycle-endings.md, 1).
+    /// Its own unanswered question keeps it.
     KeptQuestion {
         question: u64,
     },
-    /// Its person answers this question in their inbox (domain/people/README.md, 5).
+    /// Its person answers this question in their inbox.
     QuestionAnswered {
         question: u64,
         by: QuestionAnswerer,
@@ -165,14 +162,14 @@ pub enum Refusal {
     HoldTaken,
     /// A task's hold list or a resource's waiting queue exceeds its bound.
     Holds,
-    /// An LLM choice names `model`, which it may not, and why (domain/tasks/README.md, sections 3 and 4).
+    /// An LLM choice names `model`, which it may not, and why.
     Llm {
         model: u8,
         why: LlmFault,
     },
 }
 
-/// The check that refused a deferral (jig/docs/design/domain/tasks/deferrals.md, 3).
+/// The check that refused a deferral.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DeferralRefusal {
     NotOpen {
@@ -223,7 +220,7 @@ pub struct DeferralDetail {
 }
 
 /// `Refusal` location and reason returned to the root; batch-wide failures may have no single task
-/// identity. (domain/tasks/README.md, section 4 and domain/tasks/lifecycle.md).
+/// identity.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Problem {
     /// Offending task identity when one exists; `None` denotes a batch/source/global failure.
@@ -503,7 +500,7 @@ impl Capacity {
     }
 }
 
-/// Why an LLM choice is refused (domain/tasks/README.md, section 4 and domain/tasks/changes.md).
+/// Why an LLM choice is refused.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LlmFault {
     /// The model is not configured.
@@ -512,7 +509,7 @@ pub enum LlmFault {
     Effort,
     /// The model is not one of the task's charter's.
     Charter,
-    /// The task's authority does not allow the model (domain/authority.md, section 3).
+    /// The task's authority does not allow the model.
     Authority,
     /// The task is a procedure's or a person's, whose executor runs no model.
     Procedure,
@@ -522,7 +519,7 @@ pub enum LlmFault {
     Speed,
 }
 
-/// Why an explicit account cannot fund the prospective task (domain/accounts-uses.md, 1.3).
+/// Why an explicit account cannot fund the prospective task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AccountWhy {
     Unknown,

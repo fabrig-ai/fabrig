@@ -1,4 +1,4 @@
-//! Checkout items (jig's domain/connectors.md, section 10). The connector
+//! Checkout items. The connector
 //! selects starts and write destinations from its adopted and procedure facts.
 //! Items are returned whole with their byte size; no copy is retained here.
 //! Landing targets use the adoption.

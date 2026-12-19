@@ -1,7 +1,6 @@
 //! Adopted roots close in reverse order, with one report outstanding at a time.
 //! The state knows root tokens, never their paths or directory contracts.
 //! `adopt` retains a root, `take_report` settles its close, and `follow` requests the next.
-//! Contract: smith/docs/design/protocol/agent.md, section 6.
 
 use super::Stages;
 use core::mem;

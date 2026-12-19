@@ -1,6 +1,6 @@
 //! Small live documents and the shared bounded chip construction.
-//! Closed at once (jig/docs/design/domain/people/acts.md, 2).
-//! Template previews follow project charter binding (jig/docs/design/domain/engine/views.md, 1).
+//! Closed at once.
+//! Template previews follow project charter binding.
 
 use crate::{
     Core, Limits,

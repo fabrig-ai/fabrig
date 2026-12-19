@@ -1,4 +1,4 @@
-//! Fixtures shared by the core world's binaries (jig/docs/design/domain/testing.md, 9).
+//! Fixtures shared by the core world's binaries.
 
 pub mod bundle;
 pub mod faults;

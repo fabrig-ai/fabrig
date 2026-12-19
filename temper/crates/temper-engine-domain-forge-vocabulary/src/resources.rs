@@ -1,4 +1,4 @@
-//! Resource roles and hold admission (jig's domain/connectors.md, section 3).
+//! Resource roles and hold admission.
 //! Forge repositories expose no counted pool resources. Landing branches and
 //! participating objects are shared; private task branches have one holder.
 

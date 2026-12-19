@@ -1,6 +1,5 @@
 //! Engine and worker roots with Smith's agent and fake LLM, on jig's real
-//! store and fake parties and skein's fake forge (jig's domain/testing.md,
-//! sections 2 and 8).
+//! store and fake parties and skein's fake forge.
 //!
 //! The world plays what the two sides' own worlds play: the channel between
 //! the roots, the protocol layers' translations and hand-outs (`link`), and
@@ -678,7 +677,7 @@ impl World {
     }
 
     /// Offer one input through admission; one the journal cannot take
-    /// returns to the back of the queue (jig's `domain/root.md`, 3).
+    /// returns to the back of the queue.
     fn root_step(&mut self, event: engine::Event) {
         if let Err(event) = engine::try_step(&mut self.root, &self.env, event) {
             self.root_events.push_back(event);
@@ -951,7 +950,7 @@ impl World {
     }
 
     /// The deployment's first period and its git identity's credential, from
-    /// outside the root (jig's domain/authority-budgets.md, 1; domain/root-translation.md, 2.1).
+    /// outside the root (domain/root-translation.md, 2.1).
     fn fund(&mut self) {
         let period = engine::PartyInput::Period { project: 1, period: 1, budget: self.period_budget, next: None };
         self.root_events.push_back(engine::Event::Party(period));
@@ -2163,7 +2162,7 @@ impl World {
                     host::LinkUp::Piece { .. } => self.observed.pieces += 1,
                     host::LinkUp::Call { .. } | host::LinkUp::Model { .. } => self.observed.relays += 1,
                     host::LinkUp::ListRead { .. }
-                    // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+                    // A paused worker leaves placement too.
                     | host::LinkUp::Paused { .. }
                     | host::LinkUp::UsageRead { .. }
                     | host::LinkUp::Draining

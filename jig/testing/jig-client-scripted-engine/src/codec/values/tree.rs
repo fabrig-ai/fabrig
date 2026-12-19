@@ -1,4 +1,4 @@
-//! Wire projections of owner tree facts (client/domain/testing.md, 4).
+//! Wire projections of owner tree facts.
 use super::super::{c, facts, list, try_pieces, w};
 use super::{wire_cursor, wire_phase_counts, wire_proposal_key, wire_task_link};
 pub(in crate::codec) fn wire_tree(value: &c::Tree, limits: &w::Limits) -> Result<w::Tree, w::Problem> {

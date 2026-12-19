@@ -1,4 +1,4 @@
-//! Keep: family pages, owner keys and jig object slots (root.md, 6–9).
+//! Keep: family pages, owner keys and jig object slots.
 //! Replace: incidents, health and observability'service supplied facts.
 use crate::{
     bindings::{Bindings, Meaning},

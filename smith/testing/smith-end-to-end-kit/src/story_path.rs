@@ -1,6 +1,5 @@
 //! The shipped-binary stories' PATH, derived from the test process's rg location.
-//! Keeps no state and passes on no other directory from the test process's PATH
-//! (smith/docs/design/testing-tiers.md, section 3).
+//! Keeps no state and passes on no other directory from the test process's PATH.
 
 use std::{
     ffi::{OsStr, OsString},

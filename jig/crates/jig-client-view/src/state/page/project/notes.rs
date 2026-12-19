@@ -1,6 +1,6 @@
 //! Notes are handles into the shared objects. Corrections and deletions use jig
 //! 21's revision-checked confirmations; moved reads update the same handle.
-//! Scope and description are source filters. See client/domain/pages.md, 6.4.
+//! Scope and description are source filters.
 use crate::{Request, Ui, state::objects::Source};
 use jig_client::contract::{Limit, ObjectKey, Read};
 use skein_lib::{List, Queue};

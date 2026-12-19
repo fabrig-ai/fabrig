@@ -2,8 +2,7 @@
 use alloc::boxed::Box;
 use skein_lib::List;
 
-/// Why an effect exists, independent of its outbox entry number or wall time
-/// (jig's domain/connectors-effects.md, section 1.4).
+/// Why an effect exists, independent of its outbox entry number or wall time.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum EffectPurpose {
     /// A tier run operation.

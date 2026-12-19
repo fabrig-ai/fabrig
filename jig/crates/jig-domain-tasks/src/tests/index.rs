@@ -1,4 +1,4 @@
-//! Index keys read newest first forwards (protocol/store/loads.md 4).
+//! Index keys read newest first forwards.
 use crate::{Key, Newest, UpdateObject};
 use skein_lib::Wall;
 

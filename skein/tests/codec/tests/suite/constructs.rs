@@ -1,4 +1,4 @@
-//! Construct coverage for the codec fixtures (data/codec/golden.md, 1).
+//! Construct coverage for the codec fixtures.
 
 #![cfg(test)]
 

@@ -1,4 +1,4 @@
-//! Procedure-only job admission (jig/docs/design/domain/engine/executors.md, 5).
+//! Procedure-only job admission.
 use jig_core_kit::jobs::delegate_step;
 pub(super) use jig_core_kit::jobs::{bound, finished, hello_hosting_on};
 use jig_core_world::{
@@ -75,7 +75,7 @@ fn refused(why: &jig_domain_contract::ops::Refused, task: u64, expected: tasks::
     );
 }
 
-/// An undeclared kind refuses the whole step (jig/docs/design/domain/engine/executors.md, 5).
+/// An undeclared kind refuses the whole step.
 #[test]
 fn a_procedures_job_of_an_undeclared_kind_is_refused_and_its_procedure_told() {
     let (mut world, procedure) = job_world(901, true);
@@ -89,7 +89,7 @@ fn named_job(world: &World, worker: u32) -> core::Delegate {
     child
 }
 
-/// The job's worker must have a current setting (jig/docs/design/domain/engine/fleet.md, 2).
+/// The job's worker must have a current setting.
 #[test]
 fn a_procedures_job_naming_an_unconfigured_worker_is_refused() {
     use jig_core_world::fixtures::{job_procedure, job_setup};
@@ -103,8 +103,7 @@ fn a_procedures_job_naming_an_unconfigured_worker_is_refused() {
     refused(&decide(&mut world, procedure, child), procedure, tasks::Refusal::Spec);
 }
 
-/// Withdrawal keeps the worker's number but makes it unavailable to a new job
-/// (jig/docs/design/domain/engine/fleet.md, 2).
+/// Withdrawal keeps the worker's number but makes it unavailable to a new job.
 #[test]
 fn a_procedures_job_naming_a_withdrawn_worker_is_refused() {
     use crate::settings_support::{change, changed};
@@ -123,8 +122,7 @@ fn a_procedures_job_naming_a_withdrawn_worker_is_refused() {
     refused(&decide(&mut world, procedure, child), procedure, tasks::Refusal::Spec);
 }
 
-/// A current worker's setting number is kept as part of the task spec
-/// (jig/docs/design/domain/engine/fleet.md, 2).
+/// A current worker's setting number is kept as part of the task spec.
 #[test]
 fn a_procedures_job_keeps_its_current_workers_number() {
     let (mut world, procedure) = job_world(916, true);
@@ -134,7 +132,7 @@ fn a_procedures_job_keeps_its_current_workers_number() {
     assert_eq!(live_row(&world, *task).spec.job.as_ref().unwrap().worker, Some(1));
 }
 
-/// Each kind's spec and deadline are bounded (jig/docs/design/domain/engine/executors.md, 5).
+/// Each kind's spec and deadline are bounded.
 #[test]
 fn a_procedures_job_past_its_kinds_bounds_is_refused() {
     let (mut world, procedure) = job_world(902, true);
@@ -179,8 +177,7 @@ fn denied(why: jig_domain_contract::ops::Refused, expected: authority::Answer, s
     );
 }
 
-/// A task may propose a kind covered by its ceilings (jig/docs/design/domain/engine/executors.md, 5;
-/// jig/docs/design/domain/authority-checks.md, 1.1).
+/// A task may propose a kind covered by its ceilings.
 #[test]
 fn a_job_kind_its_procedures_delegation_lacks_is_answered_propose() {
     let (mut world, procedure) = job_world(903, true);
@@ -189,8 +186,7 @@ fn a_job_kind_its_procedures_delegation_lacks_is_answered_propose() {
     denied(decide(&mut world, procedure, child), authority::Answer::Propose, authority::Source::Task);
 }
 
-/// A project's ceiling cannot be proposed past (jig/docs/design/domain/engine/executors.md, 5;
-/// jig/docs/design/domain/authority-checks.md, 1.1).
+/// A project's ceiling cannot be proposed past.
 #[test]
 fn a_job_kind_its_projects_ceiling_lacks_is_answered_refuse() {
     let (mut world, procedure) = job_world(904, false);
@@ -198,7 +194,7 @@ fn a_job_kind_its_projects_ceiling_lacks_is_answered_refuse() {
     denied(decide(&mut world, procedure, child), authority::Answer::Refuse, authority::Source::Project);
 }
 
-/// An agent cannot make a job (jig/docs/design/domain/engine/executors.md, 5).
+/// An agent cannot make a job.
 #[test]
 fn an_agents_delegate_naming_a_job_is_refused() {
     let (mut world, procedure) = job_world(905, true);
@@ -226,8 +222,7 @@ fn an_agents_delegate_naming_a_job_is_refused() {
     assert!(live_row(&world, procedure).delegates.is_empty());
 }
 
-/// A connector's job action reaches core admission through the test kits
-/// (jig/docs/design/domain/engine/executors.md, 5).
+/// A connector's job action reaches core admission through the test kits.
 #[test]
 fn a_connector_procedure_programmed_with_an_undeclared_job_hears_its_step_refused() {
     let seed = 906;
@@ -333,8 +328,7 @@ pub(super) fn finish_procedure(world: &mut World, procedure: u64) {
     assert!(matches!(ended(world, procedure).phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
 }
 
-/// A job waits for its kind, claims without an account, and returns its bytes to its procedure
-/// (jig/docs/design/domain/engine/fleet.md, 2; jig/docs/design/domain/engine/executors.md, 5).
+/// A job waits for its kind, claims without an account, and returns its bytes to its procedure.
 #[test]
 fn a_procedures_job_waits_for_a_worker_declaring_its_kind_and_its_result_reaches_the_next_step() {
     let (mut world, procedure, task) = start(907);
@@ -456,8 +450,7 @@ fn assert_host_wait(world: &mut World, task: u64) {
     assert_eq!(document.run_wait, Some(documents::TaskRunWait::Host));
 }
 
-/// The job waits across loss before its first claim and retries only on its worker after grace
-/// (jig/docs/design/domain/engine/fleet.md, 2).
+/// The job waits across loss before its first claim and retries only on its worker after grace.
 #[test]
 fn a_named_job_waits_for_its_worker_across_a_lost_link_and_runs_there() {
     let (mut world, procedure) = job_world(917, true);
@@ -542,8 +535,7 @@ fn assert_permanent_worker_hold(world: &mut World, procedure: u64, task: u64, wo
     );
 }
 
-/// The settings decision wakes a due named job even when its worker was already unlinked
-/// (jig/docs/design/domain/engine/fleet.md, 2).
+/// The settings decision wakes a due named job even when its worker was already unlinked.
 #[test]
 fn a_named_job_whose_worker_is_removed_is_held_saying_so() {
     use crate::settings_support::{change, changed};
@@ -563,8 +555,7 @@ fn a_named_job_whose_worker_is_removed_is_held_saying_so() {
     assert_permanent_worker_hold(&mut world, procedure, task, b"worker 2 was removed");
 }
 
-/// The intended worker's short hello fails a named job even when another worker covers it
-/// (jig/docs/design/domain/engine/fleet.md, 2).
+/// The intended worker's short hello fails a named job even when another worker covers it.
 #[test]
 fn a_named_job_its_worker_cannot_take_is_held_saying_why() {
     let (mut world, procedure) = job_world(919, true);
@@ -575,8 +566,7 @@ fn a_named_job_its_worker_cannot_take_is_held_saying_why() {
     assert_permanent_worker_hold(&mut world, procedure, task, b"worker 2 runs no job of kind 7");
 }
 
-/// Job deadlines retry by the run class, then escalate to the procedure
-/// (jig/docs/design/domain/engine/executors.md, 5).
+/// Job deadlines retry by the run class, then escalate to the procedure.
 #[test]
 fn a_failing_job_is_held_past_its_tries_and_its_procedure_hears_it() {
     let (mut world, procedure, task) = start(908);
@@ -608,8 +598,7 @@ fn a_failing_job_is_held_past_its_tries_and_its_procedure_hears_it() {
     );
 }
 
-/// A permanently unprepared workspace spends a permanent try and backs off
-/// (jig/docs/design/domain/engine/executors.md, 5).
+/// A permanently unprepared workspace spends a permanent try and backs off.
 #[test]
 fn a_job_whose_workspace_could_not_be_prepared_for_good_fails_permanent() {
     let (mut world, _, task) = start(909);
@@ -619,8 +608,7 @@ fn a_job_whose_workspace_could_not_be_prepared_for_good_fails_permanent() {
     assert!(matches!(live_row(&world, task).phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
 }
 
-/// A subtree cancel immediately stops its job without a grace word
-/// (jig/docs/design/domain/engine/executors.md, 5).
+/// A subtree cancel immediately stops its job without a grace word.
 #[test]
 fn cancelling_the_requesters_subtree_ends_a_running_job_at_once() {
     let (mut world, procedure, task) = start(910);
@@ -654,8 +642,7 @@ fn hello_hosting(world: &mut World, task: u64, attempt: u64) {
     hello_hosting_on(world, Token::new(9), task, attempt);
 }
 
-/// A listed claimed job survives a cold restart and its answer finishes it
-/// (jig/docs/design/domain/engine/executors.md, 5 and jig/docs/design/domain/engine/restart.md).
+/// A listed claimed job survives a cold restart and its answer finishes it.
 #[test]
 fn a_restart_adopts_a_claimed_job_its_worker_still_lists() {
     let (mut world, procedure, task) = start(911);
@@ -670,8 +657,7 @@ fn a_restart_adopts_a_claimed_job_its_worker_still_lists() {
     finish_procedure(&mut world, procedure);
 }
 
-/// A cold restart keeps a named claim on its worker but makes no new offer to refuse
-/// (jig/docs/design/domain/engine/fleet.md, 2; jig/docs/design/domain/engine/restart.md, 1).
+/// A cold restart keeps a named claim on its worker but makes no new offer to refuse.
 #[test]
 fn a_restart_adopts_a_named_job_only_on_its_worker_and_ignores_an_unoffered_busy() {
     let (mut world, procedure) = job_world(920, true);
@@ -696,8 +682,7 @@ fn a_restart_adopts_a_named_job_only_on_its_worker_and_ignores_an_unoffered_busy
     finish_procedure(&mut world, procedure);
 }
 
-/// An unlisted job is lost past the restart grace and retries with a new attempt
-/// (jig/docs/design/domain/engine/executors.md, 5 and jig/docs/design/domain/engine/restart.md).
+/// An unlisted job is lost past the restart grace and retries with a new attempt.
 #[test]
 fn a_claimed_job_no_worker_lists_after_a_restart_is_lost_and_tried_again() {
     let (mut world, procedure, task) = start(912);
@@ -717,8 +702,7 @@ fn a_claimed_job_no_worker_lists_after_a_restart_is_lost_and_tried_again() {
     finish_procedure(&mut world, procedure);
 }
 
-/// A worker shutdown spends no try; loss of contact still spends a lost try
-/// (jig/docs/design/domain/hosts/hub.md, 9; domain/tasks/lifecycle.md, 2).
+/// A worker shutdown spends no try; loss of contact still spends a lost try.
 #[test]
 fn a_job_cancelled_for_shutdown_is_claimed_afresh_without_a_lost_try() {
     for (reason, lost) in [(host::Reason::Shutdown, 0), (host::Reason::Contact, 1)] {

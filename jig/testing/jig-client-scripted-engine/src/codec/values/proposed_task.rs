@@ -1,4 +1,4 @@
-//! Wire projections of proposed task facts (client/domain/testing.md, 4).
+//! Wire projections of proposed task facts.
 use super::super::{bytes, c, list, pieces, w};
 use super::{wire_field_rule, wire_part};
 pub(in crate::codec) fn wire_task_contract_document(

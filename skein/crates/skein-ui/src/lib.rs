@@ -1,4 +1,4 @@
-//! Portable UI trees, building and diffs (ui/tree.md, section 1, and ui/README.md, sections 5 and 7).
+//! Portable UI trees, building and diffs.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

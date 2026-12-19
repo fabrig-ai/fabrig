@@ -1,4 +1,4 @@
-//! The forge connector's top (jig's domain/connectors.md, sections 2–3, and domain/connectors-effects.md, section 1, and domain/connectors-facts.md, section 1, and domain/connectors-procedures.md, section 1, and domain/connectors.md, sections 7–8). It keeps adopted repositories, resource
+//! The forge connector's top. It keeps adopted repositories, resource
 //! holds, writer slots, subscriptions, procedure and projection rows, and
 //! outbox entries. The client alone executes API calls; change and issues
 //! decide policy without retained state.

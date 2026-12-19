@@ -5,8 +5,8 @@ use jig_ops_world::conformance::night;
 #[test]
 fn every_night_commit_recovers_one_conditional_scale() {
     // The parent shares each prefix with its cold-restarted child. The alert's
-    // six selected cut positions run in fuzzy_alert_cuts; the other stories' cuts
-    // (jig/docs/design/examples.md, 7.3) are not run.
+    // six selected cut positions run in fuzzy_alert_cuts; the other stories'
+    // cuts are not run.
     let world = night(17, Cut::EachCommitFrom(1));
     let outcome = world.outcome();
     if let Some(commit) = outcome.crashes.first() {

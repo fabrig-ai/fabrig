@@ -1,4 +1,4 @@
-//! Result metadata fragments (client/domain/objects.md, 8; view.md, 7 and 10).
+//! Result metadata fragments.
 //! Linked chips keep their supplied lifecycle; absent facts acquire no defaults.
 use crate::JigBindings;
 use crate::words::Words;

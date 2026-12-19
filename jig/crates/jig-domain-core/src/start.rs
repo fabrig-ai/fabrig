@@ -1,4 +1,4 @@
-//! Load, link and sweep before durable opening (jig/docs/design/domain/engine/restart.md).
+//! Load, link and sweep before durable opening.
 
 pub use jig_domain_core_vocabulary::start::*;
 
@@ -33,7 +33,7 @@ pub(crate) enum Resumed {
     Adopted(Result<(), Failure>),
 }
 
-/// The restart script and the engine's lifecycle (jig/docs/design/domain/engine/state.md, 2).
+/// The restart script and the engine's lifecycle.
 #[derive(Hash, Debug)]
 #[expect(
     clippy::struct_excessive_bools,

@@ -1,4 +1,4 @@
-//! Offered run policies and their reserve admission (protocol/configuration-engine.md, 1 and protocol/limits.md).
+//! Offered run policies and their reserve admission.
 use crate::{Directories, Directory, Limits, Llm, Path, Problems, Segment, What, check, read};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::fleet::Kinds;
@@ -171,7 +171,7 @@ fn charter(
             shell: shell?,
             agents: agents?,
             call_timeout: call_timeout?,
-            // Its format carries no mask yet: every family (jig/docs/design/domain/engine/executors.md, 1).
+            // Its format carries no mask yet: every family.
             tools: RunPolicy::EVERY_FAMILY,
             subagents,
             later,

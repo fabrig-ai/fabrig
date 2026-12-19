@@ -1,4 +1,4 @@
-//! Locate bounds and its nonzero answer (temper/docs/design/protocol/forge/README.md, 10).
+//! Locate bounds and its nonzero answer.
 use super::*;
 
 #[test]

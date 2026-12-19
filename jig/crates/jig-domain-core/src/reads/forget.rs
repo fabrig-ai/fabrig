@@ -1,5 +1,5 @@
-//! Reading releases tasks of the forgotten-once-read retention class (domain/people/README.md, 5).
-//! Its erasure tells every connector (jig/docs/design/domain/connectors.md, 3.4).
+//! Reading releases tasks of the forgotten-once-read retention class.
+//! Its erasure tells every connector.
 use crate::{Core, routing::Work};
 use crate::{Output, engine::Request};
 use jig_domain_contract as contract;
@@ -104,7 +104,7 @@ pub(crate) fn forget(core: &mut Core, now: Wall, work: &mut Queue<Work>, owner: 
         for key in record_keys(owner).into_boxed() {
             out.push(Output::Port(Request::Write(crate::Write::Erase(crate::Key::Tasks(key)))));
         }
-        // Its remains go at the next pass (protocol/store/retention.md, 6.4).
+        // Its remains go at the next pass.
         out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Tasks(tasks::Stored::Retention(
             tasks::RetentionRow { stage: tasks::RetentionStage::Forgotten, since: now, number: owner.task },
         ))))));
@@ -118,7 +118,7 @@ pub(crate) fn forget(core: &mut Core, now: Wall, work: &mut Queue<Work>, owner: 
     out
 }
 
-/// Keys named by a party-requested ended record (protocol/store/loads.md, 4).
+/// Keys named by a party-requested ended record.
 pub(crate) fn record_keys(owner: &Owner) -> List<tasks::Key> {
     let mut keys = List::with_capacity(7);
     let update =

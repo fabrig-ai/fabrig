@@ -1,5 +1,5 @@
-//! Per-class task failure history and configured equal-jitter backoff
-//! (domain/tasks/lifecycle-holds.md, section 1). Root classifies external failures;
+//! Per-class task failure history and configured equal-jitter backoff.
+//! Root classifies external failures;
 //! this module uses injected randomness and owns no clock or peer state.
 pub use jig_domain_contract::ops::Tries;
 
@@ -7,7 +7,7 @@ pub use jig_domain_contract::ops::Class;
 use skein_lib::{Duration, Rng};
 
 /// Root-configured retry count and equal-jitter exponential delay bounds; startup validates
-/// representable usable settings. (domain/tasks/lifecycle-holds.md, section 1).
+/// representable usable settings.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Retry {
     /// Failures allowed before the task is held; startup rejects `u32::MAX`.
@@ -19,7 +19,7 @@ pub struct Retry {
     pub max: Duration,
 }
 
-/// One configured retry policy per exhaustive failure class. (domain/tasks/lifecycle-holds.md, section 1).
+/// One configured retry policy per exhaustive failure class.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Retries {
     /// `Transient`-failure and pre-execution refusal pause policy.

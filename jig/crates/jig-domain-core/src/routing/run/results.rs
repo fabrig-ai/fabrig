@@ -1,5 +1,4 @@
-//! Ended rows gathered for preparation or amendment admission
-//! (`domain/engine/decisions.md`, section 1.3, and `domain/engine/briefs.md`, section 1).
+//! Ended rows gathered for preparation or amendment admission.
 
 use crate::routing::{
     Work,
@@ -130,7 +129,7 @@ pub(crate) fn begin(core: &mut Core, work: &mut Queue<Work>, task: u64, ids: Box
     out
 }
 
-// Held, so that it sees the commit that ended the dependency (`domain/engine/decisions.md`, 1.3).
+// Held, so that it sees the commit that ended the dependency.
 fn retain(core: &mut Core, read: ResultRead) {
     let task = *read.ids.get(read.at).expect("pending result ID");
     let request = core.flights.fly(crate::routing::flight::Flight::ResultRead(read));
@@ -404,7 +403,7 @@ fn discard_party(core: &mut Core, replay: Replay) {
     }
 }
 
-/// Load an ended gathering through the ordinary retained-result read (gatherings.md, 3).
+/// Load an ended gathering through the ordinary retained-result read.
 pub(crate) fn conclude(
     core: &mut Core,
     work: &mut Queue<Work>,
@@ -456,8 +455,8 @@ fn concluded_outcome(
     }
 }
 
-/// An ended Delegate subject is reached on its place and, if needed, its root's
-/// (jig/docs/design/domain/tasks/README.md, 4). Stubs never prove reach.
+/// An ended Delegate subject is reached on its place and, if needed, its root's.
+/// Stubs never prove reach.
 pub(crate) fn delegate_subject(
     core: &mut Core,
     work: &mut Queue<Work>,

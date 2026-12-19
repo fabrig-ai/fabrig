@@ -59,8 +59,7 @@ details; `everything` adds request deltas, completions, results and live text.
 The default `delivery` is `complete`, which holds records until the stream
 has room. `best_effort` drops and counts records it cannot retain. Each
 abandoned destination is named in the final diagnostics. The trace never
-receives grant values. See [the event contract](../../docs/design/protocol/events.md)
-for content bounds and delivery terminals.
+receives grant values.
 
 The shared agent shell is `smith_agent_shell::Agent`. `Agent::read` reads this
 configuration; `Agent::new` takes an already parsed `config::Configuration`.

@@ -1,5 +1,5 @@
-//! A restart names its live sources, then sweeps unnamed Source records once
-//! (domain/accounts-sources.md, 1; protocol/store/secrets.md). Application rows are untouched.
+//! A restart names its live sources, then sweeps unnamed Source records once.
+//! Application rows are untouched.
 use skein_lib::{Queue, Set};
 
 #[derive(Debug)]

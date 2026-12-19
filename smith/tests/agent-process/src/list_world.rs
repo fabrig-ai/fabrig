@@ -1,4 +1,4 @@
-//! Standalone list child over process pipes and the shared fake (smith/docs/design/protocol/agent.md, 6.1).
+//! Standalone list child over process pipes and the shared fake.
 //! The parent captures bytes and exit, and the referee ends the peer after the child.
 
 use skein_fake_peers::llm::{Observation, Peer};

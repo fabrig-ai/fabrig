@@ -46,7 +46,7 @@ an `all of them` command to rerun with `--keep-going`.
    `tests/clippy.toml` and `CODING.md`, 1 (a lint exception is a scoped `#[expect]`).
 3. **The wasm32 clippy:** `cargo clippy --target wasm32-unknown-unknown -p PKG ... -- -D warnings`,
    with a `-p` for each package in `.config/gate/wasm32.txt`.
-   Rule: `skein/docs/design/testing/README.md`, 10, “Checked in the gate”.
+   Rule: `skein/docs/design/testing/README.md`, the portable target.
 4. **The focused and fuzzy suites:** `tools/tiers/one-process --gate --walls
    .config/gate/walls.toml --ledger LEDGER default` (focused) and `tools/tiers/one-process
    --gate --walls .config/gate/walls.toml --ledger LEDGER fuzzy`, the profiles `.config/nextest.toml`
@@ -113,7 +113,7 @@ an `all of them` command to rerun with `--keep-going`.
     `tests/boundary/tests/sizes.rs`'s module doc: library and shared-family lines,
     with their shrinking exceptions.
 13. **The client layouts' check:** `tools/tiers/one-process default -p fabrig-boundary`,
-    part of item 4's focused suite. Rule: `jig/docs/design/protocol/client/versions.md`, 1,
+    part of item 4's focused suite. Rule: `jig/docs/design/protocol/client/versions.md`
     and `tests/boundary/tests/repository/client_layouts.rs`: `client_versions_are_frozen`
     compares each listed family's schema version with the landing base and refuses
     a changed version. Without a landing base, it uses the branch's merge base with
@@ -176,7 +176,7 @@ Each list has one entry per line; `#` starts a comment line.
 - **`.config/gate/wasm32.txt`:** package names for item 3. The branch making a
   package's wasm32 clippy pass with warnings denied adds it; the trees' status
   files name portable packages still left out. Adding a line adds that package to
-  item 3's command (`skein/docs/design/testing/README.md`, 10).
+  item 3's command (`skein/docs/design/testing/README.md`).
 
 ## After landing
 
@@ -210,7 +210,7 @@ Each list has one entry per line; `#` starts a comment line.
   (`tools/tiers/cli.md`, `one-process`). temper, smith, hearth, skein and jig have campaign pairs.
 - **The after-landing tier:** after each landing on main, the five real
   pairs above, once its runner lists them;
-  `tools/tiers/run smith live` runs `live-smith` (`smith/docs/design/testing-tiers.md`, 3),
+  `tools/tiers/run smith live` runs `live-smith` (`smith/docs/design/testing/README.md`),
   and `tools/tiers/run temper live -- --run-ignored only` runs `live-temper`'s
   owned-forge landing pair.
   The inputs for `live-smith` are `SMITH_LIVE`, the directory holding smith's

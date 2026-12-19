@@ -1,4 +1,4 @@
-//! Seeded person facts and responses (jig/docs/design/client/domain/testing.md, 4).
+//! Seeded person facts and responses.
 use super::Scripted;
 use crate::{stories as fixture, test::list};
 use jig_client_domain::contract::{

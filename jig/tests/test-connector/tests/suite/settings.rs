@@ -1,4 +1,4 @@
-//! The root scripts settings decisions across restarts (jig/docs/design/domain/connectors.md, section 17).
+//! The root scripts settings decisions across restarts.
 use jig_test_connector::{
     Event, RecordKey, Request, SettingDefault, SettingEdit, SettingItem, SettingJudged, SettingsKind,
 };

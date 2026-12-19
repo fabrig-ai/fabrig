@@ -1,4 +1,4 @@
-//! Shared journeys over bytes (jig/docs/design/client/domain/testing.md, 5).
+//! Shared journeys over bytes.
 
 #[test]
 fn moving_between_named_projects() {

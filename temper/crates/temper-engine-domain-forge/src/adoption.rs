@@ -835,7 +835,7 @@ pub(crate) fn answered(
             finish_offer(d, env, request, pending, answer, selected, out);
         } else if let Some(people::Refused { at: None, why: people::Why::Refusal(why) }) = outcome.refusal() {
             let answer = if let (Opening::Work(_), people::Refusal::Dependency { dependency, how }) = (&opening, why) {
-                // Jig's dependency refusal words (jig/docs/design/client/domain/contract/answers.md, 1).
+                // Jig's dependency refusal words.
                 let (prefix, ending): (&[u8], &[u8]) = match how {
                     people::DependencyStatus::Done => (b"T", b" is done"),
                     people::DependencyStatus::Failed => (b"dependency T", b" failed"),
@@ -1503,8 +1503,7 @@ fn locate_refused(d: &mut Domain, env: &Env<Limits>, request: Token, why: Adopti
     finish(d, env, request, pending, ApplicationOutcome::ForgeRefused(why), out);
 }
 
-/// Release adoptions after the core has erased the project's tasks
-/// (jig/docs/design/domain/people/acts.md, 2).
+/// Release adoptions after the core has erased the project's tasks.
 pub(crate) fn release(d: &mut Domain, env: &Env<Limits>, project: u32, out: &mut Queue<Request>) {
     let mut repositories = List::with_capacity(d.repositories.capacity());
     for (provider, row) in &d.repositories {

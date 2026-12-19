@@ -511,7 +511,6 @@ fn a_summary_delivery_passes_the_cores_mark_to_wire() {
     assert_eq!(wire.names.as_slice(), [w::SummaryName { name: NAME.into(), count: COUNT, mark: MARK }]);
 }
 
-// jig/docs/design/protocol/client/README.md, 5 and 10.
 #[test]
 fn a_web_pages_first_deliveries_fit_together() {
     const WATCHES: u32 = 26;

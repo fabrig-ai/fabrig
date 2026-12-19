@@ -1,4 +1,4 @@
-//! Current catalogue keys and serving decoding (protocol/store/opening.md, 2).
+//! Current catalogue keys and serving decoding.
 use super::fixtures;
 use crate::{Event, Write, codec, keys};
 use jig_domain_core_vocabulary::{self as core, settings as s};

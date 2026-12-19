@@ -1,5 +1,4 @@
-//! Decode stored heads by their own texts before the open plans any change
-//! (protocol/store/opening-rehearsal.md, 1, and protocol/store/layouts.md, 4).
+//! Decode stored heads by their own texts before the open plans any change.
 use super::{Digest, Layouts, head, rehead, rows, texts};
 use crate::{
     OpenRefusal, Store,

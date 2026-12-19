@@ -1,4 +1,4 @@
-//! Concrete integer JSON for the client contract (jig/docs/design/client/domain/contract/documents.md).
+//! Concrete integer JSON for the client contract.
 use skein_json::writer::Encoder;
 pub(super) fn encode_funder(value: &jig_client::contract::Funder, out: &mut Encoder, _budget: &mut super::Cut) {
     match value {

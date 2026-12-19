@@ -1,4 +1,4 @@
-//! Sign-ins and their exchanges (`jig/docs/design/domain/testing-workloads.md`, 6).
+//! Sign-ins and their exchanges.
 //! Work is drawn apart from each party's acts; passes advance only the world's clock.
 
 #[cfg(test)]

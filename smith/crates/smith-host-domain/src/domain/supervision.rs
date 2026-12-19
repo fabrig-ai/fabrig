@@ -1,4 +1,4 @@
-//! Progress, cancellation and tree-signal deadlines (domain/host.md, section 4).
+//! Progress, cancellation and tree-signal deadlines.
 //! Watching owns the progress and wall clocks; shutdown states own only their
 //! grace and any untold cause. `domain::follow` derives alarms and demands after
 //! each entrance applies these transitions.

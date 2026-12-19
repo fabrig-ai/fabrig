@@ -1,12 +1,11 @@
-//! Whole external durable snapshots (`domain/testing.md`, 4, `domain/testing-fakes.md`, 1;
-//! `client/domain/testing.md`, 5–6), independent of root state and replies.
+//! Whole external durable snapshots, independent of root state and replies.
 use crate::Store;
 use jig_test_domain::{Key, Record};
 use skein_lib::Time;
 use std::collections::BTreeMap;
 
-/// The start's mark changes only the deployment counter in the typed row mirror
-/// (`domain/engine/restart.md`); its wires belong to the component map.
+/// The start's mark changes only the deployment counter in the typed row mirror;
+/// its wires belong to the component map.
 #[must_use]
 pub fn with_start_mark(rows: &BTreeMap<Key, Record>) -> BTreeMap<Key, Record> {
     let mut rows = rows.clone();

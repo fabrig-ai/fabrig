@@ -1,4 +1,4 @@
-//! Keyed requests, shared answer reservations and terminal replies (domain/people/acts.md, 1).
+//! Keyed requests, shared answer reservations and terminal replies.
 use super::{Domain, acts, admission, deadline, fact, mark_seen, role};
 use crate::{
     Again, ApplicationScope, Fact, FullTable, Key, Limits, Outcome, OutcomeFamily, PartyIntent, Refusal, Reply,
@@ -61,7 +61,7 @@ impl Domain {
         self.pending.get_mut(id)?.party_mut()
     }
 
-    /// Release a cancelled move's volatile Written place (protocol/llm.md, 5.6).
+    /// Release a cancelled move's volatile Written place.
     /// `None` cancels all moves when the accounts component closes.
     pub fn cancel_moves(&mut self, source: Option<u32>) {
         self.input();
@@ -196,7 +196,7 @@ fn admit_new(
     }
     let written = written_place(domain, key.person, &intent);
     // A move is admitted whole; Written transfers its already reserved place.
-    // Seen and service reissue use only pending room (domain/people/acts.md, 1).
+    // Seen and service reissue use only pending room.
     let occupied = domain.answers.len().saturating_add(domain.acted.len()).saturating_add(answer_reservations(domain));
     let credit = u32::from(written.is_some());
     if occupied.saturating_sub(credit).saturating_add(answer_places(&intent)) > env.limits.requests {

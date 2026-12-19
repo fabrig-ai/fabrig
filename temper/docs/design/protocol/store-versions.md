@@ -27,7 +27,7 @@ This document holds the store's records and version changes, split from [`store.
   text from the codec crate, and the translations. Each crate's drift
   test checks its own generated file. Tests build values, without
   family goldens or generated tests; skein's `every` pins the bytes
-  (`skein/docs/design/data/codec/golden.md`, 1).
+  (`skein/docs/design/data/codec/README.md`).
 - **Collections** are pieces or counted lists by jig's rule (jig's
   `protocol/store/records.md`, 1). The schema's limits are made from the
   forge's limits, and checked against the schema's ceilings at start.
@@ -73,7 +73,7 @@ This document holds the store's records and version changes, split from [`store.
   `protocol/store/layouts.md`, 5.3):
   - **One written job per value type,** each converting its value
     type's unplanned layouts (`Layouts::Unplanned`, jig's
-    `protocol/store/jobs.md`, 4) over its value type's ranges:
+    `protocol/store/README.md`) over its value type's ranges:
     `test-ids-landing` value type 20 (`landing`, family 23),
     `test-ids-receipt` 21 (`receipt`, 24), `test-ids-tier` 25 (`tier`,
     28) and `test-ids-verification` 26 (`verification`, 29). They run
@@ -167,7 +167,7 @@ This document holds the store's records and version changes, split from [`store.
   - **Its ranges:** families 1, 3 to 8, 10, 11, 13 to 15, 23, 24, 28
     to 30, 42 and 47, in key order; family 12 is reserved. **What it reads:** while each page is out,
     families 2, 25 and 26 whole, through `Store::job_read` (jig's
-    `protocol/store/jobs.md`, 3), bounded by `repositories` and
+    `protocol/store/README.md`), bounded by `repositories` and
     `forges`; a row of them that does not decode refuses, naming it.
   - **Its answers** fit `room`: an answer stops
     before a row whose writes would not fit and names `through`; a row
@@ -190,7 +190,7 @@ This document holds the store's records and version changes, split from [`store.
   - **Its count:** `dropped`, the rows erased.
   - **It runs last,** after `deleted-repository-forge-rows`, which
     holds no family 41 range. An empty store's first commit marks it
-    done, as every declared job (jig's `protocol/store/jobs.md`, 2).
+    done, as every declared job (jig's `protocol/store/README.md`).
   - **Its family stays declared** while it is pending: value type 36,
     `Row`'s `landed_draft` variant and the `LandedDraft` record keep
     their text, so that dev.fabrig.ai's open reads the registry's
@@ -204,7 +204,7 @@ This document holds the store's records and version changes, split from [`store.
   family 38 (`store.md`, section 2):
   - **What it converts:** value type 33, `Row`'s variant for family 38,
     its unplanned layouts (`Layouts::Unplanned`, jig's
-    `protocol/store/jobs.md`, 4), over `[38]` to `[39]`. The record
+    `protocol/store/README.md`), over `[38]` to `[39]`. The record
     `Dial` keeps none of Away's fields and no tombstone of them, so no
     plan derives from an Away layout and every one of them is the job's.
   - **Its written converter,** temper's store crate's, reads each value
@@ -220,7 +220,7 @@ This document holds the store's records and version changes, split from [`store.
     `through` where a page can't be answered whole.
   - **Its count:** `hands-off`, the rows made `hands_off`, a count's
     name taking letters, digits and `-` alone (jig's
-    `protocol/store/jobs.md`, 1).
+    `protocol/store/README.md`).
   - **It runs last,** after `landed-drafts`; an empty store's first
     commit marks it done, as every declared job.
   - **Once dev.fabrig.ai has run it,** its code goes, its name staying
@@ -269,7 +269,7 @@ This document holds the store's records and version changes, split from [`store.
   `jig_protocol_store::sizes::Commits { in_flight: root.journal.commits, writes: root.journal.writes }`
   for the store's sizing check and commit edge. The real-loop world uses
   the same inputs. The journal's limits are temper's own decision
-  `Limits` (`../domain/root.md`, section 9); temper names no skein
+  `Limits` (`../domain/README.md`, section 9); temper names no skein
   `JournalLimits`.
   The service derives the shared store and secrets page byte bound as
   `P = max(K + V, F(A))`, where `K` and `V` are the checked map sizes and
@@ -302,7 +302,7 @@ This document holds the store's records and version changes, split from [`store.
 - **Every other failed commit says why.** The engine stops with
   `Stop::CommitFailed { number, why }`, `why` a `CommitStop`: either
   `Store(CommitFailure)`, the store's cause as jig's
-  `protocol/store/commits.md`, 1 gives it, or `Route(RouteStop)`, the
+  `protocol/store/README.md` gives it, or `Route(RouteStop)`, the
   engine's store routing stopping on its own with `number` the last
   commit it routed. The routing hands up `Up::Failed { number, why }`
   for both, and the engine feeds `number` through the root's
@@ -372,7 +372,7 @@ schema ceiling of 65,536 bytes. Their runtime bounds, `open_words` and
 `held_answer`, both come from `forge.client.op_bytes`; the start refuses a
 bound above the ceiling by the ordinary schema-bound check (2026-11-04).
 
-A named call's `TooLarge` keeps its excess (skein's `forge/vocabulary.md`, 1.4):
+A named call's `TooLarge` keeps its excess (skein's `forge/README.md`):
 `Error`'s `too_large` carries an `Excess` record, its `bound` an enum of
 the five bounds and `limit`, `size` and `exact` beside it.
 
@@ -429,6 +429,6 @@ a record written before it, and the decoder takes that record's
 `ApplicationAdopted`, carries the same `landing`, empty in an outcome
 kept before it (`../domain/forge/adoption/README.md`).
 
-A named call's comparison answer is names and counts (skein's `forge/vocabulary.md`, 1.3): `CompareAnswer` holds `before`, `after`, `ahead`, `behind`, `files`, a list of at most `forge.client.rows` paths, and `changed`.
+A named call's comparison answer is names and counts (skein's `forge/README.md`): `CompareAnswer` holds `before`, `after`, `ahead`, `behind`, `files`, a list of at most `forge.client.rows` paths, and `changed`.
 
-A listing's page of items says whether it was cut at the answer's bytes (skein's `forge/forgejo.md`, 1.3): `ItemsAnswer` holds `items`, `more`, `now` and `cut`, so a stored answer read after a restart pages on from its last kept row as an answered one does (skein's `forge/client.md`, 4, "Paging") (2026-11-11).
+A listing's page of items says whether it was cut at the answer's bytes (skein's `forge/README.md`): `ItemsAnswer` holds `items`, `more`, `now` and `cut`, so a stored answer read after a restart pages on from its last kept row as an answered one does (skein's `forge/README.md`, "Paging") (2026-11-11).

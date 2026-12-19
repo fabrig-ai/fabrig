@@ -1,4 +1,4 @@
-//! Type live tasks' rejection deciders once per store (protocol/store/jobs.md, 1 and 3).
+//! Type live tasks' rejection deciders once per store.
 use super::{JobAnswer, JobPage, JobRefusal, JobRow, JobWrite};
 use crate::Store;
 use alloc::boxed::Box;

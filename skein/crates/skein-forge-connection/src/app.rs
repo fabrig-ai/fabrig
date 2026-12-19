@@ -1,9 +1,9 @@
-//! The App's signed token cache (forge/connection.md, 5.2).
+//! The App's signed token cache.
 
 use skein_forge::github::jwt;
 use skein_lib::{Duration, Secret, Wall};
 
-/// One GitHub forge's App JSON Web Token, signed and reused (5.2).
+/// One GitHub forge's App JSON Web Token, signed and reused.
 #[derive(Debug)]
 pub struct Jwt {
     token: Option<Secret>,

@@ -1,16 +1,28 @@
+Contract: how the benchmark harness holds its logins and credentials and keeps each attempt apart from a person's files and from other attempts; the developer who signs the harness's logins in once, `smith/benchmarks/README.md`'s sign-in steps, `agents/smith/accounts.toml` and every agent adapter depend on it.
+
 # Benchmarks: isolation
 
-## 1. Isolation
+The area's map is [`README.md`](README.md); the pins an attempt runs are
+[`tasks.md`](tasks.md)'s.
+
+## Logins
 
 - **Credentials are logins of the harness's own,** each signed in once
   by the developer with its agent's own flow, never a person's own tool
   directory and never a copy of a refresh token: issuers rotate them,
-  and a copy is spent by whichever holder refreshes first.
+  and a copy is spent by whichever holder refreshes first. They live
+  under `$XDG_STATE_HOME/smith-bench/logins/`, which the harness never
+  creates or writes; each agent refreshes its own records there through
+  normal use.
   - **smith** runs on a credentials directory of the harness's, signed
-    in once with `smith login` as the live suite's is (../testing-tiers.md, 3),
-    and shared by attempts under each record's lock (../shell/credentials.md, 3);
-    each attempt keeps its own state directory. Its Anthropic models run
-    on a key.
+    in once with `smith login` as the live tier's is, and shared by
+    attempts under each record's lock; each attempt keeps its own state
+    directory. `agents/smith/accounts.toml` declares its accounts, and
+    every attempt's settings layer holds them: its OpenAI models run on
+    the `chatgpt` sign-in account; its Anthropic models on the `claude`
+    program account, Claude Code's loop under smith's adapter, whose
+    results are an arm of their own, `smith-claude-code`, never pooled
+    with smith's own loop's.
   - **Codex** gets a `CODEX_HOME` of the attempt's own. Its `auth.json`
     is written by the harness from a Codex login of the harness's own: a
     `CODEX_HOME` the developer signs in once with Codex's own flow, and
@@ -26,21 +38,25 @@
     harness's, signed in once with `claude auth login`, never a copy of
     a login, which would carry a person's subscription credential
     outside its program. The login is shared; each attempt's settings,
-    instructions and MCP servers are its own, given by flags (`agents.md`, section 1
-    ). Attempts on one login run one at a time.
+    instructions and MCP servers are its own, given by flags. Attempts on
+    one login run one at a time.
 
   An access token that expires before the attempt's hard deadline (its
   expiry read from its claims) is a setup refusal, like a lapsed login.
   The refusal names the command to run once, whose own use refreshes the
   login where it lives. Nothing in the harness writes to a person's own
-  tool directories.
+  tool directories, and no credential enters a task's seed or an
+  exported artifact.
+
+## Attempts apart
+
 - **Configuration is pinned, not inherited.** An agent's home is the
   attempt's, so nothing of the user's configuration, instructions,
-  skills, plugins or memories reaches it. The keys it is given come
-  from the command line, and only those an attempt must own (`README.md`, 5.4): MCP
-  servers, trust, approvals, model, effort and the caches it may write.
-  smith's settings come only from the harness's layer (../shell/settings.md, section
-  1).
+  skills, plugins or memories reaches it, and no home or directory above
+  the attempt's root holds instructions. The keys it is given come from
+  the command line, and only those an attempt must own: MCP servers,
+  trust, approvals, model, effort and the caches it may write. smith's
+  settings come only from the harness's layer.
 - **Out of sight, nothing shared.** Attempts run under the harness's
   scratch root, outside every repository and the benchmark tree, each
   with its own temporary directory, build caches and target directory,
@@ -59,26 +75,22 @@
   the hard deadline the tree is terminated, then killed after a grace;
   after an observed answer, the deadline is the agent's teardown bound
   (smith's from its effective limits, read by `smith check --json exec`
-  with the attempt's flags;
-  another agent's from its pinned configuration)
-  plus that grace. Accounting of a whole tree (a cgroup scope, its CPU
-  and peak memory) is skein's; without it each attempt runs
+  with the attempt's flags; another agent's from its pinned
+  configuration) plus that grace. Accounting of a whole tree (a cgroup
+  scope, its CPU and peak memory) is skein's; without it each attempt runs
   in its own process group, and its resources carry the narrower scope.
 - **A tree's containment by platform.** A request's `force_walk` asks
   for the walk, Linux's subreaper, which finds and ends every
-  descendant, whatever group or session it makes
-  (skein/docs/design/examples.md, 6). smith-bench reads it as the walk
-  where the platform has one: on Linux, `true` starts the tree under
-  `Containment::Walk` and `false` under `Containment::Best`, as before;
+  descendant, whatever group or session it makes. smith-bench reads it as
+  the walk where the platform has one: on Linux, `true` starts the tree
+  under `Containment::Walk` and `false` under `Containment::Best`;
   elsewhere both start it under `Containment::Best`, which on macOS is
   the binary's process group, the most macOS has. The request's format
   is unchanged, so a request written on one platform starts on the
   other. Under the group the tree is the group: its members are
   signalled and waited for, a descendant that leaves it is neither seen
   nor ended, none is named at the leader's exit, so `tree-ended` reads
-  the group alone, and resources carry the group's scope. smith-bench's
-  own tests run so on macOS (`README.md`, section 13); whether `run` and `probe` do
-  is `README.md`, section 14's.
+  the group alone, and resources carry the group's scope.
 - **Setup is not the agent's.** A seed digest that differs, a failed
   warm-up, a refused configuration or missing credentials end the attempt
   as `Refused(setup)`, and mark the suite incomplete.

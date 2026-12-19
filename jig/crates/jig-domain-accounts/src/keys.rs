@@ -1,10 +1,10 @@
-//! Keeping and replacing LLM keys (domain/accounts-sources.md, 2, and domain/accounts.md, 5).
+//! Keeping and replacing LLM keys.
 use crate::domain::{Account, Source, stored};
 use crate::{Answer, Bound, Domain, Holder, KeyFailure, Kind, Limits, Refusal, Request, Signing};
 use alloc::boxed::Box;
 use skein_lib::{Duration, Env, Map, Queue, Token};
 
-/// Program grants carry names, with no expiring table value (protocol/channel/README.md, section 7).
+/// Program grants carry names, with no expiring table value.
 pub const PROGRAM_VALID: Duration = Duration::from_nanos(u64::MAX);
 
 /// LLM keys do not expire; this grant horizon fits the worker wire's duration.

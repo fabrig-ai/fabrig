@@ -1,5 +1,4 @@
-//! Independent policy values shared until either observer edits one
-//! (`jig/docs/design/domain/testing.md`, 6).
+//! Independent policy values shared until either observer edits one.
 use super::Policy;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;

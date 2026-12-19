@@ -1,4 +1,4 @@
-//! References to connector-owned values (jig/docs/design/domain/connectors.md, 2).
+//! References to connector-owned values.
 
 use alloc::boxed::Box;
 use skein_lib::{List, ReplyTo, Time, Token, Wall, Writer};
@@ -183,8 +183,7 @@ pub struct EndedCounts {
 /// How many of a gathering's delegates a parts ask can show as task lines.
 pub const DELEGATE_LINES: usize = 16;
 
-/// A question need's sender, distinct from the task the need links to
-/// (jig/docs/design/domain/engine/views.md, 2).
+/// A question need's sender, distinct from the task the need links to.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct QuestionNeed {
     pub message: u64,
@@ -193,8 +192,7 @@ pub struct QuestionNeed {
     pub requester_chain: List<RelatedTask>,
 }
 
-/// The in-process facts alongside a task line. They are not in the client line
-/// (jig/docs/design/domain/engine/peers.md, 5.2).
+/// The in-process facts alongside a task line. They are not in the client line.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TaskFacts {
     pub task: u64,
@@ -279,7 +277,7 @@ pub struct WorkspacePolicy {
     pub shell: bool,
 }
 
-/// The context of a run's brief and workspace (jig/docs/design/domain/engine/preparation.md, 3).
+/// The context of a run's brief and workspace.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Preparation {
     pub task: u64,
@@ -350,7 +348,7 @@ pub struct Claim {
     pub required: bool,
 }
 
-/// A charter's document (domain/engine/settings.md, 9).
+/// A charter's document.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Document {
     pub connector: u16,
@@ -381,7 +379,7 @@ pub struct Section {
     pub document: Option<u16>,
 }
 
-/// How a brief's failure counts (domain/engine/briefs.md, 1.1).
+/// How a brief's failure counts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Fate {
     /// Nothing is wrong but room: the task pauses, no try spent.
@@ -394,7 +392,7 @@ pub enum Fate {
     Permanent,
 }
 
-/// Why a section or a brief could not be prepared, in fixed words (domain/engine/briefs.md, 1.1).
+/// Why a section or a brief could not be prepared, in fixed words.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Failure {
     pub fate: Fate,
@@ -416,7 +414,7 @@ impl Failure {
     }
 }
 
-/// A charter document section's priority (domain/engine/settings.md, 9).
+/// A charter document section's priority.
 pub const DOCUMENT_PRIORITY: u16 = 5;
 
 /// Display identity of a person counted by a connector in a project's document.

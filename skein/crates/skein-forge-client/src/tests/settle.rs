@@ -1,4 +1,4 @@
-//! The owner's final stop fence (forge/client-effects.md, 1.8).
+//! The owner's final stop fence.
 use super::fixtures::keep::{Harness as Kept, branch, watch};
 use super::fixtures::outbox::{Harness, answer_update_base, comment, pull};
 use super::{LIMITS, at, configured};

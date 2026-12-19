@@ -2,7 +2,7 @@
 //! request's method, and a message's version.
 
 /// A request method (RFC 9110, 9.3): those an API's client sends, and so
-/// those the server knows; another is not implemented (http.md, 5.2).
+/// those the server knows; another is not implemented.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Method {
     Get,

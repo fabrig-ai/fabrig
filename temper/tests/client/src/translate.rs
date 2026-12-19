@@ -1,4 +1,4 @@
-//! Temper's routing at the clients' component boundary (jig/docs/design/client/domain/testing.md, 5).
+//! Temper's routing at the clients' component boundary.
 use temper_client_domain::Event;
 
 /// Route the component's core request through Temper's party boundary.

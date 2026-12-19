@@ -1,4 +1,4 @@
-//! Readiness admission decisions without opening a poller (runtime/readiness.md, 4).
+//! Readiness admission decisions without opening a poller.
 
 use super::{BTreeMap, Config, Fd, Op, OpenError, Readiness, Waiters, check_waiters};
 

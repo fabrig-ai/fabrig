@@ -1,4 +1,4 @@
-//! One immutable link or bounded prefix copy, shared by taking and restoring (checkpoints.md, 4.5; restoring.md, 4.4–4.5).
+//! One immutable link or bounded prefix copy, shared by taking and restoring.
 use super::files::{CHUNK, error, join};
 use crate::{Arrived, Root};
 use alloc::boxed::Box;

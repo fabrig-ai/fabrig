@@ -1,4 +1,4 @@
-//! Offers and logins are memory only (domain/terminal-login.md, 2–4).
+//! Offers and logins are memory only.
 use crate::{Answer, Domain, Holder, Limits, Refusal, Request, TERMINALS};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Map, Queue, Token};

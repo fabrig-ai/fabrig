@@ -1,4 +1,4 @@
-//! Complete durable tasks and all remaining row kinds (protocol/store/records.md, 1).
+//! Complete durable tasks and all remaining row kinds.
 use super::{bound_problem, fixtures, saved_tasks, tasks_limits};
 use crate::{codec::tasks, tasks_v13 as wire};
 use jig_domain_contract::ops::{Batch, Op, Proposed};
@@ -557,7 +557,7 @@ fn a_live_task_record_reads_back_whole() {
         assert_eq!(saved_tasks(&row), Ok(row));
     }
 }
-/// Suspensions keep their cause, window and clock accounting in all task rows (executors.md, 6.2).
+/// Suspensions keep their cause, window and clock accounting in all task rows.
 #[test]
 fn suspended_ends_and_task_gaps_read_back() {
     for why in [domain::SuspendWhy::Stopped, domain::SuspendWhy::Restarted] {

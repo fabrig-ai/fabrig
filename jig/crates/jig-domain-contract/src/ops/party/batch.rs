@@ -1,4 +1,4 @@
-//! Party batches and proposed actions (jig/docs/design/domain/people/acts.md, 1).
+//! Party batches and proposed actions.
 
 use super::{Amendment, Authority, Grant, LlmChoice, Parameter, TaskExecutor, WakePolicy};
 use crate::ops::Cadence;
@@ -40,13 +40,12 @@ pub struct Member {
     pub wake: Option<WakePolicy>,
     pub dependencies: Box<[Dependency]>,
     pub named: Box<[Grant]>,
-    /// Connectors' symbols this member holds, each resolved by its connector once the task has its number
-    /// (jig/docs/design/domain/tasks/holds.md, 2).
+    /// Connectors' symbols this member holds, each resolved by its connector once the task has its number.
     pub symbols: Box<[Symbol]>,
     pub tracked: Option<u32>,
     pub label: u32,
     pub flags: Flags,
-    /// The agent task's LLM choice; `None` takes its charter's default (jig/docs/design/domain/tasks/README.md, 3).
+    /// The agent task's LLM choice; `None` takes its charter's default.
     pub llm: Option<LlmChoice>,
     pub cadence: Option<Cadence>,
 }
@@ -103,18 +102,18 @@ pub enum Retention {
     ForgottenOnceRead,
 }
 
-/// The immutable authority that may end a task (jig/docs/design/domain/tasks/lifecycle-endings.md, 2).
+/// The immutable authority that may end a task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum EndedBy {
     Result,
     Requester,
-    /// A named procedure closes an agent task (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// A named procedure closes an agent task.
     Closer(Closer),
-    /// A standing agent task ends only by cancel (jig/docs/design/domain/tasks/standing.md, 2).
+    /// A standing agent task ends only by cancel.
     Standing,
 }
 
-/// The procedure named to close a task (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+/// The procedure named to close a task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Closer {
     pub connector: u16,

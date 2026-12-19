@@ -1,5 +1,4 @@
-//! Local chat transitions and agent composition (domain/host.md, sections 2,
-//! 6 and 8–9). The agent's IO requests pass through unchanged. The host saves
+//! Local chat transitions and agent composition. The agent's IO requests pass through unchanged. The host saves
 //! names before use and holds an answer until every turn has a store terminal.
 
 use crate::agent::{Agent, Output, RunStart, command};
@@ -227,7 +226,7 @@ impl Domain {
     }
 
     /// Entries this domain and its agent child hold for the service to
-    /// drain (protocol/limits-derivation.md 1.8): the child's `backlog()` and the
+    /// drain: the child's `backlog()` and the
     /// child's output queue. The service counts them in its backlog.
     #[must_use]
     pub fn backlog(&self) -> u32 {

@@ -1,4 +1,4 @@
-//! Each seed case runs all the echo's scenarios (skein/docs/design/testing/sweeps.md, 4).
+//! Each seed case runs all the echo's scenarios.
 //! Every world runs its referee and contracts, including memory checks at each
 //! iteration. The chaotic sweep checks fault and outcome coverage at the gate.
 

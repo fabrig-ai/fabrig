@@ -1,5 +1,4 @@
-//! Omitted role edits keep the old selector; explicit edits replace it under the ceiling
-//! (domain/authority.md, section 6).
+//! Omitted role edits keep the old selector; explicit edits replace it under the ceiling.
 use crate::tests::*;
 
 const ROLE: u32 = 4;

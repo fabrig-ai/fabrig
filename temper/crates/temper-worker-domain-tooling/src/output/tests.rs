@@ -137,7 +137,7 @@ fn a_stall_drops_bytes_after_one_chunk_then_recovers() {
 
 #[test]
 fn alternating_pipes_fill_a_chunk_at_the_runs_ceiling() {
-    const RUNS: usize = 65_536; // The wire's runs ceiling (jig/docs/design/protocol/channel/output.md, 2).
+    const RUNS: usize = 65_536; // The wire's runs ceiling.
     let mut output = started(OutputBounds { chunk_bytes: 131_072, ..BOUNDS });
     for i in 0..=RUNS {
         let pipe = if i % 2 == 0 { Stdout } else { Stderr };
@@ -227,7 +227,7 @@ fn a_zero_tail_keeps_all_post_head_bytes_in_one_gap() {
 
 #[test]
 fn labels_stop_at_the_last_character_within_the_bound() {
-    const LABEL_BYTES: usize = 256; // The wire's label ceiling (jig/docs/design/protocol/channel/output.md, 2).
+    const LABEL_BYTES: usize = 256; // The wire's label ceiling.
     const LONG_LABEL_BYTES: usize = 300;
     const BEFORE_MULTIBYTE: usize = 255;
     let ascii = [b'a'; LONG_LABEL_BYTES];

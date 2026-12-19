@@ -1,5 +1,4 @@
-//! Explicit account admission uses the prospective financial payer, never the requester
-//! (domain/accounts-uses.md, 1.1–1.3; domain/authority-checks.md, 1.1; domain/tasks/changes.md).
+//! Explicit account admission uses the prospective financial payer, never the requester.
 use crate::Core;
 use jig_domain_accounts as accounts;
 use jig_domain_tasks as tasks;

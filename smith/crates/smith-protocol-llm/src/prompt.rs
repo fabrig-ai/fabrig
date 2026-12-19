@@ -1,5 +1,5 @@
 //! Whole bounded tool declarations and concrete conversations into Skein.
-//! Host schemas are normalized to object inputs (protocol/llm.md, section 3).
+//! Host schemas are normalized to object inputs.
 //! Empty turns gain request-only text without moving messages (section 2).
 
 use alloc::boxed::Box;

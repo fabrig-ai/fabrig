@@ -1,11 +1,10 @@
-//! Charter profiles (`jig/docs/design/domain/testing.md`, 2).
+//! Charter profiles.
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_core as core;
 use jig_test_domain as root;
 
-/// Shared instructions and one part for each activation in the per-wake story
-/// (`jig/docs/design/domain/tasks/messages.md`, 6).
+/// Shared instructions and one part for each activation in the per-wake story.
 #[must_use]
 pub fn per_wake_charter() -> core::Charter {
     use jig_domain_tasks::Reasons;

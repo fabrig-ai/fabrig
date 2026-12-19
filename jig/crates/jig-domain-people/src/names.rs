@@ -1,9 +1,9 @@
-//! Project names and Unicode simple case folding (domain/model.md, 6.1).
+//! Project names and Unicode simple case folding.
 pub use jig_domain_contract::ops::party::{NAME_BYTES, NameRule, name_rule};
 
 mod fold;
 
-/// The project name bound of the people store layout (protocol/store/keys.md, 1.4).
+/// The project name bound of the people store layout.
 pub const STORED_NAME_BYTES: u32 = 64;
 
 /// Whether two names are the same under Unicode simple case folding.

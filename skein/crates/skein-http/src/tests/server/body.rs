@@ -1,4 +1,4 @@
-//! The request body (http.md, 5.3): each framing under demands of every
+//! The request body: each framing under demands of every
 //! shape, the end of an empty body, discarding on a connection kept and
 //! on one not, every framing error, a withdrawal, and the 100 (Continue).
 

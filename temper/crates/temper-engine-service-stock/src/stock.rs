@@ -496,7 +496,7 @@ pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 /// Control (a goal's `change` names its plan's members),
 /// Note and Recall (a chat keeps its document, a goal writes its report),
 /// Read (the forge's reads), Settings (Ask temper proposes)
-/// and Ask (Ask temper reads by address), jig's families (jig's `domain/authority.md`).
+/// and Ask (Ask temper reads by address), jig's families.
 const CHAT_TOOLS: authority::Tools = authority::Tools(1 | 2 | 4 | 128 | 256 | 512 | 1024 | ToolFamilies::JIG.ask.0);
 
 const AGENT_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(991);
@@ -934,7 +934,6 @@ fn reviewer(models: &[CatalogueModel]) -> Charter {
     value.policy.agents = false;
     value
 }
-// jig/docs/design/domain/tasks/messages.md, 6.
 const COORDINATOR_WAKE: WakePolicy = WakePolicy {
     words: WakeRule::Immediate,
     notices: WakeRule::Immediate,

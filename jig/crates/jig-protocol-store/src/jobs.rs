@@ -1,4 +1,4 @@
-//! Owner jobs at open (jig/docs/design/protocol/store/jobs.md, 1–3).
+//! Owner jobs at open.
 use alloc::boxed::Box;
 
 #[derive(Clone, Copy, Debug)]
@@ -14,7 +14,7 @@ pub struct Converts {
     pub value_type: u16,
     pub from: Layouts,
 }
-/// The layouts a written job converts (protocol/store/jobs.md, 1 and 4).
+/// The layouts a written job converts.
 #[derive(Clone, Copy, Debug)]
 pub enum Layouts {
     One([u8; 32]),
@@ -112,7 +112,7 @@ pub(crate) const ENDED_WORK_BY_PROJECT: &str = "ended-work-by-project";
 pub(crate) const ENDED_TRACKED_BY_PROJECT: &str = "ended-tracked-by-project";
 pub(crate) use ended_by_project::RANGES as ENDED_BY_PROJECT_RANGES;
 
-/// Routes a page to its named jig job (protocol/store/jobs.md, 3–4).
+/// Routes a page to its named jig job.
 pub fn page(job: &str, page: &JobPage, store: &mut crate::Store) -> Result<JobAnswer, JobRefusal> {
     match job {
         "escalation-deciders" => escalation_deciders::page(page, store),

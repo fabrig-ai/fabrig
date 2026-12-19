@@ -1,6 +1,5 @@
-//! Selective collection over generated paths and corrupt peer extensions
-//! (skein/docs/design/data/json.md, 6), with cases from the sweep seam
-//! (skein/docs/design/testing/sweeps.md, 4).
+//! Selective collection over generated paths and corrupt peer extensions,
+//! with cases from the sweep seam.
 
 use skein_json::Token;
 use skein_json::collector::{Cap, Event, Filter, Keep, Key, Limits, Node};

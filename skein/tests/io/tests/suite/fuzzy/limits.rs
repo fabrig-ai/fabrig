@@ -1,5 +1,5 @@
 //! Seeded capacity admission checks (`skein/docs/foundation/programming-model.md`, 6.3).
-//! A case takes the whole draw stream (`skein/docs/design/testing/sweeps.md`, 4.2).
+//! A case takes the whole draw stream.
 
 use std::convert::Infallible;
 
@@ -11,8 +11,8 @@ use skein_world::this_test;
 
 #[test]
 fn valid_checks_seeded_usable_limits_against_the_flight_capacity_edge() {
-    // The flight table needs 8*sockets+4 slots below the file lane
-    // (runtime/io/files.md); the other derived capacities fit whenever it does.
+    // The flight table needs 8*sockets+4 slots below the file lane;
+    // the other derived capacities fit whenever it does.
     // Alternate small and full-range socket counts to cover admission and refusal.
     const DRAWS: u32 = 4096;
     const SMALL: u32 = 255;

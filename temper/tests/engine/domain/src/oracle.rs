@@ -1,4 +1,4 @@
-//! Cold restart/readback (jig/docs/design/domain/engine/world.md, 1).
+//! Cold restart/readback.
 pub(crate) enum Fixture {
     Checked,
     Closed,
@@ -219,7 +219,7 @@ impl Snapshot {
     }
 }
 
-/// The allowance for startup's live task delegation (jig/docs/design/domain/engine/settings-store.md, 1).
+/// The allowance for startup's live task delegation.
 #[derive(Clone, Copy, Default)]
 pub struct RestartDelegation<'a> {
     brought: &'a [Executor],
@@ -396,7 +396,7 @@ fn empty_repository_live(record: &skein_forge_client::LiveRecord) -> bool {
 }
 
 impl Driver {
-    /// The restart oracle (jig jig/docs/design/domain/engine/world.md 1; temper testing/scenarios.md 1.2): settle, snapshot,
+    /// The restart oracle (temper testing/scenarios.md 1.2): settle, snapshot,
     /// restart cold over the same store, read back, compare through `durable`.
     /// Panics naming the first difference (document or row, field, key).
     pub fn close(&mut self) {
