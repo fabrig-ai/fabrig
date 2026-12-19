@@ -33,6 +33,7 @@ pub mod sizes;
 pub mod skein_worlds;
 pub mod smith;
 pub mod snapshot;
+pub mod suite_modules;
 pub mod temper_process;
 
 // Git's `*.rs` matches the suffix exactly, including nested paths and a file named `.rs`.
