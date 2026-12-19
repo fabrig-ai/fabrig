@@ -100,7 +100,7 @@ pub use ask_proposals::{Decision, chat_instructions};
 pub use ask_reaches::project_areas_item;
 pub use asking::{Facts, Member, Repository};
 pub use authority::Allow;
-pub use calls::{Called, ChatDocument};
+pub use calls::Called;
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
 pub use chat_pages::Made;
 pub use choices::{Heard as ResultHeard, Wanted, Whom};
@@ -138,13 +138,13 @@ pub use skein_forge::api::Error as ForgeError;
 pub use starts::deploy_staged;
 pub use status::Status;
 pub use steering::{Started, Steer, Steered};
-pub use temper_engine_domain::{CallAnswer, DocumentAction, DocumentOutcome, DocumentRefusal, Tool};
+pub use temper_engine_domain::{CallAnswer, Tool};
 pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
     MakingState, ReachableAnswer, SetUpAnswer,
 };
 pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
-pub use ways::{WayLine, Ways, WaysPreview, deploy_unread};
+pub use ways::{Ways, deploy_unread};
 pub use welcome::{welcome_item, welcome_proposal, welcome_reset};
 pub use workers::{HostLine, WorkerLine};
 pub use written::deploy_writing;

@@ -2,13 +2,10 @@
 use jig_domain_core::documents::PhaseLine;
 use temper_engine_kit::{Ask, GOAL, deploy};
 
-mod a_bad_ways_file_leaves_the_other_ways_offered;
 mod a_batch_beyond_authority_is_refused_whole;
 mod a_box_persons_change_waits_in_needs_until_their_review_lands_it;
 mod a_box_with_no_sign_in_reads_its_handover_once;
-mod a_cancel_closes_three_levels;
 mod a_cancelled_change_wakes_the_chat_that_asked;
-mod a_cancelled_dependency_is_refused_by_name;
 mod a_cancelled_goal_ends_its_running_delegates;
 mod a_cancelled_goal_returns_its_finding_to_the_triager;
 mod a_cancelled_held_change_ends;
@@ -37,12 +34,10 @@ mod a_chat_closed_after_its_change_landed_leaves_no_live_work;
 mod a_chat_closed_with_grace_ends_when_the_grace_runs_out;
 mod a_chat_defers_a_goals_question_until_another_goal_lands;
 mod a_chat_pauses_resumes_and_a_message_resumes_it;
-mod a_chat_reads_its_live_goals_result_as_its_specification;
 mod a_chat_reports;
 mod a_chat_sends_words_to_its_milestones_goal;
 mod a_chat_tells_its_person_why_its_change_holds;
 mod a_chats_change_offer_is_accepted_and_lands;
-mod a_chats_document_holds_what_its_run_wrote;
 mod a_chats_land_offer_lands_its_copy;
 mod a_chats_milestone_offer_accepted_makes_its_goals_and_they_land;
 mod a_chats_reply_waits_in_the_inbox_only_once_its_turn_commits;

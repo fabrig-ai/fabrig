@@ -1,12 +1,9 @@
 //! An agent's host calls and a person's acts that may be refused: the tools a run makes in order through the
 //! world's scripted call, kept with their answers, and the one place an act of a signed-in person is sent and
 //! its outcome awaited.
-use crate::palette::HOME;
 use crate::{D, Person, TICKS};
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_contract::requests::ApplicationScope;
-use jig_domain_core::reads::{Answer, Read};
-use jig_domain_notes as notes;
 use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
@@ -19,13 +16,6 @@ pub struct Called {
     pub task: u64,
     pub tool: Tool,
     pub answer: CallAnswer,
-}
-
-/// A chat's document as its page shows it.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct ChatDocument {
-    pub title: Box<[u8]>,
-    pub body: Box<[u8]>,
 }
 
 impl D {
@@ -58,20 +48,6 @@ impl D {
         let outcome = self.act_in(person.sign_in, scope, op)?;
         self.run_until_quiet();
         Ok(outcome)
-    }
-
-    /// The chat's document as its page shows it, none where its run has written none.
-    pub fn chat_document(&mut self, chat: u64) -> Option<ChatDocument> {
-        let project = self.projects.get(&chat).copied().unwrap_or(HOME);
-        let read =
-            Read::ScopedNotes { scope: notes::Scope::Goal { project, goal: chat }, description: None, from: None };
-        let Answer::Page(page) = self.world.party_read(read) else { panic!("chat {chat}'s notes are no page") };
-        page.rows.iter().find_map(|row| match row {
-            jig_domain_core::reads::PageRow::Note(note) if !note.description.bytes.starts_with(b"work:") => {
-                Some(ChatDocument { title: note.description.bytes.clone(), body: note.body.bytes.clone() })
-            }
-            _ => None,
-        })
     }
 
     /// An act of the signed-in session in `scope`, sent and its outcome awaited: the outcome, or the refusal's

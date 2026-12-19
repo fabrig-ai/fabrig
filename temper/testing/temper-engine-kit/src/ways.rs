@@ -1,21 +1,17 @@
-//! A home's ways as the ways page shows them: the ways it offers, and the preview of a batch of files over them.
+//! A home's ways as the ways page shows them: the ways it offers.
 //! The deployment whose home cannot be read is here too.
 use crate::palette::HOME;
 use crate::{D, hello};
 use jig_domain_core::documents::{Watched, Window};
 use jig_domain_people as people;
-use skein_lib::{ReplyTo, Token};
+use skein_lib::Token;
 use temper_engine_domain as engine;
-use temper_engine_domain_boundary::WaysBatchRead;
-use temper_engine_domain_forge as forge_top;
 use temper_engine_domain_world::forge_routes::World;
 use temper_engine_domain_world::{starting, stock};
 use temper_engine_forge_world::translate;
 
 /// The watch the kit's ways page holds.
 const WATCHER: Token = Token::new(0x5001);
-/// The reply the kit's batch previews ask by.
-const PREVIEW: ReplyTo = ReplyTo::new(Token::new(0x5002));
 
 /// A way as the ways page draws it.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -36,17 +32,6 @@ pub struct Ways {
     pub repository: Option<Box<[u8]>>,
     /// Whether its person may change the ways.
     pub may_change: bool,
-}
-
-/// A batch of files laid over the home's ways, drawn and judged and saved nowhere.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct WaysPreview {
-    /// The ways offered, in the batch's order.
-    pub ways: Vec<WayLine>,
-    /// The faults the batch has beyond the ways', as words.
-    pub faults: Vec<String>,
-    /// How many more faults there were than the page keeps.
-    pub past: u32,
 }
 
 fn lines(rows: &[engine::ways::WayRow]) -> Vec<WayLine> {
@@ -120,39 +105,5 @@ impl D {
             world.tick();
         }
         panic!("the ways page was not shown");
-    }
-
-    /// The person previews a batch of files over the home's ways, as the ways page's writing does before it
-    /// saves anything: the ways it would offer, by name, with the default among them and the files of `.temper/`
-    /// that change.
-    pub fn preview_ways(&mut self, offer: &[&str], default: Option<&str>, files: &[(&str, &[u8])]) -> WaysPreview {
-        let world = &mut self.world;
-        let seen = world.ways_batches.len();
-        let batch = WaysBatchRead {
-            project: HOME,
-            offer: offer.iter().map(|name| Box::from(name.as_bytes())).collect(),
-            default: default.map(|name| Box::from(name.as_bytes())),
-            files: files
-                .iter()
-                .map(|(path, bytes)| forge_top::DotTemperFile { path: path.as_bytes().into(), bytes: (*bytes).into() })
-                .collect(),
-        };
-        world.send(engine::Event::Party(engine::PartyInput::ForgeRead {
-            reply: PREVIEW,
-            sign_in: world.signed_in.expect("deployment owner signed in"),
-            scope: people::ApplicationScope::Project(HOME),
-            query: engine::ForgeRead::WaysBatch(Box::new(batch)),
-        }));
-        for _ in 0..crate::TICKS {
-            if let Some((_, answer)) = world.ways_batches[seen..].iter().find(|(reply, _)| *reply == PREVIEW) {
-                return WaysPreview {
-                    ways: lines(&answer.ways),
-                    faults: answer.faults.iter().map(|fault| String::from_utf8_lossy(fault).into_owned()).collect(),
-                    past: answer.past,
-                };
-            }
-            world.tick();
-        }
-        panic!("the batch was not previewed");
     }
 }
