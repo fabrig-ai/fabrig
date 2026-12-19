@@ -1,5 +1,4 @@
 //! Run each native batch member through the fixture's own single-message route.
-//! jig/docs/design/protocol/client/wire.md, 2.3.
 use super::*;
 impl Frame {
     pub(super) fn batch(&mut self, fd: Fd) {

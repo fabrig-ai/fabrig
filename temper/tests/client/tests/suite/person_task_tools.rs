@@ -1,5 +1,4 @@
-//! Revisioned ctl answers wake the real requesting goal (temper/docs/design/client/ctl/areas.md;
-//! jig/docs/design/client/domain/contract/requests.md, 2).
+//! Revisioned ctl answers wake the real requesting goal (temper/docs/design/client/ctl/areas.md).
 use jig_domain_tasks as tasks;
 use skein_lib::{Time, Wall};
 use temper_client_tools::jig::{

@@ -228,7 +228,7 @@ pub enum CallAnswer {
         recorded: Box<[u64]>,
         unknown: Box<[u64]>,
     },
-    /// A scoped note deleted by the run (jig jig/docs/design/domain/engine/briefs.md, 2.1).
+    /// A scoped note deleted by the run.
     NoteDeleted {
         name: u64,
     },
@@ -524,8 +524,7 @@ pub struct CallRecord {
 }
 
 /// Ordered address of a durable row. Root and child identities keep their own
-/// variants; a scoped note index includes its bounded resource pattern
-/// (jig's domain/engine/decisions.md, 1.3–1.6).
+/// variants; a scoped note index includes its bounded resource pattern.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Key {
     Wires,
@@ -584,7 +583,7 @@ pub enum Range {
     Core(CoreRange),
     /// Ended owners and unanswered question activity in jig's census walk
     /// order, with repeats. The cursor is the last index key walked, rather
-    /// than an owner row's key (jig's protocol/store/loads.md, 2).
+    /// than an owner row's key.
     Census(jig_domain_core::Census),
     Forge,
     History(temper_engine_domain_forge::HistoryRange),
@@ -640,7 +639,7 @@ impl Range {
 
 impl CoreRange {
     /// Translate a root restore request into jig's ranges. Interval placement
-    /// remains jig's (jig's protocol/store/loads.md, 2); historical loads use their
+    /// remains jig's; historical loads use their
     /// own protocol requests instead of the restart walk.
     #[must_use]
     pub const fn restore_ranges(&self) -> &'static [jig_domain_core::RestoreRange] {
@@ -769,9 +768,9 @@ pub struct WorkerOpening {
 pub enum Write {
     /// Append an output log record, without coalescing.
     Output { task: u64, record: jig_domain_core::OutputRecord },
-    /// Whole-task transcript erasure (jig/docs/design/domain/people/acts.md, 2; temper/docs/design/domain/forge/adoption-connection.md, 1; jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1).
+    /// Whole-task transcript erasure (temper/docs/design/domain/forge/adoption-connection.md, 1).
     DropTranscript { task: u64 },
-    /// Drop a task history log whole (jig/docs/design/protocol/store/logs.md, 3 and 9).
+    /// Drop a task history log whole.
     DropHistory { task: u64 },
     /// Persist the shell-supplied wire versions in the start’s mark.
     Wires,

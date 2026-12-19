@@ -1,5 +1,4 @@
-//! R12: an authorized person's unread words on a delegate must restore
-//! (jig's domain/people/acts.md, 1; jig/docs/design/domain/engine/restart.md).
+//! R12: an authorized person's unread words on a delegate must restore.
 use super::*;
 
 const CHANNEL: Token = Token::new(7);

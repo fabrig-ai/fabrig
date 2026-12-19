@@ -23,7 +23,7 @@ pub struct Link {
     pub busy: Duration,
     pub facts: u32,
 }
-/// The journal's sizes (`domain/root.md` 4, 10).
+/// The journal's sizes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct JournalSizes {
     /// Commits in flight at once: the store's `sizes::Commits::in_flight` and the watermark's first term.

@@ -1796,8 +1796,8 @@ fn admit_waiting_slot_read(d: &mut Domain, first: Token) -> Token {
     panic!("the waiting slot's read must be admitted when room frees")
 }
 
-// A lost writer's slot is freed only once its branch is read afresh
-// (jig's domain/tasks/holds.md, 3): a read refused for want of room in the
+// A lost writer's slot is freed only once its branch is read afresh:
+// a read refused for want of room in the
 // client waits, and is asked again once room frees, rather than given up.
 #[test]
 fn a_lost_writers_read_refused_for_room_is_asked_again_when_room_frees() {

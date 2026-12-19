@@ -1,4 +1,4 @@
-//! Child limits and checked route bounds (jig's domain/root.md, 10).
+//! Child limits and checked route bounds.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -34,11 +34,11 @@ pub struct Limits {
     pub streams: u32,
     /// Admission watermark, in backlog entries (skein/docs/foundation/programming-model.md, 7.1).
     pub watermark: u32,
-    /// Public admission bounds (jig/docs/design/domain/root.md, 10).
+    /// Public admission bounds.
     pub public_watermark: u32,
-    /// Public index bounds copied into the core (jig/docs/design/domain/people/public-reading.md, 9).
+    /// Public index bounds copied into the core.
     pub public: jig_domain_core::PublicIndexLimits,
-    /// Retention horizons forwarded from the engine's jig limits (jig/docs/design/protocol/store/retention.md, 2).
+    /// Retention horizons forwarded from the engine's jig limits.
     pub retention: jig_domain_core::RetentionLimits,
     pub waits: jig_domain_core::Figures,
     /// The byte budget for transcripts and turns (domain/root.md, 4.1).

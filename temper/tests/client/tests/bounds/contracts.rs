@@ -1,4 +1,4 @@
-//! Contracts and results keep their owner's receiving bounds (jig/docs/design/client/domain/client/README.md, 11).
+//! Contracts and results keep their owner's receiving bounds.
 use super::kit;
 use jig_client::contract as c;
 use jig_client_protocol_link::{Limits, translate::reads as client};

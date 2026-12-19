@@ -1,5 +1,5 @@
 //! The terminal offered for a program's login (temper/docs/design/client/tui/box.md,
-//! Lending its terminal; jig/docs/design/domain/terminal-login.md, 4–6).
+//! Lending its terminal).
 use crate::pages::Routing;
 use crate::{Limits, owner::Owner};
 use alloc::boxed::Box;

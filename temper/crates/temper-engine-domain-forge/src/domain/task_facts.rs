@@ -1,5 +1,4 @@
-//! Jig's notifications, kept only in memory (jig/docs/design/domain/connectors-procedures.md, 1.8;
-//! jig/docs/design/domain/connectors.md, 3.3; jig/docs/design/domain/engine/peers.md, 5.2).
+//! Jig's notifications, kept only in memory.
 use alloc::boxed::Box;
 use jig_domain_contract::{
     ops::{Phase, RunContext},

@@ -1,4 +1,4 @@
-//! The forge's edge on the engine's connector port (jig/docs/design/domain/engine/vocabulary.md, 2.5).
+//! The forge's edge on the engine's connector port.
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Ask, Released, Up, effects, lifecycle, parts, procedures, projections, requests, resources, settings, topics,

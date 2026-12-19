@@ -1,7 +1,7 @@
 //! Actual authenticated role asks on the real root and children, restored from
 //! genuine held-chat transactions through the shared ordered fake store. The
 //! world retains only outside session/request scripts and durable evidence;
-//! no worker claim is invented (jig's domain/people/acts.md, section 1).
+//! no worker claim is invented.
 
 use crate::escalation;
 use crate::escalation_referee::Story;
@@ -46,8 +46,7 @@ pub struct Settings {
     /// Genuine previous root story.
     pub base: Base,
 
-    /// Lose one successful role commit completion after atomic application
-    /// (jig's domain/engine/decisions.md, section 1.1).
+    /// Lose one successful role commit completion after atomic application.
     pub cut: bool,
 
     /// Delay each atomic store application by this many passes
@@ -59,12 +58,10 @@ pub struct Settings {
     /// Drain optional facts or saturate their tiny queues
     pub facts: bool,
 
-    /// Current owner's policy permits Policy as well as Create/Accept
-    /// (jig's domain/people/acts.md, section 2).
+    /// Current owner's policy permits Policy as well as Create/Accept.
     pub policy: bool,
 
-    /// Start beyond both saved session expiry clocks
-    /// (jig's domain/people/README.md, section 3).
+    /// Start beyond both saved session expiry clocks.
     pub expired: bool,
 
     /// Restore a service and an unheld identity for temper's forge writer.
@@ -121,12 +118,10 @@ pub struct World {
     frozen_cut: bool,
     recovering: bool,
     next_right: u64,
-    /// Saved actual sign-in identifiers, including deliberately expired ones
-    /// (jig's domain/people/README.md, section 3).
+    /// Saved actual sign-in identifiers, including deliberately expired ones.
     pub sessions: [u64; 2],
 
-    /// Deployment people created by genuine authenticated sign-ins
-    /// (jig's domain/people/README.md, section 3).
+    /// Deployment people created by genuine authenticated sign-ins.
     pub people: [u64; 2],
 
     /// The optional service and writer, in that order.
@@ -445,8 +440,7 @@ impl World {
 
     /// Register one outside keyed ask and its exact expected wrapper. `reroute`
     /// names the scenario's independently expected requester-to-final-role move;
-    /// unchanged/final/rejected rows are expected to emit no task writes
-    /// (jig's domain/people/acts.md, section 1).
+    /// unchanged/final/rejected rows are expected to emit no task writes.
     pub fn ask(
         &mut self,
         owner: usize,
@@ -467,7 +461,7 @@ impl World {
                 else {
                     panic!("scripted reroute starts at actual requester Waiting");
                 };
-                // Rerouting keeps the hold's revision (jig's domain/people/acts.md, 1).
+                // Rerouting keeps the hold's revision.
                 record.escalation = tasks::Escalation::Waiting {
                     revision,
                     holder: tasks::EscalationHolder::Role { project: 1, role: 0 },

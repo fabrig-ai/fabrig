@@ -339,7 +339,7 @@ pub fn fixture_4_6() -> forge::Fixture {
             (fixture_placed().configure)(value, agent, forge);
             value["world_settings"]["landing"]["projects"] = json!([]);
             // This question-retention story keeps ws away until the retry ends.
-            // A zero restart window permits that retry on the other workers (executors.md, 6.4).
+            // A zero restart window permits that retry on the other workers.
             value.jig_over("fleet.restart_wait_ms", 0);
             // The retry path is the same, only its wait is short; the backoff is not what this story tests.
             value.jig_over("tasks.retries.agent.base_ms", 1);

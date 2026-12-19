@@ -1,5 +1,4 @@
-//! The deployment store’s routes over jig’s file-driver host (protocol/store.md, 3, and protocol/store-versions.md, 1, and protocol/store-restart.md, 1;
-//! jig's protocol/store/README.md, 8).
+//! The deployment store’s routes over jig’s file-driver host (protocol/store.md, 3, and protocol/store-versions.md, 1, and protocol/store-restart.md, 1).
 mod ranges;
 pub mod route;
 mod task;
@@ -13,7 +12,7 @@ use temper_engine_domain as root;
 use temper_engine_domain_forge as forge;
 pub use unreadable::UnreadableRow;
 /// The worker wire versions and host tools' contract version kept at start
-/// (protocol/wires.md, 10; jig's protocol/store/records.md, 3).
+/// (protocol/wires.md, 10).
 pub const WIRES: [protocol::Wire; 6] = [
     protocol::Wire {
         name: jig_protocol_worker_wire::wire::FAMILY,

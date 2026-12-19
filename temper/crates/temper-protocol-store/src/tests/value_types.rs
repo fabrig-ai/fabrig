@@ -1,4 +1,4 @@
-//! Stable value-type numbers (jig protocol/store/layouts.md, 2).
+//! Stable value-type numbers.
 
 type Row = (u16, &'static str, Option<&'static str>, &'static [u8]);
 

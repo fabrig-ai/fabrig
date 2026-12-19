@@ -1303,7 +1303,7 @@ fn a_heard_or_notified_long_word_draws_whole() {
 #[test]
 fn invalid_run_ends_draw_their_reason() {
     use c::{HoldFailure as Class, InvalidReason as Reason};
-    // RunEndFailed.unreadable's wire bound (jig/docs/design/protocol/client/wire.md, 1).
+    // RunEndFailed.unreadable's wire bound.
     const WHY_BYTES: usize = 128;
     let full_reason = "x".repeat(WHY_BYTES);
     let full_line = skein_lib::bytes::concat(&[b"Run 3 ended: its result couldn't be read: ", full_reason.as_bytes()]);
@@ -1388,7 +1388,7 @@ fn the_run_log_names_the_limit_that_stopped_it() {
 
 #[test]
 fn the_run_log_names_commands_the_run_cut_short() {
-    // The item ceiling of ActivityRunEnded.cut (jig/docs/design/protocol/client/wire.md, 1).
+    // The item ceiling of ActivityRunEnded.cut.
     const DESCRIPTION_MAX: usize = 256;
     let full_words = [b'x'; DESCRIPTION_MAX];
     let full_line = skein_lib::bytes::concat(&[b"Run 3 parked, cutting short \"", &full_words, b"\""]);

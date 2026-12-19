@@ -1,4 +1,4 @@
-//! An outbox hold keeps its operation, target and terminal outcome (jig's client/domain/objects.md, 5).
+//! An outbox hold keeps its operation, target and terminal outcome.
 use alloc::boxed::Box;
 use skein_forge::api::{Error, Write};
 use skein_forge_client::{Entry, Outcome};

@@ -272,7 +272,7 @@ pub fn fire(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     welcome(root, out);
     finish_routing(root, env, out, before);
 }
-/// Settle once after routing the iteration (jig/docs/design/client/domain/root.md, 3).
+/// Settle once after routing the iteration.
 pub fn settle(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let before = shown(root);
     let mut client = Queue::uncapped();

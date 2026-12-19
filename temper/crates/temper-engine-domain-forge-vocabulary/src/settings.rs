@@ -1105,7 +1105,7 @@ pub fn requires(held: &[Held], repository: &Repository, branch: &[u8], touched: 
     if covered { result } else { Requires { ci: true, up_to_date: true, pull_request: true } }
 }
 
-/// Defaults, changes, proposals and replaced values (jig/docs/design/domain/connectors.md, 17).
+/// Defaults, changes, proposals and replaced values.
 #[must_use]
 pub fn rows(l: &Limits) -> Option<u32> {
     let rules = l.judge_projects.checked_add(1)?.checked_mul(l.landing_rules)?;

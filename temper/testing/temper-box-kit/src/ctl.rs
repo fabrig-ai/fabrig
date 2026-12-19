@@ -1542,7 +1542,7 @@ pub fn limit_settings_apply_with(
     Some(settings_change(&reads[0], &file, &format!("fixture-limits-{}", newest(&reads[0]))))
 }
 
-/// Pair the returned proposal number with its requesting party (jig/docs/design/protocol/client/README.md, 3).
+/// Pair the returned proposal number with its requesting party.
 #[must_use]
 pub fn proposal_key(ended: &Ended, me: &Ended) -> String {
     let answer = json(ended);

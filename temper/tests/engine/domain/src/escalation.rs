@@ -125,8 +125,7 @@ enum ReadPurpose {
 }
 
 /// A held chat the scripted person waits to see; the root's reads are the
-/// core's, so the world sees it in its durable row (jig's
-/// `client/domain/contract/reads.md`, 1).
+/// core's, so the world sees it in its durable row.
 #[derive(Clone, Hash, Debug)]
 struct PendingRead {
     to: Token,
@@ -610,8 +609,7 @@ impl World {
         self.domain.reclaim();
         self.apply_store();
         self.held_view();
-        // The deployment's first period, at its first start (jig's
-        // `protocol/configuration.md`, 5).
+        // The deployment's first period, at its first start.
         if self.domain.ready() && !self.period_sent {
             self.period_sent = true;
             self.queue(

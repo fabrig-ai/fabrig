@@ -635,7 +635,7 @@ pub fn encode_fields(value: &c::ReadValue, out: &mut Encoder) {
         }
     }
 }
-/// Word a fault with the setting's kind and number (jig/docs/design/domain/engine/settings.md, 1).
+/// Word a fault with the setting's kind and number.
 pub fn setting_fault(setting: c::Setting, fault: c::SettingFault, out: &mut Text) {
     if fault == c::SettingFault::Name {
         setting_name_fault(setting, out);

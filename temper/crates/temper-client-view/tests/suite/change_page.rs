@@ -443,7 +443,7 @@ mod tests {
         assert_unavailable(&root, "The forge knows no change for this task.");
     }
 
-    // client/pages/task.md 3 / jig client/domain/root.md 6: "a part its owner
+    // client/pages/task.md 3: "a part its owner
     // cannot show says so; neither breaks the page", including access loss while open.
     #[test]
     fn access_failure_of_the_panel_watch_keeps_tasks_and_says_cannot_show() {

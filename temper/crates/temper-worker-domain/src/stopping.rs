@@ -1,5 +1,4 @@
-//! Root-owned stop deadlines (domain/worker/README.md, section 2;
-//! jig's domain/hosts/hub.md, sections 6 and 7).
+//! Root-owned stop deadlines (domain/worker/README.md, section 2).
 use crate::{Domain, Limits, Request, domain, host, route, workspace};
 use skein_lib::{Env, List, Queue, Time, Token};
 use smith_host_domain as agent;

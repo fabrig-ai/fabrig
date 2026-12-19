@@ -975,8 +975,8 @@ mod tests {
 
     #[test]
     fn a_starting_run_hears_its_met_dependency_by_name() {
-        // A run resumed by its last dependency's end hears the Met notice that woke it (jig's
-        // domain/tasks/messages.md, section 1), as a live run does.
+        // A run resumed by its last dependency's end hears the Met notice that woke it,
+        // as a live run does.
         let met = tasks::Word {
             forced: false,
             number: 2,

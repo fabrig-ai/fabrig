@@ -169,8 +169,7 @@ impl Referee {
     }
 
     /// Register the exact keyed ask and independently expected terminal before
-    /// dispatch, including stale winners and refusals (jig's domain/people/acts.md,
-    /// section 1).
+    /// dispatch, including stale winners and refusals.
     pub fn ask(
         &mut self,
         to: Token,
@@ -186,8 +185,7 @@ impl Referee {
     }
 
     /// Register an immediate key-conflict refusal and freeze the existing saved
-    /// request/outcome; no new answered key is expected (jig's domain/people/acts.md,
-    /// section 1).
+    /// request/outcome; no new answered key is expected.
     pub fn key_conflict(
         &mut self,
         rows: &BTreeMap<Key, Record>,
@@ -232,8 +230,7 @@ impl Referee {
     /// Check one sign-in's durable identity and session before retaining its name.
     ///
     /// # Errors
-    /// Rejects missing/wrong identity or session, and duplicate terminals
-    /// (jig's domain/people/README.md, section 3 and domain/people/acts.md).
+    /// Rejects missing/wrong identity or session, and duplicate terminals.
     pub fn signed_in(
         &mut self,
         rows: &BTreeMap<Key, Record>,
@@ -260,8 +257,7 @@ impl Referee {
     /// Check the sole chat task and atomic keyed creation reply.
     ///
     /// # Errors
-    /// Rejects duplicate starts or mismatched requester/question/answer
-    /// (jig's domain/people/acts.md, section 1).
+    /// Rejects duplicate starts or mismatched requester/question/answer.
     pub fn started(&mut self, rows: &BTreeMap<Key, Record>, number: u64) -> Result<(), &'static str> {
         if self.start_replies != 0 {
             return Err("chat-start terminal twice");
@@ -284,8 +280,7 @@ impl Referee {
     /// assignment while held.
     ///
     /// # Errors
-    /// Rejects early, duplicate, wrong-task or stale-price assignments
-    /// (jig's domain/engine/executors.md, section 1).
+    /// Rejects early, duplicate, wrong-task or stale-price assignments.
     pub fn assigned(&mut self, rows: &BTreeMap<Key, Record>, assignment: &Assignment) -> Result<(), &'static str> {
         if self.task != Some(assignment.task) {
             return Err("assignment for another task");
@@ -549,8 +544,7 @@ impl Referee {
     }
 
     /// Count durable claims whose assignment never escaped and whose canonical
-    /// refusal preserved expense without spending a try (jig's domain/engine/executors.md,
-    /// section 4; jig's domain/tasks/lifecycle-holds.md, section 1).
+    /// refusal preserved expense without spending a try.
     #[must_use]
     pub fn unplaced_claims(&self) -> usize {
         self.unplaced_claims.len()
@@ -560,8 +554,7 @@ impl Referee {
     /// refusals against the unchanged original answer; historical losers retain the winner.
     ///
     /// # Errors
-    /// Rejects unsolicited/duplicate replies, changed winner or missing durability
-    /// (jig's domain/people/acts.md, section 1).
+    /// Rejects unsolicited/duplicate replies, changed winner or missing durability.
     pub fn replied(
         &mut self,
         rows: &BTreeMap<Key, Record>,
@@ -663,8 +656,7 @@ impl Referee {
     /// Check one ACK per scripted worker terminal after durable evidence.
     ///
     /// # Errors
-    /// Rejects duplicates, wrong fences or an ACK preceding its charge
-    /// (jig's domain/engine/executors.md, section 4).
+    /// Rejects duplicates, wrong fences or an ACK preceding its charge.
     pub fn acknowledged(
         &mut self,
         rows: &BTreeMap<Key, Record>,
@@ -729,8 +721,7 @@ impl Referee {
     /// Verify finite reservation conservation at final success or rejection.
     ///
     /// # Errors
-    /// Rejects lost/doubled prices, held reopening or wrong final funding
-    /// (jig's domain/authority-budgets.md, section 1).
+    /// Rejects lost/doubled prices, held reopening or wrong final funding.
     pub fn final_state(&self, rows: &BTreeMap<Key, Record>) -> Result<(), &'static str> {
         store_rules(rows)?;
         let number = self.task.ok_or("no script task")?;
@@ -812,7 +803,7 @@ fn undated(outcome: people::Outcome) -> people::Outcome {
 }
 
 /// Cross-record obligations of escalation writers, checked after each
-/// durable transaction and at the settled store (jig/docs/design/domain/engine/world.md, 1).
+/// durable transaction and at the settled store.
 ///
 /// # Errors
 /// Returns the violated policy, held-entry or actor high-water obligation.

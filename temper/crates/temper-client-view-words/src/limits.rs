@@ -370,7 +370,7 @@ fn job_output(window: u32, page: u32, phrase: u32) -> Option<(u32, u32)> {
     let nodes = nodes.checked_add(window.max(page).checked_mul(3)?)?.checked_add(3)?;
     // Six bytes for an escape. A gap uses at most 22 times its missing byte
     // count. A single oversized page instead pays for gap text from its 32
-    // possible records (jig/docs/design/client/domain/contract/output.md, 4).
+    // possible records.
     let text = window.checked_mul(22)?.max(page.checked_mul(6)?.checked_add(32 * 48)?);
     Some((nodes, labels.checked_add(text)?))
 }

@@ -1,4 +1,4 @@
-//! Temper's jobs at open (jig/docs/design/protocol/store/jobs.md, 3).
+//! Temper's jobs at open.
 use alloc::boxed::Box;
 use jig_protocol_store::{JobAnswer, JobPage, JobRefusal};
 

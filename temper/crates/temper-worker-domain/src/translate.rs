@@ -3,7 +3,7 @@
 //! specs and outcomes here, and its agents smith's parent face, through small
 //! total functions, each an exhaustive match, so that a variant added on
 //! either side breaks the build in one place. No payload codec: smith's
-//! payloads are the protocol layer's (jig's `domain/hosts/hub.md`, 8).
+//! payloads are the protocol layer's.
 
 use alloc::boxed::Box;
 
@@ -309,7 +309,7 @@ pub(crate) const fn refusal(refusal: agent::MessageRefusal) -> host::MessageRefu
 pub(crate) const fn operation(operation: agent::Operation) -> jig_domain_link::Operation {
     match operation {
         agent::Operation::Checks => jig_domain_link::Operation::Checks,
-        // jig domain/hosts/hub.md, 5; smith domain/session.md, 4: the completion is busy while its grant waits.
+        // smith domain/session.md, 4: the completion is busy while its grant waits.
         agent::Operation::Completion | agent::Operation::Grant => jig_domain_link::Operation::Completion,
         agent::Operation::Command => jig_domain_link::Operation::Command,
     }
@@ -318,7 +318,7 @@ pub(crate) const fn operation(operation: agent::Operation) -> jig_domain_link::O
 /// Why a run failed, as it reports it. A configured bound on the model call
 /// is `Exceeded`, which jig holds at once; a limited or refused account stays
 /// a failure of its own, for the engine to retry the run once the account has
-/// room (`domain/worker/hosted-runs.md`, 1.3; jig's `domain/hosts/hub.md`, 3).
+/// room (`domain/worker/hosted-runs.md`, 1.3).
 pub(crate) const fn run_failure(failure: &agent::RunFailure) -> host::RunFailure {
     match failure {
         agent::RunFailure::Model(agent::ModelFault::Limited { account, reset }) => {
@@ -537,7 +537,7 @@ fn diagnostic_part(text: &mut List<u8>, bytes: &[u8]) {
     }
 }
 
-/// The result and the reason it stopped are separate facts (jig's domain/tasks/lifecycle.md, 12.1).
+/// The result and the reason it stopped are separate facts.
 pub(crate) fn stopped(answer: &mut agent::Answer) -> RunStop {
     let bound = match &answer.result {
         agent::RunResult::Parked => match answer.parked_budget {

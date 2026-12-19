@@ -1,4 +1,4 @@
-//! Admission under the existing connection bound (jig/docs/design/protocol/client/default-http.md, 4).
+//! Admission under the existing connection bound.
 use super::*;
 use skein_http::server;
 use skein_lib::stream::Down;

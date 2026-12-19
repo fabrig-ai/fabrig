@@ -303,7 +303,7 @@ fn person_forge_user(
 }
 
 /// The core's successful newest-revision read supplies the document and family check;
-/// the connector supplies only its own value (jig's domain/engine/settings-application.md, 1).
+/// the connector supplies only its own value.
 fn settings_value(
     forge: &forge::Domain,
     answer: &core::SettingsAnswer,

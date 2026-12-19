@@ -224,8 +224,7 @@ impl Store {
             match event {
                 Observed::Bytes { path, at, bytes } => {
                     // The secrets' store keeps a signed-in or handed-in source's
-                    // record; the store, its snapshots and its logs hold none
-                    // (jig's protocol/store/secrets.md).
+                    // record; the store, its snapshots and its logs hold none.
                     if !in_generation(&path).is_some_and(|suffix| suffix.starts_with(b"secrets/")) {
                         self.secrets.check(&bytes)?;
                     }

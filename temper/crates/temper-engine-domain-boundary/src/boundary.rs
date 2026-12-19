@@ -1,4 +1,4 @@
-//! The engine boundary, wrapping its typed peers (jig's domain/root.md, 2).
+//! The engine boundary, wrapping its typed peers.
 //! Window pages carry whole or cut turns (temper/docs/design/domain/root.md, 7).
 use crate::HostRequest;
 use crate::{Delivery, Key, Range, Record, Write};
@@ -22,8 +22,7 @@ pub use temper_engine_domain_views::approvals::{
 /// A complete claim's assignment, root to worker after durability; its
 /// brief sections are bounded by brief limits (domain/root-translation.md, 2.1 and 2.2).
 /// The protocol layer encodes it as the hub's assignment, with the forge
-/// workspace beside it as temper's application part (jig's
-/// `protocol/channel/owners.md`, 1.2).
+/// workspace beside it as temper's application part.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Assignment {
     /// Root-issued durable task number.
@@ -31,7 +30,7 @@ pub struct Assignment {
     pub attempt: u64,
     /// The conversation's first attempt, shared by its resumes.
     pub conversation: u64,
-    /// The core's ask for live content (jig's `domain/engine/executors.md`, 1).
+    /// The core's ask for live content.
     pub live: host::LiveAsk,
     /// Configured charter, never selected by the worker.
     pub charter: u32,
@@ -65,7 +64,7 @@ pub struct Assignment {
     pub grants: Box<[Grant]>,
 }
 
-/// One root-owned section in a worker assignment (jig's domain/engine/briefs.md, section 1).
+/// One root-owned section in a worker assignment.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BriefSection {
     pub kind: BriefKind,
@@ -128,7 +127,7 @@ pub enum SetupEnd {
 }
 /// External inputs to the walking root (domain/root.md, 3). Admission is
 /// `try_step`'s: an input the journal cannot take returns to its owner, and
-/// store answers are always taken (jig's `domain/root.md`, 3).
+/// store answers are always taken.
 /// The input union, with one variant for each typed peer.
 #[derive(Hash, Debug)]
 #[cfg_attr(
@@ -164,7 +163,7 @@ pub enum Event {
     },
     /// Iterate offers progress requested by ready owners.
     Resume,
-    /// The service begins its drain (jig's `domain/engine/restart.md`, 5).
+    /// The service begins its drain.
     Stop,
 }
 #[derive(Hash, Debug)]
@@ -177,7 +176,7 @@ pub enum StoreInput {
         token: Token,
         why: CheckpointWhy,
     },
-    /// The named map census (jig's protocol/store/growth.md, 1.3).
+    /// The named map census.
     Census(Box<core::documents::StoreCensus>),
     /// A startup page's missing owner, handed in before that page's Loaded.
     MissingLink {
@@ -190,7 +189,7 @@ pub enum StoreInput {
         /// Store-echoed positive commit number, at most the latest issued commit; older cumulative
         /// answers are inert.
         number: u64,
-        /// The store's map bytes after this commit (jig's `protocol/store/growth.md`, 1.2).
+        /// The store's map bytes after this commit.
         fill: u64,
     },
     Uncommitted {
@@ -220,8 +219,7 @@ pub enum StoreInput {
     Engine(engine_store::In),
 }
 
-/// A worker channel's lifecycle and records, in the link's vocabulary
-/// (jig's `domain/hosts/README.md`, 2, and `domain/hosts/hub.md`, 4).
+/// A worker channel's lifecycle and records, in the link's vocabulary.
 #[derive(Hash, Debug)]
 pub enum Link {
     Mismatch,
@@ -250,8 +248,7 @@ pub enum Link {
     Lost,
 }
 
-/// Temper's application parts beside a hub answer, named by its work tokens
-/// (jig's `protocol/channel/owners.md`, 1.2).
+/// Temper's application parts beside a hub answer, named by its work tokens.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Parts {
     /// Outcomes for a copy's own record, rather than jig's saved-start resources.
@@ -431,7 +428,7 @@ pub enum Fact {
         task: Option<u64>,
         words: Box<[u8]>,
     },
-    /// A whole brief failed with its count and fixed reason (jig/docs/design/domain/engine/briefs.md, 1.1).
+    /// A whole brief failed with its count and fixed reason.
     BriefFailed {
         task: u64,
         counts: &'static str,
@@ -740,7 +737,7 @@ pub enum ForgeReadAnswer {
 }
 #[derive(Hash, Debug)]
 pub enum PartyInput {
-    /// A visitor read (jig/docs/design/domain/people/public-reading.md, 5).
+    /// A visitor read.
     PublicRead {
         reply: ReplyTo,
         read: core::PublicRead,
@@ -775,7 +772,7 @@ pub enum PartyInput {
         digest: [u8; 32],
         request: Application,
         /// The number and digest of a value the request carried, already kept
-        /// in the secrets' store (jig's `protocol/client/README.md`, 3).
+        /// in the secrets' store.
         carried: Option<core::Carried>,
     },
     StartRecurring {
@@ -783,8 +780,7 @@ pub enum PartyInput {
         authority: tasks::Authority,
         template: tasks::RecurringTemplate,
     },
-    /// A project's period begins, from outside the root (jig's
-    /// `protocol/configuration.md`, 5).
+    /// A project's period begins, from outside the root.
     Period {
         project: u32,
         period: u64,
@@ -999,8 +995,7 @@ pub enum Request {
         failure: jig_domain_core::start::Failure,
     },
     ToChild(Released),
-    /// A forge input the drain does not decide, returned to its owner (jig's
-    /// `domain/engine/restart.md`, 5).
+    /// A forge input the drain does not decide, returned to its owner.
     Busy(Box<forge::Event>),
     /// Tell workers after the word is durable and before closing their links (domain/root-restart.md, 1.2).
     Restarting {
@@ -1008,7 +1003,7 @@ pub enum Request {
     },
     /// Lay the playground after draining this root.
     LayPlayground(Box<crate::Site>),
-    /// Every commit before the drain is durable (jig's `domain/engine/restart.md`, 5).
+    /// Every commit before the drain is durable.
     Drained,
     Stop,
 }
@@ -1017,7 +1012,7 @@ pub enum StoreRequest {
     Checkpoint {
         token: Token,
     },
-    /// Replace the names before the catalogue decision commits (jig jig/docs/design/domain/engine/settings-catalogue.md, 1).
+    /// Replace the names before the catalogue decision commits.
     Catalogue {
         names: Box<[core::settings::ModelName]>,
     },
@@ -1059,7 +1054,7 @@ pub enum WorkerRequest {
 }
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum PartyRequest {
-    /// Replace the clients' catalogue before its decision commits (jig jig/docs/design/domain/engine/settings-catalogue.md, 1).
+    /// Replace the clients' catalogue before its decision commits.
     Catalogue {
         models: Box<[core::settings::CatalogueModel]>,
     },

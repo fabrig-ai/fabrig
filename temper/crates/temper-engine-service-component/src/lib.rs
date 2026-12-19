@@ -104,7 +104,7 @@ pub enum Stop {
         kind: limit_settings::LimitKind,
         row: Option<jig_protocol_store::restore::RowSite>,
     },
-    /// jig's start refused a fit at `phase` (jig jig/docs/design/domain/engine/restart.md).
+    /// jig's start refused a fit at `phase`.
     StartRefused {
         phase: Option<jig_domain_core::start::Phase>,
         failure: jig_domain_core::start::Failure,
@@ -133,7 +133,7 @@ pub enum Stop {
     Binding,
     /// A current stored setting names a retired value or number.
     Setting(temper_engine_domain_forge::settings::SettingKey),
-    /// The store refuses this start (jig's protocol/store/records.md, 3 and protocol/store/opening.md).
+    /// The store refuses this start.
     StoreOpen {
         why: jig_protocol_store::OpenRefusal,
     },
@@ -225,7 +225,7 @@ pub enum Note {
         sign_in: u64,
         why: StreamFailure,
     },
-    /// A client watch ended on a translation refusal (jig/docs/design/protocol/client/README.md, 5).
+    /// A client watch ended on a translation refusal.
     ClientWatchFailed {
         sign_in: u64,
         why: jig_client_protocol_wire::Problem,
@@ -326,7 +326,7 @@ pub enum Note {
         task: Option<u64>,
         words: Box<[u8]>,
     },
-    /// A whole brief failed with its count and fixed reason (jig/docs/design/domain/engine/briefs.md, 1.1).
+    /// A whole brief failed with its count and fixed reason.
     BriefFailed {
         task: u64,
         counts: &'static str,
@@ -340,7 +340,7 @@ pub enum Note {
         layer: &'static str,
         reason: &'static str,
     },
-    /// One job finished before the store opened (jig's protocol/store/jobs.md, 3).
+    /// One job finished before the store opened.
     Ran {
         of: jig_protocol_store::Owner,
         job: Box<str>,
@@ -501,5 +501,5 @@ pub use skein_channel::Closed as WorkerClosed;
 
 pub use temper_engine_domain::Unsettled;
 
-/// A stream edge or translation refusal (jig/docs/design/protocol/client/README.md, 5).
+/// A stream edge or translation refusal.
 pub use jig_protocol_engine_clients::StreamFailure;

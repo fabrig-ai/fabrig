@@ -82,7 +82,7 @@ impl World {
             let admission = self.workload_faults.as_mut().and_then(|f| f.branch_holds.as_mut()).expect("planned holds");
             admission.insert(owner, Load::Admitted);
             // Words wake the coordinator. Answering its only delegate before
-            // the batch exists would make the closer instead (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+            // the batch exists would make the closer instead.
             self.workload_enqueue(
                 party,
                 jig_domain_people::PartyIntent::one(

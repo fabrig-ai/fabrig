@@ -427,7 +427,7 @@ impl Task {
             Latest::Jig(_) | Latest::Family(_) => None,
         }
     }
-    /// A procedure's connector panel (jig's client/domain/pages.md, 5.2).
+    /// A procedure's connector panel.
     #[must_use]
     pub fn panel(&self, client: &Client, forge: u16) -> Option<crate::forge::panel::Subject> {
         let task = self.document(client)?;

@@ -1,4 +1,4 @@
-//! The worker's received credentials (protocol/services.md, 5; jig's protocol/channel/README.md, 7).
+//! The worker's received credentials (protocol/services.md, 5).
 use skein_lib::{Map, Secret, Time};
 
 /// A grant's credential, put in its taker's form only when handed over.
@@ -7,7 +7,7 @@ pub struct Value {
     pub token: Secret,
     pub scheme: Scheme,
 }
-/// How the credential is presented (jig's protocol/llm.md, 5.3).
+/// How the credential is presented.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Scheme {
     Bearer,

@@ -1,5 +1,5 @@
 //! Picker amendments cross both roots to the chat's next activation.
-//! Contract: jig/docs/design/domain/tasks/changes.md; smith/docs/design/domain/session-context.md, 1.2.
+//! Contract: smith/docs/design/domain/session-context.md, 1.2.
 use super::{Duration, Key, ReplyTo, Script, Token, World, engine, parties, people, tasks};
 
 const PICK: Token = Token::new(950);

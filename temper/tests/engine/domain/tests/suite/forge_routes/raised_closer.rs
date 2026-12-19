@@ -1,4 +1,4 @@
-//! Widening funds a closer without moving its tree (jig/docs/design/domain/authority-budgets.md, 1).
+//! Widening funds a closer without moving its tree.
 use super::goal_branch::{branch_tip, stock_defaults};
 use super::goal_closer::{close_job, result_words, wait_ended, wait_landing};
 use super::goal_closes::{awakened_by, closer_of, finish_close, goal_world_with_authority, park_goal, repair_landing};

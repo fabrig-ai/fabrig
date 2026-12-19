@@ -1,5 +1,4 @@
-//! No stall, repair or run clock counts a worker's stop
-//! (jig/docs/design/domain/engine/executors.md, 6.3 and 6.6).
+//! No stall, repair or run clock counts a worker's stop.
 use super::*;
 use temper_engine_domain_forge_change::{Delegate, State};
 

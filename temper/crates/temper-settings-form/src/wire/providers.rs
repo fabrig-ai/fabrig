@@ -1,4 +1,4 @@
-//! Whole provider values at the codec edge (jig/docs/design/domain/engine/llm-providers.md, 6).
+//! Whole provider values at the codec edge.
 use crate::view as p;
 use alloc::boxed::Box;
 use jig_client_protocol_wire as wire;

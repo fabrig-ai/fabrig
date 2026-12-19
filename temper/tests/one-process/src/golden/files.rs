@@ -1,6 +1,6 @@
 //! Whole fake-machine roots, including empty directories and their permissions.
-//! Kept copies carry the frame registry of jig/docs/design/protocol/store/transcripts.md, 6.
-//! Their deployment headers keep the commit number (jig/docs/design/protocol/store/commits.md, 1).
+//! Kept copies carry the transcript frame registry.
+//! Their deployment headers keep the commit number.
 use skein_fake_machine::{How, Is, Item, Machine, Opened};
 use skein_kv::Op;
 use std::{fmt::Write as _, os::unix::fs::PermissionsExt, path::Path};

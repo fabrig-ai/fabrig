@@ -1,4 +1,4 @@
-//! The application's reads for the party on a page (jig/docs/design/domain/engine/peers.md, 1).
+//! The application's reads for the party on a page.
 use super::{Decision, Domain, Env, Limits, Queue, core};
 use alloc::boxed::Box;
 use core::{

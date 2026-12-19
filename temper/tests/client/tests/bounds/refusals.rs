@@ -1,5 +1,4 @@
-//! Task names in final refusals are not window rows
-//! (jig/docs/design/client/domain/client/README.md, 11).
+//! Task names in final refusals are not window rows.
 use super::kit;
 use jig_client::contract as c;
 use jig_client_protocol_link::translate::answers;

@@ -1,5 +1,4 @@
-//! Top-level forge routing and commit fence (jig's domain/connectors.md, sections 2–3, and domain/connectors-effects.md, section 1, and domain/connectors-facts.md, section 1
-//! ). Durable rows are held here and mirrored by root store
+//! Top-level forge routing and commit fence. Durable rows are held here and mirrored by root store
 //! writes.
 //! A requester's confirmed branch moves become its change's new head
 //! (temper/docs/design/domain/forge/change/drift.md, 1).
@@ -257,7 +256,7 @@ struct StepInput {
 
 /// One committed outbox entry. A held one is out of the client's outbox and
 /// keeps its room until a person makes it again or it is settled not made
-/// (domain/forge/effects.md, 1; jig's `domain/connectors-effects.md`, 1.3).
+/// (domain/forge/effects.md, 1).
 #[derive(Hash, Debug)]
 pub(crate) struct Outboxed {
     pub(crate) entry: skein_forge_client::Entry,
@@ -10840,7 +10839,7 @@ fn leave_room_release(d: &mut Domain, task: u64, out: &mut Queue<Request>) {
 }
 
 /// A completed run may report no head. Read its remaining slots before either
-/// its task or the holder releases resources (jig's domain/tasks/holds.md, 3).
+/// its task or the holder releases resources.
 fn release_writers(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) -> bool {
     let mut attempts = List::with_capacity(env.limits.holds);
     for (name, hold) in &d.holds {
@@ -11001,7 +11000,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
             continue;
         }
         // The task remains live until every foreign hold has let go of its
-        // writer link (jig/docs/design/domain/engine/restart.md, Load, then link).
+        // writer link.
         // Its lost/design read wakes this release when the link is cleared.
         // Removed forges retain historical links without a live task.
         for (_, hold) in &d.holds {

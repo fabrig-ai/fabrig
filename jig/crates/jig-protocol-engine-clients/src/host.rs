@@ -169,7 +169,7 @@ fn kept(value: store::SecretValue) -> Option<kit::Kept> {
         | store::SecretValue::Held(_) => None,
     }
 }
-/// Sign-ins' endings, each held until its own commit is durable (domain/root.md, 5).
+/// Sign-ins' endings, each held until its own commit is durable.
 #[derive(Debug)]
 pub struct Endings {
     commits: Map<u64, Ending>,

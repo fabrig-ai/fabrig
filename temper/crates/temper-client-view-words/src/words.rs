@@ -9184,7 +9184,7 @@ pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
 const WAIT_TAG_NAME_BYTES: u32 = 32;
 const WAIT_TAG_BYTES: u32 = 3 + WAIT_TAG_NAME_BYTES;
 
-/// A task chip's title is a full document text (jig/docs/design/protocol/client/wire.md, 1).
+/// A task chip's title is a full document text.
 pub const CHAT_TITLE_BYTES: u32 = jig_client_protocol_wire::CEILINGS.document_text_bytes;
 
 // The part of a hole's bound that is fixed by its declaration, not by receiving.text.
@@ -9340,7 +9340,7 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
             None => HoleBound::Overflow,
         };
     }
-    // The failed end's diagnostic has its own wire bound (jig/docs/design/protocol/client/wire.md, 1).
+    // The failed end's diagnostic has its own wire bound.
     if number == Word::RunEndedUnreadableWhy.number() && name {
         return HoleBound::Fixed(128);
     }

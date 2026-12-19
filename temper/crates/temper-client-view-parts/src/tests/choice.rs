@@ -404,7 +404,7 @@ fn every_hello_refusal_keeps_its_cause_and_numbers() {
     }
 }
 
-/// A refused job names the worker setting and the offered and required bounds (fleet.md, 2).
+/// A refused job names the worker setting and the offered and required bounds.
 #[test]
 fn a_job_wait_names_the_host_kind_and_shortfall() {
     use c::{Figures, JobShort as S, JobWhy as J, TaskRunWait as W, TaskWaitRefused as R};

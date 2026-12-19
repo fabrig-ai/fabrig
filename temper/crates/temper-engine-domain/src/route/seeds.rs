@@ -1,4 +1,4 @@
-//! Inline seed exchanges on the procedures port (jig/docs/design/domain/engine/peers.md, 5.1).
+//! Inline seed exchanges on the procedures port.
 use super::{Decision, Domain, Env, Limits, Queue, findings, forge, forge_route, tasks, trials};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, Up, procedures};

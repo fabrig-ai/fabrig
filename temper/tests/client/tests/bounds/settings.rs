@@ -1,4 +1,4 @@
-//! Whole setting values at the engine's admission (jig/docs/design/client/domain/client/README.md, 11).
+//! Whole setting values at the engine's admission.
 
 use super::kit;
 use jig_client::contract as c;

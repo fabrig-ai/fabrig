@@ -165,7 +165,7 @@ fn a_silent_release_parks_an_input_that_is_still_refused() {
 }
 
 /// Whether the store has answered the engine. The accounts' answers, as
-/// their handed-in record kept (jig's protocol/store/secrets.md), are taken on
+/// their handed-in record kept, are taken on
 /// the next turn.
 fn store_answered(service: &crate::Service) -> bool {
     for event in &service.engine.as_ref().expect("engine").store.host.above {

@@ -129,7 +129,7 @@ pub(super) fn project_areas() -> s::Item {
 const ALTERNATIVES: u32 = 63;
 const INCIDENT_ALTERNATIVES: u32 = 32;
 const WIDE_PROPOSAL: &[u8] = b"Name the charter's alternative models";
-// Stock models occupy catalogue numbers 1 through 32 (jig's settings-catalogue.md, 1).
+// Stock models occupy catalogue numbers 1 through 32.
 const STOCK_MODELS: u32 = 32;
 // The encoded charter with 63 short model names fits in an 8 KiB review value.
 const REVIEW_BYTES: u32 = 8192;

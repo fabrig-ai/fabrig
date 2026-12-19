@@ -1,4 +1,4 @@
-//! The root's pass-through to jig's engine (jig/docs/design/domain/engine/vocabulary.md, 2).
+//! The root's pass-through to jig's engine.
 
 use crate::limits::{Limits, environment_core};
 use jig_domain_core::{self as core, Engine, Timer};

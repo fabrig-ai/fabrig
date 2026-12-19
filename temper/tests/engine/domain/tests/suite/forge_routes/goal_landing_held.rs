@@ -9,7 +9,7 @@ use temper_engine_domain_forge_change::{Cause, Delegate, Repair, State};
 const STEPS: u32 = 1000; // The forge world's bound for a full landing and release.
 const REPAIRS: u32 = 3;
 const LANDING_CALL: u64 = 95;
-// The 1024-byte story inbox plus the 256-byte procedure notice (jig/docs/design/domain/tasks/inbox.md, 1).
+// The 1024-byte story inbox plus the 256-byte procedure notice.
 const REPAIR_QUESTION_INBOX_BYTES: u32 = 1280;
 
 fn world() -> World {

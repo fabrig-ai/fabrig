@@ -1,5 +1,5 @@
 //! A forged chat over jig's `tests/client-browser/src/forgery.rs`, with the chat template's task
-//! (client/web/testing.md, 1 story 5; jig's protocol/browser/testing.md).
+//! (client/web/testing.md, 1 story 5).
 use jig_client::contract as c;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;

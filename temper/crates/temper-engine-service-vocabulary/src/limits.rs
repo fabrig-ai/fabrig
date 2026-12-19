@@ -76,7 +76,7 @@ pub struct Records {
 }
 
 /// Admit a moved file on jig's wire; setup still checks temper's values against
-/// `records.value_bytes` (protocol/configuration/limits.md; jig's protocol/client/README.md, 3).
+/// `records.value_bytes` (protocol/configuration/limits.md).
 #[must_use]
 pub fn client_value_bytes(jig: &jig_protocol_config::Limits, own: &Limits) -> u32 {
     let value = u64::from(own.records.value_bytes).max(crate::clients::translation::moved_bytes(jig));
@@ -354,8 +354,7 @@ const BRIEF: engine::BriefLimits = engine::BriefLimits {
         pull: 131_584,
         // A 128-byte attempt preview; complete history stays in the forge.
         attempts: 128,
-        // Jig's stock Plan allowance: room for a gathering's guidance and live delegate lines
-        // (jig/docs/design/domain/engine/briefs.md, 1).
+        // Jig's stock Plan allowance: room for a gathering's guidance and live delegate lines.
         plan: 2048,
         // A 64-byte notes preview; complete notes stay readable by their names.
         notes: 64,

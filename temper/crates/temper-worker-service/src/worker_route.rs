@@ -1,5 +1,5 @@
-//! Smith payloads are translated in the worker layer (jig's
-//! protocol/channel/owners.md, 1.1 and 1.4). The receiving charter's outputs
+//! Smith payloads are translated in the worker layer.
+//! The receiving charter's outputs
 //! follow temper/docs/design/domain/agent/charter.md, 5.
 use alloc::boxed::Box;
 use jig_domain_host as hub;

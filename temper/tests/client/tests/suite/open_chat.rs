@@ -90,7 +90,7 @@ fn an_open_chat_stays_live_takes_a_second_message_and_is_closed() {
         "the requester closed the chat: {:?}",
         chat.phase
     );
-    // A conversation with no live turn is cancelled at once (jig/docs/design/domain/tasks/changes.md, 5).
+    // A conversation with no live turn is cancelled at once.
     assert_eq!(front.runs_answered, TWO_ANSWERS);
     assert_eq!(front.assignments.len(), 2, "closing a parked chat starts no turn");
     for assignment in &front.assignments {

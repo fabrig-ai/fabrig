@@ -1,6 +1,5 @@
 //! A registry and job upgrade at the build's levels (temper/docs/design/draft/archive/store-floor.md, 4.4),
-//! including registration of job specs and output records (jig/docs/design/protocol/store/job-specs.md, 5;
-//! jig/docs/design/protocol/store/output.md, 7).
+//! including registration of job specs and output records.
 pub mod check;
 pub(crate) mod maps;
 pub mod rehearsal;
@@ -448,7 +447,7 @@ fn unkeyed_registration(
         }
         Some(old) => {
             // Layouts are per root. Adding an unrelated root such as PublishWaysResult
-            // changes the family text, not JobSpec's fingerprint (jig/docs/design/protocol/store/layouts.md, 5.2).
+            // changes the family text, not JobSpec's fingerprint.
             assert_eq!(old, value, "an already registered {root_name} layout is unchanged");
             assert_eq!(before.store.get(&text_key), Some(text_row), "its registered text is unchanged");
             let kept = skein_codec::schema::parse(&text.text).expect("kept unkeyed schema");
@@ -462,8 +461,7 @@ fn unkeyed_registration(
     changed
 }
 
-/// Transcript layouts and their texts are retained, even without map keys
-/// (jig/docs/design/protocol/store/layouts.md, 1, 3 and 5.2–5.4).
+/// Transcript layouts and their texts are retained, even without map keys.
 fn transcript_registration(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u8>> {
     use jig_protocol_store::registry_v1 as wire;
     use skein_lib::Reader;

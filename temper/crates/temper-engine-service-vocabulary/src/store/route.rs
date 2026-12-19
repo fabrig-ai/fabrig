@@ -872,7 +872,7 @@ fn page_bytes(record: &engine::Record, kept: u64) -> Option<(u64, u64)> {
     Some((payload, kept.checked_add(slot)?))
 }
 
-/// Route each job page to its owner's dispatch (jig protocol/store/jobs.md, 3).
+/// Route each job page to its owner's dispatch.
 fn job_answer(
     owner: Token,
     of: store::Owner,

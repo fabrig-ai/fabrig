@@ -1,4 +1,4 @@
-//! Exhaustive child routing and synchronous handoffs (jig's domain/root.md, 5).
+//! Exhaustive child routing and synchronous handoffs.
 //! Party words to a change route before admission (temper/docs/design/domain/forge/change/questions.md, 1).
 use temper_engine_domain_boundary::routing::procedure_step;
 mod application;
@@ -99,8 +99,7 @@ fn party_words_producer(domain: &Domain, task: u64) -> Option<u64> {
 }
 
 /// Route one admitted input and its synchronous continuations in one decision.
-/// Admission is `try_step`'s, including public reading's immediate busy answer
-/// (jig/docs/design/domain/root.md, 3).
+/// Admission is `try_step`'s, including public reading's immediate busy answer.
 #[expect(
     clippy::too_many_lines,
     reason = "one exhaustive input match keeps every input before a single decision close"

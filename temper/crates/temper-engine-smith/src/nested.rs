@@ -85,7 +85,7 @@ pub(crate) fn delegates(value: &Value) -> Result<Box<[engine::Delegate]>, Proble
     Ok(out.into_boxed())
 }
 
-/// Whether a host spec amendment omits its parameter replacement (jig/docs/design/domain/tasks/changes.md).
+/// Whether a host spec amendment omits its parameter replacement.
 pub(crate) fn keeps_parameters(value: &Value) -> Result<bool, Problem> {
     let value = value.object(b"amendment")?;
     match value.field(b"spec")? {
@@ -264,7 +264,7 @@ pub(crate) fn authority(value: &Value) -> Result<tasks::Authority, Problem> {
         budget: tasks::Budget { spend: budget.required(b"spend")?.number(b"spend")?, deadline },
         notes: tasks::Scopes(notes),
         note_resources,
-        // A delegate names no models: the core gives it its creator's (domain/authority.md, 3).
+        // A delegate names no models: the core gives it its creator's.
         models: tasks::Models::NONE,
     })
 }

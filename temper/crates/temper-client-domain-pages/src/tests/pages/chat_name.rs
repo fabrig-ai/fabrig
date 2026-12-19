@@ -129,7 +129,7 @@ fn leaving_a_chat_discards_its_rename_and_late_answer() {
 
 #[test]
 fn chat_rename_words_fit_on_a_character_boundary() {
-    // A task name's 256-byte bound (jig/docs/design/domain/tasks/README.md, 3).
+    // A task name's 256-byte bound.
     const BOUND: usize = 256;
     const CROSSING: usize = BOUND - 1;
     let exact = [b'x'; BOUND];

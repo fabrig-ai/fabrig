@@ -1,5 +1,5 @@
 //! The root's assignment and answer parts beside the engine's hosts' port
-//! (temper/docs/design/domain/root-translation.md, 2; jig/docs/design/domain/engine/vocabulary.md, 2.7).
+//! (temper/docs/design/domain/root-translation.md, 2).
 use crate::boundary::{Link, Parts, Work};
 use crate::domain::Domain;
 use alloc::boxed::Box;

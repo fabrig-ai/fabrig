@@ -239,7 +239,7 @@ pub enum Recovery {
     Unrecoverable,
 }
 
-/// An effect kind's declared properties (jig/docs/design/domain/connectors.md, 2).
+/// An effect kind's declared properties.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct EffectKind {
     pub kind: u16,

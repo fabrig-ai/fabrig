@@ -70,7 +70,7 @@ impl Source {
                 assert!(&image[&(0, copy)].1 == found, "source log is shared with the started generation");
             }
             if let Some(end) = self.extents.get(path) {
-                // The source reads its extent; the linked log may append beyond it (jig's logs.md, 7).
+                // The source reads its extent; the linked log may append beyond it.
                 assert!(
                     found.starts_with(bytes.get(..*end).expect("source log covers its extent")),
                     "source log prefix unchanged: {}",

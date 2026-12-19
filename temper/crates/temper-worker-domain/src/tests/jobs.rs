@@ -409,7 +409,7 @@ fn a_job_retry_during_preparation_keeps_the_first_decoded_spec() {
     assert_eq!(h.domain.workspaces(), 0);
 }
 
-/// temper/docs/design/domain/worker/jobs.md; jig's domain/hosts/hub.md, 7 and 9.
+/// temper/docs/design/domain/worker/jobs.md.
 #[test]
 fn a_draining_worker_lets_a_job_finish_without_cancelling_it() {
     let mut h = harness(false);

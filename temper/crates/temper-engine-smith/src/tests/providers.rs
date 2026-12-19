@@ -1,4 +1,4 @@
-//! The client JSON port agrees with jig's engine form (llm-providers.md, 6).
+//! The client JSON port agrees with jig's engine form.
 use jig_domain_core::settings as s;
 use jig_protocol_config::{DocumentLimits, Path, Problems, llm};
 use settings_form::{Limits, file, render, view as c, wire};

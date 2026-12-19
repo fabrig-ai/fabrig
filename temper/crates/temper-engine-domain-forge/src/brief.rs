@@ -1,5 +1,5 @@
-//! Forge-owned brief sections, gathered from current provider facts
-//! (jig's domain/connectors.md, section 9). Sections stop at their cutoff
+//! Forge-owned brief sections, gathered from current provider facts.
+//! Sections stop at their cutoff
 //! (temper/docs/design/domain/forge/change/repairs.md, A forge section is sized by its cutoff).
 //! Design writers' Home sections follow temper/docs/design/domain/forge/goal-plan.md, 2.
 use crate::brief_words::{self, bounds, busy, moved, moved_transient, room, unnamed};
