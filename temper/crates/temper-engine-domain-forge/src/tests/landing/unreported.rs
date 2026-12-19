@@ -536,3 +536,64 @@ fn retained_reportless_and_many_failures_are_reused_as_red() {
         refused(&d, &key, decision, &report);
     }
 }
+
+fn read_report_ops(
+    d: &mut Domain,
+    run: &api::Run,
+    report: Result<Answer, api::Error>,
+) -> (Box<[Op]>, policy::Decision) {
+    let mut ops = List::uncapped();
+    for _ in 0..32_u32 {
+        let (call, op) = fixtures::next_call(d);
+        ops.push(op.clone()).expect("uncapped");
+        let answer = read_answer(op, run, &report);
+        for request in fixtures::answer(d, call, answer) {
+            if let Request::LandingDecision { decision, .. } = request {
+                return (ops.into_boxed(), decision);
+            }
+        }
+    }
+    panic!("report gather decides");
+}
+
+#[test]
+fn a_gates_report_is_read_only_for_a_run_that_failed_a_workflow_step() {
+    let setup = Some(api::Step { number: 0, name: b"Set up job".as_slice().into() });
+    for (name, conclusion, step, reads) in [
+        ("a passed run", api::Conclusion::Success, None, 0),
+        ("a runner's setup fault", api::Conclusion::Failure, setup, 0),
+        (
+            "a failed workflow step",
+            api::Conclusion::Failure,
+            Some(api::Step { number: 1, name: b"tests".as_slice().into() }),
+            1,
+        ),
+    ] {
+        let (mut d, key, mut run) = gate(1);
+        run.conclusion = Some(conclusion);
+        run.jobs[0].conclusion = Some(conclusion);
+        run.jobs[0].step = step;
+        let (ops, decision) = read_report_ops(&mut d, &run, Ok(report(&run)));
+        let mut artifacts = 0;
+        for op in &ops {
+            if let Op::Read(Read::Artifact { .. }) = op {
+                artifacts = u32::checked_add(artifacts, 1).unwrap();
+            }
+        }
+        assert_eq!(artifacts, reads, "{name}: {ops:?}");
+        match name {
+            "a passed run" => {
+                assert!(d.receipt(&key).expect("a passed run has its receipt").passed);
+                assert!(
+                    !matches!(decision, policy::Decision::Retry { .. } | policy::Decision::Hold(_)),
+                    "{decision:?}"
+                );
+            }
+            "a runner's setup fault" => {
+                assert!(matches!(decision, policy::Decision::Retry { .. }), "{decision:?}");
+                unblamed(&d, &key);
+            }
+            _ => assert!(matches!(decision, policy::Decision::Leave { why: policy::Leave::Failed { .. }, .. })),
+        }
+    }
+}

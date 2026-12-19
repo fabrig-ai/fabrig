@@ -5,6 +5,9 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Duration, Wall};
 
+mod judgement;
+mod leaving;
+
 const HEAD: [u8; 32] = [1; 32];
 const MAIN: [u8; 32] = [2; 32];
 const NEW: [u8; 32] = [3; 32];

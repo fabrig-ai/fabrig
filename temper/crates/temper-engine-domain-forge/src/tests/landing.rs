@@ -1,15 +1,23 @@
 use super::*;
 use temper_engine_domain_forge_landing as policy;
+#[path = "landing/claim_gates.rs"]
+mod claim_gates;
 #[path = "landing/claimed.rs"]
 mod claimed;
 #[path = "landing/conversion.rs"]
 mod conversion;
 #[path = "landing/flake_rerun.rs"]
 mod flake_rerun;
+#[path = "landing/gate_timeout.rs"]
+mod gate_timeout;
 #[path = "landing/head_trailers.rs"]
 mod head_trailers;
 #[path = "landing/history_records.rs"]
 mod history_records;
+#[path = "landing/judgement.rs"]
+mod judgement;
+#[path = "landing/leaving.rs"]
+mod leaving;
 #[path = "landing/members.rs"]
 mod members;
 #[path = "landing/merge_readback.rs"]
@@ -28,6 +36,8 @@ mod trains;
 mod unreported;
 #[path = "landing/wait_reports.rs"]
 mod wait_reports;
+#[path = "landing/watch.rs"]
+mod watch;
 
 #[test]
 fn a_stuck_landing_names_the_member_train_or_missing_wake() {
@@ -2285,7 +2295,7 @@ fn every_leave_drops_the_link_and_the_change_takes_its_next_step() {
         let row = d.change(fixtures::CHANGE).unwrap();
         assert_eq!(row.change.state, departed_state(why, since));
         assert!(row.asks.is_empty(), "taken once");
-        if why == policy::Leave::EarlierConflict {
+        if matches!(why, policy::Leave::EarlierConflict | policy::Leave::Held) {
             let mut later = row.clone();
             later.task = OTHER_CHANGE;
             later.change.task = OTHER_CHANGE;
@@ -3881,6 +3891,7 @@ fn refusing_gate_reports_supply_the_receipt_and_probe_ids() {
         assert!(!receipt.passed);
         assert_eq!(receipt.report, expected);
         assert_eq!(receipt.failures, failures, "the same artifact also supplies safe probe ids");
+        assert!(skein_lib::bytes::find(&receipt.logs, b"Failed job: test").is_some(), "the refusal keeps its job logs");
         assert_eq!((receipt.run.id, receipt.base, receipt.jobs[0].job), (run.id, Some(fixtures::BASE), 9));
         assert!(!d.landing.flights.contains_key(&key), "no retry for a refusing report");
     }
@@ -3892,7 +3903,11 @@ fn a_failed_gate_receipt_keeps_the_labels_and_prefix_match() {
     use temper_engine_domain_forge_tiers::Format;
     let slow = Some(Box::<[u8]>::from(b"slow".as_slice()));
     let quick = Some(Box::<[u8]>::from(b"quick".as_slice()));
-    for (matched, rest) in [(slow.clone(), quick), (None, None), (slow, None)] {
+    for (matched, rest, lines) in [
+        (slow.clone(), quick, ["Failed test: test binary b (quick)", "Failed test: test binary slow::a (slow)"]),
+        (None, None, ["Failed test: test binary b", "Failed test: test binary slow::a"]),
+        (slow, None, ["Failed test: test binary b", "Failed test: test binary slow::a (slow)"]),
+    ] {
         let report = GateReport {
             fuzzy: Some(b"slow::".as_slice().into()),
             matched: matched.clone(),
@@ -3923,6 +3938,20 @@ fn a_failed_gate_receipt_keeps_the_labels_and_prefix_match() {
                 matched,
                 rest,
             })
+        );
+        let why = temper_engine_domain_forge_change::Repair::LandingAt {
+            gate: 0,
+            candidate: fixtures::HEAD,
+            settled: None,
+            below: None,
+        };
+        let failure = d.landing_failure(fixtures::CHANGE, &why).expect("the refused candidate's failure");
+        let words = change_words::repair_words(d.change(fixtures::CHANGE).unwrap(), &why, Some(&failure), &[], 4096)
+            .expect("repair words");
+        let listed = skein_lib::bytes::concat(&[b"\n", lines[0].as_bytes(), b"\n", lines[1].as_bytes(), b"\n"]);
+        assert!(
+            skein_lib::bytes::find(&words, &listed).is_some(),
+            "the repair names each failed test with its receipt's label"
         );
     }
 }
