@@ -1,7 +1,6 @@
 //! A change of the project's period spend past the deployment's rules is refused naming the ceiling, and one
 //! within them is taken.
-//! A port of `root_routes.rs`'s `a_policy_change_beyond_the_deployments_rules_is_refused`. The port drops the
-//! check that the saved policy row is unchanged: the later change taken is what shows it.
+//! The spend at the ceiling being taken shows the refused one changed nothing.
 use temper_engine_kit::{Budgets, deploy};
 
 #[test]

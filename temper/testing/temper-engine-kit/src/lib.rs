@@ -69,6 +69,7 @@ mod parts;
 mod person_cards;
 mod persons;
 mod plans;
+mod policy;
 mod project_repositories;
 mod proofs;
 mod questions;

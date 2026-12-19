@@ -13,5 +13,6 @@ fn a_rule_out_of_bounds_is_refused_naming_what_fails() {
     let why = d.settings_refusal();
     assert!(why.contains("number: 2") && why.contains("a gate twice"), "the refusal names the rule: {why}");
     assert_eq!(d.settings_revision(), before, "the charter beside it is not kept");
-    d.change_settings(vec![charter_item(1, 2), landing_rule_item(2, &[2])]);
+    d.try_change_settings(before, vec![charter_item(1, 2), landing_rule_item(2, &[2])])
+        .expect("a gate once is in bounds");
 }
