@@ -2228,6 +2228,7 @@ mod empty_repair;
 mod green;
 mod merge;
 mod passing;
+mod producer;
 mod relay;
 mod release;
 mod verifying;

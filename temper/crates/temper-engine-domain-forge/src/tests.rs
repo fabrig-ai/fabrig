@@ -56,6 +56,7 @@ mod limits;
 mod link;
 mod make;
 mod making;
+mod merge_job;
 mod milestones;
 mod outage_record;
 mod outbox_room;

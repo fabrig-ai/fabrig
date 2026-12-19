@@ -639,3 +639,32 @@ fn changes_document_keeps_the_first_while_it_updates() {
     assert_eq!(queue.changes[0].checks_since, Some(Wall::from_nanos(99_000_000_000)));
     assert_eq!(queue.changes[1].checks_since, None);
 }
+
+/// A conflict takes the merge job where its kind is declared, its authority delegates to it and its spec has room.
+#[test]
+fn a_merge_job_needs_its_declared_kind_authority_and_spec_room() {
+    let job = change::Delegate::Merge { base: BASE, from: Some(HEAD) };
+    let resolution = change::Delegate::Resolve { base: BASE };
+    for (kind, authority, expected) in [
+        (Some(4096), true, &job),
+        (None, true, &resolution),
+        (Some(4096), false, &resolution),
+        // The request alone, the commit pair and the hook's name, needs more than 64 bytes.
+        (Some(64), true, &resolution),
+    ] {
+        let mut d = changes_setup(updating(), SINCE);
+        d.changes.get_mut(&OWNER).unwrap().effect = change::EffectResult::Conflict;
+        d.merge_kind = kind.map(|bound| (bound, 4096));
+        let mut p = pending(OWNER);
+        p.merge_job = authority;
+        let mut out = Queue::uncapped();
+        decide_step(&mut d, &env(), p, Budgets::On, &mut out);
+        let mut decided = Vec::new();
+        for request in &out {
+            if let Request::ChangeDecision { decision: change::Decision::Delegate(delegate), .. } = request {
+                decided.push(delegate.clone());
+            }
+        }
+        assert_eq!(decided, [expected.clone()], "kind {kind:?}, authority {authority}");
+    }
+}

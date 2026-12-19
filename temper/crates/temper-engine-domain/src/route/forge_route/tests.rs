@@ -23,6 +23,7 @@ pub(in crate::route) mod follows_waits;
 mod goal_facts;
 mod landing_end;
 mod limit_holds;
+mod merge_job;
 mod milestones;
 mod optional_push;
 mod owner_answer;
