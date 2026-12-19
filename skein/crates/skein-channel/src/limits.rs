@@ -1,5 +1,4 @@
-//! Schema and role validity, including representable frame and queue capacities
-//! (net/channel.md, section 10).
+//! Schema and role validity, including representable frame and queue capacities.
 
 use crate::{Limits, Role, Schema};
 

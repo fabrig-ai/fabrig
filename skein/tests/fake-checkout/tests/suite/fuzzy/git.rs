@@ -1,6 +1,5 @@
 //! Small deterministic line-edit sweep with independent expected outcomes and
-//! complete fixture replay (skein/docs/design/testing/fakes/checkout.md, 5;
-//! skein/docs/design/testing/sweeps.md, 4.2–4.5).
+//! complete fixture replay.
 
 use std::convert::Infallible;
 

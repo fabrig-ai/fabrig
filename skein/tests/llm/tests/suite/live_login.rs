@@ -16,7 +16,7 @@ const DIR: &str = "lent";
 const AUTH: &str = "lent/auth.json";
 const NAMED_LOGIN: &str = "lent/codex-login.json";
 const NAMED_KEY: &str = "lent/key";
-/// The file size bound in skein/docs/design/llm/README.md, 5.
+/// The file size bound.
 const BOUND: usize = 64 * 1024;
 const PRIVATE: u32 = 0o600;
 const PUBLIC: u32 = 0o644;

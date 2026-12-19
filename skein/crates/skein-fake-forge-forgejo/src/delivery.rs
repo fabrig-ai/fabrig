@@ -1,4 +1,4 @@
-//! Signed webhook requests for a world to write (testing/fakes/forgejo.md, section 1).
+//! Signed webhook requests for a world to write.
 use crate::{Limits, Service, routes};
 use alloc::boxed::Box;
 use core::{net::SocketAddr, str::FromStr};

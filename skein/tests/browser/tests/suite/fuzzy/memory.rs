@@ -1,5 +1,4 @@
 //! Seeded loads at varied limits, checked against measured peak ceilings.
-//! The sweep takes cases from skein/docs/design/testing/sweeps.md, 4.2.
 
 use skein_browser::Limits;
 use skein_browser::boundary::Request;

@@ -1,4 +1,4 @@
-//! The echo's worlds (examples.md, 7; testing-strategy.md, 2.7 and 2.8):
+//! The echo's worlds (testing-strategy.md, 2.7 and 2.8):
 //! the echo and its fake clients as processes, each with its own `iterate`,
 //! over the simulator or the real ring, through skein's world harness.
 //!

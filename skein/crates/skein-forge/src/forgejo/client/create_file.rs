@@ -1,4 +1,4 @@
-//! A contents API commit (forge/setup/forgejo.md, 1.3).
+//! A contents API commit.
 use super::{Encoded, Refusal, items::Target};
 use crate::forgejo::{
     decode::{

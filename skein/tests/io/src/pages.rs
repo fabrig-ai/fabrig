@@ -1,4 +1,4 @@
-//! The directory descriptor is the cursor between page requests (runtime/io/files.md).
+//! The directory descriptor is the cursor between page requests.
 use skein_fake_machine::{Item, Machine as Files};
 use skein_io::{
     file::{Entry, Event, Request},

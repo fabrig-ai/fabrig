@@ -1,4 +1,4 @@
-//! A bounded unified line diff (skein/docs/design/runtime/lib-bytes.md, 1.4).
+//! A bounded unified line diff.
 
 use core::ops::Range;
 

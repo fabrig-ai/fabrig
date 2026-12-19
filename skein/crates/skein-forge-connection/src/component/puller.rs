@@ -1,4 +1,4 @@
-//! Puller work shares the forge's own connection (forge/connection-webhooks.md, 1.5).
+//! Puller work shares the forge's own connection.
 use super::{Base, Common, GitHubForge, OwnPlan};
 use crate::{
     Account, Change, Event, Fact, Limits, Stopped,
@@ -158,7 +158,7 @@ impl Common {
             if let Some(path) = logged.repository
                 && let Some(row) = self.github_tables.repository(hint.repository)
             {
-                // A path alone cannot supply a missing row's owner account or settings (4.2).
+                // A path alone cannot supply a missing row's owner account or settings.
                 if row.owner == path.owner {
                     let row = github::plans::tables::Repository { name: path.name, ..row.clone() };
                     self.github_tables.keep_repository(hint.repository, row);

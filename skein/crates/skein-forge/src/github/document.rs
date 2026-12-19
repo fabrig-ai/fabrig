@@ -1,12 +1,12 @@
-//! Fields kept from GitHub's first documents (forge/github.md, section 6).
+//! Fields kept from GitHub's first documents.
 use crate::api;
 use alloc::boxed::Box;
 use skein_lib::{Secret, Wall};
-/// The identity document sent on an installation token (forge/github-operations.md, 1.3).
+/// The identity document sent on an installation token.
 pub const VIEWER: &[u8] = b"query { viewer { login databaseId } }";
-/// Pull identity, landed commit and merge queue facts (forge/github-operations.md, 1.3).
+/// Pull identity, landed commit and merge queue facts.
 pub const PULL: &[u8] = b"query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { id mergeCommit { oid } mergeQueueEntry { position } timelineItems(last: 1, itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT]) { nodes { ... on RemovedFromMergeQueueEvent { reason } } } } } }";
-/// Expected-head queue admission (forge/github-operations.md, 1.3).
+/// Expected-head queue admission.
 pub const ENQUEUE: &[u8] = b"mutation($id: ID!, $head: GitObjectID!) { enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $head}) { mergeQueueEntry { position } } }";
 /// The document a decoder expects.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -189,7 +189,7 @@ pub struct Installation {
     pub workflows: Level,
 }
 
-/// Installation access levels (forge/github-app.md, 1.2–1.3).
+/// Installation access levels.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Level {
     None,
@@ -316,7 +316,7 @@ pub struct Permission {
     pub access: Access,
 }
 
-/// The account that owns an App (forge/github-app.md, section 2).
+/// The account that owns an App.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AppOwner {
     pub id: u64,
@@ -324,7 +324,7 @@ pub struct AppOwner {
     pub kind: Account,
 }
 
-/// The App identity, account and grants (forge/github-app.md, section 2).
+/// The App identity, account and grants.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct App {
     pub id: u64,
@@ -525,7 +525,7 @@ pub struct PullGraphql {
     pub dequeued: Option<Box<[u8]>>,
 }
 
-/// Rules kept from either GitHub protection source (forge/github-operations.md, 2.3).
+/// Rules kept from either GitHub protection source.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent protection facts")]
 pub struct Protection {

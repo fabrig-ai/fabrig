@@ -1,4 +1,4 @@
-//! The page's facts and platform reports (examples.md, 9.2).
+//! The page's facts and platform reports.
 use crate::{Place, places, records};
 use records::Record as _;
 mod events;

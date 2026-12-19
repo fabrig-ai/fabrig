@@ -1,4 +1,4 @@
-//! Focused whole-document cases (skein/docs/design/data/toml.md, 8).
+//! Focused whole-document cases.
 
 use crate::{DateTimeKind, Document, Limit, Limits, Refusal, Table, TableKind, Value, ValueKind, Why, parse};
 

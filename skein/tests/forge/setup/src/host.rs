@@ -1,5 +1,4 @@
-//! The host over HTTP bytes, a fake Forgejo and io played by hand
-//! (skein/docs/design/forge/setup/README.md, 4.3).
+//! The host over HTTP bytes, a fake Forgejo and io played by hand.
 use crate::{fixtures, host::plans::seeded_config, tls::Carrier};
 use skein_fake_forge_domain as domain;
 use skein_fake_forge_forgejo::{self as fake, Service};
@@ -133,7 +132,7 @@ impl HostWorld {
     #[must_use]
     pub fn github(seed: u64, script: &[Connect]) -> Self {
         let mut limits = fixtures::host_limits();
-        // Conversion accepts PEM text up to twice the DER bound (forge/setup/github.md, 1.2).
+        // Conversion accepts PEM text up to twice the DER bound.
         limits.string_bytes = fixtures::github_given().limits.key_bytes.checked_mul(2).expect("PEM bound");
         let mut world = Self::new_with(seed, script, fixtures::github_settings(), limits);
         world.github = Some(Fake::bare(seed));
@@ -906,7 +905,7 @@ mod tests {
         world.settle();
         let [Heard::Stop { at: ended, .. }] = world.heard() else { panic!("reply ends the run") };
         let bound = Time::ZERO.saturating_add(*ended).saturating_add(world.env.limits.io.close_timeout);
-        // The plans admit the next run; its send waits in the transport while the room settles (README.md, 4.3).
+        // The plans admit the next run; its send waits in the transport while the room settles.
         world.run(2);
         world.settle();
         assert_eq!(world.heard().len(), 1, "the next run is admitted, not refused");

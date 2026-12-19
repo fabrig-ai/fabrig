@@ -1,4 +1,4 @@
-//! File arguments for CDP, never paths (skein/docs/design/testing/browser-operations.md, 1).
+//! File arguments for CDP, never paths.
 
 use alloc::boxed::Box;
 use skein_json::writer::Encoder;

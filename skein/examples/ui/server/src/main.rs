@@ -1,4 +1,4 @@
-//! Startup and a single drive loop on the HTTP and io machines (examples.md, 9.3).
+//! Startup and a single drive loop on the HTTP and io machines.
 #![forbid(unsafe_code)]
 
 use skein_http::server::{self, Server};

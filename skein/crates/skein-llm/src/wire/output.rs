@@ -1,4 +1,4 @@
-//! Shared decoded stream events (skein/docs/design/llm/vocabulary.md, 1).
+//! Shared decoded stream events.
 use crate::{Failure, Stop, Usage};
 use alloc::boxed::Box;
 

@@ -1,4 +1,4 @@
-//! Lean surface and helper fixture drift (skein/docs/design/data/codec/README.md, 4).
+//! Lean surface and helper fixture drift.
 
 use crate::{generate, parse};
 

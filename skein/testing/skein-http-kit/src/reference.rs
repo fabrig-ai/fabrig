@@ -1,4 +1,4 @@
-//! Simple reference readers (http.md, 6 and 7): a response, a request,
+//! Simple reference readers: a response, a request,
 //! and an event stream, each read whole from bytes held in memory, which
 //! the machines are checked against.
 //!

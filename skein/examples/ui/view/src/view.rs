@@ -1,4 +1,4 @@
-//! The list page and its English phrasebook (examples.md, 9.1).
+//! The list page and its English phrasebook.
 use crate::{Place, State, records::Label};
 use alloc::boxed::Box;
 use skein_lib::{List, Token};

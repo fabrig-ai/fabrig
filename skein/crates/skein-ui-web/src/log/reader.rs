@@ -1,4 +1,4 @@
-//! Strict reading of the versioned log text (playground.md, 6.1).
+//! Strict reading of the versioned log text.
 use super::{End, Entry, Read, Refused, Said};
 use crate::{bridge, fetch, transport::StreamDuty};
 use skein_lib::{Time, Wall, base64};

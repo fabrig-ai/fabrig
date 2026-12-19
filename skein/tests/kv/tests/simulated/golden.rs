@@ -5,11 +5,7 @@ use skein_lib::Token;
 use std::collections::BTreeMap;
 
 fn format_name(name: &[u8]) -> &'static str {
-    if name == b"snapshot" {
-        "skein-kv's snapshot format (data/kv.md 3 and 5)"
-    } else {
-        "skein-kv's log frame format (data/kv.md 3)"
-    }
+    if name == b"snapshot" { "skein-kv's snapshot format" } else { "skein-kv's log frame format" }
 }
 
 fn assert_kept(made: &BTreeMap<Box<[u8]>, Box<[u8]>>) {
@@ -50,7 +46,7 @@ fn assert_kept(made: &BTreeMap<Box<[u8]>, Box<[u8]>>) {
     }
     assert!(
         differences.is_empty(),
-        "{}\nfrom the first release a deployment's store holds these bytes: changing them needs an upgrade of the store's own, run before any records are patched (data/kv.md 9), and moves the format's version",
+        "{}\nfrom the first release a deployment's store holds these bytes: changing them needs an upgrade of the store's own, run before any records are patched, and moves the format's version",
         differences.join("\n")
     );
 }

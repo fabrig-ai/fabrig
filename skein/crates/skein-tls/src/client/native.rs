@@ -1,5 +1,5 @@
 //! The TLS client with independent output on both sides: for a side above
-//! that must write while its read waits (net/tls.md, 3.6; runtime/lib-streams.md, 1.1).
+//! that must write while its read waits.
 //!
 //! It shares the classic client's session and buffers. Its four cells each
 //! hold at most one obligation: the read above, the output right above, the
@@ -190,8 +190,7 @@ impl Client {
     #[must_use]
     pub fn new(config: &Config, name: Name, limits: &Limits, lower: &LowerLimits) -> Option<Client> {
         if cfg!(all(target_arch = "wasm32", target_os = "unknown")) {
-            // TLS is not available on the portable target: a world runs in plaintext
-            // (testing/README.md, 10).
+            // TLS is not available on the portable target: a world runs in plaintext.
             return None;
         }
         if !valid(limits) {

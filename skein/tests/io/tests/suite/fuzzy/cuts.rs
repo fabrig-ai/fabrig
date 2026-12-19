@@ -1,5 +1,4 @@
-//! Seeded crash choices and every submission cut replay through one scheduler
-//! (`skein/docs/design/testing/sweeps.md`, 4.2).
+//! Seeded crash choices and every submission cut replay through one scheduler.
 
 use std::convert::Infallible;
 

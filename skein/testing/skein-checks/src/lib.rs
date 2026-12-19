@@ -1,4 +1,4 @@
-//! Counts of checks performed by test kits (`skein/docs/design/testing/checks.md`, 1).
+//! Counts of checks performed by test kits.
 
 use std::{
     fs::{File, OpenOptions},

@@ -97,7 +97,7 @@ fn sibling_insertions_register_only_their_new_parts_once() {
 
 #[test]
 fn a_markdown_table_builds_the_golden_page() {
-    const READER_LEVELS: u32 = 5; // ui/markdown.md: table, row, cell, link, text.
+    const READER_LEVELS: u32 = 5; // Table, row, cell, link, text.
     assert_eq!(
         markdown_page(skein_ui_fixtures::MARKDOWN_TABLE, 1, READER_LEVELS),
         include_str!("golden/markdown-table.html").trim_end()
@@ -106,7 +106,7 @@ fn a_markdown_table_builds_the_golden_page() {
 
 #[test]
 fn numbered_markdown_builds_the_golden_page() {
-    const READER_LEVELS: u32 = 6; // ui/markdown.md: two list/item pairs, link, text.
+    const READER_LEVELS: u32 = 6; // Two list/item pairs, link, text.
     assert_eq!(
         markdown_page(skein_ui_fixtures::MARKDOWN_NUMBERED_LIST, 2, READER_LEVELS),
         include_str!("golden/markdown-numbered.html").trim_end()
@@ -119,10 +119,10 @@ fn markdown_page(input: &[u8], nesting: u32, reader_levels: u32) -> String {
     let nodes = skein_ui::markdown::max_nodes(bytes).expect("fixture markdown node bound fits") + PARENTS;
     let limits = skein_ui::Limits {
         nodes,
-        depth: reader_levels + PARENTS, // ui/markdown.md: caller reserves the reader's levels.
+        depth: reader_levels + PARENTS, // Caller reserves the reader's levels.
         text_per_node: skein_ui::markdown::max_text_bytes(bytes).expect("fixture markdown text bound fits"),
         text_bytes: skein_ui::markdown::max_text_bytes(bytes).expect("fixture markdown text bound fits"),
-        patches: nodes * 4, // ui/README.md, 7: at most four patches per node.
+        patches: nodes * 4, // At most four patches per node.
         markdown_depth: nesting,
         ..LIMITS
     };

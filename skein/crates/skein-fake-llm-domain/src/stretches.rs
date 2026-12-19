@@ -1,5 +1,4 @@
-//! Stretches span logical turns but occupy one script position
-//! (skein/docs/design/testing/fakes/drawn-agent.md, 5).
+//! Stretches span logical turns but occupy one script position.
 
 use alloc::boxed::Box;
 use skein_lib::usize_of;

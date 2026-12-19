@@ -1,4 +1,4 @@
-//! Shared counters preserve a step's highs, handoff and signed release (testing/service-tiers.md, 1).
+//! Shared counters preserve a step's highs, handoff and signed release.
 
 use core::hint::black_box;
 

@@ -1,4 +1,4 @@
-//! Maps refusals before emission (data/codec/maps.md, 6).
+//! Maps refusals before emission.
 
 use super::{Direction, Item, Mapping, Maps, Mode, Shape, error, name};
 use crate::{Declaration, Enumeration, Error, Record, Schema, Type};

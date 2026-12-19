@@ -707,7 +707,7 @@ pub mod github_stories {
     }
 }
 
-/// Copy-plan scenarios (skein/docs/design/forge/setup/forgejo.md, 1.10).
+/// Copy-plan scenarios.
 pub mod copy_stories {
     use super::{Duration, config, host_settings};
     use skein_fake_forge_domain::{self as domain, api};

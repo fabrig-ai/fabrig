@@ -1,4 +1,4 @@
-//! The client's heap in metered steps, apart from its harness (net/tls.md, 5).
+//! The client's heap in metered steps, apart from its harness.
 
 use skein_heap::{Measured, Meter, Span};
 use skein_tls::client::{self, Limits};

@@ -1,4 +1,4 @@
-//! The delivery log, not outgoing posts (testing/fakes/github.md, 1.7).
+//! The delivery log, not outgoing posts.
 use super::{Entry, Store};
 use crate::{
     Limits,

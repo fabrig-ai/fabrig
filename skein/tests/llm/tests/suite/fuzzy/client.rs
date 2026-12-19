@@ -1,5 +1,4 @@
-//! Seeded fragmentation, delayed grants, premature lower close and stalls
-//! (skein/docs/design/testing/sweeps.md, 4.2 to 4.5).
+//! Seeded fragmentation, delayed grants, premature lower close and stalls.
 
 use skein_llm::{Failure, client};
 use skein_llm_world::{World, call, limits, text_response};

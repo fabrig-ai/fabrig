@@ -1,5 +1,4 @@
-//! The host component: the plans run inside a service (skein/docs/design/forge/setup/README.md, 4.3).
-//! Runtime membership follows skein/docs/design/forge/setup/README.md, 4.3.
+//! The host component: the plans run inside a service.
 mod boundary;
 pub(crate) mod connection;
 #[cfg(test)]
@@ -23,7 +22,7 @@ pub use sender::{Heard, Order, Sender};
 pub use settings::{Forge, Kind, Settings, Transport};
 use skein_lib::{CryptoRng, Env, List, Queue, Time, earliest};
 
-/// A service's setup plans with their transport: `Runs` and `Sender` wired together (4.3).
+/// A service's setup plans with their transport: `Runs` and `Sender` wired together.
 pub struct Host {
     pub(crate) plans: Runs,
     sender: Sender,
@@ -100,8 +99,8 @@ impl Host {
         }
     }
 }
-/// The plans and their transport, checked as the host's construction checks them (4.1), for an owner that
-/// routes between them itself (4.3).
+/// The plans and their transport, checked as the host's construction checks them, for an owner that
+/// routes between them itself.
 pub fn split(limits: &Limits, settings: Settings, crypto: CryptoRng) -> Result<(Runs, Sender), Unusable> {
     limits::check(limits, &settings)?;
     let mut forges = List::with_capacity(limits.forges);

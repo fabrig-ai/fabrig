@@ -1,4 +1,4 @@
-//! One text stream per case (skein/docs/design/testing/sweeps.md, 4.2 to 4.5).
+//! One text stream per case.
 
 use skein_fake_forge_domain::api::{Answer, Op, Read};
 use skein_forge_kit::joint::Joint;

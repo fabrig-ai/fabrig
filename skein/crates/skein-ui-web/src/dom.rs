@@ -1,4 +1,4 @@
-//! Ordered document data shared by the host and browser (ui/web/elements.md).
+//! Ordered document data shared by the host and browser.
 
 use std::fmt::Write;
 

@@ -1,11 +1,11 @@
 //! The client's and the reader's scenario ceilings against the counting
-//! allocator (http.md, 3.5 and 4.2; programming-model.md, 6.3): every call of
+//! allocator (programming-model.md, 6.3): every call of
 //! an entry point a step of the meter, and what the machine held of its own
 //! never more than the scenario's ceiling.
 //!
 //! The connection owns the stream below and its buffer before the meter.
 //! Its uncapped output queues leave with each step's emitted values. An input
-//! moved into a step was counted by whoever made it (testing/service-tiers.md, 1). Each delivery is made between steps, by
+//! moved into a step was counted by whoever made it. Each delivery is made between steps, by
 //! the stream below, to the machine's demand: the scenario's ceiling
 //! covers it. A call, and a piece of the request body, which the client
 //! passes on in the same step, are the side above's, which made them: the

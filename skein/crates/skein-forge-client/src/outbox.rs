@@ -1,5 +1,4 @@
-//! In-flight write lanes and uncertain-effect recovery (forge/client-effects.md, section 1, and forge/client.md, section 8
-//! ).
+//! In-flight write lanes and uncertain-effect recovery.
 //!
 //! The client holds execution copies, not the top's durable outbox entries.
 //! It never chooses effects or sends their news. `make` accepts a committed
@@ -73,7 +72,7 @@ enum Phase {
     AfterMerge { merged: Commit },
 }
 impl Domain {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_entry(&self, number: u64) -> Option<&Entry> {
         Some(&self.outbox.entries.get(&number)?.entry)
@@ -262,7 +261,7 @@ pub(crate) fn start_settle(d: &mut Domain) {
     assert!(d.outbox.ready, "settle follows restore");
     d.outbox.settling = true;
 }
-/// Entry number and task for each restored write not yet looked for (forge/client.md, 8).
+/// Entry number and task for each restored write not yet looked for.
 pub(crate) fn unsettled(d: &Domain) -> Box<[(u64, u64)]> {
     let mut owed = skein_lib::List::with_capacity(d.outbox.entries.len());
     if d.outbox.settling && !stop::active(&d.outbox) {

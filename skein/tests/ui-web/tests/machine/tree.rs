@@ -1,4 +1,4 @@
-//! The live tree's revisions mapped by the host page part (skein/docs/design/ui/web/testing.md, 3).
+//! The live tree's revisions mapped by the host page part.
 use skein_lib::Queue;
 use skein_ui::{Act, NodeId};
 use skein_ui_example_view::tree::{self, Case, Tree};

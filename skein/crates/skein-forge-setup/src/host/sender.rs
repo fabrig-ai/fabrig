@@ -1,5 +1,5 @@
-//! The plans' transport (skein/docs/design/forge/setup/README.md, 4.3): each send on a connection of its own,
-//! waiting for a forge that is down as `forgejo.md`, 1.4 says, a refusal's words read once.
+//! The plans' transport: each send on a connection of its own,
+//! waiting for a forge that is down, a refusal's words read once.
 use super::{
     Forge, Kind, Limits, Settings, configured,
     connection::{self, Connection, Refused},
@@ -23,7 +23,7 @@ pub enum Order {
 /// What the transport says back.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Heard {
-    /// A forge's words for a refused send, before its reply (4.3).
+    /// A forge's words for a refused send, before its reply.
     Said { run: Token, words: Box<[u8]> },
     /// The send's final reply; `None` when it could not be made at all.
     Replied { run: Token, reply: Option<Reply> },
@@ -168,7 +168,7 @@ impl Sender {
         }
         next
     }
-    /// Aborts the forge's connections, settling ones among them, and forgets its sends (4.3).
+    /// Aborts the forge's connections, settling ones among them, and forgets its sends.
     fn remove(&mut self, forge: u16) {
         self.closing_tokens.clear();
         for (token, sending) in &self.sends {
@@ -317,7 +317,7 @@ fn can_send(sending: &Sending, now: Time) -> bool {
             None => true,
         }
 }
-/// A forge down or answering 5xx before a run's first answer is waited for (`forgejo.md`, 1.4).
+/// A forge down or answering 5xx before a run's first answer is waited for.
 fn waits(reply: &Reply) -> bool {
     match reply {
         Reply::Down => true,
@@ -338,7 +338,7 @@ pub(super) fn open(
     send: &Outgoing,
     env: &Env<Limits>,
 ) -> Result<Connection, Refused> {
-    // A call's rows stay within the configured page capacity (6.5).
+    // A call's rows stay within the configured page capacity.
     match (connection::row_bound(&send.call), limits::largest_page(&env.limits, &forge.kind)) {
         (Some(rows), Some(capacity)) if rows <= capacity => {}
         _ => return Err(Refused::Unexpected),

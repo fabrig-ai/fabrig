@@ -1,4 +1,4 @@
-//! Bounded in-memory notes, separate from the server's routes (examples.md, 9.3).
+//! Bounded in-memory notes, separate from the server's routes.
 #![forbid(unsafe_code)]
 use skein_lib::{List, Reader};
 use skein_ui_example_view::records::{Add, CEILINGS, Note, Notes, Record};

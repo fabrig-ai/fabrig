@@ -1,4 +1,4 @@
-//! Reading and following a log (skein/docs/design/ui/web/patches.md, 1).
+//! Reading and following a log.
 
 use skein_ui::NodeId;
 

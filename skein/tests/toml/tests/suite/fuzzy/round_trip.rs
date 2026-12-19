@@ -1,4 +1,4 @@
-//! Written models against both readers (skein/docs/design/data/toml.md, 8).
+//! Written models against both readers.
 
 use std::fmt::Write;
 

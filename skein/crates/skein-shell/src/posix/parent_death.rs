@@ -1,4 +1,4 @@
-//! The parent-death watcher (runtime/readiness.md, 5; runtime/shell.md, 3).
+//! The parent-death watcher.
 //!
 //! # The `unsafe`, and why it is sound
 //!

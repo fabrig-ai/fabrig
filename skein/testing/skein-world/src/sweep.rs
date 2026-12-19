@@ -1,4 +1,4 @@
-//! Sweeps and exclusions (`skein/docs/design/testing/sweeps.md`, 4 and 5).
+//! Sweeps and exclusions.
 //! An exclusion acts before a fault is injected, never on a finding.
 
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -30,7 +30,7 @@ pub fn each_seed<F: FnMut(u64)>(seeds: core::ops::Range<u64>, mut check: F) {
 pub struct Exclusion {
     /// The ignored scenario it names: its test function's name.
     pub scenario: &'static str,
-    /// The work that fixes it, as the draft's section 7 names it.
+    /// The work that fixes it.
     pub fixed_by: &'static str,
     /// The fault it leaves out.
     pub fault: Kind,

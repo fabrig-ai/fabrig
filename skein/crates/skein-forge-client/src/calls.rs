@@ -1,4 +1,4 @@
-//! Request accounting and retry scheduling (forge/client.md, section 6).
+//! Request accounting and retry scheduling.
 //!
 //! Calls retain four priority queues, in-flight tokens and rate windows;
 //! they know neither tasks nor provider history. `queue` admits a logical
@@ -32,7 +32,7 @@ pub enum Owner {
     Resource(crate::Resource),
     Repository(Repository),
 }
-/// A slab holder, without any write content (forge/client.md, 5).
+/// A slab holder, without any write content.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Holder {
     pub owner: Owner,
@@ -76,8 +76,7 @@ struct Budget {
 }
 impl Domain {
     /// Whether an outstanding call belongs to keeping up, whose read errors
-    /// go to its poll backoff rather than the fresh reader's attempts
-    /// (skein/docs/design/forge/client.md, 4 and 5).
+    /// go to its poll backoff rather than the fresh reader's attempts.
     #[must_use]
     pub fn keeping_call(&self, token: Token) -> bool {
         let Some(id) = self.calls.flights.get(&token) else { return false };
@@ -88,13 +87,13 @@ impl Domain {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_call_capacity(&self) -> u32 {
         self.calls.slab.capacity()
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_calls(&self) -> Box<[u64]> {
         let mut keys = List::with_capacity(self.calls.slab.len());
@@ -114,7 +113,7 @@ impl Domain {
         facts.into_boxed()
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_call_owner(&self, number: u64) -> Option<&Owner> {
         for (_, call) in &self.calls.slab {
@@ -125,7 +124,7 @@ impl Domain {
         None
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    /// For its worlds' inspection adapter.
     #[must_use]
     pub fn inspection_answered_call(&self, number: u64) -> bool {
         for (_, call) in &self.calls.slab {
@@ -260,7 +259,7 @@ fn shared_resource(op: &Op) -> Option<crate::What> {
         | Read::History { .. } => None,
     }
 }
-/// Each admitted asker occupies a slot, even when its request is shared (client.md, 5).
+/// Each admitted asker occupies a slot, even when its request is shared.
 pub(crate) fn fresh(c: &mut Calls, owner: Token, repository: Repository, read: api::Read) {
     let op = Op::Read(read);
     let shareable = shared_resource(&op).is_some();
@@ -533,7 +532,7 @@ fn settle(d: &mut Domain, env: &Env<Limits>, priority: Priority, window: Time, c
         exhausted(d, env);
     }
 }
-/// `left` has just reached 0 (forge/client.md, 6). A window the forge
+/// `left` has just reached 0. A window the forge
 /// capped is out when the forge's is; one it did not, when the
 /// client's own ends.
 fn exhausted(d: &mut Domain, env: &Env<Limits>) {
@@ -553,7 +552,7 @@ fn forge_reset(env: &Env<Limits>, reset_at: Wall) -> Option<Time> {
     let wait = Duration::from_nanos(reset_at.as_nanos().saturating_sub(env.wall.as_nanos()));
     if wait == Duration::ZERO { None } else { Some(env.now.saturating_add(wait.min(env.limits.window))) }
 }
-/// The forge's window (forge/client.md, 6): its `remaining` below what the
+/// The forge's window: its `remaining` below what the
 /// window has left becomes what it has left, and at 0 all four classes are
 /// held until its reset.
 fn forge_window(d: &mut Domain, env: &Env<Limits>, rate: api::Rate) {

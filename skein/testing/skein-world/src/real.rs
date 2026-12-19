@@ -1,7 +1,7 @@
 //! The real loop (testing-strategy.md, 2.8): the same processes and referee
 //! as a simulated world, in one thread and one loop, whose calls go to the
 //! real kernel through one backend, on loopback, with deadlines on the real
-//! clock (examples.md, section 6). It keeps token bindings, operation limits,
+//! clock. It keeps token bindings, operation limits,
 //! hosted factories, descriptor ownership and queued referee signals; it
 //! never inspects service state. `World::host` selects a spawn's factory,
 //! while `spawn_signalfd` and `spawn_signals` supply roots' signal sources.
@@ -35,8 +35,7 @@ use crate::referee::{Control, Referee};
 use crate::{HostedProgram, Inherited, StartupAppends, StartupRoots};
 use std::os::unix::ffi::OsStrExt;
 
-/// A story's Linux bound, doubled on the slower macOS host
-/// (skein/docs/design/testing/service-tiers.md, 1). No budget or product deadline scales.
+/// A story's Linux bound, doubled on the slower macOS host. No budget or product deadline scales.
 #[must_use]
 pub const fn host_bound(linux: Duration) -> Duration {
     host_bound_on(linux, cfg!(target_os = "macos"))
@@ -191,8 +190,7 @@ pub fn try_run<P: Host, R: Referee<P>>(
     world.try_run(clock, patience)
 }
 
-/// A killed hosted child, reported after its operations and descriptors settle
-/// (skein/docs/design/testing/service-tiers.md, 1).
+/// A killed hosted child, reported after its operations and descriptors settle.
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "metered peaks are read only through the outcome accessor")]
 pub struct Killed {
@@ -209,7 +207,7 @@ pub struct Killed {
     /// admitted; `None` for a root.
     pub requester: usize,
     pub requester_program: Option<String>,
-    /// The signal's reason (skein/docs/design/runtime/io/processes.md, 5).
+    /// The signal's reason.
     pub reason: Reason,
     /// Its peak after exact metered release, when memory was checked.
     peak: Option<u64>,
@@ -225,10 +223,7 @@ impl Killed {
 }
 
 impl core::fmt::Display for Killed {
-    #[expect(
-        clippy::use_debug,
-        reason = "the kill record's Display names Exit with its Debug form (testing/service-tiers.md, 1)"
-    )]
+    #[expect(clippy::use_debug, reason = "the kill record's Display names Exit with its Debug form")]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "host {} ({}", self.host, self.program)?;
         if let Some(argument) = &self.argument {
@@ -317,7 +312,7 @@ impl<P: Host, R: Referee<P>> World<P, R> {
         }
     }
 
-    /// Runs on `backend` rather than the host's (runtime/readiness.md, 1, and runtime/shell.md, 8).
+    /// Runs on `backend` rather than the host's.
     #[must_use]
     pub fn on(mut self, backend: Backend) -> Self {
         self.backend = Some(backend);
@@ -2491,9 +2486,6 @@ mod tests {
             result: Ok(Done::Fd(fd)),
         });
         process.completed(&Complete { op: Token::new(1), kind: Op::Close { fd }, result: Ok(Done::Nothing) });
-        assert!(
-            process.fds.contains(&fd),
-            "kernel.md: completions may arrive in any order; the new descriptor remains owned"
-        );
+        assert!(process.fds.contains(&fd), "completions may arrive in any order; the new descriptor remains owned");
     }
 }

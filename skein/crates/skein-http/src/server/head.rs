@@ -1,4 +1,4 @@
-//! The request head (http.md, 5.2): read a line at a time, each line
+//! The request head: read a line at a time, each line
 //! parsed as it comes into a bounded head; then, at its blank line, the
 //! `Host`, the body's framing and whether the connection persists decided
 //! from it (RFC 9112, 3.2, 6.3 and 9.3). What is wrong with it is a
@@ -28,7 +28,7 @@ struct RequestLine {
     version: Version,
 }
 
-// skein/docs/design/net/http/README.md, 2: a request line prints its target's length.
+// A request line prints its target's length.
 impl core::fmt::Debug for RequestLine {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("RequestLine")

@@ -1,4 +1,4 @@
-//! Makes or copies a repository, sharing org, access and file steps (skein/docs/design/forge/setup/forgejo.md, 1.9 and 1.10).
+//! Makes or copies a repository, sharing org, access and file steps.
 use crate::forgejo::admin::{self, Admin};
 use crate::forgejo::{Reply, reply, unexpected};
 use crate::{

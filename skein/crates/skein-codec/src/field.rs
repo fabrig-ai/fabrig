@@ -1,4 +1,4 @@
-//! Composable field codecs for generated records (data/codec/README.md, 4).
+//! Composable field codecs for generated records.
 //! Types fix the nesting depth; no peer selects a recursive call.
 
 use crate::{Path, Problem, Reason, Record, read_count, read_len, text_is_valid};

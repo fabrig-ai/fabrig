@@ -1,4 +1,4 @@
-//! Strict coverage failures (testing/fakes/llm.md, 2.5).
+//! Strict coverage failures.
 use crate::api::{Answer, Error, Failure, Message, Part, Query, Role, Scripts};
 use crate::tests::{CONFIG, empty_menu, query, says, script, user};
 use crate::{Config, Domain, Event, Request, fire, step};

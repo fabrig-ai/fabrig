@@ -1,4 +1,4 @@
-//! The domain's lasting state (skein/docs/design/testing/fakes/forge.md, 2.7).
+//! The domain's lasting state.
 //!
 //! Big-endian counts prefix byte strings and collections. Tagged options and
 //! enums have explicit discriminants. Repository records are in slot order;

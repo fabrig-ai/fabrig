@@ -1,4 +1,4 @@
-//! Discovery order and fixed-point edges of layout derivation (data/codec/layouts.md, 2).
+//! Discovery order and fixed-point edges of layout derivation.
 #![expect(clippy::disallowed_macros, reason = "small schema fixtures are formatted inline")]
 use super::{At, Builder, Key, Location, Place, Policy, location};
 use crate::layout::{Kind, Node, Read, ReadKind, Refused, Underived, Why};

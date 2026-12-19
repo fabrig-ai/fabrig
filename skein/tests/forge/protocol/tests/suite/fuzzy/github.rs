@@ -1,4 +1,4 @@
-//! GitHub cases through the sweep seam (skein/docs/design/testing/sweeps.md, 4.2 to 4.5).
+//! GitHub cases through the sweep seam.
 
 use skein_forge::api::Read;
 use skein_forge_protocol_world::{World, fixtures};

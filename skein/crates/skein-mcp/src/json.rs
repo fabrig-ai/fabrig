@@ -1,4 +1,4 @@
-//! Bounded JSON reads and compact subtrees (skein/docs/design/net/mcp.md, 8, 10 and 11).
+//! Bounded JSON reads and compact subtrees.
 
 use alloc::boxed::Box;
 

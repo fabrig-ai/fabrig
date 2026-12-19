@@ -1,4 +1,4 @@
-//! A fixed start and a deadline-driven clock (skein/docs/design/runtime/lib.md, 8).
+//! A fixed start and a deadline-driven clock.
 
 use crate::{CryptoRng, Duration, FixedClock, FixedStart, Secret, Time, Wall};
 

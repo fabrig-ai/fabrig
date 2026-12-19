@@ -1,9 +1,8 @@
-//! The client's machine world, swept (`skein/docs/design/net/http/testing.md`, 6).
+//! The client's machine world, swept.
 //! Each case checks generated or transcript exchanges against the reference
 //! reader, with limits and neighbours drawn from its seed. Each prefix case
 //! checks a cut of every transcript; these cuts need no fault tally.
-//! The gate checks outcomes, refusals and neighbour reach across its seeds
-//! (`skein/docs/design/testing/sweeps.md`, 4).
+//! The gate checks outcomes, refusals and neighbour reach across its seeds.
 
 use std::convert::Infallible;
 

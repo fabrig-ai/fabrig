@@ -25,11 +25,11 @@ pub struct Limits {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     /// The world supplied unusable limits, configuration or a non-loopback address,
-    /// or requested TLS on the portable target (testing/README.md, 10).
+    /// or requested TLS on the portable target.
     Limits,
 }
 
-/// One listening host's io passes and queues (skein/docs/design/testing/service-tiers.md, 1).
+/// One listening host's io passes and queues.
 /// The host routes events, retains its listener and address, and closes admission.
 pub struct Face {
     pub io: io::Io,

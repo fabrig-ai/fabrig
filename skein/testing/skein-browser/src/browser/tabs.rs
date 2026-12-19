@@ -1,4 +1,4 @@
-//! List tabs as in skein/docs/design/testing/browser-operations.md, 1, or adopt one explicitly.
+//! List tabs, or adopt one explicitly.
 use super::{Browser, Params, PendingKind, field_array, field_text, protocol_detail};
 use crate::boundary::{Event, Refusal, Tab};
 use crate::{Limits, wire::decode::Value};

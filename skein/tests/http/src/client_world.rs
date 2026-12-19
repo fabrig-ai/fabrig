@@ -65,7 +65,7 @@ pub struct Settings {
     pub discard: u32,
     /// Per mille, per answer on the body: how likely the side above had
     /// withdrawn its demand, or discarded the rest, before the answer
-    /// reached it, so that the two cross (runtime/lib-streams.md, 1).
+    /// reached it, so that the two cross.
     pub cross: u32,
     /// Where the server's bytes stop, if before their end.
     pub cut: Option<usize>,
@@ -957,7 +957,7 @@ impl World<'_> {
 
     fn terminal(&mut self, outcome: Outcome) {
         // Each of the exchange's streams the side above still writes or reads
-        // heard its end first (http.md, 3.4): a failure tells a stream not
+        // heard its end first: a failure tells a stream not
         // withdrawn or discarded that it failed; `Done` follows the body's
         // end or a discard, and an upload finished or stopped.
         let refused = matches!(outcome, Outcome::Failed(Error::Refused(_)));

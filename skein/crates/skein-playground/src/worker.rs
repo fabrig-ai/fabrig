@@ -1,4 +1,4 @@
-//! The worker's messages, slices and one timer (skein/docs/design/playground.md, 3, 5 and 7).
+//! The worker's messages, slices and one timer.
 
 use crate::slices::{Slices, Wake};
 use alloc::{boxed::Box, format, rc::Rc, vec::Vec};

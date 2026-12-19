@@ -1,5 +1,5 @@
 //! Immediate accessibility queries, never drawing data or style tokens.
-//! The preorder subtree sizes scope queries (skein's ui/testing.md, section 1.1).
+//! The preorder subtree sizes scope queries.
 use crate::{Face, Find, Found, Target};
 use alloc::vec::Vec;
 use skein_ui::{Act, takes};

@@ -1,4 +1,4 @@
-//! Commit range fields without changed files (forge/github-operations.md, 1.5).
+//! Commit range fields without changed files.
 use super::Malformed;
 use crate::{
     api,

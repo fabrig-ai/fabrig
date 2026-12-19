@@ -1,4 +1,4 @@
-//! The bounded manifest form (forge/setup/github.md, 1.1 and 1.5).
+//! The bounded manifest form.
 use super::given::{self, Given, Place, Refused};
 use crate::plan::{self, Event, Need, Outcome, Stage, Why};
 use alloc::boxed::Box;
@@ -7,7 +7,7 @@ use skein_lib::{Queue, Writer, bytes, usize_of};
 
 const SUFFIX_BYTES: usize = b"-000000".len();
 
-/// The account that will own the App (forge/setup/github.md, 1.1).
+/// The account that will own the App.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Target {
     Personal,
@@ -32,8 +32,8 @@ pub struct Manifest {
     phase: Phase,
 }
 impl Manifest {
-    /// Checks every input before copying it (forge/setup/github.md, 1.1 and 1.5).
-    /// The host draws the name's three bytes and binds the state's authority (5.7).
+    /// Checks every input before copying it.
+    /// The host draws the name's three bytes and binds the state's authority.
     pub fn new(given: &Given, target: &Target, state: &[u8], name_draw: [u8; 3]) -> Result<Self, Refused> {
         given::check(given)?;
         match target {
@@ -67,7 +67,7 @@ struct Form {
     manifest: Box<[u8]>,
 }
 
-/// Pure form construction from checked inputs (forge/setup/github.md, 1.1 and 1.5).
+/// Pure form construction from checked inputs.
 /// Every intermediate and each form part is measured and capped before allocation.
 fn form(inputs: &Inputs) -> Option<Form> {
     let given = &inputs.given;
@@ -132,7 +132,7 @@ pub fn step(machine: &mut Manifest, event: Event, out: &mut Queue<Need>) {
     out.push(need);
 }
 
-/// The host state spelling shared by pages and links (forge/setup/github.md, 1.7).
+/// The host state spelling shared by pages and links.
 pub(crate) fn check_state(state: &[u8]) -> Result<(), Refused> {
     if state.len() != 32 {
         return Err(Refused { place: Place::State, other: None });

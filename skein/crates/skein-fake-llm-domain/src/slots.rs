@@ -1,5 +1,4 @@
-//! Menu body slots, borrowed from the query and sized before copying
-//! (skein/docs/design/testing/fakes/drawn-agent.md, 2).
+//! Menu body slots, borrowed from the query and sized before copying.
 
 use alloc::boxed::Box;
 use skein_lib::{List, Rng, Writer, bytes, usize_of};

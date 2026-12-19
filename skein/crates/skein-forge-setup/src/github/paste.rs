@@ -1,4 +1,4 @@
-//! Connect or replace a pasted App while preserving identity (forge/setup/github.md, 1.8).
+//! Connect or replace a pasted App while preserving identity.
 use super::{
     app::{self, Kept},
     checks::{self, Lacking},
@@ -42,7 +42,7 @@ enum State {
     Ended,
 }
 /// Reads Pasted once, proves both identities before hook repair, and waits for
-/// every durable identity write before Done(Lacking) (forge/setup/github.md, 1.8, forge/setup/README.md, 4.4).
+/// every durable identity write before Done(Lacking).
 #[derive(Debug)]
 pub struct Paste {
     given: Given,
@@ -50,7 +50,7 @@ pub struct Paste {
     state: State,
 }
 impl Paste {
-    /// Checks the given values before copying them; no callback state is needed (5.8).
+    /// Checks the given values before copying them; no callback state is needed.
     pub fn new(given: &Given, app: NonZeroU64) -> Result<Self, Refused> {
         given::check(given)?;
         Ok(Self { given: given.clone(), app, state: State::Begin })
@@ -190,7 +190,7 @@ impl Paste {
         }
     }
 }
-/// A kept identity is optional, but malformed bytes are Unexpected (forge/setup/github.md, 1.8).
+/// A kept identity is optional, but malformed bytes are Unexpected.
 fn optional_id(read: Option<Secret>) -> Result<Option<NonZeroU64>, Why> {
     match read {
         Some(value) => match item::user(value.expose()) {
@@ -201,7 +201,7 @@ fn optional_id(read: Option<Secret>) -> Result<Option<NonZeroU64>, Why> {
     }
 }
 /// Consumes one event and emits its next need, emitting at most one need.
-/// Terminal paths release credentials; ended machines are silent (5.8).
+/// Terminal paths release credentials; ended machines are silent.
 pub fn step(machine: &mut Paste, event: Event, out: &mut Queue<Need>) {
     let state = core::mem::replace(&mut machine.state, State::Ended);
     match state {
@@ -216,7 +216,7 @@ pub fn step(machine: &mut Paste, event: Event, out: &mut Queue<Need>) {
         | State::Writing { .. } => out.push(machine.advance(state, event)),
     }
 }
-/// Releases every credential and interrupts the current step once (5.8, 6.3).
+/// Releases every credential and interrupts the current step once.
 pub(crate) fn halt(machine: &mut Paste, why: Why, out: &mut Queue<Need>) {
     let state = core::mem::replace(&mut machine.state, State::Ended);
     let need = match state {

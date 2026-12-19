@@ -1,4 +1,4 @@
-//! Files given to a page, read whole within its bound (skein/docs/design/ui/web/effects.md, section 2).
+//! Files given to a page, read whole within its bound.
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 

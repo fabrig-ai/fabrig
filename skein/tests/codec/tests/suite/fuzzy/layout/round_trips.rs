@@ -1,5 +1,5 @@
-//! Keep/Read round trips over the `every` texts and one-edit pairs (skein/docs/design/data/codec/layouts.md, 2 and 6).
-//! Each case keeps one stream across all draws (skein/docs/design/testing/sweeps.md, 4.2 and 4.5).
+//! Keep/Read round trips over the `every` texts and one-edit pairs.
+//! Each case keeps one stream across all draws.
 
 use crate::support::generated;
 use core::convert::Infallible;

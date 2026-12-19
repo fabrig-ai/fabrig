@@ -1,3 +1,3 @@
-//! Fuzzy layout passes (data/codec/layouts.md, 6).
+//! Fuzzy layout passes.
 #[cfg(test)]
 mod round_trips;

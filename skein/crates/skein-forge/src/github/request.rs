@@ -1,4 +1,4 @@
-//! GitHub's requests and their exact targets (forge/github-operations.md, section 1.1).
+//! GitHub's requests and their exact targets.
 use super::{id, limits::Limits};
 use crate::api;
 use alloc::boxed::Box;

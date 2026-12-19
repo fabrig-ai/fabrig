@@ -1,5 +1,4 @@
-//! Seeded header, opening, terms and channel worlds (net/channel.md, section 11;
-//! skein/docs/design/testing/sweeps.md, 4.2–4.5).
+//! Seeded header, opening, terms and channel worlds.
 use std::convert::Infallible;
 
 use skein_channel::{

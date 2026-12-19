@@ -1,4 +1,4 @@
-//! Dispatch-only workflows, runner faults and explicit reruns (testing/fakes/forge.md, 2.3).
+//! Dispatch-only workflows, runner faults and explicit reruns.
 use crate::fell::Fault;
 use crate::{
     Config, Domain, Limits,

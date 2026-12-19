@@ -1,4 +1,4 @@
-//! The bounds file for a compiled codec (skein/docs/design/data/codec/golden.md, 1).
+//! The bounds file for a compiled codec.
 
 use core::fmt::Write;
 use skein_codec::bounds::{self, Bounds, Declaration};

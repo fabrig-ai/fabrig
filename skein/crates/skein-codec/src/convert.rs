@@ -1,4 +1,4 @@
-//! Scalar translation pairs (skein/docs/design/data/codec/maps.md, 5).
+//! Scalar translation pairs.
 
 use alloc::boxed::Box;
 use skein_lib::{Duration, Time, Token, Wall};

@@ -1,11 +1,10 @@
-//! The scenarios of io's worlds (`skein/docs/design/runtime/io/README.md`, 5),
+//! The scenarios of io's worlds,
 //! each a world built from a seed and a simulator's configuration, under tiny limits: slabs of two or three
 //! sockets, intakes and outputs of a few dozen bytes. A calm configuration
 //! holds each scenario to everything it expects; under faults, a stream may
 //! break, and what it received need only be a prefix of what was sent.
 //!
-//! Focused tests run fixed seeds; fuzzy cases draw every scenario at each seed
-//! (`skein/docs/design/testing/sweeps.md`, 4.2 and 4.5).
+//! Focused tests run fixed seeds; fuzzy cases draw every scenario at each seed.
 
 use std::net::{Ipv4Addr, SocketAddr};
 
@@ -242,8 +241,7 @@ pub fn descriptors(seed: u64, config: Config) -> World {
 }
 
 /// Two listeners under a batch of one accept an iteration: their listens
-/// complete together, and the second's first accept waits an iteration
-/// (runtime/io/sockets.md, 2).
+/// complete together, and the second's first accept waits an iteration.
 #[must_use]
 pub fn batch(seed: u64, config: Config) -> World {
     let mut rng = Rng::new(seed ^ 0xba7c);
@@ -387,7 +385,7 @@ pub fn backpressure(seed: u64, config: Config) -> World {
 
 /// A refusal in the middle of an upload: the server reads the first line,
 /// answers, and closes gracefully while the client is still sending. The
-/// answer reaches the client, not lost to a reset (runtime/io/sockets.md).
+/// answer reaches the client, not lost to a reset.
 #[must_use]
 pub fn refusal_mid_upload(seed: u64, config: Config) -> World {
     let mut rng = Rng::new(seed ^ 0x9e7);

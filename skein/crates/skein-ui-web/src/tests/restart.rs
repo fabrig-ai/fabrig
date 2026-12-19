@@ -1,7 +1,7 @@
 use crate::restart::{Action, Restart};
 use skein_lib::{Duration, Wall};
 
-// Three reloads in a minute, then failure (ui/web/README.md, 4).
+// Three reloads in a minute, then failure.
 const PANIC_SECONDS: [u64; 4] = [1, 2, 3, 4];
 
 fn wall_at(seconds: u64) -> Wall {

@@ -1,4 +1,4 @@
-//! Optional display in completed Responses replay (skein/docs/design/llm/vocabulary.md, 1).
+//! Optional display in completed Responses replay.
 //! Keep prose beside the mandatory receive path. Only the terminal can spend
 //! spare compact and encoded replay room, after every ordinary block fits.
 use super::reasoning;

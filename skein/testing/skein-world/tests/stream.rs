@@ -1,5 +1,4 @@
-//! Empty writes preserve the seeded stream schedule
-//! (skein/docs/design/testing/layout.md, 1).
+//! Empty writes preserve the seeded stream schedule.
 
 #[cfg(test)]
 mod tests {

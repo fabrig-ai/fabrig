@@ -1,4 +1,4 @@
-//! One page for the repository picker (forge/github-app.md, 1.3).
+//! One page for the repository picker.
 use super::{Event, Page, State, Step, add, api, capacity, document, plan};
 use crate::api::Excess;
 use crate::github::{pin, plans::Heard, request::Request};

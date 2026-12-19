@@ -1,4 +1,4 @@
-//! The clipboard written, one effect's part (skein/docs/design/ui/web/effects.md, section 2).
+//! The clipboard written, one effect's part.
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 
@@ -9,7 +9,7 @@ pub enum Outcome {
     Failed,
 }
 
-/// One write's one report, carrying its token (skein/docs/design/ui/README.md, section 11).
+/// One write's one report, carrying its token.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Report {
     pub token: u32,

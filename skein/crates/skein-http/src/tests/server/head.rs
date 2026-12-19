@@ -1,4 +1,4 @@
-//! The request head (http.md, 5.2): the room set aside before it is read,
+//! The request head: the room set aside before it is read,
 //! the request line and the fields, every limit at and past its edge, the
 //! framing each head decides, every rejection and its answer, and the
 //! stream ending or failing while a head is read.

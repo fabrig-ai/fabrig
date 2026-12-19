@@ -1,4 +1,4 @@
-//! Forge client entry points (forge/client.md, sections 5–6).
+//! Forge client entry points.
 //!
 //! `Domain` keeps calls, live resources, deadlines and active write lanes.
 //! It never knows authorization, subscribers or the top's durable entries.
@@ -102,23 +102,23 @@ impl Domain {
         let alarms = alarms.checked_add(2).expect("validated alarm capacity");
         self.alarms.raise(alarms);
     }
-    /// Reads still owed by this forge in the restart's fresh pass (forge/client.md, 8).
+    /// Reads still owed by this forge in the restart's fresh pass.
     #[must_use]
     pub fn fresh_owed(&self, forge: u16) -> u32 {
         self.keep.fresh_owed(forge)
     }
-    /// Reads still owed by this repository in the restart's fresh pass (forge/client.md, 8).
+    /// Reads still owed by this repository in the restart's fresh pass.
     #[must_use]
     pub fn fresh_owed_in(&self, repository: api::Repository) -> u32 {
         self.keep.fresh_owed_in(repository)
     }
-    /// Restored attempts this forge has not looked at once (forge/client.md, 8).
+    /// Restored attempts this forge has not looked at once.
     #[must_use]
     pub fn finds_owed(&self, forge: u16) -> u32 {
         self.outbox.finds_owed(forge)
     }
-    /// The owner's next poll, stretched while the repository hears
-    /// (forge/client.md, 4.1). Reads state and changes none.
+    /// The owner's next poll, stretched while the repository hears.
+    /// Reads state and changes none.
     #[must_use]
     pub fn poll_at(
         &self,
@@ -157,7 +157,7 @@ impl Domain {
         !self.calls.is_full()
     }
     /// Whether the request budget holds every class at `now`, without changing it.
-    /// A read admitted during a hold waits to be sent (forge/client.md, 6).
+    /// A read admitted during a hold waits to be sent.
     #[must_use]
     pub fn is_held(&self, now: Time) -> bool {
         self.calls.is_held(now)
@@ -176,20 +176,20 @@ impl Domain {
     pub fn expected(&self, resource: &Resource) -> Option<api::Commit> {
         self.keep.expected(resource)
     }
-    /// The retained live rows' keys, in the keep's order (forge/client.md, the keep):
+    /// The retained live rows' keys, in the keep's order:
     /// for a caller naming a row on a failure path; allocates.
     #[must_use]
     pub fn live_keys(&self) -> Box<[Resource]> {
         self.keep.live_keys()
     }
     /// Fresh resources, then listings (`What::Repository`), still owed, in table order.
-    /// Observes only; bounded by the keep's tables (forge/client.md, 8).
+    /// Observes only; bounded by the keep's tables.
     #[must_use]
     pub fn fresh_resources_owed(&self) -> Box<[Resource]> {
         keep::restore::fresh_owed(self)
     }
     /// Unchecked restored entries, as (entry number, task), in number order.
-    /// Observes only; bounded by the outbox (forge/client.md, 8).
+    /// Observes only; bounded by the outbox.
     #[must_use]
     pub fn unsettled(&self) -> Box<[(u64, u64)]> {
         outbox::unsettled(self)
@@ -217,7 +217,7 @@ impl Domain {
         }
     }
 }
-/// Give a forge's writer once its access is known (forge/client-effects.md, 1.1).
+/// Give a forge's writer once its access is known.
 /// It saves a new writer as a `Writer` row and returns true. The same
 /// author again changes nothing and returns true. A writer `give` refuses
 /// returns false and changes nothing.

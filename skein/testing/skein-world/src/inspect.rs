@@ -1,5 +1,5 @@
-//! Frozen inspection records and shared checks (skein/docs/design/testing/inspection.md, 3–6).
-//! The adapter belongs to its component, beside it under its tree's `testing/` (section 2).
+//! Frozen inspection records and shared checks.
+//! The adapter belongs to its component, beside it under its tree's `testing/`.
 
 use alloc::collections::BTreeSet;
 use alloc::string::String;
@@ -122,7 +122,7 @@ impl Inspection {
         }
     }
 
-    /// The shared one-line form for a check's finding (section 6).
+    /// The shared one-line form for a check's finding.
     #[must_use]
     pub fn finding(&self, moment: Moment, object: &str, what: &str) -> String {
         format!(
@@ -307,7 +307,7 @@ pub struct Rule {
     pub by: &'static [Side],
 }
 
-/// Every wait has a declared kind, a live wake and an unexpired bound (section 4.1).
+/// Every wait has a declared kind, a live wake and an unexpired bound.
 pub fn check_waits(inspections: &[&Inspection], moment: Moment) -> Result<(), String> {
     // A timer or an outside party is live without consulting another
     // waiter. Build the graph only when a wait lacks such a wake.
@@ -389,7 +389,7 @@ fn describe_wake(wake: &Wake, inspections: &[&Inspection]) -> String {
     }
 }
 
-/// Every entry is released by its rule, and every refusal still has a reason (section 4.2).
+/// Every entry is released by its rule, and every refusal still has a reason.
 pub fn check_tables(inspections: &[&Inspection], moment: Moment) -> Result<(), String> {
     for inspection in inspections {
         for table in inspection.tables() {
@@ -428,7 +428,7 @@ pub fn check_tables(inspections: &[&Inspection], moment: Moment) -> Result<(), S
     Ok(())
 }
 
-/// Every related record is matched, or is a skew its relation names (section 4.3).
+/// Every related record is matched, or is a skew its relation names.
 pub fn check_relations(inspections: &[&Inspection], relations: &[&Relation], moment: Moment) -> Result<(), String> {
     let records = || {
         inspections.iter().flat_map(|&inspection| inspection.relateds().iter().map(move |record| (inspection, record)))

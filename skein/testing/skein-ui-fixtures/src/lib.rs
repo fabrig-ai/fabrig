@@ -1,4 +1,4 @@
-//! Shared Markdown and flow test inputs (skein/docs/design/testing/layout.md, 1).
+//! Shared Markdown and flow test inputs.
 #![no_std]
 
 pub const MARKDOWN_TABLE: &[u8] = include_str!("markdown/13.md").as_bytes();

@@ -1,4 +1,4 @@
-//! The fault ledger (`skein/docs/design/testing/sweeps.md`, 3): each fault
+//! The fault ledger: each fault
 //! recorded as it falls, with its closed interval, identities and counters.
 //! One ledger belongs to one run and only grows; unlike [`crate::domain::Ledger`],
 //! it keeps faults, not requests in flight awaiting their terminals.
@@ -41,8 +41,7 @@ impl Struck {
     }
 }
 
-/// The six counters of `temper/docs/design/draft/failure-worlds.md`, 3.3,
-/// each counted independently.
+/// The six counters, each counted independently.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Counter {
     ProviderRetries,
@@ -105,8 +104,7 @@ impl FaultLedger {
         FaultLedger::default()
     }
 
-    /// Records a draw left out before injection by its named exclusion
-    /// (`skein/docs/design/testing/sweeps.md`, 4 and 5).
+    /// Records a draw left out before injection by its named exclusion.
     pub fn leave_out(&mut self, scenario: &'static str, kind: Kind, at: Time) {
         self.left_out.push((scenario, kind, at));
     }

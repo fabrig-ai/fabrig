@@ -1,4 +1,4 @@
-//! The seed seam and its failure lines (`skein/docs/design/testing/sweeps.md`, 4.2–4.4).
+//! The seed seam and its failure lines.
 
 use core::{cell::Cell, fmt};
 use std::{io::Write, sync::Once};

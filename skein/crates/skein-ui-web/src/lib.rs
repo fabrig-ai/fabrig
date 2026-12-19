@@ -1,4 +1,4 @@
-//! Browser parts, usable independently (ui/web/README.md, 4.1).
+//! Browser parts, usable independently.
 #![forbid(unsafe_code)]
 
 pub mod bridge;

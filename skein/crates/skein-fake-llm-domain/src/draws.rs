@@ -1,4 +1,4 @@
-//! Named draws and bounded answer capture (skein/docs/design/testing/fakes/drawn-agent.md, 3–4).
+//! Named draws and bounded answer capture.
 
 use skein_lib::{List, Lru, Rng, Set, len_u64, usize_of};
 

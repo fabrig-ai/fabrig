@@ -1,4 +1,4 @@
-//! The peer's lasting domain and layer state (testing/fakes/forge.md, section 5).
+//! The peer's lasting domain and layer state.
 use super::{Peer, layer::Service};
 use skein_fake_forge_domain as domain;
 use skein_lib::{Queue, Reader, Time, Writer, len_u64};

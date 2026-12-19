@@ -1,4 +1,4 @@
-//! Bounded byte decoding (skein/docs/design/ui/keys.md, 1).
+//! Bounded byte decoding.
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, bytes};
 use skein_ui_screen::Rgb;
@@ -68,7 +68,7 @@ impl Decoder {
         self.waiting = true;
     }
 
-    /// Ends the background wait, giving any held ESC as Escape (skein/docs/design/ui/keys.md, 1).
+    /// Ends the background wait, giving any held ESC as Escape.
     pub fn end_background_wait(&mut self, keys: &mut Queue<Key>) {
         self.waiting = false;
         match self.state {

@@ -1,5 +1,5 @@
-//! Opening policy that is mechanical rather than the owner's decision
-//! (net/channel.md, sections 5.1–5.3). The machine checks magic, phase
+//! Opening policy that is mechanical rather than the owner's decision.
+//! The machine checks magic, phase
 //! and terms; its owner alone judges credentials and acceptable limits.
 use alloc::boxed::Box;
 use skein_lib::{List, Writer};
@@ -7,7 +7,7 @@ use skein_lib::{List, Writer};
 use super::schema::KindTableError;
 use super::{Direction, Limits, Role, Schema, Term};
 
-/// Limits refusal for a responder's invalid replacement table (net/channel.md, 5.2).
+/// Limits refusal for a responder's invalid replacement table.
 pub(super) fn table_words(error: KindTableError) -> Box<[u8]> {
     let prefix = b"the responder's table: ";
     let why: &[u8] = match error {

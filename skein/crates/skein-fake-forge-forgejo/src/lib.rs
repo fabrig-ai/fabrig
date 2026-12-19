@@ -1,4 +1,4 @@
-//! Forgejo's HTTP vocabulary over the fake forge (testing/fakes/forgejo.md, section 1).
+//! Forgejo's HTTP vocabulary over the fake forge.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;
@@ -30,7 +30,7 @@ pub struct Limits {
     pub raw_bytes: u32,
 }
 impl Limits {
-    /// The private git route's bounds (testing/fakes/github.md, section 3).
+    /// The private git route's bounds.
     #[must_use]
     pub const fn git(&self) -> skein_fake_forge_http::git::Limits {
         skein_fake_forge_http::git::Limits { http: self.http, documents: self.documents }
@@ -43,7 +43,7 @@ pub struct Repository {
     pub full: Box<[u8]>,
     pub protected: Option<Box<[u8]>>,
 }
-/// A catalogue address and its domain source (skein/docs/design/testing/fakes/forgejo.md, 1).
+/// A catalogue address and its domain source.
 #[derive(Debug)]
 pub struct Source {
     pub address: Box<[u8]>,

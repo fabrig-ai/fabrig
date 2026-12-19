@@ -1,4 +1,4 @@
-//! The gzip encoder swept (testing-strategy.md, 8; skein/docs/design/data/gzip.md, 3): many
+//! The gzip encoder swept (testing-strategy.md, 8): many
 //! bodies drawn from each seed, random, repetitive and mixed, of lengths
 //! about the blocks' edges, each encoded into room of its bound and more.
 //! The member never passes the bound, room short of the bound is refused,
@@ -6,7 +6,7 @@
 //! body's CRC-32 and its length. Round trips through an inflater are the
 //! focused tests' (skein-deflate's `src/tests/gzip.rs`).
 //!
-//! The gate checks reach across its seeds (`skein/docs/design/testing/sweeps.md`, 4):
+//! The gate checks reach across its seeds:
 //! each kind of body, a body past one block, and members stored at the bound
 //! and coded well under it.
 

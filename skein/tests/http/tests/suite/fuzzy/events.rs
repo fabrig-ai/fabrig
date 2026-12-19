@@ -1,8 +1,7 @@
-//! The event stream reader's machine world, swept (`skein/docs/design/net/http/testing.md`, 6).
+//! The event stream reader's machine world, swept.
 //! Each generated or transcript stream is checked against the reference
 //! reader; each delivery split is checked against single-byte deliveries.
-//! The gate checks outcome and neighbour reach across its seeds
-//! (`skein/docs/design/testing/sweeps.md`, 4).
+//! The gate checks outcome and neighbour reach across its seeds.
 
 use std::convert::Infallible;
 

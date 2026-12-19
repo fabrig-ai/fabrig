@@ -1,4 +1,4 @@
-//! Construct classification regressions (data/codec/golden.md, section 1).
+//! Construct classification regressions.
 
 use super::{CONSTRUCTS, Construct, Kind, constructs, missing, without};
 

@@ -1,4 +1,4 @@
-//! A connection (examples.md, 3.4): a socket io accepted and the layer
+//! A connection: a socket io accepted and the layer
 //! bound, carrying one line at a time between its peer and the domain. It
 //! asks for room for an answer before it reads the line that needs it, so a
 //! peer that does not read stops being read from (programming-model.md, 7);
@@ -10,7 +10,7 @@
 //! implies (its demand, whether its idle deadline runs) is applied after
 //! every transition, in [`follow`] (programming-model.md, 5.4).
 //!
-//! Owner transitions (examples.md, section 3.3; runtime/shell.md, section 12):
+//! Owner transitions:
 //! | State | Owner request | Next and effects |
 //! |---|---|---|
 //! | Greeting, Reading, Draining | Drain | Closing(Clear); Close and Gone if admitted |
@@ -53,8 +53,8 @@ enum Stop {
     Abort,
 }
 
-/// The states of a connection, each holding what it holds (examples.md,
-/// 3.4). Room for one answer is held from Greeting's or Draining's grant
+/// The states of a connection, each holding what it holds.
+/// Room for one answer is held from Greeting's or Draining's grant
 /// until the answer is sent.
 #[derive(Debug)]
 enum State {
@@ -80,7 +80,7 @@ enum State {
     Closed,
 }
 
-/// What the domain still holds of a closing connection (examples.md, 3.4).
+/// What the domain still holds of a closing connection.
 #[derive(Debug)]
 enum Settle {
     /// Its call is out, whose reply is awaited.

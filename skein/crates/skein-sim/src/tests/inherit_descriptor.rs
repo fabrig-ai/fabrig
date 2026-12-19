@@ -1,4 +1,4 @@
-//! A child's inherited stdout is the parent's open pipe (runtime/io/processes.md, 1).
+//! A child's inherited stdout is the parent's open pipe.
 
 use crate::{Answer, Config, Handle, Pid, Program, Reply, Sim};
 use alloc::boxed::Box;

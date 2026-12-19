@@ -240,7 +240,7 @@ fn count(n: usize) -> u32 {
     u32::try_from(n).expect("a position in the buffer fits its u32 capacity")
 }
 
-// runtime/lib-containers.md, 1.1: hash held state, never capacity or storage layout.
+// Hash held state, never capacity or storage layout.
 impl Hash for Intake {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.bytes.hash(state);

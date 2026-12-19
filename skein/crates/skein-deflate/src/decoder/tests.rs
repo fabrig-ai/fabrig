@@ -1,4 +1,4 @@
-//! Huffman prefixes consume only their code, never padded input (data/deflate.md, 3).
+//! Huffman prefixes consume only their code, never padded input.
 use super::{Code, Input, canonical, code, repeat};
 use skein_lib::List;
 

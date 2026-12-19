@@ -1,5 +1,4 @@
-//! A streaming row buffer: storage follows columns and nodes, never text bytes
-//! (skein/docs/design/ui/screen.md, 5.1 to 5.4).
+//! A streaming row buffer: storage follows columns and nodes, never text bytes.
 
 use skein_lib::{List, usize_of};
 use skein_ui::highlight::{Class, Language, Lexer};
@@ -57,7 +56,7 @@ struct RowMark {
     paint: Paint,
 }
 
-/// One lexer and its class paints for a fenced code block (skein/docs/design/ui/highlight.md, 2 and 3).
+/// One lexer and its class paints for a fenced code block.
 #[derive(Debug)]
 struct Syntax {
     lexer: Lexer,

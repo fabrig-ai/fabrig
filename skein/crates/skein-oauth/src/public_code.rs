@@ -1,5 +1,4 @@
-//! Hosted public authorization with fixed endpoints and a caller-admitted return
-//! (skein/docs/design/oauth/README.md, 1, 2.2).
+//! Hosted public authorization with fixed endpoints and a caller-admitted return.
 use crate::{Check, ClientLimits, Failure, Json, Registration, WireFormat, common, jwt, keys, pkce, redirect};
 use alloc::boxed::Box;
 use skein_lib::{Duration, Secret, Wall, bytes, usize_of};

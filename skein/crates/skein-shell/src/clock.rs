@@ -1,4 +1,4 @@
-//! The clock (runtime/shell.md, 5; programming-model.md, section 9).
+//! The clock (programming-model.md, section 9).
 
 use std::cell::Cell;
 
@@ -6,8 +6,7 @@ use skein_lib::{Env, FixedClock, FixedStart, Time, Wall};
 
 use crate::system;
 
-/// Reads the host's times or a fixed run's times for each iteration
-/// (skein/docs/design/runtime/shell.md, 5).
+/// Reads the host's times or a fixed run's times for each iteration.
 #[derive(Debug)]
 pub struct Clock {
     fixed: Option<Cell<FixedClock>>,

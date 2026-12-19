@@ -1,5 +1,4 @@
-//! Draw owner close/abort turns across racing byte-peer and call terminals
-//! (skein/docs/design/testing/sweeps.md, 4.2 to 4.5).
+//! Draw owner close/abort turns across racing byte-peer and call terminals.
 
 use skein_lib::Rng;
 use skein_llm_connection::Request;

@@ -184,7 +184,7 @@ pub(crate) fn open_signals(watch: crate::Watch) -> Result<Fd, i32> {
         if unsafe { libc::sigaction(libc::SIGHUP, ptr::null(), ptr::from_mut(&mut disposition)) } != 0 {
             return Err(super::last_errno());
         }
-        // Blocked signals reach signalfd even when ignored (runtime/shell-startup.md, 1.3).
+        // Blocked signals reach signalfd even when ignored.
         if disposition.sa_sigaction != libc::SIG_IGN {
             // SAFETY: set remains initialized and writable.
             if unsafe { libc::sigaddset(ptr::from_mut(&mut set), libc::SIGHUP) } != 0 {
@@ -541,7 +541,7 @@ fn spawn_prepared(
                 i32::from(libc::POSIX_SPAWN_SETSID)
             } else {
                 // SAFETY: the initialized attributes receive zero, requesting
-                // a new process group whose leader is the child (runtime/io/processes.md).
+                // a new process group whose leader is the child.
                 action(unsafe { libc::posix_spawnattr_setpgroup(ptr::from_mut(&mut attributes), 0) })?;
                 libc::POSIX_SPAWN_SETPGROUP
             };
@@ -720,7 +720,7 @@ pub(crate) fn signal_current_thread(signal: skein_io::kernel::ServiceSignal) -> 
 }
 
 /// Starts an external binary for the end-to-end harness. A terminal owns
-/// stdin/stdout; stderr remains a separate requested pipe (examples.md, 6).
+/// stdin/stdout; stderr remains a separate requested pipe.
 pub(crate) fn start_binary(command: &mut Spawn, terminal: bool, cgroup: Option<Fd>) -> Result<(Fd, Option<Fd>), Error> {
     let terminal = if terminal { Some(open_terminal().map_err(map_error)?) } else { None };
     if terminal.is_some() && command.pipes.iter().any(|pipe| pipe.child < 2) {
@@ -773,7 +773,7 @@ pub(crate) fn abandon_binary(pidfd: Option<Fd>, descriptors: &[Fd]) {
     }
     for descriptor in descriptors {
         // SAFETY: the observer owns these quiescent descriptors: no record
-        // remains outstanding on them (runtime/kernel.md, section 7).
+        // remains outstanding on them.
         let _closed = unsafe { libc::close(descriptor.raw()) };
     }
 }
@@ -799,7 +799,7 @@ fn decode_resources(value: libc::rusage) -> Result<Resources, Error> {
     })
 }
 
-/// Makes orphaned descendants children of the end-to-end observer (examples.md, section 6).
+/// Makes orphaned descendants children of the end-to-end observer.
 pub(crate) fn make_subreaper() -> Result<(), Error> {
     set_subreaper(true)
 }
@@ -874,7 +874,7 @@ pub(crate) fn open_cgroup(path: &std::path::Path) -> Result<Fd, Error> {
 }
 
 /// Polls a known pidfd without blocking or taking another owner's child.
-/// An `EINTR` is returned, not retried (runtime/readiness.md, 4).
+/// An `EINTR` is returned, not retried.
 pub(crate) fn poll_child(pidfd: Fd, reap: bool) -> Result<Option<skein_io::kernel::Exit>, Error> {
     // SAFETY: siginfo_t is initialized for waitid to fill.
     let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };

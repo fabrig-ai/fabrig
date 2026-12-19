@@ -1,4 +1,4 @@
-//! Runtime origin admission keeps Add's checks and stable indices (connection.md, 3.1).
+//! Runtime origin admission keeps Add's checks and stable indices.
 use super::{StepFixture, fixtures};
 use crate::{
     Request,

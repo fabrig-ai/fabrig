@@ -1,4 +1,4 @@
-//! Rust names and limit names for data/codec/README.md, section 4.
+//! Rust names and limit names.
 
 pub(crate) use skein_codec::schema::LimitLevel;
 

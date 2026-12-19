@@ -1,4 +1,4 @@
-//! Looking for a late update (skein/docs/design/forge/client-effects.md, 1.5).
+//! Looking for a late update.
 use super::{Duration, Entry, Env, Limits, Phase, State, Time, Writing, api};
 use alloc::boxed::Box;
 

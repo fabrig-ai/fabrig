@@ -1,4 +1,4 @@
-//! Compact owned text and records (skein/docs/design/data/toml.md, 3–5).
+//! Compact owned text and records.
 
 use alloc::boxed::Box;
 use skein_lib::{List, usize_of};

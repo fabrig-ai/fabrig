@@ -1,4 +1,4 @@
-//! Limits at and past their edges (skein/docs/design/net/mcp.md, 3 and 10).
+//! Limits at and past their edges.
 
 use alloc::boxed::Box;
 

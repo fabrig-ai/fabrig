@@ -1,4 +1,4 @@
-//! A domain and owner-written translation for the maps fixture (data/codec/maps.md, 8).
+//! A domain and owner-written translation for the maps fixture.
 
 use alloc::boxed::Box;
 use skein_codec::{Reason, Record};

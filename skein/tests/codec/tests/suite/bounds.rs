@@ -1,4 +1,4 @@
-//! Field bounds and refusals (data/codec/README.md, section 4; data/codec/golden.md, section 1).
+//! Field bounds and refusals.
 
 #[cfg(test)]
 mod tests {

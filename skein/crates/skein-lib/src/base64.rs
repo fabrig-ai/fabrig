@@ -1,4 +1,4 @@
-//! Canonical, bounded RFC 4648 text (runtime/lib-bytes.md, 1.1).
+//! Canonical, bounded RFC 4648 text.
 #![expect(clippy::disallowed_types, reason = "the decoder owns its bounded byte buffer")]
 use crate::{Overflow, Writer};
 use alloc::{boxed::Box, vec::Vec};

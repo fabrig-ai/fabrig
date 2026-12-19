@@ -1,4 +1,4 @@
-//! Seeded shell acts on the currently visible tree (skein's ui/testing.md, section 1.1).
+//! Seeded shell acts on the currently visible tree.
 //! Only the seed and word bound are kept. Every selection scans bounded tree
 //! nodes, and input bytes come from a small alphabet that includes Markdown.
 use alloc::boxed::Box;

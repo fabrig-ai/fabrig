@@ -1,4 +1,4 @@
-//! The maps fixture crosses the domain, records and wire (data/codec/maps.md, 8).
+//! The maps fixture crosses the domain, records and wire.
 
 use skein_codec::{Reason, Record};
 use skein_codec_tests::{mapped_domain as d, mapped_records as r, mapped_translation as maps};

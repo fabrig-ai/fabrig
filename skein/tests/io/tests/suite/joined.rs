@@ -1,4 +1,4 @@
-//! Joined sockets with both owners in one process (runtime/io/sockets.md, 5, and runtime/io/README.md, 5).
+//! Joined sockets with both owners in one process.
 use skein_io_world::joined::{closing, names_full, taken, unbound};
 use skein_sim::Config;
 const SEEDS: [u64; 3] = [1, 2, 3];

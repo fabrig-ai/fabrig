@@ -317,7 +317,7 @@ pub(super) fn not_found(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mu
         super::wait(d, number, phase, at);
     }
     // The first completed find wakes this entry's owner independently of the
-    // other lanes (skein/docs/design/forge/client.md, 8).
+    // other lanes.
     if first && let Some(w) = d.outbox.entries.get_mut(&number) {
         w.awaiting_outcome = false;
         report_uncertain(w, out);

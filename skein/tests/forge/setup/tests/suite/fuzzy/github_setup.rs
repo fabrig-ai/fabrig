@@ -1,4 +1,4 @@
-//! Each GitHub setup case includes both reconciliations (skein/docs/design/testing/sweeps.md, 4.2).
+//! Each GitHub setup case includes both reconciliations.
 
 use std::convert::Infallible;
 

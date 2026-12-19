@@ -1,4 +1,4 @@
-//! One forge reconciled from its answers, with one need outstanding (forge/setup/forgejo.md, 1.3).
+//! One forge reconciled from its answers, with one need outstanding.
 mod hooks;
 mod orgs;
 mod tokens;

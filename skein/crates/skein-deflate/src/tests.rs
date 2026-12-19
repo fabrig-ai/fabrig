@@ -1,4 +1,4 @@
-//! Raw DEFLATE's bounds, deterministic bytes and refusals (data/deflate.md, 4).
+//! Raw DEFLATE's bounds, deterministic bytes and refusals.
 #![expect(clippy::disallowed_types, reason = "finite test inputs and output rooms use vectors")]
 #![expect(clippy::disallowed_macros, reason = "finite test buffers use vec!")]
 #![expect(clippy::disallowed_methods, reason = "finite fixture vectors repeat and edit byte slices")]

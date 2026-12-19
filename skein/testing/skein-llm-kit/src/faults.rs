@@ -1,4 +1,4 @@
-//! Kinds copied from fake outputs into a world's ledger (testing/fakes/llm.md, 5).
+//! Kinds copied from fake outputs into a world's ledger.
 use skein_fake_llm_domain::api::{Cut, Error, Strike};
 use skein_world::faults::Kind;
 

@@ -1,4 +1,4 @@
-//! Key markers at the head of written bodies (forge/README.md, section 5).
+//! Key markers at the head of written bodies.
 use alloc::boxed::Box;
 use skein_lib::{Writer, bytes};
 /// A marker's closing bytes.

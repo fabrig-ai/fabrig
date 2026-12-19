@@ -1,4 +1,4 @@
-//! Independent framing and response checks (skein/docs/design/net/mcp.md, 2, 7, 8 and 10).
+//! Independent framing and response checks.
 
 use serde::Deserialize;
 use serde_json::{Value, value::RawValue};

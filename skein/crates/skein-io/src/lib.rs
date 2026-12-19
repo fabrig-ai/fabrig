@@ -1,12 +1,12 @@
-//! io, the lowest step layer of every service (runtime/io/README.md): it owns the sockets
+//! io, the lowest step layer of every service: it owns the sockets
 //! and the operations in flight on them, turns requests about its entities
 //! into kernel records (`kernel`) and completions into events, and absorbs
 //! the mechanics in between: buffers in flight, short transfers, cancels and
 //! settling, graceful close, the accept batch.
 //!
-//! Built for sockets (runtime/io/sockets.md), child and inherited one-way pipe streams
-//! (runtime/io/sockets.md and runtime/io/processes.md), and bounded file operations (runtime/io/files.md). Service
-//! Termination signals arrive through an adopted signalfd (runtime/io/README.md, 4).
+//! Built for sockets, child and inherited one-way pipe streams
+//! and bounded file operations. Service
+//! Termination signals arrive through an adopted signalfd.
 //!
 //! # Driving it
 //!

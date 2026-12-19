@@ -1,4 +1,4 @@
-//! Ring admission and wait guards without an open ring (runtime/shell.md, 3).
+//! Ring admission and wait guards without an open ring.
 
 use skein_lib::Token;
 

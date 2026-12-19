@@ -1,4 +1,4 @@
-//! The response body (http.md, 3.3): each framing, demands met across
+//! The response body: each framing, demands met across
 //! chunks, the reads below shaped by the demand above, discarding, and
 //! every framing error.
 
@@ -148,11 +148,7 @@ fn a_fill_past_what_is_left_of_the_body_is_answered_by_its_end() {
     let (_, requests) = machine.down(Request::Body(Down::Demand { read: Read::Fill(16), room: 0 }));
     assert_eq!(requests, [Down::Demand { read: Read::Fill(6), room: 0 }], "no fill past the body");
     let (events, requests) = machine.bytes(b"defghi");
-    assert_eq!(
-        events,
-        [Event::Body(Up::End), Event::Done(Reuse::Keep)],
-        "a read larger than what is left (runtime/lib-streams.md, 1)"
-    );
+    assert_eq!(events, [Event::Body(Up::End), Event::Done(Reuse::Keep)], "a read larger than what is left");
     assert_eq!((requests).len(), 0);
     assert_eq!(machine.client.waiting(), Waiting::Call);
 }
@@ -208,7 +204,7 @@ fn a_withdrawal_that_crosses_its_answer_withdraws_all_the_same() {
     machine.down(Request::Body(Down::Demand { read: Read::Fill(2), room: 0 }));
     let (events, _) = machine.bytes(b"ab");
     assert_eq!(events, [Event::Body(Up::Bytes(super::boxed(b"ab")))]);
-    // The side above withdrew before it saw the answer (runtime/lib-streams.md, 1).
+    // The side above withdrew before it saw the answer.
     let (events, requests) = machine.down(Request::Body(Down::Demand { read: Read::Nothing, room: 0 }));
     assert!(events.is_empty() && requests.is_empty());
     let (_, requests) = machine.down(Request::Discard);

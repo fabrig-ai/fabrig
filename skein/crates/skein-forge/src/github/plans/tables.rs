@@ -1,10 +1,10 @@
-//! Repository rows and user logins, evicted by least recent use (forge/dialects.md, 1.2).
+//! Repository rows and user logins, evicted by least recent use.
 use crate::users::Users;
 use crate::{api, github::document};
 use alloc::boxed::Box;
 use skein_lib::Lru;
 
-/// The first merge method the repository allows (forge/github-operations.md, 2.1).
+/// The first merge method the repository allows.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Method {
     Merge,

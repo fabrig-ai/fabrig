@@ -1,4 +1,4 @@
-//! Test certificates and keys made by `fixtures/make.sh` (skein/docs/design/net/tls.md, 5).
+//! Test certificates and keys made by `fixtures/make.sh`.
 //! Trust these certificates only in tests; the fixtures are public.
 
 #![no_std]

@@ -1,4 +1,4 @@
-//! Best-effort side projection (skein/docs/design/data/json.md, 5.1). The tokenizer still
+//! Best-effort side projection. The tokenizer still
 //! checks the entire value; only direct array entries and their two fields can
 //! contribute. The mandatory walk sees an empty array, never these records.
 use super::{Limits, Supplement};

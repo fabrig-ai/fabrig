@@ -1,4 +1,4 @@
-//! Lean every-v3 at lowered limits (data/codec/README.md, 4, and data/codec/golden.md, 1).
+//! Lean every-v3 at lowered limits.
 
 #[cfg(test)]
 mod tests {

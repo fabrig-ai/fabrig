@@ -1,5 +1,4 @@
-//! Admission of a lent live credential over facts supplied by the reader
-//! (skein/docs/design/llm/README.md, 5).
+//! Admission of a lent live credential over facts supplied by the reader.
 
 use std::io;
 use std::path::{Path, PathBuf};

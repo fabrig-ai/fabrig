@@ -1,4 +1,4 @@
-//! The notes-by-label chart, with words supplied by the view (ui/scenes.md).
+//! The notes-by-label chart, with words supplied by the view.
 use crate::view::OWNER;
 use skein_lib::{Decimal, List, Reader};
 use skein_ui::{

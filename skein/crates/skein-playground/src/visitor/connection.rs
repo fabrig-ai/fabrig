@@ -1,4 +1,4 @@
-//! One HTTP connection and its read demand (skein/docs/design/playground.md, 4).
+//! One HTTP connection and its read demand.
 use super::jar::Jar;
 use skein_http::client as http;
 use skein_io as io;
@@ -220,7 +220,7 @@ impl Connection {
                         }));
                     }
                 }
-                // A final response may stop the upload; the answer still stands (http.md, 3.4).
+                // A final response may stop the upload; the answer still stands.
                 http::Event::Upload(Up::Failed(_) | Up::Bytes(_) | Up::End)
                 | http::Event::Body(Up::Room | Up::End)
                 | http::Event::Closed => {}

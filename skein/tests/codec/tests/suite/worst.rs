@@ -1,4 +1,4 @@
-//! Checked wire and heap worst cases (data/codec/README.md, section 4).
+//! Checked wire and heap worst cases.
 
 #[cfg(test)]
 mod tests {

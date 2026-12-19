@@ -1,4 +1,4 @@
-//! Line-aware maps grammar (data/codec/maps.md, 2).
+//! Line-aware maps grammar.
 
 use super::{Context, Direction, Item, Mapping, Maps, Mode, Shape, error};
 use crate::{Error, Schema};

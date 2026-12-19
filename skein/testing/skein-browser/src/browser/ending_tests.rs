@@ -1,4 +1,4 @@
-//! Browser-wide failures at the CDP pipe and command boundaries (browser.md, 3).
+//! Browser-wide failures at the CDP pipe and command boundaries.
 
 #![expect(clippy::disallowed_macros, reason = "synthetic CDP replies are formatted from fixture values")]
 

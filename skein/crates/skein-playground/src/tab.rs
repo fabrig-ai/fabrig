@@ -1,4 +1,4 @@
-//! A sign-in's separate HTTP tab (skein/docs/design/playground.md, 4).
+//! A sign-in's separate HTTP tab.
 mod address;
 mod connection;
 

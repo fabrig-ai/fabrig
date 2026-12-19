@@ -1,5 +1,5 @@
-//! The fault and branch sweeps take cases (skein/docs/design/testing/sweeps.md, 4.2 to 4.5).
-//! The update keeps its grid of every cut (skein/docs/design/testing/README.md, 7.1).
+//! The fault and branch sweeps take cases.
+//! The update keeps its grid of every cut.
 
 use std::convert::Infallible;
 

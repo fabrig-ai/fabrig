@@ -1,5 +1,4 @@
 //! Seeded scenarios against a faulting in-memory CDP peer.
-//! The sweeps take cases from skein/docs/design/testing/sweeps.md, 4.2 and 4.5.
 
 use skein_browser::boundary::{Event, Expect, Match, Query, Refusal, Request};
 use skein_browser_world::referee::Referee;

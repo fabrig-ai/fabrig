@@ -1,4 +1,4 @@
-//! Run artifacts through the runner's inline host-shell upload protocol (forge/forgejo.md, 2).
+//! Run artifacts through the runner's inline host-shell upload protocol.
 use super::{Probe, REPO, Result, actions, number, pause, rows};
 
 pub(super) const NAMES: &[&str] = &[

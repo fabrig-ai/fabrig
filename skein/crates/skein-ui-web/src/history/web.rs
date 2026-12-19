@@ -1,4 +1,4 @@
-//! Browser history owns paths and entry scroll (ui/web/README.md, 7).
+//! Browser history owns paths and entry scroll.
 use super::Position;
 use crate::inbox::Inbox;
 use std::{cell::RefCell, rc::Rc};

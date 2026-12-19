@@ -1,4 +1,4 @@
-//! Command pipes, exits and deadlines in the hosted harness (skein/docs/design/ui/web/testing.md, 2).
+//! Command pipes, exits and deadlines in the hosted harness.
 use super::{LISTENING, Play, Process, Run, run, server};
 use skein_fake_person_browser::{
     Harness, Outcome, Script, Setup, Step,

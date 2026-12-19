@@ -1,4 +1,4 @@
-//! Each case runs the private keeper story and its replay (skein/docs/design/testing/sweeps.md, 4.2).
+//! Each case runs the private keeper story and its replay.
 
 use skein_lib::Rng;
 use skein_oauth_accounts_world::private::{self, Story};

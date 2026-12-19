@@ -1,4 +1,4 @@
-//! Bundle routes and headers, over bytes handed to the server (skein/docs/design/ui/web/bundle.md, 4).
+//! Bundle routes and headers, over bytes handed to the server.
 use skein_ui_example_server::{State, bundle, bundle::Bundle, routes};
 use skein_ui_web_tests::get_with_headers;
 use std::collections::BTreeMap;

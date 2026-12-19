@@ -99,7 +99,7 @@ impl Pages {
     }
 
     /// Serve this fixed page's body as the first chunk, leaving the answer
-    /// open until its client closes or the origin stops (testing/browser.md, 9).
+    /// open until its client closes or the origin stops.
     pub fn stream(&mut self, path: Box<[u8]>) {
         self.streamed_path = Some(path);
     }
@@ -245,7 +245,7 @@ impl Pages {
         }
     }
 
-    // The requests story keeps the old document live until its fetch arrives (browser.md, 9).
+    // The requests story keeps the old document live until its fetch arrives.
     // Its rig's conversation deadline bounds the wait; no document answer precedes that fetch.
     fn signal_leave(&mut self) -> bool {
         if self.streamed_path.as_deref() != Some(b"/request-stream") {

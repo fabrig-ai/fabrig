@@ -1,4 +1,4 @@
-//! Call-specific HTTP refusals and table invalidation (forge/vocabulary.md, 1.4).
+//! Call-specific HTTP refusals and table invalidation.
 use crate::forgejo::failure::Refusal;
 use crate::forgejo::plans::{Fields, tables::Tables};
 pub use crate::plan::transport;
@@ -88,7 +88,7 @@ pub fn classify(asked: Asked, status: u16, refusal: Option<Refusal>, retry: Opti
     };
     Classified { error: before_write(asked, error), drop }
 }
-/// The refusal a status means, dropping the repository row where it says the row is stale (forge/vocabulary.md, 1.4).
+/// The refusal a status means, dropping the repository row where it says the row is stale.
 pub fn refused(
     asked: Asked,
     status: u16,
@@ -112,7 +112,7 @@ pub fn before_write(asked: Asked, error: api::Error) -> api::Error {
         error
     }
 }
-/// A malformed read's refusal (forge/forgejo.md, 1.3 and 1.4).
+/// A malformed read's refusal.
 #[must_use]
 pub fn malformed(malformed: Malformed) -> api::Error {
     match malformed {

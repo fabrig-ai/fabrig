@@ -1,7 +1,7 @@
-//! The tokenizer's machine world (skein/docs/design/data/json.md, 6): each
+//! The tokenizer's machine world: each
 //! case checks a generated or transcript document against the reference
 //! under drawn limits and neighbours. The gate seeds also check error,
-//! fault and neighbour reach (skein/docs/design/testing/sweeps.md, 4).
+//! fault and neighbour reach.
 
 use skein_json::tokenizer::Error;
 use skein_json_world::generate::{self, Shape};

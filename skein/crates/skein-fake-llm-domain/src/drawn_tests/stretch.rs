@@ -1,4 +1,4 @@
-//! Drawn stretches of a scripted conversation (skein/docs/design/testing/fakes/drawn-agent.md, 5).
+//! Drawn stretches of a scripted conversation.
 
 use super::{NAMED, SEEDS, ask, drawn, observe, reply, rules, script, scripts, turn, user};
 use crate::api::{
@@ -212,7 +212,7 @@ fn input_rules_cannot_name_a_stretch_turn() {
 
 #[test]
 fn malformed_stretches_are_refused_at_configuration() {
-    const MOST_ROUNDS: u32 = 64; // drawn-agent.md, 5
+    const MOST_ROUNDS: u32 = 64;
     const MOST_TOOLS: usize = 8;
     const MOST_NAME_BYTES: usize = 64;
     let long_name = [b'x'; MOST_NAME_BYTES + 1];

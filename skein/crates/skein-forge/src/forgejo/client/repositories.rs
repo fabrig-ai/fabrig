@@ -1,4 +1,4 @@
-//! The organization repository creation answer (forge/setup/forgejo.md, 1.3).
+//! The organization repository creation answer.
 use crate::forgejo::{
     decode::{
         Malformed, Step,

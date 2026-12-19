@@ -64,7 +64,7 @@ fn accepted(given: &Given, label: &str) {
     assert_eq!(given::check(given), Ok(()), "{label}");
     assert!(Reconcile::new(given).is_ok(), "{label}");
 }
-// Grammar maxima from forge/setup/forgejo.md, 1.1, and their one-byte overruns.
+// Grammar maxima and their one-byte overruns.
 const WORD_MAX: usize = 16;
 const LOGIN_MAX: usize = 40;
 const EMAIL_MAX: usize = 254;
@@ -334,7 +334,7 @@ fn an_empty_adopted_passes_the_owners_check() {
     assert_eq!(given::check_adopted(&[], &fixtures::limits()), Ok(()));
 }
 
-// The 33 bytes of https://source.invalid/owner/repo, including its scheme (4.10).
+// The 33 bytes of https://source.invalid/owner/repo, including its scheme.
 const COPY_STRING: u32 = 33;
 fn copy_plan(from: &[u8]) -> crate::host::Plan {
     crate::host::Plan::Copy {

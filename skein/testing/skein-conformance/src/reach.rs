@@ -1,5 +1,4 @@
-//! A reach, observed inside its tree (io/processes.md, 6; runtime/kernel-cgroups.md, 1;
-//! testing/README.md, 4). Each scenario submits one probe spawn directly as a
+//! A reach, observed inside its tree. Each scenario submits one probe spawn directly as a
 //! kernel record, below io's ABI admission check.
 
 use alloc::boxed::Box;
@@ -27,7 +26,7 @@ pub struct Observed {
 impl Check for Observed {
     fn check(&self) {
         assert_eq!(self.report, self.expected, "{}", self.rule);
-        assert_eq!(self.exit, Ok(Done::Exit(Exit::Code(0))), "the probe completed its report (testing/README.md, 4)");
+        assert_eq!(self.exit, Ok(Done::Exit(Exit::Code(0))), "the probe completed its report");
     }
 }
 
@@ -44,30 +43,19 @@ impl Check for Refused {
     fn check(&self) {
         if self.abi_above {
             let Err(Error::Reach(Unenforced::Abi { found, needs })) = self.result else {
-                unexpected("a missing ABI refuses the spawn (io/processes.md, 6)", &self.result)
+                unexpected("a missing ABI refuses the spawn", &self.result)
             };
-            assert_eq!(
-                needs,
-                u32::MAX,
-                "the record's ABI is preserved below io's entrance (runtime/kernel-cgroups.md, 1)"
-            );
-            assert!(found < needs, "the kernel names its lower ABI (runtime/kernel-cgroups.md, 1)");
+            assert_eq!(needs, u32::MAX, "the record's ABI is preserved below io's entrance");
+            assert!(found < needs, "the kernel names its lower ABI");
         } else {
-            assert_eq!(
-                self.result,
-                Err(Error::Reach(self.expected)),
-                "a reach fails whole (runtime/kernel-cgroups.md, 1)"
-            );
+            assert_eq!(self.result, Err(Error::Reach(self.expected)), "a reach fails whole");
         }
-        assert!(
-            self.pipes_empty,
-            "a refused reach creates no parent descriptors and runs nothing (io/processes.md, 6)"
-        );
+        assert!(self.pipes_empty, "a refused reach creates no parent descriptors and runs nothing");
     }
 }
 
 /// Reading, writing, listing and executing beneath the grant; no escape by
-/// parent traversal or by a link (io/processes.md, 6).
+/// parent traversal or by a link.
 pub fn granted_and_refused<B: Backend>(backend: &mut B, executable: &[u8]) -> Observed {
     Probe::new(backend, executable).observe(
         &[
@@ -94,7 +82,7 @@ pub fn granted_and_refused<B: Backend>(backend: &mut B, executable: &[u8]) -> Ob
             Answer::Refused(Error::Permission),
             Answer::Refused(Error::Permission),
         ],
-        "only granted paths are reachable, links included (io/processes.md, 6)",
+        "only granted paths are reachable, links included",
     )
 }
 
@@ -110,7 +98,7 @@ pub fn no_privilege_gained<B: Backend>(backend: &mut B, executable: &[u8]) -> Ob
         }
         Err(reason) => diagnostics(&format!("no_privilege_gained::set_id_copy skipped: {reason}")),
     }
-    probe.observe(&questions, answers, "no tree gains privilege by exec (io/processes.md, 6)")
+    probe.observe(&questions, answers, "no tree gains privilege by exec")
 }
 
 /// A signal to the service outside the tree is refused.
@@ -118,7 +106,7 @@ pub fn signal_to_parent<B: Backend>(backend: &mut B, executable: &[u8]) -> Obser
     Probe::new(backend, executable).observe(
         &[Question::SignalParent],
         vec![Answer::Refused(Error::Permission)],
-        "signals are scoped to the tree, excluding its parent (io/processes.md, 6)",
+        "signals are scoped to the tree, excluding its parent",
     )
 }
 
@@ -171,7 +159,7 @@ pub fn child_narrows<B: Backend>(backend: &mut B, executable: &[u8]) -> Observed
             }),
             Answer::Granted,
         ],
-        "nested reaches intersect without narrowing the parent (io/processes.md, 6; testing/README.md, 4)",
+        "nested reaches intersect without narrowing the parent",
     )
 }
 
@@ -184,7 +172,7 @@ pub fn descriptors<B: Backend>(backend: &mut B, executable: &[u8]) -> Observed {
     probe.observe(
         &[Question::Descriptors],
         vec![Answer::Descriptors(Box::new([0, 1, 2, 63]))],
-        "only named descriptors survive restriction, not the service's canary (runtime/kernel-cgroups.md, 1; io/processes.md, 6)",
+        "only named descriptors survive restriction, not the service's canary",
     )
 }
 
@@ -296,12 +284,12 @@ impl<'a, B: Backend> Probe<'a, B> {
         assert_eq!(
             self.run.call(self.process, Op::Wait { pidfd, reap: true }).result,
             exit,
-            "an observed exit can be reaped (kernel.md, 6.2)"
+            "an observed exit can be reaped"
         );
         self.run.close(self.process, pidfd);
         self.finish();
         Observed {
-            report: probe::decode(&bytes).expect("the probe's report (testing/README.md, 4)"),
+            report: probe::decode(&bytes).expect("the probe's report"),
             expected: Report { answers: expected.into_boxed_slice() },
             rule,
             exit,

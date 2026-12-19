@@ -1,4 +1,4 @@
-//! Native TLS over io and against a peer in memory (net/tls.md, 3.6).
+//! Native TLS over io and against a peer in memory.
 
 use rustls_std::ContentType;
 use skein_lib::{

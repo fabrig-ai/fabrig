@@ -1,4 +1,4 @@
-//! Invocation precedence and no-command words (runtime/shell-table.md, 1.4).
+//! Invocation precedence and no-command words.
 
 use crate::{Command, Reach, Reached, Set, Table, table::demo::DEMO};
 

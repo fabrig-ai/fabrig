@@ -1,4 +1,4 @@
-//! A tab against the site's independent HTTP servers (playground.md, 4).
+//! A tab against the site's independent HTTP servers.
 use super::{Route, config, server::Server};
 use skein_io::kernel;
 use skein_lib::{Queue, Time, Wall};

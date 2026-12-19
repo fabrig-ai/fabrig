@@ -1,5 +1,4 @@
-//! All process-group stories under delayed, reordered kernel completions
-//! (`skein/docs/design/testing/sweeps.md`, 4.2).
+//! All process-group stories under delayed, reordered kernel completions.
 
 use std::convert::Infallible;
 

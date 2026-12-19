@@ -1,4 +1,4 @@
-//! Account strikes and whole HTTP bodies cut before provider completion (fakes/llm.md, 5).
+//! Account strikes and whole HTTP bodies cut before provider completion.
 use skein_fake_llm_domain::api::{self, Cut, Line, Strike};
 use skein_lib::{Duration, Time, Wall};
 use skein_llm::{Call, Delta, Failure, Provider, client};

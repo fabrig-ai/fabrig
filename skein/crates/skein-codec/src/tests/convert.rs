@@ -1,4 +1,4 @@
-//! Shared scalar maps (data/codec/maps.md, 5).
+//! Shared scalar maps.
 
 use alloc::boxed::Box;
 use skein_lib::{Duration, Time, Token, Wall};

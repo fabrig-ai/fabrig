@@ -1,4 +1,4 @@
-//! Process-wide spawn ownership for the test keeper (examples.md, 6).
+//! Process-wide spawn ownership for the test keeper.
 //! On the Linux floor, pidfs gives all pidfds for one process the same
 //! inode, distinct from one for a recycled PID. No extra pidfd is retained.
 

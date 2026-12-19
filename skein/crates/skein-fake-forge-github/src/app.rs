@@ -1,4 +1,4 @@
-//! The App's state and bearer check (testing/fakes/github.md, 1.1).
+//! The App's state and bearer check.
 use alloc::boxed::Box;
 use skein_forge::github::{document::Permission, jwt};
 use skein_json::{
@@ -8,7 +8,7 @@ use skein_json::{
 };
 use skein_lib::{List, Secret, Wall, base64, bytes};
 
-// The fake checks the dialect's RS256/JWT header independently (forge/github-app.md, 1.1).
+// The fake checks the dialect's RS256/JWT header independently.
 pub(crate) const HEADER: &[u8] = b"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9";
 
 /// The App the layer holds. Its routes belong to the service.
@@ -22,8 +22,8 @@ pub struct App {
     pub webhook: Secret,
 }
 
-/// The grants setup asks for (forge/github-app.md, 2): a real App holds them, and
-/// its bot's repository permission is its installation's (4.1, 8.2).
+/// The grants setup asks for: a real App holds them, and
+/// its bot's repository permission is its installation's.
 #[must_use]
 pub fn wanted() -> Box<[Permission]> {
     let mut permissions =

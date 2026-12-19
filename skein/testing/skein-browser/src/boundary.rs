@@ -246,7 +246,7 @@ pub enum Event {
         text: Box<[u8]>,
         url: Box<[u8]>,
     },
-    /// A main-frame request, reported only where the page asks (testing/browser-vocabulary.md, 1).
+    /// A main-frame request, reported only where the page asks.
     Sent {
         page: Token,
         id: Box<[u8]>,
@@ -269,7 +269,7 @@ pub enum Event {
     },
 }
 
-/// Why the browser ended (skein/docs/design/testing/browser.md, 3).
+/// Why the browser ended.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ending {
     Pipe,
@@ -280,7 +280,7 @@ pub enum Ending {
     Unanswered,
 }
 
-/// A file given to a page from memory (skein/docs/design/testing/browser-vocabulary.md, 1).
+/// A file given to a page from memory.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Upload {
     pub name: Box<[u8]>,
@@ -288,7 +288,7 @@ pub struct Upload {
     pub bytes: Box<[u8]>,
 }
 
-/// A person's other tab, as the browser lists it (skein/docs/design/testing/browser-operations.md, 1).
+/// A person's other tab, as the browser lists it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Tab {
     pub url: Box<[u8]>,
@@ -344,7 +344,7 @@ pub enum Key {
     ArrowRight,
     /// Select the focused field's whole value with Control+A; `shift` is ignored.
     SelectAll,
-    /// A keyboard letter a to z; Alt makes no text (testing/browser-vocabulary.md, section 1).
+    /// A keyboard letter a to z; Alt makes no text.
     Letter {
         letter: u8,
         alt: bool,
@@ -405,7 +405,7 @@ pub struct States {
     pub checked: bool,
     pub expanded: bool,
     pub selected: bool,
-    /// A toggle's `pressed` reads `true` (skein/docs/design/testing/browser-vocabulary.md, 1).
+    /// A toggle's `pressed` reads `true`.
     pub pressed: bool,
 }
 

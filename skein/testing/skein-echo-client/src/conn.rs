@@ -1,4 +1,4 @@
-//! A connection of the fake client (examples.md, 5): attempts to connect,
+//! A connection of the fake client: attempts to connect,
 //! each one sending its plan's lines in pieces within the room io grants,
 //! reading and checking their answers, and ending as its plan says. It
 //! holds no copy of what it sent: a line is drawn from the plan's seed when
@@ -8,10 +8,7 @@
 #[path = "tests.rs"]
 mod tests;
 
-#[expect(
-    clippy::disallowed_types,
-    reason = "the peer check returns its finding as text (testing/service-tiers.md, 1)"
-)]
+#[expect(clippy::disallowed_types, reason = "the peer check returns its finding as text")]
 use alloc::string::String;
 use core::mem;
 
@@ -22,7 +19,7 @@ use skein_lib::{Queue, Rng, Time, Token, Writer};
 
 use crate::{HalfClose, Limits, Plan, Seen, Then};
 
-/// The echo's refusals (examples.md, 3.1), as the client knows them: its own
+/// The echo's refusals, as the client knows them: its own
 /// copy, as a fake shares no type with what it stands in for.
 const BUSY: &[u8] = b"busy\n";
 const TOO_LONG: &[u8] = b"too long\n";
@@ -302,7 +299,7 @@ fn failing(state: State) -> State {
     }
 }
 
-#[expect(clippy::panic, reason = "the fake client fails the world on its peer's first breach (examples.md, 5)")]
+#[expect(clippy::panic, reason = "the fake client fails the world on its peer's first breach")]
 fn stream(
     state: State,
     up: Up,
@@ -486,13 +483,13 @@ fn send(open: &mut Open, room: u32, seen: &mut Seen, down: &mut Queue<Io>) {
 }
 
 /// An answer, checked against the line it answers, drawn again from the
-/// seed; or a refusal, where one may come. The echo's contract
-/// (examples.md, 3.1): each answer is the oldest line unanswered, byte for
+/// seed; or a refusal, where one may come. The echo's contract: each answer
+/// is the oldest line unanswered, byte for
 /// byte; `busy` comes only first; `too long` only to the line past the
 /// limit; nothing comes after either but the end; a piece of a line, with no
 /// end of line, is never answered. A breach returns its finding. No line begins
 /// with `b` (`first_byte`), so `busy` is never an answer misread.
-#[expect(clippy::disallowed_types, reason = "the peer check returns its finding as text (testing/service-tiers.md, 1)")]
+#[expect(clippy::disallowed_types, reason = "the peer check returns its finding as text")]
 fn check(
     open: &mut Open,
     plan: &Plan,

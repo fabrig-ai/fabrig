@@ -11,10 +11,7 @@ struct Case {
 fn fail(error: api::Error) -> Verdict {
     Verdict::Fail(error, Drop::Nothing)
 }
-#[expect(
-    clippy::too_many_lines,
-    reason = "one table keeps every section 7 failure beside its neighbors of the same status"
-)]
+#[expect(clippy::too_many_lines, reason = "one table keeps every failure beside its neighbors of the same status")]
 pub(super) fn check() {
     let rate = RateFields { limit: 5000, remaining: 0, reset: Wall::from_nanos(1_792_483_260_000_000_000) };
     let mut primary = Head::new();

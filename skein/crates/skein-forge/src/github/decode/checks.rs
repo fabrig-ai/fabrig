@@ -1,4 +1,4 @@
-//! Check-run display fields and Actions job identities (forge/github-operations.md, 1.4).
+//! Check-run display fields and Actions job identities.
 use super::{Malformed, walk::Node};
 use crate::{
     api,

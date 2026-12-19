@@ -1,4 +1,4 @@
-//! Demand checks for a world's stream below (skein/docs/design/testing/layout.md, 1).
+//! Demand checks for a world's stream below.
 
 use skein_lib::stream::Read;
 

@@ -1,4 +1,4 @@
-//! The whole bounded setup store (testing/fakes/forgejo.md, section 1).
+//! The whole bounded setup store.
 use super::{Account, Issued, Organization, RepositoryHook, Store, Subscription, Team, collaborators::Collaborator};
 use crate::image::{
     Refusal,

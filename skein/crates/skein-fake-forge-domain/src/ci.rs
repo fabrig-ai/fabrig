@@ -2,14 +2,13 @@
 //! branch's or a pull request's head, each context of the repository's checks
 //! is pending at once, then passes or fails after a drawn latency, or never
 //! reports, by the repository's chances; or, where a cue is configured, as the
-//! commit's file content or message says (skein/docs/design/testing/fakes/forge.md,
-//! 2.3). Pull-file and declared cues start a new run when a push head becomes a pull
+//! commit's file content or message says. Pull-file and declared cues start a new run when a push head becomes a pull
 //! head, binding its number; other CI runs once per commit and repository. A
 //! context that reported may be run again once, by the repository's chance:
 //! pending again at once, then a verdict drawn again, so a head's CI can
 //! move after it settled. Users with write permission report statuses of
 //! their own. An optional sequence starts each job only after its predecessor
-//! ends, drawing its own latency (skein/docs/design/testing/fakes/forge-ci-sequences.md, 1).
+//! ends, drawing its own latency.
 //!
 //! As on Forgejo, a status is the commit's, and moves no pull request's
 //! updated time, unless the configuration says otherwise.
@@ -145,7 +144,7 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, 
     }
 }
 
-/// Cancel a commit's in-flight CI, leaving completed jobs alone (testing/fakes/forge.md, 2.3).
+/// Cancel a commit's in-flight CI, leaving completed jobs alone.
 pub(crate) fn cancel(
     domain: &mut Domain,
     env: &Env<Config>,
@@ -644,7 +643,7 @@ pub(crate) fn declared(
     (Check::Failed, Some(Cue::Declared { path: copy_of(path) }))
 }
 
-/// Declaration phases, read from the immutable commit (testing/fakes/forge.md, 2.3).
+/// Declaration phases, read from the immutable commit.
 pub(crate) struct Phases {
     pub(crate) wait: Duration,
     pub(crate) run: Option<Duration>,

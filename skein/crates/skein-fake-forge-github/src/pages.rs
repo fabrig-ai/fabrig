@@ -1,4 +1,4 @@
-//! Browser pages and their single-use conversion codes (testing/fakes/github.md, 1.1).
+//! Browser pages and their single-use conversion codes.
 use crate::{
     answers,
     app::App,

@@ -1,4 +1,4 @@
-//! Payload durability, traversal and recovery (skein/docs/design/data/kv.md, 6 and 9).
+//! Payload durability, traversal and recovery.
 
 use skein_io::file;
 use skein_kv::{Direction, Event, Limits, LogRecord, Op, Page, Request};
@@ -382,7 +382,7 @@ fn payload_golden_bytes_and_recovery() {
     let a = append(&world, 7, b"a");
     let deflated = append(&world, 7, BODY);
     commit(&mut world, vec![a, deflated], 1);
-    assert_eq!(world.file(PATH).as_deref(), Some(KEPT), "payload log frame format (kv.md 6.1)");
+    assert_eq!(world.file(PATH).as_deref(), Some(KEPT), "payload log frame format");
     world.crash(98);
     open(&mut world, 1);
     assert_eq!(records(&mut world, 7), vec![b"a".to_vec(), BODY.to_vec()]);

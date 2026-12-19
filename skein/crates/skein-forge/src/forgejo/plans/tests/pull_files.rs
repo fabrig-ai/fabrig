@@ -1,4 +1,4 @@
-//! Changed files without line changes (skein/docs/design/forge/forgejo.md, 1.3).
+//! Changed files without line changes.
 use crate::api::{Answer, File, Op, Read};
 use crate::forgejo::{
     plans::plan::{Bounds, Step},

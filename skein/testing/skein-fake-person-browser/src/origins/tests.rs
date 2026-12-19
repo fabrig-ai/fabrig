@@ -1,4 +1,4 @@
-//! The reload is held while its leaving document can still read the stream (browser.md, 9).
+//! The reload is held while its leaving document can still read the stream.
 use super::*;
 use skein_lib::{Time, Wall};
 

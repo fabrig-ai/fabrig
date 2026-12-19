@@ -1,7 +1,7 @@
-//! The event stream writer's machine world, swept (`skein/docs/design/net/http/testing.md`, 6).
+//! The event stream writer's machine world, swept.
 //! Each case reads back what was written with the reference reader and the
 //! reader's world. The gate checks answer, refusal and neighbour reach
-//! across its seeds (`skein/docs/design/testing/sweeps.md`, 4).
+//! across its seeds.
 
 use std::convert::Infallible;
 

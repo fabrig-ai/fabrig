@@ -1,4 +1,4 @@
-//! What the world harness must do and catch (examples.md, 6): time held
+//! What the world harness must do and catch: time held
 //! while a process has work deferred to its next entry; a liveness
 //! expectation overdue, and a safety one broken; a process past its scenario's
 //! ceiling, and one that leaks; and a seed that replays. Under the counting

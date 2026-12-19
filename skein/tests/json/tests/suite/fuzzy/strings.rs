@@ -1,6 +1,6 @@
-//! Plain runs through the tokenizer (skein/docs/design/data/json.md, 6):
+//! Plain runs through the tokenizer:
 //! each case compares tokens, outcomes and positions with the reference's
-//! byte-at-a-time reader (skein/docs/design/testing/sweeps.md, 4).
+//! byte-at-a-time reader.
 
 use skein_json::tokenizer::{Error, Event, Limits};
 use skein_json_world::world::{self, Settings};

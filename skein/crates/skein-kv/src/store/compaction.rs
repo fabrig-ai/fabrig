@@ -1,4 +1,4 @@
-//! A snapshot's replacement lifecycle and queued reads (skein/docs/design/data/kv.md, 5 and 6.3).
+//! A snapshot's replacement lifecycle and queued reads.
 
 use alloc::boxed::Box;
 use core::mem;
@@ -207,7 +207,7 @@ fn chunk(
         let row_payload = key.len().checked_add(value.len()).expect("payload fits");
         let row_size = 8_usize.checked_add(row_payload).expect("row size fits");
         let Some(next) = size.checked_add(row_size) else { break };
-        // A row past the target has a chunk of its own, up to the ceiling (data/kv.md, 5).
+        // A row past the target has a chunk of its own, up to the ceiling.
         if next > target && !rows.is_empty() {
             break;
         }

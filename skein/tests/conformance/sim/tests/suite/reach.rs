@@ -1,4 +1,4 @@
-//! Reach scenarios draw nothing: calm seeds only (testing/conformance.md, 1).
+//! Reach scenarios draw nothing: calm seeds only.
 
 use skein_conformance::reach;
 use skein_conformance_sim::{CALM, each_seed};

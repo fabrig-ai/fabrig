@@ -1,4 +1,4 @@
-//! Named receive caps and the collector stack (llm/wire.md, section 1.4).
+//! Named receive caps and the collector stack.
 //! The dialects own static paths; this module supplies their runtime bounds.
 use crate::client;
 use skein_json::{collector, tokenizer};

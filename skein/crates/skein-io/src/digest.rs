@@ -1,4 +1,4 @@
-//! SHA-256 content versions for conditional whole-file stores (runtime/io/files.md).
+//! SHA-256 content versions for conditional whole-file stores.
 
 use skein_lib::sha256;
 

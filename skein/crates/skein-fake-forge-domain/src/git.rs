@@ -203,7 +203,7 @@ pub(crate) fn ancestors(domain: &Domain, commit: u64) -> Set<u64> {
 }
 
 /// The first merge on the ancestry path from `head` to `tip`, or `head`
-/// for a fast-forward (testing/fakes/forge.md, 2.3). Commit names grow in
+/// for a fast-forward. Commit names grow in
 /// creation order, so parents precede children even on converging paths.
 fn manual_merge_commit(domain: &Domain, head: u64, tip: u64) -> Option<u64> {
     if !is_ancestor(domain, head, tip) {
@@ -652,7 +652,7 @@ pub(crate) fn moved(
     }
 }
 
-/// Uploads a commit only under an empty branch lease (testing/fakes/forge.md, 3).
+/// Uploads a commit only under an empty branch lease.
 fn push_new(
     domain: &mut Domain,
     env: &Env<Config>,

@@ -1,4 +1,4 @@
-//! The bounded grid and its golden print (skein/docs/design/ui/screen.md, section 4).
+//! The bounded grid and its golden print.
 
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer, usize_of};
@@ -130,7 +130,7 @@ impl Frame {
         out.finish()
     }
 
-    /// Text, cell paints, a paint legend and the cursor, as section 4 specifies.
+    /// Text, cell paints, a paint legend and the cursor.
     #[must_use]
     pub fn print(&self) -> Box<[u8]> {
         let mut measured = Bytes::measure();
