@@ -70,10 +70,10 @@ help (`../design/client/ctl/testing.md`, 5). What is still open is
 - **Landed QA's passes start elsewhere:** on the fakes' rung, at every
   landing, from a setup's copy restored at a place, or made again from
   its recipe, with the pass's build installed in the place's `bin/`
-  (`../design/testing/qa/places.md`); their hands are this document's,
+  (`../design/testing/qa/README.md`); their hands are this document's,
   with the pages and the TUI driven a line at a time
   (`../design/client/drive.md`). Recipes live in
-  `temper/crates/temper-qa-tool/setups/` (`../design/testing/qa/kinds.md`, 7).
+  `temper/crates/temper-qa-tool/setups/` (`../design/testing/qa/README.md`).
 - **The rungs:**
 
   | Rung | Forges | Model | What it needs |
@@ -295,6 +295,6 @@ curl -fsS -H @READ "$API/repos/OWNER/NAME/pulls/7"
   none, until a pass meets a read the fake refuses.
 - **The browser on a real rung:** a pass here drives ctl; landed QA
   drives the pages and the TUI on the fakes' rung through the drive
-  session (`../design/client/drive.md`; `../design/testing/qa/places.md`,
-  5). Default: a real rung's pass takes the same session once a case
+  session (`../design/client/drive.md`; `../design/testing/qa/README.md`).
+  Default: a real rung's pass takes the same session once a case
   needs a real backend (`../design/draft/archive/landed-qa.md`, 12).
